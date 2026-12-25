@@ -287,4 +287,49 @@ describe('NetworkIdeasComponent', () => {
     component.remove(idea(1));
     expect(component.focused).toBeNull();
   });
+
+  it('searches merge targets with local fallback, debounces filter input, and defaults merged status on answer', fakeAsync(() => {
+    const fixture = create(board([
+      idea(1, { title: 'Facturation PDF', status: 'OPEN' }),
+      idea(2, { title: 'Export CSV', status: 'OPEN' }),
+      idea(3, { title: 'Old dup', status: 'MERGED' })
+    ], { administrator: true }));
+    const component = fixture.componentInstance;
+
+    expect(component.iconOf(idea(1, { status: 'DONE' }))).toBe('rocket_launch');
+    // Same order / status is a no-op
+    ideas.list.calls.reset();
+    component.order('TOP');
+    component.narrow(null);
+    expect(ideas.list).not.toHaveBeenCalled();
+
+    // Debounced board filter triggers reload
+    ideas.list.and.returnValue(of(board([idea(1, { title: 'Facturation PDF' })], { administrator: true })));
+    component.filter.setValue('PDF');
+    tick(250);
+    expect(ideas.list).toHaveBeenCalledWith('TOP', null, 'PDF');
+
+    // startAnswer on MERGED defaults status to PLANNED
+    component.startAnswer(idea(3, { status: 'MERGED', statusNote: null }));
+    expect(component.answerStatus.value).toBe('PLANNED');
+
+    // startMerge excludes self and MERGED ideas; mergeSearch queries server and falls back locally on error
+    component.ideas = [idea(1, { title: 'Facturation PDF' }), idea(2, { title: 'Export CSV' }), idea(3, { status: 'MERGED' })];
+    component.startMerge(component.ideas[0]);
+    expect(component.mergeCandidates.map(c => c.id)).toEqual([2]);
+
+    ideas.list.and.returnValue(of(board([idea(2, { title: 'Export CSV' }), idea(1), idea(3, { status: 'MERGED' })])));
+    component.mergeSearch.setValue('Export');
+    tick(200);
+    expect(component.mergeCandidates.map(c => c.id)).toEqual([2]);
+
+    ideas.list.and.returnValue(throwError(() => new Error('down')));
+    component.mergeSearch.setValue('2');
+    tick(200);
+    expect(component.mergeCandidates.map(c => c.id)).toEqual([2]);
+
+    component.mergeSearch.setValue('');
+    tick(200);
+    expect(component.mergeCandidates.map(c => c.id)).toEqual([2]);
+  }));
 });

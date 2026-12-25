@@ -6,12 +6,15 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
-import { ContactDto, CvVersion, ProjectDto } from '../../../models';
+import { BookingPage, ContactDto, CvProfile, CvVersion, ProfileCv, ProjectDto } from '../../../models';
 import { AiService } from '../../../services/ai/ai.service';
+import { BookingService } from '../../../services/booking/booking.service';
 import { ContactService } from '../../../services/contact/contact.service';
+import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 import { CvVersionService } from '../../../services/cv-profile/cv-version.service';
 import { EmailTemplateService } from '../../../services/email-template/email-template.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ProfileCvService } from '../../../services/profile-cv/profile-cv.service';
 import { UserManagementService } from '../../../services/user-management/user-management.service';
 import { UserProfile } from '../../../models/user-management.models';
 import { ProjectEmailDialogComponent } from './project-email-dialog.component';
@@ -296,5 +299,78 @@ describe('ProjectEmailDialogComponent', () => {
     expect(notifications.error).toHaveBeenCalledWith('ai.errors.variables');
     expect(component.polishing).toBeFalse();
     expect(component.form.value.body).toBe('bonjour');
+  });
+
+  it('warns before overwriting manual or polished edits and supports confirm/keep', () => {
+    const component = create().componentInstance;
+    // Unedited selection change fills immediately without warning
+    component.form.patchValue({ template: 'rateProposal' });
+    component.onSelectionChange();
+    expect(component.overwriteWarning).toBeFalse();
+    expect(component.form.value.body).toContain('650');
+
+    // Manual edit triggers overwrite warning; keepEdits preserves typed body; confirmOverwrite applies new template
+    component.form.patchValue({ body: 'Custom text' });
+    component.form.patchValue({ template: 'followUp' });
+    component.onSelectionChange();
+    expect(component.overwriteWarning).toBeTrue();
+    component.keepEdits();
+    expect(component.overwriteWarning).toBeFalse();
+    expect(component.form.value.body).toBe('Custom text');
+
+    component.onSelectionChange();
+    expect(component.overwriteWarning).toBeTrue();
+    component.confirmOverwrite();
+    expect(component.overwriteWarning).toBeFalse();
+    expect(component.form.value.body).not.toBe('Custom text');
+  });
+
+  it('supports kept CV, CV profile, anonymous DOCX, bookingLink, and forfait budget formatting', () => {
+    const cvProfiles: CvProfile[] = [
+      { id: 7, name: 'Java Lead', archived: false } as CvProfile,
+      { id: 8, name: 'Old', archived: true } as CvProfile
+    ];
+    const keptCv: ProfileCv = { fileName: 'cv.pdf', contentType: 'application/pdf', sizeBytes: 1000 } as ProfileCv;
+    const booking: BookingPage = { slug: 'ada', settings: { enabled: true } } as BookingPage;
+    const forfaitProject = {
+      id: 9, role: 'Audit', pricingKind: 'FORFAIT', fixedBudget: 12000, clientId: 3, clientName: 'Airbus',
+      defaultContactId: 12, contact: { id: 99, firstName: 'Extra', lastName: 'One', email: 'extra@x.fr' } as ContactDto
+    };
+    const fixture = create(() => {
+      contacts.emailStatus.and.returnValue(of({ available: true, sentToday: 0, dailyMax: 50 }));
+      templates.list.and.returnValue(of([{ id: 6, name: 'Book', subject: 'Meet {{rate}}', body: '{{bookingLink}} {{publicProfile}}' }]));
+      users.getUserProfile.and.returnValue(of({
+        firstName: 'Ada', lastName: 'Lovelace', email: 'ada@x.fr', publicProfileSlug: 'ada-lovelace'
+      } as UserProfile));
+      TestBed.overrideProvider(CvProfileService, { useValue: { list: () => of(cvProfiles) } });
+      TestBed.overrideProvider(ProfileCvService, { useValue: { info: () => of(keptCv) } });
+      TestBed.overrideProvider(BookingService, { useValue: { page: () => of(booking) } });
+    }, forfaitProject);
+    const component = fixture.componentInstance;
+
+    expect(component.cvProfiles.map(p => p.id)).toEqual([7]);
+    expect(component.keptCv).toEqual(keptCv);
+    expect(component.form.value.recipient).toBe(12);
+
+    component.form.patchValue({ template: 'own-6' });
+    component.fill();
+    expect(component.form.value.subject).toContain('12');
+    expect(component.form.value.body).toContain('/book/ada');
+    expect(component.form.value.body).toContain('/p/ada-lovelace');
+
+    // Send with CV profile + ANONYMOUS + DOCX
+    contacts.sendEmail.and.returnValue(of({ id: 1, occurredOn: '2026-11-22', channel: 'EMAIL', direction: 'OUTGOING' }));
+    component.form.patchValue({ dossier: true, cv: 'p:7', cvLayout: 'ANONYMOUS', cvFormat: 'DOCX' });
+    component.send();
+    expect(contacts.sendEmail).toHaveBeenCalledWith(12, jasmine.objectContaining({
+      dossier: true, cvProfileId: 7, cvVersionId: null, cvLayout: 'ANONYMOUS', cvFormat: 'DOCX'
+    }));
+
+    // Send with kept CV
+    component.form.patchValue({ cv: 'kept' });
+    component.send();
+    expect(contacts.sendEmail).toHaveBeenCalledWith(12, jasmine.objectContaining({
+      dossier: true, useKeptCv: true, cvVersionId: null
+    }));
   });
 });

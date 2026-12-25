@@ -181,4 +181,47 @@ describe('ActivityHeatmapComponent', () => {
     expect(component.busiest).toBeNull();
     expect(component.icon({ kind: 'INTERVIEW', label: null, client: null, projectId: null })).toBe('event');
   }));
+
+  it('switches between rolling, calendar year, and season ranges, rebuilds on language change, and formats all activity kinds', fakeAsync(() => {
+    const multiYear: ActivityDay[] = [
+      { date: '2025-05-10', count: 2, opportunities: 0, interviews: 0, interactions: 1, notes: 1, items: [] },
+      ...activity
+    ];
+    create('en', multiYear);
+    expect(component.availableYears).toEqual([2026, 2025]);
+
+    // Calendar year 2025 (past year) and 2026 (current year)
+    component.setRange(2025);
+    expect(component.cells.at(-1)?.date).toBe('2025-12-31');
+    expect(component.total).toBe(2);
+    const mayDay = component.cells.find(c => c.date === '2025-05-10')!;
+    expect(component.split(mayDay)).toContain('1');
+
+    component.setRange(2026);
+    expect(component.cells.at(-1)?.date).toBe('2026-11-17');
+
+    // Season range (past-ended, open-ended, then reset to rolling when season cleared)
+    fixture.componentRef.setInput('season', { id: 1, name: 'Q3', startDate: '2026-07-01', endDate: '2026-09-30', active: false });
+    fixture.detectChanges();
+    component.setRange('season');
+    expect(component.cells.at(-1)?.date).toBe('2026-09-30');
+
+    fixture.componentRef.setInput('season', { id: 2, name: 'Fall', startDate: '2026-10-01', endDate: null, active: true });
+    fixture.detectChanges();
+    expect(component.cells.at(-1)?.date).toBe('2026-11-17');
+
+    fixture.componentRef.setInput('season', null);
+    fixture.detectChanges();
+    expect(component.selectedRange).toBe('rolling');
+
+    // Language switch rebuilds weekday labels
+    TestBed.inject(TranslateService).use('fr');
+    expect(component.weekdays[0]).toBe('lun.');
+
+    // Icons for every kind
+    expect(component.icon({ kind: 'OPPORTUNITY', label: null, client: null, projectId: null })).toBe('work_outline');
+    expect(component.icon({ kind: 'INTERACTION', label: null, client: null, projectId: null })).toBe('forum');
+    expect(component.icon({ kind: 'NOTE', label: null, client: null, projectId: null })).toBe('sticky_note_2');
+    tick();
+  }));
 });
