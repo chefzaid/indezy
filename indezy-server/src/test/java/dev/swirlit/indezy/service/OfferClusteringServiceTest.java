@@ -590,4 +590,78 @@ class OfferClusteringServiceTest {
         assertThat(d.publisherCount()).isZero();
         assertThat(d.alreadyInPipelineProjectId()).isNull();
     }
+
+    @Test
+    void coversNullDialectNonStringSkillRowMissingClusterPartialScorecardAndMiddlemanMatch() {
+        // Null hibernate.dialect + non-Long/non-String skill rows + rate min/max update order
+        when(emf.getProperties()).thenReturn(Map.of());
+        String body = "Nous recherchons un Architecte Java Spring Boot Kubernetes pour la refonte de la plateforme bancaire " +
+            "d'un grand compte à La Défense. Vous interviendrez sur les microservices Kafka, PostgreSQL et OpenTelemetry.";
+        JobOffer a = offer(60L, "ESN High", "Architecte Java", body, "75", WorkMode.HYBRID);
+        a.setRateMin(800);
+        JobOffer b = offer(61L, "ESN Low", "Architecte Java", body, "75", WorkMode.HYBRID);
+        b.setRateMin(600);
+        when(offers.findClusterCandidates(any(), any())).thenReturn(List.of(a, b));
+        when(offers.findSkillsOf(anyList())).thenReturn(List.of(
+            new Object[]{"bad-id", "Java"}, new Object[]{60L, 42},
+            new Object[]{60L, "Java"}, new Object[]{60L, "Spring"},
+            new Object[]{61L, "Java"}, new Object[]{61L, "Spring"}));
+        assertThat(service.refresh()).isEqualTo(1);
+
+        // summariesFor: one cluster exists, one missing; findPipelineMatches with blank company + non-pipeline sibling
+        a.setClusterKey("ck-ok");
+        b.setClusterKey("ck-gone");
+        JobOffer sibBlank = offer(62L, " ", "Architecte Java", body, "75", WorkMode.HYBRID);
+        sibBlank.setClusterKey("ck-ok");
+        JobOffer sibNoKey = offer(63L, "ESN Z", "Architecte Java", body, "75", WorkMode.HYBRID);
+        OfferCluster ok = new OfferCluster();
+        ok.setClusterKey("ck-ok");
+        ok.setOfferCount(2);
+        ok.setPublisherCount(2);
+        when(clusters.findAllById(Set.of("ck-ok", "ck-gone"))).thenReturn(List.of(ok));
+        when(offers.findByClusterKeyIn(Set.of("ck-ok", "ck-gone"))).thenReturn(List.of(a, sibBlank, sibNoKey));
+        when(states.findStates(eq(1L), anyCollection())).thenReturn(List.of(
+            new OfferStateDto(60L, false, false, false, null, null, null),
+            new OfferStateDto(62L, false, false, true, null, null, new OfferApplication(LocalDate.of(2026, 6, 2), null)),
+            new OfferStateDto(63L, false, false, true, 77L, null, null),
+            new OfferStateDto(999L, false, false, true, 78L, null, null)));
+
+        Map<Long, OfferClusterDtos.Summary> sum = service.summariesFor(1L, List.of(a, b));
+        assertThat(sum).containsOnlyKeys(60L);
+        assertThat(sum.get(60L).alreadyInPipelineCompany()).isEqualTo("Free-Work");
+
+        // detail(): duplicate clients with same companyKey, client with null name, scorecard with null marginMax,
+        // middleman companyKey + role match with null project status
+        Client dup1 = new Client();
+        dup1.setId(1L);
+        dup1.setCompanyName("ESN High");
+        Client dup2 = new Client();
+        dup2.setId(2L);
+        dup2.setCompanyName("ESN High");
+        Client unnamed = new Client();
+        unnamed.setId(3L);
+        unnamed.setCompanyName(null);
+        Client other = new Client();
+        other.setId(4L);
+        other.setCompanyName("Unrelated");
+        when(clients.findByFreelanceId(1L)).thenReturn(List.of(unnamed, other, dup1, dup2));
+        when(scorecards.scorecard(1L)).thenReturn(
+            new CompanyScorecardService.Scorecard(3, 1, 1, 33, 5, 1, 15, null, 0, 1, 10, 0));
+
+        Project midMatch = new Project();
+        midMatch.setId(95L);
+        midMatch.setStatus(null);
+        midMatch.setMiddleman(dup1);
+        midMatch.setRole("Architecte Java");
+        midMatch.setDescription(null);
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(midMatch));
+        when(offers.findById(60L)).thenReturn(Optional.of(a));
+        when(offers.findByClusterKey("ck-ok")).thenReturn(List.of(a, b));
+        when(states.findStates(eq(1L), anyCollection())).thenReturn(List.of());
+
+        OfferClusterDtos.Detail detail = service.detail(1L, 60L);
+        assertThat(detail.rateSpread()).isEqualTo(200);
+        assertThat(detail.alreadyInPipelineProjectId()).isEqualTo(95L);
+        assertThat(detail.siblings().getFirst().scorecardMargin()).isNull();
+    }
 }

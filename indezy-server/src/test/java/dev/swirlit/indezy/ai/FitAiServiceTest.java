@@ -26,6 +26,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -166,5 +168,80 @@ class FitAiServiceTest {
             .contains("legal health (RiskEsn): REDRESSEMENT")
             .contains("Active non-solicitation clause with RiskEsn")
             .contains("Commute (TRANSIT): 40 min (rush: 50 min)");
+    }
+
+    @Test
+    void coversForfaitUnknownBudgetNullFreelanceSignalExceptionsAndEdgeNullBranches() {
+        var health = mock(dev.swirlit.indezy.service.CompanyHealthService.class);
+        var scorecard = mock(dev.swirlit.indezy.service.CompanyScorecardService.class);
+        var nonSolicit = mock(dev.swirlit.indezy.service.NonSolicitationService.class);
+        var commute = mock(dev.swirlit.indezy.service.CommuteService.class);
+        service.setWorkspaceSignals(health, scorecard, nonSolicit, commute);
+
+        // Null freelance, FORFAIT with null fixedBudget, blacklisted without reason, scorecard with 0 opps & null processDays,
+        // unchecked/healthy companyHealth, exceptions on health/nonSolicit/commute, commute with null rush & zero duration
+        project.setId(4L);
+        project.setFreelance(null);
+        project.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        project.setFixedBudget(null);
+        Client client = project.getClient();
+        client.setId(10L);
+        client.setCompanyName("BlankCorp");
+        client.setIsBlacklisted(true);
+        client.setBlacklistReason(null);
+        client.setSiren("   ");
+
+        Client esn = new Client();
+        esn.setId(11L);
+        esn.setCompanyName("ThrowCorp");
+        esn.setSiren("111222333");
+        project.setMiddleman(esn);
+
+        when(scorecard.scorecard(10L)).thenReturn(new dev.swirlit.indezy.service.CompanyScorecardService.Scorecard(
+            0, 0, 0, 0, null, 0, null, null, 0, null, null, 0));
+        when(scorecard.scorecard(11L)).thenReturn(new dev.swirlit.indezy.service.CompanyScorecardService.Scorecard(
+            2, 0, 0, 0, null, 0, null, null, 0, null, null, 0));
+        when(health.check("111222333")).thenThrow(new RuntimeException("down"));
+        when(commute.getProjectCommute(4L)).thenReturn(List.of(
+            dev.swirlit.indezy.dto.CommuteInfoDto.builder().travelMode(dev.swirlit.indezy.model.enums.TravelMode.DRIVING)
+                .durationInSeconds(0).build(),
+            dev.swirlit.indezy.dto.CommuteInfoDto.builder().travelMode(dev.swirlit.indezy.model.enums.TravelMode.DRIVING)
+                .durationInSeconds(1200).rushDurationInSeconds(null).build()));
+
+        service.weigh(1L, 4L, DocumentLanguage.FR, null);
+        String ctx1 = context();
+        assertThat(ctx1).contains("Pricing: fixed price (forfait), budget: unknown")
+            .contains("BlankCorp) is blacklisted\n")
+            .contains("ESN history (ThrowCorp): 2 opportunities, 0 won\n")
+            .contains("Commute (DRIVING): 20 min\n");
+
+        // Second pass: non-matching nonSolicit clause + null endsOn + nonSolicit/commute throwing + healthy/unchecked health + user with null target & null years
+        Freelance f = new Freelance();
+        f.setId(1L);
+        f.setEmail("u@ex.com");
+        project.setFreelance(f);
+        project.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE);
+        project.setDailyRate(0);
+        User user = new User();
+        user.setSkills(List.of("Java"));
+        user.setSkillDetails(Map.of("Java", new SkillDetail(null, null)));
+        user.setTargetDailyRate(null);
+        when(users.findByEmail("u@ex.com")).thenReturn(Optional.of(user));
+        when(nonSolicit.forFreelance(eq(1L), any())).thenReturn(List.of(
+            new dev.swirlit.indezy.dto.NonSolicitationDto(999L, 2L, "Other", "E", "C", 6, null),
+            new dev.swirlit.indezy.dto.NonSolicitationDto(4L, 2L, "Mine", "E", "C", 6, null)));
+        doReturn(new dev.swirlit.indezy.dto.CompanyHealthDto(true, false, null, null)).when(health).check("111222333");
+        doThrow(new RuntimeException("scorecard down")).when(scorecard).scorecard(10L);
+        doThrow(new RuntimeException("commute down")).when(commute).getProjectCommute(4L);
+        service.weigh(1L, 4L, DocumentLanguage.FR, null);
+
+        doThrow(new RuntimeException("ns down")).when(nonSolicit).forFreelance(eq(1L), any());
+        doReturn(new dev.swirlit.indezy.dto.CompanyHealthDto(false, false, null, null)).when(health).check("111222333");
+        service.weigh(1L, 4L, DocumentLanguage.FR, null);
+
+        // Fit compact constructor with null lists
+        FitAiService.Fit nullLists = new FitAiService.Fit(50, "ok", null, null, null, null, "adv", 600);
+        assertThat(nullLists.pros()).isEmpty();
+        assertThat(nullLists.questions()).isEmpty();
     }
 }

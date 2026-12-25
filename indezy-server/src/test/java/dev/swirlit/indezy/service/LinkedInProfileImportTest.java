@@ -224,4 +224,56 @@ public class LinkedInProfileImportTest {
         assertThat(LinkedInProfileImport.month("unknown 2024")).isNull();
         assertThat(LinkedInProfileImport.rows("Name\n\n   \nJava\n")).hasSize(1);
     }
+
+    @Test
+    void coversUndatedPositionsFutureDatesBirthDateFallbacksEmptyRecsAndPastPositions() throws IOException {
+        // Positions: only undated position (falls back to findFirst), plus future end date clamped to now,
+        // ISO birth date, invalid birth date, recommendation with null text, project without title, short row
+        byte[] edgeZip = zip(Map.of(
+            "Profile.csv", "First Name,Last Name,Birth Date,Headline\n" +
+                "Eva,Blanc,1992-08-15,Cloud Architect\n",
+            "Positions.csv", "Company Name,Title,Description,Started On,Finished On\n" +
+                ",OnlyTitle,Kubernetes and Go,,\n" +
+                "OnlyCo,,Java 21,Jan 2025,Dec 2029\n",
+            "Skills.csv", "Name\nJava\nKubernetes\n",
+            "Projects.csv", "Title,Description,Url,Started On,Finished On\n" +
+                ",NoTitle,https://x.test,,\n",
+            "Recommendations_Received.csv", "First Name,Last Name,Job Title,Company,Text,Status\n" +
+                "Bob,Ray,CTO,Co,,VISIBLE\n" +
+                "Ana,Lin,,,Good teammate across multiple releases.,VISIBLE\n"));
+
+        ProfileImportAiService.Reading r = LinkedInProfileImport.read(edgeZip, LocalDate.of(2026, 11, 22));
+        assertThat(r.birthDate()).isEqualTo("1992-08-15");
+        assertThat(r.position()).isEqualTo("Cloud Architect");
+        assertThat(r.company()).isEqualTo("OnlyCo");
+        assertThat(r.recommendations()).singleElement().satisfies(rec -> {
+            assertThat(rec.authorName()).isEqualTo("Ana Lin");
+            assertThat(rec.authorTitle()).isNull();
+        });
+
+        // Undated-only position falls back to findFirst()
+        byte[] undatedZip = zip(Map.of(
+            "Profile.csv", "First Name,Headline\nEva,Headline\n",
+            "Positions.csv", "Company Name,Title,Description,Started On,Finished On\n" +
+                ",OnlyTitle,Kubernetes,,\n"));
+        assertThat(LinkedInProfileImport.read(undatedZip, LocalDate.of(2026, 11, 22)).position()).isEqualTo("OnlyTitle");
+
+        // Invalid birth date & unknown month birth date return null
+        byte[] badBirth = zip(Map.of(
+            "Profile.csv", "First Name,Birth Date\nMax,\"NotMonth 14, 1990\"\n"));
+        assertThat(LinkedInProfileImport.read(badBirth, LocalDate.of(2026, 11, 22)).birthDate()).isNull();
+        byte[] badBirth2 = zip(Map.of(
+            "Profile.csv", "First Name,Birth Date\nMax,\"14 NotMonth 1990\"\n"));
+        assertThat(LinkedInProfileImport.read(badBirth2, LocalDate.of(2026, 11, 22)).birthDate()).isNull();
+        byte[] badBirth3 = zip(Map.of(
+            "Profile.csv", "First Name,Birth Date\nMax,someday\n"));
+        assertThat(LinkedInProfileImport.read(badBirth3, LocalDate.of(2026, 11, 22)).birthDate()).isNull();
+
+        // pastPositions with null start and non-null end + month > MAX_YEAR + lone CR line endings + short row
+        assertThat(LinkedInProfileImport.pastPositions(List.of(
+            new LinkedInProfileImport.Position("Co", "Dev", null, null, YearMonth.of(2022, 6))))).hasSize(1);
+        assertThat(LinkedInProfileImport.month("jan 2200")).isNull();
+        assertThat(LinkedInProfileImport.rows("Name,Proficiency\rEnglish\r")).hasSize(1);
+        assertThat(LinkedInProfileImport.extractStack("Nothing here", "plain text")).isNull();
+    }
 }

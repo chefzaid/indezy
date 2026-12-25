@@ -264,4 +264,40 @@ class CvTextReaderTest {
         assertThat(sepPos.get(1).company()).isEqualTo("BigCo");
         assertThat(sepPos.get(2).company()).isEqualTo("TechCo");
     }
+
+    @Test
+    void coversHeadingNameCollisionUnmatchedParensSeparatorPrecedenceAndEdgeLinks() {
+        // Two-word capitalized heading fails looksLikeName via heading(line) == null check
+        assertThat(CvTextReader.looksLikeName("Work Experience")).isFalse();
+        assertThat(CvTextReader.city("69002 Cedex")).isEqualTo("Cedex");
+        assertThat(CvTextReader.period("depuis 13/2023")).isNull();
+
+        // Separator precedence: ", " appears before " - " so pos < bestPos is true
+        List<LinkedInProfileImport.Position> positions = CvTextReader.positions(List.of(
+            "Lead Dev, Startup - Paris",
+            "2023 - 2024",
+            "2021 - 2022",
+            "Solo Title",
+            "2019 - 2020"));
+        assertThat(positions).extracting(LinkedInProfileImport.Position::title, LinkedInProfileImport.Position::company)
+            .containsExactly(tuple("Lead Dev", "Startup - Paris"), tuple("Solo Title", null));
+
+        // Header skipping email/phone/http/linkedin/long-line, unmatched parens, empty skill base, invalid language tokens
+        String cv = "Jean Dupont\n" +
+            "jean@example.test\n" +
+            "06 00 00 00 00\n" +
+            "linkedin.com/in/jean\n" +
+            "https://jean.dev\n" +
+            "T".repeat(125) + "\n" +
+            "Lead Engineer\n" +
+            "Compétences\n" +
+            "(Expert), Java (Expert, 5 ans) - Docker (2 ans; cloud / ops - k8s), Foo)\n" +
+            "Langues\n" +
+            "FR, 123, Anglais (C1)\n";
+        ProfileImportAiService.Reading reading = CvTextReader.read(cv, LocalDate.of(2026, 11, 23));
+        assertThat(reading.position()).isEqualTo("Lead Engineer");
+        assertThat(reading.languages()).containsExactly("Anglais");
+        assertThat(reading.skills()).extracting(ProfileImportAiService.Skill::name).contains("Java", "Docker");
+        assertThat(CvTextReader.skills(List.of("(Expert), Java, Java"), "C and R and Java")).contains("Java");
+    }
 }
