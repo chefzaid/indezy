@@ -6694,7 +6694,9 @@
       "attachError": "L'opportunité est ajoutée, mais le dossier adapté n'a pas pu être joint : joignez-le depuis les fichiers de l'opportunité.",
       "versionError": "L'opportunité est ajoutée, mais le CV adapté n'a pas pu être gardé comme version : gardez-le de nouveau depuis le dossier adapté de l'opportunité.",
       "closestCv": "Profil de CV le plus proche de cette offre : {{name}}, joint à l'opportunité quand vous l'ajoutez.",
-      "downloadCv": "Télécharger"
+      "downloadCv": "Télécharger",
+      "open": "Dossier de candidature (IA)",
+      "savedToProject": "Dossier de candidature enregistré sur l’opportunité"
     },
     "brief": {
       "open": "Décrire ma recherche (IA)",

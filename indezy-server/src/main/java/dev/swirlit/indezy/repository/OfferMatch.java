@@ -6,9 +6,12 @@ import dev.swirlit.indezy.dto.OfferMatchDto.PlaceFit;
 import dev.swirlit.indezy.dto.OfferMatchDto.RateFit;
 import dev.swirlit.indezy.model.JobOffer;
 import dev.swirlit.indezy.model.OfferMention;
+import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.WorkMode;
 import dev.swirlit.indezy.repository.JobOfferSpecifications.Origin;
 import dev.swirlit.indezy.util.SkillNames;
+import dev.swirlit.indezy.util.TextFolding;
 import jakarta.persistence.criteria.CommonAbstractCriteria;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Expression;
@@ -197,6 +200,81 @@ public final class OfferMatch {
             (rate == null ? 0 : RATE.get(rate) * weights.rate()) + (place == null ? 0 : PLACE.get(place) * weights.place()) +
             (availability == null ? 0 : AVAILABILITY.get(availability) * weights.start());
         return new OfferMatchDto((int) Math.round(100.0 * points / profile.available()), mentioned, rate, place, availability);
+    }
+
+    /**
+     * Scores a pipeline {@link Project} (manual or feed-imported) against the workspace profile using the exact same
+     * 4-axis weighted scoring (skills with aliases, rate vs target, location/remote, availability) as feed offers.
+     */
+    public static OfferMatchDto score(Project project, Double latitude, Double longitude, Profile profile) {
+        if (!profile.canMatch() || project == null) {
+            return null;
+        }
+        List<String> listed = project.getTechStack() == null ? List.of() :
+            java.util.Arrays.stream(project.getTechStack().split("[,;/]"))
+                .map(String::strip)
+                .filter(s -> !s.isEmpty())
+                .toList();
+        String combined = String.join(" ",
+            Objects.toString(project.getRole(), ""),
+            Objects.toString(project.getTechStack(), ""),
+            Objects.toString(project.getDescription(), ""));
+        String searchText = Objects.requireNonNullElse(TextFolding.words(combined), "");
+        List<String> mentioned = profile.skills().stream()
+            .filter(skill -> SkillNames.variants(skill).stream().anyMatch(variant -> mentions(searchText, listed, variant)))
+            .toList();
+
+        RateFit rate = profile.targetRate() == null ? null : projectRateFit(project, profile.targetRate());
+        PlaceFit place = profile.origin() == null ? null : projectPlaceFit(project, latitude, longitude, profile);
+        AvailabilityFit availability = profile.availableFrom() == null ? null : projectAvailabilityFit(project, profile);
+
+        Weights weights = profile.weights();
+        int points = Math.min(mentioned.size(), profile.skillsForFull()) * (SKILL_POINTS / profile.skillsForFull()) * weights.skills() +
+            (rate == null ? 0 : RATE.get(rate) * weights.rate()) + (place == null ? 0 : PLACE.get(place) * weights.place()) +
+            (availability == null ? 0 : AVAILABILITY.get(availability) * weights.start());
+        return new OfferMatchDto((int) Math.round(100.0 * points / profile.available()), mentioned, rate, place, availability);
+    }
+
+    private static RateFit projectRateFit(Project project, int target) {
+        if (project.getPricingKind() == OfferPricingKind.FORFAIT) {
+            return RateFit.UNKNOWN;
+        }
+        Integer rate = project.getDailyRate() != null && project.getDailyRate() > 0 ? project.getDailyRate() :
+            (project.getOfferedDailyRate() != null && project.getOfferedDailyRate() > 0 ? project.getOfferedDailyRate() : null);
+        if (rate == null) {
+            return RateFit.UNKNOWN;
+        }
+        if (rate >= target) {
+            return RateFit.MEETS;
+        }
+        return rate * 10 >= target * 9 ? RateFit.CLOSE : RateFit.BELOW;
+    }
+
+    private static PlaceFit projectPlaceFit(Project project, Double latitude, Double longitude, Profile profile) {
+        if (project.getWorkMode() == WorkMode.REMOTE) {
+            return PlaceFit.REMOTE;
+        }
+        if (latitude == null || longitude == null) {
+            return PlaceFit.UNKNOWN;
+        }
+        double squared = JobOfferSpecifications.squaredDistanceKm(profile.origin(), latitude, longitude);
+        if (squared <= profile.nearKm() * profile.nearKm()) {
+            return PlaceFit.NEAR;
+        }
+        if (squared <= profile.reachableKm() * profile.reachableKm()) {
+            return PlaceFit.REACHABLE;
+        }
+        boolean mostlyRemote = project.getWorkMode() == WorkMode.HYBRID && project.getRemoteDaysPerMonth() != null &&
+            project.getRemoteDaysPerMonth() >= MOSTLY_REMOTE_DAYS * 4;
+        return mostlyRemote ? PlaceFit.MOSTLY_REMOTE : PlaceFit.FAR;
+    }
+
+    private static AvailabilityFit projectAvailabilityFit(Project project, Profile profile) {
+        LocalDate start = project.getStartDate();
+        if (start == null) {
+            return AvailabilityFit.UNKNOWN;
+        }
+        return fitOf(start.isBefore(profile.today()) ? profile.today() : start, profile.availableFrom());
     }
 
     /** A folded skill in the offer's search text, as a whole word, or (when short) in its skill list. */

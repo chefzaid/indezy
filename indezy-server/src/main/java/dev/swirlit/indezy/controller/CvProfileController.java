@@ -56,6 +56,15 @@ public class CvProfileController {
             .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
+    @Operation(summary = "The CV profile closest to a pipeline opportunity: the one showing the most of its tech stack",
+        description = "The default on a tie; 204 without a CV profile")
+    @GetMapping("/users/cv-profiles/closest-to-project/{projectId}")
+    public ResponseEntity<CvProfileDtos.Profile> closestToProject(@PathVariable Long projectId) {
+        accessGuard.requireProject(projectId);
+        return profiles.closestToProject(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), projectId).map(ResponseEntity::ok)
+            .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
     @Operation(summary = "Which CV works best: what came of each CV profile's emails over the last months",
         description = "The profiles sent at least 5 times first, by reply rate; 1 to 24 months, 6 by default")
     @GetMapping("/users/cv-profiles/results")

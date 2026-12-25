@@ -122,4 +122,29 @@ class ApplicationPackAiServiceTest {
         when(offers.findById(9L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.pack(1L, 7L, 9L, Channel.MALT, DocumentLanguage.FR)).isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void writesAnApplicationPackForAPipelineProject() {
+        dev.swirlit.indezy.repository.ProjectRepository projectRepo = mock(dev.swirlit.indezy.repository.ProjectRepository.class);
+        service.setProjects(projectRepo);
+        dev.swirlit.indezy.model.Project project = new dev.swirlit.indezy.model.Project();
+        project.setId(12L);
+        project.setRole("Architecte Cloud");
+        project.setTechStack("Java, Kubernetes");
+        project.setDailyRate(720);
+        project.setDescription("Mission externe LinkedIn");
+        dev.swirlit.indezy.model.Client client = new dev.swirlit.indezy.model.Client();
+        client.setCompanyName("Banque Directe");
+        project.setClient(client);
+        when(projectRepo.findById(12L)).thenReturn(Optional.of(project));
+        when(market.compare(1, 1, null, "Java")).thenReturn(new OfferRateMarketDto(0, 680, 20, "java", null));
+        answers(new Draft("Objet", "Bonjour Banque Directe", List.of(new Answer("Dispo ?", "Janvier")), 750, List.of("Expertise cloud")));
+
+        Draft draft = service.packProject(1L, 7L, 12L, Channel.ESN_EMAIL, DocumentLanguage.FR);
+
+        assertThat(draft.subject()).isEqualTo("Objet");
+        assertThat(draft.message()).isEqualTo("Bonjour Banque Directe");
+        assertThat(draft.rate()).isEqualTo(750);
+        assertThat(context()).contains("Title: Architecte Cloud").contains("Company: Banque Directe").contains("Rate: 720 EUR");
+    }
 }

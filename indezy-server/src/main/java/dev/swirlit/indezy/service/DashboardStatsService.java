@@ -475,7 +475,7 @@ public class DashboardStatsService {
 
     /** The mission's rate against the market median of its first skill, in all of France. */
     OfferRateMarketDto market(Project project) {
-        if (benchmarks == null || project.getDailyRate() == null || project.getTechStack() == null) {
+        if (benchmarks == null || !hasPositiveDailyRate(project) || project.getTechStack() == null) {
             return null;
         }
         String firstSkill = project.getTechStack().split(",")[0].strip();

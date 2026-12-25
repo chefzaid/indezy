@@ -175,6 +175,31 @@ class OfferMatchTest {
         assertThat(new OfferMatch.Profile(null, null, null).canMatch()).isFalse();
     }
 
+    @Test
+    void scoresAPipelineProjectAcrossAllFourAxesWithSkillAliases() {
+        dev.swirlit.indezy.model.Project project = new dev.swirlit.indezy.model.Project();
+        project.setRole("Architecte JavaScript");
+        project.setTechStack("PostgreSQL, SpringBoot, TS");
+        project.setDescription("Refonte cloud full remote");
+        project.setDailyRate(700);
+        project.setWorkMode(dev.swirlit.indezy.model.enums.WorkMode.REMOTE);
+        project.setStartDate(LocalDate.of(2027, 2, 1));
+
+        OfferMatch.Profile profile = new OfferMatch.Profile(
+            List.of("JS", "Postgres", "TypeScript"), 650,
+            new JobOfferSpecifications.Origin(48.8566, 2.3522),
+            LocalDate.of(2027, 1, 15), LocalDate.of(2027, 1, 1));
+
+        var match = OfferMatch.score(project, null, null, profile);
+
+        assertThat(match).isNotNull();
+        assertThat(match.score()).isEqualTo(100);
+        assertThat(match.skills()).containsExactly("JS", "Postgres", "TypeScript");
+        assertThat(match.rate()).isEqualTo(dev.swirlit.indezy.dto.OfferMatchDto.RateFit.MEETS);
+        assertThat(match.place()).isEqualTo(dev.swirlit.indezy.dto.OfferMatchDto.PlaceFit.REMOTE);
+        assertThat(match.availability()).isEqualTo(dev.swirlit.indezy.dto.OfferMatchDto.AvailabilityFit.READY);
+    }
+
     private static JobOffer offer(Consumer<JobOffer> setup) {
         JobOffer offer = new JobOffer();
         offer.setSearchText("");

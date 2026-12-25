@@ -128,6 +128,10 @@ export class AiService {
     return this.http.post<AiApplicationPack>(`${this.API_URL}/offers/${offerId}/pack`, null, { params: { channel, language } });
   }
 
+  projectApplicationPack(projectId: number, channel: AiPackChannel, language: DocumentLanguage): Observable<AiApplicationPack> {
+    return this.http.post<AiApplicationPack>(`${this.API_URL}/projects/${projectId}/pack`, null, { params: { channel, language } });
+  }
+
   /** What comes of an interview of the opportunity, read from the debrief written after it. */
   debrief(projectId: number, notes: string, language: DocumentLanguage): Observable<AiDebrief> {
     return this.http.post<AiDebrief>(`${this.API_URL}/interview/${projectId}/debrief`, { notes }, { params: { language } });

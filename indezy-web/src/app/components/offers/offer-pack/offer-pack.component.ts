@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -50,7 +50,7 @@ import { dashedWords } from '../../../shared/utils/dashed-words';
           }
           {{ (pack ? 'ai.pack.again' : 'ai.pack.write') | translate }}
         </button>
-        <app-dossier-button [offerId]="offerId" (made)="dossier = $event" (reviewed)="tailoring = $event"></app-dossier-button>
+        <app-dossier-button [offerId]="offerId" [projectId]="projectId" (made)="dossier = $event" (reviewed)="tailoring = $event"></app-dossier-button>
       </div>
       @if (closest && !dossier) {
         <p class="disclaimer" data-offer-pack-cv>
@@ -96,8 +96,8 @@ import { dashedWords } from '../../../shared/utils/dashed-words';
         }
         <p class="disclaimer">{{ 'ai.disclaimer' | translate }}</p>
         <button mat-stroked-button type="button" (click)="addToPipeline()" [disabled]="adding" data-offer-pack-add>
-          <mat-icon>{{ importedProjectId ? 'note_add' : 'playlist_add' }}</mat-icon>
-          {{ (importedProjectId ? 'ai.pack.saveToProject' : 'ai.pack.add') | translate }}
+          <mat-icon>{{ (projectId || importedProjectId) ? 'note_add' : 'playlist_add' }}</mat-icon>
+          {{ ((projectId || importedProjectId) ? 'ai.pack.saveToProject' : 'ai.pack.add') | translate }}
         </button>
       }
     </section>
@@ -123,9 +123,13 @@ import { dashedWords } from '../../../shared/utils/dashed-words';
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class OfferPackComponent implements OnInit {
-  @Input({ required: true }) offerId!: number;
+  /** Feed offer id when used from the offer feed. */
+  @Input() offerId?: number;
+  /** Pipeline opportunity id when used directly on an external/manual project detail page. */
+  @Input() projectId?: number;
   /** Set when the offer is already in the pipeline: keeps the pack usable and saves it to the existing opportunity. */
   @Input() importedProjectId?: number | null;
+  @Output() readonly saved = new EventEmitter<void>();
 
   private readonly ai = inject(AiService);
   private readonly offers = inject(OfferService);
@@ -152,30 +156,35 @@ export class OfferPackComponent implements OnInit {
   closest: CvProfile | null = null;
 
   ngOnInit(): void {
-    this.cvProfiles.closestToOffer(this.offerId).subscribe({
+    const closest$ = this.projectId
+      ? this.cvProfiles.closestToProject?.(this.projectId)
+      : this.offerId ? this.cvProfiles.closestToOffer(this.offerId) : undefined;
+    closest$?.subscribe({
       next: profile => {
         this.closest = profile;
         this.changes.markForCheck();
       },
       error: () => this.closest = null
     });
-    this.ai.autopilotPackForOffer?.(this.offerId)?.pipe(catchError(() => of(null))).subscribe(existing => {
-      if (existing && !this.pack) {
-        this.pack = {
-          subject: existing.subject ?? '',
-          message: existing.message,
-          screening: (existing.screening ?? []).map(line => {
-            const sep = line.indexOf(' — ');
-            return sep > 0 ? { question: line.slice(0, sep), answer: line.slice(sep + 3) } : { question: line, answer: '' };
-          }),
-          rate: existing.rate ?? 0,
-          rateReasons: []
-        };
-        this.subject.setValue(this.pack.subject);
-        this.message.setValue(this.pack.message);
-        this.changes.markForCheck();
-      }
-    });
+    if (this.offerId) {
+      this.ai.autopilotPackForOffer?.(this.offerId)?.pipe(catchError(() => of(null))).subscribe(existing => {
+        if (existing && !this.pack) {
+          this.pack = {
+            subject: existing.subject ?? '',
+            message: existing.message,
+            screening: (existing.screening ?? []).map(line => {
+              const sep = line.indexOf(' — ');
+              return sep > 0 ? { question: line.slice(0, sep), answer: line.slice(sep + 3) } : { question: line, answer: '' };
+            }),
+            rate: existing.rate ?? 0,
+            rateReasons: []
+          };
+          this.subject.setValue(this.pack.subject);
+          this.message.setValue(this.pack.message);
+          this.changes.markForCheck();
+        }
+      });
+    }
   }
 
   downloadClosest(): void {
@@ -204,8 +213,15 @@ export class OfferPackComponent implements OnInit {
   adding = false;
 
   prepare(): void {
+    const language = this.translate.currentLang === 'en' ? 'EN' : 'FR';
+    const request$ = this.projectId
+      ? this.ai.projectApplicationPack(this.projectId, this.channel.value, language)
+      : this.offerId ? this.ai.applicationPack(this.offerId, this.channel.value, language) : null;
+    if (!request$) {
+      return;
+    }
     this.preparing = true;
-    this.ai.applicationPack(this.offerId, this.channel.value, this.translate.currentLang === 'en' ? 'EN' : 'FR').subscribe({
+    request$.subscribe({
       next: pack => {
         this.preparing = false;
         this.pack = pack;
@@ -250,9 +266,10 @@ export class OfferPackComponent implements OnInit {
         pack.screening.map(item => `- **${item.question}** ${item.answer}`).join('\n')] : []),
       ...(pack.rate ? [`### ${t('rate', { rate: pack.rate })}`, pack.rateReasons.map(reason => `- ${reason}`).join('\n')] : [])].join('\n\n');
     this.adding = true;
-    const project$: Observable<{ id?: number }> = this.importedProjectId
-      ? of({ id: this.importedProjectId })
-      : this.offers.importOffer(this.offerId, pack.rate ? { askedDailyRate: pack.rate } : undefined);
+    const targetProjectId = this.projectId ?? this.importedProjectId;
+    const project$: Observable<{ id?: number }> = targetProjectId
+      ? of({ id: targetProjectId })
+      : this.offers.importOffer(this.offerId!, pack.rate ? { askedDailyRate: pack.rate } : undefined);
     project$.pipe(
       switchMap(project => this.projects.addProjectNote(project.id!, note).pipe(switchMap(() => [project]))),
       // The opportunity is there either way: a dossier that could not be attached is said so, to attach by hand.
@@ -268,9 +285,14 @@ export class OfferPackComponent implements OnInit {
         } else if (!versioned) {
           this.notifications.error('ai.pack.versionError');
         } else {
-          this.notifications.success('ai.pack.added');
+          this.notifications.success(this.projectId ? 'ai.pack.savedToProject' : 'ai.pack.added');
         }
-        void this.router.navigate(['/projects', project.id]);
+        if (this.projectId) {
+          this.saved.emit();
+          this.changes.markForCheck();
+        } else {
+          void this.router.navigate(['/projects', project.id]);
+        }
       },
       error: () => {
         this.adding = false;

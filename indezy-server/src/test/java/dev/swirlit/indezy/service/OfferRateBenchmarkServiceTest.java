@@ -104,6 +104,9 @@ class OfferRateBenchmarkServiceTest {
         assertThat(OfferRateBenchmarkService.middle(null, 600)).isEqualTo(600);
         assertThat(OfferRateBenchmarkService.middle(450, null)).isEqualTo(450);
         assertThat(OfferRateBenchmarkService.middle(0, null)).isNull();
+        assertThat(OfferRateBenchmarkService.middle(0, 0)).isNull();
+        assertThat(OfferRateBenchmarkService.middle(-10, 0)).isNull();
+        assertThat(OfferRateBenchmarkService.middle(0, 600)).isEqualTo(600);
         assertThat(OfferRateBenchmarkService.middle(null, null)).isNull();
         assertThat(OfferRateBenchmarkService.median(List.of(700, 500, 600))).isEqualTo(600);
         assertThat(OfferRateBenchmarkService.median(List.of(500, 651))).isEqualTo(576);

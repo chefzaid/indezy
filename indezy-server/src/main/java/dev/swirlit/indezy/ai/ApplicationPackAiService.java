@@ -6,14 +6,17 @@ import dev.swirlit.indezy.service.Transactions;
 import dev.swirlit.indezy.dto.OfferRateMarketDto;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.JobOffer;
+import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.JobOfferRepository;
+import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.repository.UserRepository;
 import dev.swirlit.indezy.service.OfferRateBenchmarkService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -52,6 +55,12 @@ public class ApplicationPackAiService {
     private final FreelanceRepository freelances;
     private final OfferRateBenchmarkService market;
     private final Clock clock;
+    private ProjectRepository projects;
+
+    @Autowired(required = false)
+    void setProjects(ProjectRepository projectRepo) {
+        this.projects = projectRepo;
+    }
 
     /** Where the application goes. */
     public enum Channel {
@@ -95,7 +104,29 @@ public class ApplicationPackAiService {
             return new Asked(context(offer, user, available, median, channel, language,
                 LocalDate.now(clock.withZone(PARIS))));
         });
-        Draft draft = ai.structured(userId, AiFeature.MESSAGE, SYSTEM, read.context(), Draft.class, MAX_TOKENS, OutputConfig.Effort.LOW);
+        return finalizeDraft(ai.structured(userId, AiFeature.MESSAGE, SYSTEM, read.context(), Draft.class, MAX_TOKENS, OutputConfig.Effort.LOW), channel);
+    }
+
+    /** Prepares the same channel-tailored application pack for any pipeline opportunity (manual or feed-imported). */
+    public Draft packProject(Long userId, Long freelanceId, Long projectId, Channel channel, DocumentLanguage language) {
+        if (projects == null) {
+            throw new ResourceNotFoundException("Project not found");
+        }
+        Asked read = transactions.read(() -> {
+            Project project = projects.findById(projectId).orElseThrow(() -> new ResourceNotFoundException("Project not found"));
+            User user = users.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+            LocalDate available = freelances.findAvailabilityDate(freelanceId).orElse(null);
+            String stack = Objects.toString(project.getTechStack(), "");
+            String mainSkill = stack.split("[,;/]")[0].strip();
+            OfferRateMarketDto median = project.getPricingKind() == OfferPricingKind.FORFAIT || mainSkill.isEmpty() ? null :
+                market.compare(1, 1, null, mainSkill);
+            return new Asked(projectContext(project, user, available, median, channel, language,
+                LocalDate.now(clock.withZone(PARIS))));
+        });
+        return finalizeDraft(ai.structured(userId, AiFeature.MESSAGE, SYSTEM, read.context(), Draft.class, MAX_TOKENS, OutputConfig.Effort.LOW), channel);
+    }
+
+    private Draft finalizeDraft(Draft draft, Channel channel) {
         String message = Objects.toString(draft.message(), "").strip();
         if (channel == Channel.LINKEDIN && message.length() > LINKEDIN_MAX) {
             int cut = message.lastIndexOf(' ', LINKEDIN_MAX - 1);
@@ -106,6 +137,39 @@ public class ApplicationPackAiService {
                 .map(answer -> new Answer(answer.question().strip(), Objects.toString(answer.answer(), "").strip())).toList(),
             Math.max(0, draft.rate()),
             draft.rateReasons().stream().filter(reason -> !reason.isBlank()).map(String::strip).limit(REASONS_MAX).toList());
+    }
+
+    static String projectContext(Project project, User user, LocalDate available, OfferRateMarketDto median, Channel channel,
+                                 DocumentLanguage language, LocalDate today) {
+        String description = Objects.toString(project.getDescription(), "");
+        String bio = Objects.toString(user.getBio(), "");
+        String company = project.getMiddleman() != null && project.getMiddleman().getCompanyName() != null ?
+            project.getMiddleman().getCompanyName() + (project.getClient() != null ? " (for " + project.getClient().getCompanyName() + ")" : "") :
+            (project.getClient() == null ? "" : Objects.toString(project.getClient().getCompanyName(), ""));
+        String pricingLine = project.getPricingKind() == OfferPricingKind.FORFAIT ?
+            "Pricing: FORFAIT (fixed price)\nBudget: " +
+                (project.getFixedBudget() == null || project.getFixedBudget() <= 0 ? "not stated" : project.getFixedBudget() + " EUR") :
+            "Pricing: REGIE (daily rate)\nRate: " +
+                (project.getDailyRate() == null || project.getDailyRate() <= 0 ? "not stated" : project.getDailyRate() + " EUR");
+        return "Answer in " + (language == DocumentLanguage.EN ? "English" : "French") + ". Today is " + today + ".\n" +
+            "Channel: " + channel(channel) + "\n<offer>\n" +
+            "Title: " + Objects.toString(project.getRole(), "") + '\n' +
+            "Company: " + company + '\n' +
+            pricingLine + '\n' +
+            "Work mode: " + Objects.toString(project.getWorkMode(), "unknown") +
+            (project.getRemoteDaysPerMonth() == null ? "" : ", " + project.getRemoteDaysPerMonth() + " remote days a month") + '\n' +
+            "Start: " + Objects.toString(project.getStartDate(), "unknown") + '\n' +
+            "Skills: " + Objects.toString(project.getTechStack(), "") + '\n' +
+            "Description: " + description.substring(0, Math.min(description.length(), DESCRIPTION_MAX)) + "\n</offer>\n<profile>\n" +
+            "Name: " + Objects.toString(user.getFirstName(), "") + '\n' +
+            "Position: " + Objects.toString(user.getPosition(), "") + '\n' +
+            "Skills: " + String.join(", ", user.getSkills()) + '\n' +
+            "Target daily rate: " + (user.getTargetDailyRate() == null ? "not set" : user.getTargetDailyRate() + " EUR") + '\n' +
+            "Available from: " + (available == null ? "not set" : available) + '\n' +
+            "Lives in: " + Objects.toString(user.getCity(), "") + '\n' +
+            "About: " + bio.substring(0, Math.min(bio.length(), DESCRIPTION_MAX)) + "\n</profile>\n" +
+            (median == null ? "" : "Market: the median daily rate of open offers naming " + median.skill() + " first is " + median.median() +
+                " EUR over " + median.offers() + " offers.\n");
     }
 
     static String context(JobOffer offer, User user, LocalDate available, OfferRateMarketDto median, Channel channel, DocumentLanguage language,

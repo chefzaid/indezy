@@ -530,6 +530,16 @@ public class AiController {
             language == null ? DocumentLanguage.FR : language);
     }
 
+    @Operation(summary = "Prepare the application pack for a pipeline opportunity: channel message, screening answers and rate proposal")
+    @PostMapping("/projects/{projectId}/pack")
+    public ApplicationPackAiService.Draft packProject(@PathVariable Long projectId,
+                                                      @RequestParam(defaultValue = "ESN_EMAIL") ApplicationPackAiService.Channel channel,
+                                                      @RequestParam(required = false) DocumentLanguage language) {
+        accessGuard.requireProject(projectId);
+        return packs.packProject(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), projectId, channel,
+            language == null ? DocumentLanguage.FR : language);
+    }
+
     @Operation(summary = "The AI verdict kept on a feed offer for the workspace", description = "204 when none was asked yet")
     @GetMapping("/offers/{offerId}/verdict")
     public ResponseEntity<OfferTriageAiService.Verdict> verdict(@PathVariable Long offerId) {

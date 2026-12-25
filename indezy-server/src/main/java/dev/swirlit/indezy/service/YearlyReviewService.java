@@ -90,14 +90,16 @@ public class YearlyReviewService {
     private YearlyReviewDto read(Long freelanceId, int year) {
         List<Project> all = projects.findByFreelanceId(freelanceId);
         List<ActivityReport> workspaceReports = reports.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(freelanceId);
-        List<Mission> missions = missions(all, workspaceReports, year);
+        Map<Long, BigDecimal> invoicedCurrent = invoicedHtByProject(freelanceId, year);
+        Map<Long, BigDecimal> invoicedPrevious = invoicedHtByProject(freelanceId, year - 1);
+        List<Mission> missions = missions(all, workspaceReports, year, invoicedCurrent);
         List<Project> opened = all.stream().filter(project -> inYear(project, year)).toList();
         List<Client> newClients = clients.findByFreelanceId(freelanceId).stream().filter(client -> inYear(client, year)).toList();
         String name = freelances.findById(freelanceId)
             .map(freelance -> String.join(" ", Objects.requireNonNullElse(freelance.getFirstName(), ""),
                 Objects.requireNonNullElse(freelance.getLastName(), "")).strip())
             .orElse("");
-        return new YearlyReviewDto(year, name, missions, totals(missions), totals(missions(all, workspaceReports, year - 1)),
+        return new YearlyReviewDto(year, name, missions, totals(missions), totals(missions(all, workspaceReports, year - 1, invoicedPrevious)),
             pipeline(opened),
             DashboardAnalytics.buildSkillTrends(opened).stream().limit(TOP_SKILLS)
                 .map(trend -> new YearlyReviewDto.SkillCount(trend.getSkill(), trend.getCount())).toList(),
@@ -223,6 +225,27 @@ public class YearlyReviewService {
         return new ActivityReportService.PdfFile((language == DocumentLanguage.EN ? "indezy-year-in-review-" : "indezy-bilan-") + year + ".pdf", content);
     }
 
+    private Map<Long, BigDecimal> invoicedHtByProject(Long freelanceId, int year) {
+        if (invoices == null) {
+            return Map.of();
+        }
+        Map<Long, BigDecimal> byProject = new java.util.HashMap<>();
+        for (var invoice : invoices.findByFreelanceIdOrderByCreatedAtDesc(freelanceId)) {
+            if (invoice.getStatus() == InvoiceStatus.DRAFT || invoice.getIssueDate() == null ||
+                invoice.getIssueDate().getYear() != year || invoice.getProjectId() == null) {
+                continue;
+            }
+            InvoiceTotals totals = InvoiceTotals.inEuros(invoice);
+            if (totals == null) {
+                totals = InvoiceTotals.of(invoice.getLines());
+            }
+            BigDecimal delta = invoice.getKind() == InvoiceKind.CREDIT_NOTE ?
+                totals.excludingVat().negate() : totals.excludingVat();
+            byProject.merge(invoice.getProjectId(), delta, BigDecimal::add);
+        }
+        return byProject;
+    }
+
     /**
      * The won missions worked in {@code year}, earliest first. Uses only VALIDATED activity reports; when a dated
      * mission has validated reports for only part of its active months in {@code year}, combines reported months with
@@ -230,6 +253,11 @@ public class YearlyReviewService {
      * without a {@code startDate} when they have validated activity reports in {@code year}.
      */
     static List<Mission> missions(List<Project> projects, List<ActivityReport> reports, int year) {
+        return missions(projects, reports, year, Map.of());
+    }
+
+    static List<Mission> missions(List<Project> projects, List<ActivityReport> reports, int year,
+                                  Map<Long, BigDecimal> invoicedByProject) {
         LocalDate first = LocalDate.of(year, 1, 1);
         LocalDate last = LocalDate.of(year, 12, 31);
         Map<Long, Map<Integer, Double>> validatedByProject = reports.stream()
@@ -240,7 +268,8 @@ public class YearlyReviewService {
         return projects.stream()
             .filter(project -> project.getStatus() == ProjectStatus.WON)
             .filter(project -> coversYear(project, first, last) || validatedByProject.containsKey(project.getId()))
-            .map(project -> toMission(project, validatedByProject.getOrDefault(project.getId(), Map.of()), year, first, last))
+            .map(project -> toMission(project, validatedByProject.getOrDefault(project.getId(), Map.of()), year, first, last,
+                invoicedByProject.get(project.getId())))
             .sorted(Comparator.comparing(Mission::start))
             .toList();
     }
@@ -250,7 +279,8 @@ public class YearlyReviewService {
             (end(project) == null || !end(project).isBefore(first));
     }
 
-    private static Mission toMission(Project project, Map<Integer, Double> reportedByMonth, int year, LocalDate first, LocalDate last) {
+    private static Mission toMission(Project project, Map<Integer, Double> reportedByMonth, int year, LocalDate first, LocalDate last,
+                                     BigDecimal invoicedHt) {
         LocalDate start = project.getStartDate();
         LocalDate end = end(project);
         double days;
@@ -285,7 +315,18 @@ public class YearlyReviewService {
             days = Math.round(sum * 2) / 2.0;
             fullyReported = allCovered;
         }
-        Long revenue = project.getDailyRate() == null ? null : Math.round(days * project.getDailyRate());
+        Long revenue;
+        if (project.getPricingKind() == OfferPricingKind.FORFAIT) {
+            if (invoicedHt != null && invoicedHt.compareTo(BigDecimal.ZERO) > 0) {
+                revenue = Math.round(invoicedHt.doubleValue());
+            } else {
+                revenue = project.getFixedBudget() != null && project.getFixedBudget() > 0 ?
+                    project.getFixedBudget().longValue() : null;
+            }
+        } else {
+            revenue = project.getDailyRate() != null && project.getDailyRate() > 0 ?
+                Math.round(days * project.getDailyRate()) : null;
+        }
         return new Mission(project.getId(), project.getRole(),
             project.getClient() == null ? null : project.getClient().getCompanyName(), project.getDailyRate(),
             start, end, days, fullyReported, revenue);

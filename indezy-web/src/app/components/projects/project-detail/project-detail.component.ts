@@ -30,6 +30,7 @@ import { missionLastDay } from '../../../services/project/project-filter.util';
 import {
   InterviewStepDto,
   DEFAULT_DAYS_PER_YEAR,
+  OfferMatch,
   PROJECT_STATUS_COLORS,
   PROJECT_STATUS_ICONS,
   ProjectDto,
@@ -77,6 +78,7 @@ import { AiInterviewDialogComponent, AiInterviewDialogData } from '../../../shar
 import { AiDebriefDialogComponent, AiDebriefDialogData } from '../../../shared/components/ai-debrief-dialog/ai-debrief-dialog.component';
 import { AiNegotiationDialogComponent, AiNegotiationDialogData } from '../../../shared/components/ai-negotiation-dialog/ai-negotiation-dialog.component';
 import { DossierButtonComponent } from '../../profile/dossier-button/dossier-button.component';
+import { OfferPackComponent } from '../../offers/offer-pack/offer-pack.component';
 import { CvVersionsComponent } from '../cv-versions/cv-versions.component';
 import { AiChatComponent } from './ai-chat/ai-chat.component';
 import { TranslatedTitleStrategy } from '../../../shared/services/translated-title.strategy';
@@ -87,7 +89,7 @@ import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-cha
 
 @Component({
     selector: 'app-project-detail',
-    imports: [AiChatComponent, DossierButtonComponent, CvVersionsComponent, CompanyHealthComponent, ProjectCommuteComponent, ContractChecklistComponent, NonSolicitationNoticeComponent, PaymentDelayComponent,
+    imports: [AiChatComponent, DossierButtonComponent, OfferPackComponent, CvVersionsComponent, CompanyHealthComponent, ProjectCommuteComponent, ContractChecklistComponent, NonSolicitationNoticeComponent, PaymentDelayComponent,
         ProjectLinkComponent, ShareToNetworkComponent,
         ProjectResourcesComponent,
         ActivityReportCardComponent,
@@ -170,15 +172,31 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
   ) {}
 
   userSkills: string[] = [];
+  /** Backend 4-axis weighted profile match (skills with aliases, rate, place, availability). */
+  projectMatch: OfferMatch | null = null;
+  /** Whether the inline AI Application Pack panel is open for this opportunity. */
+  showApplicationPack = false;
 
   /** The opportunity's tech stack as individual skill tags. */
   getTechTags(): string[] {
     return parseTechTags(this.project?.techStack);
   }
 
-  /** Match score (0–100) of the opportunity against the freelancer's skill profile. */
+  /** Match score (0–100) of the opportunity against the freelancer's profile (4-axis backend match when available). */
   getMatchScore(): number {
+    if (this.projectMatch) {
+      return this.projectMatch.score;
+    }
     return skillMatchScore(this.project?.techStack, this.userSkills);
+  }
+
+  toggleApplicationPack(): void {
+    this.showApplicationPack = !this.showApplicationPack;
+  }
+
+  onPackSaved(): void {
+    this.showApplicationPack = false;
+    this.loadProject();
   }
 
   private loadUserSkills(): void {
@@ -301,6 +319,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
     if (!this.projectId) { return; }
     
     this.isLoading = true;
+    this.projectMatch = null;
     this.reading?.unsubscribe();
     this.steps$?.unsubscribe();
     this.reading = this.projectService.getById(this.projectId)
@@ -311,6 +330,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
             this.project = project;
             this.pageTitle.nameCurrentPage(project.role, project.clientName);
             this.loadSteps();
+            this.loadProjectMatch();
             if (this.route.snapshot.queryParamMap.get('focus') === 'status') {
               afterNextRender(() => this.statusTrigger?.openMenu(), { injector: this.injector });
             }
@@ -338,6 +358,16 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
           // Nothing to show or edit: go back to the list instead of an empty page.
           void this.router.navigate(['/projects']);
         }
+      });
+  }
+
+  private loadProjectMatch(): void {
+    if (!this.projectId) { return; }
+    this.projectService.getMatch?.(this.projectId)
+      ?.pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (match) => this.projectMatch = match,
+        error: () => this.projectMatch = null
       });
   }
 

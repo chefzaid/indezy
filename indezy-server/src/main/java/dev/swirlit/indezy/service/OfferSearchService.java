@@ -293,6 +293,24 @@ public class OfferSearchService {
         return profile.canMatch() && mentions != null ? profile.recording(mentions.indexed(profile.terms())) : profile;
     }
 
+    /** Scores a pipeline opportunity against the workspace profile using the same 4-axis weighted scoring as feed offers. */
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public dev.swirlit.indezy.dto.OfferMatchDto matchProject(Long freelanceId, dev.swirlit.indezy.model.Project project) {
+        if (freelanceId == null || project == null) {
+            return null;
+        }
+        OfferMatch.Profile profile = profile(freelanceId);
+        if (!profile.canMatch()) {
+            return null;
+        }
+        String place = project.getPlace();
+        GeoLocator.Place located = place == null || place.isBlank() ? null : geoLocator.cachedCity(place).orElse(null);
+        return OfferMatch.score(project,
+            located == null ? null : located.latitude(),
+            located == null ? null : located.longitude(),
+            profile);
+    }
+
     /**
      * With a longest commute in the profile, an offer is near when its estimated trip at rush hour fits it by either mode,
      * and reachable within one and a half times it.

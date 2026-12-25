@@ -5,6 +5,7 @@ import dev.swirlit.indezy.dto.DashboardStatsDto;
 import dev.swirlit.indezy.dto.KanbanBoardDto;
 import dev.swirlit.indezy.dto.MissionEndRequest;
 import dev.swirlit.indezy.dto.NonSolicitationDto;
+import dev.swirlit.indezy.dto.OfferMatchDto;
 import dev.swirlit.indezy.dto.ProjectBulkUpdateRequest;
 import dev.swirlit.indezy.dto.ProjectDto;
 import dev.swirlit.indezy.model.enums.LostReason;
@@ -84,6 +85,15 @@ public class ProjectController {
     public ProjectDto getProjectById(@PathVariable Long id) {
         accessGuard.requireProject(id);
         return projectService.findById(id);
+    }
+
+    @Operation(summary = "Weighted 4-axis profile match for an opportunity (skills, rate, location, availability)",
+        description = "204 when the profile has no skills configured")
+    @GetMapping("/{id}/match")
+    public ResponseEntity<OfferMatchDto> getProjectMatch(@PathVariable Long id) {
+        accessGuard.requireProject(id);
+        OfferMatchDto match = projectService.match(id);
+        return match == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(match);
     }
 
     @Operation(summary = "Create a project",

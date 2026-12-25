@@ -91,6 +91,9 @@
             <button mat-stroked-button type="button" (click)="weighFit()" data-ai-fit-open>
               <mat-icon>insights</mat-icon>{{ 'ai.fit.open' | translate }}
             </button>
+            <button mat-stroked-button type="button" (click)="toggleApplicationPack()" data-ai-pack-open>
+              <mat-icon>work_outline</mat-icon>{{ 'ai.pack.open' | translate }}
+            </button>
             <button mat-stroked-button type="button" (click)="draftMessage()" data-ai-message>
               <mat-icon>auto_awesome</mat-icon>{{ 'ai.message.open' | translate }}
             </button>
@@ -136,6 +139,9 @@
           </button>
         </mat-card-actions>
       </mat-card>
+      @if (showApplicationPack) {
+        <app-offer-pack [projectId]="project.id!" (saved)="onPackSaved()"></app-offer-pack>
+      }
       <app-cv-versions [projectId]="project.id!"></app-cv-versions>
       <app-ai-chat [projectId]="project.id!"></app-ai-chat>
       <div class="details-grid">
@@ -188,7 +194,7 @@
                       <mat-chip>{{ tag }}</mat-chip>
                     }
                   </mat-chip-set>
-                  <div class="skill-match">
+                  <div class="skill-match" data-project-match>
                     <span class="skill-match-label">{{ 'projects.skills.matchScore' | translate }}</span>
                     <span class="skill-match-value">{{ getMatchScore() }}%</span>
                     <button mat-icon-button class="skill-rename-btn"
@@ -198,6 +204,22 @@
                       <mat-icon>edit</mat-icon>
                     </button>
                   </div>
+                  @if (projectMatch; as match) {
+                    <div class="match-axes" data-project-match-axes>
+                      @if (match.skills.length) {
+                        <span class="match-axis">{{ 'offers.match.skills' | translate:{ skills: match.skills.join(', ') } }}</span>
+                      }
+                      @if (match.rate) {
+                        <span class="match-axis" [attr.data-rate-fit]="match.rate">{{ 'offers.match.rate.' + match.rate | translate }}</span>
+                      }
+                      @if (match.place) {
+                        <span class="match-axis" [attr.data-place-fit]="match.place">{{ 'offers.match.place.' + match.place | translate }}</span>
+                      }
+                      @if (match.availability) {
+                        <span class="match-axis" [attr.data-availability-fit]="match.availability">{{ 'offers.match.availability.' + match.availability | translate }}</span>
+                      }
+                    </div>
+                  }
                 } @else {
                   {{ 'common.notSpecifiedFeminine' | translate }}
                 }

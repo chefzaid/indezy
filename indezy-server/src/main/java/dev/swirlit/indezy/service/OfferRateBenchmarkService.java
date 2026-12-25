@@ -149,13 +149,13 @@ public class OfferRateBenchmarkService {
         return new OfferRateMarketDto(percent, benchmark.getMedianRate(), benchmark.getOffers(), benchmark.getSkill(), region);
     }
 
-    /** The middle of the range an offer states, or the one rate it states. */
+    /** The middle of the range an offer states, or the one positive rate it states. */
     static Integer middle(Integer rateMin, Integer rateMax) {
-        if (rateMin != null && rateMax != null) {
+        if (rateMin != null && rateMin > 0 && rateMax != null && rateMax > 0) {
             return Math.round((rateMin + rateMax) / 2f);
         }
-        Integer rate = rateMax != null ? rateMax : rateMin;
-        return rate != null && rate > 0 ? rate : null;
+        Integer rate = rateMax != null && rateMax > 0 ? rateMax : (rateMin != null && rateMin > 0 ? rateMin : null);
+        return rate;
     }
 
     /** The middle value, or the mean of the two middle ones, rounded. */

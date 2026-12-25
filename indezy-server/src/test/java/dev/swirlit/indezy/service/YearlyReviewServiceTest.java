@@ -139,4 +139,22 @@ class YearlyReviewServiceTest {
             .mapToObj(day -> new ActivityDay(LocalDate.of(year, month, day), ActivityDayType.ONSITE, false)).toList());
         return report;
     }
+
+    @Test
+    void computesForfaitMissionRevenueFromInvoicedHtOrFixedBudgetInsteadOfZero() {
+        Project forfaitBudget = mission(10L, "Audit Architecture", LocalDate.of(2026, 3, 1), 2, 0, 218);
+        forfaitBudget.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        forfaitBudget.setFixedBudget(15_000);
+
+        Project forfaitInvoiced = mission(11L, "Refonte API", LocalDate.of(2026, 6, 1), 3, 0, 218);
+        forfaitInvoiced.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        forfaitInvoiced.setFixedBudget(20_000);
+
+        var list = YearlyReviewService.missions(List.of(forfaitBudget, forfaitInvoiced), List.of(), 2026,
+            java.util.Map.of(11L, new java.math.BigDecimal("18500.00")));
+
+        assertThat(list).extracting(dev.swirlit.indezy.dto.YearlyReviewDto.Mission::projectId,
+                dev.swirlit.indezy.dto.YearlyReviewDto.Mission::revenue)
+            .containsExactly(org.assertj.core.groups.Tuple.tuple(10L, 15_000L), org.assertj.core.groups.Tuple.tuple(11L, 18_500L));
+    }
 }

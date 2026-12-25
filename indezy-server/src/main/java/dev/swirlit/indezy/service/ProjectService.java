@@ -3,6 +3,7 @@ package dev.swirlit.indezy.service;
 import dev.swirlit.indezy.constants.ErrorMessages;
 import dev.swirlit.indezy.constants.UserPreferenceDefaults;
 import dev.swirlit.indezy.dto.KanbanBoardDto;
+import dev.swirlit.indezy.dto.OfferMatchDto;
 import dev.swirlit.indezy.dto.OfferSearchRequest;
 import dev.swirlit.indezy.dto.ProjectDto;
 import dev.swirlit.indezy.exception.InvalidStateException;
@@ -47,6 +48,7 @@ import dev.swirlit.indezy.repository.ProjectNoteRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.repository.SourceRepository;
 import dev.swirlit.indezy.util.SkillNames;
+import dev.swirlit.indezy.util.TextFolding;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import lombok.extern.slf4j.Slf4j;
@@ -66,7 +68,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -92,6 +93,23 @@ public class ProjectService {
     private final dev.swirlit.indezy.repository.CvShareRepository cvShareRepository;
     private final ProjectMapper projectMapper;
     private final SeasonService seasonService;
+    private OfferSearchService offerSearchService;
+
+    @Autowired(required = false)
+    void setOfferSearchService(OfferSearchService offerSearch) {
+        this.offerSearchService = offerSearch;
+    }
+
+    /** 4-axis weighted profile match for an opportunity, or {@code null} when the profile has no skills. */
+    @Transactional(readOnly = true)
+    public OfferMatchDto match(Long projectId) {
+        Project project = projectRepository.findById(projectId)
+            .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.PROJECT_NOT_FOUND, projectId)));
+        if (offerSearchService == null || project.getFreelance() == null) {
+            return null;
+        }
+        return offerSearchService.matchProject(project.getFreelance().getId(), project);
+    }
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final int EXPERIENCE_STACK_MAX = 500;
@@ -739,22 +757,32 @@ public class ProjectService {
     }
 
     /**
-     * Flags opportunities that look like duplicates: the same client and the same role
-     * (case-insensitive), typically the same posting captured from several job boards.
-     * Returns the ids of every project that shares its client+role with at least one other.
+     * Flags opportunities that look like duplicates: the same client or intermediary (ESN) and the same normalized
+     * role (case-, accent-, and punctuation-folded), e.g. a mission added manually under a final client via an ESN
+     * and also imported from the feed under that ESN.
      */
     private Set<Long> findPotentialDuplicateIds(List<Project> projects) {
-        Map<String, List<Long>> byClientAndRole = new HashMap<>();
+        Map<String, Set<Long>> byCompanyAndRole = new HashMap<>();
         for (Project project : projects) {
-            if (project.getClient() == null || project.getRole() == null) {
+            if (project.getId() == null || project.getRole() == null) {
                 continue;
             }
-            String key = project.getClient().getId() + "|" + project.getRole().trim().toLowerCase(Locale.ROOT);
-            byClientAndRole.computeIfAbsent(key, k -> new ArrayList<>()).add(project.getId());
+            String normalizedRole = TextFolding.words(project.getRole());
+            if (normalizedRole == null || normalizedRole.isEmpty()) {
+                continue;
+            }
+            if (project.getClient() != null && project.getClient().getId() != null) {
+                String key = project.getClient().getId() + "|" + normalizedRole;
+                byCompanyAndRole.computeIfAbsent(key, k -> new HashSet<>()).add(project.getId());
+            }
+            if (project.getMiddleman() != null && project.getMiddleman().getId() != null) {
+                String key = project.getMiddleman().getId() + "|" + normalizedRole;
+                byCompanyAndRole.computeIfAbsent(key, k -> new HashSet<>()).add(project.getId());
+            }
         }
 
         Set<Long> duplicateIds = new HashSet<>();
-        for (List<Long> ids : byClientAndRole.values()) {
+        for (Set<Long> ids : byCompanyAndRole.values()) {
             if (ids.size() > 1) {
                 duplicateIds.addAll(ids);
             }

@@ -7,6 +7,7 @@ import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.JobOffer;
 import dev.swirlit.indezy.model.OfferCluster;
+import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.WorkMode;
 import dev.swirlit.indezy.repository.ClientRepository;
@@ -14,11 +15,13 @@ import dev.swirlit.indezy.repository.JobOfferRepository;
 import dev.swirlit.indezy.repository.JobOfferStateRepository;
 import dev.swirlit.indezy.repository.OfferClusterRepository;
 import dev.swirlit.indezy.repository.OfferMatch;
+import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.util.TextFolding;
 import dev.swirlit.indezy.util.Tokens;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -66,6 +69,12 @@ public class OfferClusteringService {
     private final CompanyScorecardService scorecards;
     private final EntityManager entityManager;
     private final Clock clock;
+    private ProjectRepository projects;
+
+    @Autowired(required = false)
+    void setProjects(ProjectRepository projectRepo) {
+        this.projects = projectRepo;
+    }
 
     /**
      * Recomputes cross-ESN clusters over active offers from the last 30 days. Uses a PostgreSQL transaction-scoped
@@ -160,6 +169,7 @@ public class OfferClusteringService {
 
         Map<String, PipelineMatch> pipelineByCluster = freelanceId == null ? Map.of() :
             findPipelineMatches(freelanceId, keys);
+        List<Project> openProjects = loadOpenProjects(freelanceId);
 
         Map<Long, OfferClusterDtos.Summary> result = new HashMap<>();
         for (JobOffer offer : pageOffers) {
@@ -172,6 +182,9 @@ public class OfferClusteringService {
                 continue;
             }
             PipelineMatch match = pipelineByCluster.get(key);
+            if (match == null && !openProjects.isEmpty()) {
+                match = findManualProjectMatch(openProjects, offer);
+            }
             boolean otherInPipeline = match != null && !Objects.equals(match.offerId(), offer.getId());
             result.put(offer.getId(), new OfferClusterDtos.Summary(
                 c.getOfferCount(),
@@ -247,6 +260,17 @@ public class OfferClusteringService {
                 sc != null && sc.marginMin() != null && sc.marginMax() != null ? (sc.marginMin() + sc.marginMax()) / 2 : null,
                 sc == null ? null : sc.answerDays()
             ));
+        }
+
+        if (doublon == null && freelanceId != null) {
+            List<Project> openProjects = loadOpenProjects(freelanceId);
+            for (JobOffer m : members) {
+                PipelineMatch manual = findManualProjectMatch(openProjects, m);
+                if (manual != null) {
+                    doublon = manual;
+                    break;
+                }
+            }
         }
 
         siblings.sort(Comparator.comparing((OfferClusterDtos.Sibling s) -> OfferMatch.bestRate(s.rateMin(), s.rateMax()),
@@ -438,6 +462,47 @@ public class OfferClusteringService {
             }
         }
         return result;
+    }
+
+    private List<Project> loadOpenProjects(Long freelanceId) {
+        if (freelanceId == null || projects == null) {
+            return List.of();
+        }
+        return projects.findByFreelanceId(freelanceId).stream()
+            .filter(p -> p.getArchivedAt() == null && (p.getStatus() == null || !p.getStatus().isRefused()))
+            .toList();
+    }
+
+    /** Matches an offer against manually added open pipeline projects by URL, company + role, or high text similarity. */
+    private static PipelineMatch findManualProjectMatch(List<Project> openProjects, JobOffer offer) {
+        if (openProjects.isEmpty() || offer == null) {
+            return null;
+        }
+        String offerUrl = offer.getUrl() == null ? null : offer.getUrl().strip();
+        String offerCompanyKey = offer.getCompanyKey();
+        String offerTitle = TextFolding.words(offer.getTitle());
+        Set<String> offerTokens = tokenSet(offer.getTitle(), offer.getDescription());
+        for (Project p : openProjects) {
+            String company = p.getMiddleman() != null && p.getMiddleman().getCompanyName() != null ?
+                p.getMiddleman().getCompanyName() : (p.getClient() == null ? null : p.getClient().getCompanyName());
+            if (offerUrl != null && p.getLink() != null && offerUrl.equalsIgnoreCase(p.getLink().strip())) {
+                return new PipelineMatch(null, p.getId(), company);
+            }
+            boolean sameCompany = offerCompanyKey != null && (
+                (p.getClient() != null && offerCompanyKey.equals(JobOffer.companyKeyOf(p.getClient().getCompanyName()))) ||
+                (p.getMiddleman() != null && offerCompanyKey.equals(JobOffer.companyKeyOf(p.getMiddleman().getCompanyName()))));
+            String projectRole = TextFolding.words(p.getRole());
+            if (sameCompany && offerTitle != null && !offerTitle.isEmpty() && offerTitle.equals(projectRole)) {
+                return new PipelineMatch(null, p.getId(), company);
+            }
+            if (!offerTokens.isEmpty() && p.getDescription() != null && p.getDescription().strip().length() >= MIN_DESCRIPTION_LENGTH) {
+                Set<String> projectTokens = tokenSet(p.getRole(), p.getDescription());
+                if (jaccard(offerTokens, projectTokens) >= MIN_TEXT_SIMILARITY) {
+                    return new PipelineMatch(null, p.getId(), company);
+                }
+            }
+        }
+        return null;
     }
 
     private Map<String, CompanyScorecardService.Scorecard> loadWorkspaceScorecards(Long freelanceId, List<JobOffer> members) {

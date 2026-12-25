@@ -53,6 +53,12 @@ public class CvProfileService {
     private final dev.swirlit.indezy.repository.JobOfferRepository offers;
     private final dev.swirlit.indezy.repository.UserRepository users;
     private final Transactions transactions;
+    private dev.swirlit.indezy.repository.ProjectRepository projectRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setProjectRepository(dev.swirlit.indezy.repository.ProjectRepository repo) {
+        this.projectRepository = repo;
+    }
 
     @Transactional(readOnly = true)
     public List<CvProfileDtos.Profile> list(Long freelanceId) {
@@ -439,6 +445,23 @@ public class CvProfileService {
     @Transactional(readOnly = true)
     public Optional<CvProfileDtos.Profile> closestToOffer(Long userId, Long freelanceId, Long offerId) {
         java.util.Set<String> asked = offers.findById(offerId).orElseThrow(() -> new ResourceNotFoundException("Offer not found")).getSkills().stream()
+            .map(skill -> dev.swirlit.indezy.util.SkillNames.key(dev.swirlit.indezy.util.SkillNames.canonical(skill)))
+            .collect(java.util.stream.Collectors.toSet());
+        return closest(userId, freelanceId, asked);
+    }
+
+    /** The active CV profile closest to a pipeline opportunity's tech stack; none without a profile. */
+    @Transactional(readOnly = true)
+    public Optional<CvProfileDtos.Profile> closestToProject(Long userId, Long freelanceId, Long projectId) {
+        if (projectRepository == null) {
+            return Optional.empty();
+        }
+        dev.swirlit.indezy.model.Project project = projectRepository.findById(projectId)
+            .orElseThrow(() -> new ResourceNotFoundException("Project not found"));
+        String stack = Objects.toString(project.getTechStack(), "");
+        java.util.Set<String> asked = java.util.Arrays.stream(stack.split("[,;/]"))
+            .map(String::strip)
+            .filter(s -> !s.isEmpty())
             .map(skill -> dev.swirlit.indezy.util.SkillNames.key(dev.swirlit.indezy.util.SkillNames.canonical(skill)))
             .collect(java.util.stream.Collectors.toSet());
         return closest(userId, freelanceId, asked);

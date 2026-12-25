@@ -182,4 +182,44 @@ describe('OfferPackComponent', () => {
     fixture.componentInstance.downloadClosest();
     expect(notifications.error).toHaveBeenCalledWith('profile.dossier.error');
   });
+
+  it('supports preparing and saving an application pack directly on a pipeline project', () => {
+    const projectAi = jasmine.createSpyObj('AiService', ['applicationPack', 'projectApplicationPack']);
+    const projectCvProfiles = jasmine.createSpyObj('CvProfileService', ['closestToOffer', 'closestToProject', 'dossier']);
+    const projectSvc = jasmine.createSpyObj('ProjectService', ['addProjectNote']);
+    const attachSvc = jasmine.createSpyObj('ProjectAttachmentService', ['upload']);
+    const versionSvc = jasmine.createSpyObj('CvVersionService', ['create']);
+    const notifSvc = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    projectCvProfiles.closestToProject.and.returnValue(of(null));
+    projectAi.projectApplicationPack.and.returnValue(of(pack));
+    projectSvc.addProjectNote.and.returnValue(of({ id: 1 } as ProjectNote));
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [OfferPackComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: AiService, useValue: projectAi },
+        { provide: OfferService, useValue: jasmine.createSpyObj('OfferService', ['importOffer']) },
+        { provide: ProjectService, useValue: projectSvc },
+        { provide: ProjectAttachmentService, useValue: attachSvc },
+        { provide: CvProfileService, useValue: projectCvProfiles },
+        { provide: CvVersionService, useValue: versionSvc },
+        { provide: NotificationService, useValue: notifSvc },
+        { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate']) }
+      ]
+    });
+    const f = TestBed.createComponent(OfferPackComponent);
+    f.componentInstance.projectId = 77;
+    let emitted = false;
+    f.componentInstance.saved.subscribe(() => emitted = true);
+    f.detectChanges();
+
+    expect(projectCvProfiles.closestToProject).toHaveBeenCalledWith(77);
+    f.componentInstance.prepare();
+    expect(projectAi.projectApplicationPack).toHaveBeenCalledWith(77, 'ESN_EMAIL', 'FR');
+    f.componentInstance.addToPipeline();
+    expect(projectSvc.addProjectNote).toHaveBeenCalledWith(77, jasmine.any(String));
+    expect(notifSvc.success).toHaveBeenCalledWith('ai.pack.savedToProject');
+    expect(emitted).toBeTrue();
+  });
 });

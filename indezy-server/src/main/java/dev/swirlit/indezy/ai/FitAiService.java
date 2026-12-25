@@ -108,7 +108,9 @@ public class FitAiService {
         String description = Objects.toString(project.getDescription(), "");
         String stack = Objects.toString(project.getTechStack(), "");
         String mainSkill = stack.split("[,;/]")[0].strip();
-        OfferRateMarketDto median = project.getDailyRate() == null || mainSkill.isEmpty() ? null :
+        boolean hasDailyRate = project.getPricingKind() != OfferPricingKind.FORFAIT &&
+            project.getDailyRate() != null && project.getDailyRate() > 0;
+        OfferRateMarketDto median = !hasDailyRate || mainSkill.isEmpty() ? null :
             market.compare(project.getDailyRate(), project.getDailyRate(), null, mainSkill);
 
         StringBuilder context = new StringBuilder("Answer in ").append(language == DocumentLanguage.EN ? "English" : "French").append(".\n<mission>\n")
@@ -118,7 +120,7 @@ public class FitAiService {
             context.append("Pricing: fixed price (forfait), budget: ")
                 .append(project.getFixedBudget() == null ? "unknown" : project.getFixedBudget() + " EUR").append('\n');
         } else {
-            context.append("Daily rate: ").append(project.getDailyRate() == null ? "unknown" : project.getDailyRate() + " EUR").append('\n');
+            context.append("Daily rate: ").append(!hasDailyRate ? "unknown" : project.getDailyRate() + " EUR").append('\n');
         }
         context.append("Work mode: ").append(Objects.toString(project.getWorkMode(), "unknown"))
             .append(project.getRemoteDaysPerMonth() == null ? "" : ", " + project.getRemoteDaysPerMonth() + " remote days a month").append('\n')

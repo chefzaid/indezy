@@ -1,8 +1,9 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
+import { OfferMatch } from '../../models/offer.models';
 import { ProjectDto, ProjectStatus, KanbanBoardDto, DashboardStatsDto, ProjectNote, Refusal, ProjectBulkUpdate, NonSolicitation, ContractCheck } from '../../models/project.models';
 
 @Injectable({
@@ -15,6 +16,14 @@ export class ProjectService {
 
   getById(id: number): Observable<ProjectDto> {
     return this.http.get<ProjectDto>(`${this.API_URL}/${id}`);
+  }
+
+  /** Weighted 4-axis profile match (skills, rate, location, availability); null when profile has no skills. */
+  getMatch(id: number): Observable<OfferMatch | null> {
+    return this.http.get<OfferMatch>(`${this.API_URL}/${id}/match`, {
+      observe: 'response',
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true)
+    }).pipe(map(response => response.status === 204 ? null : response.body));
   }
 
   /** The workspace's opportunities; silent where they only fill a picker. */

@@ -26,6 +26,13 @@ export class CvProfileService {
       .pipe(map(response => response.status === 204 ? null : response.body));
   }
 
+  /** The CV profile closest to a pipeline opportunity's tech stack; null without a profile. */
+  closestToProject(projectId: number): Observable<CvProfile | null> {
+    return this.http.get<CvProfile>(`${this.url}/closest-to-project/${projectId}`, { observe: 'response',
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true) })
+      .pipe(map(response => response.status === 204 ? null : response.body));
+  }
+
   /** Which CV works best: what came of each profile's emails over the last months, the profiles sent often enough first. */
   results(months: number): Observable<CvResult[]> {
     return this.http.get<CvResult[]>(`${this.url}/results`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true), params: { months } });
