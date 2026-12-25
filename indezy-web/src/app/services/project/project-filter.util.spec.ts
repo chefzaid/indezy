@@ -157,4 +157,48 @@ describe('project filters', () => {
     expect(sortProjects([...projects], 'commuteTime', 'asc')).toEqual(projects);
     expect(sortProjects([project({}), project({})], 'commuteTime', 'asc')).toHaveSize(2);
   });
+
+  it('filters by source, pricing kind, middleman, favorite, lost reason, and missing duration, and sorts by fixedBudget and totalRevenue', () => {
+    const rich = [
+      project({
+        id: 1, role: 'Regie', sourceId: 10, pricingKind: 'REGIE', dailyRate: 700,
+        middlemanName: 'Sfeir', isFavorite: true, totalRevenue: 140_000, durationInMonths: 6
+      }),
+      project({
+        id: 2, role: 'Forfait', sourceId: 20, pricingKind: 'FORFAIT', dailyRate: 0, fixedBudget: 25_000,
+        totalRevenue: 25_000, lostReason: 'RATE_TOO_LOW', durationInMonths: undefined
+      }),
+      project({
+        id: 3, role: 'Forfait Big', sourceId: 10, pricingKind: 'FORFAIT', dailyRate: 600, fixedBudget: 80_000,
+        totalRevenue: 80_000, isFavorite: false, durationInMonths: 3
+      }),
+      project({
+        id: 4, role: 'Default Regie', sourceId: undefined, pricingKind: undefined, dailyRate: 0, fixedBudget: 0,
+        totalRevenue: 0, middlemanName: undefined
+      })
+    ];
+
+    expect(filterProjects(rich, { source: 10 }).map(p => p.id)).toEqual([1, 3]);
+    expect(filterProjects(rich, { source: '20' }).map(p => p.id)).toEqual([2]);
+    expect(filterProjects(rich, { pricingKind: 'FORFAIT' }).map(p => p.id)).toEqual([2, 3]);
+    expect(filterProjects(rich, { pricingKind: 'REGIE' }).map(p => p.id)).toEqual([1, 4]);
+    expect(filterProjects(rich, { middleman: ' SFEIR ' }).map(p => p.id)).toEqual([1]);
+    expect(filterProjects(rich, { isFavorite: true }).map(p => p.id)).toEqual([1]);
+    expect(filterProjects(rich, { lostReason: 'RATE_TOO_LOW' }).map(p => p.id)).toEqual([2]);
+    expect(filterProjects(rich, { duration: '1-3' }).map(p => p.id)).toEqual([3]);
+
+    expect(countActiveFilters({
+      selectedTechStack: ['Java'], source: 10, pricingKind: 'FORFAIT',
+      middleman: 'Sfeir', isFavorite: true, lostReason: 'RATE_TOO_LOW'
+    })).toBe(6);
+
+    // fixedBudget sorts FORFAIT with positive budget first, others last
+    expect(sortProjects([...rich], 'fixedBudget', 'asc').map(p => p.id).slice(0, 2)).toEqual([2, 3]);
+    expect(sortProjects([...rich], 'fixedBudget', 'desc').map(p => p.id).slice(0, 2)).toEqual([3, 2]);
+    // dailyRate skips FORFAIT and <= 0 rates
+    expect(sortProjects([...rich], 'dailyRate', 'asc').map(p => p.id)[0]).toBe(1);
+    // totalRevenue sorts positive revenues ahead of 0/missing
+    expect(sortProjects([...rich], 'totalRevenue', 'desc').map(p => p.id)).toEqual([1, 3, 2, 4]);
+    expect(sortProjects([...rich], 'totalRevenue', 'asc').map(p => p.id)).toEqual([2, 3, 1, 4]);
+  });
 });

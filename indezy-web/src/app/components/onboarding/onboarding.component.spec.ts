@@ -37,8 +37,8 @@ describe('OnboardingComponent', () => {
   beforeEach(async () => {
     users = jasmine.createSpyObj<UserManagementService>('UserManagementService', ['getUserProfile', 'updateUserProfile']);
     templates = jasmine.createSpyObj<PipelineTemplateService>('PipelineTemplateService', ['createFromSteps']);
-    auth = jasmine.createSpyObj<AuthService>('AuthService', ['getUser', 'completeOnboarding']);
-    notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['error', 'success', 'info']);
+    auth = jasmine.createSpyObj<AuthService>('AuthService', ['getUser', 'completeOnboarding', 'updateCurrentUser']);
+    notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['error', 'success', 'info', 'errorWithAction']);
     stepper = jasmine.createSpyObj<MatStepper>('MatStepper', ['next']);
     auth.getUser.and.returnValue({ id: 1, firstName: 'Ali', onboardingPending: true } as User);
     users.getUserProfile.and.returnValue(of(profile));
@@ -225,5 +225,50 @@ describe('OnboardingComponent', () => {
     component.finish('/dashboard');
     component.finish('/offers');
     expect(auth.completeOnboarding).toHaveBeenCalledTimes(2);
+  });
+
+  it('tracks unsaved changes, warns before unload, handles 409 reload and import edge cases', () => {
+    // Before load: profileLoaded is false and importProfile is a no-op
+    expect(component.profileLoaded).toBeFalse();
+    component.importProfile();
+
+    fixture.detectChanges();
+    expect(component.profileLoaded).toBeTrue();
+    expect(component.hasUnsavedChanges()).toBeFalse();
+
+    // Removing a missing skill does not dirty the form
+    component.removeSkill('NonExistent');
+    expect(component.hasUnsavedChanges()).toBeFalse();
+
+    // Dirtying the form makes hasUnsavedChanges true and triggers beforeunload warning
+    component.aboutForm.markAsDirty();
+    expect(component.hasUnsavedChanges()).toBeTrue();
+    const unload = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
+    component.warnBeforeUnload(unload);
+    expect(unload.defaultPrevented).toBeTrue();
+
+    // Empty patch from import dialog is ignored; full patch with >50 skills is clamped
+    const manySkills = Array.from({ length: ONBOARDING_SKILLS_MAX + 5 }, (_, i) => `S${i}`);
+    spyOn(TestBed.inject(MatDialog), 'open').and.returnValues(
+      { afterClosed: () => of({}) } as MatDialogRef<unknown>,
+      { afterClosed: () => of({ firstName: 'Bob', position: 'Architect', address: '2 rue B', skills: manySkills }) } as MatDialogRef<unknown>
+    );
+    component.importProfile();
+    expect(notifications.info).not.toHaveBeenCalled();
+    component.importProfile();
+    expect(component.aboutForm.getRawValue()).toEqual(jasmine.objectContaining({ firstName: 'Bob', position: 'Architect', address: '2 rue B' }));
+    expect(component.skills.length).toBe(ONBOARDING_SKILLS_MAX);
+
+    // 409 conflict on saveProfile triggers errorWithAction and reloads profile when clicked
+    users.updateUserProfile.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    notifications.errorWithAction.and.returnValue(of(undefined));
+    component.saveProfile(stepper);
+    expect(notifications.errorWithAction).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 'common.reload', 8000);
+    expect(users.getUserProfile).toHaveBeenCalledTimes(2);
+
+    // Completing onboarding clears hasUnsavedChanges
+    component.aboutForm.markAsDirty();
+    component.finish('/dashboard');
+    expect(component.hasUnsavedChanges()).toBeFalse();
   });
 });

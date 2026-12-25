@@ -1,6 +1,6 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, of, throwError } from 'rxjs';
 import { SimulatorsComponent } from './simulators.component';
 import { SimulatorService } from '../../services/simulator/simulator.service';
@@ -386,4 +386,44 @@ describe('SimulatorsComponent', () => {
     expect(component.activeTabIndex).toBe(1);
     expect(component.annualRevenuePreview).toBeGreaterThan(0);
   });
+
+  it('draws the comparison chart on compare completion, caps diff selection at 4, and exports PDF in EN', fakeAsync(() => {
+    const canvas = document.createElement('canvas');
+    const ctx = jasmine.createSpyObj<CanvasRenderingContext2D>('CanvasRenderingContext2D', ['scale', 'clearRect', 'fillText', 'fillRect']);
+    spyOn(canvas, 'getContext').and.returnValue(ctx);
+    component.compareChartRef = { nativeElement: canvas };
+
+    component.runCompare();
+    tick(10);
+    expect(ctx.clearRect).toHaveBeenCalled();
+    expect(ctx.fillRect).toHaveBeenCalled();
+    expect(ctx.fillText).toHaveBeenCalled();
+
+    // Caps diff selection at 4 scenarios
+    component.scenarios = [1, 2, 3, 4, 5].map(id => ({ ...scenario, id, name: `S${id}` }));
+    [1, 2, 3, 4, 5].forEach(id => component.toggleDiffSelection(id));
+    expect(component.selectedDiffIds).toEqual([1, 2, 3, 4]);
+
+    // Preserves non-zero ARE and employee inputs
+    component.input = {
+      ...component.input,
+      remuneration: { ...component.input.remuneration, areDailyAmount: 90, areRemainingDays: 300, employeeAnnualGross: 12000 }
+    };
+    component.runAreArce();
+    expect(component.input.remuneration.areDailyAmount).toBe(90);
+    component.runStaffRoi();
+    expect(component.input.remuneration.employeeAnnualGross).toBe(12000);
+
+    // EN PDF export passes 'EN' language
+    const translate = TestBed.inject(TranslateService);
+    spyOn(translate, 'getCurrentLang').and.returnValue('en');
+    spyOn(URL, 'createObjectURL').and.returnValue('blob:en');
+    spyOn(URL, 'revokeObjectURL');
+    const anchor = document.createElement('a');
+    spyOn(anchor, 'click');
+    spyOn(document, 'createElement').and.callFake(((tag: string) =>
+      tag === 'a' ? anchor : Document.prototype.createElement.call(document, tag)) as typeof document.createElement);
+    component.exportScenarioPdf(scenario);
+    expect(api.exportPdf).toHaveBeenCalledWith(1, 'EN');
+  }));
 });
