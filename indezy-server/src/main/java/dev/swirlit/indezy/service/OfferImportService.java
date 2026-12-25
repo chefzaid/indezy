@@ -189,7 +189,10 @@ public class OfferImportService {
     /** The workspace's opportunity made from the posting at {@code link}, if any. */
     @Transactional(readOnly = true)
     public Optional<Long> postingProject(Long freelanceId, String link) {
-        return projects.findIdsByFreelanceIdAndLink(freelanceId, link).stream().findFirst();
+        if (link == null || link.isBlank()) {
+            return Optional.empty();
+        }
+        return projects.findIdsByFreelanceIdAndLink(freelanceId, link.strip()).stream().findFirst();
     }
 
     /**
@@ -217,7 +220,7 @@ public class OfferImportService {
         }
         String city = project.getWorkAddress() != null && !project.getWorkAddress().isBlank() ?
             cut(project.getWorkAddress().strip()) : POSTING_CLIENT_CITY;
-        if (project.getClientId() == null) {
+        if (project.getClientId() == null && request.getClientName() != null && !request.getClientName().isBlank()) {
             project.setClientId(client(freelance, cut(request.getClientName()), city, Boolean.TRUE.equals(request.getClientIsFinal())).getId());
         }
         if (project.getMiddlemanId() == null && request.getMiddlemanName() != null && !request.getMiddlemanName().isBlank()) {
@@ -226,7 +229,7 @@ public class OfferImportService {
                 project.setMiddlemanId(middlemanId);
             }
         }
-        if (project.getSourceId() == null) {
+        if (project.getSourceId() == null && request.getSourceName() != null && !request.getSourceName().isBlank()) {
             project.setSourceId(source(freelance, cut(request.getSourceName()), request.getSourceLink()).getId());
         }
         assignActiveSeason(project, freelanceId);

@@ -32,12 +32,13 @@ public record MailProperties(
 
     /** Whether answers come back through Indezy: a reply domain and the webhook's secret are set, and email can be sent. */
     public boolean replies() {
-        return configured() && !replyDomain.isBlank() && !inboundSecret.isBlank();
+        return configured() && replyDomain != null && !replyDomain.isBlank() &&
+            inboundSecret != null && !inboundSecret.isBlank();
     }
 
     /** The key that reads received emails. */
     public String readingKey() {
-        return inboundApiKey.isBlank() ? resendApiKey : inboundApiKey;
+        return inboundApiKey == null || inboundApiKey.isBlank() ? resendApiKey : inboundApiKey;
     }
 
     /** Whether email can be sent: a Resend key is set. */
@@ -47,6 +48,9 @@ public record MailProperties(
 
     /** The app's public address without a trailing slash. */
     public String appUrl() {
+        if (publicUrl == null) {
+            return "";
+        }
         return publicUrl.endsWith("/") ? publicUrl.substring(0, publicUrl.length() - 1) : publicUrl;
     }
 }

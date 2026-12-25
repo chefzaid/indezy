@@ -191,6 +191,9 @@ public class NetworkService {
 
     /** The member holding the handle, still in the network and with an active account; not found otherwise. */
     NetworkMember activeMember(String handle) {
+        if (handle == null || handle.isBlank()) {
+            throw new ResourceNotFoundException(NOT_FOUND);
+        }
         return members.findByHandle(handle.toLowerCase(Locale.ROOT)).filter(NetworkMember::isActive)
             .filter(member -> users.findById(member.getUserId()).filter(User::isActive).isPresent())
             .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
@@ -280,7 +283,7 @@ public class NetworkService {
     };
 
     private boolean available(Long userId, String handle) {
-        return HANDLE.matcher(handle).matches() && !RESERVED.contains(handle) &&
+        return handle != null && HANDLE.matcher(handle).matches() && !RESERVED.contains(handle) &&
             members.findByHandle(handle).filter(holder -> !holder.getUserId().equals(userId)).isEmpty();
     }
 

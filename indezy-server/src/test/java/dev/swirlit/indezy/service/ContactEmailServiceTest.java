@@ -429,5 +429,19 @@ class ContactEmailServiceTest {
         when(interactions.findByEmailToken("old")).thenReturn(Optional.of(expired));
         svc.opened("old");
         verify(interactions, never()).emailOpened(eq(9L), any());
+
+        // 6. Null replyDomain in MailProperties does not throw and falls back to freelance email
+        dev.swirlit.indezy.mail.MailProperties nullDomainProps = new dev.swirlit.indezy.mail.MailProperties(
+            "re_key", "Indezy <noreply@swirlit.dev>", null, "https://api.resend.com", null, "whsec_secret", null);
+        assertThat(nullDomainProps.replies()).isFalse();
+        assertThat(nullDomainProps.readingKey()).isEqualTo("re_key");
+        assertThat(nullDomainProps.appUrl()).isEmpty();
+        svc.setMailProperties(nullDomainProps);
+        org.mockito.ArgumentCaptor<ContactEmailComposer.Sender> senderCap =
+            org.mockito.ArgumentCaptor.forClass(ContactEmailComposer.Sender.class);
+        when(composer.compose(any(), any(), any(), senderCap.capture(), any(), any(ContactEmailComposer.Delivery.class)))
+            .thenReturn(EMAIL);
+        svc.send(7L, 1L, 3L, message(false));
+        assertThat(senderCap.getValue().replyTo()).isEqualTo("alice@example.com");
     }
 }

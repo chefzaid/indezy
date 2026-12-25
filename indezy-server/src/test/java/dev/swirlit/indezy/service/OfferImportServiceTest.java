@@ -443,4 +443,83 @@ class OfferImportServiceTest {
         PostingSite site = new PostingSite("welcometothejungle.com", "https://www.welcometothejungle.com");
         assertThat(service.draftPosting(3L, offer, site).getClientName()).isEqualTo("welcometothejungle.com");
     }
+
+    @Test
+    void mergesPartialEditsAssignsActiveSeasonTrimsLinksAndHandlesBlankPostingNames() {
+        java.time.Instant fixedNow = java.time.Instant.parse("2026-06-15T12:00:00Z");
+        service.setClock(java.time.Clock.fixed(fixedNow, java.time.ZoneOffset.UTC));
+        service.setClock(null);
+
+        SeasonService seasonSvc = mock(SeasonService.class);
+        dev.swirlit.indezy.model.Season season = new dev.swirlit.indezy.model.Season();
+        season.setId(77L);
+        when(seasonSvc.findCurrentSeason(3L)).thenReturn(Optional.of(season));
+        service.setSeasonService(seasonSvc);
+
+        // Partial edits patch (blank role) merges all non-null fields onto prefill & preserves long title truncation
+        offer.setTitle("A".repeat(280));
+        offer.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        offer.setBudgetMin(3000);
+        offer.setBudgetMax(null);
+        offer.setRemoteDaysPerWeek(null);
+        state.setSeenAt(java.time.Instant.parse("2026-06-01T08:00:00Z"));
+        ProjectDto patch = new ProjectDto();
+        patch.setRole("  ");
+        patch.setAskedDailyRate(720);
+        patch.setDailyRate(680);
+        patch.setFixedBudget(4500);
+        patch.setClientId(51L);
+        patch.setMiddlemanId(52L);
+        patch.setSourceId(53L);
+        patch.setSeasonId(88L);
+        patch.setStatus(ProjectStatus.INTERVIEW);
+        patch.setNotes("AI pack note");
+
+        service.importOffer(3L, 7L, patch);
+        ArgumentCaptor<ProjectDto> captor = ArgumentCaptor.forClass(ProjectDto.class);
+        verify(projectService).create(captor.capture());
+        ProjectDto sent = captor.getValue();
+        assertThat(sent.getRole()).hasSize(255);
+        assertThat(sent.getAskedDailyRate()).isEqualTo(720);
+        assertThat(sent.getDailyRate()).isEqualTo(680);
+        assertThat(sent.getFixedBudget()).isEqualTo(4500);
+        assertThat(sent.getClientId()).isEqualTo(51L);
+        assertThat(sent.getMiddlemanId()).isEqualTo(52L);
+        assertThat(sent.getSourceId()).isEqualTo(53L);
+        assertThat(sent.getSeasonId()).isEqualTo(88L);
+        assertThat(sent.getStatus()).isEqualTo(ProjectStatus.INTERVIEW);
+        assertThat(sent.getNotes()).isEqualTo("AI pack note");
+        assertThat(state.getSeenAt()).isEqualTo(java.time.Instant.parse("2026-06-01T08:00:00Z"));
+
+        // postingProject guards null/blank links and strips whitespace
+        assertThat(service.postingProject(3L, null)).isEmpty();
+        assertThat(service.postingProject(3L, "   ")).isEmpty();
+        when(projects.findIdsByFreelanceIdAndLink(3L, "https://example.test/job")).thenReturn(List.of(91L));
+        assertThat(service.postingProject(3L, "  https://example.test/job  ")).contains(91L);
+
+        // importPosting ignores blank clientName/sourceName, skips middleman equal to clientId, assigns active season
+        Freelance freelance = new Freelance();
+        freelance.setId(3L);
+        when(freelances.getReferenceById(3L)).thenReturn(freelance);
+        when(clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(3L, "SameCorp"))
+            .thenReturn(Optional.of(withId(new Client(), 20L)));
+        PostingImportRequest req = new PostingImportRequest();
+        ProjectDto p = new ProjectDto();
+        p.setRole("Lead Dev");
+        p.setStatus(ProjectStatus.OFFER);
+        p.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        p.setClientId(20L);
+        req.setProject(p);
+        req.setClientName("   ");
+        req.setMiddlemanName("SameCorp");
+        req.setSourceName("   ");
+
+        service.importPosting(3L, req);
+        assertThat(p.getMiddlemanId()).isNull();
+        assertThat(p.getSourceId()).isNull();
+        assertThat(p.getSeasonId()).isEqualTo(77L);
+        assertThat(p.getStatus()).isEqualTo(ProjectStatus.OFFER);
+        assertThat(p.getPricingKind()).isEqualTo(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        verify(sources, never()).save(any());
+    }
 }

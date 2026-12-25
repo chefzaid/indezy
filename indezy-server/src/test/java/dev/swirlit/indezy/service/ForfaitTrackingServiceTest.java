@@ -201,7 +201,12 @@ class ForfaitTrackingServiceTest {
         assertThat(drafted.milestone().invoiceId()).isEqualTo(900L);
         assertThat(drafted.milestone().status()).isEqualTo(MilestoneStatus.INVOICED);
 
-        // Cannot edit, delete, or re-draft once linked
+        Invoice draft900 = new Invoice();
+        draft900.setId(900L);
+        draft900.setStatus(InvoiceStatus.DRAFT);
+        when(invoices.findById(900L)).thenReturn(Optional.of(draft900));
+
+        // Cannot edit, delete, or re-draft once linked to an active invoice
         assertThatThrownBy(() -> service.updateMilestone(1L, 10L, 3L, new MilestoneWrite(
             "Blocked", null, new BigDecimal("2500"), null, null, null, false, null)))
             .isInstanceOf(InvalidStateException.class);
@@ -369,5 +374,89 @@ class ForfaitTrackingServiceTest {
         assertThat(service.addTimeEntry(1L, 10L, new TimeEntryWrite(LocalDate.of(2026, 6, 6), BigDecimal.ONE, "   ")).note()).isNull();
 
         assertThatThrownBy(() -> service.listMilestones(999L, 10L)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void deletedDraftInvoiceUnlocksMilestoneAndNullVatRateDefaultsToTwentyPercent() {
+        freelance.getBilling().setVatExempt(false);
+        freelance.getBilling().setVatRate(null);
+
+        ProjectMilestone orphaned = new ProjectMilestone();
+        orphaned.setId(11L);
+        orphaned.setProject(project);
+        orphaned.setFreelanceId(1L);
+        orphaned.setTitle("Jalon orphelin");
+        orphaned.setPercentage(new BigDecimal("20.00"));
+        orphaned.setAmountHt(new BigDecimal("2000.00"));
+        orphaned.setInvoiceId(777L);
+        orphaned.setStatus(MilestoneStatus.INVOICED);
+
+        when(milestones.findByProjectIdOrderBySortOrderAscIdAsc(10L)).thenReturn(List.of(orphaned));
+        when(invoices.findAllById(List.of(777L))).thenReturn(List.of());
+
+        MilestoneSummary summary = service.listMilestones(1L, 10L);
+        assertThat(summary.invoicedHt()).isEqualByComparingTo("0.00");
+        assertThat(summary.milestones()).singleElement().satisfies(v -> assertThat(v.status()).isEqualTo(MilestoneStatus.READY));
+
+        // Deleted draft unlocks editing, re-drafting, and deleting
+        when(milestones.findById(11L)).thenReturn(Optional.of(orphaned));
+        when(invoices.findById(777L)).thenReturn(Optional.empty());
+
+        MilestoneView edited = service.updateMilestone(1L, 10L, 11L, new MilestoneWrite(
+            "Jalon repris", new BigDecimal("25"), null, null, MilestoneStatus.PAID, null, false, null));
+        assertThat(edited.title()).isEqualTo("Jalon repris");
+        assertThat(edited.amountHt()).isEqualByComparingTo("2500.00");
+
+        InvoiceDtos.Invoice redraftedInv = new InvoiceDtos.Invoice(
+            902L, InvoiceKind.INVOICE, null, InvoiceStatus.DRAFT, false, null, null, null, null,
+            5L, "Acme", 10L, "Refonte API", null, null, null, null, null, DocumentLanguage.FR, null,
+            List.of(), new BigDecimal("2500"), new BigDecimal("500"), new BigDecimal("3000"), null, null,
+            null, InvoiceCurrency.EUR, null, new BigDecimal("2500"), new BigDecimal("3000"), null, 0L,
+            BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("3000"), VatTreatment.STANDARD_FR);
+        org.mockito.ArgumentCaptor<InvoiceDtos.Draft> draftCap = org.mockito.ArgumentCaptor.forClass(InvoiceDtos.Draft.class);
+        when(invoiceService.create(eq(1L), draftCap.capture())).thenReturn(redraftedInv);
+
+        DraftedMilestoneInvoice drafted = service.draftInvoice(1L, 10L, 11L);
+        assertThat(drafted.milestone().invoiceId()).isEqualTo(902L);
+        assertThat(draftCap.getValue().lines()).singleElement()
+            .satisfies(line -> assertThat(line.vatRate()).isEqualByComparingTo("20.00"));
+
+        // If 902L is deleted too, deleteMilestone succeeds
+        when(invoices.findById(902L)).thenReturn(Optional.empty());
+        service.deleteMilestone(1L, 10L, 11L);
+        verify(milestones).delete(orphaned);
+
+        // Edge guards: wrong project/freelance on milestone & time entry, zero target/budget
+        Project other = new Project();
+        other.setId(99L);
+        ProjectMilestone foreignM = new ProjectMilestone();
+        foreignM.setId(12L);
+        foreignM.setProject(other);
+        foreignM.setFreelanceId(1L);
+        when(milestones.findById(12L)).thenReturn(Optional.of(foreignM));
+        assertThatThrownBy(() -> service.deleteMilestone(1L, 10L, 12L)).isInstanceOf(ResourceNotFoundException.class);
+
+        ProjectTimeEntry foreignT = new ProjectTimeEntry();
+        foreignT.setId(201L);
+        foreignT.setProject(other);
+        foreignT.setFreelanceId(1L);
+        when(timeEntries.findById(201L)).thenReturn(Optional.of(foreignT));
+        assertThatThrownBy(() -> service.deleteTimeEntry(1L, 10L, 201L)).isInstanceOf(ResourceNotFoundException.class);
+
+        project.setFixedBudget(0);
+        project.setDailyRate(0);
+        User zeroRateUser = new User();
+        zeroRateUser.setTargetDailyRate(0);
+        when(users.findByEmail("dev@indezy.test")).thenReturn(Optional.of(zeroRateUser));
+        ProjectTimeEntry entry = new ProjectTimeEntry();
+        entry.setId(202L);
+        entry.setProject(project);
+        entry.setFreelanceId(1L);
+        entry.setDays(BigDecimal.ONE);
+        when(timeEntries.findByProjectIdOrderByWorkedOnDescIdDesc(10L)).thenReturn(List.of(entry));
+        TimeTrackingSummary zeroBudget = service.listTimeEntries(1L, 10L);
+        assertThat(zeroBudget.effectiveDailyRate()).isNull();
+        assertThat(zeroBudget.targetDailyRate()).isNull();
+        assertThat(zeroBudget.health()).isEqualTo("NEUTRAL");
     }
 }

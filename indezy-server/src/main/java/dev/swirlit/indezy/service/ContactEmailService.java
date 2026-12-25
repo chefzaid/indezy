@@ -469,7 +469,8 @@ public class ContactEmailService {
         interaction.setCampaignId(message.campaignId());
         interaction.setObjectionToken(message.campaignId() == null ? null : token());
         // Answers come back through Indezy when a reply address is set up: the exchange is marked answered, the answer forwarded.
-        boolean replies = mailProperties != null && mailProperties.replies();
+        boolean replies = mailProperties != null && mailProperties.replies() &&
+            mailProperties.replyDomain() != null && !mailProperties.replyDomain().isBlank();
         interaction.setReplyToken(replies ? replyToken() : null);
         interactions.save(interaction);
 

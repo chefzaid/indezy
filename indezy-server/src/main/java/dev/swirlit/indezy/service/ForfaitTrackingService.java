@@ -166,7 +166,7 @@ public class ForfaitTrackingService {
         }
         BillingIdentityDto seller = project.getFreelance() != null ? BillingIdentityService.toDto(project.getFreelance()) : null;
         BigDecimal vatRate = seller == null || Boolean.TRUE.equals(seller.vatExempt()) ?
-            BigDecimal.ZERO : BigDecimal.valueOf(seller.vatRate()).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal.ZERO : BigDecimal.valueOf(Objects.requireNonNullElse(seller.vatRate(), 20.0)).setScale(2, RoundingMode.HALF_UP);
         String desc = project.getRole() + " — " + m.getTitle() +
             (m.getPercentage() != null ? " (" + m.getPercentage().stripTrailingZeros().toPlainString() + "%)" : "");
 
@@ -275,7 +275,7 @@ public class ForfaitTrackingService {
         }
         return invoices.findById(m.getInvoiceId())
             .map(inv -> inv.getStatus() != InvoiceStatus.CREDITED)
-            .orElse(true);
+            .orElse(false);
     }
 
     private static MilestoneStatus effectiveStatus(ProjectMilestone m, Map<Long, InvoiceStatus> statuses) {
@@ -284,12 +284,10 @@ public class ForfaitTrackingService {
             if (st == InvoiceStatus.PAID) {
                 return MilestoneStatus.PAID;
             }
-            if (st == InvoiceStatus.CREDITED) {
+            if (st == InvoiceStatus.CREDITED || st == null) {
                 return MilestoneStatus.READY;
             }
-            if (st != null) {
-                return MilestoneStatus.INVOICED;
-            }
+            return MilestoneStatus.INVOICED;
         }
         return m.getStatus();
     }
