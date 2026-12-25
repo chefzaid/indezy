@@ -5,9 +5,10 @@ import { provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
 
-import { MemberCard, MemberPage, NetworkMembership } from '../../../models';
+import { MemberCard, MemberPage, NetworkMembership, SentInvitation } from '../../../models';
 import { MessagingSettings } from '../../../models/network-messages.models';
 import { NetworkService, NoticeSettings } from '../../../services/network/network.service';
+import { NetworkInvitationsService } from '../../../services/network/network-invitations.service';
 import { NetworkMessagesService } from '../../../services/network/network-messages.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
@@ -296,5 +297,99 @@ describe('ProfileNetworkComponent', () => {
     TestBed.resetTestingModule();
     fixture = create(throwError(() => new Error('down')));
     expect(notifications.error).toHaveBeenCalledWith('profile.network.loadError');
+  });
+
+  it('lists, resends, and cancels sent invitations and handles busy/error states across sections', () => {
+    const inv1: SentInvitation = {
+      id: 10, contactId: 100, contactName: 'Alice', companyName: 'ESN Co',
+      invitedAt: '2026-11-01T10:00:00', resentAt: null, joinedAt: null, declined: false, canResend: true
+    };
+    const inv2: SentInvitation = { ...inv1, id: 11, contactId: 101, contactName: 'Bob' };
+    const invitationsApi = jasmine.createSpyObj<NetworkInvitationsService>('NetworkInvitationsService', ['list', 'resend', 'cancel']);
+    invitationsApi.list.and.returnValue(of([inv1, inv2]));
+
+    network = jasmine.createSpyObj('NetworkService', ['membership', 'join', 'leave', 'handle', 'verify', 'restrictions', 'mute', 'block',
+      'notificationSettings', 'saveNotificationSettings', 'followRequests', 'myAbout', 'saveAbout']);
+    network.followRequests.and.returnValue(of([]));
+    network.myAbout.and.returnValue(throwError(() => new Error('down')));
+    network.notificationSettings.and.returnValue(throwError(() => new Error('down')));
+    network.restrictions.and.returnValue(throwError(() => new Error('down')));
+    network.membership.and.returnValue(of(member));
+    network.handle.and.returnValue(of({ handle: 'x', available: true }));
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    messagesApi = jasmine.createSpyObj('NetworkMessagesService', ['messaging', 'saveMessaging']);
+    messagesApi.messaging.and.returnValue(throwError(() => new Error('down')));
+    TestBed.configureTestingModule({
+      imports: [ProfileNetworkComponent, TranslateModule.forRoot()],
+      providers: [provideRouter([]), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: NetworkService, useValue: network },
+        { provide: NetworkInvitationsService, useValue: invitationsApi },
+        { provide: NotificationService, useValue: notifications },
+        { provide: ConfirmDialogService, useValue: confirm },
+        { provide: NetworkMessagesService, useValue: messagesApi }]
+    });
+    const fixture = TestBed.createComponent(ProfileNetworkComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    expect(component.messaging).toBeNull();
+    expect(component.noticesOff).toBeNull();
+    expect(component.restrictions).toBeNull();
+    expect(component.sentInvitations).toEqual([inv1, inv2]);
+
+    // setMessaging when messaging starts null (error then success)
+    messagesApi.saveMessaging.and.returnValue(throwError(() => new Error('down')));
+    component.setMessaging('presence', false);
+    expect(component.messaging).toBeNull();
+    messagesApi.saveMessaging.and.returnValue(of({ readReceipts: true, typing: true, presence: false }));
+    component.setMessaging('presence', false);
+    expect(component.messaging).toEqual({ readReceipts: true, typing: true, presence: false });
+
+    // setChannel busy guard & save busy guard & AVAILABLE dated mode
+    component.noticesOff = [];
+    component.savingChannels.add('LIKE');
+    component.setChannel('LIKE', 'OFF');
+    expect(network.saveNotificationSettings).not.toHaveBeenCalled();
+    component.form.controls.availability.setValue({ mode: 'AVAILABLE', date: '' });
+    expect(component.dated).toBeTrue();
+    component.isSaving = true;
+    component.save();
+    expect(network.join).not.toHaveBeenCalled();
+
+    // Resend invitation: success, 429, generic error, and busy guard
+    invitationsApi.resend.and.returnValue(of({ ...inv1, resentAt: '2026-12-15T10:00:00' }));
+    component.resendInvitation(inv1);
+    expect(notifications.success).toHaveBeenCalledWith('network.invite.resent');
+    invitationsApi.resend.and.returnValue(throwError(() => new HttpErrorResponse({ status: 429 })));
+    component.resendInvitation(inv1);
+    expect(notifications.error).toHaveBeenCalledWith('network.invite.tooMany');
+    invitationsApi.resend.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.resendInvitation(inv1);
+    expect(notifications.error).toHaveBeenCalledWith('network.invite.error');
+    component.busyInvitations.add(inv1.id);
+    invitationsApi.resend.calls.reset();
+    component.resendInvitation(inv1);
+    expect(invitationsApi.resend).not.toHaveBeenCalled();
+    component.busyInvitations.delete(inv1.id);
+
+    // Cancel invitation: error, success, and busy guard
+    invitationsApi.cancel.and.returnValue(throwError(() => new Error('down')));
+    component.cancelInvitation(inv2);
+    expect(notifications.error).toHaveBeenCalledWith('network.invite.error');
+    invitationsApi.cancel.and.returnValue(of(undefined));
+    component.cancelInvitation(inv2);
+    expect(component.sentInvitations?.map(i => i.id)).toEqual([10]);
+    expect(notifications.success).toHaveBeenCalledWith('network.invite.cancelled');
+    component.busyInvitations.add(inv1.id);
+    invitationsApi.cancel.calls.reset();
+    component.cancelInvitation(inv1);
+    expect(invitationsApi.cancel).not.toHaveBeenCalled();
+
+    // Invitations list error falls back to empty list
+    component.sentInvitations = null;
+    invitationsApi.list.and.returnValue(throwError(() => new Error('down')));
+    component.load();
+    expect(component.sentInvitations as SentInvitation[] | null).toEqual([]);
   });
 });

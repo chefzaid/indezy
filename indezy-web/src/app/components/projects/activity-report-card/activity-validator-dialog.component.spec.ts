@@ -120,4 +120,49 @@ describe('ActivityValidatorDialogComponent', () => {
       secondaryName: 'Claire Bernard'
     });
   });
+
+  it('clears validators, resets duplicate secondary on primary change, and creates new primary and secondary contacts', () => {
+    const claire: ContactDto = { id: 15, firstName: 'Claire', lastName: 'Bernard', email: 'claire@sg.example', clientId: 3, clientName: 'Société Générale' };
+    const fixture = create({ sending: false, contactId: 12, secondaryContactId: 15 }, { 5: [jean], 3: [claire] });
+    const component = fixture.componentInstance;
+
+    // Switching primary to the secondary automatically clears secondaryContactId
+    component.form.controls.contactId.setValue(15);
+    expect(component.form.controls.secondaryContactId.value).toBeNull();
+
+    // Confirming after clearing an existing secondary emits secondaryContactId: null
+    component.confirm();
+    expect(dialogRef.close).toHaveBeenCalledWith({ contactId: 15, name: 'Claire Bernard', secondaryContactId: null });
+
+    // Clear validator button closes with both null
+    dialogRef.close.calls.reset();
+    component.clearValidator();
+    expect(dialogRef.close).toHaveBeenCalledWith({ contactId: null, secondaryContactId: null });
+
+    // Create new primary AND new secondary contacts simultaneously
+    dialogRef.close.calls.reset();
+    component.form.controls.contactId.setValue(component.newContact);
+    component.form.controls.secondaryContactId.setValue(component.newContact);
+    expect(component.canConfirm).toBeFalse();
+    component.confirm();
+    expect(contacts.create).not.toHaveBeenCalled();
+
+    component.form.controls.added.patchValue({ firstName: 'Marc', lastName: 'Lenoir', email: 'marc@cap.example', clientId: 5 });
+    component.form.controls.addedSecondary.patchValue({ firstName: 'Sophie', lastName: '', email: 'sophie@sg.example', clientId: 3 });
+    contacts.create.and.returnValues(
+      of({ ...jean, id: 30, firstName: 'Marc', lastName: 'Lenoir' }),
+      of({ ...claire, id: 31, firstName: 'Sophie', lastName: null })
+    );
+    component.confirm();
+    expect(dialogRef.close).toHaveBeenCalledWith({
+      contactId: 30, name: 'Marc Lenoir',
+      secondaryContactId: 31, secondaryName: 'Sophie'
+    });
+
+    // Empty companies list still loads cleanly with newContact selected
+    TestBed.resetTestingModule();
+    const emptyFixture = create({ companies: [], sending: true }, {});
+    expect(emptyFixture.componentInstance.loaded).toBeTrue();
+    expect(emptyFixture.componentInstance.form.controls.contactId.value).toBe(emptyFixture.componentInstance.newContact);
+  });
 });

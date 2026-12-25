@@ -153,4 +153,53 @@ describe('CvProfileDialogComponent', () => {
     component.ngOnDestroy();
     expect(component.previewUrls).toEqual([]);
   });
+
+  it('handles section toggles, version, anonymous preview, move bounds, and save/preview guards', () => {
+    const component = create({
+      id: 9, name: 'Anon', isDefault: false, language: 'FR', headline: null, summary: null,
+      skills: null, missions: null, positions: null, updatedAt: null,
+      showSummary: false, showEducation: false, showCertifications: false, showLanguages: false, version: 4
+    } as CvProfile);
+
+    expect(component.showSummary).toBeFalse();
+    expect(component.showEducation).toBeFalse();
+    expect(component.showCertifications).toBeFalse();
+    expect(component.showLanguages).toBeFalse();
+    expect(component.details()).toEqual(jasmine.objectContaining({
+      showSummary: false, showEducation: false, showCertifications: false, showLanguages: false, version: 4
+    }));
+
+    // Toggling section back on still sends the explicit boolean because profile started false
+    component.showSummary = true;
+    component.showEducation = true;
+    component.showCertifications = true;
+    component.showLanguages = true;
+    expect(component.details()).toEqual(jasmine.objectContaining({
+      showSummary: true, showEducation: true, showCertifications: true, showLanguages: true
+    }));
+
+    // Out-of-bounds move is a safe no-op
+    const skillRows = rows(component, 'skills');
+    const before = skillRows.map(r => r.key);
+    component.move(skillRows, 0, -1);
+    component.move(skillRows, skillRows.length - 1, 1);
+    expect(skillRows.map(r => r.key)).toEqual(before);
+
+    // Anonymous preview with blank name falls back to '—'; guard blocks duplicate preview
+    spyOn(URL, 'createObjectURL').and.returnValue('blob:anon');
+    service.preview.and.returnValue(of({ image: new Blob(['png']), pages: 1 }));
+    component.name = '   ';
+    component.previewLayout = 'ANONYMOUS';
+    component.preview();
+    expect(service.preview).toHaveBeenCalledWith(jasmine.objectContaining({ name: '—' }), 'ANONYMOUS');
+
+    service.preview.calls.reset();
+    component.previewing = true;
+    component.preview();
+    expect(service.preview).not.toHaveBeenCalled();
+
+    // Save guard blocks blank name
+    component.save();
+    expect(service.update).not.toHaveBeenCalled();
+  });
 });

@@ -1,5 +1,5 @@
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { TestBed } from '@angular/core/testing';
+import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -323,5 +323,82 @@ describe('NetworkCommunityComponent', () => {
     expect(component.posting).toBeFalse();
     expect(communities.post).not.toHaveBeenCalled();
   });
+
+  it('debounces post search, handles reload guards, structured kindFields publish, pinned removePost, and optional guard', fakeAsync(() => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+
+    // Debounced search query reloads page 0
+    communities.posts.calls.reset();
+    component.postQuery.setValue('kafka');
+    tick(250);
+    expect(communities.posts).toHaveBeenCalledWith('kafka', 0, 'kafka');
+
+    // Empty slug reload is a no-op; 500 reload marks loadFailed
+    communities.page.calls.reset();
+    component.slug = '';
+    component.reload();
+    expect(communities.page).not.toHaveBeenCalled();
+    component.slug = 'kafka';
+    communities.page.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.reload();
+    expect(component.loadFailed).toBeTrue();
+
+    // Non-409 membership error shows generic saveError
+    component.page = page({ joined: false, moderator: false, pinnedPostId: 2 } as Partial<CommunityPage['community']>);
+    component.page = { ...page({ joined: false, moderator: false }), pinnedPostId: 2 };
+    communities.join.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.toggleMembership();
+    expect(notifications.error).toHaveBeenCalledWith('network.communities.saveError');
+
+    // removePost clears pinnedPostId when moderator deletes the pinned post
+    communities.removePost.and.returnValue(of(undefined));
+    component.posts = [post(2), post(1, true)];
+    component.removePost(post(2));
+    expect(component.page?.pinnedPostId).toBeNull();
+
+    // startEditing with null description + saveEdit with whitespace sends null
+    component.page = page({ description: null }, true);
+    component.startEditing();
+    expect(component.description.value).toBe('');
+    component.description.setValue('   ');
+    communities.update.and.returnValue(of(page({ description: null }, true)));
+    component.saveEdit();
+    expect(communities.update).toHaveBeenCalledWith('kafka', 'Kafka', null, false);
+
+    // Publish with structured kindFields (facts + poll) and confidentiality anonymize splitting first line
+    const fakeKindFields = {
+      valid: true,
+      kind: { value: 'MISSION' },
+      facts: () => ({ role: 'Lead Java', client: 'Acme', city: 'Paris' }),
+      poll: () => ({ choices: ['Oui', 'Non'] }),
+      reset: jasmine.createSpy('reset')
+    };
+    const fakePicker = { valid: true, refs: () => [{ id: 1 }], clear: jasmine.createSpy('clear') };
+    component.kindFields = fakeKindFields as unknown as typeof component.kindFields;
+    component.filePicker = fakePicker as unknown as typeof component.filePicker;
+
+    const guard = TestBed.inject(ConfidentialityGuardService);
+    spyOn(guard, 'review').and.returnValue(of({ action: 'edit', text: 'Anon line\nLead Java' }));
+    component.text.setValue('Secret mission');
+    component.publish();
+    expect(component.text.value).toBe('Anon line');
+
+    (guard.review as jasmine.Spy).and.returnValue(of({ action: 'publish', text: 'Ignored' }));
+    communities.post.and.returnValue(of(post(77, true)));
+    component.publish();
+    expect(communities.post).toHaveBeenCalledWith('kafka', jasmine.objectContaining({
+      text: 'Anon line', kind: 'MISSION', files: [{ id: 1 }]
+    }));
+    expect(fakeKindFields.reset).toHaveBeenCalled();
+    expect(fakePicker.clear).toHaveBeenCalled();
+
+    // Invalid kindFields blocks publish
+    fakeKindFields.valid = false;
+    communities.post.calls.reset();
+    component.text.setValue('Blocked');
+    component.publish();
+    expect(communities.post).not.toHaveBeenCalled();
+  }));
 });
 
