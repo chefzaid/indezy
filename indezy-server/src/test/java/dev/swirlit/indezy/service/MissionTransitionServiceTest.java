@@ -181,4 +181,64 @@ class MissionTransitionServiceTest {
         assertThat(overrun.triggerReason()).isEqualTo("PO_CONSUMPTION");
         assertThat(overrun.poConsumptionPct()).isEqualTo(110.0);
     }
+
+    @Test
+    void coversNonWonArchivedPastEndNullUsageSucceedingWonEdgeCasesAndOwnershipGuards() {
+        // Non-WON, archived, past end date, and null end date do not trigger
+        Project lost = wonProject(20L, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 15));
+        lost.setStatus(ProjectStatus.LOST);
+        Project archived = wonProject(21L, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 15));
+        archived.setArchivedAt(java.time.LocalDateTime.of(2026, 5, 1, 9, 0));
+        Project pastEnd = wonProject(22L, LocalDate.of(2025, 1, 1), LocalDate.of(2026, 5, 1));
+        Project noEnd = wonProject(23L, LocalDate.of(2026, 1, 1), null);
+
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(lost, archived, pastEnd, noEnd));
+        when(projects.findById(20L)).thenReturn(Optional.of(lost));
+        when(projects.findById(21L)).thenReturn(Optional.of(archived));
+        when(projects.findById(22L)).thenReturn(Optional.of(pastEnd));
+        when(projects.findById(23L)).thenReturn(Optional.of(noEnd));
+
+        assertThat(service.get(1L, 20L).triggered()).isFalse();
+        assertThat(service.get(1L, 21L).triggered()).isFalse();
+        assertThat(service.get(1L, 22L).triggered()).isFalse();
+        assertThat(service.get(1L, 23L).daysRemaining()).isNull();
+
+        // PO with null usage, null share, null periodStart/periodEnd
+        PurchaseOrderDtos.Order nullUsage = new PurchaseOrderDtos.Order(
+            1L, 23L, "PO-N", null, null, null, null, null, List.of(), null, 0L);
+        PurchaseOrderDtos.Order nullShare = new PurchaseOrderDtos.Order(
+            2L, 23L, "PO-S", null, null, null, null, null, List.of(),
+            new PurchaseOrderDtos.Usage(null, null, null, BigDecimal.ZERO, null, null, null, PurchaseOrderDtos.Level.OK), 0L);
+        PurchaseOrderDtos.Order openEndHigh = new PurchaseOrderDtos.Order(
+            3L, 23L, "PO-O", null, null, new BigDecimal("10"), null, null, List.of(),
+            new PurchaseOrderDtos.Usage(new BigDecimal("10"), null, null, new BigDecimal("9"), null, new BigDecimal("0.90"),
+                BigDecimal.ONE, PurchaseOrderDtos.Level.NEAR), 0L);
+        when(purchaseOrders.list(1L, 23L)).thenReturn(List.of(nullUsage, nullShare, openEndHigh));
+        assertThat(service.get(1L, 23L).triggerReason()).isEqualTo("PO_CONSUMPTION");
+
+        // hasOverlappingOrSubsequentWon false cases: other has null startDate, earlier startDate, or ends before ref
+        Project endingSoon = wonProject(30L, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 7, 1));
+        Project otherNullStart = wonProject(31L, null, LocalDate.of(2027, 1, 1));
+        Project otherEarlyStart = wonProject(32L, LocalDate.of(2026, 5, 1), LocalDate.of(2027, 1, 1));
+        Project otherShortEnd = wonProject(33L, LocalDate.of(2026, 6, 10), LocalDate.of(2026, 6, 20));
+        Project otherLongEnd = wonProject(34L, LocalDate.of(2026, 6, 15), LocalDate.of(2027, 1, 1));
+        when(projects.findById(30L)).thenReturn(Optional.of(endingSoon));
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(endingSoon, otherNullStart, otherEarlyStart, otherShortEnd));
+        assertThat(service.get(1L, 30L).triggered()).isTrue();
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(endingSoon, otherLongEnd));
+        assertThat(service.get(1L, 30L).triggered()).isFalse();
+
+        // Ownership checks: null freelance & wrong freelance
+        Project orphan = new Project();
+        orphan.setId(40L);
+        Project foreign = new Project();
+        foreign.setId(41L);
+        Freelance otherFl = new Freelance();
+        otherFl.setId(99L);
+        foreign.setFreelance(otherFl);
+        when(projects.findById(40L)).thenReturn(Optional.of(orphan));
+        when(projects.findById(41L)).thenReturn(Optional.of(foreign));
+        assertThatThrownBy(() -> service.get(1L, 40L)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.get(1L, 41L)).isInstanceOf(ResourceNotFoundException.class);
+    }
 }
