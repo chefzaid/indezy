@@ -402,4 +402,45 @@ class OfferImportServiceTest {
         assertThat(project.getMiddlemanId()).isEqualTo(22L);
         assertThat(project.getPricingKind()).isEqualTo(dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE);
     }
+
+    @Test
+    void ignoresBlankLinkDuplicateCheckAndFallsBackWhenCompanyOrCityAreBlank() {
+        Freelance freelance = new Freelance();
+        freelance.setId(3L);
+        when(freelances.getReferenceById(3L)).thenReturn(freelance);
+        // Even if another project has a blank link, importing a posting with a blank link must not be rejected as duplicate.
+        when(projects.findIdsByFreelanceIdAndLink(3L, "")).thenReturn(List.of(99L));
+        when(clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(any(), any())).thenReturn(Optional.empty());
+        when(sources.findFirstByFreelanceIdAndNameIgnoreCase(any(), any())).thenReturn(Optional.empty());
+
+        PostingImportRequest request = new PostingImportRequest();
+        ProjectDto project = new ProjectDto();
+        project.setRole("Architecte Cloud");
+        project.setLink("   ");
+        request.setProject(project);
+        request.setClientName("Acme");
+        request.setSourceName("LinkedIn");
+        assertThat(service.importPosting(3L, request).getId()).isEqualTo(40L);
+        verify(projects, never()).findIdsByFreelanceIdAndLink(any(), any());
+
+        // Blank company and blank city on an offer fall back to the site name and region/France.
+        offer.setCompany("   ");
+        offer.setCity("   ");
+        offer.setRegionCode("84");
+        ProjectDto blankLinkEdit = new ProjectDto();
+        blankLinkEdit.setRole("Architecte Cloud");
+        blankLinkEdit.setLink("  ");
+        service.importOffer(3L, 7L, blankLinkEdit);
+
+        ArgumentCaptor<Client> clientCaptor = ArgumentCaptor.forClass(Client.class);
+        verify(clients, org.mockito.Mockito.atLeastOnce()).save(clientCaptor.capture());
+        Client createdFromOffer = clientCaptor.getAllValues().getLast();
+        assertThat(createdFromOffer.getCompanyName()).isEqualTo("Free-Work");
+        assertThat(createdFromOffer.getCity()).isEqualTo("Auvergne-Rhône-Alpes");
+        assertThat(blankLinkEdit.getLink()).isEqualTo(offer.getUrl());
+
+        // Blank company on draftPosting falls back to site name.
+        PostingSite site = new PostingSite("welcometothejungle.com", "https://www.welcometothejungle.com");
+        assertThat(service.draftPosting(3L, offer, site).getClientName()).isEqualTo("welcometothejungle.com");
+    }
 }

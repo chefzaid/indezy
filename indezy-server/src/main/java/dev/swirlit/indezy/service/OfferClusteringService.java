@@ -488,7 +488,7 @@ public class OfferClusteringService {
         if (openProjects.isEmpty() || offer == null) {
             return null;
         }
-        String offerUrl = offer.getUrl() == null ? null : offer.getUrl().strip();
+        String offerUrl = offer.getUrl() == null || offer.getUrl().isBlank() ? null : offer.getUrl().strip();
         String offerCompanyKey = offer.getCompanyKey();
         String offerTitle = TextFolding.words(offer.getTitle());
         Set<String> offerTokens = tokenSet(offer.getTitle(), offer.getDescription());
@@ -498,7 +498,7 @@ public class OfferClusteringService {
             }
             String company = p.getMiddleman() != null && p.getMiddleman().getCompanyName() != null ?
                 p.getMiddleman().getCompanyName() : (p.getClient() == null ? null : p.getClient().getCompanyName());
-            if (offerUrl != null && p.getLink() != null && offerUrl.equalsIgnoreCase(p.getLink().strip())) {
+            if (offerUrl != null && p.getLink() != null && !p.getLink().isBlank() && offerUrl.equalsIgnoreCase(p.getLink().strip())) {
                 return new PipelineMatch(null, p.getId(), company);
             }
             boolean sameCompany = offerCompanyKey != null && (

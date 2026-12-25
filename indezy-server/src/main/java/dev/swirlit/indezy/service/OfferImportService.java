@@ -135,7 +135,7 @@ public class OfferImportService {
         if (project.getStatus() == null) {
             project.setStatus(ProjectStatus.CONTACT);
         }
-        if (project.getLink() == null) {
+        if (project.getLink() == null || project.getLink().isBlank()) {
             project.setLink(offer.getUrl());
         }
         if (project.getClientId() == null) {
@@ -180,7 +180,7 @@ public class OfferImportService {
     @Transactional(readOnly = true)
     public OfferDraftDto draftPosting(Long freelanceId, JobOffer posting, PostingSite site) {
         ProjectDto project = prefill(posting, freelanceId);
-        String clientName = posting.getCompany() != null ? cut(posting.getCompany()) : site.name();
+        String clientName = posting.getCompany() != null && !posting.getCompany().isBlank() ? cut(posting.getCompany()) : site.name();
         clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(freelanceId, clientName).ifPresent(client -> project.setClientId(client.getId()));
         sources.findFirstByFreelanceIdAndNameIgnoreCase(freelanceId, site.name()).ifPresent(source -> project.setSourceId(source.getId()));
         return new OfferDraftDto(project, clientName, site.name(), site.homeUrl());
@@ -199,8 +199,10 @@ public class OfferImportService {
      */
     public ProjectDto importPosting(Long freelanceId, PostingImportRequest request) {
         ProjectDto project = request.getProject();
-        if (project.getLink() != null) {
-            postingProject(freelanceId, project.getLink()).ifPresent(projectId -> {
+        if (project.getLink() != null && !project.getLink().isBlank()) {
+            String normalizedLink = project.getLink().strip();
+            project.setLink(normalizedLink);
+            postingProject(freelanceId, normalizedLink).ifPresent(projectId -> {
                 throw new InvalidStateException(String.format(ErrorMessages.OFFER_ALREADY_IMPORTED, projectId));
             });
         }
@@ -302,7 +304,7 @@ public class OfferImportService {
     }
 
     private static String publisherName(JobOffer offer) {
-        return offer.getCompany() != null ? cut(offer.getCompany()) : offer.getSite().getDisplayName();
+        return offer.getCompany() != null && !offer.getCompany().isBlank() ? cut(offer.getCompany()) : offer.getSite().getDisplayName();
     }
 
     private Source source(Freelance freelance, OfferSite site) {
@@ -332,13 +334,17 @@ public class OfferImportService {
 
     /** A client needs a city: the offer's, else its region, else France. */
     private static String cityOf(JobOffer offer) {
-        if (offer.getCity() != null) {
+        if (offer.getCity() != null && !offer.getCity().isBlank()) {
             return cut(offer.getCity());
         }
         return FrenchGeography.region(offer.getRegionCode()).map(FrenchGeography.Region::name).orElse("France");
     }
 
     private static String cut(String text) {
-        return text.length() > MAX_COLUMN_LENGTH ? text.substring(0, MAX_COLUMN_LENGTH).strip() : text;
+        if (text == null) {
+            return null;
+        }
+        String stripped = text.strip();
+        return stripped.length() > MAX_COLUMN_LENGTH ? stripped.substring(0, MAX_COLUMN_LENGTH).strip() : stripped;
     }
 }

@@ -343,4 +343,39 @@ class OfferClusteringServiceTest {
         assertThat(bothSummaries.get(2L).alreadyInPipelineOfferId()).isEqualTo(1L);
         assertThat(bothSummaries.get(2L).alreadyInPipelineCompany()).isEqualTo("ESN Alpha");
     }
+
+    @Test
+    void doesNotMatchUnrelatedManualProjectWhenBothOfferUrlAndProjectLinkAreBlank() {
+        String body = "Nous recherchons un Architecte Java Spring Boot Kubernetes pour la refonte de la plateforme bancaire " +
+            "d'un grand compte à La Défense. Vous interviendrez sur les microservices Kafka, PostgreSQL et OpenTelemetry.";
+        JobOffer o1 = offer(1L, "ESN Alpha", "Architecte Java", body, "92", WorkMode.HYBRID);
+        o1.setClusterKey("ck-blank");
+        o1.setUrl("   ");
+        JobOffer o2 = offer(2L, "ESN Beta", "Architecte Java", body, "92", WorkMode.HYBRID);
+        o2.setClusterKey("ck-blank");
+        o2.setUrl("");
+
+        OfferCluster cluster = new OfferCluster();
+        cluster.setClusterKey("ck-blank");
+        cluster.setOfferCount(2);
+        cluster.setPublisherCount(2);
+        when(clusters.findAllById(Set.of("ck-blank"))).thenReturn(List.of(cluster));
+        when(offers.findByClusterKeyIn(Set.of("ck-blank"))).thenReturn(List.of(o1, o2));
+        when(states.findStates(eq(1L), anyCollection())).thenReturn(List.of());
+
+        Client unrelatedClient = new Client();
+        unrelatedClient.setId(99L);
+        unrelatedClient.setCompanyName("Other Company");
+        Project unrelated = new Project();
+        unrelated.setId(77L);
+        unrelated.setStatus(ProjectStatus.CONTACT);
+        unrelated.setClient(unrelatedClient);
+        unrelated.setRole("Product Designer");
+        unrelated.setLink("   ");
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(unrelated));
+
+        Map<Long, OfferClusterDtos.Summary> summaries = service.summariesFor(1L, List.of(o1));
+        assertThat(summaries.get(1L).alreadyInPipelineProjectId()).isNull();
+        assertThat(summaries.get(1L).alreadyInPipelineCompany()).isNull();
+    }
 }
