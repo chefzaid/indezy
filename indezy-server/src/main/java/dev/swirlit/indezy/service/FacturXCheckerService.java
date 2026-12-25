@@ -181,15 +181,35 @@ public class FacturXCheckerService {
 
     private static byte[] extractFacturXml(PDDocument doc) throws java.io.IOException {
         PDDocumentNameDictionary names = doc.getDocumentCatalog().getNames();
-        if (names == null || names.getEmbeddedFiles() == null || names.getEmbeddedFiles().getNames() == null) {
+        if (names == null || names.getEmbeddedFiles() == null) {
             return new byte[0];
         }
-        for (var entry : names.getEmbeddedFiles().getNames().entrySet()) {
-            String key = entry.getKey() == null ? "" : entry.getKey().toLowerCase(Locale.ROOT);
-            if (key.contains("factur-x.xml") || key.contains("zugferd") || key.endsWith(".xml")) {
-                PDComplexFileSpecification spec = entry.getValue();
-                if (spec != null && spec.getEmbeddedFile() != null) {
-                    return spec.getEmbeddedFile().toByteArray();
+        return extractFromTree(names.getEmbeddedFiles(), 0);
+    }
+
+    private static byte[] extractFromTree(org.apache.pdfbox.pdmodel.common.PDNameTreeNode<PDComplexFileSpecification> node, int depth)
+        throws java.io.IOException {
+        if (node == null || depth > 16) {
+            return new byte[0];
+        }
+        Map<String, PDComplexFileSpecification> leafNames = node.getNames();
+        if (leafNames != null) {
+            for (var entry : leafNames.entrySet()) {
+                String key = entry.getKey() == null ? "" : entry.getKey().toLowerCase(Locale.ROOT);
+                if (key.contains("factur-x.xml") || key.contains("zugferd") || key.endsWith(".xml")) {
+                    PDComplexFileSpecification spec = entry.getValue();
+                    if (spec != null && spec.getEmbeddedFile() != null) {
+                        return spec.getEmbeddedFile().toByteArray();
+                    }
+                }
+            }
+        }
+        List<org.apache.pdfbox.pdmodel.common.PDNameTreeNode<PDComplexFileSpecification>> kids = node.getKids();
+        if (kids != null) {
+            for (var kid : kids) {
+                byte[] found = extractFromTree(kid, depth + 1);
+                if (found.length > 0) {
+                    return found;
                 }
             }
         }

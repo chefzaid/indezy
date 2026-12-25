@@ -116,6 +116,49 @@ class AccountingExportServiceTest {
         assertThat(acLines.get(2)).contains("\t401000\t", "\t0,00\t1200,00\t");
     }
 
+    @Test
+    void recordsActualPartialPaymentAmountInFecAndHandlesUnlinkedCreditNoteAndVatExemptExpenses() {
+        Invoice partial = invoice(10L, "F2026-0010", LocalDate.of(2026, 6, 1), "1000");
+        partial.setStatus(InvoiceStatus.ISSUED);
+        partial.setPaidOn(LocalDate.of(2026, 6, 15));
+        partial.setPaidAmount(new BigDecimal("400.00"));
+
+        // Credit note without creditedInvoiceId must not throw NPE during grouping
+        Invoice standaloneNote = invoice(11L, "F2026-0011", LocalDate.of(2026, 6, 20), "100");
+        standaloneNote.setKind(InvoiceKind.CREDIT_NOTE);
+
+        when(invoices.findByFreelanceIdOrderByCreatedAtDesc(7L)).thenReturn(List.of(partial, standaloneNote));
+        Freelance fl = new Freelance();
+        BillingIdentity bi = new BillingIdentity();
+        bi.setSiret("55210055400012");
+        bi.setVatExempt(true);
+        fl.setBilling(bi);
+        when(freelances.findById(7L)).thenReturn(Optional.of(fl));
+
+        dev.swirlit.indezy.repository.ExpenseRepository expenseRepo = mock(dev.swirlit.indezy.repository.ExpenseRepository.class);
+        dev.swirlit.indezy.model.Expense mileage = new dev.swirlit.indezy.model.Expense();
+        mileage.setId(9L);
+        mileage.setSpentOn(LocalDate.of(2026, 6, 5));
+        mileage.setCategory(dev.swirlit.indezy.model.enums.ExpenseCategory.MILEAGE);
+        mileage.setAmount(new BigDecimal("250.00"));
+        mileage.setVat(new BigDecimal("40.00"));
+        when(expenseRepo.findByFreelanceIdAndSpentOnBetweenOrderBySpentOnDescIdDesc(
+            7L, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31))).thenReturn(List.of(mileage));
+        service.setExpenses(expenseRepo);
+
+        AccountingExportService.ExportFile fec = service.export(7L, 2026, AccountingExportService.Format.FEC, DocumentLanguage.FR);
+        assertThat(fec.fileName()).isEqualTo("552100554FEC20261231.txt");
+        String text = new String(fec.content(), StandardCharsets.UTF_8);
+        // BQ records 400,00 (actual partial payment), NOT 1000,00
+        List<String> bqLines = text.lines().filter(l -> l.startsWith("BQ\t")).toList();
+        assertThat(bqLines).hasSize(2).allSatisfy(l -> assertThat(l).contains("400,00").doesNotContain("1000,00"));
+        // VAT-exempt mileage books full 250,00 to 625100 and credits 455000 (no 445660 VAT line)
+        List<String> acLines = text.lines().filter(l -> l.startsWith("AC\t")).toList();
+        assertThat(acLines).hasSize(2);
+        assertThat(acLines.get(0)).contains("\t625100\t", "\t250,00\t0,00\t");
+        assertThat(acLines.get(1)).contains("\t455000\t", "\t0,00\t250,00\t");
+    }
+
     private static Invoice invoice(Long id, String number, LocalDate issueDate, String amount) {
         Invoice invoice = new Invoice();
         invoice.setId(id);

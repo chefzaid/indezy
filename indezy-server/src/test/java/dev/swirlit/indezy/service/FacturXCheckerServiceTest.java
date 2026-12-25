@@ -175,4 +175,28 @@ class FacturXCheckerServiceTest {
         assertThat(plain.overallStatus()).isEqualTo("FAIL");
         assertThat(plain.hasFacturXml()).isFalse();
     }
+
+    @Test
+    void extractsFacturXmlFromMultiLevelEmbeddedFilesNameTree() throws Exception {
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            doc.addPage(new PDPage());
+            PDComplexFileSpecification fs = new PDComplexFileSpecification();
+            fs.setFile("factur-x.xml");
+            fs.setEmbeddedFile(new PDEmbeddedFile(doc, new ByteArrayInputStream(
+                ciiXml("urn:cen.eu:en16931:2017", "500.00", "100.00", "600.00").getBytes(StandardCharsets.UTF_8))));
+            PDEmbeddedFilesNameTreeNode child = new PDEmbeddedFilesNameTreeNode();
+            child.setNames(Map.of("factur-x.xml", fs));
+            PDEmbeddedFilesNameTreeNode root = new PDEmbeddedFilesNameTreeNode();
+            root.setKids(java.util.List.of(child));
+            PDDocumentNameDictionary names = new PDDocumentNameDictionary(doc.getDocumentCatalog());
+            names.setEmbeddedFiles(root);
+            doc.getDocumentCatalog().setNames(names);
+            doc.save(out);
+
+            FacturXCheckerService.CheckReport report = service.check(out.toByteArray());
+            assertThat(report.hasFacturXml()).isTrue();
+            assertThat(report.detectedProfile()).isEqualTo("EN 16931");
+            assertThat(report.extracted().totalTtc()).isEqualTo("600.00");
+        }
+    }
 }

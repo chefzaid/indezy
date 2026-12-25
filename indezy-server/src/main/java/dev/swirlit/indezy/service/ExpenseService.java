@@ -384,11 +384,7 @@ public class ExpenseService {
         if (value == null || value.isEmpty()) {
             return "";
         }
-        String safe = value.replace('\r', ' ').replace('\n', ' ');
-        char first = safe.charAt(0);
-        if (first == '=' || first == '+' || first == '-' || first == '@') {
-            safe = "'" + safe;
-        }
+        String safe = dev.swirlit.indezy.util.CsvText.text(value.replace('\r', ' ').replace('\n', ' '));
         if (safe.contains(sep) || safe.contains("\"")) {
             return "\"" + safe.replace("\"", "\"\"") + "\"";
         }

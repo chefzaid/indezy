@@ -121,7 +121,8 @@ public class AccountingExportService {
      * journal (BQ), and each business expense in the purchases journal (AC).
      */
     private String fec(List<Invoice> issued, List<Expense> yearExpenses, int year, boolean vatExempt) {
-        Map<Long, List<Invoice>> notesByInvoice = issued.stream().filter(Invoice::isCreditNote)
+        Map<Long, List<Invoice>> notesByInvoice = issued.stream()
+            .filter(inv -> inv.isCreditNote() && inv.getCreditedInvoiceId() != null)
             .collect(Collectors.groupingBy(Invoice::getCreditedInvoiceId));
         List<Entry> entries = new ArrayList<>();
         for (Invoice invoice : issued) {
@@ -143,10 +144,12 @@ public class AccountingExportService {
             }
             LocalDate paidOn = invoice.getPaidOn();
             if (!invoice.isCreditNote() && paidOn != null && paidOn.getYear() == year) {
-                // What was paid: the invoice less the credit notes issued by then.
-                BigDecimal paid = notesByInvoice.getOrDefault(invoice.getId(), List.of()).stream()
+                // What was paid: partial paidAmount when still ISSUED, else invoice less credit notes issued by then.
+                BigDecimal netByThen = notesByInvoice.getOrDefault(invoice.getId(), List.of()).stream()
                     .filter(note -> !note.getIssueDate().isAfter(paidOn))
                     .map(note -> InvoiceTotals.of(note.getLines()).total()).reduce(totals.total(), BigDecimal::subtract);
+                BigDecimal paid = invoice.getStatus() == InvoiceStatus.ISSUED && invoice.getPaidAmount() != null ?
+                    invoice.getPaidAmount().min(netByThen) : netByThen;
                 if (paid.signum() > 0) {
                     // At the invoice's rate: an exchange gain or loss on the day it is paid is the accountant's to record.
                     BigDecimal paidEuros = currency == null || invoice.getExchangeRate() == null ? paid :
