@@ -373,7 +373,7 @@ export class VoiceCaptureDialogComponent implements OnDestroy {
       role: this.role().trim() || null,
       dailyRate: this.dailyRate(),
       remoteDaysPerMonth: this.remoteDays(),
-      workCity: this.companyCity().trim() || null,
+      workCity: this.companyCity().trim() || this.proposal()?.project.city?.trim() || null,
       startDate: this.proposal()?.project.startDate ?? null,
       status: this.status(),
       logInteraction: true,

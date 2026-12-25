@@ -31,7 +31,7 @@ describe('NetworkCommunityComponent', () => {
 
   function create(read: Observable<CommunityPage> = of(page())) {
     communities = jasmine.createSpyObj('NetworkCommunitiesService', ['page', 'posts', 'post', 'join', 'leave', 'members', 'removePost',
-      'removeMember', 'setModerator', 'update', 'remove', 'requests', 'answer']);
+      'removeMember', 'setModerator', 'update', 'remove', 'requests', 'answer', 'banned', 'unban', 'pinPost']);
     communities.page.and.returnValue(read);
     communities.posts.and.returnValue(of({ posts: [post(2), post(1, true)], page: 0, more: true }));
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
@@ -232,6 +232,96 @@ describe('NetworkCommunityComponent', () => {
     component.name.setValue('');
     component.saveEdit();
     expect(communities.update).not.toHaveBeenCalled();
+  });
+
+  it('reloads after a non-404 load error, manages banned members, pins/unpins posts, and keeps pinned post on top', () => {
+    const fixture = create(throwError(() => new HttpErrorResponse({ status: 503 })));
+    const component = fixture.componentInstance;
+    expect(component.loadFailed).toBeTrue();
+    expect(component.missing).toBeFalse();
+
+    // Reload fails with 404 -> missing
+    communities.page.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+    component.reload();
+    expect(component.missing).toBeTrue();
+
+    // Reload succeeds -> loads posts
+    communities.page.and.returnValue(of(page({}, true)));
+    component.reload();
+    expect(component.page?.community.slug).toBe('kafka');
+    expect(component.posts.length).toBe(2);
+
+    // Search posts passes query parameter
+    communities.posts.calls.reset();
+    component.postQuery.setValue('broker', { emitEvent: false });
+    component.loadPosts(0);
+    expect(communities.posts).toHaveBeenCalledWith('kafka', 0, 'broker');
+
+    // Pin and unpin a post
+    const target = component.posts[1]; // post(1)
+    communities.pinPost.and.returnValue(of({ ...page({}, true), pinnedPostId: 1 }));
+    component.togglePin(target);
+    expect(communities.pinPost).toHaveBeenCalledWith('kafka', 1);
+    expect(component.posts[0].id).toBe(1);
+    expect(notifications.success).toHaveBeenCalledWith('network.communities.pinned');
+
+    // Publishing while a post is pinned inserts the new post right below the pinned post
+    communities.post.and.returnValue(of(post(99, true)));
+    component.text.setValue('Under pinned');
+    component.publish();
+    expect(component.posts.map(p => p.id)).toEqual([1, 99, 2]);
+
+    // Unpinning calls pinPost with null
+    communities.pinPost.and.returnValue(of({ ...page({}, true), pinnedPostId: null }));
+    component.togglePin(target);
+    expect(communities.pinPost).toHaveBeenCalledWith('kafka', null);
+    expect(notifications.success).toHaveBeenCalledWith('network.communities.unpinned');
+
+    // Pin error
+    communities.pinPost.and.returnValue(throwError(() => new Error('down')));
+    component.togglePin(target);
+    expect(notifications.error).toHaveBeenCalledWith('network.communities.saveError');
+
+    // Removing the pinned post clears pinnedPostId
+    component.page = { ...page({}, true), pinnedPostId: 1 };
+    component.removedPost(target);
+    expect(component.page.pinnedPostId).toBeNull();
+
+    // Banned tab + unban + error paths
+    communities.banned.and.returnValue(of([card('bob_x')]));
+    component.showBanned();
+    expect(component.tab).toBe('banned');
+    expect(component.banned?.map(b => b.handle)).toEqual(['bob_x']);
+
+    communities.unban.and.returnValue(of(undefined));
+    component.unban(card('bob_x'));
+    expect(component.banned).toEqual([]);
+    expect(notifications.success).toHaveBeenCalledWith('network.communities.unbanned');
+
+    communities.unban.and.returnValue(throwError(() => new Error('down')));
+    component.unban(card('bob_x'));
+    expect(notifications.error).toHaveBeenCalledWith('network.communities.saveError');
+
+    communities.banned.and.returnValue(throwError(() => new Error('down')));
+    component.showBanned();
+    expect(component.bannedFailed).toBeTrue();
+  });
+
+  it('handles confidentiality anonymization and cancel during publish', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    const guard = TestBed.inject(ConfidentialityGuardService);
+    spyOn(guard, 'review').and.returnValue(of({ action: 'anonymize', text: 'Anon text' } as never));
+    component.text.setValue('Secret Client Corp');
+    component.publish();
+    expect(component.text.value).toBe('Anon text');
+    expect(component.posting).toBeFalse();
+    expect(notifications.success).toHaveBeenCalledWith('network.confidentiality.anonymized');
+
+    (guard.review as jasmine.Spy).and.returnValue(of(null));
+    component.publish();
+    expect(component.posting).toBeFalse();
+    expect(communities.post).not.toHaveBeenCalled();
   });
 });
 

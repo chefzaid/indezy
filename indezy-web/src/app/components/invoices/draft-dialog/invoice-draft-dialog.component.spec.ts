@@ -2,8 +2,10 @@ import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
+import { of, throwError } from 'rxjs';
 
-import { ClientDto, Invoice, ProjectDto, Quote, InvoiceDraft, QuoteDraft } from '../../../models';
+import { ClientDto, Expense, Invoice, InvoiceDraft, ProjectDto, Quote, QuoteDraft } from '../../../models';
+import { InvoiceService } from '../../../services/invoice/invoice.service';
 import { InvoiceDraftDialogComponent, InvoiceDraftDialogData } from './invoice-draft-dialog.component';
 
 describe('InvoiceDraftDialogComponent', () => {
@@ -169,5 +171,96 @@ describe('InvoiceDraftDialogComponent', () => {
       component.addLine();
     }
     expect(component.canAddLine).toBeFalse();
+  });
+
+  it('prefills defaultNotes, allows explicitly clearing them, and attaches rebillable expenses sorted by project', () => {
+    const expMatching: Expense = {
+      id: 11, spentOn: '2026-11-05', label: 'TGV', category: 'TRAVEL', amount: 120, vat: 20, vatRate: 20,
+      projectId: 8, projectRole: 'Java lead', notes: 'Lyon', receipt: null, rebillable: true, invoiceId: null,
+      distanceKm: null, vehicleHorsepower: null, vehicleElectric: false
+    };
+    const expOther: Expense = {
+      id: 12, spentOn: '2026-11-06', label: null, category: 'MEALS', amount: 30, vat: 3, vatRate: 10,
+      projectId: 9, projectRole: null, notes: null, receipt: null, rebillable: true, invoiceId: null,
+      distanceKm: null, vehicleHorsepower: null, vehicleElectric: false
+    };
+    const expInvoiced: Expense = { ...expOther, id: 13, invoiceId: 99 };
+    const component = create({ defaultNotes: 'IBAN FR76...', rebillableExpenses: [expOther, expInvoiced, expMatching] });
+    expect(component.form.controls.notes.value).toBe('IBAN FR76...');
+
+    component.form.patchValue({ clientId: 3, projectId: 8 });
+    expect(component.availableRebillableExpenses.map(e => e.id)).toEqual([11, 12]);
+
+    component.attachExpense(expMatching);
+    expect(component.attachedExpenseIds.has(11)).toBeTrue();
+    expect(component.lines.at(1).value).toEqual({
+      description: 'Frais refacturés (2026-11-05): TGV · Lyon · Java lead',
+      quantity: 1,
+      unitPrice: 100,
+      vatRate: 20
+    });
+    // Attaching the same expense twice is a no-op
+    component.attachExpense(expMatching);
+    expect(component.lines.length).toBe(2);
+
+    // EN language + clearing defaultNotes emits empty string '' (not null)
+    component.form.patchValue({ language: 'EN', notes: '   ', vatTreatment: 'EU_REVERSE_CHARGE' });
+    component.onVatTreatmentChange('EU_REVERSE_CHARGE');
+    expect(component.lines.at(0).get('vatRate')?.value).toBe(0);
+    expect(component.lines.at(1).get('vatRate')?.value).toBe(0);
+    component.attachExpense(expOther);
+    expect(component.lines.at(2).value.description).toBe('Expense rebilled (2026-11-06)');
+
+    component.lines.at(0).patchValue({ description: 'Consulting', unitPrice: 600 });
+    component.save();
+    expect(close).toHaveBeenCalledWith(jasmine.objectContaining({
+      notes: '',
+      vatTreatment: 'EU_REVERSE_CHARGE',
+      expenseIds: [11, 12]
+    }));
+
+    // Quote and credit note dialogs hide rebillable expenses
+    TestBed.resetTestingModule();
+    expect(create({ forQuote: true, rebillableExpenses: [expMatching] }).availableRebillableExpenses).toEqual([]);
+  });
+
+  it('fetches ECB exchange rates for foreign currencies and handles errors cleanly', () => {
+    const invoiceService = jasmine.createSpyObj<InvoiceService>('InvoiceService', ['exchangeRate']);
+    invoiceService.exchangeRate.and.returnValue(of({ currency: 'CHF', rateToEur: 1.07, date: '2026-12-20' } as unknown as ReturnType<InvoiceService['exchangeRate']> extends import('rxjs').Observable<infer T> ? T : never));
+    close = jasmine.createSpy('close');
+    TestBed.configureTestingModule({
+      imports: [InvoiceDraftDialogComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: MAT_DIALOG_DATA, useValue: { clients, projects, vatRate: 0 } },
+        { provide: MatDialogRef, useValue: { close } },
+        { provide: InvoiceService, useValue: invoiceService }
+      ]
+    });
+    const fixture = TestBed.createComponent(InvoiceDraftDialogComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    // EUR is a no-op
+    component.fetchEcbRate();
+    expect(invoiceService.exchangeRate).not.toHaveBeenCalled();
+
+    component.form.patchValue({ currency: 'CHF' });
+    component.fetchEcbRate();
+    expect(component.form.controls.exchangeRate.value).toBe(1.07);
+    expect(component.fetchingRate).toBeFalse();
+
+    invoiceService.exchangeRate.and.returnValue(throwError(() => new Error('offline')));
+    component.fetchEcbRate();
+    expect(component.fetchingRate).toBeFalse();
+
+    // vatRate=0 attaches full TTC expense amount
+    const exp: Expense = {
+      id: 21, spentOn: '2026-11-05', label: 'Hotel', category: 'TRAVEL', amount: 150, vat: 15, vatRate: 10,
+      projectId: null, projectRole: null, notes: null, receipt: null, rebillable: true, invoiceId: null,
+      distanceKm: null, vehicleHorsepower: null, vehicleElectric: false
+    };
+    component.attachExpense(exp);
+    expect(component.lines.at(1).value.unitPrice).toBe(150);
   });
 });

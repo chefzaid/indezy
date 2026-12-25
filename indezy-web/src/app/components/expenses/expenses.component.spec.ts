@@ -1,9 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 
 import en from '../../../assets/i18n/en.json';
 import { Expense, ExpenseSummary, ProjectDto, ProjectStatus, UserPreferences } from '../../models';
@@ -39,19 +40,21 @@ describe('ExpensesComponent', () => {
   const summary: ExpenseSummary = { year, legalForm: 'SASU', treatment: 'DEDUCTIBLE', total: 1320, vat: 220, deductible: 1100, netCost: 660,
     reversionRate: 60, months, byCategory: { TRAVEL: 120, EQUIPMENT: 1200 }, rebilled: 120 };
 
-  function create(list: Expense[] = [train, laptop]): ComponentFixture<ExpensesComponent> {
-    expenses = jasmine.createSpyObj('ExpenseService', ['list', 'summary', 'create', 'update', 'delete', 'receiptContent', 'report']);
+  function create(list: Expense[] = [train, laptop], initialMonthParam: string | null = null): ComponentFixture<ExpensesComponent> {
+    expenses = jasmine.createSpyObj('ExpenseService', ['list', 'summary', 'create', 'update', 'delete', 'receiptContent', 'report', 'exportCsv']);
     expenses.list.and.returnValue(of(list));
     expenses.summary.and.returnValue(of(summary));
     dialog = jasmine.createSpyObj('MatDialog', ['open']);
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
-    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'errorWithAction']);
     userManagement = jasmine.createSpyObj('UserManagementService', ['getUserPreferences']);
     userManagement.getUserPreferences.and.returnValue(of({ vehicleHorsepower: 5, vehicleElectric: true } as UserPreferences));
+    const queryParamMap$ = new BehaviorSubject(convertToParamMap(initialMonthParam ? { month: initialMonthParam } : {}));
     TestBed.configureTestingModule({
       imports: [ExpensesComponent, TranslateModule.forRoot()],
       providers: [
         provideRouter([]), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: queryParamMap$.value }, queryParamMap: queryParamMap$.asObservable() } },
         { provide: ExpenseService, useValue: expenses },
         { provide: RecurringExpenseService, useValue: { listRecurring: () => of([]), listForwarded: () => of([]), forwardingAddress: () => of({ enabled: false, address: '' }) } },
         { provide: ProjectService, useValue: { getByFreelanceId: () => of([{ id: 8, role: 'Java lead', status: ProjectStatus.WON },
@@ -68,6 +71,7 @@ describe('ExpensesComponent', () => {
     translate.use('en');
     const fixture = TestBed.createComponent(ExpensesComponent);
     fixture.detectChanges();
+    (fixture as unknown as { queryParamMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>> }).queryParamMap$ = queryParamMap$;
     return fixture;
   }
 
@@ -301,5 +305,69 @@ describe('ExpensesComponent', () => {
     const menu = document.querySelector('.mat-mdc-menu-panel') as HTMLElement;
     expect(menu.querySelector('[data-expense-locked]')?.textContent).toContain('delete its draft');
     expect(menu.textContent).not.toContain('Edit');
+  });
+
+  it('honors valid ?month= query parameters on init and updates, ignoring malformed or future values', () => {
+    const prevYear = year - 1;
+    const fixture = create([], `${prevYear}-06`);
+    const component = fixture.componentInstance;
+    expect([component.year, component.month]).toEqual([prevYear, 5]);
+    expect(expenses.list).toHaveBeenCalledWith(prevYear);
+
+    const qp$ = (fixture as unknown as { queryParamMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>> }).queryParamMap$;
+    qp$.next(convertToParamMap({ month: 'bad-value' }));
+    expect([component.year, component.month]).toEqual([prevYear, 5]);
+    qp$.next(convertToParamMap({ month: `${year + 1}-01` }));
+    expect([component.year, component.month]).toEqual([prevYear, 5]);
+    qp$.next(convertToParamMap({ month: `${prevYear}-03` }));
+    expect([component.year, component.month]).toEqual([prevYear, 2]);
+  });
+
+  it('downloads monthly and yearly CSV exports in EN/FR, guards re-entry, and handles errors', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    const link = document.createElement('a');
+    spyOn(link, 'click');
+    spyOn(document, 'createElement').and.callThrough().withArgs('a').and.returnValue(link);
+    expenses.exportCsv.and.returnValue(of(new Blob(['date;amount'])));
+
+    component.downloadCsv(false);
+    const label = `${year}-${String(month + 1).padStart(2, '0')}`;
+    expect(expenses.exportCsv).toHaveBeenCalledWith(year, month + 1, 'EN');
+    expect(link.download).toBe(`expenses-${label}.csv`);
+
+    TestBed.inject(TranslateService).use('fr');
+    component.downloadCsv(true);
+    expect(expenses.exportCsv).toHaveBeenCalledWith(year, null, 'FR');
+    expect(link.download).toBe(`depenses-${year}.csv`);
+
+    component.isDownloadingReport = true;
+    component.downloadCsv(true);
+    expect(expenses.exportCsv).toHaveBeenCalledTimes(2);
+    component.isDownloadingReport = false;
+
+    expenses.exportCsv.and.returnValue(throwError(() => new Error('down')));
+    component.downloadCsv(false);
+    expect(notifications.error).toHaveBeenCalledWith('expenses.reportError');
+    expect(component.isDownloadingReport).toBeFalse();
+  });
+
+  it('handles 409 optimistic-lock conflict on update with reload action and handles empty barWidth', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    component.summary = { ...summary, months: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] };
+    expect(component.barWidth(50)).toBe(0);
+
+    const versioned = { ...train, version: 3 };
+    const draft = { spentOn: day(1), label: 'Updated', category: 'TRAVEL', amount: 130, vat: 20, vatRate: 20, projectId: 8, notes: null, receiptId: null, rebillable: true };
+    dialog.open.and.returnValue({ afterClosed: () => of(draft) } as MatDialogRef<unknown>);
+    expenses.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    notifications.errorWithAction.and.returnValue(of(undefined));
+    expenses.list.calls.reset();
+
+    component.write(versioned);
+    expect(expenses.update).toHaveBeenCalledWith(1, jasmine.objectContaining({ version: 3 }));
+    expect(notifications.errorWithAction).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 'common.reload', 8000);
+    expect(expenses.list).toHaveBeenCalledTimes(1);
   });
 });

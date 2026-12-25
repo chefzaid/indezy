@@ -5,14 +5,18 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable, of, throwError } from 'rxjs';
-import { AvailabilityRecipient, ContactInteraction, CvProfile, NetworkPost, NetworkPosts } from '../../../models';
+import { AvailabilityRecipient, BookingPage, ContactInteraction, CvProfile, EmailTemplate, NetworkPost, NetworkPosts } from '../../../models';
+import { UserProfile } from '../../../models/user-management.models';
 import { AiService } from '../../../services/ai/ai.service';
+import { BookingService } from '../../../services/booking/booking.service';
 import { ContactService } from '../../../services/contact/contact.service';
+import { EmailTemplateService } from '../../../services/email-template/email-template.service';
 import { provideRouter } from '@angular/router';
 import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 import { ProspectionSequenceService } from '../../../services/prospection-sequence/prospection-sequence.service';
+import { UserManagementService } from '../../../services/user-management/user-management.service';
 import { AvailabilityEmailsComponent } from './availability-emails.component';
 
 describe('AvailabilityEmailsComponent', () => {
@@ -24,8 +28,10 @@ describe('AvailabilityEmailsComponent', () => {
   function create(recipients = of([lea, marc]), missions: Observable<NetworkPosts> = of({ posts: [], page: 0, more: false }),
                   profiles: CvProfile[] = []) {
     const contacts = jasmine.createSpyObj('ContactService', ['availabilityRecipients', 'sendEmail', 'scheduledEmails', 'scheduleEmails',
-      'cancelScheduledEmail', 'startCampaign', 'campaigns', 'scheduleReminders', 'targetCvProfiles']);
+      'cancelScheduledEmail', 'retryScheduledEmail', 'cancelScheduledEmailsBulk', 'cancelCampaignScheduledEmails', 'emailStatus',
+      'startCampaign', 'campaigns', 'scheduleReminders', 'targetCvProfiles']);
     contacts.targetCvProfiles.and.returnValue(of([]));
+    contacts.emailStatus.and.returnValue(of({ available: true, sentToday: 10, dailyMax: 50, waiting: 0 }));
     contacts.startCampaign.and.returnValue(of({ id: 3, name: 'x', startedAt: '2026-11-23T08:00:00', sent: 0, waiting: 0, answered: 0,
       opportunities: 0, won: 0, contactIds: [] }));
     contacts.campaigns.and.returnValue(of([]));
@@ -386,5 +392,123 @@ describe('AvailabilityEmailsComponent', () => {
     const plan = contacts.scheduleEmails.calls.mostRecent().args[0];
     expect(plan.cvProfileId).toBe(4);
     expect(plan.emails.map((email: { contactId: number; cvProfileId?: number }) => [email.contactId, email.cvProfileId])).toEqual([[1, undefined], [2, 6]]);
+  });
+
+  it('filters recipients, selects visible/none, tracks remaining quota, retries failed emails and bulk-cancels waiting queues', () => {
+    const { component, contacts, notifications } = create();
+    expect(component.remainingQuota).toBe(40);
+    component.emailStatus = { available: true, sentToday: 60, dailyMax: 50, waiting: 0 } as never;
+    expect(component.remainingQuota).toBe(0);
+    component.emailStatus = null;
+    expect(component.remainingQuota).toBe(50);
+
+    component.recipientQuery = 'autre';
+    expect(component.filteredRecipients().map(r => r.id)).toEqual([2]);
+    expect(component.shownRecipients().map(r => r.id)).toEqual([2]);
+    component.selectAllVisible();
+    expect(component.chosenIds).toEqual([2]);
+    component.selectNone();
+    expect(component.chosenIds).toEqual([]);
+
+    const failedEmail = { id: 9, contactId: 1, name: 'Léa Martin', company: 'Conseil', subject: 'Dispo', sendAt: '2026-12-01T09:00:00Z', failedAt: '2026-12-01T09:01:00Z', lastError: 'SMTP 550' };
+    const retriedEmail = { ...failedEmail, failedAt: null, lastError: null };
+    component.waiting = [failedEmail];
+    contacts.retryScheduledEmail.and.returnValue(of(retriedEmail));
+    component.retryScheduled(failedEmail);
+    expect(component.waiting[0].failedAt).toBeNull();
+    expect(notifications.success).toHaveBeenCalledWith('availabilityEmails.retried');
+
+    contacts.retryScheduledEmail.and.returnValue(throwError(() => new Error('down')));
+    component.retryScheduled(failedEmail);
+    expect(notifications.error).toHaveBeenCalledWith('availabilityEmails.retryFailed');
+
+    contacts.cancelScheduledEmailsBulk.and.returnValue(of(undefined));
+    component.cancelAllWaiting();
+    expect(component.waiting).toEqual([]);
+    expect(notifications.success).toHaveBeenCalledWith('availabilityEmails.cancelledAll');
+
+    contacts.cancelScheduledEmailsBulk.and.returnValue(throwError(() => new Error('down')));
+    component.cancelAllWaiting();
+    expect(notifications.error).toHaveBeenCalledWith('availabilityEmails.cancelFailed');
+
+    const camp = { id: 7, name: 'Q1', startedAt: '2026-11-01', sent: 1, waiting: 2, answered: 0, opportunities: 0, won: 0, contactIds: [1] };
+    contacts.cancelCampaignScheduledEmails.and.returnValue(of(undefined));
+    component.cancelCampaignWaiting(camp);
+    expect(contacts.cancelCampaignScheduledEmails).toHaveBeenCalledWith(7);
+
+    contacts.cancelCampaignScheduledEmails.and.returnValue(throwError(() => new Error('down')));
+    component.cancelCampaignWaiting(camp);
+    expect(notifications.error).toHaveBeenCalledWith('availabilityEmails.cancelFailed');
+
+    // Reminder scheduling errors (409 & generic)
+    component.remind = true;
+    component.subject = 'Dispo';
+    component.body = 'Bonjour';
+    component.reminderBody = 'Relance {{firstName}}';
+    component.toggle(1);
+    contacts.sendEmail.and.returnValue(of({} as ContactInteraction));
+    contacts.scheduleReminders.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.send();
+    expect(notifications.error).toHaveBeenCalledWith('availabilityEmails.waitingLimit');
+
+    component.toggle(1);
+    contacts.scheduleReminders.and.returnValue(throwError(() => new Error('500')));
+    component.send();
+    expect(notifications.error).toHaveBeenCalledWith('availabilityEmails.remindersFailed');
+  });
+
+  it('applies custom email templates and fills user profile and booking link variables', () => {
+    const templates: EmailTemplate[] = [
+      { id: 2, name: 'Zulu', subject: 'Hello {{firstName}}', body: '{{myName}} - {{rate}} - {{publicProfile}} - {{bookingLink}}' },
+      { id: 1, name: 'Alpha', subject: 'Hi', body: 'Body' }
+    ] as EmailTemplate[];
+    const profile: Partial<UserProfile> = {
+      firstName: 'Zaid', lastName: 'Chef', email: 'zaid@swirlit.dev', phone: '+336',
+      position: 'Staff Java', targetDailyRate: 750, publicProfileSlug: 'zaid-chef'
+    };
+    const booking: Partial<BookingPage> = { slug: 'zaid', settings: { enabled: true } as BookingPage['settings'] };
+    const contacts = jasmine.createSpyObj('ContactService', ['availabilityRecipients', 'scheduledEmails', 'campaigns', 'targetCvProfiles', 'emailStatus']);
+    contacts.availabilityRecipients.and.returnValue(of([lea]));
+    contacts.scheduledEmails.and.returnValue(of([]));
+    contacts.campaigns.and.returnValue(of([]));
+    contacts.targetCvProfiles.and.returnValue(of([]));
+    contacts.emailStatus.and.returnValue(of(null));
+
+    TestBed.configureTestingModule({
+      imports: [AvailabilityEmailsComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: ContactService, useValue: contacts },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: AiService, useValue: jasmine.createSpyObj('AiService', ['prospectionMessages']) },
+        { provide: NetworkService, useValue: { missions: () => of({ posts: [], page: 0, more: false }) } },
+        { provide: CvProfileService, useValue: { list: () => of([]) } },
+        { provide: ProspectionSequenceService, useValue: { list: () => of([]) } },
+        { provide: EmailTemplateService, useValue: { list: () => of(templates) } },
+        { provide: UserManagementService, useValue: { getUserProfile: () => of(profile) } },
+        { provide: BookingService, useValue: { page: () => of(booking) } }
+      ]
+    });
+    const fixture = TestBed.createComponent(AvailabilityEmailsComponent);
+    fixture.componentRef.setInput('availableFrom', '2027-02-01');
+    fixture.componentRef.setInput('language', 'EN');
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    expect(component.emailTemplates.map(t => t.name)).toEqual(['Alpha', 'Zulu']);
+    component.applyEmailTemplate(2);
+    expect(component.subject).toBe('Hello {{firstName}}');
+    const rendered = component.ownBody(lea);
+    expect(rendered).toContain('Zaid Chef');
+    expect(rendered).toContain('750 €');
+    expect(rendered).toContain('/p/zaid-chef');
+    expect(rendered).toContain('/book/zaid');
+
+    // Unknown template id leaves current fields intact; null restores default wording
+    component.applyEmailTemplate(999);
+    expect(component.subject).toBe('Hello {{firstName}}');
+    component.applyEmailTemplate(null);
+    expect(component.subject).toBe('Available from 1 February 2027');
   });
 });
