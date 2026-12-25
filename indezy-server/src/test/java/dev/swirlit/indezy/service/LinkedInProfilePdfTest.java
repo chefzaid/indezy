@@ -144,4 +144,67 @@ public class LinkedInProfilePdfTest {
         byte[] locked = PostingPdfTextTest.pdf(true, "Secret");
         assertThatThrownBy(() -> LinkedInProfilePdf.read(locked, LocalDate.now())).hasMessageContaining("protected");
     }
+
+    @Test
+    void coversContactDatesEducationPositionsAndMinimalProfileEdgeCases() throws IOException {
+        // contact(): https URLs, duplicates (first wins), non-dot link ignored, phone duplicates, wrapped linkedin ending with ')'
+        LinkedInProfilePdf.Contact contact = LinkedInProfilePdf.contact(List.of(
+            "https://www.linkedin.com/in/first (LinkedIn)",
+            "www.linkedin.com/in/second (LinkedIn)",
+            "https://github.com/first (Other)",
+            "github.com/second (Other)",
+            "https://site.dev (Portfolio)",
+            "second.dev (Portfolio)",
+            "nodot (Portfolio)",
+            "+33 6 00 00 00 01 (Mobile)",
+            "+33 6 00 00 00 02 (Home)",
+            "Just text"
+        ));
+        assertThat(contact.linkedin()).isEqualTo("https://www.linkedin.com/in/first");
+        assertThat(contact.github()).isEqualTo("https://github.com/first");
+        assertThat(contact.website()).isEqualTo("https://site.dev");
+        assertThat(contact.phone()).isEqualTo("+33 6 00 00 00 01");
+
+        // dates(): en-dash, missing separator, trailing/leading separator, invalid end, parens at index 0
+        assertThat(LinkedInProfilePdf.dates("Jan 2020 – Dec 2021")).isEqualTo(
+            new LinkedInProfilePdf.Period(YearMonth.of(2020, 1), YearMonth.of(2021, 12)));
+        assertThat(LinkedInProfilePdf.dates("January 2020")).isNull();
+        assertThat(LinkedInProfilePdf.dates("Jan 2020 - ")).isNull();
+        assertThat(LinkedInProfilePdf.dates(" - Dec 2021")).isNull();
+        assertThat(LinkedInProfilePdf.dates("Jan 2020 - InvalidMonth")).isNull();
+        assertThat(LinkedInProfilePdf.dates("(2020)")).isNull();
+
+        // education(): detail without years, blank degree with years
+        List<ProfileImportAiService.School> schools = LinkedInProfilePdf.education(List.of(
+            company("Ecole A"), text("Master Informatique"),
+            company("Ecole B"), text("· (2012 - 2015)"),
+            company("Ecole C")
+        ));
+        assertThat(schools).containsExactly(
+            new ProfileImportAiService.School("Ecole A", "Master Informatique", 0, 0),
+            new ProfileImportAiService.School("Ecole B", null, 2012, 2015),
+            new ProfileImportAiService.School("Ecole C", null, 0, 0));
+
+        // positions(): odd duration words, non-digit count, unknown unit
+        List<LinkedInProfileImport.Position> pos = LinkedInProfilePdf.positions(List.of(
+            company("Co"), text("2 years 1"), title("Role 1"), text("2020 - 2021"),
+            text("two years"), title("Role 2"), text("2018 - 2019"),
+            text("2 weeks"), title("Role 3"), text("2016 - 2017")
+        ));
+        assertThat(pos).hasSize(3);
+
+        // Minimal profile PDF: single-word name, single headline (no place), no Summary, no Experience, sidebar line before heading, empty language
+        byte[] minimal = pdf(List.of(
+            side("Orphan line"), side("Honors-Awards"), side("Prize"), side("Languages"), side("(Native)"),
+            main(24, "Madonna"), main(12, "Independent Architect"),
+            main(16, "Education"), main(12, "MIT")
+        ));
+        ProfileImportAiService.Reading reading = LinkedInProfilePdf.read(minimal, LocalDate.of(2026, 6, 15));
+        assertThat(reading.firstName()).isEqualTo("Madonna");
+        assertThat(reading.lastName()).isNull();
+        assertThat(reading.city()).isNull();
+        assertThat(reading.position()).isEqualTo("Independent Architect");
+        assertThat(reading.bio()).isEqualTo("Independent Architect");
+        assertThat(reading.languages()).isEmpty();
+    }
 }

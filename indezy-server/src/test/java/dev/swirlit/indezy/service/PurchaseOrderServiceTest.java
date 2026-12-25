@@ -174,6 +174,132 @@ class PurchaseOrderServiceTest {
         assertThat(usage.level()).isEqualTo(PurchaseOrderDtos.Level.OK);
     }
 
+    @Test
+    void coversCrudExportAmendmentsExpiringAlertsAndForfaitInvoiceEdgeCases() {
+        // Empty list returns empty without querying reports
+        when(orders.findByProjectIdOrderByIdAsc(2L)).thenReturn(List.of());
+        assertThat(service.list(7L, 2L)).isEmpty();
+
+        // Missing or wrong-workspace project throws 404
+        when(projects.findById(99L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.list(7L, 99L))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.list(999L, 2L))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+
+        // Create order + validation errors (missing start, missing ceilings, end before start)
+        assertThatThrownBy(() -> service.create(7L, 2L,
+            new PurchaseOrderDtos.Write(null, "BC-1", null, null, new BigDecimal("10"), null, null)))
+            .isInstanceOf(FieldRejectedException.class);
+        assertThatThrownBy(() -> service.create(7L, 2L,
+            new PurchaseOrderDtos.Write(null, "BC-1", LocalDate.of(2026, 10, 1), null, null, null, null)))
+            .isInstanceOf(FieldRejectedException.class);
+        assertThatThrownBy(() -> service.create(7L, 2L,
+            new PurchaseOrderDtos.Write(null, "BC-1", LocalDate.of(2026, 10, 10), LocalDate.of(2026, 10, 1),
+                new BigDecimal("5"), null, null)))
+            .isInstanceOf(FieldRejectedException.class);
+
+        PurchaseOrder savedOrder = order(10L, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 11, 15), "10", null);
+        savedOrder.setNotes("Initial");
+        when(orders.save(any())).thenAnswer(inv -> {
+            PurchaseOrder p = inv.getArgument(0);
+            if (p.getId() == null) {
+                p.setId(p.isAmendment() ? 11L : 10L);
+            }
+            return p;
+        });
+        when(orders.findByProjectIdOrderByIdAsc(2L)).thenReturn(List.of(savedOrder));
+        PurchaseOrderDtos.Order created = service.create(7L, 2L,
+            new PurchaseOrderDtos.Write(null, " BC-10 ", LocalDate.of(2026, 10, 1), LocalDate.of(2026, 11, 15),
+                new BigDecimal("10"), null, "  Initial  "));
+        assertThat(created.id()).isEqualTo(10L);
+
+        // Amendment creation: invalid amendsId (missing, wrong project, amending an amendment), empty amendment rejected, valid amendment succeeds
+        when(orders.findById(99L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.create(7L, 2L,
+            new PurchaseOrderDtos.Write(99L, "AV-1", null, null, new BigDecimal("5"), null, null)))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+
+        PurchaseOrder existingAmend = order(12L, null, LocalDate.of(2026, 12, 1), "5", "2500");
+        existingAmend.setAmendsId(10L);
+        when(orders.findById(12L)).thenReturn(Optional.of(existingAmend));
+        assertThatThrownBy(() -> service.create(7L, 2L,
+            new PurchaseOrderDtos.Write(12L, "AV-2", null, null, new BigDecimal("2"), null, null)))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+
+        when(orders.findById(10L)).thenReturn(Optional.of(savedOrder));
+        assertThatThrownBy(() -> service.create(7L, 2L,
+            new PurchaseOrderDtos.Write(10L, "AV-EMPTY", null, null, null, null, "   ")))
+            .isInstanceOf(FieldRejectedException.class);
+
+        when(orders.findByProjectIdOrderByIdAsc(2L)).thenReturn(List.of(savedOrder, existingAmend));
+        PurchaseOrderDtos.Order withAmend = service.create(7L, 2L,
+            new PurchaseOrderDtos.Write(10L, "AV-1", null, LocalDate.of(2026, 12, 1), new BigDecimal("5"), new BigDecimal("2500"), "  "));
+        assertThat(withAmend.amendments()).hasSize(1);
+        assertThat(withAmend.usage().dayCeiling()).isEqualByComparingTo("15.00");
+
+        // Update + delete (both order with amendments and amendment alone) + export
+        when(orders.findByIdAndProjectFreelanceId(10L, 7L)).thenReturn(Optional.of(savedOrder));
+        when(orders.saveAndFlush(any())).thenReturn(savedOrder);
+        assertThat(service.update(7L, 10L,
+            new PurchaseOrderDtos.Write(null, "BC-10R", LocalDate.of(2026, 10, 1), LocalDate.of(2026, 11, 20),
+                new BigDecimal("12"), null, null)).id()).isEqualTo(10L);
+
+        when(orders.findByIdAndProjectFreelanceId(404L, 7L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.delete(7L, 404L))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+
+        when(orders.findByAmendsId(10L)).thenReturn(List.of(existingAmend));
+        service.delete(7L, 10L);
+        when(orders.findByIdAndProjectFreelanceId(12L, 7L)).thenReturn(Optional.of(existingAmend));
+        service.delete(7L, 12L);
+
+        when(orders.findByProjectFreelanceIdOrderByIdAsc(7L)).thenReturn(List.of(savedOrder));
+        assertThat(service.export(7L)).hasSize(1);
+    }
+
+    @Test
+    void coversExpiringAlertsAndForfaitInvoiceEdgeCases() {
+        // Expiring alert on active WON project (level OK, within 30 days) vs ended/archived project, plus null share (0%)
+        project.setStatus(dev.swirlit.indezy.model.enums.ProjectStatus.WON);
+        project.setEndedOn(null);
+        project.setArchivedAt(null);
+        PurchaseOrder expiringSoon = order(20L, LocalDate.of(2026, 10, 1), TODAY.plusDays(10), "50", null);
+        PurchaseOrder farEnd = order(21L, LocalDate.of(2026, 10, 1), TODAY.plusDays(60), "50", null);
+        when(orders.findByProjectFreelanceIdOrderByIdAsc(7L)).thenReturn(List.of(expiringSoon, farEnd));
+        List<DashboardStatsDto.PurchaseOrderAlert> expiringAlerts = service.alerts(7L);
+        assertThat(expiringAlerts).extracting(DashboardStatsDto.PurchaseOrderAlert::getOrderId).containsExactly(20L);
+        assertThat(expiringAlerts.getFirst().getDaysUntilEnd()).isEqualTo(10L);
+
+        // Zero ceilings and forfait invoice edge cases (empty invoices, DRAFT skipped, periodStart used, out-of-window & null ref skipped, negative clamped to 0)
+        project.setDailyRate(null);
+        project.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        dev.swirlit.indezy.repository.InvoiceRepository invRepo = mock(dev.swirlit.indezy.repository.InvoiceRepository.class);
+        service.setInvoices(invRepo);
+        PurchaseOrder forfaitPo = order(30L, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31), "0", "1000");
+        when(orders.findByProjectIdOrderByIdAsc(2L)).thenReturn(List.of(forfaitPo));
+        when(invRepo.findByProjectId(2L)).thenReturn(List.of());
+        assertThat(service.list(7L, 2L).getFirst().usage().amount()).isEqualByComparingTo("0.00");
+
+        dev.swirlit.indezy.model.Invoice draft = new dev.swirlit.indezy.model.Invoice();
+        draft.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.DRAFT);
+        dev.swirlit.indezy.model.Invoice noDate = new dev.swirlit.indezy.model.Invoice();
+        noDate.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        dev.swirlit.indezy.model.Invoice beforeStart = new dev.swirlit.indezy.model.Invoice();
+        beforeStart.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        beforeStart.setPeriodStart(LocalDate.of(2026, 9, 1));
+        dev.swirlit.indezy.model.Invoice afterEnd = new dev.swirlit.indezy.model.Invoice();
+        afterEnd.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        afterEnd.setPeriodStart(LocalDate.of(2026, 11, 15));
+        dev.swirlit.indezy.model.Invoice bigCredit = new dev.swirlit.indezy.model.Invoice();
+        bigCredit.setKind(dev.swirlit.indezy.model.enums.InvoiceKind.CREDIT_NOTE);
+        bigCredit.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        bigCredit.setPeriodStart(LocalDate.of(2026, 10, 10));
+        bigCredit.setLines(List.of(new dev.swirlit.indezy.model.InvoiceLine("Avoir", BigDecimal.ONE, new BigDecimal("500"), BigDecimal.ZERO)));
+        when(invRepo.findByProjectId(2L)).thenReturn(List.of(draft, noDate, beforeStart, afterEnd, bigCredit));
+        assertThat(service.list(7L, 2L).getFirst().usage().amount()).isEqualByComparingTo("0.00");
+    }
+
     private PurchaseOrder order(Long id, LocalDate start, LocalDate end, String days, String amount) {
         PurchaseOrder order = new PurchaseOrder();
         order.setId(id);

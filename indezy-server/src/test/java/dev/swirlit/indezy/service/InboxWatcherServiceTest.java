@@ -592,4 +592,101 @@ class InboxWatcherServiceTest {
         assertThat(InboxWatcherService.name("jdupont42")).containsExactly("jdupont42", null);
         assertThat(InboxWatcherService.sender("alice@example.com", "No forwarded header", "alice@example.com")).isNull();
     }
+
+    @Test
+    void coversNullCalendarReposLongFieldsBlankFrenchSubjectAndProjectFiltering() throws Exception {
+        Harness h = harness(true);
+        h.service.setCalendarRepositories(null, null);
+        User user = new User();
+        user.setId(1L);
+        user.setEmail("alice@example.com");
+        user.setLanguagePreference("fr");
+        user.setTargetDailyRate(0);
+        Freelance workspace = new Freelance();
+        workspace.setId(10L);
+        when(h.freelances.findByEmail("alice@example.com")).thenReturn(Optional.of(workspace));
+        when(h.users.findById(1L)).thenReturn(Optional.of(user));
+        InboxEmail history = new InboxEmail();
+        history.setId(99L);
+        history.setSender("a@b.fr");
+        history.setSubject("Sub");
+        history.setKind(InboxEmailKind.OTHER);
+        history.setAction(InboxEmailAction.NONE);
+        when(h.emails.findTop20ByFreelanceIdOrderByCreatedAtDescIdDesc(10L)).thenReturn(List.of(history));
+        assertThat(h.service.watcher(1L, 10L).recent()).hasSize(1);
+
+        // FR forwarding confirmation + null header fallback + long subject cut
+        Email composed = mock(Email.class);
+        when(h.composer.compose(any())).thenReturn(composed);
+        h.service.receive(user, "e-fr-conf", "forwarding-noreply@google.com",
+            new ResendMailer.Received(null, "S".repeat(300), "Code"));
+
+        // Disabled booking page + company matched by name + single-word local part + blank subject ("Entretien — ..." & "Re:")
+        BookingPage disabledBp = new BookingPage();
+        disabledBp.setEnabled(false);
+        when(h.bookingPages.findByFreelanceId(10L)).thenReturn(Optional.of(disabledBp));
+        when(h.ai.status(1L)).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(
+            true, null, false, null, java.util.Map.of(), 0.0, 10.0, java.util.Map.of()));
+
+        Client noDomain = new Client();
+        noDomain.setId(90L);
+        noDomain.setCompanyName("Omega");
+        noDomain.setDomain(null);
+        Contact nullEmail = new Contact();
+        nullEmail.setId(91L);
+        nullEmail.setEmail(null);
+        nullEmail.setClient(null);
+        when(h.clients.findByFreelanceId(10L)).thenReturn(List.of(noDomain));
+        when(h.clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(10L, "Omega")).thenReturn(Optional.of(noDomain));
+        when(h.contacts.findByFreelanceId(10L)).thenReturn(List.of(nullEmail));
+        when(h.contacts.save(any(Contact.class))).thenAnswer(inv -> {
+            Contact c = inv.getArgument(0);
+            c.setId(92L);
+            return c;
+        });
+        when(h.interactions.findByContactIdOrderByOccurredOnDescIdDesc(92L)).thenReturn(List.of());
+        // Company has only an archived project and a project of another workspace -> must not match
+        Freelance otherWs = new Freelance();
+        otherWs.setId(999L);
+        Project otherProj = new Project();
+        otherProj.setId(93L);
+        otherProj.setFreelance(otherWs);
+        otherProj.setStatus(ProjectStatus.CONTACT);
+        Project archivedProj = new Project();
+        archivedProj.setId(94L);
+        archivedProj.setFreelance(workspace);
+        archivedProj.setStatus(ProjectStatus.CONTACT);
+        archivedProj.setArchivedAt(LocalDateTime.now());
+        when(h.projects.findByClientIdOrMiddlemanId(90L, 90L)).thenReturn(List.of(otherProj, archivedProj));
+
+        ProjectDto emptyIdDto = new ProjectDto();
+        when(h.projectService.create(any(ProjectDto.class))).thenReturn(emptyIdDto);
+        when(h.reading.read(eq(1L), any(), any(), any(), any())).thenReturn(
+            new InboxReadingAiService.Read(InboxEmailKind.INTERVIEW_INVITE, List.of(), null, "Ok"));
+
+        h.service.receive(user, "e-omega", "recrutement@omega.fr",
+            new ResendMailer.Received("recrutement@omega.fr", null, "   "));
+
+        // Sender is null (self-forwarded with no From:) -> act() returns early
+        when(h.reading.read(eq(1L), any(), any(), any(), any())).thenReturn(
+            new InboxReadingAiService.Read(InboxEmailKind.AVAILABILITY_ASK, List.of(), null, "Hi"));
+        h.service.receive(user, "e-self", "alice@example.com",
+            new ResendMailer.Received("alice@example.com", "Re : Reclamation", "No original sender"));
+
+        // Contact with null client + interaction with null/closed project
+        Contact noClientContact = new Contact();
+        noClientContact.setId(95L);
+        noClientContact.setEmail("solo@alpha.fr");
+        noClientContact.setClient(null);
+        dev.swirlit.indezy.model.ContactInteraction closedIx = new dev.swirlit.indezy.model.ContactInteraction();
+        closedIx.setProject(archivedProj);
+        dev.swirlit.indezy.model.ContactInteraction nullIx = new dev.swirlit.indezy.model.ContactInteraction();
+        when(h.contacts.findByFreelanceId(10L)).thenReturn(List.of(noClientContact));
+        when(h.interactions.findByContactIdOrderByOccurredOnDescIdDesc(95L)).thenReturn(List.of(nullIx, closedIx));
+        when(h.reading.read(eq(1L), any(), any(), any(), any())).thenReturn(
+            new InboxReadingAiService.Read(InboxEmailKind.AVAILABILITY_ASK, List.of(), null, "Disponible"));
+        h.service.receive(user, "e-solo", "solo@alpha.fr",
+            new ResendMailer.Received("solo@alpha.fr", "Re : Sujet", "Body"));
+        verify(h.drafts, org.mockito.Mockito.atLeast(2)).save(any(AutopilotDraft.class));
+    }
 }

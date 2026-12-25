@@ -329,4 +329,147 @@ class SupportServiceTest {
         service.answer(99L, 20L, new SupportDtos.Answer("Second reply", true));
         assertThat(Thread.interrupted()).isTrue();
     }
+
+    @Test
+    void coversTransparentPngNonPdfDocNullFilenameMissingRequestsThreadStatesAndEmailGuards() throws Exception {
+        SupportRequest req = new SupportRequest();
+        req.setId(30L);
+        req.setUserId(1L);
+        req.setStatus(SupportRequest.Status.OPEN);
+        req.setCreatedAt(null); // null createdAt is still open to attachments
+        when(requests.findById(30L)).thenReturn(Optional.of(req));
+        when(attachments.countByRequestId(30L)).thenReturn(0L);
+        when(attachments.save(any())).thenAnswer(inv -> {
+            SupportAttachment a = inv.getArgument(0);
+            a.setId(70L);
+            return a;
+        });
+
+        // ARGB PNG with transparent pixel -> stays image/png; null name -> "file.png"; dot-only ".png" -> "file.png"
+        BufferedImage alphaImg = new BufferedImage(8, 8, BufferedImage.TYPE_INT_ARGB);
+        alphaImg.setRGB(0, 0, 0x00FF0000);
+        ByteArrayOutputStream alphaPng = new ByteArrayOutputStream();
+        ImageIO.write(alphaImg, "png", alphaPng);
+        assertThat(service.attach(1L, 30L, null, alphaPng.toByteArray()).fileName()).isEqualTo("file.png");
+        assertThat(service.attach(1L, 30L, ".png", alphaPng.toByteArray()).fileName()).isEqualTo("file.png");
+
+        // Non-PDF recognized document (DOCX zip) rejected because extension != pdf
+        ByteArrayOutputStream docx = new ByteArrayOutputStream();
+        try (java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(docx)) {
+            zos.putNextEntry(new java.util.zip.ZipEntry("[Content_Types].xml"));
+            zos.write("<Types/>".getBytes(StandardCharsets.UTF_8));
+            zos.closeEntry();
+            zos.putNextEntry(new java.util.zip.ZipEntry("word/document.xml"));
+            zos.write("<w:document/>".getBytes(StandardCharsets.UTF_8));
+            zos.closeEntry();
+        }
+        assertThatThrownBy(() -> service.attach(1L, 30L, "notes.docx", docx.toByteArray()))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        // Missing/wrong-owner request errors across open/file/reply/resolve/close/reopen/answer
+        when(requests.findById(404L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.attach(1L, 404L, "a.png", alphaPng.toByteArray()))
+            .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.attach(2L, 30L, "a.png", alphaPng.toByteArray()))
+            .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.file(1L, 404L, 1L)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.reply(1L, 404L, new SupportDtos.Reply("hi"))).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.reply(2L, 30L, new SupportDtos.Reply("hi"))).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.resolve(1L, 404L)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.resolve(2L, 30L)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.close(99L, 404L)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.reopen(99L, 404L)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.answer(99L, 404L, new SupportDtos.Answer("ok", false)))
+            .isInstanceOf(ResourceNotFoundException.class);
+
+        // received() query matching subject, description, null fields, and non-match
+        SupportRequest rNull = new SupportRequest();
+        rNull.setId(31L);
+        rNull.setKind(SupportRequest.Kind.QUESTION);
+        rNull.setSubject(null);
+        rNull.setDescription(null);
+        SupportRequest rDesc = new SupportRequest();
+        rDesc.setId(32L);
+        rDesc.setKind(SupportRequest.Kind.QUESTION);
+        rDesc.setSubject("Other");
+        rDesc.setDescription("Contains needle here");
+        when(requests.findForAdministrators(any())).thenReturn(List.of(rNull, rDesc));
+        assertThat(service.received(99L, null, "needle")).hasSize(1);
+        assertThat(service.received(99L, SupportRequest.Kind.QUESTION, "other")).hasSize(1);
+        assertThat(service.received(99L, null, "nomatch")).isEmpty();
+    }
+
+    @Test
+    void coversThreadMigrationStatesAndEmailDeliveryGuards() throws Exception {
+        SupportRequest req = new SupportRequest();
+        req.setId(30L);
+        req.setUserId(1L);
+        req.setStatus(SupportRequest.Status.OPEN);
+        when(requests.findById(30L)).thenReturn(Optional.of(req));
+
+        // Reply & answer with existing thread messages, blank/null legacy answer, and null answeredAt
+        SupportMessage existingMsg = new SupportMessage();
+        existingMsg.setId(1L);
+        existingMsg.setRequestId(30L);
+        existingMsg.setAuthorRole(SupportMessage.Role.MEMBER);
+        existingMsg.setBody("Hello");
+        existingMsg.setSentAt(NOW);
+        req.setAnswer("Legacy without date");
+        req.setAnsweredAt(null);
+        when(messages.findByRequestIdOrderBySentAtAscIdAsc(30L)).thenReturn(List.of());
+        when(messages.findByRequestIdInOrderBySentAtAscIdAsc(anyList())).thenReturn(List.of(existingMsg));
+        assertThat(service.reply(1L, 30L, new SupportDtos.Reply("More")).messages()).hasSize(1);
+
+        // Non-empty thread skips legacy migration; blank answer skips legacy migration
+        when(messages.findByRequestIdOrderBySentAtAscIdAsc(30L)).thenReturn(List.of(existingMsg));
+        service.reply(1L, 30L, new SupportDtos.Reply("Again"));
+        req.setAnswer("   ");
+        service.reply(1L, 30L, new SupportDtos.Reply("Blank legacy"));
+        req.setAnswer(null);
+        service.reply(1L, 30L, new SupportDtos.Reply("Null legacy"));
+
+        // Answer edge cases: legacy with null answeredAt, non-empty thread, null email, null lang, unconfigured visitor, neither author nor visitor
+        req.setAnswer("Old");
+        req.setAnsweredAt(null);
+        when(messages.findByRequestIdOrderBySentAtAscIdAsc(30L)).thenReturn(List.of());
+        User noEmailUser = new User();
+        noEmailUser.setId(1L);
+        noEmailUser.setEmail(null);
+        when(users.findById(1L)).thenReturn(Optional.of(noEmailUser));
+        when(mailer.configured()).thenReturn(true);
+        service.answer(99L, 30L, new SupportDtos.Answer("Ans 1", false));
+
+        User nullLangUser = new User();
+        nullLangUser.setId(1L);
+        nullLangUser.setEmail("u@test.fr");
+        nullLangUser.setLanguagePreference(null);
+        when(users.findById(1L)).thenReturn(Optional.of(nullLangUser));
+        Email frMail = new Email("u@test.fr", "S", "<p>x</p>", "x", Map.of(), "k");
+        when(composer.compose(eq("u@test.fr"), any(), eq(DocumentLanguage.FR), any())).thenReturn(frMail);
+        when(messages.findByRequestIdOrderBySentAtAscIdAsc(30L)).thenReturn(List.of(existingMsg));
+        service.answer(99L, 30L, new SupportDtos.Answer("Ans 2", false));
+        verify(mailer).send(frMail);
+
+        // Visitor with unconfigured mailer + anonymous request (null userId and null visitorEmail)
+        SupportRequest orphan = new SupportRequest();
+        orphan.setId(33L);
+        orphan.setVisitorEmail(null);
+        when(requests.findById(33L)).thenReturn(Optional.of(orphan));
+        service.answer(99L, 33L, new SupportDtos.Answer("Orphan", false));
+
+        SupportRequest vis = new SupportRequest();
+        vis.setId(34L);
+        vis.setVisitorEmail("v@test.fr");
+        when(requests.findById(34L)).thenReturn(Optional.of(vis));
+        when(mailer.configured()).thenReturn(false);
+        service.answer(99L, 34L, new SupportDtos.Answer("Quiet visitor", false));
+
+        // Service without messages repository + toDto(null thread, blank answer)
+        service.setMessages(null);
+        service.reply(1L, 30L, new SupportDtos.Reply("No repo"));
+        service.answer(99L, 33L, new SupportDtos.Answer("No repo ans", false));
+        SupportRequest blankAns = new SupportRequest();
+        blankAns.setAnswer("   ");
+        assertThat(SupportService.toDto(blankAns, List.of(), null).messages()).isEmpty();
+    }
 }

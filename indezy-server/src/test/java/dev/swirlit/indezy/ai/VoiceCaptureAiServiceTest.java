@@ -517,4 +517,103 @@ class VoiceCaptureAiServiceTest {
             "Client basé à nice", null, null));
         assertThat(nicePrepositionLower.client().city()).isEqualTo("Nice");
     }
+
+    @Test
+    void coversCrossWorkspaceIsolationAndRemainingDeterministicAndCommitBranches() {
+        Freelance other = new Freelance();
+        other.setId(99L);
+        Client foreignClient = new Client();
+        foreignClient.setId(50L);
+        foreignClient.setFreelance(other);
+        Contact foreignContact = new Contact();
+        foreignContact.setId(60L);
+        foreignContact.setFreelance(other);
+        Project foreignProject = new Project();
+        foreignProject.setId(70L);
+        foreignProject.setFreelance(other);
+
+        // parse() rejects null transcript, ignores foreign contextProject / missing contextContact, covers remote variants & channels
+        assertThatThrownBy(() -> service.parse(null, 1L, new ParseRequest(null, null, null)))
+            .isInstanceOf(FieldRejectedException.class);
+        when(clients.findByFreelanceId(1L)).thenReturn(List.of(client(10L, "Tech", "Lyon", true)));
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of());
+        when(projects.findById(70L)).thenReturn(Optional.of(foreignProject));
+
+        ParseResponse res1 = service.parse(null, 1L, new ParseRequest(
+            "Visio avec cabinet UnmatchedCo, 100 % remote, 8 jours de remote, dans 0 jours", 70L, 999L));
+        assertThat(res1.project().matchedProjectId()).isNull();
+        assertThat(res1.project().remoteDaysPerMonth()).isEqualTo(20);
+        assertThat(res1.interaction().channel()).isEqualTo(InteractionChannel.MEETING);
+        assertThat(res1.interaction().nextActionOn()).isNull();
+        assertThat(res1.client().isFinal()).isFalse();
+
+        ParseResponse res2 = service.parse(null, 1L, new ParseRequest(
+            "Café avec recruteur intermédiaire, 100 % télétravail, mail reçu", null, null));
+        assertThat(res2.project().remoteDaysPerMonth()).isEqualTo(20);
+        assertThat(res2.interaction().channel()).isEqualTo(InteractionChannel.EMAIL);
+        assertThat(res2.client().isFinal()).isFalse();
+
+        ParseResponse res3 = service.parse(null, 1L, new ParseRequest(
+            "Télétravail complet proposé, 7 jours de remote", null, null));
+        assertThat(res3.project().remoteDaysPerMonth()).isEqualTo(20);
+
+        // commit() cross-workspace rejections + default France city + null summary follow-up + blank companyName + unchanged existing project
+        when(freelances.findById(1L)).thenReturn(Optional.of(freelance));
+        when(clients.findById(50L)).thenReturn(Optional.of(foreignClient));
+        when(contacts.findById(60L)).thenReturn(Optional.of(foreignContact));
+        when(projects.findById(70L)).thenReturn(Optional.of(foreignProject));
+
+        CommitRequest badClientWs = new CommitRequest(
+            false, 50L, null, null, false, false, null, null, null, null, null, null,
+            false, null, null, null, null, null, null, null,
+            false, null, null, null, null, null);
+        assertThatThrownBy(() -> service.commit(1L, badClientWs)).isInstanceOf(ResourceNotFoundException.class);
+
+        CommitRequest badContactWs = new CommitRequest(
+            false, null, null, null, false, false, 60L, null, null, null, null, null,
+            false, null, null, null, null, null, null, null,
+            false, null, null, null, null, null);
+        assertThatThrownBy(() -> service.commit(1L, badContactWs)).isInstanceOf(ResourceNotFoundException.class);
+
+        CommitRequest badProjWs = new CommitRequest(
+            false, null, null, null, false, false, null, null, null, null, null, null,
+            false, 70L, null, null, null, null, null, null,
+            false, null, null, null, null, null);
+        assertThatThrownBy(() -> service.commit(1L, badProjWs)).isInstanceOf(ResourceNotFoundException.class);
+
+        // Create client with default "France" city, blank summary with follow-up date (no project), and update existing project with null rate/status
+        Client localClient = client(10L, "FranceCo", "France", true);
+        Contact localContact = contact(20L, localClient, "Eva", "Roy", null);
+        Project localProj = new Project();
+        localProj.setId(30L);
+        localProj.setFreelance(freelance);
+        localProj.setClient(localClient);
+        localProj.setRole("Lead");
+        when(clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(1L, "FranceCo")).thenReturn(Optional.empty());
+        when(clients.save(any())).thenReturn(localClient);
+        when(contacts.findById(20L)).thenReturn(Optional.of(localContact));
+        when(projects.findById(30L)).thenReturn(Optional.of(localProj));
+        when(projects.save(any())).thenReturn(localProj);
+        when(interactions.save(any())).thenAnswer(inv -> {
+            ContactInteraction i = inv.getArgument(0);
+            i.setId(410L);
+            return i;
+        });
+
+        CommitRequest defaultCityAndNullSummary = new CommitRequest(
+            true, null, "FranceCo", null, true,
+            false, 20L, null, null, null, null, null,
+            false, null, null, null, null, null, null, null,
+            true, null, null, "   ", LocalDate.of(2026, 10, 1), null);
+        assertThat(service.commit(1L, defaultCityAndNullSummary).interactionId()).isEqualTo(410L);
+
+        CommitRequest updateExistingNoFields = new CommitRequest(
+            true, null, "   ", null, false,
+            false, null, null, null, null, null, null,
+            true, 30L, null, null, null, null, null, null,
+            true, null, null, "note", null, null);
+        CommitResponse updRes = service.commit(1L, updateExistingNoFields);
+        assertThat(updRes.projectId()).isEqualTo(30L);
+        assertThat(updRes.interactionId()).isNull();
+    }
 }
