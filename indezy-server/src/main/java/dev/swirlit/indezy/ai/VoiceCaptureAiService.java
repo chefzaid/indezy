@@ -427,7 +427,7 @@ public class VoiceCaptureAiService {
             role = "Mission freelance";
         }
 
-        String city = detectCity(lower);
+        String city = detectCity(transcript);
         LocalDate nextAction = detectFollowUpDate(transcript, lower, today);
         String nextLabel = nextAction != null ? "Relance suite appel" : null;
 
@@ -562,11 +562,17 @@ public class VoiceCaptureAiService {
         return null;
     }
 
-    private static String detectCity(String lower) {
-        for (String city : List.of("Paris", "Lyon", "Marseille", "Toulouse", "Bordeaux", "Nantes", "Lille", "Rennes", "Nice", "Strasbourg")) {
-            if (lower.contains(city.toLowerCase(Locale.ROOT))) {
+    private static final Pattern NICE_LOCATION_PAT = Pattern.compile("(?iu)(?:\\b(?:à|a|sur|de|vers|in|near|chez)\\s+nice(?![\\p{L}\\p{N}]))|(?<=\\S\\s)Nice(?![\\p{L}\\p{N}])");
+
+    private static String detectCity(String transcript) {
+        for (String city : List.of("Paris", "Lyon", "Marseille", "Toulouse", "Bordeaux", "Nantes", "Lille", "Rennes", "Strasbourg")) {
+            Pattern word = Pattern.compile("(?iu)(?<![\\p{L}\\p{N}])" + Pattern.quote(city) + "(?![\\p{L}\\p{N}])");
+            if (word.matcher(transcript).find()) {
                 return city;
             }
+        }
+        if (NICE_LOCATION_PAT.matcher(transcript).find()) {
+            return "Nice";
         }
         return null;
     }

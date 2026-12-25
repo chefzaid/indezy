@@ -132,4 +132,46 @@ class CvTextReaderTest {
         assertThat(reading.skills()).extracting(s -> s.name() + ":" + s.years() + ":" + s.level())
             .contains("Java:8:EXPERT", "Docker:0:ADVANCED", "Go:0:INTERMEDIATE", "Rust:0:BEGINNER");
     }
+
+    @Test
+    void detectsUnaccentedUppercaseFrenchHeadingsAndEdgeSkillOrEducationFormats() {
+        String cv = """
+            Jean Dupont
+            Architecte Cloud
+            92400 Courbevoie-Cedex
+            https://example.org/bio
+
+            RESUME
+            Expert Cloud et Kubernetes.
+
+            COMPETENCES TECHNIQUES
+            - Java (Senior, 10+ ans) - Kotlin (UnknownTag) - This is a way too long skill entry with five words -
+            - Docker (Autonome, 4 years) / Go (Notions)
+
+            EXPERIENCES PROFESSIONNELLES
+            Tech Lead - Acme
+            depuis 02/2023
+            Architecture cloud.
+            depuis invalid
+
+            DIPLOMES
+            Master Informatique -- Universite Paris 2012 - 2014
+
+            INTERETS
+            Photo
+            """;
+
+        ProfileImportAiService.Reading reading = CvTextReader.read(cv, LocalDate.of(2026, 11, 23));
+
+        assertThat(reading.city()).isEqualTo("Courbevoie");
+        assertThat(reading.bio()).isEqualTo("Expert Cloud et Kubernetes.");
+        assertThat(reading.skills()).extracting(s -> s.name() + ":" + s.years() + ":" + s.level())
+            .contains("Java:10:EXPERT", "Kotlin:0:null", "Docker:4:INTERMEDIATE", "Go:0:BEGINNER");
+        assertThat(reading.positions()).extracting(p -> p.employer() + "/" + p.title() + "/" + p.startsOn())
+            .containsExactly("Acme/Tech Lead/2023-02-01");
+        assertThat(reading.education()).containsExactly(
+            new ProfileImportAiService.School("Universite Paris", "Master Informatique", 2012, 2014));
+        assertThat(CvTextReader.heading("A".repeat(45))).isNull();
+        assertThat(CvTextReader.period("depuis bientôt")).isNull();
+    }
 }

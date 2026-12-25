@@ -356,4 +356,84 @@ class VoiceCaptureAiServiceTest {
             false, null, null, null, null, null);
         assertThatThrownBy(() -> service.commit(1L, missingExistingClient)).isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void avoidsFalsePositiveCitiesHandlesAiNullFieldsAndEdgeCommitPaths() {
+        when(clients.findByFreelanceId(1L)).thenReturn(List.of(client(10L, "Acme", "Lyon", true)));
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of(contact(20L, client(10L, "Acme", "Lyon", true), "Bob", "Lee", null)));
+
+        // "Nice call" and "comparison" must NOT match cities Nice or Paris!
+        ParseResponse english = service.parse(null, 1L, new ParseRequest("Nice call about rate comparison with Bob", null, null));
+        assertThat(english.contact().matchedContactId()).isEqualTo(20L);
+        assertThat(english.client().city()).isEqualTo("Lyon");
+        assertThat(english.project().city()).isNull();
+        ParseResponse unmatched = service.parse(null, 1L, new ParseRequest("Nice call about rate comparison", null, null));
+        assertThat(unmatched.client().city()).isNull();
+        assertThat(unmatched.project().city()).isNull();
+
+        // Actual city "à Nice" and "Paris" match properly
+        ParseResponse niceMission = service.parse(null, 1L, new ParseRequest("Mission Java à Nice", null, null));
+        assertThat(niceMission.project().city()).isEqualTo("Nice");
+        ParseResponse parisMission = service.parse(null, 1L, new ParseRequest("Poste à Paris", null, null));
+        assertThat(parisMission.project().city()).isEqualTo("Paris");
+
+        // AI returning null/invalid dates, blank summary, null companyIsFinal; plus AI unavailable path
+        service.setAi(ai);
+        when(ai.status(5L)).thenReturn(new AiDtos.Status(false, "disabled", false, null, Map.of(), 0, 10, Map.of()));
+        assertThat(service.parse(5L, 1L, new ParseRequest("Appel rapide", null, null)).usedAi()).isFalse();
+
+        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        VoiceCaptureAiService.AiNote sparse = new VoiceCaptureAiService.AiNote(
+            "Acme Group", null, null, "Bob", "Lee", null, null, null,
+            false, null, null, null, null, "not-a-date", null, null, null, "  ", "bad-date", null);
+        when(ai.structured(eq(5L), eq(AiFeature.VOICE_CAPTURE), any(), any(), eq(VoiceCaptureAiService.AiNote.class),
+            anyLong(), any())).thenReturn(sparse);
+        ParseResponse sparseRes = service.parse(5L, 1L, new ParseRequest("Recap", null, null));
+        assertThat(sparseRes.usedAi()).isTrue();
+        assertThat(sparseRes.client().matchedClientId()).isEqualTo(10L);
+        assertThat(sparseRes.interaction().summary()).isEqualTo("Recap");
+        assertThat(sparseRes.project().startDate()).isNull();
+
+        // Commit paths: existingClientId found, existingProjectId untouched (includeProject=false), empty commit, ONSITE (0 days)
+        Client existing = client(10L, "Acme", "Lyon", true);
+        Project existingProj = new Project();
+        existingProj.setId(30L);
+        existingProj.setFreelance(freelance);
+        existingProj.setClient(existing);
+        existingProj.setRole("Old Role");
+        when(freelances.findById(1L)).thenReturn(Optional.of(freelance));
+        when(clients.findById(10L)).thenReturn(Optional.of(existing));
+        when(projects.findById(30L)).thenReturn(Optional.of(existingProj));
+
+        CommitRequest noop = new CommitRequest(
+            false, null, null, null, false, false, null, null, null, null, null, null,
+            false, null, null, null, null, null, null, null,
+            false, null, null, null, null, null);
+        CommitResponse noopRes = service.commit(1L, noop);
+        assertThat(noopRes.clientId()).isNull();
+        assertThat(noopRes.projectId()).isNull();
+
+        CommitRequest existingOnly = new CommitRequest(
+            false, 10L, null, null, false, true, null, "  ", null, null, null, null,
+            false, 30L, null, null, null, null, null, null,
+            false, null, null, null, null, null);
+        CommitResponse existingRes = service.commit(1L, existingOnly);
+        assertThat(existingRes.clientId()).isEqualTo(10L);
+        assertThat(existingRes.contactId()).isNull();
+        assertThat(existingRes.projectId()).isEqualTo(30L);
+
+        when(contacts.findById(999L)).thenReturn(Optional.empty());
+        CommitRequest badContact = new CommitRequest(
+            false, 10L, null, null, false, false, 999L, null, null, null, null, null,
+            false, null, null, null, null, null, null, null,
+            false, null, null, null, null, null);
+        assertThatThrownBy(() -> service.commit(1L, badContact)).isInstanceOf(ResourceNotFoundException.class);
+
+        when(projects.findById(999L)).thenReturn(Optional.empty());
+        CommitRequest badProj = new CommitRequest(
+            false, 10L, null, null, false, false, null, null, null, null, null, null,
+            false, 999L, null, null, null, null, null, null,
+            false, null, null, null, null, null);
+        assertThatThrownBy(() -> service.commit(1L, badProj)).isInstanceOf(ResourceNotFoundException.class);
+    }
 }

@@ -6,6 +6,7 @@ import dev.swirlit.indezy.util.SkillNames;
 import dev.swirlit.indezy.util.TextEdges;
 import dev.swirlit.indezy.util.TextEmails;
 
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -49,21 +50,21 @@ public final class CvTextReader {
     private enum Section { SUMMARY, SKILLS, EXPERIENCE, EDUCATION, LANGUAGES, CERTIFICATIONS, OTHER }
 
     private static final Map<String, Section> HEADINGS = Map.ofEntries(
-        Map.entry("profil", Section.SUMMARY), Map.entry("profile", Section.SUMMARY), Map.entry("résumé", Section.SUMMARY),
-        Map.entry("summary", Section.SUMMARY), Map.entry("à propos", Section.SUMMARY), Map.entry("a propos", Section.SUMMARY),
-        Map.entry("about", Section.SUMMARY), Map.entry("about me", Section.SUMMARY), Map.entry("présentation", Section.SUMMARY),
-        Map.entry("compétences", Section.SKILLS), Map.entry("compétences techniques", Section.SKILLS), Map.entry("skills", Section.SKILLS),
-        Map.entry("technical skills", Section.SKILLS), Map.entry("compétences clés", Section.SKILLS), Map.entry("savoir-faire", Section.SKILLS),
-        Map.entry("environnement technique", Section.SKILLS), Map.entry("expérience", Section.EXPERIENCE), Map.entry("expériences", Section.EXPERIENCE),
-        Map.entry("expérience professionnelle", Section.EXPERIENCE), Map.entry("expériences professionnelles", Section.EXPERIENCE),
-        Map.entry("parcours professionnel", Section.EXPERIENCE), Map.entry("experience", Section.EXPERIENCE),
+        Map.entry("profil", Section.SUMMARY), Map.entry("profile", Section.SUMMARY), Map.entry("resume", Section.SUMMARY),
+        Map.entry("summary", Section.SUMMARY), Map.entry("a propos", Section.SUMMARY),
+        Map.entry("about", Section.SUMMARY), Map.entry("about me", Section.SUMMARY), Map.entry("presentation", Section.SUMMARY),
+        Map.entry("competences", Section.SKILLS), Map.entry("competences techniques", Section.SKILLS), Map.entry("skills", Section.SKILLS),
+        Map.entry("technical skills", Section.SKILLS), Map.entry("competences cles", Section.SKILLS), Map.entry("savoir-faire", Section.SKILLS),
+        Map.entry("environnement technique", Section.SKILLS), Map.entry("experience", Section.EXPERIENCE), Map.entry("experiences", Section.EXPERIENCE),
+        Map.entry("experience professionnelle", Section.EXPERIENCE), Map.entry("experiences professionnelles", Section.EXPERIENCE),
+        Map.entry("parcours professionnel", Section.EXPERIENCE),
         Map.entry("work experience", Section.EXPERIENCE), Map.entry("professional experience", Section.EXPERIENCE),
-        Map.entry("formation", Section.EDUCATION), Map.entry("formations", Section.EDUCATION), Map.entry("diplômes", Section.EDUCATION),
-        Map.entry("études", Section.EDUCATION), Map.entry("education", Section.EDUCATION), Map.entry("langues", Section.LANGUAGES),
+        Map.entry("formation", Section.EDUCATION), Map.entry("formations", Section.EDUCATION), Map.entry("diplomes", Section.EDUCATION),
+        Map.entry("etudes", Section.EDUCATION), Map.entry("education", Section.EDUCATION), Map.entry("langues", Section.LANGUAGES),
         Map.entry("languages", Section.LANGUAGES), Map.entry("certifications", Section.CERTIFICATIONS),
-        Map.entry("certificats", Section.CERTIFICATIONS), Map.entry("loisirs", Section.OTHER), Map.entry("centres d'intérêt", Section.OTHER),
-        Map.entry("intérêts", Section.OTHER), Map.entry("hobbies", Section.OTHER), Map.entry("interests", Section.OTHER),
-        Map.entry("références", Section.OTHER), Map.entry("projets", Section.OTHER), Map.entry("projects", Section.OTHER));
+        Map.entry("certificats", Section.CERTIFICATIONS), Map.entry("loisirs", Section.OTHER), Map.entry("centres d'interet", Section.OTHER),
+        Map.entry("interets", Section.OTHER), Map.entry("hobbies", Section.OTHER), Map.entry("interests", Section.OTHER),
+        Map.entry("references", Section.OTHER), Map.entry("projets", Section.OTHER), Map.entry("projects", Section.OTHER));
 
     private CvTextReader() {
     }
@@ -123,10 +124,16 @@ public final class CvTextReader {
             education(sections.getOrDefault(Section.EDUCATION, List.of())), null, null, List.of()));
     }
 
-    /** The section a line heads, when it is one of the usual headings alone on its line. */
+    /** The section a line heads, when it is one of the usual headings alone on its line (accent-insensitive). */
     static Section heading(String line) {
-        String text = TextEdges.stripEnd(line, TextEdges.WHITESPACE + ":").strip().toLowerCase(Locale.ROOT);
-        return text.length() > 40 ? null : HEADINGS.get(text);
+        String text = TextEdges.stripEnd(line, TextEdges.WHITESPACE + ":").strip();
+        if (text.length() > 40) {
+            return null;
+        }
+        String folded = Normalizer.normalize(text, Normalizer.Form.NFD)
+            .replaceAll("\\p{InCombiningDiacriticalMarks}+", "")
+            .toLowerCase(Locale.ROOT);
+        return HEADINGS.get(folded);
     }
 
     /** A first and last name: two to four capitalised words, no digits. */

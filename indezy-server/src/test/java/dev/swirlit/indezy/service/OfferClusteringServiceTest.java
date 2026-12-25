@@ -378,4 +378,75 @@ class OfferClusteringServiceTest {
         assertThat(summaries.get(1L).alreadyInPipelineProjectId()).isNull();
         assertThat(summaries.get(1L).alreadyInPipelineCompany()).isNull();
     }
+
+    @Test
+    void handlesAdvisoryLockErrorNoClusterFormedTrigramFallbackAndUrlOrCompanyRoleManualMatches() {
+        // Advisory lock throws -> continues cleanly; candidates exist but don't match -> clearAllClusterKeys()
+        when(entityManager.getEntityManagerFactory()).thenThrow(new RuntimeException("no emf"));
+        String bodyA = "Architecte Java Spring Boot Kubernetes microservices Kafka PostgreSQL observabilité OpenTelemetry " +
+            "mission longue durée banque La Défense développement backend haute disponibilité.";
+        String bodyB = "Consultant SAP FI CO S4HANA migration comptable analytique contrôle de gestion déploiement " +
+            "international groupe industriel Paris formation utilisateurs finaux.";
+        JobOffer a = offer(1L, "ESN A", "Architecte Java", bodyA, "75", WorkMode.HYBRID);
+        JobOffer b = offer(2L, "ESN B", "Consultant SAP", bodyB, "75", WorkMode.HYBRID);
+        when(offers.findClusterCandidates(any(), any())).thenReturn(List.of(a, b));
+        when(offers.findSkillsOf(anyList())).thenReturn(List.of(
+            new Object[]{1L, "Java"}, new Object[]{1L, "Kafka"},
+            new Object[]{2L, "SAP"}, new Object[]{2L, "ABAP"}));
+        assertThat(service.refresh()).isZero();
+        verify(offers).clearAllClusterKeys();
+
+        // Trigram fallback when token Jaccard < 0.65 (e.g., joined/hyphenated words) vs complete mismatch
+        var ca = new OfferClusteringService.Candidate(a, Set.of("java", "kafka"),
+            Set.of("alpha", "beta", "gamma"), Set.of("abc", "bcd", "cde"), "REGIE|DEPT:75");
+        var cbTrigram = new OfferClusteringService.Candidate(b, Set.of("java", "kafka"),
+            Set.of("alpha", "delta", "epsilon"), Set.of("abc", "bcd", "cde"), "REGIE|DEPT:75");
+        var cbDiff = new OfferClusteringService.Candidate(b, Set.of("java", "kafka"),
+            Set.of("zzz"), Set.of("xyz"), "REGIE|DEPT:75");
+        assertThat(OfferClusteringService.areSimilar(ca, cbTrigram)).isTrue();
+        assertThat(OfferClusteringService.areSimilar(ca, cbDiff)).isFalse();
+
+        // summariesFor edge cases: no cluster keys, cluster missing, publisherCount < 2, freelanceId == null, URL match
+        assertThat(service.summariesFor(1L, List.of(a))).isEmpty();
+        a.setClusterKey("ck-small");
+        OfferCluster small = new OfferCluster();
+        small.setClusterKey("ck-small");
+        small.setPublisherCount(1);
+        when(clusters.findAllById(Set.of("ck-small"))).thenReturn(List.of(small));
+        assertThat(service.summariesFor(null, List.of(a))).isEmpty();
+
+        small.setPublisherCount(2);
+        small.setOfferCount(2);
+        Client direct = new Client();
+        direct.setId(5L);
+        direct.setCompanyName("ESN A");
+        Project urlMatch = new Project();
+        urlMatch.setId(70L);
+        urlMatch.setStatus(ProjectStatus.CONTACT);
+        urlMatch.setClient(direct);
+        urlMatch.setLink(a.getUrl());
+        Project archived = new Project();
+        archived.setId(71L);
+        archived.setArchivedAt(java.time.LocalDateTime.of(2026, 1, 1, 0, 0));
+        archived.setLink(a.getUrl());
+        when(offers.findByClusterKeyIn(Set.of("ck-small"))).thenReturn(List.of());
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(archived, urlMatch));
+        Map<Long, OfferClusterDtos.Summary> urlSummary = service.summariesFor(1L, List.of(a));
+        assertThat(urlSummary.get(1L).alreadyInPipelineProjectId()).isEqualTo(70L);
+        assertThat(urlSummary.get(1L).alreadyInPipelineCompany()).isEqualTo("ESN A");
+
+        // detail() with blank company falls back to site display name, scorecard with 0 opportunities omitted
+        JobOffer blankCo = offer(20L, "  ", "Role", bodyA, "75", WorkMode.HYBRID);
+        blankCo.setClusterKey("ck-small");
+        when(offers.findById(20L)).thenReturn(Optional.of(blankCo));
+        when(offers.findByClusterKey("ck-small")).thenReturn(List.of(blankCo, a));
+        when(states.findStates(eq(1L), anyCollection())).thenReturn(List.of(
+            new OfferStateDto(1L, false, false, true, null, null, new OfferApplication(LocalDate.of(2026, 6, 1), null))));
+        when(clients.findByFreelanceId(1L)).thenReturn(List.of(direct));
+        when(scorecards.scorecard(5L)).thenReturn(
+            new CompanyScorecardService.Scorecard(0, 0, 0, null, null, 0, null, null, 0, 0, null, 0));
+        OfferClusterDtos.Detail detail = service.detail(1L, 20L);
+        assertThat(detail.alreadyInPipelineOfferId()).isEqualTo(1L);
+        assertThat(detail.siblings().stream().allMatch(s -> s.scorecardMargin() == null)).isTrue();
+    }
 }
