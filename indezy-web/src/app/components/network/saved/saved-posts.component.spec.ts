@@ -96,4 +96,43 @@ describe('SavedPostsComponent', () => {
     expect(element.querySelector('app-page-header')).toBeNull();
     expect(element.querySelector('[data-saved-empty]')).not.toBeNull();
   });
+
+  it('falls back to post documents before fetch, appends paged documents, handles load errors, and removes deleted posts', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    const pdf1 = { id: 9, kind: 'DOCUMENT' as const, name: 'a.pdf', contentType: 'application/pdf', size: 100, alt: null, width: null,
+      height: null, pages: 1, url: '/f/9', previewUrl: null };
+    const img = { id: 10, kind: 'IMAGE' as const, name: 'b.png', contentType: 'image/png', size: 100, alt: null, width: 10,
+      height: 10, pages: null, url: '/f/10', previewUrl: null };
+    component.posts = [{ ...post(2), files: [pdf1, img] }, post(1)];
+    expect(component.documents.map(f => f.id)).toEqual([9]);
+
+    network.savedDocuments.and.returnValue(of({ documents: [{ postId: 2, file: pdf1 }], page: 0, more: true }));
+    component.showDocuments(true);
+    expect(component.savedDocs.length).toBe(1);
+    const pdf2 = { ...pdf1, id: 11, name: 'b.pdf' };
+    network.savedDocuments.and.returnValue(of({ documents: [{ postId: 1, file: pdf2 }], page: 1, more: false }));
+    component.loadDocuments(1);
+    expect(component.savedDocs.map(d => d.file.id)).toEqual([9, 11]);
+
+    // Already loaded: showDocuments(true) does not re-fetch
+    network.savedDocuments.calls.reset();
+    component.showDocuments(true);
+    expect(network.savedDocuments).not.toHaveBeenCalled();
+
+    // Document load error and page > 0 saved error do not set loadFailed
+    network.savedDocuments.and.returnValue(throwError(() => new Error('down')));
+    component.loadDocuments(2);
+    expect(notifications.error).toHaveBeenCalledWith('network.savedPosts.loadError');
+
+    component.loadFailed = false;
+    network.saved.and.returnValue(throwError(() => new Error('down')));
+    component.load(1);
+    expect(component.loadFailed).toBeFalse();
+
+    // removed() and unbookmarking drop both post and its savedDocs
+    component.removed(component.posts[0]);
+    expect(component.posts.map(p => p.id)).toEqual([1]);
+    expect(component.savedDocs.map(d => d.postId)).toEqual([1]);
+  });
 });

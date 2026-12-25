@@ -55,4 +55,11 @@ describe('MarkdownService', () => {
     expect(service.toHtml('#' + ' '.repeat(100_000))).toBe('<h1></h1>');
   });
 
+  it('handles nullish input, blank lines, and paragraphs followed directly by headings or lists', () => {
+    expect(service.render(null as unknown as string)).toBe('');
+    expect(service.toHtml(undefined as unknown as string)).toBe('');
+    expect(service.toHtml('para\n\n## Sub\n* star item\n\nnext\n# End')).toBe('<p>para</p><h2>Sub</h2><ul><li>star item</li></ul><p>next</p><h1>End</h1>');
+    expect(service.toHtml('intro\n- bullet')).toBe('<p>intro</p><ul><li>bullet</li></ul>');
+  });
+
 });

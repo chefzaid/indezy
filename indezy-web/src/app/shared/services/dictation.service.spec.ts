@@ -73,4 +73,24 @@ describe('DictationService', () => {
     expect(service.start('en', { final: () => undefined, interim: () => undefined, ended: () => undefined })).toBeFalse();
     service.stop();
   });
+
+  it('uses standard SpeechRecognition with en-US and clears listening when recognition ends on its own', () => {
+    scope['SpeechRecognition'] = FakeRecognition;
+    scope['webkitSpeechRecognition'] = undefined;
+    const service = TestBed.inject(DictationService);
+    let endedError: string | null | undefined;
+    expect(service.start('en', {
+      final: () => undefined,
+      interim: () => undefined,
+      ended: err => endedError = err
+    })).toBeTrue();
+    const recognition = FakeRecognition.last!;
+    expect(recognition.lang).toBe('en-US');
+    expect(service.listening()).toBeTrue();
+
+    // Natural end (browser stops listening without stop() being called)
+    recognition.onend!();
+    expect(service.listening()).toBeFalse();
+    expect(endedError).toBeNull();
+  });
 });

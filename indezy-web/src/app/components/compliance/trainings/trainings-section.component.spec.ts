@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
@@ -24,7 +25,8 @@ describe('TrainingsSectionComponent', () => {
     trainings.list.and.returnValue(list instanceof Error ? throwError(() => list) : of(list));
     dialog = jasmine.createSpyObj('MatDialog', ['open']);
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
-    notifications = jasmine.createSpyObj('NotificationService', ['error']);
+    notifications = jasmine.createSpyObj('NotificationService', ['error', 'errorWithAction']);
+    notifications.errorWithAction.and.returnValue(of(undefined));
     TestBed.configureTestingModule({
       imports: [TrainingsSectionComponent, TranslateModule.forRoot()],
       providers: [{ provide: TrainingService, useValue: trainings }, { provide: ConfirmDialogService, useValue: confirm },
@@ -97,5 +99,24 @@ describe('TrainingsSectionComponent', () => {
     trainings.delete.and.returnValue(throwError(() => new Error('down')));
     component.remove({ id: 9, title: 'Y', fundingDue: false });
     expect(notifications.error).toHaveBeenCalledWith('trainings.deleteError');
+  });
+
+  it('forwards optimistic-lock version, preserves sibling rows on update, and reloads on 409 conflict', () => {
+    const second: Training = { id: 2, title: 'AWS', fundingDue: false, version: 3 };
+    create([cka, second]);
+    const component = fixture.componentInstance;
+
+    answer({ title: 'AWS Pro' });
+    trainings.update.and.returnValue(of({ ...second, title: 'AWS Pro', version: 4 }));
+    component.edit(second);
+    expect(trainings.update).toHaveBeenCalledWith(2, { title: 'AWS Pro', version: 3 });
+    expect(component.trainings.map(t => t.title)).toEqual(['CKA', 'AWS Pro']);
+
+    answer({ title: 'AWS Stale' });
+    trainings.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    trainings.list.calls.reset();
+    component.edit(second);
+    expect(notifications.errorWithAction).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 'common.reload', 8000);
+    expect(trainings.list).toHaveBeenCalledTimes(1);
   });
 });

@@ -53,10 +53,21 @@ describe('NetworkMeCardComponent', () => {
   });
 
   it('shows nothing to a visitor not in the network, or when the page cannot be read', () => {
-    let { element } = create(of({ joined: false, handle: 'suggested' } as NetworkMembership), of({ ...page, own: false }));
-    expect(element.querySelector('[data-me-card]')).toBeNull();
+    const first = create(of({ joined: false, handle: 'suggested' } as NetworkMembership), of({ ...page, own: false }));
+    expect(first.element.querySelector('[data-me-card]')).toBeNull();
+    expect(first.fixture.componentInstance.cover).toContain('linear-gradient');
     TestBed.resetTestingModule();
-    ({ element } = create(throwError(() => new Error('down'))));
-    expect(element.querySelector('[data-me-card]')).toBeNull();
+    const second = create(throwError(() => new Error('down')));
+    expect(second.element.querySelector('[data-me-card]')).toBeNull();
+  });
+
+  it('adapts avatarSize to narrow/wide viewports and handles null pageViews payload', () => {
+    const matchSpy = spyOn(window, 'matchMedia');
+    matchSpy.and.returnValue({ matches: true } as MediaQueryList);
+    const { fixture } = create(undefined, undefined, of(null as unknown as PageViews));
+    expect(fixture.componentInstance.viewers).toBeNull();
+    expect(fixture.componentInstance.avatarSize).toBe(40);
+    matchSpy.and.returnValue({ matches: false } as MediaQueryList);
+    expect(fixture.componentInstance.avatarSize).toBe(64);
   });
 });

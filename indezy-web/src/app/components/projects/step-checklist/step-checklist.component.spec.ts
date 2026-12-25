@@ -105,4 +105,26 @@ describe('StepChecklistComponent', () => {
 
     expect(service.update).not.toHaveBeenCalled();
   });
+
+  it('queues a second toggle while a save is in flight and flushes it once the first completes', () => {
+    const fixture = create();
+    const first = new Subject<InterviewStepDto>();
+    const second = new Subject<InterviewStepDto>();
+    service.update.and.returnValues(first, second);
+
+    fixture.componentInstance.toggle(1);
+    expect(service.update).toHaveBeenCalledTimes(1);
+    fixture.componentInstance.toggle(0);
+    expect(service.update).toHaveBeenCalledTimes(1);
+
+    const savedFirst = { ...interview, version: 1, checklist: [{ label: 'Reread the offer', done: true }, { label: 'Test the call', done: true }] };
+    first.next(savedFirst);
+    expect(service.update).toHaveBeenCalledTimes(2);
+    expect(service.update.calls.mostRecent().args[1].checklist)
+      .toEqual([{ label: 'Reread the offer', done: false }, { label: 'Test the call', done: true }]);
+
+    const savedSecond = { ...interview, version: 2, checklist: [{ label: 'Reread the offer', done: false }, { label: 'Test the call', done: true }] };
+    second.next(savedSecond);
+    expect(fixture.componentInstance.step).toEqual(savedSecond);
+  });
 });
