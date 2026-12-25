@@ -195,4 +195,64 @@ class TaxCalendarServiceTest {
             .filter(d -> d.kind() == TaxCalendarService.Kind.DES).toList();
         assertThat(des).singleElement().satisfies(d -> assertThat(d.amount()).isEqualByComparingTo("6000.00"));
     }
+
+    @Test
+    void omitsVatAndCfeForPortageAndCoversPeriodExpenseDeductionAndDesForeignCurrency() {
+        // Portage employee owes neither CFE nor VAT returns even if vatExempt flag is false
+        billing.setLegalForm(dev.swirlit.indezy.model.enums.LegalForm.PORTAGE);
+        billing.setVatExempt(false);
+        billing.setVatRegime(dev.swirlit.indezy.model.enums.VatRegime.NORMAL_MONTHLY);
+        assertThat(calendar.upcoming(7L)).isEmpty();
+
+        // Normal regime periodReturns deducts recoverable expense VAT (capped at amount, ignoring non-positive/null VAT)
+        dev.swirlit.indezy.model.Expense validExp = new dev.swirlit.indezy.model.Expense();
+        validExp.setSpentOn(LocalDate.of(2026, 10, 15));
+        validExp.setAmount(new BigDecimal("120.00"));
+        validExp.setVat(new BigDecimal("20.00"));
+        dev.swirlit.indezy.model.Expense nullVat = new dev.swirlit.indezy.model.Expense();
+        nullVat.setSpentOn(LocalDate.of(2026, 10, 16));
+        nullVat.setAmount(new BigDecimal("50.00"));
+        dev.swirlit.indezy.model.Expense nullDate = new dev.swirlit.indezy.model.Expense();
+        nullDate.setVat(new BigDecimal("10.00"));
+
+        List<TaxCalendarService.Deadline> periodDeadlines = TaxCalendarService.periodReturns(
+            LocalDate.of(2026, 11, 5), false, 19,
+            List.of(new RevenueCeilingService.Payment(LocalDate.of(2026, 10, 10), new BigDecimal("1000"), new BigDecimal("200"))),
+            List.of(validExp, nullVat, nullDate));
+        assertThat(periodDeadlines.getFirst().amount()).isEqualByComparingTo("180.00");
+
+        // returnDay edge cases: null form, null address, non-letter name, short siren, outer-Paris company
+        BillingIdentity id = new BillingIdentity();
+        assertThat(TaxCalendarService.returnDay(id, "Martin")).isNull();
+        id.setLegalForm(dev.swirlit.indezy.model.enums.LegalForm.EI);
+        id.setAddress("75001 Paris");
+        assertThat(TaxCalendarService.returnDay(id, "123")).isNull();
+        id.setLegalForm(dev.swirlit.indezy.model.enums.LegalForm.SASU);
+        id.setAddress("69002 Lyon");
+        assertThat(TaxCalendarService.returnDay(id, null)).isEqualTo(21);
+        id.setAddress("75001 Paris");
+        id.setSiret("1");
+        assertThat(TaxCalendarService.returnDay(id, null)).isNull();
+
+        // DES ignores draft/null-issueDate/out-of-window invoices and converts USD invoices using exchangeRate
+        dev.swirlit.indezy.repository.InvoiceRepository invoiceRepo = mock(dev.swirlit.indezy.repository.InvoiceRepository.class);
+        dev.swirlit.indezy.model.Invoice usdEu = new dev.swirlit.indezy.model.Invoice();
+        usdEu.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        usdEu.setVatTreatment(dev.swirlit.indezy.model.enums.VatTreatment.EU_REVERSE_CHARGE);
+        usdEu.setCurrency(dev.swirlit.indezy.model.enums.InvoiceCurrency.USD);
+        usdEu.setExchangeRate(new BigDecimal("0.90"));
+        usdEu.setIssueDate(LocalDate.of(2026, 11, 10));
+        usdEu.setLines(List.of(new dev.swirlit.indezy.model.InvoiceLine("Audit", BigDecimal.ONE, new BigDecimal("1000"), BigDecimal.ZERO)));
+        dev.swirlit.indezy.model.Invoice draftEu = new dev.swirlit.indezy.model.Invoice();
+        draftEu.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.DRAFT);
+        dev.swirlit.indezy.model.Invoice oldEu = new dev.swirlit.indezy.model.Invoice();
+        oldEu.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        oldEu.setVatTreatment(dev.swirlit.indezy.model.enums.VatTreatment.EU_REVERSE_CHARGE);
+        oldEu.setIssueDate(LocalDate.of(2024, 1, 10));
+        when(invoiceRepo.findByFreelanceIdOrderByCreatedAtDesc(7L)).thenReturn(List.of(usdEu, draftEu, oldEu));
+        calendar.setInvoices(invoiceRepo);
+        List<TaxCalendarService.Deadline> des = calendar.upcoming(7L).stream()
+            .filter(d -> d.kind() == TaxCalendarService.Kind.DES).toList();
+        assertThat(des).singleElement().satisfies(d -> assertThat(d.amount()).isEqualByComparingTo("900.00"));
+    }
 }

@@ -110,12 +110,12 @@ public class TaxCalendarService {
         LocalDate until = today.plusMonths(MONTHS);
         Optional<Freelance> freelance = freelances.findById(freelanceId);
         BillingIdentity billing = freelance.map(Freelance::getBilling).orElseGet(BillingIdentity::new);
-        boolean chargesVat = Boolean.FALSE.equals(billing.getVatExempt());
+        LegalForm form = billing.getLegalForm();
+        boolean chargesVat = form != LegalForm.PORTAGE && Boolean.FALSE.equals(billing.getVatExempt());
         List<RevenueCeilingService.Payment> payments = chargesVat ? revenue.payments(freelanceId) : List.of();
         List<Expense> allExpenses = chargesVat && expenses != null ? expenses.findByFreelanceIdOrderBySpentOnDescIdDesc(freelanceId) : List.of();
         List<Deadline> deadlines = new ArrayList<>();
         // The income tax on a micro-entreprise's or an EI's revenue is paid in instalments, unless paid with the contributions.
-        LegalForm form = billing.getLegalForm();
         boolean instalments = (form == LegalForm.MICRO_ENTREPRISE || form == LegalForm.EI) &&
             !Boolean.TRUE.equals(billing.getIncomeTaxDischarge());
         if (instalments) {

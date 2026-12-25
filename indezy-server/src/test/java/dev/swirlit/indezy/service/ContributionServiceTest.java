@@ -178,4 +178,36 @@ class ContributionServiceTest {
         billing.setOwnContributionRate(50.0);
         assertThat(service.estimate(7L, 2026).payroll()).isEmpty();
     }
+
+    @Test
+    void coversCipavBypassZeroRevenueShareDefaultAccidentRateAndNullYearFallback() {
+        // Default asked year (null) uses current year; SASU with zero revenue yields null rate share and null accidentRate
+        when(revenue.payments(7L)).thenReturn(List.of());
+        billing.setLegalForm(LegalForm.SASU);
+        billing.setManagerPay(50000);
+        billing.setAccidentRate(null);
+        ContributionService.Estimate sasuZeroRev = service.estimate(7L, null);
+        assertThat(sasuZeroRev.year()).isEqualTo(2026);
+        assertThat(sasuZeroRev.rate()).isNull();
+        assertThat(sasuZeroRev.payroll()).isNotEmpty();
+
+        // EI under BNC_CIPAV bypasses SSI official independent table
+        billing.setLegalForm(LegalForm.EI);
+        billing.setMicroActivity(dev.swirlit.indezy.model.enums.MicroActivity.BNC_CIPAV);
+        ContributionService.Estimate cipav = service.estimate(7L, 2026);
+        assertThat(cipav.lines()).isEmpty();
+        assertThat(cipav.officialRate()).isFalse();
+
+        // EI SSI with positive revenue computes percentage share over revenue
+        billing.setMicroActivity(dev.swirlit.indezy.model.enums.MicroActivity.BNC_SSI);
+        when(revenue.payments(7L)).thenReturn(List.of(
+            new RevenueCeilingService.Payment(LocalDate.of(2026, 6, 1), new BigDecimal("80000.00"), BigDecimal.ZERO)));
+        when(expenses.summary(7L, 2026)).thenReturn(new dev.swirlit.indezy.dto.ExpenseDtos.Summary(
+            2026, LegalForm.EI, dev.swirlit.indezy.model.enums.ExpenseTreatment.DEDUCTIBLE,
+            new BigDecimal("10000.00"), BigDecimal.ZERO, new BigDecimal("10000.00"), new BigDecimal("5500.00"),
+            55.0, List.of(), java.util.Map.of(), BigDecimal.ZERO, BigDecimal.ZERO));
+        ContributionService.Estimate eiRev = service.estimate(7L, 2026);
+        assertThat(eiRev.rate()).isPositive();
+        assertThat(eiRev.lines()).isNotEmpty();
+    }
 }

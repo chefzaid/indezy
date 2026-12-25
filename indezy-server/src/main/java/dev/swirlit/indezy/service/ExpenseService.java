@@ -293,12 +293,13 @@ public class ExpenseService {
             int month = expense.getSpentOn().getMonthValue() - 1;
             months.set(month, months.get(month).add(expense.getAmount()));
             byCategory.merge(expense.getCategory(), expense.getAmount(), BigDecimal::add);
+            BigDecimal expVat = Objects.requireNonNullElse(expense.getVat(), BigDecimal.ZERO);
             total = total.add(expense.getAmount());
-            vat = vat.add(expense.getVat());
+            vat = vat.add(expVat);
             if (expense.isRebillable()) {
                 if (expense.getInvoiceId() != null) {
                     rebilled = rebilled.add(expense.getAmount());
-                    rebilledVat = rebilledVat.add(expense.getVat());
+                    rebilledVat = rebilledVat.add(expVat);
                 } else {
                     toRebill = toRebill.add(expense.getAmount());
                 }
@@ -328,7 +329,9 @@ public class ExpenseService {
         LocalDate to = month == null ? LocalDate.of(year, 12, 31) : java.time.YearMonth.of(year, month).atEndOfMonth();
         List<Expense> rows = expenses.findByFreelanceIdAndSpentOnBetweenOrderBySpentOnDescIdDesc(freelanceId, from, to)
             .stream().sorted(java.util.Comparator.comparing(Expense::getSpentOn).thenComparing(Expense::getId)).toList();
-        boolean french = language != dev.swirlit.indezy.model.enums.DocumentLanguage.EN;
+        dev.swirlit.indezy.model.enums.DocumentLanguage lang = Objects.requireNonNullElse(
+            language, dev.swirlit.indezy.model.enums.DocumentLanguage.FR);
+        boolean french = lang != dev.swirlit.indezy.model.enums.DocumentLanguage.EN;
         String sep = french ? ";" : ",";
         java.time.format.DateTimeFormatter dateFmt = french ?
             java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy") :
@@ -352,7 +355,7 @@ public class ExpenseService {
                 .filter(s -> s != null && !s.isBlank()).map(String::strip).distinct().collect(Collectors.joining(" — "));
             csv.append(String.join(sep,
                 csvCell(expense.getSpentOn().format(dateFmt), sep),
-                csvCell(expense.getCategory().label(language), sep),
+                csvCell(expense.getCategory().label(lang), sep),
                 csvCell(note, sep),
                 csvCell(expense.getProjectRole(), sep),
                 csvAmount(ht, french),

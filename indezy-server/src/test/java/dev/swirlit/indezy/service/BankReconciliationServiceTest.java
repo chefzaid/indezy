@@ -78,4 +78,36 @@ class BankReconciliationServiceTest {
         assertThat(matches.get(4).invoiceId()).isNull();
         assertThat(matches.get(5).invoiceId()).isNull();
     }
+
+    @Test
+    void handlesZeroCreditedPaidTotalInEurosFallbackSkipsZeroRemainingAndRefusesAmbiguousAmount() {
+        BankReconciliationService service = new BankReconciliationService(invoices);
+
+        // Foreign invoice with BigDecimal.ZERO creditedAmount/paidAmount (as InvoiceService.toDto produces) and null exchangeRate
+        InvoiceDtos.Invoice fxZeroCredit = new InvoiceDtos.Invoice(
+            10L, InvoiceKind.INVOICE, "F2026-0010", InvoiceStatus.ISSUED, false, null, null, null, null,
+            1L, "UK Corp", null, null, null, LocalDate.of(2026, 5, 1), null, null, null, DocumentLanguage.EN, null, List.of(),
+            new BigDecimal("500.00"), BigDecimal.ZERO, new BigDecimal("500.00"), null, null, null,
+            InvoiceCurrency.GBP, null, new BigDecimal("580.00"), new BigDecimal("580.00"), null, 0L,
+            BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("500.00"), VatTreatment.NON_EU_EXPORT);
+        // Settled ISSUED invoice with remainingAmount = 0 must be excluded
+        InvoiceDtos.Invoice settled = inv(11L, "F2026-0011", "Settled", LocalDate.of(2026, 5, 1),
+            InvoiceCurrency.EUR, new BigDecimal("600.00"), BigDecimal.ZERO);
+        // Two EUR invoices with identical amount -> ambiguous for AMOUNT-only matching
+        InvoiceDtos.Invoice dup1 = inv(12L, "F2026-0012", "SAS", LocalDate.of(2026, 5, 1),
+            InvoiceCurrency.EUR, new BigDecimal("700.00"), new BigDecimal("700.00"));
+        InvoiceDtos.Invoice dup2 = inv(13L, "F2026-0013", "SARL", LocalDate.of(2026, 5, 1),
+            InvoiceCurrency.EUR, new BigDecimal("700.00"), new BigDecimal("700.00"));
+
+        when(invoices.list(1L)).thenReturn(List.of(fxZeroCredit, settled, dup1, dup2));
+        String csv = String.join("\n",
+            "Date;Libellé;Montant",
+            "18/05/2026;WIRE TRANSFER;580,00",
+            "19/05/2026;AMBIGUOUS WIRE;700,00"
+        );
+
+        List<BankReconciliationService.Match> matches = service.match(1L, csv);
+        assertThat(matches.get(0).invoiceId()).isEqualTo(10L);
+        assertThat(matches.get(1).invoiceId()).isNull();
+    }
 }

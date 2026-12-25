@@ -210,5 +210,27 @@ class ExpenseServiceBranchTest {
         driven.setInvoiceId(88L);
         assertThatThrownBy(() -> service.delete(1L, 10L)).isInstanceOf(InvalidStateException.class);
         assertThat(ExpenseService.hasVehicle(mopedUser)).isTrue();
+
+        // summary() tolerates null VAT on expenses without NPE and exportCsv tolerates null language (defaults to FR)
+        Expense nullVatExp = new Expense();
+        nullVatExp.setId(20L);
+        nullVatExp.setSpentOn(LocalDate.of(2026, 3, 15));
+        nullVatExp.setCategory(ExpenseCategory.TRAVEL);
+        nullVatExp.setAmount(new BigDecimal("120.00"));
+        nullVatExp.setVat(null);
+        nullVatExp.setRebillable(true);
+        nullVatExp.setInvoiceId(99L);
+        nullVatExp.setLabel("Train;\"TGV\"");
+        when(expenses.findByFreelanceIdAndSpentOnBetweenOrderBySpentOnDescIdDesc(eq(1L), any(), any()))
+            .thenReturn(List.of(nullVatExp));
+
+        ExpenseDtos.Summary summary = service.summary(1L, 2026);
+        assertThat(summary.total()).isEqualByComparingTo("120.00");
+        assertThat(summary.vat()).isEqualByComparingTo("0.00");
+        assertThat(summary.rebilled()).isEqualByComparingTo("120.00");
+
+        ActivityReportService.PdfFile csv = service.exportCsv(1L, 2026, 3, null);
+        assertThat(csv.fileName()).isEqualTo("depenses-2026-03.csv");
+        assertThat(new String(csv.content(), java.nio.charset.StandardCharsets.UTF_8)).contains("\"Train;\"\"TGV\"\"\"");
     }
 }

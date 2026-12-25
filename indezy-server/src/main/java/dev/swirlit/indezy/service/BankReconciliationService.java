@@ -55,6 +55,7 @@ public class BankReconciliationService {
         List<BankStatementCsv.Credit> credits = BankStatementCsv.credits(statement);
         List<InvoiceDtos.Invoice> awaiting = invoices.list(freelanceId).stream()
             .filter(invoice -> invoice.status() == InvoiceStatus.ISSUED && invoice.kind() != InvoiceKind.CREDIT_NOTE && invoice.number() != null)
+            .filter(invoice -> invoice.remainingAmount() == null || invoice.remainingAmount().signum() > 0)
             .toList();
         InvoiceDtos.Invoice[] chosen = new InvoiceDtos.Invoice[credits.size()];
         Reason[] reasons = new Reason[credits.size()];
@@ -132,7 +133,9 @@ public class BankReconciliationService {
             if (invoice.exchangeRate() != null) {
                 return InvoiceTotals.euros(net, invoice.exchangeRate());
             }
-            if (invoice.totalInEuros() != null && invoice.creditedAmount() == null && invoice.paidAmount() == null) {
+            if (invoice.totalInEuros() != null &&
+                (invoice.creditedAmount() == null || invoice.creditedAmount().signum() == 0) &&
+                (invoice.paidAmount() == null || invoice.paidAmount().signum() == 0)) {
                 return invoice.totalInEuros();
             }
         }
