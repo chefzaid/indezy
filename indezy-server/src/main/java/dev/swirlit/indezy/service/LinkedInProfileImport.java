@@ -279,7 +279,8 @@ public final class LinkedInProfileImport {
                 if (++entries > MAX_ENTRIES) {
                     throw new FieldRejectedException("file", "This archive holds too many files");
                 }
-                String name = entry.getName().substring(entry.getName().lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
+                String normalizedPath = entry.getName().replace('\\', '/');
+                String name = normalizedPath.substring(normalizedPath.lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
                 if (entry.isDirectory() || !READ.contains(name)) {
                     continue;
                 }

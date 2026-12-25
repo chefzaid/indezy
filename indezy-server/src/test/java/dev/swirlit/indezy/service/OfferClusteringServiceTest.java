@@ -449,4 +449,58 @@ class OfferClusteringServiceTest {
         assertThat(detail.alreadyInPipelineOfferId()).isEqualTo(1L);
         assertThat(detail.siblings().stream().allMatch(s -> s.scorecardMargin() == null)).isTrue();
     }
+
+    @Test
+    void coversNullCompanyKeysBlankCityRemoteClusterManualClientRoleMatchAndUnwiredProjects() {
+        String body = "Nous recherchons un Architecte Java Spring Boot Kubernetes pour la refonte de la plateforme bancaire " +
+            "d'un grand compte à La Défense. Vous interviendrez sur les microservices Kafka, PostgreSQL et OpenTelemetry.";
+        JobOffer remoteA = offer(30L, "ESN Alpha", "Architecte Java", body, null, WorkMode.REMOTE);
+        remoteA.setPricingKind(null);
+        JobOffer remoteB = offer(31L, "ESN Beta", "Architecte Java", body, null, WorkMode.REMOTE);
+        remoteB.setPricingKind(null);
+        JobOffer nullDesc = offer(32L, "ESN Gamma", "NoDesc", null, "75", WorkMode.HYBRID);
+        when(offers.findClusterCandidates(any(), any())).thenReturn(List.of(remoteA, remoteB, nullDesc));
+        when(offers.findSkillsOf(anyList())).thenReturn(List.of(
+            new Object[]{30L, "Java"}, new Object[]{30L, "Spring"},
+            new Object[]{31L, "Java"}, new Object[]{31L, "Spring"}));
+        assertThat(service.refresh()).isEqualTo(1);
+
+        // Manual project matched strictly by same client + same normalized role (short description, different URL)
+        remoteA.setClusterKey("ck-remote");
+        OfferCluster c = new OfferCluster();
+        c.setClusterKey("ck-remote");
+        c.setOfferCount(2);
+        c.setPublisherCount(2);
+        when(clusters.findAllById(Set.of("ck-remote"))).thenReturn(List.of(c));
+        when(offers.findByClusterKeyIn(Set.of("ck-remote"))).thenReturn(List.of(remoteA, remoteB));
+        when(states.findStates(eq(1L), anyCollection())).thenReturn(List.of(
+            new OfferStateDto(30L, false, false, true, null, null, null)));
+
+        Client alphaClient = new Client();
+        alphaClient.setId(5L);
+        alphaClient.setCompanyName("ESN Alpha");
+        Project sameClientRole = new Project();
+        sameClientRole.setId(91L);
+        sameClientRole.setStatus(ProjectStatus.CONTACT);
+        sameClientRole.setClient(alphaClient);
+        sameClientRole.setRole("architecte java!");
+        sameClientRole.setDescription("Short note");
+        Project refused = new Project();
+        refused.setId(92L);
+        refused.setStatus(ProjectStatus.LOST);
+        refused.setClient(alphaClient);
+        refused.setRole("Architecte Java");
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(refused, sameClientRole));
+
+        Map<Long, OfferClusterDtos.Summary> matched = service.summariesFor(1L, List.of(remoteA));
+        assertThat(matched.get(30L).alreadyInPipelineProjectId()).isEqualTo(91L);
+        assertThat(matched.get(30L).alreadyInPipelineCompany()).isEqualTo("ESN Alpha");
+
+        // Unwired projects repo returns cleanly without manual match; missing cluster returns empty
+        service.setProjects(null);
+        when(clusters.findAllById(Set.of("ck-missing"))).thenReturn(List.of());
+        JobOffer missing = offer(33L, "ESN Z", "Role", body, "75", WorkMode.HYBRID);
+        missing.setClusterKey("ck-missing");
+        assertThat(service.summariesFor(1L, List.of(missing))).isEmpty();
+    }
 }

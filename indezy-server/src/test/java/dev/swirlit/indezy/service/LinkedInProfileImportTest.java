@@ -180,4 +180,48 @@ public class LinkedInProfileImportTest {
         assertThat(LinkedInProfileImport.yearOf("invalid")).isZero();
         assertThat(LinkedInProfileImport.extractStack("", "")).isNull();
     }
+
+    @Test
+    void handlesWindowsBackslashPathsDmyBirthDatesFinishedPositionsAndDirectoryEntries() throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+            zip.putNextEntry(new ZipEntry("Export\\"));
+            zip.closeEntry();
+            zip.putNextEntry(new ZipEntry("Export\\Profile.csv"));
+            zip.write(("First Name,Last Name,Birth Date,Headline\n" +
+                "Luc,Moreau,\"14 mai 1988\",Senior Architect\n").getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+            zip.putNextEntry(new ZipEntry("Export\\Positions.csv"));
+            zip.write(("Company Name,Title,Description,Started On,Finished On\n" +
+                "OldCo,Dev,Java dev,Jan 2018,Dec 2020\n" +
+                "NewerCo,Lead,Spring Boot,Jan 2021,Jun 2024\n" +
+                "UndatedCo,Advisor,Cloud,,\n" +
+                ",NoTitleOrCo,,,\n").getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+            zip.putNextEntry(new ZipEntry("Export\\Projects.csv"));
+            zip.write(("Title,Description,Url,Started On,Finished On\n" +
+                "UrlOnly,,https://proj.test,2024-01,\n" +
+                "DescOnly,Built API,,2023-01,2023-06\n").getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+            zip.putNextEntry(new ZipEntry("Export\\Recommendations_Received.csv"));
+            zip.write(("First Name,Last Name,Job Title,Company,Text,Status\n" +
+                ",,CTO,Co,Missing author name text here,VISIBLE\n" +
+                "Sam,,Director,,Solid engineer who delivered on schedule.,VISIBLE\n").getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+
+        ProfileImportAiService.Reading reading = LinkedInProfileImport.read(bytes.toByteArray(), LocalDate.of(2026, 11, 22));
+        assertThat(reading.firstName()).isEqualTo("Luc");
+        assertThat(reading.birthDate()).isEqualTo("1988-05-14");
+        assertThat(reading.position()).isEqualTo("Lead");
+        assertThat(reading.company()).isEqualTo("NewerCo");
+        assertThat(reading.bio()).isEqualTo("Senior Architect");
+        assertThat(reading.recommendations()).singleElement()
+            .satisfies(r -> assertThat(r.authorName()).isEqualTo("Sam"));
+        assertThat(LinkedInProfileImport.month("1900")).isNull();
+        assertThat(LinkedInProfileImport.month("2150-01")).isNull();
+        assertThat(LinkedInProfileImport.month("jan 1920")).isNull();
+        assertThat(LinkedInProfileImport.month("unknown 2024")).isNull();
+        assertThat(LinkedInProfileImport.rows("Name\n\n   \nJava\n")).hasSize(1);
+    }
 }

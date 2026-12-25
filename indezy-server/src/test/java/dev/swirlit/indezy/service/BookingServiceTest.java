@@ -458,4 +458,69 @@ class BookingServiceTest {
         assertThat(service.cancelByToken("plain-legacy-token").cancelToken()).isEqualTo("plain-legacy-token");
         assertThat(Thread.interrupted()).isTrue();
     }
+
+    @Test
+    void coversRateLimitPerAddressAlreadyLinkedConvertNoSyncAndNullOptionalDeps() {
+        BookingPage page = new BookingPage();
+        page.setFreelanceId(1L);
+        page.setEnabled(true);
+        page.setTitle("Call");
+        page.setDurationMinutes(30);
+        page.setBufferMinutes(0);
+        page.setMinNoticeHours(0);
+        page.setMaxDaysAhead(7);
+        page.setWindows(List.of(new BookingWindow(DayOfWeek.TUESDAY, LocalTime.of(10, 0), LocalTime.of(15, 0))));
+        when(pages.findBySlug("rate-slug")).thenReturn(Optional.of(page));
+        when(pages.lockBySlug("rate-slug")).thenReturn(Optional.of(page));
+        when(bookings.findByFreelanceIdAndEndsAtAfterOrderByStartsAtAsc(eq(1L), any())).thenReturn(List.of());
+        when(steps.findByFreelanceIdAndDateBetween(eq(1L), any(), any())).thenReturn(List.of());
+        when(bookings.countByFreelanceIdAndCreatedAtAfter(eq(1L), any())).thenReturn(0L);
+        when(bookings.save(any())).thenAnswer(inv -> {
+            Booking b = inv.getArgument(0);
+            b.setId(80L);
+            return b;
+        });
+
+        List<Instant> starts = service.publicPage("rate-slug").days().getFirst().starts();
+        // 5 calls from same IP succeed, 6th throws TooManyRequestsException
+        service.setMailDependencies(null, null);
+        service.setPushService(null);
+        for (int i = 0; i < BookingService.PER_ADDRESS_PER_HOUR; i++) {
+            service.book("rate-slug", new BookingDtos.Request(starts.get(i), "Rec", "rec@esn.fr", null, null), "9.9.9.9");
+        }
+        assertThatThrownBy(() -> service.book("rate-slug",
+            new BookingDtos.Request(starts.get(5), "Rec", "rec@esn.fr", null, null), "9.9.9.9"))
+            .isInstanceOf(TooManyRequestsException.class);
+
+        // convertToCrm when contact & project already linked skips project/step/interaction creation
+        Client existingClient = new Client();
+        existingClient.setId(10L);
+        Contact existingContact = new Contact();
+        existingContact.setId(20L);
+        existingContact.setEmail("rec@esn.fr");
+        existingContact.setPhone("0600000000");
+        existingContact.setClient(existingClient);
+        Booking linked = new Booking();
+        linked.setId(81L);
+        linked.setFreelanceId(1L);
+        linked.setStartsAt(NOW.plusSeconds(3600));
+        linked.setEndsAt(NOW.plusSeconds(5400));
+        linked.setName("Rec");
+        linked.setEmail("rec@esn.fr");
+        linked.setContactId(20L);
+        linked.setProjectId(30L);
+        linked.setMessage("Note");
+        when(bookings.findByIdAndFreelanceId(81L, 1L)).thenReturn(Optional.of(linked));
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of(existingContact));
+        BookingDtos.ConvertResult res = service.convertToCrm(1L, 81L, new BookingDtos.ConvertRequest(false, null));
+        assertThat(res.projectId()).isEqualTo(30L);
+
+        // Null users repo allows publicPage (ownerActive defaults true) & ownerLanguage defaults FR;
+        // cancelByToken on already-cancelled booking is idempotent
+        service.setUsers(null);
+        assertThat(service.publicPage("rate-slug").days()).isNotEmpty();
+        linked.setCancelledAt(NOW.minusSeconds(10));
+        when(bookings.findByCancelToken(Tokens.sha256Hex("done-tok"))).thenReturn(Optional.of(linked));
+        assertThat(service.cancelByToken("done-tok").cancelToken()).isEqualTo("done-tok");
+    }
 }

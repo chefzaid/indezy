@@ -503,7 +503,8 @@ public class InboxWatcherService {
         draft.setFreelanceId(workspace.getId());
         draft.setContactId(contact.getId());
         draft.setProjectId(project == null ? null : project.getId());
-        String reply = subject.regionMatches(true, 0, "re:", 0, 3) ? subject : "Re: " + subject;
+        String cleanSubject = stripReplyPrefixes(subject);
+        String reply = cleanSubject.isEmpty() ? "Re:" : "Re: " + cleanSubject;
         draft.setSubject(cut(reply, AutopilotDraft.SUBJECT_MAX));
         draft.setBody(cut(answer, AutopilotDraft.BODY_MAX));
         draft.setAnswer(true);

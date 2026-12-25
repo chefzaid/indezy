@@ -434,4 +434,73 @@ class InboxWatcherServiceTest {
         h.service.receive(user, "e-other", "news@site.fr",
             new ResendMailer.Received("news@site.fr", "Newsletter", "News"));
     }
+
+    @Test
+    void stripsForwardPrefixesInDraftSubjectMatchesInteractionProjectAndHandlesCancelledBusyOrNoAi() throws Exception {
+        Harness h = harness(true);
+        User user = new User();
+        user.setId(1L);
+        user.setEmail("alice@example.com");
+        user.setLanguagePreference("fr");
+        Freelance workspace = new Freelance();
+        workspace.setId(10L);
+        when(h.freelances.findByEmail("alice@example.com")).thenReturn(Optional.of(workspace));
+
+        // 1. AI disabled records email as OTHER / NONE without calling reading.read()
+        when(h.ai.status(1L)).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(
+            false, null, false, null, java.util.Map.of(), 0.0, 10.0, java.util.Map.of()));
+        h.service.receive(user, "e-no-ai", "rec@acme.fr", new ResendMailer.Received("   ", "Test", "Hi"));
+        verify(h.reading, never()).read(any(), any(), any(), any(), any());
+
+        // 2. Forwarded subject ("Fwd: Tr: Mission Java") produces clean "Re: Mission Java" draft subject,
+        //    and matches open project from contact's latest interaction while filtering cancelled steps/bookings
+        when(h.ai.status(1L)).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(
+            true, null, false, null, java.util.Map.of(), 0.0, 10.0, java.util.Map.of()));
+        when(h.bookingPages.findByFreelanceId(10L)).thenReturn(Optional.empty());
+        InterviewStep canceledStep = new InterviewStep();
+        canceledStep.setDate(LocalDateTime.of(2026, 12, 11, 10, 0));
+        canceledStep.setStatus(StepStatus.CANCELED);
+        InterviewStep failedStep = new InterviewStep();
+        failedStep.setDate(LocalDateTime.of(2026, 12, 11, 11, 0));
+        failedStep.setStatus(StepStatus.FAILED);
+        when(h.stepRepo.findByFreelanceIdAndDateBetween(eq(10L), any(), any())).thenReturn(List.of(canceledStep, failedStep));
+        Booking cancelledBooking = new Booking();
+        cancelledBooking.setStartsAt(Instant.parse("2026-12-12T10:00:00Z"));
+        cancelledBooking.setEndsAt(Instant.parse("2026-12-12T10:30:00Z"));
+        cancelledBooking.setCancelledAt(Instant.parse("2026-12-10T09:00:00Z"));
+        Booking farBooking = new Booking();
+        farBooking.setStartsAt(Instant.parse("2027-02-01T10:00:00Z"));
+        farBooking.setEndsAt(Instant.parse("2027-02-01T10:30:00Z"));
+        when(h.bookingRepo.findByFreelanceIdAndEndsAtAfterOrderByStartsAtAsc(eq(10L), any()))
+            .thenReturn(List.of(cancelledBooking, farBooking));
+
+        Contact known = new Contact();
+        known.setId(60L);
+        known.setEmail("lea@acme.fr");
+        Project openProj = new Project();
+        openProj.setId(70L);
+        openProj.setStatus(ProjectStatus.OFFER);
+        dev.swirlit.indezy.model.ContactInteraction prev = new dev.swirlit.indezy.model.ContactInteraction();
+        prev.setProject(openProj);
+        when(h.contacts.findByFreelanceId(10L)).thenReturn(List.of(known));
+        when(h.interactions.findByContactIdOrderByOccurredOnDescIdDesc(60L)).thenReturn(List.of(prev));
+        when(h.reading.read(eq(1L), any(), any(), any(), any())).thenReturn(
+            new InboxReadingAiService.Read(InboxEmailKind.AVAILABILITY_ASK, List.of(), null, "Je suis disponible."));
+
+        h.service.receive(user, "e-fwd", "lea@acme.fr",
+            new ResendMailer.Received("lea@acme.fr", "Fwd: Tr: Re: Mission Java", "Dispo ?"));
+        ArgumentCaptor<AutopilotDraft> draftCap = ArgumentCaptor.forClass(AutopilotDraft.class);
+        verify(h.drafts).save(draftCap.capture());
+        assertThat(draftCap.getValue().getSubject()).isEqualTo("Re: Mission Java");
+        assertThat(draftCap.getValue().getProjectId()).isEqualTo(70L);
+
+        // 3. Rejection from unknown sender creates no contact and leaves action NONE
+        when(h.contacts.findByFreelanceId(10L)).thenReturn(List.of());
+        when(h.reading.read(eq(1L), any(), any(), any(), any())).thenReturn(
+            new InboxReadingAiService.Read(InboxEmailKind.REJECTION, List.of(), LostReason.NO_RESPONSE, null));
+        h.service.receive(user, "e-unknown-rej", "nobody@acme.fr",
+            new ResendMailer.Received("nobody@acme.fr", "Non retenu", "Désolé"));
+        verify(h.contacts, never()).save(any());
+        verify(h.projectService, never()).updateStatus(any(), any(), any(), any());
+    }
 }
