@@ -43,7 +43,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     const add = dialog.getByRole('button', { name: en ? 'Add' : 'Ajouter' });
     await expect(add).toBeDisabled();
     await dialog.getByRole('textbox', { name: en ? 'Role' : 'Poste' }).fill('Lead Kafka');
-    await dialog.getByRole('combobox').click();
+    await dialog.getByRole('combobox', { name: 'Client' }).click();
     await page.getByRole('option', { name: 'Acme' }).click();
     await dialog.getByRole('spinbutton').fill('700');
     await add.click();

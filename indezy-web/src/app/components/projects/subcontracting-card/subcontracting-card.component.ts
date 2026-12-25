@@ -59,11 +59,11 @@ import { NotificationService } from '../../../services/notification/notification
         </div>
 
         @if (summary(); as s) {
-          @if (s.subcontractors.length === 0) {
+          @if ((s.subcontractors ?? []).length === 0) {
             <p class="sub-empty">{{ 'subcontracting.empty' | translate }}</p>
           } @else {
             <ul class="sub-list">
-              @for (p of s.subcontractors; track p.id) {
+              @for (p of (s.subcontractors ?? []); track p.id) {
                 <li class="sub-item">
                   <div class="sub-head">
                     <div>
@@ -97,9 +97,9 @@ import { NotificationService } from '../../../services/notification/notification
                     </button>
                   </div>
 
-                  @if (p.entries.length > 0) {
+                  @if ((p.entries ?? []).length > 0) {
                     <ul class="sub-entries">
-                      @for (e of p.entries; track e.id) {
+                      @for (e of (p.entries ?? []); track e.id) {
                         <li>
                           <span>{{ e.month }} · {{ e.days ?? '—' }} j · <strong>{{ e.costHt | number:'1.2-2' }} € HT</strong>
                             @if (e.expenseId) { · <em>FEES</em> }</span>
@@ -151,7 +151,10 @@ export class SubcontractingCardComponent implements OnChanges {
   }
 
   load(): void {
-    this.service.summary(this.projectId).subscribe({ next: s => this.summary.set(s), error: () => undefined });
+    this.service.summary(this.projectId).subscribe({
+      next: s => this.summary.set(s && Array.isArray(s.subcontractors) ? s : null),
+      error: () => undefined
+    });
   }
 
   addPartner(): void {

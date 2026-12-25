@@ -55,6 +55,7 @@ test('saves an opportunity\'s steps as a template and applies one, its ESN\'s fi
 
   await page.getByRole('button', { name: 'Templates' }).click();
   await page.getByRole('menuitem', { name: /Alten process/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Add steps' }).click();
   await expect(page.getByText('2 steps added from "Alten process"')).toBeVisible();
   await expect(page.getByText('Technical test')).toBeVisible();
   await expect(page.getByText('Preparation · 0/1 ready')).toBeVisible();

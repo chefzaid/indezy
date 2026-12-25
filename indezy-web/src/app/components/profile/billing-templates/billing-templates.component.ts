@@ -26,7 +26,7 @@ import { countKey } from '../../../shared/utils/count-key';
   template: `
     <mat-card class="form-section templates" aria-labelledby="billing-templates-title" data-billing-templates>
       <mat-card-header>
-        <mat-card-title id="billing-templates-title">{{ 'billingTemplates.title' | translate }}</mat-card-title>
+        <h2 mat-card-title id="billing-templates-title">{{ 'billingTemplates.title' | translate }}</h2>
       </mat-card-header>
       <mat-card-content>
       <p class="hint">{{ 'billingTemplates.hint' | translate:{ example: example } }}

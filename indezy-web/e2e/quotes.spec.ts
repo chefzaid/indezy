@@ -58,9 +58,9 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await page.getByRole('option', { name: 'Acme' }).click();
     await dialog.locator('[data-validity-days] input').fill('15');
     await dialog.locator('[data-deposit-percent] input').fill('30');
-    await dialog.locator('[data-line="0"] input').first().fill(en ? 'Architecture audit' : "Audit de l'architecture");
-    await dialog.locator('[data-line="0"] input').nth(1).fill('5');
-    await dialog.locator('[data-line="0"] input').nth(2).fill('800');
+    await dialog.locator('[data-line="0"] textarea').first().fill(en ? 'Architecture audit' : "Audit de l'architecture");
+    await dialog.locator('[data-line="0"] input').nth(0).fill('5');
+    await dialog.locator('[data-line="0"] input').nth(1).fill('800');
     await expect(dialog.locator('[data-draft-totals]')).toContainText(en ? '4,000.00' : '4 000,00');
     await settleDialog(page);
     const audit = await new AxeBuilder({ page }).include('mat-dialog-container').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
@@ -91,7 +91,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await page.locator('[data-invoice-quote]').click();
     await expect(page).toHaveURL(/\/invoices$/);
 
-    expect(calls[0]).toEqual({ clientId: 3, projectId: null, language: 'FR', notes: null, validityDays: 15, depositPercent: 30,
+    expect(calls[0]).toEqual({ clientId: 3, projectId: null, language: 'FR', currency: 'EUR', notes: null, validityDays: 15, depositPercent: 30,
       lines: [{ description: en ? 'Architecture audit' : "Audit de l'architecture", quantity: 5, unitPrice: 800, vatRate: 0 }] });
     expect(calls.slice(1)).toEqual(['send', { accepted: true }, 'deposit', 'invoice']);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

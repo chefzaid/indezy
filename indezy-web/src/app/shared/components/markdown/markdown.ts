@@ -73,7 +73,11 @@ export function renderMarkdown(source: string, options: RenderMarkdownOptions = 
       }
     }
   });
-  return { html: marked.parse(source, { async: false }), headings };
+  const html = marked.parse(source, { async: false })
+    .replace(/<table>/g, '<div class="table-scroll" tabindex="0"><table>')
+    .replace(/<\/table>/g, '</table></div>')
+    .replace(/<pre>/g, '<pre tabindex="0">');
+  return { html, headings };
 }
 
 /** The text of an article without its Markdown, for searching it. */

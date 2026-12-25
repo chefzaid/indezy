@@ -51,7 +51,7 @@ for (const width of [1280, 390]) {
     await dialog.locator('[data-save-booking]').click();
     await expect(dialog).toBeHidden();
     // The card sends the settings once the dialog has closed: wait for the request rather than read it at once.
-    await expect.poll(() => saved).toEqual([{ enabled: true, title: 'Call with Alice', durationMinutes: 30, bufferMinutes: 15, minNoticeHours: 24,
+    await expect.poll(() => saved).toEqual([{ enabled: true, title: 'Call with Alice', location: null, durationMinutes: 30, bufferMinutes: 15, minNoticeHours: 24,
       maxDaysAhead: 21, windows: [{ dayOfWeek: 'TUESDAY', start: '09:00', end: '12:00' }] }]);
     await expect(card.locator('[data-booking-url]')).toHaveText(/\/book\/Ab3dEf6hJk9mNp2q$/);
     await card.locator('[data-copy-booking-link]').click();
