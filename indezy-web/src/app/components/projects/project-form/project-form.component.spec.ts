@@ -488,5 +488,52 @@ describe('ProjectFormComponent', () => {
       expect(notifications.error).toHaveBeenCalledWith('projects.form.contactCreateError');
       expect(notifications.success).toHaveBeenCalledWith('projects.createSuccess');
     });
+
+    it('covers null project load, 500 project load, FORFAIT submit, LOST status lostReason, and AI posting edge cases', () => {
+      spyOn(console, 'error');
+      // Null project returned from getById navigates back with projectNotFound
+      const fNull = create(41);
+      projects.getById.and.returnValue(of(null as unknown as ProjectDto));
+      fNull.detectChanges();
+      expect(notifications.error).toHaveBeenCalledWith('errors.projectNotFound');
+
+      // 500 error on getById shows loadingProject
+      TestBed.resetTestingModule();
+      const f500 = create(42);
+      projects.getById.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      f500.detectChanges();
+      expect(notifications.error).toHaveBeenCalledWith('errors.loadingProject');
+
+      // FORFAIT + LOST status + AI posting edge cases (unknown company, companyIsIntermediary without endClient, non-intermediary)
+      TestBed.resetTestingModule();
+      const fForfait = create();
+      fForfait.detectChanges();
+      const comp = fForfait.componentInstance;
+      comp.projectForm.patchValue({
+        role: 'Audit', pricingKind: 'FORFAIT', fixedBudget: 15000, dailyRate: '', status: ProjectStatus.LOST,
+        lostReason: 'RATE_TOO_HIGH', clientId: 1
+      });
+      projects.create.and.returnValue(of({ id: 105 } as ProjectDto));
+      comp.onSubmit();
+      expect(projects.create).toHaveBeenCalledWith(jasmine.objectContaining({
+        pricingKind: 'FORFAIT', fixedBudget: 15000, dailyRate: 0, lostReason: 'RATE_TOO_HIGH'
+      }));
+
+      // AI posting: companyIsIntermediary without endClient -> clientIsFinal=false; blank company -> unknownCompany
+      const dialog = TestBed.inject(MatDialog);
+      spyOn(dialog, 'open').and.returnValue({
+        afterClosed: () => of({
+          posting: {
+            role: null, company: '   ', companyIsIntermediary: false, endClient: null,
+            dailyRate: null, techStack: [], place: null, workMode: null, remoteDaysPerMonth: null,
+            startDate: null, durationInMonths: null, summary: 'Raw summary'
+          } as unknown as AiPosting,
+          text: 'Raw summary already here'
+        })
+      } as MatDialogRef<unknown>);
+      comp.readPosting();
+      expect(comp.newClientName).toBe('ai.posting.unknownCompany');
+      expect(comp.projectForm.value.description).toBe('Raw summary already here');
+    });
   });
 });

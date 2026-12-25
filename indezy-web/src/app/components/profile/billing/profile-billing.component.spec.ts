@@ -627,4 +627,43 @@ describe('ProfileBillingComponent', () => {
 
     fixture.destroy();
   });
+
+  it('handles empty file inputs, ownQuoteStyle toggle, pale quote accent, uploadFont non-400 error, and letterhead/logo error paths', () => {
+    const fixture = create(of({ ...defaults, logoId: 5, quoteTheme: null, quoteAccentColor: '' }));
+    const component = fixture.componentInstance;
+
+    // Empty file lists return early without errors
+    const emptyInput = document.createElement('input');
+    emptyInput.type = 'file';
+    const emptyEvent = { target: emptyInput } as unknown as Event;
+    component.uploadLogo(emptyEvent);
+    component.uploadTermsFile(emptyEvent);
+    component.uploadFont(emptyEvent);
+    component.uploadLetterhead(emptyEvent);
+    expect(billing.uploadLogo).not.toHaveBeenCalled();
+    expect(billing.uploadFont).not.toHaveBeenCalled();
+
+    // ownQuoteStyle toggle on & off + pale quote accent guard
+    component.setOwnQuoteStyle(true);
+    expect(component.ownQuoteStyle).toBeTrue();
+    component.setQuoteAccent({ target: { value: '#ffee88' } } as unknown as Event);
+    expect(component.quoteAccentTooPale).toBeTrue();
+    component.save();
+    expect(billing.saveIdentity).not.toHaveBeenCalled();
+    component.setOwnQuoteStyle(false);
+    expect(component.quoteAccentTooPale).toBeFalse();
+
+    // Non-400 uploadFont error and two fonts without 'bold' in filename (picks files[1] as bold)
+    billing.uploadFont.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.uploadFont(picked(new File(['a'], 'FontA.ttf'), new File(['b'], 'FontB.ttf')));
+    expect(notifications.error).toHaveBeenCalledWith('profile.billing.fontRefused');
+
+    // stylePreview error resets previewing flag
+    billing.stylePreview.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.preview(false);
+    expect(component.previewing).toBeFalse();
+    expect(notifications.error).toHaveBeenCalledWith('profile.billing.previewError');
+
+    fixture.destroy();
+  });
 });

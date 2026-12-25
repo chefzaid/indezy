@@ -493,4 +493,57 @@ describe('NetworkFeedComponent', () => {
     component.keep();
     expect(notifications.success).toHaveBeenCalledWith('network.drafts.scheduledDone');
   });
+
+  it('covers empty draft guards, confidentiality cancel, non-429 post error, keep error, and structured mission/poll drafts', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+
+    // Empty draft publish & keep return early
+    component.draft.setValue('   ');
+    component.publish();
+    component.keep();
+    expect(guard.review).not.toHaveBeenCalled();
+    expect(network.createDraft).not.toHaveBeenCalled();
+
+    // Confidentiality review cancelled (returns null) stops posting without modifying draft
+    guard.review.and.returnValue(of(null));
+    component.draft.setValue('Confidential client');
+    component.publish();
+    expect(component.isPosting).toBeFalse();
+    expect(network.post).not.toHaveBeenCalled();
+
+    // Generic 500 error on post
+    guard.review.and.returnValue(of({ action: 'publish', text: 'Normal post' }));
+    network.post.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.draft.setValue('Normal post');
+    component.publish();
+    expect(notifications.error).toHaveBeenCalledWith('network.feed.postError');
+
+    // keep() error resets isPosting and notifies error
+    network.createDraft.and.returnValue(throwError(() => new Error('down')));
+    component.draft.setValue('Failing draft');
+    component.keep();
+    expect(component.isPosting).toBeFalse();
+    expect(notifications.error).toHaveBeenCalledWith('network.feed.postError');
+
+    // Structured MISSION draft calls 6-arg createDraft overload
+    component.kindFields = {
+      kind: { value: 'MISSION' },
+      valid: true,
+      facts: () => ({ role: 'Java Lead', client: 'Bank', city: 'Paris' }),
+      poll: () => null,
+      reset: jasmine.createSpy('reset')
+    } as never;
+    network.createDraft.and.returnValue(of({} as NetworkDraft));
+    component.draft.setValue('Structured mission');
+    component.keep();
+    expect(network.createDraft).toHaveBeenCalledWith('Structured mission', null, 'MISSION',
+      jasmine.objectContaining({ role: 'Java Lead' }), null, []);
+
+    // publish() with extras anonymization preserves first line
+    guard.review.and.returnValue(of({ action: 'edit', text: 'Anon line\nExtra' }));
+    component.draft.setValue('Original line');
+    component.publish();
+    expect(component.draft.value).toBe('Anon line');
+  });
 });

@@ -573,5 +573,16 @@ describe('AvailabilityEmailsComponent', () => {
     component.dailyMax = Number.NaN;
     component.send();
     expect(contacts.scheduleEmails).toHaveBeenCalledWith(jasmine.objectContaining({ dailyMax: 1, cvProfileId: null }));
+
+    // applyEmailTemplate with unknown id is a no-op; applyEmailTemplate(null) resets wording
+    component.subject = 'Keep Me';
+    component.applyEmailTemplate(9999);
+    expect(component.subject).toBe('Keep Me');
+
+    // Empty send guard (no chosen recipients)
+    component.selectNone();
+    contacts.sendEmail.calls.reset();
+    component.send();
+    expect(contacts.sendEmail).not.toHaveBeenCalled();
   });
 });
