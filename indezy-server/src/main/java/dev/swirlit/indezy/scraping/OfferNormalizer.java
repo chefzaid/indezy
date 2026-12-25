@@ -228,7 +228,8 @@ public class OfferNormalizer {
     private void applyPlace(JobOffer offer, ScrapedOffer scraped) {
         String postalCode = cap(scraped.getPostalCode(), 10);
         String city = cap(scraped.getCity(), 120);
-        String country = scraped.getCountryCode() == null ? null : scraped.getCountryCode().strip().toUpperCase(Locale.ROOT);
+        String rawCountry = cap(scraped.getCountryCode(), 10);
+        String country = rawCountry == null ? null : rawCountry.toUpperCase(Locale.ROOT);
         // Some sites put a department or a region where the city goes ("Hauts-de-Seine", "Île-de-France"); Paris is
         // both a department and a commune, so it is still located. Words around the commune are left aside first.
         String named = PlaceNames.commune(city);

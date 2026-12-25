@@ -150,12 +150,22 @@ class YearlyReviewServiceTest {
         forfaitInvoiced.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
         forfaitInvoiced.setFixedBudget(20_000);
 
-        var list = YearlyReviewService.missions(List.of(forfaitBudget, forfaitInvoiced), List.of(), 2026,
-            java.util.Map.of(11L, new java.math.BigDecimal("18500.00")));
+        // Fully credited forfait in the year (net invoiced 0 or negative) must NOT fall back to phantom fixedBudget
+        Project forfaitCredited = mission(12L, "Credited Forfait", LocalDate.of(2026, 8, 1), 2, 0, 218);
+        forfaitCredited.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        forfaitCredited.setFixedBudget(25_000);
+
+        var list = YearlyReviewService.missions(List.of(forfaitBudget, forfaitInvoiced, forfaitCredited), List.of(), 2026,
+            java.util.Map.of(
+                11L, new java.math.BigDecimal("18500.00"),
+                12L, new java.math.BigDecimal("-500.00")));
 
         assertThat(list).extracting(dev.swirlit.indezy.dto.YearlyReviewDto.Mission::projectId,
                 dev.swirlit.indezy.dto.YearlyReviewDto.Mission::revenue)
-            .containsExactly(org.assertj.core.groups.Tuple.tuple(10L, 15_000L), org.assertj.core.groups.Tuple.tuple(11L, 18_500L));
+            .containsExactly(
+                org.assertj.core.groups.Tuple.tuple(10L, 15_000L),
+                org.assertj.core.groups.Tuple.tuple(11L, 18_500L),
+                org.assertj.core.groups.Tuple.tuple(12L, 0L));
     }
 
     private static dev.swirlit.indezy.model.Invoice sampleInvoice(dev.swirlit.indezy.model.enums.InvoiceKind kind,

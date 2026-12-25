@@ -88,7 +88,7 @@ class CvRewriteAiServiceTest {
             List.of("Angular"), List.of(new CvRewriteAiService.Text(2, "Nouveau texte.")), List.of(new CvRewriteAiService.Text(1, "Paie."))));
 
         assertThat(applied.position()).isEqualTo("Lead Java");
-        assertThat(applied.summary()).hasSizeLessThanOrEqualTo(DossierAiService.SUMMARY_MAX + 1).endsWith("…");
+        assertThat(applied.summary()).hasSizeLessThanOrEqualTo(DossierAiService.SUMMARY_MAX).endsWith("…");
         assertThat(applied.skills()).extracting(DossierDto.Skill::name).containsExactly("Angular", "Java", "Kafka");
         assertThat(applied.missions().get(0).description()).isEqualTo("Migration vers Kafka.");
         assertThat(applied.missions().get(1)).satisfies(mission -> {
@@ -187,5 +187,69 @@ class CvRewriteAiServiceTest {
             .doesNotContain("Alice", "ALICE", "Martin ", "MARTIN", "alice@example.com", "12 34 56 78", "Banque X", "Éditeur", "linkedin", "https");
         assertThat(CvRewriteAiService.fileContext(null)).isEmpty();
         assertThat(CvRewriteAiService.fileContext("Texte.")).contains("<cv_file>\nTexte.\n</cv_file>", "nothing it does not state");
+
+        // Null name in DossierDto does not throw NPE during redaction term extraction
+        DossierDto nameless = new DossierDto(null, null, null, List.of("a@b.fr"), null, List.of(), List.of(),
+            List.of(), List.of(), List.of(), List.of(), null, null);
+        assertThat(CvRewriteAiService.terms(nameless)).containsExactly("a@b.fr");
+    }
+
+    @Test
+    void coversRewriteRestoredFileRenderingStylesRefinementsCutAndApproveErrors() {
+        AiService ai = mock(AiService.class);
+        DossierService dossiers = mock(DossierService.class);
+        CareerService career = mock(CareerService.class);
+        UserRepository users = mock(UserRepository.class);
+        dev.swirlit.indezy.service.ProfileCvService cvFiles = mock(dev.swirlit.indezy.service.ProfileCvService.class);
+        CvRewriteAiService service = new CvRewriteAiService(ai, dossiers, career, users, cvFiles);
+
+        when(dossiers.dossier(3L, 9L, dev.swirlit.indezy.model.enums.DossierLayout.ANONYMOUS)).thenReturn(dossier());
+        when(dossiers.missionIds(9L)).thenReturn(List.of(101L));
+        when(career.experiences(9L)).thenReturn(EXPERIENCES);
+        when(ai.structured(eq(3L), eq(AiFeature.DOSSIER), anyString(), anyString(), eq(CvRewriteAiService.Rewriting.class), anyLong(),
+            any(OutputConfig.Effort.class))).thenReturn(new CvRewriteAiService.Rewriting(
+            "Staff Java", "Résumé concis.", List.of("Java"), List.of(), List.of()));
+
+        CvRewriteAiService.CvRewrite rw = service.rewrite(3L, 9L, "Staff Java", CvRewriteAiService.Style.CONCISE, DocumentLanguage.FR, false);
+        assertThat(rw.missions().get(0).id()).isEqualTo(101L);
+        assertThat(rw.missions().get(1).id()).isNull();
+        CvRewriteAiService.Coverage cov = new CvRewriteAiService.Coverage(List.of("Java"), List.of(), List.of("Go"));
+        assertThat(rw.with(cov).coverage()).isEqualTo(cov);
+
+        // restored() and file() rendering
+        CvRewriteAiService.Reviewed reviewed = new CvRewriteAiService.Reviewed("Lead", "Bio", List.of("Kafka"), List.of(), List.of());
+        assertThat(service.restored(3L, 9L, reviewed).headline().after()).isEqualTo("Lead");
+        when(dossiers.dossier(3L, 9L, dev.swirlit.indezy.model.enums.DossierLayout.NAMED)).thenReturn(dossier());
+        var expectedPdf = new dev.swirlit.indezy.service.ActivityReportService.PdfFile("cv.pdf", new byte[]{1});
+        when(dossiers.render(any(), eq(DocumentLanguage.EN), eq(dev.swirlit.indezy.model.enums.DossierFormat.DOCX)))
+            .thenReturn(expectedPdf);
+        assertThat(service.file(3L, 9L, new CvRewriteAiService.Rendering(dev.swirlit.indezy.model.enums.DossierLayout.NAMED,
+            DocumentLanguage.EN, dev.swirlit.indezy.model.enums.DossierFormat.DOCX), reviewed)).isEqualTo(expectedPdf);
+
+        // Styles & refinements context variants
+        assertThat(CvRewriteAiService.context(dossier(), "Lead", CvRewriteAiService.Style.EXECUTIVE, DocumentLanguage.FR))
+            .contains("business at stake");
+        assertThat(CvRewriteAiService.refineContext("Texte", CvRewriteAiService.Refinement.TECHNICAL, null, List.of(), DocumentLanguage.FR))
+            .contains("more technical");
+        assertThat(CvRewriteAiService.refineContext("Texte", CvRewriteAiService.Refinement.PLAIN, null, List.of(), DocumentLanguage.FR))
+            .contains("less jargon");
+        assertThat(CvRewriteAiService.refineContext("Texte", CvRewriteAiService.Refinement.HIGHLIGHT, " ", List.of(), DocumentLanguage.FR))
+            .contains("what matters most");
+        assertThat(CvRewriteAiService.refineContext("Texte", null, null, List.of(), DocumentLanguage.FR))
+            .contains("Make it shorter");
+
+        // cut() strictly enforces <= max even with spaces right at the boundary
+        String withSpaces = "word ".repeat(30);
+        assertThat(CvRewriteAiService.apply(dossier(), new CvRewriteAiService.Reviewed(withSpaces, null, null, null, null)).position())
+            .hasSizeLessThanOrEqualTo(CvRewriteAiService.HEADLINE_MAX).endsWith("…");
+
+        // approve() throws 404 when user missing, and updates bio when summary provided
+        when(users.findById(99L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.approve(99L, 9L, new CvRewriteAiService.Approved(null, "Bio", null)))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+        User user = new User();
+        when(users.findById(3L)).thenReturn(Optional.of(user));
+        service.approve(3L, 9L, new CvRewriteAiService.Approved(null, "Updated summary", List.of()));
+        assertThat(user.getBio()).isEqualTo("Updated summary");
     }
 }

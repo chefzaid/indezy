@@ -351,8 +351,8 @@ public class YearlyReviewService {
         }
         Long revenue;
         if (project.getPricingKind() == OfferPricingKind.FORFAIT) {
-            if (invoicedHt != null && invoicedHt.compareTo(BigDecimal.ZERO) > 0) {
-                revenue = Math.round(invoicedHt.doubleValue());
+            if (invoicedHt != null) {
+                revenue = Math.max(0L, Math.round(invoicedHt.doubleValue()));
             } else {
                 revenue = project.getFixedBudget() != null && project.getFixedBudget() > 0 ?
                     project.getFixedBudget().longValue() : null;

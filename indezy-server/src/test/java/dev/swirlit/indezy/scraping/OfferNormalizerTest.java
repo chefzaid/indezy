@@ -352,5 +352,38 @@ class OfferNormalizerTest {
             .build();
         JobOffer defaulted = normalizer.normalize(OfferSite.FREE_WORK, noCurrency, NOW).orElseThrow();
         assertThat(defaulted.getBudgetCurrency()).isEqualTo("EUR");
+
+        // Invalid budget (<=0 or > MAX_BUDGET), non-ISO currency, blank countryCode still locates French city, NaN coords rejected
+        ScrapedOffer invalidBudget = base()
+            .pricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT)
+            .budgetMin(-50)
+            .budgetMax(50_000_000)
+            .budgetCurrency("EURO")
+            .build();
+        JobOffer badBudgetOffer = normalizer.normalize(OfferSite.FREE_WORK, invalidBudget, NOW).orElseThrow();
+        assertThat(badBudgetOffer.getBudgetMin()).isNull();
+        assertThat(badBudgetOffer.getBudgetMax()).isNull();
+        assertThat(badBudgetOffer.getBudgetCurrency()).isNull();
+
+        ScrapedOffer badCurr = base()
+            .pricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT)
+            .budgetMax(4000)
+            .budgetCurrency("12$")
+            .build();
+        assertThat(normalizer.normalize(OfferSite.FREE_WORK, badCurr, NOW).orElseThrow().getBudgetCurrency()).isEqualTo("EUR");
+
+        when(geoLocator.locate("Nantes", null))
+            .thenReturn(Optional.of(new GeoLocator.Place("Nantes", "44", "52", 47.218, -1.554)));
+        JobOffer blankCountry = normalizer.normalize(OfferSite.FREE_WORK,
+            base().city("Nantes").countryCode("   ").latitude(Double.NaN).longitude(2.0).build(), NOW).orElseThrow();
+        assertThat(blankCountry.getCountryCode()).isEqualTo("FR");
+        assertThat(blankCountry.getDepartmentCode()).isEqualTo("44");
+        assertThat(blankCountry.getLatitude()).isEqualTo(47.218);
+
+        // readRemotePolicy returns false when text has no remote clues, handles long descriptions
+        JobOffer noRemote = new JobOffer();
+        noRemote.setTitle("Développeur Java");
+        noRemote.setDescription("x".repeat(4500));
+        assertThat(OfferNormalizer.readRemotePolicy(noRemote)).isFalse();
     }
 }

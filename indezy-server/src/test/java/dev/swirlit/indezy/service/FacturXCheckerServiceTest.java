@@ -324,4 +324,28 @@ class FacturXCheckerServiceTest {
             assertThat(report.checks()).anyMatch(c -> "MATH_CONSISTENCY".equals(c.code()) && "PASS".equals(c.status()));
         }
     }
+
+    @Test
+    void detectsFacturXmlWhenNameTreeKeyIsGenericAliasLikeAF1() throws Exception {
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            doc.addPage(new PDPage());
+            PDComplexFileSpecification fs = new PDComplexFileSpecification();
+            fs.setFile("factur-x.xml");
+            fs.setFileUnicode("factur-x.xml");
+            fs.setEmbeddedFile(new PDEmbeddedFile(doc, new ByteArrayInputStream(
+                ciiXml("urn:cen.eu:en16931:2017:compliant:factur-x:comfort", "300.00", "60.00", "360.00")
+                    .getBytes(StandardCharsets.UTF_8))));
+            PDEmbeddedFilesNameTreeNode tree = new PDEmbeddedFilesNameTreeNode();
+            tree.setNames(Map.of("AF1", fs));
+            PDDocumentNameDictionary names = new PDDocumentNameDictionary(doc.getDocumentCatalog());
+            names.setEmbeddedFiles(tree);
+            doc.getDocumentCatalog().setNames(names);
+            doc.save(out);
+
+            FacturXCheckerService.CheckReport report = service.check(out.toByteArray());
+            assertThat(report.hasFacturXml()).isTrue();
+            assertThat(report.detectedProfile()).isEqualTo("EN 16931");
+            assertThat(report.extracted().totalTtc()).isEqualTo("360.00");
+        }
+    }
 }

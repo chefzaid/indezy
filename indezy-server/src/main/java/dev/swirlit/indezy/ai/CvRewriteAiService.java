@@ -353,8 +353,10 @@ public class CvRewriteAiService {
     /** What names the author in their own CV: their name and each part of it, their contact details, clients and employers. */
     static List<String> terms(DossierDto named) {
         List<String> terms = new ArrayList<>();
-        terms.add(named.name());
-        terms.addAll(List.of(named.name().split("\\s+")));
+        if (named.name() != null) {
+            terms.add(named.name());
+            terms.addAll(List.of(named.name().split("\\s+")));
+        }
         terms.addAll(named.contact());
         Stream.concat(named.missions().stream(), named.positions().stream()).map(DossierDto.Mission::client).forEach(terms::add);
         return terms.stream().filter(Objects::nonNull).map(String::strip).filter(term -> term.length() >= 2).distinct()
@@ -520,7 +522,8 @@ public class CvRewriteAiService {
         if (text == null || text.length() <= max) {
             return text;
         }
-        int cut = text.lastIndexOf(' ', max);
-        return text.substring(0, cut > max / 2 ? cut : max).strip() + "…";
+        int limit = Math.max(1, max - 1);
+        int cut = text.lastIndexOf(' ', limit);
+        return text.substring(0, cut > limit / 2 ? cut : limit).strip() + "…";
     }
 }

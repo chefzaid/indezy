@@ -200,15 +200,14 @@ public class FacturXCheckerService {
         Map<String, PDComplexFileSpecification> leafNames = node.getNames();
         if (leafNames != null) {
             for (var entry : leafNames.entrySet()) {
-                String key = entry.getKey() == null ? "" : entry.getKey().toLowerCase(Locale.ROOT);
-                boolean matches = preferredOnly ?
-                    (key.contains("factur-x.xml") || key.contains("zugferd") || key.contains("xrechnung")) :
-                    key.endsWith(".xml");
-                if (matches) {
-                    PDComplexFileSpecification spec = entry.getValue();
-                    if (spec != null && spec.getEmbeddedFile() != null) {
-                        return spec.getEmbeddedFile().toByteArray();
-                    }
+                PDComplexFileSpecification spec = entry.getValue();
+                if (spec == null || spec.getEmbeddedFile() == null) {
+                    continue;
+                }
+                if (matchesAttachmentName(entry.getKey(), preferredOnly) ||
+                    matchesAttachmentName(spec.getFileUnicode(), preferredOnly) ||
+                    matchesAttachmentName(spec.getFile(), preferredOnly)) {
+                    return spec.getEmbeddedFile().toByteArray();
                 }
             }
         }
@@ -222,6 +221,16 @@ public class FacturXCheckerService {
             }
         }
         return new byte[0];
+    }
+
+    private static boolean matchesAttachmentName(String rawName, boolean preferredOnly) {
+        if (rawName == null || rawName.isBlank()) {
+            return false;
+        }
+        String key = rawName.toLowerCase(Locale.ROOT);
+        return preferredOnly ?
+            (key.contains("factur-x.xml") || key.contains("zugferd") || key.contains("xrechnung")) :
+            key.endsWith(".xml");
     }
 
     private static Document parseSecureXml(byte[] xmlBytes)
