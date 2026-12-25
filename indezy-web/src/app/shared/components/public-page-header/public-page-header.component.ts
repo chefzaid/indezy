@@ -107,11 +107,15 @@ export class PublicPageHeaderComponent implements OnInit {
       const prefix = language === 'en' ? '/en/help' : '/aide';
       return `${prefix}${match[2] ?? ''}${match[3] ?? ''}${match[4] ?? ''}`;
     }
-    if (/^\/(calculateur-tjm|en\/tjm-calculator)(\?[^#]*)?(#.*)?$/.test(url)) {
-      return language === 'en' ? '/en/tjm-calculator' : '/calculateur-tjm';
+    const tjmMatch = /^\/(calculateur-tjm|en\/tjm-calculator)(\?[^#]*)?(#.*)?$/.exec(url);
+    if (tjmMatch) {
+      const base = language === 'en' ? '/en/tjm-calculator' : '/calculateur-tjm';
+      return `${base}${tjmMatch[2] ?? ''}${tjmMatch[3] ?? ''}`;
     }
-    if (/^\/(verificateur-facturx|en\/facturx-checker)(\?[^#]*)?(#.*)?$/.test(url)) {
-      return language === 'en' ? '/en/facturx-checker' : '/verificateur-facturx';
+    const fxMatch = /^\/(verificateur-facturx|en\/facturx-checker)(\?[^#]*)?(#.*)?$/.exec(url);
+    if (fxMatch) {
+      const base = language === 'en' ? '/en/facturx-checker' : '/verificateur-facturx';
+      return `${base}${fxMatch[2] ?? ''}${fxMatch[3] ?? ''}`;
     }
     return null;
   }

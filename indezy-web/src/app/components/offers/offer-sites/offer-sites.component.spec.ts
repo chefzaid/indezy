@@ -177,4 +177,43 @@ describe('OfferSitesComponent', () => {
     expect(button(fixture, 'FREE_WORK').disabled).toBeTrue();
     expect(fixture.nativeElement.querySelector('[data-refresh-hint]')).toBeNull();
   });
+
+  it('polls silently while running, stops polling once idle, tolerates silent errors, and handles Retry-After fallback', () => {
+    jasmine.clock().install();
+    try {
+      const fixture = create(of(health()));
+      const component = fixture.componentInstance;
+      expect(component.failingCount).toBe(1);
+      // Silent poll error leaves existing health intact without flipping failed
+      service.siteHealth.and.returnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+      jasmine.clock().tick(5_000);
+      expect(component.failed).toBeFalse();
+      expect(component.health).not.toBeNull();
+
+      // Next poll returns no RUNNING sites -> tears down runningPoll
+      service.siteHealth.and.returnValue(of(health({ sites: [site({ status: 'OK' })] })));
+      jasmine.clock().tick(5_000);
+      expect(component.failingCount).toBe(0);
+
+      // Clock tick updates relative times safely
+      jasmine.clock().tick(30_000);
+
+      // 429 without Retry-After header defaults to 60s; setIncluded(true) shows included notification
+      service.refreshSite.and.returnValue(throwError(() => new HttpErrorResponse({ status: 429 })));
+      component.refresh(component.health!.sites[0]);
+      expect(notifications.error).toHaveBeenCalledWith('offers.sites.errors.refreshTooSoon', 6000,
+        jasmine.objectContaining({ site: 'Free-Work' }));
+
+      service.setSiteExcluded.and.returnValue(of({ site: 'FREE_WORK', excluded: false }));
+      component.setIncluded(component.health!.sites[0], true);
+      expect(notifications.success).toHaveBeenCalledWith('offers.sites.notifications.included', 3000, { site: 'Free-Work' });
+      expect(component.when(null)).toBeNull();
+
+      // Health null fallback
+      component.health = null;
+      expect(component.failingCount).toBe(0);
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
 });

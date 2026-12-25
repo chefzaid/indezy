@@ -259,6 +259,16 @@ describe('HelpArticleComponent', () => {
     enParams.next(convertToParamMap({ slug: HELP_ARTICLES[HELP_ARTICLES.length - 1].slug }));
     enFixture.detectChanges();
     expect(enComp.next).toBeUndefined();
+    // non-object storage JSON falls back to {} and answer() tolerates setItem errors
+    localStorage.setItem('indezy.help.answered', '123');
+    enParams.next(convertToParamMap({ slug: HELP_ARTICLES[0].slug }));
+    enFixture.detectChanges();
+    expect(enComp.answered).toBeNull();
+    const setSpy = spyOn(localStorage, 'setItem').and.throwError('QuotaExceededError');
+    enComp.answer(true);
+    expect(enComp.answered).toBeTrue();
+    setSpy.and.callThrough();
+    TestBed.inject(HttpTestingController).expectOne(req => req.url.endsWith(`/public/help/${HELP_ARTICLES[0].slug}/feedback`)).flush({});
     localStorage.removeItem('indezy.help.answered');
   }));
 });

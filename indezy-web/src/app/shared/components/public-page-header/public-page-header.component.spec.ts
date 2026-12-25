@@ -105,21 +105,21 @@ describe('PublicPageHeaderComponent', () => {
     header.switchLanguage('fr');
     expect(navigate).toHaveBeenCalledWith('/aide/offers?tab=1#top');
 
-    currentUrl = '/calculateur-tjm';
+    currentUrl = '/calculateur-tjm?tjm=650#res';
     header.switchLanguage('en');
-    expect(navigate).toHaveBeenCalledWith('/en/tjm-calculator');
+    expect(navigate).toHaveBeenCalledWith('/en/tjm-calculator?tjm=650#res');
 
-    currentUrl = '/en/tjm-calculator';
+    currentUrl = '/en/tjm-calculator?tjm=650';
     header.switchLanguage('fr');
-    expect(navigate).toHaveBeenCalledWith('/calculateur-tjm');
+    expect(navigate).toHaveBeenCalledWith('/calculateur-tjm?tjm=650');
 
-    currentUrl = '/verificateur-facturx';
+    currentUrl = '/verificateur-facturx#check';
     header.switchLanguage('en');
-    expect(navigate).toHaveBeenCalledWith('/en/facturx-checker');
+    expect(navigate).toHaveBeenCalledWith('/en/facturx-checker#check');
 
-    currentUrl = '/en/facturx-checker';
+    currentUrl = '/en/facturx-checker?v=2';
     header.switchLanguage('fr');
-    expect(navigate).toHaveBeenCalledWith('/verificateur-facturx');
+    expect(navigate).toHaveBeenCalledWith('/verificateur-facturx?v=2');
   });
 
   it('detects French from /aide routes when translate has no current language', () => {
