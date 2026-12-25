@@ -111,4 +111,23 @@ class RevenueCeilingServiceTest {
         assertThat(service.ceilings(7L, 2026)).extracting(RevenueCeilingService.Ceilings::micro, RevenueCeilingService.Ceilings::vat)
             .containsExactly(null, null);
     }
+
+    @Test
+    void countsPartiallyPaidIssuedInvoicesInCashReceivedAndReducesOutstanding() {
+        workspace(LegalForm.MICRO_ENTREPRISE, false);
+        // 10,000 HT + 20% VAT = 12,000 TTC; client paid 6,000 TTC (5,000 HT + 1,000 VAT) on 2026-06-10.
+        Invoice partial = invoice("10000", InvoiceStatus.ISSUED, LocalDate.of(2026, 6, 10));
+        partial.getLines().getFirst().setVatRate(new BigDecimal("20"));
+        partial.setPaidAmount(new BigDecimal("6000.00"));
+
+        RevenueCeilingService.Ceilings ceilings = service.ceilings(7L, 2026);
+        assertThat(ceilings.received()).isEqualByComparingTo("5000.00");
+        assertThat(ceilings.outstanding()).isEqualByComparingTo("5000.00");
+
+        List<RevenueCeilingService.Payment> payments = service.payments(7L);
+        assertThat(payments).hasSize(1);
+        assertThat(payments.getFirst().on()).isEqualTo(LocalDate.of(2026, 6, 10));
+        assertThat(payments.getFirst().amount()).isEqualByComparingTo("5000.00");
+        assertThat(payments.getFirst().vat()).isEqualByComparingTo("1000.00");
+    }
 }

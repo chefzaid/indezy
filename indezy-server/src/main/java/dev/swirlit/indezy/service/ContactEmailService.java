@@ -453,7 +453,9 @@ public class ContactEmailService {
         interaction.setChannel(InteractionChannel.EMAIL);
         interaction.setDirection(InteractionDirection.OUTGOING);
         interaction.setSummary(subject.length() > ContactInteraction.SUMMARY_MAX ? subject.substring(0, ContactInteraction.SUMMARY_MAX) : subject);
-        interaction.setProject(message.projectId() == null ? null : projects.findById(message.projectId()).orElse(null));
+        interaction.setProject(message.projectId() == null ? null : projects.findById(message.projectId())
+            .filter(project -> project.getFreelance() != null && freelanceId.equals(project.getFreelance().getId()))
+            .orElse(null));
         interaction.setEmailSentAt(now);
         interaction.setEmailToken(message.track() ? token() : null);
         interaction.setEmailOpens(0);
@@ -546,7 +548,7 @@ public class ContactEmailService {
             return new Attached(cvVersions.file(userId, freelanceId, projectId, message.cvVersionId(), layout, format), mime, null,
                 message.cvVersionId());
         }
-        Set<String> asked = askedFor(contact, projectId);
+        Set<String> asked = askedFor(freelanceId, contact, projectId);
         // A profile deleted since it was chosen, or not the workspace's, gives way to the closest one. Asked beforehand: a
         // ResourceNotFoundException thrown inside the profiles' transaction would mark this one rollback-only, the email
         // gone out but neither recorded nor answered.
@@ -562,11 +564,13 @@ public class ContactEmailService {
     }
 
     /** The skills a contact's company asked for lately, and the opportunity's stack when the email is about one. */
-    private Set<String> askedFor(Contact contact, Long projectId) {
+    private Set<String> askedFor(Long freelanceId, Contact contact, Long projectId) {
         Set<String> asked = new HashSet<>(asked(contact));
         if (projectId != null) {
-            projects.findById(projectId).map(Project::getTechStack).ifPresent(stack -> Stream.of(stack.split("[,;/|]")).map(String::strip)
-                .filter(part -> !part.isEmpty()).map(part -> SkillNames.key(SkillNames.canonical(part))).forEach(asked::add));
+            projects.findById(projectId)
+                .filter(project -> project.getFreelance() != null && freelanceId.equals(project.getFreelance().getId()))
+                .map(Project::getTechStack).ifPresent(stack -> Stream.of(stack.split("[,;/|]")).map(String::strip)
+                    .filter(part -> !part.isEmpty()).map(part -> SkillNames.key(SkillNames.canonical(part))).forEach(asked::add));
         }
         asked.remove("");
         return asked;
@@ -576,7 +580,7 @@ public class ContactEmailService {
     @Transactional(readOnly = true)
     public Optional<CvProfileDtos.Profile> cvProfileFor(Long userId, Long freelanceId, Long contactId, Long projectId) {
         Contact contact = contacts.findById(contactId).orElseThrow(() -> new ResourceNotFoundException("Contact not found"));
-        return cvProfiles == null ? Optional.empty() : cvProfiles.closest(userId, freelanceId, askedFor(contact, projectId));
+        return cvProfiles == null ? Optional.empty() : cvProfiles.closest(userId, freelanceId, askedFor(freelanceId, contact, projectId));
     }
 
     /**
@@ -602,6 +606,9 @@ public class ContactEmailService {
     /** Counts an open of the email whose tracking image holds {@code token}, unless too early or too late to mean one. */
     @Transactional
     public void opened(String token) {
+        if (token == null || token.isBlank()) {
+            return;
+        }
         Instant now = clock.instant();
         interactions.findByEmailToken(token).filter(interaction -> interaction.getEmailSentAt() != null)
             .filter(interaction -> !now.isBefore(interaction.getEmailSentAt().plus(SCAN_DELAY)))
@@ -617,6 +624,9 @@ public class ContactEmailService {
     /** Who an objection link is about, without changing anything; empty for an unknown link. */
     @Transactional(readOnly = true)
     public java.util.Optional<Objection> objection(String token) {
+        if (token == null || token.isBlank()) {
+            return Optional.empty();
+        }
         return interactions.findByObjectionToken(token).map(interaction -> new Objection(interaction.getContact().getFullName(),
             senderOf(interaction.getContact())));
     }
@@ -628,6 +638,9 @@ public class ContactEmailService {
      */
     @Transactional
     public boolean object(String token) {
+        if (token == null || token.isBlank()) {
+            return false;
+        }
         java.util.Optional<ContactInteraction> found = interactions.findByObjectionToken(token);
         if (found.isEmpty()) {
             return false;

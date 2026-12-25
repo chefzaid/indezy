@@ -3,6 +3,7 @@ package dev.swirlit.indezy.service;
 import dev.swirlit.indezy.model.BillingIdentity;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.Invoice;
+import dev.swirlit.indezy.model.enums.InvoiceCurrency;
 import dev.swirlit.indezy.model.enums.InvoiceStatus;
 import dev.swirlit.indezy.model.enums.LegalForm;
 import dev.swirlit.indezy.repository.FreelanceRepository;
@@ -81,7 +82,8 @@ public class RevenueCeilingService {
         BigDecimal received = sum(payments, year);
         BigDecimal lastYear = sum(payments, year - 1);
         BigDecimal outstanding = all.stream().filter(invoice -> !invoice.isCreditNote() && invoice.getStatus() == InvoiceStatus.ISSUED)
-            .map(invoice -> net(invoice, notes, null)).reduce(BigDecimal.ZERO, BigDecimal::add);
+            .map(invoice -> net(invoice, notes, null).subtract(partialPayment(invoice, notes).amount()).max(BigDecimal.ZERO))
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
         FrenchFigures.Year figures = FrenchFigures.of(year);
         return new Ceilings(year, figures.year(), form, exempt, received, lastYear, outstanding,
             form == LegalForm.MICRO_ENTREPRISE ? micro(year, received, lastYear) : null,
@@ -109,11 +111,38 @@ public class RevenueCeilingService {
     }
 
     private static List<Payment> payments(List<Invoice> all, Map<Long, List<Invoice>> notes) {
-        return all.stream().filter(invoice -> !invoice.isCreditNote() && invoice.getStatus() == InvoiceStatus.PAID && invoice.getPaidOn() != null)
-            // Subtract all issued credit notes on the invoice (including post-payment partial credit notes).
-            .map(invoice -> new Payment(invoice.getPaidOn(), net(invoice, notes, null, false),
-                net(invoice, notes, null, true)))
+        return all.stream()
+            .filter(invoice -> !invoice.isCreditNote() && invoice.getPaidOn() != null)
+            .filter(invoice -> invoice.getStatus() == InvoiceStatus.PAID ||
+                (invoice.getStatus() == InvoiceStatus.ISSUED && invoice.getPaidAmount() != null && invoice.getPaidAmount().signum() > 0))
+            .map(invoice -> invoice.getStatus() == InvoiceStatus.PAID ?
+                // Subtract all issued credit notes on the invoice (including post-payment partial credit notes).
+                new Payment(invoice.getPaidOn(), net(invoice, notes, null, false), net(invoice, notes, null, true)) :
+                partialPayment(invoice, notes))
+            .filter(payment -> payment.amount().signum() > 0 || payment.vat().signum() > 0)
             .sorted(Comparator.comparing(Payment::on)).toList();
+    }
+
+    /** Pro-rata HT and VAT received on a partially paid ISSUED invoice, in euros, capped at the net total after credit notes. */
+    private static Payment partialPayment(Invoice invoice, Map<Long, List<Invoice>> notes) {
+        LocalDate on = invoice.getPaidOn();
+        if (invoice.getPaidAmount() == null || invoice.getPaidAmount().signum() <= 0) {
+            return new Payment(on, BigDecimal.ZERO.setScale(2), BigDecimal.ZERO.setScale(2));
+        }
+        BigDecimal netHt = net(invoice, notes, null, false);
+        BigDecimal netVat = net(invoice, notes, null, true);
+        BigDecimal netTtc = netHt.add(netVat);
+        if (netTtc.signum() <= 0) {
+            return new Payment(on, BigDecimal.ZERO.setScale(2), BigDecimal.ZERO.setScale(2));
+        }
+        BigDecimal paidEur = invoice.getCurrency() == InvoiceCurrency.EUR || invoice.getExchangeRate() == null ?
+            invoice.getPaidAmount() : InvoiceTotals.euros(invoice.getPaidAmount(), invoice.getExchangeRate());
+        BigDecimal capped = paidEur.min(netTtc);
+        BigDecimal paidHt = netVat.signum() == 0 ?
+            capped.min(netHt).setScale(2, RoundingMode.HALF_UP) :
+            capped.multiply(netHt).divide(netTtc, 2, RoundingMode.HALF_UP).min(netHt);
+        BigDecimal paidVat = capped.subtract(paidHt).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+        return new Payment(on, paidHt, paidVat);
     }
 
     /** Past the ceiling two years in a row, the micro-entreprise regime ends on the next 1 January. */
