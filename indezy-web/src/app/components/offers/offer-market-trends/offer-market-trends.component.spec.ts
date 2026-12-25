@@ -79,4 +79,43 @@ describe('OfferMarketTrendsComponent', () => {
     fixture.detectChanges();
     expect(cells(fixture, 'tbody tr:first-child td')[0]).toBe('630 €');
   });
+
+  it('preselects the input skill, prepends unlisted skill options, and builds sparkline charts for varying and flat nights', () => {
+    const withNights: OfferTrend = {
+      skills: ['Java', 'Kafka'],
+      skill: 'Rust',
+      latest: { day: '2026-10-21', median: 700, offers: 80 },
+      changes: [{ days: 30, medianPercent: 4, offersPercent: -2 }],
+      nights: [
+        { day: '2026-10-01', median: 650, offers: 70 },
+        { day: '2026-10-10', median: 680, offers: 75 },
+        { day: '2026-10-21', median: 700, offers: 80 }
+      ]
+    };
+    const fixture = create(of(withNights));
+    const component = fixture.componentInstance;
+    expect(component.skillOptions).toEqual(['Rust', 'Java', 'Kafka']);
+    expect(component.chart).not.toBeNull();
+    expect(component.chart!.count).toBe(3);
+    expect(component.chart!.minLabel).toContain('650');
+    expect(component.chart!.maxLabel).toContain('700');
+    expect(component.chart!.points.split(' ').length).toBe(3);
+
+    // Changing @Input() skill updates chosenSkill and renders flat-median chart without NaN
+    offers.marketTrends.and.returnValue(of({
+      skills: ['Go'],
+      skill: 'Go',
+      latest: { day: '2026-10-21', median: 600, offers: 40 },
+      nights: [
+        { day: '2026-10-01', median: 600, offers: 40 },
+        { day: '2026-10-21', median: 600, offers: 40 }
+      ]
+    }));
+    fixture.componentRef.setInput('skill', 'Go');
+    fixture.detectChanges();
+    expect(offers.marketTrends).toHaveBeenCalledWith('Go', undefined);
+    expect(component.chart).not.toBeNull();
+    expect(component.chart!.points).not.toContain('NaN');
+    expect(component.spans).toEqual([]);
+  });
 });

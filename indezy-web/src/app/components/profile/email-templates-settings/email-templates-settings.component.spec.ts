@@ -166,5 +166,18 @@ describe('EmailTemplatesSettingsComponent', () => {
     reload$.next();
     expect(component.editing).toBeNull();
     expect(templates.list).toHaveBeenCalledTimes(1);
+
+    // Null control values & detached/throwing focus element in insert() handled cleanly
+    component.add();
+    component.form.patchValue({ name: 'N', subject: null, body: null });
+    expect(component.previewSubject).toBe('');
+    expect(component.previewBody).toBe('');
+    const textarea = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement | null;
+    if (textarea) {
+      spyOn(textarea, 'focus').and.throwError('detached');
+    }
+    component.activeField = 'body';
+    expect(() => component.insert('rate')).not.toThrow();
+    expect(component.form.value.body).toBe('{{rate}}');
   });
 });

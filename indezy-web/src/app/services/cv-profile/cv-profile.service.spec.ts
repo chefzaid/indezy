@@ -95,6 +95,24 @@ describe('CvProfileService', () => {
     expect(dossier.request.params.get('language')).toBe('EN');
     service.dossier(3, 'NAMED', 'PDF').subscribe();
     expect(http.expectOne(call => call.url.endsWith('/3/dossier')).request.params.has('language')).toBeFalse();
+
+    // closestToProject (204 and 200) and reorder
+    let projClosest: CvProfile | null | string = 'unset';
+    service.closestToProject(12).subscribe(profile => projClosest = profile);
+    http.expectOne(call => call.url.endsWith('/users/cv-profiles/closest-to-project/12'))
+      .flush(null, { status: 204, statusText: 'No Content' });
+    expect(projClosest).toBeNull();
+
+    service.closestToProject(12).subscribe(profile => projClosest = profile);
+    http.expectOne(call => call.url.endsWith('/users/cv-profiles/closest-to-project/12'))
+      .flush({ id: 7, name: 'Java' });
+    expect(projClosest).toEqual(jasmine.objectContaining({ id: 7 }));
+
+    service.reorder([7, 3]).subscribe();
+    const reordered = http.expectOne(call => call.url.endsWith('/users/cv-profiles/order'));
+    expect(reordered.request.method).toBe('PUT');
+    expect(reordered.request.body).toEqual({ ids: [7, 3] });
+    expect(reordered.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     http.verify();
   });
 

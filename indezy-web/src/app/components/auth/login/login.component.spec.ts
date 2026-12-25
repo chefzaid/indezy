@@ -192,6 +192,47 @@ describe('LoginComponent', () => {
     expect(element.querySelector('[data-account-on-hold]')?.textContent).toContain('Ce compte est suspendu');
     expect((element.querySelector('[data-restore-account]') as HTMLButtonElement).disabled).toBeTrue();
   });
+
+  it('clears TOTP state on email change, notifies on ssoTwoFactor, guards resend/restore, and formats minlength error', () => {
+    const component = create(undefined, { ssoTwoFactor: '1' });
+    auth.isAuthenticated.and.returnValue(false);
+    component.ngOnInit();
+    expect(notification.info).toHaveBeenCalledWith('auth.ssoTwoFactorRequired');
+
+    // Trigger TOTP requirement then change email -> resets TOTP state and validators
+    fill(component);
+    failWith(new HttpErrorResponse({ status: 401, error: { twoFactorRequired: true } }));
+    component.onSubmit();
+    expect(component.needsTotpCode).toBeTrue();
+    component.loginForm.patchValue({ totpCode: '123456' });
+    component.loginForm.get('email')!.setValue('other@example.test');
+    expect(component.needsTotpCode).toBeFalse();
+    expect(component.loginForm.get('totpCode')!.value).toBe('');
+
+    // resendVerification guards and error path
+    component.resendVerification();
+    expect(auth.resendVerification).not.toHaveBeenCalled();
+    component.unverifiedEmail = 'u@example.test';
+    component.resending = true;
+    component.resendVerification();
+    expect(auth.resendVerification).not.toHaveBeenCalled();
+    component.resending = false;
+    auth.resendVerification.and.returnValue(throwError(() => new Error('smtp')));
+    component.resendVerification();
+    expect(component.resending).toBeFalse();
+    expect(notification.error).toHaveBeenCalledWith('auth.verification.resendError');
+
+    // restore() guard while isLoading
+    component.isLoading = true;
+    component.restore();
+    expect(auth.restoreSso).not.toHaveBeenCalled();
+    component.isLoading = false;
+
+    // minlength error message and unknown field
+    component.loginForm.get('password')!.setErrors({ minlength: { requiredLength: 8 } });
+    expect(component.getErrorMessage('password')).toBe('auth.passwordMinLength');
+    expect(component.getErrorMessage('unknown')).toBe('');
+  });
 });
 
 describe('LoginComponent template', () => {
