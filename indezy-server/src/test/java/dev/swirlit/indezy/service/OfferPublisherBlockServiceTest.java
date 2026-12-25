@@ -89,4 +89,44 @@ class OfferPublisherBlockServiceTest {
         assertThat(service.suggestions(3L)).containsExactly(new OfferPublisherBlockDto.Suggestion("Grosse ESN", 7),
             new OfferPublisherBlockDto.Suggestion("Conseil Y", 6));
     }
+
+    @Test
+    void invalidatesMarketOnBlockUnblockAndHandlesSuggestionDismissals() {
+        OfferMarketService market = mock(OfferMarketService.class);
+        dev.swirlit.indezy.repository.OfferSuggestionDismissalRepository dismissals =
+            mock(dev.swirlit.indezy.repository.OfferSuggestionDismissalRepository.class);
+        service.setMarketService(market);
+
+        // Dismiss with null dismissals repo or punctuation-only name -> safe no-op
+        service.dismissSuggestion(3L, "Acme");
+        service.setDismissals(dismissals);
+        service.dismissSuggestion(3L, " — ");
+
+        // Dismiss fresh publisher -> saved; duplicate dismissal -> not saved again
+        String key = OfferPublisherBlockService.dismissalKey("acme esn");
+        when(freelances.getReferenceById(3L)).thenReturn(new Freelance());
+        when(dismissals.existsByFreelanceIdAndSuggestionKey(3L, key)).thenReturn(false, true);
+        service.dismissSuggestion(3L, "Acme \"ESN\"");
+        service.dismissSuggestion(3L, "Acme ESN");
+        verify(dismissals).save(any());
+
+        // Suggestions exclude dismissed keys and punctuation-only publisher names
+        when(blocks.findByFreelanceIdOrderByNameAsc(3L)).thenReturn(List.of());
+        when(states.findKeptPublishers(3L)).thenReturn(List.of());
+        when(dismissals.findKeys(3L)).thenReturn(List.of(key));
+        when(states.countHiddenByPublisher(org.mockito.ArgumentMatchers.eq(3L), any())).thenReturn(List.of(
+            new Object[] {" — ", 10L}, new Object[] {"Acme ESN", 9L}, new Object[] {"Other ESN", 6L}));
+        assertThat(service.suggestions(3L)).containsExactly(new OfferPublisherBlockDto.Suggestion("Other ESN", 6));
+
+        // Block & unblock invalidate market cache
+        OfferPublisherBlock saved = new OfferPublisherBlock();
+        saved.setId(15L);
+        saved.setName("Other ESN");
+        when(blocks.save(any())).thenReturn(saved);
+        service.block(3L, "Other ESN");
+        verify(market).invalidate(3L);
+        when(blocks.findByIdAndFreelanceId(15L, 3L)).thenReturn(Optional.of(saved));
+        service.unblock(3L, 15L);
+        verify(market, org.mockito.Mockito.times(2)).invalidate(3L);
+    }
 }

@@ -157,4 +157,78 @@ class MissionLogServiceTest {
             anyLong(), any())).thenThrow(new RuntimeException("timeout"));
         assertThat(service.synthesize(5L, 1L, 10L).usedAi()).isFalse();
     }
+
+    @Test
+    void coversOwnershipGuardsNullBranchesAiEmptyBulletsAndMoreThanFiveEntries() {
+        // Create with includeInCra=false and short tag
+        EntryView created = service.create(1L, 10L,
+            new EntryWrite(LocalDate.of(2026, 6, 1), "Delivered API", List.of("Delivery"), false, null));
+        assertThat(created.includeInCra()).isFalse();
+        assertThat(created.impactTags()).containsExactly("Delivery");
+
+        // Update with null entity version & null includeInCra, then null request version with set entity version
+        MissionLogEntry stored = new MissionLogEntry();
+        stored.setId(101L);
+        stored.setProject(project);
+        stored.setFreelance(freelance);
+        stored.setIncludeInCra(true);
+        stored.setVersion(null);
+        when(entries.findById(101L)).thenReturn(Optional.of(stored));
+        assertThat(service.update(1L, 10L, 101L,
+            new EntryWrite(LocalDate.of(2026, 6, 1), "Keep flag", List.of(), null, 5L)).includeInCra()).isTrue();
+        stored.setVersion(3L);
+        assertThat(service.update(1L, 10L, 101L,
+            new EntryWrite(LocalDate.of(2026, 6, 1), "No ver", List.of(), null, null)).summary()).isEqualTo("No ver");
+
+        // Ownership checks: project with null freelance or wrong freelance; entry with null project/wrong project/null freelance/wrong freelance
+        Project orphanProject = new Project();
+        orphanProject.setId(20L);
+        when(projects.findById(20L)).thenReturn(Optional.of(orphanProject));
+        assertThatThrownBy(() -> service.list(1L, 20L)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.list(999L, 10L)).isInstanceOf(ResourceNotFoundException.class);
+
+        MissionLogEntry badEntry = new MissionLogEntry();
+        badEntry.setId(201L);
+        when(entries.findById(201L)).thenReturn(Optional.of(badEntry));
+        assertThatThrownBy(() -> service.delete(1L, 10L, 201L)).isInstanceOf(ResourceNotFoundException.class);
+        badEntry.setProject(orphanProject);
+        assertThatThrownBy(() -> service.delete(1L, 10L, 201L)).isInstanceOf(ResourceNotFoundException.class);
+        badEntry.setProject(project);
+        assertThatThrownBy(() -> service.delete(1L, 10L, 201L)).isInstanceOf(ResourceNotFoundException.class);
+        Freelance other = new Freelance();
+        other.setId(999L);
+        badEntry.setFreelance(other);
+        assertThatThrownBy(() -> service.delete(1L, 10L, 201L)).isInstanceOf(ResourceNotFoundException.class);
+
+        // Synthesize with 6 untagged entries (> 5 cap, empty allTags), null userId, unavailable AI, empty AI bullets & null pitch
+        List<MissionLogEntry> six = IntStream.range(0, 6).mapToObj(i -> {
+            MissionLogEntry e = new MissionLogEntry();
+            e.setWeekStart(LocalDate.of(2026, 5, 1).plusWeeks(i));
+            e.setSummary("Week " + i);
+            e.setImpactTags(List.of());
+            return e;
+        }).toList();
+        when(entries.findByProjectIdOrderByWeekStartDescIdDesc(10L)).thenReturn(six);
+
+        service.setAi(ai);
+        SynthesisResponse noUser = service.synthesize(null, 1L, 10L);
+        assertThat(noUser.usedAi()).isFalse();
+        assertThat(noUser.bullets()).hasSize(5);
+        assertThat(noUser.renewalPitch()).doesNotContain("(");
+
+        when(ai.status(5L)).thenReturn(new AiDtos.Status(false, "off", false, null, Map.of(), 0, 10, Map.of()));
+        assertThat(service.synthesize(5L, 1L, 10L).usedAi()).isFalse();
+
+        // AI available but returns null/blank bullets -> falls back to deterministic; then returns valid bullet with null pitch
+        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        when(ai.structured(eq(5L), eq(AiFeature.MISSION_LOG_SYNTHESIS), any(), any(), eq(MissionLogService.AiSynthesis.class),
+            anyLong(), any())).thenReturn(new MissionLogService.AiSynthesis(null, null));
+        assertThat(service.synthesize(5L, 1L, 10L).usedAi()).isFalse();
+
+        when(ai.structured(eq(5L), eq(AiFeature.MISSION_LOG_SYNTHESIS), any(), any(), eq(MissionLogService.AiSynthesis.class),
+            anyLong(), any())).thenReturn(new MissionLogService.AiSynthesis(List.of("Impact"), null));
+        SynthesisResponse nullPitch = service.synthesize(5L, 1L, 10L);
+        assertThat(nullPitch.usedAi()).isTrue();
+        assertThat(nullPitch.renewalPitch()).isEmpty();
+    }
 }

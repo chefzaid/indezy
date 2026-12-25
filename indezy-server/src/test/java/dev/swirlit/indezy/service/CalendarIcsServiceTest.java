@@ -207,4 +207,93 @@ class CalendarIcsServiceTest {
             .contains("SUMMARY:Call — Bob\r\n")
             .doesNotContain("()");
     }
+
+    @Test
+    void coversOptionalDependenciesNullChecksCanceledExportAndBlankFallbacks() {
+        service.setClock(null);
+        service.setBookingPages(null);
+        service.setUnavailability(null);
+
+        // Missing workspace on feedToken / renewFeedToken
+        when(freelances.findById(404L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.feedToken(404L)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.renewFeedToken(404L)).isInstanceOf(ResourceNotFoundException.class);
+
+        // Blank encrypted & blank legacy token -> generates fresh token
+        Freelance blankTok = new Freelance();
+        blankTok.setId(3L);
+        blankTok.setEmail("u@indezy.test");
+        blankTok.setCalendarFeedTokenEnc("   ");
+        blankTok.setCalendarFeedToken("   ");
+        when(freelances.findById(3L)).thenReturn(Optional.of(blankTok));
+        assertThat(service.feedToken(3L)).isNotBlank();
+
+        // exportByFeedToken: null token -> 404; legacy plaintext token lookup + missing user -> 404
+        assertThatThrownBy(() -> service.exportByFeedToken(null)).isInstanceOf(ResourceNotFoundException.class);
+        when(freelances.findByCalendarFeedTokenHash(Tokens.sha256Hex("plain"))).thenReturn(Optional.empty());
+        when(freelances.findByCalendarFeedToken("plain")).thenReturn(Optional.of(blankTok));
+        when(users.findByEmail("u@indezy.test")).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.exportByFeedToken("plain")).isInstanceOf(ResourceNotFoundException.class);
+
+        // Step with null project & null title, step with blank role/null client/notes-only/blank address, and CANCELED single step
+        InterviewStep bareStep = new InterviewStep();
+        bareStep.setId(40L);
+        bareStep.setTitle(null);
+        bareStep.setDate(LocalDateTime.of(2026, 7, 1, 9, 0));
+        bareStep.setStatus(StepStatus.PLANNED);
+
+        Project sparseProject = new Project();
+        sparseProject.setRole("   ");
+        sparseProject.setClient(new Client());
+        sparseProject.setWorkAddress("   ");
+        InterviewStep notesOnly = new InterviewStep();
+        notesOnly.setId(41L);
+        notesOnly.setTitle("Call");
+        notesOnly.setDate(LocalDateTime.of(2026, 7, 2, 10, 0));
+        notesOnly.setStatus(StepStatus.CANCELED);
+        notesOnly.setNotes("Solo notes");
+        notesOnly.setProject(sparseProject);
+
+        InterviewStep blankNotes = new InterviewStep();
+        blankNotes.setId(42L);
+        blankNotes.setTitle("Screen");
+        blankNotes.setDate(LocalDateTime.of(2026, 7, 3, 11, 0));
+        blankNotes.setStatus(StepStatus.PLANNED);
+        blankNotes.setNotes("   ");
+        Project noClientProject = new Project();
+        noClientProject.setRole("Lead");
+        blankNotes.setProject(noClientProject);
+
+        when(steps.findDatedByFreelanceId(3L)).thenReturn(List.of(bareStep, blankNotes));
+        when(bookings.findByFreelanceIdOrderByStartsAtAsc(3L)).thenReturn(List.of());
+        String ws = service.exportWorkspace(3L);
+        assertThat(ws).contains("UID:indezy-step-40@indezy", "UID:indezy-step-42@indezy");
+
+        when(steps.findById(41L)).thenReturn(Optional.of(notesOnly));
+        assertThat(service.exportStep(41L)).contains("STATUS:CANCELLED", "DESCRIPTION:Solo notes");
+
+        // Unavailability with blank label uses kind name
+        service.setUnavailability(unavailability);
+        UnavailabilityPeriod blankLabel = new UnavailabilityPeriod();
+        blankLabel.setId(50L);
+        blankLabel.setKind(UnavailabilityKind.VACATION);
+        blankLabel.setLabel("   ");
+        blankLabel.setStartDate(LocalDate.of(2026, 8, 1));
+        blankLabel.setEndDate(LocalDate.of(2026, 8, 2));
+        when(unavailability.findByFreelanceIdOrderByStartDateAscIdAsc(3L)).thenReturn(List.of(blankLabel));
+        assertThat(service.exportWorkspace(3L)).contains("SUMMARY:VACATION");
+
+        // Booking with phone, blank message, blank freelancerName, blank location, and cancelledAt set
+        Booking cancelled = new Booking();
+        cancelled.setId(60L);
+        cancelled.setName("Claire");
+        cancelled.setEmail("claire@esn.fr");
+        cancelled.setPhone("+33600000000");
+        cancelled.setMessage("   ");
+        cancelled.setCancelledAt(NOW);
+        cancelled.setStartsAt(Instant.parse("2026-07-05T09:00:00Z"));
+        cancelled.setEndsAt(Instant.parse("2026-07-05T09:30:00Z"));
+        String cancelledIcs = CalendarIcsService.bookingIcs(cancelled, "   ", "   ", NOW);
+        assertThat(cancelledIcs).contains("STATUS:CANCELLED", "+33600000000").doesNotContain("LOCATION:");
+    }
 }
