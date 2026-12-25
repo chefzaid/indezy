@@ -37,7 +37,11 @@ class SimulatorIntegrationTest extends TwoAccountsIntegrationTest {
         ResponseEntity<String> compared = call(alice, HttpMethod.POST, "/simulators/compare",
             new SimulatorDtos.CompareRequest(input, null), String.class);
         assertThat(compared.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(compared.getBody()).contains("bestByWealth").contains("SASU_IS");
+        assertThat(compared.getBody()).contains("bestByWealth").contains("SASU_IS").contains("pasSummary").contains("expensesBreakdown");
+
+        ResponseEntity<String> expSim = call(alice, HttpMethod.POST, "/simulators/expenses", input, String.class);
+        assertThat(expSim.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(expSim.getBody()).contains("recoverableVatAnnual").contains("taxFundedPercent");
 
         ScenarioRequest createReq = new ScenarioRequest("SASU 2026 Baseline", "Initial CPA test", 2026, true, input, null);
         ResponseEntity<ScenarioDto> created = call(alice, HttpMethod.POST, "/simulators/scenarios", createReq, ScenarioDto.class);

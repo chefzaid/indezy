@@ -51,6 +51,12 @@ public class SimulatorController {
         return engine.simulate(input);
     }
 
+    @Operation(summary = "Simulate detailed professional expenses, VAT recovery and true net personal cost after tax")
+    @PostMapping("/expenses")
+    public SimulatorDtos.ExpensesBreakdown simulateExpenses(@Valid @RequestBody SimulatorDtos.SimulationInput input) {
+        return engine.evaluateExpenses(input);
+    }
+
     @Operation(summary = "Auto-optimize salary/dividend mix and dividend tax mode for a chosen objective")
     @PostMapping("/optimize")
     public SimulatorDtos.OptimizeResponse optimize(@Valid @RequestBody SimulatorDtos.OptimizeRequest request) {

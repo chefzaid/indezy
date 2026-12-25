@@ -5,6 +5,7 @@ import dev.swirlit.indezy.simulator.SimulatorDtos.AreArceComparison;
 import dev.swirlit.indezy.simulator.SimulatorDtos.AreMode;
 import dev.swirlit.indezy.simulator.SimulatorDtos.ComparisonResponse;
 import dev.swirlit.indezy.simulator.SimulatorDtos.ComplianceAlert;
+import dev.swirlit.indezy.simulator.SimulatorDtos.ExpensesBreakdown;
 import dev.swirlit.indezy.simulator.SimulatorDtos.ExpensesInput;
 import dev.swirlit.indezy.simulator.SimulatorDtos.FormulaLine;
 import dev.swirlit.indezy.simulator.SimulatorDtos.HoldingProjection;
@@ -15,6 +16,7 @@ import dev.swirlit.indezy.simulator.SimulatorDtos.MultiYearStep;
 import dev.swirlit.indezy.simulator.SimulatorDtos.OptimizationObjective;
 import dev.swirlit.indezy.simulator.SimulatorDtos.OptimizationsInput;
 import dev.swirlit.indezy.simulator.SimulatorDtos.OptimizeResponse;
+import dev.swirlit.indezy.simulator.SimulatorDtos.PasSummary;
 import dev.swirlit.indezy.simulator.SimulatorDtos.RemunerationInput;
 import dev.swirlit.indezy.simulator.SimulatorDtos.ReverseTjmResult;
 import dev.swirlit.indezy.simulator.SimulatorDtos.SimulationInput;
@@ -76,6 +78,32 @@ public class SimulatorEngine {
             case HOLDING_SASU_IS -> simulateSasuIs(status, input, rules, true);
             case HOLDING_EURL_IS -> simulateEurlIs(status, input, rules, true);
         };
+    }
+
+    /** Evaluates detailed expenses, VAT recovery and exact marginal tax savings by comparing against zero expenses. */
+    public ExpensesBreakdown evaluateExpenses(SimulationInput input) {
+        SimulationResult withExp = simulate(input);
+        SimulationInput zeroExpInput = new SimulationInput(input.taxYear(), input.tjm(), input.billedDays(),
+            input.forfaitRevenue(), input.vatOptIn(), input.status(), input.safeHousehold(),
+            ExpensesInput.ZERO_ALL, input.safeRemuneration(), input.safeOptimizations());
+        SimulationResult withoutExp = simulate(zeroExpInput);
+
+        ExpensesBreakdown base = withExp.expensesBreakdown();
+        BigDecimal totalDeductible = base.totalDeductibleHt();
+        BigDecimal totalTaxesWith = withExp.socialContributions().add(withExp.corporateTax())
+            .add(withExp.incomeTax()).add(withExp.flatTaxAndPs()).add(withExp.pumaTax());
+        BigDecimal totalTaxesWithout = withoutExp.socialContributions().add(withoutExp.corporateTax())
+            .add(withoutExp.incomeTax()).add(withoutExp.flatTaxAndPs()).add(withoutExp.pumaTax());
+        BigDecimal exactTaxSavings = totalTaxesWithout.subtract(totalTaxesWith).max(ZERO).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal realOutlay = base.totalOperatingHt().add(base.soloMealsDeductible())
+            .add(base.lostVatInMicroAnnual());
+        BigDecimal realNetCost = realOutlay.subtract(exactTaxSavings).max(ZERO).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal fundedPct = totalDeductible.signum() > 0 ?
+            exactTaxSavings.multiply(HUNDRED).divide(totalDeductible, 1, RoundingMode.HALF_UP).min(HUNDRED) : ZERO;
+        return new ExpensesBreakdown(base.totalOperatingHt(), totalDeductible, base.hardwareAnnualAmortization(),
+            base.soloMealsDeductible(), base.ikAmount(), base.grandDeplacementAmount(), base.homeOfficeReimbursed(),
+            base.taxFreeReimbursementsTotal(), base.recoverableVatAnnual(), base.lostVatInMicroAnnual(),
+            exactTaxSavings, realNetCost, fundedPct);
     }
 
     /** Compares multiple legal statuses side-by-side on the exact same revenue, expenses and household profile. */
@@ -465,6 +493,7 @@ public class SimulatorEngine {
         alerts.addAll(bundle.alerts());
 
         BigDecimal ir;
+        PasSummary pasSummary;
         BigDecimal abatementPct = status == LegalStatus.MICRO_BIC_SERVICES ? new BigDecimal("50") : new BigDecimal("34");
         BigDecimal taxableMicro = ca.multiply(BigDecimal.ONE.subtract(abatementPct.divide(HUNDRED, 4, RoundingMode.HALF_UP)));
         boolean vflAllowed = Boolean.TRUE.equals(hh.microVersementLiberatoire());
@@ -485,27 +514,26 @@ public class SimulatorEngine {
                 vlRate = status == LegalStatus.MICRO_BIC_SERVICES ? new BigDecimal("1.7") : new BigDecimal("2.2");
             }
             ir = pct(ca, vlRate);
+            BigDecimal effRate = taxableMicro.signum() > 0 ?
+                ir.multiply(HUNDRED).divide(taxableMicro, 1, RoundingMode.HALF_UP) : ZERO;
+            pasSummary = new PasSummary(effRate, effRate, ir, ir, ZERO, false);
             trail.add(new FormulaLine("IR", "Versement libératoire IR", ca, vlRate, ir.negate(), "art. 151-0 CGI"));
         } else {
-            BigDecimal baseOther = hh.spouseIncome().add(hh.otherIncome());
-            BigDecimal householdTaxable = taxableMicro.subtract(bundle.personalIrBaseDeduction()).max(ZERO).add(baseOther);
-            FrenchIrCalculator.IrResult irRes = FrenchIrCalculator.compute(householdTaxable, hh.isMarried(), hh.childCount(),
-                taxableMicro.add(baseOther), Boolean.TRUE.equals(hh.applyCdhr()), rules.irScale());
-            BigDecimal baseOtherIr = baseOther.signum() > 0 ?
-                FrenchIrCalculator.compute(baseOther, hh.isMarried(), hh.childCount(), baseOther, false, rules.irScale()).total() : ZERO;
-            ir = irRes.total().subtract(baseOtherIr).subtract(bundle.personalIrTaxReduction()).max(ZERO);
-            trail.add(new FormulaLine("IR", "Impôt sur le revenu après abattement forfaitaire (" + abatementPct + "%)", taxableMicro,
-                irRes.marginalRatePercent(), ir.negate(), "Barème IR " + rules.year()));
+            BigDecimal microIrBase = taxableMicro.subtract(bundle.personalIrBaseDeduction()).max(ZERO);
+            IrWithPas irPas = computeIrWithPas(microIrBase, taxableMicro, hh, bundle.personalIrTaxReduction(), rules, trail, alerts);
+            ir = irPas.incomeTax();
+            pasSummary = irPas.pasSummary();
         }
 
         BigDecimal realExpenses = exp.effectiveOperatingTotal(status);
         BigDecimal netCash = ca.subtract(realExpenses).subtract(social).subtract(ir).subtract(bundle.personalCashOutlay()).max(ZERO);
         int quarters = quartersFromBase(taxableMicro, rules);
         SocialProtectionScore protection = new SocialProtectionScore(quarters, BigDecimal.valueOf(quarters * 12L), false, true, false, ZERO);
+        ExpensesBreakdown expBreakdown = buildExpensesBreakdown(status, input, realExpenses, bundle, ZERO);
 
         return new ResultDraft(status, rules.year(), ca, realExpenses, social, ZERO, ir, ZERO, ZERO,
             netCash, bundle.taxFreePerksToFounder(), bundle.savingsAndRetirementToFounder(), ZERO,
-            ZERO, ZERO, ZERO, ZERO, protection, trail, alerts, bundle.deltas()).toResult();
+            ZERO, ZERO, ZERO, ZERO, protection, pasSummary, expBreakdown, trail, alerts, bundle.deltas()).toResult();
     }
 
     private SimulationResult simulateEiIr(SimulationInput input, TaxYearRules rules) {
@@ -521,7 +549,8 @@ public class SimulatorEngine {
         trail.addAll(bundle.trail());
         alerts.addAll(bundle.alerts());
 
-        BigDecimal operatingExpenses = exp.effectiveOperatingTotal(LegalStatus.EI_IR).add(bundle.deductibleCompanyExpenses());
+        BigDecimal statusOp = exp.effectiveOperatingTotal(LegalStatus.EI_IR);
+        BigDecimal operatingExpenses = statusOp.add(bundle.deductibleCompanyExpenses());
         BigDecimal profitBeforeTns = ca.subtract(operatingExpenses).max(ZERO);
         BigDecimal tnsBaseProfit = profitBeforeTns.add(bundle.madelinTnsReintegration());
         BigDecimal tns = computeTnsWithAcre(tnsBaseProfit, rem, rules, trail, alerts);
@@ -530,17 +559,21 @@ public class SimulatorEngine {
         BigDecimal nonDeductibleCsg = pct(tnsBaseProfit.multiply(new BigDecimal("0.74")), new BigDecimal("2.9"));
         BigDecimal taxableIr = netProfitAfterTns.add(nonDeductibleCsg).add(bundle.homeRentTaxableIrBase())
             .subtract(bundle.personalIrBaseDeduction()).max(ZERO);
-        BigDecimal ir = incrementalIr(taxableIr, hh, bundle.personalIrTaxReduction(), rules, trail);
+        IrWithPas irPas = computeIrWithPas(taxableIr, netProfitAfterTns.add(bundle.homeRentTaxableIrBase()), hh,
+            bundle.personalIrTaxReduction(), rules, trail, alerts);
+        BigDecimal ir = irPas.incomeTax();
 
         BigDecimal homeRentNetBeforeIr = bundle.homeRentPersonalGross().subtract(bundle.homeRentPs());
         BigDecimal netCash = netProfitAfterTns.add(homeRentNetBeforeIr).subtract(ir)
             .subtract(bundle.companyNonDeductibleOutlay()).subtract(bundle.personalCashOutlay()).max(ZERO);
         int quarters = quartersFromBase(netProfitAfterTns, rules);
         SocialProtectionScore protection = new SocialProtectionScore(quarters, BigDecimal.valueOf(quarters * 16L), false, true, false, ZERO);
+        ExpensesBreakdown expBreakdown = buildExpensesBreakdown(LegalStatus.EI_IR, input, statusOp, bundle, new BigDecimal("45"));
 
         return new ResultDraft(LegalStatus.EI_IR, rules.year(), ca, operatingExpenses, tns, ZERO, ir, bundle.homeRentPs(), ZERO,
             netCash, bundle.taxFreePerksToFounder(), bundle.savingsAndRetirementToFounder(), ZERO,
-            netProfitAfterTns, netProfitAfterTns, ZERO, ZERO, protection, trail, alerts, bundle.deltas()).toResult();
+            netProfitAfterTns, netProfitAfterTns, ZERO, ZERO, protection, irPas.pasSummary(), expBreakdown,
+            trail, alerts, bundle.deltas()).toResult();
     }
 
     private SimulationResult simulateEurlIr(SimulationInput input, TaxYearRules rules) {
@@ -550,8 +583,8 @@ public class SimulatorEngine {
             base.netImmediateCashAnnual(), base.netImmediateCashMonthly(), base.taxFreePerksAnnual(),
             base.retirementAndSavingsAnnual(), base.retainedCompanyCashAnnual(), base.totalNetWealthAnnual(),
             base.effectiveRetentionPercent(), base.cdiEquivalentGrossAnnual(), base.salaryGross(), base.salaryNetBeforeIr(),
-            base.dividendsGross(), base.dividendsNet(), base.socialProtection(), base.formulaTrail(), base.alerts(),
-            base.optimizationDeltas());
+            base.dividendsGross(), base.dividendsNet(), base.socialProtection(), base.pasSummary(), base.expensesBreakdown(),
+            base.formulaTrail(), base.alerts(), base.optimizationDeltas());
     }
 
     private SimulationResult simulateEurlIs(LegalStatus status, SimulationInput input, TaxYearRules rules, boolean viaHolding) {
@@ -629,7 +662,10 @@ public class SimulatorEngine {
             .add(bundle.homeRentTaxableIrBase())
             .add(bundle.trademarkRoyaltyExpense().multiply(new BigDecimal("0.66")))
             .subtract(bundle.personalIrBaseDeduction()).max(ZERO);
-        BigDecimal ir = incrementalIr(taxableSalaryIr, hh, bundle.personalIrTaxReduction(), rules, trail);
+        BigDecimal pasBase = netRem.add(divOver10.subtract(tnsOnDividends).max(ZERO)).add(divTaxUnder10.addedToBaremeIrBase())
+            .add(bundle.homeRentTaxableIrBase());
+        IrWithPas irPas = computeIrWithPas(taxableSalaryIr, pasBase, hh, bundle.personalIrTaxReduction(), rules, trail, alerts);
+        BigDecimal ir = irPas.incomeTax();
 
         BigDecimal flatTaxAndPs = divTaxUnder10.flatTaxAndPs().add(ccaFlatTax).add(bundle.homeRentPs());
         BigDecimal dividendsNet = divUnder10.subtract(divTaxUnder10.flatTaxAndPs())
@@ -641,10 +677,12 @@ public class SimulatorEngine {
 
         int quarters = quartersFromBase(netRem, rules);
         SocialProtectionScore protection = new SocialProtectionScore(quarters, BigDecimal.valueOf(quarters * 17L), false, true, false, ZERO);
+        ExpensesBreakdown expBreakdown = buildExpensesBreakdown(status, input, baseOp, bundle, new BigDecimal("44"));
 
         return new ResultDraft(status, rules.year(), ca, operatingExpenses, totalSocial, isTax, ir, flatTaxAndPs, ZERO,
             netCash, bundle.taxFreePerksToFounder(), bundle.savingsAndRetirementToFounder(), retainedCash,
-            netRem, netRem, dividendsGross, dividendsNet, protection, trail, alerts, bundle.deltas()).toResult();
+            netRem, netRem, dividendsGross, dividendsNet, protection, irPas.pasSummary(), expBreakdown,
+            trail, alerts, bundle.deltas()).toResult();
     }
 
     private SimulationResult simulateSasuIs(LegalStatus status, SimulationInput input, TaxYearRules rules, boolean viaHolding) {
@@ -726,7 +764,9 @@ public class SimulatorEngine {
             .add(bundle.homeRentTaxableIrBase())
             .add(bundle.trademarkRoyaltyExpense().multiply(new BigDecimal("0.66")))
             .subtract(bundle.personalIrBaseDeduction()).max(ZERO);
-        BigDecimal ir = incrementalIr(taxableIrBase, hh, bundle.personalIrTaxReduction(), rules, trail);
+        BigDecimal pasBase = taxableSalaryNet.add(divTax.addedToBaremeIrBase()).add(bundle.homeRentTaxableIrBase());
+        IrWithPas irPas = computeIrWithPas(taxableIrBase, pasBase, hh, bundle.personalIrTaxReduction(), rules, trail, alerts);
+        BigDecimal ir = irPas.incomeTax();
 
         BigDecimal flatTaxAndPs = divTax.flatTaxAndPs().add(ccaFlatTax).add(bundle.homeRentPs());
         BigDecimal dividendsNet = dividendsGross.subtract(divTax.flatTaxAndPs()).max(ZERO);
@@ -738,10 +778,12 @@ public class SimulatorEngine {
 
         SocialProtectionScore protection = new SocialProtectionScore(quarters, BigDecimal.valueOf(quarters * 22L), false, true,
             pumaTax.signum() > 0, pumaTax);
+        ExpensesBreakdown expBreakdown = buildExpensesBreakdown(status, input, baseOp, bundle, new BigDecimal("46"));
 
         return new ResultDraft(status, rules.year(), ca, operatingExpenses, totalSocial, isTax, ir, flatTaxAndPs, pumaTax,
             netCash, bundle.taxFreePerksToFounder(), bundle.savingsAndRetirementToFounder(), retainedCash,
-            grossSalary, netSalaryBeforeIr, dividendsGross, dividendsNet, protection, trail, alerts, bundle.deltas()).toResult();
+            grossSalary, netSalaryBeforeIr, dividendsGross, dividendsNet, protection, irPas.pasSummary(), expBreakdown,
+            trail, alerts, bundle.deltas()).toResult();
     }
 
     private SimulationResult simulateSasuIr(SimulationInput input, TaxYearRules rules) {
@@ -760,20 +802,25 @@ public class SimulatorEngine {
         trail.addAll(bundle.trail());
         alerts.addAll(bundle.alerts());
 
-        BigDecimal operatingExpenses = exp.effectiveOperatingTotal(LegalStatus.SASU_IR).add(bundle.deductibleCompanyExpenses());
+        BigDecimal statusOp = exp.effectiveOperatingTotal(LegalStatus.SASU_IR);
+        BigDecimal operatingExpenses = statusOp.add(bundle.deductibleCompanyExpenses());
         BigDecimal profit = ca.subtract(operatingExpenses).max(ZERO);
         BigDecimal ps = pct(profit, rules.flatTax().socialLeviesPercent());
         BigDecimal puma = computePuma(ZERO, profit, rules, trail, alerts);
-        BigDecimal ir = incrementalIr(profit.add(bundle.homeRentTaxableIrBase()).subtract(bundle.personalIrBaseDeduction()).max(ZERO), hh,
-            bundle.personalIrTaxReduction(), rules, trail);
+        BigDecimal irBase = profit.add(bundle.homeRentTaxableIrBase()).subtract(bundle.personalIrBaseDeduction()).max(ZERO);
+        IrWithPas irPas = computeIrWithPas(irBase, profit.add(bundle.homeRentTaxableIrBase()), hh,
+            bundle.personalIrTaxReduction(), rules, trail, alerts);
+        BigDecimal ir = irPas.incomeTax();
         BigDecimal homeRentNetBeforeIr = bundle.homeRentPersonalGross().subtract(bundle.homeRentPs());
         BigDecimal netCash = profit.add(homeRentNetBeforeIr).subtract(ps).subtract(ir).subtract(puma)
             .subtract(bundle.companyNonDeductibleOutlay()).subtract(bundle.personalCashOutlay()).max(ZERO);
         SocialProtectionScore protection = new SocialProtectionScore(0, ZERO, false, false, puma.signum() > 0, puma);
+        ExpensesBreakdown expBreakdown = buildExpensesBreakdown(LegalStatus.SASU_IR, input, statusOp, bundle, new BigDecimal("42"));
 
         return new ResultDraft(LegalStatus.SASU_IR, rules.year(), ca, operatingExpenses, ZERO, ZERO, ir, ps.add(bundle.homeRentPs()), puma,
             netCash, bundle.taxFreePerksToFounder(), bundle.savingsAndRetirementToFounder(), ZERO,
-            ZERO, ZERO, profit, profit.subtract(ps).max(ZERO), protection, trail, alerts, bundle.deltas()).toResult();
+            ZERO, ZERO, profit, profit.subtract(ps).max(ZERO), protection, irPas.pasSummary(), expBreakdown,
+            trail, alerts, bundle.deltas()).toResult();
     }
 
     private SimulationResult simulatePortage(LegalStatus status, SimulationInput input, TaxYearRules rules) {
@@ -823,16 +870,20 @@ public class SimulatorEngine {
         BigDecimal taxableIr = FrenchIrCalculator.netSalaryAfter10Percent(netBeforeIr, rules.irScale())
             .add(bundle.homeRentTaxableIrBase())
             .subtract(bundle.personalIrBaseDeduction()).max(ZERO);
-        BigDecimal ir = incrementalIr(taxableIr, hh, bundle.personalIrTaxReduction(), rules, trail);
+        IrWithPas irPas = computeIrWithPas(taxableIr, netBeforeIr.add(bundle.homeRentTaxableIrBase()), hh,
+            bundle.personalIrTaxReduction(), rules, trail, alerts);
+        BigDecimal ir = irPas.incomeTax();
         BigDecimal homeRentNetBeforeIr = bundle.homeRentPersonalGross().subtract(bundle.homeRentPs());
         BigDecimal netCash = netBeforeIr.add(homeRentNetBeforeIr).subtract(ir).subtract(bundle.personalCashOutlay()).max(ZERO);
 
         int quarters = quartersFromBase(grossSalary, rules);
         SocialProtectionScore protection = new SocialProtectionScore(quarters, BigDecimal.valueOf(quarters * 26L), true, true, false, ZERO);
+        ExpensesBreakdown expBreakdown = buildExpensesBreakdown(status, input, statusOp, bundle, new BigDecimal("52"));
 
         return new ResultDraft(status, rules.year(), ca, managementFee.add(reimbursedExpenses), employerCharges.add(employeeCharges),
             ZERO, ir, bundle.homeRentPs(), ZERO, netCash, bundle.taxFreePerksToFounder(), bundle.savingsAndRetirementToFounder(), ZERO,
-            grossSalary, netBeforeIr, ZERO, ZERO, protection, trail, alerts, bundle.deltas()).toResult();
+            grossSalary, netBeforeIr, ZERO, ZERO, protection, irPas.pasSummary(), expBreakdown,
+            trail, alerts, bundle.deltas()).toResult();
     }
 
     private SimulationResult simulateCumulMicroSasu(SimulationInput input, TaxYearRules rules) {
@@ -1073,6 +1124,67 @@ public class SimulatorEngine {
         return puma;
     }
 
+    private record IrWithPas(BigDecimal incomeTax, PasSummary pasSummary) {
+    }
+
+    private IrWithPas computeIrWithPas(BigDecimal workspaceTaxable, BigDecimal pasBase, HouseholdInput hh,
+                                       BigDecimal irReduction, TaxYearRules rules, List<FormulaLine> trail,
+                                       List<ComplianceAlert> alerts) {
+        BigDecimal safePasBase = pasBase == null ? ZERO : pasBase.max(ZERO);
+        if (Boolean.TRUE.equals(hh.useCustomPasRate()) && hh.personalPasRate() != null) {
+            BigDecimal rate = hh.personalPasRate().max(ZERO).min(new BigDecimal("45"));
+            BigDecimal netIr = pct(safePasBase, rate).subtract(irReduction).max(ZERO);
+            BigDecimal effRate = safePasBase.signum() > 0 ?
+                netIr.multiply(HUNDRED).divide(safePasBase, 1, RoundingMode.HALF_UP) : ZERO;
+            trail.add(new FormulaLine("IR", "Impôt sur le revenu au taux PAS direct (" + rate + "%)",
+                safePasBase, rate, netIr.negate(), "Taux PAS impots.gouv.fr"));
+            return new IrWithPas(netIr, new PasSummary(effRate, rate, netIr, netIr, ZERO, true));
+        }
+        BigDecimal netIr = incrementalIr(workspaceTaxable, hh, irReduction, rules, trail);
+        BigDecimal effRate = safePasBase.signum() > 0 ?
+            netIr.multiply(HUNDRED).divide(safePasBase, 1, RoundingMode.HALF_UP) : ZERO;
+        if (hh.personalPasRate() != null && hh.personalPasRate().signum() >= 0) {
+            BigDecimal appliedPas = hh.personalPasRate().min(new BigDecimal("45"));
+            BigDecimal withheld = pct(safePasBase, appliedPas);
+            BigDecimal reg = netIr.subtract(withheld).setScale(2, RoundingMode.HALF_UP);
+            if (alerts != null && reg.compareTo(new BigDecimal("2000")) > 0) {
+                alerts.add(new ComplianceAlert("WARNING", "PAS_UNDER_WITHHELD",
+                    "Régularisation IR estimée en sept. N+1 : +" + reg + " € à payer (taux PAS " + appliedPas +
+                        "% vs taux réel " + effRate + "%).", "impots.gouv.fr"));
+            } else if (alerts != null && reg.compareTo(new BigDecimal("-1000")) < 0) {
+                alerts.add(new ComplianceAlert("INFO", "PAS_OVER_WITHHELD",
+                    "Trop-perçu PAS estimé : " + reg.abs() + " € remboursés en été N+1 (modulation à la baisse possible).",
+                    "impots.gouv.fr"));
+            }
+            return new IrWithPas(netIr, new PasSummary(effRate, appliedPas, withheld, netIr, reg, false));
+        }
+        return new IrWithPas(netIr, new PasSummary(effRate, effRate, netIr, netIr, ZERO, false));
+    }
+
+    private static ExpensesBreakdown buildExpensesBreakdown(LegalStatus status, SimulationInput input, BigDecimal statusOp,
+                                                            SimulatorOptimizations.Bundle bundle, BigDecimal approxMarginalPct) {
+        ExpensesInput exp = input.safeExpenses();
+        BigDecimal hwAmort = exp.annualHardwareAmortization();
+        BigDecimal taxFreeReimb = bundle.ikAmount().add(bundle.grandDeplacementAmount()).add(bundle.homeOfficeUtilities());
+        BigDecimal totalDeductible = SimulatorOptimizations.isMicro(status) ?
+            ZERO : statusOp.add(bundle.deductibleCompanyExpenses());
+        BigDecimal potentialVat = exp.potentialVatAnnual(status);
+        boolean vatOptIn = Boolean.TRUE.equals(input.vatOptIn());
+        BigDecimal recoverableVat = vatOptIn ? potentialVat : ZERO;
+        BigDecimal lostVat = vatOptIn ? ZERO : potentialVat;
+        BigDecimal estTaxSavings = SimulatorOptimizations.isMicro(status) ?
+            ZERO : pct(totalDeductible, approxMarginalPct);
+        BigDecimal realOutlay = statusOp.add(bundle.soloMealsDeductible()).add(lostVat);
+        BigDecimal realNetCost = realOutlay.subtract(estTaxSavings).max(ZERO).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal fundedPct = totalDeductible.signum() > 0 ?
+            estTaxSavings.multiply(HUNDRED).divide(totalDeductible, 1, RoundingMode.HALF_UP).min(HUNDRED) : ZERO;
+        return new ExpensesBreakdown(statusOp.setScale(2, RoundingMode.HALF_UP), totalDeductible.setScale(2, RoundingMode.HALF_UP),
+            hwAmort.setScale(2, RoundingMode.HALF_UP), bundle.soloMealsDeductible().setScale(2, RoundingMode.HALF_UP),
+            bundle.ikAmount().setScale(2, RoundingMode.HALF_UP), bundle.grandDeplacementAmount().setScale(2, RoundingMode.HALF_UP),
+            bundle.homeOfficeUtilities().setScale(2, RoundingMode.HALF_UP), taxFreeReimb.setScale(2, RoundingMode.HALF_UP),
+            recoverableVat, lostVat, estTaxSavings, realNetCost, fundedPct);
+    }
+
     private BigDecimal incrementalIr(BigDecimal workspaceTaxable, HouseholdInput hh, BigDecimal irReduction,
                                      TaxYearRules rules, List<FormulaLine> trail) {
         BigDecimal baseOther = hh.spouseIncome().add(hh.otherIncome());
@@ -1103,6 +1215,7 @@ public class SimulatorEngine {
             BigDecimal ir, BigDecimal flatTaxPs, BigDecimal puma, BigDecimal netCash, BigDecimal perks,
             BigDecimal savings, BigDecimal retained, BigDecimal salaryGross, BigDecimal salaryNetBeforeIr,
             BigDecimal divGross, BigDecimal divNet, SocialProtectionScore protection,
+            PasSummary pasSummary, ExpensesBreakdown expensesBreakdown,
             List<FormulaLine> trail, List<ComplianceAlert> alerts, List<SimulatorDtos.OptimizationDelta> deltas) {
         SimulationResult toResult() {
             BigDecimal monthly = netCash.divide(TWELVE, 2, RoundingMode.HALF_UP);
@@ -1117,7 +1230,8 @@ public class SimulatorEngine {
                 netCash.setScale(2, RoundingMode.HALF_UP), monthly, perks.setScale(2, RoundingMode.HALF_UP),
                 savings.setScale(2, RoundingMode.HALF_UP), retained.setScale(2, RoundingMode.HALF_UP), totalWealth,
                 retentionPct, cdiEquiv, salaryGross.setScale(2, RoundingMode.HALF_UP), salaryNetBeforeIr.setScale(2, RoundingMode.HALF_UP),
-                divGross.setScale(2, RoundingMode.HALF_UP), divNet.setScale(2, RoundingMode.HALF_UP), protection, trail, alerts, deltas);
+                divGross.setScale(2, RoundingMode.HALF_UP), divNet.setScale(2, RoundingMode.HALF_UP), protection,
+                pasSummary, expensesBreakdown, trail, alerts, deltas);
         }
     }
 
@@ -1136,14 +1250,23 @@ public class SimulatorEngine {
             a.socialProtection().dailyAllowancesCovered() || b.socialProtection().dailyAllowancesCovered(),
             a.socialProtection().pumaTriggered() || b.socialProtection().pumaTriggered(),
             a.socialProtection().pumaAmount().add(b.socialProtection().pumaAmount()));
-        return new ResultDraft(status, a.taxYear(), a.annualRevenueHt().add(b.annualRevenueHt()),
+        BigDecimal totalIr = a.incomeTax().add(b.incomeTax());
+        BigDecimal totalWithheld = a.pasSummary().pasWithheldAnnual().add(b.pasSummary().pasWithheldAnnual());
+        BigDecimal totalReg = a.pasSummary().estimatedPasRegularization().add(b.pasSummary().estimatedPasRegularization());
+        BigDecimal totalCa = a.annualRevenueHt().add(b.annualRevenueHt());
+        BigDecimal effRate = totalCa.signum() > 0 ?
+            totalIr.multiply(HUNDRED).divide(totalCa, 1, RoundingMode.HALF_UP) : ZERO;
+        PasSummary mergedPas = new PasSummary(effRate, b.pasSummary().appliedPasRatePercent(),
+            totalWithheld, totalIr, totalReg, b.pasSummary().customPasMode());
+        return new ResultDraft(status, a.taxYear(), totalCa,
             a.operatingExpenses().add(b.operatingExpenses()), a.socialContributions().add(b.socialContributions()),
-            a.corporateTax().add(b.corporateTax()), a.incomeTax().add(b.incomeTax()),
+            a.corporateTax().add(b.corporateTax()), totalIr,
             a.flatTaxAndPs().add(b.flatTaxAndPs()), a.pumaTax().add(b.pumaTax()),
             a.netImmediateCashAnnual().add(b.netImmediateCashAnnual()), a.taxFreePerksAnnual().add(b.taxFreePerksAnnual()),
             a.retirementAndSavingsAnnual().add(b.retirementAndSavingsAnnual()), a.retainedCompanyCashAnnual().add(b.retainedCompanyCashAnnual()),
             a.salaryGross().add(b.salaryGross()), a.salaryNetBeforeIr().add(b.salaryNetBeforeIr()),
-            a.dividendsGross().add(b.dividendsGross()), a.dividendsNet().add(b.dividendsNet()), prot, trail, alerts, deltas).toResult();
+            a.dividendsGross().add(b.dividendsGross()), a.dividendsNet().add(b.dividendsNet()), prot,
+            mergedPas, b.expensesBreakdown(), trail, alerts, deltas).toResult();
     }
 
     private static SimulationResult withStatusTag(SimulationResult base, LegalStatus status, ComplianceAlert alert) {
@@ -1154,7 +1277,8 @@ public class SimulatorEngine {
             base.netImmediateCashAnnual(), base.netImmediateCashMonthly(), base.taxFreePerksAnnual(),
             base.retirementAndSavingsAnnual(), base.retainedCompanyCashAnnual(), base.totalNetWealthAnnual(),
             base.effectiveRetentionPercent(), base.cdiEquivalentGrossAnnual(), base.salaryGross(), base.salaryNetBeforeIr(),
-            base.dividendsGross(), base.dividendsNet(), base.socialProtection(), base.formulaTrail(), alerts, base.optimizationDeltas());
+            base.dividendsGross(), base.dividendsNet(), base.socialProtection(), base.pasSummary(), base.expensesBreakdown(),
+            base.formulaTrail(), alerts, base.optimizationDeltas());
     }
 
     private static BigDecimal score(SimulationResult res, OptimizationObjective obj) {

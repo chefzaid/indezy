@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.simulator;
 
+import dev.swirlit.indezy.model.enums.VehicleType;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
@@ -58,10 +59,12 @@ public final class SimulatorDtos {
         BigDecimal customPfuRate,
         Boolean applyCdhr,
         Boolean microVersementLiberatoire,
-        BigDecimal rfrN2
+        BigDecimal rfrN2,
+        Boolean useCustomPasRate,
+        BigDecimal personalPasRate
     ) {
         public static final HouseholdInput DEFAULT = new HouseholdInput(
-            false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false, null, false, false, null);
+            false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false, null, false, false, null, false, null);
 
         public boolean isMarried() {
             return Boolean.TRUE.equals(married);
@@ -81,7 +84,8 @@ public final class SimulatorDtos {
 
         public HouseholdInput withAddedOtherIncome(BigDecimal extra) {
             return new HouseholdInput(married, children, spouseTaxableIncome, otherIncome().add(extra),
-                impatriateRegime, customPfuRate, applyCdhr, microVersementLiberatoire, rfrN2);
+                impatriateRegime, customPfuRate, applyCdhr, microVersementLiberatoire, rfrN2,
+                useCustomPasRate, personalPasRate);
         }
     }
 
@@ -106,23 +110,45 @@ public final class SimulatorDtos {
         Boolean grandDeplacementParis,
         Integer grandDeplacementMonthNumber,
         Integer mealAloneDays,
-        Boolean forceStatusOverhead
+        Boolean forceStatusOverhead,
+        BigDecimal businessMealsAnnual,
+        BigDecimal soloMealAvgTtc,
+        BigDecimal telecomInternetAnnual,
+        BigDecimal hardwareUnder500Annual,
+        BigDecimal hardwareEquipmentPurchaseHt,
+        Integer hardwareAmortizationYears,
+        BigDecimal trainingAnnual,
+        VehicleType vehicleType
     ) {
         public static final ExpensesInput DEFAULT = new ExpensesInput(
             new BigDecimal("2400"), new BigDecimal("1200"), new BigDecimal("600"), new BigDecimal("2400"),
             BigDecimal.ZERO, new BigDecimal("1200"), BigDecimal.ZERO, BigDecimal.ZERO,
             0, 5, false, BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-            0, true, 1, 0, false);
+            0, true, 1, 0, false,
+            BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 3, BigDecimal.ZERO, VehicleType.CAR);
 
         public static final ExpensesInput ZERO_ALL = new ExpensesInput(
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             0, 5, false, BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-            0, true, 1, 0, false);
+            0, true, 1, 0, false,
+            BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 3, BigDecimal.ZERO, VehicleType.CAR);
+
+        /** Annual straight-line amortization of hardware >= 500 EUR HT (default 3 years). */
+        public BigDecimal annualHardwareAmortization() {
+            BigDecimal purchase = nz(hardwareEquipmentPurchaseHt);
+            if (purchase.signum() <= 0) {
+                return BigDecimal.ZERO;
+            }
+            int years = hardwareAmortizationYears == null ? 3 : Math.max(1, Math.min(10, hardwareAmortizationYears));
+            return purchase.divide(BigDecimal.valueOf(years), 2, java.math.RoundingMode.HALF_UP);
+        }
 
         public BigDecimal baseOperatingTotal() {
             return nz(accountant).add(nz(bankAndInsurance)).add(nz(cfe)).add(nz(saasAndHardware))
-                .add(nz(officeAndCoworking)).add(nz(travelAndMeals)).add(nz(otherDeductible)).add(nz(subcontracting));
+                .add(nz(officeAndCoworking)).add(nz(travelAndMeals)).add(nz(otherDeductible)).add(nz(subcontracting))
+                .add(nz(businessMealsAnnual)).add(nz(telecomInternetAnnual)).add(nz(hardwareUnder500Annual))
+                .add(annualHardwareAmortization()).add(nz(trainingAnnual));
         }
 
         /**
@@ -137,7 +163,23 @@ public final class SimulatorDtos {
                 BigDecimal.ZERO : nz(accountant);
             BigDecimal cfeCost = SimulatorOptimizations.isPortageLike(status) ? BigDecimal.ZERO : nz(cfe);
             return acc.add(nz(bankAndInsurance)).add(cfeCost).add(nz(saasAndHardware))
-                .add(nz(officeAndCoworking)).add(nz(travelAndMeals)).add(nz(otherDeductible)).add(nz(subcontracting));
+                .add(nz(officeAndCoworking)).add(nz(travelAndMeals)).add(nz(otherDeductible)).add(nz(subcontracting))
+                .add(nz(businessMealsAnnual)).add(nz(telecomInternetAnnual)).add(nz(hardwareUnder500Annual))
+                .add(annualHardwareAmortization()).add(nz(trainingAnnual));
+        }
+
+        /** Recoverable VAT on eligible 20% and 10% expense categories (including Year 1 full VAT on amortized hardware). */
+        public BigDecimal potentialVatAnnual(LegalStatus status) {
+            BigDecimal acc = !Boolean.TRUE.equals(forceStatusOverhead) &&
+                (SimulatorOptimizations.isMicro(status) || SimulatorOptimizations.isPortageLike(status)) ?
+                BigDecimal.ZERO : nz(accountant);
+            BigDecimal vat20Base = acc.add(nz(saasAndHardware)).add(nz(telecomInternetAnnual))
+                .add(nz(hardwareUnder500Annual)).add(nz(hardwareEquipmentPurchaseHt))
+                .add(nz(officeAndCoworking)).add(nz(otherDeductible)).add(nz(subcontracting));
+            BigDecimal vat10Base = nz(businessMealsAnnual).add(nz(travelAndMeals));
+            return vat20Base.multiply(new BigDecimal("0.20"))
+                .add(vat10Base.multiply(new BigDecimal("0.10")))
+                .setScale(2, java.math.RoundingMode.HALF_UP);
         }
 
         private static BigDecimal nz(BigDecimal v) {
@@ -301,6 +343,41 @@ public final class SimulatorDtos {
     public record OptimizationDelta(String code, String label, BigDecimal netGainAnnual, boolean eligible, String note) {
     }
 
+    /** Personal Prélèvement à la Source (PAS) effective rate and estimated September N+1 IR regularization. */
+    public record PasSummary(
+        BigDecimal effectiveIrRatePercent,
+        BigDecimal appliedPasRatePercent,
+        BigDecimal pasWithheldAnnual,
+        BigDecimal actualIrAnnual,
+        BigDecimal estimatedPasRegularization,
+        boolean customPasMode
+    ) {
+        public static final PasSummary ZERO = new PasSummary(
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false);
+    }
+
+    /** Detailed professional expenses, tax-free reimbursements, VAT recovery and true net personal cost breakdown. */
+    public record ExpensesBreakdown(
+        BigDecimal totalOperatingHt,
+        BigDecimal totalDeductibleHt,
+        BigDecimal hardwareAnnualAmortization,
+        BigDecimal soloMealsDeductible,
+        BigDecimal ikAmount,
+        BigDecimal grandDeplacementAmount,
+        BigDecimal homeOfficeReimbursed,
+        BigDecimal taxFreeReimbursementsTotal,
+        BigDecimal recoverableVatAnnual,
+        BigDecimal lostVatInMicroAnnual,
+        BigDecimal estimatedTaxSavingsAnnual,
+        BigDecimal realNetPersonalCostAnnual,
+        BigDecimal taxFundedPercent
+    ) {
+        public static final ExpensesBreakdown ZERO = new ExpensesBreakdown(
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
+    }
+
     public record SimulationResult(
         LegalStatus status,
         int taxYear,
@@ -324,6 +401,8 @@ public final class SimulatorDtos {
         BigDecimal dividendsGross,
         BigDecimal dividendsNet,
         SocialProtectionScore socialProtection,
+        PasSummary pasSummary,
+        ExpensesBreakdown expensesBreakdown,
         List<FormulaLine> formulaTrail,
         List<ComplianceAlert> alerts,
         List<OptimizationDelta> optimizationDeltas

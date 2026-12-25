@@ -46,6 +46,10 @@ final class SimulatorOptimizations {
         BigDecimal homeRentPersonalGross,
         BigDecimal homeRentTaxableIrBase,
         BigDecimal homeRentPs,
+        BigDecimal ikAmount,
+        BigDecimal grandDeplacementAmount,
+        BigDecimal soloMealsDeductible,
+        BigDecimal homeOfficeUtilities,
         List<FormulaLine> trail,
         List<ComplianceAlert> alerts,
         List<OptimizationDelta> deltas
@@ -53,6 +57,7 @@ final class SimulatorOptimizations {
         static final Bundle EMPTY = new Bundle(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             List.of(), List.of(), List.of());
     }
 
@@ -72,6 +77,10 @@ final class SimulatorOptimizations {
         BigDecimal homeRentPersonalGross = BigDecimal.ZERO;
         BigDecimal homeRentTaxableIrBase = BigDecimal.ZERO;
         BigDecimal homeRentPs = BigDecimal.ZERO;
+        BigDecimal ikAmount = BigDecimal.ZERO;
+        BigDecimal grandDeplacementAmount = BigDecimal.ZERO;
+        BigDecimal soloMealsDeductible = BigDecimal.ZERO;
+        BigDecimal homeOfficeUtilities = BigDecimal.ZERO;
         final List<FormulaLine> trail = new ArrayList<>();
         final List<ComplianceAlert> alerts = new ArrayList<>();
         final List<OptimizationDelta> deltas = new ArrayList<>();
@@ -123,6 +132,7 @@ final class SimulatorOptimizations {
             acc.royaltyExpense, acc.royaltyPersonalNet, acc.ipBoxSavings,
             acc.personalCashOutlay, acc.companyNonDeductibleOutlay, acc.madelinTnsReintegration,
             acc.homeRentPersonalGross, acc.homeRentTaxableIrBase, acc.homeRentPs,
+            acc.ikAmount, acc.grandDeplacementAmount, acc.soloMealsDeductible, acc.homeOfficeUtilities,
             acc.trail, acc.alerts, acc.deltas);
     }
 
@@ -130,11 +140,13 @@ final class SimulatorOptimizations {
                                              ExpensesInput exp, TaxYearRules rules) {
         int km = exp.kmPerYear() == null ? 0 : Math.max(0, exp.kmPerYear());
         if (km > 0) {
-            BigDecimal ik = KilometreScale.amount(VehicleType.CAR, exp.vehicleHorsepower(), BigDecimal.valueOf(km),
+            VehicleType vType = exp.vehicleType() == null ? VehicleType.CAR : exp.vehicleType();
+            BigDecimal ik = KilometreScale.amount(vType, exp.vehicleHorsepower(), BigDecimal.valueOf(km),
                 Boolean.TRUE.equals(exp.vehicleElectric()));
             if (realExpensesAllowed) {
                 acc.deductible = acc.deductible.add(ik);
                 acc.perks = acc.perks.add(ik);
+                acc.ikAmount = acc.ikAmount.add(ik);
                 acc.trail.add(new FormulaLine("MOBILITY", "Indemnités kilométriques (IK)", BigDecimal.valueOf(km), null, ik, "BOI-BAREME-000001"));
                 acc.deltas.add(new OptimizationDelta("IK", "Indemnités kilométriques",
                     ik.multiply(new BigDecimal("0.45")).setScale(2, RoundingMode.HALF_UP), true, "0% charges & 0% IR"));
@@ -170,6 +182,7 @@ final class SimulatorOptimizations {
             BigDecimal gdAmount = dailyTotal.multiply(BigDecimal.valueOf(gdDays)).multiply(factor).setScale(2, RoundingMode.HALF_UP);
             acc.deductible = acc.deductible.add(gdAmount);
             acc.perks = acc.perks.add(gdAmount);
+            acc.grandDeplacementAmount = acc.grandDeplacementAmount.add(gdAmount);
             acc.trail.add(new FormulaLine("MOBILITY", "Frais de Grand Déplacement URSSAF", BigDecimal.valueOf(gdDays),
                 factor.multiply(HUNDRED), gdAmount, "URSSAF 2026"));
             acc.deltas.add(new OptimizationDelta("GRAND_DEPLACEMENT", "Indemnités Grand Déplacement",
@@ -178,10 +191,14 @@ final class SimulatorOptimizations {
 
         int mealDays = exp.mealAloneDays() == null ? 0 : Math.max(0, exp.mealAloneDays());
         if (mealDays > 0 && realExpensesAllowed) {
-            BigDecimal perDay = rules.mealDeduction().dailyCeiling().subtract(rules.mealDeduction().homeMealValue()).max(BigDecimal.ZERO);
+            BigDecimal avgTtc = exp.soloMealAvgTtc() == null ? rules.mealDeduction().dailyCeiling() :
+                nz(exp.soloMealAvgTtc()).min(rules.mealDeduction().dailyCeiling());
+            BigDecimal perDay = avgTtc.subtract(rules.mealDeduction().homeMealValue()).max(BigDecimal.ZERO);
             BigDecimal mealDeductible = perDay.multiply(BigDecimal.valueOf(mealDays)).setScale(2, RoundingMode.HALF_UP);
             acc.deductible = acc.deductible.add(mealDeductible);
-            acc.trail.add(new FormulaLine("EXPENSES", "Frais supplémentaires de repas", BigDecimal.valueOf(mealDays), null, mealDeductible, "DGFiP 2026"));
+            acc.soloMealsDeductible = acc.soloMealsDeductible.add(mealDeductible);
+            acc.trail.add(new FormulaLine("EXPENSES", "Frais supplémentaires de repas (" + perDay + " €/j)",
+                BigDecimal.valueOf(mealDays), null, mealDeductible, "DGFiP 2026"));
         }
 
         BigDecimal homeUtils = nz(exp.homeOfficeUtilitiesAnnual());
@@ -189,6 +206,7 @@ final class SimulatorOptimizations {
         if (realExpensesAllowed && homeUtils.signum() > 0) {
             acc.deductible = acc.deductible.add(homeUtils);
             acc.perks = acc.perks.add(homeUtils);
+            acc.homeOfficeUtilities = acc.homeOfficeUtilities.add(homeUtils);
             acc.trail.add(new FormulaLine("HOME_OFFICE", "Quote-part charges domicile (remboursement net)",
                 homeUtils, null, homeUtils, "Convention d'occupation"));
         }

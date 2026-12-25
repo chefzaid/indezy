@@ -22,7 +22,9 @@ import dev.swirlit.indezy.service.ActivityReportService;
 import dev.swirlit.indezy.service.BilledDaysService;
 import dev.swirlit.indezy.simulator.SimulatorDtos.AiReviewResponse;
 import dev.swirlit.indezy.simulator.SimulatorDtos.ComparisonResponse;
+import dev.swirlit.indezy.simulator.SimulatorDtos.ExpensesBreakdown;
 import dev.swirlit.indezy.simulator.SimulatorDtos.LegalStatus;
+import dev.swirlit.indezy.simulator.SimulatorDtos.PasSummary;
 import dev.swirlit.indezy.simulator.SimulatorDtos.PrefillResponse;
 import dev.swirlit.indezy.simulator.SimulatorDtos.ScenarioDto;
 import dev.swirlit.indezy.simulator.SimulatorDtos.ScenarioRequest;
@@ -103,6 +105,7 @@ class SimulatorScenarioServiceTest {
             BigDecimal.ZERO, new BigDecimal("71000"), new BigDecimal("56.3"), new BigDecimal("95000"),
             new BigDecimal("50000"), new BigDecimal("39000"), new BigDecimal("20000"), new BigDecimal("14000"),
             new SocialProtectionScore(4, BigDecimal.TEN, false, true, false, BigDecimal.ZERO),
+            PasSummary.ZERO, ExpensesBreakdown.ZERO,
             List.of(), List.of(), List.of());
     }
 

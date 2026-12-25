@@ -44,6 +44,7 @@ class PdfRenderersBranchTest {
             base.retainedCompanyCashAnnual(), base.totalNetWealthAnnual(), base.effectiveRetentionPercent(),
             base.cdiEquivalentGrossAnnual(), base.salaryGross(), base.salaryNetBeforeIr(), base.dividendsGross(),
             base.dividendsNet(), base.socialProtection(),
+            base.pasSummary(), base.expensesBreakdown(),
             List.of(
                 new FormulaLine("CA", "Revenue", null, null, null, null),
                 new FormulaLine("IS", "Corporate tax", BigDecimal.TEN, BigDecimal.TEN, BigDecimal.ONE, "CGI 219")),
@@ -57,7 +58,8 @@ class PdfRenderersBranchTest {
             base.netImmediateCashMonthly(), base.taxFreePerksAnnual(), base.retirementAndSavingsAnnual(),
             base.retainedCompanyCashAnnual(), base.totalNetWealthAnnual(), base.effectiveRetentionPercent(),
             base.cdiEquivalentGrossAnnual(), base.salaryGross(), base.salaryNetBeforeIr(), base.dividendsGross(),
-            base.dividendsNet(), base.socialProtection(), List.of(), List.of(), List.of());
+            base.dividendsNet(), base.socialProtection(), base.pasSummary(), base.expensesBreakdown(),
+            List.of(), List.of(), List.of());
 
         byte[] enPdf = renderer.render("Scenario EN", withNullRef, cmp, DocumentLanguage.EN, LocalDate.of(2026, 10, 15));
         assertThat(enPdf).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
