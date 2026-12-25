@@ -360,7 +360,7 @@ class BookingServiceTest {
 
         user.setLanguagePreference("fr");
         when(bookings.findByIdAndFreelanceId(62L, 1L)).thenReturn(Optional.of(cancelled));
-        when(clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(1L, "")).thenReturn(Optional.empty());
+        when(clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(1L, "Contact")).thenReturn(Optional.empty());
         when(clients.save(any())).thenAnswer(inv -> {
             Client c = inv.getArgument(0);
             c.setId(15L);
@@ -522,5 +522,72 @@ class BookingServiceTest {
         linked.setCancelledAt(NOW.minusSeconds(10));
         when(bookings.findByCancelToken(Tokens.sha256Hex("done-tok"))).thenReturn(Optional.of(linked));
         assertThat(service.cancelByToken("done-tok").cancelToken()).isEqualTo("done-tok");
+    }
+
+    @Test
+    void coversAfterCommitMailUnmatchedStepsTargetRateAndMissingClientOnExistingContact() throws Exception {
+        // Active transaction synchronization defers mail send until afterCommit
+        org.springframework.transaction.support.TransactionSynchronizationManager.initSynchronization();
+        try {
+            Booking b = new Booking();
+            b.setId(90L);
+            b.setFreelanceId(1L);
+            b.setStartsAt(NOW.plusSeconds(3600));
+            b.setEndsAt(NOW.plusSeconds(5400));
+            b.setName("Paul");
+            b.setEmail("paul@esn.fr");
+            b.setProjectId(99L);
+            InterviewStep otherDate = new InterviewStep();
+            otherDate.setStatus(StepStatus.PLANNED);
+            otherDate.setDate(LocalDateTime.ofInstant(NOW.plusSeconds(9999), BookingSlots.PARIS));
+            InterviewStep validated = new InterviewStep();
+            validated.setStatus(StepStatus.VALIDATED);
+            validated.setDate(LocalDateTime.ofInstant(NOW.plusSeconds(3600), BookingSlots.PARIS));
+            when(bookings.findByIdAndFreelanceId(90L, 1L)).thenReturn(Optional.of(b));
+            when(steps.findByProjectId(99L)).thenReturn(List.of(otherDate, validated));
+            Email mail = new Email("paul@esn.fr", "Cancelled", "<p>x</p>", "x", Map.of(), "k");
+            when(emailComposer.composeCancellation(any(), any(), any(), anyBoolean(), any())).thenReturn(mail);
+
+            service.cancel(1L, 90L);
+            assertThat(otherDate.getStatus()).isEqualTo(StepStatus.PLANNED);
+            assertThat(validated.getStatus()).isEqualTo(StepStatus.VALIDATED);
+            for (var sync : org.springframework.transaction.support.TransactionSynchronizationManager.getSynchronizations()) {
+                sync.afterCommit();
+            }
+            verify(mailer).send(mail);
+        } finally {
+            org.springframework.transaction.support.TransactionSynchronizationManager.clearSynchronization();
+        }
+
+        // Existing contact with null client still creates/reuses a client & uses positive targetDailyRate
+        Contact orphanContact = new Contact();
+        orphanContact.setId(71L);
+        orphanContact.setEmail("paul@esn.fr");
+        orphanContact.setPhone("0600000001");
+        Booking b2 = new Booking();
+        b2.setId(91L);
+        b2.setFreelanceId(1L);
+        b2.setStartsAt(NOW.plusSeconds(7200));
+        b2.setEndsAt(NOW.plusSeconds(9000));
+        b2.setName("Paul");
+        b2.setEmail("paul@esn.fr");
+        b2.setCompany("  Beta ESN  ");
+        b2.setPhone("0600000002");
+        Client existingClient = new Client();
+        existingClient.setId(44L);
+        when(bookings.findByIdAndFreelanceId(91L, 1L)).thenReturn(Optional.of(b2));
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of(orphanContact));
+        when(clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(1L, "Beta ESN")).thenReturn(Optional.of(existingClient));
+        when(freelances.findTargetDailyRate(1L)).thenReturn(Optional.of(650));
+        ProjectDto created = new ProjectDto();
+        created.setId(55L);
+        org.mockito.ArgumentCaptor<ProjectDto> projCap = org.mockito.ArgumentCaptor.forClass(ProjectDto.class);
+        when(projectService.create(projCap.capture())).thenReturn(created);
+        when(projectRepository.findById(55L)).thenReturn(Optional.empty());
+
+        BookingDtos.ConvertResult res = service.convertToCrm(1L, 91L, new BookingDtos.ConvertRequest(true, "   "));
+        assertThat(res.clientId()).isEqualTo(44L);
+        assertThat(orphanContact.getPhone()).isEqualTo("0600000001");
+        assertThat(projCap.getValue().getDailyRate()).isEqualTo(650);
     }
 }

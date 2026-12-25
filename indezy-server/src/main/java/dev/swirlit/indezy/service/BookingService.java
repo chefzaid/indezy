@@ -275,7 +275,7 @@ public class BookingService {
             .orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
 
         String companyName = booking.getCompany() != null && !booking.getCompany().isBlank() ?
-            booking.getCompany().strip() : booking.getName().strip();
+            booking.getCompany().strip() : (booking.getName() != null && !booking.getName().isBlank() ? booking.getName().strip() : "Contact");
         Optional<Contact> existingContact = findContactByEmail(contactRepo, freelanceId, booking.getEmail());
         Client client = existingContact.map(Contact::getClient).orElseGet(() ->
             clientRepo.findFirstByFreelanceIdAndCompanyNameIgnoreCase(freelanceId, companyName).orElseGet(() -> {

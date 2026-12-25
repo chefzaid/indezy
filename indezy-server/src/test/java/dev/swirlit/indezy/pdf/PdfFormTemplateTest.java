@@ -340,4 +340,63 @@ public class PdfFormTemplateTest {
         byte[] multiFilled = PdfFormTemplate.fill(logoForm, multiLineVals);
         assertThat(text(multiFilled)).contains("Architecture", "Sprint 12", "Audit");
     }
+
+    @Test
+    void handlesNullBytesZeroSizeLogoWidgetBlankUriMissingResourcesAndWrapEdges() throws IOException {
+        assertThat(PdfFormTemplate.isPdf(null)).isFalse();
+
+        // Form with zero-width logo widget, no default resources, no default appearance font size, and blank URI link
+        byte[] customForm;
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            PDPage page = new PDPage(PDRectangle.A4);
+            doc.addPage(page);
+            PDAcroForm acro = new PDAcroForm(doc);
+            doc.getDocumentCatalog().setAcroForm(acro);
+
+            PDTextField logoField = new PDTextField(acro);
+            logoField.setPartialName("logo");
+            PDAnnotationWidget logoWidget = logoField.getWidgets().getFirst();
+            logoWidget.setRectangle(new PDRectangle(50, 700, 0, 20));
+            page.getAnnotations().add(logoWidget);
+            acro.getFields().add(logoField);
+
+            PDTextField unknownField = new PDTextField(acro);
+            unknownField.setPartialName("custom_unmapped");
+            unknownField.getWidgets().getFirst().setRectangle(new PDRectangle(50, 650, 100, 20));
+            unknownField.getWidgets().getFirst().setPage(page);
+            page.getAnnotations().add(unknownField.getWidgets().getFirst());
+            acro.getFields().add(unknownField);
+
+            PDTextField numField = new PDTextField(acro);
+            numField.setPartialName("invoice_number");
+            numField.getWidgets().getFirst().setRectangle(new PDRectangle(50, 600, 200, 20));
+            numField.getWidgets().getFirst().setPage(page);
+            page.getAnnotations().add(numField.getWidgets().getFirst());
+            acro.getFields().add(numField);
+
+            org.apache.pdfbox.cos.COSDictionary blankUri = action("URI");
+            blankUri.setString(COSName.URI, "   ");
+            link(doc, blankUri);
+
+            doc.save(out);
+            customForm = out.toByteArray();
+        }
+
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(4, 4, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(img, "png", png);
+
+        DocxTemplate.Values vals = new DocxTemplate.Values(
+            Map.of("document.number", "F2026-9"), List.of(), png.toByteArray(), null, Map.of());
+        byte[] filled = PdfFormTemplate.fill(customForm, vals);
+        assertThat(text(filled)).contains("F2026-9");
+
+        // wrap() edge cases: empty string and short text
+        try (PDDocument doc = new PDDocument()) {
+            org.apache.pdfbox.pdmodel.font.PDFont font = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+            assertThat(PdfFormTemplate.wrap(font, "", 100)).containsExactly("");
+            assertThat(PdfFormTemplate.wrap(font, "Short", 200)).containsExactly("Short");
+            assertThat(PdfFormTemplate.wrap(font, "   ", 1)).containsExactly("   ");
+        }
+    }
 }

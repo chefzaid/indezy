@@ -54,7 +54,7 @@ public final class PdfFormTemplate {
 
     /** Whether the bytes are a PDF rather than a Word document. */
     public static boolean isPdf(byte[] bytes) {
-        return bytes.length > 4 && bytes[0] == '%' && bytes[1] == 'P' && bytes[2] == 'D' && bytes[3] == 'F';
+        return bytes != null && bytes.length > 4 && bytes[0] == '%' && bytes[1] == 'P' && bytes[2] == 'D' && bytes[3] == 'F';
     }
 
     /** Reads the form; refused when it is encrypted, scripted, or has no field. */
@@ -224,6 +224,9 @@ public final class PdfFormTemplate {
         }
         for (LogoPlacement placement : placements) {
             PDRectangle box = placement.rect();
+            if (box.getWidth() <= 0 || box.getHeight() <= 0) {
+                continue;
+            }
             float scale = Math.min(box.getWidth() / image.getWidth(), box.getHeight() / image.getHeight());
             float drawW = image.getWidth() * scale;
             float drawH = image.getHeight() * scale;

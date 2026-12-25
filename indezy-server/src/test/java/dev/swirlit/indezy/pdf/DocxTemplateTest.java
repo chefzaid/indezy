@@ -206,5 +206,46 @@ public class DocxTemplateTest {
         // A truncated archive, as an upload cut short.
         byte[] whole = docx(Map.of("word/document.xml", document));
         assertThatThrownBy(() -> DocxTemplate.analyse(java.util.Arrays.copyOf(whole, whole.length / 2))).hasMessageContaining("not a Word document");
+        assertThatThrownBy(() -> DocxTemplate.analyse(null)).hasMessageContaining("5 MB at most");
+    }
+
+    @Test
+    void coversParagraphLinesMalformedLineTagsHeaderLogoExtraTypesAttrsAndValuesSemantics() throws IOException {
+        // Paragraph-based {{#lines}} and malformed/unclosed {{#lines}} outside any <w:p> do not throw
+        String paraLines = "<w:p><w:r><w:t>{{#lines}}{{line.description}}={{line.amount}}{{/lines}}</w:t></w:r></w:p>";
+        String repeated = DocxTemplate.repeatLines(paraLines, List.of(
+            Map.of("line.description", "A", "line.amount", "10 €"),
+            Map.of("line.description", "B", "line.amount", "20 €")));
+        assertThat(repeated).contains("A=10 €", "B=20 €");
+        assertThat(DocxTemplate.repeatLines("{{#lines}}orphan{{/lines}}", List.of())).isEqualTo("orphan");
+        assertThat(DocxTemplate.repeatLines("{{#lines}}unclosed", List.of())).isEqualTo("unclosed");
+
+        // Tab & empty <w:t/> merging + drawing stripped when conditional section is hidden
+        String withTab = "<w:p><w:r><w:t>{{invoice.</w:t></w:r><w:r><w:tab/></w:r><w:r><w:t>number}}</w:t><w:t/></w:r></w:p>";
+        assertThat(DocxTemplate.merged(withTab)).contains("<w:tab/>", "<w:t></w:t>");
+        String withDrawing = "<w:p><w:r><w:t>{{#vatExempt}}</w:t></w:r><w:r><w:drawing>img</w:drawing></w:r><w:r><w:t>{{/vatExempt}}</w:t></w:r></w:p>";
+        assertThat(DocxTemplate.cases(withDrawing, Map.of("vatExempt", false))).doesNotContain("<w:drawing>");
+
+        // Header logo + [Content_Types].xml with extra attribute on <Types> + pre-existing rels
+        java.awt.image.BufferedImage pic = new java.awt.image.BufferedImage(10, 10, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(pic, "png", png);
+        byte[] pkg = docx(Map.of(
+            "[Content_Types].xml", "<?xml version=\"1.0\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\" xml:lang=\"fr\"></Types>",
+            "word/document.xml", document("<w:p><w:r><w:t>{{invoice.number}}</w:t></w:r></w:p>"),
+            "word/header1.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\"?><w:hdr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:p><w:r><w:t>{{logo}}</w:t></w:r></w:p></w:hdr>",
+            "word/_rels/header1.xml.rels", "<?xml version=\"1.0\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"></Relationships>"));
+        Map<String, byte[]> filled = BillingDocxTest.parts(DocxTemplate.fill(pkg, new InvoicePage(null, invoice(), seller(), buyer()), png.toByteArray()));
+        assertThat(new String(filled.get("[Content_Types].xml"), StandardCharsets.UTF_8)).contains("Extension=\"png\"");
+        assertThat(new String(filled.get("word/_rels/header1.xml.rels"), StandardCharsets.UTF_8)).contains("rIdIndezyLogo");
+
+        // Values record equals/hashCode/toString + defensive clone
+        DocxTemplate.Values v1 = new DocxTemplate.Values(Map.of("a", "b"), List.of(), new byte[] {1, 2}, null, null);
+        DocxTemplate.Values v2 = new DocxTemplate.Values(Map.of("a", "b"), List.of(), new byte[] {1, 2}, null, Map.of());
+        assertThat(v1).isEqualTo(v2).hasSameHashCodeAs(v2);
+        assertThat(v1.toString()).contains("logo=2B");
+        byte[] copy = v1.logo();
+        copy[0] = 9;
+        assertThat(v1.logo()[0]).isEqualTo((byte) 1);
     }
 }

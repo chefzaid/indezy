@@ -294,7 +294,11 @@ public final class DocxTemplate {
         }
         String element = inside(xml, open, "w:tr") && inside(xml, close, "w:tr") ? "w:tr" : "w:p";
         int start = startOf(xml, open, element);
-        int end = xml.indexOf("</" + element + ">", close) + element.length() + 3;
+        int closeTag = xml.indexOf("</" + element + ">", close);
+        if (start < 0 || closeTag < 0) {
+            return xml.replace("{{#lines}}", "").replace("{{/lines}}", "");
+        }
+        int end = closeTag + element.length() + 3;
         String block = xml.substring(start, end).replace("{{#lines}}", "").replace("{{/lines}}", "");
         StringBuilder repeated = new StringBuilder();
         for (Map<String, String> line : lines) {
@@ -407,9 +411,8 @@ public final class DocxTemplate {
         }
         String types = new String(parts.get("[Content_Types].xml"), StandardCharsets.UTF_8);
         if (!types.toLowerCase(Locale.ROOT).contains("extension=\"" + extension + "\"")) {
-            types = types.replace("<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">",
-                "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"" + extension +
-                    "\" ContentType=\"image/" + extension + "\"/>");
+            types = types.replace("</Types>", "<Default Extension=\"" + extension +
+                "\" ContentType=\"image/" + extension + "\"/></Types>");
             parts.put("[Content_Types].xml", types.getBytes(StandardCharsets.UTF_8));
         }
     }
@@ -428,7 +431,7 @@ public final class DocxTemplate {
      * refused ({@code tooLarge} said) past them, and refused when it is no Word document or holds macros.
      */
     static Map<String, byte[]> parts(byte[] docx, int maxBytes, String tooLarge) {
-        if (docx.length == 0 || docx.length > maxBytes) {
+        if (docx == null || docx.length == 0 || docx.length > maxBytes) {
             throw new IllegalArgumentException(tooLarge);
         }
         Map<String, byte[]> parts = new LinkedHashMap<>();
