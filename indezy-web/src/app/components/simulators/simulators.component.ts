@@ -36,19 +36,23 @@ import {
   CORE_COMPARE_STATUSES,
   ComparisonResponse,
   ComplianceAlert,
+  CrossoverResponse,
   ExpensesBreakdown,
   HoldingProjection,
   LegalStatus,
+  LeversAnalysis,
   MultiYearProjection,
   MultiYearStep,
   OptimizationObjective,
   OptimizeResponse,
   PasSummary,
+  RecommendedLever,
   ReverseTjmResult,
   SimulationInput,
   SimulationResult,
   SimulationScenario,
   StaffRoiResult,
+  SweepResponse,
   TAX_ZONE_REGIMES,
   VehicleComparison,
   defaultSimulationInput
@@ -122,6 +126,8 @@ export class SimulatorsComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   @ViewChild('compareChart') compareChartRef?: ElementRef<HTMLCanvasElement>;
+  @ViewChild('crossoverChart') crossoverChartRef?: ElementRef<HTMLCanvasElement>;
+  @ViewChild('sweepChart') sweepChartRef?: ElementRef<HTMLCanvasElement>;
 
   readonly allStatuses = ALL_LEGAL_STATUSES;
   readonly taxZones = TAX_ZONE_REGIMES;
@@ -337,6 +343,9 @@ export class SimulatorsComponent implements OnInit {
   loadingCompare = false;
   comparison: ComparisonResponse | null = null;
   inspectedResult: SimulationResult | null = null;
+  showCrossover = false;
+  loadingCrossover = false;
+  crossoverResult: CrossoverResponse | null = null;
 
   loadingExpenses = false;
   expensesBreakdown: ExpensesBreakdown | null = null;
@@ -347,6 +356,9 @@ export class SimulatorsComponent implements OnInit {
   labResult: SimulationResult | null = null;
   objective: OptimizationObjective = 'MAX_TOTAL_WEALTH';
   optimizeResult: OptimizeResponse | null = null;
+  loadingSweep = false;
+  sweepResult: SweepResponse | null = null;
+  leversAnalysis: LeversAnalysis | null = null;
 
   // Holding state
   loadingHolding = false;
@@ -705,6 +717,77 @@ export class SimulatorsComponent implements OnInit {
         this.cdr.markForCheck();
       }
     });
+    this.runLevers();
+    this.runSweep();
+  }
+
+  runLevers(): void {
+    this.api.levers(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: res => {
+        this.leversAnalysis = res;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.leversAnalysis = null;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  runSweep(): void {
+    this.loadingSweep = true;
+    this.cdr.markForCheck();
+    this.api.sweep(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: res => {
+        this.sweepResult = res;
+        this.loadingSweep = false;
+        this.cdr.markForCheck();
+        setTimeout(() => this.drawSweepChart(), 0);
+      },
+      error: () => {
+        this.loadingSweep = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  toggleCrossover(): void {
+    this.showCrossover = !this.showCrossover;
+    if (this.showCrossover) {
+      this.runCrossover();
+    }
+    this.cdr.markForCheck();
+  }
+
+  runCrossover(): void {
+    this.loadingCrossover = true;
+    this.cdr.markForCheck();
+    this.api.crossover(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: res => {
+        this.crossoverResult = res;
+        this.loadingCrossover = false;
+        this.cdr.markForCheck();
+        setTimeout(() => this.drawCrossoverChart(), 0);
+      },
+      error: () => {
+        this.loadingCrossover = false;
+        this.notifications.error('simulators.computeError');
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  applyRecommendedLever(lever: RecommendedLever): void {
+    const [section, field] = lever.fieldKey.split('.');
+    if (section === 'optimizations' && field) {
+      (this.input.optimizations as unknown as Record<string, number>)[field] = lever.suggestedAmount;
+    } else if (section === 'expenses' && field) {
+      (this.input.expenses as unknown as Record<string, number>)[field] = lever.suggestedAmount;
+    }
+    this.notifications.success('simulators.lab.leverApplied');
+    this.runLab();
+    this.runCompare();
+    this.cdr.markForCheck();
   }
 
   runAutoOptimize(): void {
@@ -1099,5 +1182,158 @@ export class SimulatorsComponent implements OnInit {
       ctx.fillStyle = getComputedStyle(canvas).color || '#1f2937';
       ctx.fillText(`${r.effectiveRetentionPercent.toFixed(1)}%`, labelWidth + barArea + 8, y + 12);
     });
+  }
+
+  private drawSweepChart(): void {
+    const canvas = this.sweepChartRef?.nativeElement;
+    const sweep = this.sweepResult;
+    if (!canvas || !sweep?.points.length) {
+      return;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return;
+    }
+    const width = canvas.clientWidth || 720;
+    const height = 220;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    canvas.style.height = `${height}px`;
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, width, height);
+
+    const pad = { left: 58, right: 20, top: 20, bottom: 28 };
+    const plotW = Math.max(100, width - pad.left - pad.right);
+    const plotH = height - pad.top - pad.bottom;
+    const maxY = Math.max(...sweep.points.map(p => Math.max(p.totalNetWealthAnnual, p.netImmediateCashAnnual)), 1);
+    const xOf = (pct: number): number => pad.left + (pct / 100) * plotW;
+    const yOf = (val: number): number => pad.top + plotH - (val / maxY) * plotH;
+
+    // Grid & axes
+    const textColor = getComputedStyle(canvas).color || '#1f2937';
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const y = pad.top + (plotH * i) / 4;
+      ctx.beginPath();
+      ctx.moveTo(pad.left, y);
+      ctx.lineTo(width - pad.right, y);
+      ctx.stroke();
+      ctx.fillStyle = textColor;
+      ctx.font = '11px system-ui, sans-serif';
+      ctx.fillText(`${Math.round(((4 - i) / 4) * maxY / 1000)}k €`, 4, y + 4);
+    }
+
+    // Statutory vertical markers
+    const markerColors: Record<string, string> = {
+      FOUR_QUARTERS: '#f59e0b',
+      PUMA_FLOOR: '#ef4444',
+      OPTIMAL_WEALTH: '#6366f1',
+      OPTIMAL_SAFE: '#10b981'
+    };
+    for (const m of sweep.markers) {
+      const mx = xOf(m.salarySharePercent);
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = markerColors[m.code] ?? '#64748b';
+      ctx.beginPath();
+      ctx.moveTo(mx, pad.top);
+      ctx.lineTo(mx, pad.top + plotH);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Curves: Total wealth (indigo) & Net immediate cash (emerald)
+    const drawSeries = (getter: (p: SweepResponse['points'][number]) => number, color: string): void => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      sweep.points.forEach((p, idx) => {
+        const px = xOf(p.salarySharePercent);
+        const py = yOf(getter(p));
+        if (idx === 0) {
+          ctx.moveTo(px, py);
+        } else {
+          ctx.lineTo(px, py);
+        }
+      });
+      ctx.stroke();
+    };
+    drawSeries(p => p.totalNetWealthAnnual, '#6366f1');
+    drawSeries(p => p.netImmediateCashAnnual, '#10b981');
+
+    ctx.fillStyle = textColor;
+    ctx.font = '11px system-ui, sans-serif';
+    for (const pct of [0, 25, 50, 75, 100]) {
+      ctx.fillText(`${pct}%`, xOf(pct) - 10, height - 8);
+    }
+  }
+
+  private drawCrossoverChart(): void {
+    const canvas = this.crossoverChartRef?.nativeElement;
+    const cross = this.crossoverResult;
+    if (!canvas || !cross?.series.length || !cross.revenuePointsHt.length) {
+      return;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return;
+    }
+    const width = canvas.clientWidth || 720;
+    const height = 240;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    canvas.style.height = `${height}px`;
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, width, height);
+
+    const pad = { left: 58, right: 20, top: 20, bottom: 28 };
+    const plotW = Math.max(100, width - pad.left - pad.right);
+    const plotH = height - pad.top - pad.bottom;
+    const revs = cross.revenuePointsHt;
+    const minX = revs[0];
+    const maxX = Math.max(revs[revs.length - 1], minX + 1);
+    const maxY = Math.max(...cross.series.flatMap(s => s.totalWealthByRevenue), 1);
+    const xOf = (rev: number): number => pad.left + ((rev - minX) / (maxX - minX)) * plotW;
+    const yOf = (val: number): number => pad.top + plotH - (val / maxY) * plotH;
+
+    const textColor = getComputedStyle(canvas).color || '#1f2937';
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const y = pad.top + (plotH * i) / 4;
+      ctx.beginPath();
+      ctx.moveTo(pad.left, y);
+      ctx.lineTo(width - pad.right, y);
+      ctx.stroke();
+      ctx.fillStyle = textColor;
+      ctx.font = '11px system-ui, sans-serif';
+      ctx.fillText(`${Math.round(((4 - i) / 4) * maxY / 1000)}k €`, 4, y + 4);
+    }
+
+    const palette = ['#10b981', '#f59e0b', '#6366f1', '#0ea5e9', '#ef4444', '#8b5cf6'];
+    cross.series.forEach((s, sIdx) => {
+      ctx.strokeStyle = palette[sIdx % palette.length];
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      s.totalWealthByRevenue.forEach((val, idx) => {
+        const px = xOf(revs[idx]);
+        const py = yOf(val);
+        if (idx === 0) {
+          ctx.moveTo(px, py);
+        } else {
+          ctx.lineTo(px, py);
+        }
+      });
+      ctx.stroke();
+    });
+
+    ctx.fillStyle = textColor;
+    ctx.font = '11px system-ui, sans-serif';
+    for (const r of [40000, 83600, 140000, 200000, 260000]) {
+      ctx.fillText(`${Math.round(r / 1000)}k`, xOf(r) - 10, height - 8);
+    }
   }
 }

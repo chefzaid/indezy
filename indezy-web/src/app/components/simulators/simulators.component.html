@@ -199,6 +199,10 @@
               <mat-icon>{{ showChartTable ? 'bar_chart' : 'table_chart' }}</mat-icon>
               {{ (showChartTable ? 'simulators.compare.showChart' : 'simulators.compare.showChartTable') | translate }}
             </button>
+            <button mat-stroked-button type="button" (click)="toggleCrossover()" data-sim-toggle-crossover>
+              <mat-icon>show_chart</mat-icon>
+              {{ 'simulators.compare.showCrossover' | translate }}
+            </button>
           </div>
           @if (comparison; as cmp) {
             <div class="winner-chips">
@@ -266,6 +270,54 @@
             </mat-card-content>
           </mat-card>
 
+          @if (showCrossover) {
+            <mat-card class="chart-card" data-sim-crossover-card>
+              <mat-card-header>
+                <mat-card-title>{{ 'simulators.compare.crossoverTitle' | translate }}</mat-card-title>
+                <mat-card-subtitle>{{ 'simulators.compare.crossoverSubtitle' | translate }}</mat-card-subtitle>
+              </mat-card-header>
+              <mat-card-content>
+                @if (loadingCrossover) {
+                  <div class="loading-box"><mat-spinner diameter="28"></mat-spinner></div>
+                } @else if (crossoverResult; as cross) {
+                  <div class="chart-legend crossover-legend">
+                    @for (s of cross.series; track s.status; let i = $index) {
+                      <span><i class="dot" [class]="'series-' + i"></i>{{ 'simulators.statuses.' + s.status | translate }}</span>
+                    }
+                  </div>
+                  @if (!showChartTable) {
+                    <canvas #crossoverChart class="compare-canvas" [attr.aria-label]="'simulators.compare.crossoverTitle' | translate"></canvas>
+                  } @else {
+                    <div class="table-wrap" tabindex="0">
+                      <table class="data-table compact">
+                        <thead>
+                          <tr>
+                            <th>{{ 'simulators.inputs.annualCaHt' | translate }}</th>
+                            @for (s of cross.series; track s.status) {
+                              <th class="num">{{ 'simulators.statuses.' + s.status | translate }}</th>
+                            }
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (rev of cross.revenuePointsHt; track rev; let ri = $index) {
+                            <tr>
+                              <td><strong>{{ rev | number:'1.0-0' }} €</strong></td>
+                              @for (s of cross.series; track s.status) {
+                                <td class="num" [class.strong]="cross.bestStatusByRevenue[ri] === s.status">
+                                  {{ s.totalWealthByRevenue[ri] | number:'1.0-0' }} €
+                                </td>
+                              }
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  }
+                }
+              </mat-card-content>
+            </mat-card>
+          }
+
           <mat-card class="matrix-card">
             <mat-card-content class="table-wrap" tabindex="0">
               <table class="data-table" data-sim-compare-table>
@@ -325,6 +377,30 @@
                 </mat-card-subtitle>
               </mat-card-header>
               <mat-card-content>
+                <div class="protection-scorecard" data-sim-protection-scorecard>
+                  <span class="badge-chip" [class.cash]="detail.socialProtection.retirementQuarters >= 4" [class.sev-warning]="detail.socialProtection.retirementQuarters < 4">
+                    <mat-icon aria-hidden="true">elderly</mat-icon>
+                    {{ 'simulators.cols.quarters' | translate }}: <strong>{{ detail.socialProtection.retirementQuarters }}/4</strong>
+                  </span>
+                  <span class="badge-chip" [class.cash]="detail.socialProtection.unemploymentCovered">
+                    <mat-icon aria-hidden="true">work_history</mat-icon>
+                    {{ 'simulators.compare.unemployment' | translate }}:
+                    <strong>{{ (detail.socialProtection.unemploymentCovered ? 'simulators.compare.yes' : 'simulators.compare.no') | translate }}</strong>
+                  </span>
+                  <span class="badge-chip" [class.cash]="detail.socialProtection.dailyAllowancesCovered">
+                    <mat-icon aria-hidden="true">medical_services</mat-icon>
+                    {{ 'simulators.compare.dailyAllowances' | translate }}:
+                    <strong>{{ (detail.socialProtection.dailyAllowancesCovered ? 'simulators.compare.yes' : 'simulators.compare.no') | translate }}</strong>
+                  </span>
+                  <span class="badge-chip" [class.cash]="!detail.socialProtection.pumaTriggered" [class.sev-warning]="detail.socialProtection.pumaTriggered">
+                    <mat-icon aria-hidden="true">shield</mat-icon>
+                    @if (detail.socialProtection.pumaTriggered) {
+                      <strong>{{ 'simulators.compare.pumaWarn' | translate: { amount: (detail.socialProtection.pumaAmount | number:'1.0-0') } }}</strong>
+                    } @else {
+                      <strong>{{ 'simulators.compare.pumaOk' | translate }}</strong>
+                    }
+                  </span>
+                </div>
                 @if (detail.alerts.length) {
                   <div class="alerts-list">
                     @for (a of detail.alerts; track $index) {
@@ -1003,7 +1079,72 @@
           }
         </div>
 
-        @if (labResult && labResult.optimizationDeltas.length) {
+        @if (sweepResult; as sw) {
+          <mat-card class="chart-card" data-sim-sweep-card>
+            <mat-card-header>
+              <mat-card-title>{{ 'simulators.lab.sweepTitle' | translate }}</mat-card-title>
+              <mat-card-subtitle>{{ 'simulators.lab.sweepSubtitle' | translate }}</mat-card-subtitle>
+              <button mat-stroked-button type="button" (click)="runSweep()" [disabled]="loadingSweep">
+                <mat-icon>refresh</mat-icon>
+                {{ 'simulators.lab.sweepLoad' | translate }}
+              </button>
+            </mat-card-header>
+            <mat-card-content>
+              <div class="chart-legend crossover-legend">
+                <span><i class="dot perks"></i>{{ 'simulators.cols.totalWealth' | translate }}</span>
+                <span><i class="dot cash"></i>{{ 'simulators.cols.netCash' | translate }}</span>
+                @for (m of sw.markers; track m.code) {
+                  <span class="badge-chip">{{ m.label }}: <strong>{{ m.salarySharePercent | number:'1.0-1' }} %</strong></span>
+                }
+              </div>
+              <canvas #sweepChart class="compare-canvas" [attr.aria-label]="'simulators.lab.sweepTitle' | translate"></canvas>
+            </mat-card-content>
+          </mat-card>
+        }
+
+        @if (leversAnalysis; as la) {
+          @if (la.recommendedLevers.length) {
+            <mat-card class="deltas-card" data-sim-recommended-levers>
+              <mat-card-header><mat-card-title>{{ 'simulators.lab.recommendedTitle' | translate }}</mat-card-title></mat-card-header>
+              <mat-card-content>
+                <ul class="deltas-list">
+                  @for (rec of la.recommendedLevers; track rec.code) {
+                    <li>
+                      <div>
+                        <strong>{{ rec.label }}</strong>
+                        <span class="delta-note">{{ rec.rationale }} <span class="ref">({{ rec.reference }})</span></span>
+                      </div>
+                      <div class="lever-apply-cell">
+                        <strong class="delta-gain">+{{ rec.estimatedNetGainAnnual | number:'1.0-0' }} €/an</strong>
+                        <button mat-stroked-button color="primary" type="button" (click)="applyRecommendedLever(rec)" [attr.data-sim-apply-lever]="rec.code">
+                          {{ 'simulators.lab.applyLever' | translate }}
+                        </button>
+                      </div>
+                    </li>
+                  }
+                </ul>
+              </mat-card-content>
+            </mat-card>
+          }
+          @if (la.activeLeverDeltas.length) {
+            <mat-card class="deltas-card">
+              <mat-card-header><mat-card-title>{{ 'simulators.lab.deltasTitle' | translate }}</mat-card-title></mat-card-header>
+              <mat-card-content>
+                <ul class="deltas-list">
+                  @for (d of la.activeLeverDeltas; track d.code) {
+                    <li [class.ineligible]="!d.eligible">
+                      <div>
+                        <strong>{{ d.label }}</strong>
+                        <span class="delta-note">{{ d.note }}</span>
+                      </div>
+                      <strong class="delta-gain">+{{ d.netGainAnnual | number:'1.0-0' }} €/an</strong>
+                    </li>
+                  }
+                </ul>
+              </mat-card-content>
+            </mat-card>
+          }
+        } @else if (labResult && labResult.optimizationDeltas.length) {
           <mat-card class="deltas-card">
             <mat-card-header><mat-card-title>{{ 'simulators.lab.deltasTitle' | translate }}</mat-card-title></mat-card-header>
             <mat-card-content>
@@ -1281,6 +1422,19 @@
         </mat-card>
 
         @if (multiYearResult; as proj) {
+          @if (proj.alerts?.length) {
+            <div class="alerts-list" data-sim-projection-alerts>
+              @for (a of proj.alerts; track $index) {
+                <div class="alert-item" [class]="alertCssClass(a.severity)">
+                  <mat-icon aria-hidden="true">{{ alertIcon(a.severity) }}</mat-icon>
+                  <div>
+                    <strong>{{ a.code }}</strong> — {{ a.message }}
+                    @if (a.reference) { <span class="ref">({{ a.reference }})</span> }
+                  </div>
+                </div>
+              }
+            </div>
+          }
           <div class="kpi-strip">
             <mat-card class="kpi"><span class="k-label">{{ 'simulators.projection.cumCash' | translate }}</span><strong class="k-val">{{ proj.cumulativeCash | number:'1.0-0' }} €</strong></mat-card>
             <mat-card class="kpi"><span class="k-label">{{ 'simulators.projection.cumPerks' | translate }}</span><strong class="k-val">{{ proj.cumulativePerksAndSavings | number:'1.0-0' }} €</strong></mat-card>

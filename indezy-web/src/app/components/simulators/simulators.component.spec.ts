@@ -112,6 +112,52 @@ describe('SimulatorsComponent', () => {
       annualAdvantage: 810,
       trail: []
     }));
+    api.levers.and.returnValue(of({
+      activeLeverDeltas: [{ code: 'CESU', label: 'CESU', netGainAnnual: 1800, eligible: true, note: 'Solo' }],
+      recommendedLevers: [
+        {
+          code: 'ANCV',
+          label: 'Chèques-Vacances ANCV',
+          fieldKey: 'optimizations.ancvAnnual',
+          suggestedAmount: 1867,
+          estimatedNetGainAnnual: 780,
+          rationale: '0% IR',
+          reference: 'URSSAF'
+        },
+        {
+          code: 'IK',
+          label: 'IK 4000 km',
+          fieldKey: 'expenses.kmPerYear',
+          suggestedAmount: 4000,
+          estimatedNetGainAnnual: 1100,
+          rationale: '0% charges',
+          reference: 'BOFiP'
+        }
+      ]
+    }));
+    api.sweep.and.returnValue(of({
+      status: 'SASU_IS',
+      points: [
+        { salarySharePercent: 0, salaryGross: 0, dividendsGross: 90000, netImmediateCashAnnual: 61000, totalNetWealthAnnual: 61000, socialAndTaxesTotal: 55000, pumaTax: 2500, retirementQuarters: 0 },
+        { salarySharePercent: 50, salaryGross: 42000, dividendsGross: 45000, netImmediateCashAnnual: 68000, totalNetWealthAnnual: 71000, socialAndTaxesTotal: 49000, pumaTax: 0, retirementQuarters: 4 },
+        { salarySharePercent: 100, salaryGross: 84000, dividendsGross: 0, netImmediateCashAnnual: 64000, totalNetWealthAnnual: 66000, socialAndTaxesTotal: 54000, pumaTax: 0, retirementQuarters: 4 }
+      ],
+      markers: [
+        { code: 'FOUR_QUARTERS', label: '4 trimestres', salarySharePercent: 10 },
+        { code: 'PUMA_FLOOR', label: 'Seuil PUMa', salarySharePercent: 14 },
+        { code: 'OPTIMAL_WEALTH', label: 'Optimum', salarySharePercent: 50 }
+      ],
+      optimalWealthSharePercent: 50,
+      optimalSafeSharePercent: 50
+    }));
+    api.crossover.and.returnValue(of({
+      revenuePointsHt: [40000, 83600, 140000, 200000, 260000],
+      series: [
+        { status: 'MICRO_BNC', netCashByRevenue: [28000, 56000, 88000, 120000, 150000], totalWealthByRevenue: [28000, 56000, 88000, 120000, 150000] },
+        { status: 'SASU_IS', netCashByRevenue: [22000, 50000, 84000, 122000, 158000], totalWealthByRevenue: [22000, 52000, 88000, 128000, 166000] }
+      ],
+      bestStatusByRevenue: ['MICRO_BNC', 'MICRO_BNC', 'SASU_IS', 'SASU_IS', 'SASU_IS']
+    }));
     api.optimize.and.returnValue(of({
       objective: 'MAX_TOTAL_WEALTH',
       optimalSalaryShare: 0.4,
@@ -587,5 +633,108 @@ describe('SimulatorsComponent', () => {
     component.runVehicleCompare();
     expect(component.loadingExpenses).toBeFalse();
     expect(component.loadingVehicle).toBeFalse();
+  }));
+
+  it('draws sweep and crossover charts, applies recommended levers, and handles sweep/crossover/levers errors', fakeAsync(() => {
+    const mockCtx = () => jasmine.createSpyObj<CanvasRenderingContext2D>('CanvasRenderingContext2D', [
+      'scale', 'clearRect', 'fillText', 'fillRect', 'beginPath', 'moveTo', 'lineTo', 'stroke', 'save', 'restore', 'setLineDash'
+    ]);
+
+    const sweepCanvas = document.createElement('canvas');
+    const sweepCtx = mockCtx();
+    spyOn(sweepCanvas, 'getContext').and.returnValue(sweepCtx);
+    component.sweepChartRef = { nativeElement: sweepCanvas };
+
+    const crossCanvas = document.createElement('canvas');
+    const crossCtx = mockCtx();
+    spyOn(crossCanvas, 'getContext').and.returnValue(crossCtx);
+    component.crossoverChartRef = { nativeElement: crossCanvas };
+
+    // Run Lab -> loads sweep & levers and draws sweep chart
+    component.runLab();
+    tick(10);
+    expect(api.sweep).toHaveBeenCalled();
+    expect(api.levers).toHaveBeenCalled();
+    expect(sweepCtx.stroke).toHaveBeenCalled();
+
+    // Toggle crossover -> calls API and draws crossover chart
+    component.toggleCrossover();
+    tick(10);
+    expect(component.showCrossover).toBeTrue();
+    expect(api.crossover).toHaveBeenCalled();
+    expect(crossCtx.stroke).toHaveBeenCalled();
+
+    // Toggle crossover off
+    component.toggleCrossover();
+    expect(component.showCrossover).toBeFalse();
+
+    // Apply recommended levers targeting both optimizations.* and expenses.*
+    const recs = component.leversAnalysis!.recommendedLevers;
+    component.applyRecommendedLever(recs[0]);
+    expect(component.input.optimizations.ancvAnnual).toBe(1867);
+    component.applyRecommendedLever(recs[1]);
+    expect(component.input.expenses.kmPerYear).toBe(4000);
+    expect(notifications.success).toHaveBeenCalledWith('simulators.lab.leverApplied');
+
+    // Error paths for levers, sweep, and crossover
+    api.levers.and.returnValue(throwError(() => new Error('levers fail')));
+    api.sweep.and.returnValue(throwError(() => new Error('sweep fail')));
+    api.crossover.and.returnValue(throwError(() => new Error('cross fail')));
+    component.runLevers();
+    component.runSweep();
+    component.runCrossover();
+    expect(component.leversAnalysis).toBeNull();
+    expect(component.loadingSweep).toBeFalse();
+    expect(component.loadingCrossover).toBeFalse();
+
+    // Null canvas contexts, empty series/points, zero/fallback branches & defaultSimulationInput()
+    expect(defaultSimulationInput().taxYear).toBe(2026);
+    const nullCanvas = document.createElement('canvas');
+    spyOn(nullCanvas, 'getContext').and.returnValue(null);
+    component.sweepChartRef = { nativeElement: nullCanvas };
+    component.crossoverChartRef = { nativeElement: nullCanvas };
+    api.sweep.and.returnValue(of({
+      status: 'SASU_IS',
+      points: [{ salarySharePercent: 0, salaryGross: 0, dividendsGross: 0, netImmediateCashAnnual: 0, totalNetWealthAnnual: 0, socialAndTaxesTotal: 0, pumaTax: 0, retirementQuarters: 0 }],
+      markers: [{ code: 'UNKNOWN_MARKER', label: 'Other', salarySharePercent: 20 }],
+      optimalWealthSharePercent: 0,
+      optimalSafeSharePercent: 0
+    }));
+    api.crossover.and.returnValue(of({ revenuePointsHt: [], series: [], bestStatusByRevenue: [] }));
+    component.runSweep();
+    component.runCrossover();
+    tick(10);
+
+    // activePasSummary in lab vs compare + expVal/setExpVal/hardwareAmortPreview/applySweetSpot fallbacks
+    component.view = 'lab';
+    component.labResult = { ...mockResult('SASU_IS'), pasSummary: { effectiveIrRatePercent: 12, appliedPasRatePercent: 10, pasWithheldAnnual: 3000, actualIrAnnual: 3600, estimatedPasRegularization: 600, customPasMode: false } };
+    expect(component.activePasSummary?.effectiveIrRatePercent).toBe(12);
+    component.view = 'compare';
+    component.inspectedResult = null;
+    expect(component.activePasSummary).toBeNull();
+
+    component.monthsPerYear = 0;
+    component.daysPerMonth = 0;
+    component.input.billedDays = 0;
+    component.setWorkRhythmMode('month');
+    component.onMonthlyRhythmChange();
+    component.onYearlyDaysChange();
+    expect(component.estimatedDaysPerMonth).toBe(0);
+    expect(component.estimatedWeeksOff).toBeGreaterThan(0);
+
+    component.input.expenses.hardwareEquipmentPurchaseHt = 0;
+    component.input.expenses.hardwareAmortizationYears = 0;
+    expect(component.hardwareAmortPreview).toBe(0);
+    component.setExpVal('accountant', Number.NaN);
+    expect(component.expVal('accountant')).toBe(0);
+
+    component.inspectedResult = null;
+    component.labResult = null;
+    component.applySweetSpot(7212);
+    expect(component.input.remuneration.salaryShare).toBeGreaterThanOrEqual(0);
+
+    component.applyRecommendedLever({
+      code: 'X', label: 'X', fieldKey: 'unknown.x', suggestedAmount: 100, estimatedNetGainAnnual: 10, rationale: '', reference: ''
+    });
   }));
 });
