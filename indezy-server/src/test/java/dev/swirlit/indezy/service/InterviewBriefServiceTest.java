@@ -190,4 +190,55 @@ class InterviewBriefServiceTest {
         assertThatThrownBy(() -> service.patchNotes(999L, 30L, new NotesPatch("Wrong owner", null)))
             .isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void handlesMinimalProjectWithoutOptionalCvReposAndNullFields() {
+        InterviewBriefService bare = new InterviewBriefService(projects, steps, contacts, interactions);
+        Project minimal = new Project();
+        minimal.setId(21L);
+        minimal.setFreelance(freelance);
+        InterviewStep s = new InterviewStep();
+        s.setId(31L);
+        s.setProject(minimal);
+        s.setVersion(null);
+        ContactInteraction bareInt = new ContactInteraction();
+        bareInt.setId(210L);
+        Contact c = new Contact();
+        c.setId(110L);
+        c.setLastName("Solo");
+        bareInt.setContact(c);
+
+        when(projects.findById(21L)).thenReturn(Optional.of(minimal));
+        when(steps.findById(31L)).thenReturn(Optional.of(s));
+        when(interactions.findByProjectIdOrderByOccurredOnDescIdDesc(21L))
+            .thenReturn(List.of(bareInt, bareInt, bareInt, bareInt, bareInt));
+
+        InterviewBrief brief = bare.getBrief(1L, 21L, 31L);
+        assertThat(brief.client()).isNull();
+        assertThat(brief.middleman()).isNull();
+        assertThat(brief.contacts()).isEmpty();
+        assertThat(brief.cvs()).isEmpty();
+        assertThat(brief.recentInteractions().get(0).contactName()).isEqualTo("Solo");
+
+        // Attachments with null filename, cv/resume names, and optional repos wired without profile hits
+        ProjectAttachmentRepository.Summary nullName = mock(ProjectAttachmentRepository.Summary.class);
+        when(nullName.getCvProfileId()).thenReturn(null);
+        ProjectAttachmentRepository.Summary cvName = mock(ProjectAttachmentRepository.Summary.class);
+        when(cvName.getId()).thenReturn(401L);
+        when(cvName.getCvProfileId()).thenReturn(null);
+        when(cvName.getFileName()).thenReturn("my_CV_2026.pdf");
+        ProjectAttachmentRepository.Summary resumeName = mock(ProjectAttachmentRepository.Summary.class);
+        when(resumeName.getId()).thenReturn(402L);
+        when(resumeName.getCvProfileId()).thenReturn(null);
+        when(resumeName.getFileName()).thenReturn("John_Resume.pdf");
+        when(cvVersions.findByProjectIdOrderByCreatedAtDescIdDesc(21L)).thenReturn(List.of());
+        when(attachments.findSummaries(21L)).thenReturn(List.of(nullName, cvName, resumeName));
+        assertThat(service.getBrief(1L, 21L, 31L).cvs()).hasSize(2);
+
+        // patchNotes with null step version succeeds; null project rejected
+        when(steps.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+        assertThat(bare.patchNotes(1L, 31L, new NotesPatch("ok", 1L)).notes()).isEqualTo("ok");
+        s.setProject(null);
+        assertThatThrownBy(() -> bare.patchNotes(1L, 31L, new NotesPatch("x", null))).isInstanceOf(ResourceNotFoundException.class);
+    }
 }

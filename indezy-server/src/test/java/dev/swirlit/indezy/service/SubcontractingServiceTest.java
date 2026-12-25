@@ -223,4 +223,59 @@ class SubcontractingServiceTest {
         service.deleteSubcontractor(1L, 10L, 100L);
         verify(subcontractors).delete(sub);
     }
+
+    @Test
+    void coversDraftOtherProjectEurInvoicesDefaultDurationExpenseDefaultsAndOwnershipErrors() {
+        Invoice draft = new Invoice();
+        draft.setProjectId(10L);
+        draft.setStatus(InvoiceStatus.DRAFT);
+        Invoice otherProj = new Invoice();
+        otherProj.setProjectId(99L);
+        otherProj.setStatus(InvoiceStatus.ISSUED);
+        Invoice eurInv = new Invoice();
+        eurInv.setProjectId(10L);
+        eurInv.setStatus(InvoiceStatus.ISSUED);
+        InvoiceLine line = new InvoiceLine();
+        line.setQuantity(new BigDecimal("10"));
+        line.setUnitPrice(new BigDecimal("500"));
+        line.setVatRate(BigDecimal.ZERO);
+        eurInv.setLines(List.of(line));
+        when(invoices.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(draft, otherProj, eurInv));
+        when(subcontractors.findByProjectIdOrderByIdAsc(10L)).thenReturn(List.of());
+        assertThat(service.summary(1L, 10L).grossRevenueHt()).isEqualByComparingTo("5000.00");
+
+        // FORFAIT without fixedBudget & REGIE without durationInMonths
+        when(invoices.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of());
+        project.setPricingKind(OfferPricingKind.FORFAIT);
+        project.setFixedBudget(null);
+        project.setDurationInMonths(null);
+        assertThat(service.summary(1L, 10L).grossRevenueHt()).isEqualByComparingTo("16000.00");
+        project.setDailyRate(null);
+        assertThat(service.summary(1L, 10L).grossRevenueHt()).isEqualByComparingTo("0.00");
+
+        // Linked expense with default VAT (20%), null paidOn (end of month), null supplierInvoiceRef
+        ProjectSubcontractor sub = new ProjectSubcontractor();
+        sub.setId(100L);
+        sub.setProject(project);
+        sub.setFreelanceId(1L);
+        sub.setPartnerName("Partner");
+        when(subcontractors.findById(100L)).thenReturn(Optional.of(sub));
+        EntryView linked = service.addEntry(1L, 10L, 100L,
+            new EntryWrite("2026-04", null, new BigDecimal("1000"), null, null, true, null));
+        assertThat(linked.expenseId()).isEqualTo(300L);
+
+        // Wrong freelance / wrong project / wrong subcontractor rejected
+        assertThatThrownBy(() -> service.summary(999L, 10L)).isInstanceOf(ResourceNotFoundException.class);
+        sub.setFreelanceId(999L);
+        assertThatThrownBy(() -> service.deleteSubcontractor(1L, 10L, 100L)).isInstanceOf(ResourceNotFoundException.class);
+        sub.setFreelanceId(1L);
+        SubcontractorEntry wrongSub = new SubcontractorEntry();
+        wrongSub.setId(201L);
+        wrongSub.setFreelanceId(1L);
+        ProjectSubcontractor otherSub = new ProjectSubcontractor();
+        otherSub.setId(101L);
+        wrongSub.setSubcontractor(otherSub);
+        when(entries.findById(201L)).thenReturn(Optional.of(wrongSub));
+        assertThatThrownBy(() -> service.deleteEntry(1L, 10L, 100L, 201L)).isInstanceOf(ResourceNotFoundException.class);
+    }
 }

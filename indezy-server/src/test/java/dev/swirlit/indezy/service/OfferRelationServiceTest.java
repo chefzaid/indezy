@@ -90,4 +90,45 @@ class OfferRelationServiceTest {
             .isEqualTo(new OfferRelationDto(true, null, null, null, "Airbus"));
         assertThat(OfferSearchService.relation(Map.of(), offer, List.of())).isNull();
     }
+
+    @Test
+    void loadsEndClientsServiceRelationsHandlesArchivedDotsAndPrecomputedKeys() {
+        dev.swirlit.indezy.repository.ProjectRepository projectRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ProjectRepository.class);
+        dev.swirlit.indezy.repository.ContactInteractionRepository interactionRepo =
+            org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ContactInteractionRepository.class);
+        dev.swirlit.indezy.repository.ClientRepository clientRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ClientRepository.class);
+        OfferRelationService svc = new OfferRelationService(projectRepo, interactionRepo, clientRepo);
+
+        org.mockito.Mockito.when(clientRepo.finalCompanyNames(1L)).thenReturn(List.of("SG", "Airbus", "Société Générale", " "));
+        org.mockito.Mockito.when(projectRepo.endClientNames(1L)).thenReturn(List.of("Airbus", "Thales"));
+        List<String> endClients = svc.endClients(1L);
+        assertThat(endClients.get(0)).isEqualTo("Société Générale");
+        assertThat(endClients).containsExactlyInAnyOrder("Société Générale", "Airbus", "Thales");
+
+        Project archived = mission(ProjectStatus.WON, company("ArchivedCo"), company("ESN1"), 6, LocalDate.of(2026, 6, 1), 6);
+        archived.setArchivedAt(java.time.LocalDateTime.now());
+        Project noClause = mission(ProjectStatus.WON, company("DirectCo"), null, null, null, null);
+        Project shorter = mission(ProjectStatus.WON, company("Airbus"), company("ESN2"), 3, LocalDate.of(2026, 10, 1), 2);
+        Project longer = mission(ProjectStatus.WON, company("Airbus"), company("ESN3"), 12, LocalDate.of(2026, 10, 1), 6);
+        org.mockito.Mockito.when(projectRepo.findByFreelanceIdAndStatus(1L, ProjectStatus.WON))
+            .thenReturn(List.of(archived, noClause, shorter, longer));
+        org.mockito.Mockito.when(interactionRepo.findByContactFreelanceIdOrderByContactIdAscOccurredOnDescIdDesc(1L)).thenReturn(List.of());
+
+        Map<String, OfferRelationDto> result = svc.of(1L, TODAY);
+        assertThat(result).containsKeys("directco", "airbus");
+        assertThat(result.get("airbus").clauseEsn()).isEqualTo("ESN3");
+        assertThat(result.get("archivedco").workedWith()).isFalse();
+
+        // Trailing dots stripped at sentence end, preserved inside ".NET"
+        dev.swirlit.indezy.model.JobOffer offer = new dev.swirlit.indezy.model.JobOffer();
+        offer.setCompany("ESN X");
+        offer.setTitle(".NET Engineer");
+        offer.setDescription("Mission chez Airbus... très vite.");
+        assertThat(OfferRelationService.guessEndClient(offer, List.of("Airbus"))).isEqualTo("Airbus");
+
+        // Blank unanswered company ignored
+        Map<String, OfferRelationDto> map = new java.util.HashMap<>();
+        OfferRelationService.withUnanswered(map, Map.of("   ", 2));
+        assertThat(map).isEmpty();
+    }
 }
