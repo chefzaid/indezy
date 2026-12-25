@@ -7,6 +7,12 @@ import { PublicPageHeaderComponent } from './public-page-header.component';
 import { LANGUAGE_STORAGE_KEY } from '../../locale/app-locale';
 
 describe('PublicPageHeaderComponent', () => {
+  afterEach(() => {
+    localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+    localStorage.removeItem('indezy-theme');
+    document.documentElement.classList.remove('dark-theme');
+  });
+
   it('switches the language with a reload that keeps the address', () => {
     TestBed.configureTestingModule({
       imports: [PublicPageHeaderComponent, TranslateModule.forRoot()],

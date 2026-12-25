@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
+import { Subject, of } from 'rxjs';
 import { Training } from '../../../models';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { TrainingDialogComponent } from './training-dialog.component';
 
 describe('TrainingDialogComponent', () => {
@@ -48,5 +50,43 @@ describe('TrainingDialogComponent', () => {
     dialog.form.patchValue({ endsOn: '2026-11-19', cost: '12.345' });
     dialog.save();
     expect(close).not.toHaveBeenCalled();
+
+    // Certification dates without certification name & expiry before certifiedOn
+    dialog.form.patchValue({ cost: '', certification: ' ', certifiedOn: '2026-11-18', certificationExpiresOn: '' });
+    expect(dialog.form.hasError('certificationRequiredForDates')).toBeTrue();
+    dialog.form.patchValue({ certification: 'CKA', certifiedOn: '2026-11-18', certificationExpiresOn: '2026-11-10' });
+    expect(dialog.form.hasError('certExpiresBeforeCertified')).toBeTrue();
+
+    // Valid funded training with empty fundingDeadline and empty-string hours
+    dialog.form.patchValue({ certificationExpiresOn: '2028-11-18', fund: 'FIF_PL', fundingDeadline: '', hours: '' as unknown as number });
+    dialog.save();
+    expect(close).toHaveBeenCalledWith(jasmine.objectContaining({ hours: null, fundingDeadline: null, certifiedOn: '2026-11-18' }));
+
+    // askBeforeClosing guard fires when dirty
+    TestBed.resetTestingModule();
+    const backdrop$ = new Subject<MouseEvent>();
+    const keydown$ = new Subject<KeyboardEvent>();
+    const afterClosed$ = new Subject<unknown>();
+    const realRef = Object.assign(Object.create(MatDialogRef.prototype), {
+      close: jasmine.createSpy('close'),
+      backdropClick: () => backdrop$.asObservable(),
+      keydownEvents: () => keydown$.asObservable(),
+      afterClosed: () => afterClosed$.asObservable(),
+      disableClose: false
+    }) as MatDialogRef<TrainingDialogComponent>;
+    const confirmDialog = jasmine.createSpyObj<ConfirmDialogService>('ConfirmDialogService', ['confirm']);
+    confirmDialog.confirm.and.returnValue(of(true));
+    TestBed.configureTestingModule({
+      imports: [TrainingDialogComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: MAT_DIALOG_DATA, useValue: null },
+        { provide: MatDialogRef, useValue: realRef },
+        { provide: ConfirmDialogService, useValue: confirmDialog }
+      ]
+    });
+    const comp = TestBed.createComponent(TrainingDialogComponent).componentInstance;
+    comp.form.markAsDirty();
+    backdrop$.next(new MouseEvent('click'));
+    expect(confirmDialog.confirm).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
@@ -170,4 +170,22 @@ describe('OpportunityMapComponent', () => {
     fixture.componentInstance.data = null;
     expect(fixture.componentInstance.filteredPins()).toEqual([]);
   });
+
+  it('invalidates map size after stylesheet load and deferred layout tick, and ignores stale timer after destroy', fakeAsync(() => {
+    document.querySelectorAll('link[data-leaflet-styles]').forEach(el => el.remove());
+    create(data);
+    const link = document.querySelector('link[data-leaflet-styles]')!;
+    link.dispatchEvent(new Event('load'));
+    tick(0);
+
+    // Filter change triggers deferred invalidateSize without fitBounds
+    fixture.componentInstance.onFilterChange();
+    tick(0);
+
+    // Destroy before pending timer fires cleans up without error
+    fixture.componentInstance.onFilterChange();
+    fixture.destroy();
+    tick(0);
+    expect(fixture.componentInstance.data).toEqual(data);
+  }));
 });

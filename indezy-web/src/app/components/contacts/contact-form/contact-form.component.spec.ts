@@ -337,6 +337,24 @@ describe('ContactFormComponent', () => {
       TestBed.resetTestingModule();
       create({ params: { contactId: 3 }, contact: throwError(() => ({ status: 500 })) });
       expect(notifications.error).toHaveBeenCalledWith('errors.loadingContact');
+
+      // 401 stops loading quietly without navigating back to contacts
+      TestBed.resetTestingModule();
+      const unauth = create({ params: { contactId: 3 }, contact: throwError(() => ({ status: 401 })) }).componentInstance;
+      expect(unauth.isLoading).toBeFalse();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(notifications.error).not.toHaveBeenCalled();
+
+      // Unsaved-changes guard, beforeunload warning, and contact without jobTitle
+      TestBed.resetTestingModule();
+      const dirtyComp = create({ params: { contactId: 3 }, contact: of({ ...loaded, jobTitle: undefined }) }).componentInstance;
+      expect(dirtyComp.contactForm.value.jobTitle).toBe('');
+      expect(dirtyComp.hasUnsavedChanges()).toBeFalse();
+      dirtyComp.contactForm.markAsDirty();
+      expect(dirtyComp.hasUnsavedChanges()).toBeTrue();
+      const evt = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
+      dirtyComp.warnBeforeUnload(evt);
+      expect(evt.defaultPrevented).toBeTrue();
     });
   });
 });

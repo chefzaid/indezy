@@ -35,6 +35,11 @@ describe('HomeComponent', () => {
     return { component: fixture.componentInstance, element: fixture.nativeElement as HTMLElement, detectChanges: () => fixture.detectChanges() };
   }
 
+  beforeEach(() => {
+    localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+    sessionStorage.removeItem('indezy.home.englishBannerDismissed');
+  });
+
   afterEach(() => {
     localStorage.removeItem(LANGUAGE_STORAGE_KEY);
     sessionStorage.removeItem('indezy.home.englishBannerDismissed');
