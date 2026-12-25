@@ -152,6 +152,38 @@ class OfferLinkServiceTest {
         assertThat(service.resolve(3L, LINK).status()).isEqualTo(OfferLinkStatus.GONE);
     }
 
+    @Test
+    void handlesInterruptedPostingReadSpringConstructorAndTrackedWorkspaceEviction() throws Exception {
+        // Spring-wired constructor
+        OfferLinkService wired = new OfferLinkService(reader, offerStates, importService, search, postingReader, normalizer);
+        assertThat(wired).isNotNull();
+
+        // InterruptedException while reading a posting sets interrupt flag and returns SITE_UNAVAILABLE
+        String link = "https://jobs.example.org/postes/99";
+        when(reader.siteOf(any())).thenReturn(Optional.empty());
+        when(importService.postingProject(eq(3L), any())).thenReturn(Optional.empty());
+        when(postingReader.read(any())).thenThrow(new InterruptedException("stop"));
+        assertThat(service.resolve(3L, link).status()).isEqualTo(OfferLinkStatus.SITE_UNAVAILABLE);
+        assertThat(Thread.interrupted()).isTrue();
+
+        // Fill >= 2000 tracked workspaces to trigger stale-entry eviction and 20% hard trim when still full
+        org.mockito.Mockito.doReturn(new PostingReader.Reading(PostingReader.Outcome.NONE, null))
+            .when(postingReader).read(any());
+        when(importService.postingProject(any(), any())).thenReturn(Optional.empty());
+        for (long ws = 1000; ws < 3000; ws++) {
+            service.resolve(ws, link);
+        }
+        // 2001st fresh workspace triggers both cleanup loop (all fresh -> none removed) and 20% hard eviction
+        assertThat(service.resolve(4000L, link).status()).isEqualTo(OfferLinkStatus.GONE);
+
+        // Advance past READ_WINDOW and add enough to trigger stale-entry removal branch
+        clock.now = NOW.plus(OfferLinkService.READ_WINDOW).plusSeconds(10);
+        for (long ws = 5000; ws < 5500; ws++) {
+            service.resolve(ws, link);
+        }
+        assertThat(service.resolve(9999L, link).status()).isEqualTo(OfferLinkStatus.GONE);
+    }
+
     private JobOffer foundOffer() {
         JobOffer offer = new JobOffer();
         offer.setId(42L);
