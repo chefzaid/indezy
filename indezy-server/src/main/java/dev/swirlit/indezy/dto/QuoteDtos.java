@@ -30,7 +30,7 @@ public final class QuoteDtos {
         LocalDateTime createdAt, Long version, InvoiceCurrency currency, boolean fullyDeposited) {
 
         public Quote {
-            lines = List.copyOf(lines);
+            lines = lines == null ? List.of() : List.copyOf(lines);
         }
     }
 

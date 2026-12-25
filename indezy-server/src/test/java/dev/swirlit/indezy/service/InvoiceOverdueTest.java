@@ -1108,4 +1108,231 @@ class InvoiceOverdueTest {
         verify(expenseRepository).release(710L);
         verify(milestones).releaseInvoice(710L);
     }
+
+    @Test
+    void coversListBuyerCreateAttachExpensesAndUpdateOptimisticLock() {
+        Client c3 = new Client();
+        c3.setId(3L);
+        c3.setCompanyName("Client Three");
+        c3.setAddress("10 Rue de Rivoli, Paris");
+        c3.setCity("Paris");
+        Invoice draftNoBuyer = invoice(801L, null, InvoiceCurrency.EUR, null, "100.00");
+        draftNoBuyer.setStatus(InvoiceStatus.DRAFT);
+        draftNoBuyer.setClientId(3L);
+        draftNoBuyer.setBuyer(null);
+        Invoice draftNullName = invoice(802L, null, InvoiceCurrency.EUR, null, "100.00");
+        draftNullName.setStatus(InvoiceStatus.DRAFT);
+        draftNullName.setClientId(3L);
+        draftNullName.setBuyer(new InvoiceBuyer());
+        when(invoiceRepository.findByFreelanceIdOrderByCreatedAtDesc(7L)).thenReturn(List.of(draftNoBuyer, draftNullName));
+        when(clientRepository.findAllById(any())).thenReturn(List.of(c3));
+        assertThat(invoices.list(7L)).extracting(InvoiceDtos.Invoice::clientName).containsExactly("Client Three", "Client Three");
+
+        assertThat(InvoiceService.buyer(c3).getAddress()).isEqualTo("10 Rue de Rivoli, Paris");
+        c3.setCity("Lyon");
+        assertThat(InvoiceService.buyer(c3).getAddress()).isEqualTo("10 Rue de Rivoli, Paris\nLyon");
+        c3.setAddress(null);
+        c3.setCity(null);
+        assertThat(InvoiceService.buyer(c3).getAddress()).isEmpty();
+
+        Freelance fl = new Freelance();
+        fl.setId(7L);
+        BillingIdentity b = new BillingIdentity();
+        b.setLegalName("Swirl SASU");
+        b.setInvoiceNotes("Default notes");
+        fl.setBilling(b);
+        c3.setFreelance(fl);
+        when(freelanceRepository.findById(7L)).thenReturn(Optional.of(fl));
+        when(clientRepository.findById(3L)).thenReturn(Optional.of(c3));
+        when(invoiceRepository.save(any(Invoice.class))).thenAnswer(inv -> {
+            Invoice s = inv.getArgument(0);
+            if (s.getId() == null) {
+                s.setId(810L);
+            }
+            return s;
+        });
+        dev.swirlit.indezy.model.Expense reb = new dev.swirlit.indezy.model.Expense();
+        reb.setId(91L);
+        reb.setRebillable(true);
+        dev.swirlit.indezy.model.Expense alreadyOther = new dev.swirlit.indezy.model.Expense();
+        alreadyOther.setId(92L);
+        alreadyOther.setRebillable(true);
+        alreadyOther.setInvoiceId(999L);
+        dev.swirlit.indezy.model.Expense notReb = new dev.swirlit.indezy.model.Expense();
+        notReb.setId(93L);
+        notReb.setRebillable(false);
+        when(expenseRepository.findByIdAndFreelanceId(91L, 7L)).thenReturn(Optional.of(reb));
+        when(expenseRepository.findByIdAndFreelanceId(92L, 7L)).thenReturn(Optional.of(alreadyOther));
+        when(expenseRepository.findByIdAndFreelanceId(93L, 7L)).thenReturn(Optional.of(notReb));
+
+        var validLine = new InvoiceDtos.Line("Dev", BigDecimal.ONE, new BigDecimal("500"), new BigDecimal("20"), "  ");
+        var draftReq = new InvoiceDtos.Draft(3L, null, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30),
+            null, null, List.of(validLine), InvoiceCurrency.EUR, null, null, List.of(91L, 92L, 93L), null);
+        InvoiceDtos.Invoice created = invoices.create(7L, draftReq);
+        assertThat(created.notes()).isEqualTo("Default notes");
+        assertThat(reb.getInvoiceId()).isEqualTo(810L);
+        assertThat(alreadyOther.getInvoiceId()).isEqualTo(999L);
+        assertThat(notReb.getInvoiceId()).isNull();
+
+        var zeroLine = new InvoiceDtos.Line("Zero", BigDecimal.ZERO, new BigDecimal("100"), BigDecimal.ZERO);
+        assertThatThrownBy(() -> invoices.create(7L, new InvoiceDtos.Draft(3L, null, null, null, null, "", List.of(zeroLine),
+            null, null, null, null, null)))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("zero");
+        assertThatThrownBy(() -> invoices.create(7L, new InvoiceDtos.Draft(3L, null, LocalDate.of(2026, 11, 30),
+            LocalDate.of(2026, 11, 1), null, "  ", List.of(validLine), null, null, null, null, null)))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("before it starts");
+
+        Invoice existingDraft = invoice(811L, null, InvoiceCurrency.EUR, null, "500.00");
+        existingDraft.setFreelanceId(7L);
+        existingDraft.setStatus(InvoiceStatus.DRAFT);
+        existingDraft.setProjectId(50L);
+        existingDraft.setVersion(2L);
+        when(invoiceRepository.findByIdAndFreelanceId(811L, 7L)).thenReturn(Optional.of(existingDraft));
+        assertThatThrownBy(() -> invoices.update(7L, 811L, new InvoiceDtos.Draft(3L, null, null, null, null, null,
+            List.of(validLine), null, null, 1L, null, null)))
+            .isInstanceOf(org.springframework.orm.ObjectOptimisticLockingFailureException.class);
+        when(invoiceRepository.saveAndFlush(any(Invoice.class))).thenAnswer(inv -> inv.getArgument(0));
+        invoices.update(7L, 811L, new InvoiceDtos.Draft(3L, null, null, null, null, "  hi  ",
+            List.of(validLine), InvoiceCurrency.USD, new BigDecimal("0.92"), 2L, null, null));
+        verify(expenseRepository).release(811L);
+        assertThatThrownBy(() -> invoices.creditNote(7L, 811L)).isInstanceOf(InvalidStateException.class);
+    }
+
+    @Test
+    void coversInvoiceableReportsAndDepositFromQuoteVatRates() {
+        Client c3 = new Client();
+        c3.setId(3L);
+        c3.setCompanyName("ESN Partner");
+        var r1 = new dev.swirlit.indezy.dto.ActivityReportDto();
+        r1.setId(1L);
+        r1.setProjectId(10L);
+        r1.setYear(2026);
+        r1.setMonth(11);
+        r1.setWorkedDays(15.0);
+        r1.setDailyRate(600);
+        r1.setAmount(9000.0);
+        r1.setStatus(dev.swirlit.indezy.model.enums.ActivityReportStatus.VALIDATED);
+        var rZero = new dev.swirlit.indezy.dto.ActivityReportDto();
+        rZero.setId(2L);
+        rZero.setProjectId(10L);
+        rZero.setWorkedDays(0.0);
+        var rRej = new dev.swirlit.indezy.dto.ActivityReportDto();
+        rRej.setId(3L);
+        rRej.setProjectId(10L);
+        rRej.setWorkedDays(5.0);
+        rRej.setStatus(dev.swirlit.indezy.model.enums.ActivityReportStatus.REJECTED);
+        var rNoAmount = new dev.swirlit.indezy.dto.ActivityReportDto();
+        rNoAmount.setId(4L);
+        rNoAmount.setProjectId(11L);
+        rNoAmount.setYear(2026);
+        rNoAmount.setMonth(10);
+        rNoAmount.setWorkedDays(4.0);
+        rNoAmount.setStatus(dev.swirlit.indezy.model.enums.ActivityReportStatus.DRAFT);
+        var p10 = new dev.swirlit.indezy.model.Project();
+        p10.setId(10L);
+        p10.setRole("Java Lead");
+        p10.setMiddleman(c3);
+        var p11 = new dev.swirlit.indezy.model.Project();
+        p11.setId(11L);
+        p11.setRole("NoClient");
+        when(invoiceRepository.findByFreelanceIdOrderByCreatedAtDesc(7L)).thenReturn(List.of());
+        when(activityReportService.findByFreelanceId(7L)).thenReturn(List.of(r1, rZero, rRej, rNoAmount));
+        when(projectRepository.findAllById(any())).thenReturn(List.of(p10, p11));
+        assertThat(invoices.invoiceableReports(7L)).hasSize(2);
+
+        when(freelanceRepository.findById(7L)).thenReturn(Optional.empty());
+        when(invoiceRepository.save(any(Invoice.class))).thenAnswer(inv -> inv.getArgument(0));
+        Quote multiVatQuote = new Quote();
+        multiVatQuote.setId(90L);
+        multiVatQuote.setNumber("D2026-90");
+        multiVatQuote.setLanguage(DocumentLanguage.EN);
+        multiVatQuote.setDepositPercent(30);
+        multiVatQuote.setLines(List.of(
+            new InvoiceLine("A", BigDecimal.ONE, new BigDecimal("1000"), new BigDecimal("20")),
+            new InvoiceLine("B", BigDecimal.ONE, new BigDecimal("500"), new BigDecimal("10"))));
+        InvoiceDtos.Invoice depMulti = invoices.depositFromQuote(7L, multiVatQuote);
+        assertThat(depMulti.lines()).hasSize(2);
+        assertThat(depMulti.lines().getFirst().description()).contains("30% deposit").contains("VAT");
+
+        multiVatQuote.setLanguage(DocumentLanguage.FR);
+        multiVatQuote.setLines(List.of(new InvoiceLine("A", BigDecimal.ONE, new BigDecimal("1000"), new BigDecimal("20"))));
+        InvoiceDtos.Invoice depSingle = invoices.depositFromQuote(7L, multiVatQuote);
+        assertThat(depSingle.lines()).singleElement().satisfies(l -> assertThat(l.description()).doesNotContain("TVA"));
+    }
+
+    @Test
+    void coversQuoteStylePreviewTemplateRenderDocxDesEdgeCasesAndLateFees() {
+        Freelance fl = new Freelance();
+        fl.setId(7L);
+        BillingIdentity b = new BillingIdentity();
+        b.setLegalName("Swirl SASU");
+        b.setSiret("55210055400012");
+        b.setAddress("1 rue A\n75001 Paris");
+        b.setVatExempt(false);
+        b.setVatRate(20.0);
+        b.setInvoicePrefix("F");
+        b.setPaymentTermDays(30);
+        b.setQuoteAccentColor("#112233");
+        b.setQuoteTheme(dev.swirlit.indezy.model.enums.DocumentTheme.values()[0]);
+        b.setQuoteTermsFileId(88L);
+        fl.setBilling(b);
+        when(freelanceRepository.findById(7L)).thenReturn(Optional.of(fl));
+
+        var quoteRenderer = mock(dev.swirlit.indezy.pdf.QuotePdfRenderer.class);
+        var termsRepo = mock(dev.swirlit.indezy.repository.DocumentTermsFileRepository.class);
+        invoices.setQuotePdf(quoteRenderer);
+        invoices.setTermsFiles(termsRepo);
+        var termsFile = new dev.swirlit.indezy.model.DocumentTermsFile();
+        termsFile.setContent(new byte[] {1, 2});
+        when(termsRepo.findByIdAndFreelanceId(88L, 7L)).thenReturn(Optional.of(termsFile));
+        when(invoiceRepository.findFirstByFreelanceIdOrderByCreatedAtDescIdDesc(7L)).thenReturn(Optional.empty());
+        byte[] samplePdfBytes;
+        try (var doc = new org.apache.pdfbox.pdmodel.PDDocument(); var out = new java.io.ByteArrayOutputStream()) {
+            doc.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+            doc.save(out);
+            samplePdfBytes = out.toByteArray();
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+        when(quoteRenderer.render(any(), any(), any(), any(), any(), any())).thenReturn(samplePdfBytes);
+        assertThat(invoices.stylePreview(7L, BillingIdentityService.toDto(fl), true, 1, DocumentLanguage.EN).pages()).isEqualTo(1);
+
+        assertThatThrownBy(() -> invoices.previewTemplate(7L))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+        var tplSvc = mock(DocumentTemplateService.class);
+        invoices.setTemplates(tplSvc);
+        when(tplSvc.content(7L, dev.swirlit.indezy.model.enums.DocumentTemplateKind.INVOICE))
+            .thenReturn(Optional.of(new byte[] {9}));
+        when(pdfRenderer.renderDocx(any(), any(), any(), any())).thenReturn(new byte[] {5, 6});
+        assertThat(invoices.previewTemplate(7L).fileName()).isEqualTo("apercu-modele-facture.docx");
+
+        Invoice depEn = invoice(815L, "F2026-815", InvoiceCurrency.EUR, null, "300.00");
+        depEn.setKind(InvoiceKind.DEPOSIT);
+        depEn.setLanguage(DocumentLanguage.EN);
+        when(invoiceRepository.findByIdAndFreelanceId(815L, 7L)).thenReturn(Optional.of(depEn));
+        when(invoiceRepository.findFirstByFreelanceIdOrderByCreatedAtDescIdDesc(7L)).thenReturn(Optional.of(depEn));
+        assertThat(invoices.renderDocx(7L, 815L).fileName()).isEqualTo("deposit-invoice-F2026-815.docx");
+        assertThat(invoices.previewTemplate(7L).content()).containsExactly(5, 6);
+
+        Invoice euNoBuyer = invoice(820L, "F2026-820", InvoiceCurrency.USD, "0.90", "1000.00");
+        euNoBuyer.setIssueDate(LocalDate.of(2026, 11, 5));
+        euNoBuyer.setVatTreatment(VatTreatment.EU_REVERSE_CHARGE);
+        euNoBuyer.setBuyer(null);
+        Invoice euShortVat = invoice(821L, "F2026-821", InvoiceCurrency.EUR, null, "200.00");
+        euShortVat.setIssueDate(LocalDate.of(2026, 11, 6));
+        euShortVat.setVatTreatment(VatTreatment.EU_REVERSE_CHARGE);
+        euShortVat.getBuyer().setVatNumber("X");
+        Invoice euSameVat = invoice(822L, "F2026-822", InvoiceCurrency.EUR, null, "300.00");
+        euSameVat.setIssueDate(LocalDate.of(2026, 11, 7));
+        euSameVat.setVatTreatment(VatTreatment.EU_REVERSE_CHARGE);
+        euSameVat.getBuyer().setVatNumber("x");
+        when(invoiceRepository.findByFreelanceIdOrderByCreatedAtDesc(7L)).thenReturn(List.of(euNoBuyer, euShortVat, euSameVat));
+        InvoiceDtos.DesSummary des = invoices.desSummary(7L, 2026, 11);
+        assertThat(des.lines()).hasSize(2);
+        assertThat(des.totalEur()).isEqualByComparingTo("1400.00");
+
+        InvoiceDtos.LateFees noSellerFees = InvoiceService.lateFees(euNoBuyer, new BigDecimal("500.00"), TODAY);
+        assertThat(noSellerFees.interest()).isNull();
+        assertThat(noSellerFees.indemnity()).isEqualByComparingTo("40.00");
+    }
 }

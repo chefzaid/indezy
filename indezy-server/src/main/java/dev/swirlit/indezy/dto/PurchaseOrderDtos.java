@@ -59,7 +59,7 @@ public final class PurchaseOrderDtos {
     public record Order(Long id, Long projectId, String number, LocalDate periodStart, LocalDate periodEnd, BigDecimal dayCeiling,
                         BigDecimal amountCeiling, String notes, List<Amendment> amendments, Usage usage, Long version) {
         public Order {
-            amendments = List.copyOf(amendments);
+            amendments = amendments == null ? List.of() : List.copyOf(amendments);
         }
     }
 }

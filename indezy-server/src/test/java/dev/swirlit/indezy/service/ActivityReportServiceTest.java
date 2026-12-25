@@ -530,4 +530,95 @@ class ActivityReportServiceTest extends ActivityReportServiceTestSupport {
         assertThatThrownBy(() -> service.getPublicReport("tok-disabled"))
             .isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void coversDayValidationValidatorErrorsTokenGuardsFileNameAndHelperBranches() {
+        // 1. saveReport rejects non-WON mission, duplicate full day, >2 entries, duplicate half-day, and day outside month
+        project.setStatus(dev.swirlit.indezy.model.enums.ProjectStatus.INTERVIEW);
+        when(reportRepository.findByProjectIdAndReportYearAndReportMonth(PROJECT_ID, 2026, 11)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.saveReport(PROJECT_ID, NOVEMBER, request(null)))
+            .isInstanceOf(InvalidStateException.class);
+        project.setStatus(dev.swirlit.indezy.model.enums.ProjectStatus.WON);
+
+        var d10 = LocalDate.of(2026, 11, 10);
+        var outside = new dev.swirlit.indezy.dto.ActivityDayDto(LocalDate.of(2026, 12, 1),
+            dev.swirlit.indezy.model.enums.ActivityDayType.ONSITE, false, null);
+        assertThatThrownBy(() -> service.saveReport(PROJECT_ID, NOVEMBER, request(null, outside)))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        var full = new dev.swirlit.indezy.dto.ActivityDayDto(d10, dev.swirlit.indezy.model.enums.ActivityDayType.ONSITE, false, null);
+        var halfAm = new dev.swirlit.indezy.dto.ActivityDayDto(d10, dev.swirlit.indezy.model.enums.ActivityDayType.REMOTE, true,
+            dev.swirlit.indezy.model.enums.ActivityDayPeriod.MORNING);
+        var halfNull = new dev.swirlit.indezy.dto.ActivityDayDto(d10, dev.swirlit.indezy.model.enums.ActivityDayType.ABSENCE, true, null);
+        assertThatThrownBy(() -> service.saveReport(PROJECT_ID, NOVEMBER, request(null, full, halfAm)))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.saveReport(PROJECT_ID, NOVEMBER, request(null, halfAm, halfAm)))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.saveReport(PROJECT_ID, NOVEMBER, request(null, halfAm, halfNull, halfNull)))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        // Two halves with null period auto-assign MORNING & AFTERNOON
+        when(reportRepository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+        var saved = service.saveReport(PROJECT_ID, NOVEMBER, request(null, halfNull, halfNull));
+        assertThat(saved.getDays()).hasSize(2);
+
+        // 2. validatorContact rejects missing email and foreign freelance; duplicate secondary ignored
+        dev.swirlit.indezy.model.Contact noEmail = new dev.swirlit.indezy.model.Contact();
+        noEmail.setId(30L);
+        noEmail.setFreelance(project.getFreelance());
+        noEmail.setEmail("  ");
+        when(contactRepository.findById(30L)).thenReturn(Optional.of(noEmail));
+        assertThatThrownBy(() -> service.setValidator(PROJECT_ID, NOVEMBER, 30L))
+            .isInstanceOf(dev.swirlit.indezy.exception.FieldRejectedException.class);
+
+        dev.swirlit.indezy.model.Freelance otherFl = new dev.swirlit.indezy.model.Freelance();
+        otherFl.setId(999L);
+        dev.swirlit.indezy.model.Contact foreign = new dev.swirlit.indezy.model.Contact();
+        foreign.setId(31L);
+        foreign.setFreelance(otherFl);
+        foreign.setEmail("x@y.fr");
+        when(contactRepository.findById(31L)).thenReturn(Optional.of(foreign));
+        assertThatThrownBy(() -> service.setValidator(PROJECT_ID, NOVEMBER, 31L))
+            .isInstanceOf(dev.swirlit.indezy.exception.FieldRejectedException.class);
+
+        noEmail.setEmail("ok@client.fr");
+        service.setValidator(PROJECT_ID, NOVEMBER, 30L, 30L);
+        assertThat(project.getSecondaryActivityValidator()).isNull();
+
+        // 3. renewLink rejects DRAFT; token validation rejects null, blank, over-max-length
+        report(ActivityReportStatus.DRAFT);
+        assertThatThrownBy(() -> service.renewLink(PROJECT_ID, NOVEMBER)).isInstanceOf(InvalidStateException.class);
+        assertThatThrownBy(() -> service.getPublicReport(null)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.getPublicReport("   ")).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.getPublicReport("a".repeat(129))).isInstanceOf(ResourceNotFoundException.class);
+
+        // 4. decide rejects rejection without comment, and tolerates null validatorName & null freelance email
+        submittedWithToken("tok-val", NOW.plusSeconds(60));
+        assertThatThrownBy(() -> service.decide("tok-val", decision(false, "Bob", "   ")))
+            .isInstanceOf(IllegalArgumentException.class);
+        dev.swirlit.indezy.push.PushService push = org.mockito.Mockito.mock(dev.swirlit.indezy.push.PushService.class);
+        dev.swirlit.indezy.repository.UserRepository userRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.UserRepository.class);
+        service.setPushService(push);
+        service.setUsers(null);
+        project.getFreelance().setEmail(null);
+        service.decide("tok-val", decision(true, null, null));
+
+        // 5. fileName handles null role, symbol-only role, and >40-char hyphenless role; company() handles blank email/phone
+        when(pdfRenderer.render(any())).thenReturn(new byte[] {1});
+        project.setRole(null);
+        assertThat(service.renderPdf(PROJECT_ID, NOVEMBER).fileName()).isEqualTo("CRA-2026-11.pdf");
+        project.setRole("a".repeat(55));
+        assertThat(service.renderPdf(PROJECT_ID, NOVEMBER).fileName()).isEqualTo("CRA-2026-11-" + "a".repeat(40) + ".pdf");
+        dev.swirlit.indezy.model.Freelance blankContact = new dev.swirlit.indezy.model.Freelance();
+        blankContact.setEmail("  ");
+        blankContact.setPhone(null);
+        assertThat(ActivityReportService.company(blankContact, dev.swirlit.indezy.model.enums.DocumentLanguage.FR).contact()).isNull();
+
+        // 6. ownerActive returns false when freelance is null
+        service.setUsers(userRepo);
+        ActivityReport orphan = submittedWithToken("tok-orphan", NOW.plusSeconds(60));
+        dev.swirlit.indezy.model.Project noFl = new dev.swirlit.indezy.model.Project();
+        orphan.setProject(noFl);
+        assertThatThrownBy(() -> service.getPublicReport("tok-orphan")).isInstanceOf(ResourceNotFoundException.class);
+    }
 }

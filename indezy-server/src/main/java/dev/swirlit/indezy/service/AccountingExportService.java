@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -314,13 +315,13 @@ public class AccountingExportService {
     }
 
     private static String amount(BigDecimal amount, boolean english) {
-        String plain = amount.setScale(2).toPlainString();
+        String plain = amount.setScale(2, RoundingMode.HALF_UP).toPlainString();
         return english ? plain : plain.replace('.', ',');
     }
 
     /** FEC amounts: a decimal comma, and zero on the side not used. */
     private static String fecAmount(BigDecimal amount) {
-        return amount == null ? "0,00" : amount.setScale(2).toPlainString().replace('.', ',');
+        return amount == null ? "0,00" : amount.setScale(2, RoundingMode.HALF_UP).toPlainString().replace('.', ',');
     }
 
     /** FEC fields are separated by tabs and end at a line break, so neither may appear inside one. */

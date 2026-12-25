@@ -55,7 +55,7 @@ public final class InvoiceDtos {
         BigDecimal creditedAmount, BigDecimal paidAmount, BigDecimal remainingAmount, VatTreatment vatTreatment) {
 
         public Invoice {
-            lines = List.copyOf(lines);
+            lines = lines == null ? List.of() : List.copyOf(lines);
         }
     }
 

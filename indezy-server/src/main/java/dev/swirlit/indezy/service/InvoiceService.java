@@ -280,7 +280,8 @@ public class InvoiceService {
             "Frais refacturés : " + what + " du " + date;
         BigDecimal price = vatExempt ? expense.getAmount() :
             expense.getAmount().subtract(Objects.requireNonNullElse(expense.getVat(), BigDecimal.ZERO));
-        return new InvoiceLine(description, BigDecimal.ONE.setScale(2), price.setScale(2, RoundingMode.HALF_UP), vatRate.setScale(2), "C62");
+        return new InvoiceLine(description, BigDecimal.ONE.setScale(2), price.setScale(2, RoundingMode.HALF_UP),
+            vatRate.setScale(2, RoundingMode.HALF_UP), "C62");
     }
 
     /**

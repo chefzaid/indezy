@@ -67,9 +67,9 @@ public final class CvProfileDtos {
                           Boolean showEducation, Boolean showCertifications, Boolean showLanguages, Boolean showSummary, Integer displayOrder) {
 
         public Profile {
-            skills = skills == null ? null : List.copyOf(skills);
-            missions = missions == null ? null : List.copyOf(missions);
-            positions = positions == null ? null : List.copyOf(positions);
+            skills = skills == null ? null : List.copyOf(skills.stream().filter(Objects::nonNull).toList());
+            missions = missions == null ? null : List.copyOf(missions.stream().filter(Objects::nonNull).toList());
+            positions = positions == null ? null : List.copyOf(positions.stream().filter(Objects::nonNull).toList());
             changes = changes == null ? List.of() : List.copyOf(changes);
         }
 

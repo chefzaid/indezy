@@ -598,4 +598,94 @@ class WorkspaceExtendedImportRunTest {
             new WorkspaceExtendedImportRun(1L, writers, validator, false, Map.of(), Map.of(), Map.of()).run(cvFile));
         assertThat(noUser.get(Kind.CV_PROFILES).invalid()).isEqualTo(1);
     }
+
+    @Test
+    void coversStructuralDuplicatesNullParentIdsConstraintViolationsAndRemapEdges() throws Exception {
+        // Existing billing with siret only (legalName blank) triggers duplicate; existing invoices/quotes without number trigger struct dup
+        when(billing.get(1L)).thenReturn(read("{\"siret\":\"55210055400012\"}", BillingIdentityDto.class));
+        when(invoices.list(1L)).thenReturn(List.of(read(
+            "{\"clientId\":100,\"periodStart\":\"2026-01-01\",\"periodEnd\":\"2026-01-31\"," +
+                "\"lines\":[{\"description\":\"Dev\",\"quantity\":1,\"unitPrice\":500}]}", InvoiceDtos.Invoice.class)));
+        when(quotes.list(1L)).thenReturn(List.of(read(
+            "{\"clientId\":100,\"validityDays\":30,\"lines\":[{\"description\":\"Audit\",\"quantity\":1,\"unitPrice\":700}]}",
+            QuoteDtos.Quote.class)));
+        when(testimonials.list(1L)).thenReturn(List.of(
+            read("{\"authorName\":null,\"text\":null}", TestimonialDtos.Testimonial.class),
+            read("{\"authorName\":\"Alice\",\"text\":\"Already present testimonial text here.\"}", TestimonialDtos.Testimonial.class)));
+
+        String json = """
+            {
+              "billing": {"legalName": "  ", "siret": "12345678901234"},
+              "invoices": [
+                {"kind": "INVOICE", "clientId": null, "lines": [{"description": "NoClient", "quantity": 1, "unitPrice": 100, "vatRate": 20}]},
+                {"kind": "INVOICE", "clientId": 10, "periodStart": "2026-01-01", "periodEnd": "2026-01-31",
+                  "lines": [{"description": "Dev", "quantity": 1, "unitPrice": 500, "vatRate": 20}]}
+              ],
+              "quotes": [
+                {"clientId": null, "validityDays": 30, "lines": [{"description": "NoClient", "quantity": 1, "unitPrice": 100, "vatRate": 20}]},
+                {"clientId": 10, "validityDays": 30, "lines": [{"description": "Audit", "quantity": 1, "unitPrice": 700, "vatRate": 20}]}
+              ],
+              "activityReports": [
+                {"projectId": null, "year": 2026, "month": 1},
+                {"projectId": 20, "year": 2150, "month": 1},
+                {"projectId": 20, "year": 2026, "month": 0}
+              ],
+              "purchaseOrders": [
+                {"projectId": null, "number": "PO-NULL"},
+                {"projectId": 20, "number": "PO-NO-AMEND"}
+              ],
+              "contactInteractions": [
+                {"contactId": null, "occurredOn": "2026-01-10", "channel": "EMAIL", "direction": "INCOMING"}
+              ],
+              "contactRelations": [
+                {"contactId": null, "otherId": 31},
+                {"contactId": 30, "otherId": null},
+                {"contactId": 30, "otherId": 32, "otherName": "SameTarget"}
+              ],
+              "experiences": [
+                {"employer": "SoloCo", "title": "Architect", "startsOn": "2023-01-01"}
+              ],
+              "cvProfiles": [
+                {"name": "Single CV", "archived": false, "isDefault": false, "language": "FR",
+                  "missions": [null, {"id": null, "text": "x"}], "positions": null}
+              ],
+              "testimonials": [
+                {"authorName": "   ", "text": "Valid body long enough to pass", "status": "APPROVED"},
+                {"authorName": "Someone", "text": "   ", "status": "APPROVED"}
+              ],
+              "pipelineTemplates": [
+                {"name": "NoSteps", "steps": null}
+              ]
+            }
+            """;
+
+        when(purchaseOrders.create(eq(1L), eq(200L), any()))
+            .thenReturn(read("{\"id\":501,\"projectId\":200,\"number\":\"PO-NO-AMEND\"}", PurchaseOrderDtos.Order.class));
+        when(career.createExperience(eq(1L), any()))
+            .thenReturn(read("{\"id\":401,\"employer\":\"SoloCo\",\"title\":\"Architect\"}", CareerDtos.Experience.class));
+        when(cvProfiles.create(eq(99L), eq(1L), any()))
+            .thenReturn(read("{\"id\":610,\"name\":\"Single CV\"}", CvProfileDtos.Profile.class));
+
+        // Map contact 30 & 32 to SAME target ID 300 to hit (c1 != PENDING && c1.equals(c2))
+        var run = new WorkspaceExtendedImportRun(1L, writers, validator, true,
+            Map.of(10L, 100L), Map.of(30L, 300L, 31L, 301L, 32L, 300L), Map.of(20L, 200L));
+        Map<Kind, WorkspaceImportReport.Section> res = byKind(run.run(read(json, WorkspaceImportFile.class)));
+
+        assertThat(res.get(Kind.BILLING).duplicates()).isEqualTo(1);
+        assertThat(res.get(Kind.INVOICES).duplicates()).isEqualTo(1);
+        assertThat(res.get(Kind.INVOICES).invalid()).isEqualTo(1);
+        assertThat(res.get(Kind.QUOTES).duplicates()).isEqualTo(1);
+        assertThat(res.get(Kind.QUOTES).invalid()).isEqualTo(1);
+        assertThat(res.get(Kind.ACTIVITY_REPORTS).invalid()).isEqualTo(3);
+        assertThat(res.get(Kind.PURCHASE_ORDERS).added()).isEqualTo(1);
+        assertThat(res.get(Kind.PURCHASE_ORDERS).invalid()).isEqualTo(1);
+        assertThat(res.get(Kind.CONTACT_INTERACTIONS).invalid()).isEqualTo(1);
+        assertThat(res.get(Kind.CONTACT_RELATIONS).invalid()).isEqualTo(3);
+        assertThat(res.get(Kind.EXPERIENCES).added()).isEqualTo(1);
+        assertThat(res.get(Kind.CV_PROFILES).added()).isEqualTo(1);
+        assertThat(res.get(Kind.TESTIMONIALS).added()).isZero();
+        assertThat(res.get(Kind.PIPELINE_TEMPLATES).invalid()).isEqualTo(1);
+        verify(cvProfiles, never()).makeDefault(anyLong(), anyLong());
+        verify(cvProfiles, never()).reorder(anyLong(), any());
+    }
 }

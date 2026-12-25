@@ -6,14 +6,14 @@ import java.util.List;
 public record PipelineTemplateDto(Long id, String name, Long clientId, String clientName, List<Step> steps) {
 
     public PipelineTemplateDto {
-        steps = List.copyOf(steps);
+        steps = steps == null ? List.of() : List.copyOf(steps);
     }
 
     /** One step of the process, with the preparation items it starts with. */
     public record Step(String title, List<String> checklist) {
 
         public Step {
-            checklist = List.copyOf(checklist);
+            checklist = checklist == null ? List.of() : List.copyOf(checklist);
         }
     }
 }
