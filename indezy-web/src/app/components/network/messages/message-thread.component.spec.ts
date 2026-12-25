@@ -5,7 +5,8 @@ import { provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Observable, Subject, of, throwError } from 'rxjs';
 
-import { Conversation, Message, MessageThread, ProjectDto } from '../../../models';
+import { Conversation, Message, MessageThread, Offer, ProjectDto } from '../../../models';
+import { OfferService } from '../../../services/offer/offer.service';
 import { NetworkMessagesService } from '../../../services/network/network-messages.service';
 import { NetworkNoticesService } from '../../../services/network/network-notices.service';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -40,8 +41,9 @@ describe('MessageThreadComponent', () => {
   const thread = (messages: Message[], changes: Partial<MessageThread> = {}): MessageThread => ({ conversation, messages, more: false,
     ...changes });
 
-  function create(first = of(thread([message(1), message(2), message(3, { mine: true, editable: true })], { more: true }))): HTMLElement {
-    api = jasmine.createSpyObj('NetworkMessagesService', ['thread', 'read', 'send', 'edit', 'remove', 'react', 'settings', 'pdf', 'take', 'addMembers', 'renameGroup', 'leaveGroup', 'typing', 'answerRequest']);
+  function create(first = of(thread([message(1), message(2), message(3, { mine: true, editable: true })], { more: true })),
+                  extraProviders: unknown[] = []): HTMLElement {
+    api = jasmine.createSpyObj('NetworkMessagesService', ['thread', 'read', 'send', 'edit', 'remove', 'react', 'settings', 'pdf', 'take', 'addMembers', 'removeMember', 'renameGroup', 'leaveGroup', 'typing', 'answerRequest']);
     api.thread.and.returnValue(first);
     api.typing.and.returnValue(of(undefined));
     events = new Subject<NetworkEvent>();
@@ -59,7 +61,8 @@ describe('MessageThreadComponent', () => {
         { provide: NetworkMessagesService, useValue: api }, { provide: NetworkNoticesService, useValue: notices },
         { provide: NotificationService, useValue: notifications }, { provide: ConfirmDialogService, useValue: confirm },
         { provide: ProjectService, useValue: projects }, { provide: AuthService, useValue: { getUser: () => ({ id: 3 }) } },
-        { provide: ConfidentialityGuardService, useValue: guard }, { provide: NetworkStreamService, useValue: stream }]
+        { provide: ConfidentialityGuardService, useValue: guard }, { provide: NetworkStreamService, useValue: stream },
+        ...(extraProviders as never[])]
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', en);
@@ -555,6 +558,81 @@ describe('MessageThreadComponent', () => {
     expect(notifications.error).toHaveBeenCalledWith('network.messages.loadError');
     component.loadOlder();
     expect(notifications.error).toHaveBeenCalledTimes(5);
+    discardPeriodicTasks();
+  }));
+
+  it('loads feed offers, shares feed offers and opportunities with confidentiality checks, and removes group members', fakeAsync(() => {
+    const offers = jasmine.createSpyObj<OfferService>('OfferService', ['search']);
+    offers.search.and.returnValue(of({
+      content: [{ id: 88, title: 'Architecte Java' } as Offer], totalElements: 1, totalPages: 1, page: 0, size: 10,
+      distanceAvailable: false, matchAvailable: false
+    }));
+    create(undefined, [{ provide: OfferService, useValue: offers }]);
+    const component = fixture.componentInstance;
+
+    projects.getByFreelanceId.and.returnValue(of([]));
+    component.loadOpportunities();
+    expect(component.feedOffers?.map(o => o.id)).toEqual([88]);
+
+    // shareOffer with empty draft -> sends directly
+    const offer = { id: 88, title: 'Architecte Java' } as Offer;
+    api.send.and.returnValue(of(message(10, { mine: true, text: '' })));
+    component.shareOffer(offer);
+    expect(api.send).toHaveBeenCalledWith(4, '', null, null, [], 88);
+
+    // shareOffer with draft text: publish, anonymize, cancel, error, closed guard
+    component.draft.setValue('Regarde cette offre');
+    guard.review.and.returnValue(of({ action: 'publish' as const, text: 'Regarde cette offre' }));
+    component.shareOffer(offer);
+    expect(api.send).toHaveBeenCalledWith(4, 'Regarde cette offre', null, null, [], 88);
+
+    component.draft.setValue('Chez SecretClient');
+    guard.review.and.returnValue(of({ action: 'edit' as const, text: 'Chez [Client]' }));
+    component.shareOffer(offer);
+    expect(component.draft.value).toBe('Chez [Client]');
+    expect(notifications.success).toHaveBeenCalledWith('network.confidentiality.anonymized');
+
+    guard.review.and.returnValue(of(null));
+    component.shareOffer(offer);
+    expect(component.sending).toBeFalse();
+
+    component.draft.setValue('');
+    api.send.and.returnValue(throwError(() => new Error('down')));
+    component.shareOffer(offer);
+    expect(notifications.error).toHaveBeenCalledWith('network.messages.sendError');
+
+    // share(project) confidentiality anonymize & cancel + closed guard
+    const proj = { id: 7, role: 'Lead Java' } as ProjectDto;
+    component.draft.setValue('Chez ClientX');
+    guard.review.and.returnValue(of({ action: 'edit' as const, text: 'Chez un client' }));
+    component.share(proj);
+    expect(component.draft.value).toBe('Chez un client');
+
+    guard.review.and.returnValue(of(null));
+    component.share(proj);
+    expect(component.sending).toBeFalse();
+
+    component.conversation = { ...conversation, closed: 'BLOCKED' };
+    api.send.calls.reset();
+    component.shareOffer(offer);
+    component.share(proj);
+    expect(api.send).not.toHaveBeenCalled();
+
+    // removeGroupMember: cancel, success, error
+    const member = conversation.with!;
+    confirm.confirm.and.returnValue(of(false));
+    component.removeGroupMember(member);
+    expect(api.removeMember).not.toHaveBeenCalled();
+
+    confirm.confirm.and.returnValue(of(true));
+    api.removeMember.and.returnValue(of(conversation));
+    component.removeGroupMember(member);
+    expect(api.removeMember).toHaveBeenCalledWith(4, 'leo_m');
+
+    api.removeMember.and.returnValue(throwError(() => new Error('down')));
+    component.removeGroupMember(member);
+    expect(notifications.error).toHaveBeenCalledWith('network.groups.error');
+
     discardPeriodicTasks();
   }));
 });
