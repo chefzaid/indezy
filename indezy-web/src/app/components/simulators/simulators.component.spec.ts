@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import { SimulatorsComponent } from './simulators.component';
 import { SimulatorService } from '../../services/simulator/simulator.service';
 import { NotificationService } from '../../services/notification/notification.service';
@@ -238,5 +238,152 @@ describe('SimulatorsComponent', () => {
     component.runAiReview(scenario);
     expect(api.aiReview).toHaveBeenCalledWith(1);
     expect(component.aiReview?.summary).toContain('SASU');
+  });
+
+  it('applies every preset across views and maps all legal forms on prefill', () => {
+    for (const preset of component.presets) {
+      component.view = 'lab';
+      component.applyPreset(preset);
+      expect(component.selectedPresetId).toBe(preset.id);
+    }
+    component.view = 'holding';
+    component.applyPreset(component.presets[0]);
+    expect(api.holding).toHaveBeenCalled();
+    component.view = 'reverse';
+    component.applyPreset(component.presets[1]);
+    expect(api.reverse).toHaveBeenCalled();
+
+    const legalForms = ['MICRO_ENTREPRISE', 'EI', 'EURL', 'SAS', 'SARL', 'PORTAGE', 'UNKNOWN', null] as const;
+    for (const legalForm of legalForms) {
+      api.prefill.and.returnValue(of({
+        tjm: 700, billedDays: 200, annualExpenses: 3000, kmPerYear: 0,
+        vehicleHorsepower: 5, vehicleElectric: false, legalForm, vatExempt: false, accidentWorkRate: 1.0
+      }));
+      component.view = 'lab';
+      component.prefillFromWorkspace();
+    }
+    api.prefill.and.returnValue(throwError(() => new Error('fail')));
+    component.prefillFromWorkspace();
+    expect(notifications.error).toHaveBeenCalledWith('simulators.prefillError');
+  });
+
+  it('handles compare/lab/holding/reverse/projection/scenario errors and year step mutations', () => {
+    component.inspectRow(mockResult('EURL_IS'));
+    expect(component.inspectedResult?.status).toBe('EURL_IS');
+    component.toggleAllStatuses();
+    expect(component.showAllStatuses).toBeTrue();
+
+    // Add up to 10 years, then reject 11th; remove down to 2 years, then reject further removal
+    while (component.multiYearSteps.length < 10) {
+      component.addProjectionYear();
+    }
+    expect(component.multiYearSteps.length).toBe(10);
+    component.addProjectionYear();
+    expect(component.multiYearSteps.length).toBe(10);
+
+    while (component.multiYearSteps.length > 2) {
+      component.removeProjectionYear(component.multiYearSteps.length - 1);
+    }
+    expect(component.multiYearSteps.length).toBe(2);
+    component.removeProjectionYear(0);
+    expect(component.multiYearSteps.length).toBe(2);
+
+    api.compare.and.returnValue(throwError(() => new Error('err')));
+    api.simulate.and.returnValue(throwError(() => new Error('err')));
+    api.optimize.and.returnValue(throwError(() => new Error('err')));
+    api.holding.and.returnValue(throwError(() => new Error('err')));
+    api.reverse.and.returnValue(throwError(() => new Error('err')));
+    api.areArce.and.returnValue(throwError(() => new Error('err')));
+    api.staffRoi.and.returnValue(throwError(() => new Error('err')));
+    api.project.and.returnValue(throwError(() => new Error('err')));
+    api.listScenarios.and.returnValue(throwError(() => new Error('err')));
+
+    component.runCompare();
+    component.runLab();
+    component.runAutoOptimize();
+    component.runHolding();
+    component.runReverse();
+    component.runAreArce();
+    component.runStaffRoi();
+    component.runMultiYear();
+    component.loadScenarios();
+
+    expect(component.loadingCompare).toBeFalse();
+    expect(component.loadingLab).toBeFalse();
+    expect(component.loadingHolding).toBeFalse();
+    expect(component.loadingReverse).toBeFalse();
+    expect(component.loadingAre).toBeFalse();
+    expect(component.loadingStaff).toBeFalse();
+    expect(component.loadingProjection).toBeFalse();
+    expect(component.loadingScenarios).toBeFalse();
+  });
+
+  it('manages saved scenarios, diffs, exports, AI review errors, and canvas drawing', () => {
+    const s2: SimulationScenario = { ...scenario, id: 2, name: 'EURL 2026', favorite: false };
+    api.listScenarios.and.returnValue(of([scenario, s2]));
+    component.scenarios = [scenario, s2];
+
+    // Blank name rejected
+    component.scenarioName = '   ';
+    component.saveScenario();
+    expect(notifications.error).toHaveBeenCalledWith('simulators.scenarios.nameRequired');
+
+    // Load scenario into editor and update it
+    component.loadScenarioIntoEditor(scenario);
+    expect(component.editingScenarioId).toBe(1);
+    component.saveScenario();
+    expect(api.updateScenario).toHaveBeenCalledWith(1, jasmine.objectContaining({ name: 'SASU 2026' }));
+
+    api.updateScenario.and.returnValue(throwError(() => new Error('save fail')));
+    component.saveScenario();
+    expect(notifications.error).toHaveBeenCalledWith('simulators.scenarios.saveError');
+
+    // Favorite toggle success & error
+    api.updateScenario.and.returnValue(of(scenario));
+    component.toggleFavorite(scenario);
+    api.updateScenario.and.returnValue(throwError(() => new Error('fav fail')));
+    component.toggleFavorite(scenario);
+
+    // Diff selection: 1 -> empty, 2 -> computes diff, deselect -> empty
+    component.toggleDiffSelection(1);
+    expect(component.diffResults.length).toBe(0);
+    component.toggleDiffSelection(2);
+    expect(component.diffResults.length).toBe(2);
+    component.toggleDiffSelection(1);
+    expect(component.diffResults.length).toBe(0);
+
+    // Delete active editing scenario clears editingScenarioId; error notifies
+    component.deleteScenario(scenario);
+    expect(component.editingScenarioId).toBeNull();
+    api.deleteScenario.and.returnValue(throwError(() => new Error('del fail')));
+    component.deleteScenario(s2);
+    expect(notifications.error).toHaveBeenCalledWith('simulators.scenarios.deleteError');
+
+    // Exports (stub anchor click + object URL)
+    spyOn(URL, 'createObjectURL').and.returnValue('blob:sim');
+    spyOn(URL, 'revokeObjectURL');
+    const anchor = document.createElement('a');
+    spyOn(anchor, 'click');
+    spyOn(document, 'createElement').and.callFake(((tag: string) =>
+      tag === 'a' ? anchor : Document.prototype.createElement.call(document, tag)) as typeof document.createElement);
+    component.exportScenarioPdf(scenario);
+    component.exportScenarioCsv(scenario);
+    expect(component.exportingId).toBeNull();
+
+    api.exportPdf.and.returnValue(throwError(() => new Error('pdf fail')));
+    api.exportCsv.and.returnValue(throwError(() => new Error('csv fail')));
+    component.exportScenarioPdf(scenario);
+    component.exportScenarioCsv(scenario);
+    expect(notifications.error).toHaveBeenCalledWith('simulators.scenarios.exportError');
+
+    api.aiReview.and.returnValue(throwError(() => new Error('ai fail')));
+    component.runAiReview(scenario);
+    expect(notifications.error).toHaveBeenCalledWith('simulators.scenarios.aiError');
+
+    // Query param navigation & annualRevenuePreview
+    queryParams$.next(convertToParamMap({ view: 'lab' }));
+    expect(component.view).toBe('lab');
+    expect(component.activeTabIndex).toBe(1);
+    expect(component.annualRevenuePreview).toBeGreaterThan(0);
   });
 });
