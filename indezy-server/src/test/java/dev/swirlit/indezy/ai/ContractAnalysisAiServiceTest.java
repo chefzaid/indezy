@@ -220,6 +220,13 @@ class ContractAnalysisAiServiceTest {
         assertThat(r3.findings()).anyMatch(f -> f.point() == ContractPoint.NON_SOLICITATION && f.severity() == Severity.RISK);
         AnalysisResult r4 = ContractAnalysisAiService.deterministicAnalyze("ns12.pdf", "Clause de non-sollicitation 12 mois.");
         assertThat(r4.findings()).anyMatch(f -> f.point() == ContractPoint.NON_SOLICITATION && f.severity() == Severity.WATCH);
+
+        // Inverted dates in contract text are normalized so periodStart <= periodEnd
+        AnalysisResult reversed = ContractAnalysisAiService.deterministicAnalyze("rev.pdf",
+            "Date de fin 31/12/2026 - Date de début 01/07/2026.");
+        assertThat(reversed.purchaseOrder()).isNotNull();
+        assertThat(reversed.purchaseOrder().periodStart()).isEqualTo(LocalDate.of(2026, 7, 1));
+        assertThat(reversed.purchaseOrder().periodEnd()).isEqualTo(LocalDate.of(2026, 12, 31));
     }
 
     @Test

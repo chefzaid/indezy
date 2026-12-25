@@ -58,7 +58,7 @@ public class RecurringExpenseService {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Pattern AMOUNT_PAT = Pattern.compile(
         "(?i)(?:total|ttc|montant|amount|paid|facture)[^\\d]{0,20}(\\d{1,5}(?:[.,]\\d{1,2})?)\\s*(?:€|eur)?");
-    private static final Pattern ANY_EUR_PAT = Pattern.compile("(\\d{1,5}(?:[.,]\\d{1,2})?)\\s*(?:€|EUR)");
+    private static final Pattern ANY_EUR_PAT = Pattern.compile("(?i)(\\d{1,5}(?:[.,]\\d{1,2})?)\\s*(?:€|EUR)");
 
     private final RecurringExpenseRepository recurringRepo;
     private final ForwardedExpenseDraftRepository forwardedRepo;
@@ -114,8 +114,16 @@ public class RecurringExpenseService {
     @Transactional
     public ExpenseDtos.Expense confirmRecurring(Long freelanceId, Long id, ConfirmRecurringRequest req) {
         RecurringExpense template = requireRecurring(freelanceId, id);
-        YearMonth target = (req != null && req.month() != null && !req.month().isBlank()) ?
-            YearMonth.parse(req.month().strip()) : YearMonth.now(clock.withZone(PARIS));
+        YearMonth target;
+        if (req != null && req.month() != null && !req.month().isBlank()) {
+            try {
+                target = YearMonth.parse(req.month().strip());
+            } catch (java.time.format.DateTimeParseException e) {
+                throw new IllegalArgumentException("Invalid month format (expected YYYY-MM)");
+            }
+        } else {
+            target = YearMonth.now(clock.withZone(PARIS));
+        }
         String monthKey = target.toString();
         if (monthKey.equals(template.getLastGeneratedMonth())) {
             throw new InvalidStateException("This recurring expense has already been confirmed for " + monthKey);
@@ -127,7 +135,18 @@ public class RecurringExpenseService {
             template.getProjectId(), template.isRebillable(), req != null ? req.receiptId() : null,
             "Abonnement " + monthKey));
 
-        template.setLastGeneratedMonth(monthKey);
+        // Keep lastGeneratedMonth monotonic so backfilling an earlier month never makes the current month due again.
+        YearMonth previous = null;
+        if (template.getLastGeneratedMonth() != null && !template.getLastGeneratedMonth().isBlank()) {
+            try {
+                previous = YearMonth.parse(template.getLastGeneratedMonth());
+            } catch (java.time.format.DateTimeParseException ignored) {
+                previous = null;
+            }
+        }
+        if (previous == null || target.isAfter(previous)) {
+            template.setLastGeneratedMonth(monthKey);
+        }
         recurringRepo.save(template);
         return toExpenseDto(expense);
     }
@@ -223,6 +242,9 @@ public class RecurringExpenseService {
     @Transactional
     public void dismissForwarded(Long freelanceId, Long draftId) {
         ForwardedExpenseDraft draft = requireDraft(freelanceId, draftId);
+        if (draft.getStatus() != ForwardedExpenseDraft.Status.PENDING_REVIEW) {
+            throw new InvalidStateException("This forwarded receipt has already been processed");
+        }
         draft.setStatus(ForwardedExpenseDraft.Status.DISMISSED);
         forwardedRepo.save(draft);
     }

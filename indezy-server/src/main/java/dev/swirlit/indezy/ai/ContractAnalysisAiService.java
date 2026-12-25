@@ -191,6 +191,11 @@ public class ContractAnalysisAiService {
         List<LocalDate> dates = extractDates(normalized);
         LocalDate start = dates.isEmpty() ? null : dates.getFirst();
         LocalDate end = dates.size() >= 2 ? dates.get(1) : null;
+        if (start != null && end != null && end.isBefore(start)) {
+            LocalDate tmp = start;
+            start = end;
+            end = tmp;
+        }
         BigDecimal amountCeiling = days != null && rate != null ? days.multiply(BigDecimal.valueOf(rate)) : null;
 
         ExtractedPo po = (poNum != null || days != null || rate != null || payDays != null || start != null) ?
@@ -338,8 +343,16 @@ public class ContractAnalysisAiService {
     }
 
     private static AnalysisResult mapAiReading(String fileName, AiReading r) {
-        ExtractedPo po = r.poNumber() != null || r.dayCeiling() != null || r.amountCeiling() != null || r.dailyRate() != null ?
-            new ExtractedPo(r.poNumber(), parseIso(r.periodStart()), parseIso(r.periodEnd()),
+        LocalDate periodStart = parseIso(r.periodStart());
+        LocalDate periodEnd = parseIso(r.periodEnd());
+        if (periodStart != null && periodEnd != null && periodEnd.isBefore(periodStart)) {
+            LocalDate tmp = periodStart;
+            periodStart = periodEnd;
+            periodEnd = tmp;
+        }
+        ExtractedPo po = r.poNumber() != null || r.dayCeiling() != null || r.amountCeiling() != null ||
+                r.dailyRate() != null || r.paymentTermDays() != null || periodStart != null ?
+            new ExtractedPo(r.poNumber(), periodStart, periodEnd,
                 r.dayCeiling(), r.amountCeiling(), r.dailyRate(), r.paymentTermDays()) : null;
         List<Finding> findings = r.findings() == null ? List.of() : r.findings().stream()
             .filter(f -> f.point() != null && f.severity() != null)

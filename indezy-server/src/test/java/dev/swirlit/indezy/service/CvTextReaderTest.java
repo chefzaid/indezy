@@ -119,4 +119,17 @@ class CvTextReaderTest {
         assertThat(schools).extracting(ProfileImportAiService.School::startYear).containsExactly(2010, 2008, 0);
         assertThat(schools).extracting(ProfileImportAiService.School::endYear).containsExactly(2015, 2010, 2008);
     }
+
+    @Test
+    void classifiesUppercaseLinkedInAndGitHubLinksWithoutLeakingIntoWebsite() {
+        String cv = "Alice Martin\nHTTPS://WWW.LINKEDIN.COM/IN/ALICE · GitHub.com/alice · https://alice.dev\n" +
+            "Compétences\nJava (Expert, 8 ans), Docker (Confirmé), Go (Intermédiaire), Rust (Débutant)\n";
+        ProfileImportAiService.Reading reading = CvTextReader.read(cv, LocalDate.of(2026, 11, 23));
+
+        assertThat(reading.linkedin()).isEqualTo("HTTPS://WWW.LINKEDIN.COM/IN/ALICE");
+        assertThat(reading.github()).isEqualTo("https://GitHub.com/alice");
+        assertThat(reading.website()).isEqualTo("https://alice.dev");
+        assertThat(reading.skills()).extracting(s -> s.name() + ":" + s.years() + ":" + s.level())
+            .contains("Java:8:EXPERT", "Docker:0:ADVANCED", "Go:0:INTERMEDIATE", "Rust:0:BEGINNER");
+    }
 }

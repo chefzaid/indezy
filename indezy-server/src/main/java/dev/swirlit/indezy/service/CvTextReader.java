@@ -44,7 +44,6 @@ public final class CvTextReader {
     private static final Pattern YEARS = Pattern.compile("\\b((?:19|20)\\d{2})\\b");
     private static final Pattern BULLET = Pattern.compile("^[•▪●◦*·>-]\\s*");
     private static final Pattern DEGREE = Pattern.compile("(?iu)master|licence|bachelor|dipl[oô]me|bts|dut|mba|ing[ée]nieur|doctorat|phd|bac");
-    private static final Pattern LIST_PUNCT = Pattern.compile("[,;•|/]");
     private static final List<String> SEPARATOR_TOKENS = List.of(" - ", " – ", " — ", " | ", " @ ", " · ", " • ", " chez ", " at ", ", ");
 
     private enum Section { SUMMARY, SKILLS, EXPERIENCE, EDUCATION, LANGUAGES, CERTIFICATIONS, OTHER }
@@ -87,9 +86,12 @@ public final class CvTextReader {
         }
         String phone = first(PHONE, text).map(number -> number.replaceAll("[.-]", " ").replaceAll("\\s+", " ").strip()).orElse(null);
         List<String> links = links(text);
-        String linkedin = links.stream().filter(link -> link.contains("linkedin.com/")).findFirst().orElse(null);
-        String github = links.stream().filter(link -> link.contains("github.com/")).findFirst().orElse(null);
-        String website = links.stream().filter(link -> !link.contains("linkedin.com") && !link.contains("github.com")).findFirst().orElse(null);
+        String linkedin = links.stream().filter(link -> link.toLowerCase(Locale.ROOT).contains("linkedin.com/")).findFirst().orElse(null);
+        String github = links.stream().filter(link -> link.toLowerCase(Locale.ROOT).contains("github.com/")).findFirst().orElse(null);
+        String website = links.stream().filter(link -> {
+            String lower = link.toLowerCase(Locale.ROOT);
+            return !lower.contains("linkedin.com") && !lower.contains("github.com");
+        }).findFirst().orElse(null);
         List<String> header = top.stream().limit(TOP_LINES).filter(line -> !TextEmails.contains(line) && !PHONE.matcher(line).find() &&
             !line.toLowerCase(Locale.ROOT).contains("http") && !line.toLowerCase(Locale.ROOT).contains("linkedin")).toList();
         Optional<String> name = header.stream().filter(CvTextReader::looksLikeName).findFirst();
@@ -361,16 +363,49 @@ public final class CvTextReader {
 
     private static List<String> splitList(String text) {
         List<String> result = new ArrayList<>();
-        for (String chunk : LIST_PUNCT.split(text)) {
-            String normalized = chunk.replaceAll("\\s+", " ").strip();
-            if (normalized.isEmpty()) {
-                continue;
-            }
-            for (String piece : normalized.split(" - ")) {
-                result.add(piece.strip());
+        int depth = 0;
+        int start = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '(') {
+                depth++;
+            } else if (c == ')' && depth > 0) {
+                depth--;
+            } else if (depth == 0 && (c == ',' || c == ';' || c == '•' || c == '|' || c == '/')) {
+                addSplitChunks(result, text.substring(start, i));
+                start = i + 1;
             }
         }
+        addSplitChunks(result, text.substring(start));
         return result;
+    }
+
+    private static void addSplitChunks(List<String> result, String chunk) {
+        String normalized = chunk.replaceAll("\\s+", " ").strip();
+        if (normalized.isEmpty()) {
+            return;
+        }
+        int depth = 0;
+        int start = 0;
+        for (int i = 0; i < normalized.length(); i++) {
+            char c = normalized.charAt(i);
+            if (c == '(') {
+                depth++;
+            } else if (c == ')' && depth > 0) {
+                depth--;
+            } else if (depth == 0 && normalized.startsWith(" - ", i)) {
+                String piece = normalized.substring(start, i).strip();
+                if (!piece.isEmpty()) {
+                    result.add(piece);
+                }
+                start = i + 3;
+                i += 2;
+            }
+        }
+        String tail = normalized.substring(start).strip();
+        if (!tail.isEmpty()) {
+            result.add(tail);
+        }
     }
 
     private static String[] splitOnSeparator(String raw) {

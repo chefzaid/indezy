@@ -57,6 +57,7 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class VoiceCaptureAiService {
 
+    private static final java.time.ZoneId PARIS = java.time.ZoneId.of("Europe/Paris");
     private static final long MAX_AI_TOKENS = 1200;
     private static final int MAX_CANDIDATES = 5;
 
@@ -141,7 +142,7 @@ public class VoiceCaptureAiService {
             }
         }
         if (extracted == null) {
-            extracted = deterministicExtract(transcript, LocalDate.now());
+            extracted = deterministicExtract(transcript, LocalDate.now(PARIS));
         }
 
         return buildProposal(usedAi, extracted, workspaceClients, workspaceContacts, contextProject, contextContact);
@@ -162,7 +163,7 @@ public class VoiceCaptureAiService {
             ContactInteraction interaction = new ContactInteraction();
             interaction.setContact(resolvedContact);
             interaction.setProject(resolvedProject);
-            interaction.setOccurredOn(LocalDate.now());
+            interaction.setOccurredOn(LocalDate.now(PARIS));
             interaction.setChannel(req.channel() != null ? req.channel() : InteractionChannel.PHONE);
             interaction.setDirection(req.direction() != null ? req.direction() : InteractionDirection.INCOMING);
             String summary = blankToNull(req.summary());
@@ -269,6 +270,7 @@ public class VoiceCaptureAiService {
                 }
                 if (req.status() != null) {
                     p.setStatus(req.status());
+                    p.clearOtherOutcomes();
                 }
                 return projects.save(p);
             }

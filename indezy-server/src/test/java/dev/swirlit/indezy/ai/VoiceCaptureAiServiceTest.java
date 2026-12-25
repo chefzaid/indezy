@@ -134,7 +134,7 @@ class VoiceCaptureAiServiceTest {
     void parseDeterministicCoversAllChannelsWeekdaysRelativeDatesAndFullRemote() {
         when(clients.findByFreelanceId(1L)).thenReturn(List.of());
         when(contacts.findByFreelanceId(1L)).thenReturn(List.of());
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("Europe/Paris"));
 
         ParseResponse iso = service.parse(null, 1L, new ParseRequest(
             "Message LinkedIn de Jean pour 100% remote à Lyon TJM 650 EUR, rappel 2026-07-01", null, null));
@@ -289,6 +289,8 @@ class VoiceCaptureAiServiceTest {
         p.setFreelance(freelance);
         p.setClient(c);
         p.setRole("Existing Role");
+        p.setStatus(ProjectStatus.LOST);
+        p.setLostReason(dev.swirlit.indezy.model.enums.LostReason.RATE_TOO_LOW);
 
         when(freelances.findById(1L)).thenReturn(Optional.of(freelance));
         when(contacts.findById(20L)).thenReturn(Optional.of(ct));
@@ -311,6 +313,7 @@ class VoiceCaptureAiServiceTest {
         assertThat(res.projectId()).isEqualTo(30L);
         assertThat(p.getDailyRate()).isEqualTo(800);
         assertThat(p.getStatus()).isEqualTo(ProjectStatus.OFFER);
+        assertThat(p.getLostReason()).isNull();
 
         // Log interaction with nextActionOn and NO project -> prefixes [Follow-up ...]
         CommitRequest noProjFollowUp = new CommitRequest(

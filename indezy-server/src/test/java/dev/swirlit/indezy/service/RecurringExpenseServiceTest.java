@@ -156,6 +156,16 @@ class RecurringExpenseServiceTest {
         // Confirm default current month (null request)
         ExpenseDtos.Expense current = service.confirmRecurring(1L, 7L, null);
         assertThat(current.spentOn()).isEqualTo(LocalDate.of(2026, 6, 28));
+        assertThat(stored.getLastGeneratedMonth()).isEqualTo("2026-06");
+
+        // Malformed month throws 400 IllegalArgumentException (not 500 DateTimeParseException)
+        assertThatThrownBy(() -> service.confirmRecurring(1L, 7L, new ConfirmRecurringRequest("2026-13", null)))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        // Backfilling an earlier month (2026-05) must NOT regress lastGeneratedMonth backwards from 2026-06
+        service.confirmRecurring(1L, 7L, new ConfirmRecurringRequest("2026-05", null));
+        assertThat(stored.getLastGeneratedMonth()).isEqualTo("2026-06");
+        assertThat(RecurringExpenseService.isDueForMonth(stored, YearMonth.of(2026, 6))).isFalse();
 
         when(recurringRepo.findByFreelanceIdOrderByActiveDescLabelAsc(1L)).thenReturn(List.of(stored));
         assertThat(service.listRecurring(1L)).hasSize(1);
@@ -206,7 +216,7 @@ class RecurringExpenseServiceTest {
             new String[]{"e6", "Facture Orange Fibre", "Amount 39.99"},
             new String[]{"e7", "GitHub Pro SaaS", "19 EUR"},
             new String[]{"e8", "Qonto Banque", "9.00 €"},
-            new String[]{"e9", "Hiscox RC Pro Assurance", "45 €"},
+            new String[]{"e9", "Hiscox RC Pro Assurance", "45 eur"},
             new String[]{"e10", "", "No amount here"}
         );
         for (String[] s : samples) {
@@ -256,10 +266,12 @@ class RecurringExpenseServiceTest {
         assertThat(saved.label()).isEqualTo("Train Lyon");
         assertThat(draft.getStatus()).isEqualTo(ForwardedExpenseDraft.Status.CONFIRMED);
 
-        // Already confirmed rejected
+        // Already confirmed rejected for both confirm and dismiss
         assertThatThrownBy(() -> service.confirmForwarded(1L, 30L, req)).isInstanceOf(InvalidStateException.class);
+        assertThatThrownBy(() -> service.dismissForwarded(1L, 30L)).isInstanceOf(InvalidStateException.class);
 
-        // Dismiss
+        // Dismiss succeeds on PENDING_REVIEW draft
+        draft.setStatus(ForwardedExpenseDraft.Status.PENDING_REVIEW);
         service.dismissForwarded(1L, 30L);
         assertThat(draft.getStatus()).isEqualTo(ForwardedExpenseDraft.Status.DISMISSED);
 
