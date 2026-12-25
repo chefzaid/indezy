@@ -39,6 +39,17 @@ describe('CvVersionService', () => {
     const remove = http.expectOne(call => call.method === 'DELETE');
     expect(remove.request.url).toContain('/projects/42/cv-versions/3');
     silent(remove);
+
+    service.dossier(42, 3, 'NAMED', 'PDF').subscribe();
+    const pdf = http.expectOne(call => call.url.endsWith('/projects/42/cv-versions/3/dossier'));
+    expect(pdf.request.params.has('format')).toBeFalse();
+    expect(pdf.request.params.get('layout')).toBe('NAMED');
+    silent(pdf);
+
+    service.rename(42, 3, 'Beta', 4).subscribe();
+    const renameVer = http.expectOne(call => call.method === 'PUT' && call.url.endsWith('/projects/42/cv-versions/3/label'));
+    expect(renameVer.request.body).toEqual({ label: 'Beta', version: 4 });
+    silent(renameVer);
     http.verify();
   });
 });

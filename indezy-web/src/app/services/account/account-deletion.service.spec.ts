@@ -14,6 +14,13 @@ describe('AccountDeletionService', () => {
     expect(request.request.body).toEqual({ confirmation: 'camille@example.test' });
     request.flush({ purgeOn: '2026-12-17' });
     expect(purgeOn).toBe('2026-12-17');
+
+    TestBed.inject(AccountDeletionService).request('camille@example.test', 'Secret123!', '654321').subscribe();
+    const withAuth = http.expectOne(call => call.method === 'POST' && call.url.endsWith('/users/me/deletion'));
+    expect(withAuth.request.body).toEqual({
+      confirmation: 'camille@example.test', currentPassword: 'Secret123!', totpCode: '654321'
+    });
+    withAuth.flush({ purgeOn: '2026-12-17' });
     http.verify();
   });
 });

@@ -172,5 +172,38 @@ describe('Email link pages', () => {
     failed.detectChanges();
     expect(auth.resendVerification).toHaveBeenCalledWith('lea@example.com');
     expect((failed.nativeElement as HTMLElement).querySelector('[data-verify-resent]')).not.toBeNull();
+
+    // Missing token sets failed immediately; confirm() is a no-op; invalid email & resend error paths handled
+    configure(null);
+    const missing = TestBed.createComponent(VerifyEmailComponent);
+    missing.detectChanges();
+    const mc = missing.componentInstance;
+    expect(mc.failed).toBeTrue();
+    mc.confirm();
+    expect(auth.verifyEmail).not.toHaveBeenCalled();
+
+    mc.resend(); // invalid blank email -> no-op
+    expect(auth.resendVerification).not.toHaveBeenCalled();
+
+    mc.resendEmail.setValue('lea@example.com');
+    mc.resending = true;
+    mc.resend(); // in-flight guard
+    expect(auth.resendVerification).not.toHaveBeenCalled();
+
+    mc.resending = false;
+    auth.resendVerification.and.returnValue(throwError(() => new Error('500')));
+    mc.resend();
+    expect(mc.resending).toBeFalse();
+    expect(notifications.error).toHaveBeenCalledWith('auth.verification.resendError');
+
+    // In-flight confirm() guard
+    configure('inflight');
+    const pending = new Subject<{ token: string; user: { id: number; email: string; firstName: string; lastName: string } }>();
+    auth.verifyEmail.and.returnValue(pending.asObservable());
+    const inflight = TestBed.createComponent(VerifyEmailComponent);
+    inflight.detectChanges();
+    inflight.componentInstance.confirm();
+    inflight.componentInstance.confirm();
+    expect(auth.verifyEmail).toHaveBeenCalledTimes(1);
   });
 });

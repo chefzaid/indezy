@@ -26,6 +26,14 @@ describe('TestimonialService', () => {
     service.answer('t', { authorName: 'Léa', text: 'x'.repeat(20), consent: true }).subscribe();
     expect(http.expectOne(call => call.method === 'POST' && call.url.endsWith('/public/testimonials')).request.headers
       .get(TESTIMONIAL_TOKEN_HEADER)).toBe('t');
+
+    service.importRecommendation({ authorName: 'Bob', authorTitle: 'CTO', text: 'Great delivery!' }).subscribe();
+    expect(http.expectOne(call => call.method === 'POST' && call.url.endsWith('/testimonials/import')).request.body)
+      .toEqual({ authorName: 'Bob', authorTitle: 'CTO', text: 'Great delivery!' });
+    service.setStatus(3, 'HIDDEN', 5).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/testimonials/3/status')).request.body).toEqual({ status: 'HIDDEN', version: 5 });
+    service.renew(3).subscribe();
+    expect(http.expectOne(call => call.method === 'POST' && call.url.endsWith('/testimonials/3/renew')).request.method).toBe('POST');
     http.verify();
   });
 });
