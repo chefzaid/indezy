@@ -297,6 +297,72 @@ class FacturXTest {
         }
     }
 
+    @Test
+    void coversRemainingFacturXmlBranchEdges() throws Exception {
+        XPath xpath = xpath();
+
+        // 1. Exempt seller with short SIRET & no IBAN, blank PO/quote, FR credit note without creditedIssueDate,
+        //    non-EUR without exchangeRate, periodStart null, two lines sharing same VAT rate (byRate merge)
+        Invoice note = invoice();
+        note.setKind(InvoiceKind.CREDIT_NOTE);
+        note.setLanguage(DocumentLanguage.FR);
+        note.setPurchaseOrderNumber("  ");
+        note.setQuoteNumber("  ");
+        note.setCurrency(InvoiceCurrency.USD);
+        note.setExchangeRate(null);
+        note.setPeriodStart(null);
+        note.setCreditedNumber("F2026-0001");
+        note.setCreditedIssueDate(null);
+        note.setLines(List.of(
+            new InvoiceLine("Line 1", BigDecimal.ONE, new BigDecimal("100"), BigDecimal.ZERO),
+            new InvoiceLine("Line 2", BigDecimal.ONE, new BigDecimal("50"), BigDecimal.ZERO)));
+        InvoiceSeller exemptShort = seller(true);
+        exemptShort.setVatNumber(null);
+        exemptShort.setSiret("12345");
+        exemptShort.setIban(null);
+        InvoiceBuyer singleLineBuyer = new InvoiceBuyer();
+        singleLineBuyer.setName("Single");
+        singleLineBuyer.setAddress("France");
+        Document xml1 = parse(FacturXml.of(note, exemptShort, singleLineBuyer));
+        assertThat(value(xpath, xml1, "//ram:SpecifiedTradePaymentTerms/ram:Description")).startsWith("Avoir");
+        assertThat(value(xpath, xml1, "count(//ram:SpecifiedTaxRegistration)")).isEqualTo("0");
+        assertThat(value(xpath, xml1, "count(//ram:TaxCurrencyCode)")).isEqualTo("0");
+        assertThat(value(xpath, xml1, "count(//ram:BuyerOrderReferencedDocument)")).isEqualTo("0");
+        assertThat(value(xpath, xml1, "count(//ram:ContractReferencedDocument)")).isEqualTo("0");
+        assertThat(value(xpath, xml1, "//ram:ApplicableHeaderTradeSettlement/ram:ApplicableTradeTax/ram:BasisAmount")).isEqualTo("150.00");
+
+        // 2. EN regular invoice, null creditedNumber on credit note, blank unitCode, quoteId != null, null desc, frais prefix
+        Invoice enReg = invoice();
+        enReg.setLanguage(DocumentLanguage.EN);
+        enReg.setQuoteId(9L);
+        InvoiceSeller noIban = seller(false);
+        noIban.setIban(null);
+        InvoiceBuyer ukEmptyBefore = new InvoiceBuyer();
+        ukEmptyBefore.setName("UK");
+        ukEmptyBefore.setAddress(", SW1A 1AA");
+        Document xml2 = parse(FacturXml.of(enReg, noIban, ukEmptyBefore));
+        assertThat(value(xpath, xml2, "//ram:SpecifiedTradePaymentTerms/ram:Description")).startsWith("Payment by bank transfer");
+        assertThat(FacturXml.unitCode(enReg, new InvoiceLine(null, BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ZERO, "  "))).isEqualTo("C62");
+        enReg.setQuoteId(null);
+        assertThat(FacturXml.unitCode(enReg, new InvoiceLine("Frais train", BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ZERO))).isEqualTo("C62");
+        assertThat(FacturXml.unitCode(enReg, new InvoiceLine(null, BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ZERO))).isEqualTo("DAY");
+
+        // 3. countryOf edge cases (1-char VAT, digit 2nd char, space-separated country, LU-, BE-) & escape CR/LF
+        assertThat(FacturXml.countryOf("F", null)).isEqualTo("FR");
+        assertThat(FacturXml.countryOf("F1234", null)).isEqualTo("FR");
+        assertThat(FacturXml.countryOf(null, "10 Main St Germany")).isEqualTo("DE");
+        assertThat(FacturXml.countryOf(null, "LU-2000 City")).isEqualTo("LU");
+        assertThat(FacturXml.countryOf(null, "BE-1000 City")).isEqualTo("BE");
+        assertThat(FacturXml.escape("a\r\nb\u0007")).isEqualTo("a\r\nb");
+
+        // 4. EU_REVERSE_CHARGE / NON_EU_EXPORT with positive VAT rate falls back to standard category S
+        Invoice revPos = invoice();
+        revPos.setVatTreatment(VatTreatment.EU_REVERSE_CHARGE);
+        revPos.setLines(List.of(new InvoiceLine("Taxed", BigDecimal.ONE, new BigDecimal("100"), new BigDecimal("20"))));
+        Document xml3 = parse(FacturXml.of(revPos, seller(false), buyer()));
+        assertThat(value(xpath, xml3, "//ram:ApplicableHeaderTradeSettlement/ram:ApplicableTradeTax/ram:CategoryCode")).isEqualTo("S");
+    }
+
     private static Invoice invoice() {
         Invoice invoice = new Invoice();
         invoice.setStatus(InvoiceStatus.ISSUED);

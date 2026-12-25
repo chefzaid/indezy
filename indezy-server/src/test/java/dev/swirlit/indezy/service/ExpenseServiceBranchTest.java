@@ -233,4 +233,144 @@ class ExpenseServiceBranchTest {
         assertThat(csv.fileName()).isEqualTo("depenses-2026-03.csv");
         assertThat(new String(csv.content(), java.nio.charset.StandardCharsets.UTF_8)).contains("\"Train;\"\"TGV\"\"\"");
     }
+
+    @Test
+    void coversListReceiptsPdfUploadVehicleErrorsPortageSummaryAndUpdatePaths() throws Exception {
+        ExpenseRepository expenses = mock(ExpenseRepository.class);
+        ExpenseReceiptRepository receipts = mock(ExpenseReceiptRepository.class);
+        FreelanceRepository freelances = mock(FreelanceRepository.class);
+        ProjectRepository projects = mock(ProjectRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        Clock clock = Clock.fixed(Instant.parse("2026-10-15T10:00:00Z"), ZoneOffset.UTC);
+        ExpenseService service = new ExpenseService(expenses, receipts, freelances, projects, clock, users);
+
+        // 1. list() with year == null (empty) and year != null (with duplicate receipt summaries)
+        when(expenses.findByFreelanceIdOrderBySpentOnDescIdDesc(1L)).thenReturn(List.of());
+        assertThat(service.list(1L, null)).isEmpty();
+        Expense e = new Expense();
+        e.setId(5L);
+        e.setFreelanceId(1L);
+        e.setSpentOn(LocalDate.of(2026, 5, 1));
+        e.setCategory(ExpenseCategory.SOFTWARE);
+        e.setAmount(new BigDecimal("120.00"));
+        when(expenses.findByFreelanceIdAndSpentOnBetweenOrderBySpentOnDescIdDesc(eq(1L), any(), any())).thenReturn(List.of(e));
+        ExpenseReceiptRepository.Summary s1 = mock(ExpenseReceiptRepository.Summary.class);
+        when(s1.getExpenseId()).thenReturn(5L);
+        when(s1.getId()).thenReturn(11L);
+        when(s1.getFileName()).thenReturn("a.pdf");
+        when(s1.getContentType()).thenReturn("application/pdf");
+        when(s1.getSizeBytes()).thenReturn(10L);
+        when(receipts.findSummariesByExpenseIdIn(List.of(5L))).thenReturn(List.of(s1, s1));
+        assertThat(service.list(1L, 2026)).singleElement().satisfies(dto -> assertThat(dto.receipt().id()).isEqualTo(11L));
+
+        // 2. uploadReceipt without scanner/tx: oversize, bad MIME, and valid PDF; receipt() found & 404
+        MockMultipartFile tooBig = new MockMultipartFile("f", "big.pdf", "application/pdf", new byte[ExpenseReceipt.MAX_BYTES + 1]);
+        assertThatThrownBy(() -> service.uploadReceipt(1L, tooBig)).isInstanceOf(IllegalArgumentException.class);
+        MockMultipartFile badType = new MockMultipartFile("f", "x.txt", "text/plain", "hello".getBytes(StandardCharsets.UTF_8));
+        assertThatThrownBy(() -> service.uploadReceipt(1L, badType)).isInstanceOf(IllegalArgumentException.class);
+
+        ByteArrayOutputStream pdfOut = new ByteArrayOutputStream();
+        try (org.apache.pdfbox.pdmodel.PDDocument doc = new org.apache.pdfbox.pdmodel.PDDocument()) {
+            doc.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+            doc.save(pdfOut);
+        }
+        MockMultipartFile pdfFile = new MockMultipartFile("f", "inv.pdf", "application/pdf", pdfOut.toByteArray());
+        when(receipts.countByFreelanceIdAndExpenseIdIsNull(1L)).thenReturn(0L);
+        when(receipts.save(any())).thenAnswer(inv -> {
+            ExpenseReceipt r = inv.getArgument(0);
+            r.setId(77L);
+            return r;
+        });
+        assertThat(service.uploadReceipt(1L, pdfFile).id()).isEqualTo(77L);
+
+        ExpenseReceipt foundRec = new ExpenseReceipt();
+        foundRec.setId(77L);
+        when(receipts.findByIdAndFreelanceId(77L, 1L)).thenReturn(Optional.of(foundRec));
+        assertThat(service.receipt(1L, 77L)).isSameAs(foundRec);
+        when(receipts.findByIdAndFreelanceId(99L, 1L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.receipt(1L, 99L))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+    }
+
+    @Test
+    void coversCreateUpdateDeleteGuardsVehicleCheckAndPortageOrNullBillingSummaries() {
+        ExpenseRepository expenses = mock(ExpenseRepository.class);
+        ExpenseReceiptRepository receipts = mock(ExpenseReceiptRepository.class);
+        FreelanceRepository freelances = mock(FreelanceRepository.class);
+        ProjectRepository projects = mock(ProjectRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        Clock clock = Clock.fixed(Instant.parse("2026-10-15T10:00:00Z"), ZoneOffset.UTC);
+        ExpenseService service = new ExpenseService(expenses, receipts, freelances, projects, clock, users);
+        Expense e = new Expense();
+        e.setId(5L);
+        e.setFreelanceId(1L);
+        e.setSpentOn(LocalDate.of(2026, 5, 1));
+        e.setCategory(ExpenseCategory.SOFTWARE);
+        e.setAmount(new BigDecimal("120.00"));
+        when(expenses.findByFreelanceIdAndSpentOnBetweenOrderBySpentOnDescIdDesc(eq(1L), any(), any())).thenReturn(List.of(e));
+
+        // 3. create with receipt + VAT rate calculation + foreign project guard; update non-driven & delete non-driven
+        ExpenseReceiptRepository.Summary freeRec = mock(ExpenseReceiptRepository.Summary.class);
+        when(freeRec.getId()).thenReturn(77L);
+        when(freeRec.getExpenseId()).thenReturn(null);
+        when(freeRec.getFileName()).thenReturn("inv.pdf");
+        when(freeRec.getContentType()).thenReturn("application/pdf");
+        when(freeRec.getSizeBytes()).thenReturn(50L);
+        when(receipts.findSummary(77L, 1L)).thenReturn(Optional.of(freeRec));
+        when(expenses.save(any())).thenAnswer(inv -> {
+            Expense saved = inv.getArgument(0);
+            saved.setId(5L);
+            return saved;
+        });
+        when(expenses.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        ExpenseDtos.Draft withVatRate = new ExpenseDtos.Draft(LocalDate.of(2026, 5, 1), "  ", ExpenseCategory.SOFTWARE,
+            new BigDecimal("120.00"), null, new BigDecimal("20"), null, "  ", 77L, false, null, null);
+        ExpenseDtos.Expense created = service.create(1L, withVatRate);
+        assertThat(created.vat()).isEqualByComparingTo("20.00");
+        assertThat(created.label()).isNull();
+
+        when(expenses.findByIdAndFreelanceId(5L, 1L)).thenReturn(Optional.of(e));
+        assertThat(service.update(1L, 5L, withVatRate).id()).isEqualTo(5L);
+        service.delete(1L, 5L);
+
+        // Foreign project rejected; receipt owned by another expense rejected; missing vehicle rejected
+        Freelance otherFl = new Freelance();
+        otherFl.setId(99L);
+        Project foreignProj = new Project();
+        foreignProj.setId(8L);
+        foreignProj.setFreelance(otherFl);
+        when(projects.findById(8L)).thenReturn(Optional.of(foreignProj));
+        ExpenseDtos.Draft badProj = new ExpenseDtos.Draft(LocalDate.of(2026, 5, 1), "X", ExpenseCategory.TRAVEL,
+            BigDecimal.TEN, BigDecimal.ZERO, null, 8L, null, 77L, false, null, null);
+        assertThatThrownBy(() -> service.create(1L, badProj))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+
+        when(freeRec.getExpenseId()).thenReturn(999L);
+        assertThatThrownBy(() -> service.create(1L, withVatRate))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+
+        Freelance fl = new Freelance();
+        fl.setId(1L);
+        fl.setEmail("u@ex.com");
+        User noVehicle = new User();
+        noVehicle.setVehicleType(VehicleType.CAR);
+        assertThat(ExpenseService.hasVehicle(noVehicle)).isFalse();
+        when(freelances.findById(1L)).thenReturn(Optional.of(fl));
+        when(users.findByEmail("u@ex.com")).thenReturn(Optional.of(noVehicle));
+        ExpenseDtos.Draft mileageDraft = new ExpenseDtos.Draft(LocalDate.of(2026, 5, 1), "Trip", ExpenseCategory.MILEAGE,
+            null, null, null, null, null, null, false, 40, null);
+        assertThatThrownBy(() -> service.create(1L, mileageDraft)).isInstanceOf(IllegalArgumentException.class);
+
+        // Summary with null billing (RECORDED) & PORTAGE (REIMBURSED) + non-rebillable expense
+        fl.setBilling(null);
+        assertThat(service.summary(1L, 2026).deductible()).isEqualByComparingTo("0.00");
+        BillingIdentity portage = new BillingIdentity();
+        portage.setLegalForm(LegalForm.PORTAGE);
+        fl.setBilling(portage);
+        assertThat(service.summary(1L, 2026).deductible()).isEqualByComparingTo("120.00");
+        when(freelances.findById(999L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.summary(999L, 2026))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+    }
 }

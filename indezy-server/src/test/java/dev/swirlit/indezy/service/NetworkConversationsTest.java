@@ -244,4 +244,95 @@ class NetworkConversationsTest {
         assertThat(shared.seen(new NetworkConversations.Listing(1L, Set.of(2L), Map.of(10L, List.of(m1, m2)),
             Map.of(), Map.of(), Set.of(), Map.of()), direct)).isEmpty();
     }
+
+    @Test
+    void coversRemainingListingDirectGroupClosedAndReceiptEdgeBranches() {
+        // 1. Seen.label() with null group and null with -> null; seen() on solo direct conv & blocked group member
+        NetworkConversation soloDirect = new NetworkConversation();
+        soloDirect.setId(30L);
+        soloDirect.setPairKey("1:99");
+        soloDirect.setCreatedBy(1L);
+        when(participants.findByConversationId(30L)).thenReturn(List.of(part(30L, 1L, null)));
+        NetworkConversations.Seen soloSeen = shared.seen(1L, soloDirect).orElseThrow();
+        assertThat(soloSeen.label()).isNull();
+        assertThat(soloSeen.handle()).isNull();
+
+        NetworkConversation group = new NetworkConversation();
+        group.setId(31L);
+        group.setTitle("Team");
+        group.setCreatedBy(99L);
+        when(participants.findByConversationId(31L)).thenReturn(List.of(part(31L, 1L, null), part(31L, 2L, null)));
+        when(restrictions.blockedEitherWay(1L)).thenReturn(List.of(2L));
+        when(network.handle(99L)).thenReturn(Optional.empty());
+        assertThat(shared.seen(1L, group).orElseThrow().group().members()).isEmpty();
+        when(restrictions.blockedEitherWay(1L)).thenReturn(List.of());
+
+        // 2. listing() with both follow directions, non-participant, solo direct, group with missing creator,
+        //    requestTo(listing) declined/own/connected, and view(listing) with deleted message & receipts off
+        NetworkConversation direct = new NetworkConversation();
+        direct.setId(32L);
+        direct.setPairKey("1:2");
+        direct.setCreatedBy(2L);
+        direct.setRequestStatus(NetworkMessageRequestStatus.DECLINED);
+        NetworkConversationMember m1 = part(32L, 1L, null);
+        NetworkConversationMember m2 = part(32L, 2L, LocalDateTime.of(2026, 10, 19, 12, 0));
+        when(participants.findByConversationIdIn(any())).thenReturn(List.of(m1, m2, part(30L, 1L, null), part(31L, 1L, null), part(31L, 2L, null)));
+        when(members.findByUserIdIn(anyCollection())).thenReturn(List.of(alice, bob));
+        when(network.liveCards(any())).thenReturn(Map.of(1L, aliceCard, 2L, bobCard));
+        NetworkFollow fOut = new NetworkFollow();
+        fOut.setFollowerId(1L);
+        fOut.setFollowedId(2L);
+        NetworkFollow fIn = new NetworkFollow();
+        fIn.setFollowerId(2L);
+        fIn.setFollowedId(1L);
+        when(follows.findByFollowerIdAndFollowedIdIn(eq(1L), any())).thenReturn(List.of(fOut));
+        when(follows.findByFollowerIdInAndFollowedId(any(), eq(1L))).thenReturn(List.of(fIn));
+        when(messages.unreadIn(any(), eq(1L), any())).thenReturn(List.of());
+
+        NetworkConversations.Listing listing = shared.listing(1L, List.of(direct, soloDirect, group));
+        assertThat(listing.connected()).contains(2L);
+        assertThat(shared.requestTo(listing, direct)).isFalse();
+        assertThat(shared.seen(listing, soloDirect).orElseThrow().with()).isNull();
+        assertThat(shared.seen(listing, group).orElseThrow().group().creator()).isNull();
+
+        // Listing with non-participant returns empty
+        NetworkConversation outside = new NetworkConversation();
+        outside.setId(999L);
+        assertThat(shared.seen(listing, outside)).isEmpty();
+
+        // Listing closed() branches: LEFT (missing card), BLOCKED, CONNECTED, ACCEPTED, PENDING sender 1st/2nd, DECLINED, null status
+        NetworkConversations.Listing blockedListing = new NetworkConversations.Listing(1L, Set.of(2L), Map.of(32L, List.of(m1, m2)),
+            Map.of(1L, alice, 2L, bob), Map.of(1L, aliceCard, 2L, bobCard), Set.of(), Map.of());
+        NetworkMessage delMsg = new NetworkMessage();
+        delMsg.setSenderId(1L);
+        delMsg.setText("hi");
+        delMsg.setDeletedAt(NOW);
+        NetworkConversations.Seen fakeSeen = new NetworkConversations.Seen(direct, 2L, bobCard, null);
+        assertThat(shared.view(blockedListing, fakeSeen, m1, delMsg).closed()).isEqualTo(NetworkMessageDtos.Closed.BLOCKED);
+        assertThat(shared.view(listing, fakeSeen, m1, delMsg).closed()).isNull();
+
+        NetworkConversations.Listing openListing = new NetworkConversations.Listing(1L, Set.of(), Map.of(32L, List.of(m1, m2)),
+            Map.of(1L, alice, 2L, bob), Map.of(1L, aliceCard, 2L, bobCard), Set.of(), Map.of());
+        assertThat(shared.requestTo(openListing, direct)).isTrue();
+        assertThat(shared.view(openListing, fakeSeen, m1, null).closed()).isEqualTo(NetworkMessageDtos.Closed.NOT_FOLLOWED);
+        direct.setCreatedBy(1L);
+        direct.setRequestStatus(NetworkMessageRequestStatus.PENDING);
+        when(messages.existsByConversationIdAndSenderId(32L, 1L)).thenReturn(false, true);
+        assertThat(shared.view(openListing, fakeSeen, m1, null).closed()).isNull();
+        assertThat(shared.view(openListing, fakeSeen, m1, null).closed()).isEqualTo(NetworkMessageDtos.Closed.REQUEST_SENT);
+        direct.setRequestStatus(NetworkMessageRequestStatus.ACCEPTED);
+        assertThat(shared.view(openListing, fakeSeen, m1, null).closed()).isNull();
+        direct.setRequestStatus(null);
+        assertThat(shared.view(openListing, fakeSeen, m1, null).closed()).isEqualTo(NetworkMessageDtos.Closed.NOT_FOLLOWED);
+        assertThat(shared.view(openListing, new NetworkConversations.Seen(direct, null, null, null), m1, null).closed())
+            .isEqualTo(NetworkMessageDtos.Closed.LEFT);
+
+        // Non-listing view() on group, receipts disabled, and reverse-direction follow
+        alice.setReadReceipts(false);
+        assertThat(shared.view(soloSeen, part(30L, 1L, null), null).seenAt()).isNull();
+        when(follows.findByFollowerIdAndFollowedId(1L, 2L)).thenReturn(Optional.empty());
+        when(follows.findByFollowerIdAndFollowedId(2L, 1L)).thenReturn(Optional.of(fIn));
+        assertThat(shared.connected(1L, 2L)).isTrue();
+        assertThat(shared.requestTo(1L, direct)).isFalse();
+    }
 }

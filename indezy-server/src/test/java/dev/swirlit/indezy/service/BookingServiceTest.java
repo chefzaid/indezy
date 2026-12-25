@@ -677,4 +677,122 @@ class BookingServiceTest {
         service.setConversionDependencies(null, null);
         assertThat(service.convertToCrm(1L, 96L, null).contactId()).isEqualTo(98L);
     }
+
+    @Test
+    void coversRemainingBookingServiceEdgeBranches() throws Exception {
+        // 1. Multiple non-overlapping windows on same day + existing page save + renewLink not found
+        BookingPage existing = new BookingPage();
+        existing.setId(5L);
+        existing.setFreelanceId(1L);
+        existing.setSlug("old-slug");
+        existing.setVersion(1L);
+        when(pages.findByFreelanceId(1L)).thenReturn(Optional.of(existing));
+        when(pages.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+        BookingDtos.Settings twoWin = new BookingDtos.Settings(true, "Call", 30, 0, 0, 7, List.of(
+            new BookingDtos.Window(DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(11, 0)),
+            new BookingDtos.Window(DayOfWeek.MONDAY, LocalTime.of(14, 0), LocalTime.of(16, 0))), "Zoom", 1L);
+        assertThat(service.save(1L, twoWin).settings().windows()).hasSize(2);
+        when(pages.findByFreelanceId(99L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.renewLink(99L)).isInstanceOf(ResourceNotFoundException.class);
+
+        // 2. cancel() idempotent on already cancelled; cancelByToken on past booking throws; legacy unhashed cancelToken fallback
+        Booking past = new Booking();
+        past.setId(101L);
+        past.setFreelanceId(1L);
+        past.setStartsAt(NOW.minusSeconds(3600));
+        past.setEndsAt(NOW.minusSeconds(1800));
+        past.setCancelledAt(NOW.minusSeconds(3000));
+        when(bookings.findByIdAndFreelanceId(101L, 1L)).thenReturn(Optional.of(past));
+        assertThat(service.cancel(1L, 101L).cancelledAt()).isNotNull();
+        when(bookings.findByCancelToken(Tokens.sha256Hex("legacy-tok"))).thenReturn(Optional.empty());
+        when(bookings.findByCancelToken("legacy-tok")).thenReturn(Optional.of(past));
+        assertThatThrownBy(() -> service.cancelByToken("legacy-tok")).isInstanceOf(InvalidStateException.class);
+
+        // 3. convertToCrm: EN language, cancelled booking creates CANCELED step, long message truncated, updates blank contact phone,
+        //    null clients throws IllegalStateException
+        User enUser = new User();
+        enUser.setId(1L);
+        enUser.setLanguagePreference("en");
+        when(users.findByEmail("dev@indezy.test")).thenReturn(Optional.of(enUser));
+        Contact noPhone = new Contact();
+        noPhone.setId(80L);
+        noPhone.setEmail("en@esn.fr");
+        noPhone.setPhone("  ");
+        Client cl = new Client();
+        cl.setId(81L);
+        noPhone.setClient(cl);
+        Booking enBooking = new Booking();
+        enBooking.setId(102L);
+        enBooking.setFreelanceId(1L);
+        enBooking.setStartsAt(NOW.plusSeconds(3600));
+        enBooking.setEndsAt(NOW.plusSeconds(5400));
+        enBooking.setName("Jane");
+        enBooking.setEmail("en@esn.fr");
+        enBooking.setPhone("0611223344");
+        enBooking.setCancelledAt(NOW);
+        enBooking.setMessage("M".repeat(600));
+        when(bookings.findByIdAndFreelanceId(102L, 1L)).thenReturn(Optional.of(enBooking));
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of(noPhone));
+        ProjectDto createdProj = new ProjectDto();
+        createdProj.setId(82L);
+        when(projectService.create(any())).thenReturn(createdProj);
+        Project linkedEntity = new Project();
+        linkedEntity.setId(82L);
+        when(projectRepository.findById(82L)).thenReturn(Optional.of(linkedEntity));
+
+        BookingDtos.ConvertResult conv = service.convertToCrm(1L, 102L, new BookingDtos.ConvertRequest(true, "Lead Java"));
+        assertThat(conv.projectId()).isEqualTo(82L);
+        assertThat(noPhone.getPhone()).isEqualTo("0611223344");
+
+        service.setCrmDependencies(null, null, null);
+        assertThatThrownBy(() -> service.convertToCrm(1L, 102L, null)).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void coversNonBlockingUnavailabilityCanceledStepAndInterruptedMailSend() throws Exception {
+        Booking past = new Booking();
+        past.setId(101L);
+        past.setFreelanceId(1L);
+        past.setStartsAt(NOW.minusSeconds(3600));
+        past.setEndsAt(NOW.minusSeconds(1800));
+        past.setCancelledAt(NOW.minusSeconds(3000));
+
+        // 4. free() ignores cancelled bookings, CANCELED steps, and non-blocking unavailability; sendAfterCommit handles InterruptedException
+        BookingPage page = new BookingPage();
+        page.setFreelanceId(1L);
+        page.setEnabled(true);
+        page.setTitle("Call");
+        page.setDurationMinutes(30);
+        page.setBufferMinutes(0);
+        page.setMinNoticeHours(0);
+        page.setMaxDaysAhead(7);
+        page.setWindows(List.of(new BookingWindow(DayOfWeek.TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0))));
+        when(pages.findBySlug("nonblock-slug")).thenReturn(Optional.of(page));
+        when(bookings.findByFreelanceIdAndEndsAtAfterOrderByStartsAtAsc(eq(1L), any())).thenReturn(List.of(past));
+        InterviewStep canceledStep = new InterviewStep();
+        canceledStep.setDate(LocalDateTime.of(2026, 6, 16, 10, 0));
+        canceledStep.setStatus(StepStatus.CANCELED);
+        when(steps.findByFreelanceIdAndDateBetween(eq(1L), any(), any())).thenReturn(List.of(canceledStep));
+        UnavailabilityPeriod nonBlocking = new UnavailabilityPeriod();
+        nonBlocking.setStartDate(LocalDate.of(2026, 6, 15));
+        nonBlocking.setEndDate(LocalDate.of(2026, 6, 25));
+        nonBlocking.setBlockBooking(false);
+        when(unavailability.findByFreelanceIdAndEndDateGreaterThanEqualAndStartDateLessThanEqualOrderByStartDateAsc(
+            eq(1L), any(), any())).thenReturn(List.of(nonBlocking));
+        assertThat(service.publicPage("nonblock-slug").days()).isNotEmpty();
+
+        Booking active = new Booking();
+        active.setId(103L);
+        active.setFreelanceId(1L);
+        active.setStartsAt(NOW.plusSeconds(3600));
+        active.setEndsAt(NOW.plusSeconds(5400));
+        active.setName("Bob");
+        active.setEmail("bob@esn.fr");
+        when(bookings.findByIdAndFreelanceId(103L, 1L)).thenReturn(Optional.of(active));
+        Email mail = new Email("bob@esn.fr", "Subj", "<p>x</p>", "x", Map.of(), "k");
+        when(emailComposer.composeCancellation(any(), any(), any(), anyBoolean(), any())).thenReturn(mail);
+        doThrow(new InterruptedException("stop")).when(mailer).send(mail);
+        service.cancel(1L, 103L);
+        assertThat(Thread.interrupted()).isTrue();
+    }
 }

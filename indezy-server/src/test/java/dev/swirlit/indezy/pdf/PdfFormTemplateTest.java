@@ -434,4 +434,77 @@ public class PdfFormTemplateTest {
             assertThat(outDoc.getNumberOfPages()).isEqualTo(1);
         }
     }
+
+    @Test
+    void coversCheckboxNonVatExemptWidgetActionGoToActionMissingDateOnlyAndWrapSpaces() throws IOException {
+        // 1. GoTo OpenAction (without /Next) and URI without /URI string are allowed; widget /A rejected when includeWidgets=true
+        byte[] base = form(List.of("invoice.number"));
+        byte[] goToOnly = changed(base, d -> d.getDocumentCatalog().getCOSObject().setItem(COSName.OPEN_ACTION, action("GoTo")));
+        assertThat(PdfFormTemplate.analyse(goToOnly).found()).containsExactly("invoice.number");
+
+        byte[] widgetAction = changed(base, d -> {
+            try {
+                d.getPage(0).getAnnotations().getFirst().getCOSObject().setItem(COSName.A, action("JavaScript"));
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
+        try (PDDocument doc = Loader.loadPDF(widgetAction)) {
+            assertThat(PdfFormTemplate.scripted(doc, false)).isFalse();
+            assertThat(PdfFormTemplate.scripted(doc, true)).isTrue();
+        }
+
+        // 2. Non-vatExempt checkbox + logo checkbox (non-text field) + missing date only + extra whitespace in wrap()
+        byte[] mixedPdf;
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            PDPage page = new PDPage(PDRectangle.A4);
+            doc.addPage(page);
+            PDAcroForm acro = new PDAcroForm(doc);
+            doc.getDocumentCatalog().setAcroForm(acro);
+
+            PDCheckBox otherBox = new PDCheckBox(acro);
+            otherBox.setPartialName("notes");
+            otherBox.getWidgets().getFirst().setRectangle(new PDRectangle(50, 700, 12, 12));
+            otherBox.getWidgets().getFirst().setPage(page);
+            page.getAnnotations().add(otherBox.getWidgets().getFirst());
+            acro.getFields().add(otherBox);
+
+            PDCheckBox logoBox = new PDCheckBox(acro);
+            logoBox.setPartialName("logo");
+            logoBox.getWidgets().getFirst().setRectangle(new PDRectangle(80, 700, 30, 30));
+            page.getAnnotations().add(logoBox.getWidgets().getFirst());
+            acro.getFields().add(logoBox);
+
+            PDTextField numField = new PDTextField(acro);
+            numField.setPartialName("invoice_number");
+            numField.setDefaultAppearance("/Helv Tf 0 g");
+            numField.getWidgets().getFirst().setRectangle(new PDRectangle(50, 640, 200, 20));
+            numField.getWidgets().getFirst().setPage(page);
+            page.getAnnotations().add(numField.getWidgets().getFirst());
+            acro.getFields().add(numField);
+
+            doc.save(out);
+            mixedPdf = out.toByteArray();
+        }
+
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(4, 4, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(img, "png", png);
+
+        DocxTemplate.Values vals = new DocxTemplate.Values(
+            Map.of("document.title", "Facture", "document.number", "F2026-11", "document.issueDate", "2026-12-01",
+                "seller.name", "S", "seller.details", "Addr", "client.name", "C", "client.details", "Addr",
+                "totals.toPay", "100 €", "mentions", "M"),
+            List.of(), png.toByteArray(), null, Map.of());
+        assertThat(text(PdfFormTemplate.fill(mixedPdf, vals))).contains("F2026-11");
+
+        // Logo passed when form has NO logo field still succeeds cleanly
+        assertThat(text(PdfFormTemplate.fill(base, vals))).contains("F2026-11");
+
+        // wrap() skips empty words created by leading spaces
+        try (PDDocument doc = new PDDocument()) {
+            org.apache.pdfbox.pdmodel.font.PDFont font = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+            assertThat(PdfFormTemplate.wrap(font, "  alpha   beta   gamma   delta  ", 40f)).isNotEmpty();
+        }
+    }
 }
