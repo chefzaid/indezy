@@ -225,7 +225,7 @@ export class ContactListComponent implements OnInit, OnDestroy {
     }
     this.searchQuery = params.get('q') ?? '';
     const clientParam = params.get('client');
-    const parsedClient = clientParam ? Number(clientParam) : NaN;
+    const parsedClient = clientParam ? Number(clientParam) : Number.NaN;
     this.selectedClient = Number.isInteger(parsedClient) && parsedClient > 0 ? parsedClient : '';
     const status = params.get('status') as ContactStatusFilter | null;
     const validStatuses: ContactStatusFilter[] = ['all', 'doNotContact', 'anonymized', 'neverContacted'];

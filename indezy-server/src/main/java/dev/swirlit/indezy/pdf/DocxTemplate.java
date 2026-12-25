@@ -84,6 +84,24 @@ public final class DocxTemplate {
         public byte[] logo() {
             return logo == null ? null : logo.clone();
         }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Values other && java.util.Objects.equals(fields, other.fields) &&
+                java.util.Objects.equals(lines, other.lines) && java.util.Objects.equals(logoSize, other.logoSize) &&
+                java.util.Objects.equals(cases, other.cases) && java.util.Arrays.equals(logo, other.logo);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * java.util.Objects.hash(fields, lines, logoSize, cases) + java.util.Arrays.hashCode(logo);
+        }
+
+        @Override
+        public String toString() {
+            return "Values[fields=" + fields.size() + ", lines=" + lines.size() + ", logo=" +
+                (logo == null ? 0 : logo.length) + "B, logoSize=" + logoSize + "]";
+        }
     }
 
     /** Reads the template; refused when it is not a Word document or holds no placeholder. */

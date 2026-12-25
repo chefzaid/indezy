@@ -79,6 +79,23 @@ public class NetworkFileService {
         public byte[] content() {
             return content.clone();
         }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Served other && inline == other.inline && maxAgeSeconds == other.maxAgeSeconds &&
+                java.util.Objects.equals(name, other.name) && java.util.Objects.equals(contentType, other.contentType) &&
+                java.util.Arrays.equals(content, other.content);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * java.util.Objects.hash(name, contentType, inline, maxAgeSeconds) + java.util.Arrays.hashCode(content);
+        }
+
+        @Override
+        public String toString() {
+            return "Served[name=" + name + ", contentType=" + contentType + ", bytes=" + content.length + "]";
+        }
     }
 
     /**

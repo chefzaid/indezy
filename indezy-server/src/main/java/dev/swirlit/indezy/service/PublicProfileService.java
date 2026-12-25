@@ -157,6 +157,22 @@ public class PublicProfileService {
         public byte[] content() {
             return content.clone();
         }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof PublicCvDownload other && java.util.Objects.equals(fileName, other.fileName) &&
+                java.util.Objects.equals(contentType, other.contentType) && java.util.Arrays.equals(content, other.content);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * java.util.Objects.hash(fileName, contentType) + java.util.Arrays.hashCode(content);
+        }
+
+        @Override
+        public String toString() {
+            return "PublicCvDownload[fileName=" + fileName + ", contentType=" + contentType + ", bytes=" + content.length + "]";
+        }
     }
 
     /** Renders the public CV/dossier PDF (or serves the kept CV) attached to an active public profile without writing revisions. */

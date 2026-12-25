@@ -25,6 +25,22 @@ final class BillingFonts {
             regular = regular.clone();
             bold = bold.clone();
         }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Faces other && java.util.Arrays.equals(regular, other.regular) &&
+                java.util.Arrays.equals(bold, other.bold);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * java.util.Arrays.hashCode(regular) + java.util.Arrays.hashCode(bold);
+        }
+
+        @Override
+        public String toString() {
+            return "Faces[regular=" + regular.length + "B, bold=" + bold.length + "B]";
+        }
     }
 
     Faces of(InvoiceSeller seller, DocumentFontFileRepository uploaded) {

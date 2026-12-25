@@ -45,7 +45,11 @@ export function segments(text: string): PostSegment[] {
     const start = match.index!;
     const before = start === 0 ? '' : text[start - 1];
     if (match[1]) {
-      const cleaned = match[1].replace(/[.,;:!?]+$/, '');
+      let end = match[1].length;
+      while (end > 0 && '.,;:!?'.includes(match[1][end - 1])) {
+        end--;
+      }
+      const cleaned = match[1].slice(0, end);
       if (start > last) {
         parts.push({ text: text.slice(last, start) });
       }

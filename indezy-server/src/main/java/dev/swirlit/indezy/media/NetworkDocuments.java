@@ -43,6 +43,21 @@ public final class NetworkDocuments {
         public byte[] png() {
             return png.clone();
         }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Preview other && pages == other.pages && java.util.Arrays.equals(png, other.png);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Integer.hashCode(pages) + java.util.Arrays.hashCode(png);
+        }
+
+        @Override
+        public String toString() {
+            return "Preview[pages=" + pages + ", bytes=" + png.length + "]";
+        }
     }
 
     static final Type PDF = new Type("application/pdf", "pdf");

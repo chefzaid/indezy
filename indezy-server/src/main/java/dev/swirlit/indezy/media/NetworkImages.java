@@ -54,6 +54,22 @@ public final class NetworkImages {
         public byte[] content() {
             return content.clone();
         }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Image other && width == other.width && height == other.height &&
+                java.util.Objects.equals(contentType, other.contentType) && java.util.Arrays.equals(content, other.content);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * java.util.Objects.hash(contentType, width, height) + java.util.Arrays.hashCode(content);
+        }
+
+        @Override
+        public String toString() {
+            return "Image[contentType=" + contentType + ", width=" + width + ", height=" + height + ", bytes=" + content.length + "]";
+        }
     }
 
     private NetworkImages() {

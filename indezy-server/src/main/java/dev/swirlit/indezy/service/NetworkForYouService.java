@@ -88,7 +88,8 @@ public class NetworkForYouService {
         Map<Long, Double> scores = new HashMap<>();
         for (NetworkPost post : recent) {
             String city = authors.get(post.getAuthorId()).city();
-            double days = Duration.between(post.getCreatedAt(), now).toHours() / 24.0;
+            double days = Duration.between(post.getCreatedAt().toInstant(java.time.ZoneOffset.UTC),
+                now.toInstant(java.time.ZoneOffset.UTC)).toHours() / 24.0;
             scores.put(post.getId(), score(post, taste, city, liked.getOrDefault(post.getId(), 0L), days, dismissed.penalty(post)));
         }
         List<NetworkPost> ranked = recent.stream().sorted(Comparator.comparing((NetworkPost post) -> scores.get(post.getId())).reversed()

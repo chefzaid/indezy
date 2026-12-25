@@ -99,6 +99,22 @@ public class ActivityReportService {
         public byte[] content() {
             return content.clone();
         }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof PdfFile other && java.util.Objects.equals(fileName, other.fileName) &&
+                java.util.Arrays.equals(content, other.content);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * java.util.Objects.hash(fileName) + java.util.Arrays.hashCode(content);
+        }
+
+        @Override
+        public String toString() {
+            return "PdfFile[fileName=" + fileName + ", bytes=" + content.length + "]";
+        }
     }
 
     @Autowired

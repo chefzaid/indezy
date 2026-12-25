@@ -270,7 +270,7 @@ public class InboxWatcherService {
     }
 
     private Project createInterviewProject(Freelance workspace, Contact contact, String subject, String bodyText, User user) {
-        String cleanSubject = subject == null ? "" : subject.replaceFirst("(?i)^(?:(?:re|fwd|tr)\\s*:\\s*)+", "").strip();
+        String cleanSubject = stripReplyPrefixes(subject);
         boolean english = "en".equalsIgnoreCase(user.getLanguagePreference());
         String role = !cleanSubject.isBlank() ? cut(cleanSubject, InboxEmail.TEXT_MAX) :
             (english ? "Interview — " : "Entretien — ") + contact.getClient().getCompanyName();
@@ -286,6 +286,29 @@ public class InboxWatcherService {
         dto.setFreelanceId(workspace.getId());
         ProjectDto created = projectService.create(dto);
         return created == null || created.getId() == null ? null : projects.findById(created.getId()).orElse(null);
+    }
+
+    private static String stripReplyPrefixes(String subject) {
+        if (subject == null) {
+            return "";
+        }
+        String text = subject.strip();
+        while (true) {
+            String lower = text.toLowerCase(Locale.ROOT);
+            int prefixLen = lower.startsWith("fwd") ? 3 : (lower.startsWith("re") || lower.startsWith("tr") ? 2 : 0);
+            if (prefixLen == 0) {
+                return text;
+            }
+            int i = prefixLen;
+            while (i < text.length() && Character.isWhitespace(text.charAt(i))) {
+                i++;
+            }
+            if (i < text.length() && text.charAt(i) == ':') {
+                text = text.substring(i + 1).stripLeading();
+            } else {
+                return text;
+            }
+        }
     }
 
     private InboxReadingAiService.Profile profile(User user, Freelance workspace, LocalDateTime now) {

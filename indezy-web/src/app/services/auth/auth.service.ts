@@ -302,15 +302,17 @@ export class AuthService {
    * the redirect to Keycloak's sign-out that follows; a failure leaves the session to expire with its token.
    */
   private endSession(token: string | null): void {
-    if (!token) {
+    if (!token || typeof fetch !== 'function') {
       return;
     }
+    let pending: Promise<Response> | null = null;
     try {
-      fetch(`${environment.apiUrl}/users/sessions/current`, {
+      pending = fetch(`${environment.apiUrl}/users/sessions/current`, {
         method: 'DELETE', keepalive: true, headers: { Authorization: `Bearer ${token}` }
-      }).catch(() => undefined);
+      });
     } catch {
       // No fetch (an old browser): the session expires with its token.
     }
+    void pending?.catch(() => undefined);
   }
 }

@@ -75,14 +75,14 @@ public class VoiceCaptureAiService {
 
     private static final Pattern EMAIL_PAT = Pattern.compile("([a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,})");
     private static final Pattern PHONE_PAT = Pattern.compile("(?:\\+33|0)[1-9](?:[\\s.\\-]?\\d{2}){4}");
-    private static final Pattern RATE_PAT = Pattern.compile("(?i)(?:tjm|tarif|budget|à|at)?\\s*(\\d{3,4})\\s*(?:€|eur|euros?)");
-    private static final Pattern REMOTE_WEEK_PAT = Pattern.compile("(?i)(\\d)\\s*(?:j|jours?|days?)\\s*(?:de\\s*)?(?:remote|t[ée]l[ée]travail|tt)");
+    private static final Pattern RATE_PAT = Pattern.compile("(?iu)(?:tjm|tarif|budget|à|at)?\\s*(\\d{3,4})\\s*(?:€|eur|euros?)");
+    private static final Pattern REMOTE_WEEK_PAT = Pattern.compile("(?iu)(\\d)\\s*(?:j|jours?|days?)\\s*(?:de\\s*)?(?:remote|t[ée]l[ée]travail|tt)");
     private static final Pattern COMPANY_PAT = Pattern.compile(
-        "(?i)(?:chez|client|esn|soci[ée]t[ée]|cabinet|at|from)\\s+([A-Z][A-Za-z0-9&\\-']+(?:\\s+[A-Z][A-Za-z0-9&\\-']+){0,2})");
+        "(?iu)(?:chez|client|esn|soci[ée]t[ée]|cabinet|at|from)\\s+([A-Z][A-Za-z0-9&\\-']+(?:\\s+[A-Z][A-Za-z0-9&\\-']+){0,2})");
     private static final Pattern CONTACT_PAT = Pattern.compile(
-        "(?i)(?:avec|appel[ée]?|vu|rencontr[ée]|contact[ée]|with|spoke\\s+(?:to|with))\\s+([A-ZÀ-Ý][a-zà-ÿ\\-]+)(?:\\s+([A-ZÀ-Ý][a-zà-ÿ\\-]+))?");
+        "(?iu)(?:avec|appel[ée]?|vu|rencontr[ée]|contact[ée]|with|spoke\\s+(?:to|with))\\s+([A-ZÀ-Ý][a-zà-ÿ\\-]+)(?:\\s+([A-ZÀ-Ý][a-zà-ÿ\\-]+))?");
     private static final Pattern ROLE_PAT = Pattern.compile(
-        "(?i)(?:mission|poste|r[ôo]le|pour\\s+(?:un|une)|looking\\s+for\\s+a)\\s+([^.,;\\n]{4,60})");
+        "(?iu)(?:mission|poste|r[ôo]le|pour\\s+(?:un|une)|looking\\s+for\\s+a)\\s+([^.,;\\n]{4,60})");
     private static final Pattern IN_DAYS_PAT = Pattern.compile("(?i)(?:dans|in)\\s+(\\d{1,2})\\s*(?:jours?|days?)");
     private static final Pattern FR_DATE_PAT = Pattern.compile("\\b(\\d{2})/(\\d{2})/((?:20)\\d{2})\\b");
     private static final Pattern ISO_DATE_PAT = Pattern.compile("\\b((?:20)\\d{2}-\\d{2}-\\d{2})\\b");

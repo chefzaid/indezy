@@ -28,37 +28,37 @@ public class NetworkEventHub {
     static final Duration TIMEOUT = Duration.ofMinutes(15);
     static final int MAX_PER_MEMBER = 5;
 
-    private final Map<Long, Deque<SseEmitter>> streams = new ConcurrentHashMap<>();
+    private final Map<Long, Deque<Stream>> streams = new ConcurrentHashMap<>();
 
     /** Opens a stream for the member, told at once that it is open. */
     public SseEmitter open(Long userId) {
-        SseEmitter emitter = new SseEmitter(TIMEOUT.toMillis());
-        java.util.List<SseEmitter> evicted = new java.util.ArrayList<>();
+        Stream stream = new Stream(new SseEmitter(TIMEOUT.toMillis()));
+        java.util.List<Stream> evicted = new java.util.ArrayList<>();
         streams.compute(userId, (id, existing) -> {
-            Deque<SseEmitter> mine = existing == null ? new ConcurrentLinkedDeque<>() : existing;
-            mine.addLast(emitter);
+            Deque<Stream> mine = existing == null ? new ConcurrentLinkedDeque<>() : existing;
+            mine.addLast(stream);
             while (mine.size() > MAX_PER_MEMBER) {
-                SseEmitter oldest = mine.pollFirst();
+                Stream oldest = mine.pollFirst();
                 if (oldest != null) {
                     evicted.add(oldest);
                 }
             }
             return mine;
         });
-        evicted.forEach(SseEmitter::complete);
-        emitter.onCompletion(() -> close(userId, emitter));
-        emitter.onTimeout(() -> close(userId, emitter));
-        emitter.onError(error -> close(userId, emitter));
-        send(userId, emitter, SseEmitter.event().name("ready").data("{}", MediaType.APPLICATION_JSON));
-        return emitter;
+        evicted.forEach(Stream::complete);
+        stream.emitter.onCompletion(() -> close(userId, stream));
+        stream.emitter.onTimeout(() -> close(userId, stream));
+        stream.emitter.onError(error -> close(userId, stream));
+        send(userId, stream, SseEmitter.event().name("ready").data("{}", MediaType.APPLICATION_JSON));
+        return stream.emitter;
     }
 
     /** Tells each member's open streams on this replica. */
     public void deliver(Collection<Long> userIds, NetworkEvent event) {
         for (Long userId : userIds) {
-            Deque<SseEmitter> mine = streams.get(userId);
+            Deque<Stream> mine = streams.get(userId);
             if (mine != null) {
-                mine.forEach(emitter -> send(userId, emitter, SseEmitter.event().name(event.type()).data(event, MediaType.APPLICATION_JSON)));
+                mine.forEach(stream -> send(userId, stream, SseEmitter.event().name(event.type()).data(event, MediaType.APPLICATION_JSON)));
             }
         }
     }
@@ -75,31 +75,45 @@ public class NetworkEventHub {
 
     @Scheduled(initialDelayString = "PT25S", fixedDelayString = "PT25S")
     public void heartbeat() {
-        streams.forEach((userId, mine) -> mine.forEach(emitter -> send(userId, emitter, SseEmitter.event().comment("ping"))));
+        streams.forEach((userId, mine) -> mine.forEach(stream -> send(userId, stream, SseEmitter.event().comment("ping"))));
     }
 
     /** Closes every stream before the replica stops, so that pages reconnect to another at once. */
     @EventListener(ContextClosedEvent.class)
     public void closeAll() {
-        streams.values().forEach(mine -> mine.forEach(SseEmitter::complete));
+        streams.values().forEach(mine -> mine.forEach(Stream::complete));
         streams.clear();
     }
 
-    private void send(Long userId, SseEmitter emitter, SseEmitter.SseEventBuilder event) {
+    private void send(Long userId, Stream stream, SseEmitter.SseEventBuilder event) {
         try {
-            synchronized (emitter) {
-                emitter.send(event);
-            }
+            stream.send(event);
         } catch (IOException | IllegalStateException e) {
             log.debug("A stream of member {} is gone: {}", userId, e.getClass().getSimpleName());
-            close(userId, emitter);
+            close(userId, stream);
         }
     }
 
-    private void close(Long userId, SseEmitter emitter) {
+    private void close(Long userId, Stream stream) {
         streams.computeIfPresent(userId, (id, mine) -> {
-            mine.remove(emitter);
+            mine.remove(stream);
             return mine.isEmpty() ? null : mine;
         });
+    }
+
+    private static final class Stream {
+        private final SseEmitter emitter;
+
+        private Stream(SseEmitter emitter) {
+            this.emitter = emitter;
+        }
+
+        synchronized void send(SseEmitter.SseEventBuilder event) throws IOException {
+            emitter.send(event);
+        }
+
+        synchronized void complete() {
+            emitter.complete();
+        }
     }
 }

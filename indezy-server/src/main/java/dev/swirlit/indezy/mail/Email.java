@@ -22,6 +22,22 @@ public record Email(String to, String subject, String html, String text, Map<Str
         public byte[] content() {
             return content.clone();
         }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Attachment other && java.util.Objects.equals(fileName, other.fileName) &&
+                java.util.Objects.equals(contentType, other.contentType) && java.util.Arrays.equals(content, other.content);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * java.util.Objects.hash(fileName, contentType) + java.util.Arrays.hashCode(content);
+        }
+
+        @Override
+        public String toString() {
+            return "Attachment[fileName=" + fileName + ", contentType=" + contentType + ", bytes=" + content.length + "]";
+        }
     }
 
     public Email {

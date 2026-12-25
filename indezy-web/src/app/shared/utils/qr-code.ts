@@ -245,7 +245,8 @@ function createMatrix(spec: VersionSpec, codewords: Uint8Array): boolean[][] {
   // Place data bits in 2-column upward/downward zig-zag.
   let bitIdx = 0;
   const totalBits = codewords.length * 8;
-  for (let right = n - 1; right >= 1; right -= 2) {
+  let right = n - 1;
+  while (right >= 1) {
     if (right === 6) {
       right = 5;
     }
@@ -264,6 +265,7 @@ function createMatrix(spec: VersionSpec, codewords: Uint8Array): boolean[][] {
         }
       }
     }
+    right -= 2;
   }
 
   // Apply mask 0 (r + c) % 2 === 0 and write format info for ECC Level L, mask 0.

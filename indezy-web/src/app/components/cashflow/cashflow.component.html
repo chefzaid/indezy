@@ -61,7 +61,7 @@
         </mat-card-header>
         <mat-card-content>
           @if (!showTableView) {
-            <canvas #cashflowCanvas class="cashflow-canvas" role="img" [attr.aria-label]="'cashflow.chart.title' | translate"></canvas>
+            <canvas #cashflowCanvas class="cashflow-canvas" [attr.aria-label]="'cashflow.chart.title' | translate"></canvas>
           } @else {
             <div class="table-wrap" tabindex="0">
               <table class="data-table">

@@ -51,6 +51,22 @@ public class ComplianceDocumentService {
         static StoredFile of(ComplianceDocument document) {
             return new StoredFile(document.getFileName(), document.getContentType(), document.getContent());
         }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof StoredFile other && java.util.Objects.equals(fileName, other.fileName) &&
+                java.util.Objects.equals(contentType, other.contentType) && java.util.Arrays.equals(content, other.content);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * java.util.Objects.hash(fileName, contentType) + java.util.Arrays.hashCode(content);
+        }
+
+        @Override
+        public String toString() {
+            return "StoredFile[fileName=" + fileName + ", contentType=" + contentType + ", bytes=" + content.length + "]";
+        }
     }
 
     static final int MAX_DOCUMENTS = 30;
@@ -148,7 +164,23 @@ public class ComplianceDocumentService {
         return new ValidatedFile(name, type, content);
     }
 
-    private record ValidatedFile(String name, AttachmentTypes.Type type, byte[] content) { }
+    private record ValidatedFile(String name, AttachmentTypes.Type type, byte[] content) {
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof ValidatedFile other && java.util.Objects.equals(name, other.name) &&
+                java.util.Objects.equals(type, other.type) && java.util.Arrays.equals(content, other.content);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * java.util.Objects.hash(name, type) + java.util.Arrays.hashCode(content);
+        }
+
+        @Override
+        public String toString() {
+            return "ValidatedFile[name=" + name + ", type=" + type + ", bytes=" + (content == null ? 0 : content.length) + "]";
+        }
+    }
 
     private ComplianceDtos.Document keep(Long freelanceId, String name, AttachmentTypes.Type type, byte[] content, ComplianceDtos.Details details) {
         if (documents.countByFreelanceId(freelanceId) >= MAX_DOCUMENTS) {

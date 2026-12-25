@@ -146,7 +146,8 @@
               @if (editingNoteId === entry.note.id) {
                 <div class="note-edit-form" data-journal-note-edit-form>
                   <mat-form-field appearance="outline" class="journal-input">
-                    <textarea matInput rows="3" [(ngModel)]="editingNoteContent" [maxlength]="freeTextMax"></textarea>
+                    <mat-label>{{ 'common.notes' | translate }}</mat-label>
+                    <textarea id="journal-note-edit-{{ entry.note.id }}" matInput rows="3" [(ngModel)]="editingNoteContent" [maxlength]="freeTextMax" [attr.aria-label]="'common.notes' | translate"></textarea>
                   </mat-form-field>
                   <div class="journal-actions">
                     <button mat-button type="button" (click)="cancelEditNote()">{{ 'common.cancel' | translate }}</button>

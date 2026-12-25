@@ -127,7 +127,7 @@
             </mat-card-header>
             <mat-card-content>
               @if (!showChartTable) {
-                <canvas #compareChart class="compare-canvas" role="img" [attr.aria-label]="'simulators.compare.chartTitle' | translate"></canvas>
+                <canvas #compareChart class="compare-canvas" [attr.aria-label]="'simulators.compare.chartTitle' | translate"></canvas>
               } @else {
                 <div class="table-wrap" tabindex="0">
                   <table class="data-table">
@@ -332,10 +332,10 @@
           <mat-card>
             <mat-card-header><mat-card-title>{{ 'simulators.lab.cards.remuneration' | translate }}</mat-card-title></mat-card-header>
             <mat-card-content class="form-stack">
-              <label class="slider-label">
+              <label class="slider-label" for="sim-salary-share">
                 {{ 'simulators.lab.salaryShare' | translate }}: <strong>{{ (input.remuneration.salaryShare * 100) | number:'1.0-0' }} %</strong>
               </label>
-              <mat-slider min="0" max="1" step="0.05"><input matSliderThumb [(ngModel)]="input.remuneration.salaryShare" autocomplete="off"></mat-slider>
+              <mat-slider min="0" max="1" step="0.05"><input id="sim-salary-share" matSliderThumb [(ngModel)]="input.remuneration.salaryShare" autocomplete="off" [attr.aria-label]="'simulators.lab.salaryShare' | translate"></mat-slider>
               <mat-checkbox [(ngModel)]="input.remuneration.distributeDividends">{{ 'simulators.lab.distributeDividends' | translate }}</mat-checkbox>
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>{{ 'simulators.lab.shareCapital' | translate }}</mat-label>
@@ -765,8 +765,8 @@
                         }
                       </select>
                     </td>
-                    <td><input class="native-num" type="number" min="0" [(ngModel)]="step.tjm" autocomplete="off"></td>
-                    <td><input class="native-num" type="number" min="0" max="365" [(ngModel)]="step.billedDays" autocomplete="off"></td>
+                    <td><input id="sim-step-tjm-{{ i }}" class="native-num" type="number" min="0" [(ngModel)]="step.tjm" autocomplete="off" [attr.aria-label]="'projects.form.dailyRate' | translate"></td>
+                    <td><input id="sim-step-days-{{ i }}" class="native-num" type="number" min="0" max="365" [(ngModel)]="step.billedDays" autocomplete="off" [attr.aria-label]="'publicCalc.tjm.billedDays' | translate"></td>
                     <td><mat-checkbox [(ngModel)]="step.acreEligible"></mat-checkbox></td>
                     <td>
                       <select class="native-select" [(ngModel)]="step.areMode" aria-label="ARE">

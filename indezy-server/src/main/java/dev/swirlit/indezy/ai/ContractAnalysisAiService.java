@@ -70,15 +70,15 @@ public class ContractAnalysisAiService {
         """;
 
     private static final Pattern PO_NUMBER = Pattern.compile(
-        "(?i)(?:bon\\s+de\\s+commande|commande|purchase\\s+order|ref(?:erence|\\.)?|n[°o])\\s*[:#\\-]?\\s*([A-Z0-9][A-Z0-9\\-_/]{3,35})");
+        "(?iu)(?:bon\\s+de\\s+commande|commande|purchase\\s+order|ref(?:erence|\\.)?|n[°o])\\s*(?:[:#\\-]\\s*)?([A-Z0-9][A-Z0-9\\-_/]{3,35})");
     private static final Pattern DAYS_CEILING = Pattern.compile(
-        "(?i)(\\d{1,4}(?:[.,]\\d{1,2})?)\\s*(?:jours?\\s*(?:ouvr[ée]s?|facturables?|homme)?|j/h|jh)\\b");
+        "(?iu)(\\d{1,4}(?:[.,]\\d{1,2})?)\\s*(?:jours?\\s*(?:ouvr[ée]s?|facturables?|homme)?|j/h|jh)\\b");
     private static final Pattern DAILY_RATE = Pattern.compile(
-        "(?i)(?:tjm|tarif\\s+journalier|taux\\s+journalier|prix\\s+unitaire)[^\\d]{0,20}(\\d{3,4})\\s*(?:€|eur)");
+        "(?iu)(?:tjm|tarif\\s+journalier|taux\\s+journalier|prix\\s+unitaire)[^\\d]{0,20}(\\d{3,4})\\s*(?:€|eur)");
     private static final Pattern PAYMENT_DAYS = Pattern.compile(
-        "(?i)(?:paiement|r[èe]glement|facture\\s+payable|d[ée]lai\\s+de\\s+paiement)[^\\d]{0,40}(\\d{2,3})\\s*jours?");
+        "(?iu)(?:paiement|r[èe]glement|facture\\s+payable|d[ée]lai\\s+de\\s+paiement)[^\\d]{0,40}(\\d{2,3})\\s*jours?");
     private static final Pattern NON_SOLICIT_MONTHS = Pattern.compile(
-        "(?i)(?:non[-\\s]?sollicitation|non[-\\s]?d[ée]bauchage|non[-\\s]?concurrence)[^\\d]{0,60}(\\d{1,2})\\s*mois");
+        "(?iu)(?:non[-\\s]?sollicitation|non[-\\s]?d[ée]bauchage|non[-\\s]?concurrence)[^\\d]{0,60}(\\d{1,2})\\s*mois");
     private static final Pattern FR_DATE = Pattern.compile("\\b(\\d{2})/(\\d{2})/((?:20)\\d{2})\\b");
     private static final Pattern ISO_DATE = Pattern.compile("\\b((?:20)\\d{2}-\\d{2}-\\d{2})\\b");
 
