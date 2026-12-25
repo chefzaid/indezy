@@ -59,4 +59,41 @@ describe('PublicFacturXCheckerComponent', () => {
     expect(fixture.nativeElement.querySelector('[data-facturx-report]')).toBeTruthy();
     expect(fixture.nativeElement.textContent).toContain('F2026-0042');
   });
+
+  it('handles drag/drop, file input reset, oversized PDFs, and server/fallback errors', () => {
+    const comp = fixture.componentInstance;
+
+    // dragover prevents default; drop without file is a no-op; drop with file submits
+    const dragEvt = new Event('dragover', { cancelable: true }) as DragEvent;
+    comp.onDragOver(dragEvt);
+    expect(dragEvt.defaultPrevented).toBeTrue();
+
+    comp.onDrop({ preventDefault: jasmine.createSpy('preventDefault'), dataTransfer: { files: [] } } as unknown as DragEvent);
+    httpMock.expectNone(`${environment.apiUrl}/public/tools/facturx-check`);
+
+    const smallFile = new File(['%PDF-1.7'], 'drop.pdf', { type: 'application/pdf' });
+    comp.onDrop({ preventDefault: jasmine.createSpy('preventDefault'), dataTransfer: { files: [smallFile] } } as unknown as DragEvent);
+    httpMock.expectOne(`${environment.apiUrl}/public/tools/facturx-check`)
+      .flush({ message: 'Invalid PDF' }, { status: 400, statusText: 'Bad Request' });
+    expect(comp.errorMsg()).toBe('Invalid PDF');
+    expect(comp.checking()).toBeFalse();
+
+    // onFileSelected with empty files is a no-op; with file submits and clears input.value; generic error uses fallback key
+    const inputMock = { files: [], value: 'invoice.pdf' };
+    comp.onFileSelected({ target: inputMock } as unknown as Event);
+    expect(inputMock.value).toBe('');
+    httpMock.expectNone(`${environment.apiUrl}/public/tools/facturx-check`);
+
+    const inputWithFile = { files: [smallFile], value: 'drop.pdf' };
+    comp.onFileSelected({ target: inputWithFile } as unknown as Event);
+    expect(inputWithFile.value).toBe('');
+    httpMock.expectOne(`${environment.apiUrl}/public/tools/facturx-check`).error(new ProgressEvent('error'));
+    expect(comp.errorMsg()).toBe('publicCalc.facturx.checkError');
+
+    // Oversized file (> 5 MB) is rejected client-side
+    const huge = new File(['x'], 'huge.pdf', { type: 'application/pdf' });
+    Object.defineProperty(huge, 'size', { value: 6 * 1024 * 1024 });
+    comp.submitFile(huge);
+    expect(comp.errorMsg()).toBe('publicCalc.facturx.tooLarge');
+  });
 });

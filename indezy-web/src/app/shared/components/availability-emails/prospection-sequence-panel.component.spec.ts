@@ -1,22 +1,22 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { ProspectionSequenceService } from '../../../services/prospection-sequence/prospection-sequence.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ProspectionSequencePanelComponent } from './prospection-sequence-panel.component';
 
 describe('ProspectionSequencePanelComponent', () => {
-  it('adds up to 3 steps, creates a sequence, and pauses a recipient', () => {
+  it('adds up to 3 steps, edits/removes steps, creates/errors sequences, and pauses/resumes recipients', () => {
     const service = jasmine.createSpyObj<ProspectionSequenceService>('ProspectionSequenceService', ['list', 'create', 'pause', 'resume']);
+    const rec = { id: 11, contactId: 3, contactName: 'Nadia', companyName: 'Octo', currentStep: 1, nextSendAt: null, status: 'ACTIVE' as const };
     service.list.and.returnValue(of([]));
     service.create.and.returnValue(of({
       campaignId: 7, campaignName: 'Q1 Drip',
       steps: [{ id: 1, stepOrder: 1, delayBusinessDays: 0, subjectTemplate: 'Hi', bodyTemplate: 'Body', includeBookingLink: false }],
-      recipients: [{ id: 11, contactId: 3, contactName: 'Nadia', companyName: 'Octo', currentStep: 1, nextSendAt: null, status: 'ACTIVE' }]
+      recipients: [rec]
     }));
-    service.pause.and.returnValue(of({
-      id: 11, contactId: 3, contactName: 'Nadia', companyName: 'Octo', currentStep: 1, nextSendAt: null, status: 'PAUSED'
-    }));
+    service.pause.and.returnValue(of({ ...rec, status: 'PAUSED' }));
+    service.resume.and.returnValue(of({ ...rec, status: 'ACTIVE' }));
     const notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error']);
 
     TestBed.configureTestingModule({
@@ -29,16 +29,45 @@ describe('ProspectionSequencePanelComponent', () => {
 
     const fixture = TestBed.createComponent(ProspectionSequencePanelComponent);
     const comp = fixture.componentInstance;
-    comp.selectedContactIds = [3];
     fixture.detectChanges();
 
+    // Launch ignored when no contacts or blank name
+    comp.launch();
+    expect(service.create).not.toHaveBeenCalled();
+
+    comp.selectedContactIds = [3];
     comp.addStep();
-    expect(comp.steps().length).toBe(2);
+    comp.addStep();
+    comp.addStep(); // capped at 3
+    expect(comp.steps().length).toBe(3);
+    comp.updateStep(1, 'subjectTemplate', 'Follow-up');
+    expect(comp.steps()[1].subjectTemplate).toBe('Follow-up');
+    expect(comp.steps()[0].subjectTemplate).toBe('');
+    comp.removeStep(1);
+    expect(comp.steps().map(s => s.stepOrder)).toEqual([1, 2]);
+
     comp.name.set('Q1 Drip');
     comp.launch();
     expect(service.create).toHaveBeenCalled();
+    expect(notifications.success).toHaveBeenCalledWith('prospectionSequences.created');
 
     comp.pause(7, comp.sequences()[0].recipients[0]);
     expect(service.pause).toHaveBeenCalledWith(7, 11);
+    comp.resume(7, rec);
+    expect(service.resume).toHaveBeenCalledWith(7, 11);
+
+    // Error paths for launch, pause, resume, and load
+    service.create.and.returnValue(throwError(() => new Error('500')));
+    comp.name.set('Retry');
+    comp.launch();
+    expect(comp.saving()).toBeFalse();
+    expect(notifications.error).toHaveBeenCalledWith('prospectionSequences.createError');
+
+    service.pause.and.returnValue(throwError(() => new Error('500')));
+    service.resume.and.returnValue(throwError(() => new Error('500')));
+    service.list.and.returnValue(throwError(() => new Error('500')));
+    comp.pause(7, rec);
+    comp.resume(7, rec);
+    comp.load();
   });
 });

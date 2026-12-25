@@ -1,8 +1,9 @@
+import { SimpleChange } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
-import { TaxDeadline } from '../../../models';
+import { DesSummary, TaxDeadline } from '../../../models';
 import { InvoiceService } from '../../../services/invoice/invoice.service';
 import { TaxCalendarComponent } from './tax-calendar.component';
 
@@ -43,5 +44,50 @@ describe('TaxCalendarComponent', () => {
 
   it('stays away without a deadline', () => {
     expect(create([]).querySelector('[data-tax-calendar]')).toBeNull();
+  });
+
+  it('loads DES summary on click, reloads on refreshKey change, and tolerates bad input or errors', () => {
+    const des: DesSummary = {
+      year: 2026, month: 11, dueOn: '2026-12-14', totalEur: 5000,
+      lines: [{ buyerName: 'EU Corp', buyerVatNumber: 'BE0123456789', countryCode: 'BE', amountEur: 5000, invoiceCount: 1 }]
+    };
+    const svc = jasmine.createSpyObj<InvoiceService>('InvoiceService', ['taxCalendar', 'desSummary']);
+    svc.taxCalendar.and.returnValue(of([{ kind: 'DES', dueOn: '2026-12-14', monthOnly: false, amount: 5000, covers: '2026-11' }]));
+    svc.desSummary.and.returnValue(of(des));
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [TaxCalendarComponent, TranslateModule.forRoot()],
+      providers: [{ provide: InvoiceService, useValue: svc }]
+    });
+    const fixture = TestBed.createComponent(TaxCalendarComponent);
+    const comp = fixture.componentInstance;
+    // ngOnChanges before ngOnInit is ignored
+    comp.ngOnChanges({ refreshKey: new SimpleChange(0, 1, true) });
+    expect(svc.taxCalendar).not.toHaveBeenCalled();
+
+    fixture.detectChanges();
+    expect(svc.taxCalendar).toHaveBeenCalledTimes(1);
+
+    // Invalid covers string ignored; valid DES click loads summary
+    comp.openDes('invalid');
+    expect(svc.desSummary).not.toHaveBeenCalled();
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-open-des]')!.click();
+    fixture.detectChanges();
+    expect(svc.desSummary).toHaveBeenCalledWith(2026, 11);
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-des-summary]')!.textContent).toContain('BE0123456789');
+
+    // DES error swallowed cleanly; refreshKey change reloads; non-array & error responses handled safely
+    svc.desSummary.and.returnValue(throwError(() => new Error('500')));
+    comp.openDes('2026-10');
+
+    svc.taxCalendar.and.returnValue(of(null as unknown as TaxDeadline[]));
+    comp.ngOnChanges({ refreshKey: new SimpleChange(1, 2, false) });
+    expect(comp.deadlines).toEqual([]);
+
+    svc.taxCalendar.and.returnValue(throwError(() => new Error('down')));
+    comp.ngOnChanges({ refreshKey: new SimpleChange(2, 3, false) });
+    comp.ngOnChanges({});
+    expect(svc.taxCalendar).toHaveBeenCalledTimes(3);
   });
 });

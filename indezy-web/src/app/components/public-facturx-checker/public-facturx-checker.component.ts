@@ -188,6 +188,7 @@ export class PublicFacturXCheckerComponent implements OnInit {
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
+    input.value = '';
     if (file) { this.submitFile(file); }
   }
 
