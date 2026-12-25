@@ -72,6 +72,18 @@ class SavedSearchEmailComposerTest {
             .contains("Hybrid, 1 remote day a week").doesNotContain("1 remote days");
         assertThat(SavedSearchEmailComposer.facts(offer(10L, "Ops", WorkMode.HYBRID, 2, null, List.of()), DocumentLanguage.EN))
             .contains("Hybrid, 2 remote days a week", "6 months");
+
+        // Regression: offer without rateMin or rateMax must not throw NPE from Objects.requireNonNullElse(null, null)
+        OfferDto noRate = new OfferDto(11L, OfferSite.KICKLOX, "Kicklox", "https://app.kicklox.com/missions/11", "Architect", null, null, null,
+            null, null, "Paris", null, "75", "Paris", null, "FR", null, WorkMode.REMOTE, null, null, null, null, null, List.of(), CUTOFF,
+            OfferDatePrecision.EXACT, null, false, false, false, false, null, List.of(), null, null, null, null, null, null, null, null, null, null,
+            dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE, null, null, null, null, null);
+        assertThat(SavedSearchEmailComposer.facts(noRate, DocumentLanguage.FR)).containsExactly("Paris", "Télétravail complet");
+        OfferDto equalRates = new OfferDto(12L, OfferSite.KICKLOX, "Kicklox", "https://app.kicklox.com/missions/12", "Architect", null, null, null,
+            650, 650, "Paris", null, "75", "Paris", null, "FR", null, WorkMode.ONSITE, null, 1, null, null, null, List.of(), CUTOFF,
+            OfferDatePrecision.EXACT, null, false, false, false, false, null, List.of(), null, null, null, null, null, null, null, null, null, null,
+            dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE, null, null, null, null, null);
+        assertThat(SavedSearchEmailComposer.facts(equalRates, DocumentLanguage.EN)).contains("€650 / day", "1 month");
     }
 
     @Test

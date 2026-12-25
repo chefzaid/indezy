@@ -94,4 +94,19 @@ class TrainingCatalogTest {
         catalog.forSkill("C\"++");
         assertThat(queries.getLast()).contains("\"c++\"");
     }
+
+    @Test
+    void mergeSkipsRowsMissingBothNumeroAndTitleWithoutThrowingNpe() {
+        tools.jackson.databind.JsonNode rows = tools.jackson.databind.json.JsonMapper.builder().build().readTree("""
+            [
+              {"numero_formation": null, "intitule_formation": null, "nom_of": "Broken"},
+              {"numero_formation": null, "intitule_formation": "Fallback Title", "nom_of": "OF",
+               "nb_session_a_distance": 1, "nb_session_active": 2}
+            ]""");
+        List<TrainingCatalog.Training> merged = TrainingCatalog.merge(rows);
+        assertThat(merged).singleElement().satisfies(t -> {
+            assertThat(t.id()).isEqualTo("Fallback Title");
+            assertThat(t.remote()).isTrue();
+        });
+    }
 }

@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 /**
  * Writes the emails of the saved searches, in HTML and plain text, in the language the workspace chose: the new offers
@@ -145,7 +144,7 @@ public class SavedSearchEmailComposer {
         if (min != null && max != null && !min.equals(max)) {
             return SavedSearchEmailLabel.RATE_RANGE.format(language, min, max);
         }
-        Integer one = Objects.requireNonNullElse(max, min);
+        Integer one = max != null ? max : min;
         return one == null ? null : SavedSearchEmailLabel.RATE_ONE.format(language, one);
     }
 

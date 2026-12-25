@@ -114,7 +114,8 @@ public class TrainingCatalog {
         Map<String, Boolean> remote = new LinkedHashMap<>();
         Map<String, Integer> sessions = new LinkedHashMap<>();
         for (JsonNode row : results) {
-            String id = Objects.requireNonNullElse(Json.text(row.path("numero_formation")), Json.text(row.path("intitule_formation")));
+            String numero = Json.text(row.path("numero_formation"));
+            String id = numero != null ? numero : Json.text(row.path("intitule_formation"));
             if (id == null) {
                 continue;
             }
