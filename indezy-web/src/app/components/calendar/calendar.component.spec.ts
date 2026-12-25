@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
 import { Booking, InterviewStepDto, StepStatus } from '../../models';
@@ -7,12 +8,17 @@ import { AuthService } from '../../services/auth/auth.service';
 import { InterviewStepService } from '../../services/interview-step/interview-step.service';
 import { BookingService } from '../../services/booking/booking.service';
 import { NotificationService } from '../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
+import { CopyService } from '../../shared/services/copy.service';
 import { CalendarComponent } from './calendar.component';
 import en from '../../../assets/i18n/en.json';
 
 describe('CalendarComponent', () => {
   let steps: jasmine.SpyObj<InterviewStepService>;
   let notifications: jasmine.SpyObj<NotificationService>;
+  let confirm: jasmine.SpyObj<ConfirmDialogService>;
+  let dialog: jasmine.SpyObj<MatDialog>;
+  let copier: jasmine.SpyObj<CopyService>;
   let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let navigate: jasmine.Spy;
   let bookings: jasmine.SpyObj<BookingService>;
@@ -26,13 +32,17 @@ describe('CalendarComponent', () => {
 
   function create(month: string | null = '2026-10', user: { id: number } | null = { id: 7 },
                   list = of(planned), calls: Observable<Booking[]> = of([])): ComponentFixture<CalendarComponent> {
-    bookings = jasmine.createSpyObj('BookingService', ['page', 'list']);
+    bookings = jasmine.createSpyObj('BookingService', ['page', 'list', 'exportCalendarIcs', 'downloadBookingIcs',
+      'convert', 'cancel', 'calendarFeedToken', 'renewCalendarFeedToken']);
     bookings.page.and.returnValue(of({ slug: null, settings: { enabled: false, title: '', durationMinutes: 30, bufferMinutes: 15,
       minNoticeHours: 24, maxDaysAhead: 21, windows: [] } }));
     bookings.list.and.returnValue(calls);
-    steps = jasmine.createSpyObj('InterviewStepService', ['getByFreelanceIdAndStatus']);
+    steps = jasmine.createSpyObj('InterviewStepService', ['getByFreelanceIdAndStatus', 'downloadIcs']);
     steps.getByFreelanceIdAndStatus.and.returnValue(list);
-    notifications = jasmine.createSpyObj('NotificationService', ['error']);
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    dialog = jasmine.createSpyObj('MatDialog', ['open']);
+    copier = jasmine.createSpyObj('CopyService', ['copy']);
     params = new BehaviorSubject(convertToParamMap(month ? { month } : {}));
     TestBed.configureTestingModule({
       imports: [CalendarComponent, TranslateModule.forRoot()],
@@ -42,7 +52,10 @@ describe('CalendarComponent', () => {
         { provide: InterviewStepService, useValue: steps },
         { provide: BookingService, useValue: bookings },
         { provide: AuthService, useValue: { getUser: () => user } },
-        { provide: NotificationService, useValue: notifications }
+        { provide: NotificationService, useValue: notifications },
+        { provide: ConfirmDialogService, useValue: confirm },
+        { provide: MatDialog, useValue: dialog },
+        { provide: CopyService, useValue: copier }
       ]
     });
     navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
@@ -205,5 +218,93 @@ describe('CalendarComponent', () => {
     fixture.detectChanges();
 
     expect(text(fixture.nativeElement.querySelector('[data-calendar-upcoming]'))).toContain('No upcoming scheduled step or call');
+  });
+
+  it('filters by status/bookings, downloads ICS files, converts/cancels bookings and copies calendar feed URL', () => {
+    const call: Booking = { id: 8, name: 'Recruiter', startsAt: new Date(2026, 9, 20, 11).toISOString(),
+      endsAt: new Date(2026, 9, 20, 11, 30).toISOString(), email: 'r@esn.example', company: 'ESN', message: 'Hi', cancelledAt: null };
+    const component = create('2026-10', { id: 7 }, of(planned), of([call])).componentInstance;
+
+    component.setStatusFilter('BOOKINGS');
+    expect(component.weeks.flat().find(d => d.key === '2026-10-20')!.steps.length).toBe(0);
+    expect(component.weeks.flat().find(d => d.key === '2026-10-20')!.bookings.length).toBe(1);
+
+    component.setStatusFilter(StepStatus.VALIDATED);
+    expect(component.weeks.flat().find(d => d.key === '2026-10-20')!.steps.length).toBe(1);
+    expect(component.weeks.flat().find(d => d.key === '2026-10-20')!.bookings.length).toBe(0);
+
+    // ICS exports (success and error)
+    const link = document.createElement('a');
+    spyOn(document, 'createElement').and.returnValue(link);
+    spyOn(link, 'click');
+    bookings.exportCalendarIcs.and.returnValue(of(new Blob(['BEGIN:VCALENDAR'])));
+    component.exportIcs();
+    expect(link.download).toBe('indezy-calendar.ics');
+    bookings.exportCalendarIcs.and.returnValue(throwError(() => new Error('down')));
+    component.exportIcs();
+    expect(notifications.error).toHaveBeenCalledWith('calendar.exportError');
+
+    component.downloadStepIcs({ ...planned[0], id: undefined });
+    expect(steps.downloadIcs).not.toHaveBeenCalled();
+    steps.downloadIcs.and.returnValue(of(new Blob(['ICS'])));
+    component.downloadStepIcs(planned[0]);
+    expect(link.download).toBe('interview-step-1.ics');
+    steps.downloadIcs.and.returnValue(throwError(() => new Error('down')));
+    component.downloadStepIcs(planned[0]);
+    expect(notifications.error).toHaveBeenCalledWith('calendar.exportError');
+
+    bookings.downloadBookingIcs.and.returnValue(of(new Blob(['ICS'])));
+    component.downloadBookingIcs(call);
+    expect(link.download).toBe('booking-8.ics');
+    bookings.downloadBookingIcs.and.returnValue(throwError(() => new Error('down')));
+    component.downloadBookingIcs(call);
+    expect(notifications.error).toHaveBeenCalledWith('calendar.exportError');
+
+    // Convert booking (contact only, with project cancelled & confirmed, and error)
+    bookings.convert.and.returnValue(of({ contactId: 50, clientId: 10, projectId: null }));
+    component.convertBooking(call, false);
+    expect(bookings.convert).toHaveBeenCalledWith(8, false, null);
+    expect(notifications.success).toHaveBeenCalledWith('booking.convertedContact');
+
+    dialog.open.and.returnValue({ afterClosed: () => of(undefined) } as MatDialogRef<unknown>);
+    component.convertBooking(call, true);
+    expect(bookings.convert).toHaveBeenCalledTimes(1);
+
+    dialog.open.and.returnValue({ afterClosed: () => of('Lead Java') } as MatDialogRef<unknown>);
+    bookings.convert.and.returnValue(of({ contactId: 50, clientId: 10, projectId: 77 }));
+    component.convertBooking(call, true);
+    expect(bookings.convert).toHaveBeenCalledWith(8, true, 'Lead Java');
+    expect(notifications.success).toHaveBeenCalledWith('booking.convertedWithProject');
+
+    bookings.convert.and.returnValue(throwError(() => new Error('down')));
+    component.convertBooking(call, false);
+    expect(notifications.error).toHaveBeenCalledWith('booking.convertError');
+
+    // Cancel booking
+    confirm.confirm.and.returnValue(of(false));
+    component.cancelBooking(call);
+    expect(bookings.cancel).not.toHaveBeenCalled();
+
+    confirm.confirm.and.returnValue(of(true));
+    bookings.cancel.and.returnValue(of({ ...call, cancelledAt: '2026-10-19T08:00:00Z' }));
+    component.cancelBooking(call);
+    expect(notifications.success).toHaveBeenCalledWith('booking.cancelled');
+
+    bookings.cancel.and.returnValue(throwError(() => new Error('down')));
+    component.cancelBooking(call);
+    expect(notifications.error).toHaveBeenCalledWith('booking.saveError');
+
+    // Copy & renew feed URL
+    bookings.calendarFeedToken.and.returnValue(of({ token: 'tok123' }));
+    component.copyFeedUrl(false);
+    expect(copier.copy).toHaveBeenCalledWith(jasmine.stringMatching(/\/public\/calendar\/tok123\.ics$/), 'calendar.feedCopied');
+
+    bookings.renewCalendarFeedToken.and.returnValue(of({ token: 'tok456' }));
+    component.copyFeedUrl(true);
+    expect(copier.copy).toHaveBeenCalledWith(jasmine.stringMatching(/\/public\/calendar\/tok456\.ics$/), 'calendar.feedRenewed');
+
+    bookings.calendarFeedToken.and.returnValue(throwError(() => new Error('down')));
+    component.copyFeedUrl(false);
+    expect(notifications.error).toHaveBeenCalledWith('calendar.exportError');
   });
 });

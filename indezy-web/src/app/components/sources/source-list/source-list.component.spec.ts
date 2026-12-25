@@ -1,7 +1,7 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { Observable, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
 import en from '../../../../assets/i18n/en.json';
 import { SourceDto, SourceType } from '../../../models/source.models';
 import { AuthService } from '../../../services/auth/auth.service';
@@ -14,24 +14,28 @@ describe('SourceListComponent', () => {
   let sources: jasmine.SpyObj<SourceService>;
   let notifications: jasmine.SpyObj<NotificationService>;
   let confirm: jasmine.SpyObj<ConfirmDialogService>;
+  let queryParams$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let navigate: jasmine.Spy;
 
   const malt: SourceDto = { id: 1, name: 'Malt', type: 'JOB_BOARD', link: 'https://www.malt.fr', popularityRating: 5,
-    usefulnessRating: 4, notes: 'Freelance marketplace', freelanceId: 7 };
-  const linkedin: SourceDto = { id: 2, name: 'LinkedIn', type: 'SOCIAL_MEDIA', usefulnessRating: 3, freelanceId: 7 };
-  const phone: SourceDto = { id: 3, name: 'Recruiter calls', type: 'CALL', freelanceId: 7 };
+    usefulnessRating: 4, notes: 'Freelance marketplace', freelanceId: 7, isListing: true, totalProjects: 5, wonProjects: 2, conversionRate: 40, averageDailyRate: 650 };
+  const linkedin: SourceDto = { id: 2, name: 'LinkedIn', type: 'SOCIAL_MEDIA', usefulnessRating: 3, freelanceId: 7, isListing: false, totalProjects: 2, wonProjects: 1, conversionRate: 50, averageDailyRate: 700 };
+  const phone: SourceDto = { id: 3, name: 'Recruiter calls', type: 'CALL', freelanceId: 7, isListing: false, totalProjects: 2, wonProjects: 0, conversionRate: 0, averageDailyRate: 600 };
 
-  function create(load: Observable<SourceDto[]> = of([malt, linkedin, phone]), userId = 7): ComponentFixture<SourceListComponent> {
-    sources = jasmine.createSpyObj('SourceService', ['getByFreelanceId', 'delete', 'getSourceTypes']);
+  function create(load: Observable<SourceDto[]> = of([malt, linkedin, phone]), userId = 7,
+                  initialParams: Record<string, string> = {}): ComponentFixture<SourceListComponent> {
+    sources = jasmine.createSpyObj('SourceService', ['getByFreelanceId', 'delete', 'bulkDelete', 'merge', 'getSourceTypes']);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    queryParams$ = new BehaviorSubject(convertToParamMap(initialParams));
     sources.getByFreelanceId.and.returnValue(load);
-    sources.getSourceTypes.and.returnValue(['JOB_BOARD', 'SOCIAL_MEDIA', 'EMAIL', 'CALL', 'SMS']);
+    sources.getSourceTypes.and.returnValue(['JOB_BOARD', 'SOCIAL_MEDIA', 'EMAIL', 'CALL', 'SMS', 'REFERRAL', 'NETWORK']);
     TestBed.configureTestingModule({
       imports: [SourceListComponent, TranslateModule.forRoot()],
       providers: [
         provideRouter([]),
         { provide: SourceService, useValue: sources },
+        { provide: ActivatedRoute, useValue: { queryParamMap: queryParams$.asObservable(), snapshot: { queryParamMap: convertToParamMap(initialParams) } } },
         { provide: AuthService, useValue: { getUser: () => (userId ? { id: userId } : null) } },
         { provide: NotificationService, useValue: notifications },
         { provide: ConfirmDialogService, useValue: confirm }
@@ -190,5 +194,91 @@ describe('SourceListComponent', () => {
 
       expect(notifications.error).toHaveBeenCalledWith('errors.deletingSource');
     });
+  });
+
+  it('restores filters from URL, reacts to q changes, filters by listing, sorts by every key and paginates', fakeAsync(() => {
+    const fixture = create(of([malt, linkedin, phone]), 7, {
+      q: 'm', type: 'JOB_BOARD', listing: 'listing', minRating: '3', sort: 'rate', page: '1', size: '10'
+    });
+    const component = fixture.componentInstance;
+
+    expect(component.searchQuery).toBe('m');
+    expect(component.typeFilter).toBe('JOB_BOARD');
+    expect(component.listingFilter).toBe('listing');
+    expect(component.minRating).toBe(3);
+    expect(component.sortBy).toBe('rate');
+    expect(component.pageSize).toBe(10);
+    expect(component.pageIndex).toBe(0);
+    expect(names(component)).toEqual(['Malt']);
+
+    component.clearFilters();
+    component.listingFilter = 'direct';
+    component.onFilterChange();
+    expect(names(component)).toEqual(['LinkedIn', 'Recruiter calls']);
+
+    component.listingFilter = '';
+    for (const sort of ['type', 'projects', 'conversion', 'rate', 'usefulness', 'name'] as const) {
+      component.sortBy = sort;
+      component.onFilterChange();
+      expect(component.filteredSources.length).toBe(3);
+    }
+
+    component.onSearchInput('malt');
+    tick(250);
+    expect(names(component)).toEqual(['Malt']);
+    expect(navigate).toHaveBeenCalledWith([], jasmine.objectContaining({ queryParams: jasmine.objectContaining({ q: 'malt' }) }));
+
+    queryParams$.next(convertToParamMap({ q: 'linkedin' }));
+    expect(names(component)).toEqual(['LinkedIn']);
+
+    component.clearFilters();
+    component.onPageChange({ pageIndex: 1, pageSize: 2, length: 3 });
+    expect(component.pagedSources.length).toBe(1);
+    expect(component.pageIds.length).toBe(1);
+    expect(component.getTypeIcon('REFERRAL')).toBe('handshake');
+    expect(component.getTypeIcon('NETWORK')).toBe('hub');
+  }));
+
+  it('merges sources and bulk deletes selected sources', () => {
+    const component = create().componentInstance;
+    expect(component.mergeTargets(malt).map(s => s.name)).toEqual(['LinkedIn', 'Recruiter calls']);
+
+    component.onMerge({ ...malt, id: undefined }, linkedin);
+    expect(confirm.confirm).not.toHaveBeenCalled();
+
+    confirm.confirm.and.returnValue(of(false));
+    component.onMerge(malt, linkedin);
+    expect(sources.merge).not.toHaveBeenCalled();
+
+    confirm.confirm.and.returnValue(of(true));
+    sources.merge.and.returnValue(of({} as SourceDto));
+    component.onMerge(malt, linkedin);
+    expect(sources.merge).toHaveBeenCalledWith(1, 2);
+    expect(notifications.success).toHaveBeenCalledWith('sources.mergeSuccess', 3000, { source: 'Malt', target: 'LinkedIn' });
+
+    sources.merge.and.returnValue(throwError(() => new Error('down')));
+    component.onMerge(malt, linkedin);
+    expect(notifications.error).toHaveBeenCalledWith('errors.mergingSource');
+
+    // Bulk delete
+    component.deleteSelected();
+    expect(sources.bulkDelete).not.toHaveBeenCalled();
+
+    component.selection.toggle(1);
+    confirm.confirm.and.returnValue(of(false));
+    component.deleteSelected();
+    expect(sources.bulkDelete).not.toHaveBeenCalled();
+
+    confirm.confirm.and.returnValue(of(true));
+    sources.bulkDelete.and.returnValue(of(undefined));
+    component.deleteSelected();
+    expect(sources.bulkDelete).toHaveBeenCalledWith([1]);
+    expect(notifications.success).toHaveBeenCalledWith('sources.bulkDeletedOne', 3000, { count: 1 });
+
+    component.selection.toggle(2);
+    sources.bulkDelete.and.returnValue(throwError(() => new Error('down')));
+    component.deleteSelected();
+    expect(notifications.error).toHaveBeenCalledWith('errors.deletingSource');
+    expect(component.deletingSelection).toBeFalse();
   });
 });

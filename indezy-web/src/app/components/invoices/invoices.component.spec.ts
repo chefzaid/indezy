@@ -1,27 +1,30 @@
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 
-import { BillingIdentity, ClientDto, Invoice, InvoiceableReport, ProjectDto } from '../../models';
+import { BillingIdentity, ClientDto, Expense, Invoice, InvoiceDraft, InvoiceableReport, ProjectDto } from '../../models';
 import { AuthService } from '../../services/auth/auth.service';
 import { BillingService } from '../../services/billing/billing.service';
 import { ClientService } from '../../services/client/client.service';
+import { ExpenseService } from '../../services/expense/expense.service';
 import { InvoiceService } from '../../services/invoice/invoice.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { ProjectService } from '../../services/project/project.service';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { InvoicesComponent } from './invoices.component';
 import { InvoiceBankDialogComponent } from './bank-dialog/invoice-bank-dialog.component';
-import { ClientEmailDialogComponent } from '../../shared/components/client-email-dialog/client-email-dialog.component';
+import { ClientEmailDialogComponent, ClientEmailDialogData } from '../../shared/components/client-email-dialog/client-email-dialog.component';
 import { InvoiceReportDialogComponent } from './report-dialog/invoice-report-dialog.component';
 import en from '../../../assets/i18n/en.json';
 
 describe('InvoicesComponent', () => {
   let invoiceService: jasmine.SpyObj<InvoiceService>;
+  let expenseService: jasmine.SpyObj<ExpenseService>;
+  let queryParams$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let dialog: jasmine.SpyObj<MatDialog>;
   let confirm: jasmine.SpyObj<ConfirmDialogService>;
   let notifications: jasmine.SpyObj<NotificationService>;
@@ -42,9 +45,12 @@ describe('InvoicesComponent', () => {
   let reports: InvoiceableReport[] = [];
   const closing = (result: unknown) => dialog.open.and.returnValue({ afterClosed: () => of(result) } as MatDialogRef<unknown>);
 
-  function create(list = of([draft, issued, late, paid])): ComponentFixture<InvoicesComponent> {
+  function create(list = of([draft, issued, late, paid]), expenses: Expense[] = []): ComponentFixture<InvoicesComponent> {
     invoiceService = jasmine.createSpyObj('InvoiceService', ['list', 'create', 'update', 'delete', 'issue', 'setPaid', 'downloadPdf', 'downloadDocx',
-      'creditNote', 'exportYear', 'invoiceableReports', 'fromReport', 'ceilings', 'contributions', 'taxCalendar']);
+      'creditNote', 'exportYear', 'invoiceableReports', 'fromReport', 'ceilings', 'contributions', 'taxCalendar', 'sendByEmail']);
+    expenseService = jasmine.createSpyObj('ExpenseService', ['list']);
+    expenseService.list.and.returnValue(of(expenses));
+    queryParams$ = new BehaviorSubject(convertToParamMap({}));
     invoiceService.taxCalendar.and.returnValue(of([]));
     invoiceService.contributions.and.returnValue(of({ year: 2026, figuresYear: 2026, legalForm: null, activity: 'BNC_SSI',
       incomeTaxDischarge: false, frequency: 'MONTHLY', rate: null, officialRate: false, revenue: 0, contributions: null, periods: [] }));
@@ -60,6 +66,8 @@ describe('InvoicesComponent', () => {
       providers: [
         provideRouter([]), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: InvoiceService, useValue: invoiceService },
+        { provide: ExpenseService, useValue: expenseService },
+        { provide: ActivatedRoute, useValue: { queryParamMap: queryParams$.asObservable() } },
         { provide: BillingService, useValue: { identity: () => of(billing) } },
         { provide: ClientService, useValue: { getForCurrentFreelance: () => of([{ id: 4, companyName: 'Zeta' }, { id: 3, companyName: 'Acme' }] as ClientDto[]) } },
         { provide: ProjectService, useValue: { getByFreelanceId: () => of([{ id: 8 }] as ProjectDto[]) } },
@@ -429,5 +437,141 @@ describe('InvoicesComponent', () => {
     const component = create().componentInstance;
     expect(component.loading).toBeFalse();
     expect(invoiceService.list).not.toHaveBeenCalled();
+  });
+
+  it('filters by search, year, client, credit notes, query param q, paginates and clears filters', fakeAsync(() => {
+    const credit = invoice(5, { kind: 'CREDIT_NOTE', status: 'ISSUED', number: 'A2025-0001', creditedNumber: 'F2025-0001',
+      clientName: 'Zeta', issueDate: '2025-05-10', paidOn: '2026-01-04', notes: 'Refund' });
+    const fixture = create(of([draft, issued, late, paid, credit]), [
+      { id: 1, spentOn: '2024-06-01', rebillable: true, invoiceId: null } as Expense,
+      { id: 2, spentOn: '2024-07-01', rebillable: true, invoiceId: 99 } as Expense
+    ]);
+    const component = fixture.componentInstance;
+
+    expect(component.exportYears).toEqual([2026, 2025, 2024]);
+    expect(component.rebillableExpenses.map(e => e.id)).toEqual([1]);
+
+    component.filter = 'CREDIT_NOTE';
+    expect(component.shown.map(i => i.id)).toEqual([5]);
+    component.filter = 'ALL';
+
+    component.selectedYear = 2025;
+    expect(component.shown.map(i => i.id)).toEqual([5]);
+    component.selectedYear = '';
+
+    component.selectedClient = 'Zeta';
+    expect(component.shown.map(i => i.id)).toEqual([5]);
+    component.selectedClient = '';
+
+    component.onSearchInput('F2025-0001');
+    tick(250);
+    expect(component.shown.map(i => i.id)).toEqual([5]);
+    expect(component.hasActiveFilters).toBeTrue();
+
+    queryParams$.next(convertToParamMap({ q: 'F2026-0003' }));
+    expect(component.shown.map(i => i.id)).toEqual([4]);
+
+    component.clearFilters();
+    expect(component.hasActiveFilters).toBeFalse();
+    expect(component.shown.length).toBe(5);
+
+    component.onPageChange({ pageIndex: 1, pageSize: 2, length: 5 });
+    expect(component.safePageIndex).toBe(1);
+    expect(component.pagedShown.length).toBe(2);
+  }));
+
+  it('sends invoices, deposit invoices and credit notes by email in EN and FR', () => {
+    const component = create().componentInstance;
+    invoiceService.sendByEmail.and.returnValue(of(undefined));
+
+    const openAndCheck = (inv: Invoice, firstName: string) => {
+      component.sendByEmail(inv);
+      const data = dialog.open.calls.mostRecent().args[1]!.data as ClientEmailDialogData;
+      const msg = data.write(firstName, 'Alice');
+      data.deliver!(11, { ...msg, language: data.language ?? 'FR' }).subscribe();
+      return { data, msg };
+    };
+
+    const frInv = openAndCheck(issued, 'Paul');
+    expect(frInv.msg.subject).toBe('Facture F2026-0001 — Java lead');
+    expect(frInv.msg.body).toContain('Bonjour Paul,');
+    expect(frInv.msg.body).toContain('échéance le');
+
+    const enDeposit = openAndCheck(invoice(6, { kind: 'DEPOSIT', number: 'F2026-0006', language: 'EN', dueDate: '2026-12-01', projectRole: null }), '');
+    expect(enDeposit.msg.subject).toBe('Deposit invoice F2026-0006');
+    expect(enDeposit.msg.body).toContain('Hello,');
+    expect(enDeposit.msg.body).toContain('due on');
+
+    const enCredit = openAndCheck(invoice(7, { kind: 'CREDIT_NOTE', number: 'A2026-0007', language: 'EN', dueDate: null }), 'Sam');
+    expect(enCredit.msg.subject).toContain('Credit note A2026-0007');
+    expect(enCredit.msg.body).not.toContain('due on');
+
+    const frCredit = openAndCheck(invoice(8, { kind: 'CREDIT_NOTE', number: 'A2026-0008', language: 'FR', dueDate: null }), '');
+    expect(frCredit.msg.subject).toContain('Avoir A2026-0008');
+    expect(frCredit.msg.body).toContain("l'avoir A2026-0008");
+
+    const frDeposit = openAndCheck(invoice(9, { kind: 'DEPOSIT', number: 'F2026-0009', language: 'FR', dueDate: null }), '');
+    expect(frDeposit.msg.subject).toContain("Facture d'acompte F2026-0009");
+
+    const enInv = openAndCheck(invoice(10, { kind: 'INVOICE', number: 'F2026-0010', language: 'EN', dueDate: null }), 'Jane');
+    expect(enInv.msg.subject).toContain('Invoice F2026-0010');
+    expect(invoiceService.sendByEmail).toHaveBeenCalledTimes(6);
+  });
+
+  it('duplicates an invoice shifting the period +1 month, stripping quote deposit deductions, and handles missing periods', () => {
+    const component = create().componentInstance;
+    closing(undefined);
+
+    const withDeposit = invoice(12, {
+      quoteId: 5, periodStart: '2026-10-01', periodEnd: '2026-10-31', currency: 'USD', exchangeRate: 0.92,
+      lines: [
+        { description: 'Build', quantity: 1, unitPrice: 5000, vatRate: 20 },
+        { description: 'Deposit', quantity: -1, unitPrice: 1500, vatRate: 20 }
+      ]
+    });
+    component.duplicate(withDeposit);
+    let data = dialog.open.calls.mostRecent().args[1]!.data as { draft: InvoiceDraft };
+    expect(data.draft.periodStart).toBe('2026-11-01');
+    expect(data.draft.periodEnd).toBe('2026-11-30');
+    expect(data.draft.exchangeRate).toBe(0.92);
+    expect(data.draft.lines.length).toBe(1);
+
+    const onlyNegative = invoice(13, {
+      quoteId: 5, periodStart: 'bad', periodEnd: 'bad',
+      lines: [{ description: 'Deposit', quantity: -1, unitPrice: 1500, vatRate: 20 }]
+    });
+    component.duplicate(onlyNegative);
+    data = dialog.open.calls.mostRecent().args[1]!.data as { draft: InvoiceDraft };
+    expect(data.draft.periodStart).toBeNull();
+    expect(data.draft.lines.length).toBe(1);
+
+    component.duplicate(invoice(14, { periodStart: null, periodEnd: null, lines: [] }));
+    data = dialog.open.calls.mostRecent().args[1]!.data as { draft: InvoiceDraft };
+    expect(data.draft.periodStart).toBeNull();
+  });
+
+  it('records partial payments, deducts them from due amounts, and downloads deposit filenames', () => {
+    const partialUsd = invoice(20, { status: 'ISSUED', currency: 'USD', exchangeRate: 0.9, total: 1000, totalInEuros: 900, paidAmount: 500, remainingAmount: 500 });
+    const partialEur = invoice(21, { status: 'ISSUED', total: 1000, paidAmount: 400 });
+    const component = create(of([partialUsd, partialEur])).componentInstance;
+    expect(component.outstanding).toBe(1050);
+
+    closing({ date: '2026-10-28', amount: 250 });
+    invoiceService.setPaid.and.returnValue(of({ ...partialUsd, paidAmount: 750 }));
+    component.markPaid(partialUsd);
+    expect(invoiceService.setPaid).toHaveBeenCalledWith(20, '2026-10-28', 250);
+
+    closing({ date: '2026-10-29', amount: null });
+    invoiceService.setPaid.and.returnValue(of({ ...partialEur, status: 'PAID' }));
+    component.markPaid(partialEur);
+    expect(invoiceService.setPaid).toHaveBeenCalledWith(21, '2026-10-29');
+
+    const link = jasmine.createSpyObj('a', ['click']);
+    spyOn(document, 'createElement').and.callFake(() => link as never);
+    invoiceService.downloadPdf.and.returnValue(of(new Blob(['%PDF'])));
+    component.download(invoice(22, { kind: 'DEPOSIT', number: 'F2026-0022', language: 'FR' }));
+    expect(link.download).toBe('facture-acompte-F2026-0022.pdf');
+    component.download(invoice(23, { kind: 'DEPOSIT', number: 'F2026-0023', language: 'EN' }));
+    expect(link.download).toBe('deposit-invoice-F2026-0023.pdf');
   });
 });

@@ -1,14 +1,18 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { Observable, of, throwError } from 'rxjs';
 import { NotificationService } from '../../../services/notification/notification.service';
 
-import { AiAutopilotQueue, ContactInteraction } from '../../../models';
+import { AiAutopilotQueue, ContactInteraction, ProjectDto, ProjectNote } from '../../../models';
 import { AiService } from '../../../services/ai/ai.service';
 import { ContactService } from '../../../services/contact/contact.service';
+import { OfferService } from '../../../services/offer/offer.service';
+import { ProjectService } from '../../../services/project/project.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+import { ClientEmailDialogData } from '../../../shared/components/client-email-dialog/client-email-dialog.component';
 import { AutopilotQueueComponent, PREPARED_SHOWN } from './autopilot-queue.component';
 
 describe('AutopilotQueueComponent', () => {
@@ -139,5 +143,79 @@ describe('AutopilotQueueComponent', () => {
     fixture.detectChanges();
     expect(notifications.error).toHaveBeenCalledWith('dashboard.autopilot.alreadySent');
     expect(element.querySelector('[data-autopilot-draft="5"]')).toBeNull();
+  });
+
+  it('imports a prepared pack into the pipeline, adds its journal note, and handles errors and editAndSend', () => {
+    const pack = { id: 8, offerId: 12, title: 'Lead Kotlin', company: 'Conseil', subject: 'Candidature',
+      message: 'Bonjour,', screening: ['Disponibilité — Janvier'], rate: 650, at: '2026-11-24T04:10:00' };
+    const draft = { id: 5, contactId: 3, contact: 'Inès Roy', company: 'Acme', projectId: 41, subject: null, body: 'Bonjour,',
+      at: '2026-11-24T10:00:00', answer: false };
+    TestBed.resetTestingModule();
+    const offerService = jasmine.createSpyObj<OfferService>('OfferService', ['importOffer']);
+    const projectService = jasmine.createSpyObj<ProjectService>('ProjectService', ['addProjectNote']);
+    const dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
+    ai = {
+      autopilot: () => of({ on: true, offers: [], packs: [pack], drafts: [draft] }),
+      sendDraft: jasmine.createSpy('sendDraft').and.returnValue(of({} as ContactInteraction)),
+      dismissDraft: jasmine.createSpy('dismissDraft').and.returnValue(throwError(() => new Error('down'))),
+      dismissPack: jasmine.createSpy('dismissPack').and.returnValue(of(undefined))
+    };
+    clipboard = jasmine.createSpyObj('Clipboard', ['copy']);
+    clipboard.copy.and.returnValue(true);
+    confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    TestBed.configureTestingModule({
+      imports: [AutopilotQueueComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        { provide: AiService, useValue: ai },
+        { provide: OfferService, useValue: offerService },
+        { provide: ProjectService, useValue: projectService },
+        { provide: MatDialog, useValue: dialog },
+        { provide: Clipboard, useValue: clipboard },
+        { provide: NotificationService, useValue: notifications },
+        { provide: ConfirmDialogService, useValue: confirm }
+      ]
+    });
+    const navSpy = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    const fixture = TestBed.createComponent(AutopilotQueueComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    // Copy without subject
+    component.copy(draft);
+    expect(clipboard.copy).toHaveBeenCalledWith('Bonjour,');
+    component.copyPack({ ...pack, subject: null });
+    expect(clipboard.copy).toHaveBeenCalledWith('Bonjour,');
+
+    // Dismiss error paths
+    component.dismiss(draft);
+    expect(notifications.error).toHaveBeenCalledWith('dashboard.autopilot.dismissError');
+    ai.dismissPack.and.returnValue(throwError(() => new Error('down')));
+    component.dismissPack(pack);
+    expect(notifications.error).toHaveBeenCalledWith('dashboard.autopilot.dismissError');
+
+    // editAndSend opens dialog, invokes write & deliver, and removes draft when closed truthy
+    dialog.open.and.returnValue({ afterClosed: () => of(true) } as MatDialogRef<unknown>);
+    component.editAndSend(draft);
+    const emailData = dialog.open.calls.mostRecent().args[1]!.data as ClientEmailDialogData;
+    expect(emailData.write('', '')).toEqual({ subject: '', body: 'Bonjour,' });
+    emailData.deliver!(3, { subject: 'S', body: 'B', language: 'FR' }).subscribe();
+    expect(ai.sendDraft).toHaveBeenCalled();
+    expect(component.drafts.length).toBe(0);
+
+    // addPackToPipeline success (even if note/dismiss fail gracefully)
+    offerService.importOffer.and.returnValue(of({ id: 99 } as ProjectDto));
+    projectService.addProjectNote.and.returnValue(of({ id: 1 } as ProjectNote));
+    component.addPackToPipeline(pack);
+    expect(offerService.importOffer).toHaveBeenCalledWith(12, { askedDailyRate: 650 });
+    expect(projectService.addProjectNote).toHaveBeenCalled();
+    expect(notifications.success).toHaveBeenCalledWith('dashboard.autopilot.packAdded');
+    expect(navSpy).toHaveBeenCalledWith(['/projects', 99]);
+
+    // addPackToPipeline error
+    offerService.importOffer.and.returnValue(throwError(() => new Error('down')));
+    component.addPackToPipeline({ ...pack, id: 9, rate: null, screening: [], subject: null });
+    expect(notifications.error).toHaveBeenCalledWith('ai.pack.addError');
   });
 });

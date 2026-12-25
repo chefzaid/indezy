@@ -1,10 +1,10 @@
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Router, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 
 import { BillingIdentity, ClientDto, Invoice, ProjectDto, Quote, QuoteDraft } from '../../models';
 import { AuthService } from '../../services/auth/auth.service';
@@ -14,7 +14,7 @@ import { NotificationService } from '../../services/notification/notification.se
 import { ProjectService } from '../../services/project/project.service';
 import { QuoteService } from '../../services/quote/quote.service';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
-import { ClientEmailDialogComponent } from '../../shared/components/client-email-dialog/client-email-dialog.component';
+import { ClientEmailDialogComponent, ClientEmailDialogData } from '../../shared/components/client-email-dialog/client-email-dialog.component';
 import { InvoiceDraftDialogData } from '../invoices/draft-dialog/invoice-draft-dialog.component';
 import { quoteErrorKey } from './quote-errors';
 import { QuotesComponent } from './quotes.component';
@@ -22,6 +22,8 @@ import en from '../../../assets/i18n/en.json';
 
 describe('QuotesComponent', () => {
   let quoteService: jasmine.SpyObj<QuoteService>;
+  let projectService: jasmine.SpyObj<ProjectService>;
+  let queryParams$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let dialog: jasmine.SpyObj<MatDialog>;
   let confirm: jasmine.SpyObj<ConfirmDialogService>;
   let notifications: jasmine.SpyObj<NotificationService>;
@@ -41,11 +43,16 @@ describe('QuotesComponent', () => {
   const closing = (result: unknown) => dialog.open.and.returnValue({ afterClosed: () => of(result) } as MatDialogRef<unknown>);
   const refusal = (message: string) => new HttpErrorResponse({ status: 409, error: { message } });
 
-  function create(list = of([draft, sent, expired, accepted, refused])): ComponentFixture<QuotesComponent> {
-    quoteService = jasmine.createSpyObj('QuoteService', ['list', 'create', 'update', 'delete', 'send', 'extend', 'decide', 'deposit', 'invoice',
+  function create(list = of([draft, sent, expired, accepted, refused]), initialParams: Record<string, string> = {},
+                  projects: ProjectDto[] = [{ id: 8 } as ProjectDto]): ComponentFixture<QuotesComponent> {
+    quoteService = jasmine.createSpyObj('QuoteService', ['list', 'create', 'update', 'delete', 'send', 'sendByEmail', 'extend', 'decide', 'deposit', 'invoice',
       'downloadPdf', 'downloadDocx']);
     quoteService.list.and.returnValue(list);
+    projectService = jasmine.createSpyObj('ProjectService', ['getByFreelanceId']);
+    projectService.getByFreelanceId.and.returnValue(of(projects));
+    queryParams$ = new BehaviorSubject(convertToParamMap(initialParams));
     dialog = jasmine.createSpyObj('MatDialog', ['open']);
+    dialog.open.and.returnValue({ afterClosed: () => of(undefined) } as MatDialogRef<unknown>);
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     TestBed.configureTestingModule({
@@ -55,7 +62,8 @@ describe('QuotesComponent', () => {
         { provide: QuoteService, useValue: quoteService },
         { provide: BillingService, useValue: { identity: () => of(billing) } },
         { provide: ClientService, useValue: { getForCurrentFreelance: () => of([{ id: 4, companyName: 'Zeta' }, { id: 3, companyName: 'Acme' }] as ClientDto[]) } },
-        { provide: ProjectService, useValue: { getByFreelanceId: () => of([{ id: 8 }] as ProjectDto[]) } },
+        { provide: ProjectService, useValue: projectService },
+        { provide: ActivatedRoute, useValue: { queryParamMap: queryParams$.asObservable(), snapshot: { queryParamMap: convertToParamMap(initialParams) } } },
         { provide: AuthService, useValue: { getUser: () => user } },
         { provide: MatDialog, useValue: dialog },
         { provide: ConfirmDialogService, useValue: confirm },
@@ -262,5 +270,109 @@ describe('QuotesComponent', () => {
     expect(quoteErrorKey(refusal('Something else'), 'x')).toBe('x');
     expect(quoteErrorKey(new HttpErrorResponse({ status: 500 }), 'x')).toBe('x');
     expect(quoteErrorKey(null, 'x')).toBe('x');
+  });
+
+  it('filters by EXPIRED, year, client, search and query param q, paginates and clears filters', fakeAsync(() => {
+    const older = quote(6, { number: 'D2025-0001', status: 'ACCEPTED', clientName: 'Zeta', issueDate: '2025-04-01', notes: 'Migration' });
+    const component = create(of([draft, sent, expired, accepted, refused, older])).componentInstance;
+
+    component.filter = 'EXPIRED';
+    expect(component.shown.map(q => q.id)).toEqual([3]);
+    component.filter = 'ALL';
+
+    component.selectedYear = 2025;
+    expect(component.shown.map(q => q.id)).toEqual([6]);
+    component.selectedYear = '';
+
+    component.selectedClient = 'Zeta';
+    expect(component.shown.map(q => q.id)).toEqual([6]);
+    component.selectedClient = '';
+
+    component.onSearchInput('migration');
+    tick(250);
+    expect(component.shown.map(q => q.id)).toEqual([6]);
+    expect(component.hasActiveFilters).toBeTrue();
+
+    queryParams$.next(convertToParamMap({ q: 'D2026-0003' }));
+    expect(component.shown.map(q => q.id)).toEqual([4]);
+
+    component.clearFilters();
+    expect(component.hasActiveFilters).toBeFalse();
+    expect(component.shown.length).toBe(6);
+
+    component.onPageChange({ pageIndex: 1, pageSize: 2, length: 6 });
+    expect(component.safePageIndex).toBe(1);
+    expect(component.pagedShown.length).toBe(2);
+    expect(component.symbol({ ...draft, currency: 'USD' })).toBe('$');
+    expect(component.symbol(draft)).toBe('€');
+  }));
+
+  it('duplicates a quote, sends by email in EN/FR, confirms accepting expired quotes and extends validity', () => {
+    const component = create().componentInstance;
+    closing(undefined);
+    const source = quote(10, {
+      clientId: 3, projectId: 8, language: 'EN', currency: 'GBP', validityDays: 45, depositPercent: 25, notes: 'Note',
+      lines: [{ description: 'Phase 1', quantity: 2, unitPrice: 1000, vatRate: 20 }]
+    });
+    component.duplicate(source);
+    const dupData = dialog.open.calls.mostRecent().args[1]!.data as InvoiceDraftDialogData;
+    expect(dupData.quoteDraft?.validityDays).toBe(45);
+    expect(dupData.quoteDraft?.lines.length).toBe(1);
+
+    quoteService.sendByEmail.and.returnValue(of(undefined));
+    component.sendByEmail(sent);
+    const frMail = dialog.open.calls.mostRecent().args[1]!.data as ClientEmailDialogData;
+    const frContent = frMail.write('Marc', 'Alice');
+    expect(frContent.subject).toBe('Devis D2026-0001 — Audit');
+    expect(frContent.body).toContain("valable jusqu'au");
+    frMail.deliver!(5, { ...frContent, language: 'FR' }).subscribe();
+
+    component.sendByEmail({ ...accepted, validUntil: null, projectRole: null, number: null });
+    const enMail = dialog.open.calls.mostRecent().args[1]!.data as ClientEmailDialogData;
+    const enContent = enMail.write('', 'Alice');
+    expect(enContent.subject).toBe('Quote #4');
+    expect(enContent.body).toContain('Hello,');
+    enMail.deliver!(5, { ...enContent, language: 'EN' }).subscribe();
+    expect(quoteService.sendByEmail).toHaveBeenCalledTimes(2);
+
+    confirm.confirm.and.returnValue(of(false));
+    component.decide(expired, true);
+    expect(quoteService.decide).not.toHaveBeenCalled();
+
+    confirm.confirm.and.returnValue(of(true));
+    quoteService.decide.and.returnValue(of({ ...expired, status: 'ACCEPTED' }));
+    component.decide(expired, true);
+    expect(quoteService.decide).toHaveBeenCalledWith(3, true);
+
+    quoteService.extend.and.returnValue(of({ ...expired, expired: false }));
+    component.extend(expired);
+    expect(quoteService.extend).toHaveBeenCalledWith(3);
+    expect(notifications.success).toHaveBeenCalledWith('quotes.extended');
+  });
+
+  it('prefills a draft from newForProject query param for FORFAIT and REGIE projects and handles errors', () => {
+    const forfaitProject = { id: 42, role: 'Portal', pricingKind: 'FORFAIT', fixedBudget: 12000, middlemanId: 4, clientId: 3 } as ProjectDto;
+    const regieProject = { id: 43, role: 'Dev', pricingKind: 'REGIE', dailyRate: 650, clientId: 3 } as ProjectDto;
+    create(of([draft]), { newForProject: '42' }, [forfaitProject, regieProject]);
+    expect(dialog.open).toHaveBeenCalled();
+    const firstDraft = (dialog.open.calls.mostRecent().args[1]!.data as InvoiceDraftDialogData).quoteDraft!;
+    expect(firstDraft.clientId).toBe(4);
+    expect(firstDraft.depositPercent).toBe(30);
+    expect(firstDraft.lines[0].unitPrice).toBe(12000);
+
+    TestBed.resetTestingModule();
+    create(of([draft]), { newForProject: '43' }, [forfaitProject, regieProject]);
+    const secondDraft = (dialog.open.calls.mostRecent().args[1]!.data as InvoiceDraftDialogData).quoteDraft!;
+    expect(secondDraft.clientId).toBe(3);
+    expect(secondDraft.depositPercent).toBeNull();
+    expect(secondDraft.lines[0].unitPrice).toBe(650);
+
+    TestBed.resetTestingModule();
+    const third = create(of([draft]), { newForProject: '999' }, [forfaitProject]);
+    expect(dialog.open).not.toHaveBeenCalled();
+
+    TestBed.inject(ClientService).getForCurrentFreelance = () => throwError(() => new Error('down'));
+    third.componentInstance.write();
+    expect(notifications.error).toHaveBeenCalledWith('quotes.loadError');
   });
 });

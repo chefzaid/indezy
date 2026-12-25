@@ -78,4 +78,79 @@ describe('OpportunityMapComponent', () => {
     create(data, null);
     expect(commute.getMap).not.toHaveBeenCalled();
   });
+
+  it('filters by stage, season, workMode, pricingKind and ESN, spiderfies co-located pins, and shows popup extras', () => {
+    const rich: OpportunityMap = {
+      home: { latitude: 48.869, longitude: 2.331 },
+      pins: [
+        { projectId: 10, role: 'Forfait Lead', clientName: 'Alpha', status: ProjectStatus.CONTACT, place: 'Paris',
+          latitude: 48.8566, longitude: 2.3522, seasonId: 1, seasonName: 'Autumn', workMode: 'REMOTE',
+          pricingKind: 'FORFAIT', fixedBudget: 18000, middlemanName: 'ESN One', driveMinutes: 25, transitMinutes: 35 },
+        { projectId: 11, role: 'Regie Dev', clientName: 'Beta', status: ProjectStatus.INTERVIEW, place: 'Paris',
+          latitude: 48.8566, longitude: 2.3522, seasonId: null, seasonName: null, workMode: 'HYBRID',
+          pricingKind: 'REGIE', dailyRate: 650, middlemanName: null, driveMinutes: 20, transitMinutes: null }
+      ],
+      unplaced: 0
+    };
+    const element = create(rich);
+    const component = fixture.componentInstance;
+
+    expect(component.seasonOptions).toEqual([{ id: 1, name: 'Autumn' }]);
+    expect(component.esnOptions).toEqual(['ESN One']);
+    expect(component.visiblePinsCount).toBe(2);
+    expect(component.hasActiveFilters).toBeFalse();
+
+    // Popup metadata for both FORFAIT (with ESN + drive + transit) and REGIE
+    (element.querySelector('path.pin-CONTACT') as SVGElement).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(element.querySelector('.pin-popup-meta')?.textContent).toContain('18000 €');
+    expect(element.querySelector('.pin-popup-meta')?.textContent).toContain('ESN One');
+    (element.querySelector('path.pin-INTERVIEW') as SVGElement).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const popups = Array.from(element.querySelectorAll('.pin-popup-meta'));
+    expect(popups.at(-1)?.textContent).toContain('650 €');
+
+    // Stage toggle on and off
+    component.toggleStage(ProjectStatus.CONTACT);
+    expect(component.isStageHidden(ProjectStatus.CONTACT)).toBeTrue();
+    expect(component.visiblePinsCount).toBe(1);
+    expect(component.hasActiveFilters).toBeTrue();
+    component.toggleStage(ProjectStatus.CONTACT);
+    expect(component.visiblePinsCount).toBe(2);
+
+    // Season filter (specific and none)
+    component.seasonFilter = 1;
+    component.onFilterChange();
+    expect(component.visiblePinsCount).toBe(1);
+    component.seasonFilter = 'none';
+    component.onFilterChange();
+    expect(component.visiblePinsCount).toBe(1);
+    component.seasonFilter = '';
+
+    // WorkMode, PricingKind, ESN (__direct__ and named)
+    component.workModeFilter = 'REMOTE';
+    component.onFilterChange();
+    expect(component.visiblePinsCount).toBe(1);
+    component.workModeFilter = '';
+
+    component.pricingKindFilter = 'FORFAIT';
+    component.onFilterChange();
+    expect(component.visiblePinsCount).toBe(1);
+    component.pricingKindFilter = '';
+
+    component.esnFilter = '__direct__';
+    component.onFilterChange();
+    expect(component.visiblePinsCount).toBe(1);
+    component.esnFilter = 'ESN One';
+    component.onFilterChange();
+    expect(component.visiblePinsCount).toBe(1);
+
+    component.clearFilters();
+    expect(component.hasActiveFilters).toBeFalse();
+    expect(component.visiblePinsCount).toBe(2);
+
+    // mousedown capture handler focuses map element without scrolling
+    const mapEl = element.querySelector('[data-map]') as HTMLElement;
+    const focusSpy = spyOn(mapEl, 'focus');
+    mapEl.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
+  });
 });
