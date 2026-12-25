@@ -30,7 +30,7 @@ describe('ProjectFormComponent', () => {
   let notifications: jasmine.SpyObj<NotificationService>;
   let navigate: jasmine.Spy;
 
-  function create(id?: number, query: Record<string, string> = {}): ComponentFixture<ProjectFormComponent> {
+  function create(id?: number, query: Record<string, string> = {}, fragment: string | null = null): ComponentFixture<ProjectFormComponent> {
     projects = jasmine.createSpyObj('ProjectService', ['getById', 'create', 'update']);
     offers = jasmine.createSpyObj('OfferService', ['resolveLink', 'importOffer', 'importPosting']);
     clientService = jasmine.createSpyObj('ClientService', ['getByFreelanceId', 'create']);
@@ -38,13 +38,13 @@ describe('ProjectFormComponent', () => {
     sourceService = jasmine.createSpyObj('SourceService', ['getByFreelanceId', 'create']);
     sourceService.getByFreelanceId.and.returnValue(of([]));
     contactService = jasmine.createSpyObj('ContactService', ['create']);
-    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'errorWithAction']);
     TestBed.configureTestingModule({
       imports: [ProjectFormComponent, TranslateModule.forRoot()],
       providers: [
         provideRouter([]),
         provideNativeDateAdapter(),
-        { provide: ActivatedRoute, useValue: { params: of(id ? { id } : {}), snapshot: { queryParamMap: convertToParamMap(query) } } },
+        { provide: ActivatedRoute, useValue: { params: of(id ? { id } : {}), snapshot: { queryParamMap: convertToParamMap(query), fragment } } },
         { provide: ProjectService, useValue: projects },
         { provide: OfferService, useValue: offers },
         { provide: ClientService, useValue: clientService },
@@ -365,6 +365,128 @@ describe('ProjectFormComponent', () => {
       expect(fixture.componentInstance.projectForm.value.sourceId).toBeNull();
       fixture.componentInstance.fillFromOffer({ status: 'FOUND' });
       expect(fixture.componentInstance.offerLink).toBeUndefined();
+    });
+
+    it('handles forfait pricing, workMode ONSITE, middleman clearing, captured fragment posting, and rate suggestion', () => {
+      const fixture = create(undefined, { from: 'link', url: 'https://ext.example/job/9' }, 'posting=Long+captured+posting+text+from+extension');
+      offers.resolveLink.and.returnValue(of({ status: 'GONE', siteName: 'ext.example' } as OfferLink));
+      fixture.detectChanges();
+      const comp = fixture.componentInstance;
+
+      expect(comp.projectForm.value.description).toContain('Long captured posting text');
+      expect(comp.projectForm.value.link).toBe('https://ext.example/job/9');
+
+      // Pricing kind switch to FORFAIT and back to REGIE
+      comp.projectForm.patchValue({ pricingKind: 'FORFAIT', fixedBudget: 25000, dailyRate: '' });
+      expect(comp.isForfait).toBeTrue();
+      expect(comp.projectForm.get('fixedBudget')?.valid).toBeTrue();
+      comp.projectForm.patchValue({ pricingKind: 'REGIE' });
+      expect(comp.isForfait).toBeFalse();
+      expect(comp.projectForm.value.fixedBudget).toBeNull();
+
+      // ONSITE clears remote/onsite days; clearing middleman clears nonSolicitationMonths
+      comp.projectForm.patchValue({ remoteDaysPerMonth: 10, onsiteDaysPerMonth: 10, middlemanId: 2, nonSolicitationMonths: 12 });
+      comp.projectForm.patchValue({ workMode: 'ONSITE', middlemanId: null });
+      expect(comp.projectForm.value.remoteDaysPerMonth).toBe('');
+      expect(comp.projectForm.value.onsiteDaysPerMonth).toBe('');
+      expect(comp.projectForm.value.nonSolicitationMonths).toBe('');
+
+      // Suggested rate
+      comp.useSuggestedRate(720);
+      expect(comp.projectForm.value.dailyRate).toBe(720);
+
+      // AI posting matching existing workspace client + intermediary-only fallback + unknown company fallback
+      const dialog = TestBed.inject(MatDialog);
+      const existingPosting = {
+        role: 'Lead Dev', company: 'Exemple Conseil', companyIsIntermediary: true, endClient: 'Airbus',
+        dailyRate: 700, techStack: ['Java'], place: 'Toulouse', workMode: 'HYBRID', remoteDaysPerMonth: 8,
+        startDate: null, durationInMonths: 6, summary: null
+      } as AiPosting;
+      spyOn(dialog, 'open').and.returnValue({ afterClosed: () => of({ posting: existingPosting, text: 'Raw text' }) } as MatDialogRef<unknown>);
+      comp.readPosting('Custom prefill');
+      expect(comp.projectForm.value.clientId).toBe(3);
+      expect(comp.projectForm.value.middlemanId).toBe(2);
+
+      // Cancel in create mode
+      comp.onCancel();
+      expect(navigate).toHaveBeenCalled();
+    });
+
+    it('handles load errors, edit conflict reload, inline client/source errors, and contact creation error', () => {
+      spyOn(console, 'error');
+      // 401 on loadProject stops loading without navigating
+      const f401 = create(40);
+      projects.getById.and.returnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
+      f401.detectChanges();
+      expect(f401.componentInstance.isLoading).toBeFalse();
+      expect(navigate).not.toHaveBeenCalled();
+
+      // 404 on loadProject shows projectNotFound and navigates back
+      TestBed.resetTestingModule();
+      const f404 = create(40);
+      projects.getById.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      f404.detectChanges();
+      expect(notifications.error).toHaveBeenCalledWith('errors.projectNotFound');
+      expect(navigate).toHaveBeenCalledWith(['/projects']);
+
+      // Edit mode: 409 conflict reload action, 500 error, and cancel
+      TestBed.resetTestingModule();
+      const fEdit = create(40);
+      projects.getById.and.returnValue(of({ id: 40, role: 'Java', dailyRate: 600, clientId: 1, freelanceId: 7 } as ProjectDto));
+      fEdit.detectChanges();
+      const editComp = fEdit.componentInstance;
+      notifications.errorWithAction.and.returnValue(of(undefined));
+      projects.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+      editComp.onSubmit();
+      expect(notifications.errorWithAction).toHaveBeenCalledWith('errors.projectChangedMeanwhile', 'common.reload', 8000);
+      expect(projects.getById).toHaveBeenCalledTimes(2);
+
+      projects.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      editComp.onSubmit();
+      expect(notifications.error).toHaveBeenCalledWith('errors.updatingProject');
+
+      editComp.onCancel();
+      expect(navigate).toHaveBeenCalledWith(['/projects', 40], { replaceUrl: true });
+
+      // Inline middleman create + toggle cancel + error + inline source error + contact create failure
+      TestBed.resetTestingModule();
+      const fNew = create();
+      fNew.detectChanges();
+      const comp = fNew.componentInstance;
+      comp.openInlineClient('middleman');
+      comp.openInlineClient('middleman'); // toggle off
+      expect(comp.addingClientTarget).toBeNull();
+      comp.openInlineClient('middleman');
+      comp.inlineClientName = '   ';
+      comp.saveInlineClient(); // blank guard
+      expect(clientService.create).not.toHaveBeenCalled();
+      comp.inlineClientName = 'ESN New';
+      clientService.create.and.returnValue(throwError(() => new Error('fail')));
+      comp.saveInlineClient();
+      expect(notifications.error).toHaveBeenCalledWith('errors.creatingClient');
+      clientService.create.and.returnValue(of({ id: 77, companyName: 'ESN New', isFinal: false, freelanceId: 7 } as ClientDto));
+      comp.saveInlineClient();
+      expect(comp.projectForm.value.middlemanId).toBe(77);
+
+      comp.toggleInlineSource();
+      comp.inlineSourceName = '   ';
+      comp.saveInlineSource();
+      expect(sourceService.create).not.toHaveBeenCalled();
+      comp.inlineSourceName = 'Board X';
+      sourceService.create.and.returnValue(throwError(() => new Error('fail')));
+      comp.saveInlineSource();
+      expect(notifications.error).toHaveBeenCalledWith('errors.creatingSource');
+      comp.toggleInlineSource(); // closes & resets
+      expect(comp.addingSource).toBeFalse();
+
+      // Contact creation failure still succeeds in saving project
+      comp.projectForm.patchValue({ role: 'Dev', dailyRate: 600, clientId: 1 });
+      comp.contactForm.patchValue({ firstName: 'Bob' });
+      projects.create.and.returnValue(of({ id: 101, clientId: 1 } as ProjectDto));
+      contactService.create.and.returnValue(throwError(() => new Error('contact fail')));
+      comp.onSubmit();
+      expect(notifications.error).toHaveBeenCalledWith('projects.form.contactCreateError');
+      expect(notifications.success).toHaveBeenCalledWith('projects.createSuccess');
     });
   });
 });

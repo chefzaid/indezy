@@ -63,4 +63,22 @@ describe('ExpenseService', () => {
     service.report(2026, 3, 'FR', 8).subscribe();
     http.expectOne({ method: 'GET', url: `${url}/report/2026/3?language=FR&projectId=8` }).flush(new Blob(['%PDF']));
   });
+
+  it('lists all years silently and exports annual or monthly CSV registers', () => {
+    service.list(undefined, true).subscribe();
+    const listReq = http.expectOne({ method: 'GET', url });
+    expect(listReq.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    listReq.flush([]);
+
+    service.exportCsv(2026).subscribe();
+    const annual = http.expectOne({ method: 'GET', url: `${url}/export/csv?year=2026&language=FR` });
+    expect(annual.request.responseType).toBe('blob');
+    expect(annual.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    annual.flush(new Blob(['csv']));
+
+    service.exportCsv(2026, 4, 'EN').subscribe();
+    const monthly = http.expectOne({ method: 'GET', url: `${url}/export/csv?year=2026&month=4&language=EN` });
+    expect(monthly.request.responseType).toBe('blob');
+    monthly.flush(new Blob(['csv']));
+  });
 });

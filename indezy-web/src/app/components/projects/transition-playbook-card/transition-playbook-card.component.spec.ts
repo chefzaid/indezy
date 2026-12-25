@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { TransitionPlaybookCardComponent } from './transition-playbook-card.component';
 import { MissionTransitionService } from '../../../services/mission-transition/mission-transition.service';
 import { MissionTransitionPlanView } from '../../../models/mission-transition.models';
@@ -52,5 +52,37 @@ describe('TransitionPlaybookCardComponent', () => {
     fixture.componentInstance.toggle('stepRenewalDone', true);
     expect(service.update).toHaveBeenCalledWith(12, { stepRenewalDone: true, version: 0 });
     expect(fixture.componentInstance.plan()?.stepRenewalDone).toBeTrue();
+  });
+
+  it('saves flip date, dismisses the playbook, and guards when no plan is loaded', () => {
+    const comp = fixture.componentInstance;
+
+    // Empty date does not call update
+    service.update.calls.reset();
+    comp.saveFlipDate('');
+    expect(service.update).not.toHaveBeenCalled();
+
+    // Valid flip date updates plan
+    service.update.and.returnValue(of({ ...sample, scheduledAvailabilityFlipDate: '2027-01-15', version: 1 }));
+    comp.saveFlipDate('2027-01-15');
+    expect(service.update).toHaveBeenCalledWith(12, { scheduledAvailabilityFlipDate: '2027-01-15', version: 0 });
+    expect(comp.plan()?.scheduledAvailabilityFlipDate).toBe('2027-01-15');
+
+    // Dismiss updates plan with dismissed: true
+    service.update.and.returnValue(of({ ...sample, dismissed: true, version: 2 }));
+    comp.dismiss();
+    expect(service.update).toHaveBeenCalledWith(12, { dismissed: true, version: 1 });
+    expect(comp.plan()?.dismissed).toBeTrue();
+
+    // Load error clears plan and subsequent mutations are no-ops
+    service.get.and.returnValue(throwError(() => new Error('down')));
+    fixture.componentRef.setInput('projectId', 99);
+    fixture.detectChanges();
+    expect(comp.plan()).toBeNull();
+    service.update.calls.reset();
+    comp.toggle('stepOutreachDone', true);
+    comp.saveFlipDate('2027-02-01');
+    comp.dismiss();
+    expect(service.update).not.toHaveBeenCalled();
   });
 });

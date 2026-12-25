@@ -281,4 +281,35 @@ describe('SourceListComponent', () => {
     expect(notifications.error).toHaveBeenCalledWith('errors.deletingSource');
     expect(component.deletingSelection).toBeFalse();
   });
+
+  it('syncs all URL query params and breaks sort ties deterministically across missing and equal metrics', () => {
+    const a: SourceDto = { id: 10, name: 'Alpha', type: 'JOB_BOARD', freelanceId: 7, isListing: true };
+    const b: SourceDto = { id: 11, name: 'Beta', type: 'JOB_BOARD', freelanceId: 7, isListing: true };
+    const c: SourceDto = { id: 12, name: 'Gamma', type: undefined as unknown as SourceType, freelanceId: 7,
+      totalProjects: 3, wonProjects: 1, conversionRate: 33, averageDailyRate: 600, usefulnessRating: 4 };
+    const d: SourceDto = { id: 13, name: 'Delta', type: undefined as unknown as SourceType, freelanceId: 7,
+      totalProjects: 3, wonProjects: 2, conversionRate: 33, averageDailyRate: 600, usefulnessRating: 4 };
+    const component = create(of([b, a, d, c])).componentInstance;
+
+    // Sync URL with typeFilter, minRating, sortBy, pageIndex, pageSize
+    component.typeFilter = 'JOB_BOARD';
+    component.minRating = 2;
+    component.sortBy = 'usefulness';
+    component.onFilterChange();
+    expect(navigate).toHaveBeenCalledWith([], jasmine.objectContaining({
+      queryParams: jasmine.objectContaining({ type: 'JOB_BOARD', minRating: 2, sort: 'usefulness' })
+    }));
+
+    component.clearFilters();
+    // Exercise tie-breakers on every sort key (including undefined metrics & wonProjects tie-break)
+    for (const sort of ['type', 'projects', 'conversion', 'rate', 'usefulness', 'name'] as const) {
+      component.sortBy = sort;
+      component.applyFilters();
+      expect(component.filteredSources.length).toBe(4);
+    }
+    component.sortBy = 'conversion';
+    component.applyFilters();
+    expect(component.filteredSources[0].name).toBe('Delta');
+    expect(component.filteredSources[1].name).toBe('Gamma');
+  });
 });
