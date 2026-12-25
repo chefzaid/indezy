@@ -220,4 +220,101 @@ class SimulatorScenarioServiceTest {
         assertThat(fallback.tjm()).isEqualByComparingTo("600");
         assertThat(fallback.billedDays()).isEqualTo(210);
     }
+
+    @Test
+    void coversListUpdateBranchesPrefillFallbacksNullBreakdownCsvEmptySlugAndAlerts() {
+        SimulationScenario stored = new SimulationScenario();
+        stored.setId(22L);
+        stored.setFreelanceId(1L);
+        stored.setName("!!!");
+        stored.setTaxYear(2026);
+        stored.setVersion(null);
+        SimulationInput customInput = new SimulationInput(
+            2026, new BigDecimal("700"), 200, BigDecimal.ZERO, false, LegalStatus.EURL_IS, null, null, null, null, null, null);
+        stored.setInputJson(objectMapper.writeValueAsString(customInput));
+        when(scenarios.findByFreelanceIdOrderByFavoriteDescUpdatedAtDescIdDesc(1L)).thenReturn(List.of(stored));
+        assertThat(service.list(1L)).hasSize(1);
+
+        // Update with null entity version, non-null input, non-null taxYear, null description
+        when(scenarios.findByIdAndFreelanceId(22L, 1L)).thenReturn(Optional.of(stored));
+        assertThat(service.update(1L, 22L, new ScenarioRequest("!!!", null, 2026, false, customInput, 5L)).description()).isNull();
+        // Update with null request version while entity version is set
+        stored.setVersion(3L);
+        assertThat(service.update(1L, 22L, new ScenarioRequest("!!!", "   ", 2026, false, customInput, null)).description()).isNull();
+
+        // Export PDF with explicit EN language and non-alphanumeric name -> slug falls back to id
+        SimulationResult bareResult = new SimulationResult(LegalStatus.EURL_IS, 2026,
+            new BigDecimal("100000"), BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            new BigDecimal("80000"), new BigDecimal("6666.67"), BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, new BigDecimal("80000"), new BigDecimal("80.0"), new BigDecimal("90000"),
+            new BigDecimal("50000"), new BigDecimal("40000"), BigDecimal.ZERO, BigDecimal.ZERO,
+            new SocialProtectionScore(4, BigDecimal.TEN, false, true, false, BigDecimal.ZERO),
+            null, null,
+            List.of(),
+            List.of(new SimulatorDtos.ComplianceAlert("WARN", "VAT_CAP", "Approaching VAT cap", "CGI 293 B")),
+            List.of());
+        ComparisonResponse cmp = new ComparisonResponse(2026, List.of(bareResult), LegalStatus.EURL_IS, LegalStatus.EURL_IS);
+        when(engine.simulate(any())).thenReturn(bareResult);
+        when(engine.compare(any(), eq(null))).thenReturn(cmp);
+        when(pdfRenderer.render(eq("!!!"), eq(bareResult), eq(cmp), eq(DocumentLanguage.EN), any())).thenReturn(new byte[]{9});
+
+        assertThat(service.exportPdf(1L, 22L, DocumentLanguage.EN).fileName()).isEqualTo("indezy-simulation-22.pdf");
+        String csv = new String(service.exportCsv(1L, 22L), StandardCharsets.UTF_8);
+        assertThat(csv).contains("EURL_IS,2026,100000");
+
+        // AI review when aiService is configured but unavailable, and result already carries alerts
+        service.setAiService(aiService);
+        when(aiService.status(5L)).thenReturn(new AiDtos.Status(false, "disabled", false, null, Map.of(), 0, 10, Map.of()));
+        AiReviewResponse review = service.aiReview(5L, 1L, 22L);
+        assertThat(review.traps()).containsExactly("Approaching VAT cap");
+
+        // Prefill edge cases: non-WON, archived WON, null/0 dailyRate, targetDailyRate fallback, projected days,
+        // old/null-date/null-field expenses, billing null & partial billing
+        Project lost = new Project();
+        lost.setStatus(ProjectStatus.LOST);
+        lost.setDailyRate(900);
+        Project archivedWon = new Project();
+        archivedWon.setStatus(ProjectStatus.WON);
+        archivedWon.setArchivedAt(java.time.LocalDateTime.of(2026, 1, 1, 0, 0));
+        archivedWon.setDailyRate(850);
+        Project zeroRate = new Project();
+        zeroRate.setStatus(ProjectStatus.WON);
+        zeroRate.setDailyRate(0);
+        Project nullRate = new Project();
+        nullRate.setStatus(ProjectStatus.WON);
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(lost, archivedWon, zeroRate, nullRate));
+        when(freelances.findTargetDailyRate(1L)).thenReturn(Optional.of(650));
+        when(billedDays.ofYear(eq(1L), any())).thenReturn(new DashboardStatsDto.BilledDays(2026, 50.0, 0, 185, 5.0));
+
+        Expense noDate = new Expense();
+        Expense oldYear = new Expense();
+        oldYear.setSpentOn(LocalDate.of(2025, 12, 31));
+        oldYear.setAmount(new BigDecimal("999"));
+        Expense sparse = new Expense();
+        sparse.setSpentOn(LocalDate.of(2026, 2, 1));
+        sparse.setVehicleElectric(false);
+        when(expenses.findByFreelanceIdOrderBySpentOnDescIdDesc(1L)).thenReturn(List.of(noDate, oldYear, sparse));
+
+        Freelance noBilling = new Freelance();
+        when(freelances.findById(1L)).thenReturn(Optional.of(noBilling));
+        PrefillResponse p1 = service.prefill(1L);
+        assertThat(p1.tjm()).isEqualByComparingTo("650");
+        assertThat(p1.billedDays()).isEqualTo(185);
+        assertThat(p1.annualExpenses()).isEqualByComparingTo("0.00");
+        assertThat(p1.legalForm()).isNull();
+        assertThat(p1.vatExempt()).isFalse();
+        assertThat(p1.accidentWorkRate()).isEqualByComparingTo("1.0");
+
+        // Projected == 0 -> falls back to 210; billing with null legalForm, vatExempt=true, null accidentRate
+        when(billedDays.ofYear(eq(1L), any())).thenReturn(new DashboardStatsDto.BilledDays(2026, 0.0, 0, 0, 0.0));
+        BillingIdentity partial = new BillingIdentity();
+        partial.setVatExempt(true);
+        noBilling.setBilling(partial);
+        PrefillResponse p2 = service.prefill(1L);
+        assertThat(p2.billedDays()).isEqualTo(210);
+        assertThat(p2.vatExempt()).isTrue();
+        assertThat(p2.legalForm()).isNull();
+        assertThat(p2.accidentWorkRate()).isEqualByComparingTo("1.0");
+    }
 }

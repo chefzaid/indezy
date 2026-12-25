@@ -343,4 +343,72 @@ class UserServiceTest {
             .isInstanceOf(IllegalArgumentException.class);
         verify(userRepository, never()).save(any());
     }
+
+    @Test
+    void coversOnboardingClockSecurityRecoveryCodeAndMissingOrNullInputs() {
+        userService.setClock(null);
+        userService.setClock(java.time.Clock.fixed(java.time.Instant.parse("2026-06-15T10:00:00Z"), java.time.ZoneOffset.UTC));
+
+        // Complete onboarding
+        when(userRepository.findById(1L)).thenReturn(Optional.of(testUser));
+        userService.completeOnboarding(1L);
+        assertThat(testUser.getOnboardingPending()).isFalse();
+        when(userRepository.findById(404L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> userService.completeOnboarding(404L)).isInstanceOf(ResourceNotFoundException.class);
+
+        // Profile update syncing reversionRate & incomeTaxRate, plus blank first/last name skipped
+        Freelance workspace = new Freelance();
+        workspace.setFirstName("KeepFirst");
+        workspace.setLastName("KeepLast");
+        testUser.setFirstName("   ");
+        testUser.setLastName(null);
+        testUserDto.setReversionRate(55.0);
+        testUserDto.setIncomeTaxRate(12.5);
+        when(userRepository.saveAndFlush(testUser)).thenReturn(testUser);
+        when(userMapper.toDto(testUser)).thenReturn(new UserDto());
+        when(freelances.findByEmail("john.doe@example.com")).thenReturn(Optional.of(workspace));
+        UserDto updated = userService.updateUserProfile(1L, testUserDto);
+        assertThat(workspace.getFirstName()).isEqualTo("KeepFirst");
+        assertThat(workspace.getLastName()).isEqualTo("KeepLast");
+        assertThat(updated.getReversionRate()).isEqualTo(55.0);
+        assertThat(updated.getIncomeTaxRate()).isEqualTo(12.5);
+
+        // Avatar null, empty, and null content type
+        assertThatThrownBy(() -> userService.uploadAvatar(1L, null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> userService.uploadAvatar(1L, new MockMultipartFile("file", "a.png", "image/png", new byte[0])))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> userService.uploadAvatar(1L, new MockMultipartFile("file", "a.png", null, new byte[]{1})))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        // Preferences with dashboardWidgets & notifications with weeklyDigestSections
+        UserPreferencesDto prefs = new UserPreferencesDto();
+        prefs.setDashboardWidgets(java.util.List.of(
+            new dev.swirlit.indezy.dto.DashboardWidgetDto(dev.swirlit.indezy.model.enums.DashboardWidget.values()[0], true)));
+        when(userRepository.save(testUser)).thenReturn(testUser);
+        when(userMapper.toPreferencesDto(testUser)).thenReturn(prefs);
+        userService.updateUserPreferences(1L, prefs);
+        assertThat(testUser.getDashboardLayout()).isNotBlank();
+
+        UserNotificationSettingsDto notif = new UserNotificationSettingsDto();
+        notif.setWeeklyDigestSections(java.util.Set.of(dev.swirlit.indezy.model.enums.DigestSection.PIPELINE));
+        when(userMapper.toNotificationSettingsDto(testUser)).thenReturn(notif);
+        userService.updateNotificationSettings(1L, notif);
+        assertThat(testUser.getWeeklyDigestSections()).containsExactly(dev.swirlit.indezy.model.enums.DigestSection.PIPELINE);
+
+        // Security settings
+        var sec = new dev.swirlit.indezy.dto.UserSecuritySettingsDto();
+        when(userMapper.toSecuritySettingsDto(testUser)).thenReturn(sec);
+        assertThat(userService.getSecuritySettings(1L)).isSameAs(sec);
+
+        // Verify 2FA with null code -> false; disable 2FA with recovery code -> true; disable with null code -> throws
+        String secret = totpService.generateSecret();
+        java.util.List<String> recovery = totpService.generateRecoveryCodes();
+        testUser.setTwoFactorSecret(secret);
+        testUser.setTwoFactorEnabled(true);
+        testUser.setTwoFactorRecoveryCodes(totpService.encodeRecoveryCodes(recovery));
+        assertThat(userService.verifyTwoFactor(1L, null)).isFalse();
+        assertThatThrownBy(() -> userService.disableTwoFactor(1L, null)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(userService.disableTwoFactor(1L, recovery.getFirst())).isTrue();
+        assertThat(testUser.getTwoFactorEnabled()).isFalse();
+    }
 }

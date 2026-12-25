@@ -99,4 +99,75 @@ class ExpenseReportPdfRendererTest {
             assertThat(out.getNumberOfPages()).isEqualTo(7);
         }
     }
+
+    @Test
+    void coversEmptyPdfScaledAndBmpImagesOversizedImageShortHeaderAndMissingLogos() throws Exception {
+        // 0-page PDF
+        byte[] emptyPdf;
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            doc.save(out);
+            emptyPdf = out.toByteArray();
+        }
+        // Large PNG that needs scaling to fit A4 printable area
+        BufferedImage bigImg = new BufferedImage(1000, 1200, BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream bigOut = new ByteArrayOutputStream();
+        ImageIO.write(bigImg, "png", bigOut);
+        byte[] bigPng = bigOut.toByteArray();
+
+        // BMP image triggers ImageIO fallback (LosslessFactory.createFromImage)
+        BufferedImage bmpImg = new BufferedImage(16, 16, BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream bmpOut = new ByteArrayOutputStream();
+        ImageIO.write(bmpImg, "bmp", bmpOut);
+        byte[] bmp = bmpOut.toByteArray();
+
+        // PNG header declaring 10000x10000 pixels (> MAX_PIXELS) so ImageDimensions.checkMaxPixels rejects it
+        byte[] hugePngHeader = new byte[] {
+            (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+            0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+            0x00, 0x00, 0x27, 0x10, 0x00, 0x00, 0x27, 0x10,
+            0x08, 0x02, 0x00, 0x00, 0x00
+        };
+        byte[] emptyBytes = new byte[0];
+        byte[] riffWave = "RIFF\0\0\0\0WAVEfmt ".getBytes(StandardCharsets.ISO_8859_1);
+
+        List<ExpenseReportDocument.Line> lines = List.of(
+            new ExpenseReportDocument.Line(1, LocalDate.of(2026, 6, 1), "Travel", "Empty PDF",
+                new BigDecimal("10.00"), BigDecimal.ZERO, new BigDecimal("10.00"), false, false,
+                new ExpenseReportDocument.Receipt("application/pdf", emptyPdf)),
+            new ExpenseReportDocument.Line(2, LocalDate.of(2026, 6, 2), "Meals", "Big PNG",
+                new BigDecimal("20.00"), BigDecimal.ZERO, new BigDecimal("20.00"), false, false,
+                new ExpenseReportDocument.Receipt("image/png", bigPng)),
+            new ExpenseReportDocument.Line(3, LocalDate.of(2026, 6, 3), "Hardware", "BMP",
+                new BigDecimal("30.00"), BigDecimal.ZERO, new BigDecimal("30.00"), false, false,
+                new ExpenseReportDocument.Receipt("image/bmp", bmp)),
+            new ExpenseReportDocument.Line(4, LocalDate.of(2026, 6, 4), "Other", "Huge",
+                new BigDecimal("40.00"), BigDecimal.ZERO, new BigDecimal("40.00"), false, false,
+                new ExpenseReportDocument.Receipt("image/png", hugePngHeader)),
+            new ExpenseReportDocument.Line(5, LocalDate.of(2026, 6, 5), "Other", "Empty",
+                new BigDecimal("5.00"), BigDecimal.ZERO, new BigDecimal("5.00"), false, false,
+                new ExpenseReportDocument.Receipt("image/png", emptyBytes)),
+            new ExpenseReportDocument.Line(6, LocalDate.of(2026, 6, 6), "Other", "RIFF WAVE",
+                new BigDecimal("6.00"), BigDecimal.ZERO, new BigDecimal("6.00"), false, false,
+                new ExpenseReportDocument.Receipt("image/webp", riffWave))
+        );
+
+        // Without logos repository (null) and null company
+        ExpenseReportPdfRenderer noLogos = new ExpenseReportPdfRenderer();
+        byte[] renderedNoLogo = noLogos.render(new ExpenseReportDocument(
+            DocumentLanguage.EN, "Zaid Dev", YearMonth.of(2026, 6), null, lines, null));
+        try (PDDocument out = Loader.loadPDF(renderedNoLogo)) {
+            assertThat(out.getNumberOfPages()).isEqualTo(7);
+        }
+
+        // With logos repository set, company without logoId and company with missing logoId
+        DocumentLogoRepository logos = mock(DocumentLogoRepository.class);
+        when(logos.findById(99L)).thenReturn(Optional.empty());
+        noLogos.setLogos(logos);
+        ActivityReportDocument.Company noLogoId = new ActivityReportDocument.Company("Co", List.of(), List.of(), null, null);
+        assertThat(noLogos.render(new ExpenseReportDocument(DocumentLanguage.EN, "Zaid", YearMonth.of(2026, 6), null, List.of(), noLogoId)))
+            .isNotEmpty();
+        ActivityReportDocument.Company missingLogo = new ActivityReportDocument.Company("Co", List.of(), List.of(), 99L, null);
+        assertThat(noLogos.render(new ExpenseReportDocument(DocumentLanguage.EN, "Zaid", YearMonth.of(2026, 6), null, List.of(), missingLogo)))
+            .isNotEmpty();
+    }
 }

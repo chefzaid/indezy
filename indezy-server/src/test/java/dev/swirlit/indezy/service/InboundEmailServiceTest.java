@@ -196,4 +196,99 @@ class InboundEmailServiceTest {
         when(watcher.seen("inb-1")).thenReturn(true);
         assertThat(service.receive(signed(inbJson))).isEqualTo(InboundEmailService.Outcome.IGNORED);
     }
+
+    @Test
+    void coversOptionalDependenciesBlankSubjectsLongReasonsAndUnmatchedRouting() throws Exception {
+        assertThat(new InboundEmailService.Delivery("d1", "0", "sig", "{}").toString()).isEqualTo("Delivery[d1]");
+        assertThat(InboundEmailService.address("  PLAIN@Example.com ")).isEqualTo("plain@example.com");
+        assertThat(InboundEmailService.address("bad<addr")).isEqualTo("bad<addr");
+
+        // Contacts repo null -> bounce ignored
+        service.setContacts(null);
+        assertThat(service.receive(signed("{\"type\":\"email.bounced\",\"data\":{\"to\":[\"a@b.fr\"]}}")))
+            .isEqualTo(InboundEmailService.Outcome.IGNORED);
+
+        // Bounce with empty targets, blank recipient, unknown contact, long reason, null prospectionSequences
+        service.setContacts(contacts);
+        service.setProspectionSequences(null);
+        assertThat(service.receive(signed("{\"type\":\"email.bounced\",\"data\":{}}")))
+            .isEqualTo(InboundEmailService.Outcome.IGNORED);
+        assertThat(service.receive(signed("{\"type\":\"email.bounced\",\"data\":{\"to\":[\"   \",\"nobody@x.fr\"]}}")))
+            .isEqualTo(InboundEmailService.Outcome.IGNORED);
+
+        Contact bounced = new Contact();
+        bounced.setId(44L);
+        bounced.setEmail("long@x.fr");
+        when(contacts.findByEmailIgnoreCase("long@x.fr")).thenReturn(List.of(bounced));
+        String longMsg = "X".repeat(300);
+        assertThat(service.receive(signed("{\"type\":\"email.bounced\",\"data\":{\"to\":[\"long@x.fr\"],\"bounce\":{\"message\":\"" +
+            longMsg + "\"}}}")))
+            .isEqualTo(InboundEmailService.Outcome.RECORDED);
+        assertThat(bounced.getEmailBounceReason()).hasSize(255);
+
+        // Reply with null followThrough, null freelance (no forward), blank subject -> falls back to long original summary
+        service.setFollowThrough(null);
+        Contact noFreelanceContact = new Contact();
+        noFreelanceContact.setId(50L);
+        noFreelanceContact.setFirstName("Bob");
+        noFreelanceContact.setLastName("Zero");
+        noFreelanceContact.setEmail("bob@esn.fr");
+        ContactInteraction orig = new ContactInteraction();
+        orig.setId(51L);
+        orig.setContact(noFreelanceContact);
+        orig.setSummary("S".repeat(ContactInteraction.SUMMARY_MAX + 20));
+        when(interactions.existsByInboundEmailId("em-2")).thenReturn(false);
+        when(interactions.findByReplyToken(TOKEN)).thenReturn(Optional.of(orig));
+        when(interactions.findById(51L)).thenReturn(Optional.of(orig));
+        when(mailer.received("em-2")).thenReturn(new ResendMailer.Received("bob@esn.fr", "   ", "Body"));
+
+        String replyBody = "{\"type\":\"email.received\",\"data\":{\"email_id\":\"em-2\",\"from\":\"bob@esn.fr\"," +
+            "\"to\":[\"reply+" + TOKEN + "@wrong.domain\",\"reply+" + TOKEN + "@replies.swirlit.dev\"]}}";
+        assertThat(service.receive(signed(replyBody))).isEqualTo(InboundEmailService.Outcome.RECORDED);
+
+        // Reply with blank freelancer email, French preference, and sorted followThrough applied
+        service.setFollowThrough(followThrough);
+        Freelance blankEmailFreelance = new Freelance();
+        blankEmailFreelance.setEmail("   ");
+        noFreelanceContact.setFreelance(blankEmailFreelance);
+        orig.setSummary("Short");
+        when(interactions.existsByInboundEmailId("em-3")).thenReturn(false);
+        when(mailer.received("em-3")).thenReturn(new ResendMailer.Received("bob@esn.fr", "Re: Short", "Yes"));
+        var sorted = new AnswerFollowThroughService.Sorted(null, false);
+        when(followThrough.sort(eq("   "), eq("Re: Short"), eq("Yes"), any())).thenReturn(Optional.of(sorted));
+        String reply3 = "{\"type\":\"email.received\",\"data\":{\"email_id\":\"em-3\",\"from\":\"bob@esn.fr\"," +
+            "\"to\":[\"reply+" + TOKEN + "@replies.swirlit.dev\"]}}";
+        assertThat(service.receive(signed(reply3))).isEqualTo(InboundEmailService.Outcome.RECORDED);
+        verify(followThrough).apply(eq(sorted), any(), eq(orig), eq("Re: Short"), any());
+
+        // Forwarded expense returning false, unknown token, wrong domain, and null services
+        User owner = new User();
+        owner.setId(7L);
+        when(interactions.existsByInboundEmailId("exp-2")).thenReturn(false);
+        when(users.findByExpenseForwardToken(TOKEN)).thenReturn(Optional.of(owner));
+        when(mailer.received("exp-2")).thenReturn(new ResendMailer.Received("a@b.fr", "Sub", "Txt"));
+        when(recurringExpenses.ingestForwardedEmail(eq(owner), eq("exp-2"), eq("a@b.fr"), any())).thenReturn(false);
+        assertThat(service.receive(signed("{\"type\":\"email.received\",\"data\":{\"email_id\":\"exp-2\",\"from\":\"a@b.fr\"," +
+            "\"to\":[\"expenses+" + TOKEN + "@wrong.dev\",\"expenses+" + TOKEN + "@replies.swirlit.dev\"]}}")))
+            .isEqualTo(InboundEmailService.Outcome.IGNORED);
+
+        // Unknown tokens for reply, expense, inbox -> IGNORED
+        String otherToken = "fedcba9876543210fedcba9876543210fedcba98";
+        when(interactions.existsByInboundEmailId("unk-1")).thenReturn(false);
+        when(interactions.findByReplyToken(otherToken)).thenReturn(Optional.empty());
+        when(users.findByExpenseForwardToken(otherToken)).thenReturn(Optional.empty());
+        when(users.findByInboxToken(otherToken)).thenReturn(Optional.empty());
+        assertThat(service.receive(signed("{\"type\":\"email.received\",\"data\":{\"email_id\":\"unk-1\"," +
+            "\"to\":[\"reply+" + otherToken + "@replies.swirlit.dev\",\"expenses+" + otherToken + "@replies.swirlit.dev\"," +
+            "\"inbox+" + otherToken + "@replies.swirlit.dev\",\"inbox+" + otherToken + "@wrong.dev\"]}}")))
+            .isEqualTo(InboundEmailService.Outcome.IGNORED);
+
+        // Null expense & inbox services -> IGNORED
+        service.setRecurringExpenses(null);
+        service.setWatcher(null);
+        when(interactions.existsByInboundEmailId("unk-2")).thenReturn(false);
+        assertThat(service.receive(signed("{\"type\":\"email.received\",\"data\":{\"email_id\":\"unk-2\"," +
+            "\"to\":[\"expenses+" + TOKEN + "@replies.swirlit.dev\",\"inbox+" + TOKEN + "@replies.swirlit.dev\"]}}")))
+            .isEqualTo(InboundEmailService.Outcome.IGNORED);
+    }
 }
