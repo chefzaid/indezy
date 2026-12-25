@@ -57,9 +57,11 @@ public final class SimulatorDtos {
         Boolean impatriateRegime,
         BigDecimal customPfuRate,
         Boolean applyCdhr,
-        Boolean microVersementLiberatoire
+        Boolean microVersementLiberatoire,
+        BigDecimal rfrN2
     ) {
-        public static final HouseholdInput DEFAULT = new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false, null, false, false);
+        public static final HouseholdInput DEFAULT = new HouseholdInput(
+            false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false, null, false, false, null);
 
         public boolean isMarried() {
             return Boolean.TRUE.equals(married);
@@ -75,6 +77,11 @@ public final class SimulatorDtos {
 
         public BigDecimal otherIncome() {
             return otherPersonalIncome == null ? BigDecimal.ZERO : otherPersonalIncome.max(BigDecimal.ZERO);
+        }
+
+        public HouseholdInput withAddedOtherIncome(BigDecimal extra) {
+            return new HouseholdInput(married, children, spouseTaxableIncome, otherIncome().add(extra),
+                impatriateRegime, customPfuRate, applyCdhr, microVersementLiberatoire, rfrN2);
         }
     }
 
@@ -98,16 +105,38 @@ public final class SimulatorDtos {
         Integer grandDeplacementDays,
         Boolean grandDeplacementParis,
         Integer grandDeplacementMonthNumber,
-        Integer mealAloneDays
+        Integer mealAloneDays,
+        Boolean forceStatusOverhead
     ) {
         public static final ExpensesInput DEFAULT = new ExpensesInput(
             new BigDecimal("2400"), new BigDecimal("1200"), new BigDecimal("600"), new BigDecimal("2400"),
             BigDecimal.ZERO, new BigDecimal("1200"), BigDecimal.ZERO, BigDecimal.ZERO,
             0, 5, false, BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-            0, true, 1, 0);
+            0, true, 1, 0, false);
+
+        public static final ExpensesInput ZERO_ALL = new ExpensesInput(
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            0, 5, false, BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            0, true, 1, 0, false);
 
         public BigDecimal baseOperatingTotal() {
             return nz(accountant).add(nz(bankAndInsurance)).add(nz(cfe)).add(nz(saasAndHardware))
+                .add(nz(officeAndCoworking)).add(nz(travelAndMeals)).add(nz(otherDeductible)).add(nz(subcontracting));
+        }
+
+        /**
+         * Status-aware operating expenses: unless {@code forceStatusOverhead} is true, Micro-entreprise omits
+         * corporate CPA fees and Portage/CAE omit both corporate CPA fees and CFE (covered by management fees).
+         */
+        public BigDecimal effectiveOperatingTotal(LegalStatus status) {
+            if (Boolean.TRUE.equals(forceStatusOverhead)) {
+                return baseOperatingTotal();
+            }
+            BigDecimal acc = SimulatorOptimizations.isMicro(status) || SimulatorOptimizations.isPortageLike(status) ?
+                BigDecimal.ZERO : nz(accountant);
+            BigDecimal cfeCost = SimulatorOptimizations.isPortageLike(status) ? BigDecimal.ZERO : nz(cfe);
+            return acc.add(nz(bankAndInsurance)).add(cfeCost).add(nz(saasAndHardware))
                 .add(nz(officeAndCoworking)).add(nz(travelAndMeals)).add(nz(otherDeductible)).add(nz(subcontracting));
         }
 
@@ -183,7 +212,11 @@ public final class SimulatorDtos {
         Boolean sciIsMode,
         BigDecimal usufruitAmount,
         BigDecimal personalNichesAmount,
-        BigDecimal girardinAmount
+        BigDecimal girardinAmount,
+        BigDecimal perMadelinContribution,
+        BigDecimal perUnusedCarryForward,
+        BigDecimal donsPersonalAmount,
+        Boolean donsColuche
     ) {
         public static final OptimizationsInput DEFAULT = new OptimizationsInput(
             false, new BigDecimal("25"), 0, BigDecimal.ZERO, 0,
@@ -192,7 +225,21 @@ public final class SimulatorDtos {
             BigDecimal.ZERO, 0, new BigDecimal("4500"), BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, false, false, new BigDecimal("2500"),
-            BigDecimal.ZERO, new BigDecimal("6.0"), true, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
+            BigDecimal.ZERO, new BigDecimal("6.0"), true, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false);
+
+        /** Returns a copy with personal-level IR levers zeroed (used on the first leg of a Cumul simulation). */
+        public OptimizationsInput withoutPersonalLevers() {
+            return new OptimizationsInput(
+                mayCseEnabled, maySaasMonthly, chequesCadeauxEvents, chequesCultureAnnual, titresRestaurantDays,
+                cesuAnnual, ancvAnnual, fmdAnnual, transitPassAnnual, remoteDaysPerWeek, crecheAnnual,
+                peeEmployerAbondement, percolEmployerAbondement, interessementAmount, ppvAmount,
+                BigDecimal.ZERO, 0, rachatTrimestresCostPerQuarter, madelinMutuellePrevoyance,
+                artPurchaseAnnual, mecenatAnnual, cirEligibleExpenses, ciiEligibleExpenses,
+                trademarkRoyaltyRate, ipBoxEligibleProfit, holdingEnabled, holdingIntegrationFiscale, holdingOverheadAnnual,
+                sciPurchasePrice, sciGrossYieldPercent, sciIsMode, usufruitAmount, BigDecimal.ZERO, BigDecimal.ZERO,
+                perMadelinContribution, BigDecimal.ZERO, BigDecimal.ZERO, false);
+        }
     }
 
     public record SimulationInput(

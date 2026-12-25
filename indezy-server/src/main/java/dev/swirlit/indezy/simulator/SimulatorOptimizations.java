@@ -40,12 +40,20 @@ final class SimulatorOptimizations {
         BigDecimal trademarkRoyaltyExpense,
         BigDecimal trademarkNetPersonalIncome,
         BigDecimal ipBoxTaxSavings,
+        BigDecimal personalCashOutlay,
+        BigDecimal companyNonDeductibleOutlay,
+        BigDecimal madelinTnsReintegration,
+        BigDecimal homeRentPersonalGross,
+        BigDecimal homeRentTaxableIrBase,
+        BigDecimal homeRentPs,
         List<FormulaLine> trail,
         List<ComplianceAlert> alerts,
         List<OptimizationDelta> deltas
     ) {
         static final Bundle EMPTY = new Bundle(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, List.of(), List.of(), List.of());
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            List.of(), List.of(), List.of());
     }
 
     private static final class Acc {
@@ -58,6 +66,12 @@ final class SimulatorOptimizations {
         BigDecimal royaltyExpense = BigDecimal.ZERO;
         BigDecimal royaltyPersonalNet = BigDecimal.ZERO;
         BigDecimal ipBoxSavings = BigDecimal.ZERO;
+        BigDecimal personalCashOutlay = BigDecimal.ZERO;
+        BigDecimal companyNonDeductibleOutlay = BigDecimal.ZERO;
+        BigDecimal madelinTnsReintegration = BigDecimal.ZERO;
+        BigDecimal homeRentPersonalGross = BigDecimal.ZERO;
+        BigDecimal homeRentTaxableIrBase = BigDecimal.ZERO;
+        BigDecimal homeRentPs = BigDecimal.ZERO;
         final List<FormulaLine> trail = new ArrayList<>();
         final List<ComplianceAlert> alerts = new ArrayList<>();
         final List<OptimizationDelta> deltas = new ArrayList<>();
@@ -65,6 +79,12 @@ final class SimulatorOptimizations {
 
     static boolean isMicro(LegalStatus status) {
         return status == LegalStatus.MICRO_BNC || status == LegalStatus.MICRO_BNC_CIPAV || status == LegalStatus.MICRO_BIC_SERVICES;
+    }
+
+    static boolean isTns(LegalStatus status) {
+        return status == LegalStatus.EI_IR || status == LegalStatus.EI_IS ||
+            status == LegalStatus.EURL_IR || status == LegalStatus.EURL_IS ||
+            status == LegalStatus.HOLDING_EURL_IS;
     }
 
     static boolean isCompany(LegalStatus status) {
@@ -100,7 +120,10 @@ final class SimulatorOptimizations {
         applyInnovationIpAndNiches(acc, status, annualCaHt, opt, rules);
 
         return new Bundle(acc.deductible, acc.perks, acc.savings, acc.isCredits, acc.irDeduction, acc.irReduction,
-            acc.royaltyExpense, acc.royaltyPersonalNet, acc.ipBoxSavings, acc.trail, acc.alerts, acc.deltas);
+            acc.royaltyExpense, acc.royaltyPersonalNet, acc.ipBoxSavings,
+            acc.personalCashOutlay, acc.companyNonDeductibleOutlay, acc.madelinTnsReintegration,
+            acc.homeRentPersonalGross, acc.homeRentTaxableIrBase, acc.homeRentPs,
+            acc.trail, acc.alerts, acc.deltas);
     }
 
     private static void applyMobilityAndHome(Acc acc, LegalStatus status, boolean realExpensesAllowed,
@@ -163,11 +186,28 @@ final class SimulatorOptimizations {
 
         BigDecimal homeUtils = nz(exp.homeOfficeUtilitiesAnnual());
         BigDecimal homeRentAnnual = nz(exp.homeOfficeRentMonthly()).multiply(TWELVE);
-        if (realExpensesAllowed && (homeUtils.signum() > 0 || homeRentAnnual.signum() > 0)) {
-            acc.deductible = acc.deductible.add(homeUtils).add(homeRentAnnual);
-            acc.perks = acc.perks.add(homeUtils).add(homeRentAnnual.multiply(new BigDecimal("0.65")).setScale(2, RoundingMode.HALF_UP));
-            acc.trail.add(new FormulaLine("HOME_OFFICE", "Bureau à domicile (loyer & quote-part)",
-                homeUtils.add(homeRentAnnual), null, homeUtils.add(homeRentAnnual), "Convention d'occupation"));
+        if (realExpensesAllowed && homeUtils.signum() > 0) {
+            acc.deductible = acc.deductible.add(homeUtils);
+            acc.perks = acc.perks.add(homeUtils);
+            acc.trail.add(new FormulaLine("HOME_OFFICE", "Quote-part charges domicile (remboursement net)",
+                homeUtils, null, homeUtils, "Convention d'occupation"));
+        }
+        if (realExpensesAllowed && homeRentAnnual.signum() > 0) {
+            BigDecimal abatement = rules.realEstate().microFoncierAbatementPercent().divide(HUNDRED, 4, RoundingMode.HALF_UP);
+            BigDecimal taxableRental = homeRentAnnual.multiply(BigDecimal.ONE.subtract(abatement)).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal rentalPs = pct(taxableRental, rules.flatTax().socialLeviesPercent());
+            acc.deductible = acc.deductible.add(homeRentAnnual);
+            acc.homeRentPersonalGross = acc.homeRentPersonalGross.add(homeRentAnnual);
+            acc.homeRentTaxableIrBase = acc.homeRentTaxableIrBase.add(taxableRental);
+            acc.homeRentPs = acc.homeRentPs.add(rentalPs);
+            acc.trail.add(new FormulaLine("HOME_OFFICE", "Loyer bureau domicile (Micro-foncier 30% + IR + " +
+                rules.flatTax().socialLeviesPercent() + "% PS)", homeRentAnnual,
+                rules.flatTax().socialLeviesPercent(), rentalPs.negate(), "art. 32 CGI"));
+            if (homeRentAnnual.compareTo(rules.realEstate().microFoncierCap()) > 0) {
+                acc.alerts.add(new ComplianceAlert("INFO", "HOME_RENT_MICRO_FONCIER_CAP",
+                    "Loyer annuel > " + rules.realEstate().microFoncierCap() +
+                        " € : régime réel foncier obligatoire au-delà du plafond Micro-foncier.", "art. 32 CGI"));
+            }
         }
     }
 
@@ -279,11 +319,48 @@ final class SimulatorOptimizations {
 
         BigDecimal perIn = nz(opt.perIndividuelContribution());
         if (perIn.signum() > 0) {
-            BigDecimal perCap = grossSalaryOrRem.max(rules.pass()).multiply(new BigDecimal("0.10")).max(new BigDecimal("4806"));
-            BigDecimal allowedPer = perIn.min(perCap.multiply(new BigDecimal("2.5")));
+            BigDecimal eightPass = rules.pass().multiply(BigDecimal.valueOf(8));
+            BigDecimal perFloor = rules.pass().multiply(rules.benefits().perMadelinBasePassShare());
+            BigDecimal annualCap = pct(grossSalaryOrRem.min(eightPass), rules.benefits().perSalariePercent())
+                .max(perFloor).min(rules.benefits().perSalarieMaxCap());
+            BigDecimal totalCap = annualCap.add(nz(opt.perUnusedCarryForward()));
+            BigDecimal allowedPer = perIn.min(totalCap);
             acc.irDeduction = acc.irDeduction.add(allowedPer);
             acc.savings = acc.savings.add(allowedPer);
-            acc.trail.add(new FormulaLine("RETIREMENT", "PER Individuel (déductible IR)", allowedPer, null, allowedPer, "art. 163 quatervicies CGI"));
+            acc.personalCashOutlay = acc.personalCashOutlay.add(allowedPer);
+            acc.trail.add(new FormulaLine("RETIREMENT", "PER Individuel (déductible IR, report 5 ans)",
+                allowedPer, null, allowedPer, "art. 163 quatervicies CGI"));
+            if (perIn.compareTo(totalCap) > 0) {
+                acc.alerts.add(new ComplianceAlert("INFO", "PER_CAP_APPLIED",
+                    "Versement PER Individuel plafonné à " + totalCap + " € (plafond annuel + report disponible).",
+                    "art. 163 quatervicies CGI"));
+            }
+        }
+
+        BigDecimal perMadelin = nz(opt.perMadelinContribution());
+        if (perMadelin.signum() > 0) {
+            if (isTns(status)) {
+                BigDecimal eightPass = rules.pass().multiply(BigDecimal.valueOf(8));
+                BigDecimal cappedRem = grossSalaryOrRem.min(eightPass);
+                BigDecimal tranche1 = pct(cappedRem, new BigDecimal("10"));
+                BigDecimal tranche2 = pct(cappedRem.subtract(rules.pass()).max(BigDecimal.ZERO), new BigDecimal("15"));
+                BigDecimal floor = rules.pass().multiply(rules.benefits().perMadelinBasePassShare());
+                BigDecimal madelinCap = tranche1.add(tranche2).max(floor).min(rules.benefits().perMadelinMaxCap());
+                BigDecimal allowedMadelin = perMadelin.min(madelinCap);
+                acc.deductible = acc.deductible.add(allowedMadelin);
+                acc.savings = acc.savings.add(allowedMadelin);
+                acc.madelinTnsReintegration = acc.madelinTnsReintegration.add(allowedMadelin);
+                acc.trail.add(new FormulaLine("RETIREMENT", "PER Madelin TNS (déduit société, réintégré assiette TNS)",
+                    allowedMadelin, null, allowedMadelin, "art. 154 bis CGI"));
+                if (perMadelin.compareTo(madelinCap) > 0) {
+                    acc.alerts.add(new ComplianceAlert("INFO", "PER_MADELIN_CAP_APPLIED",
+                        "Versement PER Madelin TNS plafonné à " + madelinCap + " € (max 88 911 € en 2026).", "art. 154 bis CGI"));
+                }
+            } else {
+                acc.alerts.add(new ComplianceAlert("WARNING", "PER_MADELIN_TNS_ONLY",
+                    "Le PER Madelin (art. 154 bis CGI) est réservé aux TNS (EI, EURL, SELARL). Utilisez le PER Individuel.",
+                    "art. 154 bis CGI"));
+            }
         }
 
         BigDecimal madelin = nz(opt.madelinMutuellePrevoyance());
@@ -299,6 +376,7 @@ final class SimulatorOptimizations {
             BigDecimal totalVplr = costPerQ.multiply(BigDecimal.valueOf(quartersBought));
             acc.irDeduction = acc.irDeduction.add(totalVplr);
             acc.savings = acc.savings.add(totalVplr);
+            acc.personalCashOutlay = acc.personalCashOutlay.add(totalVplr);
             acc.trail.add(new FormulaLine("RETIREMENT", "Rachat de trimestres VPLR (100% déductible IR sans plafond)",
                 totalVplr, HUNDRED, totalVplr, "art. 156 CGI"));
         }
@@ -320,10 +398,18 @@ final class SimulatorOptimizations {
             }
             BigDecimal mecenat = nz(opt.mecenatAnnual());
             if (mecenat.signum() > 0) {
-                BigDecimal credit = pct(mecenat, rules.innovationArt().mecenatCreditPercent());
+                BigDecimal mecenatCap = rules.innovationArt().mecenatFloorAmount()
+                    .max(pct(annualCaHt, rules.innovationArt().mecenatRevenuePercent()));
+                BigDecimal eligibleMecenat = mecenat.min(mecenatCap);
+                BigDecimal credit = pct(eligibleMecenat, rules.innovationArt().mecenatCreditPercent());
                 acc.isCredits = acc.isCredits.add(credit);
-                acc.trail.add(new FormulaLine("ART_INNOVATION", "Mécénat d'entreprise (60% IS)", mecenat,
-                    rules.innovationArt().mecenatCreditPercent(), credit, "art. 238 bis CGI"));
+                acc.companyNonDeductibleOutlay = acc.companyNonDeductibleOutlay.add(mecenat);
+                acc.trail.add(new FormulaLine("ART_INNOVATION", "Mécénat d'entreprise (60% IS, plafond max 20 k€ / 0.5% CA)",
+                    eligibleMecenat, rules.innovationArt().mecenatCreditPercent(), credit, "art. 238 bis CGI"));
+                if (mecenat.compareTo(mecenatCap) > 0) {
+                    acc.alerts.add(new ComplianceAlert("INFO", "MECENAT_CAP_APPLIED",
+                        "Mécénat plafonné à " + mecenatCap + " € (excédent reportable 5 ans).", "art. 238 bis CGI"));
+                }
             }
             BigDecimal cir = nz(opt.cirEligibleExpenses());
             if (cir.signum() > 0) {
@@ -367,10 +453,28 @@ final class SimulatorOptimizations {
         if (girardinInvest.signum() > 0) {
             BigDecimal remainingCap = rules.personalNiches().extendedCap().subtract(standardNiches).max(BigDecimal.ZERO);
             girardinReduction = pct(girardinInvest, rules.personalNiches().girardinYieldPercent()).min(remainingCap);
-            acc.trail.add(new FormulaLine("NICHES", "Girardin Industriel (plafond 18 k€)", girardinInvest,
+            acc.personalCashOutlay = acc.personalCashOutlay.add(girardinInvest);
+            acc.trail.add(new FormulaLine("NICHES", "Girardin Industriel (plafond 18 k€, décaissement personnel)", girardinInvest,
                 rules.personalNiches().girardinYieldPercent(), girardinReduction, "art. 199 undecies B CGI"));
         }
-        acc.irReduction = standardNiches.add(girardinReduction);
+        BigDecimal dons = nz(opt.donsPersonalAmount());
+        BigDecimal donsReduction = BigDecimal.ZERO;
+        if (dons.signum() > 0) {
+            if (Boolean.TRUE.equals(opt.donsColuche())) {
+                BigDecimal colucheSlice = dons.min(rules.personalNiches().donsColucheCap());
+                BigDecimal rest = dons.subtract(colucheSlice).max(BigDecimal.ZERO);
+                donsReduction = pct(colucheSlice, rules.personalNiches().donsColucheCreditPercent())
+                    .add(pct(rest, rules.personalNiches().donsCreditPercent()));
+            } else {
+                donsReduction = pct(dons, rules.personalNiches().donsCreditPercent());
+            }
+            acc.personalCashOutlay = acc.personalCashOutlay.add(dons);
+            acc.trail.add(new FormulaLine("NICHES", Boolean.TRUE.equals(opt.donsColuche()) ?
+                "Dons personnels (75% Coluche / 66%, hors plafond 10 k€)" : "Dons personnels (66%, hors plafond 10 k€)",
+                dons, Boolean.TRUE.equals(opt.donsColuche()) ? rules.personalNiches().donsColucheCreditPercent() :
+                rules.personalNiches().donsCreditPercent(), donsReduction, "art. 200 CGI"));
+        }
+        acc.irReduction = standardNiches.add(girardinReduction).add(donsReduction);
         if (standardNiches.signum() > 0) {
             acc.trail.add(new FormulaLine("NICHES", "Niches fiscales IR (plafond 10 k€)", standardNiches, null, standardNiches, "art. 200-0 A CGI"));
         }

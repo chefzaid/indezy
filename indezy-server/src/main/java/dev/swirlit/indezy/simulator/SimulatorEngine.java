@@ -467,7 +467,19 @@ public class SimulatorEngine {
         BigDecimal ir;
         BigDecimal abatementPct = status == LegalStatus.MICRO_BIC_SERVICES ? new BigDecimal("50") : new BigDecimal("34");
         BigDecimal taxableMicro = ca.multiply(BigDecimal.ONE.subtract(abatementPct.divide(HUNDRED, 4, RoundingMode.HALF_UP)));
-        if (Boolean.TRUE.equals(hh.microVersementLiberatoire())) {
+        boolean vflAllowed = Boolean.TRUE.equals(hh.microVersementLiberatoire());
+        if (vflAllowed) {
+            BigDecimal parts = FrenchIrCalculator.partsFiscales(hh.isMarried(), hh.childCount());
+            BigDecimal vflCeiling = rules.irScale().microVflRfrPerPartCeiling().multiply(parts).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal rfrCheck = hh.rfrN2() != null ? hh.rfrN2().max(ZERO) : hh.spouseIncome().add(hh.otherIncome());
+            if (rfrCheck.compareTo(vflCeiling) > 0) {
+                vflAllowed = false;
+                alerts.add(new ComplianceAlert("RISK", "MICRO_VFL_RFR_EXCEEDED",
+                    "RFR N-2 (" + rfrCheck + " €) supérieur au plafond Versement Libératoire (" + vflCeiling +
+                        " € pour " + parts + " part(s)) : barème progressif appliqué.", "art. 151-0 CGI"));
+            }
+        }
+        if (vflAllowed) {
             BigDecimal vlRate = status == LegalStatus.MICRO_BIC_SERVICES ? fig.bicServicesDischargeRate() : fig.bncDischargeRate();
             if (vlRate == null) {
                 vlRate = status == LegalStatus.MICRO_BIC_SERVICES ? new BigDecimal("1.7") : new BigDecimal("2.2");
@@ -486,8 +498,8 @@ public class SimulatorEngine {
                 irRes.marginalRatePercent(), ir.negate(), "Barème IR " + rules.year()));
         }
 
-        BigDecimal realExpenses = exp.baseOperatingTotal();
-        BigDecimal netCash = ca.subtract(realExpenses).subtract(social).subtract(ir).max(ZERO);
+        BigDecimal realExpenses = exp.effectiveOperatingTotal(status);
+        BigDecimal netCash = ca.subtract(realExpenses).subtract(social).subtract(ir).subtract(bundle.personalCashOutlay()).max(ZERO);
         int quarters = quartersFromBase(taxableMicro, rules);
         SocialProtectionScore protection = new SocialProtectionScore(quarters, BigDecimal.valueOf(quarters * 12L), false, true, false, ZERO);
 
@@ -509,20 +521,24 @@ public class SimulatorEngine {
         trail.addAll(bundle.trail());
         alerts.addAll(bundle.alerts());
 
-        BigDecimal operatingExpenses = exp.baseOperatingTotal().add(bundle.deductibleCompanyExpenses());
+        BigDecimal operatingExpenses = exp.effectiveOperatingTotal(LegalStatus.EI_IR).add(bundle.deductibleCompanyExpenses());
         BigDecimal profitBeforeTns = ca.subtract(operatingExpenses).max(ZERO);
-        BigDecimal tns = computeTnsWithAcre(profitBeforeTns, rem, rules, trail, alerts);
+        BigDecimal tnsBaseProfit = profitBeforeTns.add(bundle.madelinTnsReintegration());
+        BigDecimal tns = computeTnsWithAcre(tnsBaseProfit, rem, rules, trail, alerts);
         BigDecimal netProfitAfterTns = profitBeforeTns.subtract(tns).max(ZERO);
         // Non-deductible CSG/CRDS (2.9% of TNS base) added back to IR taxable income
-        BigDecimal nonDeductibleCsg = pct(profitBeforeTns.multiply(new BigDecimal("0.74")), new BigDecimal("2.9"));
-        BigDecimal taxableIr = netProfitAfterTns.add(nonDeductibleCsg).subtract(bundle.personalIrBaseDeduction()).max(ZERO);
+        BigDecimal nonDeductibleCsg = pct(tnsBaseProfit.multiply(new BigDecimal("0.74")), new BigDecimal("2.9"));
+        BigDecimal taxableIr = netProfitAfterTns.add(nonDeductibleCsg).add(bundle.homeRentTaxableIrBase())
+            .subtract(bundle.personalIrBaseDeduction()).max(ZERO);
         BigDecimal ir = incrementalIr(taxableIr, hh, bundle.personalIrTaxReduction(), rules, trail);
 
-        BigDecimal netCash = netProfitAfterTns.subtract(ir).max(ZERO);
+        BigDecimal homeRentNetBeforeIr = bundle.homeRentPersonalGross().subtract(bundle.homeRentPs());
+        BigDecimal netCash = netProfitAfterTns.add(homeRentNetBeforeIr).subtract(ir)
+            .subtract(bundle.companyNonDeductibleOutlay()).subtract(bundle.personalCashOutlay()).max(ZERO);
         int quarters = quartersFromBase(netProfitAfterTns, rules);
         SocialProtectionScore protection = new SocialProtectionScore(quarters, BigDecimal.valueOf(quarters * 16L), false, true, false, ZERO);
 
-        return new ResultDraft(LegalStatus.EI_IR, rules.year(), ca, operatingExpenses, tns, ZERO, ir, ZERO, ZERO,
+        return new ResultDraft(LegalStatus.EI_IR, rules.year(), ca, operatingExpenses, tns, ZERO, ir, bundle.homeRentPs(), ZERO,
             netCash, bundle.taxFreePerksToFounder(), bundle.savingsAndRetirementToFounder(), ZERO,
             netProfitAfterTns, netProfitAfterTns, ZERO, ZERO, protection, trail, alerts, bundle.deltas()).toResult();
     }
@@ -548,7 +564,7 @@ public class SimulatorEngine {
         List<FormulaLine> trail = new ArrayList<>();
         List<ComplianceAlert> alerts = new ArrayList<>();
 
-        BigDecimal baseOp = exp.baseOperatingTotal();
+        BigDecimal baseOp = exp.effectiveOperatingTotal(status);
         BigDecimal prelimRem = ca.subtract(baseOp).max(ZERO).multiply(rem.effectiveSalaryShare());
         SimulatorOptimizations.Bundle bundle = SimulatorOptimizations.evaluate(status, ca, prelimRem, exp, rem, opt, rules);
         trail.addAll(bundle.trail());
@@ -559,11 +575,11 @@ public class SimulatorEngine {
         BigDecimal available = ca.subtract(operatingExpenses).max(ZERO);
         BigDecimal remBudget = available.multiply(rem.effectiveSalaryShare()).setScale(2, RoundingMode.HALF_UP);
 
-        // Iterative fixed-point solver: netRem + TNS(netRem + TNS) == remBudget
+        // Iterative fixed-point solver: netRem + TNS(netRem + TNS + madelinTnsReintegration) == remBudget
         BigDecimal netRem = remBudget.multiply(new BigDecimal("0.68")).setScale(2, RoundingMode.HALF_UP);
         BigDecimal tnsOnRem = ZERO;
         for (int i = 0; i < 12; i++) {
-            tnsOnRem = computeTnsWithAcre(netRem.add(tnsOnRem), rem, rules, null, null);
+            tnsOnRem = computeTnsWithAcre(netRem.add(tnsOnRem).add(bundle.madelinTnsReintegration()), rem, rules, null, null);
             BigDecimal next = remBudget.subtract(tnsOnRem).max(ZERO);
             if (next.subtract(netRem).abs().compareTo(new BigDecimal("0.50")) <= 0) {
                 netRem = next;
@@ -571,28 +587,33 @@ public class SimulatorEngine {
             }
             netRem = next;
         }
-        tnsOnRem = computeTnsWithAcre(netRem.add(tnsOnRem), rem, rules, trail, alerts);
+        tnsOnRem = computeTnsWithAcre(netRem.add(tnsOnRem).add(bundle.madelinTnsReintegration()), rem, rules, trail, alerts);
 
         BigDecimal profitBeforeIs = available.subtract(netRem).subtract(tnsOnRem).max(ZERO);
         BigDecimal isTax = computeCorporateTax(profitBeforeIs, rules.corporateTax()).subtract(bundle.corporateTaxCredits()).max(ZERO);
         trail.add(new FormulaLine("IS", "Impôt sur les sociétés (15% / 25%)", profitBeforeIs, null, isTax.negate(), "art. 219 CGI"));
 
-        BigDecimal distributable = profitBeforeIs.subtract(isTax).max(ZERO);
+        BigDecimal distributable = profitBeforeIs.subtract(isTax).subtract(bundle.companyNonDeductibleOutlay()).max(ZERO);
         BigDecimal dividendsGross = rem.shouldDistributeDividends() && !viaHolding ? distributable : ZERO;
         BigDecimal retainedCash = viaHolding ? holdingNetCash(distributable, opt, rules, trail) :
             (rem.shouldDistributeDividends() ? ZERO : distributable);
 
-        // Exact EURL 10% dividend threshold: <= 10% (PFU/Barème), > 10% (TNS + IR)
-        BigDecimal capitalShield = pct(nz(rem.shareCapital()).add(nz(rem.ccaBalance())), rules.flatTax().eurlDividendCapitalThresholdPercent());
+        // Exact 10% dividend threshold: EI_IS uses 10% of net accounting profit; EURL uses 10% of shareCapital + CCA
+        BigDecimal capitalShield = status == LegalStatus.EI_IS ?
+            pct(distributable, rules.flatTax().eurlDividendCapitalThresholdPercent()) :
+            pct(nz(rem.shareCapital()).add(nz(rem.ccaBalance())), rules.flatTax().eurlDividendCapitalThresholdPercent());
         BigDecimal divUnder10 = dividendsGross.min(capitalShield);
         BigDecimal divOver10 = dividendsGross.subtract(divUnder10).max(ZERO);
         BigDecimal tnsOnDividends = divOver10.signum() > 0 ?
-            computeTnsWithAcre(netRem.add(tnsOnRem).add(divOver10), rem, rules, null, null).subtract(tnsOnRem).max(ZERO) : ZERO;
+            computeTnsWithAcre(netRem.add(tnsOnRem).add(bundle.madelinTnsReintegration()).add(divOver10), rem, rules, null, null)
+                .subtract(tnsOnRem).max(ZERO) : ZERO;
         if (tnsOnDividends.signum() > 0) {
-            trail.add(new FormulaLine("SOCIAL", "Cotisations TNS sur dividendes > 10% capital+CCA", divOver10, null,
+            String shieldLabel = status == LegalStatus.EI_IS ? "10% bénéfice net (EI IS)" : "10% capital+CCA";
+            trail.add(new FormulaLine("SOCIAL", "Cotisations TNS sur dividendes > " + shieldLabel, divOver10, null,
                 tnsOnDividends.negate(), "art. L131-6 CSS"));
             alerts.add(new ComplianceAlert("WARNING", "EURL_DIVIDEND_TNS",
-                "Les dividendes EURL excédant 10% du capital + CCA (" + capitalShield + " €) supportent les cotisations TNS.", "art. L131-6 CSS"));
+                "Les dividendes excédant " + shieldLabel + " (" + capitalShield + " €) supportent les cotisations TNS.",
+                "art. L131-6 CSS"));
         }
 
         BigDecimal pfuRate = effectivePfuPercent(hh, rules);
@@ -600,19 +621,23 @@ public class SimulatorEngine {
         BigDecimal ccaFlatTax = ccaInterest.subtract(ccaNet);
 
         DividendTax divTaxUnder10 = computeDividendTax(divUnder10, netRem, hh, rem.preferBaremeForDividends(), rules, trail);
-        BigDecimal nonDeductibleCsg = pct(netRem.add(tnsOnRem).multiply(new BigDecimal("0.74")), new BigDecimal("2.9"));
+        BigDecimal nonDeductibleCsg = pct(netRem.add(tnsOnRem).add(bundle.madelinTnsReintegration())
+            .multiply(new BigDecimal("0.74")), new BigDecimal("2.9"));
         BigDecimal taxableSalaryIr = FrenchIrCalculator.netSalaryAfter10Percent(netRem.add(nonDeductibleCsg), rules.irScale())
             .add(divOver10.subtract(tnsOnDividends).max(ZERO))
             .add(divTaxUnder10.addedToBaremeIrBase())
+            .add(bundle.homeRentTaxableIrBase())
             .add(bundle.trademarkRoyaltyExpense().multiply(new BigDecimal("0.66")))
             .subtract(bundle.personalIrBaseDeduction()).max(ZERO);
         BigDecimal ir = incrementalIr(taxableSalaryIr, hh, bundle.personalIrTaxReduction(), rules, trail);
 
-        BigDecimal flatTaxAndPs = divTaxUnder10.flatTaxAndPs().add(ccaFlatTax);
+        BigDecimal flatTaxAndPs = divTaxUnder10.flatTaxAndPs().add(ccaFlatTax).add(bundle.homeRentPs());
         BigDecimal dividendsNet = divUnder10.subtract(divTaxUnder10.flatTaxAndPs())
             .add(divOver10.subtract(tnsOnDividends).max(ZERO)).max(ZERO);
         BigDecimal totalSocial = tnsOnRem.add(tnsOnDividends);
-        BigDecimal netCash = netRem.add(dividendsNet).add(ccaNet).add(bundle.trademarkNetPersonalIncome()).subtract(ir).max(ZERO);
+        BigDecimal homeRentNetBeforeIr = bundle.homeRentPersonalGross().subtract(bundle.homeRentPs());
+        BigDecimal netCash = netRem.add(dividendsNet).add(ccaNet).add(homeRentNetBeforeIr)
+            .add(bundle.trademarkNetPersonalIncome()).subtract(ir).subtract(bundle.personalCashOutlay()).max(ZERO);
 
         int quarters = quartersFromBase(netRem, rules);
         SocialProtectionScore protection = new SocialProtectionScore(quarters, BigDecimal.valueOf(quarters * 17L), false, true, false, ZERO);
@@ -632,7 +657,7 @@ public class SimulatorEngine {
         List<FormulaLine> trail = new ArrayList<>();
         List<ComplianceAlert> alerts = new ArrayList<>();
 
-        BigDecimal baseOp = exp.baseOperatingTotal();
+        BigDecimal baseOp = exp.effectiveOperatingTotal(status);
         BigDecimal approxSalaryBudget = ca.subtract(baseOp).max(ZERO).multiply(rem.effectiveSalaryShare());
         SimulatorOptimizations.Bundle bundle = SimulatorOptimizations.evaluate(status, ca, approxSalaryBudget, exp, rem, opt, rules);
         trail.addAll(bundle.trail());
@@ -650,12 +675,14 @@ public class SimulatorEngine {
         BigDecimal employeeCharges = payslip.employee();
 
         if (Boolean.TRUE.equals(rem.acreEligible()) && grossSalary.signum() > 0) {
-            BigDecimal acreCap = rules.pass().multiply(rules.acreAreArce().acreIncomeCapPassShare());
-            BigDecimal acreBase = grossSalary.min(acreCap);
-            BigDecimal acrePct = rem.acreRateOverride() != null ? rem.acreRateOverride() : rules.acreAreArce().acreExemptionCapPercent();
-            BigDecimal acreSavings = pct(employerCharges.multiply(acreBase.divide(grossSalary, 4, RoundingMode.HALF_UP)), acrePct);
-            employerCharges = employerCharges.subtract(acreSavings).max(ZERO);
-            trail.add(new FormulaLine("ACRE", "Exonération ACRE Président SASU", acreBase, acrePct, acreSavings, "LFSS 2026"));
+            BigDecimal acreRate = acreDegressiveRate(grossSalary, rem, rules, alerts);
+            if (acreRate.signum() > 0) {
+                BigDecimal eligibleEmployer = presidentAcreEligibleEmployer(payslip);
+                BigDecimal acreSavings = pct(eligibleEmployer, acreRate);
+                employerCharges = employerCharges.subtract(acreSavings).max(ZERO);
+                trail.add(new FormulaLine("ACRE", "Exonération ACRE Président SASU (dégressive 75–100% PASS)",
+                    grossSalary, acreRate, acreSavings, "LFSS 2026 / Décret 2026-69"));
+            }
         }
         BigDecimal netSalaryBeforeIr = grossSalary.subtract(employeeCharges).max(ZERO);
         if (grossSalary.signum() > 0) {
@@ -667,7 +694,7 @@ public class SimulatorEngine {
         BigDecimal isTax = computeCorporateTax(profitBeforeIs, rules.corporateTax()).subtract(bundle.corporateTaxCredits()).max(ZERO);
         trail.add(new FormulaLine("IS", "Impôt sur les sociétés (15% / 25%)", profitBeforeIs, null, isTax.negate(), "art. 219 CGI"));
 
-        BigDecimal distributable = profitBeforeIs.subtract(isTax).max(ZERO);
+        BigDecimal distributable = profitBeforeIs.subtract(isTax).subtract(bundle.companyNonDeductibleOutlay()).max(ZERO);
         BigDecimal dividendsGross = rem.shouldDistributeDividends() && !viaHolding ? distributable : ZERO;
         BigDecimal retainedCash = viaHolding ? holdingNetCash(distributable, opt, rules, trail) :
             (rem.shouldDistributeDividends() ? ZERO : distributable);
@@ -696,15 +723,18 @@ public class SimulatorEngine {
             netSalaryBeforeIr;
         BigDecimal taxableIrBase = FrenchIrCalculator.netSalaryAfter10Percent(taxableSalaryNet, rules.irScale())
             .add(divTax.addedToBaremeIrBase())
+            .add(bundle.homeRentTaxableIrBase())
             .add(bundle.trademarkRoyaltyExpense().multiply(new BigDecimal("0.66")))
             .subtract(bundle.personalIrBaseDeduction()).max(ZERO);
         BigDecimal ir = incrementalIr(taxableIrBase, hh, bundle.personalIrTaxReduction(), rules, trail);
 
-        BigDecimal flatTaxAndPs = divTax.flatTaxAndPs().add(ccaFlatTax);
+        BigDecimal flatTaxAndPs = divTax.flatTaxAndPs().add(ccaFlatTax).add(bundle.homeRentPs());
         BigDecimal dividendsNet = dividendsGross.subtract(divTax.flatTaxAndPs()).max(ZERO);
         BigDecimal totalSocial = employerCharges.add(employeeCharges);
-        BigDecimal netCash = netSalaryBeforeIr.add(dividendsNet).add(ccaNet).add(bundle.trademarkNetPersonalIncome())
-            .subtract(ir).subtract(pumaTax).max(ZERO);
+        BigDecimal homeRentNetBeforeIr = bundle.homeRentPersonalGross().subtract(bundle.homeRentPs());
+        BigDecimal netCash = netSalaryBeforeIr.add(dividendsNet).add(ccaNet).add(homeRentNetBeforeIr)
+            .add(bundle.trademarkNetPersonalIncome())
+            .subtract(ir).subtract(pumaTax).subtract(bundle.personalCashOutlay()).max(ZERO);
 
         SocialProtectionScore protection = new SocialProtectionScore(quarters, BigDecimal.valueOf(quarters * 22L), false, true,
             pumaTax.signum() > 0, pumaTax);
@@ -730,16 +760,18 @@ public class SimulatorEngine {
         trail.addAll(bundle.trail());
         alerts.addAll(bundle.alerts());
 
-        BigDecimal operatingExpenses = exp.baseOperatingTotal().add(bundle.deductibleCompanyExpenses());
+        BigDecimal operatingExpenses = exp.effectiveOperatingTotal(LegalStatus.SASU_IR).add(bundle.deductibleCompanyExpenses());
         BigDecimal profit = ca.subtract(operatingExpenses).max(ZERO);
         BigDecimal ps = pct(profit, rules.flatTax().socialLeviesPercent());
         BigDecimal puma = computePuma(ZERO, profit, rules, trail, alerts);
-        BigDecimal ir = incrementalIr(profit.subtract(bundle.personalIrBaseDeduction()).max(ZERO), hh,
+        BigDecimal ir = incrementalIr(profit.add(bundle.homeRentTaxableIrBase()).subtract(bundle.personalIrBaseDeduction()).max(ZERO), hh,
             bundle.personalIrTaxReduction(), rules, trail);
-        BigDecimal netCash = profit.subtract(ps).subtract(ir).subtract(puma).max(ZERO);
+        BigDecimal homeRentNetBeforeIr = bundle.homeRentPersonalGross().subtract(bundle.homeRentPs());
+        BigDecimal netCash = profit.add(homeRentNetBeforeIr).subtract(ps).subtract(ir).subtract(puma)
+            .subtract(bundle.companyNonDeductibleOutlay()).subtract(bundle.personalCashOutlay()).max(ZERO);
         SocialProtectionScore protection = new SocialProtectionScore(0, ZERO, false, false, puma.signum() > 0, puma);
 
-        return new ResultDraft(LegalStatus.SASU_IR, rules.year(), ca, operatingExpenses, ZERO, ZERO, ir, ps, puma,
+        return new ResultDraft(LegalStatus.SASU_IR, rules.year(), ca, operatingExpenses, ZERO, ZERO, ir, ps.add(bundle.homeRentPs()), puma,
             netCash, bundle.taxFreePerksToFounder(), bundle.savingsAndRetirementToFounder(), ZERO,
             ZERO, ZERO, profit, profit.subtract(ps).max(ZERO), protection, trail, alerts, bundle.deltas()).toResult();
     }
@@ -766,7 +798,14 @@ public class SimulatorEngine {
         trail.add(new FormulaLine("PORTAGE", status == LegalStatus.CAE ? "Contribution CAE" : "Frais de gestion portage",
             ca, feeRate, managementFee.negate(), "Convention portage"));
 
-        BigDecimal reimbursedExpenses = exp.baseOperatingTotal().add(bundle.deductibleCompanyExpenses());
+        BigDecimal statusOp = exp.effectiveOperatingTotal(status);
+        if (statusOp.signum() == 0 && rem.portageExpenseShare() != null && rem.portageExpenseShare().signum() > 0) {
+            BigDecimal share = rem.portageExpenseShare().min(new BigDecimal("0.30"));
+            statusOp = ca.multiply(share).setScale(2, RoundingMode.HALF_UP);
+            trail.add(new FormulaLine("PORTAGE", "Frais professionnels portage estimés", ca,
+                share.multiply(HUNDRED), statusOp.negate(), "Forfait portage"));
+        }
+        BigDecimal reimbursedExpenses = statusOp.add(bundle.deductibleCompanyExpenses());
         BigDecimal availableForPayroll = ca.subtract(managementFee).subtract(reimbursedExpenses).max(ZERO);
 
         BigDecimal employerRate = rules.portage().employerPayrollPercent();
@@ -782,15 +821,17 @@ public class SimulatorEngine {
         trail.add(new FormulaLine("PAYROLL", "Charges salariales portage", grossSalary, employeeRate, employeeCharges.negate(), "Portage salarial"));
 
         BigDecimal taxableIr = FrenchIrCalculator.netSalaryAfter10Percent(netBeforeIr, rules.irScale())
+            .add(bundle.homeRentTaxableIrBase())
             .subtract(bundle.personalIrBaseDeduction()).max(ZERO);
         BigDecimal ir = incrementalIr(taxableIr, hh, bundle.personalIrTaxReduction(), rules, trail);
-        BigDecimal netCash = netBeforeIr.subtract(ir).max(ZERO);
+        BigDecimal homeRentNetBeforeIr = bundle.homeRentPersonalGross().subtract(bundle.homeRentPs());
+        BigDecimal netCash = netBeforeIr.add(homeRentNetBeforeIr).subtract(ir).subtract(bundle.personalCashOutlay()).max(ZERO);
 
         int quarters = quartersFromBase(grossSalary, rules);
         SocialProtectionScore protection = new SocialProtectionScore(quarters, BigDecimal.valueOf(quarters * 26L), true, true, false, ZERO);
 
         return new ResultDraft(status, rules.year(), ca, managementFee.add(reimbursedExpenses), employerCharges.add(employeeCharges),
-            ZERO, ir, ZERO, ZERO, netCash, bundle.taxFreePerksToFounder(), bundle.savingsAndRetirementToFounder(), ZERO,
+            ZERO, ir, bundle.homeRentPs(), ZERO, netCash, bundle.taxFreePerksToFounder(), bundle.savingsAndRetirementToFounder(), ZERO,
             grossSalary, netBeforeIr, ZERO, ZERO, protection, trail, alerts, bundle.deltas()).toResult();
     }
 
@@ -798,13 +839,23 @@ public class SimulatorEngine {
         BigDecimal ca = input.annualRevenueHt();
         BigDecimal microSlice = ca.min(FrenchFigures.of(rules.year()).microServicesCeiling());
         BigDecimal sasuSlice = ca.subtract(microSlice).max(ZERO);
-        SimulationResult microPart = simulateMicro(LegalStatus.MICRO_BNC, withRevenue(input, microSlice), rules);
         if (sasuSlice.signum() <= 0) {
+            SimulationResult microPart = simulateMicro(LegalStatus.MICRO_BNC, withRevenue(input, microSlice), rules);
             return withStatusTag(microPart, LegalStatus.CUMUL_MICRO_SASU,
                 new ComplianceAlert("INFO", "CUMUL_DISTINCT_ACTIVITY",
                     "Le cumul Micro + SASU exige deux activités/clientèles réellement distinctes (codes NAF et facturation séparés).", "URSSAF / CGI"));
         }
-        SimulationResult sasuPart = simulateSasuIs(LegalStatus.SASU_IS, withRevenue(input, sasuSlice), rules, false);
+        // First leg (Micro): real expenses & personal IR levers are borne once by the real-regime SASU leg
+        SimulationInput microInput = new SimulationInput(input.taxYear(), BigDecimal.ZERO, 0, microSlice, input.vatOptIn(),
+            LegalStatus.MICRO_BNC, input.safeHousehold(), ExpensesInput.ZERO_ALL, input.safeRemuneration(),
+            input.safeOptimizations().withoutPersonalLevers());
+        SimulationResult microPart = simulateMicro(LegalStatus.MICRO_BNC, microInput, rules);
+        // Stack Micro taxable income onto the SASU leg's household IR so 0%/11% brackets & décote are never double-counted
+        BigDecimal microTaxableIr = microUsedVfl(microPart) ? ZERO : microSlice.multiply(new BigDecimal("0.66")).setScale(2, RoundingMode.HALF_UP);
+        SimulationInput sasuInput = new SimulationInput(input.taxYear(), BigDecimal.ZERO, 0, sasuSlice, input.vatOptIn(),
+            LegalStatus.SASU_IS, input.safeHousehold().withAddedOtherIncome(microTaxableIr), input.safeExpenses(),
+            input.safeRemuneration(), input.safeOptimizations());
+        SimulationResult sasuPart = simulateSasuIs(LegalStatus.SASU_IS, sasuInput, rules, false);
         return mergeCumul(LegalStatus.CUMUL_MICRO_SASU, microPart, sasuPart,
             new ComplianceAlert("WARNING", "CUMUL_DISTINCT_ACTIVITY",
                 "Cumul Micro-entreprise (" + microSlice + " €) + SASU (" + sasuSlice + " €) : légal uniquement pour des activités réellement distinctes (risque abus de droit).",
@@ -815,16 +866,28 @@ public class SimulatorEngine {
         BigDecimal ca = input.annualRevenueHt();
         BigDecimal microSlice = ca.min(FrenchFigures.of(rules.year()).microServicesCeiling());
         BigDecimal portageSlice = ca.subtract(microSlice).max(ZERO);
-        SimulationResult microPart = simulateMicro(LegalStatus.MICRO_BNC, withRevenue(input, microSlice), rules);
         if (portageSlice.signum() <= 0) {
+            SimulationResult microPart = simulateMicro(LegalStatus.MICRO_BNC, withRevenue(input, microSlice), rules);
             return withStatusTag(microPart, LegalStatus.CUMUL_PORTAGE_MICRO,
                 new ComplianceAlert("INFO", "CUMUL_DISTINCT_ACTIVITY",
                     "Le cumul Portage + Micro exige des prestations et clients distincts.", "URSSAF"));
         }
-        SimulationResult portagePart = simulatePortage(LegalStatus.PORTAGE, withRevenue(input, portageSlice), rules);
+        SimulationInput microInput = new SimulationInput(input.taxYear(), BigDecimal.ZERO, 0, microSlice, input.vatOptIn(),
+            LegalStatus.MICRO_BNC, input.safeHousehold(), ExpensesInput.ZERO_ALL, input.safeRemuneration(),
+            input.safeOptimizations().withoutPersonalLevers());
+        SimulationResult microPart = simulateMicro(LegalStatus.MICRO_BNC, microInput, rules);
+        BigDecimal microTaxableIr = microUsedVfl(microPart) ? ZERO : microSlice.multiply(new BigDecimal("0.66")).setScale(2, RoundingMode.HALF_UP);
+        SimulationInput portageInput = new SimulationInput(input.taxYear(), BigDecimal.ZERO, 0, portageSlice, input.vatOptIn(),
+            LegalStatus.PORTAGE, input.safeHousehold().withAddedOtherIncome(microTaxableIr), input.safeExpenses(),
+            input.safeRemuneration(), input.safeOptimizations());
+        SimulationResult portagePart = simulatePortage(LegalStatus.PORTAGE, portageInput, rules);
         return mergeCumul(LegalStatus.CUMUL_PORTAGE_MICRO, microPart, portagePart,
             new ComplianceAlert("INFO", "CUMUL_DISTINCT_ACTIVITY",
                 "Cumul Micro (" + microSlice + " €) + Portage (" + portageSlice + " €) : ouvre droits chômage ARE et épargne salariale.", "Code du travail"));
+    }
+
+    private static boolean microUsedVfl(SimulationResult microPart) {
+        return microPart.formulaTrail().stream().anyMatch(f -> "IR".equals(f.category()) && f.label().contains("Versement libératoire"));
     }
 
     // -------------------------------------------------------------------------
@@ -836,18 +899,20 @@ public class SimulatorEngine {
         if (profitBeforeTns.signum() <= 0) {
             return ZERO;
         }
-        BigDecimal total = IndependentContributions.of(profitBeforeTns)
-            .map(IndependentContributions.Contributions::total)
+        var maybeContrib = IndependentContributions.of(profitBeforeTns);
+        BigDecimal total = maybeContrib.map(IndependentContributions.Contributions::total)
             .orElseGet(() -> extrapolateTnsAbove3Pass(profitBeforeTns, rules.pass()));
         if (Boolean.TRUE.equals(rem.acreEligible())) {
             BigDecimal base = profitBeforeTns.multiply(new BigDecimal("0.74"));
-            BigDecimal acreCap = rules.pass().multiply(rules.acreAreArce().acreIncomeCapPassShare());
-            BigDecimal eligibleShare = base.signum() > 0 ? base.min(acreCap).divide(base, 4, RoundingMode.HALF_UP) : ZERO;
-            BigDecimal acrePct = rem.acreRateOverride() != null ? rem.acreRateOverride() : rules.acreAreArce().acreExemptionCapPercent();
-            BigDecimal reduction = pct(total.multiply(eligibleShare), acrePct);
-            total = total.subtract(reduction).max(ZERO);
-            if (trail != null) {
-                trail.add(new FormulaLine("ACRE", "Exonération ACRE TNS (plafond 75% PASS)", base.min(acreCap), acrePct, reduction, "LFSS 2026"));
+            BigDecimal acreRate = acreDegressiveRate(base, rem, rules, alerts);
+            if (acreRate.signum() > 0 && maybeContrib.isPresent()) {
+                BigDecimal eligibleContrib = tnsAcreEligibleAmount(maybeContrib.get());
+                BigDecimal reduction = pct(eligibleContrib, acreRate);
+                total = total.subtract(reduction).max(ZERO);
+                if (trail != null) {
+                    trail.add(new FormulaLine("ACRE", "Exonération ACRE TNS (dégressive 75–100% PASS)",
+                        base, acreRate, reduction, "LFSS 2026 / Décret 2026-69"));
+                }
             }
             if (alerts != null) {
                 alerts.add(new ComplianceAlert("INFO", "ACRE_2026_DEADLINE",
@@ -858,6 +923,48 @@ public class SimulatorEngine {
             trail.add(new FormulaLine("SOCIAL", "Cotisations sociales TNS (SSI)", profitBeforeTns, null, total.negate(), "IndependentContributions 2026"));
         }
         return total;
+    }
+
+    /** LFSS 2026 / Décret 2026-69 ACRE curve: 25% up to 75% PASS, linearly degressive 75%–100% PASS, 0% at >= 100% PASS. */
+    private static BigDecimal acreDegressiveRate(BigDecimal income, RemunerationInput rem, TaxYearRules rules,
+                                                 List<ComplianceAlert> alerts) {
+        BigDecimal p75 = rules.pass().multiply(rules.acreAreArce().acreIncomeCapPassShare());
+        BigDecimal p100 = rules.pass().multiply(rules.acreAreArce().acreUpperExitPassShare());
+        BigDecimal capPct = rem.acreRateOverride() != null ? rem.acreRateOverride() : rules.acreAreArce().acreExemptionCapPercent();
+        if (income.compareTo(p100) >= 0) {
+            if (alerts != null) {
+                alerts.add(new ComplianceAlert("INFO", "ACRE_PASS_CLIFF",
+                    "Revenu ≥ 100% PASS (" + p100.setScale(0, RoundingMode.HALF_UP) +
+                        " €) : exonération ACRE réduite à 0 € (sortie de la bande dégressive 75–100% PASS).", "LFSS 2026"));
+            }
+            return ZERO;
+        }
+        if (income.compareTo(p75) <= 0) {
+            return capPct;
+        }
+        BigDecimal span = p100.subtract(p75);
+        return capPct.multiply(p100.subtract(income)).divide(span, 4, RoundingMode.HALF_UP).max(ZERO);
+    }
+
+    private static BigDecimal tnsAcreEligibleAmount(IndependentContributions.Contributions contrib) {
+        return contrib.lines().stream()
+            .filter(l -> l.kind() == IndependentContributions.Kind.HEALTH ||
+                l.kind() == IndependentContributions.Kind.DAILY_ALLOWANCES ||
+                l.kind() == IndependentContributions.Kind.BASE_PENSION ||
+                l.kind() == IndependentContributions.Kind.DISABILITY ||
+                l.kind() == IndependentContributions.Kind.FAMILY)
+            .map(IndependentContributions.Line::amount)
+            .reduce(ZERO, BigDecimal::add);
+    }
+
+    private static BigDecimal presidentAcreEligibleEmployer(PresidentContributions.Payslip payslip) {
+        return payslip.lines().stream()
+            .filter(l -> l.kind() == PresidentContributions.Kind.HEALTH ||
+                l.kind() == PresidentContributions.Kind.FAMILY ||
+                l.kind() == PresidentContributions.Kind.PENSION_UNCAPPED ||
+                l.kind() == PresidentContributions.Kind.PENSION_CAPPED)
+            .map(PresidentContributions.Line::employer)
+            .reduce(ZERO, BigDecimal::add);
     }
 
     private static BigDecimal extrapolateTnsAbove3Pass(BigDecimal profit, BigDecimal pass) {

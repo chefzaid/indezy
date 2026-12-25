@@ -85,8 +85,8 @@ public class PublicTjmCalculatorController {
         BigDecimal salaryShare = req.sasuSalaryShare() != null ? req.sasuSalaryShare() : new BigDecimal("0.40");
 
         ExpensesInput expenses = new ExpensesInput(
-            exp, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-            0, 5, false, BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, true, 1, 0);
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, exp, BigDecimal.ZERO,
+            0, 5, false, BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, true, 1, 0, false);
         RemunerationInput d = RemunerationInput.DEFAULT;
         RemunerationInput rem = new RemunerationInput(
             salaryShare, d.distributeDividends(), d.preferBaremeForDividends(), d.shareCapital(), d.ccaBalance(),

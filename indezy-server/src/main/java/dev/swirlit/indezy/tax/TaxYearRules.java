@@ -27,7 +27,8 @@ public record TaxYearRules(
     InnovationArtRules innovationArt,
     HoldingTaxRules holding,
     RealEstateRules realEstate,
-    PersonalNichesRules personalNiches
+    PersonalNichesRules personalNiches,
+    TaxZonesRules taxZones
 ) {
 
     public record IrBracket(BigDecimal upperLimit, BigDecimal ratePercent) {
@@ -49,7 +50,8 @@ public record TaxYearRules(
         BigDecimal cehrCoupleBracket1,
         BigDecimal cehrCoupleBracket2,
         BigDecimal cdhrFloorPercent,
-        BigDecimal impatriateExemptPercent
+        BigDecimal impatriateExemptPercent,
+        BigDecimal microVflRfrPerPartCeiling
     ) {
         public IrScale {
             brackets = List.copyOf(brackets);
@@ -75,6 +77,7 @@ public record TaxYearRules(
     public record AcreAreArceRules(
         BigDecimal acreExemptionCapPercent,
         BigDecimal acreIncomeCapPassShare,
+        BigDecimal acreUpperExitPassShare,
         int acreFilingDeadlineDays,
         BigDecimal arceCapitalSharePercent,
         BigDecimal arceRetirementLevyPercent,
@@ -120,7 +123,9 @@ public record TaxYearRules(
         BigDecimal ppvStandardCap,
         BigDecimal ppvEnhancedCap,
         BigDecimal perMadelinBasePassShare,
-        BigDecimal perSalariePercent
+        BigDecimal perSalariePercent,
+        BigDecimal perMadelinMaxCap,
+        BigDecimal perSalarieMaxCap
     ) {
     }
 
@@ -142,6 +147,9 @@ public record TaxYearRules(
         BigDecimal andCapMidCo2,
         BigDecimal andCapHighCo2,
         BigDecimal evAenAbatementPercent,
+        BigDecimal evAenForfaitCap,
+        BigDecimal evAenRealAbatementPercent,
+        BigDecimal evAenRealCap,
         BigDecimal companyBikeTaxCreditPercent
     ) {
     }
@@ -151,6 +159,8 @@ public record TaxYearRules(
         BigDecimal artRevenuePercent,
         int artDeductionYears,
         BigDecimal mecenatCreditPercent,
+        BigDecimal mecenatFloorAmount,
+        BigDecimal mecenatRevenuePercent,
         BigDecimal cirRatePercent,
         BigDecimal ciiRatePercent,
         BigDecimal ciiExpenseCap
@@ -169,7 +179,9 @@ public record TaxYearRules(
     public record RealEstateRules(
         BigDecimal sciBuildingSharePercent,
         int sciAmortizationYears,
-        BigDecimal usufruit10YrPercent
+        BigDecimal usufruit10YrPercent,
+        BigDecimal microFoncierAbatementPercent,
+        BigDecimal microFoncierCap
     ) {
     }
 
@@ -177,7 +189,18 @@ public record TaxYearRules(
         BigDecimal standardCap,
         BigDecimal extendedCap,
         BigDecimal girardinYieldPercent,
-        BigDecimal donsCreditPercent
+        BigDecimal donsCreditPercent,
+        BigDecimal donsColucheCreditPercent,
+        BigDecimal donsColucheCap
+    ) {
+    }
+
+    public record TaxZonesRules(
+        int zfrrFullYears,
+        BigDecimal zfrrYear6Percent,
+        BigDecimal zfrrYear7Percent,
+        BigDecimal zfrrYear8Percent,
+        BigDecimal zfuAnnualProfitCap
     ) {
     }
 }
