@@ -3,7 +3,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { BehaviorSubject } from 'rxjs';
 
+import { ThemeService } from '../../theme/theme.service';
 import { headingId, plainText, renderMarkdown } from './markdown';
 import { MarkdownViewComponent } from './markdown-view.component';
 
@@ -68,8 +70,67 @@ describe('MarkdownViewComponent', () => {
 
   it('reads French by default, and says when the article cannot be loaded', () => {
     const fixture = create('fr');
-    TestBed.inject(HttpTestingController).expectOne('assets/help/fr/network.md').flush('', { status: 404, statusText: 'Not Found' });
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('assets/help/fr/network.md').flush('', { status: 404, statusText: 'Not Found' });
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-markdown-missing]')).not.toBeNull();
+
+    // Retry reloads the article
+    fixture.componentInstance.retry();
+    http.expectOne('assets/help/fr/network.md').flush('## OK');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('h2#ok')).not.toBeNull();
+  });
+
+  it('rewrites localized help links, honors linkHandler & modifier clicks, reloads on input change, and swaps dark theme images', () => {
+    const isDark$ = new BehaviorSubject(false);
+    TestBed.configureTestingModule({
+      imports: [MarkdownViewComponent, TranslateModule.forRoot()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+        { provide: ThemeService, useValue: { isDark$ } }]
+    });
+    TestBed.inject(TranslateService).use('fr');
+    const fixture = TestBed.createComponent(MarkdownViewComponent);
+    fixture.componentRef.setInput('folder', 'help');
+    fixture.componentRef.setInput('name', 'offers');
+    fixture.componentRef.setInput('helpBasePath', '/aide');
+    fixture.detectChanges();
+
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('assets/help/fr/offers.md')
+      .flush('[All](/help) [Sub](/help/pipeline) [Inv](/invoices) ![Img](/assets/screens/a-fr-light.jpg)');
+    fixture.detectChanges();
+
+    const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
+    const el = fixture.nativeElement as HTMLElement;
+
+    // Localized rewrites for /help, /help/*, and pass-through for /invoices
+    (el.querySelector('a[href="/help"]') as HTMLAnchorElement).click();
+    expect(navigate).toHaveBeenCalledWith('/aide');
+    (el.querySelector('a[href="/help/pipeline"]') as HTMLAnchorElement).click();
+    expect(navigate).toHaveBeenCalledWith('/aide/pipeline');
+    (el.querySelector('a[href="/invoices"]') as HTMLAnchorElement).click();
+    expect(navigate).toHaveBeenCalledWith('/invoices');
+
+    // Ctrl+click is ignored
+    navigate.calls.reset();
+    const ctrlEvt = new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true });
+    el.querySelector('a[href="/invoices"]')!.dispatchEvent(ctrlEvt);
+    expect(navigate).not.toHaveBeenCalled();
+
+    // Custom linkHandler intercepts when returning true
+    const handler = jasmine.createSpy('linkHandler').and.returnValue(true);
+    fixture.componentRef.setInput('linkHandler', handler);
+    fixture.detectChanges();
+    http.expectOne('assets/help/fr/offers.md').flush('[Sub](/help/pipeline) ![Img](/assets/screens/a-fr-light.jpg)');
+    fixture.detectChanges();
+    (el.querySelector('a[href="/help/pipeline"]') as HTMLAnchorElement).click();
+    expect(handler).toHaveBeenCalledWith('/help/pipeline', jasmine.any(MouseEvent));
+    expect(navigate).not.toHaveBeenCalled();
+
+    // Dark theme switch re-renders images
+    isDark$.next(true);
+    fixture.detectChanges();
+    expect(el.innerHTML).toContain('/assets/screens/a-fr-dark.jpg');
   });
 });

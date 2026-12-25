@@ -1,6 +1,6 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { CashflowComponent } from './cashflow.component';
 import { CashflowService } from '../../services/cashflow/cashflow.service';
 import { NotificationService } from '../../services/notification/notification.service';
@@ -39,6 +39,19 @@ const sampleForecast: CashflowForecast = {
       netCashflow: 8500,
       endingBalance: 28500,
       items: [{ kind: 'INVOICE', label: 'F2026-0001', expectedOn: '2026-12-28', amount: 12000, inflow: true, reference: 'Acme' }]
+    },
+    {
+      month: '2027-01',
+      cashIn: 8000,
+      invoicesIn: 0,
+      projectedBillingIn: 8000,
+      taxOut: 400,
+      contributionsOut: 1500,
+      expensesOut: 500,
+      remunerationOut: 3000,
+      netCashflow: 2600,
+      endingBalance: 31100,
+      items: []
     }
   ]
 };
@@ -47,9 +60,12 @@ describe('CashflowComponent', () => {
   let fixture: ComponentFixture<CashflowComponent>;
   let component: CashflowComponent;
   let api: jasmine.SpyObj<CashflowService>;
+  let notifications: jasmine.SpyObj<NotificationService>;
 
   beforeEach(async () => {
+    localStorage.removeItem('indezy.cashflow.startingBalance');
     api = jasmine.createSpyObj<CashflowService>('CashflowService', ['forecast', 'simulate']);
+    notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error', 'info']);
     api.forecast.and.returnValue(of(sampleForecast));
     api.simulate.and.returnValue(of({
       baseline: sampleForecast,
@@ -62,13 +78,17 @@ describe('CashflowComponent', () => {
       imports: [CashflowComponent, TranslateModule.forRoot()],
       providers: [
         { provide: CashflowService, useValue: api },
-        { provide: NotificationService, useValue: jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error', 'info']) }
+        { provide: NotificationService, useValue: notifications }
       ]
     }).compileComponents();
 
     fixture = TestBed.createComponent(CashflowComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    localStorage.removeItem('indezy.cashflow.startingBalance');
   });
 
   it('loads 12-month cashflow forecast and renders safe-to-pay KPI', () => {
@@ -85,5 +105,43 @@ describe('CashflowComponent', () => {
     expect(api.simulate).toHaveBeenCalled();
     expect(component.simulation?.endBalanceDelta).toBe(-12000);
     expect(component.activeForecast?.runwayMonths).toBe(9);
+  });
+
+  it('resets simulation, toggles expanded months, draws multi-month chart, and handles load/simulate errors', fakeAsync(() => {
+    component.runSimulation();
+    tick(10);
+    expect(component.simulation).not.toBeNull();
+
+    component.resetSimulation();
+    tick(10);
+    expect(component.simulation).toBeNull();
+    expect(component.simRequest.benchWeeks).toBe(0);
+
+    const month = sampleForecast.timeline[0];
+    expect(component.totalOut(month)).toBe(3500);
+    component.toggleMonth(month);
+    expect(component.expandedMonth).toBe('2026-12');
+    component.toggleMonth(month);
+    expect(component.expandedMonth).toBeNull();
+
+    api.forecast.and.returnValue(throwError(() => new Error('down')));
+    component.loadForecast();
+    expect(component.loading).toBeFalse();
+    expect(notifications.error).toHaveBeenCalledWith('cashflow.loadError');
+
+    api.simulate.and.returnValue(throwError(() => new Error('down')));
+    component.runSimulation();
+    expect(component.simulating).toBeFalse();
+    expect(notifications.error).toHaveBeenCalledWith('cashflow.simulateError');
+  }));
+
+  it('restores valid saved balance from localStorage and falls back to 15000 on invalid value', () => {
+    localStorage.setItem('indezy.cashflow.startingBalance', '25000');
+    const f1 = TestBed.createComponent(CashflowComponent);
+    expect(f1.componentInstance.startingBalance).toBe(25000);
+
+    localStorage.setItem('indezy.cashflow.startingBalance', '-5');
+    const f2 = TestBed.createComponent(CashflowComponent);
+    expect(f2.componentInstance.startingBalance).toBe(15000);
   });
 });

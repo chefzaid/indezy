@@ -17,20 +17,22 @@ describe('BookComponent', () => {
     days: [{ date: '2026-11-02', starts: ['2026-11-02T09:00:00Z', '2026-11-02T09:45:00Z'] }]
   };
 
-  function create(answer: Observable<PublicBookingPage> = of(page)): { element: HTMLElement; detect: () => void } {
-    service = jasmine.createSpyObj('BookingService', ['publicPage', 'book']);
+  function create(answer: Observable<PublicBookingPage> = of(page),
+                  params: Record<string, string> = { slug: 'abc123' }): { component: BookComponent; element: HTMLElement; detect: () => void } {
+    service = jasmine.createSpyObj('BookingService', ['publicPage', 'book', 'publicBookingIcsUrl', 'cancelByToken']);
     service.publicPage.and.returnValue(answer);
+    service.publicBookingIcsUrl.and.callFake(token => `/api/public/bookings/${token}/ics`);
     TestBed.configureTestingModule({
       imports: [BookComponent, TranslateModule.forRoot()],
       providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }, provideRouter([]), { provide: BookingService, useValue: service },
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ slug: 'abc123' }) } } }]
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(params) } } }]
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', en);
     translate.use('en');
     const fixture = TestBed.createComponent(BookComponent);
     fixture.detectChanges();
-    return { element: fixture.nativeElement as HTMLElement, detect: () => fixture.detectChanges() };
+    return { component: fixture.componentInstance, element: fixture.nativeElement as HTMLElement, detect: () => fixture.detectChanges() };
   }
 
   function fill(element: HTMLElement, name: string, value: string): void {
@@ -105,5 +107,47 @@ describe('BookComponent', () => {
     detect();
     expect(element.querySelector('[data-book-failed]')).toBeNull();
     expect(element.querySelector('h1')?.textContent).toContain('Call with Alice');
+  });
+
+  it('supports cancel-link mode, cancellation error/busy guard, icsUrl, isLink, and optional phone field', () => {
+    const { component } = create(of(page), { token: 'cancel-tok' });
+    expect(component.cancelToken).toBe('cancel-tok');
+    expect(component.loading).toBeFalse();
+    expect(component.page).toBeNull();
+    expect(service.publicPage).not.toHaveBeenCalled();
+
+    expect(component.icsUrl('tok-1')).toBe('/api/public/bookings/tok-1/ics');
+    expect(component.isLink('https://meet.example/room')).toBeTrue();
+    expect(component.isLink('Paris office')).toBeFalse();
+    expect(component.isLink(null)).toBeFalse();
+
+    const conf = { startsAt: '2026-11-02T09:45:00Z', endsAt: '2026-11-02T10:15:00Z', freelancer: 'Alice Martin' };
+    service.cancelByToken.and.returnValue(of(conf));
+    component.cancelCall('cancel-tok');
+    expect(component.cancelledConfirmation).toEqual(conf);
+    expect(component.cancelling).toBeFalse();
+
+    // Busy guard prevents duplicate cancel call
+    component.cancelling = true;
+    service.cancelByToken.calls.reset();
+    component.cancelCall('cancel-tok');
+    expect(service.cancelByToken).not.toHaveBeenCalled();
+
+    component.cancelling = false;
+    service.cancelByToken.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+    component.cancelCall('cancel-tok');
+    expect(component.cancelError).toBeTrue();
+    expect(component.cancelling).toBeFalse();
+
+    // Booking with phone + message
+    TestBed.resetTestingModule();
+    const booked = create();
+    booked.component.choose('2026-11-02T09:00:00Z');
+    booked.component.form.patchValue({ name: 'Bob', email: 'bob@esn.fr', phone: ' 0611223344 ', message: ' Discuss role ' });
+    service.book.and.returnValue(of(conf));
+    booked.component.book();
+    expect(service.book).toHaveBeenCalledWith('abc123', {
+      start: '2026-11-02T09:00:00Z', name: 'Bob', email: 'bob@esn.fr', company: null, phone: '0611223344', message: 'Discuss role'
+    });
   });
 });

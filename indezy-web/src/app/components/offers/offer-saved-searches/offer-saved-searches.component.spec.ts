@@ -30,7 +30,7 @@ describe('OfferSavedSearchesComponent', () => {
   function create(query: OfferQuery = { ...defaultOfferQuery(), q: 'kafka' },
                   searches: SavedOfferSearch[] = [search(1, 'Java', 3), search(2, 'Python', 0)]): ComponentFixture<OfferSavedSearchesComponent> {
     offers = jasmine.createSpyObj('OfferService', ['savedSearches', 'saveSearch', 'openSearch', 'deleteSearch', 'searchSuggestions',
-      'dismissSuggestion', 'updateSearchEmails']);
+      'dismissSuggestion', 'updateSearchEmails', 'updateSearch']);
     offers.searchSuggestions.and.returnValue(of({ suggestions: [], missing: [] }));
     alerts = jasmine.createSpyObj('OfferAlertsService', ['refresh']);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
@@ -233,6 +233,61 @@ describe('OfferSavedSearchesComponent', () => {
       offers.updateSearchEmails.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
       buttons(fixture, '.search-emails')[0].click();
       expect(notifications.error).toHaveBeenCalledOnceWith('offers.savedSearches.emails.error');
+    });
+  });
+
+  describe('rename and updateFilters', () => {
+    it('renames a saved search in place and reports conflict or generic update errors', () => {
+      const fixture = create();
+      const comp = fixture.componentInstance;
+      const target = comp.searches[0];
+
+      // Unchanged name does nothing
+      dialogResult = 'Java';
+      comp.rename(target);
+      expect(offers.updateSearch).not.toHaveBeenCalled();
+
+      // Valid rename updates and resorts list
+      dialogResult = 'Zebra';
+      offers.updateSearch.and.returnValue(of({ ...target, name: 'Zebra' }));
+      comp.rename(target);
+      expect(offers.updateSearch).toHaveBeenCalledWith(1, 'Zebra', jasmine.any(Object));
+      expect(comp.searches.map(s => s.name)).toEqual(['Python', 'Zebra']);
+      expect(notifications.success).toHaveBeenCalledWith('offers.savedSearches.updated', 4000, { name: 'Zebra' });
+
+      // 409 conflict & 500 error
+      dialogResult = 'Other';
+      offers.updateSearch.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+      comp.rename(target);
+      expect(notifications.error).toHaveBeenCalledWith('offers.savedSearches.errors.conflict');
+
+      offers.updateSearch.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      comp.rename(target);
+      expect(notifications.error).toHaveBeenCalledWith('offers.savedSearches.errors.update');
+    });
+
+    it('updates filters only when query differs and handles update errors', () => {
+      const fixture = create({ ...defaultOfferQuery(), q: 'java', sort: 'RATE' });
+      const comp = fixture.componentInstance;
+      const javaSearch = comp.searches[0];
+      const pythonSearch = comp.searches[1];
+
+      // Matching filters cannot be updated
+      expect(comp.canUpdateFilters(javaSearch)).toBeFalse();
+      comp.updateFilters(javaSearch);
+      expect(offers.updateSearch).not.toHaveBeenCalled();
+
+      // Different filters can be updated
+      expect(comp.canUpdateFilters(pythonSearch)).toBeTrue();
+      offers.updateSearch.and.returnValue(of({ ...pythonSearch, filters: { ...pythonSearch.filters, q: 'java' } }));
+      comp.updateFilters(pythonSearch);
+      expect(offers.updateSearch).toHaveBeenCalledWith(2, 'Python', comp.query);
+      expect(alerts.refresh).toHaveBeenCalled();
+      expect(notifications.success).toHaveBeenCalledWith('offers.savedSearches.updated', 4000, { name: 'Python' });
+
+      offers.updateSearch.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      comp.updateFilters(pythonSearch);
+      expect(notifications.error).toHaveBeenCalledWith('offers.savedSearches.errors.update');
     });
   });
 });
