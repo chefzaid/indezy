@@ -309,5 +309,40 @@ describe('LegalPageComponent', () => {
     params.next(convertToParamMap({ document: 'unknown' }));
     fixture.detectChanges();
     expect(element.querySelector('[data-legal]')?.getAttribute('data-legal')).toBe('notice');
+    const comp = fixture.componentInstance;
+    expect(comp.document()).toBe('notice');
+
+    // TOC headings, jump (missing, normal, reduced motion), and language switch updating SEO
+    comp.showHeadings([
+      { id: 'sec-1', text: 'One' },
+      { id: 'sec-2', text: 'Two' },
+      { id: 'sec-3', text: 'Three' }
+    ]);
+    fixture.detectChanges();
+    expect(element.querySelector('[data-legal-toc]')).not.toBeNull();
+    comp.jump(new Event('click', { cancelable: true }), 'missing-id');
+
+    const heading = document.createElement('h2');
+    heading.id = 'sec-1';
+    const scrollSpy = spyOn(heading, 'scrollIntoView');
+    const focusSpy = spyOn(heading, 'focus');
+    document.body.appendChild(heading);
+    const matchSpy = spyOn(window, 'matchMedia').and.returnValues(
+      { matches: false } as MediaQueryList,
+      { matches: true } as MediaQueryList
+    );
+    try {
+      comp.jump(new Event('click', { cancelable: true }), 'sec-1');
+      expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+      expect(focusSpy).toHaveBeenCalled();
+      comp.jump(new Event('click', { cancelable: true }), 'sec-1');
+      expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
+    } finally {
+      matchSpy.and.callThrough();
+      heading.remove();
+    }
+
+    TestBed.inject(TranslateService).use('fr');
+    expect(comp.document()).toBe('notice');
   });
 });

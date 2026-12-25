@@ -86,4 +86,22 @@ describe('ProfileAccountDeletionComponent', () => {
     fixture.componentInstance.confirmation.setValue('');
     expect(fixture.componentInstance.confirmed).toBeFalse();
   });
+
+  it('allows SSO sessions without password, passes trimmed TOTP, and ignores concurrent delete calls', () => {
+    create('camille@example.test', true);
+    const comp = fixture.componentInstance;
+    expect(comp.requiresPassword).toBeFalse();
+    comp.confirmation.setValue('camille@example.test');
+    comp.totpCode.setValue(' 123456 ');
+    expect(comp.confirmed).toBeTrue();
+
+    comp.sending = true;
+    comp.delete();
+    expect(api.request).not.toHaveBeenCalled();
+
+    comp.sending = false;
+    api.request.and.returnValue(of({ purgeOn: '2026-12-20' }));
+    comp.delete();
+    expect(api.request).toHaveBeenCalledWith('camille@example.test', undefined, '123456');
+  });
 });

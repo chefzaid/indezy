@@ -3,7 +3,7 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { CvProfile, CvShare } from '../../../models';
 import { CvShareService } from '../../../services/cv-profile/cv-share.service';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -154,12 +154,16 @@ describe('CvShareDialogComponent', () => {
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     clipboard = jasmine.createSpyObj('Clipboard', ['copy']);
     confirmDialog = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
-    const dialogRef = {
+    confirmDialog.confirm.and.returnValue(of(false));
+    const backdrop = new Subject<MouseEvent>();
+    const closed = new Subject<unknown>();
+    const dialogRef = Object.assign(Object.create(MatDialogRef.prototype), {
       disableClose: false,
-      backdropClick: () => of(new MouseEvent('click')),
-      keydownEvents: () => of(new KeyboardEvent('keydown', { key: 'Escape' })),
+      backdropClick: () => backdrop.asObservable(),
+      keydownEvents: () => new Subject<KeyboardEvent>().asObservable(),
+      afterClosed: () => closed.asObservable(),
       close: jasmine.createSpy('close')
-    };
+    });
     TestBed.configureTestingModule({
       imports: [CvShareDialogComponent, TranslateModule.forRoot()],
       providers: [
@@ -173,9 +177,23 @@ describe('CvShareDialogComponent', () => {
     });
     const fixture = TestBed.createComponent(CvShareDialogComponent);
     const component = fixture.componentInstance;
+
+    // Clean closes without prompting
+    backdrop.next(new MouseEvent('click'));
+    expect(confirmDialog.confirm).not.toHaveBeenCalled();
+    expect(dialogRef.close).toHaveBeenCalledTimes(1);
+
+    // Typed recipient prompts before closing
     component.recipient = 'Acme';
+    backdrop.next(new MouseEvent('click'));
+    expect(confirmDialog.confirm).toHaveBeenCalledTimes(1);
+
+    // Concurrent share ignored while sharing; backdrop closes without prompt while sharing
     component.sharing = true;
     component.share();
     expect(service.create).not.toHaveBeenCalled();
+    backdrop.next(new MouseEvent('click'));
+    expect(dialogRef.close).toHaveBeenCalledTimes(2);
+    closed.complete();
   });
 });
