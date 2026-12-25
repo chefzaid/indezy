@@ -249,6 +249,16 @@ describe('ActivityReportValidationComponent', () => {
     comp.approve();
     expect(service.decide).not.toHaveBeenCalled();
 
+    // Long unhyphenated role truncates at 40 chars; empty role & null view omit slug
+    service.downloadPublicPdf.and.returnValue(of(new Blob(['%PDF'])));
+    comp.view = { ...loadedView, missionRole: 'a'.repeat(50) };
+    comp.downloadPdf();
+    expect(link.download).toBe(`CRA-2026-11-${'a'.repeat(40)}.pdf`);
+
+    comp.view = undefined;
+    comp.downloadPdf();
+    expect(link.download).toBe('CRA-undefined-00.pdf');
+
     // Switching fragment to empty marks invalidLink
     fragment$.next('');
     expect(comp.invalidLink).toBeTrue();

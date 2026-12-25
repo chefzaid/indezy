@@ -236,19 +236,31 @@ describe('AutopilotQueueComponent', () => {
     component.editAndSend(draft);
     expect(component.drafts.length).toBe(1);
 
-    // addPackToPipeline tolerates note & dismissPack errors
+    // addPackToPipeline tolerates note & dismissPack errors and handles project without id
     offerService.importOffer.and.returnValue(of({ id: 100 } as ProjectDto));
     projectService.addProjectNote.and.returnValue(throwError(() => new Error('note failed')));
     ai.dismissPack.and.returnValue(throwError(() => new Error('dismiss failed')));
     component.addPackToPipeline(pack);
     expect(notifications.success).toHaveBeenCalledWith('dashboard.autopilot.packAdded');
     expect(navSpy).toHaveBeenCalledWith(['/projects', 100]);
+
+    offerService.importOffer.and.returnValue(of({} as ProjectDto));
+    component.addPackToPipeline(pack);
+    expect(notifications.success).toHaveBeenCalledWith('dashboard.autopilot.packAdded');
+
+    // editAndSend with non-null subject in EN
+    TestBed.inject(TranslateService).use('en');
+    dialog.open.and.returnValue({ afterClosed: () => of(false) } as MatDialogRef<unknown>);
+    component.editAndSend({ ...draft, subject: 'Follow-up' });
+    const enData = dialog.open.calls.mostRecent().args[1]!.data as ClientEmailDialogData;
+    expect(enData.language).toBe('EN');
+    expect(enData.write('', '')).toEqual({ subject: 'Follow-up', body: 'Bonjour,' });
   });
 
   it('handles autopilot load error and null offers safely', () => {
     TestBed.resetTestingModule();
     ai = {
-      autopilot: () => throwError(() => new Error('offline')),
+      autopilot: () => of({ on: true, offers: null } as unknown as AiAutopilotQueue),
       sendDraft: jasmine.createSpy('sendDraft'),
       dismissDraft: jasmine.createSpy('dismissDraft'),
       dismissPack: jasmine.createSpy('dismissPack')
@@ -268,6 +280,11 @@ describe('AutopilotQueueComponent', () => {
     expect(fixture.componentInstance.queue).toBeNull();
     expect(fixture.componentInstance.drafts).toEqual([]);
     expect(fixture.componentInstance.packs).toEqual([]);
+
+    // Non-array offers & error fallback on ngOnInit
+    ai.autopilot = () => throwError(() => new Error('offline'));
+    fixture.componentInstance.ngOnInit();
+    expect(fixture.componentInstance.queue).toBeNull();
 
     // addPackToPipeline no-ops cleanly when OfferService is not provided in injector
     expect(() => fixture.componentInstance.addPackToPipeline({

@@ -54,6 +54,13 @@ describe('paymentReminder', () => {
     expect(bare).not.toContain('pénalités au taux');
     // The days late unknown, none is said.
     expect(bare).toContain('reste impayée.');
+
+    // English with recipient name, null number/dates, and undefined lateFees
+    const enNamed = plain(reminderText({
+      ...invoice, language: 'EN', number: null, issueDate: null, dueDate: null, lateFees: undefined
+    } as unknown as Invoice, 'Ada', 'Zoe').body);
+    expect(enNamed).toContain('Hello Ada,');
+    expect(enNamed).toContain('the fixed €40.00 recovery indemnity');
   });
 
   it('says one day late in the singular', () => {

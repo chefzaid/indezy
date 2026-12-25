@@ -390,7 +390,7 @@ export class AutopilotQueueComponent implements OnInit {
       title: this.translate.instant('dashboard.autopilot.editAndSendTitle', { contact: draft.contact }),
       contactId: draft.contactId,
       projectId: draft.projectId ?? null,
-      language: this.translate.getCurrentLang() === 'en' ? 'EN' : 'FR',
+      language: documentLanguage(this.translate),
       write: () => ({ subject: draft.subject ?? '', body: draft.body }),
       deliver: (_contactId, { subject, body, language }) => this.ai.sendDraft(draft.id, { subject, body, track: false, copy: true, language })
     };
