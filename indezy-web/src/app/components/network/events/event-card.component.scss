@@ -172,7 +172,7 @@ h1.title {
 
     &.on {
       --mat-button-outlined-outline-color: var(--app-link);
-      --mat-button-outlined-label-text-color: var(--app-link);
+      --mat-button-outlined-label-text-color: var(--app-text);
       background: var(--app-selected-bg);
       font-weight: 600;
 
