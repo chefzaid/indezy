@@ -202,8 +202,10 @@ public class SimulatorEngine {
         LegalStatus status = input.status() == null ? LegalStatus.SASU_IS : input.status();
         if (SimulatorOptimizations.isMicro(status)) {
             BigDecimal annualCa = input.annualRevenueHt();
+            BigDecimal microAbatement = status == LegalStatus.MICRO_BIC_SERVICES ?
+                new BigDecimal("50") : rules.acreAreArce().areMicroAbatementPercent();
             BigDecimal monthlyDeductible = annualCa.divide(TWELVE, 2, RoundingMode.HALF_UP)
-                .multiply(BigDecimal.ONE.subtract(rules.acreAreArce().areMicroAbatementPercent().divide(HUNDRED, 4, RoundingMode.HALF_UP)))
+                .multiply(BigDecimal.ONE.subtract(microAbatement.divide(HUNDRED, 4, RoundingMode.HALF_UP)))
                 .multiply(rules.acreAreArce().areDeductionCoefficient());
             BigDecimal monthlyAre = dailyAre.multiply(new BigDecimal("30.4375")).subtract(monthlyDeductible).max(ZERO);
             maintienAreGross = monthlyAre.multiply(BigDecimal.valueOf(months)).min(totalRemainingRights);
@@ -232,15 +234,17 @@ public class SimulatorEngine {
             FrenchIrCalculator.compute(baseOther, hh.isMarried(), hh.childCount(), baseOther, false, rules.irScale()).total() : ZERO;
         BigDecimal annualAreIr = fullAreIr.subtract(baseOtherIr).max(ZERO);
         BigDecimal maintienAreNet = maintienAreGross.subtract(annualAreIr.multiply(years)).max(ZERO).setScale(2, RoundingMode.HALF_UP);
-        // Net value of retained corporate cash after PFU
-        BigDecimal pfu = effectivePfuPercent(hh, rules);
-        BigDecimal retainedNetAfterPfu = maintienRetained.multiply(BigDecimal.ONE.subtract(pfu.divide(HUNDRED, 4, RoundingMode.HALF_UP)))
-            .setScale(2, RoundingMode.HALF_UP);
-        BigDecimal maintienTotalWealth = maintienAreNet.add(retainedNetAfterPfu);
-
         // ARCE total wealth = ARCE net cash + business cash over same horizon
         SimulationResult businessSim = simulate(input);
         BigDecimal arceTotalWealth = arceNetCash.add(businessSim.totalNetWealthAnnual().multiply(years)).setScale(2, RoundingMode.HALF_UP);
+
+        // Net value of retained corporate cash after PFU; for Micro, add the Micro activity's net wealth over the horizon
+        BigDecimal pfu = effectivePfuPercent(hh, rules);
+        BigDecimal retainedNetAfterPfu = maintienRetained.multiply(BigDecimal.ONE.subtract(pfu.divide(HUNDRED, 4, RoundingMode.HALF_UP)))
+            .setScale(2, RoundingMode.HALF_UP);
+        BigDecimal maintienTotalWealth = SimulatorOptimizations.isMicro(status) ?
+            maintienAreNet.add(businessSim.totalNetWealthAnnual().multiply(years)).setScale(2, RoundingMode.HALF_UP) :
+            maintienAreNet.add(retainedNetAfterPfu);
 
         if (!Boolean.TRUE.equals(rem.acreEligible())) {
             alerts.add(new ComplianceAlert("WARNING", "ARCE_REQUIRES_ACRE",
@@ -259,7 +263,7 @@ public class SimulatorEngine {
             empGross = rules.smicAnnualGross().multiply(new BigDecimal("0.20")).setScale(2, RoundingMode.HALF_UP); // ~7h/week SMIC
         }
         // Fillon reduction lowers employer charges at SMIC to ~10%
-        BigDecimal empEmployerCharges = pct(empGross, new BigDecimal("10.5"));
+        BigDecimal empEmployerCharges = pct(empGross, SimulatorOptimizations.EMPLOYEE_FILLON_EMPLOYER_RATE);
         BigDecimal empTotalCost = empGross.add(empEmployerCharges);
 
         SimulationInput withoutStaff = withEmployee(input, false, BigDecimal.ZERO);
@@ -272,8 +276,17 @@ public class SimulatorEngine {
         BigDecimal unlockedTaxSavings = base.corporateTax().add(base.socialContributions()).add(base.incomeTax()).add(base.flatTaxAndPs())
             .subtract(unlocked.corporateTax().add(unlocked.socialContributions()).add(unlocked.incomeTax()).add(unlocked.flatTaxAndPs()))
             .max(ZERO);
-        // Employee net pay stays inside household if spouse; net financial impact compares wealth delta
-        BigDecimal empNetToHousehold = empGross.multiply(new BigDecimal("0.78")).setScale(2, RoundingMode.HALF_UP);
+        // Employee net pay stays inside the household if spouse, after its incremental household IR
+        BigDecimal empNetBeforeIr = empGross.multiply(new BigDecimal("0.78")).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal empTaxableIr = FrenchIrCalculator.netSalaryAfter10Percent(empNetBeforeIr, rules.irScale());
+        HouseholdInput hh = input.safeHousehold();
+        BigDecimal existingIrBase = hh.spouseIncome().add(hh.otherIncome())
+            .add(FrenchIrCalculator.netSalaryAfter10Percent(unlocked.salaryNetBeforeIr(), rules.irScale()));
+        BigDecimal empIr = FrenchIrCalculator.compute(existingIrBase.add(empTaxableIr), hh.isMarried(), hh.childCount(),
+            existingIrBase.add(empTaxableIr), false, rules.irScale()).total()
+            .subtract(FrenchIrCalculator.compute(existingIrBase, hh.isMarried(), hh.childCount(),
+                existingIrBase, false, rules.irScale()).total()).max(ZERO);
+        BigDecimal empNetToHousehold = empNetBeforeIr.subtract(empIr).max(ZERO);
         BigDecimal netImpact = unlocked.totalNetWealthAnnual().add(empNetToHousehold).subtract(base.totalNetWealthAnnual())
             .setScale(2, RoundingMode.HALF_UP);
 
@@ -295,9 +308,9 @@ public class SimulatorEngine {
         HouseholdInput hh = input.safeHousehold();
 
         SimulationResult opCo = simulate(withStatus(input, LegalStatus.SASU_IS));
-        BigDecimal profitBeforeIs = opCo.dividendsGross().add(opCo.corporateTax()).max(ZERO);
         BigDecimal operatingIs = opCo.corporateTax();
         BigDecimal upstream = opCo.dividendsGross().add(opCo.retainedCompanyCashAnnual()).max(ZERO);
+        BigDecimal profitBeforeIs = upstream.add(operatingIs).max(ZERO);
 
         boolean integration = Boolean.TRUE.equals(opt.holdingIntegrationFiscale());
         BigDecimal qpfcPercent = integration ? rules.holding().integrationFiscaleQpfcPercent() : rules.holding().mereFilleQpfcPercent();
@@ -456,6 +469,9 @@ public class SimulatorEngine {
         BigDecimal taxableMicro = ca.multiply(BigDecimal.ONE.subtract(abatementPct.divide(HUNDRED, 4, RoundingMode.HALF_UP)));
         if (Boolean.TRUE.equals(hh.microVersementLiberatoire())) {
             BigDecimal vlRate = status == LegalStatus.MICRO_BIC_SERVICES ? fig.bicServicesDischargeRate() : fig.bncDischargeRate();
+            if (vlRate == null) {
+                vlRate = status == LegalStatus.MICRO_BIC_SERVICES ? new BigDecimal("1.7") : new BigDecimal("2.2");
+            }
             ir = pct(ca, vlRate);
             trail.add(new FormulaLine("IR", "Versement libératoire IR", ca, vlRate, ir.negate(), "art. 151-0 CGI"));
         } else {

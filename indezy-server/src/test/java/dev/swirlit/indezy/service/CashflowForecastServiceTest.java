@@ -500,5 +500,12 @@ class CashflowForecastServiceTest {
         assertThat(res.baseline().timeline().getFirst().expensesOut()).isEqualByComparingTo("50.00");
         assertThat(res.baseline().timeline().getFirst().items())
             .anyMatch(i -> "Cloud".equals(i.label()) && LocalDate.of(2026, 4, 1).equals(i.expectedOn()));
+
+        // Regression: Micro-entreprise forecast in 2025 (where FrenchFigures.rate() is null) must not throw NPE
+        CashflowForecastService service2025 = new CashflowForecastService(freelances, invoices, projects, purchaseOrders, expenses,
+            paymentDelays, taxCalendar, contributions, Clock.fixed(Instant.parse("2025-04-10T10:00:00Z"), ZoneId.of("Europe/Paris")));
+        when(freelances.findById(1L)).thenReturn(Optional.of(freelanceWith(LegalForm.MICRO_ENTREPRISE, true, null, null)));
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(wonMission(410L, 10L, 500, null)));
+        assertThat(service2025.forecast(1L, 6, BigDecimal.ZERO).timeline()).hasSize(6);
     }
 }

@@ -24,6 +24,7 @@ final class SimulatorOptimizations {
 
     private static final BigDecimal HUNDRED = new BigDecimal("100");
     private static final BigDecimal TWELVE = BigDecimal.valueOf(12);
+    static final BigDecimal EMPLOYEE_FILLON_EMPLOYER_RATE = new BigDecimal("10.5");
 
     private SimulatorOptimizations() {
     }
@@ -73,6 +74,10 @@ final class SimulatorOptimizations {
             status == LegalStatus.EI_IS;
     }
 
+    static boolean isCorporateTaxCompany(LegalStatus status) {
+        return isCompany(status) && status != LegalStatus.EURL_IR && status != LegalStatus.SASU_IR;
+    }
+
     static boolean isPortageLike(LegalStatus status) {
         return status == LegalStatus.PORTAGE || status == LegalStatus.CAE;
     }
@@ -89,6 +94,7 @@ final class SimulatorOptimizations {
         boolean employeeEligible = hasEmployeeBenefitEligibility(status, rem);
 
         applyMobilityAndHome(acc, status, realExpensesAllowed, exp, rules);
+        applyEmployeePayroll(acc, status, rem);
         applyBenefitsAndMay(acc, status, realExpensesAllowed, employeeEligible, opt, rules);
         applySavingsAndRetirement(acc, status, realExpensesAllowed, employeeEligible, grossSalaryOrRem, opt, rules);
         applyInnovationIpAndNiches(acc, status, annualCaHt, opt, rules);
@@ -162,6 +168,17 @@ final class SimulatorOptimizations {
             acc.perks = acc.perks.add(homeUtils).add(homeRentAnnual.multiply(new BigDecimal("0.65")).setScale(2, RoundingMode.HALF_UP));
             acc.trail.add(new FormulaLine("HOME_OFFICE", "Bureau à domicile (loyer & quote-part)",
                 homeUtils.add(homeRentAnnual), null, homeUtils.add(homeRentAnnual), "Convention d'occupation"));
+        }
+    }
+
+    private static void applyEmployeePayroll(Acc acc, LegalStatus status, RemunerationInput rem) {
+        BigDecimal empGross = nz(rem.employeeAnnualGross());
+        if (isCompany(status) && Boolean.TRUE.equals(rem.hasEmployee()) && empGross.signum() > 0) {
+            BigDecimal empEmployerCharges = pct(empGross, EMPLOYEE_FILLON_EMPLOYER_RATE);
+            BigDecimal empTotalCost = empGross.add(empEmployerCharges);
+            acc.deductible = acc.deductible.add(empTotalCost);
+            acc.trail.add(new FormulaLine("STAFF", "Masse salariale salarié (brut + charges patronales Fillon)",
+                empGross, EMPLOYEE_FILLON_EMPLOYER_RATE, empTotalCost.negate(), "URSSAF"));
         }
     }
 
@@ -322,7 +339,7 @@ final class SimulatorOptimizations {
                 acc.trail.add(new FormulaLine("ART_INNOVATION", "Crédit d'Impôt Innovation (CII 20%)", cii,
                     rules.innovationArt().ciiRatePercent(), credit, "art. 244 quater B CGI"));
             }
-            BigDecimal royaltyRate = nz(opt.trademarkRoyaltyRate()).min(new BigDecimal("15"));
+            BigDecimal royaltyRate = isCorporateTaxCompany(status) ? nz(opt.trademarkRoyaltyRate()).min(new BigDecimal("15")) : BigDecimal.ZERO;
             if (royaltyRate.signum() > 0) {
                 acc.royaltyExpense = pct(annualCaHt, royaltyRate);
                 acc.deductible = acc.deductible.add(acc.royaltyExpense);
@@ -334,7 +351,7 @@ final class SimulatorOptimizations {
                     "Redevance de marque : exige un dépôt INPI personnel, un contrat de licence valorisé et une exploitation réelle (risque acte anormal de gestion).",
                     "BOFiP / CE"));
             }
-            BigDecimal ipBox = nz(opt.ipBoxEligibleProfit());
+            BigDecimal ipBox = isCorporateTaxCompany(status) ? nz(opt.ipBoxEligibleProfit()) : BigDecimal.ZERO;
             if (ipBox.signum() > 0) {
                 BigDecimal deltaRate = rules.corporateTax().standardRatePercent().subtract(rules.holding().ipBoxRatePercent());
                 acc.ipBoxSavings = pct(ipBox, deltaRate);

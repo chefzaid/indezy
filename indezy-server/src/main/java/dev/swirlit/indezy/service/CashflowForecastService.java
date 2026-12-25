@@ -483,7 +483,8 @@ public class CashflowForecastService {
         }
         if (form == LegalForm.MICRO_ENTREPRISE) {
             MicroActivity activity = billing.getMicroActivity() == null ? MicroActivity.BNC_SSI : billing.getMicroActivity();
-            return FrenchFigures.of(year).rate(activity, Boolean.TRUE.equals(billing.getIncomeTaxDischarge()));
+            BigDecimal rate = FrenchFigures.of(year).rate(activity, Boolean.TRUE.equals(billing.getIncomeTaxDischarge()));
+            return rate != null ? rate : new BigDecimal("25.6");
         }
         if (form == LegalForm.EI || form == LegalForm.EURL) {
             return new BigDecimal("32.0");
