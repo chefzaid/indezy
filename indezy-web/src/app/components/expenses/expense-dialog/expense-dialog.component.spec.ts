@@ -470,13 +470,19 @@ describe('ExpenseDialogComponent', () => {
     pick(component, new File(['%PDF'], 'fuel.pdf', { type: 'application/pdf' }));
     expect(component.form.controls.notes.value).toBe('');
 
+    const waitForUpload = async (): Promise<void> => {
+      for (let i = 0; i < 100 && expenses.uploadReceipt.calls.count() === 0; i++) {
+        await new Promise(resolve => setTimeout(resolve, 10));
+      }
+    };
+
     // WebP transcoding: falls back to original file when createImageBitmap rejects
     const webp = new File(['webp'], 'photo.webp', { type: 'image/webp' });
     const bitmapSpy = spyOn(globalThis, 'createImageBitmap').and.returnValue(Promise.reject(new Error('decode failed')));
     expenses.uploadReceipt.calls.reset();
     expenses.uploadReceipt.and.returnValue(of(ticket));
     pick(component, webp);
-    await new Promise(resolve => setTimeout(resolve, 10));
+    await waitForUpload();
     expect(expenses.uploadReceipt).toHaveBeenCalledOnceWith(webp);
 
     // WebP transcoding: succeeds and converts to PNG when bitmap + canvas succeed
@@ -487,7 +493,7 @@ describe('ExpenseDialogComponent', () => {
     bitmapSpy.and.returnValue(Promise.resolve(realBitmap));
     expenses.uploadReceipt.calls.reset();
     pick(component, webp);
-    await new Promise(resolve => setTimeout(resolve, 30));
+    await waitForUpload();
     expect(expenses.uploadReceipt).toHaveBeenCalledTimes(1);
     const uploaded = expenses.uploadReceipt.calls.mostRecent().args[0];
     expect(uploaded.name).toBe('photo.png');
