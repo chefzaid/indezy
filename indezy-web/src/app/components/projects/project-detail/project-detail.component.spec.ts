@@ -10,7 +10,7 @@ import { AiAvailabilityDialogComponent } from '../../../shared/components/ai-ava
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { BehaviorSubject, EMPTY, Subject, of, throwError } from 'rxjs';
-import { PROJECT_STATUS_COLORS, ProjectDto, ProjectStatus } from '../../../models';
+import { InterviewStepDto, OfferMatch, PROJECT_STATUS_COLORS, ProjectDto, ProjectStatus, StepStatus } from '../../../models';
 import { UserProfile } from '../../../models/user-management.models';
 import { ActivityReportService } from '../../../services/activity-report/activity-report.service';
 import { AuthService } from '../../../services/auth/auth.service';
@@ -49,11 +49,13 @@ describe('ProjectDetailComponent', () => {
   function create(project: ProjectDto | null = mission, query: Record<string, string> = {},
                   before: () => void = () => undefined): ComponentFixture<ProjectDetailComponent> {
     projectService = jasmine.createSpyObj('ProjectService',
-      ['getById', 'getProjectNotes', 'updateStatus', 'renameTag', 'addProjectNote', 'deleteProjectNote', 'delete', 'getNonSolicitations']);
+      ['getById', 'getMatch', 'getProjectNotes', 'updateStatus', 'renameTag', 'addProjectNote', 'deleteProjectNote', 'delete', 'getNonSolicitations']);
     projectService.getNonSolicitations.and.returnValue(of([]));
     projectService.getById.and.returnValue(of(project as ProjectDto));
+    projectService.getMatch.and.returnValue(of(null as unknown as OfferMatch));
     projectService.getProjectNotes.and.returnValue(of([]));
-    const steps = jasmine.createSpyObj('InterviewStepService', ['getByProjectIdOrderByDate', 'updateStatus', 'delete']);
+    const steps = jasmine.createSpyObj('InterviewStepService',
+      ['getByProjectIdOrderByDate', 'updateStatus', 'reorder', 'downloadIcs', 'delete']);
     steps.getByProjectIdOrderByDate.and.returnValue(of([]));
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     confirmDialog = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
@@ -482,5 +484,141 @@ describe('ProjectDetailComponent', () => {
     expect(component.formatDate(undefined)).toBe('common.notSpecified');
     component.project = { ...mission, daysPerYear: undefined, durationInMonths: 12 };
     expect(component.calculateTotalRevenue()).toBe(650 * 218);
+    component.project = { ...mission, pricingKind: 'FORFAIT', fixedBudget: 45000 };
+    expect(component.calculateTotalRevenue()).toBe(45000);
+  });
+
+  describe('steps, match, shares, pack, contract checks and non-solicitation', () => {
+    it('prefers 4-axis backend project match when returned and falls back on error', () => {
+      const fixture = create(mission, {}, () => projectService.getMatch.and.returnValue(
+        of({ score: 88, skills: ['Java'], missingSkills: [], rateFit: 'GOOD' } as unknown as OfferMatch)));
+      expect(fixture.componentInstance.getMatchScore()).toBe(88);
+
+      TestBed.resetTestingModule();
+      const errFixture = create(mission, {}, () => projectService.getMatch.and.returnValue(throwError(() => new Error('down'))));
+      expect(errFixture.componentInstance.projectMatch).toBeNull();
+      expect(errFixture.componentInstance.getMatchScore()).toBe(33);
+    });
+
+    it('toggles application pack, shares, unsaved guard, contract checks and non-solicitation expiry', () => {
+      const fixture = create();
+      const component = fixture.componentInstance;
+
+      expect(component.hasUnsavedChanges()).toBeFalse();
+      component.warnBeforeUnload({ preventDefault: jasmine.createSpy(), returnValue: '' } as unknown as BeforeUnloadEvent);
+
+      component.toggleApplicationPack();
+      expect(component.showApplicationPack).toBeTrue();
+      projectService.getById.calls.reset();
+      component.onPackSaved();
+      expect(component.showApplicationPack).toBeFalse();
+      expect(projectService.getById).toHaveBeenCalledWith(12);
+
+      expect(component.networkShare().details?.role).toBe('Développeur Java');
+      expect(component.signedShare().text).toContain('network.share.signed');
+
+      component.onContractChecksChanged({ ...mission, contractChecks: [], version: 9 });
+      expect(component.project?.version).toBe(9);
+
+      expect(component.nonSolicitationEndsOn()).toBeNull();
+      component.project = { ...mission, startDate: '2026-01-01', endedOn: '2026-01-31', nonSolicitationMonths: 1 };
+      expect(component.nonSolicitationEndsOn()).toBe('2026-02-28');
+    });
+
+    it('reloads after AI fit, interview and negotiation dialogs close with changes', () => {
+      const fixture = create();
+      const component = fixture.componentInstance;
+      const steps = TestBed.inject(InterviewStepService) as jasmine.SpyObj<InterviewStepService>;
+      dialog.open.and.returnValue(closingWith(true));
+      projectService.getById.calls.reset();
+      steps.getByProjectIdOrderByDate.calls.reset();
+
+      component.weighFit();
+      component.prepareInterview();
+      component.prepareNegotiation();
+
+      expect(projectService.getById).toHaveBeenCalledTimes(2);
+      expect(steps.getByProjectIdOrderByDate).toHaveBeenCalled();
+    });
+
+    it('creates, updates, reorders, downloads ICS, replaces and deletes interview steps', () => {
+      const fixture = create();
+      const component = fixture.componentInstance;
+      const steps = TestBed.inject(InterviewStepService) as jasmine.SpyObj<InterviewStepService>;
+      const step1: InterviewStepDto = { id: 1, projectId: 12, title: 'Intro', status: StepStatus.PLANNED, date: '2026-11-10T10:00:00', version: 2 };
+      const step2: InterviewStepDto = { id: 2, projectId: 12, title: 'Tech', status: StepStatus.VALIDATED, version: 1 };
+      component.steps = [step1, step2];
+
+      expect(component.isStepDone(step1)).toBeFalse();
+      expect(component.isStepDone(step2)).toBeTrue();
+
+      // openStepDialog saved vs cancelled
+      dialog.open.and.returnValue(closingWith(true));
+      projectService.getById.calls.reset();
+      component.openStepDialog(step1);
+      expect(projectService.getById).toHaveBeenCalledWith(12);
+
+      // setStepStatus: no-op, success, 409 conflict, generic error
+      component.setStepStatus(step1, StepStatus.PLANNED);
+      expect(steps.updateStatus).not.toHaveBeenCalled();
+
+      steps.updateStatus.and.returnValue(of({ ...step1, status: StepStatus.VALIDATED }));
+      component.setStepStatus(step1, StepStatus.VALIDATED);
+      expect(notifications.success).toHaveBeenCalledWith('steps.statusUpdated', 2000);
+
+      steps.updateStatus.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+      component.setStepStatus(step1, StepStatus.WAITING_FEEDBACK);
+      expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 8000);
+
+      steps.updateStatus.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      component.setStepStatus(step1, StepStatus.FAILED);
+      expect(notifications.error).toHaveBeenCalledWith('errors.updatingStep');
+
+      // moveStep: out of bounds, success, error
+      component.steps = [step1, step2];
+      component.moveStep(0, -1);
+      expect(steps.reorder).not.toHaveBeenCalled();
+      steps.reorder.and.returnValue(of([step2, step1]));
+      component.moveStep(0, 1);
+      expect(steps.reorder).toHaveBeenCalledWith(12, [2, 1]);
+      expect(component.steps[0].id).toBe(2);
+
+      steps.reorder.and.returnValue(throwError(() => new Error('down')));
+      component.steps = [step1, step2];
+      component.moveStep(0, 1);
+      expect(notifications.error).toHaveBeenCalledWith('errors.updatingStep');
+
+      // downloadStepIcs: no date no-op, success, error
+      component.steps = [step1, step2];
+      component.downloadStepIcs(step2);
+      expect(steps.downloadIcs).not.toHaveBeenCalled();
+      steps.downloadIcs.and.returnValue(of(new Blob(['BEGIN:VCALENDAR'], { type: 'text/calendar' })));
+      component.downloadStepIcs(step1);
+      expect(steps.downloadIcs).toHaveBeenCalledWith(1);
+      steps.downloadIcs.and.returnValue(throwError(() => new Error('down')));
+      component.downloadStepIcs(step1);
+      expect(notifications.error).toHaveBeenCalledWith('calendar.exportError');
+
+      // replaceStep
+      component.replaceStep({ ...step1, title: 'Intro Updated' });
+      expect(component.steps.find(s => s.id === 1)?.title).toBe('Intro Updated');
+
+      // deleteStep: no id, cancelled, confirmed success, confirmed error
+      component.deleteStep({ projectId: 12, title: 'NoId', status: StepStatus.PLANNED });
+      confirmDialog.confirm.and.returnValue(of(false));
+      component.deleteStep(step1);
+      expect(steps.delete).not.toHaveBeenCalled();
+
+      confirmDialog.confirm.and.returnValue(of(true));
+      steps.delete.and.returnValue(of(undefined));
+      projectService.getById.and.returnValue(throwError(() => new Error('stale')));
+      component.deleteStep(step1);
+      expect(notifications.success).toHaveBeenCalledWith('steps.deletedSuccess', 2000);
+      expect(notifications.error).toHaveBeenCalledWith('errors.loadingProject');
+
+      steps.delete.and.returnValue(throwError(() => new Error('down')));
+      component.deleteStep(step1);
+      expect(notifications.error).toHaveBeenCalledWith('errors.updatingStep');
+    });
   });
 });
