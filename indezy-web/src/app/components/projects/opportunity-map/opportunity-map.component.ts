@@ -87,10 +87,18 @@ export class OpportunityMapComponent implements OnInit, OnDestroy {
 
   private map?: L.Map;
   private markersLayer?: L.LayerGroup;
+  private resizeTimer?: ReturnType<typeof setTimeout>;
+  private lastPoints: L.LatLngTuple[] = [];
 
   ngOnInit(): void {
     this.loadStyles();
     this.map = L.map(this.mapElement.nativeElement, { center: FRANCE, zoom: 5, scrollWheelZoom: false });
+    // Prevent Chromium from scrolling `.leaflet-container` into view between mousedown and mouseup,
+    // which shifts SVG pins out from under the pointer and swallows the first click on a pin.
+    const mapEl = this.mapElement.nativeElement;
+    const preventFocusScroll = (): void => mapEl.focus({ preventScroll: true });
+    mapEl.addEventListener('mousedown', preventFocusScroll, true);
+    this.destroyRef.onDestroy(() => mapEl.removeEventListener('mousedown', preventFocusScroll, true));
     L.tileLayer(TILES, { attribution: ATTRIBUTION, maxZoom: 18 }).addTo(this.map);
     this.markersLayer = L.layerGroup().addTo(this.map);
     this.load();
@@ -191,10 +199,20 @@ export class OpportunityMapComponent implements OnInit, OnDestroy {
     link.rel = 'stylesheet';
     link.href = LEAFLET_STYLES;
     link.setAttribute('data-leaflet-styles', '');
+    link.addEventListener('load', () => {
+      if (this.map) {
+        this.map.invalidateSize({ animate: false });
+        this.fitPoints(this.lastPoints);
+      }
+    }, { once: true });
     this.document.head.appendChild(link);
   }
 
   ngOnDestroy(): void {
+    if (this.resizeTimer) {
+      clearTimeout(this.resizeTimer);
+      this.resizeTimer = undefined;
+    }
     this.markersLayer?.clearLayers();
     this.map?.remove();
     this.map = undefined;
@@ -222,7 +240,6 @@ export class OpportunityMapComponent implements OnInit, OnDestroy {
       return;
     }
     this.markersLayer.clearLayers();
-    const map = this.map;
     const layer = this.markersLayer;
     const points: L.LatLngTuple[] = [];
     if (this.data.home) {
@@ -264,13 +281,36 @@ export class OpportunityMapComponent implements OnInit, OnDestroy {
       });
     }
 
+    this.lastPoints = points;
     this.changes.markForCheck();
     if (fitBounds) {
-      if (points.length > 1) {
-        map.fitBounds(L.latLngBounds(points), { padding: [32, 32], maxZoom: 12 });
-      } else if (points.length === 1) {
-        map.setView(points[0], 11);
+      this.fitPoints(points);
+    }
+    // The filter bar appears/resizes once Angular paints `data` or active filters, shifting `#mapElement`.
+    // Re-sync Leaflet's cached container metrics after layout settles so pin click hit-testing stays aligned.
+    if (this.resizeTimer) {
+      clearTimeout(this.resizeTimer);
+    }
+    this.resizeTimer = setTimeout(() => {
+      this.resizeTimer = undefined;
+      if (!this.map) {
+        return;
       }
+      this.map.invalidateSize({ animate: false });
+      if (fitBounds) {
+        this.fitPoints(this.lastPoints);
+      }
+    }, 0);
+  }
+
+  private fitPoints(points: L.LatLngTuple[]): void {
+    if (!this.map) {
+      return;
+    }
+    if (points.length > 1) {
+      this.map.fitBounds(L.latLngBounds(points), { padding: [32, 32], maxZoom: 12, animate: false });
+    } else if (points.length === 1) {
+      this.map.setView(points[0], 11, { animate: false });
     }
   }
 
@@ -292,7 +332,7 @@ export class OpportunityMapComponent implements OnInit, OnDestroy {
 
     const extras: string[] = [];
     if (pin.middlemanName) {
-      extras.push(`${this.translate.instant('projects.intermediary')}: ${pin.middlemanName}`);
+      extras.push(`${this.translate.instant('projects.form.middleman')}: ${pin.middlemanName}`);
     }
     if (pin.pricingKind === 'FORFAIT' && pin.fixedBudget) {
       extras.push(`${pin.fixedBudget} €`);

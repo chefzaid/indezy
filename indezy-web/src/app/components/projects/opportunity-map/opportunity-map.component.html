@@ -29,16 +29,16 @@
         </mat-select>
       </mat-form-field>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>{{ 'projects.pricingKind.label' | translate }}</mat-label>
+        <mat-label>{{ 'projects.form.pricingKind' | translate }}</mat-label>
         <mat-select [(ngModel)]="pricingKindFilter" (ngModelChange)="onFilterChange()" data-map-pricing>
           <mat-option value="">{{ 'common.all' | translate }}</mat-option>
-          <mat-option value="REGIE">{{ 'projects.pricingKind.REGIE' | translate }}</mat-option>
-          <mat-option value="FORFAIT">{{ 'projects.pricingKind.FORFAIT' | translate }}</mat-option>
+          <mat-option value="REGIE">{{ 'projects.form.regie' | translate }}</mat-option>
+          <mat-option value="FORFAIT">{{ 'projects.form.forfait' | translate }}</mat-option>
         </mat-select>
       </mat-form-field>
       @if (esnOptions.length > 0) {
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>{{ 'projects.intermediary' | translate }}</mat-label>
+          <mat-label>{{ 'projects.form.middleman' | translate }}</mat-label>
           <mat-select [(ngModel)]="esnFilter" (ngModelChange)="onFilterChange()" data-map-esn>
             <mat-option value="">{{ 'common.all' | translate }}</mat-option>
             <mat-option value="__direct__">{{ 'projects.map.directOnly' | translate }}</mat-option>

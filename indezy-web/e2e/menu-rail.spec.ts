@@ -17,7 +17,7 @@ test('the burger folds the side menu to its icons, each name on hover, and unfol
   await expect(menu.locator('a[href="/projects"] mat-icon')).toBeVisible();
   await expect(menu.getByRole('link', { name: 'Opportunities' })).toBeVisible();
   await menu.locator('a[href="/projects"]').hover();
-  await expect(page.locator('.mat-mdc-tooltip')).toHaveText('Opportunities');
+  await expect(page.locator('.mat-mdc-tooltip-show')).toHaveText('Opportunities');
   await page.screenshot({ path: test.info().outputPath('rail.png') });
   const audit = await new AxeBuilder({ page }).include('mat-sidenav').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);

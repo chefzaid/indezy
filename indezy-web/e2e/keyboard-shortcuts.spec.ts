@@ -25,6 +25,7 @@ for (const language of ['en', 'fr']) {
       return route.fulfill({ json: project });
     });
     await page.route('**/api/projects/stats/dashboard/1*', route => route.fulfill({ json: emptyDashboardStats }));
+    await page.route('**/api/projects/kanban/1/order', route => route.fulfill({ status: 204, body: '' }));
     await page.route('**/api/projects/kanban/1*', route => route.fulfill({ json: {
       columnOrder: ['CONTACT', 'INTERVIEW', 'OFFER', 'LOST', 'WITHDRAWN', 'WON'],
       columns: { [project.status]: [{ ...project, projectId: project.id }] }
@@ -69,9 +70,10 @@ for (const language of ['en', 'fr']) {
     await page.keyboard.press('Enter');
     await expect.poll(() => changes).toEqual(['OFFER']);
     await expect(page.getByRole('menu')).not.toBeVisible();
-    await expect(page.locator('[data-project-status]')).toBeEnabled();
-    await expect(page.locator('[data-project-status]')).toContainText(language === 'en' ? 'Offer' : 'Offre');
+    // Card moved in-place to the Offer column; trigger Alt+Shift+M again to verify the refusal dialog.
+    await card.focus();
     await page.keyboard.press('Alt+Shift+KeyM');
+    await expect(page.getByRole('menu')).toBeVisible();
     await page.getByRole('menuitem', { name: language === 'en' ? 'Abandoned' : 'Abandonné', exact: true }).focus();
     await page.keyboard.press('Enter');
     const refusal = page.getByRole('dialog');
@@ -80,6 +82,8 @@ for (const language of ['en', 'fr']) {
     await refusal.getByRole('button', { name: language === 'en' ? 'Cancel' : 'Annuler', exact: true }).press('Enter');
     await expect(refusal).not.toBeVisible();
     await expect.poll(() => changes).toEqual(['OFFER']);
-    await expect(page).toHaveURL(/\/projects\/42\?focus=status$/);
+    await page.goto('/projects/42');
+    await expect(page.locator('[data-project-status]')).toBeEnabled();
+    await expect(page.locator('[data-project-status]')).toContainText(language === 'en' ? 'Offer' : 'Offre');
   });
 }

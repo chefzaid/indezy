@@ -128,7 +128,7 @@
 
             @if (sources.length) {
               <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">
-                <mat-label>{{ 'projects.source' | translate }}</mat-label>
+                <mat-label>{{ 'projects.form.source' | translate }}</mat-label>
                 <mat-select formControlName="source">
                   <mat-option value="">{{ 'common.all' | translate }}</mat-option>
                   @for (source of sources; track source.id) {

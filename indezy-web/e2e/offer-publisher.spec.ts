@@ -5,7 +5,7 @@ import { wcagViolations } from './helpers/axe';
 test('opens what a publisher puts in the feed from an offer and hides its offers (en)', async ({ page }) => {
   await mockFeed(page, 'en');
   const blocked: unknown[] = [];
-  await page.route('**/api/offers/publishers/**', route => route.fulfill({ json: {
+  await page.route('**/api/offers/publishers*', route => route.fulfill({ json: {
     key: 'exemple conseil', name: 'Exemple Conseil', openMissions: 4, medianRate: 600, medianOpenDays: 12, missions: 6, republished: 2,
     sites: [{ site: 'FREE_WORK', siteName: 'Free-Work', offers: 3 }],
     offers: [{ id: 1, title: 'Développeur Java 1', siteName: 'Free-Work', rateMin: 550, rateMax: 650, publishedAt: new Date().toISOString() }]

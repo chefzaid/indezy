@@ -53,7 +53,12 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     const round = dialog.locator('[data-ai-debrief-round]');
     await round.click();
     await expect(round).toBeDisabled();
-    await expect.poll(() => created).toEqual([{ projectId: 42, title: en ? 'Technical interview' : 'Entretien technique', status: 'TO_PLAN' }]);
+    await expect.poll(() => created).toEqual([{
+      projectId: 42,
+      title: en ? 'Technical interview' : 'Entretien technique',
+      status: 'TO_PLAN',
+      checklist: [{ done: false, label: en ? 'Send two references' : 'Envoyer deux références' }]
+    }]);
     // Already at Interview: no stage to move to for another round.
     await expect(dialog.locator('[data-ai-debrief-move]')).toHaveCount(0);
     await dialog.locator('[data-ai-debrief-note]').click();

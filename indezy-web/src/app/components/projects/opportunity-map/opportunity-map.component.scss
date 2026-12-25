@@ -68,7 +68,7 @@
   }
 
   .opportunity-map {
-    height: min(70vh, 640px);
+    height: clamp(320px, calc(100vh - 340px), 620px);
     min-height: 320px;
     border-radius: var(--app-radius);
     border: 1px solid var(--app-border);

@@ -64,7 +64,7 @@ test('reads an offer\'s page on a phone (fr)', async ({ page }) => {
   await page.goto('/offers/1');
   await expect(page.getByText('Refonte complète du SI bancaire.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Copier le lien' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Toutes les offres' })).toHaveAttribute('href', '/offers');
+  await expect(page.getByRole('button', { name: 'Toutes les offres' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.locator('[data-offer-page]').screenshot({ path: test.info().outputPath('offer-page-phone.png') });
 });

@@ -110,6 +110,7 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   private readonly added: Element[] = [];
   private previousTitle = '';
+  private destroyed = false;
 
   ngOnInit(): void {
     this.theme.isDark$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(dark => this.isDark = dark);
@@ -118,10 +119,23 @@ export class HomeComponent implements OnInit, OnDestroy {
     this.showEnglishBanner = this.language === 'fr' && !this.savedLanguage() && !this.englishBannerDismissed()
       && !!globalThis.navigator?.language?.toLowerCase().startsWith('en');
     this.document.documentElement.lang = this.language;
-    this.translate.use(this.language).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.describe());
+    const applyLanguage = (): void => {
+      if (this.destroyed) {
+        return;
+      }
+      this.translate.use(this.language).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.describe());
+    };
+    const activeLang = this.translate.getCurrentLang();
+    // Avoid NG0100 when AppComponent already rendered bindings (e.g. skip-to-content) in the browser's language.
+    if (activeLang && activeLang !== this.language) {
+      queueMicrotask(applyLanguage);
+    } else {
+      applyLanguage();
+    }
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
     this.added.forEach(element => element.remove());
     if (this.previousTitle) {
       this.title.setTitle(this.previousTitle);
