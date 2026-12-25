@@ -251,6 +251,40 @@ describe('MessengerDockComponent', () => {
     comp.memberQuery.setValue('abc');
     comp.toggleNewMessage();
     expect(comp.foundMembers).toEqual([]);
+
+    // Blank memberQuery and searchMembers error return empty array; requests error is silent
+    comp.toggleNewMessage();
+    comp.memberQuery.setValue('   ');
+    tick(250);
+    expect(comp.foundMembers).toEqual([]);
+
+    network.searchMembers.and.returnValue(throwError(() => new Error('down')));
+    comp.memberQuery.setValue('err');
+    tick(250);
+    expect(comp.foundMembers).toEqual([]);
+
+    api.requests.and.returnValue(throwError(() => new Error('down')));
+    comp.load();
+
+    // Group with no member/last message, title() fallback, null lastMessageAt sorting, unfolding via openChat()
+    const bare = conversation(77, { with: null, group: null, last: null, lastMessageAt: null });
+    expect(comp.title(bare)).toBe('');
+    comp.changed(bare);
+    comp.search.setValue('zzz');
+    expect(comp.filteredConversations).toEqual([]);
+    comp.search.setValue('');
+
+    comp.openChat(1);
+    comp.fold(comp.windows[0]);
+    expect(comp.windows[0].folded).toBeTrue();
+    comp.openChat(1);
+    expect(comp.windows[0].folded).toBeFalse();
+
+    // Polling skips reload when tab is hidden
+    api.conversations.calls.reset();
+    spyOnProperty(document, 'hidden').and.returnValue(true);
+    tick(DOCK_REFRESH_MS);
+    expect(api.conversations).not.toHaveBeenCalled();
     discardPeriodicTasks();
   }));
 });

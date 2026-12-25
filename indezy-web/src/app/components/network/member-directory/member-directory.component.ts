@@ -279,6 +279,9 @@ export class MemberDirectoryComponent implements OnInit {
 
   /** Follows the member (or asks to), or undoes the follow or the request. */
   toggleFollow(handle: string): void {
+    if (this.pending.has(handle)) {
+      return;
+    }
     const undo = this.isFollowed(handle) || this.isRequested(handle);
     this.pending.add(handle);
     (undo ? this.network.unfollow(handle) : this.network.follow(handle)).subscribe({
@@ -307,6 +310,9 @@ export class MemberDirectoryComponent implements OnInit {
 
   /** Approves a member's request to follow, who then follows the reader, or declines it; the tab shows the requests left. */
   answer(handle: string, approve: boolean): void {
+    if (this.pending.has(handle)) {
+      return;
+    }
     this.pending.add(handle);
     this.network.answerFollowRequest(handle, approve).subscribe({
       next: left => {
@@ -329,6 +335,9 @@ export class MemberDirectoryComponent implements OnInit {
 
   /** Opens the conversation with the member, a new one if none. */
   message(handle: string): void {
+    if (this.pending.has(handle)) {
+      return;
+    }
     this.pending.add(handle);
     this.messages.open(handle).subscribe({
       next: conversation => {

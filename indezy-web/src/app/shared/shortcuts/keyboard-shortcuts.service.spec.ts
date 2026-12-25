@@ -159,4 +159,49 @@ describe('workspace keyboard shortcuts', () => {
     press('KeyN');
     expect(router.navigate).not.toHaveBeenCalled();
   });
+
+  it('opens global search on Ctrl/Cmd+K (unless a panel is open), voice capture on Alt+Shift+V, and skips hidden/disabled search inputs', async () => {
+    const ctrlK = new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', ctrlKey: true, cancelable: true });
+    Object.defineProperty(ctrlK, 'target', { value: document });
+    service.handle(ctrlK);
+    expect(ctrlK.defaultPrevented).toBeTrue();
+
+    const metaK = new KeyboardEvent('keydown', { key: 'K', code: 'KeyK', metaKey: true, cancelable: true });
+    Object.defineProperty(metaK, 'target', { value: surface });
+    service.handle(metaK);
+    expect(metaK.defaultPrevented).toBeTrue();
+
+    // Blocked when a CDK overlay dialog is open
+    const overlay = document.createElement('div');
+    overlay.className = 'cdk-overlay-container';
+    const panel = document.createElement('div');
+    panel.setAttribute('role', 'dialog');
+    overlay.append(panel);
+    document.body.append(overlay);
+    const blockedK = new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', ctrlKey: true, cancelable: true });
+    service.handle(blockedK);
+    expect(blockedK.defaultPrevented).toBeFalse();
+    overlay.remove();
+
+    // Alt+Shift+V opens VoiceCaptureDialog
+    expect(press('KeyV').defaultPrevented).toBeTrue();
+    await service.openVoiceCapture();
+    expect(dialog.open).toHaveBeenCalled();
+
+    // defaultPrevented event and unknown non-letter code/key are ignored
+    const already = new KeyboardEvent('keydown', { code: 'KeyN', altKey: true, shiftKey: true, cancelable: true });
+    already.preventDefault();
+    service.handle(already);
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(press('Digit1', surface, { key: '!' }).defaultPrevented).toBeFalse();
+
+    // Disabled search input is skipped so Alt+Shift+F navigates to /projects
+    const disabledSearch = document.createElement('input');
+    disabledSearch.type = 'search';
+    disabledSearch.disabled = true;
+    surface.append(disabledSearch);
+    press('KeyF');
+    await Promise.resolve();
+    expect(router.navigate).toHaveBeenCalledWith(['/projects']);
+  });
 });

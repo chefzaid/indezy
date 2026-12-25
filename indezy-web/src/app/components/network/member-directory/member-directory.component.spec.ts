@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { Conversation, MemberCard, MemberDirectory, NetworkMembership } from '../../../models';
 import { NetworkService } from '../../../services/network/network.service';
@@ -278,5 +278,43 @@ describe('MemberDirectoryComponent', () => {
     component.show('received');
     expect(component.notMember).toBeTrue();
     expect(notifications.error).not.toHaveBeenCalled();
+
+    // Pending guards block duplicate toggleFollow, answer, and message calls
+    network.follow.calls.reset();
+    network.answerFollowRequest.calls.reset();
+    messages.open.calls.reset();
+    component.pending.add('leo_m');
+    component.toggleFollow('leo_m');
+    component.answer('leo_m', true);
+    component.message('leo_m');
+    expect(network.follow).not.toHaveBeenCalled();
+    expect(network.answerFollowRequest).not.toHaveBeenCalled();
+    expect(messages.open).not.toHaveBeenCalled();
+    component.pending.delete('leo_m');
+
+    // Declining a follow request shows declined toast; blank city passes null to searchMembers
+    network.answerFollowRequest.and.returnValue(of([]));
+    component.answer('paul_d', false);
+    expect(notifications.success).toHaveBeenCalledWith('network.members.declined');
+
+    network.searchMembers.calls.reset();
+    component.form.patchValue({ query: 'bob', city: '   ' });
+    component.search();
+    expect(network.searchMembers).toHaveBeenCalledWith('bob', 0, jasmine.objectContaining({ city: null }));
+
+    // Stale tab load response ignored after switching away, and show('all') when directory is null defaults to page 0
+    const pendingList = new Subject<MemberCard[]>();
+    network.sentFollowRequests.and.returnValue(pendingList.asObservable());
+    component.show('sent');
+    component.directory = null;
+    component.show('all');
+    pendingList.next([card('stale_u')]);
+    expect(component.tab).toBe('all');
+
+    // toggleFollow when directory is null still updates follow state cleanly
+    component.directory = null;
+    network.follow.and.returnValue(of({ ...page, followed: true }));
+    component.toggleFollow('fresh_u');
+    expect(component.isFollowed('fresh_u')).toBeTrue();
   });
 });

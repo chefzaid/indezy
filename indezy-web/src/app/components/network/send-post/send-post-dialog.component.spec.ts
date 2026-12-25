@@ -105,4 +105,40 @@ describe('SendPostDialogComponent', () => {
     SendPostDialogComponent.open(dialog, post).subscribe(sent => expect(sent).toBe(1));
     expect(dialog.open).toHaveBeenCalled();
   });
+
+  it('handles load failures, null/handle filtering, and send guards', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+
+    // Filtering matches member handle and skips group without member cleanly
+    component.filter.setValue('ines_b');
+    expect(component.shown.map(t => t.key)).toEqual(['mines_b']);
+
+    // send() guards: empty selection, note maxlength invalid, sending in flight, null targets
+    messages.send.calls.reset();
+    component.send();
+    expect(messages.send).not.toHaveBeenCalled();
+
+    component.toggle(component.targets![0]);
+    component.note.setValue('x'.repeat(501));
+    component.send();
+    expect(messages.send).not.toHaveBeenCalled();
+
+    component.note.setValue('ok');
+    component.sending = true;
+    component.send();
+    expect(messages.send).not.toHaveBeenCalled();
+    component.sending = false;
+
+    component.targets = null;
+    expect(component.shown).toEqual([]);
+    component.send();
+    expect(messages.send).not.toHaveBeenCalled();
+
+    // Load errors fall back to empty lists without throwing
+    network.membership.and.returnValue(throwError(() => new Error('down')));
+    messages.conversations.and.returnValue(throwError(() => new Error('down')));
+    component.ngOnInit();
+    expect(component.targets ?? []).toEqual([]);
+  });
 });
