@@ -274,7 +274,8 @@ public class InvoiceService {
         String what = expense.getCategory().label(language) + (expense.getLabel() == null ? "" : " (" + expense.getLabel() + ")");
         String description = language == DocumentLanguage.EN ? "Expense rebilled: " + what + ", " + date :
             "Frais refacturés : " + what + " du " + date;
-        BigDecimal price = vatExempt ? expense.getAmount() : expense.getAmount().subtract(expense.getVat());
+        BigDecimal price = vatExempt ? expense.getAmount() :
+            expense.getAmount().subtract(Objects.requireNonNullElse(expense.getVat(), BigDecimal.ZERO));
         return new InvoiceLine(description, BigDecimal.ONE.setScale(2), price.setScale(2, RoundingMode.HALF_UP), vatRate.setScale(2), "C62");
     }
 
@@ -488,6 +489,9 @@ public class InvoiceService {
             if (totalCredited.compareTo(originalTotal) >= 0) {
                 credited.setStatus(InvoiceStatus.CREDITED);
                 expenses.release(credited.getId());
+                if (projectMilestones != null) {
+                    projectMilestones.releaseInvoice(credited.getId());
+                }
             } else if (credited.getStatus() == InvoiceStatus.ISSUED && credited.getPaidAmount() != null &&
                     credited.getPaidAmount().compareTo(originalTotal.subtract(totalCredited).max(BigDecimal.ZERO)) >= 0) {
                 credited.setStatus(InvoiceStatus.PAID);
@@ -915,8 +919,6 @@ public class InvoiceService {
         String clientName = invoice.getBuyer() != null && invoice.getBuyer().getName() != null ? invoice.getBuyer().getName() :
             names != null ? names.get(invoice.getClientId()) : clients.findById(invoice.getClientId()).map(Client::getCompanyName).orElse(null);
         LocalDate today = LocalDate.now(clock.withZone(PARIS));
-        boolean overdue = !invoice.isCreditNote() && invoice.getStatus() == InvoiceStatus.ISSUED && invoice.getDueDate() != null &&
-            invoice.getDueDate().isBefore(today);
         BigDecimal creditedAmount = invoice.isCreditNote() || invoice.getStatus() == InvoiceStatus.DRAFT ? BigDecimal.ZERO :
             credited != null ? credited.getOrDefault(invoice.getId(), BigDecimal.ZERO) : creditedTotal(invoice);
         BigDecimal netTotal = totals.total().subtract(creditedAmount).max(BigDecimal.ZERO);
@@ -926,6 +928,8 @@ public class InvoiceService {
         BigDecimal remainingAmount = invoice.isCreditNote() || invoice.getStatus() == InvoiceStatus.CREDITED || invoice.getStatus() == InvoiceStatus.PAID ?
             BigDecimal.ZERO : invoice.getStatus() == InvoiceStatus.DRAFT ? totals.total() :
             netTotal.subtract(paidAmount).max(BigDecimal.ZERO);
+        boolean overdue = !invoice.isCreditNote() && invoice.getStatus() == InvoiceStatus.ISSUED && invoice.getDueDate() != null &&
+            invoice.getDueDate().isBefore(today) && remainingAmount.signum() > 0;
         return new InvoiceDtos.Invoice(invoice.getId(), Objects.requireNonNullElse(invoice.getKind(), InvoiceKind.INVOICE),
             invoice.getNumber(), invoice.getStatus(), overdue, invoice.getCreditedInvoiceId(), invoice.getCreditedNumber(), invoice.getQuoteId(),
             invoice.getQuoteNumber(), invoice.getClientId(), clientName,

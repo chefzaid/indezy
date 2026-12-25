@@ -39,4 +39,13 @@ class InvoiceRebillingTest {
         assertThat(line.getUnitPrice()).isEqualByComparingTo("110.00");
         assertThat(line.getVatRate()).isEqualByComparingTo("0");
     }
+
+    @Test
+    void treatsNullExpenseVatAsZeroWhenSellerChargesVat() {
+        Expense noVat = expense("Péage");
+        noVat.setVat(null);
+        InvoiceLine line = InvoiceService.rebilling(noVat, DocumentLanguage.FR, false, new BigDecimal("20"));
+        assertThat(line.getUnitPrice()).isEqualByComparingTo("110.00");
+        assertThat(line.getVatRate()).isEqualByComparingTo("20");
+    }
 }

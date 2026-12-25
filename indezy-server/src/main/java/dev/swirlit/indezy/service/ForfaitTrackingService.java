@@ -298,7 +298,7 @@ public class ForfaitTrackingService {
         if (amount != null && amount.compareTo(BigDecimal.ZERO) > 0) {
             return amount.setScale(2, RoundingMode.HALF_UP);
         }
-        if (pct != null && project.getFixedBudget() != null && project.getFixedBudget() > 0) {
+        if (pct != null && pct.compareTo(BigDecimal.ZERO) > 0 && project.getFixedBudget() != null && project.getFixedBudget() > 0) {
             return BigDecimal.valueOf(project.getFixedBudget()).multiply(pct).divide(HUNDRED, 2, RoundingMode.HALF_UP);
         }
         throw new FieldRejectedException("amountHt", "Provide either an amount HT or a percentage on a budgeted project");

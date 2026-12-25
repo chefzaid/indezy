@@ -158,9 +158,15 @@ class ForfaitTrackingServiceTest {
             "OverAllowed", new BigDecimal("70"), null, null, MilestoneStatus.PAID, 5, true, null)).status())
             .isEqualTo(MilestoneStatus.PLANNED);
 
-        // Missing amount and percentage rejected
+        // Missing amount and percentage, or non-positive percentage rejected
         assertThatThrownBy(() -> service.createMilestone(1L, 10L, new MilestoneWrite(
             "Empty", null, null, null, null, null, false, null)))
+            .isInstanceOf(FieldRejectedException.class);
+        assertThatThrownBy(() -> service.createMilestone(1L, 10L, new MilestoneWrite(
+            "ZeroPct", BigDecimal.ZERO, null, null, null, null, false, null)))
+            .isInstanceOf(FieldRejectedException.class);
+        assertThatThrownBy(() -> service.createMilestone(1L, 10L, new MilestoneWrite(
+            "NegPct", new BigDecimal("-10"), null, null, null, null, false, null)))
             .isInstanceOf(FieldRejectedException.class);
 
         // Update guards: optimistic lock + linked invoice

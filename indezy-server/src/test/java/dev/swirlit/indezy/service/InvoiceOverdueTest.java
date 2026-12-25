@@ -338,5 +338,33 @@ class InvoiceOverdueTest {
         invoices.issue(7L, 42L, new InvoiceDtos.Issue(TODAY));
         assertThat(original.getStatus()).isEqualTo(InvoiceStatus.PAID);
         assertThat(original.getPaidOn()).isEqualTo(TODAY);
+
+        // 4. toDto (get) does not flag an ISSUED invoice with 0 remaining balance as overdue or attach late fees
+        when(invoiceRepository.findByIdAndFreelanceId(30L, 7L)).thenReturn(Optional.of(settled));
+        when(invoiceRepository.findByCreditedInvoiceIdAndNumberIsNotNull(30L)).thenReturn(List.of(partialCredit));
+        InvoiceDtos.Invoice settledDto = invoices.get(7L, 30L);
+        assertThat(settledDto.overdue()).isFalse();
+        assertThat(settledDto.lateFees()).isNull();
+        assertThat(settledDto.remainingAmount()).isEqualByComparingTo("0.00");
+
+        // 5. Full credit note releases both expenses and linked project milestones
+        ProjectMilestoneRepository milestoneRepo = mock(ProjectMilestoneRepository.class);
+        invoices.setProjectMilestones(milestoneRepo);
+        Invoice originalFull = invoice(45L, "F2026-0045", InvoiceCurrency.EUR, null, "1000.00");
+        originalFull.setClientId(4L);
+        when(invoiceRepository.lockByIdAndFreelanceId(45L, 7L)).thenReturn(Optional.of(originalFull));
+        Invoice fullNote = invoice(46L, null, InvoiceCurrency.EUR, null, "1000.00");
+        fullNote.setKind(InvoiceKind.CREDIT_NOTE);
+        fullNote.setStatus(InvoiceStatus.DRAFT);
+        fullNote.setClientId(4L);
+        fullNote.setCreditedInvoiceId(45L);
+        when(invoiceRepository.findByIdAndFreelanceId(46L, 7L)).thenReturn(Optional.of(fullNote));
+        when(invoiceRepository.findByCreditedInvoiceIdAndNumberIsNotNull(45L))
+            .thenReturn(List.of(), List.of(fullNote));
+
+        invoices.issue(7L, 46L, new InvoiceDtos.Issue(TODAY));
+        assertThat(originalFull.getStatus()).isEqualTo(InvoiceStatus.CREDITED);
+        verify(expenseRepository).release(45L);
+        verify(milestoneRepo).releaseInvoice(45L);
     }
 }
