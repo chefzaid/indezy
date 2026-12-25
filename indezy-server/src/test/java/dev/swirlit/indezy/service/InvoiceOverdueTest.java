@@ -1526,4 +1526,94 @@ class InvoiceOverdueTest {
         assertThatThrownBy(() -> invoices.create(7L, new InvoiceDtos.Draft(3L, 89L, null, null, null, null, List.of(line), null, null, null, null, null)))
             .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
     }
+
+    @Test
+    void coversRemainingInvoiceServiceBranchesForOverdueFromQuotePoAmendmentsAndStylePreview() throws Exception {
+        // 1. overdue() tolerates null buyer; create() with explicit empty notes keeps null without filling default notes
+        Invoice noBuyerOverdue = invoice(930L, "F2026-930", InvoiceCurrency.EUR, null, "200.00");
+        noBuyerOverdue.setBuyer(null);
+        when(invoiceRepository.findByFreelanceIdAndStatusAndDueDateBeforeOrderByDueDateAsc(7L, InvoiceStatus.ISSUED, TODAY))
+            .thenReturn(List.of(noBuyerOverdue));
+        when(invoiceRepository.findByCreditedInvoiceIdInAndNumberIsNotNull(List.of(930L))).thenReturn(List.of());
+        assertThat(invoices.overdue(7L)).singleElement().satisfies(o -> assertThat(o.getClientName()).isNull());
+
+        Freelance fl = new Freelance();
+        fl.setId(7L);
+        BillingIdentity b = new BillingIdentity();
+        b.setInvoiceNotes("Default note");
+        fl.setBilling(b);
+        Client cl = new Client();
+        cl.setId(3L);
+        cl.setFreelance(fl);
+        cl.setCompanyName("Acme");
+        when(freelanceRepository.findById(7L)).thenReturn(Optional.of(fl));
+        when(clientRepository.findById(3L)).thenReturn(Optional.of(cl));
+        when(invoiceRepository.save(any(Invoice.class))).thenAnswer(inv -> inv.getArgument(0));
+        var line = new InvoiceDtos.Line("Dev", BigDecimal.ONE, new BigDecimal("500"), BigDecimal.ZERO);
+        InvoiceDtos.Invoice clearedNotes = invoices.create(7L, new InvoiceDtos.Draft(
+            3L, null, null, null, DocumentLanguage.FR, "", List.of(line), InvoiceCurrency.EUR, null, null, null, null));
+        assertThat(clearedNotes.notes()).isNull();
+
+        // 2. fromQuote() refuses when a deposit is still DRAFT; invoiceableReports() handles null amount & null billed client
+        Quote q = new Quote();
+        q.setId(95L);
+        q.setNumber("D2026-95");
+        Invoice draftDep = invoice(931L, null, InvoiceCurrency.EUR, null, "300.00");
+        draftDep.setKind(InvoiceKind.DEPOSIT);
+        draftDep.setStatus(InvoiceStatus.DRAFT);
+        when(invoiceRepository.findByQuoteId(95L)).thenReturn(List.of(draftDep));
+        assertThatThrownBy(() -> invoices.fromQuote(7L, q)).isInstanceOf(InvalidStateException.class);
+
+        dev.swirlit.indezy.dto.ActivityReportDto repNoAmt = new dev.swirlit.indezy.dto.ActivityReportDto();
+        repNoAmt.setId(932L);
+        repNoAmt.setProjectId(933L);
+        repNoAmt.setYear(2026);
+        repNoAmt.setMonth(11);
+        repNoAmt.setWorkedDays(4.0);
+        repNoAmt.setAmount(null);
+        repNoAmt.setStatus(dev.swirlit.indezy.model.enums.ActivityReportStatus.DRAFT);
+        dev.swirlit.indezy.model.Project bareProj = new dev.swirlit.indezy.model.Project();
+        bareProj.setId(933L);
+        bareProj.setRole("Audit");
+        when(invoiceRepository.findByFreelanceIdOrderByCreatedAtDesc(7L)).thenReturn(List.of());
+        when(activityReportService.findByFreelanceId(7L)).thenReturn(List.of(repNoAmt));
+        when(projectRepository.findAllById(java.util.Set.of(933L))).thenReturn(List.of(bareProj));
+        assertThat(invoices.invoiceableReports(7L)).singleElement().satisfies(r -> {
+            assertThat(r.clientName()).isNull();
+            assertThat(r.amount()).isNull();
+        });
+
+        // 3. activePurchaseOrderNumber fallback when only amendment POs exist; 4-arg stylePreview with latest DRAFT invoice
+        PurchaseOrderRepository poRepo = mock(PurchaseOrderRepository.class);
+        PurchaseOrder onlyAmend = new PurchaseOrder();
+        onlyAmend.setId(2L);
+        onlyAmend.setAmendsId(1L);
+        onlyAmend.setNumber("PO-AMEND-ONLY");
+        when(poRepo.findByProjectIdOrderByIdAsc(933L)).thenReturn(List.of(onlyAmend));
+        invoices.setPurchaseOrders(poRepo);
+        bareProj.setDailyRate(500);
+        bareProj.setClient(cl);
+        b.setInvoiceNotes("  ");
+        b.setVatExempt(true);
+        bareProj.setFreelance(fl);
+        when(activityReportService.getReport(933L, java.time.YearMonth.of(2026, 11))).thenReturn(repNoAmt);
+        when(invoiceRepository.findFirstByActivityReportIdAndStatusNot(932L, InvoiceStatus.CREDITED)).thenReturn(Optional.empty());
+        when(projectRepository.findById(933L)).thenReturn(Optional.of(bareProj));
+        when(expenseRepository.findToRebill(org.mockito.ArgumentMatchers.eq(933L), any(), any())).thenReturn(List.of());
+        InvoiceDtos.Invoice fromRep = invoices.fromReport(7L, new InvoiceDtos.FromReport(933L, 2026, 11));
+        assertThat(fromRep.notes()).isEqualTo("Bon de commande : PO-AMEND-ONLY");
+
+        byte[] pdfBytes;
+        try (var doc = new org.apache.pdfbox.pdmodel.PDDocument(); var out = new java.io.ByteArrayOutputStream()) {
+            doc.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+            doc.save(out);
+            pdfBytes = out.toByteArray();
+        }
+        when(pdfRenderer.render(any(), any(), any())).thenReturn(pdfBytes);
+        Invoice latestDraft = invoice(934L, null, InvoiceCurrency.EUR, null, "100.00");
+        latestDraft.setStatus(InvoiceStatus.DRAFT);
+        latestDraft.setClientId(3L);
+        when(invoiceRepository.findFirstByFreelanceIdOrderByCreatedAtDescIdDesc(7L)).thenReturn(Optional.of(latestDraft));
+        assertThat(invoices.stylePreview(7L, BillingIdentityService.toDto(fl), false, 1).pages()).isEqualTo(1);
+    }
 }

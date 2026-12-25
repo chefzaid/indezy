@@ -1009,4 +1009,86 @@ class SimulatorEngineTest {
             LegalStatus.EI_IR, pasDirect, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.NONE));
         assertThat(directRes.pasSummary().customPasMode()).isTrue();
     }
+
+    @Test
+    void coversJeiSelasHoldingEurlPortageShareCumulVflZfrrYearsAndOptAlerts() {
+        // 1. JEI on SASU_IS (active Y3 vs expired Y9) & CFE Y1/Y2/ZFRR Y5-Y9 + forceStatusOverhead
+        SimulationResult jeiY3 = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, false,
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.JEI));
+        assertThat(jeiY3.alerts()).extracting(SimulatorDtos.ComplianceAlert::code).contains("JEI_CONDITIONS");
+        assertThat(jeiY3.expensesBreakdown().lostVatInMicroAnnual()).isPositive();
+        assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, 9, TaxZoneRegime.JEI))
+            .alerts()).extracting(SimulatorDtos.ComplianceAlert::code).doesNotContain("JEI_CONDITIONS");
+        for (int yr : new int[] {1, 2, 5, 6, 7, 8, 9}) {
+            assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(650), 200, BigDecimal.ZERO, true,
+                LegalStatus.EURL_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, yr, TaxZoneRegime.ZFRR))
+                .totalNetWealthAnnual()).isPositive();
+        }
+
+        // 2. SELAS_IS high capital (no dividend TNS) vs low capital (SELAS_DIVIDEND_TNS), EI_IS & SELARL_IS, HOLDING_EURL_IS
+        RemunerationInput highCap = new RemunerationInput(new BigDecimal("0.40"), true, false, new BigDecimal("1000000"),
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ONE, new BigDecimal("5.0"), null, new BigDecimal("0.10"),
+            false, null, BigDecimal.ZERO, 0, AreMode.NONE, false, BigDecimal.ZERO);
+        assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
+            LegalStatus.SELAS_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, highCap, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.NONE))
+            .alerts()).extracting(SimulatorDtos.ComplianceAlert::code).doesNotContain("SELAS_DIVIDEND_TNS");
+        assertThat(engine.simulate(baseInput(LegalStatus.SELAS_IS, 700, 210))
+            .alerts()).extracting(SimulatorDtos.ComplianceAlert::code).contains("SELAS_DIVIDEND_TNS");
+        assertThat(engine.simulate(baseInput(LegalStatus.SELARL_IS, 700, 210))
+            .alerts()).extracting(SimulatorDtos.ComplianceAlert::code).contains("SELARL_LIBERAL_REGULATED");
+        assertThat(engine.simulate(baseInput(LegalStatus.EI_IS, 700, 210)).totalNetWealthAnnual()).isPositive();
+
+        // 3. Portage with ZERO_ALL expenses triggers portageExpenseShare fallback; Cumul with Micro VFL enabled
+        assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(600), 200, BigDecimal.ZERO, true,
+            LegalStatus.PORTAGE, HouseholdInput.DEFAULT, ExpensesInput.ZERO_ALL, highCap, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.NONE))
+            .formulaTrail()).anyMatch(f -> f.label().contains("Frais professionnels portage"));
+        HouseholdInput vflOk = new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false,
+            null, false, true, BigDecimal.valueOf(10000), false, new BigDecimal("15"), BigDecimal.ZERO);
+        assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
+            LegalStatus.CUMUL_MICRO_SASU, vflOk, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.NONE))
+            .totalNetWealthAnnual()).isPositive();
+        assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
+            LegalStatus.CUMUL_PORTAGE_MICRO, vflOk, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.NONE))
+            .totalNetWealthAnnual()).isPositive();
+
+        // 4. Optimization alerts: HOME_RENT_MICRO_FONCIER_CAP, MECENAT_CAP_APPLIED, PER_MADELIN_TNS_ONLY,
+        //    evaluateHolding with EURL_IS opCo, analyzeLevers with active companyBike & homeOfficeUtilities
+        ExpensesInput richExp = new ExpensesInput(
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, 0, 5, false, BigDecimal.ZERO, null, new BigDecimal("1800"),
+            new BigDecimal("1500"), new BigDecimal("1200"), 10, true, null, 20, true,
+            BigDecimal.ZERO, new BigDecimal("15"), BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("3000"), null,
+            BigDecimal.ZERO, VehicleType.CAR, BigDecimal.ZERO, 0, true);
+        OptimizationsInput alertOpt = new OptimizationsInput(true, BigDecimal.ZERO, null, BigDecimal.ZERO, null,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, null, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, 0, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, new BigDecimal("25000"), BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, true, false, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, true, new BigDecimal("20000"), BigDecimal.ZERO, BigDecimal.ZERO,
+            new BigDecimal("5000"), BigDecimal.ZERO, new BigDecimal("500"), true,
+            null, BigDecimal.ZERO, BigDecimal.ZERO, LegalStatus.EURL_IS);
+        SimulationInput richInput = new SimulationInput(2026, BigDecimal.valueOf(800), 210, BigDecimal.ZERO, true,
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, richExp, RemunerationInput.DEFAULT, alertOpt, 3, TaxZoneRegime.NONE);
+        SimulationResult richRes = engine.simulate(richInput);
+        assertThat(richRes.alerts()).extracting(SimulatorDtos.ComplianceAlert::code)
+            .contains("HOME_RENT_MICRO_FONCIER_CAP", "MECENAT_CAP_APPLIED", "PER_MADELIN_TNS_ONLY");
+        assertThat(engine.evaluateHolding(richInput).upstreamDividend()).isPositive();
+        LeversAnalysis levers = engine.analyzeLevers(richInput);
+        assertThat(levers.activeLeverDeltas()).extracting(SimulatorDtos.OptimizationDelta::code).contains("COMPANY_BIKE");
+        assertThat(levers.recommendedLevers()).extracting(SimulatorDtos.RecommendedLever::code).doesNotContain("HOME_OFFICE");
+
+        // 5. Direct custom PAS with zero base & null personalPasRate fallback
+        HouseholdInput pasNullRate = new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false,
+            null, false, false, null, true, null, BigDecimal.ZERO);
+        assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.ZERO, 0, BigDecimal.ZERO, true,
+            LegalStatus.EI_IR, pasNullRate, ExpensesInput.ZERO_ALL, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.NONE))
+            .pasSummary().customPasMode()).isFalse();
+        HouseholdInput pasZeroBase = new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false,
+            null, false, false, null, true, new BigDecimal("12"), BigDecimal.ZERO);
+        assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.ZERO, 0, BigDecimal.ZERO, true,
+            LegalStatus.EI_IR, pasZeroBase, ExpensesInput.ZERO_ALL, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.NONE))
+            .pasSummary().effectiveIrRatePercent()).isEqualByComparingTo("0");
+    }
 }

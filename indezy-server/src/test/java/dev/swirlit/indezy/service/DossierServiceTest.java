@@ -138,4 +138,36 @@ class DossierServiceTest {
         assertThat(focused.positions()).containsExactly(plain, php);
         assertThat(DossierService.focused(dossier, java.util.Set.of())).isSameAs(dossier);
     }
+
+    @Test
+    void coversDocxFilePreviewMissionIdsNullProfileFieldsAndNullMissionStackFocus() {
+        when(renderer.docx(any(), eq(DocumentLanguage.FR), eq(LocalDate.of(2026, 11, 14)), any())).thenReturn(new byte[] {3, 4});
+        when(renderer.preview(any(), eq(DocumentLanguage.EN), eq(LocalDate.of(2026, 11, 14)), any(), eq(1), eq(DossierService.PREVIEW_DPI)))
+            .thenReturn(new dev.swirlit.indezy.pdf.PagePreview(new byte[] {9}, 2));
+
+        ActivityReportService.PdfFile docx = service.file(1L, 5L, DossierLayout.NAMED, DocumentLanguage.FR,
+            dev.swirlit.indezy.model.enums.DossierFormat.DOCX);
+        assertThat(docx.fileName()).isEqualTo("dossier-competences-elodie-martin.docx");
+        assertThat(docx.content()).containsExactly(3, 4);
+        assertThat(service.missionIds(5L)).hasSize(3);
+
+        profile.setFirstName("  ");
+        profile.setLastName(null);
+        profile.setSkills(null);
+        profile.setSkillDetails(null);
+        profile.setLanguages(null);
+        profile.setAvailabilityDate(LocalDate.of(2027, 1, 1));
+        DossierDto sparse = service.dossier(1L, 5L, DossierLayout.NAMED);
+        assertThat(sparse.name()).isEmpty();
+        assertThat(sparse.skills()).isEmpty();
+        assertThat(sparse.languages()).isEmpty();
+        assertThat(sparse.availability()).isEqualTo("2027-01-01");
+        assertThat(service.preview(sparse, DocumentLanguage.EN, dev.swirlit.indezy.pdf.DossierLook.CLASSIC, 1).pages()).isEqualTo(2);
+
+        DossierDto.Mission noStack = new DossierDto.Mission("PM", null, null, null, null, null);
+        DossierDto.Mission emptyParts = new DossierDto.Mission("Dev", null, null, null, "Java, , ", null);
+        DossierDto withNullStack = new DossierDto("A", null, null, List.of(), null, List.of(), List.of(), List.of(),
+            List.of(noStack, emptyParts), List.of(), List.of(), null, null);
+        assertThat(DossierService.focused(withNullStack, java.util.Set.of("java")).missions()).containsExactly(emptyParts, noStack);
+    }
 }
