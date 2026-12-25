@@ -361,4 +361,57 @@ class DashboardStatsServiceTest extends DashboardStatsTestSupport {
         assertThat(ytd.unpaidTtc()).isEqualByComparingTo("540.00");
         assertThat(ytd.creditNotesHt()).isEqualByComparingTo("1000.00");
     }
+
+    @Test
+    void getDashboardStats_YtdFinancialsNetPartialCreditNotesOnPaidAndIssuedInvoices() {
+        var invoiceRepo = mock(dev.swirlit.indezy.repository.InvoiceRepository.class);
+        var expenseRepo = mock(dev.swirlit.indezy.repository.ExpenseRepository.class);
+        dashboardStatsService.setExtendedDashboardRepositories(null, null, null, null, invoiceRepo, expenseRepo, null);
+        when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of());
+        when(expenseRepo.findByFreelanceIdOrderBySpentOnDescIdDesc(1L)).thenReturn(List.of());
+
+        int year = LocalDate.now(java.time.ZoneId.of("Europe/Paris")).getYear();
+        LocalDate issueDate = LocalDate.of(year, 3, 1);
+
+        // 1. ISSUED invoice (1000 HT + 20% VAT = 1200 TTC) with partial credit note (400 HT + 20% VAT = 480 TTC)
+        //    => remaining unpaidTtc must be 720 (not 1200).
+        dev.swirlit.indezy.model.Invoice open = new dev.swirlit.indezy.model.Invoice();
+        open.setId(50L);
+        open.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        open.setIssueDate(issueDate);
+        open.setLines(List.of(new dev.swirlit.indezy.model.InvoiceLine("Mission", java.math.BigDecimal.ONE,
+            new java.math.BigDecimal("1000"), new java.math.BigDecimal("20"))));
+        dev.swirlit.indezy.model.Invoice openNote = new dev.swirlit.indezy.model.Invoice();
+        openNote.setId(51L);
+        openNote.setKind(dev.swirlit.indezy.model.enums.InvoiceKind.CREDIT_NOTE);
+        openNote.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        openNote.setCreditedInvoiceId(50L);
+        openNote.setIssueDate(issueDate.plusDays(2));
+        openNote.setLines(List.of(new dev.swirlit.indezy.model.InvoiceLine("Partial", java.math.BigDecimal.ONE,
+            new java.math.BigDecimal("400"), new java.math.BigDecimal("20"))));
+
+        // 2. PAID invoice (1000 HT + 0% VAT) with partial credit note (200 HT) => paidTtc must be 800 (not 1000).
+        dev.swirlit.indezy.model.Invoice paid = new dev.swirlit.indezy.model.Invoice();
+        paid.setId(60L);
+        paid.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.PAID);
+        paid.setIssueDate(issueDate);
+        paid.setLines(List.of(new dev.swirlit.indezy.model.InvoiceLine("Mission 2", java.math.BigDecimal.ONE,
+            new java.math.BigDecimal("1000"), java.math.BigDecimal.ZERO)));
+        dev.swirlit.indezy.model.Invoice paidNote = new dev.swirlit.indezy.model.Invoice();
+        paidNote.setId(61L);
+        paidNote.setKind(dev.swirlit.indezy.model.enums.InvoiceKind.CREDIT_NOTE);
+        paidNote.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        paidNote.setCreditedInvoiceId(60L);
+        paidNote.setIssueDate(issueDate.plusDays(3));
+        paidNote.setLines(List.of(new dev.swirlit.indezy.model.InvoiceLine("Rebate", java.math.BigDecimal.ONE,
+            new java.math.BigDecimal("200"), java.math.BigDecimal.ZERO)));
+
+        when(invoiceRepo.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(open, openNote, paid, paidNote));
+
+        DashboardStatsDto.YtdFinancials ytd = dashboardStatsService.getDashboardStats(1L, null).getYtdFinancials();
+        assertThat(ytd.invoicedHt()).isEqualByComparingTo("1400.00");
+        assertThat(ytd.paidTtc()).isEqualByComparingTo("800.00");
+        assertThat(ytd.unpaidTtc()).isEqualByComparingTo("720.00");
+        assertThat(ytd.creditNotesHt()).isEqualByComparingTo("600.00");
+    }
 }

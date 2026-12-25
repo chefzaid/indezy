@@ -353,8 +353,10 @@ public class DashboardStatsService {
             .map(quote -> {
                 java.math.BigDecimal total = InvoiceTotals.of(quote.getLines()).total();
                 long daysLeft = java.time.temporal.ChronoUnit.DAYS.between(today, quote.getValidUntil());
+                String buyerName = quote.getBuyer() != null && quote.getBuyer().getName() != null ?
+                    quote.getBuyer().getName() : clientNames.get(quote.getClientId());
                 return new DashboardStatsDto.ExpiringQuote(quote.getId(), quote.getNumber(),
-                    clientNames.get(quote.getClientId()), total, quote.getValidUntil(), daysLeft);
+                    buyerName, total, quote.getValidUntil(), daysLeft);
             })
             .toList();
     }
@@ -412,7 +414,19 @@ public class DashboardStatsService {
         java.math.BigDecimal unpaidTtc = java.math.BigDecimal.ZERO;
         java.math.BigDecimal creditNotesHt = java.math.BigDecimal.ZERO;
         if (invoiceRepository != null) {
-            for (dev.swirlit.indezy.model.Invoice invoice : invoiceRepository.findByFreelanceIdOrderByCreatedAtDesc(freelanceId)) {
+            List<dev.swirlit.indezy.model.Invoice> allInvoices = invoiceRepository.findByFreelanceIdOrderByCreatedAtDesc(freelanceId);
+            Map<Long, java.math.BigDecimal> creditedTtcByOriginal = new java.util.HashMap<>();
+            for (dev.swirlit.indezy.model.Invoice inv : allInvoices) {
+                if (inv.getStatus() != dev.swirlit.indezy.model.enums.InvoiceStatus.DRAFT &&
+                        inv.isCreditNote() && inv.getCreditedInvoiceId() != null) {
+                    InvoiceTotals noteTotals = InvoiceTotals.inEuros(inv);
+                    if (noteTotals == null) {
+                        noteTotals = InvoiceTotals.of(inv.getLines());
+                    }
+                    creditedTtcByOriginal.merge(inv.getCreditedInvoiceId(), noteTotals.total(), java.math.BigDecimal::add);
+                }
+            }
+            for (dev.swirlit.indezy.model.Invoice invoice : allInvoices) {
                 if (invoice.getStatus() == dev.swirlit.indezy.model.enums.InvoiceStatus.DRAFT ||
                     invoice.getIssueDate() == null || invoice.getIssueDate().getYear() != year) {
                     continue;
@@ -426,14 +440,17 @@ public class DashboardStatsService {
                     invoicedHt = invoicedHt.subtract(totals.excludingVat());
                 } else {
                     invoicedHt = invoicedHt.add(totals.excludingVat());
+                    java.math.BigDecimal creditedTtc = invoice.getId() == null ? java.math.BigDecimal.ZERO :
+                        creditedTtcByOriginal.getOrDefault(invoice.getId(), java.math.BigDecimal.ZERO);
+                    java.math.BigDecimal netTtc = totals.total().subtract(creditedTtc).max(java.math.BigDecimal.ZERO);
                     if (invoice.getStatus() == dev.swirlit.indezy.model.enums.InvoiceStatus.PAID) {
-                        paidTtc = paidTtc.add(totals.total());
+                        paidTtc = paidTtc.add(netTtc);
                     } else if (invoice.getStatus() == dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED) {
                         java.math.BigDecimal rawPaid = invoice.getPaidAmount() == null ? java.math.BigDecimal.ZERO : invoice.getPaidAmount();
                         java.math.BigDecimal paidEur = invoice.getCurrency() == dev.swirlit.indezy.model.enums.InvoiceCurrency.EUR ||
                             invoice.getExchangeRate() == null ? rawPaid : InvoiceTotals.euros(rawPaid, invoice.getExchangeRate());
-                        paidTtc = paidTtc.add(paidEur);
-                        unpaidTtc = unpaidTtc.add(totals.total().subtract(paidEur).max(java.math.BigDecimal.ZERO));
+                        paidTtc = paidTtc.add(paidEur.min(netTtc));
+                        unpaidTtc = unpaidTtc.add(netTtc.subtract(paidEur).max(java.math.BigDecimal.ZERO));
                     }
                 }
             }

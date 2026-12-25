@@ -125,7 +125,18 @@ public class YearlyReviewService {
         BigDecimal creditNotesHt = BigDecimal.ZERO;
         BigDecimal forfaitInvoicedHt = BigDecimal.ZERO;
         if (invoices != null) {
-            for (var invoice : invoices.findByFreelanceIdOrderByCreatedAtDesc(freelanceId)) {
+            var allInvoices = invoices.findByFreelanceIdOrderByCreatedAtDesc(freelanceId);
+            Map<Long, BigDecimal> creditedTtcByOriginal = new java.util.HashMap<>();
+            for (var inv : allInvoices) {
+                if (inv.getStatus() != InvoiceStatus.DRAFT && inv.isCreditNote() && inv.getCreditedInvoiceId() != null) {
+                    InvoiceTotals noteTotals = InvoiceTotals.inEuros(inv);
+                    if (noteTotals == null) {
+                        noteTotals = InvoiceTotals.of(inv.getLines());
+                    }
+                    creditedTtcByOriginal.merge(inv.getCreditedInvoiceId(), noteTotals.total(), BigDecimal::add);
+                }
+            }
+            for (var invoice : allInvoices) {
                 if (invoice.getStatus() == InvoiceStatus.DRAFT || invoice.getIssueDate() == null ||
                     invoice.getIssueDate().getYear() != year) {
                     continue;
@@ -144,14 +155,17 @@ public class YearlyReviewService {
                     }
                 } else {
                     invoicedHt = invoicedHt.add(totals.excludingVat());
+                    BigDecimal creditedTtc = invoice.getId() == null ? BigDecimal.ZERO :
+                        creditedTtcByOriginal.getOrDefault(invoice.getId(), BigDecimal.ZERO);
+                    BigDecimal netTtc = totals.total().subtract(creditedTtc).max(BigDecimal.ZERO);
                     if (invoice.getStatus() == InvoiceStatus.PAID) {
-                        paidTtc = paidTtc.add(totals.total());
+                        paidTtc = paidTtc.add(netTtc);
                     } else if (invoice.getStatus() == InvoiceStatus.ISSUED && invoice.getPaidAmount() != null &&
                         invoice.getPaidAmount().signum() > 0) {
                         BigDecimal paidEur = invoice.getCurrency() == dev.swirlit.indezy.model.enums.InvoiceCurrency.EUR ||
                             invoice.getExchangeRate() == null ? invoice.getPaidAmount() :
                             InvoiceTotals.euros(invoice.getPaidAmount(), invoice.getExchangeRate());
-                        paidTtc = paidTtc.add(paidEur);
+                        paidTtc = paidTtc.add(paidEur.min(netTtc));
                     }
                     if (forfaitProject) {
                         forfaitInvoicedHt = forfaitInvoicedHt.add(totals.excludingVat());

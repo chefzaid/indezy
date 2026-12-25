@@ -140,4 +140,45 @@ class MissionTransitionServiceTest {
         when(projects.findById(99L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.get(1L, 99L)).isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void ignoresEndedNonExceededAndFuturePurchaseOrdersWhenEvaluatingConsumption() {
+        Project mission = wonProject(12L, LocalDate.of(2025, 1, 1), LocalDate.of(2027, 6, 1));
+        when(projects.findById(12L)).thenReturn(Optional.of(mission));
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(mission));
+
+        // Completed 2025 PO (100% used, ended 2025-12-31, NOT exceeded) + active 2026 PO (25% used) + future 2027 PO (95% mock)
+        PurchaseOrderDtos.Order endedFull = new PurchaseOrderDtos.Order(
+            1L, 12L, "PO-2025", LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31),
+            new BigDecimal("100"), null, null, List.of(),
+            new PurchaseOrderDtos.Usage(new BigDecimal("100"), null, LocalDate.of(2025, 12, 31),
+                new BigDecimal("100"), null, new BigDecimal("1.00"), BigDecimal.ZERO, PurchaseOrderDtos.Level.NEAR), 0L);
+        PurchaseOrderDtos.Order activeLow = new PurchaseOrderDtos.Order(
+            2L, 12L, "PO-2026", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31),
+            new BigDecimal("100"), null, null, List.of(),
+            new PurchaseOrderDtos.Usage(new BigDecimal("100"), null, LocalDate.of(2026, 12, 31),
+                new BigDecimal("25"), null, new BigDecimal("0.25"), new BigDecimal("75"), PurchaseOrderDtos.Level.OK), 0L);
+        PurchaseOrderDtos.Order futurePo = new PurchaseOrderDtos.Order(
+            3L, 12L, "PO-2027", LocalDate.of(2027, 1, 1), LocalDate.of(2027, 6, 1),
+            new BigDecimal("100"), null, null, List.of(),
+            new PurchaseOrderDtos.Usage(new BigDecimal("100"), null, LocalDate.of(2027, 6, 1),
+                new BigDecimal("95"), null, new BigDecimal("0.95"), new BigDecimal("5"), PurchaseOrderDtos.Level.NEAR), 0L);
+        when(purchaseOrders.list(1L, 12L)).thenReturn(List.of(endedFull, activeLow, futurePo));
+
+        PlanView view = service.get(1L, 12L);
+        assertThat(view.triggered()).isFalse();
+        assertThat(view.poConsumptionPct()).isEqualTo(25.0);
+
+        // An ended PO that WAS exceeded (>100%) still triggers PO_CONSUMPTION so overruns aren't hidden
+        PurchaseOrderDtos.Order endedExceeded = new PurchaseOrderDtos.Order(
+            4L, 12L, "PO-OVER", LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31),
+            new BigDecimal("100"), null, null, List.of(),
+            new PurchaseOrderDtos.Usage(new BigDecimal("100"), null, LocalDate.of(2025, 12, 31),
+                new BigDecimal("110"), null, new BigDecimal("1.10"), new BigDecimal("-10"), PurchaseOrderDtos.Level.EXCEEDED), 0L);
+        when(purchaseOrders.list(1L, 12L)).thenReturn(List.of(endedExceeded, activeLow));
+        PlanView overrun = service.get(1L, 12L);
+        assertThat(overrun.triggered()).isTrue();
+        assertThat(overrun.triggerReason()).isEqualTo("PO_CONSUMPTION");
+        assertThat(overrun.poConsumptionPct()).isEqualTo(110.0);
+    }
 }

@@ -214,8 +214,10 @@ class YearlyReviewServiceTest {
 
         var paidInv = sampleInvoice(dev.swirlit.indezy.model.enums.InvoiceKind.INVOICE,
             dev.swirlit.indezy.model.enums.InvoiceStatus.PAID, LocalDate.of(2026, 4, 1), 10, "1000");
+        paidInv.setId(100L);
         var credit = sampleInvoice(dev.swirlit.indezy.model.enums.InvoiceKind.CREDIT_NOTE,
             dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED, LocalDate.of(2026, 5, 1), 1, "1000");
+        credit.setCreditedInvoiceId(100L);
 
         dev.swirlit.indezy.model.Expense exp = new dev.swirlit.indezy.model.Expense();
         exp.setSpentOn(LocalDate.of(2026, 3, 10));
@@ -257,6 +259,7 @@ class YearlyReviewServiceTest {
 
         YearlyReviewDto dto = svc.review(1L, 2026);
         assertThat(dto.financials().invoicedHt()).isEqualByComparingTo("9000.00");
+        assertThat(dto.financials().paidTtc()).isEqualByComparingTo("10800.00");
         assertThat(dto.financials().forfaitInvoicedHt()).isEqualByComparingTo("9000.00");
         assertThat(dto.financials().expensesHt()).isEqualByComparingTo("500.00");
         assertThat(dto.financials().quoteConversionRate()).isEqualTo(50);

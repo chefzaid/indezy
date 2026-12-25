@@ -114,7 +114,7 @@ public class MissionTransitionService {
         LocalDate today = LocalDate.now(clock.withZone(PARIS));
         LocalDate end = project.lastDay();
         Long daysRemaining = end != null ? ChronoUnit.DAYS.between(today, end) : null;
-        Double poPct = highestPoConsumptionPct(freelanceId, project.getId());
+        Double poPct = highestPoConsumptionPct(freelanceId, project.getId(), today);
 
         boolean hasNextWon = hasOverlappingOrSubsequentWon(project, wonProjects, end, today);
         boolean endingSoon = project.getStatus() == ProjectStatus.WON && project.getArchivedAt() == null &&
@@ -145,14 +145,23 @@ public class MissionTransitionService {
         );
     }
 
-    private Double highestPoConsumptionPct(Long freelanceId, Long projectId) {
+    private Double highestPoConsumptionPct(Long freelanceId, Long projectId, LocalDate today) {
         List<PurchaseOrderDtos.Order> orders = purchaseOrders.list(freelanceId, projectId);
         double maxPct = -1;
         for (PurchaseOrderDtos.Order o : orders) {
-            if (o.usage() != null && o.usage().share() != null) {
-                double pct = o.usage().share().doubleValue() * 100.0;
-                maxPct = Math.max(maxPct, pct);
+            if (o.usage() == null || o.usage().share() == null) {
+                continue;
             }
+            if (o.periodStart() != null && o.periodStart().isAfter(today)) {
+                continue;
+            }
+            LocalDate effectiveEnd = o.usage().periodEnd();
+            boolean ended = effectiveEnd != null && effectiveEnd.isBefore(today);
+            if (ended && o.usage().level() != PurchaseOrderDtos.Level.EXCEEDED) {
+                continue;
+            }
+            double pct = o.usage().share().doubleValue() * 100.0;
+            maxPct = Math.max(maxPct, pct);
         }
         return maxPct >= 0 ? Math.round(maxPct * 10.0) / 10.0 : null;
     }
