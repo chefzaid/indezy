@@ -299,4 +299,118 @@ class ContractAnalysisAiServiceTest {
         assertThat(project.getNonSolicitationMonths()).isNull();
         assertThat(project.getEndedOn()).isNull();
     }
+
+    @Test
+    void extractsFrenchFormattedDailyRatesAndDynamicNoticeQuotes() {
+        String spacedRate = "Bon de commande PO-1050 : Tarif journalier HT : 1\u00a0050,00 € — 20 jours ouvrés. " +
+            "Préavis de 15 jours à respecter.";
+        AnalysisResult r1 = ContractAnalysisAiService.deterministicAnalyze("po.pdf", spacedRate);
+        assertThat(r1.purchaseOrder()).isNotNull();
+        assertThat(r1.purchaseOrder().dailyRate()).isEqualTo(1050);
+        assertThat(r1.purchaseOrder().amountCeiling()).isEqualByComparingTo("21000");
+        assertThat(r1.findings())
+            .filteredOn(f -> f.point() == ContractPoint.NOTICE_PERIOD)
+            .singleElement()
+            .satisfies(f -> assertThat(f.quote()).containsIgnoringCase("Préavis"));
+
+        String decimalRate = "Prix unitaire HT : 650,00 EUR. Condition de resiliation anticipee. " +
+            "Cession des droits sans réserve. Clause de pénalité applicable. Lien de subordination explicite.";
+        AnalysisResult r2 = ContractAnalysisAiService.deterministicAnalyze("po2.pdf", decimalRate);
+        assertThat(r2.purchaseOrder()).isNotNull();
+        assertThat(r2.purchaseOrder().dailyRate()).isEqualTo(650);
+        assertThat(r2.findings()).filteredOn(f -> f.point() == ContractPoint.NOTICE_PERIOD)
+            .singleElement().satisfies(f -> assertThat(f.quote()).containsIgnoringCase("resiliation"));
+        assertThat(r2.findings()).anyMatch(f -> f.point() == ContractPoint.INTELLECTUAL_PROPERTY && f.severity() == Severity.RISK);
+        assertThat(r2.findings()).anyMatch(f -> f.point() == ContractPoint.LIABILITY_INSURANCE && f.severity() == Severity.RISK);
+        assertThat(r2.findings()).anyMatch(f -> f.point() == ContractPoint.PLACE_OF_WORK && f.severity() == Severity.RISK);
+
+        String variants = "Non concurrence avec indemnité compensatrice. Tacite reconduction annuelle. " +
+            "Cession de propriété intellectuelle après paiement intégral. Clause de penalite automatique. " +
+            "Dates 31/02/2026 et 01/04/2026 et 02/04/2026 et 03/04/2026 et 04/04/2026 et 05/04/2026.";
+        AnalysisResult r3 = ContractAnalysisAiService.deterministicAnalyze("variants.pdf", variants);
+        assertThat(r3.findings()).anyMatch(f -> f.point() == ContractPoint.NON_SOLICITATION && f.severity() == Severity.WATCH);
+        assertThat(r3.findings()).anyMatch(f -> f.point() == ContractPoint.NOTICE_PERIOD && f.severity() == Severity.WATCH);
+        assertThat(r3.findings()).anyMatch(f -> f.point() == ContractPoint.INTELLECTUAL_PROPERTY && f.severity() == Severity.OK);
+        assertThat(r3.findings()).anyMatch(f -> f.point() == ContractPoint.LIABILITY_INSURANCE && f.severity() == Severity.RISK);
+        assertThat(r3.purchaseOrder().periodStart()).isEqualTo(LocalDate.of(2026, 4, 1));
+    }
+
+    @Test
+    void analyzeHandlesEncryptedPdfOversizedInputNullFileNameAndAiEdgeCases() throws Exception {
+        when(projects.findById(10L)).thenReturn(Optional.of(project));
+
+        // Oversized payload rejected
+        assertThatThrownBy(() -> service.analyze(1L, 1L, 10L, "big.pdf", new byte[ContractAnalysisAiService.MAX_BYTES + 1]))
+            .isInstanceOf(FieldRejectedException.class);
+
+        // Password-protected PDF rejected
+        byte[] encrypted;
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            doc.addPage(new PDPage());
+            var ap = new org.apache.pdfbox.pdmodel.encryption.AccessPermission();
+            doc.protect(new org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy("owner", "secret", ap));
+            doc.save(out);
+            encrypted = out.toByteArray();
+        }
+        assertThatThrownBy(() -> service.analyze(1L, 1L, 10L, null, encrypted))
+            .isInstanceOf(FieldRejectedException.class)
+            .hasMessageContaining("password-protected");
+
+        // Long text truncated + AI unavailable or null userId uses deterministic
+        service.setAi(ai);
+        when(ai.status(5L)).thenReturn(new AiDtos.Status(false, null, false, null, Map.of(), 0, 10, Map.of()));
+        String huge = "Prestation conseil informatique. ".repeat(1100);
+        AnalysisResult truncated = service.analyze(5L, 1L, 10L, "huge.docx", docxWithText(huge));
+        assertThat(truncated.aiPowered()).isFalse();
+        AnalysisResult noUser = service.analyze(null, 1L, 10L, "huge.docx", docxWithText("Simple contrat"));
+        assertThat(noUser.aiPowered()).isFalse();
+
+        // AI reading with all-null PO fields and invalid findings filtered out
+        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        var emptyPoReading = new ContractAnalysisAiService.AiReading(
+            null, null, null, null, null, null, null, 6, "",
+            List.of(
+                new Finding(null, Severity.RISK, "no point", "x", ""),
+                new Finding(ContractPoint.PAYMENT_TERMS, null, "no sev", "x", ""),
+                new Finding(ContractPoint.RATE_REVISION, Severity.WATCH, "rev", "d", "q")),
+            "ok");
+        when(ai.structured(eq(5L), eq(AiFeature.CONTRACT_ANALYSIS), any(), any(), eq(ContractAnalysisAiService.AiReading.class),
+            anyLong(), any())).thenReturn(emptyPoReading);
+        AnalysisResult aiEmptyPo = service.analyze(5L, 1L, 10L, "empty-po.docx", docxWithText("Contrat"));
+        assertThat(aiEmptyPo.purchaseOrder()).isNull();
+        assertThat(aiEmptyPo.findings()).hasSize(1);
+    }
+
+    @Test
+    void applyCoversNullStartDateFallbackNullSubFieldsAndFreelanceGuard() {
+        project.setStartDate(null);
+        project.setVersion(null);
+        when(projects.findById(10L)).thenReturn(Optional.of(project));
+        when(projects.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(projectMapper.toDto(any())).thenReturn(new ProjectDto());
+        PurchaseOrderDtos.Order poOrder = new PurchaseOrderDtos.Order(
+            88L, 10L, "BC-NOW", LocalDate.now(), null, null, null, null, List.of(), null, 0L);
+        when(purchaseOrders.create(eq(1L), eq(10L), any())).thenReturn(poOrder);
+
+        // PO with null periodStart and project with null startDate falls back to LocalDate.now();
+        // CheckUpdate with null point and null note handled cleanly
+        ExtractedPo po = new ExtractedPo("BC-NOW", null, null, null, null, null, null);
+        ApplyRequest req = new ApplyRequest(
+            true, po, true, null, true, null,
+            List.of(
+                new CheckUpdate(null, true, "ignored"),
+                new CheckUpdate(ContractPoint.RATE_REVISION, true, null)),
+            5L);
+        ApplyResponse res = service.apply(1L, 10L, req);
+        assertThat(res.createdPurchaseOrder()).isEqualTo(poOrder);
+        assertThat(project.getContractChecks()).hasSize(1);
+
+        // PO with explicit periodStart and null purchaseOrder when applyPurchaseOrder=true
+        ApplyRequest nullPo = new ApplyRequest(true, null, false, 12, false, null, null, null);
+        assertThat(service.apply(1L, 10L, nullPo).createdPurchaseOrder()).isNull();
+
+        // Project with null freelance fails ownership check
+        project.setFreelance(null);
+        assertThatThrownBy(() -> service.apply(1L, 10L, nullPo)).isInstanceOf(ResourceNotFoundException.class);
+    }
 }

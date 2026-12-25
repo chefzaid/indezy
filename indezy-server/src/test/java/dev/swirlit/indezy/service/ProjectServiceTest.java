@@ -643,5 +643,142 @@ class ProjectServiceTest extends ProjectServiceTestSupport {
         assertThat(testProject.getArchivedAt()).isEqualTo(archivedAt);
         assertThat(testProject.getEndedOn()).isEqualTo(endedOn);
         assertThat(testProject.getEndReason()).isEqualTo("Completed");
+
+        projectService.restoreImportLifecycle(1L, null, null, "   ");
+        assertThat(testProject.getEndReason()).isEqualTo("Completed");
+    }
+
+    @Test
+    void endResumeArchiveFavoriteAndReorderCoverGuardAndNoOpBranches() {
+        when(projectRepository.findById(99L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> projectService.endMission(99L, LocalDate.of(2026, 6, 1), "done"))
+            .isInstanceOf(ResourceNotFoundException.class);
+
+        testProject.setStatus(ProjectStatus.INTERVIEW);
+        when(projectRepository.findById(1L)).thenReturn(Optional.of(testProject));
+        assertThatThrownBy(() -> projectService.endMission(1L, LocalDate.of(2026, 6, 1), "done"))
+            .isInstanceOf(dev.swirlit.indezy.exception.InvalidStateException.class);
+
+        testProject.setStatus(ProjectStatus.WON);
+        testProject.setStartDate(LocalDate.of(2026, 5, 1));
+        assertThatThrownBy(() -> projectService.endMission(1L, LocalDate.of(2026, 4, 1), "early"))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        when(projectRepository.save(testProject)).thenReturn(testProject);
+        when(projectMapper.toDto(testProject)).thenReturn(testProjectDto);
+        projectService.endMission(1L, LocalDate.of(2026, 6, 30), "  Ended  ");
+        assertThat(testProject.getEndReason()).isEqualTo("Ended");
+
+        projectService.resumeMission(1L);
+        assertThat(testProject.getEndedOn()).isNull();
+        projectService.resumeMission(1L); // no-op when already active
+
+        projectService.setClock(java.time.Clock.fixed(java.time.Instant.parse("2026-06-01T10:00:00Z"), java.time.ZoneOffset.UTC));
+        projectService.setClock(null); // ignored
+        projectService.setArchived(1L, false); // no-op when already unarchived
+        projectService.setArchived(1L, true);
+        assertThat(testProject.getArchivedAt()).isNotNull();
+        projectService.setArchived(1L, true); // no-op when already archived
+        projectService.setArchived(1L, false);
+        assertThat(testProject.getArchivedAt()).isNull();
+
+        projectService.toggleFavorite(1L);
+        assertThat(testProject.getIsFavorite()).isTrue();
+        projectService.toggleFavorite(1L);
+        assertThat(testProject.getIsFavorite()).isFalse();
+
+        // Reorder guards and foreign-freelance filtering
+        assertThatThrownBy(() -> projectService.reorderKanbanColumn(1L, null))
+            .isInstanceOf(IllegalArgumentException.class);
+        List<Long> tooMany = java.util.stream.LongStream.rangeClosed(1, ProjectService.KANBAN_REORDER_MAX + 1).boxed().toList();
+        assertThatThrownBy(() -> projectService.reorderKanbanColumn(1L, tooMany))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        Project otherFreelance = new Project();
+        otherFreelance.setId(2L);
+        dev.swirlit.indezy.model.Freelance f2 = new dev.swirlit.indezy.model.Freelance();
+        f2.setId(2L);
+        otherFreelance.setFreelance(f2);
+        Project noFreelance = new Project();
+        noFreelance.setId(3L);
+        when(projectRepository.findAllById(List.of(1L, 2L, 3L, 99L))).thenReturn(List.of(testProject, otherFreelance, noFreelance));
+        projectService.reorderKanbanColumn(1L, Arrays.asList(null, 1L, 2L, 3L, 99L));
+        assertThat(testProject.getBoardPosition()).isEqualTo(1);
+        assertThat(otherFreelance.getBoardPosition()).isNull();
+    }
+
+    @Test
+    void createUpdateRenameAndKanbanCoverRemainingEdgeBranches() {
+        // create() missing clientId, missing client/middleman/source, noSeason=true
+        testProjectDto.setClientId(null);
+        assertThatThrownBy(() -> projectService.create(testProjectDto)).isInstanceOf(IllegalArgumentException.class);
+
+        testProjectDto.setClientId(1L);
+        when(projectMapper.toEntity(testProjectDto)).thenReturn(testProject);
+        when(freelanceRepository.findById(1L)).thenReturn(Optional.of(testFreelance));
+        when(clientRepository.findById(1L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> projectService.create(testProjectDto)).isInstanceOf(ResourceNotFoundException.class);
+
+        when(clientRepository.findById(1L)).thenReturn(Optional.of(testClient));
+        testProjectDto.setMiddlemanId(99L);
+        when(clientRepository.findById(99L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> projectService.create(testProjectDto)).isInstanceOf(ResourceNotFoundException.class);
+
+        testProjectDto.setMiddlemanId(null);
+        testProjectDto.setSourceId(88L);
+        when(sourceRepository.findById(88L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> projectService.create(testProjectDto)).isInstanceOf(ResourceNotFoundException.class);
+
+        testProjectDto.setSourceId(null);
+        testProjectDto.setNoSeason(true);
+        when(projectRepository.save(testProject)).thenReturn(testProject);
+        when(projectMapper.toDto(testProject)).thenReturn(testProjectDto);
+        projectService.create(testProjectDto);
+        verify(seasonService, never()).findCurrentSeason(any());
+
+        // update() keeps previous status when mapper clears it; rejects missing middleman
+        testProject.setStatus(ProjectStatus.INTERVIEW);
+        when(projectRepository.findById(1L)).thenReturn(Optional.of(testProject));
+        doAnswer(inv -> {
+            testProject.setStatus(null);
+            return null;
+        }).when(projectMapper).updateEntity(testProjectDto, testProject);
+        when(projectRepository.saveAndFlush(testProject)).thenReturn(testProject);
+        projectService.update(1L, testProjectDto);
+        assertThat(testProject.getStatus()).isEqualTo(ProjectStatus.INTERVIEW);
+
+        testProjectDto.setMiddlemanId(99L);
+        assertThatThrownBy(() -> projectService.update(1L, testProjectDto)).isInstanceOf(ResourceNotFoundException.class);
+
+        // renameTag() validation and techStack length guard
+        assertThatThrownBy(() -> projectService.renameTag(1L, null, "Java")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> projectService.renameTag(1L, "Java", "  ")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> projectService.renameTag(1L, "Java", "A,B")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> projectService.renameTag(1L, "Java", "x".repeat(ProjectService.TAG_MAX + 1)))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        testProject.setTechStack("a".repeat(Project.TECH_STACK_MAX - 2) + ",x");
+        when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of(testProject));
+        assertThatThrownBy(() -> projectService.renameTag(1L, "x", "LongerTag"))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        // Kanban board with season filter, archived exclusion, null status, and favorite/position sort
+        Project archived = new Project();
+        archived.setId(20L);
+        archived.setArchivedAt(LocalDateTime.of(2026, 1, 1, 10, 0));
+        Project noStatus = new Project();
+        noStatus.setId(21L);
+        noStatus.setRole("!!!");
+        noStatus.setStatus(null);
+        noStatus.setIsFavorite(true);
+        Project plain = new Project();
+        plain.setId(22L);
+        plain.setRole(null);
+        plain.setStatus(ProjectStatus.CONTACT);
+        plain.setBoardPosition(2);
+        when(projectRepository.findByFreelanceIdAndSeasonId(1L, 5L)).thenReturn(List.of(archived, plain, noStatus));
+        KanbanBoardDto board = projectService.getKanbanBoard(1L, 5L);
+        assertThat(board.getColumns().get("CONTACT")).extracting(KanbanBoardDto.ProjectCardDto::getProjectId)
+            .containsExactly(21L, 22L);
     }
 }

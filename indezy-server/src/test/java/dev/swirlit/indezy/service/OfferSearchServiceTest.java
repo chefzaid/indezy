@@ -364,6 +364,123 @@ class OfferSearchServiceTest {
         assertThat(OfferSearchService.distanceKm(48.8589, 2.347, 45.764, 4.8357)).isBetween(390.0, 395.0);
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void searchesBetweenDatesByPricingKindAndScoresProjects() {
+        JobOffer offer = offer(7L);
+        offer.setPricingKind(null);
+        offer.setLatitude(null);
+        when(offers.findAll(any(Specification.class), any(Pageable.class)))
+            .thenReturn(new PageImpl<>(List.of(offer), PageRequest.of(0, 5), 1));
+        when(offers.findSkillsOf(List.of(7L))).thenReturn(List.of());
+
+        OfferPageDto between = service.foundBetween(null, new OfferSearchRequest(), NOW.minusSeconds(3600), NOW, 5);
+        assertThat(between.content()).hasSize(1);
+        assertThat(between.content().getFirst().pricingKind()).isEqualTo(dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE);
+        assertThat(between.content().getFirst().distanceKm()).isNull();
+
+        // sites() scoped to FORFAIT pricing kind
+        when(offers.countOpenBySiteAndPricingKind(NOW, dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT))
+            .thenReturn(List.<Object[]>of(new Object[] {OfferSite.FREE_WORK, 9L}));
+        List<OfferSiteDto> forfaitSites = service.sites(null, dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        assertThat(forfaitSites).filteredOn(s -> s.site() == OfferSite.FREE_WORK)
+            .singleElement().extracting(OfferSiteDto::openOffers).isEqualTo(9L);
+
+        // matchProject null/unmatchable/blank-place/located-place
+        assertThat(service.matchProject(null, new dev.swirlit.indezy.model.Project())).isNull();
+        assertThat(service.matchProject(3L, null)).isNull();
+        assertThat(service.matchProject(3L, new dev.swirlit.indezy.model.Project())).isNull();
+
+        when(freelances.findProfileSkills(3L)).thenReturn(List.of("Java", "Spring"));
+        when(freelances.findTargetDailyRate(3L)).thenReturn(Optional.of(600));
+        when(freelances.findProfileCity(3L)).thenReturn(Optional.of("Paris"));
+        when(geoLocator.cachedCity("Paris")).thenReturn(Optional.of(new GeoLocator.Place("Paris", "75", "11", 48.8589, 2.347)));
+        when(geoLocator.cachedCity("Lyon")).thenReturn(Optional.of(new GeoLocator.Place("Lyon", "69", "84", 45.764, 4.8357)));
+        when(freelances.findMaxDriveMinutes(3L)).thenReturn(Optional.empty());
+        when(freelances.findMaxTransitMinutes(3L)).thenReturn(Optional.of(45));
+
+        dev.swirlit.indezy.model.Project project = new dev.swirlit.indezy.model.Project();
+        project.setRole("Java Developer");
+        project.setTechStack("Java, Spring");
+        project.setDailyRate(650);
+        project.setWorkAddress("   ");
+        assertThat(service.matchProject(3L, project)).isNotNull();
+
+        project.setWorkAddress("Lyon");
+        OfferMatchDto locatedMatch = service.matchProject(3L, project);
+        assertThat(locatedMatch).isNotNull();
+        assertThat(locatedMatch.place()).isEqualTo(OfferMatchDto.PlaceFit.FAR);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void enrichesOffersWithVerdictsStalenessRelationsClustersAndMentions() {
+        JobOffer offer = offer(7L);
+        offer.setCopyGroup(7L);
+        offer.setCompany("Acme ESN");
+        JobOffer sibling = copy(8L, OfferSite.COLLECTIVE, NOW.minusSeconds(120), null);
+        when(offers.findById(7L)).thenReturn(Optional.of(offer));
+        when(offers.findByCopyGroupIn(Set.of(7L))).thenReturn(List.of(offer, sibling));
+        when(offers.findSkillsOf(List.of(7L))).thenReturn(List.of());
+        when(freelances.findProfileSkills(3L)).thenReturn(List.of("Java"));
+
+        OfferMentionIndexer mentions = mock(OfferMentionIndexer.class);
+        when(mentions.indexed(any())).thenReturn(Set.of("java"));
+        service.setMentions(mentions);
+
+        OfferRelationService relations = mock(OfferRelationService.class);
+        when(relations.of(eq(3L), any())).thenReturn(java.util.Map.of("acme esn",
+            new dev.swirlit.indezy.dto.OfferRelationDto(true, null, null)));
+        when(relations.endClients(3L)).thenReturn(List.of("La Défense"));
+        service.setRelations(relations);
+
+        OfferClusteringService clustering = mock(OfferClusteringService.class);
+        var clusterSummary = new dev.swirlit.indezy.dto.OfferClusterDtos.Summary(2, 2, 600, 650, null, null, null);
+        when(clustering.summariesFor(eq(3L), anyList())).thenReturn(java.util.Map.of(7L, clusterSummary));
+        service.setClustering(clustering);
+
+        dev.swirlit.indezy.repository.OfferVerdictRepository verdictRepo = mock(dev.swirlit.indezy.repository.OfferVerdictRepository.class);
+        dev.swirlit.indezy.model.OfferVerdict older = new dev.swirlit.indezy.model.OfferVerdict();
+        older.setOfferId(8L);
+        older.setGoodFit(false);
+        older.setVerdict("Old");
+        older.setCreatedAt(java.time.LocalDateTime.ofInstant(NOW.minusSeconds(7200), java.time.ZoneId.systemDefault()));
+        dev.swirlit.indezy.model.OfferVerdict newer = new dev.swirlit.indezy.model.OfferVerdict();
+        newer.setOfferId(7L);
+        newer.setGoodFit(true);
+        newer.setVerdict("Great match");
+        newer.setUpdatedAt(java.time.LocalDateTime.ofInstant(NOW.minusSeconds(3600), java.time.ZoneId.systemDefault()));
+        when(verdictRepo.findByFreelanceIdAndOfferIdIn(eq(3L), any())).thenReturn(List.of(older, newer));
+        service.setVerdicts(verdictRepo);
+
+        var change = new dev.swirlit.indezy.dto.OfferHistoryDto.Change(
+            dev.swirlit.indezy.model.enums.OfferChangeField.RATE, "600", "650", NOW.minusSeconds(60));
+        when(history.of(anyList(), any(), eq(NOW)))
+            .thenReturn(java.util.Map.of(7L, new dev.swirlit.indezy.dto.OfferHistoryDto(2, List.of(change))));
+
+        OfferDto dto = service.get(3L, 7L);
+        assertThat(dto.verdict()).isEqualTo(new OfferDto.VerdictSummary(true, "Great match", true));
+        assertThat(dto.clusterSummary()).isEqualTo(clusterSummary);
+        assertThat(dto.relation()).isNotNull();
+        assertThat(dto.relation().workedWith()).isTrue();
+        assertThat(dto.relation().endClient()).isEqualTo("La Défense");
+
+        // Fresh verdict when change happened before verdict timestamp, and unknown publisher with endClient match
+        var oldChange = new dev.swirlit.indezy.dto.OfferHistoryDto.Change(
+            dev.swirlit.indezy.model.enums.OfferChangeField.RATE, "550", "600", NOW.minusSeconds(7200));
+        when(history.of(anyList(), any(), eq(NOW)))
+            .thenReturn(java.util.Map.of(7L, new dev.swirlit.indezy.dto.OfferHistoryDto(2, List.of(oldChange))));
+        offer.setCompany(null);
+        OfferDto fresh = service.get(3L, 7L);
+        assertThat(fresh.verdict().stale()).isFalse();
+        assertThat(fresh.relation().workedWith()).isFalse();
+        assertThat(fresh.relation().endClient()).isEqualTo("La Défense");
+
+        // Empty verdict repository result
+        when(verdictRepo.findByFreelanceIdAndOfferIdIn(eq(3L), any())).thenReturn(List.of());
+        assertThat(service.get(3L, 7L).verdict()).isNull();
+    }
+
     private static JobOffer copy(Long id, OfferSite site, Instant publishedAt, Instant expiresAt) {
         JobOffer copy = offer(id);
         copy.setSite(site);

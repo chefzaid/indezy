@@ -74,7 +74,7 @@ public class ContractAnalysisAiService {
     private static final Pattern DAYS_CEILING = Pattern.compile(
         "(?iu)(\\d{1,4}(?:[.,]\\d{1,2})?)\\s*(?:jours?\\s*(?:ouvr[ée]s?|facturables?|homme)?|j/h|jh)\\b");
     private static final Pattern DAILY_RATE = Pattern.compile(
-        "(?iu)(?:tjm|tarif\\s+journalier|taux\\s+journalier|prix\\s+unitaire)[^\\d]{0,20}(\\d{3,4})\\s*(?:€|eur)");
+        "(?iu)(?:tjm|tarif\\s+journalier|taux\\s+journalier|prix\\s+unitaire)[^\\d]{0,25}(\\d{1,2}\\s\\d{3}|\\d{3,4})(?:[.,]\\d{1,2})?\\s*(?:€|eur)");
     private static final Pattern PAYMENT_DAYS = Pattern.compile(
         "(?iu)(?:paiement|r[èe]glement|facture\\s+payable|d[ée]lai\\s+de\\s+paiement)[^\\d]{0,40}(\\d{2,3})\\s*jours?");
     private static final Pattern NON_SOLICIT_MONTHS = Pattern.compile(
@@ -257,11 +257,13 @@ public class ContractAnalysisAiService {
                 "Reconduction tacite",
                 "Vérifier le délai de dénonciation avant échéance pour éviter un renouvellement involontaire.",
                 snippetAround(text, "reconduction")));
-        } else if (lower.contains("préavis") || lower.contains("preavis") || lower.contains("résiliation")) {
+        } else if (lower.contains("préavis") || lower.contains("preavis") || lower.contains("résiliation") || lower.contains("resiliation")) {
+            String needle = lower.contains("préavis") ? "préavis" : lower.contains("preavis") ? "preavis" :
+                lower.contains("résiliation") ? "résiliation" : "resiliation";
             findings.add(new Finding(ContractPoint.NOTICE_PERIOD, Severity.WATCH,
                 "Préavis / résiliation à vérifier",
                 "Contrôler la symétrie du préavis entre le prestataire et le client / ESN.",
-                snippetAround(text, "résiliation")));
+                snippetAround(text, needle)));
         }
     }
 
@@ -384,7 +386,7 @@ public class ContractAnalysisAiService {
             return null;
         }
         try {
-            return Integer.parseInt(raw.strip());
+            return Integer.parseInt(raw.replaceAll("\\s+", ""));
         } catch (NumberFormatException ex) {
             return null;
         }
@@ -422,7 +424,8 @@ public class ContractAnalysisAiService {
             }
         }
         if (out.isEmpty()) {
-            DateTimeFormatter fr = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+            DateTimeFormatter fr = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+                .withResolverStyle(java.time.format.ResolverStyle.STRICT);
             Matcher m = FR_DATE.matcher(text);
             while (m.find() && out.size() < 4) {
                 try {
