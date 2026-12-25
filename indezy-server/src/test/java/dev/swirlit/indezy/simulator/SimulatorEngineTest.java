@@ -278,4 +278,63 @@ class SimulatorEngineTest {
             LegalStatus.MICRO_BNC, withOther, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT);
         assertThat(engine.simulate(zeroMicro).incomeTax()).isEqualByComparingTo("0.00");
     }
+
+    @Test
+    void compareAreArceChargesOnlyIncrementalHouseholdIrWhenSpouseHasIncome() {
+        // Married couple where spouse earns 60k EUR; ARE is 70 EUR/day for 365 days over 12 months (~25.5k gross).
+        // Maintien ARE net MUST NOT subtract the spouse's entire household IR (only incremental IR due to ARE).
+        HouseholdInput marriedWithSpouse = new HouseholdInput(true, 0, new BigDecimal("60000"), BigDecimal.ZERO,
+            false, null, false, false);
+        RemunerationInput areRem = new RemunerationInput(BigDecimal.ZERO, false, false, new BigDecimal("1000"),
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ONE, new BigDecimal("5.0"), null, new BigDecimal("0.08"),
+            true, null, new BigDecimal("70"), 365, AreMode.MAINTIEN, false, BigDecimal.ZERO);
+        SimulationInput input = new SimulationInput(2026, BigDecimal.valueOf(600), 200, BigDecimal.ZERO, true,
+            LegalStatus.SASU_IS, marriedWithSpouse, ExpensesInput.DEFAULT, areRem, OptimizationsInput.DEFAULT);
+
+        AreArceComparison cmp = engine.compareAreArce(input, 12);
+        // Gross ARE = 70 * 365 = 25,550 EUR; incremental tax at 11%-30% marginal bracket is well below 7,500 EUR,
+        // so net ARE must be > 18,000 EUR (before the fix, spouse's IR dragged it way down).
+        assertThat(cmp.maintienAreReceived()).isGreaterThan(new BigDecimal("18000"));
+        assertThat(cmp.recommended()).isIn("MAINTIEN_ARE", "ARCE");
+    }
+
+    @Test
+    void coversExtrapolatedTnsBaremeDividendsCumulBelowCeilingAndMultiYearNullFields() {
+        // High revenue (> 3 PASS) triggers extrapolateTnsAbove3Pass + CCA interest + barème dividend auto-choice
+        RemunerationInput highTnsRem = new RemunerationInput(new BigDecimal("0.90"), true, null, new BigDecimal("10000"),
+            new BigDecimal("20000"), new BigDecimal("4.0"), BigDecimal.ONE, new BigDecimal("5.0"), null, new BigDecimal("0.08"),
+            false, null, BigDecimal.ZERO, 0, AreMode.NONE, false, BigDecimal.ZERO);
+        SimulationResult highEurl = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(1500), 220, BigDecimal.ZERO,
+            true, LegalStatus.EURL_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, highTnsRem, OptimizationsInput.DEFAULT));
+        assertThat(highEurl.socialContributions()).isPositive();
+
+        // Low-income married household triggers auto-barème on dividends (preferBareme = null, baremeTotal < pfuTotal)
+        HouseholdInput lowMarried = new HouseholdInput(true, 2, BigDecimal.ZERO, BigDecimal.ZERO,
+            false, null, false, false);
+        RemunerationInput lowSalaryDivs = new RemunerationInput(BigDecimal.ZERO, true, null, new BigDecimal("1000"),
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ONE, new BigDecimal("5.0"), null, new BigDecimal("0.08"),
+            false, null, BigDecimal.ZERO, 0, AreMode.NONE, false, BigDecimal.ZERO);
+        SimulationResult baremeSasu = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(200), 100, BigDecimal.ZERO,
+            true, LegalStatus.SASU_IS, lowMarried, ExpensesInput.DEFAULT, lowSalaryDivs, OptimizationsInput.DEFAULT));
+        assertThat(baremeSasu.formulaTrail()).anyMatch(line -> line.label().contains("Barème progressif"));
+
+        // Cumul statuses below micro ceiling hit single-slice fallback
+        assertThat(engine.simulate(baseInput(LegalStatus.CUMUL_MICRO_SASU, 200, 150)).status())
+            .isEqualTo(LegalStatus.CUMUL_MICRO_SASU);
+        assertThat(engine.simulate(baseInput(LegalStatus.CUMUL_PORTAGE_MICRO, 200, 150)).status())
+            .isEqualTo(LegalStatus.CUMUL_PORTAGE_MICRO);
+
+        // Multi-year step with null fields inherits from baseInput; autoOptimize MAX_NET_CASH & empty compare list
+        MultiYearProjection proj = engine.projectMultiYear(baseInput(LegalStatus.HOLDING_SASU_IS, 700, 210),
+            List.of(new MultiYearStep(0, null, null, null, null, null)));
+        assertThat(proj.years()).hasSize(1);
+        assertThat(engine.autoOptimize(baseInput(LegalStatus.HOLDING_SASU_IS, 700, 210), OptimizationObjective.MAX_NET_CASH)
+            .optimized().netImmediateCashAnnual()).isPositive();
+        assertThat(engine.autoOptimize(baseInput(LegalStatus.HOLDING_SASU_IS, 700, 210), OptimizationObjective.MAX_NET_UNDER_ARE)
+            .optimalSalaryShare()).isEqualByComparingTo("0.00");
+        assertThat(engine.compare(baseInput(LegalStatus.SASU_IS, 600, 200), List.of()).results()).hasSize(7);
+        assertThat(engine.reverseTjm(new SimulationInput(2026, BigDecimal.valueOf(600), null, BigDecimal.ZERO, true,
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT),
+            new BigDecimal("3500")).billedDays()).isEqualTo(210);
+    }
 }

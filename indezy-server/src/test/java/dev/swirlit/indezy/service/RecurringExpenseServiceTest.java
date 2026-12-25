@@ -301,4 +301,113 @@ class RecurringExpenseServiceTest {
         r.setLastGeneratedMonth("invalid-ym");
         assertThat(RecurringExpenseService.isDueForMonth(r, YearMonth.of(2026, 6))).isTrue();
     }
+
+    @Test
+    void ingestParsesFrenchThousandsPrefixCurrencyAndAvoidsFreelanceOrTrainingFalseMatches() {
+        User user = new User();
+        user.setId(5L);
+        user.setEmail("dev@indezy.test");
+        when(freelanceRepo.findByEmail("dev@indezy.test")).thenReturn(Optional.of(freelance));
+        when(forwardedRepo.existsByInboundEmailId(any())).thenReturn(false);
+
+        // French space/NBSP thousands + "Freelance" must NOT misclassify GitHub/Qonto/Hiscox as PHONE_INTERNET
+        assertThat(service.ingestForwardedEmail(user, "f1", "billing@github.com",
+            new ResendMailer.Received("billing@github.com", "Facture GitHub Copilot — Freelance SASU", "Total TTC : 1\u00a0250,00 €"))).isTrue();
+        // Prefix € / EUR without keyword + Qonto Freelance
+        assertThat(service.ingestForwardedEmail(user, "f2", "noreply@qonto.com",
+            new ResendMailer.Received("noreply@qonto.com", "Qonto Freelance receipt", "Charged €49.99 to card"))).isTrue();
+        // "Training" must NOT match TRAIN; Freebox matches PHONE_INTERNET; null received & null from safe
+        assertThat(service.ingestForwardedEmail(user, "f3", "edu@acme.io",
+            new ResendMailer.Received("edu@acme.io", "Java Training Workshop", "EUR 1 500.50"))).isTrue();
+        assertThat(service.ingestForwardedEmail(user, "f4", "facture@free.fr",
+            new ResendMailer.Received("facture@free.fr", "Facture Freebox Pro", "39,99 €"))).isTrue();
+        assertThat(service.ingestForwardedEmail(user, "f5", null, null)).isTrue();
+        assertThat(service.ingestForwardedEmail(user, null, "a@b.fr", null)).isFalse();
+
+        ArgumentCaptor<ForwardedExpenseDraft> cap = ArgumentCaptor.forClass(ForwardedExpenseDraft.class);
+        verify(forwardedRepo, atLeastOnce()).save(cap.capture());
+        List<ForwardedExpenseDraft> drafts = cap.getAllValues();
+        assertThat(drafts).filteredOn(d -> "f1".equals(d.getInboundEmailId())).singleElement().satisfies(d -> {
+            assertThat(d.getCategory()).isEqualTo(ExpenseCategory.SOFTWARE);
+            assertThat(d.getAmountTtc()).isEqualByComparingTo("1250.00");
+        });
+        assertThat(drafts).filteredOn(d -> "f2".equals(d.getInboundEmailId())).singleElement().satisfies(d -> {
+            assertThat(d.getCategory()).isEqualTo(ExpenseCategory.BANK_FEES);
+            assertThat(d.getAmountTtc()).isEqualByComparingTo("49.99");
+        });
+        assertThat(drafts).filteredOn(d -> "f3".equals(d.getInboundEmailId())).singleElement().satisfies(d -> {
+            assertThat(d.getCategory()).isEqualTo(ExpenseCategory.OTHER);
+            assertThat(d.getAmountTtc()).isEqualByComparingTo("1500.50");
+        });
+        assertThat(drafts).filteredOn(d -> "f4".equals(d.getInboundEmailId())).singleElement()
+            .satisfies(d -> assertThat(d.getCategory()).isEqualTo(ExpenseCategory.PHONE_INTERNET));
+    }
+
+    @Test
+    void confirmRecurringAndForwardedHandleNullFieldsCrossTenantGuardsAndReceiptFiltering() {
+        // Cross-tenant recurring & forwarded lookups fail with 404
+        RecurringExpense foreign = new RecurringExpense();
+        foreign.setId(77L);
+        foreign.setFreelanceId(99L);
+        when(recurringRepo.findById(77L)).thenReturn(Optional.of(foreign));
+        assertThatThrownBy(() -> service.deleteRecurring(1L, 77L)).isInstanceOf(ResourceNotFoundException.class);
+
+        ForwardedExpenseDraft foreignDraft = new ForwardedExpenseDraft();
+        foreignDraft.setId(88L);
+        foreignDraft.setFreelanceId(99L);
+        when(forwardedRepo.findById(88L)).thenReturn(Optional.of(foreignDraft));
+        assertThatThrownBy(() -> service.dismissForwarded(1L, 88L)).isInstanceOf(ResourceNotFoundException.class);
+
+        // Confirm recurring with blank month, invalid previous lastGeneratedMonth, null active, and receipt owned by another workspace
+        RecurringExpense stored = new RecurringExpense();
+        stored.setId(8L);
+        stored.setFreelanceId(1L);
+        stored.setLabel("Domain");
+        stored.setCategory(ExpenseCategory.SOFTWARE);
+        stored.setAmountTtc(new BigDecimal("15.00"));
+        stored.setVatRate(null);
+        stored.setFrequency(ExpenseFrequency.ANNUAL);
+        stored.setDayOfMonth(10);
+        stored.setLastGeneratedMonth("not-a-month");
+        stored.setActive(true);
+        when(recurringRepo.findById(8L)).thenReturn(Optional.of(stored));
+        ExpenseReceipt alreadyLinked = new ExpenseReceipt();
+        alreadyLinked.setId(91L);
+        alreadyLinked.setFreelanceId(1L);
+        alreadyLinked.setExpenseId(123L);
+        when(receiptRepo.findById(91L)).thenReturn(Optional.of(alreadyLinked));
+
+        ExpenseDtos.Expense confirmed = service.confirmRecurring(1L, 8L, new ConfirmRecurringRequest("  ", 91L));
+        assertThat(confirmed.vat()).isEqualByComparingTo("0.00");
+        assertThat(stored.getLastGeneratedMonth()).isEqualTo("2026-06");
+        assertThat(alreadyLinked.getExpenseId()).isEqualTo(123L);
+
+        // confirmForwarded using all draft defaults (null request) + negative amount rejected + blank label keeps draft label
+        ForwardedExpenseDraft draft = new ForwardedExpenseDraft();
+        draft.setId(31L);
+        draft.setFreelanceId(1L);
+        draft.setSpentOn(LocalDate.of(2026, 6, 1));
+        draft.setLabel("Default Label");
+        draft.setCategory(ExpenseCategory.OTHER);
+        draft.setAmountTtc(BigDecimal.ZERO);
+        draft.setVatRate(new BigDecimal("20"));
+        draft.setStatus(ForwardedExpenseDraft.Status.PENDING_REVIEW);
+        when(forwardedRepo.findById(31L)).thenReturn(Optional.of(draft));
+        assertThatThrownBy(() -> service.confirmForwarded(1L, 31L, null)).isInstanceOf(InvalidStateException.class);
+
+        draft.setAmountTtc(new BigDecimal("42.00"));
+        ExpenseDtos.Expense confirmedDraft = service.confirmForwarded(1L, 31L,
+            new ConfirmForwardedRequest(null, "  ", null, null, null, null, false));
+        assertThat(confirmedDraft.label()).isEqualTo("Default Label");
+        assertThat(confirmedDraft.rebillable()).isFalse();
+
+        // Forwarding address with blank reply domain
+        User user = new User();
+        user.setId(6L);
+        user.setExpenseForwardToken("existing-token");
+        when(userRepo.findById(6L)).thenReturn(Optional.of(user));
+        when(mailProperties.replies()).thenReturn(true);
+        when(mailProperties.replyDomain()).thenReturn("  ");
+        assertThat(service.forwardingAddress(6L, false).enabled()).isFalse();
+    }
 }

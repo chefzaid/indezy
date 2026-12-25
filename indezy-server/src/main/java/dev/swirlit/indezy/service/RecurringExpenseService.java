@@ -56,9 +56,14 @@ public class RecurringExpenseService {
     private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
     private static final BigDecimal HUNDRED = new BigDecimal("100");
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final String AMOUNT_NUM = "((?:\\d{1,3}(?:[\\s\\u00a0\\u202f]\\d{3})+|\\d{1,5})(?:[.,]\\d{1,2})?)";
     private static final Pattern AMOUNT_PAT = Pattern.compile(
-        "(?i)(?:total|ttc|montant|amount|paid)[^\\d]{0,20}(\\d{1,5}(?:[.,]\\d{1,2})?)\\s*(?:€|eur)?");
-    private static final Pattern ANY_EUR_PAT = Pattern.compile("(?i)(\\d{1,5}(?:[.,]\\d{1,2})?)\\s*(?:€|EUR)");
+        "(?i)(?:total|ttc|montant|amount|paid)[^\\d]{0,20}" + AMOUNT_NUM + "\\s*(?:€|eur)?");
+    private static final Pattern ANY_EUR_PAT = Pattern.compile("(?i)" + AMOUNT_NUM + "\\s*(?:€|EUR)");
+    private static final Pattern PREFIX_EUR_PAT = Pattern.compile("(?i)(?:€|EUR)\\s*" + AMOUNT_NUM);
+    private static final Pattern TRAIN_WORD = Pattern.compile("(?<![\\p{L}])train(?![\\p{L}])");
+    private static final Pattern TELECOM_PAT = Pattern.compile(
+        "(?<![\\p{L}])(?:orange|sfr|bouygues|freebox|free\\s+mobile|free\\s+pro|free\\.fr|iliad)(?![\\p{L}])");
 
     private final RecurringExpenseRepository recurringRepo;
     private final ForwardedExpenseDraftRepository forwardedRepo;
@@ -326,11 +331,15 @@ public class RecurringExpenseService {
         if (!m.find()) {
             m = ANY_EUR_PAT.matcher(text);
             if (!m.find()) {
-                return null;
+                m = PREFIX_EUR_PAT.matcher(text);
+                if (!m.find()) {
+                    return null;
+                }
             }
         }
         try {
-            return new BigDecimal(m.group(1).replace(',', '.')).setScale(2, RoundingMode.HALF_UP);
+            String normalized = m.group(1).replaceAll("[\\s\\u00a0\\u202f]", "").replace(',', '.');
+            return new BigDecimal(normalized).setScale(2, RoundingMode.HALF_UP);
         } catch (NumberFormatException e) {
             return null;
         }
@@ -338,7 +347,7 @@ public class RecurringExpenseService {
 
     private static ExpenseCategory inferCategory(String text) {
         String lower = text.toLowerCase(Locale.ROOT);
-        if (lower.contains("sncf") || lower.contains("tgv") || lower.contains("train")) {
+        if (lower.contains("sncf") || lower.contains("tgv") || TRAIN_WORD.matcher(lower).find()) {
             return ExpenseCategory.TRAIN;
         }
         if (lower.contains("uber") || lower.contains("taxi") || lower.contains("bolt")) {
@@ -353,7 +362,7 @@ public class RecurringExpenseService {
         if (lower.contains("restaurant") || lower.contains("repas") || lower.contains("boulangerie")) {
             return ExpenseCategory.MEALS;
         }
-        if (lower.contains("orange") || lower.contains("free") || lower.contains("sfr") || lower.contains("bouygues")) {
+        if (TELECOM_PAT.matcher(lower).find()) {
             return ExpenseCategory.PHONE_INTERNET;
         }
         if (lower.contains("github") || lower.contains("aws") || lower.contains("ovh") || lower.contains("jetbrains") ||

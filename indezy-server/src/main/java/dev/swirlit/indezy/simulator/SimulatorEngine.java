@@ -224,9 +224,13 @@ public class SimulatorEngine {
                 "En SASU avec 0 € de salaire pendant l'ARE, l'exonération ACRE n'est pas consommée mais 100% de l'ARE est préservée.", "URSSAF / France Travail"));
         }
         BigDecimal annualAre = maintienAreGross.divide(years, 2, RoundingMode.HALF_UP);
-        BigDecimal annualAreIr = FrenchIrCalculator.compute(
-            FrenchIrCalculator.netSalaryAfter10Percent(annualAre, rules.irScale()).add(hh.spouseIncome()),
-            hh.isMarried(), hh.childCount(), annualAre, false, rules.irScale()).total();
+        BigDecimal baseOther = hh.spouseIncome().add(hh.otherIncome());
+        BigDecimal areTaxable = FrenchIrCalculator.netSalaryAfter10Percent(annualAre, rules.irScale());
+        BigDecimal fullAreIr = FrenchIrCalculator.compute(
+            areTaxable.add(baseOther), hh.isMarried(), hh.childCount(), annualAre.add(baseOther), false, rules.irScale()).total();
+        BigDecimal baseOtherIr = baseOther.signum() > 0 ?
+            FrenchIrCalculator.compute(baseOther, hh.isMarried(), hh.childCount(), baseOther, false, rules.irScale()).total() : ZERO;
+        BigDecimal annualAreIr = fullAreIr.subtract(baseOtherIr).max(ZERO);
         BigDecimal maintienAreNet = maintienAreGross.subtract(annualAreIr.multiply(years)).max(ZERO).setScale(2, RoundingMode.HALF_UP);
         // Net value of retained corporate cash after PFU
         BigDecimal pfu = effectivePfuPercent(hh, rules);
@@ -909,7 +913,8 @@ public class SimulatorEngine {
         BigDecimal baremeBase = dividends.multiply(BigDecimal.ONE.subtract(rules.flatTax().dividendBaremeAbatementPercent()
             .divide(HUNDRED, 4, RoundingMode.HALF_UP))).subtract(pct(dividends, rules.flatTax().csgDeductiblePercent())).max(ZERO);
         // Estimate incremental IR on baremeBase
-        BigDecimal salBase = FrenchIrCalculator.netSalaryAfter10Percent(otherNetSalary, rules.irScale()).add(hh.spouseIncome());
+        BigDecimal salBase = FrenchIrCalculator.netSalaryAfter10Percent(otherNetSalary, rules.irScale())
+            .add(hh.spouseIncome()).add(hh.otherIncome());
         BigDecimal baremeIr = FrenchIrCalculator.compute(salBase.add(baremeBase), hh.isMarried(), hh.childCount(),
             salBase.add(dividends), false, rules.irScale()).total()
             .subtract(FrenchIrCalculator.compute(salBase, hh.isMarried(), hh.childCount(), salBase, false, rules.irScale()).total()).max(ZERO);

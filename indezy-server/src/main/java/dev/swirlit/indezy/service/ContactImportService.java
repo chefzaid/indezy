@@ -295,7 +295,9 @@ public class ContactImportService {
         int lastNameCol = column(headers, ContactImportService::isLastNameHeader);
         int nameCol = column(headers, h -> FULL_NAME.contains(h));
         if (nameCol < 0) {
-            nameCol = column(headers, h -> h.contains("name") && !h.contains("first") && !h.contains("last") && !h.contains("middle"));
+            nameCol = column(headers, h -> h.contains("name") && !h.contains("first") && !h.contains("last") && !h.contains("middle") &&
+                !COMPANY.contains(h) && !h.contains("company") && !h.contains("organization") && !h.contains("org") &&
+                !h.contains("nick") && !h.contains("user") && !h.contains("file"));
         }
         // A value column, not the label naming its kind (Google's "E-mail 1 - Label" before "E-mail 1 - Value").
         int emailCol = column(headers, ContactImportService::isEmailHeader);

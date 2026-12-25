@@ -357,4 +357,91 @@ class ContactImportServiceTest {
         ContactImportResultDto fallbackRes = contactImportService.importForFreelance(1L, vcard, null, Boolean.TRUE, null);
         assertThat(fallbackRes.getImported()).isEqualTo(1);
     }
+
+    @Test
+    void csvNeverMistakesCompanyNameForPersonNameAndHandlesHeaderVariantsAndEdgeCases() {
+        // CSV with Company Name column and a row missing First Name must NOT import the company name as the contact's name!
+        String csvWithCompanyName = """
+            First Name,Last Name,Company Name,Email
+            ,Durand,Acme Corp,anon@acme.fr
+            Alice,Martin,Acme Corp,alice@acme.fr
+            """;
+        List<ContactImportService.ParsedContact> parsed = contactImportService.parse(csvWithCompanyName);
+        assertThat(parsed).singleElement().satisfies(c -> {
+            assertThat(c.firstName()).isEqualTo("Alice");
+            assertThat(c.company()).isEqualTo("Acme Corp");
+        });
+
+        // Fallback name column when only "Contact Name" exists, plus tab/semicolon tie-breaking and headerless fallback
+        String customNameCsv = "Contact Name\tMail\tPortable\tRemarques\nJean-Luc Picard\tjl@starfleet.fr\t0601020304\tCaptain\n";
+        assertThat(contactImportService.parse(customNameCsv)).singleElement().satisfies(c -> {
+            assertThat(c.firstName()).isEqualTo("Jean-Luc");
+            assertThat(c.lastName()).isEqualTo("Picard");
+            assertThat(c.email()).isEqualTo("jl@starfleet.fr");
+            assertThat(c.phone()).isEqualTo("0601020304");
+            assertThat(c.notes()).isEqualTo("Captain");
+        });
+
+        // Headerless / unrecognized CSV preamble falls back cleanly without crashing
+        assertThat(contactImportService.parse("colA,colB\nfoo,bar\n")).isEmpty();
+
+        // vCard with structured N having single part, duplicate EMAIL/TEL/TITLE/ORG/NOTE ignored after first, and missing FN skipped
+        String vcardEdge = "BEGIN:VCARD\nN:Solo\nEMAIL:first@x.fr\nEMAIL:second@x.fr\n" +
+            "TEL:+33111\nTEL:+33222\nTITLE;CHARSET=UTF-8:Lead\nTITLE:Ignored\n" +
+            "ORG;CHARSET=UTF-8:Alpha\\;Co;Unit\nORG:Ignored\nNOTE;CHARSET=UTF-8:Hi\\NThere\nNOTE:Ignored\nEND:VCARD\n" +
+            "BEGIN:VCARD\nEMAIL:noname@x.fr\nEND:VCARD\n";
+        List<ContactImportService.ParsedContact> vc = contactImportService.parse(vcardEdge);
+        assertThat(vc).isEmpty(); // N:Solo has empty given name and no FN -> skipped safely
+
+        String vcardMulti = "BEGIN:VCARD\nFN:Marc\nEMAIL:m1@x.fr\nEMAIL:m2@x.fr\n" +
+            "TEL:+331\nTEL:+332\nTITLE;LANG=fr:CTO\nTITLE:Other\nORG;LANG=fr:Beta\\;Inc;Div\nORG:Other\n" +
+            "NOTE;LANG=fr:A\\NB\nNOTE:Other\nEND:VCARD\n";
+        assertThat(contactImportService.parse(vcardMulti)).singleElement().satisfies(c -> {
+            assertThat(c.firstName()).isEqualTo("Marc");
+            assertThat(c.email()).isEqualTo("m1@x.fr");
+            assertThat(c.phone()).isEqualTo("+331");
+            assertThat(c.jobTitle()).isEqualTo("CTO");
+            assertThat(c.company()).isEqualTo("Beta;Inc");
+            assertThat(c.notes()).isEqualTo("A\nB");
+        });
+    }
+
+    @Test
+    void importForClientAndFreelanceValidateLimitsDeduplicateNoEmailAndRejectMissingEntities() {
+        when(clientRepository.findById(99L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> contactImportService.importForClient(99L, "First Name\nBob\n"))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+
+        // No-email duplicate inside importForClient
+        client.setCompanyName("Acme");
+        when(clientRepository.findById(5L)).thenReturn(Optional.of(client));
+        when(contactRepository.findByFreelanceId(1L)).thenReturn(List.of());
+        ContactImportResultDto noEmailDup = contactImportService.importForClient(5L,
+            "First Name,Last Name\nZoé,Blanc\nZoe,Blanc\n");
+        assertThat(noEmailDup.getImported()).isEqualTo(1);
+        assertThat(noEmailDup.getSkipped()).isEqualTo(1);
+
+        // importForFreelance missing freelance and >1000 cap
+        dev.swirlit.indezy.repository.FreelanceRepository freelanceRepo = mock(dev.swirlit.indezy.repository.FreelanceRepository.class);
+        contactImportService.setFreelanceRepository(freelanceRepo);
+        when(freelanceRepo.findById(77L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> contactImportService.importForFreelance(77L, "First Name\nBob\n", null))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+
+        when(freelanceRepo.findById(1L)).thenReturn(Optional.of(client.getFreelance()));
+        StringBuilder overLimit = new StringBuilder("First Name,Email\n");
+        for (int i = 0; i <= ContactImportService.CONTACTS_MAX; i++) {
+            overLimit.append("U").append(i).append(",u").append(i).append("@x.fr\n");
+        }
+        assertThatThrownBy(() -> contactImportService.importForFreelance(1L, overLimit.toString(), null))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        // Duplicate email skipped in importForFreelance
+        when(clientRepository.findByFreelanceId(1L)).thenReturn(List.of(client));
+        when(contactRepository.findLowerEmailsIn(eq(1L), any())).thenReturn(List.of("dup@x.fr"));
+        ContactImportResultDto emailDup = contactImportService.importForFreelance(1L,
+            "First Name,Company,Email\nDup,Acme,DUP@x.fr\nFresh,Acme,fresh@x.fr\n", null);
+        assertThat(emailDup.getImported()).isEqualTo(1);
+        assertThat(emailDup.getSkipped()).isEqualTo(1);
+    }
 }
