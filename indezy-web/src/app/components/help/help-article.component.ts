@@ -13,6 +13,7 @@ import { MarkdownHeading } from '../../shared/components/markdown/markdown';
 import { MarkdownViewComponent } from '../../shared/components/markdown/markdown-view.component';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
 import { PublicSeoService } from '../../shared/services/public-seo.service';
+import { currentLanguage } from '../../shared/locale/app-locale';
 import { HELP_ARTICLES, HelpArticle, helpArticle } from './help-articles';
 import { TranslatedTitleStrategy } from '../../shared/services/translated-title.strategy';
 
@@ -67,8 +68,7 @@ export class HelpArticleComponent implements OnInit {
       if (this.article) {
         this.pageTitle.nameCurrentPageAfter(`help.articles.${this.article.slug}.title`);
         if (!this.auth.isAuthenticated()) {
-          const lang: 'fr' | 'en' = language === 'en' ? 'en' : language === 'fr' ? 'fr'
-            : (this.translate.getCurrentLang?.() || this.translate.currentLang) === 'en' ? 'en' : 'fr';
+          const lang: 'fr' | 'en' = language === 'en' ? 'en' : language === 'fr' ? 'fr' : currentLanguage(this.translate);
           const articleTitle = this.translate.instant(`help.articles.${this.article.slug}.title`);
           const helpTitle = this.translate.instant('help.title');
           this.seo.apply({

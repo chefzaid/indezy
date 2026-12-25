@@ -211,6 +211,17 @@ describe('SupportComponent', () => {
       } finally {
         matchSpy.and.callThrough();
       }
+
+      // Edge guards: undefined query params, null files list, and resetAfterSubmit without FormGroupDirective
+      const priv = component as unknown as {
+        applyQueryParams(p: unknown): void;
+        resetAfterSubmit(d: unknown, v?: unknown): void;
+      };
+      priv.applyQueryParams(undefined);
+      component.choose({ target: { files: null, value: '' } } as unknown as Event);
+      component.form.patchValue({ subject: 'Temp', description: 'Temp' });
+      priv.resetAfterSubmit(undefined, { kind: 'PROBLEM', subject: '', description: '', sendContext: true });
+      expect(component.form.value.subject).toBe('');
     } finally {
       anchor.remove();
     }

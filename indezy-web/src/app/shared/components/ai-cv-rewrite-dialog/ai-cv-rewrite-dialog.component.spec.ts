@@ -446,6 +446,34 @@ describe('AiCvRewriteDialogComponent', () => {
     component.saveVersion();
     expect(versions.create).not.toHaveBeenCalled();
 
+    // Unchanged headline, null mission title, weave with undefined answer, blank focus HIGHLIGHT, and blank kept block
+    const unchangedHeadline: AiCvRewrite = {
+      ...REWRITE,
+      headline: { before: 'Same', after: 'Same' },
+      missions: [{ number: 1, id: null, title: null, before: 'Old text.', after: 'New text.', stack: null }],
+      positions: []
+    };
+    ai.rewriteCv.and.returnValue(of(unchangedHeadline));
+    component.again();
+    component.start();
+    expect(component.blocks.map(b => b.key)).toEqual(['mission-1']);
+
+    const mission = block(component, 'mission-1');
+    mission.answer = undefined;
+    ai.refineCv.calls.reset();
+    component.weave(mission);
+    expect(ai.refineCv).not.toHaveBeenCalled();
+
+    component.focus = '   ';
+    ai.refineCv.and.returnValue(of({ text: 'Highlighted.' }));
+    component.refine(mission, 'HIGHLIGHT');
+    expect(ai.refineCv).toHaveBeenCalledWith(jasmine.objectContaining({ refinement: 'HIGHLIGHT', focus: null }));
+
+    mission.text = '   ';
+    ai.approveCv.and.returnValue(of(undefined));
+    component.approve();
+    expect(ai.approveCv).toHaveBeenCalledWith({ headline: null, summary: null, positions: [] });
+
     // ProfileCvService.info error leaves keptFile null
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({

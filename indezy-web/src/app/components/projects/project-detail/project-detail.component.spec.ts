@@ -519,10 +519,31 @@ describe('ProjectDetailComponent', () => {
 
       component.onContractChecksChanged({ ...mission, contractChecks: [], version: 9 });
       expect(component.project?.version).toBe(9);
+      component.onContractChecksChanged({ ...mission, contractChecks: [], version: undefined });
+      expect(component.project?.version).toBe(9);
 
       expect(component.nonSolicitationEndsOn()).toBeNull();
       component.project = { ...mission, startDate: '2026-01-01', endedOn: '2026-01-31', nonSolicitationMonths: 1 };
       expect(component.nonSolicitationEndsOn()).toBe('2026-02-28');
+
+      // Defensive guards when project or projectId is unset
+      component.project = undefined;
+      component.onContractChecksChanged({ ...mission, contractChecks: [] });
+      expect(component.nonSolicitationEndsOn()).toBeNull();
+
+      const priv = component as unknown as {
+        projectId: number | null;
+        loadProject(): void;
+        loadProjectMatch(): void;
+        loadSteps(): void;
+      };
+      priv.projectId = null;
+      projectService.getById.calls.reset();
+      priv.loadProject();
+      priv.loadProjectMatch();
+      priv.loadSteps();
+      component.refreshAfterStepChange();
+      expect(projectService.getById).not.toHaveBeenCalled();
     });
 
     it('reloads after AI fit, interview and negotiation dialogs close with changes', () => {

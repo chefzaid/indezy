@@ -20,6 +20,7 @@ import { SupportService } from '../../services/support/support.service';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { LeavesUnsaved, warnIfUnsaved } from '../../shared/guards/unsaved-changes.guard';
+import { currentLanguage } from '../../shared/locale/app-locale';
 import { saveBlob } from '../../shared/utils/download-file';
 import { trimmed } from '../../shared/utils/trimmed-email';
 import { version as APP_VERSION } from '../../../../package.json';
@@ -115,7 +116,7 @@ export class SupportComponent implements OnInit, LeavesUnsaved {
 
   private refreshContext(): void {
     const page = this.pageParam ?? document.referrer.replace(location.origin, '') ?? '';
-    const lang = this.translate.getCurrentLang?.() || this.translate.currentLang || '';
+    const lang = currentLanguage(this.translate);
     this.context = [
       `${this.translate.instant('support.context.page')}: ${page || '/support'}`,
       `${this.translate.instant('support.context.version')}: ${APP_VERSION}`,

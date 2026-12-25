@@ -15,6 +15,7 @@ import { AiService, aiErrorKey } from '../../../services/ai/ai.service';
 import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { AvailabilityEmailsComponent } from '../availability-emails/availability-emails.component';
+import { documentLanguage } from '../../locale/app-locale';
 import { CopyService } from '../../services/copy.service';
 
 /**
@@ -90,7 +91,7 @@ export class AiAvailabilityDialogComponent {
 
   /** Opened by **Prospect**: the emails to the ESN contacts open at once. */
   readonly prospect = !!inject<{ prospect?: boolean } | null>(MAT_DIALOG_DATA, { optional: true })?.prospect;
-  readonly language = new FormControl<DocumentLanguage>(inject(TranslateService).currentLang === 'en' ? 'EN' : 'FR', { nonNullable: true });
+  readonly language = new FormControl<DocumentLanguage>(documentLanguage(inject(TranslateService)), { nonNullable: true });
   readonly linkedin = new FormControl('', { nonNullable: true });
   readonly network = new FormControl('', { nonNullable: true });
   availableFrom: string | null = null;

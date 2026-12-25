@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { LOCALE_ID } from '@angular/core';
+import { InjectionToken, LOCALE_ID } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
 import localeFr from '@angular/common/locales/fr';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -414,5 +414,30 @@ describe('ProjectEmailDialogComponent', () => {
     component.send();
     expect(contacts.sendEmail).toHaveBeenCalledWith(50, jasmine.objectContaining({ projectId: null, language: 'EN' }));
     expect(notifications.success).toHaveBeenCalledWith('emails.send.sent', undefined, { name: '' });
+
+    // Edge guards: missing optionalService token, hasEdits with null lastFilled, polish with null subject, and contact-only project
+    const priv = component as unknown as {
+      optionalService<T>(t: InjectionToken<T>): T | null;
+      lastFilled: unknown;
+      beforePolish: unknown;
+    };
+    expect(priv.optionalService(new InjectionToken('missing'))).toBeNull();
+    component.overwriteWarning = false;
+    priv.lastFilled = null;
+    priv.beforePolish = null;
+    component.onSelectionChange();
+    expect(component.overwriteWarning).toBeFalse();
+
+    component.form.patchValue({ subject: null, body: 'Bonjour' });
+    ai.polish.and.returnValue(of({ subject: 'Poli', body: 'Bonjour !' }));
+    component.polish('FORMAL');
+    expect(ai.polish).toHaveBeenCalledWith('', 'Bonjour', 'FORMAL');
+
+    TestBed.resetTestingModule();
+    const contactOnlyFixture = create(undefined, {
+      role: 'Direct', clientName: 'Solo',
+      contact: { id: 60, firstName: 'Sam', lastName: 'Lee', email: 'sam@solo.fr' } as ContactDto
+    });
+    expect(contactOnlyFixture.componentInstance.contacts.map(c => c.id)).toEqual([60]);
   });
 });

@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { AuthService } from '../../../services/auth/auth.service';
+import { currentLanguage } from '../../locale/app-locale';
 
 /**
  * Shared footer displayed across every Indezy page (presentation website, public pages and authenticated workspace).
@@ -27,7 +28,6 @@ export class SiteFooterComponent {
     if (this.auth.isAuthenticated()) {
       return '/help';
     }
-    const lang = this.translate?.getCurrentLang?.() || this.translate?.currentLang;
-    return lang === 'en' ? '/en/help' : '/aide';
+    return currentLanguage(this.translate) === 'en' ? '/en/help' : '/aide';
   }
 }

@@ -368,6 +368,38 @@ describe('NetworkIdeasComponent', () => {
     component.ideas = null;
     component.startMerge(idea(1));
     expect(component.mergeCandidates).toEqual([]);
+    component.mergeSearch.setValue('q');
+    ideas.list.and.returnValue(throwError(() => new Error('down')));
+    tick(200);
+    expect(component.mergeCandidates).toEqual([]);
+
+    // create, remove, saveMerge, replace when ideas is null + similar list containing non-matching items
+    component.ideas = null;
+    component.title.setValue('Fresh idea');
+    ideas.create.and.returnValue(of(idea(20, { title: 'Fresh idea' })));
+    component.create();
+    expect(component.ideas as NetworkIdea[] | null).toEqual([jasmine.objectContaining({ id: 20 })]);
+
+    component.ideas = null;
+    confirm.confirm.and.returnValue(of(true));
+    ideas.remove.and.returnValue(of(undefined));
+    component.remove(idea(20));
+    expect(component.ideas as NetworkIdea[] | null).toEqual([]);
+
+    component.ideas = null;
+    component.similar = [idea(1), idea(2)];
+    component.startMerge(idea(20));
+    component.mergeInto.setValue(1);
+    ideas.merge.and.returnValue(of(idea(1, { votes: 9 })));
+    component.saveMerge(idea(20));
+    expect(component.similar[0].votes).toBe(9);
+    expect(component.similar[1].id).toBe(2);
+
+    component.ideas = null;
+    (component as unknown as { replace(i: NetworkIdea): void }).replace(idea(1));
+    expect(component.ideas as NetworkIdea[] | null).toEqual([]);
+
+    component.ideas = null;
     ideas.list.and.returnValue(of(board([idea(9)], { page: 1, more: false })));
     component.loadMore();
     expect(component.ideas as NetworkIdea[] | null).toEqual([idea(9)]);
