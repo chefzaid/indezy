@@ -579,5 +579,60 @@ describe('ProjectFormComponent', () => {
       expect(navigate).toHaveBeenCalledWith(['/projects'], { replaceUrl: true });
       expect(comp.hasUnsavedChanges()).toBeFalse();
     });
+
+    it('covers contactForm dirty guard, posting without url, loadProject guard, null pricing/lostReason submit, and intermediary-only posting', () => {
+      const fixture = create(undefined, { from: 'link', posting: 'Standalone posting body' });
+      fixture.detectChanges();
+      const comp = fixture.componentInstance;
+
+      // contactForm.dirty triggers hasUnsavedChanges even when projectForm is pristine
+      comp.projectForm.markAsPristine();
+      comp.contactForm.markAsDirty();
+      expect(comp.hasUnsavedChanges()).toBeTrue();
+      comp.contactForm.markAsPristine();
+
+      // loadProject() returns early when projectId is unset
+      comp['loadProject']();
+      expect(projects.getById).not.toHaveBeenCalled();
+
+      // fillFromOffer with null description and null link in projectForm
+      comp.projectForm.patchValue({ description: null, link: null });
+      comp.fillFromOffer({
+        status: 'POSTING', siteName: 'Site',
+        draft: { project: { role: 'Dev', dailyRate: 600, status: ProjectStatus.CONTACT, description: undefined }, clientName: 'C', sourceName: 'S' }
+      });
+
+      // onSubmit with null pricingKind & LOST status with null lostReason
+      comp.unlinkOffer();
+      comp.projectForm.patchValue({
+        role: 'Backend', pricingKind: null, dailyRate: 650, status: ProjectStatus.LOST, lostReason: null, clientId: 1
+      });
+      projects.create.and.returnValue(of({ id: 201 } as ProjectDto));
+      comp.onSubmit();
+      expect(projects.create).toHaveBeenCalledWith(jasmine.objectContaining({ pricingKind: 'REGIE', lostReason: undefined }));
+
+      // fillFromPosting with companyIsIntermediary=true and endClient=null -> clientIsFinal=false, matched against intermediaries
+      comp.intermediaries = [{ id: 88, companyName: 'ESN Match' } as ClientDto];
+      comp['fillFromPosting']({
+        posting: {
+          role: 'Lead', company: 'ESN Match', companyIsIntermediary: true, endClient: null,
+          dailyRate: 700, techStack: ['Java'], place: 'Paris', workMode: 'HYBRID',
+          remoteDaysPerMonth: 8, startDate: null, durationInMonths: 6, summary: null
+        } as unknown as AiPosting,
+        text: 'Mission text'
+      });
+      expect(comp.projectForm.value.clientId).toBe(88);
+
+      // fillFromPosting with company=null & endClient='Direct Final' -> clientIsFinal=undefined
+      comp['fillFromPosting']({
+        posting: {
+          role: 'Lead', company: null, companyIsIntermediary: false, endClient: 'Direct Final',
+          dailyRate: 700, techStack: ['Java'], place: 'Paris', workMode: 'HYBRID',
+          remoteDaysPerMonth: 8, startDate: null, durationInMonths: 6, summary: null
+        } as unknown as AiPosting,
+        text: 'Mission text'
+      });
+      expect(comp.newClientName).toBe('Direct Final');
+    });
   });
 });
