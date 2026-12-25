@@ -324,16 +324,20 @@ export class ProfileCvProfilesComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
-    this.service.changed.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load());
+    this.service.changed.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load(true));
   }
 
-  private load(): void {
+  private load(silent = false): void {
     this.service.list().subscribe({
       next: profiles => {
         this.profiles = profiles;
         this.changes.markForCheck();
       },
-      error: () => this.notifications.error('cvProfiles.loadError')
+      error: () => {
+        if (!silent) {
+          this.notifications.error('cvProfiles.loadError');
+        }
+      }
     });
   }
 

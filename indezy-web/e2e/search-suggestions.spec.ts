@@ -96,6 +96,7 @@ test('offers the suggested searches once the profile changes (fr)', async ({ pag
   });
   await page.route('**/api/users/security', route => route.fulfill({ json: { twoFactorEnabled: false } }));
   await page.route('**/api/users/notifications', route => route.fulfill({ json: {} }));
+  await page.route('**/api/users/cv-profiles', route => route.fulfill({ json: [] }));
 
   await page.goto('/profile');
   await page.getByRole('spinbutton', { name: 'TJM cible', exact: true }).fill('600');

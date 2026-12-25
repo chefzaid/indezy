@@ -162,7 +162,7 @@ type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
             @if (includeProject()) {
               <div class="vc-row">
                 <mat-form-field appearance="outline">
-                  <mat-label>{{ 'projects.role' | translate }}</mat-label>
+                  <mat-label>{{ 'projects.form.role' | translate }}</mat-label>
                   <input matInput autocomplete="off" maxlength="150" [ngModel]="role()" (ngModelChange)="role.set($event)">
                 </mat-form-field>
                 <mat-form-field appearance="outline">

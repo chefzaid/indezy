@@ -1,6 +1,8 @@
 import { strict as assert } from 'node:assert';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 // The app speaks English and French alike: each text exists in both, and asks for the same values, so that a page never
 // shows a key or an unfilled {{placeholder}} in one language only.
@@ -39,4 +41,32 @@ test('a text asks for the same values in both languages', () => {
     return !allowed && (english.size !== french.size || [...english].some(name => !french.has(name)));
   }).map(([key]) => key);
   assert.deepEqual(differing, []);
+});
+
+test('every static translation key used in a template exists in both languages', () => {
+  const root = fileURLToPath(new URL('../../src/app', import.meta.url));
+  const files = [];
+  const walk = dir => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (full.endsWith('.html') || (full.endsWith('.ts') && !full.endsWith('.spec.ts'))) {
+        files.push(full);
+      }
+    }
+  };
+  walk(root);
+
+  const missing = [];
+  for (const file of files) {
+    const content = readFileSync(file, 'utf8');
+    for (const match of content.matchAll(/'([a-zA-Z0-9_]+\.[a-zA-Z0-9_.]+)'\s*\|\s*translate/g)) {
+      const key = match[1];
+      if (!en.has(key) || !fr.has(key)) {
+        missing.push(`${file.slice(root.length + 1)}: ${key}`);
+      }
+    }
+  }
+  assert.deepEqual(missing, []);
 });

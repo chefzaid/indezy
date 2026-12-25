@@ -45,7 +45,7 @@ export class ContactPageComponent implements OnInit, LeavesUnsaved {
       const lang: 'fr' | 'en' = (this.translate.getCurrentLang?.() || this.translate.currentLang) === 'en' ? 'en' : 'fr';
       this.seo.apply({
         title: `${this.translate.instant('contact.title')} – Indezy`,
-        description: this.translate.instant('contact.subtitle'),
+        description: this.translate.instant('contact.intro'),
         canonicalPath: '/contact',
         language: lang
       });

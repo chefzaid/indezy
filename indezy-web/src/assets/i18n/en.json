@@ -79,6 +79,9 @@
     "no": "No",
     "copy": "Copy",
     "print": "Print",
+    "filter": "Filter",
+    "clear": "Clear",
+    "download": "Download",
     "downloadError": "Download failed."
   },
   "nav": {
@@ -130,6 +133,8 @@
     "bulkDeletedOne": "{{count}} opportunity deleted"
   },
   "auth": {
+    "email": "Email",
+    "emailInvalid": "Enter a valid email address",
     "forgotPassword": "Forgot your password?",
     "verification": {
       "title": "Confirm your email",
@@ -603,6 +608,7 @@
       "noSource": "None",
       "noClientsHint": "No final client yet.",
       "createClient": "Create a client",
+      "nonSolicitation": "Non-solicitation",
       "nonSolicitationMonths": "Non-solicitation (months)",
       "nonSolicitationHint": "Optional. How long after the mission the ESN's clause forbids working for its client without it.",
       "nonSolicitationError": "Enter a whole number of months from 1 to 36, or leave blank.",
@@ -622,6 +628,7 @@
       "addContactHint": "Saved under the ESN (if selected) or client when you create the opportunity.",
       "contactCreateError": "The opportunity was saved, but the contact could not be created."
     },
+    "lostReasonLabel": "Reason for loss",
     "lostReason": {
       "label": "Reason (optional)",
       "none": "Not given",

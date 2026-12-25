@@ -79,6 +79,9 @@
     "no": "Non",
     "copy": "Copier",
     "print": "Imprimer",
+    "filter": "Filtrer",
+    "clear": "Effacer",
+    "download": "Télécharger",
     "downloadError": "Échec du téléchargement."
   },
   "nav": {
@@ -130,6 +133,8 @@
     "bulkDeletedOne": "{{count}} opportunité supprimée"
   },
   "auth": {
+    "email": "E-mail",
+    "emailInvalid": "Saisissez une adresse e-mail valide",
     "forgotPassword": "Mot de passe oublié ?",
     "verification": {
       "title": "Confirmez votre e-mail",
@@ -603,6 +608,7 @@
       "noSource": "Aucune",
       "noClientsHint": "Aucun client final pour l'instant.",
       "createClient": "Créer un client",
+      "nonSolicitation": "Non-sollicitation",
       "nonSolicitationMonths": "Non-sollicitation (mois)",
       "nonSolicitationHint": "Facultatif. Durée après la mission pendant laquelle la clause de l'ESN interdit de travailler pour son client sans elle.",
       "nonSolicitationError": "Saisissez un nombre entier de mois entre 1 et 36, ou laissez vide.",
@@ -622,6 +628,7 @@
       "addContactHint": "Enregistré sous l’ESN (si choisie) ou le client lors de la création de l’opportunité.",
       "contactCreateError": "L’opportunité a été enregistrée, mais le contact n’a pas pu être créé."
     },
+    "lostReasonLabel": "Motif de perte",
     "lostReason": {
       "label": "Raison du refus (facultatif)",
       "none": "Non précisée",

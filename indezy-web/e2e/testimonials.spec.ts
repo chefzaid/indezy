@@ -8,12 +8,13 @@ test('asks an external person by email for a testimonial, then shows it once wri
   await mockWorkspaceData(page, 'en');
   let testimonials: Record<string, unknown>[] = [];
   await page.route('**/api/users/public-profile', route => route.fulfill({ json: { enabled: true, slug: 'workspace-test' } }));
+  const futureExpiry = new Date(Date.now() + 30 * 86_400_000).toISOString();
   await page.route('**/api/testimonials', route => {
     if (route.request().method() === 'POST') {
       expect(route.request().postDataJSON()).toEqual({ recipientFirstName: 'Paul', recipientLastName: 'Durand',
         recipientEmail: 'paul@acme.example' });
       const asked = { id: 4, recipientName: 'Paul Durand', recipientEmail: 'paul@acme.example', status: 'REQUESTED',
-        expiresAt: '2026-12-14T10:00:00Z' };
+        expiresAt: futureExpiry };
       testimonials = [asked];
       return route.fulfill({ status: 201, json: { token: 'paul-token', testimonial: asked, emailed: true } });
     }
@@ -38,7 +39,7 @@ test('asks an external person by email for a testimonial, then shows it once wri
   await expect(section.locator('[data-testimonial-link] .url')).toHaveText(/\/testimonial#paul-token$/);
   await expect(section.locator('[data-testimonial="4"] [data-testimonial-status]')).toHaveText('Asked');
 
-  testimonials = [{ id: 9, recipientName: 'Léa Martin', status: 'RECEIVED', expiresAt: '2026-12-14T10:00:00Z', authorName: 'Léa Martin',
+  testimonials = [{ id: 9, recipientName: 'Léa Martin', status: 'RECEIVED', expiresAt: futureExpiry, authorName: 'Léa Martin',
     authorTitle: 'CTO, Acme', text: 'Un consultant rigoureux, qui a mené la refonte en temps et en heure.', receivedAt: '2026-11-14T10:00:00Z' }];
   await page.reload();
   await page.getByRole('tab', { name: 'Public profile' }).click();
