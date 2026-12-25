@@ -1,7 +1,7 @@
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { AdminAccount, AdminAccountPage } from '../../models';
 import { AdminService } from '../../services/admin/admin.service';
@@ -43,7 +43,7 @@ describe('AdminAccountsComponent', () => {
   }
 
   beforeEach(() => {
-    admin = jasmine.createSpyObj('AdminService', ['accounts', 'setDisabled']);
+    admin = jasmine.createSpyObj('AdminService', ['accounts', 'setDisabled', 'forceSignOut', 'resetTwoFactor', 'resendVerification']);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
     admin.accounts.and.returnValue(of(page([alice, chief])));
@@ -132,5 +132,63 @@ describe('AdminAccountsComponent', () => {
     tick(250);
 
     expect(notifications.error).toHaveBeenCalledWith('admin.loadError');
+  }));
+
+  it('filters by status, reloads on demand, and runs forceSignOut, resetTwoFactor and resendVerification with guards and error handling', fakeAsync(() => {
+    const fixture = create();
+    tick(250);
+    const component = fixture.componentInstance;
+
+    component.status = 'disabled';
+    component.search(0);
+    tick(250);
+    expect(admin.accounts).toHaveBeenCalledWith('', 0, 'disabled');
+
+    component.reload();
+    tick(250);
+    expect(admin.accounts).toHaveBeenCalledTimes(3);
+
+    // forceSignOut: busy guard, success, and error
+    const signOutPending = new Subject<AdminAccount>();
+    admin.forceSignOut.and.returnValue(signOutPending);
+    component.forceSignOut(alice);
+    component.forceSignOut(alice);
+    component.toggle(alice);
+    component.resetTwoFactor(alice);
+    component.resendVerification(alice);
+    expect(admin.forceSignOut).toHaveBeenCalledTimes(1);
+    signOutPending.next({ ...alice, firstName: 'AliceUpdated' });
+    signOutPending.complete();
+    expect(notifications.success).toHaveBeenCalledWith('admin.signedOutDone');
+    expect(component.result?.accounts[0].firstName).toBe('AliceUpdated');
+
+    admin.forceSignOut.and.returnValue(throwError(() => new Error('500')));
+    component.forceSignOut(alice);
+    expect(notifications.error).toHaveBeenCalledWith('admin.saveError');
+
+    // resetTwoFactor: cancel, confirm success, and error
+    confirm.confirm.and.returnValue(of(false));
+    component.resetTwoFactor(alice);
+    expect(admin.resetTwoFactor).not.toHaveBeenCalled();
+
+    confirm.confirm.and.returnValue(of(true));
+    admin.resetTwoFactor.and.returnValue(of({ ...alice, firstName: 'Alice2FA' }));
+    component.resetTwoFactor(alice);
+    expect(admin.resetTwoFactor).toHaveBeenCalledWith(1);
+    expect(notifications.success).toHaveBeenCalledWith('admin.reset2faDone');
+
+    admin.resetTwoFactor.and.returnValue(throwError(() => new Error('500')));
+    component.resetTwoFactor(alice);
+    expect(notifications.error).toHaveBeenCalledTimes(2);
+
+    // resendVerification: success and error
+    admin.resendVerification.and.returnValue(of(undefined));
+    component.resendVerification(alice);
+    expect(admin.resendVerification).toHaveBeenCalledWith(1);
+    expect(notifications.success).toHaveBeenCalledWith('admin.verificationResent');
+
+    admin.resendVerification.and.returnValue(throwError(() => new Error('500')));
+    component.resendVerification(alice);
+    expect(notifications.error).toHaveBeenCalledTimes(3);
   }));
 });

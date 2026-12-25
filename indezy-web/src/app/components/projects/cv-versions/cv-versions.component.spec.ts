@@ -1,4 +1,5 @@
-import { TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable, Subject, of, throwError } from 'rxjs';
@@ -20,10 +21,15 @@ describe('CvVersionsComponent', () => {
   let dialog: jasmine.SpyObj<MatDialog>;
   let shares: jasmine.SpyObj<CvShareService>;
 
-  function create(versions: CvVersion[] = [VERSION], links: Observable<CvShare[]> = of([])): { component: CvVersionsComponent; element: () => HTMLElement } {
+  function create(versions: CvVersion[] = [VERSION], links: Observable<CvShare[]> = of([])): {
+    fixture: ComponentFixture<CvVersionsComponent>;
+    component: CvVersionsComponent;
+    element: () => HTMLElement;
+  } {
     service = Object.assign(jasmine.createSpyObj<CvVersionService>('CvVersionService', ['list', 'dossier', 'remove', 'review', 'reviewed', 'rename']), { changed: new Subject<number>() });
     service.list.and.returnValue(of(versions));
-    notifications = jasmine.createSpyObj('NotificationService', ['error', 'success']);
+    notifications = jasmine.createSpyObj('NotificationService', ['error', 'success', 'errorWithAction']);
+    notifications.errorWithAction.and.returnValue(of(undefined));
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
     dialog = jasmine.createSpyObj('MatDialog', ['open']);
     dialog.open.and.returnValue({ afterClosed: () => of(undefined) } as never);
@@ -37,7 +43,7 @@ describe('CvVersionsComponent', () => {
     const fixture = TestBed.createComponent(CvVersionsComponent);
     fixture.componentRef.setInput('projectId', 42);
     fixture.detectChanges();
-    return { component: fixture.componentInstance, element: () => {
+    return { fixture, component: fixture.componentInstance, element: () => {
       fixture.detectChanges();
       return fixture.nativeElement as HTMLElement;
     } };
@@ -183,5 +189,59 @@ describe('CvVersionsComponent', () => {
     shares.list.and.returnValue(of([]));
     component.share(VERSION);
     expect(shares.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('handles versioned rename, busy guard, 409 reload action, projectId changes, load/remove errors and named PDF download', () => {
+    const versioned: CvVersion = { ...VERSION, version: 2 };
+    const { fixture, component } = create([versioned]);
+
+    // Named PDF download
+    const link = document.createElement('a');
+    spyOn(document, 'createElement').and.returnValue(link);
+    spyOn(link, 'click');
+    service.dossier.and.returnValue(of(new Blob(['%PDF'])));
+    component.download(versioned, 'NAMED', 'PDF');
+    expect(link.download).toBe('cv-version-2026-11-28.pdf');
+
+    // Busy guard + versioned rename success
+    const pendingRename = new Subject<CvVersion>();
+    service.rename.and.returnValue(pendingRename);
+    component.startRename(versioned);
+    component.labelDraft = 'V2 Label';
+    component.saveLabel(versioned);
+    component.saveLabel(versioned);
+    expect(service.rename).toHaveBeenCalledOnceWith(42, 3, 'V2 Label', 2);
+    pendingRename.next({ ...versioned, label: 'V2 Label', version: 3 });
+    pendingRename.complete();
+    expect(component.versions[0].version).toBe(3);
+
+    // 409 conflict triggers errorWithAction and reloads
+    const reloadAction$ = new Subject<void>();
+    notifications.errorWithAction.and.returnValue(reloadAction$);
+    service.rename.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.startRename(component.versions[0]);
+    component.labelDraft = 'Conflict';
+    component.saveLabel(component.versions[0]);
+    expect(notifications.errorWithAction).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 'common.reload', 8000);
+    reloadAction$.next();
+    expect(component.renaming).toBeNull();
+    expect(service.list).toHaveBeenCalledTimes(2);
+
+    // remove cancelled and remove error
+    confirm.confirm.and.returnValue(of(false));
+    component.remove(versioned);
+    expect(service.remove).not.toHaveBeenCalled();
+    confirm.confirm.and.returnValue(of(true));
+    service.remove.and.returnValue(throwError(() => new Error('down')));
+    component.remove(versioned);
+    expect(notifications.error).toHaveBeenCalledWith('cvVersions.error');
+
+    // projectId change reloads and clears active rename; load error empties list
+    component.startRename(versioned);
+    service.list.and.returnValue(throwError(() => new Error('down')));
+    fixture.componentRef.setInput('projectId', 99);
+    fixture.detectChanges();
+    expect(component.renaming).toBeNull();
+    expect(component.versions).toEqual([]);
   });
 });

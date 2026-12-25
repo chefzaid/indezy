@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testin
 import { Router, provideRouter } from '@angular/router';
 import { MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { GlobalSearchResult } from '../../models/search.models';
 import { GlobalSearchService } from '../../services/search/global-search.service';
 import { AiService } from '../../services/ai/ai.service';
@@ -201,5 +201,73 @@ describe('GlobalSearchDialogComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/expenses'], { queryParams: { month: '2026-10' } });
     component.open(component.options[3]);
     expect(navigate).toHaveBeenCalledWith(['/sources'], { queryParams: { q: 'Free-Work' } });
+  }));
+
+  it('covers remaining hit kinds, AI status errors, searchByMeaning guards, non-navigation keys and AI hit routing', fakeAsync(() => {
+    create(true);
+    ai.status.and.returnValue(throwError(() => new Error('down')));
+    component.ngOnInit();
+    expect(component.aiAvailable).toBeFalse();
+
+    search.search.and.returnValue(of({
+      ...found, projects: [], contacts: [], notes: [],
+      clients: [{ id: 1, title: 'Acme' }],
+      invoices: [{ id: 2, title: '' }],
+      quotes: [{ id: 3, title: '' }],
+      expenses: [{ id: 4, title: 'Lunch', subtitle: 'No date' }],
+      sources: [{ id: 5, title: '' }],
+      purchaseOrders: [{ id: 6, title: 'PO-1', projectId: 10 }, { id: 7, title: 'PO-2' }],
+      trainings: [{ id: 8, title: 'K8s' }],
+      documents: [{ id: 9, title: 'KBIS' }],
+      interactions: [{ id: 10, title: 'Call' }],
+      cvProfiles: [{ id: 11, title: 'Java' }],
+      emailTemplates: [{ id: 12, title: 'Intro' }],
+      members: [{ id: 13, title: 'Anon' }],
+      communities: [{ id: 14, title: 'Java FR', handle: 'java-fr' }, { id: 15, title: 'No handle' }],
+      events: [{ id: 16, title: 'Meetup' }],
+      ideas: [{ id: 17, title: 'Feature' }]
+    }));
+    type('all');
+    expect(component.options.length).toBe(17);
+    for (const option of component.options) {
+      component.open(option);
+    }
+    expect(navigate).toHaveBeenCalledWith(['/clients', 1]);
+    expect(navigate).toHaveBeenCalledWith(['/projects', 10]);
+    expect(navigate).toHaveBeenCalledWith(['/projects']);
+    expect(navigate).toHaveBeenCalledWith(['/documents']);
+    expect(navigate).toHaveBeenCalledWith(['/profile'], { queryParams: { tab: 'cv' } });
+    expect(navigate).toHaveBeenCalledWith(['/profile'], { queryParams: { tab: 'emails' } });
+    expect(navigate).toHaveBeenCalledWith(['/network/communities', 'java-fr']);
+    expect(navigate).toHaveBeenCalledWith(['/network/events', 16]);
+    expect(navigate).toHaveBeenCalledWith(['/network/ideas', 17]);
+
+    // Non-handled key does not change active or navigate
+    navigate.calls.reset();
+    key('Tab');
+    expect(navigate).not.toHaveBeenCalled();
+
+    // searchByMeaning guards: short query and busy
+    component.query.setValue('a');
+    component.searchByMeaning();
+    expect(ai.search).not.toHaveBeenCalled();
+
+    const pendingAi = new Subject<never[]>();
+    ai.search.and.returnValue(pendingAi);
+    component.query.setValue('long question');
+    component.searchByMeaning();
+    component.searchByMeaning();
+    expect(ai.search).toHaveBeenCalledTimes(1);
+    pendingAi.complete();
+
+    // openHit for contact, client, and fallback with no ids
+    navigate.calls.reset();
+    component.openHit({ kind: 'CONTACT', contactId: 21, title: 'Bob', excerpt: '', why: '' } as never);
+    expect(navigate).toHaveBeenCalledWith(['/contacts', 21]);
+    component.openHit({ kind: 'CLIENT', clientId: 31, title: 'Acme', excerpt: '', why: '' } as never);
+    expect(navigate).toHaveBeenCalledWith(['/clients', 31]);
+    navigate.calls.reset();
+    component.openHit({ kind: 'OTHER', title: 'X', excerpt: '', why: '' } as never);
+    expect(navigate).not.toHaveBeenCalled();
   }));
 });

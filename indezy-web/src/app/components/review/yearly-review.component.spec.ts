@@ -1,7 +1,7 @@
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NEVER, Subject, of, throwError } from 'rxjs';
-import { RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule, convertToParamMap } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { YearlyReviewComponent } from './yearly-review.component';
@@ -202,5 +202,44 @@ describe('YearlyReviewComponent', () => {
     component.downloadPdf();
     expect(component.isDownloading).toBeFalse();
     expect(notifications.error).toHaveBeenCalledWith('review.pdfError');
+  });
+
+  it('honors pdfLanguage override, billedDaysShare, financials isEmpty checks, and ?year query param', () => {
+    const router = TestBed.inject(Router);
+    const navSpy = spyOn(router, 'navigate').and.resolveTo(true);
+    const route = TestBed.inject(ActivatedRoute);
+    spyOnProperty(route.snapshot, 'queryParamMap', 'get').and.returnValue(convertToParamMap({ year: String(thisYear - 1) }));
+    reviews.get.and.returnValue(of(review({ year: thisYear - 1, billedDaysTarget: 200 })));
+
+    fixture.detectChanges();
+    expect(component.year).toBe(thisYear - 1);
+    expect(component.billedDaysShare).toBe(75);
+
+    component.setPdfLanguage('EN');
+    expect(component.pdfLanguage).toBe('EN');
+    component.setPdfLanguage('FR');
+    expect(component.pdfLanguage).toBe('FR');
+
+    component.changeYear(1);
+    expect(navSpy).toHaveBeenCalledWith([], jasmine.objectContaining({ queryParams: { year: null } }));
+    component.changeYear(-1);
+    expect(navSpy).toHaveBeenCalledWith([], jasmine.objectContaining({ queryParams: { year: thisYear - 1 } }));
+
+    component.review = undefined;
+    expect(component.isEmpty).toBeFalse();
+    expect(component.billedDaysShare).toBeUndefined();
+
+    component.review = empty();
+    expect(component.isEmpty).toBeTrue();
+    component.review = {
+      ...empty(),
+      financials: {
+        invoicedHt: 0, paidTtc: 0, creditNotesHt: 0, forfaitInvoicedHt: 0,
+        expensesHt: 0, expensesTtc: 0, netResultHt: 0,
+        quotesSent: 0, quotesAccepted: 0, trainingsCount: 0, trainingHours: 0,
+        certificationsEarned: 0, testimonialsReceived: 1, testimonialsApproved: 0
+      }
+    };
+    expect(component.isEmpty).toBeFalse();
   });
 });
