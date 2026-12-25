@@ -72,7 +72,9 @@ export class SendPostDialogComponent implements OnInit {
 
   ngOnInit(): void {
     const members = this.network.membership().pipe(
-      switchMap(membership => forkJoin([this.network.followers(membership.handle), this.network.following(membership.handle)])),
+      switchMap(membership => membership.handle
+        ? forkJoin([this.network.followers(membership.handle), this.network.following(membership.handle)])
+        : of<[MemberCard[], MemberCard[]]>([[], []])),
       map(([followers, following]) => [...new Map([...followers, ...following].map(member => [member.handle, member])).values()]),
       catchError(() => of([] as MemberCard[])));
     forkJoin([this.messages.conversations(false, true).pipe(catchError(() => of([] as Conversation[]))), members])
@@ -93,7 +95,7 @@ export class SendPostDialogComponent implements OnInit {
   get shown(): SendTarget[] {
     const typed = this.filter.value.trim().toLowerCase();
     return (this.targets ?? []).filter(target => !typed || target.label.toLowerCase().includes(typed) ||
-      (target.member?.handle ?? '').includes(typed));
+      (target.member?.handle ?? '').toLowerCase().includes(typed));
   }
 
   toggle(target: SendTarget): void {

@@ -422,6 +422,22 @@ describe('NetworkEventComponent', () => {
     notifications.error.calls.reset();
     component.deleteComment(comment1);
     expect(notifications.error).toHaveBeenCalledWith('common.deleteError');
+
+    // Concurrent addComment / invalid commentText guard and reload before ngOnInit (currentId null)
+    meetups.addComment.calls.reset();
+    component.commentText.setValue('x'.repeat(1501));
+    component.addComment();
+    expect(meetups.addComment).not.toHaveBeenCalled();
+    component.commentText.setValue('valid');
+    component.postingComment = true;
+    component.addComment();
+    expect(meetups.addComment).not.toHaveBeenCalled();
+    component.postingComment = false;
+
+    const fresh = TestBed.createComponent(NetworkEventComponent).componentInstance;
+    meetups.get.calls.reset();
+    fresh.reload();
+    expect(meetups.get).not.toHaveBeenCalled();
   });
 });
 

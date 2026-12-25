@@ -143,5 +143,30 @@ describe('CashflowComponent', () => {
     localStorage.setItem('indezy.cashflow.startingBalance', '-5');
     const f2 = TestBed.createComponent(CashflowComponent);
     expect(f2.componentInstance.startingBalance).toBe(15000);
+
+    // Storage errors are swallowed cleanly
+    spyOn(Storage.prototype, 'getItem').and.throwError('denied');
+    spyOn(Storage.prototype, 'setItem').and.throwError('denied');
+    const f3 = TestBed.createComponent(CashflowComponent);
+    expect(f3.componentInstance.startingBalance).toBe(15000);
+    f3.componentInstance.startingBalance = Number.NaN;
+    expect(() => f3.componentInstance.loadForecast()).not.toThrow();
   });
+
+  it('handles empty timeline and unavailable 2D canvas context gracefully', fakeAsync(() => {
+    api.forecast.and.returnValue(of({ ...sampleForecast, timeline: [] }));
+    component.loadForecast();
+    tick(10);
+    expect(component.activeForecast?.timeline).toEqual([]);
+
+    api.forecast.and.returnValue(of(sampleForecast));
+    component.loadForecast();
+    fixture.detectChanges();
+    const canvas = fixture.nativeElement.querySelector('canvas') as HTMLCanvasElement | null;
+    if (canvas) {
+      spyOn(canvas, 'getContext').and.returnValue(null);
+    }
+    tick(10);
+    expect(component.activeForecast?.timeline.length).toBe(2);
+  }));
 });

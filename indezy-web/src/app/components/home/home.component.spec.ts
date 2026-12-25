@@ -135,4 +135,41 @@ describe('HomeComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/login']);
     expect(element.querySelector('[data-sign-up]')!.getAttribute('href')).toBe('/register');
   });
+
+  it('defers language switch via microtask when active language differs, tolerates storage errors, and exposes localized help paths', async () => {
+    spyOn(Storage.prototype, 'getItem').and.throwError('denied');
+    spyOn(Storage.prototype, 'setItem').and.throwError('denied');
+    auth = jasmine.createSpyObj('AuthService', ['isAuthenticated', 'startSsoLogin']);
+    auth.isAuthenticated.and.returnValue(false);
+    TestBed.configureTestingModule({
+      imports: [HomeComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        provideRouter([]),
+        { provide: AuthService, useValue: auth },
+        { provide: ActivatedRoute, useValue: { snapshot: { data: { language: 'en' } } } }
+      ]
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', en);
+    translate.setTranslation('fr', fr);
+    translate.use('fr');
+    navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+
+    const fixture = TestBed.createComponent(HomeComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    expect(component.helpPath).toBe('/en/help');
+    expect(component.faqPath).toBe('/en/help/faq');
+
+    // Storage throws are caught cleanly
+    expect(() => component.dismissEnglishBanner()).not.toThrow();
+    expect(() => component.switchLanguage('fr')).not.toThrow();
+    expect(navigate).toHaveBeenCalledWith(['/']);
+
+    // Destroying before the queued microtask completes skips applyLanguage cleanly
+    fixture.destroy();
+    await Promise.resolve();
+    expect(component.showEnglishBanner).toBeFalse();
+  });
 });

@@ -6,6 +6,7 @@ import { Subject, of, throwError } from 'rxjs';
 
 import { MemberCard, NetworkMembership } from '../../../models';
 import { NetworkService } from '../../../services/network/network.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { GroupDialogComponent, GroupRequest } from './group-dialog.component';
 
 describe('GroupDialogComponent', () => {
@@ -110,10 +111,20 @@ describe('GroupDialogComponent', () => {
     network = jasmine.createSpyObj('NetworkService', ['membership', 'followers', 'following']);
     network.membership.and.returnValue(of({ handle: null } as unknown as NetworkMembership));
     const backdrop = new Subject<MouseEvent>();
-    const dialogRef = { close, disableClose: false, backdropClick: () => backdrop.asObservable(), keydownEvents: () => new Subject<KeyboardEvent>().asObservable() };
+    const closed = new Subject<unknown>();
+    const confirm = jasmine.createSpyObj<ConfirmDialogService>('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(false));
+    const dialogRef = Object.assign(Object.create(MatDialogRef.prototype), {
+      close,
+      disableClose: false,
+      backdropClick: () => backdrop.asObservable(),
+      keydownEvents: () => new Subject<KeyboardEvent>().asObservable(),
+      afterClosed: () => closed.asObservable()
+    });
     TestBed.configureTestingModule({
       imports: [GroupDialogComponent, TranslateModule.forRoot()],
       providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }, { provide: NetworkService, useValue: network },
+        { provide: ConfirmDialogService, useValue: confirm },
         { provide: MAT_DIALOG_DATA, useValue: { title: null, present: [], room: 2 } }, { provide: MatDialogRef, useValue: dialogRef }]
     });
     const noHandle = TestBed.createComponent(GroupDialogComponent);
@@ -123,11 +134,13 @@ describe('GroupDialogComponent', () => {
     expect(noHandle.componentInstance.followers).toEqual([]);
     // Dirty guard when title edited vs clean
     noHandle.componentInstance.title.markAsDirty();
-    spyOn(window, 'confirm').and.returnValue(false);
     backdrop.next(new MouseEvent('click'));
+    expect(confirm.confirm).toHaveBeenCalledTimes(1);
     expect(close).not.toHaveBeenCalled();
     noHandle.componentInstance.toggle('leo_m', true);
     backdrop.next(new MouseEvent('click'));
+    expect(confirm.confirm).toHaveBeenCalledTimes(2);
     expect(close).not.toHaveBeenCalled();
+    closed.complete();
   });
 });

@@ -137,6 +137,16 @@ describe('RegisterComponent', () => {
     component.isLoading = true;
     component.onSubmit();
     expect(auth.register).not.toHaveBeenCalled();
+
+    // Clearing passwordMismatch keeps other errors on confirmPassword and handles unknown field name
+    const confirmCtrl = component.registerForm.get('confirmPassword')!;
+    confirmCtrl.setErrors({ required: true, passwordMismatch: true });
+    component.registerForm.get('password')!.setValue('');
+    confirmCtrl.setValue('');
+    component.passwordMatchValidator(component.registerForm);
+    expect(confirmCtrl.hasError('required')).toBeTrue();
+    expect(confirmCtrl.hasError('passwordMismatch')).toBeFalse();
+    expect(component.getErrorMessage('nonexistent')).toBe('');
   });
 });
 

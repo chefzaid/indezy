@@ -23,7 +23,7 @@ function escapeHtml(text: string): string {
 
 function isSafeUrl(href: string): boolean {
   const trimmed = href.trim();
-  return trimmed.startsWith('/') || trimmed.startsWith('#') || /^https?:\/\//i.test(trimmed) || /^mailto:/i.test(trimmed);
+  return (trimmed.startsWith('/') && !trimmed.startsWith('//')) || trimmed.startsWith('#') || /^https?:\/\//i.test(trimmed) || /^mailto:/i.test(trimmed);
 }
 
 /** The text of rendered HTML as read: its entities (apostrophes, ampersands, quotes) turned back into characters. */

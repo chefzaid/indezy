@@ -2,12 +2,13 @@ import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { Conversation, MemberCard, Message, NetworkMembership, NetworkPost } from '../../../models';
 import { NetworkMessagesService } from '../../../services/network/network-messages.service';
 import { NetworkService } from '../../../services/network/network.service';
-import { SEND_ROOM, SendPostDialogComponent, postLink } from './send-post-dialog.component';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+import { SEND_ROOM, SendPostDialogComponent, SendTarget, postLink } from './send-post-dialog.component';
 
 describe('SendPostDialogComponent', () => {
   let network: jasmine.SpyObj<NetworkService>;
@@ -140,5 +141,72 @@ describe('SendPostDialogComponent', () => {
     messages.conversations.and.returnValue(throwError(() => new Error('down')));
     component.ngOnInit();
     expect(component.targets ?? []).toEqual([]);
+
+    // Null membership handle skips followers/following calls and handles conversations with missing member names
+    network.followers.calls.reset();
+    network.following.calls.reset();
+    network.membership.and.returnValue(of({ handle: null } as unknown as NetworkMembership));
+    messages.conversations.and.returnValue(of([conversation(11, { with: null, group: null })]));
+    component.ngOnInit();
+    expect(network.followers).not.toHaveBeenCalled();
+    expect(network.following).not.toHaveBeenCalled();
+    expect((component.targets as SendTarget[] | null)?.map(t => t.label)).toEqual(['']);
+
+    // Case-insensitive handle filtering
+    component.targets = [{ key: 'm1', label: 'Alice', conversation: null, member: member('Alice_Dev', 'Alice') }];
+    component.filter.setValue('alice_dev');
+    expect(component.shown.length).toBe(1);
+  });
+
+  it('asks before closing when recipients or a note were entered, unless sending', () => {
+    const backdrop = new Subject<MouseEvent>();
+    const closed = new Subject<number | undefined>();
+    const confirm = jasmine.createSpyObj<ConfirmDialogService>('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(false));
+    network = jasmine.createSpyObj('NetworkService', ['membership', 'followers', 'following']);
+    network.membership.and.returnValue(of({ handle: 'camille' } as NetworkMembership));
+    network.followers.and.returnValue(of([]));
+    network.following.and.returnValue(of([]));
+    messages = jasmine.createSpyObj('NetworkMessagesService', ['conversations', 'open', 'send']);
+    messages.conversations.and.returnValue(of([]));
+    const ref = Object.assign(Object.create(MatDialogRef.prototype), {
+      close: jasmine.createSpy('close'),
+      disableClose: false,
+      backdropClick: () => backdrop.asObservable(),
+      keydownEvents: () => new Subject<KeyboardEvent>().asObservable(),
+      afterClosed: () => closed.asObservable()
+    });
+    TestBed.configureTestingModule({
+      imports: [SendPostDialogComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: MAT_DIALOG_DATA, useValue: post },
+        { provide: MatDialogRef, useValue: ref },
+        { provide: ConfirmDialogService, useValue: confirm },
+        { provide: NetworkService, useValue: network },
+        { provide: NetworkMessagesService, useValue: messages }
+      ]
+    });
+    const fixture = TestBed.createComponent(SendPostDialogComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    // Clean dialog closes without prompting
+    backdrop.next(new MouseEvent('click'));
+    expect(confirm.confirm).not.toHaveBeenCalled();
+    expect(ref.close).toHaveBeenCalledTimes(1);
+
+    // Dirty note prompts and respects cancel
+    component.note.setValue('Check this out');
+    backdrop.next(new MouseEvent('click'));
+    expect(confirm.confirm).toHaveBeenCalledTimes(1);
+    expect(ref.close).toHaveBeenCalledTimes(1);
+
+    // While sending, closes without prompting
+    component.sending = true;
+    backdrop.next(new MouseEvent('click'));
+    expect(confirm.confirm).toHaveBeenCalledTimes(1);
+    expect(ref.close).toHaveBeenCalledTimes(2);
+    closed.complete();
   });
 });

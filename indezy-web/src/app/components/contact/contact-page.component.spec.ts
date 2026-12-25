@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
@@ -108,4 +108,23 @@ describe('ContactPageComponent', () => {
     component.send();
     expect(support.contact).not.toHaveBeenCalled();
   });
+
+  it('tracks subject-only draft, resets unsaved flag after send, and focuses feedback/email asynchronously', fakeAsync(() => {
+    const { fixture, component, support } = create(false, 'en');
+    component.form.controls.subject.setValue('Only subject');
+    expect(component.hasUnsavedChanges()).toBeTrue();
+
+    support.contact.and.returnValue(of(undefined));
+    fill(component);
+    component.send();
+    fixture.detectChanges();
+    tick(10);
+    expect(component.sentTo).toBe('lea@example.org');
+    expect(component.hasUnsavedChanges()).toBeFalse();
+
+    component.writeAgain();
+    fixture.detectChanges();
+    tick(10);
+    expect(component.sentTo).toBeNull();
+  }));
 });

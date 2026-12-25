@@ -16,6 +16,7 @@ import { CommuteService } from '../../services/commute/commute.service';
 @Component({ selector: 'app-activity-report-card', template: '' })
 class ActivityReportCardStubComponent {
   @Input() project!: ProjectDto;
+  dirty = false;
 }
 
 @Component({ selector: 'app-mission-end-action', template: '' })
@@ -157,5 +158,36 @@ describe('ActivityReportsComponent', () => {
     const fixture = create([], null);
     fixture.componentInstance.exportKilometres(2026);
     expect(commutes.exportKilometres).not.toHaveBeenCalled();
+  });
+
+  it('tracks dirty report cards, warns on beforeunload, updates matching mission only, and exposes lastDay', () => {
+    const m1 = mission(1, { startDate: '2026-01-05', durationInMonths: 3 });
+    const m2 = mission(2, { startDate: '2026-02-01' });
+    const fixture = create([m1, m2]);
+    const component = fixture.componentInstance;
+
+    expect(component.hasUnsavedChanges()).toBeFalse();
+    expect(component.lastDay(m1)).toBeTruthy();
+
+    const cleanEvent = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
+    component.warnBeforeUnload(cleanEvent);
+    expect(cleanEvent.defaultPrevented).toBeFalse();
+
+    const card = fixture.debugElement.query(d => d.componentInstance instanceof ActivityReportCardStubComponent);
+    (card.componentInstance as ActivityReportCardStubComponent).dirty = true;
+    // Also exercise the real query list path when reportCards is populated via stub
+    (component as unknown as { reportCards: { some: (fn: (c: { dirty: boolean }) => boolean) => boolean } }).reportCards = {
+      some: fn => fn({ dirty: true })
+    };
+    expect(component.hasUnsavedChanges()).toBeTrue();
+    const dirtyEvent = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
+    component.warnBeforeUnload(dirtyEvent);
+    expect(dirtyEvent.defaultPrevented).toBeTrue();
+
+    // onChanged replaces matching mission and leaves others untouched
+    component.onChanged(mission(1, { startDate: '2026-01-05', endedOn: '2026-10-15' }));
+    expect(component.missions[0].endedOn).toBe('2026-10-15');
+    expect(component.missions[1].id).toBe(2);
+    expect(component.missions[1].endedOn).toBeUndefined();
   });
 });

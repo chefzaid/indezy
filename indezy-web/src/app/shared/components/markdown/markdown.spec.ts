@@ -27,11 +27,16 @@ describe('renderMarkdown', () => {
   });
 
   it('deduplicates heading ids, blocks unsafe links/HTML, adds external link attrs, and swaps dark screenshots', () => {
-    const rendered = renderMarkdown('## Tips\n\n## Tips\n\n[Bad](javascript:alert(1))\n\n[Ext](https://example.org)\n\n<script>x</script>\n\n![Shot](/assets/screens/offers-en-light.jpg)', { dark: true });
-    expect(rendered.headings.map(h => h.id)).toEqual(['tips', 'tips-2']);
+    const rendered = renderMarkdown('## Tips\n\n## Tips\n\n## !!!\n\n[Bad](javascript:alert(1))\n\n[Proto](//evil.example/phish)\n\n[Ext](https://example.org "External")\n\n[Mail](mailto:test@example.org)\n\n[Anchor](#tips)\n\n<script>x</script>\n\n![Unsafe](javascript:alert(1))\n\n![ProtoImg](//evil.example/a.png)\n\n![Shot](/assets/screens/offers-en-light.jpg)', { dark: true });
+    expect(rendered.headings.map(h => h.id)).toEqual(['tips', 'tips-2', 'section-3']);
     expect(rendered.html).not.toContain('javascript:');
+    expect(rendered.html).not.toContain('//evil.example');
     expect(rendered.html).not.toContain('<script>');
-    expect(rendered.html).toContain('target="_blank" rel="noopener noreferrer"');
+    expect(rendered.html).toContain('title="External" target="_blank" rel="noopener noreferrer"');
+    expect(rendered.html).toContain('href="mailto:test@example.org"');
+    expect(rendered.html).toContain('href="#tips"');
+    expect(rendered.html).toContain('Unsafe');
+    expect(rendered.html).toContain('ProtoImg');
     expect(rendered.html).toContain('/assets/screens/offers-en-dark.jpg');
   });
 });
