@@ -109,8 +109,30 @@ describe('NetworkCommunitiesComponent', () => {
     expect(communities.create).toHaveBeenCalledWith('Secret', null, true);
   });
 
-  it('says when the communities cannot be loaded', () => {
-    create(throwError(() => new Error('down')));
+  it('says when the communities cannot be loaded, reloads, and handles generic create/join errors and null list', () => {
+    const fixture = create(throwError(() => new Error('down')));
+    const component = fixture.componentInstance;
     expect(notifications.error).toHaveBeenCalledWith('network.communities.loadError');
+
+    component.filter.setValue(' rust ');
+    communities.list.and.returnValue(of([]));
+    component.reload();
+    expect(communities.list).toHaveBeenCalledWith('rust');
+
+    component.name.setValue('Rust');
+    component.description.setValue('Systems group');
+    communities.create.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.create();
+    expect(communities.create).toHaveBeenCalledWith('Rust', 'Systems group', false);
+    expect(notifications.error).toHaveBeenCalledWith('network.communities.saveError');
+
+    component.list = null;
+    communities.join.and.returnValue(of({ community: community('rust', { joined: true }), moderators: [], creator: false }));
+    component.join(community('rust'));
+    expect(component.list as Community[] | null).toEqual([]);
+
+    communities.join.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.join(community('rust'));
+    expect(notifications.error).toHaveBeenCalledWith('network.communities.saveError');
   });
 });

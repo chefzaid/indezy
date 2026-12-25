@@ -1,12 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { AiPosting } from '../../../../models';
 import { AiService } from '../../../../services/ai/ai.service';
+import { ConfirmDialogService } from '../../../../shared/services/confirm-dialog.service';
 import { AiPostingDialogComponent } from './ai-posting-dialog.component';
 
 describe('AiPostingDialogComponent', () => {
@@ -14,13 +15,17 @@ describe('AiPostingDialogComponent', () => {
   let close: jasmine.Spy;
   const posting = { role: 'Java lead', techStack: ['Java'] } as AiPosting;
 
-  function create(): AiPostingDialogComponent {
+  function create(initialText?: string): AiPostingDialogComponent {
     ai = jasmine.createSpyObj('AiService', ['readPosting', 'postingPdfText']);
     close = jasmine.createSpy('close');
     TestBed.configureTestingModule({
       imports: [AiPostingDialogComponent, TranslateModule.forRoot()],
-      providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }, { provide: AiService, useValue: ai },
-        { provide: MatDialogRef, useValue: { close } }]
+      providers: [
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: AiService, useValue: ai },
+        { provide: MatDialogRef, useValue: { close } },
+        ...(initialText !== undefined ? [{ provide: MAT_DIALOG_DATA, useValue: { initialText } }] : [])
+      ]
     });
     const fixture = TestBed.createComponent(AiPostingDialogComponent);
     fixture.detectChanges();
@@ -95,5 +100,43 @@ describe('AiPostingDialogComponent', () => {
     choose(component, new File(['%PDF'], 'a.pdf'));
     expect(component.errorKey).toBe('ai.posting.pdfUnreadable');
     expect(component.loadingPdf).toBeFalse();
+  });
+
+  it('prefills initialText, guards empty useRawText, and asks before closing when text is typed and idle', () => {
+    const prefilled = create('Prefilled posting');
+    expect(prefilled.text.value).toBe('Prefilled posting');
+    prefilled.text.setValue('   ');
+    prefilled.useRawText();
+    expect(close).not.toHaveBeenCalled();
+
+    TestBed.resetTestingModule();
+    const backdrop$ = new Subject<MouseEvent>();
+    const keydown$ = new Subject<KeyboardEvent>();
+    const afterClosed$ = new Subject<unknown>();
+    const dialogRef = Object.assign(Object.create(MatDialogRef.prototype), {
+      close: jasmine.createSpy('close'),
+      backdropClick: () => backdrop$.asObservable(),
+      keydownEvents: () => keydown$.asObservable(),
+      afterClosed: () => afterClosed$.asObservable(),
+      disableClose: false
+    }) as MatDialogRef<AiPostingDialogComponent>;
+    const confirmDialog = jasmine.createSpyObj<ConfirmDialogService>('ConfirmDialogService', ['confirm']);
+    confirmDialog.confirm.and.returnValue(of(true));
+    TestBed.configureTestingModule({
+      imports: [AiPostingDialogComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: AiService, useValue: jasmine.createSpyObj('AiService', ['readPosting', 'postingPdfText']) },
+        { provide: MatDialogRef, useValue: dialogRef },
+        { provide: ConfirmDialogService, useValue: confirmDialog }
+      ]
+    });
+    const comp = TestBed.createComponent(AiPostingDialogComponent).componentInstance;
+    comp.text.setValue('Draft');
+    backdrop$.next(new MouseEvent('click'));
+    expect(confirmDialog.confirm).toHaveBeenCalledTimes(1);
+    comp.reading = true;
+    backdrop$.next(new MouseEvent('click'));
+    expect(confirmDialog.confirm).toHaveBeenCalledTimes(1);
   });
 });

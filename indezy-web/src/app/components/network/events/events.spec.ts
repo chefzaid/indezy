@@ -248,6 +248,15 @@ describe('NetworkEventsComponent', () => {
       link: null, tags: [] });
     expect(notifications.error).toHaveBeenCalledWith('network.events.saveError');
     expect(component.saving).toBeFalse();
+
+    // Handles null list safely on loadMore and changed
+    component.list = null;
+    component.changed(meetup(1));
+    expect(component.list as NetworkMeetup[] | null).toEqual([]);
+    component.list = null;
+    meetups.list.and.returnValue(of({ meetups: [meetup(7)], page: 1, more: false }));
+    component.loadMore();
+    expect(component.list!.map(item => item.id)).toEqual([7]);
   });
 });
 

@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { FormBuilder } from '@angular/forms';
+import { FormBuilder, FormGroup } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
@@ -138,15 +138,28 @@ describe('RegisterComponent', () => {
     component.onSubmit();
     expect(auth.register).not.toHaveBeenCalled();
 
-    // Clearing passwordMismatch keeps other errors on confirmPassword and handles unknown field name
+    // Clearing passwordMismatch keeps other errors on confirmPassword and clears errors when it was the only one
     const confirmCtrl = component.registerForm.get('confirmPassword')!;
+    component.registerForm.get('password')!.setValue('SamePass123!');
+    confirmCtrl.setValue('SamePass123!');
     confirmCtrl.setErrors({ required: true, passwordMismatch: true });
-    component.registerForm.get('password')!.setValue('');
-    confirmCtrl.setValue('');
     component.passwordMatchValidator(component.registerForm);
     expect(confirmCtrl.hasError('required')).toBeTrue();
     expect(confirmCtrl.hasError('passwordMismatch')).toBeFalse();
+
+    confirmCtrl.setErrors({ passwordMismatch: true });
+    component.passwordMatchValidator(component.registerForm);
+    expect(confirmCtrl.errors).toBeNull();
     expect(component.getErrorMessage('nonexistent')).toBe('');
+
+    // Empty form group without controls does not throw in passwordMatchValidator
+    expect(() => component.passwordMatchValidator(new FormGroup({}))).not.toThrow();
+    // Handles nullish form values safely when form is manually valid
+    component.isLoading = false;
+    component.registerForm = new FormGroup({});
+    auth.register.and.returnValue(of({ token: 'jwt' } as LoginResponse));
+    component.onSubmit();
+    expect(auth.register).toHaveBeenCalled();
   });
 });
 

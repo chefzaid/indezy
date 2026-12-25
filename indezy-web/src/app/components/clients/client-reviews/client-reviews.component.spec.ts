@@ -114,13 +114,29 @@ describe('ClientReviewsComponent', () => {
     expect(off.nativeElement.querySelector('[data-client-reviews]')).toBeNull();
   });
 
-  it('tells a failed save', () => {
+  it('tells a failed save, published review, null average, and delete cancel/error', () => {
     const fixture = create();
     const component = fixture.componentInstance;
-    component.form.setValue({ paymentRating: 1, processRating: 1, rateRating: 1, text: 'Long enough text for a review here.' });
+    component.company = null;
+    expect(component.average('paymentAverage')).toBeNull();
+    component.form.setValue({ paymentRating: 4, processRating: 4, rateRating: 5, text: 'Long enough text for a review here.' });
+    reviews.write.and.returnValue(of({ ...company, mine: { id: 7, status: 'PUBLISHED', paymentRating: 4, processRating: 4, rateRating: 5,
+      text: 'Long enough text for a review here.', heldReasons: [], updatedAt: '2026-11-22T10:00:00' } }));
+    component.save();
+    expect(notifications.success).toHaveBeenCalledWith('clients.reviews.published');
+
     reviews.write.and.returnValue(throwError(() => new Error('down')));
     component.save();
     expect(notifications.error).toHaveBeenCalledWith('clients.reviews.saveError');
     expect(component.saving).toBeFalse();
+
+    confirm.confirm.and.returnValue(of(false));
+    component.remove();
+    expect(reviews.delete).not.toHaveBeenCalled();
+
+    confirm.confirm.and.returnValue(of(true));
+    reviews.delete.and.returnValue(throwError(() => new Error('down')));
+    component.remove();
+    expect(notifications.error).toHaveBeenCalledWith('common.deleteError');
   });
 });
