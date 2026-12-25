@@ -348,4 +348,26 @@ class FacturXCheckerServiceTest {
             assertThat(report.extracted().totalTtc()).isEqualTo("360.00");
         }
     }
+
+    @Test
+    void detectsOfficialBasicProfileContainingEn16931AndRejectsZeroPagePdf() throws Exception {
+        // Official Factur-X 1.0 BASIC URN includes "en16931" and must resolve to BASIC (not EN 16931)
+        byte[] basicPdf = buildPdf(1, true, "xrechnung.xml",
+            ciiXml("urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic", "100.00", "20.00", "120.00"),
+            "TVA 20% - retard de paiement - 40 EUR indemnite");
+        FacturXCheckerService.CheckReport basicReport = service.check(basicPdf);
+        assertThat(basicReport.detectedProfile()).isEqualTo("BASIC");
+        assertThat(basicReport.overallStatus()).isEqualTo("PASS");
+
+        byte[] extendedPdf = buildPdf(1, true, "factur-x.xml",
+            ciiXml("urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended", "100.00", "20.00", "120.00"),
+            "TVA 20% - retard de paiement - 40 EUR indemnite");
+        assertThat(service.check(extendedPdf).detectedProfile()).isEqualTo("EXTENDED");
+
+        // 0-page PDF rejected cleanly
+        byte[] emptyDoc = buildPdf(0, false, null, null, null);
+        assertThatThrownBy(() -> service.check(emptyDoc))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("pages");
+    }
 }

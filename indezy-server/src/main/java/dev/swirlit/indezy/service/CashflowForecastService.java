@@ -333,7 +333,7 @@ public class CashflowForecastService {
             MonthAcc acc = entry.getValue();
             if (!activeRecurring.isEmpty()) {
                 for (dev.swirlit.indezy.model.RecurringExpense rec : activeRecurring) {
-                    boolean hits = switch (rec.getFrequency()) {
+                    boolean hits = rec.getFrequency() == null || switch (rec.getFrequency()) {
                         case MONTHLY -> true;
                         case QUARTERLY -> monthIdx % 3 == 0;
                         case ANNUAL -> monthIdx % 12 == 0;
@@ -342,7 +342,7 @@ public class CashflowForecastService {
                         acc.expensesOut = acc.expensesOut.add(rec.getAmountTtc());
                         int day = Math.max(1, Math.min(rec.getDayOfMonth(), ym.lengthOfMonth()));
                         acc.items.add(new CashflowItem("RECURRING_EXPENSE", rec.getLabel(), ym.atDay(day),
-                            rec.getAmountTtc().negate(), false, rec.getFrequency().name()));
+                            rec.getAmountTtc().negate(), false, rec.getFrequency() != null ? rec.getFrequency().name() : "MONTHLY"));
                     }
                 }
             } else if (avgMonthly.signum() > 0) {
@@ -548,11 +548,13 @@ public class CashflowForecastService {
         if (from.isAfter(to)) {
             return 0;
         }
-        var holidays = FrenchPublicHolidays.of(from.getYear());
+        int loadedYear = from.getYear();
+        var holidays = FrenchPublicHolidays.of(loadedYear);
         int count = 0;
         for (LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)) {
-            if (d.getYear() != from.getYear()) {
-                holidays = FrenchPublicHolidays.of(d.getYear());
+            if (d.getYear() != loadedYear) {
+                loadedYear = d.getYear();
+                holidays = FrenchPublicHolidays.of(loadedYear);
             }
             if (!FrenchPublicHolidays.isWeekend(d) && !holidays.containsKey(d)) {
                 count++;

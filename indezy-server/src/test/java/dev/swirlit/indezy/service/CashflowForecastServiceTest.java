@@ -507,5 +507,27 @@ class CashflowForecastServiceTest {
         when(freelances.findById(1L)).thenReturn(Optional.of(freelanceWith(LegalForm.MICRO_ENTREPRISE, true, null, null)));
         when(projects.findByFreelanceId(1L)).thenReturn(List.of(wonMission(410L, 10L, 500, null)));
         assertThat(service2025.forecast(1L, 6, BigDecimal.ZERO).timeline()).hasSize(6);
+
+        // Null recurring frequency defaults safely to monthly; QUARTERLY fires every 3 months; CFE with null amount uses fallback
+        RecurringExpense nullFreqRec = new RecurringExpense();
+        nullFreqRec.setLabel("NoFreq");
+        nullFreqRec.setFrequency(null);
+        nullFreqRec.setAmountTtc(new BigDecimal("20.00"));
+        nullFreqRec.setDayOfMonth(5);
+        RecurringExpense quarterlyRec = new RecurringExpense();
+        quarterlyRec.setLabel("QuarterTool");
+        quarterlyRec.setFrequency(ExpenseFrequency.QUARTERLY);
+        quarterlyRec.setAmountTtc(new BigDecimal("90.00"));
+        quarterlyRec.setDayOfMonth(10);
+        when(recurringExpenseService.activeForCashflow(1L)).thenReturn(List.of(nullFreqRec, quarterlyRec));
+        when(taxCalendar.upcoming(1L)).thenReturn(List.of(
+            new TaxCalendarService.Deadline(TaxCalendarService.Kind.CFE, LocalDate.of(2026, 6, 15), false, null, null, null),
+            new TaxCalendarService.Deadline(TaxCalendarService.Kind.VAT_PERIOD_RETURN, LocalDate.of(2026, 5, 15), false,
+                new BigDecimal("300"), null, null)));
+        CashflowForecast recForecast = service.forecast(1L, 6, new BigDecimal("5000"));
+        assertThat(recForecast.timeline().get(0).expensesOut()).isEqualByComparingTo("110.00");
+        assertThat(recForecast.timeline().get(1).expensesOut()).isEqualByComparingTo("20.00");
+        assertThat(recForecast.timeline().get(3).expensesOut()).isEqualByComparingTo("110.00");
+        assertThat(recForecast.timeline().get(2).taxOut()).isEqualByComparingTo("600.00");
     }
 }

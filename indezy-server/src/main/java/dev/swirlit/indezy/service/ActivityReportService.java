@@ -411,7 +411,7 @@ public class ActivityReportService {
             throw new IllegalArgumentException(ErrorMessages.ACTIVITY_REPORT_REJECTION_REASON_REQUIRED);
         }
         report.setStatus(approved ? ActivityReportStatus.VALIDATED : ActivityReportStatus.REJECTED);
-        report.setValidatorName(request.getValidatorName().trim());
+        report.setValidatorName(request.getValidatorName() == null ? "" : request.getValidatorName().trim());
         report.setDecidedAt(clock.instant());
         report.setDecisionComment(comment);
         ActivityReport saved = activityReportRepository.save(report);
@@ -542,6 +542,9 @@ public class ActivityReportService {
      * half takes the first one free (the morning, then the afternoon), as two halves of a date say both.
      */
     private static List<ActivityDay> toDays(YearMonth month, List<ActivityDayDto> requested) {
+        if (requested == null || requested.isEmpty()) {
+            return List.of();
+        }
         Map<LocalDate, List<ActivityDayDto>> byDate = new TreeMap<>();
         for (ActivityDayDto day : requested) {
             if (!YearMonth.from(day.getDate()).equals(month)) {

@@ -473,4 +473,61 @@ class ActivityReportServiceTest extends ActivityReportServiceTestSupport {
         verify(push).notify(any(), org.mockito.Mockito.eq(List.of(9L)), any(), any());
         assertThat(rejectedDraft.getId()).isNotNull();
     }
+
+    @Test
+    void guardsInvoicedMutationNullDaysInactiveOwnerMissionLogBulletsAndPdfFileValue() {
+        dev.swirlit.indezy.repository.InvoiceRepository invRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.InvoiceRepository.class);
+        service.setInvoiceRepository(invRepo);
+        MissionLogService logSvc = org.mockito.Mockito.mock(MissionLogService.class);
+        service.setMissionLogService(logSvc);
+
+        // Saving with null days list succeeds cleanly as empty days
+        ActivityReport draft = report(ActivityReportStatus.DRAFT);
+        dev.swirlit.indezy.dto.ActivityReportUpdateRequest nullDaysReq = new dev.swirlit.indezy.dto.ActivityReportUpdateRequest();
+        nullDaysReq.setDays(null);
+        nullDaysReq.setComment("  ");
+        when(reportRepository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(invRepo.existsByActivityReportIdAndStatusNot(draft.getId(), dev.swirlit.indezy.model.enums.InvoiceStatus.CREDITED))
+            .thenReturn(false, true, true);
+        assertThat(service.saveReport(PROJECT_ID, NOVEMBER, nullDaysReq).getDays()).isEmpty();
+
+        // Invoiced report refuses both saveReport and reopen
+        assertThatThrownBy(() -> service.saveReport(PROJECT_ID, NOVEMBER, nullDaysReq))
+            .isInstanceOf(InvalidStateException.class);
+        assertThatThrownBy(() -> service.reopen(PROJECT_ID, NOVEMBER))
+            .isInstanceOf(InvalidStateException.class);
+
+        // renderPdf with includeMissionLog=true uses 2-arg pdfRenderer when bullets present
+        when(logSvc.monthlyCraBullets(PROJECT_ID, NOVEMBER)).thenReturn(List.of("Delivered API v2"));
+        when(pdfRenderer.render(any(), org.mockito.Mockito.eq(List.of("Delivered API v2")))).thenReturn(new byte[] {9, 8});
+        ActivityReportService.PdfFile withLog = service.renderPdf(PROJECT_ID, NOVEMBER, true);
+        assertThat(withLog.content()).containsExactly(9, 8);
+        assertThat(withLog).isEqualTo(new ActivityReportService.PdfFile(withLog.fileName(), new byte[] {9, 8}));
+        assertThat(withLog.hashCode()).isEqualTo(new ActivityReportService.PdfFile(withLog.fileName(), new byte[] {9, 8}).hashCode());
+        assertThat(withLog.toString()).contains("bytes=2");
+
+        // findByFreelanceId attaches linked invoice metadata
+        dev.swirlit.indezy.model.Invoice linked = new dev.swirlit.indezy.model.Invoice();
+        linked.setId(500L);
+        linked.setNumber("F2026-0500");
+        linked.setActivityReportId(draft.getId());
+        when(reportRepository.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(1L)).thenReturn(List.of(draft));
+        when(invRepo.findByActivityReportIdInAndStatusNot(List.of(draft.getId()), dev.swirlit.indezy.model.enums.InvoiceStatus.CREDITED))
+            .thenReturn(List.of(linked));
+        assertThat(service.findByFreelanceId(1L)).singleElement().satisfies(dto -> {
+            assertThat(dto.getInvoiceId()).isEqualTo(500L);
+            assertThat(dto.getInvoiceNumber()).isEqualTo("F2026-0500");
+        });
+
+        // Inactive account blocks public link access
+        dev.swirlit.indezy.repository.UserRepository userRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.UserRepository.class);
+        service.setUsers(userRepo);
+        project.getFreelance().setEmail("zoe@martin.example");
+        dev.swirlit.indezy.model.User disabled = new dev.swirlit.indezy.model.User();
+        disabled.setDisabledAt(java.time.LocalDateTime.of(2026, 11, 1, 10, 0));
+        when(userRepo.findByEmail("zoe@martin.example")).thenReturn(Optional.of(disabled));
+        submittedWithToken("tok-disabled", NOW.plusSeconds(60));
+        assertThatThrownBy(() -> service.getPublicReport("tok-disabled"))
+            .isInstanceOf(ResourceNotFoundException.class);
+    }
 }

@@ -284,9 +284,6 @@ public class FacturXCheckerService {
         if (lower.contains("extended")) {
             return "EXTENDED";
         }
-        if (lower.contains("en16931") || lower.contains("comfort")) {
-            return "EN 16931";
-        }
         if (lower.contains("basicwl")) {
             return "BASIC WL";
         }
@@ -295,6 +292,9 @@ public class FacturXCheckerService {
         }
         if (lower.contains("minimum")) {
             return "MINIMUM";
+        }
+        if (lower.contains("en16931") || lower.contains("comfort")) {
+            return "EN 16931";
         }
         return urn;
     }
