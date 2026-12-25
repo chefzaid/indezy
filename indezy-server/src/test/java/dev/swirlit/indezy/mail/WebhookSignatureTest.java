@@ -33,5 +33,17 @@ class WebhookSignatureTest {
         assertThat(WebhookSignature.valid(SECRET, "msg_1", "soon", signature, body, now)).isFalse();
         assertThat(WebhookSignature.valid("", "msg_1", Long.toString(at), signature, body, now)).isFalse();
         assertThat(WebhookSignature.valid("whsec_not base64!", "msg_1", Long.toString(at), signature, body, now)).isFalse();
+
+        // Null parameter guards, raw secret without whsec_ prefix, and malformed signature entries
+        assertThat(WebhookSignature.valid(null, "msg_1", Long.toString(at), signature, body, now)).isFalse();
+        assertThat(WebhookSignature.valid(SECRET, null, Long.toString(at), signature, body, now)).isFalse();
+        assertThat(WebhookSignature.valid(SECRET, "msg_1", null, signature, body, now)).isFalse();
+        assertThat(WebhookSignature.valid(SECRET, "msg_1", Long.toString(at), null, body, now)).isFalse();
+        assertThat(WebhookSignature.valid(SECRET, "msg_1", Long.toString(at), signature, null, now)).isFalse();
+
+        String rawSecret = SECRET.substring("whsec_".length());
+        assertThat(WebhookSignature.valid(rawSecret, "msg_1", Long.toString(at), signature, body, now)).isTrue();
+        assertThat(WebhookSignature.valid(SECRET, "msg_1", Long.toString(at), "nocomma ,empty v2,AAAA v1,not*base64", body, now))
+            .isFalse();
     }
 }

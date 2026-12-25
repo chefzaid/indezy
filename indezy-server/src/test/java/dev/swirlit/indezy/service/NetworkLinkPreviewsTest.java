@@ -124,4 +124,63 @@ class NetworkLinkPreviewsTest {
         previews.refresh(message);
         assertThat(message.getPreview()).isNull();
     }
+
+    @Test
+    void coversDismissForceRefreshAfterCommitSyncAndInterruptedBranches() throws Exception {
+        NetworkPost post = post("Check https://blog.example.org/post");
+        post.setPreview(new NetworkLinkPreview());
+        previews.dismiss(post);
+        assertThat(post.isPreviewDismissed()).isTrue();
+        assertThat(post.getPreview()).isNull();
+
+        // Dismissed post ignores refresh() and attach()
+        previews.refresh(post);
+        when(posts.findById(7L)).thenReturn(Optional.of(post));
+        when(reader.read("https://blog.example.org/post")).thenReturn(Optional.of(
+            new LinkPreviewReader.Preview("https://blog.example.org/post", "Blog", "Title", "Desc")));
+        previews.attach(7L, "https://blog.example.org/post");
+        assertThat(post.getPreview()).isNull();
+
+        // forceRefresh() clears dismissed and fetches synchronously: present, empty, RuntimeException, InterruptedException, and no link
+        previews.forceRefresh(post);
+        assertThat(post.isPreviewDismissed()).isFalse();
+        assertThat(post.getPreview()).isNotNull();
+        assertThat(post.getPreview().getTitle()).isEqualTo("Title");
+
+        when(reader.read("https://blog.example.org/post")).thenReturn(Optional.empty());
+        previews.forceRefresh(post);
+        assertThat(post.getPreview()).isNull();
+
+        org.mockito.Mockito.doThrow(new RuntimeException("boom")).when(reader).read("https://blog.example.org/post");
+        previews.forceRefresh(post);
+
+        org.mockito.Mockito.doThrow(new InterruptedException("stop")).when(reader).read("https://blog.example.org/post");
+        previews.forceRefresh(post);
+        assertThat(Thread.interrupted()).isTrue();
+
+        post.setText("No link here");
+        post.setPreview(new NetworkLinkPreview());
+        previews.forceRefresh(post);
+        assertThat(post.getPreview()).isNull();
+
+        // attach() handles InterruptedException cleanly
+        when(reader.read("https://blog.example.org/int")).thenThrow(new InterruptedException("stop"));
+        previews.attach(7L, "https://blog.example.org/int");
+        assertThat(Thread.interrupted()).isTrue();
+
+        // TransactionSynchronizationManager active defers execution to afterCommit
+        NetworkPost txPost = post("Tx https://blog.example.org/tx");
+        when(reader.read("https://blog.example.org/tx")).thenReturn(Optional.empty());
+        org.springframework.transaction.support.TransactionSynchronizationManager.initSynchronization();
+        try {
+            previews.refresh(txPost);
+            verify(reader, never()).read("https://blog.example.org/tx");
+            for (var sync : org.springframework.transaction.support.TransactionSynchronizationManager.getSynchronizations()) {
+                sync.afterCommit();
+            }
+            verify(reader).read("https://blog.example.org/tx");
+        } finally {
+            org.springframework.transaction.support.TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
 }
