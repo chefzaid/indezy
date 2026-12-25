@@ -781,4 +781,32 @@ class ProjectServiceTest extends ProjectServiceTestSupport {
         assertThat(board.getColumns().get("CONTACT")).extracting(KanbanBoardDto.ProjectCardDto::getProjectId)
             .containsExactly(21L, 22L);
     }
+
+    @Test
+    void updateHandlesNullExistingClientAndEndMissionToleratesNullReason() {
+        Project esnOnly = new Project();
+        esnOnly.setId(77L);
+        esnOnly.setStatus(ProjectStatus.WON);
+        esnOnly.setClient(null);
+        esnOnly.setFreelance(testFreelance);
+        Client assigned = new Client();
+        assigned.setId(5L);
+        assigned.setCompanyName("Direct Corp");
+        ProjectDto dto = new ProjectDto();
+        dto.setClientId(5L);
+        dto.setStatus(ProjectStatus.WON);
+
+        when(projectRepository.findById(77L)).thenReturn(Optional.of(esnOnly));
+        when(clientRepository.findById(5L)).thenReturn(Optional.of(assigned));
+        when(projectRepository.saveAndFlush(esnOnly)).thenReturn(esnOnly);
+        when(projectMapper.toDto(esnOnly)).thenReturn(dto);
+
+        projectService.update(77L, dto);
+        assertThat(esnOnly.getClient()).isSameAs(assigned);
+
+        when(projectRepository.save(esnOnly)).thenReturn(esnOnly);
+        projectService.endMission(77L, java.time.LocalDate.of(2026, 12, 15), null);
+        assertThat(esnOnly.getEndedOn()).isEqualTo(java.time.LocalDate.of(2026, 12, 15));
+        assertThat(esnOnly.getEndReason()).isNull();
+    }
 }

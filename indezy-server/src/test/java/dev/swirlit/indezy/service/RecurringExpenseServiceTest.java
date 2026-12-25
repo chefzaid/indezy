@@ -455,4 +455,78 @@ class RecurringExpenseServiceTest {
         assertThat(service.ingestForwardedEmail(owner, "e-long", "x".repeat(300),
             new ResendMailer.Received("x@y.fr", longSubject, "12.00 €"))).isTrue();
     }
+
+    @Test
+    void coversCategoryInferenceVersionConflictBackfillMonotonicityAndDismissGuards() {
+        User owner = new User();
+        owner.setEmail("dev@indezy.test");
+        when(freelanceRepo.findByEmail("dev@indezy.test")).thenReturn(Optional.of(freelance));
+        java.util.List<ForwardedExpenseDraft> savedDrafts = new java.util.ArrayList<>();
+        when(forwardedRepo.save(any(ForwardedExpenseDraft.class))).thenAnswer(inv -> {
+            ForwardedExpenseDraft d = inv.getArgument(0);
+            savedDrafts.add(d);
+            return d;
+        });
+
+        String[][] samples = {
+            {"e-tgv", "Billet TGV Paris", "EUR 85,50"},
+            {"e-train", "Ticket train TER", "Total: 19,00 €"},
+            {"e-taxi", "Course Taxi G7", "24 €"},
+            {"e-bolt", "Facture Bolt", "15 €"},
+            {"e-ratp", "Ticket RATP", "10 €"},
+            {"e-hotel", "Facture Hôtel Ibis", "110 €"},
+            {"e-airbnb", "Recu Airbnb", "95 €"},
+            {"e-meal", "Boulangerie Paul", "8.50 €"},
+            {"e-tel", "Facture Freebox Fibre", "39.99 €"},
+            {"e-aws", "Invoice AWS Cloud", "45.00 €"},
+            {"e-ovh", "Facture OVH", "12.00 €"},
+            {"e-bank", "Frais banque Shine", "9.00 €"},
+            {"e-ins", "Cotisation Hiscox RC Pro", "30.00 €"},
+            {"e-other", "Divers fournitures", "No amount here"}
+        };
+        for (String[] s : samples) {
+            when(forwardedRepo.existsByInboundEmailId(s[0])).thenReturn(false);
+            assertThat(service.ingestForwardedEmail(owner, s[0], "bill@vendor.fr",
+                new ResendMailer.Received("bill@vendor.fr", s[1], s[2]))).isTrue();
+        }
+        assertThat(savedDrafts).extracting(ForwardedExpenseDraft::getCategory).containsExactly(
+            ExpenseCategory.TRAIN, ExpenseCategory.TRAIN, ExpenseCategory.TAXI, ExpenseCategory.TAXI,
+            ExpenseCategory.PUBLIC_TRANSPORT, ExpenseCategory.ACCOMMODATION, ExpenseCategory.ACCOMMODATION,
+            ExpenseCategory.MEALS, ExpenseCategory.PHONE_INTERNET, ExpenseCategory.SOFTWARE,
+            ExpenseCategory.SOFTWARE, ExpenseCategory.BANK_FEES, ExpenseCategory.INSURANCE, ExpenseCategory.OTHER);
+
+        // Version conflict on updateRecurring + backfilling earlier month preserves newer lastGeneratedMonth
+        RecurringExpense existing = new RecurringExpense();
+        existing.setId(44L);
+        existing.setFreelanceId(1L);
+        existing.setLabel("GitHub");
+        existing.setCategory(ExpenseCategory.SOFTWARE);
+        existing.setAmountTtc(new BigDecimal("20.00"));
+        existing.setVatRate(new BigDecimal("20.0"));
+        existing.setDayOfMonth(5);
+        existing.setLastGeneratedMonth("2026-06");
+        existing.setVersion(5L);
+        when(recurringRepo.findById(44L)).thenReturn(Optional.of(existing));
+
+        assertThatThrownBy(() -> service.updateRecurring(1L, 44L,
+            new RecurringWrite("GitHub", ExpenseCategory.SOFTWARE, new BigDecimal("20"), BigDecimal.ZERO,
+                ExpenseFrequency.MONTHLY, 5, null, false, true, 4L)))
+            .isInstanceOf(org.springframework.dao.OptimisticLockingFailureException.class);
+        assertThatThrownBy(() -> service.confirmRecurring(1L, 44L, new ConfirmRecurringRequest("bad-month", null)))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.confirmRecurring(1L, 44L, new ConfirmRecurringRequest("2026-06", null)))
+            .isInstanceOf(InvalidStateException.class);
+
+        service.confirmRecurring(1L, 44L, new ConfirmRecurringRequest("2026-04", null));
+        assertThat(existing.getLastGeneratedMonth()).isEqualTo("2026-06");
+
+        // dismissForwarded rejects already-processed draft; mealAllowance(null) returns zero
+        ForwardedExpenseDraft done = new ForwardedExpenseDraft();
+        done.setId(55L);
+        done.setFreelanceId(1L);
+        done.setStatus(ForwardedExpenseDraft.Status.DISMISSED);
+        when(forwardedRepo.findById(55L)).thenReturn(Optional.of(done));
+        assertThatThrownBy(() -> service.dismissForwarded(1L, 55L)).isInstanceOf(InvalidStateException.class);
+        assertThat(service.mealAllowance(null).deductibleAmount()).isEqualByComparingTo("0.00");
+    }
 }

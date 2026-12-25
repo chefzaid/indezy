@@ -486,7 +486,8 @@ public class ProjectService {
         existingProject.clearOtherOutcomes();
         
         // Update relationships if provided
-        if (projectDto.getClientId() != null && !projectDto.getClientId().equals(existingProject.getClient().getId())) {
+        if (projectDto.getClientId() != null &&
+            (existingProject.getClient() == null || !projectDto.getClientId().equals(existingProject.getClient().getId()))) {
             Client client = clientRepository.findById(projectDto.getClientId())
                 .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.CLIENT_NOT_FOUND, projectDto.getClientId())));
             existingProject.setClient(client);
@@ -652,7 +653,7 @@ public class ProjectService {
             throw new IllegalArgumentException("A mission cannot end before it starts");
         }
         project.setEndedOn(endedOn);
-        project.setEndReason(reason.strip());
+        project.setEndReason(reason == null ? null : reason.strip());
         Project saved = projectRepository.save(project);
         log.info("Ended mission with id: {} on {}", id, endedOn);
         return projectMapper.toDto(saved);

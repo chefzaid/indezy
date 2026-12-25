@@ -544,4 +544,52 @@ class InboxWatcherServiceTest {
         assertThat(draftCap.getValue().getSubject()).isEqualTo("Re: Entretien Architecte Java");
         verify(h.steps, never()).create(any());
     }
+
+    @Test
+    void coversWatcherLifecycleHelpersDomainParsingDisplayNameAndWebmailBranches() throws Exception {
+        Harness h = harness(true);
+        User user = new User();
+        user.setId(1L);
+        user.setEmail("alice@example.com");
+        user.setInboxToken("abc123");
+        when(h.users.findById(1L)).thenReturn(Optional.of(user));
+        when(h.emails.findTop20ByFreelanceIdOrderByCreatedAtDescIdDesc(10L)).thenReturn(List.of());
+        when(h.emails.existsByEmailId("seen-1")).thenReturn(true);
+
+        assertThat(h.service.seen("seen-1")).isTrue();
+        var active = h.service.watcher(1L, 10L);
+        assertThat(active.available()).isTrue();
+        assertThat(active.address()).startsWith("inbox+abc123@");
+
+        var renewed = h.service.renew(1L, 10L);
+        assertThat(renewed.address()).isNotEqualTo(active.address());
+
+        var disabled = h.service.disable(1L, 10L);
+        assertThat(disabled.address()).isNull();
+
+        // When replies are disabled, renew returns unavailable watcher without mutating token
+        Harness off = harness(false);
+        when(off.users.findById(1L)).thenReturn(Optional.of(user));
+        when(off.emails.findTop20ByFreelanceIdOrderByCreatedAtDescIdDesc(10L)).thenReturn(List.of());
+        assertThat(off.service.renew(1L, 10L).available()).isFalse();
+
+        // Static domain, webmail, displayName, and local-part helpers
+        assertThat(InboxWatcherService.companyName("mail.acme.co.uk")).isEqualTo("Acme");
+        assertThat(InboxWatcherService.companyName("localhost")).isEqualTo("Localhost");
+        assertThat(InboxWatcherService.bare("https://www.Acme.Example/path")).isEqualTo("acme.example");
+        assertThat(InboxWatcherService.bare("acme.fr")).isEqualTo("acme.fr");
+        assertThat(InboxWatcherService.webmail("outlook.fr")).isTrue();
+        assertThat(InboxWatcherService.webmail("gmail.com")).isTrue();
+        assertThat(InboxWatcherService.webmail("acme.fr")).isFalse();
+        assertThat(InboxWatcherService.displayName(null, "a@b.fr")).isEmpty();
+        assertThat(InboxWatcherService.displayName("\"Léa Morel\" <lea@b.fr>", "other@b.fr")).isEmpty();
+        assertThat(InboxWatcherService.displayName("Single <lea@b.fr>", "lea@b.fr")).isEmpty();
+        assertThat(InboxWatcherService.displayName("Jean 42 <j@b.fr>", "j@b.fr")).isEmpty();
+        assertThat(InboxWatcherService.displayName("\"Jean-Pierre De La\" <jp@b.fr>", "jp@b.fr"))
+            .isPresent().get().isEqualTo(new String[] {"Jean-Pierre", "De La"});
+        assertThat(InboxWatcherService.name("jean-pierre_dupont")).containsExactly("Jean-Pierre", "Dupont");
+        assertThat(InboxWatcherService.name("recrutement")).containsExactly("recrutement", null);
+        assertThat(InboxWatcherService.name("jdupont42")).containsExactly("jdupont42", null);
+        assertThat(InboxWatcherService.sender("alice@example.com", "No forwarded header", "alice@example.com")).isNull();
+    }
 }
