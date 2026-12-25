@@ -316,4 +316,64 @@ class CashflowForecastServiceTest {
         // Remaining PO ceiling is strictly 5,000 EUR (not 15,000 EUR from double-subtracting the credit note).
         assertThat(totalMissionBilling).isEqualByComparingTo("5000.00");
     }
+
+    @Test
+    void skipsSettledCreditNotesNetsPartialCreditNotesRespectsFutureStartDateMiddlemanDelayAndAnnualRecurrence() {
+        when(freelances.findById(1L)).thenReturn(Optional.of(freelanceWith(LegalForm.SASU, false, 20.0, null)));
+
+        // 1. Historical CREDITED invoice + its ISSUED credit note: neither should create negative cashflow!
+        Invoice cancelled = invoice(10L, InvoiceStatus.CREDITED, InvoiceKind.INVOICE, 10L, null, BigDecimal.ONE, new BigDecimal("5000"));
+        cancelled.setIssueDate(LocalDate.of(2025, 11, 1));
+        Invoice cancellingNote = invoice(11L, InvoiceStatus.ISSUED, InvoiceKind.CREDIT_NOTE, 10L, null, BigDecimal.ONE, new BigDecimal("5000"));
+        cancellingNote.setCreditedInvoiceId(10L);
+        cancellingNote.setIssueDate(LocalDate.of(2025, 11, 15));
+
+        // 2. ISSUED invoice (1000 HT + 200 VAT = 1200 TTC) with partial credit note (400 HT + 80 VAT = 480 TTC):
+        //    net expected cashflow = 720 TTC, net pending VAT = 120 EUR (no separate negative line!).
+        Invoice open = invoice(12L, InvoiceStatus.ISSUED, InvoiceKind.INVOICE, 10L, null, BigDecimal.ONE, new BigDecimal("1000"));
+        open.setIssueDate(LocalDate.of(2026, 4, 1));
+        open.setDueDate(LocalDate.of(2026, 4, 25));
+        Invoice partialNote = invoice(13L, InvoiceStatus.ISSUED, InvoiceKind.CREDIT_NOTE, 10L, null, BigDecimal.ONE, new BigDecimal("400"));
+        partialNote.setCreditedInvoiceId(12L);
+        partialNote.setIssueDate(LocalDate.of(2026, 4, 5));
+
+        when(invoices.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(cancelled, cancellingNote, open, partialNote));
+
+        // 3. Future WON mission starting July 2026 with ESN middleman (60-day payment delay -> July billing arrives in Sept):
+        Project future = wonMission(200L, 10L, 500, LocalDate.of(2026, 7, 31));
+        future.setStartDate(LocalDate.of(2026, 7, 1));
+        Client esn = new Client();
+        esn.setId(99L);
+        esn.setCompanyName("ESN Partner");
+        future.setMiddleman(esn);
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(future));
+        when(paymentDelays.byClient(1L)).thenReturn(List.of(new InvoiceDtos.PaymentDelay(99L, 4, 60L, 0L)));
+
+        // 4. Annual recurring expense in a 24-month forecast must fire in month 0 (2026-04) AND month 12 (2027-04).
+        service.setRecurringExpenseService(recurringExpenseService);
+        RecurringExpense annual = new RecurringExpense();
+        annual.setLabel("Assurance RC Pro");
+        annual.setFrequency(ExpenseFrequency.ANNUAL);
+        annual.setAmountTtc(new BigDecimal("300.00"));
+        annual.setDayOfMonth(15);
+        when(recurringExpenseService.activeForCashflow(1L)).thenReturn(List.of(annual));
+
+        CashflowForecast forecast = service.forecast(1L, 24, new BigDecimal("10000"));
+
+        // Month 0 (2026-04): strictly +720.00 from open invoice netted by partialNote (historical -6000 credit note ignored!)
+        assertThat(forecast.timeline().get(0).invoicesIn()).isEqualByComparingTo("720.00");
+        assertThat(forecast.taxReserve().vatCollectedPending()).isEqualByComparingTo("120.00");
+
+        // Future mission: zero projected billing in Apr–Aug 2026; July work + 60d ESN delay = Sept 2026 (index 5)!
+        for (int i = 0; i < 5; i++) {
+            assertThat(forecast.timeline().get(i).projectedBillingIn()).isEqualByComparingTo("0.00");
+        }
+        assertThat(forecast.timeline().get(5).month()).isEqualTo("2026-09");
+        assertThat(forecast.timeline().get(5).projectedBillingIn()).isPositive();
+
+        // Annual recurring expense fires in month 0 and month 12
+        assertThat(forecast.timeline().get(0).expensesOut()).isEqualByComparingTo("300.00");
+        assertThat(forecast.timeline().get(12).expensesOut()).isEqualByComparingTo("300.00");
+        assertThat(forecast.timeline().get(6).expensesOut()).isEqualByComparingTo("0.00");
+    }
 }

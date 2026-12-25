@@ -8,6 +8,7 @@ import dev.swirlit.indezy.model.ActivityDay;
 import dev.swirlit.indezy.model.Invoice;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.PurchaseOrder;
+import dev.swirlit.indezy.model.enums.ActivityReportStatus;
 import dev.swirlit.indezy.model.enums.InvoiceStatus;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
 import dev.swirlit.indezy.repository.ActivityReportRepository;
@@ -192,7 +193,9 @@ public class PurchaseOrderService {
         Map<Long, List<PurchaseOrder>> amendments = all.stream().filter(PurchaseOrder::isAmendment)
             .collect(Collectors.groupingBy(PurchaseOrder::getAmendsId));
         List<ActivityDay> days = all.isEmpty() ? List.of() : reports.findByProjectIdOrderByReportYearDescReportMonthDesc(project.getId())
-            .stream().flatMap(report -> report.getDays().stream()).toList();
+            .stream()
+            .filter(report -> report.getStatus() != ActivityReportStatus.REJECTED)
+            .flatMap(report -> report.getDays().stream()).toList();
         boolean needsInvoices = !all.isEmpty() && (project.getDailyRate() == null || project.getDailyRate() <= 0) && invoices != null;
         List<Invoice> projectInvoices = needsInvoices ? invoices.findByProjectId(project.getId()) : List.of();
         return all.stream().filter(order -> !order.isAmendment())

@@ -132,21 +132,44 @@ public class CashflowForecastService {
     }
 
     private BigDecimal applyInvoices(Context ctx, List<Invoice> allInvoices) {
+        Map<Long, InvoiceStatus> statusById = new HashMap<>();
+        Map<Long, BigDecimal> creditedTtcByOriginal = new HashMap<>();
+        Map<Long, BigDecimal> creditedVatByOriginal = new HashMap<>();
+        for (Invoice inv : allInvoices) {
+            if (inv.getId() != null) {
+                statusById.put(inv.getId(), inv.getStatus());
+            }
+        }
+        for (Invoice inv : allInvoices) {
+            if (inv.isCreditNote() && inv.getStatus() != InvoiceStatus.DRAFT && inv.getCreditedInvoiceId() != null) {
+                creditedTtcByOriginal.merge(inv.getCreditedInvoiceId(), invoiceTtcEur(inv), BigDecimal::add);
+                creditedVatByOriginal.merge(inv.getCreditedInvoiceId(), invoiceVatEur(inv), BigDecimal::add);
+            }
+        }
         BigDecimal pendingVatCollected = ZERO;
         for (Invoice inv : allInvoices) {
             if (inv.getStatus() != InvoiceStatus.ISSUED) {
                 continue;
             }
+            if (inv.isCreditNote() && inv.getCreditedInvoiceId() != null) {
+                // Linked credit notes either cancel a CREDITED/PAID original or are already netted against their ISSUED original.
+                InvoiceStatus origStatus = statusById.get(inv.getCreditedInvoiceId());
+                if (origStatus == InvoiceStatus.CREDITED || origStatus == InvoiceStatus.PAID || origStatus == InvoiceStatus.ISSUED) {
+                    continue;
+                }
+            }
             BigDecimal totalTtc = invoiceTtcEur(inv);
+            BigDecimal creditedTtc = inv.isCreditNote() ? ZERO : creditedTtcByOriginal.getOrDefault(inv.getId(), ZERO);
             BigDecimal paid = inv.getPaidAmount() == null ? ZERO : inv.getPaidAmount().multiply(fx(inv));
-            BigDecimal remaining = totalTtc.subtract(paid).max(ZERO);
+            BigDecimal remaining = totalTtc.subtract(creditedTtc).subtract(paid).max(ZERO);
             if (remaining.signum() <= 0) {
                 continue;
             }
             if (inv.isCreditNote()) {
                 remaining = remaining.negate();
             } else if (!ctx.vatExempt()) {
-                pendingVatCollected = pendingVatCollected.add(invoiceVatEur(inv));
+                BigDecimal creditedVat = creditedVatByOriginal.getOrDefault(inv.getId(), ZERO);
+                pendingVatCollected = pendingVatCollected.add(invoiceVatEur(inv).subtract(creditedVat).max(ZERO));
             }
             LocalDate expected = expectedPaymentDate(inv, ctx.delayByClient(), ctx.today());
             YearMonth ym = YearMonth.from(expected);
@@ -200,13 +223,21 @@ public class CashflowForecastService {
                                  SimulationRequest req, BigDecimal contribRate, Map<Long, BigDecimal> poRemaining) {
         int shiftMonths = req.renewalShiftMonths() == null ? 0 : req.renewalShiftMonths();
         BigDecimal rateOverride = req.dailyRateOverride();
+        LocalDate start = project.getStartDate();
+        if (start != null && start.isAfter(workYm.atEndOfMonth())) {
+            return;
+        }
         LocalDate rawEnd = project.lastDay();
         LocalDate effectiveEnd = rawEnd == null ? null : rawEnd.plusMonths(shiftMonths);
         if (effectiveEnd != null && effectiveEnd.isBefore(workYm.atDay(1))) {
             return;
         }
-        int projectDays = effectiveEnd != null && YearMonth.from(effectiveEnd).equals(workYm) ?
-            Math.min(billableDays, workableDaysBetween(workYm.atDay(1), effectiveEnd)) : billableDays;
+        LocalDate segStart = workYm.equals(ctx.startYm()) && ctx.today().getDayOfMonth() > 1 ? ctx.today() : workYm.atDay(1);
+        if (start != null && start.isAfter(segStart)) {
+            segStart = start;
+        }
+        LocalDate segEnd = effectiveEnd != null && effectiveEnd.isBefore(workYm.atEndOfMonth()) ? effectiveEnd : workYm.atEndOfMonth();
+        int projectDays = Math.min(billableDays, workableDaysBetween(segStart, segEnd));
         if (projectDays <= 0) {
             return;
         }
@@ -223,8 +254,9 @@ public class CashflowForecastService {
         }
 
         BigDecimal ttc = ctx.vatExempt() ? ht : ht.multiply(BigDecimal.ONE.add(ctx.vatRate().divide(HUNDRED, 4, RoundingMode.HALF_UP)));
-        long delayDays = project.getClient() != null ?
-            ctx.delayByClient().getOrDefault(project.getClient().getId(), (long) DEFAULT_PAYMENT_DELAY_DAYS) : DEFAULT_PAYMENT_DELAY_DAYS;
+        dev.swirlit.indezy.model.Client billed = project.getMiddleman() != null ? project.getMiddleman() : project.getClient();
+        long delayDays = billed != null ?
+            ctx.delayByClient().getOrDefault(billed.getId(), (long) DEFAULT_PAYMENT_DELAY_DAYS) : DEFAULT_PAYMENT_DELAY_DAYS;
         LocalDate receiptDate = workYm.atEndOfMonth().plusDays(delayDays);
         YearMonth receiptYm = YearMonth.from(receiptDate);
         MonthAcc receiptAcc = ctx.buckets().get(receiptYm);
@@ -301,7 +333,7 @@ public class CashflowForecastService {
                     boolean hits = switch (rec.getFrequency()) {
                         case MONTHLY -> true;
                         case QUARTERLY -> monthIdx % 3 == 0;
-                        case ANNUAL -> monthIdx == 0;
+                        case ANNUAL -> monthIdx % 12 == 0;
                     };
                     if (hits && rec.getAmountTtc() != null && rec.getAmountTtc().signum() > 0) {
                         acc.expensesOut = acc.expensesOut.add(rec.getAmountTtc());

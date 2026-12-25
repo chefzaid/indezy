@@ -150,6 +150,30 @@ class PurchaseOrderServiceTest {
         assertThat(usage.amount()).isEqualByComparingTo("9000.00");
     }
 
+    @Test
+    void excludesRejectedActivityReportsFromPurchaseOrderUsage() {
+        ActivityReport validated = new ActivityReport();
+        validated.setStatus(dev.swirlit.indezy.model.enums.ActivityReportStatus.VALIDATED);
+        validated.setDays(List.of(new ActivityDay(LocalDate.of(2026, 10, 5), ActivityDayType.ONSITE, false)));
+
+        ActivityReport rejected = new ActivityReport();
+        rejected.setStatus(dev.swirlit.indezy.model.enums.ActivityReportStatus.REJECTED);
+        rejected.setDays(List.of(
+            new ActivityDay(LocalDate.of(2026, 10, 6), ActivityDayType.ONSITE, false),
+            new ActivityDay(LocalDate.of(2026, 10, 7), ActivityDayType.ONSITE, false),
+            new ActivityDay(LocalDate.of(2026, 10, 8), ActivityDayType.ONSITE, false)));
+
+        when(reports.findByProjectIdOrderByReportYearDescReportMonthDesc(2L)).thenReturn(List.of(validated, rejected));
+        PurchaseOrder order = order(1L, LocalDate.of(2026, 10, 1), null, "10", null);
+        when(orders.findByProjectIdOrderByIdAsc(2L)).thenReturn(List.of(order));
+
+        PurchaseOrderDtos.Usage usage = service.list(7L, 2L).getFirst().usage();
+        assertThat(usage.workedDays()).isEqualByComparingTo("1.00");
+        assertThat(usage.amount()).isEqualByComparingTo("500.00");
+        assertThat(usage.daysLeft()).isEqualByComparingTo("9.00");
+        assertThat(usage.level()).isEqualTo(PurchaseOrderDtos.Level.OK);
+    }
+
     private PurchaseOrder order(Long id, LocalDate start, LocalDate end, String days, String amount) {
         PurchaseOrder order = new PurchaseOrder();
         order.setId(id);
