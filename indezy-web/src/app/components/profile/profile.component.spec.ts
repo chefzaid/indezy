@@ -6,6 +6,7 @@ import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { profileTestBed, profile } from './profile-test-bed.spec';
 import { LANGUAGE_STORAGE_KEY } from '../../shared/locale/app-locale';
+import { CopyService } from '../../shared/services/copy.service';
 import { BIO_MAX } from '../../shared/utils/text-limits';
 
 describe('ProfileComponent', () => {
@@ -528,6 +529,70 @@ describe('ProfileComponent', () => {
       bed.users.getUserProfile.calls.reset();
       component.cvRewritten();
       expect(bed.users.getUserProfile).toHaveBeenCalledTimes(1);
+    });
+
+    it('covers beforeunload warning, 2FA copy actions, password error preservation, feature-off tab indices, and downscaleImage failure branches', async () => {
+      const component = bed.create().componentInstance;
+
+      // warnBeforeUnload when dirty vs clean
+      const evt = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
+      component.profileForm.markAsDirty();
+      component.warnBeforeUnload(evt);
+      expect(evt.defaultPrevented).toBeTrue();
+
+      // hasUnsavedChanges when unsavedParts is undefined
+      (component as unknown as { unsavedParts?: unknown }).unsavedParts = undefined;
+      component.profileForm.markAsPristine();
+      expect(component.hasUnsavedChanges()).toBeFalse();
+
+      // copyTwoFactorSecret and copyRecoveryCodes when populated
+      const copier = TestBed.inject(CopyService);
+      spyOn(copier, 'copy');
+      component.twoFactorSetup = { secret: 'SECRET123', otpauthUri: 'otpauth://totp/x', recoveryCodes: ['CODE-1', 'CODE-2'] };
+      component.copyTwoFactorSecret();
+      expect(copier.copy).toHaveBeenCalledWith('SECRET123', 'profile.twoFactor.secretCopied');
+      component.copyRecoveryCodes();
+      expect(copier.copy).toHaveBeenCalledWith('CODE-1\nCODE-2', 'profile.twoFactor.recoveryCopied');
+
+      // passwordMatchValidator preserves other errors on confirmPassword when mismatch clears
+      const confirm = component.passwordForm.get('confirmPassword')!;
+      component.passwordForm.patchValue({ newPassword: 'Password1!', confirmPassword: '' });
+      expect(confirm.hasError('passwordMismatch')).toBeTrue();
+      confirm.setErrors({ customErr: true, passwordMismatch: true });
+      component.passwordForm.patchValue({ newPassword: 'Password1!', confirmPassword: 'Password1!' });
+      expect(confirm.hasError('passwordMismatch')).toBeFalse();
+
+      // tabIndex when PUBLIC_PROFILES and SOCIAL_NETWORK are false
+      spyOn(component.capabilities, 'snapshot').and.returnValue({
+        features: { PUBLIC_PROFILES: false, SOCIAL_NETWORK: false }
+      } as unknown as ReturnType<typeof component.capabilities.snapshot>);
+      component.openTab('account');
+      expect(component.selectedTabIndex).toBe(8);
+
+      // downscaleImage: null 2d context rejects 'Unreadable image'
+      const pngBytes = Uint8Array.from(atob(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+      ), c => c.charCodeAt(0));
+      const pngBlob = new Blob([pngBytes], { type: 'image/png' });
+      const origCreate = document.createElement.bind(document);
+      let canvasMode: 'nullCtx' | 'nullBlob' = 'nullCtx';
+      spyOn(document, 'createElement').and.callFake(((tag: string) => {
+        if (tag === 'canvas') {
+          if (canvasMode === 'nullCtx') {
+            return { width: 0, height: 0, getContext: () => null } as unknown as HTMLCanvasElement;
+          }
+          return {
+            width: 0, height: 0,
+            getContext: () => ({ fillStyle: '', fillRect: () => undefined, drawImage: () => undefined }),
+            toBlob: (cb: (b: Blob | null) => void) => cb(null)
+          } as unknown as HTMLCanvasElement;
+        }
+        return origCreate(tag);
+      }) as typeof document.createElement);
+
+      await expectAsync(ProfileComponent.downscaleImage(pngBlob, 64)).toBeRejectedWithError('Unreadable image');
+      canvasMode = 'nullBlob';
+      await expectAsync(ProfileComponent.downscaleImage(pngBlob, 64)).toBeRejectedWithError('Encoding failed');
     });
   });
 });

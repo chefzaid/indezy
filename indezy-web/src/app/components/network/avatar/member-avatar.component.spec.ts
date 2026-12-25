@@ -43,5 +43,10 @@ describe('MemberAvatarComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.frame.open')).toBeNull();
     expect(openToWork({ handle: 'x', firstName: 'A', lastName: 'B', avatar: null, availability: 'LISTENING' })).toBeFalse();
+
+    // Empty name falls back to "?" initials
+    fixture.componentRef.setInput('subject', { handle: 'anon', firstName: '', lastName: '', avatar: null });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.initials).toBe('?');
   });
 });

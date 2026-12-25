@@ -111,5 +111,9 @@ describe('NotificationService', () => {
     expect(snackBar.open).not.toHaveBeenCalled();
     expect(quietEmitted).toBeFalse();
     service.release();
+
+    // Default duration on success()
+    service.success('saved');
+    expect(snackBar.open.calls.mostRecent().args[2]).toEqual({ duration: 3000, panelClass: ['success-snackbar'] });
   });
 });

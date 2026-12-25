@@ -6,7 +6,7 @@ import { provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
 
-import { ActivityReport, CommuteInfoDto, Expense, ExpenseReceipt, ExpenseReceiptReading, ProjectDto, ExpenseDraft } from '../../../models';
+import { ActivityReport, CommuteInfoDto, Expense, ExpenseCategory, ExpenseReceipt, ExpenseReceiptReading, ProjectDto, ExpenseDraft } from '../../../models';
 import { ActivityReportService } from '../../../services/activity-report/activity-report.service';
 import { CommuteService } from '../../../services/commute/commute.service';
 import { ExpenseService } from '../../../services/expense/expense.service';
@@ -528,5 +528,133 @@ describe('ExpenseDialogComponent', () => {
     const noCar = create({ car: null });
     expect(noCar.carLabel).toBeNull();
     expect(noCar.carHorsepower).toBeNull();
+  });
+
+  it('covers askBeforeClosing, null spentOn/unknown category, WebP canvas fallback paths, and same-day mileage tie-breaking', async () => {
+    const backdrop = new Subject<MouseEvent>();
+    const keydown = new Subject<KeyboardEvent>();
+    const afterClosed = new Subject<unknown>();
+    const realClose = jasmine.createSpy('close');
+    const dialogRef = Object.assign(Object.create(MatDialogRef.prototype), {
+      close: realClose,
+      backdropClick: () => backdrop.asObservable(),
+      keydownEvents: () => keydown.asObservable(),
+      afterClosed: () => afterClosed.asObservable(),
+      disableClose: false
+    });
+    const prevSameDay: Expense = {
+      id: 1, spentOn: '2026-03-10', label: null, category: 'MILEAGE', amount: 30, vat: 0, vatRate: null,
+      projectId: null, projectRole: null, notes: null, receipt: null, rebillable: false, invoiceId: null,
+      distanceKm: 50, vehicleHorsepower: 5, vehicleElectric: false
+    };
+    const editing: Expense = {
+      id: 2, spentOn: '2026-03-10', label: null, category: 'MILEAGE', amount: 60, vat: 0, vatRate: null,
+      projectId: null, projectRole: null, notes: null, receipt: null, rebillable: false, invoiceId: null,
+      distanceKm: 100, vehicleHorsepower: 5, vehicleElectric: false
+    };
+    expenses = jasmine.createSpyObj<ExpenseService>('ExpenseService', ['uploadReceipt', 'readReceipt', 'receiptContent']);
+    expenses.readReceipt.and.returnValue(of(null as unknown as ExpenseReceiptReading));
+    commutes = jasmine.createSpyObj<CommuteService>('CommuteService', ['getProjectCommute']);
+    commutes.getProjectCommute.and.returnValue(of([] as CommuteInfoDto[]));
+    reports = jasmine.createSpyObj<ActivityReportService>('ActivityReportService', ['getReports']);
+    reports.getReports.and.returnValue(of([]));
+    TestBed.configureTestingModule({
+      imports: [ExpenseDialogComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: MAT_DIALOG_DATA, useValue: { projects, expense: editing, yearExpenses: [prevSameDay, editing], car: { horsepower: 5, electric: false } } },
+        { provide: MatDialogRef, useValue: dialogRef },
+        { provide: ExpenseService, useValue: expenses },
+        { provide: CommuteService, useValue: commutes },
+        { provide: ActivityReportService, useValue: reports }
+      ]
+    });
+    const fixture = TestBed.createComponent(ExpenseDialogComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    // Trigger askBeforeClosing while clean -> closes directly, then mark dirty
+    keydown.next(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(realClose).toHaveBeenCalledTimes(1);
+    component.form.markAsDirty();
+    backdrop.next(new MouseEvent('click'));
+
+    // Same-day mileage expense with vehicleType undefined exercises both ?? 'CAR' and tie-breaker
+    expect(component.mileageEstimate).toBeGreaterThan(0);
+
+    // Null spentOn exercises spentOn ?? '' across missionMonthDays, missionMonth, mileageEstimate
+    component.form.controls.spentOn.setValue(null);
+    expect(component.missionMonthDays).toBe(0);
+    expect(component.missionMonth).toBe('');
+    expect(component.mileageEstimate).toBeGreaterThan(0);
+
+    // Unknown category exercises USUAL_VAT_RATES[category] ?? 20 on a fresh dialog
+    TestBed.resetTestingModule();
+    const fresh = create();
+    fresh.form.controls.category.setValue('UNKNOWN_CAT' as unknown as ExpenseCategory);
+    expect(fresh.form.controls.vatRate.value).toBe(20);
+
+    // savedVat with undefined vat
+    fresh.form.patchValue({ category: 'MEALS', amount: 50, vatRate: 'other' });
+    fresh.form.controls.vat.setValue(undefined as unknown as number | null);
+    fresh.receipt = ticket;
+    fresh.save();
+    expect(close).toHaveBeenCalledWith(jasmine.objectContaining({ vat: null }));
+
+    // WebP transcoding: null canvas context, null toBlob result, and '.webp' filename fallback to 'receipt.png'
+    const fakeBitmap = { width: 4, height: 4, close: jasmine.createSpy('close') } as unknown as ImageBitmap;
+    spyOn(globalThis, 'createImageBitmap').and.returnValue(Promise.resolve(fakeBitmap));
+    const origCreateElement = document.createElement.bind(document);
+    let mode: 'nullCtx' | 'nullBlob' | 'ok' = 'nullCtx';
+    spyOn(document, 'createElement').and.callFake(((tag: string) => {
+      if (tag === 'canvas') {
+        if (mode === 'nullCtx') {
+          return { width: 0, height: 0, getContext: () => null } as unknown as HTMLCanvasElement;
+        }
+        if (mode === 'nullBlob') {
+          return {
+            width: 0, height: 0,
+            getContext: () => ({ drawImage: () => undefined }),
+            toBlob: (cb: (b: Blob | null) => void) => cb(null)
+          } as unknown as HTMLCanvasElement;
+        }
+        return {
+          width: 0, height: 0,
+          getContext: () => ({ drawImage: () => undefined }),
+          toBlob: (cb: (b: Blob | null) => void) => cb(new Blob(['png'], { type: 'image/png' }))
+        } as unknown as HTMLCanvasElement;
+      }
+      return origCreateElement(tag);
+    }) as typeof document.createElement);
+
+    const waitUpload = async (): Promise<void> => {
+      for (let i = 0; i < 100 && expenses.uploadReceipt.calls.count() === 0; i++) {
+        await new Promise(resolve => setTimeout(resolve, 10));
+      }
+    };
+
+    const dotWebp = new File(['webp'], '', { type: 'image/webp' });
+    expenses.uploadReceipt.and.returnValue(of(ticket));
+
+    mode = 'nullCtx';
+    expenses.uploadReceipt.calls.reset();
+    pick(fresh, dotWebp);
+    await waitUpload();
+    expect(expenses.uploadReceipt).toHaveBeenCalledOnceWith(dotWebp);
+
+    mode = 'nullBlob';
+    expenses.uploadReceipt.calls.reset();
+    pick(fresh, dotWebp);
+    await waitUpload();
+    expect(expenses.uploadReceipt).toHaveBeenCalledOnceWith(dotWebp);
+
+    mode = 'ok';
+    expenses.uploadReceipt.calls.reset();
+    pick(fresh, dotWebp);
+    await waitUpload();
+    expect(expenses.uploadReceipt.calls.mostRecent().args[0].name).toBe('receipt.png');
+
+    afterClosed.next(undefined);
+    afterClosed.complete();
   });
 });

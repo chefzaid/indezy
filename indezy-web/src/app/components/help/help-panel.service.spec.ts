@@ -39,5 +39,13 @@ describe('HelpPanelService', () => {
     open.and.throwError('chunk error');
     await service.open({ slug: 'offers' });
     expect(notifications.error).toHaveBeenCalledWith('help.loadError');
+
+    // Undefined dialog ref falls back to null activeRef, and openForPage catches rejected open()
+    open.and.returnValue(undefined);
+    await service.open({ slug: 'offers' });
+    spyOn(service, 'open').and.returnValue(Promise.reject(new Error('load failed')));
+    notifications.error.calls.reset();
+    await service.openForPage('/offers');
+    expect(notifications.error).toHaveBeenCalledWith('help.loadError');
   });
 });

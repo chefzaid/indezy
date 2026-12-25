@@ -331,4 +331,69 @@ describe('InvoiceDraftDialogComponent', () => {
     invComp.save();
     expect(close).not.toHaveBeenCalled();
   });
+
+  it('covers askBeforeClosing predicate, unsorted expense ordering, null vat/notes/currency/language save, and out-of-bounds removeLine', () => {
+    const backdrop = new Subject<MouseEvent>();
+    const keydown = new Subject<KeyboardEvent>();
+    const afterClosed = new Subject<unknown>();
+    const realClose = jasmine.createSpy('close');
+    const dialogRef = Object.assign(Object.create(MatDialogRef.prototype), {
+      close: realClose,
+      backdropClick: () => backdrop.asObservable(),
+      keydownEvents: () => keydown.asObservable(),
+      afterClosed: () => afterClosed.asObservable(),
+      disableClose: false
+    });
+    const expOther: Expense = {
+      id: 41, spentOn: '2026-11-01', label: 'Flight', category: 'TRAVEL', amount: 200, vat: null as unknown as number, vatRate: null,
+      projectId: 99, projectRole: null, notes: null, receipt: null, rebillable: true, invoiceId: null,
+      distanceKm: null, vehicleHorsepower: null, vehicleElectric: false
+    };
+    const expMatch: Expense = {
+      id: 42, spentOn: '2026-11-02', label: 'Hotel', category: 'TRAVEL', amount: 120, vat: 10, vatRate: 10,
+      projectId: 9, projectRole: null, notes: null, receipt: null, rebillable: true, invoiceId: null,
+      distanceKm: null, vehicleHorsepower: null, vehicleElectric: false
+    };
+    TestBed.configureTestingModule({
+      imports: [InvoiceDraftDialogComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: MAT_DIALOG_DATA, useValue: { clients, projects, vatRate: 20, rebillableExpenses: [expOther, expMatch] } },
+        { provide: MatDialogRef, useValue: dialogRef }
+      ]
+    });
+    const fixture = TestBed.createComponent(InvoiceDraftDialogComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    // Trigger askBeforeClosing predicate when clean -> closes directly, then when dirty
+    keydown.next(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(realClose).toHaveBeenCalledTimes(1);
+    realClose.calls.reset();
+
+    // Sort matching projectId first when non-matching comes before matching
+    component.form.patchValue({ clientId: 3, projectId: 9 });
+    expect(component.availableRebillableExpenses.map(e => e.id)).toEqual([42, 41]);
+
+    // Attach expense with vat=null while vatRate=20
+    component.attachExpense(expOther);
+    expect(component.lines.at(1).value.unitPrice).toBe(200);
+
+    // removeLine with out-of-bounds index
+    component.removeLine(99);
+
+    // Save invoice with null notes, null language, null currency
+    component.lines.at(0).patchValue({ description: 'Dev', quantity: 1, unitPrice: 500, vatRate: 20 });
+    component.form.patchValue({ notes: null, language: null, currency: null });
+    component.save();
+    expect(realClose).toHaveBeenCalledWith(jasmine.objectContaining({
+      language: 'FR', currency: 'EUR', notes: null
+    }));
+
+    // askBeforeClosing with dirty form (non-empty predicate true path)
+    component.form.markAsDirty();
+    backdrop.next(new MouseEvent('click'));
+    afterClosed.next(undefined);
+    afterClosed.complete();
+  });
 });
