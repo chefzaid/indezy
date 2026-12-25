@@ -326,5 +326,18 @@ public class PdfFormTemplateTest {
             d.getDocumentCatalog().setNames(names);
         });
         assertThatThrownBy(() -> PdfFormTemplate.analyse(jsTreePdf)).hasMessageContaining("holds scripts");
+
+        // Regression: multiline overflow line description on the extra page must NOT throw U+000A controlLF font error
+        DocxTemplate.Values multiLineVals = new DocxTemplate.Values(
+            Map.of("document.title", "Facture", "document.number", "F2026-2", "document.issueDate", "2026-12-01",
+                "seller.name", "S", "seller.details", "Addr", "client.name", "C", "client.details", "Addr",
+                "totals.toPay", "600 €", "mentions", "Mentions"),
+            List.of(
+                Map.of("line.description", "Line 1", "line.quantity", "1", "line.unitPrice", "100 €", "line.amount", "100 €"),
+                Map.of("line.description", "Line 2", "line.quantity", "1", "line.unitPrice", "100 €", "line.amount", "100 €"),
+                Map.of("line.description", "Architecture\nSprint 12\r\nAudit", "line.quantity", "1", "line.unitPrice", "400 €", "line.amount", "400 €")),
+            null, null, Map.of());
+        byte[] multiFilled = PdfFormTemplate.fill(logoForm, multiLineVals);
+        assertThat(text(multiFilled)).contains("Architecture", "Sprint 12", "Audit");
     }
 }

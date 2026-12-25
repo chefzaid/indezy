@@ -273,22 +273,24 @@ public final class PdfFormTemplate {
         float y = 0;
         try {
             for (String rawLine : lines) {
-                for (String wrapped : wrap(font, printable(font, rawLine), maxWidth)) {
-                    if (content == null || y < MARGIN) {
-                        if (content != null) {
-                            content.close();
+                for (String singleLine : rawLine.split("\\R")) {
+                    for (String wrapped : wrap(font, printable(font, singleLine), maxWidth)) {
+                        if (content == null || y < MARGIN) {
+                            if (content != null) {
+                                content.close();
+                            }
+                            PDPage page = new PDPage(PDRectangle.A4);
+                            document.addPage(page);
+                            content = new PDPageContentStream(document, page);
+                            y = PDRectangle.A4.getHeight() - MARGIN;
                         }
-                        PDPage page = new PDPage(PDRectangle.A4);
-                        document.addPage(page);
-                        content = new PDPageContentStream(document, page);
-                        y = PDRectangle.A4.getHeight() - MARGIN;
+                        content.beginText();
+                        content.setFont(font, SIZE);
+                        content.newLineAtOffset(MARGIN, y);
+                        content.showText(wrapped);
+                        content.endText();
+                        y -= LEADING;
                     }
-                    content.beginText();
-                    content.setFont(font, SIZE);
-                    content.newLineAtOffset(MARGIN, y);
-                    content.showText(wrapped);
-                    content.endText();
-                    y -= LEADING;
                 }
             }
         } finally {

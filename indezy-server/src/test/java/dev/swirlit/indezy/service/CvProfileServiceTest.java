@@ -167,7 +167,8 @@ class CvProfileServiceTest {
         frontCv.setLanguage(DocumentLanguage.FR);
         frontCv.setSkills("[\"Angular\"]");
         org.mockito.Mockito.when(profileRepo.findByFreelanceIdOrdered(1L)).thenReturn(List.of(frontCv, javaCv));
-        org.mockito.Mockito.when(dossierSvc.dossier(1L, 1L, dev.swirlit.indezy.model.enums.DossierLayout.NAMED)).thenReturn(DOSSIER);
+        org.mockito.Mockito.when(dossierSvc.dossier(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.eq(1L),
+            org.mockito.ArgumentMatchers.any())).thenReturn(DOSSIER);
 
         assertThat(svc.closestToProject(1L, 1L, 51L)).isPresent().get()
             .extracting(CvProfileDtos.Profile::id).isEqualTo(10L);
@@ -226,5 +227,106 @@ class CvProfileServiceTest {
         org.mockito.Mockito.when(intRepo.existsByCvProfileId(1L)).thenReturn(true);
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> svc.delete(1L, 1L))
             .isInstanceOf(dev.swirlit.indezy.exception.ResourceInUseException.class);
+    }
+
+    @Test
+    void coversCreateUpdateDeleteArchiveTwinHistoryRestoreFilesAndPreview() {
+        var profileRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRepository.class);
+        var revRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRevisionRepository.class);
+        var intRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ContactInteractionRepository.class);
+        var attRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ProjectAttachmentRepository.class);
+        var dossierSvc = org.mockito.Mockito.mock(DossierService.class);
+        var careerSvc = org.mockito.Mockito.mock(CareerService.class);
+        var shareRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvShareRepository.class);
+        var offerRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.JobOfferRepository.class);
+        var userRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.UserRepository.class);
+        CvProfileService svc = new CvProfileService(profileRepo, revRepo, intRepo, attRepo, dossierSvc, careerSvc,
+            shareRepo, offerRepo, userRepo, Transactions.inline());
+
+        org.mockito.Mockito.when(dossierSvc.dossier(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.eq(1L),
+            org.mockito.ArgumentMatchers.any())).thenReturn(DOSSIER);
+        org.mockito.Mockito.when(dossierSvc.missionIds(1L)).thenReturn(List.of(10L, 11L));
+        org.mockito.Mockito.when(careerSvc.experiences(1L)).thenReturn(List.of(
+            new dev.swirlit.indezy.dto.CareerDtos.Experience(20L, "Développeuse", "Éditeur", LocalDate.of(2015, 9, 1),
+                LocalDate.of(2022, 12, 31), "Java", "Paie en Java.", false)));
+        org.mockito.Mockito.when(profileRepo.save(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> {
+            dev.swirlit.indezy.model.CvProfile p = inv.getArgument(0);
+            if (p.getId() == null) {
+                p.setId(5L);
+            }
+            return p;
+        });
+        org.mockito.Mockito.when(profileRepo.saveAndFlush(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> inv.getArgument(0));
+
+        // create, listChecked (empty & populated), review
+        assertThat(svc.listChecked(1L, 1L)).isEmpty();
+        CvProfileDtos.Details details = new CvProfileDtos.Details("Java Lead", DocumentLanguage.FR, "Lead", "Summary",
+            List.of("Java"), List.of(new CvProfileDtos.Item(10L, "M10")), List.of(new CvProfileDtos.Item(20L, "P20")),
+            dev.swirlit.indezy.model.enums.DossierStyle.MODERN, "#112233", true, "Immediate", 700, null, true, true, true, true);
+        CvProfileDtos.Profile created = svc.create(1L, 1L, details);
+        assertThat(created.isDefault()).isTrue();
+
+        dev.swirlit.indezy.model.CvProfile stored = new dev.swirlit.indezy.model.CvProfile();
+        stored.setId(5L);
+        stored.setFreelanceId(1L);
+        stored.setName("Java Lead");
+        stored.setLanguage(DocumentLanguage.FR);
+        stored.setDefaultProfile(true);
+        stored.setStyle(dev.swirlit.indezy.model.enums.DossierStyle.MODERN);
+        stored.setAccent("#112233");
+        stored.setPhoto(true);
+        org.mockito.Mockito.when(profileRepo.findByIdAndFreelanceId(5L, 1L)).thenReturn(java.util.Optional.of(stored));
+        org.mockito.Mockito.when(profileRepo.findByFreelanceIdOrdered(1L)).thenReturn(List.of(stored));
+        assertThat(svc.listChecked(1L, 1L)).hasSize(1);
+        assertThat(svc.review(1L, 1L, 5L).id()).isEqualTo(5L);
+
+        // update saves revision; wording + saveTwin creates EN twin linked both ways
+        org.mockito.Mockito.when(revRepo.findByProfileIdOrderByCreatedAtDescIdDesc(5L)).thenReturn(List.of());
+        svc.update(1L, 1L, 5L, details);
+        CvProfileDtos.Wording wording = svc.wording(1L, 1L, 5L);
+        assertThat(wording.language()).isEqualTo(DocumentLanguage.EN);
+        CvProfileDtos.Profile twin = svc.saveTwin(1L, 1L, 5L, java.util.Map.of("headline", "Java Lead EN", "summary", "Summary EN",
+            "mission-10", "Translated M10"));
+        assertThat(twin.language()).isEqualTo(DocumentLanguage.EN);
+        assertThat(stored.getTwinId()).isEqualTo(twin.id());
+
+        // publicFile, file, defaultFile (with default and without), preview, closestToOffer
+        ActivityReportService.PdfFile fakePdf = new ActivityReportService.PdfFile("cv.pdf", new byte[] {1});
+        org.mockito.Mockito.when(dossierSvc.render(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any())).thenReturn(fakePdf);
+        org.mockito.Mockito.when(dossierSvc.file(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any())).thenReturn(fakePdf);
+        org.mockito.Mockito.when(userRepo.findById(1L)).thenReturn(java.util.Optional.empty());
+        assertThat(svc.publicFile(1L, 1L, 5L, dev.swirlit.indezy.model.enums.DossierLayout.NAMED, DocumentLanguage.FR,
+            dev.swirlit.indezy.model.enums.DossierFormat.PDF)).isEqualTo(fakePdf);
+        assertThat(svc.file(1L, 1L, 5L, dev.swirlit.indezy.model.enums.DossierLayout.ANONYMOUS, null,
+            dev.swirlit.indezy.model.enums.DossierFormat.PDF)).isEqualTo(fakePdf);
+        org.mockito.Mockito.when(profileRepo.findFirstByFreelanceIdAndDefaultProfileTrue(1L))
+            .thenReturn(java.util.Optional.of(stored), java.util.Optional.empty());
+        assertThat(svc.defaultFile(1L, 1L, dev.swirlit.indezy.model.enums.DossierLayout.NAMED, DocumentLanguage.FR,
+            dev.swirlit.indezy.model.enums.DossierFormat.PDF)).isEqualTo(fakePdf);
+        assertThat(svc.defaultFile(1L, 1L, dev.swirlit.indezy.model.enums.DossierLayout.NAMED, DocumentLanguage.FR,
+            dev.swirlit.indezy.model.enums.DossierFormat.PDF)).isEqualTo(fakePdf);
+
+        dev.swirlit.indezy.model.JobOffer offer = new dev.swirlit.indezy.model.JobOffer();
+        offer.setSkills(List.of("Java"));
+        org.mockito.Mockito.when(offerRepo.findById(33L)).thenReturn(java.util.Optional.of(offer));
+        assertThat(svc.closestToOffer(1L, 1L, 33L)).isPresent();
+
+        // archive default promotes next; delete unlinks twin and cleans shares/revisions
+        dev.swirlit.indezy.model.CvProfile other = new dev.swirlit.indezy.model.CvProfile();
+        other.setId(6L);
+        other.setFreelanceId(1L);
+        other.setName("Other");
+        other.setLanguage(DocumentLanguage.FR);
+        org.mockito.Mockito.when(profileRepo.findByFreelanceIdOrderByCreatedAtAscIdAsc(1L)).thenReturn(List.of(stored, other));
+        svc.archive(1L, 5L, true);
+        assertThat(other.isDefaultProfile()).isTrue();
+        stored.setTwinId(6L);
+        org.mockito.Mockito.when(profileRepo.findByIdAndFreelanceId(6L, 1L)).thenReturn(java.util.Optional.of(other));
+        svc.delete(1L, 5L);
+        assertThat(other.getTwinId()).isNull();
+        org.mockito.Mockito.verify(shareRepo).deleteByProfileId(5L);
+        org.mockito.Mockito.verify(revRepo).deleteByProfileId(5L);
     }
 }

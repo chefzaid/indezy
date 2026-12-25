@@ -401,6 +401,12 @@ class RecurringExpenseServiceTest {
         assertThat(confirmedDraft.label()).isEqualTo("Default Label");
         assertThat(confirmedDraft.rebillable()).isFalse();
 
+        // Confirm recurring with dayOfMonth=0 clamps safely to day 1 (no DateTimeException)
+        stored.setDayOfMonth(0);
+        stored.setLastGeneratedMonth(null);
+        ExpenseDtos.Expense clampedDay = service.confirmRecurring(1L, 8L, new ConfirmRecurringRequest("2026-03", null));
+        assertThat(clampedDay.spentOn()).isEqualTo(LocalDate.of(2026, 3, 1));
+
         // Forwarding address with blank reply domain
         User user = new User();
         user.setId(6L);

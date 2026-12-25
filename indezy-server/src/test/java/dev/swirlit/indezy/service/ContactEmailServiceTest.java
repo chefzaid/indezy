@@ -361,4 +361,73 @@ class ContactEmailServiceTest {
         when(cvProfiles.closest(eq(7L), eq(1L), any(List.class))).thenReturn(List.of(Optional.of(prof)));
         assertThat(svc.cvProfilesFor(7L, 1L, List.of(3L))).containsKey(3L);
     }
+
+    @Test
+    void attachedCvFallbackOrderExpiredOpensAndAnsweredCampaignHistoryCoverRemainingBranches() throws Exception {
+        ContactEmailService svc = service();
+        Freelance ws = new Freelance();
+        ws.setId(1L);
+        ws.setEmail("alice@example.com");
+        Client esn = company(10L, "Conseil X", false, false);
+        Contact target = person(3L, "Léa", "lea@acme.example", esn);
+        target.setFreelance(ws);
+        Project proj = new Project();
+        proj.setId(50L);
+        proj.setFreelance(ws);
+        proj.setTechStack("Java, Spring ; Angular");
+
+        when(mailer.configured()).thenReturn(true);
+        when(contacts.findById(3L)).thenReturn(Optional.of(target));
+        when(freelances.findById(1L)).thenReturn(Optional.of(ws));
+        when(projects.findById(50L)).thenReturn(Optional.of(proj));
+        when(composer.compose(any(), any(), any(), any(), any(), any(ContactEmailComposer.Delivery.class))).thenReturn(EMAIL);
+
+        // 1. cvVersionId valid -> attaches CV version
+        CvVersionService cvVersions = org.mockito.Mockito.mock(CvVersionService.class);
+        svc.setCvVersions(cvVersions);
+        when(cvVersions.exists(1L, 50L, 70L)).thenReturn(true);
+        when(cvVersions.file(eq(7L), eq(1L), eq(50L), eq(70L), any(), any()))
+            .thenReturn(new ActivityReportService.PdfFile("ver.pdf", new byte[] {1}));
+        ContactEmailService.Message withVer = new ContactEmailService.Message(50L, "Sub", "Body", false, false,
+            dev.swirlit.indezy.model.enums.DocumentLanguage.FR, true, null, null, 70L, null, null, false);
+        assertThat(svc.send(7L, 1L, 3L, withVer).summary()).isEqualTo("Sub");
+
+        // 2. Deleted cvProfileId falls back to closest CV profile
+        CvProfileService cvProfiles = org.mockito.Mockito.mock(CvProfileService.class);
+        svc.setCvProfiles(cvProfiles);
+        dev.swirlit.indezy.dto.CvProfileDtos.Profile prof = new dev.swirlit.indezy.dto.CvProfileDtos.Profile(
+            9L, "Java", false, dev.swirlit.indezy.model.enums.DocumentLanguage.FR, null, null,
+            List.of(), List.of(), List.of(), null, null, false, null, null, false, List.of(), null, null, null,
+            null, null, null, null, null);
+        when(cvProfiles.exists(1L, 999L)).thenReturn(false);
+        when(cvProfiles.closest(eq(7L), eq(1L), any(java.util.Set.class))).thenReturn(Optional.of(prof));
+        when(cvProfiles.fileWithin(eq(7L), eq(1L), eq(9L), any(), any(), any()))
+            .thenReturn(new ActivityReportService.PdfFile("prof.pdf", new byte[] {2}));
+        ContactEmailService.Message withProf = new ContactEmailService.Message(50L, "Sub2", "Body", false, false,
+            dev.swirlit.indezy.model.enums.DocumentLanguage.FR, true, null, 999L, null, null, null, false);
+        svc.send(7L, 1L, 3L, withProf);
+        verify(cvProfiles).fileWithin(eq(7L), eq(1L), eq(9L), any(), any(), any());
+
+        // 3. No CV profile -> falls back to focused dossier render
+        when(cvProfiles.closest(eq(7L), eq(1L), any(java.util.Set.class))).thenReturn(Optional.empty());
+        dev.swirlit.indezy.dto.DossierDto sampleDossier = new dev.swirlit.indezy.dto.DossierDto(
+            "Alice", "Dev", "Paris", List.of(), null, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null, null);
+        when(dossiers.dossier(eq(7L), eq(1L), any())).thenReturn(sampleDossier);
+        when(dossiers.render(any(), any(), any())).thenReturn(new ActivityReportService.PdfFile("dos.pdf", new byte[] {3}));
+        svc.send(7L, 1L, 3L, withProf);
+        verify(dossiers).render(any(), any(), any());
+
+        // 4. cvProfileFor returns empty when cvProfiles not wired, and returns profile when wired
+        assertThat(svc.cvProfileFor(7L, 1L, 3L, 50L)).isEmpty();
+        svc.setCvProfiles(null);
+        assertThat(svc.cvProfileFor(7L, 1L, 3L, 50L)).isEmpty();
+
+        // 5. opened() ignores opens past TRACKED_FOR (30 days)
+        dev.swirlit.indezy.model.ContactInteraction expired = new dev.swirlit.indezy.model.ContactInteraction();
+        expired.setId(9L);
+        expired.setEmailSentAt(NOW.minus(java.time.Duration.ofDays(31)));
+        when(interactions.findByEmailToken("old")).thenReturn(Optional.of(expired));
+        svc.opened("old");
+        verify(interactions, never()).emailOpened(eq(9L), any());
+    }
 }

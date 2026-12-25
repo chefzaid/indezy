@@ -134,7 +134,7 @@ public class RecurringExpenseService {
             throw new InvalidStateException("This recurring expense has already been confirmed for " + monthKey);
         }
 
-        int day = Math.min(template.getDayOfMonth(), target.lengthOfMonth());
+        int day = Math.max(1, Math.min(template.getDayOfMonth(), target.lengthOfMonth()));
         Expense expense = saveExpenseFromFields(new ExpenseSpec(freelanceId, target.atDay(day), template.getLabel(),
             template.getCategory(), template.getAmountTtc(), template.getVatRate(),
             template.getProjectId(), template.isRebillable(), req != null ? req.receiptId() : null,
