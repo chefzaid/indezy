@@ -130,6 +130,18 @@ describe('AiFitDialogComponent', () => {
     comp.applySuggestedRate();
     expect(projectService.update).not.toHaveBeenCalled();
 
+    // French weigh + empty rateAdvice/suggestedRate formatting + keeping guard
+    TestBed.inject(TranslateService).use('fr');
+    ai.weigh.and.returnValue(of({ ...fit, rateAdvice: '', suggestedRate: 0 }));
+    comp.weigh();
+    expect(ai.weigh).toHaveBeenCalledWith(42, 'FR', null);
+    comp.copy();
+    expect(copyService.copy).toHaveBeenCalledTimes(2);
+    comp.keeping = true;
+    projectService.addProjectNote.calls.reset();
+    comp.keepAsNote();
+    expect(projectService.addProjectNote).not.toHaveBeenCalled();
+
     comp.close();
     expect(dialogRef.close).toHaveBeenCalledWith(true);
   });

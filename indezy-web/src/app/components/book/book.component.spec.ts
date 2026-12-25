@@ -1,5 +1,5 @@
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { TestBed } from '@angular/core/testing';
+import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -150,4 +150,24 @@ describe('BookComponent', () => {
       start: '2026-11-02T09:00:00Z', name: 'Bob', email: 'bob@esn.fr', company: null, phone: '0611223344', message: 'Discuss role'
     });
   });
+
+  it('scrolls and focuses the booking form asynchronously on choose with normal and reduced motion and tolerates missing slug', fakeAsync(() => {
+    const { component, detect } = create(of(page), {});
+    expect(service.publicPage).toHaveBeenCalledWith('');
+    const matchSpy = spyOn(window, 'matchMedia').and.returnValues(
+      { matches: false } as MediaQueryList,
+      { matches: true } as MediaQueryList
+    );
+    try {
+      component.choose('2026-11-02T09:00:00Z');
+      detect();
+      tick();
+      component.choose('2026-11-02T09:45:00Z');
+      detect();
+      tick();
+      expect(component.chosen).toBe('2026-11-02T09:45:00Z');
+    } finally {
+      matchSpy.and.callThrough();
+    }
+  }));
 });

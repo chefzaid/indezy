@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { environment } from '../../../environments/environment';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { AuthService } from '../../services/auth/auth.service';
@@ -115,6 +115,16 @@ describe('MarketReportComponent', () => {
     component.toggleRegion('11');
     component.toggleRegion('11');
     expect(component.selectedRegion).toBeNull();
+
+    // Unknown selected region falls back to code; null report returns empty skills; English SEO language path
+    component.selectedRegion = '99';
+    expect(component.selectedRegionName()).toBe('99');
+    component.report = null;
+    expect(component.filteredSkills()).toEqual([]);
+    TestBed.inject(TranslateService).use('en');
+    component.load('2026-Q3');
+    http.expectOne(req => req.params.get('quarter') === '2026-Q3').flush({ ...rich, quarter: '2026-Q3' });
+    expect((component.report as { quarter?: string } | null)?.quarter).toBe('2026-Q3');
     http.verify();
   });
 });
