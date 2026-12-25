@@ -27,6 +27,10 @@ describe('commuteStats', () => {
   it('leaves out what it cannot say', () => {
     expect(commuteStats([result('WON', 650, 12, 10)])).toEqual({ pipelineHours: null, wonHours: 12, remotePercent: 50,
       longRate: null, shortRate: null });
+    expect(commuteStats([
+      { ...result('WON', 650, 12, 10), project: { id: 1, dailyRate: 650 } as ProjectDto },
+      result('WON', 600, 10, 10)
+    ])).toEqual({ pipelineHours: null, wonHours: 10, remotePercent: 50, longRate: null, shortRate: null });
     expect(commuteStats([])).toEqual({ pipelineHours: null, wonHours: null, remotePercent: null, longRate: null, shortRate: null });
   });
 });

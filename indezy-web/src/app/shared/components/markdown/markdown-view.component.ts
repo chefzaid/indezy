@@ -10,12 +10,13 @@ import { Subject, catchError, of, switchMap } from 'rxjs';
 
 import { SILENT_HTTP_ERRORS } from '../../../interceptors/error.interceptor';
 import { ThemeService } from '../../theme/theme.service';
+import { currentLanguage } from '../../locale/app-locale';
 import { LoadFailedComponent } from '../load-failed/load-failed.component';
 import { MarkdownHeading, renderMarkdown } from './markdown';
 
 /** Which language an article is read in: the interface's, French by default. */
 export function articleLanguage(translate: TranslateService): 'fr' | 'en' {
-  return (translate.getCurrentLang?.() ?? translate.currentLang) === 'en' ? 'en' : 'fr';
+  return currentLanguage(translate);
 }
 
 /**

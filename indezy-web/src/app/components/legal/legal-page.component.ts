@@ -8,6 +8,7 @@ import { MarkdownHeading } from '../../shared/components/markdown/markdown';
 import { MarkdownViewComponent } from '../../shared/components/markdown/markdown-view.component';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
 import { PublicSeoService } from '../../shared/services/public-seo.service';
+import { currentLanguage } from '../../shared/locale/app-locale';
 import { TranslatedTitleStrategy } from '../../shared/services/translated-title.strategy';
 
 /** The legal texts, each a page open without an account. */
@@ -120,13 +121,12 @@ export class LegalPageComponent implements OnInit {
   private updateHead(): void {
     this.pageTitle.nameCurrentPageAfter(`legal.${this.currentDoc}`);
     if (!this.auth.isAuthenticated()) {
-      const lang: 'fr' | 'en' = (this.translate.getCurrentLang?.() || this.translate.currentLang) === 'en' ? 'en' : 'fr';
       const title = `${this.translate.instant(`legal.${this.currentDoc}`)} – Indezy`;
       this.seo.apply({
         title,
         description: title,
         canonicalPath: `/legal/${this.currentDoc}`,
-        language: lang
+        language: currentLanguage(this.translate)
       });
     }
   }

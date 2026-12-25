@@ -87,6 +87,16 @@ describe('OfferSkillsGapComponent', () => {
       hours: 21, cost: 2400, notes: 'CPF' }));
     expect(trainings.create).toHaveBeenCalledWith({ title: 'Apache Kafka' });
     expect(notifications.success).toHaveBeenCalledWith('offers.skillsGap.planned');
+
+    // Error on create shows planError toast, and undefined title falls back to ''
+    trainings.create.and.returnValue(throwError(() => new Error('down')));
+    const untitled = { ...kafka, title: undefined } as unknown as CatalogTraining;
+    offers.skillTrainings.and.returnValue(of([untitled]));
+    const fixture2 = TestBed.createComponent(OfferSkillsGapComponent);
+    fixture2.detectChanges();
+    fixture2.componentInstance.plan(untitled);
+    expect(open.calls.mostRecent().args[1]!.data).toEqual(jasmine.objectContaining({ title: '' }));
+    expect(notifications.error).toHaveBeenCalledWith('offers.skillsGap.planError');
   });
 
   it('says when the profile has no skills or nothing is missing, and hides when it cannot be read', () => {

@@ -1,5 +1,6 @@
 import { Pipe, PipeTransform, inject } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
+import { currentLanguage } from '../../../shared/locale/app-locale';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -46,7 +47,7 @@ export class TimeAgoPipe implements PipeTransform {
     if (Number.isNaN(at.getTime())) {
       return '';
     }
-    const locale = this.translate.getCurrentLang?.() || this.translate.currentLang || 'fr';
+    const locale = currentLanguage(this.translate);
     const elapsed = now.getTime() - at.getTime();
     if (elapsed < MINUTE) {
       return this.translate.instant('network.time.now');

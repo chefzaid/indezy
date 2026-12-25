@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpHeaders, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { BillingIdentity } from '../../models';
+import { LANGUAGE_STORAGE_KEY } from '../../shared/locale/app-locale';
 import { BillingService } from './billing.service';
 
 describe('BillingService', () => {
@@ -92,6 +93,24 @@ describe('BillingService', () => {
     service.stylePreview({} as BillingIdentity).subscribe(preview => pages.push(preview.pages));
     http.expectOne(call => call.url.endsWith('/invoices/style-preview')).flush(new Blob(['png']));
     expect(pages).toEqual([3, 1]);
+
+    // English saved language sends language=EN and null response body falls back to empty Blob
+    const prevLang = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en');
+    try {
+      let receivedBlob: Blob | null = null;
+      service.stylePreview({} as BillingIdentity).subscribe(preview => receivedBlob = preview.image);
+      const enReq = http.expectOne(call => call.url.endsWith('/invoices/style-preview'));
+      expect(enReq.request.params.get('language')).toBe('EN');
+      enReq.flush(null);
+      expect(receivedBlob).toBeTruthy();
+    } finally {
+      if (prevLang === null) {
+        localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+      } else {
+        localStorage.setItem(LANGUAGE_STORAGE_KEY, prevLang);
+      }
+    }
   });
 
   it('reads the Word templates silently, their section showing none when it fails', () => {

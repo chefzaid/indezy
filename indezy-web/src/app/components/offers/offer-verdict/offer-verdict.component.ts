@@ -7,6 +7,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { AiOfferVerdict } from '../../../models';
 import { AiService, aiErrorKey } from '../../../services/ai/ai.service';
+import { documentLanguage } from '../../../shared/locale/app-locale';
 
 /** **Should I apply? (AI)** on a feed offer: one line on whether it fits the profile and its deal-breakers, kept once asked. */
 @Component({
@@ -44,8 +45,7 @@ export class OfferVerdictComponent implements OnChanges {
     }
     this.asking = true;
     this.errorKey = null;
-    const lang = (this.translate.getCurrentLang?.() ?? this.translate.currentLang) === 'en' ? 'EN' : 'FR';
-    this.ai.triageOffer(this.offerId, lang).subscribe({
+    this.ai.triageOffer(this.offerId, documentLanguage(this.translate)).subscribe({
       next: verdict => {
         this.verdict = verdict;
         this.asking = false;

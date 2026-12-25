@@ -15,6 +15,7 @@ import { AuthService } from '../../services/auth/auth.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
 import { PublicSeoService } from '../../shared/services/public-seo.service';
+import { currentLanguage } from '../../shared/locale/app-locale';
 import { HELP_ARTICLES, HELP_SECTIONS, HelpArticle, HelpSection } from './help-articles';
 import { HelpHit, HelpSearchService, highlightTerms } from './help-search.service';
 import { countKey } from '../../shared/utils/count-key';
@@ -68,8 +69,7 @@ export class HelpCenterComponent implements OnInit {
     const language = this.route.snapshot?.data?.['language'];
     this.basePath = language === 'fr' ? '/aide' : language === 'en' ? '/en/help' : '/help';
     if (!this.auth.isAuthenticated()) {
-      const lang: 'fr' | 'en' = language === 'en' ? 'en' : language === 'fr' ? 'fr'
-        : (this.translate.getCurrentLang?.() || this.translate.currentLang) === 'en' ? 'en' : 'fr';
+      const lang: 'fr' | 'en' = language === 'en' ? 'en' : language === 'fr' ? 'fr' : currentLanguage(this.translate);
       this.seo.apply({
         title: `${this.translate.instant('help.title')} – Indezy`,
         description: this.translate.instant('help.subtitle'),

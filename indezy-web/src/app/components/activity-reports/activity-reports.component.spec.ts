@@ -189,5 +189,14 @@ describe('ActivityReportsComponent', () => {
     expect(component.missions[0].endedOn).toBe('2026-10-15');
     expect(component.missions[1].id).toBe(2);
     expect(component.missions[1].endedOn).toBeUndefined();
+
+    // Undefined reportCards defaults hasUnsavedChanges() to false; activeMissions sorts undated missions cleanly
+    (component as unknown as { reportCards: undefined }).reportCards = undefined;
+    expect(component.hasUnsavedChanges()).toBeFalse();
+    const sorted = activeMissions([
+      mission(10, { startDate: undefined }),
+      mission(11, { startDate: undefined })
+    ], new Date('2026-06-15'));
+    expect(sorted.map(m => m.id)).toEqual([10, 11]);
   });
 });

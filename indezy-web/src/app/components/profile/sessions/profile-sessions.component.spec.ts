@@ -100,6 +100,19 @@ describe('ProfileSessionsComponent', () => {
     security.endOthers.and.returnValue(throwError(() => new Error('500')));
     fixture.componentInstance.endOthers();
     expect(notifications.error).toHaveBeenCalledWith('profile.sessions.endError');
+
+    // Busy guards ignore duplicate end() and endOthers() calls while already in flight
+    const comp = fixture.componentInstance;
+    security.end.calls.reset();
+    security.endOthers.calls.reset();
+    comp.ending.add(2);
+    comp.end(phone);
+    expect(security.end).not.toHaveBeenCalled();
+    comp.ending.delete(2);
+    comp.endingOthers = true;
+    comp.endOthers();
+    expect(security.endOthers).not.toHaveBeenCalled();
+    comp.endingOthers = false;
   });
 
   it('describes the activity in words, and reads more of it', () => {

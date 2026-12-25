@@ -157,6 +157,19 @@ describe('ProfileApiTokensComponent', () => {
     security.revokeApiToken.and.returnValue(throwError(() => new Error('404')));
     component.revoke(script);
     expect(notifications.error).toHaveBeenCalledWith('profile.apiTokens.revokeError');
+
+    // Busy guard ignores duplicate revoke while pending; create without tokenForm directive falls back to form.reset()
+    component.revoking.add(script.id);
+    security.revokeApiToken.calls.reset();
+    component.revoke(script);
+    expect(security.revokeApiToken).not.toHaveBeenCalled();
+    component.revoking.delete(script.id);
+
+    (component as unknown as { tokenForm: undefined }).tokenForm = undefined;
+    security.createApiToken.and.returnValue(of({ token: script, secret: 'idz_2' }));
+    component.form.setValue({ name: 'CI', expiresInDays: 30 });
+    component.create();
+    expect(component.form.controls.name.value).toBe('');
   });
 
   it('says when the tokens cannot be read', () => {

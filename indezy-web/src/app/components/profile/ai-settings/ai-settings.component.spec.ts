@@ -209,5 +209,15 @@ describe('AiSettingsComponent', () => {
     f2.detectChanges();
     expect(f2.componentInstance.status).toBeNull();
     expect(f2.componentInstance.used).toBe(0);
+
+    // chooseModel when status is null falls back to empty chosen map; saveKey without keyForm directive resets form directly
+    ai.setTaskModels.and.returnValue(of(indezy));
+    f2.componentInstance.chooseModel('POSTING', 'claude-sonnet-5-5');
+    expect(ai.setTaskModels).toHaveBeenCalledWith({ POSTING: 'claude-sonnet-5-5' });
+    (f2.componentInstance as unknown as { keyForm: undefined }).keyForm = undefined;
+    ai.setKey.and.returnValue(of({ ...indezy, ownKey: true }));
+    f2.componentInstance.form.setValue({ apiKey: 'sk-ant-valid-direct', model: null });
+    f2.componentInstance.saveKey();
+    expect(f2.componentInstance.form.controls.apiKey.value).toBe('');
   });
 });
