@@ -15,7 +15,7 @@ metadata:
     gethomepage.dev/pod-selector: app=indezy-web
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
     traefik.ingress.kubernetes.io/router.tls: "true"
-    traefik.ingress.kubernetes.io/router.middlewares: apps-indezy-upload-limit@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: apps-indezy-inflight-limit@kubernetescrd,apps-indezy-rate-limit@kubernetescrd,apps-indezy-upload-limit@kubernetescrd
 spec:
   ingressClassName: traefik
   tls:
@@ -45,7 +45,7 @@ metadata:
     argocd.argoproj.io/sync-wave: "1"
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
     traefik.ingress.kubernetes.io/router.tls: "true"
-    traefik.ingress.kubernetes.io/router.middlewares: apps-indezy-upload-limit@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: apps-indezy-inflight-limit@kubernetescrd,apps-indezy-rate-limit@kubernetescrd,apps-indezy-upload-limit@kubernetescrd
 spec:
   ingressClassName: traefik
   tls:
@@ -75,7 +75,7 @@ metadata:
     argocd.argoproj.io/sync-wave: "1"
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
     traefik.ingress.kubernetes.io/router.tls: "true"
-    traefik.ingress.kubernetes.io/router.middlewares: apps-indezy-sso@kubernetescrd,apps-indezy-upload-limit@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: apps-indezy-inflight-limit@kubernetescrd,apps-indezy-rate-limit@kubernetescrd,apps-indezy-sso@kubernetescrd,apps-indezy-upload-limit@kubernetescrd
 spec:
   ingressClassName: traefik
   tls:
@@ -105,7 +105,7 @@ metadata:
     argocd.argoproj.io/sync-wave: "1"
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
     traefik.ingress.kubernetes.io/router.tls: "true"
-    traefik.ingress.kubernetes.io/router.middlewares: apps-indezy-upload-limit@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: apps-indezy-inflight-limit@kubernetescrd,apps-indezy-public-rate-limit@kubernetescrd,apps-indezy-upload-limit@kubernetescrd
 spec:
   ingressClassName: traefik
   tls:
@@ -161,6 +161,46 @@ spec:
   buffering:
     # A 50 MB file and the rest of its form (max-request-size 51MB in application.yml).
     maxRequestBodyBytes: 54525952
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: indezy-rate-limit
+  namespace: apps
+spec:
+  rateLimit:
+    average: 300
+    burst: 600
+    period: 1m
+    sourceCriterion:
+      ipStrategy:
+        depth: 1
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: indezy-public-rate-limit
+  namespace: apps
+spec:
+  rateLimit:
+    average: 120
+    burst: 200
+    period: 1m
+    sourceCriterion:
+      ipStrategy:
+        depth: 1
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: indezy-inflight-limit
+  namespace: apps
+spec:
+  inFlightReq:
+    amount: 50
+    sourceCriterion:
+      ipStrategy:
+        depth: 1
 ---
 apiVersion: traefik.io/v1alpha1
 kind: Middleware

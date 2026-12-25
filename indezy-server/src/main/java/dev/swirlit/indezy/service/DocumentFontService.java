@@ -32,6 +32,12 @@ public class DocumentFontService {
     private final DocumentFontFileRepository fonts;
     private final MalwareScanner scanner;
     private final Transactions transactions;
+    private UserStorageQuotaService storageQuota;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setStorageQuota(UserStorageQuotaService quota) {
+        this.storageQuota = quota;
+    }
 
     /** Checks and scans the faces outside any transaction (a scan can take a while), then keeps them. */
     public BillingIdentityDto upload(Long freelanceId, byte[] regular, byte[] bold) {
@@ -56,6 +62,10 @@ public class DocumentFontService {
 
     private BillingIdentityDto keep(Long freelanceId, String family, byte[] regular, byte[] bold) {
         Freelance freelance = freelances.findById(freelanceId).orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
+        UserStorageQuotaService quota = this.storageQuota;
+        if (quota != null) {
+            quota.checkWorkspaceQuota(freelanceId, (long) regular.length + (bold == null ? 0L : bold.length), 0L);
+        }
         DocumentFontFile file = new DocumentFontFile();
         file.setFreelanceId(freelanceId);
         file.setFamily(family.length() > 100 ? family.substring(0, 100) : family);

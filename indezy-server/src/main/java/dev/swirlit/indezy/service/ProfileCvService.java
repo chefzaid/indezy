@@ -30,6 +30,12 @@ public class ProfileCvService {
     private final ProfileCvRepository cvs;
     private final MalwareScanner scanner;
     private final Transactions transactions;
+    private UserStorageQuotaService storageQuota;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setStorageQuota(UserStorageQuotaService quota) {
+        this.storageQuota = quota;
+    }
 
     /** Reads and scans the CV outside any transaction, then keeps it in place of the former one. */
     @dev.swirlit.indezy.config.RetriedOnRace
@@ -60,6 +66,10 @@ public class ProfileCvService {
         String contentType = type.contentType();
         return transactions.write(() -> {
             ProfileCv cv = cvs.findByFreelanceId(freelanceId).orElseGet(ProfileCv::new);
+            UserStorageQuotaService quota = this.storageQuota;
+            if (quota != null) {
+                quota.checkWorkspaceQuota(freelanceId, bytes.length, cv.getId() == null ? 0L : cv.getSizeBytes());
+            }
             cv.setFreelanceId(freelanceId);
             cv.setFileName(name.length() > 200 ? name.substring(name.length() - 200) : name);
             cv.setContentType(contentType);

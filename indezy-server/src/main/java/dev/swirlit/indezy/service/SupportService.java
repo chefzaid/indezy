@@ -74,6 +74,12 @@ public class SupportService {
     private final SupportAnswerEmailComposer composer;
     private final Clock clock;
     private final Transactions transactions;
+    private UserStorageQuotaService storageQuota;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setStorageQuota(UserStorageQuotaService quota) {
+        this.storageQuota = quota;
+    }
     private final RecentAttempts visitors = new RecentAttempts(VISITOR_HOURLY_MAX, Duration.ofHours(1), 10_000);
     private SupportMessageRepository messages;
 
@@ -220,6 +226,10 @@ public class SupportService {
         SupportAttachment saved = transactions.write(() -> {
             // Checked again: the request may have been closed, or filled by another upload, meanwhile.
             open(userId, requestId);
+            UserStorageQuotaService quota = this.storageQuota;
+            if (quota != null) {
+                quota.checkAccountQuota(userId, attachment.getSizeBytes(), 0L);
+            }
             return attachments.save(attachment);
         });
         log.info("Account {} added file {} to support request {}", userId, saved.getId(), requestId);

@@ -20,6 +20,8 @@ public class CorsConfig {
         // Expose headers that the client can access; Retry-After tells when a job board can be read on request again.
         configuration.addExposedHeader("Authorization");
         configuration.addExposedHeader("Retry-After");
+        configuration.addExposedHeader("X-RateLimit-Limit");
+        configuration.addExposedHeader("X-RateLimit-Remaining");
         // How many pages a style's preview has (its pages are drawn one request each).
         configuration.addExposedHeader("X-Preview-Pages");
         // Optional pagination metadata headers returned by list endpoints.

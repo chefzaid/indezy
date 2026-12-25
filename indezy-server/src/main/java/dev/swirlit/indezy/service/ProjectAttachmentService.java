@@ -40,11 +40,17 @@ public class ProjectAttachmentService {
     private final dev.swirlit.indezy.repository.CvProfileRepository cvProfiles;
     private MalwareScanner scanner;
     private Transactions transactions;
+    private UserStorageQuotaService storageQuota;
 
     @Autowired(required = false)
     void setUploadSupport(MalwareScanner malwareScanner, Transactions tx) {
         this.scanner = malwareScanner;
         this.transactions = tx;
+    }
+
+    @Autowired(required = false)
+    void setStorageQuota(UserStorageQuotaService quota) {
+        this.storageQuota = quota;
     }
 
     @Transactional(readOnly = true)
@@ -91,6 +97,10 @@ public class ProjectAttachmentService {
             new ResourceNotFoundException(String.format(ErrorMessages.PROJECT_NOT_FOUND, projectId)));
         if (attachments.countByProjectId(projectId) >= MAX_PER_PROJECT) {
             throw new InvalidStateException(String.format(ErrorMessages.ATTACHMENTS_LIMIT, MAX_PER_PROJECT));
+        }
+        UserStorageQuotaService quota = this.storageQuota;
+        if (quota != null && project.getFreelance() != null) {
+            quota.checkWorkspaceQuota(project.getFreelance().getId(), content.length, 0L);
         }
         ProjectAttachment attachment = new ProjectAttachment();
         attachment.setProject(project);

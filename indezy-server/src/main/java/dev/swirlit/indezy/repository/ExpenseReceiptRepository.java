@@ -56,4 +56,7 @@ public interface ExpenseReceiptRepository extends JpaRepository<ExpenseReceipt, 
     @Modifying
     @Query("DELETE FROM ExpenseReceipt r WHERE r.expenseId IS NULL AND r.createdAt < :before")
     int deleteUnattachedBefore(@Param("before") LocalDateTime before);
+
+    @Query("SELECT COALESCE(SUM(r.sizeBytes), 0) FROM ExpenseReceipt r WHERE r.freelanceId = :freelanceId")
+    long sumSizeBytesByFreelanceId(@Param("freelanceId") Long freelanceId);
 }

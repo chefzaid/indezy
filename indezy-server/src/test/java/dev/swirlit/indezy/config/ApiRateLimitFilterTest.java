@@ -1,0 +1,157 @@
+package dev.swirlit.indezy.config;
+
+import dev.swirlit.indezy.controller.GlobalSearchController;
+import dev.swirlit.indezy.service.AccessGuard;
+import dev.swirlit.indezy.service.GlobalSearchService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
+import org.springframework.mock.web.MockFilterChain;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+
+class ApiRateLimitFilterTest {
+
+    private static final class MutableClock extends Clock {
+        private Instant current;
+
+        MutableClock(Instant start) {
+            this.current = start;
+        }
+
+        void advance(Duration d) {
+            current = current.plus(d);
+        }
+
+        @Override
+        public ZoneOffset getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(java.time.ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return current;
+        }
+    }
+
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void enforcesPublicHeavyAndGeneralLimitsAndResetsAfterWindow() throws Exception {
+        MutableClock clock = new MutableClock(Instant.parse("2026-06-01T10:00:00Z"));
+        ApiRateLimitFilter filter = new ApiRateLimitFilter(clock, true, new ApiRateLimitFilter.Limits(3, 2, 4, 2, 2, 1));
+
+        // Public heavy endpoint: 2 allowed, 3rd returns 429 with Retry-After and X-RateLimit headers
+        for (int i = 0; i < 2; i++) {
+            MockHttpServletRequest req = request("GET", "/api/public/activity-reports/pdf", "198.51.100.10");
+            MockHttpServletResponse res = new MockHttpServletResponse();
+            filter.doFilter(req, res, new MockFilterChain());
+            assertThat(res.getStatus()).isEqualTo(200);
+            assertThat(res.getHeader("X-RateLimit-Limit")).isEqualTo("2");
+            assertThat(res.getHeader("X-RateLimit-Remaining")).isEqualTo(String.valueOf(1 - i));
+        }
+        MockHttpServletResponse blocked = new MockHttpServletResponse();
+        filter.doFilter(request("GET", "/api/public/activity-reports/pdf", "198.51.100.10"), blocked, new MockFilterChain());
+        assertThat(blocked.getStatus()).isEqualTo(429);
+        assertThat(blocked.getHeader(HttpHeaders.RETRY_AFTER)).isEqualTo("60");
+        assertThat(blocked.getHeader("X-RateLimit-Remaining")).isEqualTo("0");
+        assertThat(blocked.getContentAsString()).contains("Too Many Requests");
+
+        // Another IP is still allowed independently
+        MockHttpServletResponse otherIp = new MockHttpServletResponse();
+        filter.doFilter(request("GET", "/api/public/activity-reports/pdf", "198.51.100.11"), otherIp, new MockFilterChain());
+        assertThat(otherIp.getStatus()).isEqualTo(200);
+
+        // Advancing past 1 minute resets the first IP's sliding window
+        clock.advance(Duration.ofSeconds(61));
+        MockHttpServletResponse afterReset = new MockHttpServletResponse();
+        filter.doFilter(request("GET", "/api/public/activity-reports/pdf", "198.51.100.10"), afterReset, new MockFilterChain());
+        assertThat(afterReset.getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void classifiesAllTiersAndKeysAuthenticatedUsersSeparately() throws Exception {
+        MutableClock clock = new MutableClock(Instant.parse("2026-06-01T10:00:00Z"));
+        ApiRateLimitFilter filter = new ApiRateLimitFilter(clock, true, new ApiRateLimitFilter.Limits(5, 2, 5, 2, 2, 1));
+
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/public/profiles/alice", "1.2.3.4"), "/public/profiles/alice"))
+            .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/public/profiles/alice/cv.pdf", "1.2.3.4"), "/public/profiles/alice/cv.pdf"))
+            .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC_HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/ai/fit", "1.2.3.4"), "/ai/fit"))
+            .isEqualTo(ApiRateLimitFilter.Tier.AI);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/simulators/scenarios/1/ai-review", "1.2.3.4"), "/simulators/scenarios/1/ai-review"))
+            .isEqualTo(ApiRateLimitFilter.Tier.AI);
+        MockHttpServletRequest uploadReq = request("POST", "/api/projects/1/attachments", "1.2.3.4");
+        uploadReq.setContentType("multipart/form-data; boundary=---123");
+        assertThat(ApiRateLimitFilter.classify(uploadReq, "/projects/1/attachments"))
+            .isEqualTo(ApiRateLimitFilter.Tier.UPLOAD);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/simulators/crossover", "1.2.3.4"), "/simulators/crossover"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/users/export", "1.2.3.4"), "/users/export"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/projects", "1.2.3.4"), "/projects"))
+            .isEqualTo(ApiRateLimitFilter.Tier.GENERAL);
+
+        // User 1 hits AI limit (1/min)
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(1L, null, List.of()));
+        MockHttpServletResponse u1First = new MockHttpServletResponse();
+        filter.doFilter(request("POST", "/api/ai/fit", "198.51.100.10"), u1First, new MockFilterChain());
+        assertThat(u1First.getStatus()).isEqualTo(200);
+        MockHttpServletResponse u1Second = new MockHttpServletResponse();
+        filter.doFilter(request("POST", "/api/ai/fit", "198.51.100.10"), u1Second, new MockFilterChain());
+        assertThat(u1Second.getStatus()).isEqualTo(429);
+
+        // User 2 behind the same corporate NAT IP still gets their own AI quota
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(2L, null, List.of()));
+        MockHttpServletResponse u2First = new MockHttpServletResponse();
+        filter.doFilter(request("POST", "/api/ai/fit", "198.51.100.10"), u2First, new MockFilterChain());
+        assertThat(u2First.getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void skipsOptionsActuatorSseAndDisabledModeAndGuardsGlobalSearchLength() throws Exception {
+        MutableClock clock = new MutableClock(Instant.parse("2026-06-01T10:00:00Z"));
+        ApiRateLimitFilter filter = new ApiRateLimitFilter(clock, true, new ApiRateLimitFilter.Limits(1, 1, 1, 1, 1, 1));
+
+        assertThat(filter.shouldNotFilter(request("OPTIONS", "/api/projects", "1.2.3.4"))).isTrue();
+        assertThat(filter.shouldNotFilter(request("GET", "/api/actuator/health", "1.2.3.4"))).isTrue();
+        assertThat(filter.shouldNotFilter(request("GET", "/api/network/stream", "1.2.3.4"))).isTrue();
+        assertThat(filter.shouldNotFilter(request("GET", "/api/projects", "1.2.3.4"))).isFalse();
+
+        ApiRateLimitFilter disabled = new ApiRateLimitFilter(clock, false, new ApiRateLimitFilter.Limits(1, 1, 1, 1, 1, 1));
+        assertThat(disabled.shouldNotFilter(request("GET", "/api/projects", "1.2.3.4"))).isTrue();
+
+        GlobalSearchController searchController = new GlobalSearchController(mock(GlobalSearchService.class), mock(AccessGuard.class));
+        assertThatThrownBy(() -> searchController.search("a".repeat(201), null))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("200");
+    }
+
+    private static MockHttpServletRequest request(String method, String uri, String remoteAddr) {
+        MockHttpServletRequest req = new MockHttpServletRequest(method, uri);
+        req.setContextPath("/api");
+        req.setRemoteAddr(remoteAddr);
+        return req;
+    }
+}

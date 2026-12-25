@@ -158,6 +158,12 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.CONTENT_TOO_LARGE, "Payload Too Large", "The uploaded file is too large");
     }
 
+    @ExceptionHandler(StorageQuotaExceededException.class)
+    public ResponseEntity<ErrorResponse> handleStorageQuotaExceeded(StorageQuotaExceededException ex) {
+        log.warn("Storage quota exceeded: used={} incoming={} quota={}", ex.getUsedBytes(), ex.getIncomingBytes(), ex.getQuotaBytes());
+        return buildResponse(HttpStatus.CONTENT_TOO_LARGE, "Storage Quota Exceeded", ex.getMessage());
+    }
+
     /**
      * A broken key or reference conflicts with the data there (409); a value the column cannot take (too long, out of
      * range: SQL state class 22) is the request's fault (400), never told as a conflict, which pages read as a name taken.

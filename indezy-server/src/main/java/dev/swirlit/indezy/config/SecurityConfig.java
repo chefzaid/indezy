@@ -35,7 +35,8 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http,
                                            CorsConfigurationSource corsConfigurationSource,
-                                           JwtAuthenticationFilter jwtAuthenticationFilter) {
+                                           JwtAuthenticationFilter jwtAuthenticationFilter,
+                                           ApiRateLimitFilter apiRateLimitFilter) {
         http
             .cors(cors -> cors.configurationSource(corsConfigurationSource))
             // CSRF protection is not needed for a stateless bearer-token API.
@@ -68,7 +69,8 @@ public class SecurityConfig {
                     authz.anyRequest().authenticated();
                 }
             })
-            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterAfter(apiRateLimitFilter, JwtAuthenticationFilter.class);
 
         return http.build();
     }

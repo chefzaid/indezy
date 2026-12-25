@@ -35,10 +35,16 @@ public class DocumentLogoService {
     private final FreelanceRepository freelances;
     private final DocumentLogoRepository logos;
     private Transactions transactions;
+    private UserStorageQuotaService storageQuota;
 
     @Autowired(required = false)
     void setTransactions(Transactions transactions) {
         this.transactions = transactions;
+    }
+
+    @Autowired(required = false)
+    void setStorageQuota(UserStorageQuotaService quota) {
+        this.storageQuota = quota;
     }
 
     /** Decodes and resizes the logo outside any DB transaction, then persists in a short write transaction. */
@@ -63,6 +69,10 @@ public class DocumentLogoService {
 
     private BillingIdentityDto persistLogo(Long freelanceId, NetworkImages.Image made) {
         Freelance freelance = freelance(freelanceId);
+        UserStorageQuotaService quota = this.storageQuota;
+        if (quota != null) {
+            quota.checkWorkspaceQuota(freelanceId, made.content().length, 0L);
+        }
         DocumentLogo logo = new DocumentLogo();
         logo.setFreelanceId(freelanceId);
         logo.setContentType(made.contentType());

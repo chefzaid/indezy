@@ -453,7 +453,7 @@ public final class SimulatorDtos {
         }
     }
 
-    public record CrossoverRequest(SimulationInput input, List<LegalStatus> statuses) {
+    public record CrossoverRequest(SimulationInput input, @Size(max = 25) List<LegalStatus> statuses) {
         public CrossoverRequest {
             statuses = statuses == null ? null : List.copyOf(statuses);
         }
@@ -553,7 +553,7 @@ public final class SimulatorDtos {
         }
     }
 
-    public record CompareRequest(SimulationInput input, List<LegalStatus> statuses) {
+    public record CompareRequest(SimulationInput input, @Size(max = 25) List<LegalStatus> statuses) {
         public CompareRequest {
             statuses = statuses == null ? null : List.copyOf(statuses);
         }
@@ -657,7 +657,7 @@ public final class SimulatorDtos {
     public record MultiYearStep(int yearOffset, LegalStatus status, BigDecimal tjm, Integer billedDays, Boolean acreEligible, AreMode areMode) {
     }
 
-    public record MultiYearRequest(SimulationInput baseInput, List<MultiYearStep> steps) {
+    public record MultiYearRequest(SimulationInput baseInput, @Size(max = 10) List<MultiYearStep> steps) {
         public MultiYearRequest {
             steps = steps == null ? List.of() : List.copyOf(steps);
         }

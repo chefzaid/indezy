@@ -73,6 +73,12 @@ public class ExpenseService {
     private final ExpenseRepository expenses;
     private MalwareScanner scanner;
     private Transactions transactions;
+    private UserStorageQuotaService storageQuota;
+
+    @Autowired(required = false)
+    void setStorageQuota(UserStorageQuotaService quota) {
+        this.storageQuota = quota;
+    }
 
     @Autowired(required = false)
     void setReceiptUploadSupport(MalwareScanner malwareScanner, Transactions tx) {
@@ -217,6 +223,10 @@ public class ExpenseService {
     private ExpenseDtos.Receipt persistReceipt(Long freelanceId, String name, AttachmentTypes.Type type, byte[] content) {
         if (receipts.countByFreelanceIdAndExpenseIdIsNull(freelanceId) >= MAX_UNATTACHED_RECEIPTS) {
             throw new InvalidStateException("Save the expenses of the receipts already added first");
+        }
+        UserStorageQuotaService quota = this.storageQuota;
+        if (quota != null) {
+            quota.checkWorkspaceQuota(freelanceId, content.length, 0L);
         }
         ExpenseReceipt receipt = new ExpenseReceipt();
         receipt.setFreelanceId(freelanceId);

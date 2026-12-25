@@ -79,6 +79,12 @@ public class ComplianceDocumentService {
     private final Clock clock;
     private final MalwareScanner scanner;
     private final Transactions transactions;
+    private UserStorageQuotaService storageQuota;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setStorageQuota(UserStorageQuotaService quota) {
+        this.storageQuota = quota;
+    }
 
     @Transactional(readOnly = true)
     public List<ComplianceDtos.Document> list(Long freelanceId) {
@@ -130,6 +136,10 @@ public class ComplianceDocumentService {
                 }
                 document.setIssuedOn(effectiveIssued);
                 document.setExpiresOn(effectiveExpires);
+            }
+            UserStorageQuotaService quota = this.storageQuota;
+            if (quota != null) {
+                quota.checkWorkspaceQuota(freelanceId, validated.content().length, document.getSizeBytes());
             }
             document.setFileName(validated.name());
             document.setContentType(validated.type().contentType());
@@ -185,6 +195,10 @@ public class ComplianceDocumentService {
     private ComplianceDtos.Document keep(Long freelanceId, String name, AttachmentTypes.Type type, byte[] content, ComplianceDtos.Details details) {
         if (documents.countByFreelanceId(freelanceId) >= MAX_DOCUMENTS) {
             throw new InvalidStateException("The vault holds " + MAX_DOCUMENTS + " documents at most: delete one first");
+        }
+        UserStorageQuotaService quota = this.storageQuota;
+        if (quota != null) {
+            quota.checkWorkspaceQuota(freelanceId, content.length, 0L);
         }
         ComplianceDocument document = new ComplianceDocument();
         document.setFreelanceId(freelanceId);

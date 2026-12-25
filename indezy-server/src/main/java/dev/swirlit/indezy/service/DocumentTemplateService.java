@@ -30,6 +30,12 @@ public class DocumentTemplateService {
     private final DocumentTemplateRepository templates;
     private final MalwareScanner scanner;
     private final Transactions transactions;
+    private UserStorageQuotaService storageQuota;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setStorageQuota(UserStorageQuotaService quota) {
+        this.storageQuota = quota;
+    }
 
     /** Reads and scans the template outside any transaction, then keeps it in place of the kind's former one. */
     @RetriedOnRace
@@ -49,6 +55,11 @@ public class DocumentTemplateService {
         });
         return transactions.write(() -> {
             DocumentTemplate template = templates.findByFreelanceIdAndKind(freelanceId, kind).orElseGet(DocumentTemplate::new);
+            UserStorageQuotaService quota = this.storageQuota;
+            if (quota != null) {
+                long replaced = template.getContent() == null ? 0L : template.getContent().length;
+                quota.checkWorkspaceQuota(freelanceId, bytes.length, replaced);
+            }
             template.setFreelanceId(freelanceId);
             template.setKind(kind);
             template.setFileName(fileName(originalName, PdfFormTemplate.isPdf(bytes)));

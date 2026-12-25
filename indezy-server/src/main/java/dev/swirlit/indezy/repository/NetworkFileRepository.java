@@ -34,4 +34,7 @@ public interface NetworkFileRepository extends JpaRepository<NetworkFile, Long> 
 
     /** For the account's data export. */
     List<NetworkFile> findByOwnerIdOrderByCreatedAtAsc(Long ownerId);
+
+    @Query("SELECT COALESCE(SUM(f.sizeBytes), 0) FROM NetworkFile f WHERE f.ownerId = :ownerId")
+    long sumSizeBytesByOwnerId(@Param("ownerId") Long ownerId);
 }

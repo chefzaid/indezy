@@ -15,4 +15,7 @@ public interface DocumentLetterheadRepository extends JpaRepository<DocumentLett
     /** Lightweight metadata summary without fetching letterhead PDF bytes. */
     @Query("SELECT h.id, h.fileName, h.pages, h.createdAt FROM DocumentLetterhead h WHERE h.freelanceId = :freelanceId ORDER BY h.id ASC")
     List<Object[]> findSummariesByFreelanceId(@Param("freelanceId") Long freelanceId);
+
+    @Query(value = "SELECT COALESCE(SUM(OCTET_LENGTH(content)), 0) FROM document_letterheads WHERE freelance_id = :freelanceId", nativeQuery = true)
+    long sumSizeBytesByFreelanceId(@Param("freelanceId") Long freelanceId);
 }

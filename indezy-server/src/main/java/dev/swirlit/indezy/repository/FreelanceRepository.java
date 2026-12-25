@@ -84,4 +84,10 @@ public interface FreelanceRepository extends JpaRepository<Freelance, Long> {
 
     @Query("select f.id from Freelance f where f.jobBoardSourcesSeeded is null or f.jobBoardSourcesSeeded = false order by f.id")
     List<Long> findIdsWithoutJobBoardSources();
+
+    @Query("SELECT u.id FROM User u, Freelance f WHERE f.id = :freelanceId AND LOWER(u.email) = LOWER(f.email)")
+    Optional<Long> findOwnerUserId(@Param("freelanceId") Long freelanceId);
+
+    @Query("SELECT f.id FROM User u, Freelance f WHERE u.id = :userId AND LOWER(u.email) = LOWER(f.email)")
+    Optional<Long> findWorkspaceIdByUserId(@Param("userId") Long userId);
 }

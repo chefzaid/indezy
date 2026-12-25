@@ -18,4 +18,7 @@ public interface DocumentTemplateRepository extends JpaRepository<DocumentTempla
     /** Lightweight metadata summary (id, kind, fileName, createdAt) without fetching template BLOBs. */
     @Query("SELECT t.id, t.kind, t.fileName, t.createdAt FROM DocumentTemplate t WHERE t.freelanceId = :freelanceId ORDER BY t.id ASC")
     List<Object[]> findSummariesByFreelanceId(@Param("freelanceId") Long freelanceId);
+
+    @Query(value = "SELECT COALESCE(SUM(OCTET_LENGTH(content)), 0) FROM document_templates WHERE freelance_id = :freelanceId", nativeQuery = true)
+    long sumSizeBytesByFreelanceId(@Param("freelanceId") Long freelanceId);
 }

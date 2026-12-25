@@ -20,4 +20,7 @@ public interface SupportAttachmentRepository extends JpaRepository<SupportAttach
     List<SupportDtos.Attachment> listFor(@Param("requestIds") Collection<Long> requestIds);
 
     Optional<SupportAttachment> findByIdAndRequestId(Long id, Long requestId);
+
+    @Query("SELECT COALESCE(SUM(a.sizeBytes), 0) FROM SupportAttachment a, SupportRequest r WHERE a.requestId = r.id AND r.userId = :userId")
+    long sumSizeBytesByUserId(@Param("userId") Long userId);
 }

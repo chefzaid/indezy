@@ -52,4 +52,7 @@ public interface ProjectAttachmentRepository extends JpaRepository<ProjectAttach
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM ProjectAttachment a WHERE a.project.id = :projectId")
     int deleteByProjectId(@Param("projectId") Long projectId);
+
+    @Query("SELECT COALESCE(SUM(a.sizeBytes), 0) FROM ProjectAttachment a WHERE a.project.freelance.id = :freelanceId")
+    long sumSizeBytesByFreelanceId(@Param("freelanceId") Long freelanceId);
 }

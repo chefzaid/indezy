@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Search", description = "Search the workspace from anywhere")
 public class GlobalSearchController {
 
+    private static final int MAX_QUERY_LENGTH = 200;
+
     private final GlobalSearchService searchService;
     private final AccessGuard accessGuard;
 
@@ -25,6 +27,9 @@ public class GlobalSearchController {
         description = "Accents and case aside, every word typed must appear in one field; at most 8 hits of each kind")
     @GetMapping
     public GlobalSearchResultDto search(@RequestParam String q, @RequestParam(required = false) Long freelanceId) {
+        if (q != null && q.length() > MAX_QUERY_LENGTH) {
+            throw new IllegalArgumentException("Search query must be at most " + MAX_QUERY_LENGTH + " characters");
+        }
         // An API token reads the workspace only, never the member network.
         Long member = SecurityUtils.isApiTokenRequest() ? null : SecurityUtils.findCurrentUserId().orElse(null);
         return searchService.search(accessGuard.requireWorkspace(freelanceId), member, q);

@@ -62,10 +62,16 @@ public class NetworkFileService {
     private final Clock clock;
     private final Transactions transactions;
     private dev.swirlit.indezy.repository.UserRepository users;
+    private UserStorageQuotaService storageQuota;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setUsers(dev.swirlit.indezy.repository.UserRepository userRepo) {
         this.users = userRepo;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setStorageQuota(UserStorageQuotaService quota) {
+        this.storageQuota = quota;
     }
 
     /** A file as served: its name, type, bytes, whether the browser shows it, and how long it may keep it. */
@@ -153,6 +159,10 @@ public class NetworkFileService {
         file.setHasPreview(content.getPreview() != null);
         file.setSizeBytes(content.getContent().length);
         transactions.run(() -> {
+            UserStorageQuotaService quota = this.storageQuota;
+            if (quota != null) {
+                quota.checkAccountQuota(userId, file.getSizeBytes(), 0L);
+            }
             files.save(file);
             content.setFileId(file.getId());
             contents.save(content);

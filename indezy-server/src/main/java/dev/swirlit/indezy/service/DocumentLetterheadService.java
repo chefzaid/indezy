@@ -30,6 +30,12 @@ public class DocumentLetterheadService {
     private final DocumentLetterheadRepository letterheads;
     private final MalwareScanner scanner;
     private final Transactions transactions;
+    private UserStorageQuotaService storageQuota;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setStorageQuota(UserStorageQuotaService quota) {
+        this.storageQuota = quota;
+    }
 
     /** Checks and scans the letterhead outside any transaction, then keeps it. */
     public BillingIdentityDto upload(Long freelanceId, String originalName, byte[] bytes) {
@@ -45,6 +51,10 @@ public class DocumentLetterheadService {
             originalName.replace('\\', '/').substring(originalName.replace('\\', '/').lastIndexOf('/') + 1).replaceAll("[\\p{Cntrl}\"]", "");
         return transactions.write(() -> {
             Freelance freelance = freelance(freelanceId);
+            UserStorageQuotaService quota = this.storageQuota;
+            if (quota != null) {
+                quota.checkWorkspaceQuota(freelanceId, bytes.length, 0L);
+            }
             DocumentLetterhead letterhead = new DocumentLetterhead();
             letterhead.setFreelanceId(freelanceId);
             letterhead.setFileName(name.isBlank() ? "papier-en-tete.pdf" : name.length() > 200 ? name.substring(name.length() - 200) : name);

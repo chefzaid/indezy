@@ -53,6 +53,7 @@ public class UserController {
     private ApiTokenService apiTokens;
     private dev.swirlit.indezy.service.WeeklyDigestService weeklyDigestService;
     private dev.swirlit.indezy.service.EmailUnsubscribeService emailUnsubscribeService;
+    private dev.swirlit.indezy.service.UserStorageQuotaService storageQuotaService;
 
     @Autowired(required = false)
     void setSecurityDependencies(AccountRequestLimiter limiter, ApiTokenService tokenService) {
@@ -65,6 +66,11 @@ public class UserController {
                               dev.swirlit.indezy.service.EmailUnsubscribeService unsubscribeService) {
         this.weeklyDigestService = digestService;
         this.emailUnsubscribeService = unsubscribeService;
+    }
+
+    @Autowired(required = false)
+    void setStorageQuotaService(dev.swirlit.indezy.service.UserStorageQuotaService quotaService) {
+        this.storageQuotaService = quotaService;
     }
 
     @Operation(summary = "Get the profile")
@@ -247,6 +253,20 @@ public class UserController {
 
     private Long currentWorkspace() {
         return accessGuard.currentFreelanceId().orElseThrow(() -> new AccessDeniedException("No workspace for this account"));
+    }
+
+    @Operation(summary = "Get the account and workspace storage usage against the per-user quota")
+    @GetMapping("/storage")
+    public StorageUsageDto getStorageUsage() {
+        Long userId = SecurityUtils.getCurrentUserId();
+        Long workspaceId = accessGuard.currentFreelanceId().orElse(null);
+        dev.swirlit.indezy.service.UserStorageQuotaService quota = this.storageQuotaService;
+        if (quota == null) {
+            return new StorageUsageDto(0L, dev.swirlit.indezy.service.UserStorageQuotaService.DEFAULT_QUOTA_BYTES,
+                dev.swirlit.indezy.service.UserStorageQuotaService.DEFAULT_QUOTA_BYTES, 0.0,
+                new StorageUsageDto.Breakdown(0L, 0L, 0L, 0L, 0L, 0L, 0L));
+        }
+        return quota.usage(workspaceId, userId);
     }
 
     @Operation(summary = "Export every piece of data of the account as JSON")

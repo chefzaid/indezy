@@ -12,4 +12,7 @@ public interface DocumentFontFileRepository extends JpaRepository<DocumentFontFi
     /** Lightweight metadata summary without fetching font binary data. */
     @Query("SELECT f.id, f.family, f.createdAt FROM DocumentFontFile f WHERE f.freelanceId = :freelanceId ORDER BY f.id ASC")
     List<Object[]> findSummariesByFreelanceId(@Param("freelanceId") Long freelanceId);
+
+    @Query(value = "SELECT COALESCE(SUM(OCTET_LENGTH(regular) + COALESCE(OCTET_LENGTH(bold), 0)), 0) FROM document_font_files WHERE freelance_id = :freelanceId", nativeQuery = true)
+    long sumSizeBytesByFreelanceId(@Param("freelanceId") Long freelanceId);
 }

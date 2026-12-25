@@ -35,6 +35,12 @@ public class DocumentTermsService {
     private final DocumentTermsFileRepository files;
     private final MalwareScanner scanner;
     private final Transactions transactions;
+    private UserStorageQuotaService storageQuota;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setStorageQuota(UserStorageQuotaService quota) {
+        this.storageQuota = quota;
+    }
 
     /** Checks and scans the terms outside any transaction, then keeps them. */
     public BillingIdentityDto upload(Long freelanceId, String originalName, byte[] bytes) {
@@ -73,6 +79,10 @@ public class DocumentTermsService {
         int counted = pages;
         return transactions.write(() -> {
             Freelance freelance = freelance(freelanceId);
+            UserStorageQuotaService quota = this.storageQuota;
+            if (quota != null) {
+                quota.checkWorkspaceQuota(freelanceId, bytes.length, 0L);
+            }
             DocumentTermsFile file = new DocumentTermsFile();
             file.setFreelanceId(freelanceId);
             file.setFileName(name.isBlank() ? "cgv.pdf" : name.length() > 200 ? name.substring(name.length() - 200) : name);

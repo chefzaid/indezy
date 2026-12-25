@@ -1,8 +1,17 @@
 server:
   port: 8080
   shutdown: graceful
+  max-http-request-header-size: 16KB
   servlet:
     context-path: /api
+  tomcat:
+    connection-timeout: 15s
+    keep-alive-timeout: 30s
+    max-keep-alive-requests: 100
+    max-http-form-post-size: 2MB
+    max-swallow-size: 2MB
+    accept-count: 100
+    max-connections: 4096
 
 spring:
   application:
@@ -97,6 +106,18 @@ indezy:
     # Web push signs with this VAPID key pair (see docs/deployment.md#web-push-keys); without it nothing is pushed.
     vapid-public-key: ${INDEZY_PUSH_VAPID_PUBLIC_KEY:}
     vapid-private-key: ${INDEZY_PUSH_VAPID_PRIVATE_KEY:}
+  storage:
+    # Per-user total file storage quota across attachments, compliance vault, receipts, CVs, billing docs, network and support (default 500 MB).
+    quota-bytes: ${INDEZY_STORAGE_QUOTA_BYTES:524288000}
+  rate-limit:
+    # Multi-tier HTTP sliding-window rate limits (requests per minute per user or client IP).
+    enabled: ${INDEZY_RATE_LIMIT_ENABLED:true}
+    public-per-minute: ${INDEZY_RATE_LIMIT_PUBLIC_PER_MINUTE:120}
+    public-heavy-per-minute: ${INDEZY_RATE_LIMIT_PUBLIC_HEAVY_PER_MINUTE:20}
+    api-per-minute: ${INDEZY_RATE_LIMIT_API_PER_MINUTE:300}
+    heavy-per-minute: ${INDEZY_RATE_LIMIT_HEAVY_PER_MINUTE:30}
+    upload-per-minute: ${INDEZY_RATE_LIMIT_UPLOAD_PER_MINUTE:20}
+    ai-per-minute: ${INDEZY_RATE_LIMIT_AI_PER_MINUTE:15}
 
 cors:
   allowed-origins: 
