@@ -1,9 +1,9 @@
-import { TestBed } from '@angular/core/testing';
+import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { TranslateModule } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import { SupportRequest } from '../../models';
 import { NotificationService } from '../../services/notification/notification.service';
 import { SupportService } from '../../services/support/support.service';
@@ -17,15 +17,21 @@ describe('SupportComponent', () => {
     answer: 'Fixed.', createdAt: '2026-11-22T10:00:00', answeredAt: '2026-11-22T11:00:00Z',
     attachments: [{ id: 5, requestId: 1, fileName: 'capture.jpg', contentType: 'image/jpeg', sizeBytes: 900 }] };
 
-  function create(params: Record<string, string> = {}) {
-    support = jasmine.createSpyObj('SupportService', ['send', 'mine', 'attach', 'file']);
+  function create(params: Record<string, string> = {}, fragment: string | null = null) {
+    support = jasmine.createSpyObj('SupportService', ['send', 'mine', 'attach', 'file', 'reply', 'resolve']);
     support.mine.and.returnValue(of([answered]));
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    const queryParamMap$ = new BehaviorSubject(convertToParamMap(params));
+    const fragment$ = new BehaviorSubject<string | null>(fragment);
     TestBed.configureTestingModule({
       imports: [SupportComponent, TranslateModule.forRoot()],
       providers: [provideRouter([]), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: SupportService, useValue: support }, { provide: NotificationService, useValue: notifications },
-        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(params) } } }]
+        { provide: ActivatedRoute, useValue: {
+          snapshot: { queryParamMap: convertToParamMap(params), fragment },
+          queryParamMap: queryParamMap$.asObservable(),
+          fragment: fragment$.asObservable()
+        } }]
     });
     const fixture = TestBed.createComponent(SupportComponent);
     fixture.detectChanges();
@@ -121,4 +127,62 @@ describe('SupportComponent', () => {
     component.download(answered.attachments[0]);
     expect(notifications.error).toHaveBeenCalledWith('support.downloadError');
   });
+
+  it('tracks unsaved changes, sends follow-up replies, marks requests resolved, and scrolls to fragments', fakeAsync(() => {
+    const openReq: SupportRequest = { ...answered, id: 10, status: 'OPEN', answer: null };
+    const anchor = document.createElement('div');
+    anchor.id = 'mine';
+    const scrollSpy = spyOn(anchor, 'scrollIntoView');
+    document.body.appendChild(anchor);
+    try {
+      const fixture = create({}, 'mine');
+      const component = fixture.componentInstance;
+      component.requests = [openReq, answered];
+      tick();
+      expect(scrollSpy).toHaveBeenCalled();
+
+      // Unsaved changes + beforeunload warning
+      expect(component.hasUnsavedChanges()).toBeFalse();
+      component.form.patchValue({ subject: 'Draft' });
+      expect(component.hasUnsavedChanges()).toBeTrue();
+      const evt = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
+      component.warnBeforeUnload(evt);
+      expect(evt.defaultPrevented).toBeTrue();
+
+      // Language change refreshes context
+      TestBed.inject(TranslateService).use('en');
+      expect(component.context).toContain('en');
+
+      // sendReply blank guard, success, and error
+      component.sendReply(openReq);
+      expect(support.reply).not.toHaveBeenCalled();
+
+      component.replyDrafts[10] = '  Thanks, still reproducing  ';
+      support.reply.and.returnValue(of({ ...openReq, answer: 'Thanks, still reproducing' }));
+      component.sendReply(openReq);
+      expect(support.reply).toHaveBeenCalledWith(10, 'Thanks, still reproducing');
+      expect(component.replyDrafts[10]).toBe('');
+      expect(notifications.success).toHaveBeenCalledWith('support.replySent');
+
+      component.replyDrafts[10] = 'Retry';
+      support.reply.and.returnValue(throwError(() => new Error('down')));
+      component.sendReply(openReq);
+      expect(notifications.error).toHaveBeenCalledWith('support.replyError');
+
+      // markResolved closed guard, success, and error
+      component.markResolved(answered);
+      expect(support.resolve).not.toHaveBeenCalled();
+
+      support.resolve.and.returnValue(of({ ...openReq, status: 'CLOSED' }));
+      component.markResolved(openReq);
+      expect(support.resolve).toHaveBeenCalledWith(10);
+      expect(notifications.success).toHaveBeenCalledWith('support.resolvedSuccess');
+
+      support.resolve.and.returnValue(throwError(() => new Error('down')));
+      component.markResolved(openReq);
+      expect(notifications.error).toHaveBeenCalledWith('support.resolveError');
+    } finally {
+      anchor.remove();
+    }
+  }));
 });

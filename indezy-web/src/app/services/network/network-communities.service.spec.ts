@@ -44,6 +44,33 @@ describe('NetworkCommunitiesService', () => {
     at('PUT', '/network/communities/kafka-lyon/moderators/leo_m');
     service.setModerator('kafka-lyon', 'leo_m', false).subscribe();
     at('DELETE', '/network/communities/kafka-lyon/moderators/leo_m');
+
+    // Default params, search query, structured post drafts, pin/unpin, banned/unban
+    service.list().subscribe();
+    expect(at('GET', '/network/communities').request.params.get('q')).toBe('');
+    service.posts('kafka-lyon', 0, '  spring  ').subscribe();
+    expect(at('GET', '/network/communities/kafka-lyon/posts').request.params.get('q')).toBe('spring');
+    service.posts('kafka-lyon').subscribe();
+    expect(at('GET', '/network/communities/kafka-lyon/posts').request.params.has('q')).toBeFalse();
+
+    service.post('kafka-lyon', { text: 'Plain object' }).subscribe();
+    expect(at('POST', '/network/communities/kafka-lyon/posts').request.body).toEqual({ text: 'Plain object' });
+    service.post('kafka-lyon', { text: 'Mission', kind: 'MISSION', details: { city: 'Paris' } as never }).subscribe();
+    expect(at('POST', '/network/communities/kafka-lyon/posts').request.body)
+      .toEqual({ text: 'Mission', kind: 'MISSION', details: { city: 'Paris' }, poll: null });
+    service.post('kafka-lyon', { text: 'With files', files: [{ id: 1, name: 'a.pdf' } as never] }).subscribe();
+    expect(at('POST', '/network/communities/kafka-lyon/posts').request.body)
+      .toEqual({ text: 'With files', kind: 'POST', details: null, poll: null, files: [{ id: 1, name: 'a.pdf' }] });
+
+    service.pinPost('kafka-lyon', 42).subscribe();
+    expect(at('PUT', '/network/communities/kafka-lyon/pin').request.params.get('postId')).toBe('42');
+    service.pinPost('kafka-lyon', null).subscribe();
+    at('DELETE', '/network/communities/kafka-lyon/pin');
+
+    service.banned('kafka-lyon').subscribe();
+    at('GET', '/network/communities/kafka-lyon/banned');
+    service.unban('kafka-lyon', 'leo_m').subscribe();
+    at('DELETE', '/network/communities/kafka-lyon/banned/leo_m');
     http.verify();
   });
 });

@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable, of, throwError } from 'rxjs';
 import { ClientDto } from '../../../models';
@@ -22,7 +22,7 @@ describe('ClientListComponent', () => {
     blacklistReason: 'Late payments' };
   const all = [acme, capgemini, bnp];
 
-  function create(load: Observable<ClientDto[]> = of(all)): ComponentFixture<ClientListComponent> {
+  function create(load: Observable<ClientDto[]> = of(all), initialParams: Record<string, string> = {}): ComponentFixture<ClientListComponent> {
     clients = jasmine.createSpyObj('ClientService', ['getForCurrentFreelance', 'delete', 'deleteAll']);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
@@ -31,6 +31,7 @@ describe('ClientListComponent', () => {
       imports: [ClientListComponent, TranslateModule.forRoot()],
       providers: [
         provideRouter([]),
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(initialParams) } } },
         { provide: ClientService, useValue: clients },
         { provide: NotificationService, useValue: notifications },
         { provide: ConfirmDialogService, useValue: confirm }
@@ -249,5 +250,31 @@ describe('ClientListComponent', () => {
     component.loadClients();
 
     expect(component.selection.ids).toEqual([1]);
+  });
+
+  it('restores filter/sort/page state from URL, syncs back on change, and exports CSV safely', () => {
+    const withFormula: ClientDto = { ...bnp, notes: '=CMD|1+1', address: '1 rue "A"' };
+    const component = create(of([acme, capgemini, withFormula]), {
+      q: 'a', type: 'FINAL', city: 'Lyon', sort: 'rating', order: 'desc', page: '2', size: '50'
+    }).componentInstance;
+
+    expect(component.filterForm.value).toEqual({
+      searchQuery: 'a', type: 'FINAL', city: 'Lyon', sortBy: 'rating', sortOrder: 'desc'
+    });
+    expect(component.pageSize).toBe(50);
+    expect(component.pageIndex).toBe(0);
+
+    component.applyFilters(true);
+    expect(navigate).toHaveBeenCalledWith([], jasmine.objectContaining({
+      queryParams: jasmine.objectContaining({ q: 'a', type: 'FINAL', city: 'Lyon', sort: 'rating', order: 'desc', size: '50' })
+    }));
+
+    component.clearFilters();
+    component.applyFilters(true);
+    const link = document.createElement('a');
+    spyOn(document, 'createElement').and.returnValue(link);
+    spyOn(link, 'click');
+    component.exportCsv();
+    expect(link.download).toBe('clients.csv');
   });
 });

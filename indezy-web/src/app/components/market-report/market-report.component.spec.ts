@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { environment } from '../../../environments/environment';
@@ -18,12 +18,13 @@ describe('MarketReportComponent', () => {
     quarters: ['2026-Q3', '2026-Q2']
   };
 
-  function create() {
+  function create(authenticated = false, initialQuarter: string | null = null) {
     TestBed.configureTestingModule({
       imports: [MarketReportComponent, TranslateModule.forRoot()],
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
-        { provide: AuthService, useValue: { isAuthenticated: () => false } }]
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(initialQuarter ? { quarter: initialQuarter } : {}) } } },
+        { provide: AuthService, useValue: { isAuthenticated: () => authenticated } }]
     });
     const fixture = TestBed.createComponent(MarketReportComponent);
     fixture.detectChanges();
@@ -62,6 +63,58 @@ describe('MarketReportComponent', () => {
     http.expectOne(request => request.params.get('quarter') === '2026-Q2').flush({ ...report, quarter: '2026-Q2' });
     fixture.detectChanges();
     expect(element.querySelector('[data-market-report-failed]')).toBeNull();
+    http.verify();
+  });
+
+  it('filters by skill and region, updates quarter in URL, exports CSV safely, and shows drilldowns when signed in', () => {
+    const rich: MarketReport = {
+      ...report,
+      skills: [
+        { skill: 'Java', figure: { offers: 40, median: 620, low: 560, high: 700 }, previousMedian: 600,
+          bySeniority: { SENIOR: 650 }, byRegion: { '11': 660 } },
+        { skill: '=Python', figure: { offers: 20, median: 540, low: 500, high: 600 }, previousMedian: 600,
+          bySeniority: {}, byRegion: {} },
+        { skill: 'Go', figure: { offers: 15, median: 600, low: 550, high: 650 }, previousMedian: null,
+          bySeniority: {}, byRegion: {} }
+      ]
+    };
+    const { fixture, http } = create(true, '2026-Q3');
+    const component = fixture.componentInstance;
+    const navSpy = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+
+    // No-op CSV before load
+    component.exportCsv();
+
+    http.expectOne(req => req.params.get('quarter') === '2026-Q3').flush(rich);
+    fixture.detectChanges();
+
+    expect(component.change(540, 600)).toBe('-10 %');
+    expect(component.change(600, 600)).toBe('0 %');
+    expect(component.selectedRegionName()).toBe('');
+
+    component.toggleRegion('11');
+    expect(component.selectedRegion).toBe('11');
+    expect(component.selectedRegionName()).toBe('Île-de-France');
+
+    const link = document.createElement('a');
+    spyOn(document, 'createElement').and.returnValue(link);
+    spyOn(link, 'click');
+    component.exportCsv();
+    expect(link.download).toBe('indezy-market-report-2026-Q3.csv');
+
+    component.skillFilter = 'java';
+    expect(component.filteredSkills().map(s => s.skill)).toEqual(['Java']);
+    component.skillFilter = '';
+
+    // Switching to a quarter without region '11' clears selectedRegion
+    component.selectQuarter('2026-Q2');
+    expect(navSpy).toHaveBeenCalledWith([], jasmine.objectContaining({ queryParams: { quarter: '2026-Q2' } }));
+    http.expectOne(req => req.params.get('quarter') === '2026-Q2').flush({ ...rich, quarter: '2026-Q2', regions: [] });
+    expect(component.selectedRegion).toBeNull();
+
+    component.toggleRegion('11');
+    component.toggleRegion('11');
+    expect(component.selectedRegion).toBeNull();
     http.verify();
   });
 });

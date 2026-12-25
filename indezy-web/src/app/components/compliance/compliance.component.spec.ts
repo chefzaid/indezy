@@ -32,12 +32,13 @@ describe('ComplianceComponent', () => {
   function create(documents = of([document(1), document(2, { type: 'BANK_DETAILS', contentType: 'image/png', expiresOn: null,
     validity: 'NO_EXPIRY', issuedOn: null, label: 'Main account' })]), packs = of([pack(5), pack(6, { active: false, revokedAt: '2026-10-22T10:00:00Z' }),
     pack(7, { active: false })])): ComponentFixture<ComplianceComponent> {
-    service = jasmine.createSpyObj('ComplianceService', ['list', 'packs', 'upload', 'update', 'delete', 'content', 'share', 'revoke']);
+    service = jasmine.createSpyObj('ComplianceService', ['list', 'packs', 'upload', 'update', 'replaceFile', 'delete', 'content', 'share', 'revoke']);
     service.list.and.returnValue(documents);
     service.packs.and.returnValue(packs);
     dialog = jasmine.createSpyObj('MatDialog', ['open']);
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
-    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'errorWithAction']);
+    notifications.errorWithAction.and.returnValue(of(undefined));
     TestBed.configureTestingModule({
       imports: [ComplianceComponent, TranslateModule.forRoot()],
       providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }, { provide: ComplianceService, useValue: service }, { provide: TrainingService, useValue: { list: () => of([]) } }, { provide: ConfirmDialogService, useValue: confirm },
@@ -199,5 +200,84 @@ describe('ComplianceComponent', () => {
     service.revoke.and.returnValue(failure(500));
     component.revoke(component.packs[0]);
     expect(notifications.error).toHaveBeenCalledWith('compliance.revokeError');
+  });
+
+  it('previews, handles 409 edit conflict, and replaces document files via dialog or input with full error handling', () => {
+    const versioned = document(1, { version: 3 });
+    const component = create(of([versioned, document(2, { type: 'BANK_DETAILS' })])).componentInstance;
+
+    component.preview(versioned);
+    expect(dialog.open).toHaveBeenCalled();
+
+    // 409 optimistic lock conflict on edit reloads vault
+    const details = { type: 'URSSAF_VIGILANCE' as const, label: 'Updated', issuedOn: '2026-06-01', expiresOn: '2026-12-01' };
+    closing({ file: null, details });
+    service.update.and.returnValue(failure(409));
+    component.edit(versioned);
+    expect(service.update).toHaveBeenCalledWith(1, { ...details, version: 3 });
+    expect(notifications.errorWithAction).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 'common.reload', 8000);
+
+    // startReplaceFile cancel, success, and status errors (409, 413, 503, 400, 500)
+    const replacement = new File(['%PDF'], 'new-urssaf.pdf');
+    closing(undefined);
+    component.startReplaceFile(versioned);
+    expect(service.replaceFile).not.toHaveBeenCalled();
+
+    closing({ file: replacement, details });
+    service.replaceFile.and.returnValue(of({ ...versioned, fileName: 'new-urssaf.pdf', version: 4 }));
+    component.startReplaceFile(versioned);
+    expect(service.replaceFile).toHaveBeenCalledWith(1, replacement, 3, '2026-06-01', '2026-12-01');
+    expect(notifications.success).toHaveBeenCalledWith('compliance.fileReplaced');
+
+    for (const [status, expectedKey] of [
+      [413, 'compliance.tooLarge'], [503, 'compliance.scanUnavailable'], [400, 'compliance.refused'], [500, 'compliance.saveError']
+    ] as const) {
+      service.replaceFile.and.returnValue(failure(status));
+      component.startReplaceFile(versioned);
+      expect(notifications.error).toHaveBeenCalledWith(expectedKey);
+    }
+    service.replaceFile.and.returnValue(failure(409));
+    component.startReplaceFile(versioned);
+    expect(notifications.errorWithAction).toHaveBeenCalled();
+
+    // In-flight guard
+    component.replacingIds.add(1);
+    const beforeCalls = dialog.open.calls.count();
+    component.startReplaceFile(versioned);
+    expect(dialog.open.calls.count()).toBe(beforeCalls);
+    component.replacingIds.delete(1);
+
+    // onReplaceFileSelected direct input handler
+    const input = globalThis.document.createElement('input');
+    input.type = 'file';
+    const dt = new DataTransfer();
+    dt.items.add(replacement);
+    input.files = dt.files;
+    const event = { target: input } as unknown as Event;
+
+    // Without replacingDocument -> no-op
+    component.onReplaceFileSelected(event);
+    const prevReplaceCalls = service.replaceFile.calls.count();
+    expect(prevReplaceCalls).toBeGreaterThan(0);
+
+    // With versioned target -> success
+    (component as unknown as { replacingDocument: ComplianceDocument | null }).replacingDocument = versioned;
+    service.replaceFile.and.returnValue(of({ ...versioned, fileName: 'direct.pdf' }));
+    component.onReplaceFileSelected(event);
+    expect(service.replaceFile).toHaveBeenCalledWith(1, replacement, 3);
+
+    // Without version -> error statuses
+    for (const [status, key] of [
+      [413, 'compliance.tooLarge'], [503, 'compliance.scanUnavailable'], [400, 'compliance.refused'], [500, 'compliance.saveError']
+    ] as const) {
+      (component as unknown as { replacingDocument: ComplianceDocument | null }).replacingDocument = document(2);
+      service.replaceFile.and.returnValue(failure(status));
+      component.onReplaceFileSelected(event);
+      expect(notifications.error).toHaveBeenCalledWith(key);
+    }
+    (component as unknown as { replacingDocument: ComplianceDocument | null }).replacingDocument = document(2);
+    service.replaceFile.and.returnValue(failure(409));
+    component.onReplaceFileSelected(event);
+    expect(notifications.errorWithAction).toHaveBeenCalled();
   });
 });
