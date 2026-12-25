@@ -165,7 +165,34 @@ describe('HelpPanelComponent', () => {
     expect(panel.hits).toBeNull();
     expect(panel.searching).toBeFalse();
 
+    // clearSearch without an event argument (e.g. clicking the clear button)
+    panel.query.setValue('tva');
+    panel.clearSearch();
+    expect(panel.query.value).toBe('');
+
     tick(200);
     TestBed.inject(HttpTestingController).match(() => true);
   }));
+
+  it('falls back to regex escaping when CSS.escape is unavailable', async () => {
+    TestBed.configureTestingModule({
+      imports: [HelpPanelComponent, TranslateModule.forRoot()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: MAT_DIALOG_DATA, useValue: { slug: 'offers', section: { en: 'missing', fr: 'missing' } } },
+        { provide: MatDialogRef, useValue: { close: () => undefined } }]
+    });
+    const fixture = TestBed.createComponent(HelpPanelComponent);
+    const originalEscape = CSS.escape;
+    Object.defineProperty(CSS, 'escape', { value: undefined, configurable: true, writable: true });
+    try {
+      fixture.detectChanges();
+      TestBed.inject(HttpTestingController).expectOne(request => request.url.endsWith('/fr/offers.md')).flush('# Intro');
+      fixture.detectChanges();
+      await new Promise(resolve => setTimeout(resolve));
+      expect(fixture.componentInstance.article.slug).toBe('offers');
+    } finally {
+      Object.defineProperty(CSS, 'escape', { value: originalEscape, configurable: true, writable: true });
+    }
+  });
 });

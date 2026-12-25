@@ -487,4 +487,74 @@ describe('AppComponent toolbar', () => {
     component.switchLanguage(other);
     expect(reload).toHaveBeenCalledTimes(3);
   });
+
+  it('keeps focus on focused inputs or overlays across route changes, toggles messengerShown, and handles theme sync edge cases', fakeAsync(() => {
+    const user$ = new BehaviorSubject<{ id: number; email: string; firstName: string; lastName: string } | null>(null);
+    const localAuth = jasmine.createSpyObj('AuthService', ['isAuthenticated', 'logout', 'getToken'], { currentUser$: user$.asObservable() });
+    localAuth.isAuthenticated.and.returnValue(true);
+    localAuth.getToken.and.returnValue(null);
+    preferences.getUserPreferences.and.returnValue(throwError(() => new Error('offline')));
+    preferences.getNotificationSettings.and.returnValue(of({ weeklyReports: false, weeklyDigestSections: [], bookingEmails: true, messageEmails: true, newOffersBadge: false, emailsAvailable: true }));
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [AppComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([{ path: 'a', children: [] }, { path: 'b', children: [] }, { path: 'c', children: [] }]),
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: AuthService, useValue: localAuth },
+        { provide: UserManagementService, useValue: preferences },
+        { provide: ThemeService, useValue: theme },
+        { provide: HelpPanelService, useValue: help },
+        provideHttpClient(),
+        provideHttpClientTesting()
+      ]
+    });
+
+    const fixture = TestBed.createComponent(AppComponent);
+    const component = fixture.componentInstance;
+    const router = TestBed.inject(Router);
+    fixture.detectChanges();
+
+    // Emitting the same user twice only syncs theme once; error on getUserPreferences is swallowed
+    user$.next({ id: 7, email: 'a@b.c', firstName: 'A', lastName: 'B' });
+    user$.next({ id: 7, email: 'a@b.c', firstName: 'A', lastName: 'B' });
+    expect(preferences.getUserPreferences).toHaveBeenCalledTimes(1);
+
+    // messengerShown reflects SOCIAL_NETWORK and compact layout
+    component.isCompactLayout = false;
+    expect(component.messengerShown).toBeTrue();
+    component.isCompactLayout = true;
+    expect(component.messengerShown).toBeFalse();
+    component.sidenav = undefined;
+    expect(() => component.toggleMenu()).not.toThrow();
+
+    // Focus stays on a focused input inside #main-content across route changes
+    const element = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(element);
+    const main = element.querySelector<HTMLElement>('main#main-content')!;
+    const input = document.createElement('input');
+    main.appendChild(input);
+    const overlay = document.createElement('div');
+    overlay.className = 'cdk-overlay-container';
+    const overlayBtn = document.createElement('button');
+    overlay.appendChild(overlayBtn);
+    document.body.appendChild(overlay);
+    try {
+      router.navigateByUrl('/a');
+      tick();
+      input.focus();
+      router.navigateByUrl('/b');
+      tick();
+      expect(document.activeElement).toBe(input);
+
+      overlayBtn.focus();
+      router.navigateByUrl('/c');
+      tick();
+      expect(document.activeElement).toBe(overlayBtn);
+    } finally {
+      overlay.remove();
+      element.remove();
+    }
+  }));
 });

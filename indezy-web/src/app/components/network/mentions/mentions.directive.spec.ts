@@ -111,4 +111,27 @@ describe('MentionsDirective', () => {
     directive.pick({ sigil: '@', value: 'camille', member: null });
     expect(fixture.componentInstance.text.value).toBe('Bonjour');
   }));
+
+  it('reuses the open mention list across consecutive inputs and falls back when selectionStart is null', fakeAsync(() => {
+    type('@ca');
+    expect(choices()).toEqual(['camille', 'cam_d']);
+    // Second non-empty lookup reuses the already attached overlay list
+    type('@cam');
+    expect(choices()).toEqual(['camille', 'cam_d']);
+
+    const textarea = field();
+    const directive = fixture.debugElement.children[0].injector.get(MentionsDirective);
+    Object.defineProperty(textarea, 'selectionStart', { value: null, configurable: true });
+    try {
+      textarea.value = 'Salut @cam';
+      textarea.dispatchEvent(new Event('input'));
+      tick(MENTION_DELAY_MS);
+      expect(network.mentions).toHaveBeenCalledWith('cam');
+      directive.pick({ sigil: '@', value: 'camille', member: null });
+      expect(textarea.value).toBe('Salut @camille ');
+    } finally {
+      delete (textarea as unknown as Record<string, unknown>)['selectionStart'];
+    }
+    tick(MENTION_DELAY_MS);
+  }));
 });

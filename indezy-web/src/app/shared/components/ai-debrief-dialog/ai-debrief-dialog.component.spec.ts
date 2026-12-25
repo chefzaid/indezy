@@ -4,12 +4,13 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { Subject, of, throwError } from 'rxjs';
+import { Subject, EMPTY, of, throwError } from 'rxjs';
 import { AiDebrief, InterviewStepDto, ProjectDto, ProjectNote, ProjectStatus, StepStatus } from '../../../models';
 import { AiService } from '../../../services/ai/ai.service';
 import { InterviewStepService } from '../../../services/interview-step/interview-step.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ProjectService } from '../../../services/project/project.service';
+import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { DictationHandlers, DictationService } from '../../services/dictation.service';
 import { AiDebriefDialogComponent, DEBRIEF_MAX } from './ai-debrief-dialog.component';
 
@@ -362,5 +363,54 @@ describe('AiDebriefDialogComponent', () => {
     projects.updateStatus.and.returnValue(of({} as ProjectDto));
     component.moveTo(ProjectStatus.LOST);
     expect(projects.updateStatus).toHaveBeenCalledWith(9, ProjectStatus.LOST, undefined);
+
+    // moveTo(LOST) when debrief is null falls back to undefined reason
+    component.debrief = null;
+    component.moved = false;
+    component.moveTo(ProjectStatus.LOST);
+    expect(projects.updateStatus).toHaveBeenCalledWith(9, ProjectStatus.LOST, undefined);
+  });
+
+  it('asks before closing via backdrop only when notes are dirty and not yet read', () => {
+    const backdrop$ = new Subject<MouseEvent>();
+    const confirm = jasmine.createSpyObj<ConfirmDialogService>('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(true));
+    const closeSpy = jasmine.createSpy('close');
+    const realLikeRef = Object.assign(Object.create(MatDialogRef.prototype), {
+      close: closeSpy,
+      backdropClick: () => backdrop$.asObservable(),
+      keydownEvents: () => EMPTY,
+      afterClosed: () => EMPTY
+    }) as MatDialogRef<AiDebriefDialogComponent, boolean>;
+
+    TestBed.configureTestingModule({
+      imports: [AiDebriefDialogComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: AiService, useValue: jasmine.createSpyObj('AiService', ['debrief']) },
+        { provide: InterviewStepService, useValue: {} },
+        { provide: ProjectService, useValue: jasmine.createSpyObj('ProjectService', ['addProjectNote', 'updateStatus']) },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error']) },
+        { provide: Clipboard, useValue: jasmine.createSpyObj('Clipboard', ['copy']) },
+        { provide: ConfirmDialogService, useValue: confirm },
+        { provide: MatDialogRef, useValue: realLikeRef },
+        { provide: DictationService, useValue: { supported: () => false, listening: () => false, start: () => false, stop: () => undefined } },
+        { provide: MAT_DIALOG_DATA, useValue: { projectId: 9 } }
+      ]
+    });
+    const fixture = TestBed.createComponent(AiDebriefDialogComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+
+    // Clean notes -> closes directly without confirmation
+    backdrop$.next(new MouseEvent('click'));
+    expect(confirm.confirm).not.toHaveBeenCalled();
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+
+    // Dirty notes -> asks confirmation before closing
+    comp.notes.markAsDirty();
+    backdrop$.next(new MouseEvent('click'));
+    expect(confirm.confirm).toHaveBeenCalledTimes(1);
+    expect(closeSpy).toHaveBeenCalledTimes(2);
   });
 });

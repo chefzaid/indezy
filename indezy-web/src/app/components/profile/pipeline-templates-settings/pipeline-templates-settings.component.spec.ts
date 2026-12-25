@@ -183,4 +183,25 @@ describe('PipelineTemplatesSettingsComponent', () => {
     comp.close();
     expect(dialogRef.close).toHaveBeenCalledWith(true);
   });
+
+  it('handles missing step checklists, empty 409 error payloads, deleting non-edited templates, and embedded mode close', () => {
+    const fixture = create(false);
+    const comp = fixture.componentInstance;
+
+    comp.startEdit({ id: 9, name: 'NoChecklist', steps: [{ title: 'Call', checklist: undefined as unknown as string[] }] });
+    expect(comp.formSteps).toEqual([{ title: 'Call', checklistText: '' }]);
+
+    templateService.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409, error: null })));
+    comp.save();
+    expect(notifications.error).toHaveBeenCalledWith('steps.templates.nameTaken');
+
+    // Deleting a different template keeps the current edit open
+    confirmDialog.confirm.and.returnValue(of(true));
+    templateService.delete.and.returnValue(of(undefined));
+    comp.remove(sampleTemplate);
+    expect(comp.editingId).toBe(9);
+
+    // Embedded mode has no dialogRef
+    expect(() => comp.close()).not.toThrow();
+  });
 });

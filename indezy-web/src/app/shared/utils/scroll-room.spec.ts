@@ -89,4 +89,50 @@ describe('keepScrollRoom', () => {
     fixture.detectChanges();
     expect(page.style.scrollPaddingBottom).toBe('');
   });
+
+  it('handles top-pinned bars with own offset, zero-height bars, and bars outside any main content container', async () => {
+    @Component({ selector: 'app-top-bar', template: '<div class="bar" style="position: sticky; top: 12px; height: 20px"></div>',
+      changeDetection: ChangeDetectionStrategy.OnPush })
+    class TopBarComponent {
+      constructor() { keepScrollRoom('top', host => host.querySelector<HTMLElement>('.bar')); }
+    }
+
+    @Component({ selector: 'app-zero-bar', template: '<div class="zero" style="height: 0"></div>',
+      changeDetection: ChangeDetectionStrategy.OnPush })
+    class ZeroBarComponent {
+      constructor() { keepScrollRoom('top', host => host.querySelector<HTMLElement>('.zero')); }
+    }
+
+    @Component({ selector: 'app-top-host', imports: [TopBarComponent, ZeroBarComponent],
+      template: '@if (withPage) {<div class="app-main-content"><app-top-bar></app-top-bar><app-zero-bar></app-zero-bar></div>} @else {<app-top-bar></app-top-bar>}',
+      changeDetection: ChangeDetectionStrategy.Default })
+    class TopHostComponent {
+      withPage = true;
+    }
+
+    const topFixture = TestBed.createComponent(TopHostComponent);
+    document.body.appendChild(topFixture.nativeElement);
+    try {
+      topFixture.detectChanges();
+      await settled();
+      const topPage = topFixture.nativeElement.querySelector('.app-main-content') as HTMLElement;
+      expect(topPage.style.scrollPaddingTop).toBe('40px');
+    } finally {
+      topFixture.destroy();
+      topFixture.nativeElement.remove();
+    }
+
+    // Without any .app-main-content in the document, both afterEveryRender and onDestroy safely no-op
+    fixture.nativeElement.remove();
+    const orphanFixture = TestBed.createComponent(TopHostComponent);
+    orphanFixture.componentInstance.withPage = false;
+    document.body.appendChild(orphanFixture.nativeElement);
+    try {
+      orphanFixture.detectChanges();
+      await settled();
+      expect(() => orphanFixture.destroy()).not.toThrow();
+    } finally {
+      orphanFixture.nativeElement.remove();
+    }
+  });
 });

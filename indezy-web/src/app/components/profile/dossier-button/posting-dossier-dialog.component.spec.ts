@@ -96,4 +96,31 @@ describe('PostingDossierDialogComponent', () => {
     expect(component.errorKey).toBe('ai.keptCv.noProse');
     expect(component.making).toBeFalse();
   });
+
+  it('handles missing CV info, CV info load errors, and empty PDF selection', () => {
+    ai = jasmine.createSpyObj('AiService', ['reviewPostingDossier', 'postingPdfText', 'reviewKeptCv']);
+    dialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
+    TestBed.configureTestingModule({
+      imports: [PostingDossierDialogComponent, TranslateModule.forRoot()],
+      providers: [{ provide: AiService, useValue: ai }, { provide: MatDialogRef, useValue: dialogRef },
+        { provide: ProfileCvService, useValue: { info: () => of(null) } }]
+    });
+    const comp = TestBed.createComponent(PostingDossierDialogComponent).componentInstance;
+    expect(comp.keptFile).toBeNull();
+    expect(comp.keptWord).toBeFalse();
+
+    const emptyInput = document.createElement('input');
+    Object.defineProperty(emptyInput, 'files', { value: [] });
+    comp.fromPdf({ target: emptyInput } as unknown as Event);
+    expect(ai.postingPdfText).not.toHaveBeenCalled();
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [PostingDossierDialogComponent, TranslateModule.forRoot()],
+      providers: [{ provide: AiService, useValue: ai }, { provide: MatDialogRef, useValue: dialogRef },
+        { provide: ProfileCvService, useValue: { info: () => throwError(() => new Error('down')) } }]
+    });
+    const compErr = TestBed.createComponent(PostingDossierDialogComponent).componentInstance;
+    expect(compErr.keptFile).toBeNull();
+  });
 });

@@ -600,18 +600,22 @@ describe('KanbanBoardComponent', () => {
       component.rebuildCardMeta();
       expect(component.cardMeta.size).toBe(0);
 
-      // Card with dailyRate=0 has null formattedRate; sortColumn handles undefined isFavorite
-      const cardNoFav: KanbanProjectCardDto = { ...mockCard, projectId: 50, dailyRate: 0, isFavorite: undefined };
+      // Card with dailyRate=0 and stale updatedAt; sortColumn handles undefined isFavorite on both sides
+      const oldDate = new Date();
+      oldDate.setDate(oldDate.getDate() - 30);
+      const cardNoFav: KanbanProjectCardDto = { ...mockCard, projectId: 50, dailyRate: 0, isFavorite: undefined, updatedAt: oldDate.toISOString() };
+      const cardNoFav2: KanbanProjectCardDto = { ...mockCard, projectId: 52, dailyRate: 500, isFavorite: undefined };
       const cardFav: KanbanProjectCardDto = { ...mockCard, projectId: 51, isFavorite: true };
       component.kanbanBoard = {
-        columns: { [ProjectStatus.CONTACT]: [cardNoFav, cardFav] },
+        columns: { [ProjectStatus.CONTACT]: [cardNoFav, cardNoFav2, cardFav] },
         inactivityDays: 14,
         columnOrder: [ProjectStatus.CONTACT]
       };
       component.rebuildCardMeta();
       expect(component.cardMeta.get(50)?.formattedRate).toBeNull();
+      expect(component.cardMeta.get(50)?.stale).toBeTrue();
       mockProjectService.toggleFavorite.and.returnValue(of({ isFavorite: false } as ProjectDto));
-      component.toggleFavorite(cardNoFav, jasmine.createSpyObj('Event', ['stopPropagation', 'preventDefault']));
+      component.toggleFavorite(cardFav, jasmine.createSpyObj('Event', ['stopPropagation', 'preventDefault']));
 
       // Guards when currentUserId is null
       component.currentUserId = null;
@@ -623,6 +627,49 @@ describe('KanbanBoardComponent', () => {
       component.onCardDrop({ previousContainer: container, container, previousIndex: 0, currentIndex: 1 } as unknown as CdkDragDrop<KanbanProjectCardDto[]>);
       expect(mockProjectService.getKanbanBoard).not.toHaveBeenCalled();
       expect(mockProjectService.reorderKanbanColumn).not.toHaveBeenCalled();
+    });
+
+    it('handles null board in moveCardTo/isBoardEmpty, moving from WON or to WITHDRAWN, and commutes without project id', () => {
+      // Null board guards
+      const savedBoard = component.kanbanBoard;
+      component.kanbanBoard = null;
+      expect(component.isBoardEmpty()).toBeFalse();
+      mockProjectService.updateStatus.calls.reset();
+      component.moveCardTo(mockCard, ProjectStatus.INTERVIEW);
+      expect(mockProjectService.updateStatus).not.toHaveBeenCalled();
+      component.kanbanBoard = savedBoard;
+
+      // Loading guard on isBoardEmpty
+      component.isLoading = true;
+      expect(component.isBoardEmpty()).toBeFalse();
+      component.isLoading = false;
+
+      // Moving a card out of WON reloads non-solicitation clauses
+      const wonCard: KanbanProjectCardDto = { ...mockCard, projectId: 77, status: ProjectStatus.WON };
+      component.kanbanBoard!.columns[ProjectStatus.WON] = [wonCard];
+      mockProjectService.updateStatus.and.returnValue(of({} as ProjectDto));
+      mockProjectService.getNonSolicitations.calls.reset();
+      component.moveCardTo(wonCard, ProjectStatus.INTERVIEW);
+      expect(mockProjectService.getNonSolicitations).toHaveBeenCalledTimes(1);
+
+      // Moving a card to WITHDRAWN opens the refusal dialog
+      spyOn(fixture.debugElement.injector.get(MatDialog), 'open')
+        .and.returnValue({ afterClosed: () => of({ lostReason: 'RATE_TOO_LOW' }) } as MatDialogRef<unknown>);
+      component.kanbanBoard!.columns[ProjectStatus.WITHDRAWN] = [];
+      component.moveCardTo(wonCard, ProjectStatus.WITHDRAWN);
+      expect(mockProjectService.updateStatus).toHaveBeenCalledWith(77, ProjectStatus.WITHDRAWN, { lostReason: 'RATE_TOO_LOW' });
+
+      // Commute result missing project.id is ignored
+      spyOn(TestBed.inject(CommuteService), 'getProjectsSortedByCommute').and.returnValue(of([
+        { project: {} as ProjectDto, commute: { projectId: 0, projectRole: 'X', origin: 'A', destination: 'B', travelMode: 'DRIVING', onsiteDaysPerMonth: 20, remote: false, durationInSeconds: 600 } }
+      ]));
+      component.loadCommutes();
+      expect(component.commutes.size).toBe(0);
+
+      // ngOnChanges without seasonId does not reload
+      mockProjectService.getKanbanBoard.calls.reset();
+      component.ngOnChanges({});
+      expect(mockProjectService.getKanbanBoard).not.toHaveBeenCalled();
     });
   });
 });
