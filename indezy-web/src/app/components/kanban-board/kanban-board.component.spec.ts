@@ -507,4 +507,71 @@ describe('KanbanBoardComponent', () => {
       expect(component['destroy$'].complete).toHaveBeenCalled();
     });
   });
+
+  describe('Menu moves, keyboard shortcut, clauses, and reorder error', () => {
+    beforeEach(() => {
+      mockProjectService.getKanbanBoard.and.returnValue(of({
+        columns: {
+          [ProjectStatus.CONTACT]: [{ ...mockCard, status: ProjectStatus.CONTACT, fixedBudget: 15000 }],
+          [ProjectStatus.INTERVIEW]: [],
+          [ProjectStatus.WON]: [],
+          [ProjectStatus.LOST]: []
+        },
+        inactivityDays: 14,
+        columnOrder: [ProjectStatus.CONTACT, ProjectStatus.INTERVIEW, ProjectStatus.WON, ProjectStatus.LOST]
+      }));
+      mockProjectService.getNonSolicitations.and.returnValue(of([{ projectId: 42, clientName: 'Acme', endsOn: '2027-01-01' } as never]));
+      fixture.detectChanges();
+    });
+
+    it('loads non-solicitation clauses, formats fixedBudget metadata, and clears clauses on error', () => {
+      expect(component.clauses.has(42)).toBeTrue();
+      expect(component.cardMeta.get(42)?.formattedBudget).toContain('15');
+      mockProjectService.getNonSolicitations.and.returnValue(throwError(() => new Error('down')));
+      component.loadClauses();
+      expect(component.clauses.size).toBe(0);
+    });
+
+    it('moves cards via menu (including WON clause reload and LOST refusal dialog) and ignores no-op moves', () => {
+      const card = component.getCardsForColumn(ProjectStatus.CONTACT)[0];
+      mockProjectService.updateStatus.and.returnValue(of({} as ProjectDto));
+
+      // Same-status move is a no-op
+      component.moveCardTo(card, ProjectStatus.CONTACT);
+      expect(mockProjectService.updateStatus).not.toHaveBeenCalled();
+
+      // Missing card is a no-op
+      component.moveCardTo({ ...mockCard, projectId: 999 }, ProjectStatus.INTERVIEW);
+      expect(mockProjectService.updateStatus).not.toHaveBeenCalled();
+
+      // Move to WON triggers clause reload
+      mockProjectService.getNonSolicitations.calls.reset();
+      component.moveCardTo(card, ProjectStatus.WON);
+      expect(mockProjectService.updateStatus).toHaveBeenCalledWith(42, ProjectStatus.WON, undefined);
+      expect(mockProjectService.getNonSolicitations).toHaveBeenCalledTimes(1);
+
+      // Move to LOST prompts refusal dialog
+      spyOn(fixture.debugElement.injector.get(MatDialog), 'open')
+        .and.returnValue({ afterClosed: () => of({ lostReason: 'RATE_TOO_LOW' }) } as MatDialogRef<unknown>);
+      component.moveCardTo(card, ProjectStatus.LOST);
+      expect(mockProjectService.updateStatus).toHaveBeenCalledWith(42, ProjectStatus.LOST, { lostReason: 'RATE_TOO_LOW' });
+    });
+
+    it('opens card move menu on Alt+Shift+M and reloads board when column reorder fails', () => {
+      const trigger = jasmine.createSpyObj('MatMenuTrigger', ['openMenu']);
+      const evt = new KeyboardEvent('keydown', { key: 'm', altKey: true, shiftKey: true, cancelable: true });
+      component.onCardKeydown(evt, trigger);
+      expect(evt.defaultPrevented).toBeTrue();
+      expect(trigger.openMenu).toHaveBeenCalled();
+
+      mockProjectService.reorderKanbanColumn.and.returnValue(throwError(() => new Error('down')));
+      mockProjectService.getKanbanBoard.calls.reset();
+      const cardA: KanbanProjectCardDto = { ...mockCard, projectId: 1 };
+      const cardB: KanbanProjectCardDto = { ...mockCard, projectId: 2 };
+      const container = { data: [cardA, cardB], id: `kanban-col-${ProjectStatus.CONTACT}` };
+      component.onCardDrop({ previousContainer: container, container, previousIndex: 0, currentIndex: 1 } as unknown as CdkDragDrop<KanbanProjectCardDto[]>);
+      expect(mockNotificationService.error).toHaveBeenCalledWith('errors.movingCard');
+      expect(mockProjectService.getKanbanBoard).toHaveBeenCalledTimes(1);
+    });
+  });
 });

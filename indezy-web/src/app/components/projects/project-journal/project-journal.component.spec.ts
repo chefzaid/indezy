@@ -34,9 +34,9 @@ describe('ProjectJournalComponent', () => {
 
   function create(project: ProjectDto = mission, before: () => void = () => undefined,
                   exchanges: Observable<ContactInteraction[]> = of([call])): void {
-    projectService = jasmine.createSpyObj('ProjectService', ['getProjectNotes', 'addProjectNote', 'deleteProjectNote']);
+    projectService = jasmine.createSpyObj('ProjectService', ['getProjectNotes', 'addProjectNote', 'updateProjectNote', 'deleteProjectNote']);
     projectService.getProjectNotes.and.returnValue(of([...notes]));
-    contacts = jasmine.createSpyObj('ContactService', ['getByClientId', 'getProjectInteractions', 'addInteraction']);
+    contacts = jasmine.createSpyObj('ContactService', ['getByClientId', 'getProjectInteractions', 'addInteraction', 'updateInteraction', 'deleteInteraction']);
     contacts.getByClientId.and.callFake((clientId: number) => of(clientId === 3 ? [alice] : [nadia]));
     contacts.getProjectInteractions.and.returnValue(exchanges);
     notifications = jasmine.createSpyObj('NotificationService', ['error']);
@@ -267,5 +267,85 @@ describe('ProjectJournalComponent', () => {
   it('offers no dictation where the browser has none', () => {
     create(mission, () => dictation.supported.and.returnValue(false));
     expect(element().querySelector('[data-dictate]')).toBeNull();
+  });
+
+  it('filters entries, flags do-not-contact contacts, edits notes, and edits/deletes exchanges', () => {
+    const dncContact: ContactDto = { id: 77, firstName: 'Paul', clientId: 3, doNotContact: true };
+    create(mission, () => {
+      contacts.getByClientId.and.callFake((clientId: number) => of(clientId === 3 ? [alice, dncContact] : [nadia]));
+    });
+
+    // Timeline filter: all / notes / exchanges
+    expect(component.filteredEntries.length).toBe(3);
+    component.filter = 'notes';
+    expect(component.filteredEntries.every(e => e.kind === 'note')).toBeTrue();
+    component.filter = 'exchanges';
+    expect(component.filteredEntries.every(e => e.kind === 'exchange')).toBeTrue();
+    component.filter = 'all';
+
+    // DNC warning getter
+    expect(component.selectedContactDnc).toBeUndefined();
+    component.exchangeForm.controls.contactId.setValue(77);
+    expect(component.selectedContactDnc?.id).toBe(77);
+    component.exchangeForm.controls.contactId.setValue(2);
+    expect(component.selectedContactDnc).toBeUndefined();
+
+    // Edit note: blank guard, cancel, success, error
+    component.startEditNote(notes[0]);
+    expect(component.editingNoteId).toBe(5);
+    component.editingNoteContent = '   ';
+    component.saveEditNote(notes[0]);
+    expect(projectService.updateProjectNote).not.toHaveBeenCalled();
+
+    component.editingNoteContent = 'Updated note';
+    projectService.updateProjectNote.and.returnValue(of({ ...notes[0], content: 'Updated note' }));
+    component.saveEditNote(notes[0]);
+    expect(component.notes[0].content).toBe('Updated note');
+    expect(component.editingNoteId).toBeNull();
+
+    component.startEditNote(notes[1]);
+    projectService.updateProjectNote.and.returnValue(throwError(() => new Error('down')));
+    component.saveEditNote(notes[1]);
+    expect(notifications.error).toHaveBeenCalledWith('projects.notes.saveError');
+    expect(component.isSavingNote).toBeFalse();
+    component.cancelEditNote();
+    expect(component.editingNoteId).toBeNull();
+
+    // Deleting a note being edited cancels edit mode
+    component.startEditNote(notes[1]);
+    projectService.deleteProjectNote.and.returnValue(of(undefined));
+    component.deleteNote(4);
+    expect(component.editingNoteId).toBeNull();
+
+    // Edit exchange + cancel + update
+    component.startEditExchange({ ...call, id: undefined });
+    expect(component.editingExchangeId).toBeNull();
+    component.startEditExchange(call);
+    expect(component.editingExchangeId).toBe(30);
+    expect(component.exchangeForm.controls.contactId.disabled).toBeTrue();
+    contacts.updateInteraction.and.returnValue(of(call));
+    component.recordExchange();
+    expect(contacts.updateInteraction).toHaveBeenCalledWith(9, 30, jasmine.objectContaining({ projectId: 12 }));
+    expect(component.recording).toBeFalse();
+    expect(component.exchangeForm.controls.contactId.enabled).toBeTrue();
+
+    // Delete exchange: missing id guard, cancel, error, success (while editing)
+    component.deleteExchange({ ...call, id: undefined });
+    expect(contacts.deleteInteraction).not.toHaveBeenCalled();
+
+    confirmDialog.confirm.and.returnValue(of(false));
+    component.deleteExchange(call);
+    expect(contacts.deleteInteraction).not.toHaveBeenCalled();
+
+    confirmDialog.confirm.and.returnValue(of(true));
+    contacts.deleteInteraction.and.returnValue(throwError(() => new Error('down')));
+    component.deleteExchange(call);
+    expect(notifications.error).toHaveBeenCalledWith('contacts.interactions.deleteError');
+
+    component.startEditExchange(call);
+    contacts.deleteInteraction.and.returnValue(of(undefined));
+    component.deleteExchange(call);
+    expect(component.exchanges).toEqual([]);
+    expect(component.editingExchangeId).toBeNull();
   });
 });

@@ -12,7 +12,7 @@ import { LegalPageComponent } from '../legal/legal-page.component';
 import { HELP_ARTICLES } from './help-articles';
 import { HelpArticleComponent } from './help-article.component';
 import { HelpCenterComponent } from './help-center.component';
-import { excerptAround } from './help-search.service';
+import { HelpSearchService, excerptAround, highlightTerms } from './help-search.service';
 
 function configure(component: unknown, providers: unknown[] = [], signedIn = true): void {
   TestBed.configureTestingModule({ imports: [component as never, TranslateModule.forRoot()],
@@ -27,6 +27,59 @@ describe('excerptAround', () => {
   it('quotes the words around the first match, accents and case aside', () => {
     expect(excerptAround('Créez une facture depuis un CRA validé', 'cra', 10)).toBe('…depuis un CRA validé');
     expect(excerptAround('Rien ici', 'facture')).toBeNull();
+    expect(excerptAround('Some text', '   ')).toBeNull();
+    expect(excerptAround('Coeur et œuvre et æther', 'oeuvr aether', 5)).toContain('œuvre');
+    // Snaps start and end to word boundaries when cutting mid-word
+    const longText = 'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu';
+    const snippet = excerptAround(longText, 'epsilon', 8)!;
+    expect(snippet.startsWith('…')).toBeTrue();
+    expect(snippet.endsWith('…')).toBeTrue();
+    expect(snippet).toContain('epsilon');
+  });
+});
+
+describe('highlightTerms', () => {
+  it('splits plain and matched segments safely, merging overlaps and preserving case', () => {
+    expect(highlightTerms('', 'test')).toEqual([]);
+    expect(highlightTerms('Hello world', '   ')).toEqual([{ text: 'Hello world', hit: false }]);
+    expect(highlightTerms('Hello world', 'zzz')).toEqual([{ text: 'Hello world', hit: false }]);
+    expect(highlightTerms('Facturation et Facture', 'facture factur')).toEqual([
+      { text: 'Factur', hit: true },
+      { text: 'ation et ', hit: false },
+      { text: 'Facture', hit: true }
+    ]);
+  });
+});
+
+describe('HelpSearchService', () => {
+  it('deduplicates in-flight loads, matches across title+body, and skips caching failed loads', () => {
+    configure(HelpCenterComponent);
+    const service = TestBed.inject(HelpSearchService);
+    const http = TestBed.inject(HttpTestingController);
+    let r1: unknown[] = [];
+    let r2: unknown[] = [];
+    service.search('offer uniqueWord').subscribe(res => r1 = res);
+    service.search('uniqueWord').subscribe(res => r2 = res);
+    // In-flight deduplication: only one HTTP request per article
+    for (const article of HELP_ARTICLES) {
+      const req = http.expectOne(`assets/help/en/${article.slug}.md`);
+      if (article.slug === 'offers') {
+        req.flush('Body with uniqueWord inside.');
+      } else if (article.slug === 'faq') {
+        req.flush('boom', { status: 500, statusText: 'Err' });
+      } else {
+        req.flush('Nothing.');
+      }
+    }
+    expect(r1.length).toBeGreaterThan(0);
+    expect(r2.length).toBe(1);
+
+    // Because faq failed, cache was not stored: next search triggers fresh requests
+    service.search('uniqueWord').subscribe();
+    for (const article of HELP_ARTICLES) {
+      http.expectOne(`assets/help/en/${article.slug}.md`).flush('All ok.');
+    }
+    http.verify();
   });
 });
 
@@ -125,6 +178,42 @@ describe('HelpArticleComponent', () => {
     expect(fixture.componentInstance.answered).toBeFalse();
     localStorage.removeItem('indezy.help.answered');
   });
+
+  it('applies public SEO metadata, localized basePath, fragment scrolling, jump, and legacy answered storage', fakeAsync(() => {
+    localStorage.setItem('indezy.help.answered', JSON.stringify(['offers']));
+    const params = new BehaviorSubject(convertToParamMap({ slug: 'offers' }));
+    const fragment = new BehaviorSubject<string | null>('filters');
+    configure(HelpArticleComponent, [{
+      provide: ActivatedRoute,
+      useValue: { paramMap: params, fragment, snapshot: { data: { language: 'fr' }, fragment: 'filters' } }
+    }], false);
+    const fixture = TestBed.createComponent(HelpArticleComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+    expect(comp.basePath).toBe('/aide');
+    expect(comp.answered).toBeTrue();
+
+    const headingEl = document.createElement('h2');
+    headingEl.id = 'filters';
+    const scrollSpy = spyOn(headingEl, 'scrollIntoView');
+    const focusSpy = spyOn(headingEl, 'focus');
+    document.body.appendChild(headingEl);
+    try {
+      comp.showHeadings([{ id: 'filters', text: 'Filters' }]);
+      tick();
+      expect(scrollSpy).toHaveBeenCalled();
+
+      const evt = new Event('click', { cancelable: true });
+      comp.jump(evt, 'filters');
+      expect(evt.defaultPrevented).toBeTrue();
+      expect(focusSpy).toHaveBeenCalled();
+      fragment.next('filters');
+      expect(scrollSpy).toHaveBeenCalledTimes(3);
+    } finally {
+      headingEl.remove();
+      localStorage.removeItem('indezy.help.answered');
+    }
+  }));
 });
 
 describe('LegalPageComponent', () => {

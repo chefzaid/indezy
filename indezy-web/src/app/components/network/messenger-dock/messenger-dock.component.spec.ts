@@ -7,8 +7,10 @@ import { TranslateModule } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
 
 import { Conversation, MemberCard } from '../../../models';
+import { NetworkService } from '../../../services/network/network.service';
 import { NetworkMessagesService } from '../../../services/network/network-messages.service';
 import { NetworkEvent, NetworkStreamService } from '../../../services/network/network-stream.service';
+import { NotificationService } from '../../../services/notification/notification.service';
 import { DOCK_REFRESH_MS, DOCK_SETTLE_MS, MessengerDockComponent } from './messenger-dock.component';
 import { MessageThreadComponent } from '../messages/message-thread.component';
 
@@ -35,8 +37,9 @@ describe('MessengerDockComponent', () => {
     closed: null, lastMessageAt: `2026-11-18T09:0${id}:00`, online: false, ...extra });
 
   function create(answer = of([conversation(1, { unread: 2, online: true }), conversation(2), conversation(3, { unread: 1, muted: true })])) {
-    api = jasmine.createSpyObj('NetworkMessagesService', ['conversations']);
+    api = jasmine.createSpyObj('NetworkMessagesService', ['conversations', 'requests', 'open']);
     api.conversations.and.returnValue(answer);
+    api.requests.and.returnValue(of([]));
     events = new Subject<NetworkEvent>();
     TestBed.configureTestingModule({
       imports: [MessengerDockComponent, TranslateModule.forRoot()],
@@ -176,6 +179,78 @@ describe('MessengerDockComponent', () => {
     tick(DOCK_REFRESH_MS);
     fixture.detectChanges();
     expect(element.querySelector('[data-messenger-dock]')).not.toBeNull();
+    discardPeriodicTasks();
+  }));
+
+  it('filters conversations, searches members, starts a new conversation, handles requests and archiving', fakeAsync(() => {
+    const reqConv = conversation(99, { with: card('zoe', 'Zoé'), last: { mine: false, text: 'Salut', deleted: false, sentAt: '2026-11-18T09:00:00' } });
+    const notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['error']);
+    const network = jasmine.createSpyObj<NetworkService>('NetworkService', ['searchMembers']);
+    api = jasmine.createSpyObj('NetworkMessagesService', ['conversations', 'requests', 'open']);
+    api.conversations.and.returnValue(of([conversation(1, { unread: 1 }), conversation(2)]));
+    api.requests.and.returnValue(of([reqConv]));
+    events = new Subject<NetworkEvent>();
+    TestBed.configureTestingModule({
+      imports: [MessengerDockComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([{ path: '**', component: BlankComponent }]),
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: NetworkMessagesService, useValue: api },
+        { provide: NetworkService, useValue: network },
+        { provide: NotificationService, useValue: notifications },
+        { provide: NetworkStreamService, useValue: { events: events.asObservable(), connected: true } }
+      ]
+    });
+    TestBed.overrideComponent(MessengerDockComponent, { remove: { imports: [MessageThreadComponent] }, add: { imports: [ThreadStubComponent] } });
+    fixture = TestBed.createComponent(MessengerDockComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+
+    // Unread counts both unread conversations and incoming requests; conversation() resolves requests too
+    expect(comp.unread).toBe(2);
+    expect(comp.conversation(99)?.id).toBe(99);
+
+    // Search filters by title, handle or last message
+    comp.search.setValue('m2');
+    expect(comp.filteredConversations.map(c => c.id)).toEqual([2]);
+    comp.search.setValue('message 1');
+    expect(comp.filteredConversations.map(c => c.id)).toEqual([1]);
+    comp.search.setValue('');
+
+    // Toggle new-message composer & search members
+    comp.toggleNewMessage();
+    expect(comp.composingNew).toBeTrue();
+    network.searchMembers.and.returnValue(of({
+      members: [card('sam', 'Sam')], page: 0, size: 20, total: 1, more: false, followed: [], requested: [], privateCards: []
+    }));
+    comp.memberQuery.setValue('sam');
+    tick(250);
+    expect(comp.foundMembers.map(m => m.handle)).toEqual(['sam']);
+
+    // Start conversation: 429 rate-limit error, generic error, then success
+    api.open.and.returnValue(throwError(() => new HttpErrorResponse({ status: 429 })));
+    comp.startConversation(card('sam', 'Sam'));
+    expect(notifications.error).toHaveBeenCalledWith('network.messages.tooManyNew');
+
+    api.open.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    comp.startConversation(card('sam', 'Sam'));
+    expect(notifications.error).toHaveBeenCalledWith('network.messages.openError');
+
+    api.open.and.returnValue(of(conversation(55, { with: card('sam', 'Sam') })));
+    comp.startConversation(card('sam', 'Sam'));
+    expect(comp.composingNew).toBeFalse();
+    expect(comp.windows.map(w => w.id)).toContain(55);
+
+    // Archiving a conversation closes its window and removes it from list
+    comp.changed(conversation(55, { archived: true }));
+    expect(comp.windows.map(w => w.id)).not.toContain(55);
+    expect(comp.conversations.map(c => c.id)).not.toContain(55);
+
+    // Toggling off resets member query
+    comp.toggleNewMessage();
+    comp.memberQuery.setValue('abc');
+    comp.toggleNewMessage();
+    expect(comp.foundMembers).toEqual([]);
     discardPeriodicTasks();
   }));
 });
