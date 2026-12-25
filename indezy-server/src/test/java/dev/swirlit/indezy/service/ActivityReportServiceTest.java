@@ -411,5 +411,28 @@ class ActivityReportServiceTest extends ActivityReportServiceTestSupport {
         verify(push).notify(any(), org.mockito.Mockito.eq(List.of(9L)), any(), any());
         assertThat(service.decisionNotice("tok-1").orElseThrow().otherValidatorEmails())
             .containsExactly("claire@client.example");
+
+        // 4. Regression: ESN-only mission (client == null) does not NPE on public view, PDF render, linkNotices, or decisionNotice
+        dev.swirlit.indezy.model.Client esn = new dev.swirlit.indezy.model.Client();
+        esn.setCompanyName("ESN Partner");
+        project.setClient(null);
+        project.setMiddleman(esn);
+        when(pdfRenderer.render(any())).thenReturn(new byte[] {7, 8});
+        assertThat(service.getPublicReport("tok-1").getClientName()).isNull();
+        assertThat(service.getPublicReport("tok-1").getMiddlemanName()).isEqualTo("ESN Partner");
+        assertThat(service.renderPublicPdf("tok-1").content()).containsExactly(7, 8);
+        assertThat(service.linkNotices(PROJECT_ID, NOVEMBER)).hasSize(2)
+            .allSatisfy(n -> assertThat(n.companyName()).isEqualTo("ESN Partner"));
+        assertThat(service.decisionNotice("tok-1").orElseThrow().companyName()).isEqualTo("ESN Partner");
+
+        // 5. setValidator(null) clears both validators; linkNotices deduplicates duplicate emails; decisionNotice empty on SUBMITTED
+        c2.setEmail("JEAN@client.example");
+        assertThat(service.linkNotices(PROJECT_ID, NOVEMBER)).hasSize(1);
+        service.setValidator(PROJECT_ID, NOVEMBER, null);
+        assertThat(project.getActivityValidator()).isNull();
+        assertThat(project.getSecondaryActivityValidator()).isNull();
+        assertThat(service.linkNotices(PROJECT_ID, NOVEMBER)).isEmpty();
+        submittedWithToken("tok-sub", NOW.plusSeconds(60));
+        assertThat(service.decisionNotice("tok-sub")).isEmpty();
     }
 }

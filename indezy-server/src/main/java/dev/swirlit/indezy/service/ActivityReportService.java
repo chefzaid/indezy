@@ -265,7 +265,8 @@ public class ActivityReportService {
         DocumentLanguage templateLanguage = templateOf(project).language();
         String consultantName = fullName(project.getFreelance());
         String consultantEmail = project.getFreelance().getEmail();
-        String companyName = approverOf(project).getCompanyName();
+        Client approver = approverOf(project);
+        String companyName = approver != null ? approver.getCompanyName() : null;
         double workedDays = report.getWorkedDays();
         List<LinkNotice> notices = new ArrayList<>();
         java.util.Set<String> seenEmails = new java.util.HashSet<>();
@@ -302,8 +303,9 @@ public class ActivityReportService {
         }
         String freelancerEmail = project.getFreelance().getEmail();
         List<String> otherValidators = otherValidatorEmails(project, report.getValidatorName(), freelancerEmail);
+        Client approver = approverOf(project);
         return Optional.of(new DecisionNotice(project.getId(), freelancerEmail, fullName(project.getFreelance()), project.getRole(),
-            approverOf(project).getCompanyName(), report.getPeriod(), report.getStatus() == ActivityReportStatus.VALIDATED,
+            approver != null ? approver.getCompanyName() : null, report.getPeriod(), report.getStatus() == ActivityReportStatus.VALIDATED,
             report.getValidatorName(), report.getDecisionComment(), templateOf(project).language(), otherValidators));
     }
 
@@ -647,7 +649,7 @@ public class ActivityReportService {
         Project project = report.getProject();
         PublicActivityReportDto dto = new PublicActivityReportDto();
         dto.setConsultantName(fullName(project.getFreelance()));
-        dto.setClientName(project.getClient().getCompanyName());
+        dto.setClientName(project.getClient() != null ? project.getClient().getCompanyName() : null);
         dto.setMiddlemanName(project.getMiddleman() != null ? project.getMiddleman().getCompanyName() : null);
         dto.setMissionRole(project.getRole());
         dto.setShowsLocation(templateOf(project).showsLocation());
@@ -677,7 +679,8 @@ public class ActivityReportService {
         List<String> logBullets = includeMissionLog && missionLogService != null ?
             missionLogService.monthlyCraBullets(project.getId(), report.getPeriod()) : List.of();
         ActivityReportDocument document = new ActivityReportDocument(templateOf(project), fullName(project.getFreelance()),
-            project.getClient().getCompanyName(), project.getMiddleman() != null ? project.getMiddleman().getCompanyName() : null,
+            project.getClient() != null ? project.getClient().getCompanyName() : null,
+            project.getMiddleman() != null ? project.getMiddleman().getCompanyName() : null,
             project.getRole(), report.getPeriod(), report.getDays(), report.getComment(), report.getStatus(),
             report.getValidatorName(), report.getDecidedAt(), report.getDecisionComment(),
             company(project.getFreelance(), templateOf(project).language()));
