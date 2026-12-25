@@ -1,9 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 import { ProjectDto } from '../../../../models/project.models';
 import { NotificationService } from '../../../../services/notification/notification.service';
 import { ProjectService } from '../../../../services/project/project.service';
+import { ContractAnalysisDialogComponent } from './contract-analysis-dialog.component';
 import { ContractChecklistComponent } from './contract-checklist.component';
 
 describe('ContractChecklistComponent', () => {
@@ -57,5 +59,54 @@ describe('ContractChecklistComponent', () => {
     fixture.componentInstance.toggle('NOTICE_PERIOD', false);
     expect(notifications.error).toHaveBeenCalledWith('projects.contract.saveError');
     expect(fixture.componentInstance.checks[1].checked).toBeTrue();
+  });
+
+  it('handles missing contractChecks/version in server responses and guards openAnalyzer without dialog or project id', () => {
+    const component = fixture.componentInstance;
+    component.openAnalyzer();
+
+    const noChecks = { id: 42, role: 'Lead Java', dailyRate: 650, freelanceId: 1, status: 'WON', version: 3 } as ProjectDto;
+    fixture.componentRef.setInput('project', noChecks);
+    component.ngOnChanges();
+    projects.replaceContractChecks.and.returnValue(of({ id: 42, role: 'Lead Java', dailyRate: 650, freelanceId: 1, status: 'WON' } as ProjectDto));
+    component.saveNote('PAYMENT_TERMS', '30 jours');
+    expect(component.project.contractChecks).toEqual([]);
+    expect(component.project.version).toBe(3);
+  });
+
+  it('opens the contract analyzer dialog and updates checklist when dialog returns an updated project', () => {
+    const dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
+    const updated: ProjectDto = { ...mission, contractChecks: [{ point: 'INTELLECTUAL_PROPERTY', checked: true, note: 'OK' }] };
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [ContractChecklistComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: ProjectService, useValue: projects },
+        { provide: NotificationService, useValue: notifications },
+        { provide: MatDialog, useValue: dialog }
+      ]
+    });
+    const localFixture = TestBed.createComponent(ContractChecklistComponent);
+    const component = localFixture.componentInstance;
+    const changed = jasmine.createSpy('changed');
+    component.changed.subscribe(changed);
+
+    // No project id -> does nothing
+    localFixture.componentRef.setInput('project', { ...mission, id: undefined } as ProjectDto);
+    component.openAnalyzer();
+    expect(dialog.open).not.toHaveBeenCalled();
+
+    // Cancelled dialog -> no update emitted
+    localFixture.componentRef.setInput('project', mission);
+    dialog.open.and.returnValue({ afterClosed: () => of(undefined) } as never);
+    component.openAnalyzer();
+    expect(dialog.open).toHaveBeenCalledWith(ContractAnalysisDialogComponent, jasmine.objectContaining({ data: { project: mission } }));
+    expect(changed).not.toHaveBeenCalled();
+
+    // Confirmed dialog -> updates project, recalculates checks, emits changed
+    dialog.open.and.returnValue({ afterClosed: () => of(updated) } as never);
+    component.openAnalyzer();
+    expect(changed).toHaveBeenCalledWith(updated);
+    expect(component.checks.find(c => c.point === 'INTELLECTUAL_PROPERTY')?.checked).toBeTrue();
   });
 });

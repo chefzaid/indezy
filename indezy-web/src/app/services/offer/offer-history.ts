@@ -8,7 +8,13 @@ function parseBounds(value: string | undefined): { min?: number; max?: number } 
   if (!value) {
     return null;
   }
-  const [min, max] = value.split('|').map(part => (part ? Number(part) : undefined));
+  const [min, max] = value.split('|').map(part => {
+    if (!part) {
+      return undefined;
+    }
+    const parsed = Number(part);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  });
   if (min === undefined && max === undefined) {
     return null;
   }
@@ -20,8 +26,7 @@ function formatBounds(bounds: { min?: number; max?: number }, euros: (v: number)
   if (bounds.min !== undefined && bounds.max !== undefined && bounds.min !== bounds.max) {
     return `${euros(bounds.min)}–${euros(bounds.max)}`;
   }
-  const single = bounds.max ?? bounds.min;
-  return single === undefined ? '' : euros(single);
+  return euros((bounds.max ?? bounds.min)!);
 }
 
 /** "Rate raised from €500 to €550", "Start moved to Nov 2", "Description rewritten"... in the interface's language. */

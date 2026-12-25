@@ -3,8 +3,9 @@ import { TranslateModule } from '@ngx-translate/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
 import { of, throwError } from 'rxjs';
-import { AiCvRewrite } from '../../../models';
+import { AiCvRewrite, CvProfile } from '../../../models';
 import { AiService } from '../../../services/ai/ai.service';
+import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { UserManagementService } from '../../../services/user-management/user-management.service';
 import { AiCvRewriteDialogComponent, CvReviewData } from '../../../shared/components/ai-cv-rewrite-dialog/ai-cv-rewrite-dialog.component';
@@ -198,5 +199,67 @@ describe('DossierButtonComponent', () => {
     const own = create();
     own.rewordKeptCv();
     expect(ai.reviewKeptCv).not.toHaveBeenCalled();
+    own.tailor('FR');
+    expect(ai.reviewDossier).not.toHaveBeenCalled();
+    expect(ai.reviewOfferDossier).not.toHaveBeenCalled();
+  });
+
+  it('loads active CV profiles on menu open and downloads individual profile dossiers', () => {
+    const cvProfiles = jasmine.createSpyObj<CvProfileService>('CvProfileService', ['list', 'dossier']);
+    const active = { id: 10, name: 'Java Architect', language: 'FR', isDefault: true, archived: false } as CvProfile;
+    const punctuationOnly = { id: 11, name: '!!!', language: 'EN', isDefault: false, archived: false } as CvProfile;
+    const archived = { id: 12, name: 'Old', language: 'FR', isDefault: false, archived: true } as CvProfile;
+    cvProfiles.list.and.returnValue(of([active, punctuationOnly, archived]));
+
+    const component = create();
+    // Without CvProfileService provided, downloadProfile is a safe no-op
+    component.downloadProfile(active);
+    expect(cvProfiles.dossier).not.toHaveBeenCalled();
+
+    TestBed.resetTestingModule();
+    users = jasmine.createSpyObj('UserManagementService', ['downloadDossier']);
+    ai = jasmine.createSpyObj('AiService', ['reviewDossier', 'reviewOfferDossier', 'reviewKeptCv']);
+    notifications = jasmine.createSpyObj('NotificationService', ['error']);
+    dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
+    cvFiles = jasmine.createSpyObj<ProfileCvService>('ProfileCvService', ['info']);
+    TestBed.configureTestingModule({
+      imports: [DossierButtonComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: UserManagementService, useValue: users },
+        { provide: AiService, useValue: ai },
+        { provide: NotificationService, useValue: notifications },
+        { provide: ProfileCvService, useValue: cvFiles },
+        { provide: CvProfileService, useValue: cvProfiles }
+      ]
+    });
+    TestBed.overrideProvider(MatDialog, { useValue: dialog });
+    const fixture = TestBed.createComponent(DossierButtonComponent);
+    const withProfiles = fixture.componentInstance;
+
+    withProfiles.loadKeptFile();
+    expect(withProfiles.activeProfiles).toEqual([active, punctuationOnly]);
+
+    // Ignores list errors silently
+    cvProfiles.list.and.returnValue(throwError(() => new Error('offline')));
+    withProfiles.loadKeptFile();
+    expect(notifications.error).not.toHaveBeenCalled();
+
+    // Downloads profile PDF with slugified filename and fallback 'cv'
+    const link = document.createElement('a');
+    spyOn(document, 'createElement').and.returnValue(link);
+    spyOn(link, 'click');
+    cvProfiles.dossier.and.returnValue(of(new Blob(['%PDF'])));
+    withProfiles.downloadProfile(active);
+    expect(cvProfiles.dossier).toHaveBeenCalledWith(10, 'NAMED', 'PDF');
+    expect(link.download).toBe('cv-java-architect.pdf');
+
+    withProfiles.downloadProfile(punctuationOnly);
+    expect(link.download).toBe('cv-cv.pdf');
+
+    // Reports error when profile dossier download fails
+    cvProfiles.dossier.and.returnValue(throwError(() => new Error('down')));
+    withProfiles.downloadProfile(active);
+    expect(notifications.error).toHaveBeenCalledWith('profile.dossier.error');
+    expect(withProfiles.busy).toBeFalse();
   });
 });

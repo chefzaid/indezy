@@ -95,4 +95,15 @@ describe('ProjectCommuteComponent', () => {
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).querySelector('[data-effective-rate]')?.textContent).toContain('projects.commute.effectiveRate');
   });
+
+  it('handles missing numeric fields, non-estimated rush hour, and remoteDaySaving without rush duration', () => {
+    render([trip({ durationInSeconds: 3600, rushDurationInSeconds: null, estimated: false, onsiteDaysPerMonth: 8 })]);
+    const component = fixture.componentInstance;
+    expect(component.time(trip({ durationText: undefined, durationInSeconds: undefined, estimated: false }))).toBe('0 min');
+    expect(component.rush(trip({ durationInSeconds: undefined, rushDurationInSeconds: 3600, estimated: false }))).toBe('1 h 00');
+    expect(component.distance(trip({ distanceText: undefined, distanceInMeters: undefined }))).toBe('0 km');
+    expect(component.monthlyHours(trip({ monthlySeconds: undefined }))).toBe(0);
+    // 1 h each way * 2 * 4 weeks = 8 h/month when rushDurationInSeconds is null
+    expect(component.remoteDaySaving()).toBe(8);
+  });
 });

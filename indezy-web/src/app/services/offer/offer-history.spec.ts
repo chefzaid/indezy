@@ -32,6 +32,14 @@ describe('describeOfferChange', () => {
     expect(say({ field: 'START', before: '2026-11-02', after: '2026-12-01' })).toBe('Start moved to Dec 1, 2026');
     expect(say({ field: 'START', after: '2026-12-01' })).toBe('Start stated: Dec 1, 2026');
     expect(say({ field: 'START', before: '2026-11-02', after: 'ASAP' })).toBe('Now starts as soon as possible');
+    expect(say({ field: 'START', before: '2026-11-02' })).toBe('Start moved to ');
     expect(say({ field: 'DESCRIPTION' })).toBe('Description rewritten');
+  });
+
+  it('handles floor-only lowering, identical ranges, and empty or non-numeric bounds safely', () => {
+    expect(say({ before: '550|600', after: '500|600' })).toBe('Rate lowered from €550–€600 to €500–€600');
+    expect(say({ before: '500|600', after: '500|600' })).toBe('Rate range changed');
+    expect(say({ before: '|', after: '500|' })).toBe('Rate stated: €500');
+    expect(say({ before: '500|', after: 'abc|def' })).toBe('Rate range changed');
   });
 });

@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { HttpErrorResponse } from '@angular/common/http';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, of, throwError } from 'rxjs';
 
 import { PublicProfileComponent } from './public-profile.component';
@@ -152,5 +152,35 @@ describe('PublicProfileComponent', () => {
     component.profile = undefined;
     expect(component.initials).toBe('');
     expect(component.fullName).toBe('');
+  });
+
+  it('uses English SEO language when active and handles missing route slug gracefully', () => {
+    const paramMap$ = new BehaviorSubject(convertToParamMap({}));
+    profiles.view.and.returnValue(of(profile()));
+    TestBed.configureTestingModule({
+      imports: [PublicProfileComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: PublicProfileService, useValue: profiles },
+        { provide: ActivatedRoute, useValue: { paramMap: paramMap$, snapshot: { paramMap: convertToParamMap({}) } } }
+      ]
+    });
+    TestBed.inject(TranslateService).use('en');
+    fixture = TestBed.createComponent(PublicProfileComponent);
+    fixture.detectChanges();
+    expect(profiles.view).toHaveBeenCalledWith('');
+    expect(fixture.componentInstance.publicCvUrl).toContain('/public/profiles//cv.pdf');
+
+    // Fallback to snapshot slug when currentSlug is empty
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [PublicProfileComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: PublicProfileService, useValue: profiles },
+        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({})), snapshot: { paramMap: convertToParamMap({ slug: 'snap-slug' }) } } }
+      ]
+    });
+    const f2 = TestBed.createComponent(PublicProfileComponent);
+    f2.detectChanges();
+    expect(f2.componentInstance.publicCvUrl).toContain('/public/profiles/snap-slug/cv.pdf');
   });
 });
