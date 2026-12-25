@@ -385,7 +385,7 @@ public class DashboardStatsService {
                 continue;
             }
             dev.swirlit.indezy.model.ActivityReport existing = byProject.get(project.getId());
-            if (existing == null || existing.getStatus() == dev.swirlit.indezy.model.enums.ActivityReportStatus.DRAFT) {
+            if (existing == null || existing.getStatus().isEditable()) {
                 missing.add(new DashboardStatsDto.UnsubmittedReport(
                     project.getId(), project.getRole(),
                     project.getClient() == null ? null : project.getClient().getCompanyName(),

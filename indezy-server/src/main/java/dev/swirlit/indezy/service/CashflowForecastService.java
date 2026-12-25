@@ -200,6 +200,7 @@ public class CashflowForecastService {
         BigDecimal contribRate = effectiveContributionRate(ctx.freelanceId(), ctx.legalForm(), billing, ctx.today().getYear());
         int benchDaysLeft = (req.benchWeeks() == null ? 0 : Math.max(0, req.benchWeeks())) * 5;
         int vacationDaysTotal = (req.vacationWeeks() == null ? 0 : Math.max(0, req.vacationWeeks())) * 5;
+        int vacationDaysDistributed = 0;
 
         for (int i = 0; i < ctx.months(); i++) {
             YearMonth workYm = ctx.startYm().plusMonths(i);
@@ -207,8 +208,10 @@ public class CashflowForecastService {
                 workableDaysBetween(ctx.today(), workYm.atEndOfMonth()) : FrenchPublicHolidays.businessDays(workYm);
             int benchUsed = Math.min(workable, benchDaysLeft);
             benchDaysLeft -= benchUsed;
-            int vacShare = vacationDaysTotal > 0 ?
-                Math.min(workable - benchUsed, (int) Math.round((double) vacationDaysTotal / ctx.months())) : 0;
+            int targetVacCumulative = vacationDaysTotal > 0 ?
+                (int) Math.round((double) vacationDaysTotal * (i + 1) / ctx.months()) : 0;
+            int vacShare = Math.min(workable - benchUsed, Math.max(0, targetVacCumulative - vacationDaysDistributed));
+            vacationDaysDistributed += vacShare;
             int billableDays = Math.max(0, workable - benchUsed - vacShare);
             if (billableDays <= 0) {
                 continue;

@@ -376,4 +376,64 @@ class CashflowForecastServiceTest {
         assertThat(forecast.timeline().get(12).expensesOut()).isEqualByComparingTo("300.00");
         assertThat(forecast.timeline().get(6).expensesOut()).isEqualByComparingTo("0.00");
     }
+
+    @Test
+    void deductsOneWeekOfVacationAcrossTwelveMonthsAndHandlesEdgeBranches() {
+        when(freelances.findById(1L)).thenReturn(Optional.of(freelanceWith(LegalForm.SARL, false, 0.0, null)));
+        Project mission = wonMission(300L, 10L, 1000, null);
+        Project archived = wonMission(301L, 10L, 1000, null);
+        archived.setArchivedAt(java.time.LocalDateTime.of(2026, 1, 1, 0, 0));
+        Project endedBefore = wonMission(302L, 10L, 1000, LocalDate.of(2026, 2, 1));
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(mission, archived, endedBefore));
+
+        // 1 week of vacation (5 days) over 12 months must deduct 5 billable days total (5 * 1000 * 1.2 = 6000 TTC,
+        // or 5 days across months whose receipts fall inside the 12-month window).
+        SimulationRequest oneWeekVac = new SimulationRequest(
+            new BigDecimal("10000"), 12, null, 0, 0, 1,
+            new BigDecimal("500"), "invalid-ym", new BigDecimal("2000"));
+        SimulationResponse sim = service.simulate(1L, oneWeekVac);
+        BigDecimal baseBilling = sim.baseline().timeline().stream()
+            .map(m -> m.projectedBillingIn()).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal simBilling = sim.simulated().timeline().stream()
+            .map(m -> m.projectedBillingIn()).reduce(BigDecimal.ZERO, BigDecimal::add);
+        assertThat(simBilling).isLessThan(baseBilling);
+
+        // Standalone unlinked credit note + invoice with null number, null dueDate, null issueDate, null buyer
+        Invoice noDates = invoice(40L, InvoiceStatus.ISSUED, InvoiceKind.INVOICE, 10L, null, null, null);
+        noDates.setNumber(null);
+        noDates.setBuyer(null);
+        noDates.getLines().getFirst().setQuantity(null);
+        noDates.getLines().getFirst().setUnitPrice(new BigDecimal("200"));
+        noDates.getLines().getFirst().setVatRate(null);
+
+        Invoice issueDateOnly = invoice(41L, InvoiceStatus.ISSUED, InvoiceKind.INVOICE, 99L, null, BigDecimal.ONE, new BigDecimal("300"));
+        issueDateOnly.setIssueDate(LocalDate.of(2026, 4, 2));
+        issueDateOnly.setDueDate(null);
+
+        Invoice orphanCredit = invoice(42L, InvoiceStatus.ISSUED, InvoiceKind.CREDIT_NOTE, 99L, null, BigDecimal.ONE, new BigDecimal("100"));
+        orphanCredit.setCreditedInvoiceId(999L);
+        orphanCredit.setIssueDate(LocalDate.of(2026, 4, 15));
+
+        when(invoices.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(noDates, issueDateOnly, orphanCredit));
+
+        // PO with null project + PO exhausted (zero remaining)
+        PurchaseOrder nullProjectPo = new PurchaseOrder();
+        PurchaseOrder tinyPo = new PurchaseOrder();
+        tinyPo.setProject(mission);
+        tinyPo.setAmountCeiling(new BigDecimal("1000"));
+        when(purchaseOrders.findByProjectFreelanceIdOrderByIdAsc(1L)).thenReturn(List.of(nullProjectPo, tinyPo));
+
+        // ContributionService with empty periods and non-null contributions (fallback / 4)
+        when(contributions.estimate(eq(1L), anyInt())).thenReturn(new ContributionService.Estimate(
+            2026, 2026, LegalForm.SAS, MicroActivity.BNC_SSI, false, DeclarationFrequency.QUARTERLY,
+            null, true, new BigDecimal("40000"), new BigDecimal("8000"),
+            List.of(), null, null, List.of(), List.of(), null, null));
+
+        CashflowForecast forecast = service.forecast(1L, 12, new BigDecimal("5000"));
+        assertThat(forecast.taxReserve().accruedContributions()).isEqualByComparingTo("2000.00");
+        assertThat(forecast.timeline().stream().flatMap(m -> m.items().stream())
+            .anyMatch(item -> "#40".equals(item.label()))).isTrue();
+        assertThat(forecast.timeline().stream().flatMap(m -> m.items().stream())
+            .anyMatch(item -> "F2026-42".equals(item.label()) && !item.inflow())).isTrue();
+    }
 }
