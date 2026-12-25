@@ -78,12 +78,40 @@ describe('SimulatorsComponent', () => {
   beforeEach(async () => {
     queryParams$ = new BehaviorSubject(convertToParamMap({}));
     api = jasmine.createSpyObj<SimulatorService>('SimulatorService', [
-      'compare', 'simulate', 'optimize', 'reverse', 'areArce', 'staffRoi', 'holding', 'project',
+      'compare', 'simulate', 'expenses', 'vehicle', 'levers', 'sweep', 'crossover',
+      'optimize', 'reverse', 'areArce', 'staffRoi', 'holding', 'project',
       'prefill', 'listScenarios', 'createScenario', 'updateScenario', 'deleteScenario',
       'exportPdf', 'exportCsv', 'aiReview'
     ]);
     api.compare.and.returnValue(of(compareResponse));
     api.simulate.and.returnValue(of(mockResult('SASU_IS')));
+    api.expenses.and.returnValue(of({
+      totalOperatingHt: 7800,
+      totalDeductibleHt: 10200,
+      hardwareAnnualAmortization: 1000,
+      soloMealsDeductible: 1055,
+      ikAmount: 2400,
+      grandDeplacementAmount: 0,
+      homeOfficeReimbursed: 900,
+      taxFreeReimbursementsTotal: 3300,
+      recoverableVatAnnual: 1560,
+      lostVatInMicroAnnual: 0,
+      estimatedTaxSavingsAnnual: 4590,
+      realNetPersonalCostAnnual: 4265,
+      taxFundedPercent: 45.0
+    }));
+    api.vehicle.and.returnValue(of({
+      ikAnnualAmount: 4200,
+      ikNetWealthImpact: 1890,
+      companyVehicleAnnualCost: 7200,
+      companyVehicleAndReintegration: 2400,
+      companyVehicleTvs: 0,
+      companyVehicleTaxableAen: 648,
+      companyVehicleNetWealthImpact: 2700,
+      recommended: 'COMPANY_VEHICLE',
+      annualAdvantage: 810,
+      trail: []
+    }));
     api.optimize.and.returnValue(of({
       objective: 'MAX_TOTAL_WEALTH',
       optimalSalaryShare: 0.4,
@@ -219,16 +247,19 @@ describe('SimulatorsComponent', () => {
     expect(component.input.remuneration.salaryShare).toBe(0.4);
   });
 
-  it('switches across holding, reverse, projection and scenario actions', () => {
-    component.onTabChange(2);
-    expect(api.holding).toHaveBeenCalled();
+  it('switches across expenses, holding, reverse, projection and scenario actions', () => {
+    component.onTabChange(1);
+    expect(api.expenses).toHaveBeenCalled();
 
     component.onTabChange(3);
+    expect(api.holding).toHaveBeenCalled();
+
+    component.onTabChange(4);
     expect(api.reverse).toHaveBeenCalled();
     expect(api.areArce).toHaveBeenCalled();
     expect(api.staffRoi).toHaveBeenCalled();
 
-    component.onTabChange(4);
+    component.onTabChange(5);
     expect(api.project).toHaveBeenCalled();
 
     component.scenarioName = 'My Scenario';
@@ -383,7 +414,7 @@ describe('SimulatorsComponent', () => {
     // Query param navigation & annualRevenuePreview
     queryParams$.next(convertToParamMap({ view: 'lab' }));
     expect(component.view).toBe('lab');
-    expect(component.activeTabIndex).toBe(1);
+    expect(component.activeTabIndex).toBe(2);
     expect(component.annualRevenuePreview).toBeGreaterThan(0);
   });
 
@@ -522,5 +553,39 @@ describe('SimulatorsComponent', () => {
     component.scheduleRecompute();
     tick(260);
     expect(api.holding).toHaveBeenCalled();
+
+    // Expenses Simulator: monthly/annual conversion, hardware amortization preview, vehicle comparator, sweet spots
+    component.expensePeriodMode = 'monthly';
+    component.setExpVal('saasAndHardware', 250);
+    expect(component.input.expenses.saasAndHardware).toBe(3000);
+    expect(component.expVal('saasAndHardware')).toBe(250);
+    component.expensePeriodMode = 'annual';
+    component.setExpVal('telecomInternetAnnual', 960);
+    expect(component.expVal('telecomInternetAnnual')).toBe(960);
+
+    component.input.expenses.hardwareEquipmentPurchaseHt = 3000;
+    component.input.expenses.hardwareAmortizationYears = 3;
+    expect(component.hardwareAmortPreview).toBe(1000);
+
+    component.view = 'expenses';
+    component.scheduleRecompute();
+    tick(260);
+    expect(api.expenses).toHaveBeenCalled();
+
+    component.runVehicleCompare();
+    expect(api.vehicle).toHaveBeenCalled();
+    expect(component.vehicleComparison?.recommended).toBe('COMPANY_VEHICLE');
+
+    component.applySweetSpot(9612);
+    expect(component.input.remuneration.salaryShare).toBeGreaterThan(0);
+    component.applySweetSpot(0);
+    expect(component.input.remuneration.salaryShare).toBe(0);
+
+    api.expenses.and.returnValue(throwError(() => new Error('exp fail')));
+    api.vehicle.and.returnValue(throwError(() => new Error('veh fail')));
+    component.runExpenses();
+    component.runVehicleCompare();
+    expect(component.loadingExpenses).toBeFalse();
+    expect(component.loadingVehicle).toBeFalse();
   }));
 });

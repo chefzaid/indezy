@@ -36,6 +36,7 @@ import {
   CORE_COMPARE_STATUSES,
   ComparisonResponse,
   ComplianceAlert,
+  ExpensesBreakdown,
   HoldingProjection,
   LegalStatus,
   MultiYearProjection,
@@ -49,16 +50,33 @@ import {
   SimulationScenario,
   StaffRoiResult,
   TAX_ZONE_REGIMES,
+  VehicleComparison,
   defaultSimulationInput
 } from '../../models';
+import { VehicleType } from '../../models/expense.models';
 import { SimulatorService } from '../../services/simulator/simulator.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { saveBlob } from '../../shared/utils/download-file';
 
-export type SimulatorView = 'compare' | 'lab' | 'holding' | 'reverse' | 'projection' | 'scenarios';
+export type SimulatorView = 'compare' | 'expenses' | 'lab' | 'holding' | 'reverse' | 'projection' | 'scenarios';
 export type DisclosureTier = 'essential' | 'optimized' | 'expert';
 export type WorkRhythmMode = 'year' | 'month';
+export type ExpensePeriodMode = 'annual' | 'monthly';
+type NumericExpenseKey =
+  | 'accountant'
+  | 'bankAndInsurance'
+  | 'cfe'
+  | 'saasAndHardware'
+  | 'telecomInternetAnnual'
+  | 'officeAndCoworking'
+  | 'travelAndMeals'
+  | 'businessMealsAnnual'
+  | 'hardwareUnder500Annual'
+  | 'trainingAnnual'
+  | 'subcontracting'
+  | 'otherDeductible'
+  | 'homeOfficeUtilitiesAnnual';
 
 interface SimulatorPreset {
   id: string;
@@ -66,7 +84,7 @@ interface SimulatorPreset {
   apply: (base: SimulationInput) => SimulationInput;
 }
 
-const VIEWS: readonly SimulatorView[] = ['compare', 'lab', 'holding', 'reverse', 'projection', 'scenarios'];
+const VIEWS: readonly SimulatorView[] = ['compare', 'expenses', 'lab', 'holding', 'reverse', 'projection', 'scenarios'];
 
 @Component({
   selector: 'app-simulators',
@@ -107,6 +125,8 @@ export class SimulatorsComponent implements OnInit {
 
   readonly allStatuses = ALL_LEGAL_STATUSES;
   readonly taxZones = TAX_ZONE_REGIMES;
+  readonly vehicleTypes: readonly VehicleType[] = ['CAR', 'MOTORCYCLE', 'MOPED'];
+  readonly holdingOpCos: readonly LegalStatus[] = ['SASU_IS', 'EURL_IS'];
   readonly activityYears: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8];
   readonly areModes: readonly AreMode[] = ['NONE', 'MAINTIEN', 'ARCE'];
   readonly objectives: readonly OptimizationObjective[] = [
@@ -303,6 +323,7 @@ export class SimulatorsComponent implements OnInit {
   view: SimulatorView = 'compare';
   disclosureTier: DisclosureTier = 'essential';
   workRhythmMode: WorkRhythmMode = 'year';
+  expensePeriodMode: ExpensePeriodMode = 'annual';
   daysPerMonth = 19;
   monthsPerYear = 11;
   showPasPanel = false;
@@ -312,10 +333,15 @@ export class SimulatorsComponent implements OnInit {
   input: SimulationInput = defaultSimulationInput(2026);
   selectedPresetId: string | null = null;
 
-  // Compare & Lab state
+  // Compare, Expenses & Lab state
   loadingCompare = false;
   comparison: ComparisonResponse | null = null;
   inspectedResult: SimulationResult | null = null;
+
+  loadingExpenses = false;
+  expensesBreakdown: ExpensesBreakdown | null = null;
+  loadingVehicle = false;
+  vehicleComparison: VehicleComparison | null = null;
 
   loadingLab = false;
   labResult: SimulationResult | null = null;
@@ -435,10 +461,73 @@ export class SimulatorsComponent implements OnInit {
     return 'sev-info';
   }
 
+  get hardwareAmortPreview(): number {
+    const purchase = Math.max(0, this.input.expenses.hardwareEquipmentPurchaseHt || 0);
+    const years = Math.max(1, Math.min(10, this.input.expenses.hardwareAmortizationYears || 3));
+    return Math.round(purchase / years);
+  }
+
+  expVal(key: NumericExpenseKey): number {
+    const annual = Number(this.input.expenses[key] || 0);
+    return this.expensePeriodMode === 'monthly' ? Math.round((annual / 12) * 100) / 100 : annual;
+  }
+
+  setExpVal(key: NumericExpenseKey, raw: number): void {
+    const v = Math.max(0, Number(raw) || 0);
+    (this.input.expenses as unknown as Record<string, number>)[key] =
+      this.expensePeriodMode === 'monthly' ? Math.round(v * 12) : v;
+    this.scheduleRecompute();
+  }
+
+  applySweetSpot(targetGross: number): void {
+    const expEst = this.inspectedResult?.operatingExpenses ?? this.labResult?.operatingExpenses ?? 7800;
+    const avail = Math.max(1, this.annualRevenuePreview - expEst);
+    const budget = targetGross === 0 ? 0 : targetGross * 1.45;
+    this.input.remuneration.salaryShare = Math.min(1, Math.max(0, Math.round((budget / avail) * 1000) / 1000));
+    this.runLab();
+    this.cdr.markForCheck();
+  }
+
+  runExpenses(): void {
+    this.loadingExpenses = true;
+    this.cdr.markForCheck();
+    this.api.expenses(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: res => {
+        this.expensesBreakdown = res;
+        this.loadingExpenses = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.loadingExpenses = false;
+        this.notifications.error('simulators.computeError');
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  runVehicleCompare(): void {
+    this.loadingVehicle = true;
+    this.cdr.markForCheck();
+    this.api.vehicle(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: res => {
+        this.vehicleComparison = res;
+        this.loadingVehicle = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.loadingVehicle = false;
+        this.notifications.error('simulators.computeError');
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
   ngOnInit(): void {
     this.recompute$.pipe(debounceTime(250), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.runCompare();
-      if (this.view === 'lab') {
+      if (this.view === 'expenses') {
+        this.runExpenses();
+      } else if (this.view === 'lab') {
         this.runLab();
       } else if (this.view === 'holding') {
         this.runHolding();
@@ -469,7 +558,9 @@ export class SimulatorsComponent implements OnInit {
   }
 
   private ensureViewLoaded(): void {
-    if (this.view === 'lab' && !this.labResult) {
+    if (this.view === 'expenses' && !this.expensesBreakdown) {
+      this.runExpenses();
+    } else if (this.view === 'lab' && !this.labResult) {
       this.runLab();
     } else if (this.view === 'holding' && !this.holdingResult) {
       this.runHolding();
