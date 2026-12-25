@@ -503,4 +503,45 @@ class InboxWatcherServiceTest {
         verify(h.contacts, never()).save(any());
         verify(h.projectService, never()).updateStatus(any(), any(), any(), any());
     }
+
+    @Test
+    void stripsOutlookFwPrefixAndHandlesZeroSlotInterviewAndNullCreatedProject() throws Exception {
+        Harness h = harness(true);
+        User user = new User();
+        user.setId(1L);
+        user.setEmail("alice@example.com");
+        user.setLanguagePreference("fr");
+        Freelance workspace = new Freelance();
+        workspace.setId(10L);
+        when(h.freelances.findByEmail("alice@example.com")).thenReturn(Optional.of(workspace));
+        when(h.ai.status(1L)).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(
+            true, null, false, null, java.util.Map.of(), 0.0, 10.0, java.util.Map.of()));
+        when(h.bookingPages.findByFreelanceId(10L)).thenReturn(Optional.empty());
+
+        Client client = new Client();
+        client.setId(50L);
+        client.setCompanyName("Delta");
+        Contact known = new Contact();
+        known.setId(60L);
+        known.setEmail("rh@delta.fr");
+        known.setClient(client);
+        when(h.contacts.findByFreelanceId(10L)).thenReturn(List.of(known));
+        when(h.interactions.findByContactIdOrderByOccurredOnDescIdDesc(60L)).thenReturn(List.of());
+        when(h.projects.findByClientIdOrMiddlemanId(50L, 50L)).thenReturn(List.of());
+        when(h.projectService.create(any(ProjectDto.class))).thenReturn(null);
+        when(h.reading.read(eq(1L), any(), any(), any(), any())).thenReturn(
+            new InboxReadingAiService.Read(InboxEmailKind.INTERVIEW_INVITE, List.of(), null, "Merci pour votre retour."));
+
+        h.service.receive(user, "e-fw", "rh@delta.fr",
+            new ResendMailer.Received("rh@delta.fr", "FW: Re: Entretien Architecte Java", "Quand êtes-vous disponible ?"));
+
+        ArgumentCaptor<ProjectDto> projCap = ArgumentCaptor.forClass(ProjectDto.class);
+        verify(h.projectService).create(projCap.capture());
+        assertThat(projCap.getValue().getRole()).isEqualTo("Entretien Architecte Java");
+
+        ArgumentCaptor<AutopilotDraft> draftCap = ArgumentCaptor.forClass(AutopilotDraft.class);
+        verify(h.drafts).save(draftCap.capture());
+        assertThat(draftCap.getValue().getSubject()).isEqualTo("Re: Entretien Architecte Java");
+        verify(h.steps, never()).create(any());
+    }
 }

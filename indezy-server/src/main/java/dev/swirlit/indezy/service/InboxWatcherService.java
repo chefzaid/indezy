@@ -294,7 +294,8 @@ public class InboxWatcherService {
         String text = subject.strip();
         while (true) {
             String lower = text.toLowerCase(Locale.ROOT);
-            int prefixLen = lower.startsWith("fwd") ? 3 : (lower.startsWith("re") || lower.startsWith("tr") ? 2 : 0);
+            int prefixLen = lower.startsWith("fwd") ? 3 :
+                (lower.startsWith("re") || lower.startsWith("tr") || lower.startsWith("fw") ? 2 : 0);
             if (prefixLen == 0) {
                 return text;
             }

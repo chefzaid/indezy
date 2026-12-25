@@ -444,4 +444,28 @@ class ContactImportServiceTest {
         assertThat(emailDup.getImported()).isEqualTo(1);
         assertThat(emailDup.getSkipped()).isEqualTo(1);
     }
+
+    @Test
+    void preservesMultilineQuotedCsvFieldsAndHandlesVcardEscapedBackslashesAndFallbackEmails() {
+        // Multi-line quoted Notes (LF & CRLF) must stay inside Alice's contact and never spawn garbage contacts
+        String multilineCsv = "First Name,Last Name,Email,Notes\r\n" +
+            "Alice,Martin,alice@acme.fr,\"Met at Devoxx\r\nLikes \"\"Java\"\" & Kafka\"\r\n" +
+            "Bob,Dupont,bob@acme.fr,\"Line 1\nLine 2\"\n";
+        List<ContactImportService.ParsedContact> parsedCsv = contactImportService.parse(multilineCsv);
+        assertThat(parsedCsv).hasSize(2);
+        assertThat(parsedCsv.get(0).notes()).isEqualTo("Met at Devoxx\r\nLikes \"Java\" & Kafka");
+        assertThat(parsedCsv.get(1).firstName()).isEqualTo("Bob");
+        assertThat(parsedCsv.get(1).notes()).isEqualTo("Line 1\nLine 2");
+
+        // vCard NOTE with escaped backslash before 'n' (C:\\new) must not corrupt into newline,
+        // custom EMAILTYPE/TELTYPE properties must be ignored, and invalid first EMAIL falls back to valid second EMAIL
+        String vcard = "BEGIN:VCARD\nFN:Claire Moreau\nEMAILTYPE:PREF\nEMAIL:N/A\nEMAIL;TYPE=WORK:claire@acme.fr\n" +
+            "TELTYPE:CELL\nTEL;TYPE=WORK:+33 6 99 88 77 66\nNOTE:Path C:\\\\new\\nSecond line\\, end\\;\nEND:VCARD\n";
+        List<ContactImportService.ParsedContact> parsedVcard = contactImportService.parse(vcard);
+        assertThat(parsedVcard).singleElement().satisfies(c -> {
+            assertThat(c.email()).isEqualTo("claire@acme.fr");
+            assertThat(c.phone()).isEqualTo("+33 6 99 88 77 66");
+            assertThat(c.notes()).isEqualTo("Path C:\\new\nSecond line, end;");
+        });
+    }
 }

@@ -284,7 +284,7 @@ public class ContactImportService {
 
     private List<ParsedContact> parseCsv(String content) {
         List<ParsedContact> contacts = new ArrayList<>();
-        String[] lines = content.split("\\r?\\n");
+        String[] lines = splitCsvRecords(content);
         int headerIndex = findCsvHeaderIndex(lines);
         if (headerIndex < 0) {
             return contacts;
@@ -433,9 +433,12 @@ public class ContactImportService {
                 String[] split = splitFullName(valueAfterColon(line));
                 firstName = split[0];
                 lastName = split[1];
-            } else if (upper.startsWith("EMAIL") && email.isBlank()) {
-                email = valueAfterColon(line);
-            } else if (upper.startsWith("TEL") && phone.isBlank()) {
+            } else if ((upper.startsWith("EMAIL:") || upper.startsWith("EMAIL;")) && email(email) == null) {
+                String candidate = valueAfterColon(line);
+                if (!candidate.isBlank() && (email.isBlank() || email(candidate) != null)) {
+                    email = candidate;
+                }
+            } else if ((upper.startsWith("TEL:") || upper.startsWith("TEL;")) && phone.isBlank()) {
                 phone = valueAfterColon(line);
             } else if ((upper.startsWith("TITLE:") || upper.startsWith("TITLE;")) && jobTitle.isBlank()) {
                 jobTitle = valueAfterColon(line);
@@ -443,10 +446,42 @@ public class ContactImportService {
                 String[] orgParts = rawAfterColon(line).split("(?<!\\\\);");
                 company = orgParts.length > 0 ? unescape(orgParts[0]).trim() : "";
             } else if ((upper.startsWith("NOTE:") || upper.startsWith("NOTE;")) && notes.isBlank()) {
-                notes = valueAfterColon(line).replace("\\n", "\n").replace("\\N", "\n");
+                notes = unescapeVcardText(rawAfterColon(line));
             }
         }
         return contacts;
+    }
+
+    /** Splits a CSV payload into logical records, preserving line breaks inside double-quoted fields (RFC 4180). */
+    private static String[] splitCsvRecords(String content) {
+        List<String> records = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        boolean inQuotes = false;
+        int len = content.length();
+        for (int i = 0; i < len; i++) {
+            char c = content.charAt(i);
+            if (c == '"') {
+                current.append(c);
+                if (inQuotes && i + 1 < len && content.charAt(i + 1) == '"') {
+                    current.append('"');
+                    i++;
+                } else {
+                    inQuotes = !inQuotes;
+                }
+            } else if (!inQuotes && (c == '\r' || c == '\n')) {
+                if (c == '\r' && i + 1 < len && content.charAt(i + 1) == '\n') {
+                    i++;
+                }
+                records.add(current.toString());
+                current.setLength(0);
+            } else {
+                current.append(c);
+            }
+        }
+        if (!current.isEmpty()) {
+            records.add(current.toString());
+        }
+        return records.toArray(String[]::new);
     }
 
     /** Splits a CSV line into fields, honouring double-quoted values and escaped quotes. */
@@ -517,6 +552,30 @@ public class ContactImportService {
 
     private static String unescape(String value) {
         return value.replaceAll("\\\\([,;\\\\])", "$1");
+    }
+
+    /** Single-pass RFC 6350 TEXT unescaping so {@code \\n} becomes literal {@code \n} while {@code \n} becomes a newline. */
+    private static String unescapeVcardText(String value) {
+        StringBuilder out = new StringBuilder(value.length());
+        int len = value.length();
+        for (int i = 0; i < len; i++) {
+            char c = value.charAt(i);
+            if (c == '\\' && i + 1 < len) {
+                char next = value.charAt(i + 1);
+                if (next == 'n' || next == 'N') {
+                    out.append('\n');
+                    i++;
+                    continue;
+                }
+                if (next == ',' || next == ';' || next == '\\') {
+                    out.append(next);
+                    i++;
+                    continue;
+                }
+            }
+            out.append(c);
+        }
+        return out.toString();
     }
 
     /** The vCard's lines, each folded one (continued on the next line after a space or a tab) joined back. */
