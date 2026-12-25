@@ -129,7 +129,7 @@
               @if (!showChartTable) {
                 <canvas #compareChart class="compare-canvas" role="img" [attr.aria-label]="'simulators.compare.chartTitle' | translate"></canvas>
               } @else {
-                <div class="table-wrap">
+                <div class="table-wrap" tabindex="0">
                   <table class="data-table">
                     <thead>
                       <tr>
@@ -160,7 +160,7 @@
           </mat-card>
 
           <mat-card class="matrix-card">
-            <mat-card-content class="table-wrap">
+            <mat-card-content class="table-wrap" tabindex="0">
               <table class="data-table" data-sim-compare-table>
                 <thead>
                   <tr>
@@ -231,7 +231,7 @@
                     }
                   </div>
                 }
-                <div class="table-wrap">
+                <div class="table-wrap" tabindex="0">
                   <table class="data-table compact">
                     <thead>
                       <tr>
@@ -623,7 +623,7 @@
                 </button>
               </div>
               @if (reverseResult; as rev) {
-                <div class="table-wrap">
+                <div class="table-wrap" tabindex="0">
                   <table class="data-table compact">
                     <thead>
                       <tr>
@@ -741,7 +741,7 @@
         </div>
 
         <mat-card>
-          <mat-card-content class="table-wrap">
+          <mat-card-content class="table-wrap" tabindex="0">
             <table class="data-table compact">
               <thead>
                 <tr>
@@ -797,7 +797,7 @@
             <mat-card class="kpi"><span class="k-label">{{ 'simulators.projection.totalQuarters' | translate }}</span><strong class="k-val">{{ proj.totalRetirementQuarters }}</strong></mat-card>
           </div>
           <mat-card>
-            <mat-card-content class="table-wrap">
+            <mat-card-content class="table-wrap" tabindex="0">
               <table class="data-table compact" data-sim-projection-table>
                 <thead>
                   <tr>
@@ -901,7 +901,7 @@
         @if (diffResults.length >= 2) {
           <mat-card>
             <mat-card-header><mat-card-title>{{ 'simulators.scenarios.diffTitle' | translate }}</mat-card-title></mat-card-header>
-            <mat-card-content class="table-wrap">
+            <mat-card-content class="table-wrap" tabindex="0">
               <table class="data-table compact">
                 <thead>
                   <tr>

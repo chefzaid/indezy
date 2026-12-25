@@ -50,7 +50,7 @@ import { dashedWords } from '../../../shared/utils/dashed-words';
           }
           {{ (pack ? 'ai.pack.again' : 'ai.pack.write') | translate }}
         </button>
-        <app-dossier-button [offerId]="offerId" [projectId]="projectId" (made)="dossier = $event" (reviewed)="tailoring = $event"></app-dossier-button>
+        <app-dossier-button [offerId]="offerId ?? null" [projectId]="projectId ?? null" (made)="dossier = $event" (reviewed)="tailoring = $event"></app-dossier-button>
       </div>
       @if (closest && !dossier) {
         <p class="disclaimer" data-offer-pack-cv>

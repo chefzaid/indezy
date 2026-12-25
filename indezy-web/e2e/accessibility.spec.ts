@@ -7,9 +7,13 @@ import { settleDialog } from './helpers/dialog';
 import { offer } from './helpers/offer-feed';
 
 /** The app's main pages, each audited once its content is shown. */
-const PAGES = ['/dashboard', '/projects', '/projects/42', '/projects/new', '/clients', '/clients/3', '/contacts', '/contacts/2',
-  '/sources', '/calendar', '/archive', '/review', '/profile', '/offers', '/welcome', '/p/workspace-test', '/admin',
-  '/invoices', '/quotes', '/expenses', '/documents', '/timeline', '/activity-reports', '/offers/sites', '/offers/1', '/offers/2'];
+const PAGES = ['/dashboard', '/projects', '/projects/42', '/projects/new', '/clients', '/clients/3',
+  '/contacts', '/contacts/2', '/sources', '/calendar', '/archive', '/review', '/profile', '/offers', '/welcome', '/p/workspace-test',
+  '/admin', '/invoices', '/quotes', '/expenses', '/documents', '/timeline', '/activity-reports',
+  '/offers/sites', '/offers/1', '/offers/2'];
+
+/** Wave 1–5 authenticated pages audited in their own WCAG 2.2 AA test so each test stays fast. */
+const WAVE_PAGES = ['/simulators', '/cashflow', '/projects/42/interview-prep/1'];
 
 /**
  * The WCAG 2.1 A and AA rules a page breaks, and axe's best practices (one main landmark, everything in a landmark,
@@ -43,6 +47,8 @@ for (const { language, theme, phone } of [
     await page.route('**/api/users/capabilities', route => route.fulfill({ json: { admin: true, features: {} } }));
     await page.route('**/api/admin/overview', route => route.fulfill({ json: { accounts: 40, disabledAccounts: 2,
       signupsLast30Days: 5, featureWorkspaces: { opportunities: 30, offer_feed: 12 } } }));
+    await page.route('**/api/admin/ai/spend', route => route.fulfill({ json: { enabled: false, monthTotalUsd: 0, globalCapUsd: 100,
+      accountCapUsd: 10, requests: 0, byFeature: [] } }));
     await page.route('**/api/admin/accounts?*', route => route.fulfill({ json: { accounts: [
       { id: 5, email: 'alice@example.com', firstName: 'Alice', lastName: 'Martin', createdAt: '2026-09-01T10:00:00Z',
         disabledAt: '2026-10-01T10:00:00Z', deleted: false, admin: false },
@@ -151,6 +157,82 @@ test('meets WCAG 2.1 AA on the legal pages', async ({ page }) => {
     await settled(page);
     await expect(page.locator('h1').first()).toBeVisible();
     expect(await violations(page), path).toEqual([]);
+  }
+});
+
+test('meets WCAG 2.2 AA on Wave 1–5 authenticated pages (Simulators, Cashflow, Interview Prep)', async ({ page }) => {
+  test.setTimeout(90_000);
+  for (const { language, theme, phone } of [
+    { language: 'en', theme: 'light', phone: false },
+    { language: 'fr', theme: 'dark', phone: true }
+  ]) {
+    await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1280, height: 900 });
+    await mockWorkspaceSession(page, language);
+    await mockWorkspaceData(page, language);
+    await page.route('**/api/users/preferences', route => route.fulfill({ json: {
+      theme, language, inactivityDays: 14, followUpDays: 5
+    } }));
+    for (const path of WAVE_PAGES) {
+      await page.goto(path);
+      await settled(page);
+      await expect(page.locator('h1').first()).toBeVisible();
+      expect(await violations(page), `${path} (${language}, ${theme}${phone ? ', phone' : ''})`).toEqual([]);
+      await expect(page.locator('html'), path).toHaveAttribute('lang', language);
+      if (phone) {
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${path} overflows`).toBeLessThanOrEqual(0);
+      }
+    }
+  }
+});
+
+test('meets WCAG 2.2 AA on Wave 1–5 public pages (TJM calculator, Factur-X checker, Mission portal)', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.route('**/api/public/calculators/tjm', route => route.fulfill({ json: {
+    taxYear: 2026,
+    comparison: {
+      taxYear: 2026,
+      bestByCash: 'MICRO_BNC',
+      bestByWealth: 'EURL_IS',
+      results: [
+        { status: 'MICRO_BNC', taxYear: 2026, annualRevenueHt: 136500, operatingExpenses: 7200, socialContributions: 31000,
+          corporateTax: 0, incomeTax: 14000, flatTaxAndPs: 0, pumaTax: 0, netImmediateCashAnnual: 84300, netImmediateCashMonthly: 7025,
+          taxFreePerksAnnual: 0, retirementAndSavingsAnnual: 0, retainedCompanyCashAnnual: 0, totalNetWealthAnnual: 84300,
+          effectiveRetentionPercent: 61.8, cdiEquivalentGrossAnnual: 130000, salaryGross: 0, salaryNetBeforeIr: 0, dividendsGross: 0,
+          dividendsNet: 0, socialProtection: { retirementQuarters: 4, estimatedAnnualPensionPoints: 80, unemploymentCovered: false,
+            dailyAllowancesCovered: true, pumaTriggered: false, pumaAmount: 0 },
+          formulaTrail: [], alerts: [], optimizationDeltas: [] }
+      ]
+    },
+    reverse: null
+  } }));
+  await page.route('**/api/public/mission-portal/tok-demo', route => route.fulfill({ json: {
+    label: 'Client Portal',
+    seller: { name: 'Swirl SASU', accentColor: '#4f46e5', siret: '12345678900012' },
+    missionRole: 'Lead Architect',
+    clientName: 'Big Bank',
+    showCras: true,
+    showInvoices: true,
+    showCompliancePack: true,
+    showPurchaseOrders: true,
+    allowTestimonial: false,
+    cras: [{ id: 1, year: 2026, month: 11, status: 'SUBMITTED', workedDays: 20 }],
+    invoices: [{ id: 2, number: 'F2026-0001', status: 'ISSUED', totalTtc: 14400, currency: 'EUR' }],
+    purchaseOrders: [{ id: 3, number: 'PO-1', dayCeiling: 60, workedDays: 20, consumedAmount: 14000, level: 'OK' }],
+    complianceDocuments: [{ id: 4, type: 'URSSAF_VIGILANCE', label: 'URSSAF', fileName: 'urssaf.pdf', sizeBytes: 1200 }]
+  } }));
+
+  for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ['/calculateur-tjm', '/en/tjm-calculator', '/verificateur-facturx', '/en/facturx-checker', '/mission-portal/tok-demo']) {
+      await page.goto(path);
+      await settled(page);
+      await expect(page.locator('h1').first()).toBeVisible();
+      expect(await violations(page), `${path} (${scheme}, ${width}px)`).toEqual([]);
+      if (width === 390) {
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${path} overflows`).toBeLessThanOrEqual(0);
+      }
+    }
   }
 });
 

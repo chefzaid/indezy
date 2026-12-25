@@ -23,7 +23,7 @@ import { SkillRoiReport } from '../../../models/skill-roi.models';
         <p class="muted">
           {{ 'skillRoi.baseline' | translate:{ offers: r.baselineOffers, tjm: r.baselineMedianTjm ?? '—', min: r.minSampleThreshold } }}
         </p>
-        @if (r.topAdjacentSkills.length === 0) {
+        @if (!r.topAdjacentSkills?.length) {
           <p class="muted">{{ 'skillRoi.empty' | translate:{ min: r.minSampleThreshold } }}</p>
         } @else {
           <ul class="lift-list">

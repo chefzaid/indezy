@@ -41,7 +41,7 @@ export interface PublicTjmResponse {
       <mat-card class="controls-card">
         <mat-card-content>
           <div class="mode-row">
-            <mat-button-toggle-group [value]="mode()" (change)="mode.set($event.value); calculate()">
+            <mat-button-toggle-group [value]="mode()" (change)="mode.set($event.value); calculate()" [attr.aria-label]="'publicCalc.tjm.title' | translate">
               <mat-button-toggle value="forward">{{ 'publicCalc.tjm.modeForward' | translate }}</mat-button-toggle>
               <mat-button-toggle value="reverse">{{ 'publicCalc.tjm.modeReverse' | translate }}</mat-button-toggle>
             </mat-button-toggle-group>
@@ -86,7 +86,7 @@ export interface PublicTjmResponse {
               <mat-card-title>{{ 'publicCalc.tjm.resultsTitle' | translate:{ year: res.taxYear } }}</mat-card-title>
             </mat-card-header>
             <mat-card-content>
-              <div class="table-wrap">
+              <div class="table-wrap" tabindex="0">
                 <table>
                   <thead>
                     <tr>
@@ -143,13 +143,14 @@ export interface PublicTjmResponse {
     </div>
   `,
   styles: [`
-    .calc-page { max-width: 980px; margin: 0 auto; padding: 24px 16px 48px; display: flex; flex-direction: column; gap: 20px; }
-    .hero h1 { margin: 0 0 8px; font-size: 1.9rem; }
+    .calc-page { max-width: 980px; margin: 0 auto; padding: 24px 16px 48px; display: flex; flex-direction: column; gap: 20px; box-sizing: border-box; }
+    .hero h1 { margin: 0 0 8px; font-size: 1.9rem; overflow-wrap: anywhere; }
     .lead { margin: 0; opacity: 0.8; }
-    .mode-row { margin-bottom: 16px; }
+    .mode-row { margin-bottom: 16px; max-width: 100%; }
+    .mode-row mat-button-toggle-group { max-width: 100%; flex-wrap: wrap; }
     .inputs-grid { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
     .center-state { display: flex; justify-content: center; padding: 32px; }
-    .table-wrap { overflow-x: auto; }
+    .table-wrap { overflow-x: auto; max-width: 100%; }
     table { width: 100%; border-collapse: collapse; }
     th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--app-border); }
     tr.best { background: var(--app-subtle); }
@@ -158,6 +159,11 @@ export interface PublicTjmResponse {
     .cta-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
     .cta-row h2 { margin: 0 0 4px; font-size: 1.2rem; }
     .cta-row p { margin: 0; opacity: 0.8; }
+    @media (max-width: 599.98px) {
+      .mode-row mat-button-toggle-group { width: 100%; }
+      .mode-row mat-button-toggle { flex: 1 1 100%; }
+      .inputs-grid mat-form-field { width: 100%; }
+    }
   `]
 })
 export class PublicTjmCalculatorComponent implements OnInit {

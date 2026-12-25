@@ -206,7 +206,7 @@
                   </div>
                   @if (projectMatch; as match) {
                     <div class="match-axes" data-project-match-axes>
-                      @if (match.skills.length) {
+                      @if (match.skills?.length) {
                         <span class="match-axis">{{ 'offers.match.skills' | translate:{ skills: match.skills.join(', ') } }}</span>
                       }
                       @if (match.rate) {

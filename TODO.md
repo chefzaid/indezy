@@ -29,7 +29,9 @@ User-requested completeness audit & implementation for Profile / multiple CVs an
   - Exposed backend 4-axis weighted profile match (`OfferMatchDto` with `SkillNames` aliases, rate, location/commute, availability) on any `Project` (`GET /api/projects/{id}/match`) and rendered it on `ProjectDetailComponent`.
   - Added project-level AI Application Pack (`POST /api/ai/projects/{id}/pack`) and closest CV lookup (`GET /api/users/cv-profiles/closest-to-project/{projectId}`), reusing `OfferPackComponent` directly on `ProjectDetailComponent`.
   - Upgraded duplicate detection across `(client | middleman)` + folded role in `ProjectService` and cross-checked manually added open `Project`s against feed offers in `OfferClusteringService`.
-- [ ] **Add Playwright E2E & WCAG 2.1/2.2 AA Audits for Wave 1–5 Pages** (`e2e/accessibility.spec.ts` and feature specs for `/simulators`, `/cashflow`, `/mission-portal/:token`, `/calculateur-tjm`, `/verificateur-facturx`, `/projects/:id/interview-prep/:stepId`).
+- [x] **Add Playwright E2E & WCAG 2.1/2.2 AA Audits for Wave 1–5 Pages** (`e2e/accessibility.spec.ts`, `e2e/wave-features.spec.ts`, `e2e/helpers/workspace-data.ts`, `SimulatorsComponent`, `CashflowComponent`, `PublicTjmCalculatorComponent`, `SkillRoiCardComponent`, `AdminComponent`, `ProjectDetailComponent`):
+  - Added `e2e/wave-features.spec.ts` covering interactive flows for `/simulators`, `/cashflow`, `/projects/:id/interview-prep/:stepId`, `/mission-portal/:token`, `/calculateur-tjm`, and `/verificateur-facturx`.
+  - Extended `e2e/accessibility.spec.ts` with WCAG 2.2 AA Axe audits (EN/light/desktop and FR/dark/390px phone) across all Wave 1–5 authenticated and public pages; fixed keyboard focusability (`tabindex="0"`) on scrollable `.table-wrap` tables, 31px mobile overflow on `/calculateur-tjm`, and defensive array guards in `ProjectDetailComponent`, `SkillRoiCardComponent`, and `AdminComponent`.
 
 ## High priority — Existing Features Completeness Audit Pass 2 (2026-12-23)
 

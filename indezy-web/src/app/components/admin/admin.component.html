@@ -87,7 +87,7 @@
                 ownKey: (dollars(spend.ownKeyCostMicros) | number:'1.2-2')
               } }}
             </p>
-            @if (spend.byFeature.length) {
+            @if (spend.byFeature?.length) {
               <div class="table-scroll">
                 <table class="adoption">
                   <thead>

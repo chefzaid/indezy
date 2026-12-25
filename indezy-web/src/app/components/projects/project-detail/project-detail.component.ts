@@ -366,7 +366,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
     this.projectService.getMatch?.(this.projectId)
       ?.pipe(takeUntil(this.destroy$))
       .subscribe({
-        next: (match) => this.projectMatch = match,
+        next: (match) => this.projectMatch = match && typeof match.score === 'number' && Array.isArray(match.skills) ? match : null,
         error: () => this.projectMatch = null
       });
   }
