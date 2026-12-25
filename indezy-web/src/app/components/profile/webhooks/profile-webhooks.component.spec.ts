@@ -25,7 +25,7 @@ describe('ProfileWebhooksComponent', () => {
 
   function create(list = of([webhook(1, { consecutiveFailures: 2, lastDeliveryAt: '2026-10-27T11:00:00Z', lastStatus: 500 }),
     webhook(2, { active: false })])): ComponentFixture<ProfileWebhooksComponent> {
-    service = jasmine.createSpyObj('WebhookService', ['list', 'create', 'update', 'delete', 'ping', 'deliveries']);
+    service = jasmine.createSpyObj('WebhookService', ['list', 'create', 'update', 'delete', 'ping', 'deliveries', 'retryDelivery', 'rotateSecret']);
     service.list.and.returnValue(list);
     clipboard = jasmine.createSpyObj('Clipboard', ['copy']);
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
@@ -181,5 +181,106 @@ describe('ProfileWebhooksComponent', () => {
     TestBed.resetTestingModule();
     const full = create(of([1, 2, 3, 4, 5].map(id => webhook(id))));
     expect((full.nativeElement as HTMLElement).querySelector('[data-webhooks-full]')).not.toBeNull();
+  });
+
+  it('edits a webhook URL and events with validation, busy guard and error handling', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    component.copy();
+    expect(clipboard.copy).not.toHaveBeenCalled();
+
+    component.startEdit(component.list[0]);
+    expect(component.editingId).toBe(1);
+    expect(component.editUrl).toBe('https://hooks.example.com/1');
+    expect(component.editEvents.has('INVOICE_PAID')).toBeTrue();
+
+    // Removing the only event blocks saveEdit
+    component.toggleEditEvent('INVOICE_PAID', false);
+    expect(component.editNoEvent).toBeTrue();
+    component.saveEdit(component.list[0]);
+    expect(service.update).not.toHaveBeenCalled();
+
+    // Non-HTTPS URL blocks saveEdit
+    component.toggleEditEvent('INVOICE_ISSUED', true);
+    expect(component.editNoEvent).toBeFalse();
+    component.editUrl = 'http://insecure.example.com/hook';
+    component.saveEdit(component.list[0]);
+    expect(service.update).not.toHaveBeenCalled();
+
+    // Valid edit saves once while in flight and updates list
+    component.editUrl = '  https://hooks.example.com/updated  ';
+    const pending = new Subject<Webhook>();
+    service.update.and.returnValue(pending);
+    component.saveEdit(component.list[0]);
+    component.saveEdit(component.list[0]);
+    expect(service.update).toHaveBeenCalledTimes(1);
+    expect(service.update).toHaveBeenCalledWith(1, { url: 'https://hooks.example.com/updated', events: ['INVOICE_ISSUED'], active: true });
+    pending.next(webhook(1, { url: 'https://hooks.example.com/updated', events: ['INVOICE_ISSUED'] }));
+    pending.complete();
+    expect(component.editingId).toBeNull();
+    expect(component.list[0].url).toBe('https://hooks.example.com/updated');
+    expect(notifications.success).toHaveBeenCalledWith('profile.webhooks.updated');
+
+    // Error paths: 400 refused and 500 saveError
+    component.startEdit(component.list[0]);
+    service.update.and.returnValue(failure(400));
+    component.saveEdit(component.list[0]);
+    expect(notifications.error).toHaveBeenCalledWith('profile.webhooks.refused');
+    service.update.and.returnValue(failure(500));
+    component.saveEdit(component.list[0]);
+    expect(notifications.error).toHaveBeenCalledWith('profile.webhooks.saveError');
+    component.cancelEdit();
+    expect(component.editingId).toBeNull();
+  });
+
+  it('retries failed deliveries and rotates webhook secrets with confirmation and busy guards', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    const failedDelivery: WebhookDelivery = {
+      id: 9, event: 'PING', status: 'FAILED', attempts: 6, nextAttemptAt: '2026-10-27T10:00:00Z',
+      lastAttemptAt: '2026-10-27T10:00:00Z', responseStatus: 500, error: 'Answered 500', createdAt: '2026-10-27T09:00:00'
+    };
+    const otherDelivery: WebhookDelivery = { ...failedDelivery, id: 10, status: 'DELIVERED' };
+    component.deliveries.set(1, [failedDelivery, otherDelivery]);
+
+    const retried = new Subject<WebhookDelivery>();
+    service.retryDelivery.and.returnValue(retried);
+    component.retryDelivery(component.list[0], failedDelivery);
+    component.retryDelivery(component.list[0], failedDelivery);
+    expect(service.retryDelivery).toHaveBeenCalledTimes(1);
+    retried.next({ ...failedDelivery, status: 'PENDING', attempts: 0, error: null });
+    retried.complete();
+    expect(component.deliveries.get(1)?.[0].status).toBe('PENDING');
+    expect(component.deliveries.get(1)?.[1].id).toBe(10);
+    expect(notifications.success).toHaveBeenCalledWith('profile.webhooks.retried');
+
+    // Retry when deliveries map is closed still succeeds cleanly; error path shows toast
+    component.deliveries.delete(1);
+    service.retryDelivery.and.returnValue(of({ ...failedDelivery, status: 'PENDING' }));
+    component.retryDelivery(component.list[0], failedDelivery);
+    service.retryDelivery.and.returnValue(failure(500));
+    component.retryDelivery(component.list[0], failedDelivery);
+    expect(notifications.error).toHaveBeenCalledWith('profile.webhooks.retryError');
+
+    // Rotate secret: cancel, busy guard, success, error
+    confirm.confirm.and.returnValue(of(false));
+    component.rotateSecret(component.list[0]);
+    expect(service.rotateSecret).not.toHaveBeenCalled();
+
+    confirm.confirm.and.returnValue(of(true));
+    component.busy.add(1);
+    component.rotateSecret(component.list[0]);
+    expect(service.rotateSecret).not.toHaveBeenCalled();
+    component.busy.delete(1);
+
+    const rotatedWebhook = webhook(1, { url: 'https://hooks.example.com/1' });
+    service.rotateSecret.and.returnValue(of({ webhook: rotatedWebhook, secret: 'c'.repeat(64) }));
+    component.rotateSecret(component.list[0]);
+    expect(component.created?.secret).toBe('c'.repeat(64));
+    expect(notifications.success).toHaveBeenCalledWith('profile.webhooks.rotated');
+
+    service.rotateSecret.and.returnValue(failure(500));
+    component.rotateSecret(component.list[0]);
+    expect(notifications.error).toHaveBeenCalledWith('profile.webhooks.rotateError');
   });
 });

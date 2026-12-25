@@ -6,15 +6,19 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
 
 import { DIGEST_SECTIONS, UserNotificationSettings } from '../../../models/user-management.models';
+import { NetworkService, NoticeSettings } from '../../../services/network/network.service';
 import { UserManagementService } from '../../../services/user-management/user-management.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { OfferAlertsService } from '../../../services/offer/offer-alerts.service';
 import { CapabilitiesService, DEFAULT_CAPABILITIES } from '../../../services/admin/capabilities.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { ProfileNotificationsComponent } from './profile-notifications.component';
 import en from '../../../../assets/i18n/en.json';
 
 describe('ProfileNotificationsComponent', () => {
   let users: jasmine.SpyObj<UserManagementService>;
+  let networkService: jasmine.SpyObj<NetworkService>;
+  let confirm: jasmine.SpyObj<ConfirmDialogService>;
   let notifications: jasmine.SpyObj<NotificationService>;
   let alerts: jasmine.SpyObj<OfferAlertsService>;
   const settings: UserNotificationSettings = { weeklyReports: false, weeklyDigestSections: [...DIGEST_SECTIONS], bookingEmails: true, messageEmails: true,
@@ -27,6 +31,8 @@ describe('ProfileNotificationsComponent', () => {
       providers: [
         provideRouter([]),
         { provide: UserManagementService, useValue: users },
+        { provide: NetworkService, useValue: networkService },
+        { provide: ConfirmDialogService, useValue: confirm },
         { provide: NotificationService, useValue: notifications },
         { provide: OfferAlertsService, useValue: alerts }
       ]
@@ -42,7 +48,10 @@ describe('ProfileNotificationsComponent', () => {
   const change = (checked: boolean): MatSlideToggleChange => ({ checked, source: { checked } as MatSlideToggle });
 
   beforeEach(() => {
-    users = jasmine.createSpyObj('UserManagementService', ['getNotificationSettings', 'updateNotificationSettings']);
+    users = jasmine.createSpyObj('UserManagementService', ['getNotificationSettings', 'updateNotificationSettings', 'sendTestDigest', 'unsubscribeAllEmails']);
+    networkService = jasmine.createSpyObj('NetworkService', ['notificationSettings', 'saveNotificationSettings']);
+    networkService.notificationSettings.and.returnValue(of({ off: ['LIKE'], emailed: ['FOLLOW'] }));
+    confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     alerts = jasmine.createSpyObj('OfferAlertsService', ['start', 'stop']);
   });
@@ -199,5 +208,85 @@ describe('ProfileNotificationsComponent', () => {
     component.changed('bookingEmails', change(false));
     expect(users.updateNotificationSettings).toHaveBeenCalledWith({ bookingEmails: false });
     expect(component.settings?.bookingEmails).toBeFalse();
+  });
+
+  it('loads and updates unified network notification channels with busy guards and error handling', () => {
+    const component = create().componentInstance;
+    expect(component.channel('LIKE')).toBe('OFF');
+    expect(component.channel('FOLLOW')).toBe('EMAIL');
+    expect(component.channel('COMMENT')).toBe('APP');
+
+    const pending = new Subject<NoticeSettings>();
+    networkService.saveNotificationSettings.and.returnValue(pending);
+    component.setChannel('COMMENT', 'EMAIL');
+    component.setChannel('COMMENT', 'OFF');
+    expect(networkService.saveNotificationSettings).toHaveBeenCalledTimes(1);
+    expect(networkService.saveNotificationSettings).toHaveBeenCalledWith(['LIKE'], ['FOLLOW', 'COMMENT']);
+    pending.next({ off: ['LIKE'], emailed: ['FOLLOW', 'COMMENT'] });
+    pending.complete();
+    expect(component.channel('COMMENT')).toBe('EMAIL');
+    expect(notifications.success).toHaveBeenCalledWith('profile.notificationsUpdated');
+
+    networkService.saveNotificationSettings.and.returnValue(of({ off: ['LIKE', 'FOLLOW'], emailed: ['COMMENT'] }));
+    component.setChannel('FOLLOW', 'OFF');
+    expect(networkService.saveNotificationSettings).toHaveBeenCalledWith(['LIKE', 'FOLLOW'], ['COMMENT']);
+
+    networkService.saveNotificationSettings.and.returnValue(of({ off: ['FOLLOW'], emailed: ['COMMENT'] }));
+    component.setChannel('LIKE', 'APP');
+    expect(networkService.saveNotificationSettings).toHaveBeenCalledWith(['FOLLOW'], ['COMMENT']);
+
+    networkService.saveNotificationSettings.and.returnValue(throwError(() => new Error('500')));
+    component.setChannel('COMMENT', 'OFF');
+    expect(notifications.error).toHaveBeenCalledWith('profile.errors.updatingNotifications');
+
+    // When network notification settings fail to load, noticesOff stays null and setChannel is a no-op
+    networkService.notificationSettings.and.returnValue(throwError(() => new Error('403')));
+    networkService.saveNotificationSettings.calls.reset();
+    component.load();
+    expect(component.noticesOff).toBeNull();
+    component.setChannel('LIKE', 'APP');
+    expect(networkService.saveNotificationSettings).not.toHaveBeenCalled();
+  });
+
+  it('sends a test digest once at a time and handles errors', () => {
+    const component = create().componentInstance;
+    const pending = new Subject<void>();
+    users.sendTestDigest.and.returnValue(pending);
+    component.sendTestDigest();
+    component.sendTestDigest();
+    expect(users.sendTestDigest).toHaveBeenCalledTimes(1);
+    pending.next();
+    pending.complete();
+    expect(component.sendingTestDigest).toBeFalse();
+    expect(notifications.success).toHaveBeenCalledWith('profile.notifications.testDigestSent');
+
+    users.sendTestDigest.and.returnValue(throwError(() => new Error('500')));
+    component.sendTestDigest();
+    expect(notifications.error).toHaveBeenCalledWith('profile.notifications.testDigestError');
+  });
+
+  it('unsubscribes from all emails after confirmation, guarding concurrent calls and errors', () => {
+    const component = create().componentInstance;
+    confirm.confirm.and.returnValue(of(false));
+    component.unsubscribeAll();
+    expect(users.unsubscribeAllEmails).not.toHaveBeenCalled();
+
+    confirm.confirm.and.returnValue(of(true));
+    const pending = new Subject<UserNotificationSettings>();
+    users.unsubscribeAllEmails.and.returnValue(pending);
+    component.unsubscribeAll();
+    component.unsubscribeAll();
+    expect(users.unsubscribeAllEmails).toHaveBeenCalledTimes(1);
+    const unsubscribed: UserNotificationSettings = { ...settings, weeklyReports: false, bookingEmails: false, messageEmails: false };
+    pending.next(unsubscribed);
+    pending.complete();
+    expect(component.unsubscribingAll).toBeFalse();
+    expect(component.settings).toEqual(unsubscribed);
+    expect(component.noticesEmailed).toEqual([]);
+    expect(notifications.success).toHaveBeenCalledWith('profile.notifications.unsubscribedAll');
+
+    users.unsubscribeAllEmails.and.returnValue(throwError(() => new Error('500')));
+    component.unsubscribeAll();
+    expect(notifications.error).toHaveBeenCalledWith('profile.errors.updatingNotifications');
   });
 });
