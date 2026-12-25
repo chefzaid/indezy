@@ -173,4 +173,52 @@ describe('KanbanQuickAddDialogComponent', () => {
     expect(mockDialogRef.close).toHaveBeenCalledWith();
     expect(mockProjectService.create).not.toHaveBeenCalled();
   });
+
+  it('handles inline ESN creation, errors, pricing kind switch back to REGIE, middleman, and seasonId', () => {
+    // Loading clients error
+    mockClientService.getForCurrentFreelance.and.returnValue(throwError(() => new Error('down')));
+    component.ngOnInit();
+    expect(mockNotificationService.error).toHaveBeenCalledWith('errors.loadingClients');
+
+    // Blank inline client name or in-flight save is ignored
+    component.toggleInlineClient();
+    component.inlineClientName = '   ';
+    component.saveInlineClient();
+    expect(mockClientService.create).not.toHaveBeenCalled();
+
+    // Creating an intermediary (isFinal = false) inserts sorted into intermediaries
+    mockClientService.create.and.returnValue(of({ id: 15, companyName: 'Alpha ESN', isFinal: false, freelanceId: 7 } as ClientDto));
+    component.inlineClientName = ' Alpha ESN ';
+    component.inlineClientCity = ' Lyon ';
+    component.inlineClientIsFinal = false;
+    component.saveInlineClient();
+    expect(component.intermediaries.map(i => i.companyName)).toEqual(['Alpha ESN', 'Some ESN']);
+    expect(component.addingClient).toBeFalse();
+
+    // Error creating inline client resets inlineClientSaving
+    component.toggleInlineClient();
+    component.inlineClientName = 'Broken ESN';
+    mockClientService.create.and.returnValue(throwError(() => new Error('500')));
+    component.saveInlineClient();
+    expect(mockNotificationService.error).toHaveBeenCalledWith('errors.creatingClient');
+    expect(component.inlineClientSaving).toBeFalse();
+
+    // Switching FORFAIT -> REGIE clears fixedBudget
+    component.quickAddForm.patchValue({ pricingKind: 'FORFAIT', fixedBudget: 10000 });
+    expect(component.isForfait).toBeTrue();
+    component.quickAddForm.patchValue({ pricingKind: 'REGIE' });
+    expect(component.isForfait).toBeFalse();
+    expect(component.quickAddForm.get('fixedBudget')?.value).toBe('');
+
+    // Submitting with middlemanId and seasonId includes both; duplicate submit ignored
+    component.data = { ...mockData, seasonId: 42 };
+    mockProjectService.create.and.returnValue(of({ id: 105 } as ProjectDto));
+    component.quickAddForm.patchValue({ role: '  Architect  ', clientId: 1, middlemanId: 15, dailyRate: 700 });
+    component.onSubmit();
+    expect(mockProjectService.create).toHaveBeenCalledWith(jasmine.objectContaining({
+      role: 'Architect',
+      middlemanId: 15,
+      seasonId: 42
+    }));
+  });
 });

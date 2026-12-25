@@ -126,6 +126,9 @@ export class AiNegotiationDialogComponent implements OnInit {
   }
 
   prepare(): void {
+    if (this.preparing) {
+      return;
+    }
     this.preparing = true;
     this.errorKey = null;
     this.ai.negotiation(this.data.projectId, this.translate.currentLang === 'en' ? 'EN' : 'FR').subscribe({

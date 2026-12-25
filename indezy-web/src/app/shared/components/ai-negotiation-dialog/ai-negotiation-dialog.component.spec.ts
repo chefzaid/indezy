@@ -2,8 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { TranslateModule } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { Subject, of, throwError } from 'rxjs';
 import { ProjectDto, ProjectNote } from '../../../models';
 import { AiService } from '../../../services/ai/ai.service';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -153,5 +153,40 @@ describe('AiNegotiationDialogComponent', () => {
     expect(() => comp.applyCounterOffer()).not.toThrow();
     expect(() => comp.draftCounterOffer()).not.toThrow();
     expect(() => comp.close()).not.toThrow();
+  });
+
+  it('uses EN language, guards concurrent prepare/keep/apply, and formats minimal preparations', () => {
+    const pending = new Subject<typeof samplePrep>();
+    const fixture = create(() => ai.negotiation.and.returnValue(pending.asObservable()));
+    const comp = fixture.componentInstance;
+    const translate = TestBed.inject(TranslateService);
+    translate.use('en');
+
+    // Concurrent prepare is ignored while in flight
+    expect(comp.preparing).toBeTrue();
+    comp.prepare();
+    expect(ai.negotiation).toHaveBeenCalledTimes(1);
+
+    // Early returns when preparation is null
+    comp.keepAsNote();
+    comp.applyCounterOffer();
+    comp.draftCounterOffer();
+    expect(projectService.addProjectNote).not.toHaveBeenCalled();
+    expect(dialog.open).not.toHaveBeenCalled();
+
+    // Complete pending request with empty strategy/arguments and zero counterOffer
+    pending.next({ ...samplePrep, counterOffer: 0, strategy: '', arguments: [] });
+    pending.complete();
+    comp.copy();
+    const text = copyService.copy.calls.mostRecent().args[0];
+    expect(text).toContain('0 €');
+    expect(text).not.toContain('ai.negotiation.arguments');
+    comp.applyCounterOffer();
+    expect(projectService.getById).not.toHaveBeenCalled();
+
+    // Next prepare uses EN
+    ai.negotiation.and.returnValue(of(samplePrep));
+    comp.prepare();
+    expect(ai.negotiation).toHaveBeenCalledWith(9, 'EN');
   });
 });

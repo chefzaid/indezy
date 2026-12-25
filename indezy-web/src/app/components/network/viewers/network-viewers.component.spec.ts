@@ -71,4 +71,47 @@ describe('NetworkViewersComponent', () => {
     expect(notifications.error).toHaveBeenCalledWith('network.viewers.loadError');
     expect(element.querySelector('[data-viewers-total]')).toBeNull();
   });
+
+  it('paginates additional viewers, handles loadMore errors, and guards concurrent save/load', () => {
+    const firstPage: PageViews = { ...seen, page: 0, more: true };
+    const fixture = create(of(firstPage));
+    const component = fixture.componentInstance;
+
+    // Duplicate setPrivate ignored while saving
+    component.saving = true;
+    component.setPrivate({ checked: true, source: { checked: true } } as unknown as MatSlideToggleChange);
+    expect(network.setPrivateViewing).not.toHaveBeenCalled();
+    component.saving = false;
+
+    // Duplicate loadMore ignored while loadingMore
+    component.loadingMore = true;
+    component.loadMore();
+    expect(network.pageViews).toHaveBeenCalledTimes(1);
+    component.loadingMore = false;
+
+    // Loads page 1 and appends viewers
+    const secondPage: PageViews = {
+      viewers: 3, viewsThisWeek: 4,
+      named: [{ card: card('nina_k'), viewedAt: '2026-11-17T10:00:00' }],
+      anonymous: 1, privateViewing: false, page: 1, more: true
+    };
+    network.pageViews.and.returnValue(of(secondPage));
+    component.loadMore();
+    expect(network.pageViews).toHaveBeenCalledWith(false, 1);
+    expect(component.views?.named.map(v => v.card.handle)).toEqual(['leo_m', 'ines_b', 'nina_k']);
+    expect(component.loadingMore).toBeFalse();
+
+    // Error on page 2 keeps existing list and reports loadError
+    network.pageViews.and.returnValue(throwError(() => new Error('down')));
+    component.loadMore();
+    expect(network.pageViews).toHaveBeenCalledWith(false, 2);
+    expect(component.loadingMore).toBeFalse();
+    expect(notifications.error).toHaveBeenCalledWith('network.viewers.loadError');
+
+    // No-op when more is false
+    component.views = { ...secondPage, more: false };
+    network.pageViews.calls.reset();
+    component.loadMore();
+    expect(network.pageViews).not.toHaveBeenCalled();
+  });
 });

@@ -23,7 +23,7 @@ describe('RegisterComponent', () => {
   beforeEach(() => {
     auth = jasmine.createSpyObj('AuthService', ['register', 'isAuthenticated', 'resendVerification']);
     router = jasmine.createSpyObj('Router', ['navigate']);
-    notification = jasmine.createSpyObj('NotificationService', ['success', 'errorText']);
+    notification = jasmine.createSpyObj('NotificationService', ['success', 'error', 'errorText']);
     component = new RegisterComponent(new FormBuilder(), auth, router, notification, translate);
   });
 
@@ -106,9 +106,37 @@ describe('RegisterComponent', () => {
     };
     fill('Password123!');
     expect(failWith(409)).toBe('auth.emailExists');
+    expect(failWith(429)).toBe('auth.tooManyAttempts');
     expect(failWith(400)).toBe('auth.registerError');
     expect(failWith(0)).toBe('auth.serverUnavailable');
     expect(component.isLoading).toBeFalse();
+  });
+
+  it('guards resend/submit concurrency, reports resend errors, and keeps non-authenticated visitors', () => {
+    auth.isAuthenticated.and.returnValue(false);
+    component.ngOnInit();
+    expect(router.navigate).not.toHaveBeenCalled();
+
+    // Resend ignored before awaitingEmail or while resending
+    component.resend();
+    expect(auth.resendVerification).not.toHaveBeenCalled();
+    component.awaitingEmail = 'jean.dupont@example.test';
+    component.resending = true;
+    component.resend();
+    expect(auth.resendVerification).not.toHaveBeenCalled();
+
+    // Resend error resets resending and reports error
+    component.resending = false;
+    auth.resendVerification.and.returnValue(throwError(() => new Error('smtp')));
+    component.resend();
+    expect(component.resending).toBeFalse();
+    expect(notification.error).toHaveBeenCalledWith('auth.verification.resendError');
+
+    // Duplicate submit ignored while loading
+    fill('Password123!');
+    component.isLoading = true;
+    component.onSubmit();
+    expect(auth.register).not.toHaveBeenCalled();
   });
 });
 

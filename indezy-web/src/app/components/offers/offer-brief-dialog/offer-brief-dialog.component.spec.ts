@@ -48,5 +48,44 @@ describe('OfferBriefDialogComponent', () => {
     expect(close).not.toHaveBeenCalled();
     expect(toFilters({ ...brief, rateMin: null, workModes: [], avoid: [] }).rateMin).toBeUndefined();
     expect(toFilters({ ...brief, avoid: [] }).exclude).toBeUndefined();
+
+    // Duplicate read ignored while already reading
+    component.reading = true;
+    ai.offerBrief.calls.reset();
+    component.read();
+    expect(ai.offerBrief).not.toHaveBeenCalled();
+
+    // Maps every optional filter field in toFilters
+    const full = toFilters({
+      skills: ['Java'],
+      rateMin: 600,
+      rateMax: 800,
+      minRemoteDays: null,
+      workModes: ['REMOTE'],
+      regions: ['11'],
+      startBefore: null,
+      durationMin: 6,
+      q: 'Spring Boot',
+      avoid: ['ESN', 'junior'],
+      pricingKind: 'FORFAIT',
+      budgetMin: 5000,
+      budgetMax: 15000,
+      hideSuspicious: true,
+      withRateOnly: true
+    });
+    expect(full).toEqual(jasmine.objectContaining({
+      rateMin: 600,
+      rateMax: 800,
+      minRemoteDays: undefined,
+      startBefore: undefined,
+      durationMin: 6,
+      q: 'Spring Boot',
+      exclude: 'ESN junior',
+      pricingKind: 'FORFAIT',
+      budgetMin: 5000,
+      budgetMax: 15000,
+      hideSuspicious: true,
+      withRateOnly: true
+    }));
   });
 });

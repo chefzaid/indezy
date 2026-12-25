@@ -74,6 +74,9 @@ export class NetworkViewersComponent implements OnInit {
   }
 
   setPrivate(change: MatSlideToggleChange): void {
+    if (this.saving) {
+      return;
+    }
     this.saving = true;
     this.network.setPrivateViewing(change.checked).subscribe({
       next: views => {
