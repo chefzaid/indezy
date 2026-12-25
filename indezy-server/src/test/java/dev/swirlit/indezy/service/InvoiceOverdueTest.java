@@ -746,4 +746,62 @@ class InvoiceOverdueTest {
         assertThat(invoices.previewTemplate(7L).content()).containsExactly(3, 4);
         assertThat(invoices.renderDocx(7L, 400L).fileName()).isEqualTo("credit-note-draft-400.docx");
     }
+
+    @Test
+    void regressionNullVatRateInFromReportMissingProjectInInvoiceableReportsAndUnknownDesCountry() {
+        // 1. invoiceableReports skips report whose project is no longer present instead of throwing NPE
+        dev.swirlit.indezy.dto.ActivityReportDto orphan = new dev.swirlit.indezy.dto.ActivityReportDto();
+        orphan.setId(500L);
+        orphan.setProjectId(999L);
+        orphan.setWorkedDays(10.0);
+        orphan.setStatus(dev.swirlit.indezy.model.enums.ActivityReportStatus.VALIDATED);
+        when(invoiceRepository.findByFreelanceIdOrderByCreatedAtDesc(7L)).thenReturn(List.of());
+        when(activityReportService.findByFreelanceId(7L)).thenReturn(List.of(orphan));
+        when(projectRepository.findAllById(java.util.Set.of(999L))).thenReturn(List.of());
+        assertThat(invoices.invoiceableReports(7L)).isEmpty();
+
+        // 2. fromReport defaults null seller.vatRate() to 20% when vatExempt is false (no NPE)
+        dev.swirlit.indezy.dto.ActivityReportDto rep = new dev.swirlit.indezy.dto.ActivityReportDto();
+        rep.setId(501L);
+        rep.setProjectId(50L);
+        rep.setYear(2026);
+        rep.setMonth(11);
+        rep.setWorkedDays(5.0);
+        rep.setStatus(dev.swirlit.indezy.model.enums.ActivityReportStatus.VALIDATED);
+        dev.swirlit.indezy.model.Project proj = new dev.swirlit.indezy.model.Project();
+        proj.setId(50L);
+        proj.setRole("Architecte");
+        proj.setDailyRate(700);
+        Client client = new Client();
+        client.setId(3L);
+        client.setCompanyName("Acme");
+        proj.setClient(client);
+        Freelance fl = new Freelance();
+        fl.setId(7L);
+        BillingIdentity b = new BillingIdentity();
+        b.setVatExempt(false);
+        b.setVatRate(null);
+        fl.setBilling(b);
+        proj.setFreelance(fl);
+        when(activityReportService.getReport(50L, java.time.YearMonth.of(2026, 11))).thenReturn(rep);
+        when(invoiceRepository.findFirstByActivityReportIdAndStatusNot(501L, InvoiceStatus.CREDITED))
+            .thenReturn(Optional.empty());
+        when(projectRepository.findById(50L)).thenReturn(Optional.of(proj));
+        when(expenseRepository.findToRebill(org.mockito.ArgumentMatchers.eq(50L), any(), any())).thenReturn(List.of());
+        when(invoiceRepository.save(any(Invoice.class))).thenAnswer(inv -> inv.getArgument(0));
+        InvoiceDtos.Invoice created = invoices.fromReport(7L, new InvoiceDtos.FromReport(50L, 2026, 11));
+        assertThat(created.lines().getFirst().vatRate()).isEqualByComparingTo("20.00");
+
+        // 3. desSummary uses "EU" (not "UN") when an EU_REVERSE_CHARGE buyer VAT number is blank/null
+        Invoice noVatEu = invoice(510L, "F2026-510", InvoiceCurrency.EUR, null, "1000.00");
+        noVatEu.setIssueDate(LocalDate.of(2026, 11, 5));
+        noVatEu.setVatTreatment(VatTreatment.EU_REVERSE_CHARGE);
+        noVatEu.getBuyer().setVatNumber("   ");
+        when(invoiceRepository.findByFreelanceIdOrderByCreatedAtDesc(7L)).thenReturn(List.of(noVatEu));
+        InvoiceDtos.DesSummary des = invoices.desSummary(7L, 2026, 11);
+        assertThat(des.lines()).singleElement().satisfies(l -> {
+            assertThat(l.buyerVatNumber()).isEqualTo("UNKNOWN");
+            assertThat(l.countryCode()).isEqualTo("EU");
+        });
+    }
 }

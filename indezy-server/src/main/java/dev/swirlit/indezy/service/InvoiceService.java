@@ -194,14 +194,16 @@ public class InvoiceService {
             .toList();
         Map<Long, Project> missions = projects.findAllById(reports.stream().map(ActivityReportDto::getProjectId).collect(Collectors.toSet()))
             .stream().collect(Collectors.toMap(Project::getId, Function.identity()));
-        return reports.stream().map(report -> {
-            Project project = missions.get(report.getProjectId());
-            Client billed = billed(project);
-            return new InvoiceDtos.InvoiceableReport(report.getId(), project.getId(), project.getRole(),
-                billed == null ? null : billed.getCompanyName(), report.getYear(), report.getMonth(), report.getStatus(),
-                BigDecimal.valueOf(report.getWorkedDays()).setScale(2, RoundingMode.HALF_UP), report.getDailyRate(),
-                report.getAmount() == null ? null : BigDecimal.valueOf(report.getAmount()).setScale(2, RoundingMode.HALF_UP));
-        }).toList();
+        return reports.stream()
+            .filter(report -> missions.containsKey(report.getProjectId()))
+            .map(report -> {
+                Project project = missions.get(report.getProjectId());
+                Client billed = billed(project);
+                return new InvoiceDtos.InvoiceableReport(report.getId(), project.getId(), project.getRole(),
+                    billed == null ? null : billed.getCompanyName(), report.getYear(), report.getMonth(), report.getStatus(),
+                    BigDecimal.valueOf(report.getWorkedDays()).setScale(2, RoundingMode.HALF_UP), report.getDailyRate(),
+                    report.getAmount() == null ? null : BigDecimal.valueOf(report.getAmount()).setScale(2, RoundingMode.HALF_UP));
+            }).toList();
     }
 
     /**
@@ -231,7 +233,8 @@ public class InvoiceService {
         }
         DocumentLanguage language = Objects.requireNonNullElse(billed.getActivityReportLanguage(), DocumentLanguage.FR);
         BillingIdentityDto seller = BillingIdentityService.toDto(project.getFreelance());
-        BigDecimal vatRate = seller.vatExempt() ? BigDecimal.ZERO : BigDecimal.valueOf(seller.vatRate());
+        BigDecimal vatRate = Boolean.TRUE.equals(seller.vatExempt()) ? BigDecimal.ZERO :
+            BigDecimal.valueOf(Objects.requireNonNullElse(seller.vatRate(), 20.0));
         String period = month.getMonth().getDisplayName(TextStyle.FULL, language.locale()) + " " +
             month.getYear();
         String description = (language == DocumentLanguage.EN ? "Services: " : "Prestation : ") + project.getRole() + " — " + period;
@@ -968,10 +971,10 @@ public class InvoiceService {
             if (!YearMonth.from(inv.getIssueDate()).equals(ym)) {
                 continue;
             }
-            String vatNum = inv.getBuyer() != null && inv.getBuyer().getVatNumber() != null ?
+            String vatNum = inv.getBuyer() != null && inv.getBuyer().getVatNumber() != null && !inv.getBuyer().getVatNumber().isBlank() ?
                 inv.getBuyer().getVatNumber().strip().toUpperCase(java.util.Locale.ROOT) : "UNKNOWN";
             String buyerName = inv.getBuyer() != null && inv.getBuyer().getName() != null ? inv.getBuyer().getName() : "";
-            String country = vatNum.length() >= 2 ? vatNum.substring(0, 2) : "EU";
+            String country = !"UNKNOWN".equals(vatNum) && vatNum.length() >= 2 ? vatNum.substring(0, 2) : "EU";
             BigDecimal eur = inEuros(inv, InvoiceTotals.of(inv.getLines()).excludingVat());
             if (inv.isCreditNote()) {
                 eur = eur.negate();
