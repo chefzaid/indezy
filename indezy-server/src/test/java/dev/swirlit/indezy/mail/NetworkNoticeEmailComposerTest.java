@@ -52,4 +52,25 @@ class NetworkNoticeEmailComposerTest {
             List.of(new NetworkNoticeEmailComposer.Line(NetworkNotificationType.REPOST, "Léo", 1, null)), "k"));
         assertThat(english.text()).startsWith("Hello,").contains("Léo and 1 other reposted your post");
     }
+
+    @Test
+    void coversSingularAndPluralFrenchAllSystemTypesBlankNamesAndToStrings() {
+        for (NetworkNotificationType type : NetworkNotificationType.values()) {
+            NetworkNoticeEmailComposer.Line single = new NetworkNoticeEmailComposer.Line(type, "Léo", 0, "Extrait");
+            NetworkNoticeEmailComposer.Line multi = new NetworkNoticeEmailComposer.Line(type, "Léo", 2, null);
+            assertThat(NetworkNoticeEmailComposer.sentence(single, false)).isNotBlank();
+            assertThat(NetworkNoticeEmailComposer.sentence(multi, false)).isNotBlank();
+            assertThat(NetworkNoticeEmailComposer.sentence(single, true)).isNotBlank();
+            assertThat(NetworkNoticeEmailComposer.sentence(multi, true)).isNotBlank();
+            assertThat(single.toString()).contains(type.name());
+        }
+        NetworkNoticeEmailComposer.Notices blankFr = new NetworkNoticeEmailComposer.Notices(
+            "   ", "a@b.c", DocumentLanguage.FR, "t", List.of(), "k1");
+        assertThat(blankFr.toString()).isEqualTo("Notices[k1]");
+        assertThat(composer.compose(blankFr).text()).startsWith("Bonjour,");
+
+        NetworkNoticeEmailComposer.Notices namedEn = new NetworkNoticeEmailComposer.Notices(
+            "Camille", "a@b.c", DocumentLanguage.EN, "t", List.of(), "k2");
+        assertThat(composer.compose(namedEn).text()).startsWith("Hello Camille,");
+    }
 }

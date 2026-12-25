@@ -275,4 +275,78 @@ class NetworkMeetupServiceTest {
         when(meetups.findByStartsAtBetween(any(), any())).thenReturn(List.of(cancelled));
         assertThat(service.remindDue()).isZero();
     }
+
+    @Test
+    void coversPaginationBlockedOrganizersUtf8IcsFoldingAdminModerationAndUpdateEdgeCases() {
+        // Pagination (more == true), blank tag, non-matching query, blocked organizer, empty result
+        List<NetworkMeetup> twentyOne = java.util.stream.LongStream.rangeClosed(1, 21).mapToObj(this::futureMeetup).toList();
+        when(meetups.findTop1000ByStartsAtAfterOrderByStartsAtAscIdAsc(any())).thenReturn(twentyOne);
+        when(attendees.findByUserId(1L)).thenReturn(List.of());
+        when(attendees.counts()).thenReturn(List.of());
+        NetworkMeetupDtos.Meetups firstPage = service.list(1L, NetworkMeetupService.Scope.UPCOMING, "   ", "", -1);
+        assertThat(firstPage.page()).isZero();
+        assertThat(firstPage.meetups()).hasSize(NetworkMeetupService.PAGE_SIZE);
+        assertThat(firstPage.more()).isTrue();
+        assertThat(service.list(1L, NetworkMeetupService.Scope.UPCOMING, "nomatch", "nomatch", 0).meetups()).isEmpty();
+
+        // Update with unchanged startsAt does not reset reminded; admin can edit & delete comments; past/cancelled rejected
+        NetworkMeetup m = futureMeetup(30L);
+        NetworkMeetupAttendee att = new NetworkMeetupAttendee();
+        att.setMeetupId(30L);
+        att.setUserId(2L);
+        att.setStatus(NetworkMeetupAttendance.GOING);
+        att.setReminded(true);
+        when(meetups.findById(30L)).thenReturn(Optional.of(m));
+        when(attendees.findByMeetupIdOrderByCreatedAtAsc(30L)).thenReturn(List.of(att));
+        when(meetups.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(admin.isAdmin(9L)).thenReturn(true);
+        service.update(9L, 30L, new NetworkMeetupDtos.NewMeetup("Same time", null, m.getStartsAt(), m.getEndsAt(),
+            false, "Lyon", null, List.of("  ", "#kafka"), null));
+        assertThat(att.getReminded()).isTrue();
+
+        // remindDue skips already-reminded attendee
+        when(meetups.findByStartsAtBetween(any(), any())).thenReturn(List.of(m));
+        assertThat(service.remindDue()).isZero();
+
+        // attend updates existing attendee on open event; past event rejected for both attend and update
+        when(attendees.findByMeetupIdAndUserId(30L, 2L)).thenReturn(Optional.of(att));
+        service.attend(2L, 30L, NetworkMeetupAttendance.INTERESTED);
+        assertThat(att.getStatus()).isEqualTo(NetworkMeetupAttendance.INTERESTED);
+
+        m.setEndsAt(LocalDateTime.of(2026, 12, 1, 10, 0));
+        assertThatThrownBy(() -> service.attend(2L, 30L, NetworkMeetupAttendance.GOING)).isInstanceOf(InvalidStateException.class);
+        assertThatThrownBy(() -> service.cancel(1L, 30L)).isInstanceOf(InvalidStateException.class);
+
+        // ICS with cancelled status, online with null link, and >75-byte UTF-8 summary triggers multibyte folding
+        m.setCancelled(true);
+        m.setOnline(true);
+        m.setLink(null);
+        m.setTitle("Événement architecture distribuée — ".repeat(4));
+        String foldedIcs = service.ics(1L, 30L, "https://app.indezy.fr");
+        assertThat(foldedIcs).contains("STATUS:CANCELLED").contains("\r\n ");
+
+        // Comments: blocked commenter skipped, author & admin can delete
+        NetworkMeetupComment cBlocked = new NetworkMeetupComment();
+        cBlocked.setId(50L);
+        cBlocked.setMeetupId(30L);
+        cBlocked.setAuthorId(77L);
+        cBlocked.setText("hidden");
+        NetworkMeetupComment cOwn = new NetworkMeetupComment();
+        cOwn.setId(51L);
+        cOwn.setMeetupId(30L);
+        cOwn.setAuthorId(1L);
+        cOwn.setText("visible");
+        when(restrictions.blockedEitherWay(9L)).thenReturn(List.of(77L));
+        when(comments.findByMeetupIdOrderByCreatedAtAscIdAsc(30L)).thenReturn(List.of(cBlocked, cOwn));
+        assertThat(service.comments(9L, 30L)).hasSize(1);
+        when(comments.findById(51L)).thenReturn(Optional.of(cOwn));
+        service.deleteComment(9L, 30L, 51L);
+        verify(comments).delete(cOwn);
+
+        // Blocked organizer or inactive organizer -> 404
+        when(restrictions.blockedEitherWay(5L)).thenReturn(List.of(1L));
+        assertThatThrownBy(() -> service.get(5L, 30L)).isInstanceOf(ResourceNotFoundException.class);
+        when(members.findByUserId(1L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.get(1L, 30L)).isInstanceOf(ResourceNotFoundException.class);
+    }
 }

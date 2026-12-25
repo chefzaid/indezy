@@ -151,4 +151,89 @@ class PublicProfileServiceBranchTest {
         assertThat(service.view("zaid").hasPublicCv()).isFalse();
         assertThat(PublicProfileService.webLink(null)).isNull();
     }
+
+    @Test
+    void coversSettingsNullCollaboratorsDisabledOwnersBookingSlugAndDownloadEqualityEdges() {
+        UserRepository users = mock(UserRepository.class);
+        FreelanceRepository freelances = mock(FreelanceRepository.class);
+        BookingPageRepository bookingPages = mock(BookingPageRepository.class);
+        CvProfileService cvProfiles = mock(CvProfileService.class);
+        ProfileCvService keptCvs = mock(ProfileCvService.class);
+        Clock clock = Clock.fixed(Instant.parse("2026-10-15T10:00:00Z"), ZoneOffset.UTC);
+
+        PublicProfileService service = new PublicProfileService(users, freelances, clock);
+
+        when(users.findById(99L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.settings(99L)).isInstanceOf(ResourceNotFoundException.class);
+
+        User user = new User();
+        user.setId(1L);
+        user.setEmail("z@ex.com");
+        user.setPublicProfileEnabled(true);
+        user.setPublicProfileSlug("zaid");
+        user.setAvatar("https://cdn.example/avatar.png");
+        when(users.findById(1L)).thenReturn(Optional.of(user));
+        when(users.findByPublicProfileSlug("zaid")).thenReturn(Optional.of(user));
+        when(users.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(freelances.findByEmail("z@ex.com")).thenReturn(Optional.empty());
+
+        assertThat(service.settings(1L).slug()).isEqualTo("zaid");
+        // Disabled with null slug, and same-owner slug reuse allowed without optional collaborators
+        assertThat(service.update(1L, new PublicProfileSettingsDto(false, null, null, false)).enabled()).isFalse();
+        assertThat(service.update(1L, new PublicProfileSettingsDto(true, "zaid", 5L, false)).cvProfileId()).isEqualTo(5L);
+
+        // With collaborators wired, missing freelance rejects both useKeptCv and cvProfileId
+        service.setKeptCvs(keptCvs);
+        service.setCvProfiles(cvProfiles);
+        assertThatThrownBy(() -> service.update(1L, new PublicProfileSettingsDto(true, "zaid", null, true)))
+            .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.update(1L, new PublicProfileSettingsDto(true, "zaid", 5L, false)))
+            .isInstanceOf(ResourceNotFoundException.class);
+
+        // view() with null optional services, avatar fallback, future availability, disabled/blank booking page, null freelance id
+        Freelance f = new Freelance();
+        f.setId(null);
+        f.setAvailabilityDate(LocalDate.of(2026, 12, 1));
+        when(freelances.findByEmail("z@ex.com")).thenReturn(Optional.of(f));
+        service.setBookingPages(bookingPages);
+        PublicProfileDto noId = service.view("zaid");
+        assertThat(noId.avatar()).isEqualTo("https://cdn.example/avatar.png");
+        assertThat(noId.availableNow()).isFalse();
+        assertThat(noId.bookingSlug()).isNull();
+        assertThat(noId.hasPublicCv()).isFalse();
+
+        f.setId(10L);
+        BookingPage blankSlug = new BookingPage();
+        blankSlug.setEnabled(true);
+        blankSlug.setSlug("   ");
+        when(bookingPages.findByFreelanceId(10L)).thenReturn(Optional.of(blankSlug));
+        user.setPublicUseKeptCv(true);
+        when(keptCvs.info(10L)).thenReturn(Optional.empty());
+        assertThat(service.view("zaid").bookingSlug()).isNull();
+        assertThat(service.view("zaid").hasPublicCv()).isFalse();
+
+        // Disabled/inactive owner rejected on view() and publicCvFile()
+        user.setDisabledAt(LocalDateTime.of(2026, 1, 1, 0, 0));
+        assertThatThrownBy(() -> service.view("zaid")).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.publicCvFile("zaid")).isInstanceOf(ResourceNotFoundException.class);
+        user.setDisabledAt(null);
+        user.setPublicProfileEnabled(false);
+        assertThatThrownBy(() -> service.view("zaid")).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.publicCvFile("zaid")).isInstanceOf(ResourceNotFoundException.class);
+
+        // publicCvFile() when cvProfiles is null or profile inactive
+        user.setPublicProfileEnabled(true);
+        user.setPublicUseKeptCv(false);
+        user.setPublicCvProfileId(5L);
+        when(cvProfiles.existsActive(10L, 5L)).thenReturn(false);
+        assertThatThrownBy(() -> service.publicCvFile("zaid")).isInstanceOf(ResourceNotFoundException.class);
+        service.setCvProfiles(null);
+        assertThatThrownBy(() -> service.publicCvFile("zaid")).isInstanceOf(ResourceNotFoundException.class);
+
+        // PublicCvDownload equality branches
+        var a = new PublicProfileService.PublicCvDownload("a.pdf", "application/pdf", new byte[] {1});
+        assertThat(a).isNotEqualTo(new PublicProfileService.PublicCvDownload("b.pdf", "application/pdf", new byte[] {1}));
+        assertThat(a).isNotEqualTo(new PublicProfileService.PublicCvDownload("a.pdf", "text/plain", new byte[] {1}));
+        assertThat(a).isNotEqualTo(new PublicProfileService.PublicCvDownload("a.pdf", "application/pdf", new byte[] {2}));
+    }
 }
