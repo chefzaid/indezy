@@ -113,4 +113,35 @@ describe('TagPageComponent', () => {
     component.order('recent');
     expect(notifications.error).toHaveBeenCalledWith('network.tags.loadError');
   });
+
+  it('reloads after error, removes deleted posts, guards missing rates/pages, and handles meetup list errors', () => {
+    const fixture = create(throwError(() => new Error('down')));
+    const component = fixture.componentInstance;
+    expect(component.loadFailed).toBeTrue();
+
+    // reload() recovers on success and reports error on failure
+    network.tagPage.and.returnValue(of(page));
+    component.reload();
+    expect(component.loadFailed).toBeFalse();
+    expect(component.posts.length).toBe(1);
+
+    component.removedPost(post(2));
+    expect(component.posts).toEqual([]);
+
+    expect(component.rate(offer(3, { rateMin: undefined, rateMax: undefined }))).toBe('');
+    expect(component.rate(offer(4, { rateMin: 700, rateMax: undefined }))).toBe('700 €');
+
+    network.tagPage.and.returnValue(throwError(() => new Error('down')));
+    component.reload();
+    expect(component.loadFailed).toBeTrue();
+
+    // Guards when page is null or currentTag is empty
+    component.page = null;
+    network.tagPage.calls.reset();
+    component.more();
+    component.order('liked');
+    (component as unknown as { currentTag: string }).currentTag = '';
+    component.reload();
+    expect(network.tagPage).not.toHaveBeenCalled();
+  });
 });

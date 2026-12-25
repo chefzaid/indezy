@@ -74,4 +74,32 @@ describe('CvVersionCompareDialogComponent', () => {
     component.load();
     expect(element().querySelector('[role="alert"]')).not.toBeNull();
   });
+
+  it('handles null titles/wordings, left-only removed blocks, and headline fallback in name()', () => {
+    const left: AiCvRewrite = {
+      headline: { before: null, after: null },
+      summary: { before: null, after: null },
+      skillsBefore: [],
+      skills: ['Java'],
+      missions: [{ number: 1, id: 10, title: null as unknown as string, before: null, after: null }],
+      positions: [{ number: 2, id: 20, title: 'Engineer', before: null, after: 'Old text' }]
+    };
+    const right: AiCvRewrite = {
+      headline: { before: null, after: 'New Headline' },
+      summary: { before: null, after: null },
+      skillsBefore: [],
+      skills: ['Java'],
+      missions: [],
+      positions: []
+    };
+    const { rows, same } = compareRows(left, right);
+    expect(same).toBe(2); // summary & skills
+    expect(rows.map(r => r.key)).toEqual(['headline', 'mission-1', 'position-2']);
+    expect(rows[2].segments.some(s => s.kind === 'removed')).toBeTrue();
+
+    const { component } = create();
+    const withHeadline: CvVersion = { ...version(3, null), wording: { headline: 'Java Architect', summary: null, skills: [], missions: [], positions: [] } };
+    expect(component.name(withHeadline)).toBe('Java Architect');
+    expect(component.name(version(2, 'ESN Alpha'))).toBe('ESN Alpha');
+  });
 });

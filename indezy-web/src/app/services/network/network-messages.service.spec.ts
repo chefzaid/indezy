@@ -121,4 +121,24 @@ describe('NetworkMessagesService', () => {
     expect(http.expectOne(call => call.url.endsWith('/network/conversations/8/read')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     http.verify();
   });
+
+  it('covers default conversations params, removeMember, and sending messages with files and offerId', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const service = TestBed.inject(NetworkMessagesService);
+    const http = TestBed.inject(HttpTestingController);
+
+    service.conversations().subscribe();
+    const list = http.expectOne(call => call.url.endsWith('/network/conversations'));
+    expect(list.request.params.get('archived')).toBe('false');
+    expect(list.request.context.get(SILENT_HTTP_ERRORS)).toBeFalse();
+
+    service.removeMember(4, 'alice m').subscribe();
+    http.expectOne(call => call.method === 'DELETE' && call.url.endsWith('/network/groups/4/members/alice%20m'));
+
+    const files = [{ id: 1, fileName: 'cv.pdf', contentType: 'application/pdf', sizeBytes: 123 }];
+    service.send(4, 'Look at this', null, null, files as never, 99).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/network/conversations/4/messages')).request.body)
+      .toEqual({ text: 'Look at this', replyTo: null, opportunityId: null, files, offerId: 99 });
+    http.verify();
+  });
 });

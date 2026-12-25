@@ -164,6 +164,9 @@ export class TagPageComponent implements OnInit {
   rate(offer: Offer): string {
     const low = offer.rateMin ?? offer.rateMax;
     const high = offer.rateMax ?? offer.rateMin;
+    if (low === undefined || low === null) {
+      return '';
+    }
     return low === high ? `${low} €` : `${low}–${high} €`;
   }
 

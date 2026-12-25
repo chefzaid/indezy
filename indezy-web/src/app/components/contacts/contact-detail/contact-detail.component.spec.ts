@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
@@ -8,6 +9,7 @@ import { ProjectService } from '../../../services/project/project.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { BackNavigationService } from '../../../shared/services/back-navigation.service';
+import { ProjectEmailDialogComponent } from '../../projects/project-email/project-email-dialog.component';
 import { ContactDetailComponent } from './contact-detail.component';
 
 describe('ContactDetailComponent', () => {
@@ -218,6 +220,38 @@ describe('ContactDetailComponent', () => {
       expect(contacts.erase).toHaveBeenCalledWith(3);
       expect(notifications.success).toHaveBeenCalledWith('contacts.privacy.erased');
       expect(navigate).toHaveBeenCalledWith(['/contacts']);
+    });
+
+    it('opens the email dialog only for active contacts with email, handles 401 silently, and guards missing contact', () => {
+      const dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
+      const fixture = create();
+      const component = fixture.componentInstance;
+      spyOn(TestBed.inject(MatDialog), 'open').and.callFake(dialog.open);
+
+      component.onSendEmail();
+      expect(dialog.open).toHaveBeenCalledWith(ProjectEmailDialogComponent, jasmine.objectContaining({
+        data: jasmine.objectContaining({ defaultContactId: 3 })
+      }));
+
+      dialog.open.calls.reset();
+      component.contact = { ...alice, email: undefined };
+      component.onSendEmail();
+      component.contact = { ...alice, anonymizedAt: '2026-10-27T03:45:00' };
+      component.onSendEmail();
+      expect(dialog.open).not.toHaveBeenCalled();
+
+      component.contact = undefined;
+      component.onPersonalData();
+      component.onErase();
+      expect(contacts.personalData).not.toHaveBeenCalled();
+      expect(contacts.erase).not.toHaveBeenCalled();
+
+      // 401 leaves the page without navigating away or notifying
+      TestBed.resetTestingModule();
+      const unauth = create(throwError(() => ({ status: 401 }))).componentInstance;
+      expect(unauth.isLoading).toBeFalse();
+      expect(notifications.error).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
     });
   });
 });

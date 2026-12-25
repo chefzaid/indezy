@@ -41,4 +41,27 @@ describe('ThemeService', () => {
     expect(setItem).not.toHaveBeenCalled();
     expect(localStorage.getItem('indezy-theme')).toBeNull();
   });
+
+  it('updates theme-color meta tag, handles auto mode, storage errors, and ngOnDestroy', () => {
+    const meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    document.head.appendChild(meta);
+    try {
+      service.apply('dark');
+      expect(meta.getAttribute('content')).toBe('#13121b');
+      service.apply('light');
+      expect(meta.getAttribute('content')).toBe('#f5f2ff');
+      service.apply('auto');
+      expect(localStorage.getItem('indezy-theme')).toBe('auto');
+
+      spyOn(localStorage, 'getItem').and.throwError('SecurityError');
+      spyOn(localStorage, 'setItem').and.throwError('QuotaExceededError');
+      expect(() => service.restore()).not.toThrow();
+      expect(() => service.apply('dark')).not.toThrow();
+      expect(service.isDark()).toBeTrue();
+      expect(() => service.ngOnDestroy()).not.toThrow();
+    } finally {
+      meta.remove();
+    }
+  });
 });

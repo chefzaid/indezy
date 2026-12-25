@@ -166,7 +166,10 @@ export class ContactDetailComponent implements OnInit, OnDestroy {
 
   /** Downloads what the workspace holds about the contact, to hand them on request. */
   onPersonalData(): void {
-    const contactId = this.contact!.id!;
+    const contactId = this.contact?.id;
+    if (!contactId) {
+      return;
+    }
     this.contactService.personalData(contactId).pipe(takeUntil(this.destroy$)).subscribe({
       next: blob => saveBlob(blob, `contact-${contactId}.json`),
       error: () => this.notificationService.error('contacts.privacy.dataError')
@@ -175,7 +178,10 @@ export class ContactDetailComponent implements OnInit, OnDestroy {
 
   /** Erases the contact on their request, once confirmed; the request is kept in the account's activity. */
   onErase(): void {
-    const contactId = this.contact!.id!;
+    const contactId = this.contact?.id;
+    if (!contactId) {
+      return;
+    }
     this.confirmDialog.confirm({
       titleKey: 'contacts.privacy.eraseTitle',
       messageKey: 'contacts.privacy.eraseMessage',
