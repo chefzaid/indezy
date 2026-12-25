@@ -114,6 +114,12 @@ describe('EventCardComponent', () => {
     meetups.attend.and.returnValue(throwError(() => new Error('down')));
     fixture.componentInstance.answer('INTERESTED');
     expect(notifications.error).toHaveBeenCalledWith('network.events.saveError');
+
+    // Concurrent click ignored while answering is in progress
+    meetups.attend.calls.reset();
+    fixture.componentInstance.answering = true;
+    fixture.componentInstance.answer('GOING');
+    expect(meetups.attend).not.toHaveBeenCalled();
   });
 
   it('says Online and Cancelled, with no answers for a cancelled or compact one', () => {

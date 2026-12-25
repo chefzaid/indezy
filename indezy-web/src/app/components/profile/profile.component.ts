@@ -564,7 +564,11 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
           const language = preferences.language;
           if ((language === 'fr' || language === 'en') && language !== getSavedLanguage()) {
             // Apply the preferred language like the toolbar switch does (formats need a reload).
-            localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+            try {
+              localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+            } catch {
+              // Storage blocked: the preference is still saved on the server.
+            }
             setTimeout(() => this.reloadPage(), 800);
           }
         },

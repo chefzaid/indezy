@@ -41,4 +41,16 @@ describe('keepTallestHeight', () => {
     fixture.destroy();
     host.remove();
   });
+
+  it('is a safe no-op when ResizeObserver is unavailable', () => {
+    const original = globalThis.ResizeObserver;
+    try {
+      (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = undefined;
+      const fixture = TestBed.createComponent(HostComponent);
+      expect(fixture.componentInstance).toBeTruthy();
+      fixture.destroy();
+    } finally {
+      globalThis.ResizeObserver = original;
+    }
+  });
 });
