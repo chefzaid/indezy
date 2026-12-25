@@ -66,6 +66,9 @@ export function toIsoDate(date: Date | string | null | undefined): string | unde
   if (typeof date === 'string') {
     return date.length >= 10 ? date.substring(0, 10) : date;
   }
+  if (Number.isNaN(date.getTime())) {
+    return undefined;
+  }
   const month = `${date.getMonth() + 1}`.padStart(2, '0');
   const day = `${date.getDate()}`.padStart(2, '0');
   return `${date.getFullYear()}-${month}-${day}`;

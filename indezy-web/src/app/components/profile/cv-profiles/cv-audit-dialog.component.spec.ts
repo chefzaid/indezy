@@ -32,6 +32,7 @@ describe('CvAuditDialogComponent', () => {
     expect(element().querySelector('[data-cv-audit-finding="LEAK"]')).not.toBeNull();
     expect(component.icon(component.audit!.findings[0])).toBe('error');
     expect(component.icon(component.audit!.findings[1])).toBe('info');
+    expect(component.icon({ check: 'LONG', severity: 'WARNING', block: null, detail: null })).toBe('warning');
 
     service.audit.and.returnValue(of({ pages: 1, findings: [] }));
     component.layout = 'NAMED';

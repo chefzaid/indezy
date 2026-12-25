@@ -4,6 +4,7 @@ import { Location } from '@angular/common';
 import { Router, provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 
+import { BackNavigationService } from '../../../shared/services/back-navigation.service';
 import { NetworkBackComponent } from './network-back.component';
 
 @Component({ template: '' })
@@ -47,5 +48,12 @@ describe('NetworkBackComponent', () => {
     const navigateAgain = spyOn(router, 'navigateByUrl').and.resolveTo(true);
     fixture.componentInstance.back();
     expect(navigateAgain).toHaveBeenCalledWith('/network/members');
+
+    // Delegates to BackNavigationService when history is tracked
+    const backNav = TestBed.inject(BackNavigationService);
+    spyOnProperty(backNav, 'canGoBack', 'get').and.returnValue(true);
+    const backSpy = spyOn(backNav, 'back');
+    fixture.componentInstance.back();
+    expect(backSpy).toHaveBeenCalledWith('/network/members');
   });
 });

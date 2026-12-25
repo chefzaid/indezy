@@ -128,6 +128,10 @@ describe('ProfileCareerComponent', () => {
     component.editEducation(insa);
     expect(notifications.error).toHaveBeenCalledWith('career.saveError');
 
+    career.createEducation.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.addEducation();
+    expect(notifications.error).toHaveBeenCalledWith('career.limit');
+
     career.educations.and.returnValue(throwError(() => new Error('down')));
     notifications.error.calls.reset();
     component.reload();

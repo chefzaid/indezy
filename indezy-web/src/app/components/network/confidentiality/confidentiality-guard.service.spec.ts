@@ -41,4 +41,14 @@ describe('ConfidentialityGuardService', () => {
     dialog.open.and.returnValue({ afterClosed: () => of(undefined) } as never);
     expect(review('Chez Acme')).toBeNull();
   });
+
+  it('publishes directly when checkConfidentiality is absent or returns nothing', () => {
+    network.checkConfidentiality.and.returnValue(undefined as never);
+    expect(review('Sans retour')).toEqual({ action: 'publish', text: 'Sans retour' });
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [{ provide: NetworkService, useValue: {} }, { provide: MatDialog, useValue: dialog }] });
+    guard = TestBed.inject(ConfidentialityGuardService);
+    expect(review('Sans méthode')).toEqual({ action: 'publish', text: 'Sans méthode' });
+  });
 });

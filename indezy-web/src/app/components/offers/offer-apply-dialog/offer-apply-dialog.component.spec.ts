@@ -5,8 +5,10 @@ import localeFr from '@angular/common/locales/fr';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { Subject, of } from 'rxjs';
 import fr from '../../../../assets/i18n/fr.json';
 import { Offer } from '../../../models/offer.models';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { OfferApplyDialogComponent } from './offer-apply-dialog.component';
 
 describe('OfferApplyDialogComponent', () => {
@@ -94,5 +96,46 @@ describe('OfferApplyDialogComponent', () => {
     expect(component.followUpDay).toBeNull();
     element(fixture, '[data-confirm-apply]').click();
     expect(dialogRef.close).not.toHaveBeenCalled();
+
+    // Re-enables followUpInDays when followUp is toggled back on, and handles askBeforeClosing + invalid date fallback
+    component.form.controls.followUp.setValue(false);
+    expect(component.form.controls.followUpInDays.disabled).toBeTrue();
+    component.form.controls.followUp.setValue(true);
+    expect(component.form.controls.followUpInDays.enabled).toBeTrue();
+
+    component.form.controls.appliedOn.clearValidators();
+    component.form.controls.appliedOn.setValue(new Date('invalid'));
+    component.form.controls.followUpInDays.setValue(5);
+    component.form.controls.appliedOn.updateValueAndValidity();
+    component.submit();
+    expect(dialogRef.close).toHaveBeenCalledWith({ via: 'SITE_FORM', appliedOn: '', followUpInDays: 5 });
+
+    TestBed.resetTestingModule();
+    const backdrop$ = new Subject<MouseEvent>();
+    const keydown$ = new Subject<KeyboardEvent>();
+    const afterClosed$ = new Subject<unknown>();
+    const realRef = Object.assign(Object.create(MatDialogRef.prototype), {
+      close: jasmine.createSpy('close'),
+      backdropClick: () => backdrop$.asObservable(),
+      keydownEvents: () => keydown$.asObservable(),
+      afterClosed: () => afterClosed$.asObservable(),
+      disableClose: false
+    }) as MatDialogRef<OfferApplyDialogComponent>;
+    const confirmDialog = jasmine.createSpyObj<ConfirmDialogService>('ConfirmDialogService', ['confirm']);
+    confirmDialog.confirm.and.returnValue(of(true));
+    TestBed.configureTestingModule({
+      imports: [OfferApplyDialogComponent, TranslateModule.forRoot()],
+      providers: [
+        provideNativeDateAdapter(),
+        { provide: LOCALE_ID, useValue: 'fr-FR' },
+        { provide: MatDialogRef, useValue: realRef },
+        { provide: ConfirmDialogService, useValue: confirmDialog },
+        { provide: MAT_DIALOG_DATA, useValue: { offer: { id: 7, title: 'Java', company: 'ESN', siteName: 'Free-Work' } } }
+      ]
+    });
+    const comp = TestBed.createComponent(OfferApplyDialogComponent).componentInstance;
+    comp.form.markAsDirty();
+    backdrop$.next(new MouseEvent('click'));
+    expect(confirmDialog.confirm).toHaveBeenCalledTimes(1);
   });
 });

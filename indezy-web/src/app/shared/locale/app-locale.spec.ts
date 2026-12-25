@@ -7,6 +7,7 @@ describe('app locale helpers', () => {
     expect(toIsoDate(new Date(2026, 9, 15, 0, 30))).toBe('2026-10-15');
     expect(toIsoDate('2026-10-15T00:00:00')).toBe('2026-10-15');
     expect(toIsoDate(null)).toBeUndefined();
+    expect(toIsoDate(new Date('invalid'))).toBeUndefined();
   });
 
   it('parses ISO calendar days as local dates', () => {

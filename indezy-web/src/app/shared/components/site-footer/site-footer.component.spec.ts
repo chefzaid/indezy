@@ -43,5 +43,17 @@ describe('SiteFooterComponent', () => {
     const footer = element.querySelector('[data-site-footer]')!;
     expect(footer.classList.contains('contained')).toBeFalse();
     expect(element.querySelector('[data-footer-link="support"]')?.getAttribute('href')).toBe('/support');
+    expect(element.querySelector('[data-footer-link="help"]')?.getAttribute('href')).toBe('/help');
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [SiteFooterComponent, TranslateModule.forRoot()],
+      providers: [provideRouter([]), { provide: AuthService, useValue: { isAuthenticated: () => false } }]
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.use('fr');
+    const frFixture = TestBed.createComponent(SiteFooterComponent);
+    frFixture.detectChanges();
+    expect(frFixture.componentInstance.helpRoute).toBe('/aide');
   });
 });

@@ -39,5 +39,11 @@ describe('BilledDaysComponent', () => {
     expect(text('[data-billed-days-projected]')).toBe('—');
     expect(fixture.nativeElement.querySelector('[data-billed-days-gap]')).toBeNull();
     expect(fixture.nativeElement.querySelector('[data-billed-days-set-target]')).not.toBeNull();
+    expect(fixture.componentInstance.billedPercent()).toBe(0);
+    expect(fixture.componentInstance.submittedPercent()).toBe(0);
+
+    // Exact match between projected and target produces a null gap
+    fixture.componentRef.setInput('days', { year: 2026, billed: 100, target: 200, projected: 200 });
+    expect(fixture.componentInstance.gap()).toBeNull();
   });
 });
