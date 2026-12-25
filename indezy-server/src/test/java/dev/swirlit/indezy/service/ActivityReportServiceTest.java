@@ -347,4 +347,69 @@ class ActivityReportServiceTest extends ActivityReportServiceTestSupport {
         assertThat(service.getReports(PROJECT_ID)).extracting(ActivityReportDto::getId).containsExactly(3L);
         assertThat(service.findByFreelanceId(1L)).extracting(ActivityReportDto::getMonth).containsExactly(10);
     }
+
+    @Test
+    void coversInvoicedGuardsPushNotificationsOwnerActiveMissionLogAndSecondaryValidatorNotices() {
+        // 1. Invoiced report blocks saveReport and reopen, and exposes invoiceId/invoiceNumber in DTOs
+        ActivityReport draft = report(ActivityReportStatus.DRAFT);
+        dev.swirlit.indezy.repository.InvoiceRepository invRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.InvoiceRepository.class);
+        service.setInvoiceRepository(invRepo);
+        when(invRepo.existsByActivityReportIdAndStatusNot(draft.getId(), dev.swirlit.indezy.model.enums.InvoiceStatus.CREDITED))
+            .thenReturn(true);
+        assertThatThrownBy(() -> service.saveReport(PROJECT_ID, NOVEMBER, request(null)))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("invoiced");
+        assertThatThrownBy(() -> service.reopen(PROJECT_ID, NOVEMBER))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("invoiced");
+
+        dev.swirlit.indezy.model.Invoice linked = new dev.swirlit.indezy.model.Invoice();
+        linked.setId(55L);
+        linked.setActivityReportId(draft.getId());
+        linked.setNumber("F2026-0055");
+        when(invRepo.findByActivityReportIdInAndStatusNot(List.of(draft.getId()), dev.swirlit.indezy.model.enums.InvoiceStatus.CREDITED))
+            .thenReturn(List.of(linked));
+        when(reportRepository.findByProjectIdOrderByReportYearDescReportMonthDesc(PROJECT_ID)).thenReturn(List.of(draft));
+        assertThat(service.getReports(PROJECT_ID).getFirst().getInvoiceNumber()).isEqualTo("F2026-0055");
+
+        // 2. renderPdf with missionLogService bullets + PdfFile value semantics
+        MissionLogService logService = org.mockito.Mockito.mock(MissionLogService.class);
+        service.setMissionLogService(logService);
+        when(logService.monthlyCraBullets(PROJECT_ID, NOVEMBER)).thenReturn(List.of("Delivered v2 API"));
+        when(pdfRenderer.render(any(), any())).thenReturn(new byte[] {1, 2, 3});
+        ActivityReportService.PdfFile withLog = service.renderPdf(PROJECT_ID, NOVEMBER, true);
+        assertThat(withLog).isEqualTo(new ActivityReportService.PdfFile(withLog.fileName(), new byte[] {1, 2, 3}));
+        assertThat(withLog.hashCode()).isEqualTo(new ActivityReportService.PdfFile(withLog.fileName(), new byte[] {1, 2, 3}).hashCode());
+        assertThat(withLog.toString()).contains("bytes=3");
+
+        // 3. ownerActive filter, push notifications on decide, and otherValidatorEmails with 2 validators
+        dev.swirlit.indezy.repository.UserRepository userRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.UserRepository.class);
+        dev.swirlit.indezy.push.PushService push = org.mockito.Mockito.mock(dev.swirlit.indezy.push.PushService.class);
+        service.setUsers(userRepo);
+        service.setPushService(push);
+        project.getFreelance().setEmail("zoe@martin.example");
+        dev.swirlit.indezy.model.User owner = new dev.swirlit.indezy.model.User();
+        owner.setId(9L);
+        owner.setDisabledAt(java.time.LocalDateTime.of(2026, 1, 1, 0, 0));
+        when(userRepo.findByEmail("zoe@martin.example")).thenReturn(Optional.of(owner));
+        submittedWithToken("tok-1", NOW.plusSeconds(60));
+        assertThatThrownBy(() -> service.getPublicReport("tok-1")).isInstanceOf(ResourceNotFoundException.class);
+
+        owner.setDisabledAt(null);
+        dev.swirlit.indezy.model.Contact c1 = new dev.swirlit.indezy.model.Contact();
+        c1.setId(21L);
+        c1.setFirstName("Jean");
+        c1.setLastName("Dupont");
+        c1.setEmail("jean@client.example");
+        dev.swirlit.indezy.model.Contact c2 = new dev.swirlit.indezy.model.Contact();
+        c2.setId(22L);
+        c2.setFirstName("Claire");
+        c2.setLastName("Bernard");
+        c2.setEmail("claire@client.example");
+        project.setActivityValidator(c1);
+        project.setSecondaryActivityValidator(c2);
+
+        service.decide("tok-1", decision(true, "Jean Dupont", null));
+        verify(push).notify(any(), org.mockito.Mockito.eq(List.of(9L)), any(), any());
+        assertThat(service.decisionNotice("tok-1").orElseThrow().otherValidatorEmails())
+            .containsExactly("claire@client.example");
+    }
 }

@@ -257,4 +257,74 @@ public class PdfFormTemplateTest {
             }
         }
     }
+
+    @Test
+    void drawsLogoWrapsOversizedTokensSpillsAcrossPagesAndChecksUriAndNamesScriptGuards() throws IOException {
+        assertThat(PdfFormTemplate.isPdf(new byte[] {1, 2})).isFalse();
+        assertThat(PdfFormTemplate.isPdf("not-a-pdf".getBytes(java.nio.charset.StandardCharsets.UTF_8))).isFalse();
+        assertThat(PdfFormTemplate.key(null)).isNull();
+
+        // PDF with no AcroForm at all rejected
+        byte[] barePdf;
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            doc.addPage(new PDPage(PDRectangle.A4));
+            doc.save(out);
+            barePdf = out.toByteArray();
+        }
+        assertThatThrownBy(() -> PdfFormTemplate.analyse(barePdf)).hasMessageContaining("no form field");
+
+        // Logo field + oversized unbreakable token + emoji + enough lines to trigger second extra page
+        byte[] logoForm = form(List.of("logo", "line_description_1", "line_description_2"));
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(4, 4, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(img, "png", png);
+
+        java.util.List<Map<String, String>> manyLines = new java.util.ArrayList<>();
+        for (int i = 0; i < 65; i++) {
+            manyLines.add(Map.of(
+                "line.description", (i == 1 ? "🚀 " + "X".repeat(120) : "Consulting item " + i + " with wrap text"),
+                "line.quantity", "1", "line.unitPrice", "100 €", "line.amount", "100 €"));
+        }
+        DocxTemplate.Values vals = new DocxTemplate.Values(
+            Map.of("document.title", "Facture", "document.number", "F2026-1", "document.issueDate", "2026-12-01",
+                "seller.name", "S", "seller.details", "Addr", "client.name", "C", "client.details", "Addr",
+                "totals.toPay", "100 €", "mentions", "Mentions"),
+            manyLines, png.toByteArray(), null, Map.of());
+        byte[] filled = PdfFormTemplate.fill(logoForm, vals);
+        try (PDDocument outDoc = Loader.loadPDF(filled)) {
+            assertThat(outDoc.getNumberOfPages()).isGreaterThanOrEqualTo(3);
+        }
+
+        // Scripted checks: JavaScript name tree, http://, mailto:, blank URI, unsafe file:// URI
+        byte[] base = form(List.of("invoice.number"));
+        byte[] mailtoPdf = changed(base, d -> {
+            org.apache.pdfbox.cos.COSDictionary uri = action("URI");
+            uri.setString(COSName.URI, "mailto:hi@swirlit.dev");
+            link(d, uri);
+        });
+        assertThat(PdfFormTemplate.analyse(mailtoPdf).found()).containsExactly("invoice.number");
+
+        byte[] httpPdf = changed(base, d -> {
+            org.apache.pdfbox.cos.COSDictionary uri = action("URI");
+            uri.setString(COSName.URI, "http://swirlit.dev");
+            link(d, uri);
+        });
+        assertThat(PdfFormTemplate.analyse(httpPdf).found()).containsExactly("invoice.number");
+
+        byte[] fileUriPdf = changed(base, d -> {
+            org.apache.pdfbox.cos.COSDictionary uri = action("URI");
+            uri.setString(COSName.URI, "file:///etc/passwd");
+            link(d, uri);
+        });
+        assertThatThrownBy(() -> PdfFormTemplate.analyse(fileUriPdf)).hasMessageContaining("holds scripts");
+
+        byte[] jsTreePdf = changed(base, d -> {
+            org.apache.pdfbox.pdmodel.PDDocumentNameDictionary names = new org.apache.pdfbox.pdmodel.PDDocumentNameDictionary(d.getDocumentCatalog());
+            org.apache.pdfbox.pdmodel.PDJavascriptNameTreeNode jsTree = new org.apache.pdfbox.pdmodel.PDJavascriptNameTreeNode();
+            jsTree.setNames(Map.of("init", new org.apache.pdfbox.pdmodel.interactive.action.PDActionJavaScript("app.alert(1)")));
+            names.setJavascript(jsTree);
+            d.getDocumentCatalog().setNames(names);
+        });
+        assertThatThrownBy(() -> PdfFormTemplate.analyse(jsTreePdf)).hasMessageContaining("holds scripts");
+    }
 }

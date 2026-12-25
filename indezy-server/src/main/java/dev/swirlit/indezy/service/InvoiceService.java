@@ -542,6 +542,9 @@ public class InvoiceService {
             pushInvoice(freelanceId, invoice, true);
             return toDto(invoice);
         }
+        if (amount.signum() <= 0) {
+            throw new IllegalArgumentException("Payment amount must be positive");
+        }
         BigDecimal alreadyPaid = Objects.requireNonNullElse(invoice.getPaidAmount(), BigDecimal.ZERO);
         BigDecimal nextPaid = alreadyPaid.add(amount.setScale(2, RoundingMode.HALF_UP));
         if (nextPaid.compareTo(netTotal) > 0) {

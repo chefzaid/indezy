@@ -194,9 +194,10 @@ public final class PdfFormTemplate {
                     if (key.startsWith("line.")) {
                         int row = row(field.getFullyQualifiedName());
                         rows = Math.max(rows, row);
-                        text.setValue(row >= 1 && row <= values.lines().size() ? values.lines().get(row - 1).getOrDefault(key, "") : "");
+                        String raw = row >= 1 && row <= values.lines().size() ? values.lines().get(row - 1).getOrDefault(key, "") : "";
+                        text.setValue(printable(font, raw));
                     } else {
-                        text.setValue(values.fields().getOrDefault(key, ""));
+                        text.setValue(printable(font, values.fields().getOrDefault(key, "")));
                     }
                 }
             }
@@ -346,10 +347,17 @@ public final class PdfFormTemplate {
         return font.getStringWidth(text) / 1000f * SIZE;
     }
 
-    /** The line with the characters the font cannot draw left out. */
+    /** The text with characters the font cannot draw replaced by spaces, preserving newlines for multiline form fields. */
     private static String printable(PDFont font, String line) {
         StringBuilder kept = new StringBuilder();
         line.codePoints().forEach(codePoint -> {
+            if (codePoint == '\n') {
+                kept.append('\n');
+                return;
+            }
+            if (codePoint == '\r') {
+                return;
+            }
             String character = new String(Character.toChars(codePoint));
             try {
                 font.encode(character);

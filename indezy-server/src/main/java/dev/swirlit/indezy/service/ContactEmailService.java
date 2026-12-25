@@ -435,8 +435,9 @@ public class ContactEmailService {
         if (users != null && userId != null && users.findById(userId).filter(User::isActive).isEmpty()) {
             throw new InvalidStateException("Account is not active");
         }
-        Contact contact = contacts.findById(contactId).orElseThrow(() ->
-            new ResourceNotFoundException(String.format(ErrorMessages.CONTACT_NOT_FOUND, contactId)));
+        Contact contact = contacts.findById(contactId)
+            .filter(found -> found.getFreelance() == null || freelanceId.equals(found.getFreelance().getId()))
+            .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.CONTACT_NOT_FOUND, contactId)));
         if (contact.getEmail() == null || contact.getEmail().isBlank()) {
             throw new FieldRejectedException("contactId", "The contact has no email address");
         }
@@ -585,7 +586,9 @@ public class ContactEmailService {
     /** The CV profile an email to the contact would carry, about the opportunity or not; none without a profile. */
     @Transactional(readOnly = true)
     public Optional<CvProfileDtos.Profile> cvProfileFor(Long userId, Long freelanceId, Long contactId, Long projectId) {
-        Contact contact = contacts.findById(contactId).orElseThrow(() -> new ResourceNotFoundException("Contact not found"));
+        Contact contact = contacts.findById(contactId)
+            .filter(found -> found.getFreelance() == null || freelanceId.equals(found.getFreelance().getId()))
+            .orElseThrow(() -> new ResourceNotFoundException("Contact not found"));
         return cvProfiles == null ? Optional.empty() : cvProfiles.closest(userId, freelanceId, askedFor(freelanceId, contact, projectId));
     }
 

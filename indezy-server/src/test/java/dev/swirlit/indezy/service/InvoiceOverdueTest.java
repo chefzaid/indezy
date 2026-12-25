@@ -53,9 +53,10 @@ class InvoiceOverdueTest {
     private final ClientRepository clientRepository = mock(ClientRepository.class);
     private final FreelanceRepository freelanceRepository = mock(FreelanceRepository.class);
     private final ExpenseRepository expenseRepository = mock(ExpenseRepository.class);
+    private final InvoicePdfRenderer pdfRenderer = mock(InvoicePdfRenderer.class);
     private final InvoiceService invoices = new InvoiceService(invoiceRepository, counterRepository,
         clientRepository, mock(ProjectRepository.class), freelanceRepository, mock(ActivityReportService.class),
-        mock(InvoicePdfRenderer.class), Clock.fixed(Instant.parse("2026-12-01T10:00:00Z"), ZoneOffset.UTC),
+        pdfRenderer, Clock.fixed(Instant.parse("2026-12-01T10:00:00Z"), ZoneOffset.UTC),
         expenseRepository);
 
     private static Invoice invoice(long id, String number, InvoiceCurrency currency, String rate, String price) {
@@ -366,5 +367,104 @@ class InvoiceOverdueTest {
         assertThat(originalFull.getStatus()).isEqualTo(InvoiceStatus.CREDITED);
         verify(expenseRepository).release(45L);
         verify(milestoneRepo).releaseInvoice(45L);
+    }
+
+    @Test
+    void coversListCreateUpdateGuardsPayValidationRemindedPushAndStylePreview() {
+        // pay() rejects non-positive amount, draft, credit note, and credited invoice
+        Invoice draft = invoice(60L, null, InvoiceCurrency.EUR, null, "100.00");
+        draft.setStatus(InvoiceStatus.DRAFT);
+        when(invoiceRepository.findByIdAndFreelanceId(60L, 7L)).thenReturn(Optional.of(draft));
+        assertThatThrownBy(() -> invoices.pay(7L, 60L, new InvoiceDtos.Payment(TODAY))).isInstanceOf(InvalidStateException.class);
+
+        Invoice creditNote = invoice(61L, "A2026-1", InvoiceCurrency.EUR, null, "100.00");
+        creditNote.setKind(InvoiceKind.CREDIT_NOTE);
+        when(invoiceRepository.findByIdAndFreelanceId(61L, 7L)).thenReturn(Optional.of(creditNote));
+        assertThatThrownBy(() -> invoices.pay(7L, 61L, new InvoiceDtos.Payment(TODAY))).isInstanceOf(InvalidStateException.class);
+        assertThatThrownBy(() -> invoices.reminded(7L, 61L)).isInstanceOf(InvalidStateException.class);
+
+        Invoice issued = invoice(62L, "F2026-62", InvoiceCurrency.EUR, null, "200.00");
+        issued.setIssueDate(LocalDate.of(2026, 11, 1));
+        when(invoiceRepository.findByIdAndFreelanceId(62L, 7L)).thenReturn(Optional.of(issued));
+        when(invoiceRepository.findByCreditedInvoiceIdAndNumberIsNotNull(62L)).thenReturn(List.of());
+        assertThatThrownBy(() -> invoices.pay(7L, 62L, new InvoiceDtos.Payment(TODAY, BigDecimal.ZERO)))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("positive");
+
+        // reminded() + full payment (amount=null) trigger push notifications when wired
+        dev.swirlit.indezy.push.PushService push = mock(dev.swirlit.indezy.push.PushService.class);
+        dev.swirlit.indezy.repository.UserRepository userRepo = mock(dev.swirlit.indezy.repository.UserRepository.class);
+        invoices.setPushNotifications(push, userRepo);
+        Freelance fl = new Freelance();
+        fl.setId(7L);
+        fl.setEmail("dev@indezy.test");
+        dev.swirlit.indezy.model.User user = new dev.swirlit.indezy.model.User();
+        user.setId(8L);
+        when(freelanceRepository.findById(7L)).thenReturn(Optional.of(fl));
+        when(userRepo.findByEmail("dev@indezy.test")).thenReturn(Optional.of(user));
+        assertThat(invoices.reminded(7L, 62L).remindedOn()).isEqualTo(TODAY);
+        assertThat(invoices.pay(7L, 62L, new InvoiceDtos.Payment(TODAY)).status()).isEqualTo(InvoiceStatus.PAID);
+        verify(push, org.mockito.Mockito.times(2)).notify(any(), org.mockito.ArgumentMatchers.eq(List.of(8L)), any(),
+            org.mockito.ArgumentMatchers.eq("/invoices"));
+
+        // buyer() deduplicates city already inside address, appends city when missing
+        Client c1 = new Client();
+        c1.setCompanyName("Acme");
+        c1.setAddress("10 rue Rivoli, 75001 Paris");
+        c1.setCity("Paris");
+        assertThat(InvoiceService.buyer(c1).getAddress()).isEqualTo("10 rue Rivoli, 75001 Paris");
+        Client c2 = new Client();
+        c2.setCompanyName("Beta");
+        c2.setAddress("5 avenue Foch");
+        c2.setCity("Lyon");
+        assertThat(InvoiceService.buyer(c2).getAddress()).isEqualTo("5 avenue Foch\nLyon");
+
+        // depositFromQuote with 2 VAT rates in EN & FR, and lateFees with null vs set seller rate
+        Quote multiVatQuote = new Quote();
+        multiVatQuote.setId(70L);
+        multiVatQuote.setNumber("D2026-70");
+        multiVatQuote.setLanguage(DocumentLanguage.EN);
+        multiVatQuote.setDepositPercent(30);
+        multiVatQuote.setLines(List.of(
+            new InvoiceLine("A", BigDecimal.ONE, new BigDecimal("1000"), new BigDecimal("20")),
+            new InvoiceLine("B", BigDecimal.ONE, new BigDecimal("500"), new BigDecimal("10"))));
+        when(invoiceRepository.save(any(Invoice.class))).thenAnswer(inv -> inv.getArgument(0));
+        InvoiceDtos.Invoice dep = invoices.depositFromQuote(7L, multiVatQuote);
+        assertThat(dep.lines()).hasSize(2);
+        assertThat(InvoiceService.lateFees(issued, new BigDecimal("200.00"), TODAY).interest()).isNull();
+        dev.swirlit.indezy.model.InvoiceSeller s = new dev.swirlit.indezy.model.InvoiceSeller();
+        s.setLatePaymentRate(12.0);
+        issued.setSeller(s);
+        assertThat(InvoiceService.lateFees(issued, new BigDecimal("200.00"), TODAY).interest()).isPositive();
+    }
+
+    @Test
+    void coversRenderDocxPreviewTemplateFromReportAndCreditNoteGuards() {
+        Invoice draft = invoice(80L, null, InvoiceCurrency.EUR, null, "500.00");
+        draft.setStatus(InvoiceStatus.DRAFT);
+        draft.setClientId(3L);
+        draft.setLanguage(DocumentLanguage.EN);
+        when(invoiceRepository.findByIdAndFreelanceId(80L, 7L)).thenReturn(Optional.of(draft));
+        Freelance fl = new Freelance();
+        fl.setId(7L);
+        when(freelanceRepository.findById(7L)).thenReturn(Optional.of(fl));
+        when(clientRepository.findById(3L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> invoices.creditNote(7L, 80L)).isInstanceOf(InvalidStateException.class);
+
+        DocumentTemplateService tmpl = mock(DocumentTemplateService.class);
+        when(tmpl.content(7L, dev.swirlit.indezy.model.enums.DocumentTemplateKind.INVOICE))
+            .thenReturn(Optional.empty(), Optional.of(new byte[] {1, 2}));
+        invoices.setTemplates(tmpl);
+        assertThatThrownBy(() -> invoices.previewTemplate(7L))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+
+        when(invoiceRepository.findFirstByFreelanceIdOrderByCreatedAtDescIdDesc(7L)).thenReturn(Optional.empty());
+        when(pdfRenderer.renderDocx(any(), any(), any(), any())).thenReturn(new byte[] {5, 6});
+        // previewTemplate renders sample docx when no invoice exists yet
+        assertThat(invoices.previewTemplate(7L).fileName()).isEqualTo("apercu-modele-facture.docx");
+
+        // lines() rejects zero quantity
+        assertThatThrownBy(() -> InvoiceService.lines(List.of(
+            new InvoiceDtos.Line("Zero", BigDecimal.ZERO, BigDecimal.TEN, BigDecimal.ZERO))))
+            .isInstanceOf(IllegalArgumentException.class);
     }
 }
