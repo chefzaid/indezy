@@ -584,5 +584,24 @@ describe('AvailabilityEmailsComponent', () => {
     contacts.sendEmail.calls.reset();
     component.send();
     expect(contacts.sendEmail).not.toHaveBeenCalled();
+
+    // Non-array responses & silentCampaigns left out in prospectAgain + English reminder prefix
+    contacts.campaigns.and.returnValue(of(null as never));
+    contacts.scheduledEmails.and.returnValue(of(null as never));
+    component['loadCampaigns']();
+    component['loadWaiting']();
+    expect(component.campaigns).toEqual([]);
+    expect(component.waiting).toEqual([]);
+
+    const silentRecipient: AvailabilityRecipient = { ...solo, id: 6, silentCampaigns: 5 };
+    component.recipients = [solo, silentRecipient];
+    component.prospectAgain({ id: 9, name: 'Q2', startedAt: '2026-12-01', sent: 0, waiting: 0, answered: 0,
+      opportunities: 0, won: 0, contactIds: [] });
+    expect(component.chosenIds).toEqual([5]);
+
+    // Personalise with profile missing names / rate / slug and booking disabled
+    component['userProfile'] = { firstName: '', lastName: '', email: 'a@b.fr' } as UserProfile;
+    component['bookingPage'] = { slug: 'x', settings: { enabled: false } as BookingPage['settings'] } as BookingPage;
+    expect(component.ownBody(solo)).toBeTruthy();
   });
 });

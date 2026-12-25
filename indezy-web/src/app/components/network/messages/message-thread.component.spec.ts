@@ -633,6 +633,31 @@ describe('MessageThreadComponent', () => {
     component.removeGroupMember(member);
     expect(notifications.error).toHaveBeenCalledWith('network.groups.error');
 
+    // onKeydown Escape cancels reply/edit; Shift+Enter does not submit; cancel() resets draft when editing
+    component.conversation = { ...conversation };
+    component.startEditing(message(3, { mine: true, text: 'Edit me' }));
+    component.onKeydown(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true }));
+    expect(api.edit).not.toHaveBeenCalled();
+    component.onKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(component.editing).toBeNull();
+    expect(component.draft.value).toBe('');
+
+    // Enter without shift triggers submit()
+    component.draft.setValue('Quick send');
+    guard.review.and.returnValue(of({ action: 'publish' as const, text: 'Quick send' }));
+    api.send.and.returnValue(of(message(15, { mine: true, text: 'Quick send' })));
+    component.onKeydown(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(api.send).toHaveBeenCalled();
+
+    // remove() cancelled and error with pastEditWindow reloads thread
+    confirm.confirm.and.returnValue(of(false));
+    component.remove(message(3, { mine: true }));
+    expect(api.remove).not.toHaveBeenCalled();
+    confirm.confirm.and.returnValue(of(true));
+    api.remove.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'A message can only be deleted within 15 minutes' } })));
+    component.remove(message(3, { mine: true }));
+    expect(notifications.error).toHaveBeenCalledWith('network.messages.editWindow');
+
     discardPeriodicTasks();
   }));
 });

@@ -3,7 +3,7 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { environment } from '../../../environments/environment';
-import { AiService, aiBlobErrorKey, aiErrorKey } from './ai.service';
+import { AiService, aiBlobErrorKey, aiErrorKey, keptCvErrorKey, postingPdfErrorKey } from './ai.service';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 
 describe('AiService', () => {
@@ -145,6 +145,57 @@ describe('AiService', () => {
     expect([word.request.params.get('layout'), word.request.params.get('format'), word.request.responseType]).toEqual(['ANONYMOUS', 'DOCX', 'blob']);
     service.approveCv({ headline: 'Lead', summary: null, positions: [] }).subscribe();
     expect1('PUT', '/cv/profile');
+    http.verify();
+  });
+
+  it('covers autopilot packs, drafts, inbox watcher, project pack, PDF/DOCX defaults, and error-key helpers', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const service = TestBed.inject(AiService);
+    const http = TestBed.inject(HttpTestingController);
+    const url = `${environment.apiUrl}/ai`;
+
+    service.autopilot().subscribe();
+    http.expectOne(`${url}/autopilot`).flush({});
+
+    service.autopilotPackForOffer(10).subscribe(res => expect(res).toBeNull());
+    http.expectOne(`${url}/autopilot/packs/by-offer/10`).flush(null, { status: 204, statusText: 'No Content' });
+    service.autopilotPackForOffer(11).subscribe(res => expect(res).toEqual({ id: 1 } as never));
+    http.expectOne(`${url}/autopilot/packs/by-offer/11`).flush({ id: 1 });
+
+    service.sendDraft(7, { subject: 'Hi', body: 'Hello' }).subscribe();
+    expect(http.expectOne(`${url}/autopilot/drafts/7/send`).request.method).toBe('POST');
+
+    service.inboxWatcher().subscribe();
+    http.expectOne(`${url}/inbox-watcher`).flush({});
+    service.disableInboxAddress().subscribe();
+    expect(http.expectOne(`${url}/inbox-watcher/address`).request.method).toBe('DELETE');
+
+    service.projectApplicationPack(8, 'MALT', 'FR').subscribe();
+    const projPack = http.expectOne(`${url}/projects/8/pack?channel=MALT&language=FR`);
+    expect(projPack.request.method).toBe('POST');
+    projPack.flush({});
+
+    // Default parameters (fromFile=false, format='PDF')
+    service.rewriteCv('Arch', 'CONCISE', 'FR').subscribe();
+    expect(http.expectOne(`${url}/cv/rewrite`).request.body).toEqual({ positioning: 'Arch', style: 'CONCISE', language: 'FR' });
+    service.rewrittenCv({ headline: null, summary: null, skills: [], missions: [], positions: [] }, 'NAMED', 'FR').subscribe();
+    const pdfReq = http.expectOne(`${url}/cv/pdf?layout=NAMED&language=FR`);
+    expect(pdfReq.request.responseType).toBe('blob');
+    pdfReq.flush(new Blob());
+
+    service.reviewPostingDossier('Mission', 'EN', true).subscribe();
+    http.expectOne(`${url}/dossier/posting/review?language=EN&fromFile=true`).flush({});
+
+    // postingPdfErrorKey & keptCvErrorKey branches
+    const err = (body: unknown) => new HttpErrorResponse({ status: 400, error: body });
+    expect(postingPdfErrorKey(err({ validationErrors: { file: 'PDF is password-protected' } }))).toBe('ai.posting.pdfProtected');
+    expect(postingPdfErrorKey(err({ message: 'Contains no text' }))).toBe('ai.posting.pdfNoText');
+    expect(postingPdfErrorKey(err(null))).toBe('ai.posting.pdfUnreadable');
+
+    expect(keptCvErrorKey(err({ message: 'This file has no text to translate' }))).toBe('ai.keptCv.noText');
+    expect(keptCvErrorKey(err({ message: 'No paragraph long enough' }))).toBe('ai.keptCv.noProse');
+    expect(keptCvErrorKey(err({ message: 'Must be a .docx file' }))).toBe('ai.keptCv.notWord');
+    expect(keptCvErrorKey(err(null))).toBe('ai.errors.failed');
     http.verify();
   });
 });

@@ -88,4 +88,52 @@ describe('CvHistoryDialogComponent', () => {
     expect(failed.component.revisions).toEqual([]);
     expect(failed.notifications.error).toHaveBeenCalledWith('cvHistory.error');
   });
+
+  it('covers all section toggles, missing fields, removed items, sources failure, and restore cancel', () => {
+    // historyBlocks defaults & all show* === false branches + item with null text + removed/added items
+    const minimal: CvProfile = {
+      id: 5, name: '', isDefault: false, language: undefined as unknown as 'FR', headline: null, summary: null, skills: null,
+      missions: [{ id: 1, text: null as unknown as string }], positions: [{ id: 2, text: 'Old role' }], updatedAt: null,
+      style: undefined as unknown as 'CLASSIC', accent: null, photo: false, availability: null, dailyRate: null,
+      showSummary: false, showEducation: false, showCertifications: false, showLanguages: false
+    };
+    const blocks = historyBlocks(minimal, SOURCES, 'All', {
+      on: 'Oui', off: 'Non', education: 'Formation', certifications: 'Certs', languages: 'Langues'
+    });
+    expect(blocks.find(b => b.key === 'sections')?.text).toContain('Summary: Non');
+    expect(blocks.find(b => b.key === 'language')?.text).toBe('FR');
+    expect(blocks.find(b => b.key === 'look')?.text).toBe('CLASSIC');
+
+    // historyRows when a block only exists in `before` (removed) or has blank text in `now` (ignored)
+    const rows = historyRows(
+      [{ key: 'positions-2', label: 'cvHistory.positions', text: 'Old role' }],
+      [{ key: 'positions-3', label: 'cvHistory.positions', text: '   ' }]
+    );
+    expect(rows.map(r => r.key)).toEqual(['positions-2']);
+
+    // Cancel restore does not call service.restore; sources() error falls back to null sources
+    TestBed.resetTestingModule();
+    const cancelled = create(of([REVISION]), false);
+    cancelled.component.restore(REVISION);
+    expect(cancelled.service.restore).not.toHaveBeenCalled();
+
+    TestBed.resetTestingModule();
+    const service = jasmine.createSpyObj<CvProfileService>('CvProfileService', ['history', 'sources', 'restore']);
+    service.history.and.returnValue(of([REVISION]));
+    service.sources.and.returnValue(throwError(() => new Error('sources down')));
+    TestBed.configureTestingModule({
+      imports: [CvHistoryDialogComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: MAT_DIALOG_DATA, useValue: { profile: PROFILE } },
+        { provide: CvProfileService, useValue: service },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error']) },
+        { provide: ConfirmDialogService, useValue: jasmine.createSpyObj('ConfirmDialogService', ['confirm']) },
+        { provide: MatDialogRef, useValue: jasmine.createSpyObj('MatDialogRef', ['close']) },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }
+      ]
+    });
+    const fix = TestBed.createComponent(CvHistoryDialogComponent);
+    fix.detectChanges();
+    expect(fix.componentInstance.revisions?.length).toBe(1);
+  });
 });
