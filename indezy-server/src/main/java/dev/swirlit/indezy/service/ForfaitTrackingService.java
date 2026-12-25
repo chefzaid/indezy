@@ -306,6 +306,9 @@ public class ForfaitTrackingService {
 
     private static BigDecimal resolvePercentage(Project project, BigDecimal pct, BigDecimal amount) {
         if (pct != null) {
+            if (pct.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new FieldRejectedException("percentage", "Percentage must be greater than 0");
+            }
             return pct.setScale(2, RoundingMode.HALF_UP);
         }
         if (project.getFixedBudget() != null && project.getFixedBudget() > 0) {

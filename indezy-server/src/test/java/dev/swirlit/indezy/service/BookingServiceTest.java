@@ -345,4 +345,87 @@ class BookingServiceTest {
         assertThatThrownBy(() -> service.convertToCrm(1L, 61L, null))
             .isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    void convertCancelledBookingMarksStepCanceledAndCoversBusySlotsInactiveOwnerAndIdempotentCancel() {
+        Booking cancelled = new Booking();
+        cancelled.setId(62L);
+        cancelled.setFreelanceId(1L);
+        cancelled.setStartsAt(NOW.plusSeconds(7200));
+        cancelled.setEndsAt(NOW.plusSeconds(9000));
+        cancelled.setCancelledAt(NOW.minusSeconds(60));
+        cancelled.setName("   ");
+        cancelled.setEmail("");
+        cancelled.setMessage("   ");
+
+        user.setLanguagePreference("fr");
+        when(bookings.findByIdAndFreelanceId(62L, 1L)).thenReturn(Optional.of(cancelled));
+        when(clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(1L, "")).thenReturn(Optional.empty());
+        when(clients.save(any())).thenAnswer(inv -> {
+            Client c = inv.getArgument(0);
+            c.setId(15L);
+            return c;
+        });
+        when(contacts.save(any())).thenAnswer(inv -> {
+            Contact c = inv.getArgument(0);
+            c.setId(25L);
+            return c;
+        });
+        ProjectDto dto = new ProjectDto();
+        dto.setId(35L);
+        when(projectService.create(any())).thenReturn(dto);
+        Project proj = new Project();
+        proj.setId(35L);
+        when(projectRepository.findById(35L)).thenReturn(Optional.of(proj));
+
+        org.mockito.ArgumentCaptor<InterviewStep> stepCap = org.mockito.ArgumentCaptor.forClass(InterviewStep.class);
+        service.convertToCrm(1L, 62L, new BookingDtos.ConvertRequest(true, null));
+        verify(steps).save(stepCap.capture());
+        assertThat(stepCap.getValue().getStatus()).isEqualTo(StepStatus.CANCELED);
+        assertThat(stepCap.getValue().getTitle()).isEqualTo("Appel de découverte");
+
+        // Already cancelled booking: cancel() is idempotent
+        assertThat(service.cancel(1L, 62L).cancelledAt()).isEqualTo(NOW.minusSeconds(60));
+
+        // Busy slots filtering: active booking + planned step + canceled step + non-blocking unavailability
+        BookingPage page = new BookingPage();
+        page.setFreelanceId(1L);
+        page.setEnabled(true);
+        page.setTitle("Call");
+        page.setDurationMinutes(30);
+        page.setBufferMinutes(0);
+        page.setMinNoticeHours(0);
+        page.setMaxDaysAhead(7);
+        page.setWindows(List.of(new BookingWindow(DayOfWeek.TUESDAY, LocalTime.of(10, 0), LocalTime.of(12, 0))));
+        when(pages.findBySlug("slug-busy")).thenReturn(Optional.of(page));
+
+        Booking active = new Booking();
+        active.setStartsAt(Instant.parse("2026-06-16T08:00:00Z"));
+        active.setEndsAt(Instant.parse("2026-06-16T08:30:00Z"));
+        Booking ignoredCancelled = new Booking();
+        ignoredCancelled.setCancelledAt(NOW);
+        InterviewStep plannedStep = new InterviewStep();
+        plannedStep.setDate(LocalDateTime.of(2026, 6, 16, 11, 0));
+        plannedStep.setStatus(StepStatus.PLANNED);
+        InterviewStep failedStep = new InterviewStep();
+        failedStep.setDate(LocalDateTime.of(2026, 6, 16, 11, 30));
+        failedStep.setStatus(StepStatus.FAILED);
+        UnavailabilityPeriod nonBlocking = new UnavailabilityPeriod();
+        nonBlocking.setStartDate(LocalDate.of(2026, 6, 16));
+        nonBlocking.setEndDate(LocalDate.of(2026, 6, 16));
+        nonBlocking.setBlockBooking(false);
+
+        when(bookings.findByFreelanceIdAndEndsAtAfterOrderByStartsAtAsc(eq(1L), any())).thenReturn(List.of(active, ignoredCancelled));
+        when(steps.findByFreelanceIdAndDateBetween(eq(1L), any(), any())).thenReturn(List.of(plannedStep, failedStep));
+        when(unavailability.findByFreelanceIdAndEndDateGreaterThanEqualAndStartDateLessThanEqualOrderByStartDateAsc(
+            eq(1L), any(), any())).thenReturn(List.of(nonBlocking));
+
+        assertThat(service.publicPage("slug-busy").days()).isNotEmpty();
+
+        // Inactive owner hides booking page + missing page on renewLink throws 404
+        user.setDisabledAt(LocalDateTime.of(2026, 6, 1, 0, 0));
+        assertThatThrownBy(() -> service.publicPage("slug-busy")).isInstanceOf(ResourceNotFoundException.class);
+        when(pages.findByFreelanceId(1L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.renewLink(1L)).isInstanceOf(ResourceNotFoundException.class);
+    }
 }

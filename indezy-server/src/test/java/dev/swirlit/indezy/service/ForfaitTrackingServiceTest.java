@@ -307,4 +307,67 @@ class ForfaitTrackingServiceTest {
         when(timeEntries.findByFreelanceIdOrderByWorkedOnDescIdDesc(1L)).thenReturn(List.of(e1));
         assertThat(service.exportTimeEntries(1L)).hasSize(1);
     }
+
+    @Test
+    void rejectsNonPositivePercentageWithAmountCoversMiddlemanVatExemptAndEdgeGuards() {
+        // Negative/zero percentage paired with explicit amountHt must be rejected
+        assertThatThrownBy(() -> service.createMilestone(1L, 10L, new MilestoneWrite(
+            "BadPct", new BigDecimal("-5"), new BigDecimal("2000"), null, null, null, false, null)))
+            .isInstanceOf(FieldRejectedException.class);
+        assertThatThrownBy(() -> service.createMilestone(1L, 10L, new MilestoneWrite(
+            "ZeroPctWithAmt", BigDecimal.ZERO, new BigDecimal("2000"), null, null, null, false, null)))
+            .isInstanceOf(FieldRejectedException.class);
+
+        // Middleman billing, vatExempt=true, and null percentage (no percentage suffix)
+        Client esn = new Client();
+        esn.setId(88L);
+        esn.setCompanyName("ESN Partner");
+        project.setMiddleman(esn);
+        project.setFixedBudget(null);
+        freelance.getBilling().setVatExempt(true);
+
+        ProjectMilestone mNoPct = new ProjectMilestone();
+        mNoPct.setId(9L);
+        mNoPct.setProject(project);
+        mNoPct.setFreelanceId(1L);
+        mNoPct.setTitle("Fixed Step");
+        mNoPct.setAmountHt(new BigDecimal("1500.00"));
+        mNoPct.setStatus(MilestoneStatus.READY);
+        when(milestones.findById(9L)).thenReturn(Optional.of(mNoPct));
+
+        InvoiceDtos.Invoice draftResp = new InvoiceDtos.Invoice(
+            910L, InvoiceKind.INVOICE, null, InvoiceStatus.DRAFT, false, null, null, null, null,
+            88L, "ESN Partner", 10L, "Refonte API", null, null, null, null, null, DocumentLanguage.FR, null,
+            List.of(), new BigDecimal("1500"), BigDecimal.ZERO, new BigDecimal("1500"), null, null,
+            null, InvoiceCurrency.EUR, null, new BigDecimal("1500"), new BigDecimal("1500"), null, 0L,
+            BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("1500"), VatTreatment.STANDARD_FR);
+        org.mockito.ArgumentCaptor<InvoiceDtos.Draft> cap = org.mockito.ArgumentCaptor.forClass(InvoiceDtos.Draft.class);
+        when(invoiceService.create(eq(1L), cap.capture())).thenReturn(draftResp);
+
+        service.draftInvoice(1L, 10L, 9L);
+        assertThat(cap.getValue().clientId()).isEqualTo(88L);
+        assertThat(cap.getValue().lines()).singleElement().satisfies(line -> {
+            assertThat(line.vatRate()).isEqualByComparingTo("0");
+            assertThat(line.description()).isEqualTo("Refonte API — Fixed Step");
+        });
+
+        // No client and no middleman -> InvalidStateException
+        project.setMiddleman(null);
+        project.setClient(null);
+        mNoPct.setInvoiceId(null);
+        assertThatThrownBy(() -> service.draftInvoice(1L, 10L, 9L)).isInstanceOf(InvalidStateException.class);
+
+        // No budget -> listMilestones + listTimeEntries NEUTRAL + blank time note becomes null + wrong freelance 404
+        when(milestones.findByProjectIdOrderBySortOrderAscIdAsc(10L)).thenReturn(List.of(mNoPct));
+        assertThat(service.listMilestones(1L, 10L).fixedBudget()).isEqualByComparingTo("0.00");
+        assertThat(service.createMilestone(1L, 10L, new MilestoneWrite(
+            "NoBudget", null, new BigDecimal("500"), null, MilestoneStatus.INVOICED, null, false, null)).percentage()).isNull();
+
+        when(timeEntries.findByProjectIdOrderByWorkedOnDescIdDesc(10L)).thenReturn(List.of());
+        when(users.findByEmail("dev@indezy.test")).thenReturn(Optional.empty());
+        assertThat(service.listTimeEntries(1L, 10L).health()).isEqualTo("NEUTRAL");
+        assertThat(service.addTimeEntry(1L, 10L, new TimeEntryWrite(LocalDate.of(2026, 6, 6), BigDecimal.ONE, "   ")).note()).isNull();
+
+        assertThatThrownBy(() -> service.listMilestones(999L, 10L)).isInstanceOf(ResourceNotFoundException.class);
+    }
 }

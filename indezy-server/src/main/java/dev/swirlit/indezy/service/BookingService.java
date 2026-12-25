@@ -332,7 +332,7 @@ public class BookingService {
             InterviewStep step = new InterviewStep();
             step.setTitle(lang == DocumentLanguage.EN ? "Discovery call" : "Appel de découverte");
             step.setDate(LocalDateTime.ofInstant(booking.getStartsAt(), BookingSlots.PARIS));
-            step.setStatus(StepStatus.PLANNED);
+            step.setStatus(booking.getCancelledAt() != null ? StepStatus.CANCELED : StepStatus.PLANNED);
             step.setNotes(booking.getMessage());
             step.setPosition(0);
             step.setProject(linkedProject);

@@ -199,4 +199,65 @@ class FacturXCheckerServiceTest {
             assertThat(report.extracted().totalTtc()).isEqualTo("600.00");
         }
     }
+
+    @Test
+    void coversWarnOverallAttributePdfA3UnknownProfileMissingFieldsAndNonXmlAttachments() throws Exception {
+        // Valid XML + math, but no PDF/A-3 and missing French legal mentions -> overall WARN
+        byte[] warnPdf = buildPdf(1, false, "factur-x.xml",
+            ciiXml("urn:cen.eu:en16931:2017", "200.00", "40.00", "240.00"), "Invoice without mentions");
+        FacturXCheckerService.CheckReport warn = service.check(warnPdf);
+        assertThat(warn.overallStatus()).isEqualTo("WARN");
+        assertThat(warn.checks()).anyMatch(c -> "FR_LATE_PENALTIES".equals(c.code()) && "WARN".equals(c.status()));
+        assertThat(warn.checks()).anyMatch(c -> "FR_RECOVERY_40".equals(c.code()) && "WARN".equals(c.status()));
+        assertThat(warn.checks()).anyMatch(c -> "FR_VAT_MENTION".equals(c.code()) && "WARN".equals(c.status()));
+
+        // Alternative legal keywords (late payment, d441-5, autoliquidation) + attribute-style pdfaid:part="3" + empty profile/fields
+        String minimalXml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <rsm:CrossIndustryInvoice
+              xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
+              xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100">
+              <rsm:ExchangedDocument><ram:ID></ram:ID></rsm:ExchangedDocument>
+            </rsm:CrossIndustryInvoice>
+            """;
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            PDPage page = new PDPage();
+            doc.addPage(page);
+            try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+                cs.beginText();
+                cs.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 10);
+                cs.newLineAtOffset(40, 700);
+                cs.showText("Autoliquidation - Late payment - 40 EUR D441-5");
+                cs.endText();
+            }
+            String attrXmp = "<rdf:Description pdfaid:part=\"3\"/>";
+            doc.getDocumentCatalog().setMetadata(new PDMetadata(doc,
+                new ByteArrayInputStream(attrXmp.getBytes(StandardCharsets.UTF_8))));
+            PDComplexFileSpecification txtFs = new PDComplexFileSpecification();
+            txtFs.setFile("readme.txt");
+            txtFs.setEmbeddedFile(new PDEmbeddedFile(doc, new ByteArrayInputStream("hi".getBytes(StandardCharsets.UTF_8))));
+            PDComplexFileSpecification xmlFs = new PDComplexFileSpecification();
+            xmlFs.setFile("factur-x.xml");
+            xmlFs.setEmbeddedFile(new PDEmbeddedFile(doc, new ByteArrayInputStream(minimalXml.getBytes(StandardCharsets.UTF_8))));
+            PDEmbeddedFilesNameTreeNode emptyChild = new PDEmbeddedFilesNameTreeNode();
+            emptyChild.setNames(Map.of("readme.txt", txtFs));
+            PDEmbeddedFilesNameTreeNode xmlChild = new PDEmbeddedFilesNameTreeNode();
+            xmlChild.setNames(Map.of("factur-x.xml", xmlFs));
+            PDEmbeddedFilesNameTreeNode root = new PDEmbeddedFilesNameTreeNode();
+            root.setKids(java.util.List.of(emptyChild, xmlChild));
+            PDDocumentNameDictionary names = new PDDocumentNameDictionary(doc.getDocumentCatalog());
+            names.setEmbeddedFiles(root);
+            doc.getDocumentCatalog().setNames(names);
+            doc.save(out);
+
+            FacturXCheckerService.CheckReport report = service.check(out.toByteArray());
+            assertThat(report.pdfA3()).isTrue();
+            assertThat(report.detectedProfile()).isEqualTo("UNKNOWN");
+            assertThat(report.checks()).anyMatch(c -> "XML_CORE_FIELDS".equals(c.code()) && "WARN".equals(c.status()));
+            assertThat(report.checks()).anyMatch(c -> "MATH_CONSISTENCY".equals(c.code()) && "FAIL".equals(c.status()));
+            assertThat(report.checks()).anyMatch(c -> "FR_LATE_PENALTIES".equals(c.code()) && "PASS".equals(c.status()));
+            assertThat(report.checks()).anyMatch(c -> "FR_RECOVERY_40".equals(c.code()) && "PASS".equals(c.status()));
+            assertThat(report.checks()).anyMatch(c -> "FR_VAT_MENTION".equals(c.code()) && "PASS".equals(c.status()));
+        }
+    }
 }
