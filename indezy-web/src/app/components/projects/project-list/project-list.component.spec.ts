@@ -435,6 +435,16 @@ describe('ProjectListComponent', () => {
     expect(navigate).toHaveBeenCalledWith([], jasmine.objectContaining({
       queryParams: { q: 'kafka', min: '500' }, replaceUrl: true
     }));
+
+    // Null searchQuery, missing sortOrder/sortBy, and loadSources error fallback
+    component.filterForm.patchValue({ searchQuery: null, sortBy: 'dailyRate', sortOrder: null });
+    tick(150);
+    component.filterForm.patchValue({ sortBy: '' });
+    component.applyFilters();
+    const sourcesSvc = TestBed.inject(SourceService);
+    spyOn(sourcesSvc, 'getByFreelanceId').and.returnValue(throwError(() => new Error('down')));
+    (component as unknown as { loadSources(): void }).loadSources();
+    expect(component.sources).toEqual([]);
   }));
 
   it('derives the reversion rate from the official URSSAF rate when one is known, else from 40 %', () => {

@@ -347,5 +347,21 @@ describe('ProjectJournalComponent', () => {
     component.deleteExchange(call);
     expect(component.exchanges).toEqual([]);
     expect(component.editingExchangeId).toBeNull();
+
+    // Dictation into empty note, startEditExchange with undefined replied/summary, and contact load error fallback
+    component.newNoteContent = '';
+    component.toggleDictation();
+    handlers!.final('Premier point.');
+    expect(component.newNoteContent).toBe('Premier point.');
+    component.toggleDictation();
+
+    component.startEditExchange({ ...call, replied: undefined, summary: undefined });
+    expect(component.exchangeForm.controls.answered.value).toBeNull();
+    expect(component.exchangeForm.controls.summary.value).toBe('');
+
+    contacts.getByClientId.and.returnValue(throwError(() => new Error('down')));
+    component.project = { ...mission, id: 99 };
+    component.ngOnChanges();
+    expect(component.contacts).toEqual([]);
   });
 });

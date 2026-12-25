@@ -393,6 +393,16 @@ describe('AuthService', () => {
         { status: 409, statusText: 'Conflict' });
       await initialization;
       expect(routerSpy.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { onHold: '2026-12-17', sso: 1 } });
+
+      // Missing purgeOn falls back to empty string; default initializeSso in dev mode is a no-op
+      const initNoPurge = service.initializeSso(true, '/dashboard');
+      httpMock.expectOne('http://localhost:8080/api/auth/sso').flush({ accountOnHold: true },
+        { status: 409, statusText: 'Conflict' });
+      await initNoPurge;
+      expect(routerSpy.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { onHold: '', sso: 1 } });
+
+      await service.initializeSso();
+      httpMock.expectNone('http://localhost:8080/api/auth/sso');
     });
 
     it('restores an account on hold through Keycloak and forgets a session the server ended', () => {
