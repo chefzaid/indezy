@@ -370,4 +370,90 @@ class FacturXCheckerServiceTest {
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("pages");
     }
+
+    @Test
+    void coversHeaderPrefixChecksNonPdfA3XmpMissingEmbeddedTreeAndLegalKeywordVariants() throws Exception {
+        // Header magic byte negative branches
+        for (byte[] bad : java.util.List.of(
+            new byte[] {'%', 'P', 'D', 'F'},
+            new byte[] {'%', 'X', 'D', 'F', '-'},
+            new byte[] {'%', 'P', 'X', 'F', '-'},
+            new byte[] {'%', 'P', 'D', 'X', '-'},
+            new byte[] {'%', 'P', 'D', 'F', 'X'})) {
+            assertThatThrownBy(() -> service.check(bad)).isInstanceOf(IllegalArgumentException.class);
+        }
+
+        // XMP metadata without pdfaid:part=3, names dict without embedded files, and alternative legal keywords (293 B, recovery, L441-10)
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            PDPage page = new PDPage();
+            doc.addPage(page);
+            try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+                cs.beginText();
+                cs.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 10);
+                cs.newLineAtOffset(40, 700);
+                cs.showText("Art. 293 B - L441-10 - 40 EUR recovery");
+                cs.endText();
+            }
+            doc.getDocumentCatalog().setMetadata(new PDMetadata(doc,
+                new ByteArrayInputStream("<x:xmpmeta><pdfaid:part>1</pdfaid:part></x:xmpmeta>".getBytes(StandardCharsets.UTF_8))));
+            doc.getDocumentCatalog().setNames(new PDDocumentNameDictionary(doc.getDocumentCatalog()));
+            doc.save(out);
+
+            FacturXCheckerService.CheckReport report = service.check(out.toByteArray());
+            assertThat(report.pdfA3()).isFalse();
+            assertThat(report.hasFacturXml()).isFalse();
+            assertThat(report.checks()).anyMatch(c -> "FR_LATE_PENALTIES".equals(c.code()) && "PASS".equals(c.status()));
+            assertThat(report.checks()).anyMatch(c -> "FR_RECOVERY_40".equals(c.code()) && "PASS".equals(c.status()));
+            assertThat(report.checks()).anyMatch(c -> "FR_VAT_MENTION".equals(c.code()) && "PASS".equals(c.status()));
+        }
+
+        // Invalid currency code falls back to first TaxTotalAmount; missing TTC fails math; non-XML attachment + null embedded file skipped
+        String badCurrencyMissingTtc = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <rsm:CrossIndustryInvoice
+              xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
+              xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
+              xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
+              <rsm:ExchangedDocument>
+                <ram:ID>F1</ram:ID>
+                <ram:IssueDateTime><udt:DateTimeString>20260615</udt:DateTimeString></ram:IssueDateTime>
+              </rsm:ExchangedDocument>
+              <rsm:SupplyChainTradeTransaction>
+                <ram:ApplicableHeaderTradeAgreement>
+                  <ram:SellerTradeParty><ram:Name>Seller</ram:Name></ram:SellerTradeParty>
+                </ram:ApplicableHeaderTradeAgreement>
+                <ram:ApplicableHeaderTradeSettlement>
+                  <ram:InvoiceCurrencyCode>INVALID</ram:InvoiceCurrencyCode>
+                  <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+                    <ram:TaxBasisTotalAmount>100.00</ram:TaxBasisTotalAmount>
+                    <ram:TaxTotalAmount>20.00</ram:TaxTotalAmount>
+                  </ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+                </ram:ApplicableHeaderTradeSettlement>
+              </rsm:SupplyChainTradeTransaction>
+            </rsm:CrossIndustryInvoice>
+            """;
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            doc.addPage(new PDPage());
+            PDComplexFileSpecification emptySpec = new PDComplexFileSpecification();
+            emptySpec.setFile("factur-x.xml");
+            PDComplexFileSpecification xmlSpec = new PDComplexFileSpecification();
+            xmlSpec.setFileUnicode("factur-x.xml");
+            xmlSpec.setEmbeddedFile(new PDEmbeddedFile(doc, new ByteArrayInputStream(badCurrencyMissingTtc.getBytes(StandardCharsets.UTF_8))));
+            java.util.Map<String, PDComplexFileSpecification> map = new java.util.LinkedHashMap<>();
+            map.put("empty", emptySpec);
+            map.put("other", xmlSpec);
+            PDEmbeddedFilesNameTreeNode tree = new PDEmbeddedFilesNameTreeNode();
+            tree.setNames(map);
+            PDDocumentNameDictionary names = new PDDocumentNameDictionary(doc.getDocumentCatalog());
+            names.setEmbeddedFiles(tree);
+            doc.getDocumentCatalog().setNames(names);
+            doc.save(out);
+
+            FacturXCheckerService.CheckReport report = service.check(out.toByteArray());
+            assertThat(report.hasFacturXml()).isTrue();
+            assertThat(report.extracted().totalVat()).isEqualTo("20.00");
+            assertThat(report.checks()).anyMatch(c -> "XML_CORE_FIELDS".equals(c.code()) && "WARN".equals(c.status()));
+            assertThat(report.checks()).anyMatch(c -> "MATH_CONSISTENCY".equals(c.code()) && "FAIL".equals(c.status()));
+        }
+    }
 }

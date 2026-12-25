@@ -949,4 +949,64 @@ class SimulatorEngineTest {
         assertThat(engine.simulate(baseInput(LegalStatus.CUMUL_CDI_SASU, 300, 100)).socialProtection().unemploymentCovered()).isTrue();
         assertThat(engine.evaluateExpenses(baseInput(LegalStatus.SASU_IS, 0, 0)).taxFundedPercent()).isEqualByComparingTo("0.0");
     }
+
+    @Test
+    void coversMultiYearDefaultsSasuIrLimitMicroVflCeilingsPasModulationAndHoldingIntegration() {
+        // 1. projectMultiYear default steps + treasury yield + 6-year SASU_IR limit alert
+        OptimizationsInput withYield = new OptimizationsInput(false, new BigDecimal("25"), 0, BigDecimal.ZERO, 0,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, 0, new BigDecimal("4500"), BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, true, true, new BigDecimal("3000"),
+            BigDecimal.ZERO, new BigDecimal("6.0"), true, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false,
+            10, new BigDecimal("5.5"), new BigDecimal("4.0"), LegalStatus.SASU_IS);
+        SimulationInput yieldInput = new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
+            LegalStatus.HOLDING_SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, withYield, 1, TaxZoneRegime.NONE);
+        MultiYearProjection defaultProj = engine.projectMultiYear(yieldInput, null);
+        assertThat(defaultProj.years()).hasSize(5);
+        assertThat(defaultProj.cumulativeRetained()).isPositive();
+
+        List<MultiYearStep> sixSasuIr = java.util.stream.IntStream.range(0, 6)
+            .mapToObj(i -> new MultiYearStep(i, i == 0 ? null : LegalStatus.SASU_IR, null, null, i == 0, AreMode.NONE))
+            .toList();
+        SimulationInput sasuIrBase = new SimulationInput(2026, BigDecimal.valueOf(650), 200, BigDecimal.ZERO, true,
+            LegalStatus.SASU_IR, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, null, null);
+        MultiYearProjection limitProj = engine.projectMultiYear(sasuIrBase, sixSasuIr);
+        assertThat(limitProj.alerts()).extracting(SimulatorDtos.ComplianceAlert::code).contains("SASU_IR_5YR_LIMIT");
+
+        // 2. Micro BIC with VFL allowed vs VFL RFR exceeded + tax zone warning + ACRE override + ceiling/VAT breach
+        HouseholdInput vflOk = new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false,
+            null, false, true, BigDecimal.valueOf(15000), false, null, BigDecimal.ZERO);
+        HouseholdInput vflExceeded = new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false,
+            null, false, true, BigDecimal.valueOf(90000), false, null, BigDecimal.ZERO);
+        RemunerationInput acreOverride = new RemunerationInput(new BigDecimal("50"), true, null, BigDecimal.valueOf(1000),
+            BigDecimal.ZERO, new BigDecimal("5.0"), new BigDecimal("1.0"), new BigDecimal("7.0"), BigDecimal.ZERO, BigDecimal.ZERO,
+            true, new BigDecimal("25.0"), BigDecimal.ZERO, 0, AreMode.NONE, false, BigDecimal.ZERO);
+        SimulationResult microVfl = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(500), 200, BigDecimal.ZERO, false,
+            LegalStatus.MICRO_BIC_SERVICES, vflOk, ExpensesInput.DEFAULT, acreOverride, OptimizationsInput.DEFAULT, 1, TaxZoneRegime.ZFRR));
+        assertThat(microVfl.alerts()).extracting(SimulatorDtos.ComplianceAlert::code)
+            .contains("ACRE_2026_RULE", "MICRO_CEILING_BREACH", "VAT_THRESHOLD_BREACH", "TAX_ZONE_REQUIRES_REAL_REGIME");
+        SimulationResult microVflBlocked = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(300), 150, BigDecimal.ZERO, true,
+            LegalStatus.MICRO_BNC_CIPAV, vflExceeded, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, 1, TaxZoneRegime.NONE));
+        assertThat(microVflBlocked.alerts()).extracting(SimulatorDtos.ComplianceAlert::code).contains("MICRO_VFL_RFR_EXCEEDED");
+
+        // 3. PAS modulation alerts: under-withheld (0% PAS) vs over-withheld (40% PAS) vs direct custom PAS rate
+        HouseholdInput pasLow = new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false,
+            null, false, false, null, false, BigDecimal.ZERO, BigDecimal.ZERO);
+        HouseholdInput pasHigh = new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false,
+            null, false, false, null, false, new BigDecimal("40"), BigDecimal.ZERO);
+        HouseholdInput pasDirect = new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false,
+            null, false, false, null, true, new BigDecimal("14"), BigDecimal.ZERO);
+        SimulationResult lowRes = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(800), 210, BigDecimal.ZERO, true,
+            LegalStatus.EI_IR, pasLow, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.NONE));
+        assertThat(lowRes.alerts()).extracting(SimulatorDtos.ComplianceAlert::code).contains("PAS_UNDER_WITHHELD");
+        SimulationResult highRes = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(500), 200, BigDecimal.ZERO, true,
+            LegalStatus.EI_IR, pasHigh, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.NONE));
+        assertThat(highRes.alerts()).extracting(SimulatorDtos.ComplianceAlert::code).contains("PAS_OVER_WITHHELD");
+        SimulationResult directRes = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(500), 200, BigDecimal.ZERO, true,
+            LegalStatus.EI_IR, pasDirect, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.NONE));
+        assertThat(directRes.pasSummary().customPasMode()).isTrue();
+    }
 }

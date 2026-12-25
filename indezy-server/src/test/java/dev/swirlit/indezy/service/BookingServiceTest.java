@@ -590,4 +590,91 @@ class BookingServiceTest {
         assertThat(orphanContact.getPhone()).isEqualTo("0600000001");
         assertThat(projCap.getValue().getDailyRate()).isEqualTo(650);
     }
+
+    @Test
+    void coversOverlappingWindowsBlockingUnavailabilityPushWithCompanyNullEmailAndMailFailure() throws Exception {
+        // Overlapping windows & inverted window rejected
+        BookingDtos.Settings overlap = new BookingDtos.Settings(true, "Call", 30, 0, 0, 7, List.of(
+            new BookingDtos.Window(DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(12, 0)),
+            new BookingDtos.Window(DayOfWeek.MONDAY, LocalTime.of(11, 0), LocalTime.of(14, 0))));
+        assertThatThrownBy(() -> service.save(1L, overlap))
+            .isInstanceOf(dev.swirlit.indezy.exception.FieldRejectedException.class);
+        BookingDtos.Settings inverted = new BookingDtos.Settings(true, "Call", 30, 0, 0, 7, List.of(
+            new BookingDtos.Window(DayOfWeek.MONDAY, LocalTime.of(12, 0), LocalTime.of(10, 0))));
+        assertThatThrownBy(() -> service.save(1L, inverted))
+            .isInstanceOf(dev.swirlit.indezy.exception.FieldRejectedException.class);
+
+        // Blocking unavailability period + null-date interview step handled in free()
+        BookingPage page = new BookingPage();
+        page.setFreelanceId(1L);
+        page.setEnabled(true);
+        page.setTitle("Call");
+        page.setDurationMinutes(30);
+        page.setBufferMinutes(0);
+        page.setMinNoticeHours(0);
+        page.setMaxDaysAhead(7);
+        page.setWindows(List.of(new BookingWindow(DayOfWeek.TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0))));
+        when(pages.findBySlug("block-slug")).thenReturn(Optional.of(page));
+        when(bookings.findByFreelanceIdAndEndsAtAfterOrderByStartsAtAsc(eq(1L), any())).thenReturn(List.of());
+        InterviewStep nullDateStep = new InterviewStep();
+        nullDateStep.setStatus(StepStatus.PLANNED);
+        when(steps.findByFreelanceIdAndDateBetween(eq(1L), any(), any())).thenReturn(List.of(nullDateStep));
+        UnavailabilityPeriod blocking = new UnavailabilityPeriod();
+        blocking.setStartDate(LocalDate.of(2026, 6, 15));
+        blocking.setEndDate(LocalDate.of(2026, 6, 25));
+        blocking.setBlockBooking(true);
+        when(unavailability.findByFreelanceIdAndEndDateGreaterThanEqualAndStartDateLessThanEqualOrderByStartDateAsc(
+            eq(1L), any(), any())).thenReturn(List.of(blocking));
+        assertThat(service.publicPage("block-slug").days()).isEmpty();
+
+        // Null cancel token rejected; cancelByToken with company triggers push with company, handles MailException & unconfigured mailer
+        assertThatThrownBy(() -> service.cancelByToken(null)).isInstanceOf(ResourceNotFoundException.class);
+        Booking withCo = new Booking();
+        withCo.setId(95L);
+        withCo.setFreelanceId(1L);
+        withCo.setStartsAt(NOW.plusSeconds(3600));
+        withCo.setEndsAt(NOW.plusSeconds(5400));
+        withCo.setName("Alice");
+        withCo.setEmail("alice@esn.fr");
+        withCo.setCompany("ESN Co");
+        when(bookings.findByCancelToken(Tokens.sha256Hex("co-tok"))).thenReturn(Optional.of(withCo));
+        Email mail = new Email("dev@indezy.test", "Subj", "<p>x</p>", "x", Map.of(), "k");
+        when(emailComposer.composeCancellation(any(), any(), any(), anyBoolean(), any())).thenReturn(mail);
+        doThrow(new dev.swirlit.indezy.mail.MailException("smtp down")).when(mailer).send(mail);
+        assertThat(service.cancelByToken("co-tok").cancelToken()).isEqualTo("co-tok");
+
+        // Unconfigured mailer skips send; convertToCrm handles null booking name/company, null-email contact, and null interactions repo
+        when(mailer.configured()).thenReturn(false);
+        withCo.setCancelledAt(null);
+        when(bookings.findByIdAndFreelanceId(95L, 1L)).thenReturn(Optional.of(withCo));
+        service.cancel(1L, 95L);
+
+        Contact nameless = new Contact();
+        nameless.setId(77L);
+        nameless.setEmail(null);
+        Booking bare = new Booking();
+        bare.setId(96L);
+        bare.setFreelanceId(1L);
+        bare.setStartsAt(NOW.plusSeconds(3600));
+        bare.setEndsAt(NOW.plusSeconds(5400));
+        bare.setName(null);
+        bare.setEmail("new@esn.fr");
+        bare.setCompany("   ");
+        bare.setMessage("Hi");
+        when(bookings.findByIdAndFreelanceId(96L, 1L)).thenReturn(Optional.of(bare));
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of(nameless));
+        when(clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(1L, "Contact")).thenReturn(Optional.empty());
+        when(clients.save(any())).thenAnswer(inv -> {
+            Client c = inv.getArgument(0);
+            c.setId(97L);
+            return c;
+        });
+        when(contacts.save(any())).thenAnswer(inv -> {
+            Contact c = inv.getArgument(0);
+            c.setId(98L);
+            return c;
+        });
+        service.setConversionDependencies(null, null);
+        assertThat(service.convertToCrm(1L, 96L, null).contactId()).isEqualTo(98L);
+    }
 }
