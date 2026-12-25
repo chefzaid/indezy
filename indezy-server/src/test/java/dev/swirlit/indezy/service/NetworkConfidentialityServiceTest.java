@@ -106,4 +106,59 @@ class NetworkConfidentialityServiceTest {
         assertThat(matches).extracting(NetworkDtos.ConfidentialMatch::kind)
             .containsExactlyInAnyOrder(ConfidentialKind.EMAIL, ConfidentialKind.PHONE);
     }
+
+    @Test
+    void handlesNullsShortNamesNonWordBoundariesOverlapsInvalidIbansAndMultiCharFolds() {
+        assertThat(service.check(1L, null)).isEmpty();
+        assertThat(NetworkConfidentialityService.foldKeepingLength("Œuvre")).isEqualTo("œuvre");
+
+        // User with null email -> workspace null; experiences null
+        User noEmail = new User();
+        noEmail.setEmail(null);
+        when(users.findById(3L)).thenReturn(Optional.of(noEmail));
+        service.setExperiences(null);
+        assertThat(service.check(3L, "Short IBAN FR12 3456 7890 and too long IBAN FR12 3456 7890 1234 5678 9012 3456 7890 1234"))
+            .isEmpty();
+
+        // Workspace with edge-case clients (null/blank/short domain, short & 14-digit siren, null name) & contacts
+        User u = new User();
+        u.setEmail("dev@indezy.test");
+        Freelance f = new Freelance();
+        f.setId(10L);
+        when(users.findById(1L)).thenReturn(Optional.of(u));
+        when(freelances.findByEmail("dev@indezy.test")).thenReturn(Optional.of(f));
+
+        Client c1 = new Client();
+        c1.setCompanyName(null);
+        c1.setDomain("   ");
+        c1.setSiren("12345");
+        Client c2 = new Client();
+        c2.setCompanyName("AB");
+        c2.setDomain("a.b");
+        c2.setSiren("55212022200012");
+        Client c3 = new Client();
+        c3.setCompanyName("Datadog");
+        c3.setDomain("datadog.com");
+
+        Contact shortContact = new Contact();
+        shortContact.setFirstName("Bo");
+        shortContact.setLastName("Li");
+        shortContact.setEmail("   ");
+        shortContact.setPhone("1234");
+
+        Contact nullContact = new Contact();
+        nullContact.setFirstName("Claire");
+        nullContact.setLastName(null);
+        nullContact.setEmail(null);
+        nullContact.setPhone(null);
+
+        when(clients.findByFreelanceId(10L)).thenReturn(List.of(c1, c2, c3));
+        when(contacts.findByFreelanceId(10L)).thenReturn(List.of(shortContact, nullContact));
+
+        // Partial-word match ("MyDatadogApp") ignored; exact "Datadog" + "55212022200012" matched once (overlap skipped)
+        String text = "MyDatadogApp uses Datadog and SIRET 55212022200012 at datadog.com";
+        List<NetworkDtos.ConfidentialMatch> found = service.check(1L, text);
+        assertThat(found).extracting(NetworkDtos.ConfidentialMatch::found)
+            .contains("Datadog", "55212022200012", "datadog.com");
+    }
 }

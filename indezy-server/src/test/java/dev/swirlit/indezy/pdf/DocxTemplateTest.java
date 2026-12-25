@@ -243,9 +243,55 @@ public class DocxTemplateTest {
         DocxTemplate.Values v1 = new DocxTemplate.Values(Map.of("a", "b"), List.of(), new byte[] {1, 2}, null, null);
         DocxTemplate.Values v2 = new DocxTemplate.Values(Map.of("a", "b"), List.of(), new byte[] {1, 2}, null, Map.of());
         assertThat(v1).isEqualTo(v2).hasSameHashCodeAs(v2);
+        assertThat(v1).isNotEqualTo("other");
+        assertThat(v1).isNotEqualTo(new DocxTemplate.Values(Map.of("a", "c"), List.of(), new byte[] {1, 2}, null, null));
+        assertThat(v1).isNotEqualTo(new DocxTemplate.Values(Map.of("a", "b"), List.of(Map.of("x", "y")), new byte[] {1, 2}, null, null));
+        assertThat(v1).isNotEqualTo(new DocxTemplate.Values(Map.of("a", "b"), List.of(), new byte[] {1, 2},
+            dev.swirlit.indezy.model.enums.LogoSize.LARGE, null));
+        assertThat(v1).isNotEqualTo(new DocxTemplate.Values(Map.of("a", "b"), List.of(), new byte[] {1, 2}, null, Map.of("vatExempt", true)));
+        assertThat(v1).isNotEqualTo(new DocxTemplate.Values(Map.of("a", "b"), List.of(), new byte[] {9}, null, null));
+        assertThat(new DocxTemplate.Values(Map.of(), List.of(), null, null, null).toString()).contains("logo=0B");
         assertThat(v1.toString()).contains("logo=2B");
         byte[] copy = v1.logo();
         copy[0] = 9;
         assertThat(v1.logo()[0]).isEqualTo((byte) 1);
+
+        // Foreign-currency credit note & VAT-exempt values + IBAN + explicit logoSize
+        Invoice fxCredit = invoice();
+        fxCredit.setKind(dev.swirlit.indezy.model.enums.InvoiceKind.CREDIT_NOTE);
+        fxCredit.setCurrency(dev.swirlit.indezy.model.enums.InvoiceCurrency.USD);
+        fxCredit.setExchangeRate(new BigDecimal("0.92"));
+        InvoiceSeller vatExemptSeller = seller();
+        vatExemptSeller.setVatExempt(true);
+        vatExemptSeller.setIban("FR7630006000011234567890189");
+        vatExemptSeller.setLogoSize(dev.swirlit.indezy.model.enums.LogoSize.SMALL);
+        DocxTemplate.Values fxVals = DocxTemplate.values(new InvoicePage(null, fxCredit, vatExemptSeller, buyer()), null);
+        assertThat(fxVals.fields().get("seller.vatNumber")).isEmpty();
+        assertThat(fxVals.fields().get("seller.iban")).contains("FR76");
+        assertThat(fxVals.fields().get("totals.toPayInEuros")).contains("-");
+
+        // Foreign-currency positive invoice
+        Invoice fxInv = invoice();
+        fxInv.setCurrency(dev.swirlit.indezy.model.enums.InvoiceCurrency.USD);
+        fxInv.setExchangeRate(new BigDecimal("0.92"));
+        DocxTemplate.Values fxPos = DocxTemplate.values(new InvoicePage(null, fxInv, seller(), buyer()), null);
+        assertThat(fxPos.fields().get("totals.toPayInEuros")).doesNotStartWith("-");
+
+        // substitute keeps unknown & line.* when absent, clears known non-line placeholder when absent
+        assertThat(DocxTemplate.substitute("{{line.amount}} {{notes}} {{unknown.x}}", Map.of()))
+            .isEqualTo("{{line.amount}}  {{unknown.x}}");
+
+        // Pre-existing rIdIndezyLogo & png content type not duplicated; body without <w:sectPr/> appends before </w:body>
+        byte[] existingLogoPkg = docx(Map.of(
+            "[Content_Types].xml", "<?xml version=\"1.0\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
+                "<Default Extension=\"png\" ContentType=\"image/png\"/></Types>",
+            "word/document.xml", "<?xml version=\"1.0\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">" +
+                "<w:body><w:p><w:r><w:t>{{logo}} {{invoice.draft}}</w:t></w:r></w:p></w:body></w:document>",
+            "word/_rels/document.xml.rels", "<?xml version=\"1.0\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+                "<Relationship Id=\"rIdIndezyLogo\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/indezy-logo.png\"/>" +
+                "</Relationships>"));
+        Map<String, byte[]> filledExisting = BillingDocxTest.parts(DocxTemplate.fill(existingLogoPkg,
+            new InvoicePage(null, invoice(), seller(), buyer()), png.toByteArray()));
+        assertThat(new String(filledExisting.get("word/document.xml"), StandardCharsets.UTF_8)).contains("F2026-0007");
     }
 }

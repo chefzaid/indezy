@@ -187,4 +187,56 @@ public class BillingDocxTest {
             assertThat(resources.getFont(resources.getFontNames().iterator().next()).getName()).contains("LiberationSans");
         }
     }
+
+    @Test
+    void rendersModernAndClassicThemesWithCustomBlockStylesLogoPlacementsAndSignatureAlignments() throws Exception {
+        BufferedImage picture = new BufferedImage(120, 60, BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        ImageIO.write(picture, "png", png);
+        byte[] logoBytes = png.toByteArray();
+
+        // 1) MODERN theme with RIGHT logo, LARGE size, DRAFT mark, framed/shaded blocks, styled mentions & notes, CENTER/LARGE signature
+        InvoiceSeller modernSeller = seller();
+        modernSeller.setTheme(dev.swirlit.indezy.model.enums.DocumentTheme.MODERN);
+        modernSeller.setLogoPlacement(dev.swirlit.indezy.model.enums.LogoPlacement.RIGHT);
+        modernSeller.setLogoSize(dev.swirlit.indezy.model.enums.LogoSize.LARGE);
+        modernSeller.setAccentColor(null);
+        modernSeller.setBlockStyles(
+            "LINES=SMALL,LEFT,FRAMED,SHADED;MENTIONS=LARGE,CENTER,FRAMED,SHADED,GREY,BOLD,SERIF;" +
+            "NOTES=NORMAL,RIGHT,ACCENT,SANS;SIGNATURE=LARGE,CENTER");
+
+        Quote draftQuote = new Quote();
+        draftQuote.setLanguage(DocumentLanguage.FR);
+        draftQuote.setNotes("Validité confirmée");
+        draftQuote.setLines(List.of(
+            new InvoiceLine("Sprint 1", BigDecimal.ONE, new BigDecimal("500.00"), new BigDecimal("20.00")),
+            new InvoiceLine("Sprint 2", BigDecimal.ONE, new BigDecimal("700.00"), new BigDecimal("20.00"))));
+
+        QuotePage modernPage = new QuotePage(null, draftQuote, modernSeller, buyer(), 30, null, false);
+        Map<String, byte[]> modernParts = parts(BillingDocx.render(modernPage, logoBytes, "Devis"));
+        String modernDoc = new String(modernParts.get("word/document.xml"), StandardCharsets.UTF_8);
+        assertThat(modernDoc).contains("FFFFFF", "EDEDED", "Liberation Serif", "Liberation Sans", "B71C1C");
+
+        // 2) CLASSIC theme with null seller name, SMALL mentions framed-only, NORMAL/LEFT signature
+        InvoiceSeller classicSeller = seller();
+        classicSeller.setName(null);
+        classicSeller.setTheme(dev.swirlit.indezy.model.enums.DocumentTheme.CLASSIC);
+        classicSeller.setLogoSize(null);
+        classicSeller.setLogoPlacement(null);
+        classicSeller.setBlockStyles("MENTIONS=SMALL,LEFT,FRAMED;SIGNATURE=NORMAL,LEFT");
+
+        QuotePage classicPage = new QuotePage(null, draftQuote, classicSeller, buyer(), 30, null, false);
+        Map<String, byte[]> classicParts = parts(BillingDocx.render(classicPage, logoBytes, "Devis Classic"));
+        assertThat(new String(classicParts.get("word/document.xml"), StandardCharsets.UTF_8)).contains("EDEDED");
+
+        // 3) MINIMAL theme with CENTER logo placement
+        InvoiceSeller centerSeller = seller();
+        centerSeller.setLogoPlacement(dev.swirlit.indezy.model.enums.LogoPlacement.CENTER);
+        Invoice inv = new Invoice();
+        inv.setStatus(InvoiceStatus.DRAFT);
+        inv.setLanguage(DocumentLanguage.FR);
+        inv.setLines(List.of(new InvoiceLine("Mission", BigDecimal.ONE, new BigDecimal("600.00"), BigDecimal.ZERO)));
+        Map<String, byte[]> centerParts = parts(BillingDocx.render(new InvoicePage(null, inv, centerSeller, buyer()), logoBytes, "Brouillon"));
+        assertThat(text(centerParts)).contains("Mission");
+    }
 }
