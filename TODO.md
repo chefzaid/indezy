@@ -919,8 +919,6 @@ Completed (all 19 items shipped 2026-12-05/06, modeled on BoondManager's CRA and
 
 Bugs, failing checks, security findings and code smells found while working on another task. Fixed bugs are removed once verified (full history in Git).
 
-- [ ] **Raise JaCoCo backend branch coverage from 72% back to >= 80%** (`indezy-server`): `./mvnw verify` fails at `jacoco:check` (`branches covered ratio is 0.72, but expected minimum is 0.80`; line coverage is 89.91%). Reproduce with `./mvnw verify` in `indezy-server`.
-
 ## Needs Input
 
 Decisions and external owner actions that cannot advance without the owner. Step-by-step instructions for infrastructure actions live in [docs/owner-actions.md](docs/owner-actions.md). Answer under an item (or reply `done` once configured) and the next agent run applies it and removes the entry.

@@ -68,4 +68,29 @@ class ActivityReportEmailComposerTest {
         assertThat(email.subject()).isEqualTo("Jean Dupont asks for corrections to your activity report for November 2026");
         assertThat(email.text()).contains("The 11th is a holiday", "open again");
     }
+
+    @Test
+    void composesCoValidatorAndFallbackFilenameAndEnglishFrenchDecisions() {
+        LinkNotice blankFile = new LinkNotice("   ", null, "v@acme.fr", "Zoé", "zoe@acme.fr", "Dev", "Acme",
+            YearMonth.of(2026, 11), 20, new PdfFile("  ", new byte[]{1}), DocumentLanguage.FR);
+        assertThat(composer.validationRequest(blankFile, DocumentLanguage.FR, "t", until, "k").attachments().getFirst().fileName())
+            .isEqualTo("CRA-2026-11.pdf");
+
+        DecisionNotice approved = new DecisionNotice(42L, "zoe@acme.fr", "Zoé Martin", "Dev Java", "Acme",
+            YearMonth.of(2026, 11), true, "Jean", null, DocumentLanguage.EN, java.util.List.of());
+        assertThat(composer.decision(approved, DocumentLanguage.EN, "k1").subject()).contains("validated your activity report");
+
+        DecisionNotice rejected = new DecisionNotice(null, "zoe@acme.fr", "   ", "Dev Java", "Acme",
+            YearMonth.of(2026, 11), false, "Jean", "Jour 12 faux", DocumentLanguage.FR, java.util.List.of());
+        assertThat(composer.decision(rejected, DocumentLanguage.FR, "k2").text()).contains("/activity-reports", "Jour 12 faux");
+
+        assertThat(composer.coValidatorDecision(approved, "v2@acme.fr", DocumentLanguage.EN, "k3").subject())
+            .contains("already validated (Zoé Martin)");
+        assertThat(composer.coValidatorDecision(approved, "v2@acme.fr", DocumentLanguage.FR, "k4").subject())
+            .contains("déjà validé (Zoé Martin)");
+        assertThat(composer.coValidatorDecision(rejected, "v2@acme.fr", DocumentLanguage.EN, "k5").text())
+            .contains("Dev Java", "No further action");
+        assertThat(composer.coValidatorDecision(rejected, "v2@acme.fr", DocumentLanguage.FR, "k6").text())
+            .contains("corrections", "Aucune action supplémentaire");
+    }
 }

@@ -1,0 +1,178 @@
+package dev.swirlit.indezy.service;
+
+import dev.swirlit.indezy.exception.InvalidStateException;
+import dev.swirlit.indezy.media.MalwareScanner;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDDocumentNameDictionary;
+import org.apache.pdfbox.pdmodel.PDEmbeddedFilesNameTreeNode;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.PDMetadata;
+import org.apache.pdfbox.pdmodel.common.filespecification.PDComplexFileSpecification;
+import org.apache.pdfbox.pdmodel.common.filespecification.PDEmbeddedFile;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class FacturXCheckerServiceTest {
+
+    @Mock
+    private MalwareScanner malwareScanner;
+
+    private FacturXCheckerService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new FacturXCheckerService(malwareScanner);
+        lenient().when(malwareScanner.scan(any())).thenReturn(Optional.empty());
+    }
+
+    private static byte[] buildPdf(int pages, boolean pdfA3, String embeddedName, String xml, String text) throws Exception {
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            for (int i = 0; i < pages; i++) {
+                PDPage page = new PDPage();
+                doc.addPage(page);
+                if (i == 0 && text != null && !text.isEmpty()) {
+                    try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+                        cs.beginText();
+                        cs.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 10);
+                        cs.newLineAtOffset(40, 700);
+                        cs.showText(text);
+                        cs.endText();
+                    }
+                }
+            }
+            if (pdfA3) {
+                String xmp = "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><pdfaid:part>3</pdfaid:part></x:xmpmeta>";
+                doc.getDocumentCatalog().setMetadata(new PDMetadata(doc,
+                    new ByteArrayInputStream(xmp.getBytes(StandardCharsets.UTF_8))));
+            }
+            if (embeddedName != null && xml != null) {
+                PDComplexFileSpecification fs = new PDComplexFileSpecification();
+                fs.setFile(embeddedName);
+                PDEmbeddedFile ef = new PDEmbeddedFile(doc, new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
+                fs.setEmbeddedFile(ef);
+                PDEmbeddedFilesNameTreeNode tree = new PDEmbeddedFilesNameTreeNode();
+                tree.setNames(Map.of(embeddedName, fs));
+                PDDocumentNameDictionary names = new PDDocumentNameDictionary(doc.getDocumentCatalog());
+                names.setEmbeddedFiles(tree);
+                doc.getDocumentCatalog().setNames(names);
+            }
+            doc.save(out);
+            return out.toByteArray();
+        }
+    }
+
+    private static String ciiXml(String profileUrn, String ht, String vat, String ttc) {
+        return """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <rsm:CrossIndustryInvoice
+              xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
+              xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
+              xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
+              <rsm:ExchangedDocumentContext>
+                <ram:GuidelineSpecifiedDocumentContextParameter>
+                  <ram:ID>%s</ram:ID>
+                </ram:GuidelineSpecifiedDocumentContextParameter>
+              </rsm:ExchangedDocumentContext>
+              <rsm:ExchangedDocument>
+                <ram:ID>F2026-0042</ram:ID>
+                <ram:IssueDateTime><udt:DateTimeString>20260615</udt:DateTimeString></ram:IssueDateTime>
+              </rsm:ExchangedDocument>
+              <rsm:SupplyChainTradeTransaction>
+                <ram:ApplicableHeaderTradeAgreement>
+                  <ram:SellerTradeParty>
+                    <ram:Name>Swirl SASU</ram:Name>
+                    <ram:SpecifiedTaxRegistration><ram:ID>FR12345678901</ram:ID></ram:SpecifiedTaxRegistration>
+                  </ram:SellerTradeParty>
+                  <ram:BuyerTradeParty><ram:Name>Client SA</ram:Name></ram:BuyerTradeParty>
+                </ram:ApplicableHeaderTradeAgreement>
+                <ram:ApplicableHeaderTradeSettlement>
+                  <ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>
+                  <ram:SpecifiedTradePaymentTerms>
+                    <ram:DueDateDateTime><udt:DateTimeString>20260715</udt:DateTimeString></ram:DueDateDateTime>
+                  </ram:SpecifiedTradePaymentTerms>
+                  <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+                    <ram:TaxBasisTotalAmount>%s</ram:TaxBasisTotalAmount>
+                    <ram:TaxTotalAmount>%s</ram:TaxTotalAmount>
+                    <ram:GrandTotalAmount>%s</ram:GrandTotalAmount>
+                  </ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+                </ram:ApplicableHeaderTradeSettlement>
+              </rsm:SupplyChainTradeTransaction>
+            </rsm:CrossIndustryInvoice>
+            """.formatted(profileUrn, ht, vat, ttc);
+    }
+
+    @Test
+    void rejectsInvalidInputsMalwareCorruptAndTooManyPages() throws Exception {
+        assertThatThrownBy(() -> service.check(null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.check(new byte[0])).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.check(new byte[FacturXCheckerService.MAX_BYTES + 1]))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.check("NOTPDF".getBytes(StandardCharsets.UTF_8)))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.check("%PDF-corrupted".getBytes(StandardCharsets.UTF_8)))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        byte[] tooMany = buildPdf(FacturXCheckerService.MAX_PAGES + 1, false, null, null, null);
+        assertThatThrownBy(() -> service.check(tooMany)).isInstanceOf(IllegalArgumentException.class);
+
+        byte[] valid = buildPdf(1, false, null, null, "Hello");
+        when(malwareScanner.scan(any())).thenReturn(Optional.of("EICAR"));
+        assertThatThrownBy(() -> service.check(valid)).isInstanceOf(InvalidStateException.class);
+    }
+
+    @Test
+    void checksCompliantFacturXAllProfilesMathMismatchXxeAndPlainPdf() throws Exception {
+        String mentions = "TVA 20% - Penalite retard de paiement L441-10 - Indemnite forfaitaire 40 EUR recouvrement";
+        byte[] okPdf = buildPdf(1, true, "factur-x.xml",
+            ciiXml("urn:cen.eu:en16931:2017", "1000.00", "200.00", "1200.00"), mentions);
+        FacturXCheckerService.CheckReport ok = service.check(okPdf);
+        assertThat(ok.overallStatus()).isEqualTo("PASS");
+        assertThat(ok.pdfA3()).isTrue();
+        assertThat(ok.hasFacturXml()).isTrue();
+        assertThat(ok.detectedProfile()).isEqualTo("EN 16931");
+        assertThat(ok.extracted().invoiceNumber()).isEqualTo("F2026-0042");
+        assertThat(ok.extracted().toString()).contains("EUR");
+
+        // Other profiles: EXTENDED, BASIC WL, BASIC, MINIMUM, custom URN + math mismatch
+        assertThat(service.check(buildPdf(1, false, "zugferd-invoice.xml",
+            ciiXml("urn:factur-x.eu:1p0:extended", "100", "20", "999"), "")).overallStatus()).isEqualTo("FAIL");
+        assertThat(service.check(buildPdf(1, false, "factur-x.xml",
+            ciiXml("urn:factur-x.eu:1p0:basicwl", "100", "", "100"), mentions)).detectedProfile()).isEqualTo("BASIC WL");
+        assertThat(service.check(buildPdf(1, false, "factur-x.xml",
+            ciiXml("urn:factur-x.eu:1p0:basic", "bad", "0", "100"), mentions)).detectedProfile()).isEqualTo("BASIC");
+        assertThat(service.check(buildPdf(1, false, "factur-x.xml",
+            ciiXml("urn:factur-x.eu:1p0:minimum", "100", "0", "100"), mentions)).detectedProfile()).isEqualTo("MINIMUM");
+        assertThat(service.check(buildPdf(1, false, "custom.xml",
+            ciiXml("urn:custom:profile", "100", "0", "100"), mentions)).detectedProfile()).isEqualTo("urn:custom:profile");
+
+        // XXE / malformed XML blocked safely
+        String xxe = "<!DOCTYPE foo [<!ENTITY xxe SYSTEM \"file:///etc/passwd\">]><root>&xxe;</root>";
+        FacturXCheckerService.CheckReport xxeReport = service.check(buildPdf(1, false, "factur-x.xml", xxe, ""));
+        assertThat(xxeReport.overallStatus()).isEqualTo("FAIL");
+        assertThat(xxeReport.checks()).anyMatch(c -> "XML_WELL_FORMED".equals(c.code()) && "FAIL".equals(c.status()));
+
+        // Plain PDF without embedded XML
+        FacturXCheckerService.CheckReport plain = service.check(buildPdf(1, false, null, null, "Plain document"));
+        assertThat(plain.overallStatus()).isEqualTo("FAIL");
+        assertThat(plain.hasFacturXml()).isFalse();
+    }
+}

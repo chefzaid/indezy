@@ -193,4 +193,46 @@ class InterviewStepServiceTest {
         verify(interviewStepMapper).toDto(testInterviewStep);
     }
 
+    @Test
+    void findersOptimisticLockRescheduleAndReorderWork() {
+        testInterviewStep.setVersion(2L);
+        testInterviewStep.setReminderPushedAt(java.time.Instant.now());
+        when(interviewStepRepository.findByProjectIdOrderByDate(1L)).thenReturn(java.util.List.of(testInterviewStep));
+        when(interviewStepRepository.findByFreelanceIdAndStatus(1L, StepStatus.PLANNED))
+            .thenReturn(java.util.List.of(testInterviewStep));
+        when(interviewStepMapper.toDto(testInterviewStep)).thenReturn(testInterviewStepDto);
+
+        assertThat(interviewStepService.findByProjectIdOrderByDate(1L)).hasSize(1);
+        assertThat(interviewStepService.findByFreelanceIdAndStatus(1L, StepStatus.PLANNED)).hasSize(1);
+
+        // Version mismatch throws optimistic locking failure on update and updateStatus
+        when(interviewStepRepository.findById(1L)).thenReturn(Optional.of(testInterviewStep));
+        testInterviewStepDto.setVersion(1L);
+        assertThatThrownBy(() -> interviewStepService.update(1L, testInterviewStepDto))
+            .isInstanceOf(org.springframework.orm.ObjectOptimisticLockingFailureException.class);
+        assertThatThrownBy(() -> interviewStepService.updateStatus(1L, StepStatus.VALIDATED, 1L))
+            .isInstanceOf(org.springframework.orm.ObjectOptimisticLockingFailureException.class);
+
+        // Rescheduling clears reminderPushedAt
+        testInterviewStepDto.setVersion(2L);
+        doAnswer(inv -> {
+            InterviewStep s = inv.getArgument(1);
+            s.setDate(LocalDateTime.of(2024, 2, 1, 10, 0));
+            return null;
+        }).when(interviewStepMapper).updateEntity(testInterviewStepDto, testInterviewStep);
+        when(interviewStepRepository.saveAndFlush(testInterviewStep)).thenReturn(testInterviewStep);
+        interviewStepService.update(1L, testInterviewStepDto);
+        assertThat(testInterviewStep.getReminderPushedAt()).isNull();
+
+        // Reorder preserves requested sequence and appends unlisted steps
+        InterviewStep second = new InterviewStep();
+        second.setId(2L);
+        when(interviewStepRepository.findByProjectIdOrderByDate(1L))
+            .thenReturn(java.util.List.of(testInterviewStep, second));
+        interviewStepService.reorder(1L, java.util.List.of(2L, 999L, 2L));
+        assertThat(second.getPosition()).isZero();
+        assertThat(testInterviewStep.getPosition()).isEqualTo(1);
+        verify(interviewStepRepository).saveAllAndFlush(any());
+    }
+
 }

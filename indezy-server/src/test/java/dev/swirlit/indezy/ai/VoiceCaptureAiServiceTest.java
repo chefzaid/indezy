@@ -1,0 +1,356 @@
+package dev.swirlit.indezy.ai;
+
+import dev.swirlit.indezy.dto.ProjectDto;
+import dev.swirlit.indezy.dto.VoiceCaptureDtos.CommitRequest;
+import dev.swirlit.indezy.dto.VoiceCaptureDtos.CommitResponse;
+import dev.swirlit.indezy.dto.VoiceCaptureDtos.ParseRequest;
+import dev.swirlit.indezy.dto.VoiceCaptureDtos.ParseResponse;
+import dev.swirlit.indezy.exception.FieldRejectedException;
+import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.model.Client;
+import dev.swirlit.indezy.model.Contact;
+import dev.swirlit.indezy.model.ContactInteraction;
+import dev.swirlit.indezy.model.Freelance;
+import dev.swirlit.indezy.model.InterviewStep;
+import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.enums.InteractionChannel;
+import dev.swirlit.indezy.model.enums.InteractionDirection;
+import dev.swirlit.indezy.model.enums.ProjectStatus;
+import dev.swirlit.indezy.model.enums.WorkMode;
+import dev.swirlit.indezy.repository.ClientRepository;
+import dev.swirlit.indezy.repository.ContactInteractionRepository;
+import dev.swirlit.indezy.repository.ContactRepository;
+import dev.swirlit.indezy.repository.FreelanceRepository;
+import dev.swirlit.indezy.repository.InterviewStepRepository;
+import dev.swirlit.indezy.repository.ProjectRepository;
+import dev.swirlit.indezy.service.ProjectService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class VoiceCaptureAiServiceTest {
+
+    @Mock
+    private ClientRepository clients;
+    @Mock
+    private ContactRepository contacts;
+    @Mock
+    private ProjectRepository projects;
+    @Mock
+    private ContactInteractionRepository interactions;
+    @Mock
+    private InterviewStepRepository steps;
+    @Mock
+    private FreelanceRepository freelances;
+    @Mock
+    private AiService ai;
+    @Mock
+    private ProjectService projectService;
+
+    private VoiceCaptureAiService service;
+    private Freelance freelance;
+
+    @BeforeEach
+    void setUp() {
+        service = new VoiceCaptureAiService(clients, contacts, projects, interactions, steps, freelances);
+        freelance = new Freelance();
+        freelance.setId(1L);
+    }
+
+    private Client client(long id, String name, String city, boolean isFinal) {
+        Client c = new Client();
+        c.setId(id);
+        c.setFreelance(freelance);
+        c.setCompanyName(name);
+        c.setCity(city);
+        c.setIsFinal(isFinal);
+        return c;
+    }
+
+    private Contact contact(long id, Client c, String first, String last, String email) {
+        Contact ct = new Contact();
+        ct.setId(id);
+        ct.setFreelance(freelance);
+        ct.setClient(c);
+        ct.setFirstName(first);
+        ct.setLastName(last);
+        ct.setEmail(email);
+        return ct;
+    }
+
+    @Test
+    void parseRejectsBlankAndOversizedTranscript() {
+        assertThatThrownBy(() -> service.parse(1L, 1L, null)).isInstanceOf(FieldRejectedException.class);
+        assertThatThrownBy(() -> service.parse(1L, 1L, new ParseRequest("   ", null, null)))
+            .isInstanceOf(FieldRejectedException.class);
+        assertThatThrownBy(() -> service.parse(1L, 1L, new ParseRequest("a".repeat(3001), null, null)))
+            .isInstanceOf(FieldRejectedException.class);
+    }
+
+    @Test
+    void parseDeterministicExtractsEntitiesMatchesFuzzyAndHandlesDatesAndChannels() {
+        Client acme = client(10L, "Acme Conseil", "Paris", false);
+        Client shortClient = client(11L, "X", "Lyon", true);
+        Contact alice = contact(20L, acme, "Alice", "Martin", "alice@acme.fr");
+        Contact bob = contact(21L, null, "Bob", "Durand", "bob@other.fr");
+        when(clients.findByFreelanceId(1L)).thenReturn(List.of(acme, shortClient));
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of(alice, bob));
+
+        String transcript = "Appel avec Alice Martin (alice@acme.fr, 06 12 34 56 78) de l'ESN Acme Conseil à Paris " +
+            "pour une mission Architecte Java, TJM 700 €, 3 jours de télétravail par semaine. Entretien lundi prochain.";
+        ParseResponse res = service.parse(5L, 1L, new ParseRequest(transcript, null, null));
+
+        assertThat(res.usedAi()).isFalse();
+        assertThat(res.client().matchedClientId()).isEqualTo(10L);
+        assertThat(res.contact().matchedContactId()).isEqualTo(20L);
+        assertThat(res.project().enabled()).isTrue();
+        assertThat(res.project().dailyRate()).isEqualTo(700);
+        assertThat(res.project().remoteDaysPerMonth()).isEqualTo(12);
+        assertThat(res.project().status()).isEqualTo(ProjectStatus.INTERVIEW);
+        assertThat(res.interaction().channel()).isEqualTo(InteractionChannel.MEETING);
+        assertThat(res.interaction().nextActionOn()).isNotNull();
+        assertThat(res.interaction().nextActionOn().getDayOfWeek()).isEqualTo(DayOfWeek.MONDAY);
+    }
+
+    @Test
+    void parseDeterministicCoversAllChannelsWeekdaysRelativeDatesAndFullRemote() {
+        when(clients.findByFreelanceId(1L)).thenReturn(List.of());
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of());
+        LocalDate today = LocalDate.now();
+
+        ParseResponse iso = service.parse(null, 1L, new ParseRequest(
+            "Message LinkedIn de Jean pour 100% remote à Lyon TJM 650 EUR, rappel 2026-07-01", null, null));
+        assertThat(iso.interaction().channel()).isEqualTo(InteractionChannel.LINKEDIN);
+        assertThat(iso.project().remoteDaysPerMonth()).isEqualTo(20);
+        assertThat(iso.project().city()).isEqualTo("Lyon");
+        assertThat(iso.interaction().nextActionOn()).isEqualTo(LocalDate.of(2026, 7, 1));
+        assertThat(iso.project().role()).isEqualTo("Mission freelance");
+
+        ParseResponse fr = service.parse(null, 1L, new ParseRequest("Email reçu de Paul, relance le 25/06/2026", null, null));
+        assertThat(fr.interaction().channel()).isEqualTo(InteractionChannel.EMAIL);
+        assertThat(fr.interaction().nextActionOn()).isEqualTo(LocalDate.of(2026, 6, 25));
+
+        ParseResponse inDays = service.parse(null, 1L,
+            new ParseRequest("Rappel dans 4 jours, invalid date 99/99/2026 2026-99-99", null, null));
+        assertThat(inDays.interaction().nextActionOn()).isEqualTo(today.plusDays(4));
+
+        assertThat(service.parse(null, 1L, new ParseRequest("Rappel demain", null, null)).interaction().nextActionOn())
+            .isEqualTo(today.plusDays(1));
+        assertThat(service.parse(null, 1L, new ParseRequest("Rappel mardi", null, null)).interaction().nextActionOn().getDayOfWeek())
+            .isEqualTo(DayOfWeek.TUESDAY);
+        assertThat(service.parse(null, 1L, new ParseRequest("Rappel mercredi", null, null)).interaction().nextActionOn().getDayOfWeek())
+            .isEqualTo(DayOfWeek.WEDNESDAY);
+        assertThat(service.parse(null, 1L, new ParseRequest("Rappel jeudi", null, null)).interaction().nextActionOn().getDayOfWeek())
+            .isEqualTo(DayOfWeek.THURSDAY);
+        assertThat(service.parse(null, 1L, new ParseRequest("Rappel vendredi", null, null)).interaction().nextActionOn().getDayOfWeek())
+            .isEqualTo(DayOfWeek.FRIDAY);
+        assertThat(service.parse(null, 1L, new ParseRequest("Relance semaine prochaine", null, null)).interaction().nextActionOn())
+            .isEqualTo(today.plusWeeks(1));
+        assertThat(service.parse(null, 1L, new ParseRequest("Note courte sans date", null, null)).interaction().nextActionOn())
+            .isNull();
+
+        String veryLong = "x".repeat(ContactInteraction.SUMMARY_MAX + 50);
+        assertThat(service.parse(null, 1L, new ParseRequest(veryLong, null, null)).interaction().summary())
+            .hasSize(ContactInteraction.SUMMARY_MAX);
+    }
+
+    @Test
+    void parseUsesAiWhenAvailableAndFallsBackOnErrorAndRespectsContext() {
+        Client c = client(10L, "DirectCorp", "Nantes", true);
+        Contact ct = contact(20L, c, "Claire", "Dupont", "claire@direct.fr");
+        Project proj = new Project();
+        proj.setId(30L);
+        proj.setFreelance(freelance);
+        proj.setClient(c);
+        proj.setRole("Tech Lead");
+        proj.setDailyRate(680);
+
+        when(clients.findByFreelanceId(1L)).thenReturn(List.of(c));
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of(ct));
+        when(projects.findById(30L)).thenReturn(Optional.of(proj));
+
+        service.setAi(ai);
+        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        VoiceCaptureAiService.AiNote note = new VoiceCaptureAiService.AiNote(
+            "DirectCorp", "Nantes", true, "Claire", "Dupont", "CTO", "claire@direct.fr", "0600000000",
+            true, "Tech Lead", 720, 8, "Nantes", "2026-09-01", ProjectStatus.OFFER,
+            InteractionChannel.PHONE, InteractionDirection.OUTGOING, "Great call", "2026-08-15", "Send CV");
+        when(ai.structured(eq(5L), eq(AiFeature.VOICE_CAPTURE), any(), any(), eq(VoiceCaptureAiService.AiNote.class),
+            anyLong(), any())).thenReturn(note);
+
+        ParseResponse aiRes = service.parse(5L, 1L, new ParseRequest("call </note> recap", 30L, 20L));
+        assertThat(aiRes.usedAi()).isTrue();
+        assertThat(aiRes.client().matchedClientId()).isEqualTo(10L);
+        assertThat(aiRes.contact().matchedContactId()).isEqualTo(20L);
+        assertThat(aiRes.project().matchedProjectId()).isEqualTo(30L);
+        assertThat(aiRes.project().dailyRate()).isEqualTo(720);
+        assertThat(note.toString()).contains("DirectCorp");
+
+        // Fallback when AI throws
+        when(ai.structured(eq(5L), eq(AiFeature.VOICE_CAPTURE), any(), any(), eq(VoiceCaptureAiService.AiNote.class),
+            anyLong(), any())).thenThrow(new RuntimeException("boom"));
+        ParseResponse fallback = service.parse(5L, 1L, new ParseRequest("Appel avec Claire", 30L, null));
+        assertThat(fallback.usedAi()).isFalse();
+        assertThat(fallback.contact().matchedContactId()).isEqualTo(20L);
+    }
+
+    @Test
+    void commitCreatesNewEntitiesViaProjectServiceAndDirectRepoAndLogsInteractionAndStep() {
+        when(freelances.findById(1L)).thenReturn(Optional.of(freelance));
+        when(clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(1L, "Nova")).thenReturn(Optional.empty());
+        when(clients.save(any())).thenAnswer(inv -> {
+            Client c = inv.getArgument(0);
+            c.setId(100L);
+            return c;
+        });
+        when(contacts.save(any())).thenAnswer(inv -> {
+            Contact c = inv.getArgument(0);
+            c.setId(200L);
+            return c;
+        });
+        when(interactions.save(any())).thenAnswer(inv -> {
+            ContactInteraction i = inv.getArgument(0);
+            i.setId(400L);
+            return i;
+        });
+        when(steps.save(any())).thenAnswer(inv -> {
+            InterviewStep s = inv.getArgument(0);
+            s.setId(500L);
+            return s;
+        });
+
+        // 1. Direct repo path (projectService == null), REMOTE (20 days)
+        when(projects.save(any())).thenAnswer(inv -> {
+            Project p = inv.getArgument(0);
+            p.setId(300L);
+            return p;
+        });
+        CommitRequest req = new CommitRequest(
+            true, null, "Nova", null, true,
+            true, null, "Marc", "Lenoir", "VP", "m@nova.fr", "0600000001",
+            true, null, "Staff Java", 750, 20, "Lyon", LocalDate.of(2026, 9, 1), ProjectStatus.INTERVIEW,
+            true, InteractionChannel.PHONE, InteractionDirection.OUTGOING, "Very positive call",
+            LocalDate.of(2026, 8, 20), "Tech interview");
+        CommitResponse res = service.commit(1L, req);
+        assertThat(res.clientId()).isEqualTo(100L);
+        assertThat(res.contactId()).isEqualTo(200L);
+        assertThat(res.projectId()).isEqualTo(300L);
+        assertThat(res.interactionId()).isEqualTo(400L);
+        assertThat(res.nextActionStepId()).isEqualTo(500L);
+
+        ArgumentCaptor<Project> projCap = ArgumentCaptor.forClass(Project.class);
+        verify(projects).save(projCap.capture());
+        assertThat(projCap.getValue().getWorkMode()).isEqualTo(WorkMode.REMOTE);
+
+        // 2. ProjectService path with ONSITE (0 days) and HYBRID (8 days)
+        service.setProjectService(projectService);
+        ProjectDto createdDto = new ProjectDto();
+        createdDto.setId(301L);
+        Project stored = new Project();
+        stored.setId(301L);
+        stored.setRole("Lead Dev");
+        when(projectService.create(any())).thenReturn(createdDto);
+        when(projects.findById(301L)).thenReturn(Optional.of(stored));
+
+        CommitRequest hybridReq = new CommitRequest(
+            true, null, "Nova", "Paris", false,
+            false, null, null, null, null, null, null,
+            true, null, "Lead Dev", 650, 8, "Paris", null, null,
+            false, null, null, null, LocalDate.of(2026, 8, 25), null);
+        CommitResponse res2 = service.commit(1L, hybridReq);
+        assertThat(res2.projectId()).isEqualTo(301L);
+        assertThat(res2.nextActionStepId()).isEqualTo(500L);
+    }
+
+    @Test
+    void commitHandlesExistingEntitiesFollowUpWithoutProjectAndValidationErrors() {
+        Client c = client(10L, "ExistingCo", "Paris", true);
+        Contact ct = contact(20L, c, "Sam", "Ray", "sam@existing.fr");
+        Project p = new Project();
+        p.setId(30L);
+        p.setFreelance(freelance);
+        p.setClient(c);
+        p.setRole("Existing Role");
+
+        when(freelances.findById(1L)).thenReturn(Optional.of(freelance));
+        when(contacts.findById(20L)).thenReturn(Optional.of(ct));
+        when(projects.findById(30L)).thenReturn(Optional.of(p));
+        when(projects.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(interactions.save(any())).thenAnswer(inv -> {
+            ContactInteraction i = inv.getArgument(0);
+            i.setId(401L);
+            return i;
+        });
+
+        // Update existing project & derive client from existingContactId
+        CommitRequest updateExisting = new CommitRequest(
+            false, null, null, null, false,
+            false, 20L, null, null, null, null, null,
+            true, 30L, null, 800, null, null, null, ProjectStatus.OFFER,
+            true, null, null, "x".repeat(ContactInteraction.SUMMARY_MAX + 20), null, null);
+        CommitResponse res = service.commit(1L, updateExisting);
+        assertThat(res.clientId()).isEqualTo(10L);
+        assertThat(res.projectId()).isEqualTo(30L);
+        assertThat(p.getDailyRate()).isEqualTo(800);
+        assertThat(p.getStatus()).isEqualTo(ProjectStatus.OFFER);
+
+        // Log interaction with nextActionOn and NO project -> prefixes [Follow-up ...]
+        CommitRequest noProjFollowUp = new CommitRequest(
+            false, null, null, null, false,
+            false, 20L, null, null, null, null, null,
+            false, null, null, null, null, null, null, null,
+            true, InteractionChannel.EMAIL, InteractionDirection.INCOMING, "Check back",
+            LocalDate.of(2026, 9, 10), null);
+        service.commit(1L, noProjFollowUp);
+        ArgumentCaptor<ContactInteraction> intCap = ArgumentCaptor.forClass(ContactInteraction.class);
+        verify(interactions, org.mockito.Mockito.atLeast(2)).save(intCap.capture());
+        assertThat(intCap.getValue().getSummary()).startsWith("[Follow-up 2026-09-10]");
+
+        // Error cases: missing workspace, missing role, missing company for contact/project
+        when(freelances.findById(99L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.commit(99L, noProjFollowUp)).isInstanceOf(ResourceNotFoundException.class);
+
+        CommitRequest missingRole = new CommitRequest(
+            false, null, "Nova", null, false, false, null, null, null, null, null, null,
+            true, null, "  ", null, null, null, null, null,
+            false, null, null, null, null, null);
+        assertThatThrownBy(() -> service.commit(1L, missingRole)).isInstanceOf(FieldRejectedException.class);
+
+        CommitRequest missingClientForContact = new CommitRequest(
+            false, null, null, null, false, true, null, "Jane", null, null, null, null,
+            false, null, null, null, null, null, null, null,
+            false, null, null, null, null, null);
+        assertThatThrownBy(() -> service.commit(1L, missingClientForContact)).isInstanceOf(FieldRejectedException.class);
+
+        CommitRequest missingClientForProject = new CommitRequest(
+            false, null, null, null, false, false, null, null, null, null, null, null,
+            true, null, "Architect", null, 0, null, null, null,
+            false, null, null, null, null, null);
+        assertThatThrownBy(() -> service.commit(1L, missingClientForProject)).isInstanceOf(FieldRejectedException.class);
+
+        when(clients.findById(999L)).thenReturn(Optional.empty());
+        CommitRequest missingExistingClient = new CommitRequest(
+            false, 999L, null, null, false, false, null, null, null, null, null, null,
+            false, null, null, null, null, null, null, null,
+            false, null, null, null, null, null);
+        assertThatThrownBy(() -> service.commit(1L, missingExistingClient)).isInstanceOf(ResourceNotFoundException.class);
+    }
+}

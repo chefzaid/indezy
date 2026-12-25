@@ -1,0 +1,288 @@
+package dev.swirlit.indezy.service;
+
+import dev.swirlit.indezy.dto.ExpenseDtos;
+import dev.swirlit.indezy.dto.RecurringExpenseDtos.ConfirmForwardedRequest;
+import dev.swirlit.indezy.dto.RecurringExpenseDtos.ConfirmRecurringRequest;
+import dev.swirlit.indezy.dto.RecurringExpenseDtos.ForwardingAddress;
+import dev.swirlit.indezy.dto.RecurringExpenseDtos.MealAllowanceBreakdown;
+import dev.swirlit.indezy.dto.RecurringExpenseDtos.RecurringView;
+import dev.swirlit.indezy.dto.RecurringExpenseDtos.RecurringWrite;
+import dev.swirlit.indezy.exception.InvalidStateException;
+import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.mail.MailProperties;
+import dev.swirlit.indezy.mail.ResendMailer;
+import dev.swirlit.indezy.model.Expense;
+import dev.swirlit.indezy.model.ExpenseReceipt;
+import dev.swirlit.indezy.model.ForwardedExpenseDraft;
+import dev.swirlit.indezy.model.Freelance;
+import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.RecurringExpense;
+import dev.swirlit.indezy.model.User;
+import dev.swirlit.indezy.model.enums.ExpenseCategory;
+import dev.swirlit.indezy.model.enums.ExpenseFrequency;
+import dev.swirlit.indezy.repository.ExpenseReceiptRepository;
+import dev.swirlit.indezy.repository.ExpenseRepository;
+import dev.swirlit.indezy.repository.ForwardedExpenseDraftRepository;
+import dev.swirlit.indezy.repository.FreelanceRepository;
+import dev.swirlit.indezy.repository.ProjectRepository;
+import dev.swirlit.indezy.repository.RecurringExpenseRepository;
+import dev.swirlit.indezy.repository.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.OptimisticLockingFailureException;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class RecurringExpenseServiceTest {
+
+    private static final Clock FIXED_CLOCK = Clock.fixed(Instant.parse("2026-06-15T10:00:00Z"), ZoneId.of("Europe/Paris"));
+
+    @Mock
+    private RecurringExpenseRepository recurringRepo;
+    @Mock
+    private ForwardedExpenseDraftRepository forwardedRepo;
+    @Mock
+    private ExpenseRepository expenseRepo;
+    @Mock
+    private ExpenseReceiptRepository receiptRepo;
+    @Mock
+    private ProjectRepository projectRepo;
+    @Mock
+    private UserRepository userRepo;
+    @Mock
+    private FreelanceRepository freelanceRepo;
+    @Mock
+    private MailProperties mailProperties;
+
+    private RecurringExpenseService service;
+    private Freelance freelance;
+    private Project project;
+
+    @BeforeEach
+    void setUp() {
+        service = new RecurringExpenseService(recurringRepo, forwardedRepo, expenseRepo, receiptRepo,
+            projectRepo, userRepo, freelanceRepo, mailProperties, FIXED_CLOCK);
+        freelance = new Freelance();
+        freelance.setId(1L);
+        freelance.setEmail("dev@indezy.test");
+        project = new Project();
+        project.setId(10L);
+        project.setFreelance(freelance);
+        project.setRole("Architecte Java");
+        lenient().when(expenseRepo.save(any())).thenAnswer(inv -> {
+            Expense e = inv.getArgument(0);
+            e.setId(50L);
+            return e;
+        });
+        lenient().when(recurringRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(forwardedRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
+    }
+
+    @Test
+    void crudAndConfirmRecurringCoverValidationOptimisticLockAndReceiptLink() {
+        when(projectRepo.findById(10L)).thenReturn(Optional.of(project));
+        when(projectRepo.findById(99L)).thenReturn(Optional.empty());
+
+        RecurringWrite badProj = new RecurringWrite("AWS", ExpenseCategory.SOFTWARE, new BigDecimal("50"),
+            new BigDecimal("20"), ExpenseFrequency.MONTHLY, 5, 99L, true, true, null);
+        assertThatThrownBy(() -> service.createRecurring(1L, badProj)).isInstanceOf(ResourceNotFoundException.class);
+
+        RecurringWrite createReq = new RecurringWrite("  GitHub Copilot  ", ExpenseCategory.SOFTWARE,
+            new BigDecimal("24.00"), new BigDecimal("20"), ExpenseFrequency.MONTHLY, null, 10L, true, true, null);
+        RecurringView created = service.createRecurring(1L, createReq);
+        assertThat(created.label()).isEqualTo("GitHub Copilot");
+        assertThat(created.dayOfMonth()).isEqualTo(1);
+        assertThat(created.rebillable()).isTrue();
+        assertThat(created.dueThisMonth()).isTrue();
+
+        RecurringExpense stored = new RecurringExpense();
+        stored.setId(7L);
+        stored.setFreelanceId(1L);
+        stored.setVersion(3L);
+        stored.setLabel("Old");
+        stored.setCategory(ExpenseCategory.SOFTWARE);
+        stored.setAmountTtc(new BigDecimal("120.00"));
+        stored.setVatRate(new BigDecimal("20.0"));
+        stored.setFrequency(ExpenseFrequency.MONTHLY);
+        stored.setDayOfMonth(28);
+        stored.setProjectId(10L);
+        stored.setRebillable(true);
+        stored.setActive(true);
+
+        when(recurringRepo.findById(7L)).thenReturn(Optional.of(stored));
+        RecurringWrite staleReq = new RecurringWrite("Updated", ExpenseCategory.SOFTWARE, new BigDecimal("120"),
+            BigDecimal.ZERO, ExpenseFrequency.QUARTERLY, 10, null, false, false, 1L);
+        assertThatThrownBy(() -> service.updateRecurring(1L, 7L, staleReq))
+            .isInstanceOf(OptimisticLockingFailureException.class);
+
+        RecurringWrite validUpdate = new RecurringWrite("Updated", ExpenseCategory.SOFTWARE, new BigDecimal("120"),
+            new BigDecimal("20"), ExpenseFrequency.MONTHLY, 28, 10L, true, true, 3L);
+        assertThat(service.updateRecurring(1L, 7L, validUpdate).label()).isEqualTo("Updated");
+
+        // Confirm with receipt linking + duplicate month guard
+        ExpenseReceipt receipt = new ExpenseReceipt();
+        receipt.setId(88L);
+        receipt.setFreelanceId(1L);
+        when(receiptRepo.findById(88L)).thenReturn(Optional.of(receipt));
+
+        ExpenseDtos.Expense confirmed = service.confirmRecurring(1L, 7L, new ConfirmRecurringRequest("2026-02", 88L));
+        assertThat(confirmed.amount()).isEqualByComparingTo("120.00");
+        assertThat(confirmed.vat()).isEqualByComparingTo("20.00");
+        assertThat(receipt.getExpenseId()).isEqualTo(50L);
+
+        assertThatThrownBy(() -> service.confirmRecurring(1L, 7L, new ConfirmRecurringRequest("2026-02", null)))
+            .isInstanceOf(InvalidStateException.class);
+
+        // Confirm default current month (null request)
+        ExpenseDtos.Expense current = service.confirmRecurring(1L, 7L, null);
+        assertThat(current.spentOn()).isEqualTo(LocalDate.of(2026, 6, 28));
+
+        when(recurringRepo.findByFreelanceIdOrderByActiveDescLabelAsc(1L)).thenReturn(List.of(stored));
+        assertThat(service.listRecurring(1L)).hasSize(1);
+        when(recurringRepo.findByFreelanceIdAndActiveTrue(1L)).thenReturn(List.of(stored));
+        assertThat(service.activeForCashflow(1L)).hasSize(1);
+
+        service.deleteRecurring(1L, 7L);
+        verify(recurringRepo).delete(stored);
+    }
+
+    @Test
+    void forwardingAddressAndIngestCoverCategoriesAmountsAndEdgeCases() {
+        User user = new User();
+        user.setId(5L);
+        user.setEmail("dev@indezy.test");
+        when(userRepo.findById(5L)).thenReturn(Optional.of(user));
+        when(mailProperties.replies()).thenReturn(true);
+        when(mailProperties.replyDomain()).thenReturn("replies.swirlit.dev");
+
+        ForwardingAddress addr = service.forwardingAddress(5L, false);
+        assertThat(addr.enabled()).isTrue();
+        assertThat(addr.address()).startsWith("expenses+").endsWith("@replies.swirlit.dev");
+        String firstToken = user.getExpenseForwardToken();
+        assertThat(service.forwardingAddress(5L, true).address()).doesNotContain(firstToken);
+
+        when(mailProperties.replies()).thenReturn(false);
+        assertThat(service.forwardingAddress(5L, false).enabled()).isFalse();
+
+        when(userRepo.findById(99L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.forwardingAddress(99L, false)).isInstanceOf(ResourceNotFoundException.class);
+
+        // Ingest edge cases: blank emailId, duplicate, missing freelance
+        assertThat(service.ingestForwardedEmail(user, "  ", "a@b.fr", null)).isFalse();
+        when(forwardedRepo.existsByInboundEmailId("dup")).thenReturn(true);
+        assertThat(service.ingestForwardedEmail(user, "dup", "a@b.fr", null)).isFalse();
+        when(forwardedRepo.existsByInboundEmailId("no-fl")).thenReturn(false);
+        when(freelanceRepo.findByEmail("dev@indezy.test")).thenReturn(Optional.empty());
+        assertThat(service.ingestForwardedEmail(user, "no-fl", "a@b.fr", null)).isFalse();
+
+        // Ingest all inferred categories & amount patterns
+        when(freelanceRepo.findByEmail("dev@indezy.test")).thenReturn(Optional.of(freelance));
+        List<String[]> samples = List.of(
+            new String[]{"e1", "Billet TGV SNCF", "Total: 89,50 €"},
+            new String[]{"e2", "Uber course", "Montant 24.00 EUR"},
+            new String[]{"e3", "Pass Navigo", "86.40 €"},
+            new String[]{"e4", "Hôtel Ibis", "Facture 115 EUR"},
+            new String[]{"e5", "Restaurant Midi", "Paid 18,90€"},
+            new String[]{"e6", "Facture Orange Fibre", "Amount 39.99"},
+            new String[]{"e7", "GitHub Pro SaaS", "19 EUR"},
+            new String[]{"e8", "Qonto Banque", "9.00 €"},
+            new String[]{"e9", "Hiscox RC Pro Assurance", "45 €"},
+            new String[]{"e10", "", "No amount here"}
+        );
+        for (String[] s : samples) {
+            when(forwardedRepo.existsByInboundEmailId(s[0])).thenReturn(false);
+            boolean ok = service.ingestForwardedEmail(user, s[0], "vendor@test.fr",
+                new ResendMailer.Received("vendor@test.fr", s[1], s[2]));
+            assertThat(ok).isTrue();
+        }
+        ArgumentCaptor<ForwardedExpenseDraft> cap = ArgumentCaptor.forClass(ForwardedExpenseDraft.class);
+        verify(forwardedRepo, atLeastOnce()).save(cap.capture());
+        assertThat(cap.getAllValues()).extracting(ForwardedExpenseDraft::getCategory).contains(
+            ExpenseCategory.TRAIN, ExpenseCategory.TAXI, ExpenseCategory.PUBLIC_TRANSPORT,
+            ExpenseCategory.ACCOMMODATION, ExpenseCategory.MEALS, ExpenseCategory.PHONE_INTERNET,
+            ExpenseCategory.SOFTWARE, ExpenseCategory.BANK_FEES, ExpenseCategory.INSURANCE, ExpenseCategory.OTHER);
+    }
+
+    @Test
+    void confirmDismissForwardedMealAllowanceAndIsDueForMonth() {
+        ForwardedExpenseDraft draft = new ForwardedExpenseDraft();
+        draft.setId(30L);
+        draft.setFreelanceId(1L);
+        draft.setSpentOn(LocalDate.of(2026, 6, 10));
+        draft.setLabel("SNCF");
+        draft.setCategory(ExpenseCategory.TRAIN);
+        draft.setAmountTtc(new BigDecimal("80.00"));
+        draft.setVatRate(BigDecimal.ZERO);
+        draft.setStatus(ForwardedExpenseDraft.Status.PENDING_REVIEW);
+
+        when(forwardedRepo.findById(30L)).thenReturn(Optional.of(draft));
+        when(forwardedRepo.findByFreelanceIdAndStatusOrderBySpentOnDescIdDesc(1L, ForwardedExpenseDraft.Status.PENDING_REVIEW))
+            .thenReturn(List.of(draft));
+        when(forwardedRepo.findByFreelanceIdOrderBySpentOnDescIdDesc(1L)).thenReturn(List.of(draft));
+
+        assertThat(service.listPendingForwarded(1L)).hasSize(1);
+        assertThat(service.exportForwarded(1L)).hasSize(1);
+
+        // Zero amount rejected
+        draft.setAmountTtc(null);
+        assertThatThrownBy(() -> service.confirmForwarded(1L, 30L, null)).isInstanceOf(InvalidStateException.class);
+
+        // Valid confirm with overrides
+        when(projectRepo.findById(10L)).thenReturn(Optional.of(project));
+        ConfirmForwardedRequest req = new ConfirmForwardedRequest(
+            LocalDate.of(2026, 6, 11), "Train Lyon", ExpenseCategory.TRAIN,
+            new BigDecimal("95.00"), BigDecimal.ZERO, 10L, true);
+        ExpenseDtos.Expense saved = service.confirmForwarded(1L, 30L, req);
+        assertThat(saved.label()).isEqualTo("Train Lyon");
+        assertThat(draft.getStatus()).isEqualTo(ForwardedExpenseDraft.Status.CONFIRMED);
+
+        // Already confirmed rejected
+        assertThatThrownBy(() -> service.confirmForwarded(1L, 30L, req)).isInstanceOf(InvalidStateException.class);
+
+        // Dismiss
+        service.dismissForwarded(1L, 30L);
+        assertThat(draft.getStatus()).isEqualTo(ForwardedExpenseDraft.Status.DISMISSED);
+
+        // Meal allowance
+        MealAllowanceBreakdown meal = service.mealAllowance(new BigDecimal("18.00"));
+        assertThat(meal.deductibleAmount()).isPositive();
+        assertThat(service.mealAllowance(null).receiptTtc()).isEqualByComparingTo("0.00");
+
+        // isDueForMonth branches
+        RecurringExpense r = new RecurringExpense();
+        r.setActive(false);
+        assertThat(RecurringExpenseService.isDueForMonth(r, YearMonth.of(2026, 6))).isFalse();
+        r.setActive(true);
+        r.setLastGeneratedMonth(null);
+        assertThat(RecurringExpenseService.isDueForMonth(r, YearMonth.of(2026, 6))).isTrue();
+        r.setFrequency(ExpenseFrequency.QUARTERLY);
+        r.setLastGeneratedMonth("2026-04");
+        assertThat(RecurringExpenseService.isDueForMonth(r, YearMonth.of(2026, 6))).isFalse();
+        assertThat(RecurringExpenseService.isDueForMonth(r, YearMonth.of(2026, 7))).isTrue();
+        r.setFrequency(ExpenseFrequency.ANNUAL);
+        r.setLastGeneratedMonth("2025-06");
+        assertThat(RecurringExpenseService.isDueForMonth(r, YearMonth.of(2026, 6))).isTrue();
+        r.setLastGeneratedMonth("invalid-ym");
+        assertThat(RecurringExpenseService.isDueForMonth(r, YearMonth.of(2026, 6))).isTrue();
+    }
+}

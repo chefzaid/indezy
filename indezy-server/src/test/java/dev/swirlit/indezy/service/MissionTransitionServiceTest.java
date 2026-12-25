@@ -1,0 +1,143 @@
+package dev.swirlit.indezy.service;
+
+import dev.swirlit.indezy.dto.MissionTransitionDtos.PlanUpdate;
+import dev.swirlit.indezy.dto.MissionTransitionDtos.PlanView;
+import dev.swirlit.indezy.dto.PurchaseOrderDtos;
+import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.model.Freelance;
+import dev.swirlit.indezy.model.MissionTransitionPlan;
+import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.enums.ProjectStatus;
+import dev.swirlit.indezy.repository.MissionTransitionPlanRepository;
+import dev.swirlit.indezy.repository.ProjectRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.OptimisticLockingFailureException;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class MissionTransitionServiceTest {
+
+    private static final Clock FIXED_CLOCK = Clock.fixed(Instant.parse("2026-06-01T10:00:00Z"), ZoneId.of("Europe/Paris"));
+
+    @Mock
+    private MissionTransitionPlanRepository plans;
+    @Mock
+    private ProjectRepository projects;
+    @Mock
+    private PurchaseOrderService purchaseOrders;
+
+    private MissionTransitionService service;
+    private Freelance freelance;
+
+    @BeforeEach
+    void setUp() {
+        service = new MissionTransitionService(plans, projects, purchaseOrders, FIXED_CLOCK);
+        freelance = new Freelance();
+        freelance.setId(1L);
+        lenient().when(purchaseOrders.list(any(), any())).thenReturn(List.of());
+        lenient().when(plans.findByProjectId(any())).thenReturn(Optional.empty());
+        lenient().when(plans.save(any())).thenAnswer(inv -> inv.getArgument(0));
+    }
+
+    private Project wonProject(long id, LocalDate start, LocalDate end) {
+        Project p = new Project();
+        p.setId(id);
+        p.setFreelance(freelance);
+        p.setRole("Mission " + id);
+        p.setStatus(ProjectStatus.WON);
+        p.setStartDate(start);
+        p.setEndedOn(end);
+        return p;
+    }
+
+    private PurchaseOrderDtos.Order poWithShare(long projectId, String share) {
+        return new PurchaseOrderDtos.Order(
+            1L, projectId, "PO-1", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31),
+            new BigDecimal("100"), new BigDecimal("70000"), null, List.of(),
+            new PurchaseOrderDtos.Usage(new BigDecimal("100"), new BigDecimal("70000"), LocalDate.of(2026, 12, 31),
+                new BigDecimal("85"), new BigDecimal("59500"), new BigDecimal(share), new BigDecimal("15"),
+                PurchaseOrderDtos.Level.NEAR), 0L);
+    }
+
+    @Test
+    void evaluatesEndDatePoConsumptionBothAndAutoClearsWhenNextWonExists() {
+        // Ending in 30 days -> END_DATE
+        Project endingSoon = wonProject(10L, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 7, 1));
+        when(projects.findById(10L)).thenReturn(Optional.of(endingSoon));
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(endingSoon));
+
+        PlanView endOnly = service.get(1L, 10L);
+        assertThat(endOnly.triggered()).isTrue();
+        assertThat(endOnly.triggerReason()).isEqualTo("END_DATE");
+        assertThat(endOnly.daysRemaining()).isEqualTo(30L);
+
+        // Ending in 30 days + PO >= 80% -> END_DATE_AND_PO
+        when(purchaseOrders.list(1L, 10L)).thenReturn(List.of(poWithShare(10L, "0.85")));
+        PlanView both = service.get(1L, 10L);
+        assertThat(both.triggerReason()).isEqualTo("END_DATE_AND_PO");
+        assertThat(both.poConsumptionPct()).isEqualTo(85.0);
+
+        // Far end date + PO >= 80% -> PO_CONSUMPTION
+        endingSoon.setEndedOn(LocalDate.of(2027, 1, 1));
+        PlanView poOnly = service.get(1L, 10L);
+        assertThat(poOnly.triggerReason()).isEqualTo("PO_CONSUMPTION");
+
+        // Auto-clears when a succeeding WON mission starts >= today and extends past ref
+        Project nextWon = wonProject(11L, LocalDate.of(2026, 7, 1), null);
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(endingSoon, nextWon));
+        assertThat(service.get(1L, 10L).triggered()).isFalse();
+        assertThat(service.activePlans(1L)).isEmpty();
+    }
+
+    @Test
+    void updateActivePlansExportOptimisticLockAndMissingProject() {
+        Project p = wonProject(10L, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 25));
+        when(projects.findById(10L)).thenReturn(Optional.of(p));
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(p));
+
+        PlanView created = service.update(1L, 10L, new PlanUpdate(
+            LocalDate.of(2026, 6, 20), false, true, true, true, true, true, null));
+        assertThat(created.stepRenewalDone()).isTrue();
+        assertThat(created.stepAlertsDone()).isTrue();
+        assertThat(created.dismissed()).isFalse();
+        assertThat(service.activePlans(1L)).hasSize(1);
+
+        // Dismiss + optimistic lock conflict
+        MissionTransitionPlan existing = new MissionTransitionPlan();
+        existing.setId(5L);
+        existing.setProject(p);
+        existing.setFreelanceId(1L);
+        existing.setVersion(3L);
+        when(plans.findByProjectId(10L)).thenReturn(Optional.of(existing));
+
+        assertThatThrownBy(() -> service.update(1L, 10L, new PlanUpdate(null, true, null, null, null, null, null, 1L)))
+            .isInstanceOf(OptimisticLockingFailureException.class);
+
+        PlanView dismissed = service.update(1L, 10L, new PlanUpdate(null, true, false, false, false, false, false, 3L));
+        assertThat(dismissed.dismissed()).isTrue();
+        assertThat(service.activePlans(1L)).isEmpty();
+
+        when(plans.findByFreelanceIdOrderByIdDesc(1L)).thenReturn(List.of(existing));
+        assertThat(service.export(1L)).hasSize(1);
+
+        when(projects.findById(99L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.get(1L, 99L)).isInstanceOf(ResourceNotFoundException.class);
+    }
+}

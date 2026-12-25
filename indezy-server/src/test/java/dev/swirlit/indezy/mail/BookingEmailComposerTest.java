@@ -48,4 +48,39 @@ class BookingEmailComposerTest {
             "Open the calendar: https://indezy.example/calendar?month=2026-11");
         assertThat(email.html()).contains("ESN &amp; Co", "Java &lt;mission&gt;");
     }
+
+    @Test
+    void composesLocationPhoneRecruiterConfirmationsAndCancellations() {
+        Booking b = booking("ESN Beta", "Role");
+        b.setPhone("06 11 22 33 44");
+        b.setCancelToken("tok-abc");
+
+        Email withLoc = composer.compose(b, "alice@example.com", DocumentLanguage.FR, "https://meet.example/123");
+        assertThat(withLoc.text()).contains("Lieu / lien: https://meet.example/123", "Téléphone: 06 11 22 33 44");
+
+        Email confirmUrl = composer.composeRecruiterConfirmation(
+            b, "Zaid Dev", "zaid@example.com", "raw-tok", "BEGIN:VCALENDAR\r\nEND:VCALENDAR", DocumentLanguage.EN,
+            "https://meet.example/123");
+        assertThat(confirmUrl.subject()).contains("Call confirmed with Zaid Dev");
+        assertThat(confirmUrl.html()).contains("<a href=\"https://meet.example/123\"");
+        assertThat(confirmUrl.attachments()).hasSize(1);
+
+        Email confirmPlainLoc = composer.composeRecruiterConfirmation(
+            b, "Zaid Dev", "zaid@example.com", "raw-tok", "", DocumentLanguage.FR, "Café République, Paris");
+        assertThat(confirmPlainLoc.html()).contains("Café République, Paris").doesNotContain("<a href=\"Café");
+        assertThat(confirmPlainLoc.attachments()).isEmpty();
+
+        Email confirmDefault = composer.composeRecruiterConfirmation(
+            b, "Zaid Dev", "zaid@example.com", "BEGIN:VCALENDAR", DocumentLanguage.FR);
+        assertThat(confirmDefault.text()).contains("/book/cancel/tok-abc");
+
+        Email cancelByRecFr = composer.composeCancellation(b, "zaid@example.com", "Jean <Dupont>", true, DocumentLanguage.FR);
+        assertThat(cancelByRecFr.text()).contains("a annulé l'appel");
+        Email cancelByRecEn = composer.composeCancellation(b, "zaid@example.com", "Jean", true, DocumentLanguage.EN);
+        assertThat(cancelByRecEn.text()).contains("cancelled the call");
+        Email cancelByFreeFr = composer.composeCancellation(b, "jean@esn.example", "Zaid", false, DocumentLanguage.FR);
+        assertThat(cancelByFreeFr.text()).contains("a été annulé");
+        Email cancelByFreeEn = composer.composeCancellation(b, "jean@esn.example", "Zaid", false, DocumentLanguage.EN);
+        assertThat(cancelByFreeEn.text()).contains("was cancelled");
+    }
 }

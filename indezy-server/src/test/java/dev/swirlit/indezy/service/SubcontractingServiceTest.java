@@ -1,0 +1,209 @@
+package dev.swirlit.indezy.service;
+
+import dev.swirlit.indezy.dto.SubcontractingDtos.EntryView;
+import dev.swirlit.indezy.dto.SubcontractingDtos.EntryWrite;
+import dev.swirlit.indezy.dto.SubcontractingDtos.SubcontractingSummary;
+import dev.swirlit.indezy.dto.SubcontractingDtos.SubcontractorView;
+import dev.swirlit.indezy.dto.SubcontractingDtos.SubcontractorWrite;
+import dev.swirlit.indezy.exception.FieldRejectedException;
+import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.model.Expense;
+import dev.swirlit.indezy.model.Freelance;
+import dev.swirlit.indezy.model.Invoice;
+import dev.swirlit.indezy.model.InvoiceLine;
+import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.ProjectSubcontractor;
+import dev.swirlit.indezy.model.SubcontractorEntry;
+import dev.swirlit.indezy.model.enums.InvoiceStatus;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
+import dev.swirlit.indezy.repository.ExpenseRepository;
+import dev.swirlit.indezy.repository.InvoiceRepository;
+import dev.swirlit.indezy.repository.ProjectRepository;
+import dev.swirlit.indezy.repository.ProjectSubcontractorRepository;
+import dev.swirlit.indezy.repository.SubcontractorEntryRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.OptimisticLockingFailureException;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class SubcontractingServiceTest {
+
+    @Mock
+    private ProjectRepository projects;
+    @Mock
+    private ProjectSubcontractorRepository subcontractors;
+    @Mock
+    private SubcontractorEntryRepository entries;
+    @Mock
+    private InvoiceRepository invoices;
+    @Mock
+    private ExpenseRepository expenses;
+
+    private SubcontractingService service;
+    private Project project;
+
+    @BeforeEach
+    void setUp() {
+        service = new SubcontractingService(projects, subcontractors, entries, invoices, expenses);
+        Freelance f = new Freelance();
+        f.setId(1L);
+        project = new Project();
+        project.setId(10L);
+        project.setFreelance(f);
+        project.setRole("Lead Architecture");
+        project.setDailyRate(800);
+        project.setDurationInMonths(2);
+
+        lenient().when(projects.findById(10L)).thenReturn(Optional.of(project));
+        lenient().when(invoices.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of());
+        lenient().when(subcontractors.save(any())).thenAnswer(inv -> {
+            ProjectSubcontractor s = inv.getArgument(0);
+            if (s.getId() == null) {
+                s.setId(100L);
+            }
+            return s;
+        });
+        lenient().when(entries.save(any())).thenAnswer(inv -> {
+            SubcontractorEntry e = inv.getArgument(0);
+            if (e.getId() == null) {
+                e.setId(200L);
+            }
+            return e;
+        });
+        lenient().when(expenses.save(any())).thenAnswer(inv -> {
+            Expense e = inv.getArgument(0);
+            e.setId(300L);
+            return e;
+        });
+    }
+
+    @Test
+    void summaryComputesGrossFromInvoicesForfaitRegieAndZeroFallback() {
+        ProjectSubcontractor sub = new ProjectSubcontractor();
+        sub.setId(100L);
+        sub.setProject(project);
+        sub.setFreelanceId(1L);
+        sub.setPartnerName("Partner Dev");
+        SubcontractorEntry entry = new SubcontractorEntry();
+        entry.setId(200L);
+        entry.setSubcontractor(sub);
+        entry.setEntryMonth("2026-05");
+        entry.setDays(new BigDecimal("10.00"));
+        entry.setCostHt(new BigDecimal("5000.00"));
+
+        when(subcontractors.findByProjectIdOrderByIdAsc(10L)).thenReturn(List.of(sub));
+        when(entries.findBySubcontractorIdInOrderByEntryMonthDescIdDesc(List.of(100L))).thenReturn(List.of(entry));
+
+        // 1. From issued invoices
+        Invoice inv = new Invoice();
+        inv.setProjectId(10L);
+        inv.setStatus(InvoiceStatus.PAID);
+        InvoiceLine l = new InvoiceLine();
+        l.setQuantity(new BigDecimal("20"));
+        l.setUnitPrice(new BigDecimal("800"));
+        l.setVatRate(new BigDecimal("20"));
+        inv.setLines(List.of(l));
+        when(invoices.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(inv));
+
+        SubcontractingSummary s1 = service.summary(1L, 10L);
+        assertThat(s1.grossRevenueHt()).isEqualByComparingTo("16000.00");
+        assertThat(s1.netMarginHt()).isEqualByComparingTo("11000.00");
+
+        // 2. FORFAIT fallback
+        when(invoices.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of());
+        project.setPricingKind(OfferPricingKind.FORFAIT);
+        project.setFixedBudget(20_000);
+        assertThat(service.summary(1L, 10L).grossRevenueHt()).isEqualByComparingTo("20000.00");
+
+        // 3. REGIE fallback (800 * 2 * 20 = 32000)
+        project.setPricingKind(OfferPricingKind.REGIE);
+        assertThat(service.summary(1L, 10L).grossRevenueHt()).isEqualByComparingTo("32000.00");
+
+        // 4. Zero revenue fallback
+        project.setDailyRate(0);
+        when(subcontractors.findByProjectIdOrderByIdAsc(10L)).thenReturn(List.of());
+        assertThat(service.summary(1L, 10L).netMarginPct()).isEqualByComparingTo("0.0");
+    }
+
+    @Test
+    void crudSubcontractorEntriesCostDerivationLinkedExpenseAndExports() {
+        SubcontractorView created = service.createSubcontractor(1L, 10L, new SubcontractorWrite(
+            null, null, "  Partner SAS  ", new BigDecimal("500"), null, "DevOps", "Good", null));
+        assertThat(created.partnerName()).isEqualTo("Partner SAS");
+
+        ProjectSubcontractor sub = new ProjectSubcontractor();
+        sub.setId(100L);
+        sub.setProject(project);
+        sub.setFreelanceId(1L);
+        sub.setPartnerName("Partner SAS");
+        sub.setDailyCostHt(new BigDecimal("500.00"));
+        sub.setVersion(2L);
+        when(subcontractors.findById(100L)).thenReturn(Optional.of(sub));
+        when(entries.findBySubcontractorIdInOrderByEntryMonthDescIdDesc(List.of(100L))).thenReturn(List.of());
+
+        // Optimistic lock guard
+        assertThatThrownBy(() -> service.updateSubcontractor(1L, 10L, 100L,
+            new SubcontractorWrite(null, null, "X", null, null, null, null, 1L)))
+            .isInstanceOf(OptimisticLockingFailureException.class);
+
+        assertThat(service.updateSubcontractor(1L, 10L, 100L,
+            new SubcontractorWrite(null, null, "Updated", new BigDecimal("550"), null, "SRE", "  ", 2L)).role())
+            .isEqualTo("SRE");
+
+        // Entry derived from days * dailyCostHt + linkToExpense
+        EntryView e1 = service.addEntry(1L, 10L, 100L, new EntryWrite(
+            "2026-06", new BigDecimal("5"), null, "F-SUB-1", LocalDate.of(2026, 6, 30), true, new BigDecimal("20")));
+        assertThat(e1.costHt()).isEqualByComparingTo("2750.00");
+        assertThat(e1.expenseId()).isEqualTo(300L);
+
+        // Entry derived from fixedCostHt
+        sub.setDailyCostHt(null);
+        sub.setFixedCostHt(new BigDecimal("3000.00"));
+        EntryView e2 = service.addEntry(1L, 10L, 100L, new EntryWrite("2026-07", null, null, null, null, false, null));
+        assertThat(e2.costHt()).isEqualByComparingTo("3000.00");
+
+        // Entry with explicit costHt
+        EntryView e3 = service.addEntry(1L, 10L, 100L, new EntryWrite("2026-08", null, new BigDecimal("1200"), null, null, false, null));
+        assertThat(e3.costHt()).isEqualByComparingTo("1200.00");
+
+        // Missing costHt & no daily/fixed configured -> rejected
+        sub.setFixedCostHt(null);
+        assertThatThrownBy(() -> service.addEntry(1L, 10L, 100L, new EntryWrite("2026-09", null, null, null, null, false, null)))
+            .isInstanceOf(FieldRejectedException.class);
+
+        // Delete entry & subcontractor + exports
+        SubcontractorEntry storedEntry = new SubcontractorEntry();
+        storedEntry.setId(200L);
+        storedEntry.setFreelanceId(1L);
+        storedEntry.setSubcontractor(sub);
+        when(entries.findById(200L)).thenReturn(Optional.of(storedEntry));
+        service.deleteEntry(1L, 10L, 100L, 200L);
+        verify(entries).delete(storedEntry);
+
+        when(entries.findById(999L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.deleteEntry(1L, 10L, 100L, 999L)).isInstanceOf(ResourceNotFoundException.class);
+
+        when(subcontractors.findByFreelanceIdOrderByProjectIdAscIdAsc(1L)).thenReturn(List.of(sub));
+        when(entries.findByFreelanceIdOrderByEntryMonthDescIdDesc(1L)).thenReturn(List.of(storedEntry));
+        assertThat(service.exportSubcontractors(1L)).hasSize(1);
+        assertThat(service.exportEntries(1L)).hasSize(1);
+
+        service.deleteSubcontractor(1L, 10L, 100L);
+        verify(subcontractors).delete(sub);
+    }
+}

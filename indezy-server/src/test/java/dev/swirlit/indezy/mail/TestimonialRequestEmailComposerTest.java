@@ -34,4 +34,15 @@ class TestimonialRequestEmailComposerTest {
         assertThat(email.subject()).isEqualTo("Camille Dupont asks you for a recommendation");
         assertThat(email.text()).contains("Hello Marie Durand,", "December 18, 2026", "without creating an account");
     }
+
+    @Test
+    void notifiesFreelancerWhenRecommendationIsReceivedInFrenchAndEnglish() {
+        Email en = composer.received("camille@test.fr", "Marie", "CTO at Acme", "x".repeat(300), DocumentLanguage.EN, "k-2");
+        assertThat(en.subject()).isEqualTo("New recommendation received from Marie");
+        assertThat(en.text()).contains("Marie (CTO at Acme)", "...", "/profile?tab=public");
+
+        Email fr = composer.received("camille@test.fr", "Marie", "  ", null, DocumentLanguage.FR, "k-3");
+        assertThat(fr.subject()).isEqualTo("Nouvelle recommandation reçue de Marie");
+        assertThat(fr.text()).contains("Marie vient d'écrire").doesNotContain("()");
+    }
 }

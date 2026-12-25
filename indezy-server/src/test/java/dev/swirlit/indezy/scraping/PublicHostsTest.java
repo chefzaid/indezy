@@ -57,4 +57,25 @@ class PublicHostsTest {
             assertThat(PublicHosts.isPublic(refused, everythingPublic)).as(String.valueOf(refused)).isFalse();
         }
     }
+
+    @Test
+    void rejectsEveryReservedIpv4AndIpv6RangeAndEmptyDnsResult() throws Exception {
+        assertThat(PublicHosts.isPublic("empty.acme.com", host -> new InetAddress[0])).isFalse();
+
+        String[] reserved = {
+            "0.1.2.3", "100.64.0.1", "100.127.255.254", "192.0.0.1", "192.0.2.1",
+            "198.18.0.1", "198.19.0.1", "198.51.100.1", "203.0.113.1", "240.0.0.1", "224.0.0.1",
+            "fc00::1", "fe80::1", "ff02::1", "64:ff9b::1", "100::1", "2001:db8::1", "2002:c000:0204::1", "2001:0000:4136::1"
+        };
+        for (String ip : reserved) {
+            assertThat(PublicHosts.isPublicAddress(InetAddress.getByName(ip))).as(ip).isFalse();
+        }
+        String[] allowed = {
+            "100.63.0.1", "100.128.0.1", "192.0.1.1", "198.20.0.1", "198.51.101.1", "203.0.114.1",
+            "1.1.1.1", "2001:4860:4860::8888", "2606:4700:4700::1111"
+        };
+        for (String ip : allowed) {
+            assertThat(PublicHosts.isPublicAddress(InetAddress.getByName(ip))).as(ip).isTrue();
+        }
+    }
 }

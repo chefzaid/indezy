@@ -1,0 +1,290 @@
+package dev.swirlit.indezy.service;
+
+import dev.swirlit.indezy.dto.CashflowDtos.CashflowForecast;
+import dev.swirlit.indezy.dto.CashflowDtos.SimulationRequest;
+import dev.swirlit.indezy.dto.CashflowDtos.SimulationResponse;
+import dev.swirlit.indezy.dto.InvoiceDtos;
+import dev.swirlit.indezy.model.BillingIdentity;
+import dev.swirlit.indezy.model.Client;
+import dev.swirlit.indezy.model.Expense;
+import dev.swirlit.indezy.model.Freelance;
+import dev.swirlit.indezy.model.Invoice;
+import dev.swirlit.indezy.model.InvoiceLine;
+import dev.swirlit.indezy.model.InvoiceBuyer;
+import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.PurchaseOrder;
+import dev.swirlit.indezy.model.RecurringExpense;
+import dev.swirlit.indezy.model.enums.DeclarationFrequency;
+import dev.swirlit.indezy.model.enums.ExpenseFrequency;
+import dev.swirlit.indezy.model.enums.InvoiceKind;
+import dev.swirlit.indezy.model.enums.InvoiceStatus;
+import dev.swirlit.indezy.model.enums.LegalForm;
+import dev.swirlit.indezy.model.enums.MicroActivity;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
+import dev.swirlit.indezy.model.enums.ProjectStatus;
+import dev.swirlit.indezy.repository.ExpenseRepository;
+import dev.swirlit.indezy.repository.FreelanceRepository;
+import dev.swirlit.indezy.repository.InvoiceRepository;
+import dev.swirlit.indezy.repository.ProjectRepository;
+import dev.swirlit.indezy.repository.PurchaseOrderRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class CashflowForecastServiceTest {
+
+    private static final Clock FIXED_CLOCK = Clock.fixed(Instant.parse("2026-04-10T10:00:00Z"), ZoneId.of("Europe/Paris"));
+
+    @Mock
+    private FreelanceRepository freelances;
+    @Mock
+    private InvoiceRepository invoices;
+    @Mock
+    private ProjectRepository projects;
+    @Mock
+    private PurchaseOrderRepository purchaseOrders;
+    @Mock
+    private ExpenseRepository expenses;
+    @Mock
+    private InvoicePaymentDelays paymentDelays;
+    @Mock
+    private TaxCalendarService taxCalendar;
+    @Mock
+    private ContributionService contributions;
+    @Mock
+    private RecurringExpenseService recurringExpenseService;
+
+    private CashflowForecastService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new CashflowForecastService(freelances, invoices, projects, purchaseOrders, expenses,
+            paymentDelays, taxCalendar, contributions, FIXED_CLOCK);
+        lenient().when(paymentDelays.byClient(1L)).thenReturn(List.of());
+        lenient().when(invoices.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of());
+        lenient().when(projects.findByFreelanceId(1L)).thenReturn(List.of());
+        lenient().when(purchaseOrders.findByProjectFreelanceIdOrderByIdAsc(1L)).thenReturn(List.of());
+        lenient().when(expenses.findByFreelanceIdOrderBySpentOnDescIdDesc(1L)).thenReturn(List.of());
+        lenient().when(taxCalendar.upcoming(1L)).thenReturn(List.of());
+        lenient().when(contributions.estimate(eq(1L), anyInt())).thenReturn(new ContributionService.Estimate(
+            2026, 2026, LegalForm.SASU, MicroActivity.BNC_SSI, false, DeclarationFrequency.QUARTERLY,
+            new BigDecimal("25.0"), true, new BigDecimal("100000"), new BigDecimal("20000"),
+            List.of(), null, null, List.of(), List.of(), null, null));
+    }
+
+    private Freelance freelanceWith(LegalForm form, Boolean vatExempt, Double vatRate, Double ownContribRate) {
+        Freelance f = new Freelance();
+        f.setId(1L);
+        BillingIdentity b = new BillingIdentity();
+        b.setLegalForm(form);
+        b.setVatExempt(vatExempt);
+        b.setVatRate(vatRate);
+        b.setOwnContributionRate(ownContribRate);
+        f.setBilling(b);
+        return f;
+    }
+
+    private Invoice invoice(long id, InvoiceStatus status, InvoiceKind kind, Long clientId, Long projectId,
+                            BigDecimal qty, BigDecimal price) {
+        Invoice inv = new Invoice();
+        inv.setId(id);
+        inv.setNumber("F2026-" + id);
+        inv.setStatus(status);
+        inv.setKind(kind);
+        inv.setClientId(clientId);
+        inv.setProjectId(projectId);
+        InvoiceBuyer buyer = new InvoiceBuyer();
+        buyer.setName("Client " + clientId);
+        inv.setBuyer(buyer);
+        InvoiceLine line = new InvoiceLine();
+        line.setDescription("Prestation");
+        line.setQuantity(qty);
+        line.setUnitPrice(price);
+        line.setVatRate(new BigDecimal("20"));
+        inv.setLines(List.of(line));
+        return inv;
+    }
+
+    private Project wonMission(long id, long clientId, int rate, LocalDate endedOn) {
+        Client c = new Client();
+        c.setId(clientId);
+        c.setCompanyName("Client " + clientId);
+        Project p = new Project();
+        p.setId(id);
+        p.setClient(c);
+        p.setRole("Architecte Java");
+        p.setStatus(ProjectStatus.WON);
+        p.setPricingKind(OfferPricingKind.REGIE);
+        p.setDailyRate(rate);
+        p.setEndedOn(endedOn);
+        return p;
+    }
+
+    @Test
+    void forecastCoversInvoicesMissionsPoCeilingsTaxesRecurringExpensesAndReserve() {
+        when(freelances.findById(1L)).thenReturn(Optional.of(freelanceWith(LegalForm.SASU, false, 20.0, null)));
+        when(paymentDelays.byClient(1L)).thenReturn(List.of(new InvoiceDtos.PaymentDelay(10L, 3, 45L, 5L)));
+
+        // Overdue issued invoice, partially paid FX invoice, credit note, fully paid invoice, draft invoice
+        Invoice overdue = invoice(1L, InvoiceStatus.ISSUED, InvoiceKind.INVOICE, 10L, 100L,
+            new BigDecimal("10"), new BigDecimal("700"));
+        overdue.setIssueDate(LocalDate.of(2026, 2, 1));
+        overdue.setDueDate(LocalDate.of(2026, 3, 1));
+
+        Invoice partialFx = invoice(2L, InvoiceStatus.ISSUED, InvoiceKind.INVOICE, 11L, 100L,
+            new BigDecimal("5"), new BigDecimal("1000"));
+        partialFx.setIssueDate(LocalDate.of(2026, 4, 5));
+        partialFx.setDueDate(LocalDate.of(2026, 5, 15));
+        partialFx.setPaidAmount(new BigDecimal("1000"));
+        partialFx.setExchangeRate(new BigDecimal("0.9"));
+
+        Invoice creditNote = invoice(3L, InvoiceStatus.ISSUED, InvoiceKind.CREDIT_NOTE, 11L, 100L,
+            BigDecimal.ONE, new BigDecimal("500"));
+        creditNote.setIssueDate(LocalDate.of(2026, 4, 1));
+
+        Invoice fullyPaid = invoice(4L, InvoiceStatus.ISSUED, InvoiceKind.INVOICE, 11L, null,
+            BigDecimal.ONE, new BigDecimal("100"));
+        fullyPaid.getLines().getFirst().setVatRate(BigDecimal.ZERO);
+        fullyPaid.setPaidAmount(new BigDecimal("100"));
+
+        Invoice draft = invoice(5L, InvoiceStatus.DRAFT, InvoiceKind.INVOICE, 11L, 100L,
+            BigDecimal.ONE, new BigDecimal("999"));
+        draft.getLines().getFirst().setVatRate(BigDecimal.ZERO);
+        when(invoices.findByFreelanceIdOrderByCreatedAtDesc(1L))
+            .thenReturn(List.of(overdue, partialFx, creditNote, fullyPaid, draft));
+
+        Project active = wonMission(100L, 10L, 700, LocalDate.of(2026, 6, 15));
+        Project forfait = wonMission(101L, 10L, 700, null);
+        forfait.setPricingKind(OfferPricingKind.FORFAIT);
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(active, forfait));
+
+        // Purchase order using dayCeiling * dailyRate
+        PurchaseOrder po = new PurchaseOrder();
+        po.setProject(active);
+        po.setDayCeiling(new BigDecimal("35"));
+        when(purchaseOrders.findByProjectFreelanceIdOrderByIdAsc(1L)).thenReturn(List.of(po));
+
+        // Tax calendar: past (ignored), VAT within 90d, CFE with null amount (fallback 600), zero amount (ignored)
+        when(taxCalendar.upcoming(1L)).thenReturn(List.of(
+            new TaxCalendarService.Deadline(TaxCalendarService.Kind.VAT_RETURN, LocalDate.of(2026, 3, 15), false,
+                new BigDecimal("1000"), YearMonth.of(2026, 2), null),
+            new TaxCalendarService.Deadline(TaxCalendarService.Kind.VAT_PERIOD_RETURN, LocalDate.of(2026, 5, 20), false,
+                new BigDecimal("1800"), YearMonth.of(2026, 4), null),
+            new TaxCalendarService.Deadline(TaxCalendarService.Kind.CFE, LocalDate.of(2026, 12, 15), false,
+                null, null, null),
+            new TaxCalendarService.Deadline(TaxCalendarService.Kind.INCOME_TAX_INSTALMENT, LocalDate.of(2026, 6, 15), false,
+                BigDecimal.ZERO, null, null)
+        ));
+
+        // Recent expenses (for VAT deductible) + recurring expenses (MONTHLY, QUARTERLY, ANNUAL)
+        Expense exp = new Expense();
+        exp.setSpentOn(LocalDate.of(2026, 3, 20));
+        exp.setAmount(new BigDecimal("300"));
+        exp.setVat(new BigDecimal("50"));
+        when(expenses.findByFreelanceIdOrderBySpentOnDescIdDesc(1L)).thenReturn(List.of(exp));
+
+        service.setRecurringExpenseService(recurringExpenseService);
+        RecurringExpense rMon = new RecurringExpense();
+        rMon.setLabel("Comptable");
+        rMon.setFrequency(ExpenseFrequency.MONTHLY);
+        rMon.setAmountTtc(new BigDecimal("180"));
+        rMon.setDayOfMonth(31);
+        RecurringExpense rQtr = new RecurringExpense();
+        rQtr.setLabel("Assurance");
+        rQtr.setFrequency(ExpenseFrequency.QUARTERLY);
+        rQtr.setAmountTtc(new BigDecimal("240"));
+        rQtr.setDayOfMonth(5);
+        RecurringExpense rAnn = new RecurringExpense();
+        rAnn.setLabel("Domaine");
+        rAnn.setFrequency(ExpenseFrequency.ANNUAL);
+        rAnn.setAmountTtc(new BigDecimal("60"));
+        rAnn.setDayOfMonth(15);
+        when(recurringExpenseService.activeForCashflow(1L)).thenReturn(List.of(rMon, rQtr, rAnn));
+
+        // ContributionService with PAST + CURRENT periods
+        when(contributions.estimate(eq(1L), anyInt())).thenReturn(new ContributionService.Estimate(
+            2026, 2026, LegalForm.SASU, MicroActivity.BNC_SSI, false, DeclarationFrequency.QUARTERLY,
+            new BigDecimal("28.0"), true, new BigDecimal("80000"), new BigDecimal("22400"),
+            List.of(
+                new ContributionService.Period(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 3, 31),
+                    new BigDecimal("20000"), new BigDecimal("5000"), LocalDate.of(2026, 4, 30), ContributionService.PeriodState.PAST),
+                new ContributionService.Period(LocalDate.of(2026, 4, 1), LocalDate.of(2026, 6, 30),
+                    new BigDecimal("20000"), new BigDecimal("5600"), LocalDate.of(2026, 7, 31), ContributionService.PeriodState.RUNNING)),
+            null, null, List.of(), List.of(), null, null));
+
+        CashflowForecast forecast = service.forecast(1L, 12, new BigDecimal("15000"));
+
+        assertThat(forecast.months()).isEqualTo(12);
+        assertThat(forecast.legalForm()).isEqualTo("SASU");
+        assertThat(forecast.vatExempt()).isFalse();
+        assertThat(forecast.timeline()).hasSize(12);
+        assertThat(forecast.taxReserve().vatCollectedPending()).isPositive();
+        assertThat(forecast.taxReserve().vatDeductiblePending()).isEqualByComparingTo("50.00");
+        assertThat(forecast.taxReserve().accruedContributions()).isEqualByComparingTo("5600.00");
+        assertThat(forecast.taxReserve().upcomingTaxes90d()).isEqualByComparingTo("1800.00");
+        assertThat(forecast.timeline().getFirst().invoicesIn()).isPositive();
+    }
+
+    @Test
+    void simulateCoversBenchVacationRateOverrideDrawsPlannedExpenseRunwayDepletionAndLegalForms() {
+        when(freelances.findById(1L)).thenReturn(Optional.of(freelanceWith(LegalForm.MICRO_ENTREPRISE, true, null, null)));
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(wonMission(100L, 10L, 600, null)));
+        Expense recent = new Expense();
+        recent.setSpentOn(LocalDate.of(2026, 3, 15));
+        recent.setAmount(new BigDecimal("600"));
+        when(expenses.findByFreelanceIdOrderBySpentOnDescIdDesc(1L)).thenReturn(List.of(recent));
+
+        // VAT deadline ignored when vatExempt == true
+        when(taxCalendar.upcoming(1L)).thenReturn(List.of(
+            new TaxCalendarService.Deadline(TaxCalendarService.Kind.VAT_INSTALMENT, LocalDate.of(2026, 5, 15), false,
+                new BigDecimal("500"), YearMonth.of(2026, 5), null)));
+
+        SimulationRequest req = new SimulationRequest(
+            new BigDecimal("2000"), 6, new BigDecimal("750"), 2, 4, 2,
+            new BigDecimal("8000"), "2026-05", new BigDecimal("4000"));
+        SimulationResponse sim = service.simulate(1L, req);
+
+        assertThat(sim.baseline().months()).isEqualTo(6);
+        assertThat(sim.simulated().minProjectedBalance()).isNegative();
+        assertThat(sim.simulated().runwayMonths()).isLessThan(6);
+
+        // Null request + PORTAGE + EURL + ownContributionRate + unknown legalForm fallback
+        SimulationResponse defSim = service.simulate(1L, null);
+        assertThat(defSim.baseline().months()).isEqualTo(12);
+
+        when(freelances.findById(1L)).thenReturn(Optional.of(freelanceWith(LegalForm.PORTAGE, false, 20.0, null)));
+        CashflowForecast portage = service.forecast(1L, 2, null);
+        assertThat(portage.months()).isEqualTo(3);
+        assertThat(portage.vatExempt()).isTrue();
+        assertThat(portage.taxReserve().accruedContributions()).isEqualByComparingTo("0.00");
+
+        when(freelances.findById(1L)).thenReturn(Optional.of(freelanceWith(LegalForm.EURL, false, 20.0, 35.0)));
+        CashflowForecast eurlOwn = service.forecast(1L, 30, new BigDecimal("-100"));
+        assertThat(eurlOwn.months()).isEqualTo(24);
+        assertThat(eurlOwn.startingBalance()).isEqualByComparingTo("0.00");
+
+        when(freelances.findById(1L)).thenReturn(Optional.of(freelanceWith(LegalForm.EI, true, null, null)));
+        assertThat(service.forecast(1L, 4, BigDecimal.TEN).legalForm()).isEqualTo("EI");
+
+        when(freelances.findById(1L)).thenReturn(Optional.empty());
+        assertThat(service.forecast(1L, 4, BigDecimal.TEN).legalForm()).isNull();
+    }
+}

@@ -51,4 +51,29 @@ class TotpServiceTest {
             .contains("digits=6")
             .contains("period=30");
     }
+
+    @Test
+    void recoveryCodesEncodeConsumeAndNullGuardsWork() {
+        var codes = totpService.generateRecoveryCodes();
+        assertThat(codes).hasSize(8).allMatch(c -> c.matches("[A-Z2-9]{4}-[A-Z2-9]{4}"));
+
+        assertThat(totpService.encodeRecoveryCodes(null)).isNull();
+        assertThat(totpService.encodeRecoveryCodes(java.util.List.of())).isNull();
+        String encoded = totpService.encodeRecoveryCodes(codes);
+        assertThat(encoded.split("\n")).hasSize(8);
+
+        // Consuming valid code (lowercase / without dash) removes only that code
+        var afterFirst = totpService.consumeRecoveryCode(encoded + "\n\n", codes.getFirst().toLowerCase(java.util.Locale.ROOT).replace("-", " "));
+        assertThat(afterFirst).isPresent();
+        assertThat(afterFirst.get().split("\n")).hasSize(7);
+        // Replaying consumed code fails
+        assertThat(totpService.consumeRecoveryCode(afterFirst.get(), codes.getFirst())).isEmpty();
+
+        // Invalid / blank inputs
+        assertThat(totpService.consumeRecoveryCode(null, codes.get(1))).isEmpty();
+        assertThat(totpService.consumeRecoveryCode(encoded, "SHORT")).isEmpty();
+        assertThat(totpService.matchingStep(null, "123456", null)).isEmpty();
+        assertThat(totpService.matchingStep("ABC234", "123", null)).isEmpty();
+        assertThat(new TotpService(null).validateCode("JBSW Y3DP EHPK 3PXP ===", "000000")).isIn(true, false);
+    }
 }

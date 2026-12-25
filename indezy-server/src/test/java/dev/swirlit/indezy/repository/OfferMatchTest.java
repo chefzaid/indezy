@@ -200,6 +200,48 @@ class OfferMatchTest {
         assertThat(match.availability()).isEqualTo(dev.swirlit.indezy.dto.OfferMatchDto.AvailabilityFit.READY);
     }
 
+    @Test
+    void scoresProjectsAcrossForfaitRatesDistancesWorkModesAndStartDates() {
+        OfferMatch.Profile profile = new OfferMatch.Profile(
+            List.of("Java", "Kafka"), 700, PARIS, LocalDate.of(2026, 7, 1), LocalDate.of(2026, 6, 15));
+
+        assertThat(OfferMatch.score((dev.swirlit.indezy.model.Project) null, null, null, profile)).isNull();
+
+        dev.swirlit.indezy.model.Project forfait = new dev.swirlit.indezy.model.Project();
+        forfait.setRole("Refonte");
+        forfait.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        forfait.setWorkMode(WorkMode.HYBRID);
+        forfait.setRemoteDaysPerMonth(16);
+        OfferMatchDto mForfait = OfferMatch.score(forfait, 45.764, 4.8357, profile);
+        assertThat(mForfait.rate()).isEqualTo(RateFit.UNKNOWN);
+        assertThat(mForfait.place()).isEqualTo(PlaceFit.MOSTLY_REMOTE);
+        assertThat(mForfait.availability()).isEqualTo(AvailabilityFit.UNKNOWN);
+
+        dev.swirlit.indezy.model.Project closeNear = new dev.swirlit.indezy.model.Project();
+        closeNear.setRole("Java dev");
+        closeNear.setOfferedDailyRate(640); // >= 90% of 700 -> CLOSE
+        closeNear.setWorkMode(WorkMode.ONSITE);
+        closeNear.setStartDate(LocalDate.of(2026, 6, 1)); // before today -> clamped to today
+        OfferMatchDto mClose = OfferMatch.score(closeNear, 48.8976, 2.2574, profile);
+        assertThat(mClose.rate()).isEqualTo(RateFit.CLOSE);
+        assertThat(mClose.place()).isEqualTo(PlaceFit.NEAR);
+
+        dev.swirlit.indezy.model.Project belowReach = new dev.swirlit.indezy.model.Project();
+        belowReach.setRole("Java");
+        belowReach.setDailyRate(500);
+        belowReach.setWorkMode(WorkMode.ONSITE);
+        OfferMatchDto mBelow = OfferMatch.score(belowReach, 49.4175, 2.8261, profile);
+        assertThat(mBelow.rate()).isEqualTo(RateFit.BELOW);
+        assertThat(mBelow.place()).isEqualTo(PlaceFit.REACHABLE);
+
+        dev.swirlit.indezy.model.Project farUnknown = new dev.swirlit.indezy.model.Project();
+        farUnknown.setRole("Java");
+        farUnknown.setWorkMode(WorkMode.HYBRID);
+        farUnknown.setRemoteDaysPerMonth(4);
+        assertThat(OfferMatch.score(farUnknown, 45.764, 4.8357, profile).place()).isEqualTo(PlaceFit.FAR);
+        assertThat(OfferMatch.score(farUnknown, null, null, profile).place()).isEqualTo(PlaceFit.UNKNOWN);
+    }
+
     private static JobOffer offer(Consumer<JobOffer> setup) {
         JobOffer offer = new JobOffer();
         offer.setSearchText("");

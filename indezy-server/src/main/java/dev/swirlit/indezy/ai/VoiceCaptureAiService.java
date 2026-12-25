@@ -80,7 +80,7 @@ public class VoiceCaptureAiService {
     private static final Pattern COMPANY_PAT = Pattern.compile(
         "(?iu)(?:chez|client|esn|soci[ée]t[ée]|cabinet|at|from)\\s+([A-Z][A-Za-z0-9&\\-']+(?:\\s+[A-Z][A-Za-z0-9&\\-']+){0,2})");
     private static final Pattern CONTACT_PAT = Pattern.compile(
-        "(?iu)(?:avec|appel[ée]?|vu|rencontr[ée]|contact[ée]|with|spoke\\s+(?:to|with))\\s+([A-ZÀ-Ý][a-zà-ÿ\\-]+)(?:\\s+([A-ZÀ-Ý][a-zà-ÿ\\-]+))?");
+        "(?iu)(?:avec|appel[ée]|vu|rencontr[ée]|contact[ée]|with|spoke\\s+(?:to|with))\\s+([A-ZÀ-Ý][a-zà-ÿ\\-]+)(?:\\s+([A-ZÀ-Ý][a-zà-ÿ\\-]+))?");
     private static final Pattern ROLE_PAT = Pattern.compile(
         "(?iu)(?:mission|poste|r[ôo]le|pour\\s+(?:un|une)|looking\\s+for\\s+a)\\s+([^.,;\\n]{4,60})");
     private static final Pattern IN_DAYS_PAT = Pattern.compile("(?i)(?:dans|in)\\s+(\\d{1,2})\\s*(?:jours?|days?)");

@@ -115,4 +115,56 @@ class FitAiServiceTest {
         when(projects.findById(9L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.weigh(1L, 9L, DocumentLanguage.FR, null)).isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void enrichesPromptWithWorkspaceSignalsAndForfaitPricing() {
+        var health = mock(dev.swirlit.indezy.service.CompanyHealthService.class);
+        var scorecard = mock(dev.swirlit.indezy.service.CompanyScorecardService.class);
+        var nonSolicit = mock(dev.swirlit.indezy.service.NonSolicitationService.class);
+        var commute = mock(dev.swirlit.indezy.service.CommuteService.class);
+        service.setWorkspaceSignals(health, scorecard, nonSolicit, commute);
+
+        project.setId(4L);
+        project.getFreelance().setId(1L);
+        project.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        project.setFixedBudget(25_000);
+        project.setRemoteDaysPerMonth(12);
+        project.setDurationInMonths(6);
+
+        Client client = project.getClient();
+        client.setId(10L);
+        client.setCompanyName("ClosedCorp");
+        client.setIsBlacklisted(true);
+        client.setBlacklistReason("Late payer");
+        client.setSiren("123456789");
+
+        Client esn = new Client();
+        esn.setId(11L);
+        esn.setCompanyName("RiskEsn");
+        esn.setSiren("987654321");
+        project.setMiddleman(esn);
+
+        when(scorecard.scorecard(10L)).thenReturn(new dev.swirlit.indezy.service.CompanyScorecardService.Scorecard(
+            3, 1, 1, 50, 14, 2, null, null, 0, null, null, 0));
+        when(scorecard.scorecard(11L)).thenThrow(new RuntimeException("err"));
+        when(health.check("123456789")).thenReturn(new dev.swirlit.indezy.dto.CompanyHealthDto(true, true, null, null));
+        when(health.check("987654321")).thenReturn(new dev.swirlit.indezy.dto.CompanyHealthDto(
+            true, false, dev.swirlit.indezy.dto.CompanyHealthDto.Procedure.REDRESSEMENT, java.time.LocalDate.of(2026, 1, 1)));
+        when(nonSolicit.forFreelance(eq(1L), any())).thenReturn(List.of(
+            new dev.swirlit.indezy.dto.NonSolicitationDto(4L, 2L, "Old", "RiskEsn", "ClosedCorp", 12, java.time.LocalDate.of(2027, 1, 1))));
+        when(commute.getProjectCommute(4L)).thenReturn(List.of(dev.swirlit.indezy.dto.CommuteInfoDto.builder()
+            .travelMode(dev.swirlit.indezy.model.enums.TravelMode.TRANSIT)
+            .durationInSeconds(2400).rushDurationInSeconds(3000).build()));
+
+        service.weigh(1L, 4L, DocumentLanguage.EN, null);
+
+        String ctx = context();
+        assertThat(ctx)
+            .contains("Pricing: fixed price (forfait), budget: 25000 EUR")
+            .contains("ClosedCorp) is blacklisted: Late payer")
+            .contains("legal health (ClosedCorp): CLOSED")
+            .contains("legal health (RiskEsn): REDRESSEMENT")
+            .contains("Active non-solicitation clause with RiskEsn")
+            .contains("Commute (TRANSIT): 40 min (rush: 50 min)");
+    }
 }

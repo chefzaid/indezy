@@ -1,0 +1,199 @@
+package dev.swirlit.indezy.service;
+
+import dev.swirlit.indezy.mail.Email;
+import dev.swirlit.indezy.mail.MailException;
+import dev.swirlit.indezy.mail.MailProperties;
+import dev.swirlit.indezy.mail.ReplyForwardComposer;
+import dev.swirlit.indezy.mail.ResendMailer;
+import dev.swirlit.indezy.model.Contact;
+import dev.swirlit.indezy.model.ContactInteraction;
+import dev.swirlit.indezy.model.Freelance;
+import dev.swirlit.indezy.model.User;
+import dev.swirlit.indezy.model.enums.CampaignRecipientStatus;
+import dev.swirlit.indezy.repository.ContactInteractionRepository;
+import dev.swirlit.indezy.repository.ContactRepository;
+import dev.swirlit.indezy.repository.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class InboundEmailServiceTest {
+
+    private static final Instant NOW = Instant.parse("2026-06-15T12:00:00Z");
+    private static final String RAW_KEY = Base64.getEncoder().encodeToString("0123456789abcdef0123456789abcdef".getBytes(StandardCharsets.UTF_8));
+    private static final String SECRET = "whsec_" + RAW_KEY;
+    private static final String TOKEN = "0123456789abcdef0123456789abcdef01234567";
+
+    @Mock
+    private MailProperties properties;
+    @Mock
+    private ResendMailer mailer;
+    @Mock
+    private ReplyForwardComposer composer;
+    @Mock
+    private ContactInteractionRepository interactions;
+    @Mock
+    private UserRepository users;
+    @Mock
+    private AnswerFollowThroughService followThrough;
+    @Mock
+    private InboxWatcherService watcher;
+    @Mock
+    private RecurringExpenseService recurringExpenses;
+    @Mock
+    private ProspectionSequenceService prospectionSequences;
+    @Mock
+    private ContactRepository contacts;
+
+    private InboundEmailService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new InboundEmailService(properties, mailer, composer, interactions, users,
+            Clock.fixed(NOW, ZoneOffset.UTC), Transactions.inline());
+        service.setFollowThrough(followThrough);
+        service.setWatcher(watcher);
+        service.setRecurringExpenses(recurringExpenses);
+        service.setProspectionSequences(prospectionSequences);
+        service.setContacts(contacts);
+
+        lenient().when(properties.replies()).thenReturn(true);
+        lenient().when(properties.inboundSecret()).thenReturn(SECRET);
+        lenient().when(properties.replyDomain()).thenReturn("replies.swirlit.dev");
+    }
+
+    private InboundEmailService.Delivery signed(String body) throws Exception {
+        String id = "msg_1";
+        String ts = String.valueOf(NOW.getEpochSecond());
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(Base64.getDecoder().decode(RAW_KEY), "HmacSHA256"));
+        String sig = "v1," + Base64.getEncoder().encodeToString(mac.doFinal((id + "." + ts + "." + body).getBytes(StandardCharsets.UTF_8)));
+        return new InboundEmailService.Delivery(id, ts, sig, body);
+    }
+
+    @Test
+    void refusesDisabledOrBadSignatureAndIgnoresUnknownOrDuplicateEvents() throws Exception {
+        when(properties.replies()).thenReturn(false);
+        assertThat(service.receive(signed("{}"))).isEqualTo(InboundEmailService.Outcome.REFUSED);
+
+        when(properties.replies()).thenReturn(true);
+        assertThat(service.receive(new InboundEmailService.Delivery("id", "0", "v1,bad", "{}")))
+            .isEqualTo(InboundEmailService.Outcome.REFUSED);
+
+        // Non-received event type & blank email_id & duplicate email_id -> IGNORED
+        assertThat(service.receive(signed("{\"type\":\"email.sent\",\"data\":{\"email_id\":\"e1\"}}")))
+            .isEqualTo(InboundEmailService.Outcome.IGNORED);
+        assertThat(service.receive(signed("{\"type\":\"email.received\",\"data\":{\"email_id\":\"\"}}")))
+            .isEqualTo(InboundEmailService.Outcome.IGNORED);
+        when(interactions.existsByInboundEmailId("dup")).thenReturn(true);
+        assertThat(service.receive(signed("{\"type\":\"email.received\",\"data\":{\"email_id\":\"dup\"}}")))
+            .isEqualTo(InboundEmailService.Outcome.IGNORED);
+
+        assertThat(InboundEmailService.address("Alice <Reply+ABC@Replies.SwirlIT.dev>"))
+            .isEqualTo("reply+abc@replies.swirlit.dev");
+    }
+
+    @Test
+    void recordsReplyAnswerWithFollowThroughSequenceStopAndForwardTolerance() throws Exception {
+        Freelance freelance = new Freelance();
+        freelance.setEmail("dev@indezy.test");
+        Contact contact = new Contact();
+        contact.setId(20L);
+        contact.setFirstName("Alice");
+        contact.setLastName("Martin");
+        contact.setEmail("alice@esn.fr");
+        contact.setFreelance(freelance);
+
+        ContactInteraction orig = new ContactInteraction();
+        orig.setId(10L);
+        orig.setContact(contact);
+        orig.setSummary("Initial outreach");
+
+        when(interactions.existsByInboundEmailId("em-1")).thenReturn(false);
+        when(interactions.findByReplyToken(TOKEN)).thenReturn(Optional.of(orig));
+        when(interactions.findById(10L)).thenReturn(Optional.of(orig));
+        User u = new User();
+        u.setLanguagePreference("en");
+        when(users.findByEmail("dev@indezy.test")).thenReturn(Optional.of(u));
+        when(mailer.received("em-1")).thenReturn(new ResendMailer.Received("alice@esn.fr", "Re: Mission", "Interested!"));
+        when(followThrough.sort(eq("dev@indezy.test"), eq("Re: Mission"), eq("Interested!"), any())).thenReturn(Optional.empty());
+        Email fwd = new Email("dev@indezy.test", "Re: Mission", "<p>hi</p>", "hi", Map.of(), "k");
+        when(composer.compose(any())).thenReturn(fwd);
+        doThrow(new MailException("temp fail")).when(mailer).send(fwd);
+
+        String body = "{\"type\":\"email.received\",\"data\":{\"email_id\":\"em-1\",\"from\":\"alice@esn.fr\"," +
+            "\"to\":[\"Name <reply+" + TOKEN + "@replies.swirlit.dev>\"]}}";
+        assertThat(service.receive(signed(body))).isEqualTo(InboundEmailService.Outcome.RECORDED);
+        assertThat(orig.getReplied()).isTrue();
+        verify(prospectionSequences).stopForContact(20L, CampaignRecipientStatus.REPLIED);
+    }
+
+    @Test
+    void routesBouncedComplainedExpenseForwardAndInboxWatcher() throws Exception {
+        // Bounce & Complaint webhooks
+        Contact c = new Contact();
+        c.setId(30L);
+        c.setEmail("bounced@esn.fr");
+        when(contacts.findByEmailIgnoreCase("bounced@esn.fr")).thenReturn(List.of(c));
+
+        String bounceJson = "{\"type\":\"email.bounced\",\"data\":{\"to\":[\"B <bounced@esn.fr>\"]," +
+            "\"bounce\":{\"message\":\"Mailbox full\"}}}";
+        assertThat(service.receive(signed(bounceJson))).isEqualTo(InboundEmailService.Outcome.RECORDED);
+        assertThat(c.getEmailBouncedAt()).isNotNull();
+        assertThat(c.getEmailBounceReason()).isEqualTo("Mailbox full");
+        verify(prospectionSequences).stopForContact(30L, CampaignRecipientStatus.OPTED_OUT);
+
+        String complaintJson = "{\"type\":\"email.complained\",\"data\":{\"to\":[\"bounced@esn.fr\"]}}";
+        assertThat(service.receive(signed(complaintJson))).isEqualTo(InboundEmailService.Outcome.RECORDED);
+        assertThat(c.getDoNotContact()).isTrue();
+        verify(prospectionSequences).stopForContact(30L, CampaignRecipientStatus.STOPPED_DNC);
+
+        // Forwarded expense receipt
+        User owner = new User();
+        owner.setId(5L);
+        when(interactions.existsByInboundEmailId("exp-1")).thenReturn(false);
+        when(users.findByExpenseForwardToken(TOKEN)).thenReturn(Optional.of(owner));
+        when(mailer.received("exp-1")).thenReturn(new ResendMailer.Received("sncf@sncf.fr", "TGV", "80 EUR"));
+        when(recurringExpenses.ingestForwardedEmail(eq(owner), eq("exp-1"), eq("sncf@sncf.fr"), any())).thenReturn(true);
+
+        String expJson = "{\"type\":\"email.received\",\"data\":{\"email_id\":\"exp-1\",\"from\":\"sncf@sncf.fr\"," +
+            "\"received_for\":[\"expenses+" + TOKEN + "@replies.swirlit.dev\"]}}";
+        assertThat(service.receive(signed(expJson))).isEqualTo(InboundEmailService.Outcome.RECORDED);
+
+        // Forwarded inbox watcher email (fresh + already seen)
+        when(interactions.existsByInboundEmailId("inb-1")).thenReturn(false);
+        when(users.findByInboxToken(TOKEN)).thenReturn(Optional.of(owner));
+        when(watcher.seen("inb-1")).thenReturn(false);
+        when(mailer.received("inb-1")).thenReturn(new ResendMailer.Received("rec@esn.fr", "Java", "TJM 700"));
+
+        String inbJson = "{\"type\":\"email.received\",\"data\":{\"email_id\":\"inb-1\",\"from\":\"rec@esn.fr\"," +
+            "\"to\":[\"inbox+" + TOKEN + "@replies.swirlit.dev\"]}}";
+        assertThat(service.receive(signed(inbJson))).isEqualTo(InboundEmailService.Outcome.RECORDED);
+        verify(watcher).receive(eq(owner), eq("inb-1"), eq("rec@esn.fr"), any());
+
+        when(watcher.seen("inb-1")).thenReturn(true);
+        assertThat(service.receive(signed(inbJson))).isEqualTo(InboundEmailService.Outcome.IGNORED);
+    }
+}

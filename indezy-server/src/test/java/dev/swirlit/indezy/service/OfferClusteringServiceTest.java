@@ -1,16 +1,87 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.dto.OfferClusterDtos;
+import dev.swirlit.indezy.dto.OfferStateDto;
+import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.JobOffer;
+import dev.swirlit.indezy.model.OfferApplication;
+import dev.swirlit.indezy.model.OfferCluster;
+import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.OfferSite;
+import dev.swirlit.indezy.model.enums.ProjectStatus;
 import dev.swirlit.indezy.model.enums.WorkMode;
+import dev.swirlit.indezy.repository.ClientRepository;
+import dev.swirlit.indezy.repository.JobOfferRepository;
+import dev.swirlit.indezy.repository.JobOfferStateRepository;
+import dev.swirlit.indezy.repository.OfferClusterRepository;
+import dev.swirlit.indezy.repository.ProjectRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.Query;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
+@ExtendWith(MockitoExtension.class)
 class OfferClusteringServiceTest {
+
+    private static final Clock FIXED_CLOCK = Clock.fixed(Instant.parse("2026-06-15T12:00:00Z"), ZoneOffset.UTC);
+
+    @Mock
+    private JobOfferRepository offers;
+    @Mock
+    private OfferClusterRepository clusters;
+    @Mock
+    private JobOfferStateRepository states;
+    @Mock
+    private ClientRepository clients;
+    @Mock
+    private CompanyScorecardService scorecards;
+    @Mock
+    private EntityManager entityManager;
+    @Mock
+    private EntityManagerFactory emf;
+    @Mock
+    private Query query;
+    @Mock
+    private ProjectRepository projects;
+
+    private OfferClusteringService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new OfferClusteringService(offers, clusters, states, clients, scorecards, entityManager, FIXED_CLOCK);
+        service.setProjects(projects);
+        lenient().when(entityManager.getEntityManagerFactory()).thenReturn(emf);
+        lenient().when(emf.getProperties()).thenReturn(Map.of("hibernate.dialect", "org.hibernate.dialect.H2Dialect"));
+        lenient().when(projects.findByFreelanceId(any())).thenReturn(List.of());
+        lenient().when(clients.findByFreelanceId(any())).thenReturn(List.of());
+    }
 
     private JobOffer offer(long id, String company, String title, String description, String dept, WorkMode mode) {
         JobOffer o = new JobOffer();
@@ -22,6 +93,7 @@ class OfferClusteringServiceTest {
         o.setDepartmentCode(dept);
         o.setWorkMode(mode);
         o.setPricingKind(OfferPricingKind.REGIE);
+        o.setUrl("https://free-work.com/job/" + id);
         return o;
     }
 
@@ -50,7 +122,7 @@ class OfferClusteringServiceTest {
     }
 
     @Test
-    void neverClustersSamePublisherOrDifferentSkills() {
+    void neverClustersSamePublisherOrDifferentSkillsAndSupportsCopyGroup() {
         String body = "Nous recherchons un Architecte Java Spring Boot Kubernetes pour la refonte de la plateforme bancaire " +
             "d'un grand compte à La Défense. Vous interviendrez sur les microservices Kafka, PostgreSQL et CI/CD GitLab.";
         Set<String> javaSkills = Set.of("java", "spring boot", "kubernetes", "kafka");
@@ -59,6 +131,9 @@ class OfferClusteringServiceTest {
         JobOffer a = offer(1L, "ESN Alpha", "Architecte Java", body, "92", WorkMode.HYBRID);
         JobOffer samePub = offer(2L, "ESN Alpha", "Architecte Java", body, "92", WorkMode.HYBRID);
         JobOffer diffSkills = offer(3L, "ESN Gamma", "Lead Frontend React", body, "92", WorkMode.HYBRID);
+        JobOffer copySib = offer(4L, "ESN Delta", "Other", body, "92", WorkMode.HYBRID);
+        a.setCopyGroup(9001L);
+        copySib.setCopyGroup(9001L);
 
         var ca = new OfferClusteringService.Candidate(a, javaSkills,
             OfferClusteringService.tokenSet(a.getTitle(), a.getDescription()),
@@ -72,16 +147,153 @@ class OfferClusteringServiceTest {
             OfferClusteringService.tokenSet(diffSkills.getTitle(), diffSkills.getDescription()),
             OfferClusteringService.trigramSet(diffSkills.getTitle() + " " + diffSkills.getDescription()),
             OfferClusteringService.bucketKey(diffSkills));
+        var ccopy = new OfferClusteringService.Candidate(copySib, reactSkills, Set.of(), Set.of(), "REGIE|DEPT:92");
 
         assertThat(OfferClusteringService.areSimilar(ca, csame)).isFalse();
         assertThat(OfferClusteringService.areSimilar(ca, cdiff)).isFalse();
+        assertThat(OfferClusteringService.areSimilar(ca, ccopy)).isTrue();
+        assertThat(OfferClusteringService.jaccard(Set.of(), javaSkills)).isZero();
+        assertThat(OfferClusteringService.tokenSet(null, null)).isEmpty();
+        assertThat(OfferClusteringService.trigramSet("ab")).isEmpty();
+        assertThat(OfferClusteringService.trigramSet("abcd ".repeat(350))).isNotEmpty();
     }
 
     @Test
-    void bucketsRemoteSeparatelyFromOnSiteDepartments() {
+    void bucketsRemoteDepartmentCityAndNullProperly() {
         JobOffer remote = offer(1L, "ESN A", "Dev", "x".repeat(150), "75", WorkMode.REMOTE);
         JobOffer paris = offer(2L, "ESN B", "Dev", "x".repeat(150), "75", WorkMode.HYBRID);
+        JobOffer cityOnly = offer(3L, "ESN C", "Dev", "x".repeat(150), null, WorkMode.ONSITE);
+        cityOnly.setCity("Lyon");
+        JobOffer noPlace = offer(4L, "ESN D", "Dev", "x".repeat(150), "  ", WorkMode.ONSITE);
+        noPlace.setPricingKind(null);
+
         assertThat(OfferClusteringService.bucketKey(remote)).isEqualTo("REGIE|REMOTE");
         assertThat(OfferClusteringService.bucketKey(paris)).isEqualTo("REGIE|DEPT:75");
+        assertThat(OfferClusteringService.bucketKey(cityOnly)).isEqualTo("REGIE|CITY:lyon");
+        assertThat(OfferClusteringService.bucketKey(noPlace)).isNull();
+    }
+
+    @Test
+    void refreshRespectsAdvisoryLockClearsWhenTooFewAndClustersEligibleOffers() {
+        // Postgres lock refused -> returns 0 immediately
+        when(emf.getProperties()).thenReturn(Map.of("hibernate.dialect", "org.hibernate.dialect.PostgreSQLDialect"));
+        when(entityManager.createNativeQuery(anyString())).thenReturn(query);
+        when(query.setParameter(anyString(), any())).thenReturn(query);
+        when(query.getSingleResult()).thenReturn(false);
+        assertThat(service.refresh()).isZero();
+        verify(offers, never()).findClusterCandidates(any(), any());
+
+        // Postgres lock acquired, <2 candidates -> clears all
+        when(query.getSingleResult()).thenReturn(true);
+        when(offers.findClusterCandidates(any(), any())).thenReturn(List.of());
+        assertThat(service.refresh()).isZero();
+        verify(offers).clearAllClusterKeys();
+        verify(clusters).deleteAll();
+
+        // Two matching offers + one short + one 1-skill + one no-bucket -> 1 cluster saved
+        String body = "Nous recherchons un Architecte Java Spring Boot Kubernetes pour la refonte de la plateforme bancaire " +
+            "d'un grand compte à La Défense. Vous interviendrez sur les microservices Kafka, PostgreSQL et OpenTelemetry.";
+        JobOffer a = offer(1L, "ESN Alpha", "Architecte Java Spring Boot", body, "92", WorkMode.HYBRID);
+        a.setRateMin(650);
+        a.setRateMax(700);
+        JobOffer b = offer(2L, "ESN Beta", "Architecte Java Spring Boot", body, "92", WorkMode.HYBRID);
+        b.setRateMin(720);
+        JobOffer tooFewSkills = offer(3L, "ESN Gamma", "Solo", body, "92", WorkMode.HYBRID);
+        JobOffer noBucket = offer(4L, "ESN Delta", "NoPlace", body, null, WorkMode.ONSITE);
+        JobOffer soloRemote = offer(5L, "ESN Eps", "RemoteOnly", body, null, WorkMode.REMOTE);
+
+        when(offers.findClusterCandidates(any(), any())).thenReturn(List.of(a, b, tooFewSkills, noBucket, soloRemote));
+        when(offers.findSkillsOf(anyList())).thenReturn(List.of(
+            new Object[]{1L, "Java"}, new Object[]{1L, "Spring"}, new Object[]{1L, "Kafka"},
+            new Object[]{2L, "Java"}, new Object[]{2L, "Spring"}, new Object[]{2L, "Kafka"},
+            new Object[]{3L, "Java"},
+            new Object[]{4L, "Java"}, new Object[]{4L, "Spring"},
+            new Object[]{5L, "Java"}, new Object[]{5L, "Spring"}));
+
+        int count = service.refresh();
+        assertThat(count).isEqualTo(1);
+        verify(offers).clearStaleClusterKeys(Set.of(1L, 2L));
+        verify(clusters).saveAllAndFlush(anyList());
+        verify(offers).setClusterKey(anyString(), eq(List.of(1L, 2L)));
+    }
+
+    @Test
+    void summariesForAndDetailDetectPipelineAndManualProjectDoublonsWithScorecards() {
+        assertThat(service.summariesFor(1L, null)).isEmpty();
+        assertThat(service.summariesFor(1L, List.of())).isEmpty();
+
+        String body = "Nous recherchons un Architecte Java Spring Boot Kubernetes pour la refonte de la plateforme bancaire " +
+            "d'un grand compte à La Défense. Vous interviendrez sur les microservices Kafka, PostgreSQL et OpenTelemetry.";
+        JobOffer o1 = offer(1L, "ESN Alpha", "Architecte Java", body, "92", WorkMode.HYBRID);
+        o1.setClusterKey("ck-1");
+        o1.setRateMin(650);
+        JobOffer o2 = offer(2L, "ESN Beta", "Architecte Java", body, "92", WorkMode.HYBRID);
+        o2.setClusterKey("ck-1");
+        o2.setRateMin(720);
+        JobOffer unclustered = offer(3L, "ESN Solo", "Solo", body, "92", WorkMode.HYBRID);
+
+        OfferCluster cluster = new OfferCluster();
+        cluster.setClusterKey("ck-1");
+        cluster.setOfferCount(2);
+        cluster.setPublisherCount(2);
+        cluster.setMinRate(650);
+        cluster.setMaxRate(720);
+        when(clusters.findAllById(Set.of("ck-1"))).thenReturn(List.of(cluster));
+        when(offers.findByClusterKeyIn(Set.of("ck-1"))).thenReturn(List.of(o1, o2));
+        when(states.findStates(eq(1L), anyCollection())).thenReturn(List.of(
+            new OfferStateDto(2L, false, false, true, 50L, null,
+                new OfferApplication(LocalDate.of(2026, 6, 1), null))));
+
+        Map<Long, OfferClusterDtos.Summary> summaries = service.summariesFor(1L, List.of(o1, o2, unclustered));
+        assertThat(summaries).containsOnlyKeys(1L, 2L);
+        assertThat(summaries.get(1L).alreadyInPipelineCompany()).isEqualTo("ESN Beta");
+        assertThat(summaries.get(1L).alreadyInPipelineProjectId()).isEqualTo(50L);
+        // Own offer is not flagged as a doublon of itself
+        assertThat(summaries.get(2L).alreadyInPipelineCompany()).isNull();
+
+        // Manual project doublon fallback (no feed state) — match by URL, company+role, and text similarity
+        when(states.findStates(eq(1L), anyCollection())).thenReturn(List.of());
+        Client mid = new Client();
+        mid.setId(9L);
+        mid.setCompanyName("ESN Beta");
+        Project manualProj = new Project();
+        manualProj.setId(88L);
+        manualProj.setStatus(ProjectStatus.INTERVIEW);
+        manualProj.setMiddleman(mid);
+        manualProj.setRole("Architecte Java");
+        manualProj.setDescription(body);
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(manualProj));
+
+        Map<Long, OfferClusterDtos.Summary> manualSummaries = service.summariesFor(1L, List.of(o1));
+        assertThat(manualSummaries.get(1L).alreadyInPipelineProjectId()).isEqualTo(88L);
+        assertThat(manualSummaries.get(1L).alreadyInPipelineCompany()).isEqualTo("ESN Beta");
+
+        // detail() with clusterKey + workspace scorecard + manual doublon
+        when(offers.findById(1L)).thenReturn(Optional.of(o1));
+        when(offers.findByClusterKey("ck-1")).thenReturn(List.of(o2)); // self missing -> added back
+        when(clients.findByFreelanceId(1L)).thenReturn(List.of(mid));
+        when(scorecards.scorecard(9L)).thenReturn(
+            new CompanyScorecardService.Scorecard(4, 1, 2, 50, 12, 3, 15, 21, 2, 3, 30, 2));
+
+        OfferClusterDtos.Detail detail = service.detail(1L, 1L);
+        assertThat(detail.offerCount()).isEqualTo(2);
+        assertThat(detail.rateSpread()).isEqualTo(70);
+        assertThat(detail.alreadyInPipelineProjectId()).isEqualTo(88L);
+        assertThat(detail.siblings().getFirst().rateMin()).isEqualTo(720);
+        assertThat(detail.siblings().getFirst().scorecardMargin()).isEqualTo(18);
+
+        // detail() copyGroup and single fallbacks + 404
+        JobOffer copyOnly = offer(10L, "ESN X", "Role X", body, "75", WorkMode.HYBRID);
+        copyOnly.setCopyGroup(9L);
+        when(offers.findById(10L)).thenReturn(Optional.of(copyOnly));
+        when(offers.findCopyGroupOf(copyOnly)).thenReturn(List.of(copyOnly));
+        assertThat(service.detail(null, 10L).clusterKey()).isEqualTo("copy-9");
+
+        JobOffer single = offer(11L, "ESN Y", "Role Y", body, "75", WorkMode.HYBRID);
+        when(offers.findById(11L)).thenReturn(Optional.of(single));
+        assertThat(service.detail(null, 11L).clusterKey()).isEqualTo("single-11");
+
+        when(offers.findById(999L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.detail(1L, 999L)).isInstanceOf(ResourceNotFoundException.class);
     }
 }

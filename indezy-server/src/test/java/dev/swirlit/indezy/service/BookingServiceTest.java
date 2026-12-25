@@ -1,0 +1,303 @@
+package dev.swirlit.indezy.service;
+
+import dev.swirlit.indezy.dto.BookingDtos;
+import dev.swirlit.indezy.dto.ProjectDto;
+import dev.swirlit.indezy.exception.FieldRejectedException;
+import dev.swirlit.indezy.exception.InvalidStateException;
+import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.exception.TooManyRequestsException;
+import dev.swirlit.indezy.mail.BookingEmailComposer;
+import dev.swirlit.indezy.mail.Email;
+import dev.swirlit.indezy.mail.MailException;
+import dev.swirlit.indezy.mail.ResendMailer;
+import dev.swirlit.indezy.model.Booking;
+import dev.swirlit.indezy.model.BookingPage;
+import dev.swirlit.indezy.model.BookingWindow;
+import dev.swirlit.indezy.model.Client;
+import dev.swirlit.indezy.model.Contact;
+import dev.swirlit.indezy.model.Freelance;
+import dev.swirlit.indezy.model.InterviewStep;
+import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.UnavailabilityPeriod;
+import dev.swirlit.indezy.model.User;
+import dev.swirlit.indezy.model.enums.StepStatus;
+import dev.swirlit.indezy.push.PushService;
+import dev.swirlit.indezy.repository.BookingPageRepository;
+import dev.swirlit.indezy.repository.BookingRepository;
+import dev.swirlit.indezy.repository.ClientRepository;
+import dev.swirlit.indezy.repository.ContactInteractionRepository;
+import dev.swirlit.indezy.repository.ContactRepository;
+import dev.swirlit.indezy.repository.FreelanceRepository;
+import dev.swirlit.indezy.repository.InterviewStepRepository;
+import dev.swirlit.indezy.repository.ProjectRepository;
+import dev.swirlit.indezy.repository.UnavailabilityPeriodRepository;
+import dev.swirlit.indezy.repository.UserRepository;
+import dev.swirlit.indezy.util.Tokens;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Clock;
+import java.time.DayOfWeek;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class BookingServiceTest {
+
+    private static final Instant NOW = Instant.parse("2026-06-15T08:00:00Z"); // Monday
+
+    @Mock
+    private BookingPageRepository pages;
+    @Mock
+    private BookingRepository bookings;
+    @Mock
+    private InterviewStepRepository steps;
+    @Mock
+    private FreelanceRepository freelances;
+    @Mock
+    private UserRepository users;
+    @Mock
+    private ClientRepository clients;
+    @Mock
+    private ContactRepository contacts;
+    @Mock
+    private ContactInteractionRepository interactions;
+    @Mock
+    private ProjectRepository projectRepository;
+    @Mock
+    private ProjectService projectService;
+    @Mock
+    private ResendMailer mailer;
+    @Mock
+    private BookingEmailComposer emailComposer;
+    @Mock
+    private UnavailabilityPeriodRepository unavailability;
+    @Mock
+    private PushService pushService;
+
+    private BookingService service;
+    private Freelance freelance;
+    private User user;
+
+    @BeforeEach
+    void setUp() {
+        service = new BookingService(pages, bookings, steps, freelances, Clock.fixed(NOW, ZoneOffset.UTC));
+        service.setUsers(users);
+        service.setCrmDependencies(clients, contacts, projectService);
+        service.setConversionDependencies(interactions, projectRepository);
+        service.setMailDependencies(mailer, emailComposer);
+        service.setUnavailability(unavailability);
+        service.setPushService(pushService);
+
+        freelance = new Freelance();
+        freelance.setId(1L);
+        freelance.setEmail("dev@indezy.test");
+        freelance.setFirstName("Zaid");
+        freelance.setLastName("Dev");
+
+        user = new User();
+        user.setId(5L);
+        user.setEmail("dev@indezy.test");
+        user.setLanguagePreference("en");
+
+        lenient().when(freelances.findById(1L)).thenReturn(Optional.of(freelance));
+        lenient().when(users.findByEmail("dev@indezy.test")).thenReturn(Optional.of(user));
+        lenient().when(mailer.configured()).thenReturn(true);
+        lenient().when(unavailability.findByFreelanceIdAndEndDateGreaterThanEqualAndStartDateLessThanEqualOrderByStartDateAsc(
+            eq(1L), any(), any())).thenReturn(List.of());
+    }
+
+    @Test
+    void pageSaveRenewValidationAndListExport() {
+        when(pages.findByFreelanceId(1L)).thenReturn(Optional.empty());
+        assertThat(service.page(1L).slug()).isNull();
+
+        // Invalid window (end <= start) and overlapping windows rejected
+        BookingDtos.Settings badRange = new BookingDtos.Settings(true, "Call", 30, 0, 0, 7,
+            List.of(new BookingDtos.Window(DayOfWeek.TUESDAY, LocalTime.of(12, 0), LocalTime.of(10, 0))));
+        assertThatThrownBy(() -> service.save(1L, badRange)).isInstanceOf(FieldRejectedException.class);
+
+        BookingDtos.Settings overlap = new BookingDtos.Settings(true, "Call", 30, 0, 0, 7,
+            List.of(
+                new BookingDtos.Window(DayOfWeek.TUESDAY, LocalTime.of(9, 0), LocalTime.of(11, 0)),
+                new BookingDtos.Window(DayOfWeek.TUESDAY, LocalTime.of(10, 30), LocalTime.of(12, 0))));
+        assertThatThrownBy(() -> service.save(1L, overlap)).isInstanceOf(FieldRejectedException.class);
+
+        // Valid save + renewLink
+        when(pages.saveAndFlush(any())).thenAnswer(inv -> {
+            BookingPage p = inv.getArgument(0);
+            p.setId(10L);
+            return p;
+        });
+        BookingDtos.Settings valid = new BookingDtos.Settings(true, "  Intro Call  ", 30, 15, 0, 7,
+            List.of(new BookingDtos.Window(DayOfWeek.TUESDAY, LocalTime.of(9, 0), LocalTime.of(12, 0))),
+            "https://meet.example", null);
+        BookingDtos.Page saved = service.save(1L, valid);
+        assertThat(saved.slug()).hasSize(16);
+        assertThat(saved.settings().title()).isEqualTo("Intro Call");
+
+        BookingPage stored = new BookingPage();
+        stored.setId(10L);
+        stored.setFreelanceId(1L);
+        stored.setSlug("oldslug123456789");
+        when(pages.findByFreelanceId(1L)).thenReturn(Optional.of(stored));
+        assertThat(service.renewLink(1L).slug()).isNotEqualTo("oldslug123456789");
+
+        Booking b = new Booking();
+        b.setId(1L);
+        b.setFreelanceId(1L);
+        b.setStartsAt(NOW.plusSeconds(3600));
+        b.setEndsAt(NOW.plusSeconds(5400));
+        b.setName("Rec");
+        b.setEmail("rec@esn.fr");
+        when(bookings.findByFreelanceIdAndEndsAtAfterOrderByStartsAtAsc(eq(1L), any())).thenReturn(List.of(b));
+        when(bookings.findByFreelanceIdOrderByStartsAtAsc(1L)).thenReturn(List.of(b));
+        assertThat(service.list(1L)).hasSize(1);
+        assertThat(service.export(1L)).hasSize(1);
+    }
+
+    @Test
+    void publicPageBookCancelIcsAndTokenCancellation() throws Exception {
+        BookingPage page = new BookingPage();
+        page.setFreelanceId(1L);
+        page.setEnabled(true);
+        page.setTitle("Discovery");
+        page.setDurationMinutes(30);
+        page.setBufferMinutes(0);
+        page.setMinNoticeHours(0);
+        page.setMaxDaysAhead(7);
+        page.setLocation("https://meet.example");
+        page.setWindows(List.of(new BookingWindow(DayOfWeek.TUESDAY, LocalTime.of(10, 0), LocalTime.of(12, 0))));
+
+        UnavailabilityPeriod vac = new UnavailabilityPeriod();
+        vac.setStartDate(LocalDate.of(2026, 6, 17));
+        vac.setEndDate(LocalDate.of(2026, 6, 18));
+        vac.setBlockBooking(true);
+        when(unavailability.findByFreelanceIdAndEndDateGreaterThanEqualAndStartDateLessThanEqualOrderByStartDateAsc(
+            eq(1L), any(), any())).thenReturn(List.of(vac));
+        when(pages.findBySlug("slug1")).thenReturn(Optional.of(page));
+        when(pages.lockBySlug("slug1")).thenReturn(Optional.of(page));
+        when(pages.findByFreelanceId(1L)).thenReturn(Optional.of(page));
+        when(bookings.findByFreelanceIdAndEndsAtAfterOrderByStartsAtAsc(eq(1L), any())).thenReturn(List.of());
+        when(steps.findByFreelanceIdAndDateBetween(eq(1L), any(), any())).thenReturn(List.of());
+
+        BookingDtos.PublicPage pub = service.publicPage("slug1");
+        assertThat(pub.days()).isNotEmpty();
+        Instant firstFree = pub.days().getFirst().starts().getFirst();
+
+        // Book a free slot (MailException tolerated)
+        when(bookings.countByFreelanceIdAndCreatedAtAfter(eq(1L), any())).thenReturn(0L);
+        when(bookings.save(any())).thenAnswer(inv -> {
+            Booking b = inv.getArgument(0);
+            b.setId(50L);
+            return b;
+        });
+        Email mail = new Email("rec@esn.fr", "Subj", "<p>x</p>", "x", Map.of(), "k");
+        when(emailComposer.composeRecruiterConfirmation(any(), any(), any(), any(), any(), any(), any())).thenReturn(mail);
+        doThrow(new MailException("temp")).when(mailer).send(mail);
+
+        BookingDtos.Confirmation conf = service.book("slug1",
+            new BookingDtos.Request(firstFree, "Alice Martin", "rec@esn.fr", "ESN", "Hello", "0600000000"), "1.2.3.4");
+        assertThat(conf.cancelToken()).isNotBlank();
+
+        // Unavailable slot & daily limit rejected
+        assertThatThrownBy(() -> service.book("slug1",
+            new BookingDtos.Request(NOW.minusSeconds(3600), "A", "a@b.fr", null, null), "1.2.3.4"))
+            .isInstanceOf(InvalidStateException.class);
+        when(bookings.countByFreelanceIdAndCreatedAtAfter(eq(1L), any())).thenReturn((long) BookingService.PER_DAY);
+        assertThatThrownBy(() -> service.book("slug1",
+            new BookingDtos.Request(firstFree, "A", "a@b.fr", null, null), "1.2.3.4"))
+            .isInstanceOf(TooManyRequestsException.class);
+
+        // ICS download + owner cancel + recruiter token cancel + past call guard
+        Booking stored = new Booking();
+        stored.setId(50L);
+        stored.setFreelanceId(1L);
+        stored.setStartsAt(firstFree);
+        stored.setEndsAt(firstFree.plusSeconds(1800));
+        stored.setName("Alice");
+        stored.setEmail("rec@esn.fr");
+        stored.setProjectId(99L);
+        stored.setCancelToken(Tokens.sha256Hex("raw-tok"));
+        InterviewStep linkedStep = new InterviewStep();
+        linkedStep.setStatus(StepStatus.PLANNED);
+        linkedStep.setDate(LocalDateTime.ofInstant(firstFree, BookingSlots.PARIS));
+
+        when(bookings.findByIdAndFreelanceId(50L, 1L)).thenReturn(Optional.of(stored));
+        when(bookings.findByCancelToken(Tokens.sha256Hex("raw-tok"))).thenReturn(Optional.of(stored));
+        when(steps.findByProjectId(99L)).thenReturn(List.of(linkedStep));
+        when(emailComposer.composeCancellation(any(), any(), any(), anyBoolean(), any())).thenReturn(mail);
+
+        assertThat(service.ics(1L, 50L)).contains("BEGIN:VCALENDAR");
+        assertThat(service.icsByCancelToken("raw-tok")).contains("BEGIN:VCALENDAR");
+        assertThat(service.cancelByToken("raw-tok").cancelToken()).isEqualTo("raw-tok");
+        assertThat(linkedStep.getStatus()).isEqualTo(StepStatus.CANCELED);
+
+        stored.setCancelledAt(null);
+        assertThat(service.cancel(1L, 50L).cancelledAt()).isEqualTo(NOW);
+
+        stored.setEndsAt(NOW.minusSeconds(60));
+        assertThatThrownBy(() -> service.cancelByToken("raw-tok")).isInstanceOf(InvalidStateException.class);
+        assertThatThrownBy(() -> service.cancelByToken("   ")).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void convertToCrmCreatesClientContactProjectStepAndInteraction() {
+        Booking b = new Booking();
+        b.setId(60L);
+        b.setFreelanceId(1L);
+        b.setStartsAt(NOW.plusSeconds(7200));
+        b.setEndsAt(NOW.plusSeconds(9000));
+        b.setName("Claire Dupont");
+        b.setEmail("claire@esn.fr");
+        b.setCompany("ESN Alpha");
+        b.setPhone("0611223344");
+        b.setMessage("Mission Java 700 EUR");
+
+        when(bookings.findByIdAndFreelanceId(60L, 1L)).thenReturn(Optional.of(b));
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of());
+        when(clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(1L, "ESN Alpha")).thenReturn(Optional.empty());
+        when(clients.save(any())).thenAnswer(inv -> {
+            Client c = inv.getArgument(0);
+            c.setId(10L);
+            return c;
+        });
+        when(contacts.save(any())).thenAnswer(inv -> {
+            Contact c = inv.getArgument(0);
+            c.setId(20L);
+            return c;
+        });
+        ProjectDto createdDto = new ProjectDto();
+        createdDto.setId(30L);
+        when(projectService.create(any())).thenReturn(createdDto);
+        Project storedProj = new Project();
+        storedProj.setId(30L);
+        when(projectRepository.findById(30L)).thenReturn(Optional.of(storedProj));
+
+        BookingDtos.ConvertResult res = service.convertToCrm(1L, 60L, new BookingDtos.ConvertRequest(true, null));
+        assertThat(res.clientId()).isEqualTo(10L);
+        assertThat(res.contactId()).isEqualTo(20L);
+        assertThat(res.projectId()).isEqualTo(30L);
+        verify(steps).save(any());
+        verify(interactions).save(any());
+    }
+}

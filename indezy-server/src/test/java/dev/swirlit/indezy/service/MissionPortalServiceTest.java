@@ -1,0 +1,320 @@
+package dev.swirlit.indezy.service;
+
+import dev.swirlit.indezy.dto.MissionPortalDtos.CraDecisionRequest;
+import dev.swirlit.indezy.dto.MissionPortalDtos.CreateRequest;
+import dev.swirlit.indezy.dto.MissionPortalDtos.CreatedLink;
+import dev.swirlit.indezy.dto.MissionPortalDtos.LinkDto;
+import dev.swirlit.indezy.dto.MissionPortalDtos.PatchRequest;
+import dev.swirlit.indezy.dto.MissionPortalDtos.PortalCra;
+import dev.swirlit.indezy.dto.MissionPortalDtos.PublicPortal;
+import dev.swirlit.indezy.dto.PurchaseOrderDtos;
+import dev.swirlit.indezy.exception.InvalidStateException;
+import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.mail.Email;
+import dev.swirlit.indezy.mail.ResendMailer;
+import dev.swirlit.indezy.model.ActivityReport;
+import dev.swirlit.indezy.model.BillingIdentity;
+import dev.swirlit.indezy.model.Client;
+import dev.swirlit.indezy.model.ComplianceDocument;
+import dev.swirlit.indezy.model.Freelance;
+import dev.swirlit.indezy.model.Invoice;
+import dev.swirlit.indezy.model.InvoiceLine;
+import dev.swirlit.indezy.model.MissionPortalLink;
+import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.User;
+import dev.swirlit.indezy.model.enums.ActivityReportStatus;
+import dev.swirlit.indezy.model.enums.ComplianceDocumentType;
+import dev.swirlit.indezy.model.enums.InvoiceCurrency;
+import dev.swirlit.indezy.model.enums.InvoiceStatus;
+import dev.swirlit.indezy.repository.ActivityReportRepository;
+import dev.swirlit.indezy.repository.ComplianceDocumentRepository;
+import dev.swirlit.indezy.repository.FreelanceRepository;
+import dev.swirlit.indezy.repository.InvoiceRepository;
+import dev.swirlit.indezy.repository.MissionPortalLinkRepository;
+import dev.swirlit.indezy.repository.ProjectRepository;
+import dev.swirlit.indezy.repository.UserRepository;
+import dev.swirlit.indezy.util.Tokens;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.IntStream;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class MissionPortalServiceTest {
+
+    private static final Instant NOW = Instant.parse("2026-06-15T10:00:00Z");
+    private static final Clock FIXED_CLOCK = Clock.fixed(NOW, ZoneId.of("Europe/Paris"));
+
+    @Mock
+    private MissionPortalLinkRepository links;
+    @Mock
+    private ProjectRepository projects;
+    @Mock
+    private FreelanceRepository freelances;
+    @Mock
+    private ActivityReportRepository reports;
+    @Mock
+    private InvoiceRepository invoices;
+    @Mock
+    private ComplianceDocumentRepository complianceDocs;
+    @Mock
+    private PurchaseOrderService purchaseOrders;
+    @Mock
+    private ActivityReportService activityReportService;
+    @Mock
+    private InvoiceService invoiceService;
+    @Mock
+    private UserRepository users;
+    @Mock
+    private ResendMailer mailer;
+
+    private MissionPortalService service;
+    private Freelance freelance;
+    private Project project;
+    private User user;
+
+    @BeforeEach
+    void setUp() {
+        service = new MissionPortalService(links, projects, freelances, reports, invoices,
+            complianceDocs, purchaseOrders, activityReportService, invoiceService, FIXED_CLOCK);
+        service.setUsers(users);
+        service.setMailer(mailer);
+        ReflectionTestUtils.setField(service, "publicUrl", "https://indezy.swirlit.dev/");
+
+        freelance = new Freelance();
+        freelance.setId(1L);
+        freelance.setEmail("dev@indezy.test");
+        freelance.setFirstName("Zaid");
+        freelance.setLastName("Dev");
+        BillingIdentity b = new BillingIdentity();
+        b.setLegalName("Swirl SASU");
+        b.setAccentColor("#112233");
+        b.setSiret("12345678901234");
+        freelance.setBilling(b);
+
+        Client client = new Client();
+        client.setId(2L);
+        client.setCompanyName("Grand Compte");
+        project = new Project();
+        project.setId(10L);
+        project.setFreelance(freelance);
+        project.setClient(client);
+        project.setRole("Architecte Java");
+        project.setStartDate(LocalDate.of(2026, 1, 1));
+
+        user = new User();
+        user.setEmail("dev@indezy.test");
+
+        lenient().when(projects.findById(10L)).thenReturn(Optional.of(project));
+        lenient().when(freelances.findById(1L)).thenReturn(Optional.of(freelance));
+        lenient().when(users.findByEmail("dev@indezy.test")).thenReturn(Optional.of(user));
+        lenient().when(links.save(any())).thenAnswer(inv -> {
+            MissionPortalLink l = inv.getArgument(0);
+            if (l.getId() == null) {
+                l.setId(100L);
+            }
+            return l;
+        });
+    }
+
+    @Test
+    void createListExportPatchRotateRevokeAndLimitCap() throws Exception {
+        when(links.findByProjectIdAndFreelanceIdOrderByCreatedAtDescIdDesc(10L, 1L)).thenReturn(List.of());
+        CreateRequest req = new CreateRequest("Portail Client", "client@corp.fr",
+            NOW.plusSeconds(3600), true, null, true, true, true, true);
+        CreatedLink created = service.create(1L, 10L, req);
+        assertThat(created.token()).isNotBlank();
+        assertThat(created.link().showInvoices()).isTrue();
+        assertThat(created.toString()).doesNotContain(created.token());
+        verify(mailer).send(any(Email.class));
+
+        // Middleman defaults showInvoices to false
+        project.setMiddleman(new Client());
+        CreatedLink esnLink = service.create(1L, 10L, new CreateRequest("Portail ESN", null,
+            null, true, null, false, false, false, false));
+        assertThat(esnLink.link().showInvoices()).isFalse();
+
+        // Cap at MAX_ACTIVE_PER_PROJECT
+        List<MissionPortalLink> tenActive = IntStream.range(0, MissionPortalService.MAX_ACTIVE_PER_PROJECT)
+            .mapToObj(i -> new MissionPortalLink()).toList();
+        when(links.findByProjectIdAndFreelanceIdOrderByCreatedAtDescIdDesc(10L, 1L)).thenReturn(tenActive);
+        assertThatThrownBy(() -> service.create(1L, 10L, req)).isInstanceOf(InvalidStateException.class);
+        assertThat(service.list(1L, 10L)).hasSize(10);
+        when(links.findByFreelanceIdOrderByCreatedAtDescIdDesc(1L)).thenReturn(tenActive);
+        assertThat(service.export(1L)).hasSize(10);
+
+        // Patch, rotate, revoke
+        MissionPortalLink stored = new MissionPortalLink();
+        stored.setId(100L);
+        stored.setProjectId(10L);
+        stored.setFreelanceId(1L);
+        stored.setLabel("Old");
+        when(links.findByIdAndProjectIdAndFreelanceId(100L, 10L, 1L)).thenReturn(Optional.of(stored));
+
+        LinkDto patched = service.patch(1L, 10L, 100L, new PatchRequest(
+            "New Label", "new@corp.fr", null, true, false, true, false, true, false));
+        assertThat(patched.label()).isEqualTo("New Label");
+        assertThat(patched.expiresAt()).isNull();
+        assertThat(patched.showCras()).isFalse();
+
+        CreatedLink rotated = service.rotate(1L, 10L, 100L);
+        assertThat(rotated.token()).isNotBlank();
+        assertThat(stored.getRevokedAt()).isNull();
+
+        service.revoke(1L, 10L, 100L);
+        assertThat(stored.getRevokedAt()).isEqualTo(NOW);
+        // Second revoke is idempotent
+        service.revoke(1L, 10L, 100L);
+    }
+
+    @Test
+    void openDecideCraDownloadInvoiceAndComplianceDocCoverPublicAccessAndGuards() {
+        String raw = "valid-portal-token";
+        MissionPortalLink link = new MissionPortalLink();
+        link.setId(55L);
+        link.setProjectId(10L);
+        link.setFreelanceId(1L);
+        link.setTokenHash(Tokens.sha256Hex(raw));
+        link.setLabel("Client Portal");
+        link.setShowCras(true);
+        link.setShowInvoices(true);
+        link.setShowPurchaseOrders(true);
+        link.setShowCompliancePack(true);
+        link.setAllowTestimonial(true);
+        when(links.findByTokenHash(Tokens.sha256Hex(raw))).thenReturn(Optional.of(link));
+
+        ActivityReport draftCra = new ActivityReport();
+        draftCra.setId(1L);
+        draftCra.setProject(project);
+        draftCra.setStatus(ActivityReportStatus.DRAFT);
+        ActivityReport submittedCra = new ActivityReport();
+        submittedCra.setId(2L);
+        submittedCra.setProject(project);
+        submittedCra.setReportYear(2026);
+        submittedCra.setReportMonth(5);
+        submittedCra.setStatus(ActivityReportStatus.SUBMITTED);
+        when(reports.findByProjectIdOrderByReportYearDescReportMonthDesc(10L)).thenReturn(List.of(draftCra, submittedCra));
+
+        Invoice issuedInv = new Invoice();
+        issuedInv.setId(20L);
+        issuedInv.setProjectId(10L);
+        issuedInv.setNumber("F2026-001");
+        issuedInv.setStatus(InvoiceStatus.ISSUED);
+        issuedInv.setCurrency(InvoiceCurrency.EUR);
+        InvoiceLine line = new InvoiceLine();
+        line.setQuantity(new BigDecimal("10"));
+        line.setUnitPrice(new BigDecimal("700"));
+        line.setVatRate(new BigDecimal("20"));
+        issuedInv.setLines(List.of(line));
+        Invoice draftInv = new Invoice();
+        draftInv.setId(21L);
+        draftInv.setStatus(InvoiceStatus.DRAFT);
+        when(invoices.findByProjectId(10L)).thenReturn(List.of(issuedInv, draftInv));
+
+        PurchaseOrderDtos.Order po = new PurchaseOrderDtos.Order(
+            30L, 10L, "PO-1", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31),
+            new BigDecimal("100"), new BigDecimal("70000"), null, List.of(),
+            new PurchaseOrderDtos.Usage(new BigDecimal("100"), new BigDecimal("70000"), LocalDate.of(2026, 12, 31),
+                new BigDecimal("20"), new BigDecimal("14000"), new BigDecimal("20"), new BigDecimal("80"),
+                PurchaseOrderDtos.Level.OK), 0L);
+        when(purchaseOrders.list(1L, 10L)).thenReturn(List.of(po));
+
+        ComplianceDocumentRepository.Summary liveDoc = mock(ComplianceDocumentRepository.Summary.class);
+        when(liveDoc.getId()).thenReturn(40L);
+        when(liveDoc.getType()).thenReturn(ComplianceDocumentType.URSSAF_VIGILANCE);
+        when(liveDoc.getLabel()).thenReturn("URSSAF");
+        when(liveDoc.getFileName()).thenReturn("urssaf.pdf");
+        when(liveDoc.getExpiresOn()).thenReturn(LocalDate.of(2026, 12, 1));
+        ComplianceDocumentRepository.Summary expiredDoc = mock(ComplianceDocumentRepository.Summary.class);
+        when(expiredDoc.getExpiresOn()).thenReturn(LocalDate.of(2025, 1, 1));
+        when(complianceDocs.findSummaries(1L)).thenReturn(List.of(liveDoc, expiredDoc));
+
+        PublicPortal portal = service.open(raw);
+        assertThat(portal.cras()).hasSize(1);
+        assertThat(portal.invoices()).hasSize(1);
+        assertThat(portal.invoices().getFirst().totalTtc()).isEqualByComparingTo("8400.00");
+        assertThat(portal.purchaseOrders()).hasSize(1);
+        assertThat(portal.complianceDocuments()).hasSize(1);
+        verify(links).recordOpen(55L, NOW);
+
+        // CRA PDF & decision
+        when(reports.findById(2L)).thenReturn(Optional.of(submittedCra));
+        when(reports.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(activityReportService.renderPdf(10L, YearMonth.of(2026, 5)))
+            .thenReturn(new ActivityReportService.PdfFile("cra.pdf", new byte[]{1}));
+        assertThat(service.craPdf(raw, 2L).fileName()).isEqualTo("cra.pdf");
+
+        PortalCra decided = service.decideCra(raw, 2L, new CraDecisionRequest(true, "Marie", "Validé"));
+        assertThat(decided.status()).isEqualTo(ActivityReportStatus.VALIDATED);
+        assertThatThrownBy(() -> service.decideCra(raw, 2L, new CraDecisionRequest(false, "Marie", null)))
+            .isInstanceOf(InvalidStateException.class);
+    }
+
+    @Test
+    void invoicePdfComplianceDocAndDisabledOrInactiveGuardsFailClosed() {
+        String raw = "valid-portal-token";
+        MissionPortalLink link = new MissionPortalLink();
+        link.setId(55L);
+        link.setProjectId(10L);
+        link.setFreelanceId(1L);
+        link.setTokenHash(Tokens.sha256Hex(raw));
+        link.setLabel("Client Portal");
+        link.setShowCras(true);
+        link.setShowInvoices(true);
+        link.setShowCompliancePack(true);
+        when(links.findByTokenHash(Tokens.sha256Hex(raw))).thenReturn(Optional.of(link));
+
+        Invoice issuedInv = new Invoice();
+        issuedInv.setId(20L);
+        issuedInv.setProjectId(10L);
+        issuedInv.setNumber("F2026-001");
+        issuedInv.setStatus(InvoiceStatus.ISSUED);
+        when(invoices.findByIdAndFreelanceId(20L, 1L)).thenReturn(Optional.of(issuedInv));
+        when(invoiceService.renderPdf(1L, 20L))
+            .thenReturn(new ActivityReportService.PdfFile("inv.pdf", new byte[]{2}));
+        assertThat(service.invoicePdf(raw, 20L).fileName()).isEqualTo("inv.pdf");
+
+        ComplianceDocument storedDoc = new ComplianceDocument();
+        storedDoc.setId(40L);
+        storedDoc.setFileName("urssaf.pdf");
+        storedDoc.setContentType("application/pdf");
+        storedDoc.setContent(new byte[]{3, 4});
+        storedDoc.setExpiresOn(LocalDate.of(2026, 12, 1));
+        when(complianceDocs.findByIdAndFreelanceId(40L, 1L)).thenReturn(Optional.of(storedDoc));
+        assertThat(service.complianceDoc(raw, 40L).fileName()).isEqualTo("urssaf.pdf");
+
+        // Disabled flags & inactive owner / blank token fail closed
+        link.setShowCras(false);
+        link.setShowInvoices(false);
+        link.setShowCompliancePack(false);
+        assertThatThrownBy(() -> service.craPdf(raw, 2L)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.decideCra(raw, 2L, new CraDecisionRequest(true, "A", null)))
+            .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.invoicePdf(raw, 20L)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.complianceDoc(raw, 40L)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.open("  ")).isInstanceOf(ResourceNotFoundException.class);
+
+        user.setDisabledAt(java.time.LocalDateTime.of(2026, 6, 1, 0, 0));
+        assertThatThrownBy(() -> service.open(raw)).isInstanceOf(ResourceNotFoundException.class);
+    }
+}

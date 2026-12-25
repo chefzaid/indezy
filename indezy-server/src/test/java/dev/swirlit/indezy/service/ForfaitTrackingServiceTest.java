@@ -1,0 +1,260 @@
+package dev.swirlit.indezy.service;
+
+import dev.swirlit.indezy.dto.ForfaitTrackingDtos.DraftedMilestoneInvoice;
+import dev.swirlit.indezy.dto.ForfaitTrackingDtos.MilestoneSummary;
+import dev.swirlit.indezy.dto.ForfaitTrackingDtos.MilestoneView;
+import dev.swirlit.indezy.dto.ForfaitTrackingDtos.MilestoneWrite;
+import dev.swirlit.indezy.dto.ForfaitTrackingDtos.TimeEntryView;
+import dev.swirlit.indezy.dto.ForfaitTrackingDtos.TimeEntryWrite;
+import dev.swirlit.indezy.dto.ForfaitTrackingDtos.TimeTrackingSummary;
+import dev.swirlit.indezy.dto.InvoiceDtos;
+import dev.swirlit.indezy.exception.FieldRejectedException;
+import dev.swirlit.indezy.exception.InvalidStateException;
+import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.model.BillingIdentity;
+import dev.swirlit.indezy.model.Client;
+import dev.swirlit.indezy.model.Freelance;
+import dev.swirlit.indezy.model.Invoice;
+import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.ProjectMilestone;
+import dev.swirlit.indezy.model.ProjectTimeEntry;
+import dev.swirlit.indezy.model.User;
+import dev.swirlit.indezy.model.enums.DocumentLanguage;
+import dev.swirlit.indezy.model.enums.InvoiceCurrency;
+import dev.swirlit.indezy.model.enums.InvoiceKind;
+import dev.swirlit.indezy.model.enums.InvoiceStatus;
+import dev.swirlit.indezy.model.enums.MilestoneStatus;
+import dev.swirlit.indezy.model.enums.VatTreatment;
+import dev.swirlit.indezy.repository.InvoiceRepository;
+import dev.swirlit.indezy.repository.ProjectMilestoneRepository;
+import dev.swirlit.indezy.repository.ProjectRepository;
+import dev.swirlit.indezy.repository.ProjectTimeEntryRepository;
+import dev.swirlit.indezy.repository.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.OptimisticLockingFailureException;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class ForfaitTrackingServiceTest {
+
+    @Mock
+    private ProjectRepository projects;
+    @Mock
+    private ProjectMilestoneRepository milestones;
+    @Mock
+    private ProjectTimeEntryRepository timeEntries;
+    @Mock
+    private InvoiceRepository invoices;
+    @Mock
+    private InvoiceService invoiceService;
+    @Mock
+    private UserRepository users;
+
+    private ForfaitTrackingService service;
+    private Freelance freelance;
+    private Project project;
+
+    @BeforeEach
+    void setUp() {
+        service = new ForfaitTrackingService(projects, milestones, timeEntries, invoices, invoiceService, users);
+        freelance = new Freelance();
+        freelance.setId(1L);
+        freelance.setEmail("dev@indezy.test");
+        BillingIdentity b = new BillingIdentity();
+        b.setVatExempt(false);
+        freelance.setBilling(b);
+
+        Client client = new Client();
+        client.setId(5L);
+        client.setCompanyName("Acme");
+
+        project = new Project();
+        project.setId(10L);
+        project.setFreelance(freelance);
+        project.setClient(client);
+        project.setRole("Refonte API");
+        project.setFixedBudget(10_000);
+
+        lenient().when(projects.findById(10L)).thenReturn(Optional.of(project));
+        lenient().when(milestones.save(any())).thenAnswer(inv -> {
+            ProjectMilestone m = inv.getArgument(0);
+            if (m.getId() == null) {
+                m.setId(100L);
+            }
+            return m;
+        });
+        lenient().when(timeEntries.save(any())).thenAnswer(inv -> {
+            ProjectTimeEntry e = inv.getArgument(0);
+            if (e.getId() == null) {
+                e.setId(200L);
+            }
+            return e;
+        });
+    }
+
+    @Test
+    void milestoneCrudListingCapCheckAndInvoiceDrafting() {
+        ProjectMilestone m1 = new ProjectMilestone();
+        m1.setId(1L);
+        m1.setProject(project);
+        m1.setFreelanceId(1L);
+        m1.setTitle("Acompte");
+        m1.setPercentage(new BigDecimal("40.00"));
+        m1.setAmountHt(new BigDecimal("4000.00"));
+        m1.setInvoiceId(501L);
+        m1.setStatus(MilestoneStatus.INVOICED);
+
+        ProjectMilestone m2 = new ProjectMilestone();
+        m2.setId(2L);
+        m2.setProject(project);
+        m2.setFreelanceId(1L);
+        m2.setTitle("Livraison");
+        m2.setAmountHt(new BigDecimal("7000.00"));
+        m2.setInvoiceId(502L);
+        m2.setStatus(MilestoneStatus.PLANNED);
+
+        Invoice paid = new Invoice();
+        paid.setId(501L);
+        paid.setStatus(InvoiceStatus.PAID);
+        Invoice issued = new Invoice();
+        issued.setId(502L);
+        issued.setStatus(InvoiceStatus.ISSUED);
+
+        when(milestones.findByProjectIdOrderBySortOrderAscIdAsc(10L)).thenReturn(List.of(m1, m2));
+        when(invoices.findAllById(List.of(501L, 502L))).thenReturn(List.of(paid, issued));
+
+        MilestoneSummary summary = service.listMilestones(1L, 10L);
+        assertThat(summary.paidHt()).isEqualByComparingTo("4000.00");
+        assertThat(summary.invoicedHt()).isEqualByComparingTo("11000.00");
+        assertThat(summary.exceedsBudget()).isTrue();
+
+        // Create by percentage (30%), cap check rejects >100% unless allowOver100Pct=true
+        when(milestones.findByProjectIdOrderBySortOrderAscIdAsc(10L)).thenReturn(List.of(m1));
+        MilestoneView created = service.createMilestone(1L, 10L, new MilestoneWrite(
+            "Recette", new BigDecimal("30"), null, LocalDate.of(2026, 7, 1), MilestoneStatus.READY, null, false, null));
+        assertThat(created.amountHt()).isEqualByComparingTo("3000.00");
+        assertThat(created.status()).isEqualTo(MilestoneStatus.READY);
+
+        assertThatThrownBy(() -> service.createMilestone(1L, 10L, new MilestoneWrite(
+            "Over", new BigDecimal("70"), null, null, null, null, false, null)))
+            .isInstanceOf(FieldRejectedException.class);
+        assertThat(service.createMilestone(1L, 10L, new MilestoneWrite(
+            "OverAllowed", new BigDecimal("70"), null, null, MilestoneStatus.PAID, 5, true, null)).status())
+            .isEqualTo(MilestoneStatus.PLANNED);
+
+        // Missing amount and percentage rejected
+        assertThatThrownBy(() -> service.createMilestone(1L, 10L, new MilestoneWrite(
+            "Empty", null, null, null, null, null, false, null)))
+            .isInstanceOf(FieldRejectedException.class);
+
+        // Update guards: optimistic lock + linked invoice
+        ProjectMilestone editable = new ProjectMilestone();
+        editable.setId(3L);
+        editable.setProject(project);
+        editable.setFreelanceId(1L);
+        editable.setVersion(2L);
+        editable.setTitle("Draft");
+        editable.setAmountHt(new BigDecimal("2000"));
+        editable.setStatus(MilestoneStatus.PLANNED);
+        when(milestones.findById(3L)).thenReturn(Optional.of(editable));
+
+        assertThatThrownBy(() -> service.updateMilestone(1L, 10L, 3L, new MilestoneWrite(
+            "Stale", null, new BigDecimal("2500"), null, null, null, false, 99L)))
+            .isInstanceOf(OptimisticLockingFailureException.class);
+
+        MilestoneView updated = service.updateMilestone(1L, 10L, 3L, new MilestoneWrite(
+            "Updated", null, new BigDecimal("2500"), LocalDate.of(2026, 8, 1), MilestoneStatus.READY, 2, false, 2L));
+        assertThat(updated.percentage()).isEqualByComparingTo("25.00");
+
+        // Draft invoice for milestone
+        InvoiceDtos.Invoice invDto = new InvoiceDtos.Invoice(
+            900L, InvoiceKind.INVOICE, "F2026-9", InvoiceStatus.DRAFT, false, null, null, null, null,
+            5L, "Acme", 10L, "Refonte API", null, null, null, null, null, DocumentLanguage.FR, null,
+            List.of(), new BigDecimal("2500"), new BigDecimal("500"), new BigDecimal("3000"), null, null,
+            null, InvoiceCurrency.EUR, null, new BigDecimal("2500"), new BigDecimal("3000"), null, 0L,
+            BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("3000"), VatTreatment.STANDARD_FR);
+        when(invoiceService.create(eq(1L), any())).thenReturn(invDto);
+
+        DraftedMilestoneInvoice drafted = service.draftInvoice(1L, 10L, 3L);
+        assertThat(drafted.milestone().invoiceId()).isEqualTo(900L);
+        assertThat(drafted.milestone().status()).isEqualTo(MilestoneStatus.INVOICED);
+
+        // Cannot edit, delete, or re-draft once linked
+        assertThatThrownBy(() -> service.updateMilestone(1L, 10L, 3L, new MilestoneWrite(
+            "Blocked", null, new BigDecimal("2500"), null, null, null, false, null)))
+            .isInstanceOf(InvalidStateException.class);
+        assertThatThrownBy(() -> service.deleteMilestone(1L, 10L, 3L)).isInstanceOf(InvalidStateException.class);
+        assertThatThrownBy(() -> service.draftInvoice(1L, 10L, 3L)).isInstanceOf(InvalidStateException.class);
+
+        // Delete unlinked milestone & export
+        editable.setInvoiceId(null);
+        service.deleteMilestone(1L, 10L, 3L);
+        verify(milestones).delete(editable);
+
+        when(milestones.findByFreelanceIdOrderByProjectIdAscSortOrderAscIdAsc(1L)).thenReturn(List.of(m1));
+        assertThat(service.exportMilestones(1L)).hasSize(1);
+    }
+
+    @Test
+    void timeTrackingComputesHealthyWatchDangerNeutralAndSupportsCrud() {
+        User u = new User();
+        u.setTargetDailyRate(700);
+        when(users.findByEmail("dev@indezy.test")).thenReturn(Optional.of(u));
+
+        ProjectTimeEntry e1 = new ProjectTimeEntry();
+        e1.setId(200L);
+        e1.setProject(project);
+        e1.setFreelanceId(1L);
+        e1.setWorkedOn(LocalDate.of(2026, 6, 1));
+        e1.setDays(new BigDecimal("10.00")); // 10,000 / 10 = 1000 >= 700 -> HEALTHY
+        when(timeEntries.findByProjectIdOrderByWorkedOnDescIdDesc(10L)).thenReturn(List.of(e1));
+
+        TimeTrackingSummary healthy = service.listTimeEntries(1L, 10L);
+        assertThat(healthy.effectiveDailyRate()).isEqualByComparingTo("1000.00");
+        assertThat(healthy.health()).isEqualTo("HEALTHY");
+
+        // WATCH (between 85% and 100% of target)
+        project.setDailyRate(700);
+        e1.setDays(new BigDecimal("16.00")); // 10000 / 16 = 625 (89% of 700)
+        assertThat(service.listTimeEntries(1L, 10L).health()).isEqualTo("WATCH");
+
+        // DANGER (<85% of target)
+        e1.setDays(new BigDecimal("25.00")); // 10000 / 25 = 400
+        assertThat(service.listTimeEntries(1L, 10L).health()).isEqualTo("DANGER");
+
+        // NEUTRAL (no entries)
+        when(timeEntries.findByProjectIdOrderByWorkedOnDescIdDesc(10L)).thenReturn(List.of());
+        assertThat(service.listTimeEntries(1L, 10L).health()).isEqualTo("NEUTRAL");
+
+        // Add, delete, export
+        TimeEntryView added = service.addTimeEntry(1L, 10L,
+            new TimeEntryWrite(LocalDate.of(2026, 6, 5), new BigDecimal("1.5"), "  Dev API  "));
+        assertThat(added.note()).isEqualTo("Dev API");
+
+        when(timeEntries.findById(200L)).thenReturn(Optional.of(e1));
+        service.deleteTimeEntry(1L, 10L, 200L);
+        verify(timeEntries).delete(e1);
+
+        when(timeEntries.findById(999L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.deleteTimeEntry(1L, 10L, 999L)).isInstanceOf(ResourceNotFoundException.class);
+
+        when(timeEntries.findByFreelanceIdOrderByWorkedOnDescIdDesc(1L)).thenReturn(List.of(e1));
+        assertThat(service.exportTimeEntries(1L)).hasSize(1);
+    }
+}

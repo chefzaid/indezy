@@ -203,4 +203,51 @@ class SimulatorEngineTest {
         assertThat(proj.years()).hasSize(3);
         assertThat(proj.cumulativeTotalWealth()).isEqualByComparingTo(proj.years().getLast().cumulativeWealth());
     }
+
+    @Test
+    void coversMicroVlImpatriateCaePortageCapAreOptimizeHoldingSciIrAndDefaults() {
+        // Null status / zero days default + Micro BIC with versement libératoire & spouse income
+        HouseholdInput vlSpouse = new HouseholdInput(true, 1, new BigDecimal("45000"), new BigDecimal("5000"),
+            true, new BigDecimal("30.0"), true, true);
+        RemunerationInput caeAcre = new RemunerationInput(new BigDecimal("0.50"), false, false, new BigDecimal("1000"),
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ONE, null, new BigDecimal("500"), new BigDecimal("0.08"),
+            true, new BigDecimal("25.0"), BigDecimal.ZERO, 0, AreMode.NONE, false, BigDecimal.ZERO);
+
+        SimulationResult microVl = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(350), 150, BigDecimal.ZERO,
+            false, LegalStatus.MICRO_BIC_SERVICES, vlSpouse, ExpensesInput.DEFAULT, caeAcre, OptimizationsInput.DEFAULT));
+        assertThat(microVl.incomeTax()).isPositive();
+
+        // CAE default fee + Portage monthly fee cap + EURL ACRE + SASU ACRE + Hybrid zero slices
+        assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(600), 210, BigDecimal.ZERO, true,
+            LegalStatus.CAE, vlSpouse, ExpensesInput.DEFAULT, caeAcre, OptimizationsInput.DEFAULT)).annualRevenueHt()).isPositive();
+        assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(600), 210, BigDecimal.ZERO, true,
+            LegalStatus.EURL_IS, vlSpouse, ExpensesInput.DEFAULT, caeAcre, OptimizationsInput.DEFAULT)).socialContributions()).isPositive();
+        assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(600), 210, BigDecimal.ZERO, true,
+            LegalStatus.SASU_IS, vlSpouse, ExpensesInput.DEFAULT, caeAcre, OptimizationsInput.DEFAULT)).salaryGross()).isPositive();
+        assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.ZERO, 0, BigDecimal.ZERO, true,
+            null, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT))
+            .effectiveRetentionPercent()).isEqualByComparingTo("0.0");
+
+        // Auto-optimize under ARE + compare custom list + reverseTjm default days
+        assertThat(engine.autoOptimize(baseInput(LegalStatus.SASU_IS, 700, 210), OptimizationObjective.MAX_NET_UNDER_ARE)
+            .optimized()).isNotNull();
+        assertThat(engine.autoOptimize(baseInput(LegalStatus.SASU_IS, 700, 210), null).optimized()).isNotNull();
+        assertThat(engine.compare(baseInput(LegalStatus.SASU_IS, 600, 200), List.of(LegalStatus.SASU_IS)).results()).hasSize(1);
+        assertThat(engine.reverseTjm(new SimulationInput(2026, BigDecimal.valueOf(600), 0, BigDecimal.ZERO, true,
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT),
+            new BigDecimal("4000")).billedDays()).isEqualTo(210);
+
+        // ARE-ARCE on MICRO, staff ROI with 0 gross, holding without integration & SCI at IR, default multi-year steps
+        assertThat(engine.compareAreArce(baseInput(LegalStatus.MICRO_BNC, 500, 200), 24).arceGrossCapital()).isPositive();
+        assertThat(engine.evaluateStaffRoi(baseInput(LegalStatus.SASU_IS, 600, 200)).employeeGrossAnnual()).isPositive();
+        OptimizationsInput sciIr = new OptimizationsInput(false, null, 0, BigDecimal.ZERO, 0, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, true, false,
+            BigDecimal.ZERO, new BigDecimal("200000"), BigDecimal.ZERO, false, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
+        assertThat(engine.evaluateHolding(new SimulationInput(2026, BigDecimal.valueOf(800), 210, BigDecimal.ZERO, true,
+            LegalStatus.HOLDING_SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, sciIr))
+            .sci10YrEquity()).isPositive();
+        assertThat(engine.projectMultiYear(baseInput(LegalStatus.SASU_IS, 600, 200), null).years()).hasSize(5);
+    }
 }
