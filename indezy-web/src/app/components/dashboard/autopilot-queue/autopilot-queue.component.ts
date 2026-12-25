@@ -5,6 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { documentLanguage } from '../../../shared/locale/app-locale';
 
 import { AiAutopilotQueue, AiDraftedFollowUp, AiPreparedOffer, AiPreparedPack } from '../../../models';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -359,7 +360,7 @@ export class AutopilotQueueComponent implements OnInit {
         body: draft.body,
         track: false,
         copy: false,
-        language: this.translate.currentLang === 'en' ? 'EN' : 'FR'
+        language: documentLanguage(this.translate)
       }))
     ).subscribe({
       next: () => {

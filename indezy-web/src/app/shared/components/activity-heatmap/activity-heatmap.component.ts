@@ -10,7 +10,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { ActivityDay, ActivityItem } from '../../../models';
 import { Season } from '../../../models/season.models';
-import { AppLanguage, fromIsoDate, getAppLocale, getSavedLanguage, toIsoDate } from '../../locale/app-locale';
+import { currentLanguage, fromIsoDate, getAppLocale, getSavedLanguage, toIsoDate } from '../../locale/app-locale';
 
 /** A day of the heatmap: its date, how much happened and what. */
 export interface HeatmapCell {
@@ -357,9 +357,7 @@ export class ActivityHeatmapComponent implements OnChanges {
   }
 
   private locale(): string {
-    const language = this.translate.currentLang === 'en' || this.translate.currentLang === 'fr'
-      ? this.translate.currentLang as AppLanguage : getSavedLanguage();
-    return getAppLocale(language);
+    return getAppLocale(currentLanguage(this.translate, getSavedLanguage()));
   }
 
   /** A local date from its ISO day, without the time zone shifting it. */

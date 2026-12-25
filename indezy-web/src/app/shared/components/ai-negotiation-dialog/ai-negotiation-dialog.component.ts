@@ -6,6 +6,7 @@ import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angu
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { documentLanguage } from '../../locale/app-locale';
 import { catchError, of, switchMap } from 'rxjs';
 import { AiNegotiation, ProjectDto } from '../../../models';
 import { AiService, aiErrorKey } from '../../../services/ai/ai.service';
@@ -131,7 +132,7 @@ export class AiNegotiationDialogComponent implements OnInit {
     }
     this.preparing = true;
     this.errorKey = null;
-    this.ai.negotiation(this.data.projectId, this.translate.currentLang === 'en' ? 'EN' : 'FR').subscribe({
+    this.ai.negotiation(this.data.projectId, documentLanguage(this.translate)).subscribe({
       next: preparation => {
         this.preparing = false;
         this.preparation = preparation;

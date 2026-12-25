@@ -10,6 +10,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { currentLanguage } from '../../shared/locale/app-locale';
 import { environment } from '../../../environments/environment';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { AuthService } from '../../services/auth/auth.service';
@@ -341,7 +342,7 @@ export class MarketReportComponent implements OnInit, OnDestroy {
   }
 
   private applySeo(): void {
-    const lang = this.translate.currentLang === 'en' ? 'en' : 'fr';
+    const lang = currentLanguage(this.translate);
     const title = this.translate.instant('marketReport.title');
     const description = this.translate.instant('marketReport.intro', { threshold: this.report?.threshold ?? 10 });
     this.seo.apply({

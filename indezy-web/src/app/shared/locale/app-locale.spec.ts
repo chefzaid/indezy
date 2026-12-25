@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { MAT_DATE_LOCALE } from '@angular/material/core';
-import { AppDateAdapter, LANGUAGE_STORAGE_KEY, fromIsoDate, getAppLocale, getSavedLanguage, toIsoDate } from './app-locale';
+import { AppDateAdapter, LANGUAGE_STORAGE_KEY, currentLanguage, documentLanguage, fromIsoDate, getAppLocale, getSavedLanguage, toIsoDate } from './app-locale';
 
 describe('app locale helpers', () => {
   it('serializes local calendar days without a UTC shift', () => {
@@ -31,6 +31,16 @@ describe('app locale helpers', () => {
     expect(getAppLocale('fr')).toBe('fr-FR');
     spyOn(localStorage, 'getItem').and.throwError('storage blocked');
     expect(getSavedLanguage()).toBe('fr');
+  });
+
+  it('reads active ngx-translate language via getCurrentLang() first and maps to document language', () => {
+    expect(currentLanguage({ getCurrentLang: () => 'en', currentLang: 'fr' })).toBe('en');
+    expect(currentLanguage({ getCurrentLang: () => '', currentLang: 'fr' })).toBe('fr');
+    expect(currentLanguage({ currentLang: 'en' })).toBe('en');
+    expect(currentLanguage({ currentLang: 'de' })).toBe('fr');
+    expect(currentLanguage(null, 'en')).toBe('en');
+    expect(documentLanguage({ getCurrentLang: () => 'en' })).toBe('EN');
+    expect(documentLanguage({ getCurrentLang: () => 'fr' })).toBe('FR');
   });
 });
 

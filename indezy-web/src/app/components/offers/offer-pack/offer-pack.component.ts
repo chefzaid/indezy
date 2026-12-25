@@ -9,6 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { documentLanguage } from '../../../shared/locale/app-locale';
 import { Observable, catchError, map, of, switchMap } from 'rxjs';
 import { AiApplicationPack, AiPackChannel, CvProfile } from '../../../models';
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
@@ -213,7 +214,7 @@ export class OfferPackComponent implements OnInit {
   adding = false;
 
   prepare(): void {
-    const language = this.translate.currentLang === 'en' ? 'EN' : 'FR';
+    const language = documentLanguage(this.translate);
     const request$ = this.projectId
       ? this.ai.projectApplicationPack(this.projectId, this.channel.value, language)
       : this.offerId ? this.ai.applicationPack(this.offerId, this.channel.value, language) : null;

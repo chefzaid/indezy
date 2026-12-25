@@ -21,6 +21,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { documentLanguage } from '../../../shared/locale/app-locale';
 import { Observable, Subject, of, switchMap, takeUntil } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
@@ -229,7 +230,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
       title: this.translate.instant('activityReports.link.email'),
       clientId: approverId,
       projectId: this.project.id ?? null,
-      language: this.translate.currentLang === 'en' ? 'EN' : 'FR',
+      language: documentLanguage(this.translate),
       write: (firstName, signature) => ({ subject,
         body: (firstName ? body.replace(/^([^,\n]+),/, `$1 ${firstName},`) : body) + (signature ? `\n${signature}` : '') })
     };

@@ -33,6 +33,23 @@ export function getAppLocale(language: AppLanguage = getSavedLanguage()): string
   return LOCALE_BY_LANGUAGE[language];
 }
 
+/** Minimal TranslateService shape needed to read the active UI language without the deprecated v17 currentLang getter. */
+export interface ActiveLanguageSource {
+  getCurrentLang?: () => string;
+  currentLang?: string;
+}
+
+/** Active UI language from ngx-translate (using non-deprecated getCurrentLang() first), falling back to French or a caller default. */
+export function currentLanguage(translate?: ActiveLanguageSource | null, fallback: AppLanguage = 'fr'): AppLanguage {
+  const raw = translate?.getCurrentLang?.() || translate?.currentLang;
+  return raw === 'en' || raw === 'fr' ? raw : fallback;
+}
+
+/** Document / AI API language ('FR' or 'EN') matching the active UI language. */
+export function documentLanguage(translate?: ActiveLanguageSource | null): 'FR' | 'EN' {
+  return currentLanguage(translate) === 'en' ? 'EN' : 'FR';
+}
+
 /**
  * Native date adapter that also understands day-first input (dd/MM/yyyy, dd.MM.yyyy,
  * dd-MM-yyyy) for non-US locales. The stock adapter relies on Date.parse, which reads

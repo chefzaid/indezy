@@ -9,6 +9,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { currentLanguage } from '../../shared/locale/app-locale';
 import { InteractionChannel, InteractionDirection, ProjectStatus, VoiceCommitRequest, VoiceParseResponse } from '../../models';
 import { NotificationService } from '../../services/notification/notification.service';
 import { VoiceCaptureService } from '../../services/voice-capture/voice-capture.service';
@@ -290,7 +291,7 @@ export class VoiceCaptureDialogComponent implements OnDestroy {
     const Ctor = win.SpeechRecognition ?? win.webkitSpeechRecognition;
     if (!Ctor) { return; }
     const rec = new Ctor();
-    rec.lang = this.translate.currentLang === 'en' ? 'en-US' : 'fr-FR';
+    rec.lang = currentLanguage(this.translate) === 'en' ? 'en-US' : 'fr-FR';
     rec.continuous = true;
     rec.interimResults = false;
     rec.onresult = (ev): void => {

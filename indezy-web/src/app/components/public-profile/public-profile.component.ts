@@ -9,6 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Title } from '@angular/platform-browser';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { currentLanguage } from '../../shared/locale/app-locale';
 import { Subject, of, takeUntil } from 'rxjs';
 
 import { Education, PublicProfile } from '../../models';
@@ -80,7 +81,7 @@ export class PublicProfileComponent implements OnInit, OnDestroy {
           title: pageTitle,
           description: description || pageTitle,
           canonicalPath: `/p/${encodeURIComponent(slug)}`,
-          language: this.translate.currentLang === 'en' ? 'en' : 'fr',
+          language: currentLanguage(this.translate),
           ogType: 'website',
           ...(profile.avatar && profile.avatar.startsWith('http') ? { ogImage: profile.avatar } : {})
         });

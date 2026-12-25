@@ -8,6 +8,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { documentLanguage } from '../../locale/app-locale';
 import { catchError, of } from 'rxjs';
 import { AiInterview, InterviewStepDto, StepStatus } from '../../../models';
 import { AiService, aiErrorKey } from '../../../services/ai/ai.service';
@@ -147,7 +148,7 @@ export class AiInterviewDialogComponent implements OnInit {
   prepare(): void {
     this.preparing = true;
     this.errorKey = null;
-    this.ai.interview(this.data.projectId, this.translate.currentLang === 'en' ? 'EN' : 'FR').subscribe({
+    this.ai.interview(this.data.projectId, documentLanguage(this.translate)).subscribe({
       next: preparation => {
         this.preparing = false;
         this.preparation = preparation;

@@ -9,6 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { documentLanguage } from '../../locale/app-locale';
 import { switchMap } from 'rxjs';
 
 import { AiFit, DocumentLanguage } from '../../../models';
@@ -67,7 +68,7 @@ export class AiFitDialogComponent {
     if (this.weighing) {
       return;
     }
-    const language: DocumentLanguage = this.translate.currentLang === 'en' ? 'EN' : 'FR';
+    const language: DocumentLanguage = documentLanguage(this.translate);
     this.weighing = true;
     this.errorKey = null;
     this.ai.weigh(this.data.projectId, language, this.form.getRawValue().priorities.trim() || null).subscribe({

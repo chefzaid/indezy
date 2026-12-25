@@ -11,6 +11,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { documentLanguage } from '../../../shared/locale/app-locale';
 import { catchError, forkJoin, map, Observable, of, OperatorFunction } from 'rxjs';
 
 import { BookingPage, ContactDto, CvProfile, CvVersion, EmailTemplate, ProfileCv, ProjectDto } from '../../../models';
@@ -310,7 +311,7 @@ export class ProjectEmailDialogComponent implements OnInit {
       body: value.body,
       track: !!value.track,
       copy: !!value.copy,
-      language: (this.translate.currentLang === 'en' ? 'EN' : 'FR') as 'FR' | 'EN',
+      language: documentLanguage(this.translate),
       dossier,
       cvVersionId: dossier && typeof cvValue === 'number' ? cvValue : null,
       ...(cvProfileId !== null ? { cvProfileId } : {}),

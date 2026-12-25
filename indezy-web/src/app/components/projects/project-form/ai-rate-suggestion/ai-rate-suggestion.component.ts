@@ -6,6 +6,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { documentLanguage } from '../../../../shared/locale/app-locale';
 import { AiRateSuggestion } from '../../../../models';
 import { AiService, aiErrorKey } from '../../../../services/ai/ai.service';
 import { NotificationService } from '../../../../services/notification/notification.service';
@@ -86,7 +87,7 @@ export class AiRateSuggestionComponent {
     this.busy = true;
     this.ai.suggestRate({ role: text('role'), techStack: text('techStack'), workMode: (value['workMode'] as never) || null,
       remoteDaysPerMonth: number('remoteDaysPerMonth'), place: text('workAddress'), durationInMonths: number('durationInMonths'),
-      description: text('description')?.slice(0, 4000) ?? null, language: this.translate.currentLang === 'en' ? 'EN' : 'FR' }).subscribe({
+      description: text('description')?.slice(0, 4000) ?? null, language: documentLanguage(this.translate) }).subscribe({
       next: suggestion => {
         this.busy = false;
         this.suggestion = suggestion;

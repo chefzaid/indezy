@@ -9,6 +9,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { documentLanguage } from '../../locale/app-locale';
 import { catchError, of } from 'rxjs';
 
 import { AI_MESSAGE_KINDS, AiMessageKind, DocumentLanguage, ProjectDto } from '../../../models';
@@ -57,7 +58,7 @@ export class AiMessageDialogComponent {
   readonly kinds = AI_MESSAGE_KINDS;
   readonly form = this.fb.nonNullable.group({
     kind: [this.data.kind ?? 'FOLLOW_UP' as AiMessageKind, Validators.required],
-    language: [(this.translate.currentLang === 'en' ? 'EN' : 'FR') as DocumentLanguage],
+    language: [documentLanguage(this.translate) as DocumentLanguage],
     notes: ['', Validators.maxLength(1000)]
   });
   readonly draft = this.fb.nonNullable.group({ subject: [''], body: [''] });

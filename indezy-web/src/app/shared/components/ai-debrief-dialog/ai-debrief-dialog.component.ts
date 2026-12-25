@@ -8,6 +8,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { currentLanguage, documentLanguage } from '../../locale/app-locale';
 import { catchError, of } from 'rxjs';
 import { AiDebrief, InterviewStepDto, ProjectDto, ProjectStatus, StepStatus } from '../../../models';
 import { ProjectEmailDialogComponent } from '../../../components/projects/project-email/project-email-dialog.component';
@@ -227,7 +228,7 @@ export class AiDebriefDialogComponent implements OnInit, OnDestroy {
       this.dictation.stop();
       return;
     }
-    this.dictation.start(this.translate.currentLang, {
+    this.dictation.start(currentLanguage(this.translate), {
       final: text => {
         if (text) {
           const written = this.notes.value.trim();
@@ -258,7 +259,7 @@ export class AiDebriefDialogComponent implements OnInit, OnDestroy {
     this.dictation.stop();
     this.reading = true;
     this.errorKey = null;
-    this.ai.debrief(this.data.projectId, this.notes.value.trim(), this.translate.currentLang === 'en' ? 'EN' : 'FR').subscribe({
+    this.ai.debrief(this.data.projectId, this.notes.value.trim(), documentLanguage(this.translate)).subscribe({
       next: debrief => {
         this.reading = false;
         this.debrief = debrief;

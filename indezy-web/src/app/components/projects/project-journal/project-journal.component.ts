@@ -22,7 +22,7 @@ import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.se
 import { MarkdownService } from '../../../shared/services/markdown.service';
 import { DictationService } from '../../../shared/services/dictation.service';
 import { CHANNEL_ICONS, SUMMARY_MAX } from '../../contacts/contact-interactions/contact-interactions.component';
-import { toIsoDate } from '../../../shared/locale/app-locale';
+import { currentLanguage, toIsoDate } from '../../../shared/locale/app-locale';
 import { NOTE_TEMPLATES } from '../project-detail/note-templates';
 import { FREE_TEXT_MAX } from '../../../shared/utils/text-limits';
 
@@ -161,7 +161,7 @@ export class ProjectJournalComponent implements OnChanges, OnDestroy {
       this.dictation.stop();
       return;
     }
-    this.dictation.start(this.translate.currentLang, {
+    this.dictation.start(currentLanguage(this.translate), {
       final: text => {
         if (text) {
           this.newNoteContent = this.newNoteContent.trim() ? `${this.newNoteContent.trimEnd()} ${text}` : text;

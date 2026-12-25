@@ -10,6 +10,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { currentLanguage } from '../../shared/locale/app-locale';
 import { Observable, catchError, forkJoin, of } from 'rxjs';
 
 import { EXPENSE_CATEGORIES, Expense, ExpenseCategory, ExpenseDraft, ExpenseReceipt, ExpenseSummary, ProjectStatus, hasVehicle, needsReceipt } from '../../models';
@@ -176,7 +177,7 @@ export class ExpensesComponent implements OnInit {
     if (this.isDownloadingReport) {
       return;
     }
-    const english = this.translate.currentLang === 'en';
+    const english = currentLanguage(this.translate) === 'en';
     const month = `${this.year}-${String(this.month + 1).padStart(2, '0')}`;
     const suffix = mission ? `-${dashedWords(mission.role) || mission.id}` : '';
     this.isDownloadingReport = true;
@@ -200,7 +201,7 @@ export class ExpensesComponent implements OnInit {
     if (this.isDownloadingReport) {
       return;
     }
-    const english = this.translate.currentLang === 'en';
+    const english = currentLanguage(this.translate) === 'en';
     const monthParam = wholeYear ? null : this.month + 1;
     const period = wholeYear ? `${this.year}` : `${this.year}-${String(this.month + 1).padStart(2, '0')}`;
     this.isDownloadingReport = true;

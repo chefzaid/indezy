@@ -12,6 +12,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { documentLanguage } from '../../../shared/locale/app-locale';
 import { Subscription, catchError, filter, interval, of, throttleTime } from 'rxjs';
 
 import { Conversation, MESSAGE_MAX, MemberCard, Message, Offer, ProjectDto, REACTIONS, Reaction } from '../../../models';
@@ -497,7 +498,7 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
 
   /** Downloads the whole conversation as a PDF, in the page's language. */
   downloadPdf(): void {
-    const language = this.translate.currentLang === 'en' ? 'EN' : 'FR';
+    const language = documentLanguage(this.translate);
     this.api.pdf(this.conversationId, language).subscribe({
       next: pdf => saveBlob(pdf, `conversation-${this.conversation?.with?.handle ?? this.conversationId}.pdf`),
       error: () => this.notifications.error('network.messages.pdfError')
