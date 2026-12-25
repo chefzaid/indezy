@@ -31,17 +31,30 @@ interface Block {
  * The settings of a profile as text, block by block: its name, headline, summary, skills, layout and colour, and each
  * mission's and position's wording, by id ({@code all} said for a list left to show all of the profile's).
  */
-export function historyBlocks(details: CvProfileDetails, sources: CvProfileSources | null, all: string): Block[] {
+export function historyBlocks(details: CvProfileDetails, sources: CvProfileSources | null, all: string,
+                              labels?: { on: string; off: string; education: string; certifications: string; languages: string }): Block[] {
   const title = (kind: 'missions' | 'positions', id: number): string =>
     sources?.[kind].find(source => source.id === id)?.title ?? `#${id}`;
   const items = (kind: 'missions' | 'positions', list: CvProfileItem[] | null): Block[] =>
     (list ?? []).map(item => ({ key: `${kind}-${item.id}`, label: `cvHistory.${kind}`, params: { title: title(kind, item.id) }, text: item.text ?? '' }));
+  const on = labels?.on ?? 'Yes';
+  const off = labels?.off ?? 'No';
+  const sectionText = [
+    `${labels?.education ?? 'Education'}: ${details.showEducation === false ? off : on}`,
+    `${labels?.certifications ?? 'Certifications'}: ${details.showCertifications === false ? off : on}`,
+    `${labels?.languages ?? 'Languages'}: ${details.showLanguages === false ? off : on}`
+  ].join(', ');
   return [
     { key: 'name', label: 'cvHistory.name', text: details.name ?? '' },
+    { key: 'language', label: 'cvHistory.language', text: details.language ?? 'FR' },
     { key: 'headline', label: 'cvHistory.headline', text: details.headline ?? '' },
     { key: 'summary', label: 'cvHistory.summary', text: details.summary ?? '' },
     { key: 'skills', label: 'cvHistory.skills', text: details.skills ? details.skills.join(', ') : all },
     { key: 'look', label: 'cvHistory.look', text: [details.style ?? 'CLASSIC', details.accent ?? ''].join(' ').trim() },
+    { key: 'photo', label: 'cvHistory.photo', text: details.photo ? on : off },
+    { key: 'availability', label: 'cvHistory.availability', text: details.availability ?? '' },
+    { key: 'dailyRate', label: 'cvHistory.dailyRate', text: details.dailyRate !== null && details.dailyRate !== undefined ? `${details.dailyRate} €` : '' },
+    { key: 'sections', label: 'cvHistory.sections', text: sectionText },
     ...items('missions', details.missions),
     ...items('positions', details.positions)
   ];
@@ -188,10 +201,21 @@ export class CvHistoryDialogComponent implements OnInit {
       return;
     }
     const all = this.translate.instant('cvHistory.all');
-    const now: CvProfileDetails = { name: this.profile.name, language: this.profile.language, headline: this.profile.headline,
+    const labels = {
+      on: this.translate.instant('cvHistory.on'),
+      off: this.translate.instant('cvHistory.off'),
+      education: this.translate.instant('cvProfiles.showEducation'),
+      certifications: this.translate.instant('cvProfiles.showCertifications'),
+      languages: this.translate.instant('cvProfiles.showLanguages')
+    };
+    const now: CvProfileDetails = {
+      name: this.profile.name, language: this.profile.language, headline: this.profile.headline,
       summary: this.profile.summary, skills: this.profile.skills, missions: this.profile.missions, positions: this.profile.positions,
-      style: this.profile.style, accent: this.profile.accent };
-    this.rows = historyRows(historyBlocks(revision.details, this.sources, all), historyBlocks(now, this.sources, all));
+      style: this.profile.style, accent: this.profile.accent, photo: this.profile.photo,
+      availability: this.profile.availability, dailyRate: this.profile.dailyRate,
+      showEducation: this.profile.showEducation, showCertifications: this.profile.showCertifications, showLanguages: this.profile.showLanguages
+    };
+    this.rows = historyRows(historyBlocks(revision.details, this.sources, all, labels), historyBlocks(now, this.sources, all, labels));
     this.shown = revision.id;
   }
 

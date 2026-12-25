@@ -65,7 +65,8 @@
         <div class="form-row">
           <mat-form-field appearance="outline">
             <mat-label>{{ 'common.email' | translate }}</mat-label>
-            <input aria-label="{{ 'common.email' | translate }}" matInput formControlName="email" type="email" required autocomplete="email">
+            <input aria-label="{{ 'common.email' | translate }}" matInput formControlName="email" type="email" required readonly autocomplete="email">
+            <mat-hint>{{ 'profile.emailReadOnlyHint' | translate }}</mat-hint>
             @if (form.get('email')?.hasError('required')) {
               <mat-error>
                 {{ 'profile.errors.emailRequired' | translate }}

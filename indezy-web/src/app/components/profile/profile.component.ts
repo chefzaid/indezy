@@ -50,6 +50,7 @@ import { PageHeaderComponent } from '../../shared/components/page-header/page-he
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { DossierButtonComponent } from './dossier-button/dossier-button.component';
 import { CvRewriteButtonComponent } from './cv-rewrite-button/cv-rewrite-button.component';
+import { CvProfileService } from '../../services/cv-profile/cv-profile.service';
 import { LeavesUnsaved, UNSAVED_PART, warnIfUnsaved } from '../../shared/guards/unsaved-changes.guard';
 import { BIO_MAX } from '../../shared/utils/text-limits';
 import { countKey } from '../../shared/utils/count-key';
@@ -77,6 +78,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
   /** The translation key for a count: its singular for one ({@link countKey}). */
   readonly countKey = countKey;
   private readonly authService = inject(AuthService);
+  private readonly cvProfileService = inject(CvProfileService, { optional: true });
 
   /**
    * Whether leaving would lose what was typed and not saved, each saved by its button: the profile and the preferences,
@@ -465,6 +467,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
         next: (profile: UserProfile) => {
           this.userProfile = profile;
           this.authService.updateCurrentUser?.({ firstName: profile.firstName, lastName: profile.lastName });
+          this.cvProfileService?.changed?.next?.();
           this.isUpdating = false;
           this.profileForm.markAsPristine();
           if (suggestionInputsChanged(before, profile)) {

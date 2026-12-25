@@ -385,9 +385,10 @@ export class AiCvRewriteDialogComponent {
         this.cvProfiles.changed.next();
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.savingProfile = false;
-        this.notifications.error('cvProfiles.saveError');
+        const status = (error as { status?: number } | null)?.status;
+        this.notifications.error(status === 409 ? 'cvProfiles.limit' : 'cvProfiles.saveError');
         this.changes.markForCheck();
       }
     });

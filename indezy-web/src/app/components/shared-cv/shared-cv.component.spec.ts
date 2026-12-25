@@ -36,6 +36,9 @@ describe('SharedCvComponent', () => {
     component.download('DOCX');
     expect(service.dossier).toHaveBeenCalledWith('secret', 'DOCX');
     expect(link.download).toBe('cv-a-m.docx');
+    component.togglePreview();
+    expect(service.dossier).toHaveBeenCalledWith('secret', 'PDF', true);
+    expect(component.previewUrl).not.toBeNull();
     service.dossier.and.returnValue(throwError(() => new Error('gone')));
     component.download('PDF');
     expect(notifications.error).toHaveBeenCalledWith('cvShares.page.downloadError');

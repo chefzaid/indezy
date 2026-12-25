@@ -39,7 +39,8 @@ public class PublicCvShareController {
     @Operation(summary = "The shared CV, as a PDF or an editable Word document")
     @GetMapping("/dossier")
     public ResponseEntity<byte[]> dossier(@RequestParam(defaultValue = "PDF") DossierFormat format,
+                                          @RequestParam(defaultValue = "false") boolean preview,
                                           @Parameter(description = TOKEN_DESCRIPTION) @RequestHeader(TOKEN_HEADER) String token) {
-        return PdfResponses.document(shares.file(token, format));
+        return PdfResponses.document(shares.file(token, format, preview));
     }
 }

@@ -84,6 +84,20 @@ class CvProfileServiceTest {
         // A profile showing all as the profile says relies on nothing but the certifications.
         assertThat(CvProfileService.changes(was, now, profile(null, null, null, null)))
             .containsExactly(new CvProfileDtos.Change(CvProfileDtos.ChangeKind.CERTIFICATION_ADDED, "AWS SA", null));
+        // A profile hiding certifications does not flag certification drift.
+        CvProfileDtos.Profile noCerts = new CvProfileDtos.Profile(1L, "Backend", true, DocumentLanguage.FR, null, null, null, null,
+            null, null, null, false, null, null, false, List.of(), null, null, null, true, false, true);
+        assertThat(CvProfileService.changes(was, now, noCerts)).isEmpty();
         assertThat(CvProfileService.changes(was, was, profile)).isEmpty();
+    }
+
+    @Test
+    void preservesCustomWordingLongerThanDefaultExcerptLimit() {
+        String longWording = "Architecture distribuée Kafka. ".repeat(40).strip();
+        assertThat(longWording.length()).isGreaterThan(DossierService.DESCRIPTION_LENGTH);
+        DossierDto shaped = CvProfileService.shape(DOSSIER, List.of(10L, 11L), List.of(20L),
+            profile(null, null, List.of(new CvProfileDtos.Item(10L, longWording)), null));
+        assertThat(shaped.missions()).singleElement()
+            .satisfies(mission -> assertThat(mission.description()).isEqualTo(longWording));
     }
 }

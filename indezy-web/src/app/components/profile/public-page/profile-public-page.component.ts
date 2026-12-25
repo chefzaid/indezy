@@ -74,9 +74,8 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.form.disable();
-    this.cvProfiles.list().pipe(catchError(() => of([] as CvProfile[])), takeUntil(this.destroy$)).subscribe(cvs => {
-      this.availableCvs = cvs.filter(cv => !cv.archived);
-    });
+    this.loadCvProfiles();
+    this.cvProfiles.changed?.pipe?.(takeUntil(this.destroy$)).subscribe(() => this.loadCvProfiles());
     const keptCvs = this.optionalService(ProfileCvService);
     keptCvs?.info?.().pipe(catchError(() => of(null)), takeUntil(this.destroy$)).subscribe(cv => {
       this.keptCv = cv;
@@ -95,6 +94,16 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
       error: () => {
         this.unread = true;
         this.notifications.error('profile.publicPage.loadError');
+      }
+    });
+  }
+
+  private loadCvProfiles(): void {
+    this.cvProfiles.list().pipe(catchError(() => of([] as CvProfile[])), takeUntil(this.destroy$)).subscribe(cvs => {
+      this.availableCvs = cvs.filter(cv => !cv.archived);
+      const selected = this.form.controls.cvProfileId.value;
+      if (selected !== null && selected !== this.keptCvSentinel && !this.availableCvs.some(cv => cv.id === selected)) {
+        this.form.controls.cvProfileId.setValue(null, { emitEvent: false });
       }
     });
   }
@@ -148,6 +157,12 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
         this.isSaving = false;
         if (error.status === 409) {
           this.form.controls.slug.setErrors({ taken: true });
+          return;
+        }
+        if (error.status === 404) {
+          this.form.controls.cvProfileId.setValue(null);
+          this.loadCvProfiles();
+          this.notifications.error('profile.publicPage.cvUnavailable');
           return;
         }
         this.notifications.error('profile.publicPage.saveError');

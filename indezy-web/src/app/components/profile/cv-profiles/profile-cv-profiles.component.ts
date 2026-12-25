@@ -222,11 +222,11 @@ export class ProfileCvProfilesComponent implements OnInit {
     return profile.twinId ? this.profiles.find(candidate => candidate.id === profile.twinId) : undefined;
   }
 
-  /** Whether the profile is listed right after its twin. */
+  /** Whether the profile is listed right after its twin in the active list. */
   isTwinOfPrevious(profile: CvProfile): boolean {
-    const ordered = this.ordered;
-    const index = ordered.indexOf(profile);
-    return index > 0 && ordered[index - 1].id === profile.twinId;
+    const active = this.active;
+    const index = active.indexOf(profile);
+    return index > 0 && active[index - 1].id === profile.twinId;
   }
 
   /** The facts of an item that changed, as words: "dates, stack". */

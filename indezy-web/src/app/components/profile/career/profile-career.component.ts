@@ -11,6 +11,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { Observable, filter, switchMap } from 'rxjs';
 import { Education, EducationDetails, Experience, ExperienceDetails } from '../../../models';
 import { CareerService } from '../../../services/career/career.service';
+import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { EducationDialogComponent } from './education-dialog.component';
@@ -110,6 +111,7 @@ import { ExperienceDialogComponent } from './experience-dialog.component';
 })
 export class ProfileCareerComponent implements OnInit {
   private readonly career = inject(CareerService);
+  private readonly cvProfiles = inject(CvProfileService, { optional: true });
   private readonly dialog = inject(MatDialog);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly notifications = inject(NotificationService);
@@ -142,42 +144,60 @@ export class ProfileCareerComponent implements OnInit {
 
   addExperience(): void {
     this.openExperience(null).pipe(switchMap(details => this.career.createExperience(details))).subscribe({
-      next: () => this.reload(),
+      next: () => {
+        this.reload();
+        this.cvProfiles?.changed?.next?.();
+      },
       error: (error: HttpErrorResponse) => this.notifications.error(error.status === 409 ? 'career.limit' : 'career.saveError')
     });
   }
 
   editExperience(experience: Experience): void {
     this.openExperience(experience).pipe(switchMap(details => this.career.updateExperience(experience.id, details))).subscribe({
-      next: () => this.reload(),
+      next: () => {
+        this.reload();
+        this.cvProfiles?.changed?.next?.();
+      },
       error: () => this.notifications.error('career.saveError')
     });
   }
 
   removeExperience(experience: Experience): void {
     this.confirmDelete(experience.title).pipe(switchMap(() => this.career.deleteExperience(experience.id))).subscribe({
-      next: () => this.show(() => this.experiences = this.experiences.filter(each => each.id !== experience.id)),
+      next: () => {
+        this.show(() => this.experiences = this.experiences.filter(each => each.id !== experience.id));
+        this.cvProfiles?.changed?.next?.();
+      },
       error: () => this.notifications.error('career.deleteError')
     });
   }
 
   addEducation(): void {
     this.openEducation(null).pipe(switchMap(details => this.career.createEducation(details))).subscribe({
-      next: () => this.reload(),
+      next: () => {
+        this.reload();
+        this.cvProfiles?.changed?.next?.();
+      },
       error: (error: HttpErrorResponse) => this.notifications.error(error.status === 409 ? 'career.limit' : 'career.saveError')
     });
   }
 
   editEducation(education: Education): void {
     this.openEducation(education).pipe(switchMap(details => this.career.updateEducation(education.id, details))).subscribe({
-      next: () => this.reload(),
+      next: () => {
+        this.reload();
+        this.cvProfiles?.changed?.next?.();
+      },
       error: () => this.notifications.error('career.saveError')
     });
   }
 
   removeEducation(education: Education): void {
     this.confirmDelete(education.school).pipe(switchMap(() => this.career.deleteEducation(education.id))).subscribe({
-      next: () => this.show(() => this.educations = this.educations.filter(each => each.id !== education.id)),
+      next: () => {
+        this.show(() => this.educations = this.educations.filter(each => each.id !== education.id));
+        this.cvProfiles?.changed?.next?.();
+      },
       error: () => this.notifications.error('career.deleteError')
     });
   }

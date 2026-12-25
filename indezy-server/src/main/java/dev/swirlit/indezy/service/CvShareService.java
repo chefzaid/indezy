@@ -22,6 +22,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -50,18 +51,21 @@ public class CvShareService {
         this.users = userRepo;
     }
 
-    /** The profiles' names and the versions shared, to name each link by. */
-    private record Names(Map<Long, String> profiles, Map<Long, CvVersionService.Named> versions) {
+    /** The profiles' names, archived profile IDs, and the versions shared, to name each link by. */
+    private record Names(Map<Long, String> profiles, Set<Long> archivedProfiles, Map<Long, CvVersionService.Named> versions) {
     }
 
     @Transactional(readOnly = true)
     public List<CvShareDtos.Share> list(Long freelanceId) {
         List<CvShare> links = shares.findByFreelanceIdOrderByCreatedAtDescIdDesc(freelanceId);
-        Map<Long, String> profileNames = profiles.list(freelanceId).stream()
+        List<CvProfileDtos.Profile> allProfiles = profiles.list(freelanceId);
+        Map<Long, String> profileNames = allProfiles.stream()
             .collect(Collectors.toMap(CvProfileDtos.Profile::id, CvProfileDtos.Profile::name, (first, second) -> first));
+        Set<Long> archivedProfiles = allProfiles.stream().filter(CvProfileDtos.Profile::archived)
+            .map(CvProfileDtos.Profile::id).collect(Collectors.toSet());
         Map<Long, CvVersionService.Named> shared = links.stream().anyMatch(share -> share.getVersionId() != null) ?
             versions.named(freelanceId) : Map.of();
-        Names names = new Names(profileNames, shared);
+        Names names = new Names(profileNames, archivedProfiles, shared);
         return links.stream().map(share -> dto(share, names)).toList();
     }
 
@@ -100,8 +104,8 @@ public class CvShareService {
         share.setLayout(layout);
         share.setTokenHash(Tokens.sha256Hex(token));
         share.setExpiresAt(clock.instant().plus(Duration.ofDays(request.days() == null ? DEFAULT_DAYS : request.days())));
-        Names names = profile != null ? new Names(Map.of(profile.id(), profile.name()), Map.of()) :
-            new Names(Map.of(), Map.of(version.id(), new CvVersionService.Named(version.label(), version.projectId())));
+        Names names = profile != null ? new Names(Map.of(profile.id(), profile.name()), Set.of(), Map.of()) :
+            new Names(Map.of(), Set.of(), Map.of(version.id(), new CvVersionService.Named(version.label(), version.projectId())));
         return new CvShareDtos.CreatedShare(dto(shares.save(share), names), token);
     }
 
@@ -115,11 +119,14 @@ public class CvShareService {
         return dto(share, namesFor(freelanceId, share));
     }
 
-    /** Deletes a revoked or expired link from the workspace history; active links must be revoked first. */
+    /** Deletes a revoked, expired, or archived-profile link from the workspace history; active links must be revoked first. */
     @Transactional
     public void delete(Long freelanceId, Long id) {
         CvShare share = shares.findByIdAndFreelanceId(id, freelanceId).orElseThrow(() -> new ResourceNotFoundException("Link not found"));
-        if (share.getRevokedAt() == null && share.getExpiresAt().isAfter(clock.instant())) {
+        boolean archivedProfile = share.getProfileId() != null && profiles.list(freelanceId).stream()
+            .filter(candidate -> candidate.id().equals(share.getProfileId())).findFirst()
+            .map(CvProfileDtos.Profile::archived).orElse(true);
+        if (!archivedProfile && share.getRevokedAt() == null && share.getExpiresAt().isAfter(clock.instant())) {
             throw new InvalidStateException("Revoke an active share link before deleting it");
         }
         shares.delete(share);
@@ -127,11 +134,14 @@ public class CvShareService {
 
     private Names namesFor(Long freelanceId, CvShare share) {
         if (share.getVersionId() != null) {
-            return new Names(Map.of(), versions.named(freelanceId));
+            return new Names(Map.of(), Set.of(), versions.named(freelanceId));
         }
-        Map<Long, String> profileNames = profiles.list(freelanceId).stream()
+        List<CvProfileDtos.Profile> allProfiles = profiles.list(freelanceId);
+        Map<Long, String> profileNames = allProfiles.stream()
             .collect(Collectors.toMap(CvProfileDtos.Profile::id, CvProfileDtos.Profile::name, (first, second) -> first));
-        return new Names(profileNames, Map.of());
+        Set<Long> archivedProfiles = allProfiles.stream().filter(CvProfileDtos.Profile::archived)
+            .map(CvProfileDtos.Profile::id).collect(Collectors.toSet());
+        return new Names(profileNames, archivedProfiles, Map.of());
     }
 
     /** What the link shows, counted as an opening. */
@@ -155,17 +165,36 @@ public class CvShareService {
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile file(String token, DossierFormat format) {
+        return file(token, format, false);
+    }
+
+    /**
+     * The shared dossier as a PDF or Word document. When {@code preview} is true (inline browser preview), it neither
+     * increments {@code downloadCount} nor records an {@code EXPORT} revision.
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public ActivityReportService.PdfFile file(String token, DossierFormat format, boolean preview) {
         record Shared(Long userId, Long freelanceId, Long profileId, Long versionId, DossierLayout layout) {
         }
-        Shared shared = transactions.write(() -> {
-            CvShare share = valid(token);
-            shares.downloaded(share.getId());
-            return share.getVersionId() != null ?
-                new Shared(share.getUserId(), share.getFreelanceId(), null, version(share).id(), share.getLayout()) :
-                new Shared(share.getUserId(), share.getFreelanceId(), profile(share).id(), null, share.getLayout());
-        });
-        return shared.versionId() != null ?
-            versions.file(shared.userId(), shared.freelanceId(), shared.versionId(), shared.layout(), format) :
+        Shared shared = preview ?
+            transactions.read(() -> {
+                CvShare share = valid(token);
+                return share.getVersionId() != null ?
+                    new Shared(share.getUserId(), share.getFreelanceId(), null, version(share).id(), share.getLayout()) :
+                    new Shared(share.getUserId(), share.getFreelanceId(), profile(share).id(), null, share.getLayout());
+            }) :
+            transactions.write(() -> {
+                CvShare share = valid(token);
+                shares.downloaded(share.getId());
+                return share.getVersionId() != null ?
+                    new Shared(share.getUserId(), share.getFreelanceId(), null, version(share).id(), share.getLayout()) :
+                    new Shared(share.getUserId(), share.getFreelanceId(), profile(share).id(), null, share.getLayout());
+            });
+        if (shared.versionId() != null) {
+            return versions.file(shared.userId(), shared.freelanceId(), shared.versionId(), shared.layout(), format);
+        }
+        return preview ?
+            profiles.publicFile(shared.userId(), shared.freelanceId(), shared.profileId(), shared.layout(), null, format) :
             profiles.file(shared.userId(), shared.freelanceId(), shared.profileId(), shared.layout(), null, format);
     }
 
@@ -204,7 +233,8 @@ public class CvShareService {
     }
 
     private CvShareDtos.Share dto(CvShare share, Names names) {
-        boolean active = share.getRevokedAt() == null && share.getExpiresAt().isAfter(clock.instant());
+        boolean archivedProfile = share.getProfileId() != null && names.archivedProfiles().contains(share.getProfileId());
+        boolean active = !archivedProfile && share.getRevokedAt() == null && share.getExpiresAt().isAfter(clock.instant());
         CvVersionService.Named version = share.getVersionId() == null ? null : names.versions().get(share.getVersionId());
         String name = share.getVersionId() == null ? names.profiles().get(share.getProfileId()) : version == null ? null : version.label();
         return new CvShareDtos.Share(share.getId(), share.getProfileId(), name, share.getRecipient(), share.getLayout(),

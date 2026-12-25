@@ -104,16 +104,20 @@ describe('ProfilePersonalInfoComponent', () => {
     expect(setter).not.toHaveBeenCalled();
   });
 
-  it('adds a language once and removes it', () => {
+  it('adds a language once, removes it, and marks the form dirty', () => {
     create({}, { languages: ['Français'] });
+    expect(form.dirty).toBeFalse();
 
     component.addLanguage('Anglais');
     component.addLanguage('Anglais');
     expect(form.value.languages).toEqual(['Français', 'Anglais']);
+    expect(form.dirty).toBeTrue();
 
+    form.markAsPristine();
     component.removeLanguage('Français');
     component.removeLanguage('Japonais');
     expect(form.value.languages).toEqual(['Anglais']);
+    expect(form.dirty).toBeTrue();
   });
 
   it('treats missing languages as an empty list', () => {
@@ -177,13 +181,14 @@ describe('ProfilePersonalInfoComponent', () => {
     create({}, { skills: ['Java'] });
     const info = spyOn(TestBed.inject(NotificationService), 'info');
     const open = spyOn(TestBed.inject(MatDialog), 'open').and.returnValues(
-      { afterClosed: () => of({ city: 'Lyon', skills: ['Java', 'Kafka'] }) } as MatDialogRef<unknown>,
+      { afterClosed: () => of({ city: 'Lyon', birthDate: '1991-06-20', skills: ['Java', 'Kafka'] }) } as MatDialogRef<unknown>,
       { afterClosed: () => of(undefined) } as MatDialogRef<unknown>);
     element().querySelector<HTMLButtonElement>('[data-cv-import]')!.click();
 
     expect(open.calls.mostRecent().args[1]!.data).toEqual(jasmine.objectContaining({
       current: jasmine.objectContaining({ firstName: 'Ada', skills: ['Java'] }), languages: component.availableLanguages }));
     expect(form.value.city).toBe('Lyon');
+    expect(form.value.birthDate).toEqual(jasmine.any(Date));
     expect(form.value.skills).toEqual(['Java', 'Kafka']);
     expect(form.dirty).toBeTrue();
     expect(info).toHaveBeenCalledWith('profile.cvImport.filled');

@@ -40,6 +40,9 @@ describe('CvAuditDialogComponent', () => {
     expect(element().querySelector('[data-cv-audit-clean]')).not.toBeNull();
     service.audit.and.returnValue(throwError(() => new Error('down')));
     component.load();
-    expect(component.audit).toEqual({ pages: 0, findings: [] });
+    expect(component.audit).toBeNull();
+    expect(component.failed).toBeTrue();
+    expect(element().querySelector('[data-cv-audit-error]')).not.toBeNull();
+    expect(element().querySelector('[data-cv-audit-clean]')).toBeNull();
   });
 });

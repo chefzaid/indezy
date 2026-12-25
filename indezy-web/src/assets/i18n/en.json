@@ -1590,7 +1590,8 @@
       "cvProfile": "Public CV / dossier (optional)",
       "cvProfileNone": "None",
       "cvProfileHint": "When selected, visitors on your public profile can download this CV as a PDF.",
-      "keptCvOption": "Kept CV ({{name}})"
+      "keptCvOption": "Kept CV ({{name}})",
+      "cvUnavailable": "The selected CV profile is no longer active; please choose another one."
     },
     "sessions": {
       "title": "Where you're signed in",
@@ -2358,7 +2359,8 @@
       "recommendationsHint": "Imported as pending (hidden) testimonials that you can approve for your public profile."
     },
     "reversionRateHint": "Used to estimate net income on opportunities and expenses.",
-    "address": "Address"
+    "address": "Address",
+    "emailReadOnlyHint": "Your sign-in email cannot be changed here."
   },
   "errors": {
     "notFoundTitle": "404 - Page not found",
@@ -7097,7 +7099,8 @@
       "MISSING_AVAILABILITY": "No availability date in your profile",
       "NO_DESCRIPTION": "{{block}} has no description",
       "LONG": "About {{detail}} pages: ESNs prefer 2 to 3"
-    }
+    },
+    "error": "Could not run the CV check."
   },
   "cvVersions": {
     "limit": "An opportunity keeps 30 CV versions at most: delete one first",
@@ -7174,7 +7177,14 @@
     "restoreTitle": "Restore this version of the profile?",
     "restoreMessage": "The profile is set back as it was then; as it is now, it stays in its history.",
     "restored": "Profile restored",
-    "error": "The profile's history could not be read or restored"
+    "error": "The profile's history could not be read or restored",
+    "language": "Language",
+    "photo": "Photo",
+    "availability": "Availability",
+    "dailyRate": "Daily rate",
+    "sections": "Visible sections",
+    "on": "Shown",
+    "off": "Hidden"
   },
   "cvResults": {
     "none": "No CV profile went out over these months.",

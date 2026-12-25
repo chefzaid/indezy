@@ -116,6 +116,17 @@ describe('ProfileCvImportDialogComponent', () => {
     expect(component.anyChosen).toBeFalse();
   });
 
+  it('handles a Date instance in current.birthDate without crashing', () => {
+    const component = create({ firstName: 'Alice', lastName: 'Martin', birthDate: new Date(1990, 4, 15) as unknown as string });
+    component.show({ ...reading, birthDate: '1990-05-15' });
+    expect(component.rows.find(row => row.field === 'birthDate')).toBeUndefined();
+    component.show({ ...reading, birthDate: '1991-06-20' });
+    const row = component.rows.find(entry => entry.field === 'birthDate');
+    expect(row?.current).toBe('1990-05-15');
+    expect(row?.found).toBe('1991-06-20');
+    expect(row?.chosen).toBeFalse();
+  });
+
   it('says why a CV could not be read', () => {
     const component = create({});
     ai.profileImport.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400, error: { message: 'Not a CV' } })));

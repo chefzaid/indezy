@@ -97,4 +97,22 @@ class DossierAiServiceTest {
         assertThat(coverage.partial()).containsExactly("PostgreSQL", "kafka");
         assertThat(coverage.gaps()).containsExactly("Rust");
     }
+
+    @Test
+    void includesAndAppliesSalariedPositionsAndHeadline() {
+        DossierDto base = new DossierDto("A. M.", "Développeuse Java", "Lyon", List.of(), "Dix ans de Java.",
+            List.of(new DossierDto.Skill("Java", null, 8)), List.of(), List.of(),
+            List.of(mission("Lead Java", "Paie.")),
+            List.of(new DossierDto.Mission("Ingénieure", "Éditeur", LocalDate.of(2020, 1, 1), LocalDate.of(2022, 12, 31), "Java", "Backend.")),
+            List.of(), null, null);
+        String ctx = DossierAiService.context(DossierAiService.Target.posting("Lead Kafka"), base, DocumentLanguage.FR);
+        assertThat(ctx).contains("Past positions:", "1. Ingénieure (2020-01-01 to 2022-12-31), stack: Java", "Description: Backend.");
+
+        DossierDto tailored = DossierAiService.apply(base, new DossierAiService.Tailoring("Tech Lead Java / Kafka", "Résumé ciblé.",
+            List.of("Java"), List.of(new DossierAiService.MissionText(1, "Paie Kafka.")),
+            List.of(new DossierAiService.MissionText(1, "Architecture backend Java.")), List.of()));
+        assertThat(tailored.position()).isEqualTo("Tech Lead Java / Kafka");
+        assertThat(tailored.positions()).singleElement()
+            .satisfies(pos -> assertThat(pos.description()).isEqualTo("Architecture backend Java."));
+    }
 }

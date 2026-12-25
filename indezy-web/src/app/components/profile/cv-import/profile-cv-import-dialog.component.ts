@@ -21,6 +21,7 @@ import { TestimonialService } from '../../../services/testimonial/testimonial.se
 import { TrainingService } from '../../../services/training/training.service';
 import { UserManagementService } from '../../../services/user-management/user-management.service';
 import { BIO_MAX } from '../../../shared/utils/text-limits';
+import { toIsoDate } from '../../../shared/locale/app-locale';
 import { countKey } from '../../../shared/utils/count-key';
 import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
@@ -521,7 +522,8 @@ export class ProfileCvImportDialogComponent {
       if (field === 'bio') {
         found = found.slice(0, BIO_MAX);
       }
-      const now = (current[field] as string | null | undefined)?.trim() || null;
+      const raw: unknown = current[field];
+      const now = raw instanceof Date ? (toIsoDate(raw) ?? null) : ((raw as string | null | undefined)?.trim() || null);
       return found && found !== now ? [{ field, label, found, current: now, chosen: !now }] : [];
     });
     const key = (skill: string): string => skillKey(names.canonical(skill));

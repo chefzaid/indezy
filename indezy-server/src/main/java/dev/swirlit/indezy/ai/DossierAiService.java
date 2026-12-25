@@ -12,6 +12,7 @@ import dev.swirlit.indezy.model.enums.DossierLayout;
 import dev.swirlit.indezy.repository.JobOfferRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.service.ActivityReportService;
+import dev.swirlit.indezy.service.CareerService;
 import dev.swirlit.indezy.service.DossierService;
 import dev.swirlit.indezy.util.SkillNames;
 import dev.swirlit.indezy.util.TextFolding;
@@ -55,6 +56,7 @@ public class DossierAiService {
     private final ProjectRepository projects;
     private final JobOfferRepository offers;
     private final DossierService dossiers;
+    private final CareerService career;
     private final CvRewriteAiService cvRewrites;
 
     /** What the dossier is tailored to: an opportunity, a feed offer or a pasted posting (its text as the description). */
@@ -75,23 +77,32 @@ public class DossierAiService {
 
     /** The rewording the AI proposes. */
     public record Tailoring(
+        @JsonPropertyDescription("The profile's headline rewritten for this mission, at most 120 characters, from the profile's facts only")
+        String headline,
         @JsonPropertyDescription("The profile's summary rewritten for this mission, at most 600 characters, from the profile's facts only")
         String summary,
         @JsonPropertyDescription("The profile's skill names, the ones the mission asks for first, spelled exactly as given")
         List<String> skills,
         @JsonPropertyDescription("For each past mission given with a description, that description rewritten for this mission")
         List<MissionText> missions,
+        @JsonPropertyDescription("For each past salaried position given with a description, that description rewritten for this mission")
+        List<MissionText> positions,
         @JsonPropertyDescription("The skills, tools and technologies the mission asks for, as it names them, at most 20, none it does not name")
         List<String> requirements) {
 
         public Tailoring {
             skills = skills == null ? List.of() : List.copyOf(skills);
             missions = missions == null ? List.of() : List.copyOf(missions);
+            positions = positions == null ? List.of() : List.copyOf(positions);
             requirements = requirements == null ? List.of() : List.copyOf(requirements);
         }
 
+        public Tailoring(String summary, List<String> skills, List<MissionText> missions, List<String> requirements) {
+            this(null, summary, skills, missions, List.of(), requirements);
+        }
+
         public Tailoring(String summary, List<String> skills, List<MissionText> missions) {
-            this(summary, skills, missions, List.of());
+            this(null, summary, skills, missions, List.of(), List.of());
         }
     }
 
@@ -144,17 +155,22 @@ public class DossierAiService {
     }
 
     /**
-     * The tailoring as the whole-CV rewrite shows it: the summary, the skill order and the missions before and after (the
-     * headline and the past positions as they are), rendered as reviewed by {@link CvRewriteAiService#pdf}. Anonymized, as
+     * The tailoring as the whole-CV rewrite shows it: the headline, summary, skill order, missions and past positions
+     * before and after, with mission and position IDs so it can also be saved as a reusable CV profile. Anonymized, as
      * what the AI reads is.
      */
     private CvRewriteAiService.CvRewrite review(Long userId, Long freelanceId, Target target, DocumentLanguage language, String file) {
         DossierDto dossier = dossiers.dossier(userId, freelanceId, DossierLayout.ANONYMOUS);
+        List<dev.swirlit.indezy.dto.CareerDtos.Experience> experiences = career.experiences(freelanceId);
         Tailoring tailoring = ai.structured(userId, AiFeature.DOSSIER, SYSTEM, context(target, dossier, language) +
             CvRewriteAiService.fileContext(file), Tailoring.class, MAX_TOKENS, OutputConfig.Effort.LOW);
-        return CvRewriteAiService.review(dossier, List.of(), new CvRewriteAiService.Rewriting(null, tailoring.summary(), tailoring.skills(),
-            tailoring.missions().stream().filter(Objects::nonNull).map(text -> new CvRewriteAiService.Text(text.number(), text.description()))
-                .toList(), List.of())).with(coverage(dossier, target, tailoring.requirements())).withFile(file);
+        List<CvRewriteAiService.Text> rewrittenMissions = tailoring.missions().stream().filter(Objects::nonNull)
+            .map(text -> new CvRewriteAiService.Text(text.number(), text.description())).toList();
+        List<CvRewriteAiService.Text> rewrittenPositions = tailoring.positions().stream().filter(Objects::nonNull)
+            .map(text -> new CvRewriteAiService.Text(text.number(), text.description())).toList();
+        return CvRewriteAiService.review(dossier, experiences,
+            new CvRewriteAiService.Rewriting(tailoring.headline(), tailoring.summary(), tailoring.skills(), rewrittenMissions, rewrittenPositions))
+            .with(coverage(dossier, target, tailoring.requirements())).withFile(file).withMissionIds(dossiers.missionIds(freelanceId));
     }
 
     /**
@@ -235,11 +251,26 @@ public class DossierAiService {
                 .append(mission.stack() == null ? "" : ", stack: " + mission.stack()).append('\n')
                 .append("   Description: ").append(Objects.toString(mission.description(), "none")).append('\n');
         }
+        List<DossierDto.Mission> positions = dossier.positions();
+        if (!positions.isEmpty()) {
+            context.append("Past positions:\n");
+            for (int index = 0; index < Math.min(positions.size(), MISSIONS_MAX); index++) {
+                DossierDto.Mission position = positions.get(index);
+                context.append(index + 1).append(". ").append(Objects.toString(position.role(), "")).append(" (")
+                    .append(Objects.toString(position.startsOn(), "")).append(" to ").append(Objects.toString(position.endsOn(), "now")).append(")")
+                    .append(position.stack() == null ? "" : ", stack: " + position.stack()).append('\n')
+                    .append("   Description: ").append(Objects.toString(position.description(), "none")).append('\n');
+            }
+        }
         return context.append("</profile>\n").toString();
     }
 
     /** The dossier with the AI's rewording, keeping only what it may change. */
     static DossierDto apply(DossierDto dossier, Tailoring tailoring) {
+        String headline = clean(tailoring.headline());
+        if (headline != null && headline.length() > 120) {
+            headline = headline.substring(0, 120).strip();
+        }
         String summary = clean(tailoring.summary());
         if (summary != null && summary.length() > SUMMARY_MAX) {
             int cut = summary.lastIndexOf(' ', SUMMARY_MAX);
@@ -252,21 +283,27 @@ public class DossierAiService {
             .filter(Objects::nonNull).forEach(skills::add);
         skills.addAll(byName.values());
 
+        List<DossierDto.Mission> missions = applyItems(dossier.missions(), tailoring.missions());
+        List<DossierDto.Mission> positions = applyItems(dossier.positions(), tailoring.positions());
+        // A profile with nothing in it gets no summary or headline made up for it.
+        boolean empty = dossier.summary() == null && dossier.skills().isEmpty() && dossier.missions().isEmpty() && dossier.positions().isEmpty();
+        return new DossierDto(dossier.name(), headline == null || empty || dossier.position() == null ? dossier.position() : headline,
+            dossier.city(), dossier.contact(), summary == null || empty ? dossier.summary() : summary, skills, dossier.languages(),
+            dossier.certifications(), missions, positions, dossier.education(), dossier.availability(), dossier.dailyRate());
+    }
+
+    private static List<DossierDto.Mission> applyItems(List<DossierDto.Mission> originals, List<MissionText> rewritten) {
         Map<Integer, String> texts = new LinkedHashMap<>();
-        tailoring.missions().stream().filter(Objects::nonNull)
+        rewritten.stream().filter(Objects::nonNull)
             .forEach(text -> texts.putIfAbsent(text.number(), DossierService.excerpt(text.description())));
-        List<DossierDto.Mission> missions = new ArrayList<>();
-        for (int index = 0; index < dossier.missions().size(); index++) {
-            DossierDto.Mission mission = dossier.missions().get(index);
-            String text = index < MISSIONS_MAX && mission.description() != null ? texts.get(index + 1) : null;
-            missions.add(text == null ? mission :
-                new DossierDto.Mission(mission.role(), mission.client(), mission.startsOn(), mission.endsOn(), mission.stack(), text));
+        List<DossierDto.Mission> result = new ArrayList<>();
+        for (int index = 0; index < originals.size(); index++) {
+            DossierDto.Mission item = originals.get(index);
+            String text = index < MISSIONS_MAX && item.description() != null ? texts.get(index + 1) : null;
+            result.add(text == null ? item :
+                new DossierDto.Mission(item.role(), item.client(), item.startsOn(), item.endsOn(), item.stack(), text));
         }
-        // A profile with nothing in it gets no summary made up for it.
-        boolean empty = dossier.summary() == null && dossier.skills().isEmpty() && dossier.missions().isEmpty();
-        return new DossierDto(dossier.name(), dossier.position(), dossier.city(), dossier.contact(),
-            summary == null || empty ? dossier.summary() : summary, skills, dossier.languages(), dossier.certifications(), missions,
-            dossier.positions(), dossier.education(), dossier.availability(), dossier.dailyRate());
+        return result;
     }
 
     private static String clean(String text) {

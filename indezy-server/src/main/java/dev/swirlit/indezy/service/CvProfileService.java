@@ -112,12 +112,17 @@ public class CvProfileService {
      * added that a profile choosing its missions or positions does not show.
      */
     static List<CvProfileDtos.Change> changes(CvProfileDtos.Facts was, CvProfileDtos.Facts now, CvProfileDtos.Profile profile) {
-        return changes(was, now, profile.skills(), profile.missions(), profile.positions());
+        return changes(was, now, profile.skills(), profile.missions(), profile.positions(), !Boolean.FALSE.equals(profile.showCertifications()));
     }
 
     /** As above, for wording that shows {@code skills} in its order and words {@code missions} and {@code positions} (null: all, unworded). */
     static List<CvProfileDtos.Change> changes(CvProfileDtos.Facts was, CvProfileDtos.Facts now, List<String> skills, List<CvProfileDtos.Item> missions,
                                               List<CvProfileDtos.Item> positions) {
+        return changes(was, now, skills, missions, positions, true);
+    }
+
+    static List<CvProfileDtos.Change> changes(CvProfileDtos.Facts was, CvProfileDtos.Facts now, List<String> skills, List<CvProfileDtos.Item> missions,
+                                              List<CvProfileDtos.Item> positions, boolean includeCertifications) {
         List<CvProfileDtos.Change> changes = new ArrayList<>();
         if (skills != null) {
             List<String> current = now.skills().stream().map(skill -> skill.toLowerCase(Locale.ROOT)).toList();
@@ -127,10 +132,12 @@ public class CvProfileService {
             now.skills().stream().filter(skill -> !before.contains(skill.toLowerCase(Locale.ROOT)))
                 .forEach(skill -> changes.add(new CvProfileDtos.Change(CvProfileDtos.ChangeKind.SKILL_ADDED, skill, null)));
         }
-        now.certifications().stream().filter(certification -> !was.certifications().contains(certification))
-            .forEach(certification -> changes.add(new CvProfileDtos.Change(CvProfileDtos.ChangeKind.CERTIFICATION_ADDED, certification, null)));
-        was.certifications().stream().filter(certification -> !now.certifications().contains(certification))
-            .forEach(certification -> changes.add(new CvProfileDtos.Change(CvProfileDtos.ChangeKind.CERTIFICATION_REMOVED, certification, null)));
+        if (includeCertifications) {
+            now.certifications().stream().filter(certification -> !was.certifications().contains(certification))
+                .forEach(certification -> changes.add(new CvProfileDtos.Change(CvProfileDtos.ChangeKind.CERTIFICATION_ADDED, certification, null)));
+            was.certifications().stream().filter(certification -> !now.certifications().contains(certification))
+                .forEach(certification -> changes.add(new CvProfileDtos.Change(CvProfileDtos.ChangeKind.CERTIFICATION_REMOVED, certification, null)));
+        }
         items(changes, "mission", missions, was, now);
         items(changes, "position", positions, was, now);
         return changes;
@@ -229,6 +236,7 @@ public class CvProfileService {
         }
         CvProfile copy = new CvProfile();
         copy.setFreelanceId(freelanceId);
+        copy.setDefaultProfile(profiles.findFirstByFreelanceIdAndDefaultProfileTrue(freelanceId).isEmpty());
         String suffix = " (copy)";
         copy.setName(source.getName().length() + suffix.length() > CvProfile.NAME_MAX ? source.getName() : source.getName() + suffix);
         copy.setLanguage(source.getLanguage());
@@ -406,12 +414,13 @@ public class CvProfileService {
         return closest(userId, freelanceId, asked);
     }
 
-    /** The profile, or its twin when one is written in the language asked and it is not. */
+    /** The profile, or its active twin when one is written in the language asked and it is not. */
     private CvProfile inLanguage(Long freelanceId, CvProfile profile, DocumentLanguage language) {
         if (language == null || language == profile.getLanguage() || profile.getTwinId() == null) {
             return profile;
         }
-        return profiles.findByIdAndFreelanceId(profile.getTwinId(), freelanceId).filter(twin -> twin.getLanguage() == language).orElse(profile);
+        return profiles.findByIdAndFreelanceId(profile.getTwinId(), freelanceId)
+            .filter(twin -> !twin.isArchived() && twin.getLanguage() == language).orElse(profile);
     }
 
     /**
@@ -422,9 +431,10 @@ public class CvProfileService {
     @Transactional(readOnly = true)
     public CvProfileDtos.Wording wording(Long userId, Long freelanceId, Long id) {
         CvProfile source = owned(freelanceId, id);
-        // A twin still to create needs room among the profiles: refused before the AI is asked to translate for it.
-        boolean twinKept = source.getTwinId() != null && profiles.findByIdAndFreelanceId(source.getTwinId(), freelanceId).isPresent();
-        if (!twinKept && profiles.countByFreelanceIdAndArchivedFalse(freelanceId) >= PROFILES_MAX) {
+        // A twin still to create (or bring back from the archive) needs room among the active profiles.
+        boolean twinActive = source.getTwinId() != null &&
+            profiles.findByIdAndFreelanceId(source.getTwinId(), freelanceId).filter(twin -> !twin.isArchived()).isPresent();
+        if (!twinActive && profiles.countByFreelanceIdAndArchivedFalse(freelanceId) >= PROFILES_MAX) {
             throw new InvalidStateException(LIMIT_REACHED);
         }
         CvProfileDtos.Profile profile = dto(source);
@@ -472,6 +482,11 @@ public class CvProfileService {
             twin.setFreelanceId(freelanceId);
             String suffix = " (" + language.name() + ")";
             twin.setName(source.getName().length() + suffix.length() > CvProfile.NAME_MAX ? source.getName() : source.getName() + suffix);
+        } else if (twin.isArchived()) {
+            if (profiles.countByFreelanceIdAndArchivedFalse(freelanceId) >= PROFILES_MAX) {
+                throw new InvalidStateException(LIMIT_REACHED);
+            }
+            twin.setArchived(false);
         }
         if (twin.getId() != null) {
             keep(twin, CvProfileRevision.Kind.TRANSLATION, null);
@@ -561,7 +576,7 @@ public class CvProfileService {
             if (mission != null) {
                 String text = blank(item.text());
                 shown.add(text == null ? mission : new DossierDto.Mission(mission.role(), mission.client(), mission.startsOn(), mission.endsOn(),
-                    mission.stack(), DossierService.excerpt(text)));
+                    mission.stack(), cut(text, CvProfileDtos.TEXT_MAX)));
             }
         }
         return shown;

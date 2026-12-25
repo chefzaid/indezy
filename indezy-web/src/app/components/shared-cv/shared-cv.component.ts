@@ -199,7 +199,7 @@ export class SharedCvComponent implements OnInit, OnDestroy {
     }
     this.previewLoading = true;
     this.changes.markForCheck();
-    this.service.dossier(this.token, 'PDF').pipe(takeUntil(this.destroy$)).subscribe({
+    this.service.dossier(this.token, 'PDF', true).pipe(takeUntil(this.destroy$)).subscribe({
       next: file => {
         this.previewLoading = false;
         this.clearPreview();

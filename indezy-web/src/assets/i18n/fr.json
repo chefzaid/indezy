@@ -1590,7 +1590,8 @@
       "cvProfile": "CV / dossier public (facultatif)",
       "cvProfileNone": "Aucun",
       "cvProfileHint": "Si sélectionné, les visiteurs de votre profil public pourront télécharger ce CV au format PDF.",
-      "keptCvOption": "CV conservé ({{name}})"
+      "keptCvOption": "CV conservé ({{name}})",
+      "cvUnavailable": "Le profil CV sélectionné n’est plus actif ; choisissez-en un autre."
     },
     "sessions": {
       "title": "Où vous êtes connecté",
@@ -2358,7 +2359,8 @@
       "recommendationsHint": "Importées comme témoignages en attente (masqués), à approuver pour votre profil public."
     },
     "reversionRateHint": "Utilisé pour estimer le net sur vos opportunités et notes de frais.",
-    "address": "Adresse"
+    "address": "Adresse",
+    "emailReadOnlyHint": "Votre adresse de connexion ne peut pas être modifiée ici."
   },
   "errors": {
     "notFoundTitle": "404 - Page non trouvée",
@@ -7097,7 +7099,8 @@
       "MISSING_AVAILABILITY": "Aucune date de disponibilité dans votre profil",
       "NO_DESCRIPTION": "{{block}} n'a pas de description",
       "LONG": "Environ {{detail}} pages : les ESN préfèrent 2 à 3"
-    }
+    },
+    "error": "Impossible d’effectuer la vérification du CV."
   },
   "cvVersions": {
     "limit": "Une opportunité garde 30 versions de CV au plus : supprimez-en une d'abord",
@@ -7174,7 +7177,14 @@
     "restoreTitle": "Restaurer cette version du profil ?",
     "restoreMessage": "Le profil revient tel qu'il était alors ; tel qu'il est maintenant, il reste dans son historique.",
     "restored": "Profil restauré",
-    "error": "L'historique du profil n'a pas pu être lu ou restauré"
+    "error": "L'historique du profil n'a pas pu être lu ou restauré",
+    "language": "Langue",
+    "photo": "Photo",
+    "availability": "Disponibilité",
+    "dailyRate": "TJM",
+    "sections": "Sections affichées",
+    "on": "Affiché",
+    "off": "Masqué"
   },
   "cvResults": {
     "none": "Aucun profil de CV n'est parti sur ces mois.",

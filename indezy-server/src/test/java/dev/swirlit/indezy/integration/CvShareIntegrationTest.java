@@ -47,9 +47,14 @@ class CvShareIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat((Map<String, Object>) created.get("share")).containsEntry("recipient", "ESN Alpha").containsEntry("profileName", "Backend")
             .containsEntry("active", true).containsEntry("openCount", 0);
 
-        // Opened without an account: initials only, anonymized; the dossier downloads as a PDF or a Word document.
+        // Opened without an account: initials only, anonymized; preview does not inflate download count; downloads as PDF or Word.
         Map<String, Object> opened = exchange("/public/cv-shares", HttpMethod.GET, linked(token), Map.class).getBody();
         assertThat(opened).containsEntry("name", "A. M.").containsEntry("headline", "Lead Kafka").containsEntry("layout", "ANONYMOUS");
+        ResponseEntity<byte[]> preview = exchange("/public/cv-shares/dossier?preview=true", HttpMethod.GET, linked(token), byte[].class);
+        assertThat(preview.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat((List<Map<String, Object>>) call(alice, HttpMethod.GET, "/users/cv-shares", null, List.class).getBody()).singleElement()
+            .satisfies(share -> assertThat(share).containsEntry("openCount", 1).containsEntry("downloadCount", 0));
+        assertThat(call(alice, HttpMethod.GET, "/users/cv-profiles/" + profile + "/history", null, List.class).getBody()).isEmpty();
         ResponseEntity<byte[]> pdf = exchange("/public/cv-shares/dossier", HttpMethod.GET, linked(token), byte[].class);
         assertThat(text(pdf.getBody())).contains("Lead Kafka", "Client communiqué sur demande").doesNotContain("Alice Corp", aliceEmail);
         assertThat(exchange("/public/cv-shares/dossier?format=DOCX", HttpMethod.GET, linked(token), byte[].class).getHeaders()
@@ -182,5 +187,20 @@ class CvShareIntegrationTest extends TwoAccountsIntegrationTest {
         call(alice, HttpMethod.DELETE, "/projects/" + opportunity, null, String.class);
         assertThat(exchange("/public/cv-shares", HttpMethod.GET, linked(other), String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(call(alice, HttpMethod.GET, "/users/cv-shares", null, List.class).getBody()).isEmpty();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void marksShareLinksInactiveAndDeletableWhenTheirProfileIsArchived() {
+        long profile = idOf(call(alice, HttpMethod.POST, "/users/cv-profiles", Map.of("name", "Backend", "headline", "Lead Java"), Map.class));
+        Map<String, Object> created = call(alice, HttpMethod.POST, "/users/cv-shares", Map.of("profileId", profile, "recipient", "ESN Gamma"),
+            Map.class).getBody();
+        long shareId = ((Number) ((Map<String, Object>) created.get("share")).get("id")).longValue();
+
+        call(alice, HttpMethod.PUT, "/users/cv-profiles/" + profile + "/archived", Map.of("archived", true), Map.class);
+        assertThat((List<Map<String, Object>>) call(alice, HttpMethod.GET, "/users/cv-shares", null, List.class).getBody()).singleElement()
+            .satisfies(share -> assertThat(share).containsEntry("active", false));
+        assertThat(call(alice, HttpMethod.DELETE, "/users/cv-shares/" + shareId, null, String.class).getStatusCode())
+            .isEqualTo(HttpStatus.NO_CONTENT);
     }
 }

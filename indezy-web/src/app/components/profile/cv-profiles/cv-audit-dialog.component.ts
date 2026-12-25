@@ -24,7 +24,13 @@ import { countKey } from '../../../shared/utils/count-key';
         <mat-button-toggle value="ANONYMOUS">{{ 'cvShares.anonymous' | translate }}</mat-button-toggle>
         <mat-button-toggle value="NAMED">{{ 'cvShares.named' | translate }}</mat-button-toggle>
       </mat-button-toggle-group>
-      @if (!audit) {
+      @if (failed) {
+        <div class="failed" role="alert" data-cv-audit-error>
+          <mat-icon aria-hidden="true">error</mat-icon>
+          <span>{{ 'cvAudit.error' | translate }}</span>
+          <button mat-button type="button" (click)="load()" data-cv-audit-retry>{{ 'common.retry' | translate }}</button>
+        </div>
+      } @else if (!audit) {
         <div class="busy"><mat-spinner diameter="28" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
       } @else {
         <p class="pages" data-cv-audit-pages>{{ countKey('cvAudit.pages', audit.pages) | translate:{ count: audit.pages } }}</p>
@@ -50,6 +56,7 @@ import { countKey } from '../../../shared/utils/count-key';
   `,
   styles: [`
     .busy { display: flex; justify-content: center; padding: 24px; }
+    .failed { display: flex; align-items: center; gap: 8px; padding: 12px 0; color: var(--app-danger); }
     .pages { margin: 12px 0 4px; color: var(--app-text-muted); }
     .clean { display: flex; align-items: center; gap: 6px; color: var(--mat-sys-primary); }
     .findings { list-style: none; margin: 8px 0 0; padding: 0; }
@@ -71,6 +78,7 @@ export class CvAuditDialogComponent {
 
   layout: 'NAMED' | 'ANONYMOUS' = 'ANONYMOUS';
   audit: CvAudit | null = null;
+  failed = false;
 
   constructor() {
     this.load();
@@ -78,13 +86,16 @@ export class CvAuditDialogComponent {
 
   load(): void {
     this.audit = null;
+    this.failed = false;
     this.service.audit(this.profile.id, this.layout).subscribe({
       next: audit => {
         this.audit = audit;
+        this.failed = false;
         this.changes.markForCheck();
       },
       error: () => {
-        this.audit = { pages: 0, findings: [] };
+        this.audit = null;
+        this.failed = true;
         this.changes.markForCheck();
       }
     });

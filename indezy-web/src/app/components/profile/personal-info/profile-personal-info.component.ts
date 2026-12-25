@@ -18,6 +18,7 @@ import { CvImportData, ProfileCvImportDialogComponent } from '../cv-import/profi
 import { NotificationService } from '../../../services/notification/notification.service';
 import { PROFILE_LANGUAGES } from '../profile-languages';
 import { BIO_MAX } from '../../../shared/utils/text-limits';
+import { fromIsoDate } from '../../../shared/locale/app-locale';
 
 /**
  * "Personal information" tab of the profile page: avatar, basic/professional
@@ -71,7 +72,11 @@ export class ProfilePersonalInfoComponent {
     this.dialog.open(ProfileCvImportDialogComponent, { data, width: '640px', maxWidth: '95vw', autoFocus: false }).afterClosed()
       .subscribe(patch => {
         if (patch && Object.keys(patch).length) {
-          this.form.patchValue(patch);
+          const normalized: Record<string, unknown> = { ...patch };
+          if (typeof patch.birthDate === 'string') {
+            normalized['birthDate'] = fromIsoDate(patch.birthDate);
+          }
+          this.form.patchValue(normalized);
           this.form.markAsDirty();
           this.notifications.info('profile.cvImport.filled');
         }
@@ -92,6 +97,7 @@ export class ProfilePersonalInfoComponent {
     const languages: string[] = this.form.get('languages')?.value || [];
     if (!languages.includes(language)) {
       this.form.get('languages')?.setValue([...languages, language]);
+      this.form.markAsDirty();
     }
   }
 
@@ -99,6 +105,7 @@ export class ProfilePersonalInfoComponent {
     const languages: string[] = this.form.get('languages')?.value || [];
     if (languages.includes(language)) {
       this.form.get('languages')?.setValue(languages.filter(l => l !== language));
+      this.form.markAsDirty();
     }
   }
 }

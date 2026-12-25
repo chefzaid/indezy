@@ -81,4 +81,11 @@ class CvAuditServiceTest {
         assertThat(audit.pages()).isGreaterThan(CvAuditService.PAGES_MAX);
         assertThat(audit.findings()).extracting(CvAuditService.Finding::check).contains(CvAuditService.Check.LONG, CvAuditService.Check.MISSING_SUMMARY);
     }
+
+    @Test
+    void acceptsAvailabilityWrittenDirectlyOnTheCvProfile() {
+        DossierDto withProfileAvailability = dossier("Dix ans de Java.", "Lyon", List.of()).withTerms("Disponible dès janvier", 650);
+        CvAuditService.Audit audit = CvAuditService.audit(withProfileAvailability, DocumentLanguage.FR, List.of(), null, TODAY);
+        assertThat(audit.findings()).extracting(CvAuditService.Finding::check).doesNotContain(CvAuditService.Check.MISSING_AVAILABILITY);
+    }
 }

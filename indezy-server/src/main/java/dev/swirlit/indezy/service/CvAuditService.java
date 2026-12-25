@@ -147,7 +147,7 @@ public class CvAuditService {
         if (dossier.city() == null) {
             findings.add(new Finding(Check.MISSING_CITY, Severity.INFO, null, null));
         }
-        if (available == null) {
+        if (available == null && (dossier.availability() == null || dossier.availability().isBlank())) {
             findings.add(new Finding(Check.MISSING_AVAILABILITY, Severity.INFO, null, null));
         }
         int characters = blocks.stream().mapToInt(block -> block.text().length()).sum();

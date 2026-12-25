@@ -40,9 +40,16 @@ export class CvShareService {
       context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
-  /** The shared CV's file; the page says itself that it could not be downloaded. */
-  dossier(token: string, format: 'PDF' | 'DOCX'): Observable<Blob> {
+  /** The shared CV's file; {@code preview} renders inline without counting a download. */
+  dossier(token: string, format: 'PDF' | 'DOCX', preview = false): Observable<Blob> {
+    const params: Record<string, string> = {};
+    if (format === 'DOCX') {
+      params['format'] = format;
+    }
+    if (preview) {
+      params['preview'] = 'true';
+    }
     return this.http.get(`${this.url}/public/cv-shares/dossier`, { headers: new HttpHeaders({ [CV_TOKEN_HEADER]: token }),
-      params: format === 'DOCX' ? { format } : {}, responseType: 'blob', context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+      params, responseType: 'blob', context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 }

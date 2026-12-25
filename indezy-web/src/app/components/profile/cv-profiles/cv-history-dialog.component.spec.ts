@@ -26,6 +26,11 @@ describe('historyRows', () => {
     // An item only one of them shows, and an unknown one numbered.
     const only = historyRows(historyBlocks({ ...REVISION.details, missions: null }, null, 'all'), historyBlocks(PROFILE, null, 'all'));
     expect(only.find(row => row.key === 'missions-42')?.params).toEqual({ title: '#42' });
+    // Language, photo, availability, daily rate and section toggles are compared too.
+    const toggled = historyRows(
+      historyBlocks({ ...PROFILE, language: 'EN', photo: true, availability: 'Janvier', dailyRate: 700, showEducation: false }, null, 'all'),
+      historyBlocks(PROFILE, null, 'all'));
+    expect(toggled.map(row => row.key)).toEqual(['language', 'photo', 'availability', 'dailyRate', 'sections']);
   });
 });
 
