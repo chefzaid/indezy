@@ -135,21 +135,26 @@ public final class SimulatorDtos {
         BigDecimal hardwareEquipmentPurchaseHt,
         Integer hardwareAmortizationYears,
         BigDecimal trainingAnnual,
-        VehicleType vehicleType
+        VehicleType vehicleType,
+        BigDecimal companyVehiclePurchasePrice,
+        Integer companyVehicleCo2Grams,
+        Boolean companyVehicleElectricEcoScore
     ) {
         public static final ExpensesInput DEFAULT = new ExpensesInput(
             new BigDecimal("2400"), new BigDecimal("1200"), new BigDecimal("600"), new BigDecimal("2400"),
             BigDecimal.ZERO, new BigDecimal("1200"), BigDecimal.ZERO, BigDecimal.ZERO,
             0, 5, false, BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             0, true, 1, 0, false,
-            BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 3, BigDecimal.ZERO, VehicleType.CAR);
+            BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 3, BigDecimal.ZERO, VehicleType.CAR,
+            BigDecimal.ZERO, 0, true);
 
         public static final ExpensesInput ZERO_ALL = new ExpensesInput(
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             0, 5, false, BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             0, true, 1, 0, false,
-            BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 3, BigDecimal.ZERO, VehicleType.CAR);
+            BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 3, BigDecimal.ZERO, VehicleType.CAR,
+            BigDecimal.ZERO, 0, true);
 
         /** Annual straight-line amortization of hardware >= 500 EUR HT (default 3 years). */
         public BigDecimal annualHardwareAmortization() {
@@ -275,7 +280,11 @@ public final class SimulatorDtos {
         BigDecimal perMadelinContribution,
         BigDecimal perUnusedCarryForward,
         BigDecimal donsPersonalAmount,
-        Boolean donsColuche
+        Boolean donsColuche,
+        Integer usufruitDurationYears,
+        BigDecimal usufruitGrossYieldPercent,
+        BigDecimal treasuryYieldPercent,
+        LegalStatus holdingOpCoStatus
     ) {
         public static final OptimizationsInput DEFAULT = new OptimizationsInput(
             false, new BigDecimal("25"), 0, BigDecimal.ZERO, 0,
@@ -285,7 +294,8 @@ public final class SimulatorDtos {
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, false, false, new BigDecimal("2500"),
             BigDecimal.ZERO, new BigDecimal("6.0"), true, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false);
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false,
+            10, new BigDecimal("5.5"), BigDecimal.ZERO, LegalStatus.SASU_IS);
 
         /** Returns a copy with personal-level IR levers zeroed (used on the first leg of a Cumul simulation). */
         public OptimizationsInput withoutPersonalLevers() {
@@ -297,7 +307,8 @@ public final class SimulatorDtos {
                 artPurchaseAnnual, mecenatAnnual, cirEligibleExpenses, ciiEligibleExpenses,
                 trademarkRoyaltyRate, ipBoxEligibleProfit, holdingEnabled, holdingIntegrationFiscale, holdingOverheadAnnual,
                 sciPurchasePrice, sciGrossYieldPercent, sciIsMode, usufruitAmount, BigDecimal.ZERO, BigDecimal.ZERO,
-                perMadelinContribution, BigDecimal.ZERO, BigDecimal.ZERO, false);
+                perMadelinContribution, BigDecimal.ZERO, BigDecimal.ZERO, false,
+                usufruitDurationYears, usufruitGrossYieldPercent, treasuryYieldPercent, holdingOpCoStatus);
         }
     }
 
@@ -369,6 +380,47 @@ public final class SimulatorDtos {
     }
 
     public record OptimizationDelta(String code, String label, BigDecimal netGainAnnual, boolean eligible, String note) {
+    }
+
+    /** Actionable next-lever recommendation with exact marginal annual wealth gain and UI field target. */
+    public record RecommendedLever(
+        String code,
+        String label,
+        String fieldKey,
+        BigDecimal suggestedAmount,
+        BigDecimal estimatedNetGainAnnual,
+        String rationale,
+        String reference
+    ) {
+    }
+
+    /** Exact marginal before/after analysis for active optimization levers plus ranked recommendations. */
+    public record LeversAnalysis(
+        List<OptimizationDelta> activeLeverDeltas,
+        List<RecommendedLever> recommendedLevers
+    ) {
+        public LeversAnalysis {
+            activeLeverDeltas = List.copyOf(activeLeverDeltas);
+            recommendedLevers = List.copyOf(recommendedLevers);
+        }
+    }
+
+    /** Head-to-head comparison between personal-car IK reimbursement and a Company Vehicle (EV 70% AEN / AND / TVS). */
+    public record VehicleComparison(
+        BigDecimal ikAnnualAmount,
+        BigDecimal ikNetWealthImpact,
+        BigDecimal companyVehicleAnnualCost,
+        BigDecimal companyVehicleAndReintegration,
+        BigDecimal companyVehicleTvs,
+        BigDecimal companyVehicleTaxableAen,
+        BigDecimal companyVehicleNetWealthImpact,
+        String recommended,
+        BigDecimal annualAdvantage,
+        List<FormulaLine> trail
+    ) {
+        public VehicleComparison {
+            trail = List.copyOf(trail);
+        }
     }
 
     /** Personal Prélèvement à la Source (PAS) effective rate and estimated September N+1 IR regularization. */

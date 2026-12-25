@@ -87,7 +87,8 @@ public class PublicTjmCalculatorController {
         ExpensesInput expenses = new ExpensesInput(
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, exp, BigDecimal.ZERO,
             0, 5, false, BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, true, 1, 0, false,
-            BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 3, BigDecimal.ZERO, null);
+            BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 3, BigDecimal.ZERO, null,
+            BigDecimal.ZERO, 0, true);
         RemunerationInput d = RemunerationInput.DEFAULT;
         RemunerationInput rem = new RemunerationInput(
             salaryShare, d.distributeDividends(), d.preferBaremeForDividends(), d.shareCapital(), d.ccaBalance(),

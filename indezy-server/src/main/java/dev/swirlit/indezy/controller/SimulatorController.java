@@ -57,6 +57,18 @@ public class SimulatorController {
         return engine.evaluateExpenses(input);
     }
 
+    @Operation(summary = "Compare Indemnités Kilométriques (IK) vs Company Vehicle (EV 70% AEN, AND, TVS)")
+    @PostMapping("/vehicle")
+    public SimulatorDtos.VehicleComparison compareVehicle(@Valid @RequestBody SimulatorDtos.SimulationInput input) {
+        return engine.compareVehicleOptions(input);
+    }
+
+    @Operation(summary = "Compute exact marginal gains per active lever and ranked next optimization recommendations")
+    @PostMapping("/levers")
+    public SimulatorDtos.LeversAnalysis analyzeLevers(@Valid @RequestBody SimulatorDtos.SimulationInput input) {
+        return engine.analyzeLevers(input);
+    }
+
     @Operation(summary = "Auto-optimize salary/dividend mix and dividend tax mode for a chosen objective")
     @PostMapping("/optimize")
     public SimulatorDtos.OptimizeResponse optimize(@Valid @RequestBody SimulatorDtos.OptimizeRequest request) {

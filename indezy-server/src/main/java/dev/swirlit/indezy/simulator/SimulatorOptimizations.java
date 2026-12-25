@@ -50,6 +50,11 @@ final class SimulatorOptimizations {
         BigDecimal grandDeplacementAmount,
         BigDecimal soloMealsDeductible,
         BigDecimal homeOfficeUtilities,
+        BigDecimal companyVehicleAenTaxable,
+        BigDecimal companyVehicleAenSocial,
+        BigDecimal companyVehicleAndReintegration,
+        BigDecimal companyVehicleTvs,
+        BigDecimal scpiUsufruitAnnualNet,
         List<FormulaLine> trail,
         List<ComplianceAlert> alerts,
         List<OptimizationDelta> deltas
@@ -58,6 +63,7 @@ final class SimulatorOptimizations {
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             List.of(), List.of(), List.of());
     }
 
@@ -81,6 +87,11 @@ final class SimulatorOptimizations {
         BigDecimal grandDeplacementAmount = BigDecimal.ZERO;
         BigDecimal soloMealsDeductible = BigDecimal.ZERO;
         BigDecimal homeOfficeUtilities = BigDecimal.ZERO;
+        BigDecimal companyVehicleAenTaxable = BigDecimal.ZERO;
+        BigDecimal companyVehicleAenSocial = BigDecimal.ZERO;
+        BigDecimal companyVehicleAndReintegration = BigDecimal.ZERO;
+        BigDecimal companyVehicleTvs = BigDecimal.ZERO;
+        BigDecimal scpiUsufruitAnnualNet = BigDecimal.ZERO;
         final List<FormulaLine> trail = new ArrayList<>();
         final List<ComplianceAlert> alerts = new ArrayList<>();
         final List<OptimizationDelta> deltas = new ArrayList<>();
@@ -134,11 +145,28 @@ final class SimulatorOptimizations {
             acc.personalCashOutlay, acc.companyNonDeductibleOutlay, acc.madelinTnsReintegration,
             acc.homeRentPersonalGross, acc.homeRentTaxableIrBase, acc.homeRentPs,
             acc.ikAmount, acc.grandDeplacementAmount, acc.soloMealsDeductible, acc.homeOfficeUtilities,
+            acc.companyVehicleAenTaxable, acc.companyVehicleAenSocial, acc.companyVehicleAndReintegration,
+            acc.companyVehicleTvs, acc.scpiUsufruitAnnualNet,
             acc.trail, acc.alerts, acc.deltas);
+    }
+
+    /** Status-realistic marginal tax/social wedge for quick lever delta previews. */
+    private static BigDecimal statusWedge(LegalStatus status) {
+        if (isMicro(status)) {
+            return BigDecimal.ZERO;
+        }
+        if (isPortageLike(status)) {
+            return new BigDecimal("0.50");
+        }
+        if (isTns(status)) {
+            return new BigDecimal("0.45");
+        }
+        return new BigDecimal("0.42");
     }
 
     private static void applyMobilityAndHome(Acc acc, LegalStatus status, boolean realExpensesAllowed,
                                              ExpensesInput exp, TaxYearRules rules) {
+        BigDecimal wedge = statusWedge(status);
         int km = exp.kmPerYear() == null ? 0 : Math.max(0, exp.kmPerYear());
         if (km > 0) {
             VehicleType vType = exp.vehicleType() == null ? VehicleType.CAR : exp.vehicleType();
@@ -150,11 +178,13 @@ final class SimulatorOptimizations {
                 acc.ikAmount = acc.ikAmount.add(ik);
                 acc.trail.add(new FormulaLine("MOBILITY", "Indemnités kilométriques (IK)", BigDecimal.valueOf(km), null, ik, "BOI-BAREME-000001"));
                 acc.deltas.add(new OptimizationDelta("IK", "Indemnités kilométriques",
-                    ik.multiply(new BigDecimal("0.45")).setScale(2, RoundingMode.HALF_UP), true, "0% charges & 0% IR"));
+                    ik.multiply(wedge).setScale(2, RoundingMode.HALF_UP), true, "0% charges & 0% IR"));
             } else {
                 acc.deltas.add(new OptimizationDelta("IK", "Indemnités kilométriques", BigDecimal.ZERO, false, "Non déductible en Micro-entreprise"));
             }
         }
+
+        applyCompanyVehicle(acc, status, exp, rules, wedge);
 
         BigDecimal bikeLease = nz(exp.companyBikeLeaseAnnual());
         if (bikeLease.signum() > 0 && isCompany(status)) {
@@ -165,7 +195,7 @@ final class SimulatorOptimizations {
             acc.trail.add(new FormulaLine("MOBILITY", "Vélo de fonction (0% AEN + 25% IS)", bikeLease,
                 rules.vehicles().companyBikeTaxCreditPercent(), bikeCredit, "art. 220 undecies A CGI"));
             acc.deltas.add(new OptimizationDelta("COMPANY_BIKE", "Vélo de fonction LLD",
-                bikeLease.multiply(new BigDecimal("0.40")).add(bikeCredit).setScale(2, RoundingMode.HALF_UP), true, "0% AEN + 25% réduction IS"));
+                bikeLease.multiply(wedge).add(bikeCredit).setScale(2, RoundingMode.HALF_UP), true, "0% AEN + 25% réduction IS"));
         }
 
         int gdDays = exp.grandDeplacementDays() == null ? 0 : Math.max(0, exp.grandDeplacementDays());
@@ -228,6 +258,54 @@ final class SimulatorOptimizations {
                         " € : régime réel foncier obligatoire au-delà du plafond Micro-foncier.", "art. 32 CGI"));
             }
         }
+    }
+
+    private static void applyCompanyVehicle(Acc acc, LegalStatus status, ExpensesInput exp,
+                                            TaxYearRules rules, BigDecimal wedge) {
+        BigDecimal annualCost = nz(exp.companyVehicleAnnualCost());
+        if (annualCost.signum() <= 0 || !isCompany(status)) {
+            return;
+        }
+        int co2 = exp.companyVehicleCo2Grams() == null ? 0 : Math.max(0, exp.companyVehicleCo2Grams());
+        boolean isEv = co2 == 0;
+        boolean ecoScore = isEv && !Boolean.FALSE.equals(exp.companyVehicleElectricEcoScore());
+        BigDecimal purchasePrice = nz(exp.companyVehiclePurchasePrice());
+        BigDecimal andCap = exp.companyVehicleAndCap() != null && exp.companyVehicleAndCap().signum() > 0 ?
+            exp.companyVehicleAndCap() :
+            co2 < 20 ? rules.vehicles().andCapElectric() :
+            co2 < 50 ? rules.vehicles().andCapLowCo2() :
+            co2 <= 130 ? rules.vehicles().andCapMidCo2() : rules.vehicles().andCapHighCo2();
+        BigDecimal annualAnd = purchasePrice.compareTo(andCap) > 0 ?
+            purchasePrice.subtract(andCap).divide(BigDecimal.valueOf(5), 2, RoundingMode.HALF_UP) : BigDecimal.ZERO;
+        BigDecimal tvs = co2 <= 20 ? BigDecimal.ZERO :
+            co2 <= 100 ? new BigDecimal("150") :
+            co2 <= 130 ? new BigDecimal("450") :
+            co2 <= 160 ? new BigDecimal("1200") : new BigDecimal("2800");
+
+        // BOSS 2026 forfaitaire AEN (30% of annual LLD/cost); EV eco-score 2025-2027: 70% abatement capped at €4,641.60/yr
+        BigDecimal rawAen = pct(annualCost, new BigDecimal("30"));
+        BigDecimal evAbatement = ecoScore ?
+            pct(rawAen, rules.vehicles().evAenAbatementPercent()).min(rules.vehicles().evAenForfaitCap()) : BigDecimal.ZERO;
+        BigDecimal taxableAen = rawAen.subtract(evAbatement).max(BigDecimal.ZERO);
+        BigDecimal aenSocial = pct(taxableAen, new BigDecimal("45"));
+
+        BigDecimal netDeductible = annualCost.subtract(annualAnd).max(BigDecimal.ZERO);
+        acc.deductible = acc.deductible.add(netDeductible);
+        acc.companyNonDeductibleOutlay = acc.companyNonDeductibleOutlay.add(annualAnd).add(tvs);
+        acc.companyVehicleAenTaxable = acc.companyVehicleAenTaxable.add(taxableAen);
+        acc.companyVehicleAenSocial = acc.companyVehicleAenSocial.add(aenSocial);
+        acc.companyVehicleAndReintegration = acc.companyVehicleAndReintegration.add(annualAnd);
+        acc.companyVehicleTvs = acc.companyVehicleTvs.add(tvs);
+        // Personal mobility benefit enjoyed by founder (annual car cost minus social/AEN friction)
+        acc.perks = acc.perks.add(annualCost);
+        acc.trail.add(new FormulaLine("MOBILITY", ecoScore ?
+            "Véhicule société 100% Électrique (AEN -70% plaf. 4 641,60 €, 0 € TVS)" :
+            "Véhicule société (AND " + annualAnd + " €, TVS " + tvs + " €, AEN " + taxableAen + " €)",
+            annualCost, null, annualCost, "Arrêté 25 fév. 2025 / BOSS 2026"));
+        BigDecimal netDelta = annualCost.multiply(wedge).subtract(aenSocial).subtract(tvs).setScale(2, RoundingMode.HALF_UP);
+        acc.deltas.add(new OptimizationDelta("COMPANY_VEHICLE",
+            ecoScore ? "Véhicule de société Électrique (-70% AEN)" : "Véhicule de société",
+            netDelta, true, ecoScore ? "Abattement AEN 70% + 0 € TVS + recharge exonérée" : "AND + TVS + AEN 30%"));
     }
 
     private static void applyEmployeePayroll(Acc acc, LegalStatus status, RemunerationInput rem) {
@@ -463,6 +541,27 @@ final class SimulatorOptimizations {
                 acc.isCredits = acc.isCredits.add(acc.ipBoxSavings);
                 acc.trail.add(new FormulaLine("IP", "IP Box logiciels/brevets (IS réduit 10%)", ipBox,
                     rules.holding().ipBoxRatePercent(), acc.ipBoxSavings, "art. 238 CGI"));
+                acc.deltas.add(new OptimizationDelta("IP_BOX", "IP Box (IS 10%)", acc.ipBoxSavings, true, "art. 238 CGI"));
+            }
+
+            BigDecimal usufruit = isCorporateTaxCompany(status) ? nz(opt.usufruitAmount()) : BigDecimal.ZERO;
+            if (usufruit.signum() > 0) {
+                int duration = opt.usufruitDurationYears() == null ? 10 : Math.max(3, Math.min(20, opt.usufruitDurationYears()));
+                BigDecimal keyPct = duration <= 5 ? rules.realEstate().usufruit10YrPercent() :
+                    duration <= 10 ? new BigDecimal("34") : new BigDecimal("46");
+                BigDecimal yieldPct = opt.usufruitGrossYieldPercent() != null && opt.usufruitGrossYieldPercent().signum() > 0 ?
+                    opt.usufruitGrossYieldPercent() : new BigDecimal("5.5");
+                BigDecimal fullValue = usufruit.multiply(HUNDRED).divide(keyPct, 2, RoundingMode.HALF_UP);
+                BigDecimal annualRent = pct(fullValue, yieldPct);
+                BigDecimal annualAmort = usufruit.divide(BigDecimal.valueOf(duration), 2, RoundingMode.HALF_UP);
+                BigDecimal taxableProfit = annualRent.subtract(annualAmort).max(BigDecimal.ZERO);
+                BigDecimal isOnUsufruit = pct(taxableProfit, rules.corporateTax().reducedRatePercent());
+                BigDecimal netAnnualCash = annualRent.subtract(isOnUsufruit).max(BigDecimal.ZERO);
+                acc.scpiUsufruitAnnualNet = acc.scpiUsufruitAnnualNet.add(netAnnualCash);
+                acc.trail.add(new FormulaLine("PATRIMOINE", "Usufruit temporaire SCPI (" + duration + " ans, amorti à 100%)",
+                    usufruit, yieldPct, netAnnualCash, "Démembrement trésorerie IS"));
+                acc.deltas.add(new OptimizationDelta("SCPI_USUFRUIT", "Usufruit temporaire SCPI",
+                    netAnnualCash, true, "Amortissement " + annualAmort + " €/an déductible IS"));
             }
         }
 

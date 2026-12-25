@@ -9,6 +9,7 @@ import dev.swirlit.indezy.simulator.SimulatorDtos.ExpensesInput;
 import dev.swirlit.indezy.simulator.SimulatorDtos.HoldingProjection;
 import dev.swirlit.indezy.simulator.SimulatorDtos.HouseholdInput;
 import dev.swirlit.indezy.simulator.SimulatorDtos.LegalStatus;
+import dev.swirlit.indezy.simulator.SimulatorDtos.LeversAnalysis;
 import dev.swirlit.indezy.simulator.SimulatorDtos.MultiYearProjection;
 import dev.swirlit.indezy.simulator.SimulatorDtos.MultiYearStep;
 import dev.swirlit.indezy.simulator.SimulatorDtos.OptimizationObjective;
@@ -20,6 +21,7 @@ import dev.swirlit.indezy.simulator.SimulatorDtos.SimulationInput;
 import dev.swirlit.indezy.simulator.SimulatorDtos.SimulationResult;
 import dev.swirlit.indezy.simulator.SimulatorDtos.StaffRoiResult;
 import dev.swirlit.indezy.simulator.SimulatorDtos.TaxZoneRegime;
+import dev.swirlit.indezy.simulator.SimulatorDtos.VehicleComparison;
 import dev.swirlit.indezy.tax.TaxParametersRegistry;
 import dev.swirlit.indezy.tax.TaxYearRules;
 import org.junit.jupiter.api.Test;
@@ -142,13 +144,13 @@ class SimulatorEngineTest {
             new BigDecimal("5000"), new BigDecimal("2000"), new BigDecimal("5000"), new BigDecimal("5000"),
             new BigDecimal("3.0"), new BigDecimal("10000"), false, false, new BigDecimal("2500"),
             BigDecimal.ZERO, new BigDecimal("6.0"), true, BigDecimal.ZERO, new BigDecimal("2000"), new BigDecimal("4000"),
-            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false);
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false, 10, new BigDecimal("5.5"), BigDecimal.ZERO, LegalStatus.SASU_IS);
         ExpensesInput mobility = new ExpensesInput(
             new BigDecimal("2400"), new BigDecimal("1200"), new BigDecimal("600"), new BigDecimal("2400"),
             BigDecimal.ZERO, new BigDecimal("1200"), BigDecimal.ZERO, BigDecimal.ZERO,
             8000, 6, true, BigDecimal.ZERO, null, new BigDecimal("1800"), new BigDecimal("300"), new BigDecimal("600"),
             40, true, 5, 60, false,
-            BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 3, BigDecimal.ZERO, VehicleType.CAR);
+            BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 3, BigDecimal.ZERO, VehicleType.CAR, BigDecimal.ZERO, 0, true);
 
         // Solo SASU -> May/CSE and PEE/PERCOL blocked with alerts
         SimulationResult solo = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(800), 210, BigDecimal.ZERO, true,
@@ -195,7 +197,7 @@ class SimulatorEngineTest {
                 BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
                 BigDecimal.ZERO, BigDecimal.ZERO, true, true, new BigDecimal("2500"),
                 new BigDecimal("250000"), new BigDecimal("6.5"), true, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false), null, null);
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false, 10, new BigDecimal("5.5"), BigDecimal.ZERO, LegalStatus.SASU_IS), null, null);
 
         AreArceComparison areCmp = engine.compareAreArce(areInput, 24);
         assertThat(areCmp.arceGrossCapital()).isPositive();
@@ -261,7 +263,7 @@ class SimulatorEngineTest {
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, true, false,
             BigDecimal.ZERO, new BigDecimal("200000"), BigDecimal.ZERO, false, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false);
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false, 10, new BigDecimal("5.5"), BigDecimal.ZERO, LegalStatus.SASU_IS);
         assertThat(engine.evaluateHolding(new SimulationInput(2026, BigDecimal.valueOf(800), 210, BigDecimal.ZERO, true,
             LegalStatus.HOLDING_SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, sciIr, null, null))
             .sci10YrEquity()).isPositive();
@@ -408,7 +410,7 @@ class SimulatorEngineTest {
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("10.0"), new BigDecimal("20000"), false, false,
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, true, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false);
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false, 10, new BigDecimal("5.5"), BigDecimal.ZERO, LegalStatus.SASU_IS);
         SimulationResult sasuIrNoRoyalty = engine.simulate(baseInput(LegalStatus.SASU_IR, 600, 200));
         SimulationResult sasuIrRoyalty = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(600), 200, BigDecimal.ZERO, true,
             LegalStatus.SASU_IR, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, withRoyalty, null, null));
@@ -455,13 +457,13 @@ class SimulatorEngineTest {
         ExpensesInput gdProvinceM25 = new ExpensesInput(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 5000, 5, false, BigDecimal.ZERO, null,
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 20, false, 25, 0, false,
-            BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 3, BigDecimal.ZERO, VehicleType.CAR);
+            BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 3, BigDecimal.ZERO, VehicleType.CAR, BigDecimal.ZERO, 0, true);
         OptimizationsInput transitAndVplr = new OptimizationsInput(false, null, 0, BigDecimal.ZERO, 0, BigDecimal.ZERO,
             BigDecimal.ZERO, new BigDecimal("800"), new BigDecimal("1000"), 2, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 2, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false, false, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, true, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false);
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false, 10, new BigDecimal("5.5"), BigDecimal.ZERO, LegalStatus.SASU_IS);
         assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(600), 200, BigDecimal.ZERO, true,
             LegalStatus.SASU_IS, HouseholdInput.DEFAULT, gdProvinceM25, RemunerationInput.DEFAULT, transitAndVplr, null, null))
             .taxFreePerksAnnual()).isPositive();
@@ -483,7 +485,7 @@ class SimulatorEngineTest {
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, false, false, new BigDecimal("2500"),
             BigDecimal.ZERO, new BigDecimal("6.0"), true, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-            BigDecimal.ZERO, new BigDecimal("10000"), BigDecimal.ZERO, false);
+            BigDecimal.ZERO, new BigDecimal("10000"), BigDecimal.ZERO, false, 10, new BigDecimal("5.5"), BigDecimal.ZERO, LegalStatus.SASU_IS);
         SimulationResult perRes = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
             LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, withPer, null, null));
         BigDecimal irSavedPer = base.incomeTax().subtract(perRes.incomeTax());
@@ -499,7 +501,7 @@ class SimulatorEngineTest {
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, false, false, new BigDecimal("2500"),
             BigDecimal.ZERO, new BigDecimal("6.0"), true, BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("3000"),
-            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false);
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false, 10, new BigDecimal("5.5"), BigDecimal.ZERO, LegalStatus.SASU_IS);
         SimulationResult girRes = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
             LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, withGirardin, null, null));
         assertThat(girRes.totalNetWealthAnnual().subtract(base.totalNetWealthAnnual())).isEqualByComparingTo("450.00");
@@ -512,7 +514,7 @@ class SimulatorEngineTest {
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, false, false, new BigDecimal("2500"),
             BigDecimal.ZERO, new BigDecimal("6.0"), true, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-            BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("1500"), true);
+            BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("1500"), true, 10, new BigDecimal("5.5"), BigDecimal.ZERO, LegalStatus.SASU_IS);
         SimulationResult donsRes = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
             LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, withDons, null, null));
         assertThat(base.incomeTax().subtract(donsRes.incomeTax())).isEqualByComparingTo("1080.00");
@@ -580,13 +582,13 @@ class SimulatorEngineTest {
             BigDecimal.ZERO, new BigDecimal("30000"), BigDecimal.ZERO, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, false, false, new BigDecimal("2500"),
             BigDecimal.ZERO, new BigDecimal("6.0"), true, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-            new BigDecimal("10000"), BigDecimal.ZERO, BigDecimal.ZERO, false);
+            new BigDecimal("10000"), BigDecimal.ZERO, BigDecimal.ZERO, false, 10, new BigDecimal("5.5"), BigDecimal.ZERO, LegalStatus.SASU_IS);
         ExpensesInput highHomeRent = new ExpensesInput(
             new BigDecimal("2400"), new BigDecimal("1200"), new BigDecimal("600"), new BigDecimal("2400"),
             BigDecimal.ZERO, new BigDecimal("1200"), BigDecimal.ZERO, BigDecimal.ZERO,
             0, 5, false, BigDecimal.ZERO, null, BigDecimal.ZERO, new BigDecimal("1500"), BigDecimal.ZERO,
             0, true, 1, 0, false,
-            BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 3, BigDecimal.ZERO, VehicleType.CAR);
+            BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 3, BigDecimal.ZERO, VehicleType.CAR, BigDecimal.ZERO, 0, true);
         SimulationResult eurlMadelin = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
             LegalStatus.EURL_IS, HouseholdInput.DEFAULT, highHomeRent, RemunerationInput.DEFAULT, madelinOpt, null, null));
         assertThat(eurlMadelin.retirementAndSavingsAnnual()).isEqualByComparingTo("10000.00");
@@ -647,7 +649,7 @@ class SimulatorEngineTest {
             4000, 5, false, BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("900"),
             0, true, 1, 100, false,
             new BigDecimal("1500"), new BigDecimal("16.00"), new BigDecimal("960"),
-            new BigDecimal("400"), new BigDecimal("3000"), 3, new BigDecimal("2000"), VehicleType.MOTORCYCLE);
+            new BigDecimal("400"), new BigDecimal("3000"), 3, new BigDecimal("2000"), VehicleType.MOTORCYCLE, BigDecimal.ZERO, 0, true);
 
         ExpensesBreakdown sasuExp = engine.evaluateExpenses(new SimulationInput(2026, BigDecimal.valueOf(700), 210,
             BigDecimal.ZERO, true, LegalStatus.SASU_IS, HouseholdInput.DEFAULT, detailed,
@@ -752,5 +754,83 @@ class SimulatorEngineTest {
             new MultiYearStep(4, LegalStatus.SASU_IR, null, null, null, null),
             new MultiYearStep(5, LegalStatus.SASU_IR, null, null, null, null)));
         assertThat(sasuIr6.alerts()).extracting(SimulatorDtos.ComplianceAlert::code).contains("SASU_IR_5YR_LIMIT");
+    }
+
+    @Test
+    void phase4CompanyVehicleEvAenScpiUsufruitTreasuryYieldHoldingOpCoAndTrueMarginalLevers() {
+        // 1. Company Vehicle EV (0g CO2, eco-score -> 70% AEN abatement, 0 TVS) vs Thermal (145g CO2 -> AND + TVS + full AEN)
+        ExpensesInput evCar = new ExpensesInput(
+            new BigDecimal("2400"), new BigDecimal("1200"), new BigDecimal("600"), new BigDecimal("2400"),
+            BigDecimal.ZERO, new BigDecimal("1200"), BigDecimal.ZERO, BigDecimal.ZERO,
+            8000, 5, true, new BigDecimal("7200"), null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            0, true, 1, 0, false,
+            BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 3, BigDecimal.ZERO, VehicleType.CAR,
+            new BigDecimal("42000"), 0, true);
+        ExpensesInput thermalCar = new ExpensesInput(
+            new BigDecimal("2400"), new BigDecimal("1200"), new BigDecimal("600"), new BigDecimal("2400"),
+            BigDecimal.ZERO, new BigDecimal("1200"), BigDecimal.ZERO, BigDecimal.ZERO,
+            8000, 5, false, new BigDecimal("7200"), null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            0, true, 1, 0, false,
+            BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 3, BigDecimal.ZERO, VehicleType.CAR,
+            new BigDecimal("42000"), 145, false);
+
+        VehicleComparison evCmp = engine.compareVehicleOptions(new SimulationInput(2026, BigDecimal.valueOf(700), 210,
+            BigDecimal.ZERO, true, LegalStatus.SASU_IS, HouseholdInput.DEFAULT, evCar, RemunerationInput.DEFAULT,
+            OptimizationsInput.DEFAULT, null, null));
+        VehicleComparison thCmp = engine.compareVehicleOptions(new SimulationInput(2026, BigDecimal.valueOf(700), 210,
+            BigDecimal.ZERO, true, LegalStatus.SASU_IS, HouseholdInput.DEFAULT, thermalCar, RemunerationInput.DEFAULT,
+            OptimizationsInput.DEFAULT, null, null));
+        assertThat(evCmp.companyVehicleTvs()).isEqualByComparingTo("0.00");
+        assertThat(evCmp.companyVehicleTaxableAen()).isLessThan(thCmp.companyVehicleTaxableAen());
+        assertThat(thCmp.companyVehicleTvs()).isPositive();
+        assertThat(evCmp.recommended()).isIn("IK", "COMPANY_VEHICLE");
+        assertThat(evCmp.trail()).isNotEmpty();
+
+        // 2. SCPI Temporary Usufruit + Corporate Treasury Yield + EURL_IS OpCo in Holding
+        OptimizationsInput scpiAndTreasury = new OptimizationsInput(false, new BigDecimal("25"), 0, BigDecimal.ZERO, 0,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, 0, new BigDecimal("4500"), BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, true, false, new BigDecimal("2500"),
+            BigDecimal.ZERO, new BigDecimal("6.0"), true, new BigDecimal("50000"), BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false,
+            10, new BigDecimal("6.0"), new BigDecimal("3.5"), LegalStatus.EURL_IS);
+        SimulationResult holdingWithScpi = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(800), 210,
+            BigDecimal.ZERO, true, LegalStatus.HOLDING_SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT,
+            RemunerationInput.DEFAULT, scpiAndTreasury, null, null));
+        SimulationResult holdingBase = engine.simulate(baseInput(LegalStatus.HOLDING_SASU_IS, 800, 210));
+        assertThat(holdingWithScpi.retainedCompanyCashAnnual()).isGreaterThan(holdingBase.retainedCompanyCashAnnual());
+        assertThat(holdingWithScpi.formulaTrail()).anyMatch(f -> f.label().contains("Usufruit temporaire SCPI"));
+        assertThat(holdingWithScpi.formulaTrail()).anyMatch(f -> f.label().contains("Placement trésorerie"));
+
+        HoldingProjection eurlHolding = engine.evaluateHolding(new SimulationInput(2026, BigDecimal.valueOf(800), 210,
+            BigDecimal.ZERO, true, LegalStatus.HOLDING_EURL_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT,
+            RemunerationInput.DEFAULT, scpiAndTreasury, null, null));
+        assertThat(eurlHolding.netCashInHolding()).isPositive();
+
+        // 3. True Marginal Lever Analysis & Ranked Recommendations
+        LeversAnalysis baselineLevers = engine.analyzeLevers(baseInput(LegalStatus.SASU_IS, 700, 210));
+        assertThat(baselineLevers.activeLeverDeltas()).isEmpty();
+        assertThat(baselineLevers.recommendedLevers()).isNotEmpty();
+        assertThat(baselineLevers.recommendedLevers().getFirst().estimatedNetGainAnnual()).isPositive();
+        assertThat(baselineLevers.recommendedLevers()).extracting(SimulatorDtos.RecommendedLever::code)
+            .contains("CESU", "IK", "PER_INDIVIDUEL");
+
+        // When CESU + PER + IK are active on EURL_IS, analyzeLevers returns exact positive active deltas & recommends PER_MADELIN
+        OptimizationsInput activeOpt = new OptimizationsInput(false, new BigDecimal("25"), 0, BigDecimal.ZERO, 0,
+            new BigDecimal("2591"), new BigDecimal("1867"), new BigDecimal("600"), BigDecimal.ZERO, 0, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            new BigDecimal("4806"), 0, new BigDecimal("4500"), BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, false, false, new BigDecimal("2500"),
+            BigDecimal.ZERO, new BigDecimal("6.0"), true, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            new BigDecimal("5000"), BigDecimal.ZERO, BigDecimal.ZERO, false,
+            10, new BigDecimal("5.5"), BigDecimal.ZERO, LegalStatus.SASU_IS);
+        LeversAnalysis activeLevers = engine.analyzeLevers(new SimulationInput(2026, BigDecimal.valueOf(700), 210,
+            BigDecimal.ZERO, true, LegalStatus.EURL_IS, HouseholdInput.DEFAULT, evCar, RemunerationInput.DEFAULT,
+            activeOpt, null, null));
+        assertThat(activeLevers.activeLeverDeltas()).extracting(SimulatorDtos.OptimizationDelta::code)
+            .contains("CESU", "ANCV", "FMD", "PER_INDIVIDUEL", "PER_MADELIN", "IK");
     }
 }

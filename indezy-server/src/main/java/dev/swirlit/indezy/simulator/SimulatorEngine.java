@@ -11,6 +11,7 @@ import dev.swirlit.indezy.simulator.SimulatorDtos.FormulaLine;
 import dev.swirlit.indezy.simulator.SimulatorDtos.HoldingProjection;
 import dev.swirlit.indezy.simulator.SimulatorDtos.HouseholdInput;
 import dev.swirlit.indezy.simulator.SimulatorDtos.LegalStatus;
+import dev.swirlit.indezy.simulator.SimulatorDtos.LeversAnalysis;
 import dev.swirlit.indezy.simulator.SimulatorDtos.MultiYearProjection;
 import dev.swirlit.indezy.simulator.SimulatorDtos.MultiYearStep;
 import dev.swirlit.indezy.simulator.SimulatorDtos.OptimizationObjective;
@@ -25,6 +26,7 @@ import dev.swirlit.indezy.simulator.SimulatorDtos.SocialProtectionScore;
 import dev.swirlit.indezy.simulator.SimulatorDtos.StaffRoiResult;
 import dev.swirlit.indezy.simulator.SimulatorDtos.StatusTjm;
 import dev.swirlit.indezy.simulator.SimulatorDtos.TaxZoneRegime;
+import dev.swirlit.indezy.simulator.SimulatorDtos.VehicleComparison;
 import dev.swirlit.indezy.simulator.SimulatorDtos.YearProjection;
 import dev.swirlit.indezy.tax.FrenchFigures;
 import dev.swirlit.indezy.tax.FrenchIrCalculator;
@@ -108,6 +110,16 @@ public class SimulatorEngine {
             base.soloMealsDeductible(), base.ikAmount(), base.grandDeplacementAmount(), base.homeOfficeReimbursed(),
             base.taxFreeReimbursementsTotal(), base.recoverableVatAnnual(), base.lostVatInMicroAnnual(),
             exactTaxSavings, realNetCost, fundedPct);
+    }
+
+    /** Compares IK reimbursement vs Company Vehicle (EV 70% AEN / AND / TVS) head-to-head on the exact input. */
+    public VehicleComparison compareVehicleOptions(SimulationInput input) {
+        return SimulatorAnalytics.compareVehicleOptions(this, input);
+    }
+
+    /** Computes exact marginal gains for every active lever and ranked next optimization recommendations. */
+    public LeversAnalysis analyzeLevers(SimulationInput input) {
+        return SimulatorAnalytics.analyzeLevers(this, input);
     }
 
     /** Compares multiple legal statuses side-by-side on the exact same revenue, expenses and household profile. */
@@ -339,7 +351,8 @@ public class SimulatorEngine {
         OptimizationsInput opt = input.safeOptimizations();
         HouseholdInput hh = input.safeHousehold();
 
-        SimulationResult opCo = simulate(withStatus(input, LegalStatus.SASU_IS));
+        LegalStatus opCoStatus = opt.holdingOpCoStatus() == LegalStatus.EURL_IS ? LegalStatus.EURL_IS : LegalStatus.SASU_IS;
+        SimulationResult opCo = simulate(withStatus(input, opCoStatus));
         BigDecimal operatingIs = opCo.corporateTax();
         BigDecimal upstream = opCo.dividendsGross().add(opCo.retainedCompanyCashAnnual()).max(ZERO);
         BigDecimal profitBeforeIs = upstream.add(operatingIs).max(ZERO);
@@ -445,14 +458,19 @@ public class SimulatorEngine {
                 baseInput.safeHousehold(), baseInput.safeExpenses(), stepRem, baseInput.safeOptimizations(),
                 stepActivityYear, baseInput.taxZone());
             SimulationResult res = simulate(yrInput);
+            BigDecimal treasuryYield = nz(baseInput.safeOptimizations().treasuryYieldPercent());
+            BigDecimal yieldNetAfterIs = treasuryYield.signum() > 0 && cumRetained.signum() > 0 ?
+                pct(cumRetained, treasuryYield).multiply(new BigDecimal("0.85")).setScale(2, RoundingMode.HALF_UP) : ZERO;
+            BigDecimal yearRetained = res.retainedCompanyCashAnnual().add(yieldNetAfterIs);
             BigDecimal perksAndSavings = res.taxFreePerksAnnual().add(res.retirementAndSavingsAnnual());
             cumCash = cumCash.add(res.netImmediateCashAnnual());
-            cumRetained = cumRetained.add(res.retainedCompanyCashAnnual());
+            cumRetained = cumRetained.add(yearRetained);
             cumPerks = cumPerks.add(perksAndSavings);
-            cumWealth = cumWealth.add(res.totalNetWealthAnnual());
+            BigDecimal yearWealth = res.totalNetWealthAnnual().add(yieldNetAfterIs);
+            cumWealth = cumWealth.add(yearWealth);
             totalQuarters += res.socialProtection().retirementQuarters();
             years.add(new YearProjection(calYear, res.status(), res.annualRevenueHt(), res.netImmediateCashAnnual(),
-                perksAndSavings, res.retainedCompanyCashAnnual(), res.totalNetWealthAnnual(), cumWealth,
+                perksAndSavings, yearRetained, yearWealth, cumWealth,
                 res.socialProtection().retirementQuarters()));
         }
         if (sasuIrYears > 5) {
@@ -664,8 +682,9 @@ public class SimulatorEngine {
 
         BigDecimal distributable = profitBeforeIs.subtract(isTax).subtract(bundle.companyNonDeductibleOutlay()).max(ZERO);
         BigDecimal dividendsGross = rem.shouldDistributeDividends() && !viaHolding ? distributable : ZERO;
-        BigDecimal retainedCash = viaHolding ? holdingNetCash(distributable, opt, rules, trail) :
+        BigDecimal baseRetained = viaHolding ? holdingNetCash(distributable, opt, rules, trail) :
             (rem.shouldDistributeDividends() ? ZERO : distributable);
+        BigDecimal retainedCash = applyTreasuryAndScpi(baseRetained, bundle.scpiUsufruitAnnualNet(), opt, rules, trail);
 
         // Exact 10% dividend threshold: EI_IS uses 10% of net accounting profit; EURL uses 10% of shareCapital + CCA
         BigDecimal capitalShield = status == LegalStatus.EI_IS ?
@@ -695,18 +714,19 @@ public class SimulatorEngine {
         BigDecimal taxableSalaryIr = FrenchIrCalculator.netSalaryAfter10Percent(netRem.add(nonDeductibleCsg), rules.irScale())
             .add(divOver10.subtract(tnsOnDividends).max(ZERO))
             .add(divTaxUnder10.addedToBaremeIrBase())
+            .add(bundle.companyVehicleAenTaxable())
             .add(bundle.homeRentTaxableIrBase())
             .add(bundle.trademarkRoyaltyExpense().multiply(new BigDecimal("0.66")))
             .subtract(bundle.personalIrBaseDeduction()).max(ZERO);
         BigDecimal pasBase = netRem.add(divOver10.subtract(tnsOnDividends).max(ZERO)).add(divTaxUnder10.addedToBaremeIrBase())
-            .add(bundle.homeRentTaxableIrBase());
+            .add(bundle.companyVehicleAenTaxable()).add(bundle.homeRentTaxableIrBase());
         IrWithPas irPas = computeIrWithPas(taxableSalaryIr, pasBase, hh, bundle.personalIrTaxReduction(), rules, trail, alerts);
         BigDecimal ir = irPas.incomeTax();
 
         BigDecimal flatTaxAndPs = divTaxUnder10.flatTaxAndPs().add(ccaFlatTax).add(bundle.homeRentPs());
         BigDecimal dividendsNet = divUnder10.subtract(divTaxUnder10.flatTaxAndPs())
             .add(divOver10.subtract(tnsOnDividends).max(ZERO)).max(ZERO);
-        BigDecimal totalSocial = tnsOnRem.add(tnsOnDividends);
+        BigDecimal totalSocial = tnsOnRem.add(tnsOnDividends).add(bundle.companyVehicleAenSocial());
         BigDecimal homeRentNetBeforeIr = bundle.homeRentPersonalGross().subtract(bundle.homeRentPs());
         BigDecimal netCash = netRem.add(dividendsNet).add(ccaNet).add(homeRentNetBeforeIr)
             .add(bundle.trademarkNetPersonalIncome()).subtract(ir).subtract(bundle.personalCashOutlay()).max(ZERO);
@@ -783,8 +803,9 @@ public class SimulatorEngine {
 
         BigDecimal distributable = profitBeforeIs.subtract(isTax).subtract(bundle.companyNonDeductibleOutlay()).max(ZERO);
         BigDecimal dividendsGross = rem.shouldDistributeDividends() && !viaHolding ? distributable : ZERO;
-        BigDecimal retainedCash = viaHolding ? holdingNetCash(distributable, opt, rules, trail) :
+        BigDecimal baseRetained = viaHolding ? holdingNetCash(distributable, opt, rules, trail) :
             (rem.shouldDistributeDividends() ? ZERO : distributable);
+        BigDecimal retainedCash = applyTreasuryAndScpi(baseRetained, bundle.scpiUsufruitAnnualNet(), opt, rules, trail);
 
         // SELAS_IS: dividends > 10% (shareCapital + CCA) are subject to TNS social charges (art. L131-6 CSS + Cass. civ. 2e)
         SelasDividendSplit selasSplit = splitSelasDividends(status, dividendsGross, rem, rules, trail, alerts);
@@ -815,17 +836,19 @@ public class SimulatorEngine {
         BigDecimal taxableIrBase = FrenchIrCalculator.netSalaryAfter10Percent(taxableSalaryNet, rules.irScale())
             .add(divTax.addedToBaremeIrBase())
             .add(selasDivOver10Net)
+            .add(bundle.companyVehicleAenTaxable())
             .add(bundle.homeRentTaxableIrBase())
             .add(bundle.trademarkRoyaltyExpense().multiply(new BigDecimal("0.66")))
             .subtract(bundle.personalIrBaseDeduction()).max(ZERO);
         BigDecimal pasBase = taxableSalaryNet.add(divTax.addedToBaremeIrBase()).add(selasDivOver10Net)
-            .add(bundle.homeRentTaxableIrBase());
+            .add(bundle.companyVehicleAenTaxable()).add(bundle.homeRentTaxableIrBase());
         IrWithPas irPas = computeIrWithPas(taxableIrBase, pasBase, hh, bundle.personalIrTaxReduction(), rules, trail, alerts);
         BigDecimal ir = irPas.incomeTax();
 
         BigDecimal flatTaxAndPs = divTax.flatTaxAndPs().add(ccaFlatTax).add(bundle.homeRentPs());
         BigDecimal dividendsNet = selasSplit.divUnder10().subtract(divTax.flatTaxAndPs()).add(selasDivOver10Net).max(ZERO);
-        BigDecimal totalSocial = employerCharges.add(employeeCharges).add(selasSplit.tnsOnDividends());
+        BigDecimal totalSocial = employerCharges.add(employeeCharges).add(selasSplit.tnsOnDividends())
+            .add(bundle.companyVehicleAenSocial());
         BigDecimal homeRentNetBeforeIr = bundle.homeRentPersonalGross().subtract(bundle.homeRentPs());
         BigDecimal netCash = netSalaryBeforeIr.add(dividendsNet).add(ccaNet).add(homeRentNetBeforeIr)
             .add(bundle.trademarkNetPersonalIncome())
@@ -1259,6 +1282,20 @@ public class SimulatorEngine {
         BigDecimal standardSlice = profit.subtract(ct.reducedLimit()).max(ZERO);
         return pct(reducedSlice, ct.reducedRatePercent()).add(pct(standardSlice, ct.standardRatePercent()))
             .setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private static BigDecimal applyTreasuryAndScpi(BigDecimal baseRetained, BigDecimal scpiUsufruitNet,
+                                                   OptimizationsInput opt, TaxYearRules rules, List<FormulaLine> trail) {
+        BigDecimal out = baseRetained.add(scpiUsufruitNet);
+        BigDecimal yieldPct = nz(opt.treasuryYieldPercent());
+        if (yieldPct.signum() > 0 && baseRetained.signum() > 0) {
+            BigDecimal grossYield = pct(baseRetained, yieldPct);
+            BigDecimal netYield = grossYield.subtract(pct(grossYield, rules.corporateTax().reducedRatePercent())).max(ZERO);
+            out = out.add(netYield);
+            trail.add(new FormulaLine("TREASURY", "Placement trésorerie (CAT / Contrat de capitalisation)",
+                baseRetained, yieldPct, netYield, "Rendement net après IS 15%"));
+        }
+        return out;
     }
 
     private BigDecimal holdingNetCash(BigDecimal distributable, OptimizationsInput opt, TaxYearRules rules, List<FormulaLine> trail) {
