@@ -320,4 +320,42 @@ describe('AiDebriefDialogComponent', () => {
     component.addRound('CTO call');
     expect(steps.create).toHaveBeenCalledWith({ projectId: 9, title: 'CTO call', status: StepStatus.TO_PLAN });
   });
+
+  it('handles step load failure, empty initial dictation, aborted/service-denied errors, and null-debrief guards', () => {
+    const fixture = create(ProjectStatus.INTERVIEW);
+    const component = fixture.componentInstance;
+
+    // Guards before debrief exists
+    component.writeThanks();
+    component.copyThanks();
+    expect(dialog.open).not.toHaveBeenCalled();
+    expect(clipboard.copy).not.toHaveBeenCalled();
+
+    // Step list error falls back cleanly
+    steps.getByProjectIdOrderByDate.and.returnValue(throwError(() => new Error('down')));
+    component.ngOnInit();
+    expect(component.finishableStep).toBeNull();
+
+    // Dictation into empty notes + service-not-allowed + aborted
+    component.toggleDictation();
+    handlers!.final('Premier texte dicté.');
+    expect(component.notes.value).toBe('Premier texte dicté.');
+    handlers!.ended('service-not-allowed');
+    expect(notifications.error).toHaveBeenCalledWith('projects.notes.dictationDenied');
+    notifications.error.calls.reset();
+    handlers!.ended('aborted');
+    expect(notifications.error).not.toHaveBeenCalled();
+
+    // Concurrent read guard & LOST without lostReason
+    component.reading = true;
+    component.read();
+    expect(ai.debrief).not.toHaveBeenCalled();
+    component.reading = false;
+
+    ai.debrief.and.returnValue(of({ ...debrief, outcome: 'REJECTED', reason: null }));
+    component.read();
+    projects.updateStatus.and.returnValue(of({} as ProjectDto));
+    component.moveTo(ProjectStatus.LOST);
+    expect(projects.updateStatus).toHaveBeenCalledWith(9, ProjectStatus.LOST, undefined);
+  });
 });

@@ -344,6 +344,9 @@ export class AutopilotQueueComponent implements OnInit {
    * Sends the draft from Indezy via POST /ai/autopilot/drafts/{id}/send (enforcing sentAt & 409 double-send protection).
    */
   send(draft: AiDraftedFollowUp): void {
+    if (this.sending.has(draft.id)) {
+      return;
+    }
     this.confirm.confirm({ titleKey: 'dashboard.autopilot.sendTitle', messageKey: 'dashboard.autopilot.sendMessage',
       messageParams: { contact: draft.contact }, confirmKey: 'dashboard.autopilot.send' }).pipe(
       filter(Boolean),

@@ -123,4 +123,44 @@ describe('NetworkStreamService', () => {
     expect(service.connected).toBeFalse();
     expect(fetches).toHaveBeenCalledTimes(3);
   });
+
+  it('reconnects immediately on 401 when token refreshed, resumes on online event, and cleans up on destroy', async () => {
+    jasmine.clock().install();
+    try {
+      let attempt = 0;
+      const fetches = spyOn(window, 'fetch').and.callFake(() => {
+        attempt++;
+        if (attempt === 1) {
+          token = 'jwt-refreshed';
+          return Promise.resolve(streamed([], 401));
+        }
+        if (attempt === 2) {
+          return Promise.reject(new Error('network blip'));
+        }
+        return new Promise<Response>(() => undefined);
+      });
+
+      service.start();
+      for (let i = 0; i < 6; i++) {
+        await Promise.resolve();
+      }
+      // Attempt 1 got 401 with refreshed token -> immediately ran attempt 2 (which failed and scheduled retry)
+      expect(fetches).toHaveBeenCalledTimes(2);
+      const secondHeaders = (fetches.calls.argsFor(1)[1] as RequestInit).headers as Record<string, string>;
+      expect(secondHeaders['Authorization']).toBe('Bearer jwt-refreshed');
+
+      // Firing 'online' while retry timer is pending immediately reconnects (attempt 3)
+      window.dispatchEvent(new Event('online'));
+      for (let i = 0; i < 4; i++) {
+        await Promise.resolve();
+      }
+      expect(fetches).toHaveBeenCalledTimes(3);
+
+      // ngOnDestroy aborts the active stream cleanly
+      service.ngOnDestroy();
+      expect(service.connected).toBeFalse();
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
 });

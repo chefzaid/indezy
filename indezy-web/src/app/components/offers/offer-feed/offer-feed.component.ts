@@ -306,6 +306,9 @@ export class OfferFeedComponent implements OnInit, OfferPageHost, OfferActionsHo
 
   /** Narrows the feed to a skill the market snapshot names. */
   filterOnSkill(skill: string): void {
+    if (this.query.skills.some(existing => existing.toLowerCase() === skill.toLowerCase())) {
+      return;
+    }
     this.navigate({ ...this.query, skills: [...this.query.skills, skill], page: 0 });
   }
 
@@ -313,6 +316,9 @@ export class OfferFeedComponent implements OnInit, OfferPageHost, OfferActionsHo
     if (this.expanded.has(offer.id)) {
       this.expanded.delete(offer.id);
       this.patch(offer.id, {});
+      return;
+    }
+    if (this.loadingDetails.has(offer.id)) {
       return;
     }
     this.actions.markSeen(offer);

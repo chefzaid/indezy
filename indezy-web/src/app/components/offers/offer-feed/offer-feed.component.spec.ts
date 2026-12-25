@@ -504,4 +504,50 @@ describe('OfferFeedComponent', () => {
     expect(fixture.componentInstance.marketOpen).toBeTrue();
     expect(text(fixture)).toContain('Aperçu du marché');
   });
+
+  it('switches pricing kinds, deduplicates skills, guards concurrent details fetch, and restores checkpoints', () => {
+    const fixture = create({ skills: 'Java' }, page([offer(1), offer(2)]));
+    const component = fixture.componentInstance;
+
+    expect(component.activePricingKind).toBe('REGIE');
+    component.setPricingKind('FORFAIT');
+    expect(lastQueryParams()).toEqual(jasmine.objectContaining({ pricingKind: 'FORFAIT', budgetMin: '500' }));
+
+    params.next(convertToParamMap({ pricingKind: 'FORFAIT', budgetMin: '2000' }));
+    expect(component.activePricingKind).toBe('FORFAIT');
+    expect(service.sites).toHaveBeenCalledWith('FORFAIT');
+
+    component.setPricingKind('FORFAIT');
+    expect(lastQueryParams()).toEqual(jasmine.objectContaining({ pricingKind: 'FORFAIT', budgetMin: '2000' }));
+
+    component.setPricingKind('REGIE');
+    expect(lastQueryParams()['pricingKind']).toBeUndefined();
+    expect(lastQueryParams()['budgetMin']).toBeUndefined();
+
+    // Deduplicates skill chip clicks (case-insensitive)
+    params.next(convertToParamMap({ skills: 'Java' }));
+    navigate.calls.reset();
+    component.filterOnSkill('java');
+    expect(navigate).not.toHaveBeenCalled();
+
+    // Guards concurrent toggleDetails while loadingDetails has offer.id and falls back to excerpt when description is null
+    component.loadingDetails.add(1);
+    component.toggleDetails(component.page!.content[0]);
+    expect(service.get).not.toHaveBeenCalled();
+    component.loadingDetails.delete(1);
+    service.get.and.returnValue(of(offer(1, { description: undefined })));
+    component.toggleDetails(component.page!.content[0]);
+    expect(component.page!.content[0].description).toBe('Résumé');
+
+    // Checkpoint restores page & null-page drop/patch/redraw are safe
+    const restore = component.checkpoint();
+    component.drop(o => o.id === 1);
+    expect(component.page!.content.length).toBe(1);
+    restore();
+    expect(component.page!.content.length).toBe(2);
+    component.page = null;
+    expect(() => component.drop(() => true)).not.toThrow();
+    expect(() => component.patch(1, { saved: true })).not.toThrow();
+    expect(() => component.redraw()).not.toThrow();
+  });
 });

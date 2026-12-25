@@ -217,5 +217,56 @@ describe('AutopilotQueueComponent', () => {
     offerService.importOffer.and.returnValue(throwError(() => new Error('down')));
     component.addPackToPipeline({ ...pack, id: 9, rate: null, screening: [], subject: null });
     expect(notifications.error).toHaveBeenCalledWith('ai.pack.addError');
+
+    // Guard against duplicate send while sending & duplicate pack import while importingPacks
+    component.sending.add(draft.id);
+    component.send(draft);
+    expect(confirm.confirm).not.toHaveBeenCalled();
+    component.sending.delete(draft.id);
+
+    component.importingPacks.add(pack.id);
+    offerService.importOffer.calls.reset();
+    component.addPackToPipeline(pack);
+    expect(offerService.importOffer).not.toHaveBeenCalled();
+    component.importingPacks.delete(pack.id);
+
+    // editAndSend closed falsy leaves draft intact
+    component.queue = { on: true, offers: [], drafts: [draft], packs: [pack] };
+    dialog.open.and.returnValue({ afterClosed: () => of(false) } as MatDialogRef<unknown>);
+    component.editAndSend(draft);
+    expect(component.drafts.length).toBe(1);
+
+    // addPackToPipeline tolerates note & dismissPack errors
+    offerService.importOffer.and.returnValue(of({ id: 100 } as ProjectDto));
+    projectService.addProjectNote.and.returnValue(throwError(() => new Error('note failed')));
+    ai.dismissPack.and.returnValue(throwError(() => new Error('dismiss failed')));
+    component.addPackToPipeline(pack);
+    expect(notifications.success).toHaveBeenCalledWith('dashboard.autopilot.packAdded');
+    expect(navSpy).toHaveBeenCalledWith(['/projects', 100]);
+  });
+
+  it('handles autopilot load error and null offers safely', () => {
+    TestBed.resetTestingModule();
+    ai = {
+      autopilot: () => throwError(() => new Error('offline')),
+      sendDraft: jasmine.createSpy('sendDraft'),
+      dismissDraft: jasmine.createSpy('dismissDraft'),
+      dismissPack: jasmine.createSpy('dismissPack')
+    };
+    TestBed.configureTestingModule({
+      imports: [AutopilotQueueComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        { provide: AiService, useValue: ai },
+        { provide: Clipboard, useValue: jasmine.createSpyObj('Clipboard', ['copy']) },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error']) },
+        { provide: ConfirmDialogService, useValue: jasmine.createSpyObj('ConfirmDialogService', ['confirm']) }
+      ]
+    });
+    const fixture = TestBed.createComponent(AutopilotQueueComponent);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.queue).toBeNull();
+    expect(fixture.componentInstance.drafts).toEqual([]);
+    expect(fixture.componentInstance.packs).toEqual([]);
   });
 });
