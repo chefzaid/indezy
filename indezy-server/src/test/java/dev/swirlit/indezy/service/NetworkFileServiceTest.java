@@ -95,4 +95,146 @@ class NetworkFileServiceTest {
         service.attachToPost(7L, List.of(), 30L);
         service.attachToHeld(7L, null, 50L);
     }
+
+    @Test
+    void uploadDiscardDraftLifecycleServeAndCleanupCoverRemainingBranches() throws Exception {
+        NetworkFileContentRepository contents = mock(NetworkFileContentRepository.class);
+        NetworkFileLinks links = mock(NetworkFileLinks.class);
+        NetworkConfidentialityService conf = mock(NetworkConfidentialityService.class);
+        Instant now = Instant.parse("2026-12-01T10:00:00Z");
+        NetworkFileService svc = new NetworkFileService(mock(NetworkService.class), files, contents, links, conf,
+            scanner, Clock.fixed(now, ZoneOffset.UTC), Transactions.inline());
+        when(files.save(any())).thenAnswer(inv -> {
+            NetworkFile f = inv.getArgument(0);
+            if (f.getId() == null) {
+                f.setId(55L);
+            }
+            return f;
+        });
+        when(links.url(any(), any(), any())).thenReturn("/signed/url");
+
+        // 1. Upload valid PNG image with Windows path, long name, and quotes
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(4, 4, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(img, "png", png);
+        byte[] pngBytes = png.toByteArray();
+        MultipartFile imgUpload = mock(MultipartFile.class);
+        when(imgUpload.isEmpty()).thenReturn(false);
+        when(imgUpload.getSize()).thenReturn((long) pngBytes.length);
+        when(imgUpload.getBytes()).thenReturn(pngBytes);
+        when(imgUpload.getOriginalFilename()).thenReturn("C:\\dir\\" + "a".repeat(210) + "\".png");
+        NetworkFileDtos.Uploaded uploadedImg = svc.upload(7L, imgUpload);
+        assertThat(uploadedImg.file().kind()).isEqualTo(NetworkFileKind.IMAGE);
+
+        // 2. Upload valid PDF document (malware check -> refused vs clean with confidentiality check)
+        byte[] pdfBytes;
+        try (org.apache.pdfbox.pdmodel.PDDocument doc = new org.apache.pdfbox.pdmodel.PDDocument();
+             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+            doc.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+            doc.save(out);
+            pdfBytes = out.toByteArray();
+        }
+        MultipartFile pdfUpload = mock(MultipartFile.class);
+        when(pdfUpload.isEmpty()).thenReturn(false);
+        when(pdfUpload.getSize()).thenReturn((long) pdfBytes.length);
+        when(pdfUpload.getBytes()).thenReturn(pdfBytes);
+        when(pdfUpload.getOriginalFilename()).thenReturn("  ");
+        when(scanner.scan(pdfBytes)).thenReturn(Optional.of("EICAR"), Optional.empty());
+        assertThatThrownBy(() -> svc.upload(7L, pdfUpload)).isInstanceOf(IllegalArgumentException.class);
+        NetworkFileDtos.Uploaded uploadedPdf = svc.upload(7L, pdfUpload);
+        assertThat(uploadedPdf.file().kind()).isEqualTo(NetworkFileKind.DOCUMENT);
+
+        // IOException on getBytes
+        MultipartFile broken = mock(MultipartFile.class);
+        when(broken.isEmpty()).thenReturn(false);
+        when(broken.getSize()).thenReturn(10L);
+        when(broken.getBytes()).thenThrow(new java.io.IOException("io fail"));
+        assertThatThrownBy(() -> svc.upload(7L, broken)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void discardDraftLifecycleServeAndCleanupCoverRemainingBranches() throws Exception {
+        NetworkFileContentRepository contents = mock(NetworkFileContentRepository.class);
+        NetworkFileLinks links = mock(NetworkFileLinks.class);
+        NetworkConfidentialityService conf = mock(NetworkConfidentialityService.class);
+        Instant now = Instant.parse("2026-12-01T10:00:00Z");
+        NetworkFileService svc = new NetworkFileService(mock(NetworkService.class), files, contents, links, conf,
+            scanner, Clock.fixed(now, ZoneOffset.UTC), Transactions.inline());
+        when(links.url(any(), any(), any())).thenReturn("/signed/url");
+
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(4, 4, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(img, "png", png);
+        byte[] pngBytes = png.toByteArray();
+
+        // 3. discard, attachToDraft, detachForDraft, syncDraftFiles, release, deleteFor*, for*, dropUnattached
+        NetworkFile f1 = file(71L, 7L, NetworkFileKind.DOCUMENT);
+        f1.setFileName("doc.pdf");
+        f1.setContentType("application/pdf");
+        svc.discard(7L, 71L);
+        verify(contents).deleteByFileIdIn(List.of(71L));
+
+        NetworkFile f2 = file(72L, 7L, NetworkFileKind.DOCUMENT);
+        NetworkFile f3 = file(73L, 7L, NetworkFileKind.DOCUMENT);
+        svc.attachToDraft(7L, List.of(new NetworkFileDtos.Ref(72L, null)), 100L);
+        assertThat(f2.getDraftId()).isEqualTo(100L);
+        when(files.findByDraftIdOrderByPositionAscIdAsc(100L)).thenReturn(List.of(f2, f3));
+        f3.setDraftId(100L);
+        svc.syncDraftFiles(7L, List.of(new NetworkFileDtos.Ref(72L, null)), 100L);
+        verify(files).deleteByIdIn(List.of(73L));
+        when(files.findByDraftIdOrderByPositionAscIdAsc(100L)).thenReturn(List.of(f2));
+        assertThat(svc.detachForDraft(100L)).hasSize(1);
+        assertThat(f2.getDraftId()).isNull();
+
+        f2.setHeldId(200L);
+        when(files.findByHeldIdOrderByPositionAscIdAsc(200L)).thenReturn(List.of(f2));
+        svc.release(200L, 300L);
+        assertThat(f2.getPostId()).isEqualTo(300L);
+        svc.deleteForPost(300L);
+        svc.deleteForMessage(400L);
+        svc.deleteForHeld(200L);
+        svc.deleteForDraft(100L);
+        assertThat(svc.forDrafts(List.of())).isEmpty();
+        assertThat(svc.forPosts(List.of())).isEmpty();
+        assertThat(svc.forMessages(List.of())).isEmpty();
+        when(files.findByPostIdInOrderByPositionAscIdAsc(List.of(300L))).thenReturn(List.of(f2));
+        assertThat(svc.forPosts(List.of(300L))).containsKey(300L);
+        assertThat(svc.view(f2).id()).isEqualTo(72L);
+
+        when(files.unattachedBefore(any())).thenReturn(List.of(), List.of(99L));
+        svc.dropUnattached();
+        svc.dropUnattached();
+        verify(files).deleteByIdIn(List.of(99L));
+
+        // 4. serve(): invalid variant/sig, inactive user, preview PNG/JPEG/missing, full, Served value semantics
+        long exp = now.getEpochSecond() + 300;
+        assertThatThrownBy(() -> svc.serve(71L, "other", exp, "sig")).isInstanceOf(ResourceNotFoundException.class);
+        when(links.valid(71L, NetworkFileLinks.FULL, exp, "bad", now)).thenReturn(false);
+        assertThatThrownBy(() -> svc.serve(71L, NetworkFileLinks.FULL, exp, "bad")).isInstanceOf(ResourceNotFoundException.class);
+
+        when(links.valid(eq(71L), any(), eq(exp), eq("ok"), eq(now))).thenReturn(true);
+        dev.swirlit.indezy.repository.UserRepository userRepo = mock(dev.swirlit.indezy.repository.UserRepository.class);
+        svc.setUsers(userRepo);
+        when(userRepo.findById(7L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> svc.serve(71L, NetworkFileLinks.FULL, exp, "ok")).isInstanceOf(ResourceNotFoundException.class);
+
+        dev.swirlit.indezy.model.User active = new dev.swirlit.indezy.model.User();
+        active.setId(7L);
+        when(userRepo.findById(7L)).thenReturn(Optional.of(active));
+        dev.swirlit.indezy.model.NetworkFileContent fc = new dev.swirlit.indezy.model.NetworkFileContent();
+        fc.setContent(new byte[] {1, 2});
+        when(contents.findById(71L)).thenReturn(Optional.of(fc));
+        assertThatThrownBy(() -> svc.serve(71L, NetworkFileLinks.PREVIEW, exp, "ok")).isInstanceOf(ResourceNotFoundException.class);
+
+        fc.setPreview(pngBytes);
+        NetworkFileService.Served pngPrev = svc.serve(71L, NetworkFileLinks.PREVIEW, exp, "ok");
+        assertThat(pngPrev.contentType()).isEqualTo("image/png");
+        fc.setPreview(new byte[] {(byte) 0xFF, (byte) 0xD8, 1, 2, 3});
+        assertThat(svc.serve(71L, NetworkFileLinks.PREVIEW, exp, "ok").contentType()).isEqualTo("image/jpeg");
+
+        NetworkFileService.Served full = svc.serve(71L, NetworkFileLinks.FULL, exp, "ok");
+        assertThat(full).isEqualTo(new NetworkFileService.Served("doc.pdf", "application/pdf", new byte[] {1, 2}, true, 300));
+        assertThat(full.hashCode()).isEqualTo(new NetworkFileService.Served("doc.pdf", "application/pdf", new byte[] {1, 2}, true, 300).hashCode());
+        assertThat(full.toString()).contains("doc.pdf");
+    }
 }

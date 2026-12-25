@@ -260,4 +260,68 @@ class FacturXCheckerServiceTest {
             assertThat(report.checks()).anyMatch(c -> "FR_VAT_MENTION".equals(c.code()) && "PASS".equals(c.status()));
         }
     }
+
+    @Test
+    void matchesInvoiceCurrencyTaxTotalAndPrefersFacturXmlOverOtherXmlAttachments() throws Exception {
+        // Foreign-currency USD invoice with EUR accounting tax listed BEFORE USD invoice tax
+        String usdXml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <rsm:CrossIndustryInvoice
+              xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
+              xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
+              xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
+              <rsm:ExchangedDocumentContext>
+                <ram:GuidelineSpecifiedDocumentContextParameter>
+                  <ram:ID>urn:cen.eu:en16931:2017</ram:ID>
+                </ram:GuidelineSpecifiedDocumentContextParameter>
+              </rsm:ExchangedDocumentContext>
+              <rsm:ExchangedDocument>
+                <ram:ID>F2026-USD1</ram:ID>
+                <ram:IssueDateTime><udt:DateTimeString>20260615</udt:DateTimeString></ram:IssueDateTime>
+              </rsm:ExchangedDocument>
+              <rsm:SupplyChainTradeTransaction>
+                <ram:ApplicableHeaderTradeAgreement>
+                  <ram:SellerTradeParty><ram:Name>Swirl</ram:Name></ram:SellerTradeParty>
+                  <ram:BuyerTradeParty><ram:Name>US Corp</ram:Name></ram:BuyerTradeParty>
+                </ram:ApplicableHeaderTradeAgreement>
+                <ram:ApplicableHeaderTradeSettlement>
+                  <ram:InvoiceCurrencyCode>USD</ram:InvoiceCurrencyCode>
+                  <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+                    <ram:TaxBasisTotalAmount>1000.00</ram:TaxBasisTotalAmount>
+                    <ram:TaxTotalAmount currencyID="EUR">180.00</ram:TaxTotalAmount>
+                    <ram:TaxTotalAmount currencyID="USD">200.00</ram:TaxTotalAmount>
+                    <ram:GrandTotalAmount>1200.00</ram:GrandTotalAmount>
+                  </ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+                </ram:ApplicableHeaderTradeSettlement>
+              </rsm:SupplyChainTradeTransaction>
+            </rsm:CrossIndustryInvoice>
+            """;
+
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            doc.addPage(new PDPage());
+            // Put an unrelated XML attachment alphabetically BEFORE factur-x.xml
+            PDComplexFileSpecification otherXml = new PDComplexFileSpecification();
+            otherXml.setFile("aaa-metadata.xml");
+            otherXml.setEmbeddedFile(new PDEmbeddedFile(doc, new ByteArrayInputStream("<meta/>".getBytes(StandardCharsets.UTF_8))));
+            PDComplexFileSpecification facturXml = new PDComplexFileSpecification();
+            facturXml.setFile("factur-x.xml");
+            facturXml.setEmbeddedFile(new PDEmbeddedFile(doc, new ByteArrayInputStream(usdXml.getBytes(StandardCharsets.UTF_8))));
+
+            java.util.Map<String, PDComplexFileSpecification> entries = new java.util.LinkedHashMap<>();
+            entries.put("aaa-metadata.xml", otherXml);
+            entries.put("factur-x.xml", facturXml);
+            PDEmbeddedFilesNameTreeNode tree = new PDEmbeddedFilesNameTreeNode();
+            tree.setNames(entries);
+            PDDocumentNameDictionary names = new PDDocumentNameDictionary(doc.getDocumentCatalog());
+            names.setEmbeddedFiles(tree);
+            doc.getDocumentCatalog().setNames(names);
+            doc.save(out);
+
+            FacturXCheckerService.CheckReport report = service.check(out.toByteArray());
+            assertThat(report.detectedProfile()).isEqualTo("EN 16931");
+            assertThat(report.extracted().currency()).isEqualTo("USD");
+            assertThat(report.extracted().totalVat()).isEqualTo("200.00");
+            assertThat(report.checks()).anyMatch(c -> "MATH_CONSISTENCY".equals(c.code()) && "PASS".equals(c.status()));
+        }
+    }
 }

@@ -135,7 +135,10 @@ public class FacturXCheckerService {
                         xp(xpath, xml, "//ram:SellerTradeParty/ram:SpecifiedTaxRegistration/ram:ID"));
                     String buyerName = xp(xpath, xml, "//ram:BuyerTradeParty/ram:Name");
                     String ht = xp(xpath, xml, "//ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:TaxBasisTotalAmount");
-                    String vat = xp(xpath, xml, "//ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:TaxTotalAmount[1]");
+                    String vat = (currency != null && currency.matches("[A-Z]{3}")) ? firstNonBlank(
+                        xp(xpath, xml, "//ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:TaxTotalAmount[@currencyID='" + currency + "'][1]"),
+                        xp(xpath, xml, "//ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:TaxTotalAmount[1]")) :
+                        xp(xpath, xml, "//ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:TaxTotalAmount[1]");
                     String ttc = xp(xpath, xml, "//ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:GrandTotalAmount");
 
                     extracted = new ExtractedSummary(invNo, issueDate, dueDate, currency, sellerName, sellerId, buyerName, ht, vat, ttc);
@@ -184,10 +187,12 @@ public class FacturXCheckerService {
         if (names == null || names.getEmbeddedFiles() == null) {
             return new byte[0];
         }
-        return extractFromTree(names.getEmbeddedFiles(), 0);
+        byte[] preferred = extractFromTree(names.getEmbeddedFiles(), 0, true);
+        return preferred.length > 0 ? preferred : extractFromTree(names.getEmbeddedFiles(), 0, false);
     }
 
-    private static byte[] extractFromTree(org.apache.pdfbox.pdmodel.common.PDNameTreeNode<PDComplexFileSpecification> node, int depth)
+    private static byte[] extractFromTree(org.apache.pdfbox.pdmodel.common.PDNameTreeNode<PDComplexFileSpecification> node, int depth,
+                                          boolean preferredOnly)
         throws java.io.IOException {
         if (node == null || depth > 16) {
             return new byte[0];
@@ -196,7 +201,10 @@ public class FacturXCheckerService {
         if (leafNames != null) {
             for (var entry : leafNames.entrySet()) {
                 String key = entry.getKey() == null ? "" : entry.getKey().toLowerCase(Locale.ROOT);
-                if (key.contains("factur-x.xml") || key.contains("zugferd") || key.endsWith(".xml")) {
+                boolean matches = preferredOnly ?
+                    (key.contains("factur-x.xml") || key.contains("zugferd") || key.contains("xrechnung")) :
+                    key.endsWith(".xml");
+                if (matches) {
                     PDComplexFileSpecification spec = entry.getValue();
                     if (spec != null && spec.getEmbeddedFile() != null) {
                         return spec.getEmbeddedFile().toByteArray();
@@ -207,7 +215,7 @@ public class FacturXCheckerService {
         List<org.apache.pdfbox.pdmodel.common.PDNameTreeNode<PDComplexFileSpecification>> kids = node.getKids();
         if (kids != null) {
             for (var kid : kids) {
-                byte[] found = extractFromTree(kid, depth + 1);
+                byte[] found = extractFromTree(kid, depth + 1, preferredOnly);
                 if (found.length > 0) {
                     return found;
                 }
