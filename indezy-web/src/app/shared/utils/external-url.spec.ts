@@ -17,5 +17,8 @@ describe('externalUrl', () => {
     expect(externalUrl('data:text/html,<script>alert(1)</script>')).toBeNull();
     expect(externalUrl('vbscript:msgbox(1)')).toBeNull();
     expect(externalUrl('file:///etc/passwd')).toBeNull();
+    expect(externalUrl('/relative/path')).toBeNull();
+    expect(externalUrl('//evil.example/phish')).toBeNull();
+    expect(externalUrl('http://[invalid')).toBeNull();
   });
 });

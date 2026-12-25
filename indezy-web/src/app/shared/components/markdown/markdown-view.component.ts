@@ -140,7 +140,7 @@ export class MarkdownViewComponent implements OnInit, OnChanges {
       return;
     }
     const href = link.getAttribute('href') ?? '';
-    if (href.startsWith('/')) {
+    if (href.startsWith('/') && !href.startsWith('//')) {
       event.preventDefault();
       if (this.linkHandler?.(href, event)) {
         return;

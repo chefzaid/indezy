@@ -141,5 +141,29 @@ describe('MarkdownViewComponent', () => {
     isDark$.next(true);
     fixture.detectChanges();
     expect(el.innerHTML).toContain('/assets/screens/a-fr-dark.jpg');
+
+    // Protocol-relative anchor is NOT routed internally via Router.navigateByUrl
+    navigate.calls.reset();
+    const fakeProto = document.createElement('a');
+    fakeProto.setAttribute('href', '//evil.example/phish');
+    el.appendChild(fakeProto);
+    el.addEventListener('click', prevent);
+    fakeProto.click();
+    el.removeEventListener('click', prevent);
+    expect(navigate).not.toHaveBeenCalled();
+
+    // linkHandler returning false falls through to router.navigateByUrl; clicking non-link is a no-op
+    handler.and.returnValue(false);
+    (el.querySelector('a[href="/help/pipeline"]') as HTMLAnchorElement).click();
+    expect(navigate).toHaveBeenCalledWith('/aide/pipeline');
+    navigate.calls.reset();
+    el.click();
+    expect(navigate).not.toHaveBeenCalled();
+
+    // Language switch reloads article
+    TestBed.inject(TranslateService).use('en');
+    http.expectOne('assets/help/en/offers.md').flush('## English');
+    fixture.detectChanges();
+    expect(el.querySelector('h2#english')).not.toBeNull();
   });
 });
