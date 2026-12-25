@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { InvoiceService } from '../../../services/invoice/invoice.service';
 import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
@@ -5,7 +6,7 @@ import { provideNativeDateAdapter } from '@angular/material/core';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
-import { FreelanceDto, PROJECT_STATUS_COLORS, ProjectDto, ProjectStatus } from '../../../models';
+import { CommuteInfoDto, FreelanceDto, PROJECT_STATUS_COLORS, ProjectDto, ProjectStatus } from '../../../models';
 import { Season } from '../../../models/season.models';
 import { AuthService } from '../../../services/auth/auth.service';
 import { CommuteService } from '../../../services/commute/commute.service';
@@ -38,6 +39,7 @@ describe('ProjectListComponent', () => {
   let projectService: jasmine.SpyObj<ProjectService>;
   let freelanceService: jasmine.SpyObj<FreelanceService>;
   let seasonService: jasmine.SpyObj<SeasonService>;
+  let commuteService: jasmine.SpyObj<CommuteService>;
   let notifications: jasmine.SpyObj<NotificationService>;
   let confirmDialog: jasmine.SpyObj<ConfirmDialogService>;
   let shortcuts: { focusProjectSearch$: Subject<boolean>; acknowledgeSearchFocus: jasmine.Spy };
@@ -54,7 +56,9 @@ describe('ProjectListComponent', () => {
     freelanceService.getById.and.returnValue(of({ id: 7 } as FreelanceDto));
     seasonService = jasmine.createSpyObj('SeasonService', ['getByFreelanceId']);
     seasonService.getByFreelanceId.and.returnValue(of(seasons));
-    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    commuteService = jasmine.createSpyObj('CommuteService', ['getProjectsSortedByCommute']);
+    commuteService.getProjectsSortedByCommute.and.returnValue(of([]));
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'errorWithAction']);
     confirmDialog = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
     confirmDialog.confirm.and.returnValue(of(true));
     shortcuts = { focusProjectSearch$: new Subject<boolean>(), acknowledgeSearchFocus: jasmine.createSpy('acknowledgeSearchFocus') };
@@ -66,7 +70,7 @@ describe('ProjectListComponent', () => {
         { provide: ProjectService, useValue: projectService },
         { provide: FreelanceService, useValue: freelanceService },
         { provide: SeasonService, useValue: seasonService },
-        { provide: CommuteService, useValue: { getProjectsSortedByCommute: () => of([]) } },
+        { provide: CommuteService, useValue: commuteService },
         { provide: AuthService, useValue: { getUser: () => user } },
         { provide: NotificationService, useValue: notifications },
         { provide: ConfirmDialogService, useValue: confirmDialog },
@@ -444,5 +448,52 @@ describe('ProjectListComponent', () => {
     fixture.componentInstance.onIncomeTaxRateChange(10);
     expect(fixture.componentInstance.reversionRate).toBeCloseTo(64.4, 5);
     expect(fixture.componentInstance.knownChargesRate).toBeTrue();
+  });
+
+  it('covers mission phase keys, net forfait/zero rates, invalid percent inputs, 409 reversion reload, and commute error', () => {
+    spyOn(console, 'error');
+    const fixture = create([
+      { id: 1, role: 'Won Future', status: ProjectStatus.WON, startDate: '2099-01-01', dailyRate: 0, fixedBudget: 12000 },
+      { id: 2, role: 'Won Past', status: ProjectStatus.WON, startDate: '2020-01-01', durationInMonths: 3, dailyRate: 600 },
+      { id: 3, role: 'Contact', status: ProjectStatus.CONTACT, dailyRate: 500, techStack: 'Java, java, , Go' }
+    ] as ProjectDto[]);
+    const component = fixture.componentInstance;
+
+    expect(component.getMissionPhaseKey(component.projects[0])).toBe('projects.upcoming');
+    expect(component.getMissionPhaseKey(component.projects[1])).toBe('projects.completed');
+    expect(component.getMissionPhaseKey(component.projects[2])).toBeNull();
+    expect(component.getNetDailyRate(component.projects[0])).toBe(0);
+    expect(component.getNetForfait(component.projects[0])).toBeGreaterThan(0);
+    expect(component.getNetForfait(component.projects[1])).toBe(0);
+    expect(component.allProjectTags).toEqual(['Go', 'Java']);
+    expect(component.getCommuteInfo(undefined)).toBeUndefined();
+    expect(component.monthlyHours({ monthlySeconds: 7200 } as CommuteInfoDto)).toBe(2);
+
+    // Invalid percentages are ignored; custom reversionRate persists across incomeTax change
+    component.onReversionRateChange('abc');
+    component.onReversionRateChange(150);
+    component.onIncomeTaxRateChange(-5);
+    component.onReversionRateChange('62,5');
+    expect(component.reversionRate).toBe(62.5);
+    expect(component.reversionDirty).toBeTrue();
+    component.onIncomeTaxRateChange(15);
+    expect(component.reversionRate).toBe(62.5);
+
+    // 409 conflict on saveReversionRate triggers reload action; 500 shows saveError
+    notifications.errorWithAction.and.returnValue(of(undefined));
+    freelanceService.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.saveReversionRate();
+    expect(notifications.errorWithAction).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 'common.reload', 8000);
+
+    freelanceService.update.and.returnValue(throwError(() => new Error('down')));
+    component.saveReversionRate();
+    expect(notifications.error).toHaveBeenCalledWith('projects.reversion.saveError');
+
+    // Commute error reports only when sortBy === commuteTime
+    commuteService.getProjectsSortedByCommute.and.returnValue(throwError(() => new Error('down')));
+    component.commutesLoaded = false;
+    component.filterForm.patchValue({ sortBy: 'commuteTime' });
+    component.onSortByChange('commuteTime');
+    expect(notifications.error).toHaveBeenCalledWith('projects.commuteLoadError');
   });
 });

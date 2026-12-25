@@ -397,4 +397,36 @@ describe('ProfileCvImportDialogComponent', () => {
       skillDetails: { Java: { years: 10, level: 'EXPERT' } }
     });
   });
+
+  it('covers keepCv with records, skill-detail merge without overwriting existing metadata, and education degree matching', () => {
+    const component = create({
+      skills: ['Java'],
+      skillDetails: { Java: { years: 8, level: 'EXPERT' } },
+      languages: ['Français']
+    });
+    trainings.create.and.returnValue(of({ id: 9, title: 'CKA', fundingDue: false } as Training));
+    cvs.keep.and.returnValue(of({ fileName: 'cv.pdf', contentType: 'application/pdf', sizeBytes: 4, keptAt: '2026-11-23T10:00:00' }));
+    career.educations.and.returnValue(of([{ id: 1, school: 'EPITA', degree: 'MSc', shownPublicly: false }]));
+    ai.profileImport.and.returnValue(of({
+      ...reading,
+      skills: [{ name: 'Java', years: 10, level: 'INTERMEDIATE' }, { name: 'Go', years: 0, level: null }],
+      certifications: [{ name: 'CKA', authority: 'CNCF', obtainedOn: null, expiresOn: null }],
+      education: [
+        { school: 'EPITA', degree: 'BSc', startYear: 2010, endYear: 2013 },
+        { school: 'EPITA', degree: 'MSc', startYear: 2013, endYear: 2015 }
+      ]
+    }));
+    pick(component);
+
+    // Java already has both years & level -> no backfill; Go has 0 years & null level; EPITA BSc is new while MSc is already here
+    expect(component.skillsBackfill).toEqual([]);
+    expect(component.schools.map(s => [s.degree, s.here])).toEqual([['BSc', false], ['MSc', true]]);
+
+    // Keep CV together with certification record triggers recordsAddedOne (subtracting keepCv from count)
+    component.schools.forEach(s => s.chosen = false);
+    component.keepCv = true;
+    component.apply();
+    expect(notifications.success).toHaveBeenCalledWith('profile.cvImport.recordsAddedOne', undefined, { count: 1 });
+    expect(cvs.keep).toHaveBeenCalled();
+  });
 });

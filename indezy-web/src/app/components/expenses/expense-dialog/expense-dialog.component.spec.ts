@@ -403,4 +403,45 @@ describe('ExpenseDialogComponent', () => {
     component.save();
     expect(close).toHaveBeenCalledWith({ ...draft, distanceKm: null });
   });
+
+  it('covers receipt AI prefill (vat fallback, merchant notes, driven short-circuit, error), viewReceipt null guard, and mileage save', () => {
+    const component = create({ car: { horsepower: 6, electric: true } });
+    // Upload receipt -> triggers readReceipt() with vat fallback (no vatRate), merchant notes, and spentOn
+    expenses.uploadReceipt.and.returnValue(of(ticket));
+    expenses.readReceipt.and.returnValue(of({
+      spentOn: '2026-04-12', category: 'MEALS', amount: 42.5, vatRate: null, vat: 4.25, merchant: 'Bistro Paris'
+    }));
+    const input = document.createElement('input');
+    input.type = 'file';
+    const dt = new DataTransfer();
+    dt.items.add(new File(['%PDF'], 'ticket.pdf', { type: 'application/pdf' }));
+    input.files = dt.files;
+    component.pickReceipt({ target: input } as unknown as Event);
+
+    expect(component.receiptRead).toBeTrue();
+    expect(component.form.value.spentOn).toBe('2026-04-12');
+    expect(component.form.value.category).toBe('MEALS');
+    expect(component.form.value.amount).toBe(42.5);
+    expect(component.form.value.vatRate).toBe('other');
+    expect(component.form.value.vat).toBe(4.25);
+    expect(component.form.value.notes).toBe('Bistro Paris');
+
+    // readReceipt error clears isReading cleanly
+    expenses.readReceipt.and.returnValue(throwError(() => new Error('ai down')));
+    component.pickReceipt({ target: input } as unknown as Event);
+    expect(component.isReading).toBeFalse();
+
+    // viewReceipt with no receipt is a no-op
+    component.receipt = null;
+    expenses.receiptContent.calls.reset();
+    component.viewReceipt();
+    expect(expenses.receiptContent).not.toHaveBeenCalled();
+
+    // Mileage save rounds distanceKm, nulls amount/vat/vatRate, and marks rebillable only when projectId is set
+    component.form.patchValue({ category: 'MILEAGE', distanceKm: 123.6, projectId: 8, rebillable: true });
+    component.save();
+    expect(close).toHaveBeenCalledWith(jasmine.objectContaining({
+      category: 'MILEAGE', amount: null, vat: null, vatRate: null, distanceKm: 124, projectId: 8, rebillable: true
+    }));
+  });
 });
