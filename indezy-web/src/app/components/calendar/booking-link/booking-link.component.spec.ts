@@ -1,9 +1,10 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { TestBed } from '@angular/core/testing';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { Booking, BookingPage } from '../../../models';
 import { BookingService } from '../../../services/booking/booking.service';
@@ -27,10 +28,10 @@ describe('BookingLinkComponent', () => {
   const past: Booking = { ...call, id: 2, startsAt: '2026-01-05T09:00:00Z', endsAt: '2026-01-05T09:30:00Z' };
 
   function create(answer = of(page), calls = of([past, call])): { component: BookingLinkComponent; element: HTMLElement; detect: () => void } {
-    service = jasmine.createSpyObj('BookingService', ['page', 'save', 'renewLink', 'list', 'cancel']);
+    service = jasmine.createSpyObj('BookingService', ['page', 'save', 'renewLink', 'list', 'cancel', 'downloadBookingIcs', 'convert']);
     service.page.and.returnValue(answer);
     service.list.and.returnValue(calls);
-    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'errorWithAction']);
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
     dialog = jasmine.createSpyObj('MatDialog', ['open']);
     clipboard = jasmine.createSpyObj('Clipboard', ['copy']);
@@ -122,5 +123,74 @@ describe('BookingLinkComponent', () => {
     expect(component.url).toBeNull();
     expect(notifications.error).toHaveBeenCalledWith('booking.loadError');
     expect(notifications.error).toHaveBeenCalledTimes(2);
+  });
+
+  it('handles 409 reload on save, ICS downloads, reload(), recent sorting, and CRM/opportunity conversion with guards', () => {
+    const olderPast: Booking = { ...past, id: 1, startsAt: '2026-01-01T09:00:00Z', endsAt: '2026-01-01T09:30:00Z' };
+    const versionedPage: BookingPage = { ...page, settings: { ...page.settings, version: 4 } };
+    const { component } = create(of(versionedPage), of([olderPast, past, call]));
+
+    // recent sorts past calls newest first; reload() re-fetches list
+    expect(component.recent.map(c => c.id)).toEqual([2, 1]);
+    component.reload();
+    expect(service.list).toHaveBeenCalledTimes(2);
+
+    // 409 conflict on edit save calls errorWithAction and reloads page
+    dialog.open.and.returnValue({ afterClosed: () => of(page.settings) } as never);
+    service.save.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    notifications.errorWithAction.and.returnValue(of(undefined));
+    component.edit();
+    expect(service.save).toHaveBeenCalledWith(jasmine.objectContaining({ version: 4 }));
+    expect(notifications.errorWithAction).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 'common.reload', 8000);
+    expect(service.page).toHaveBeenCalledTimes(2);
+
+    // copy() is a no-op when url is null
+    component.page = null;
+    component.copy();
+    expect(clipboard.copy).not.toHaveBeenCalled();
+
+    // downloadIcs success and error
+    spyOn(URL, 'createObjectURL').and.returnValue('blob:ics');
+    spyOn(URL, 'revokeObjectURL');
+    let downloaded = '';
+    spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (this: HTMLAnchorElement) {
+      downloaded = this.download;
+    });
+    service.downloadBookingIcs.and.returnValue(of(new Blob(['BEGIN:VCALENDAR'])));
+    component.downloadIcs(call);
+    expect(downloaded).toBe('booking-3.ics');
+    service.downloadBookingIcs.and.returnValue(throwError(() => new Error('down')));
+    component.downloadIcs(call);
+    expect(notifications.error).toHaveBeenCalledWith('calendar.exportError');
+
+    // convert contact-only with concurrent busy guard and success
+    const changed = spyOn(component.changed, 'emit');
+    const pending = new Subject<{ clientId: number; contactId: number; projectId: number | null }>();
+    service.convert.and.returnValue(pending);
+    component.convert(call, false);
+    component.convert(call, false);
+    expect(service.convert).toHaveBeenCalledTimes(1);
+    pending.next({ clientId: 10, contactId: 20, projectId: null });
+    pending.complete();
+    expect(component.calls.find(c => c.id === 3)?.contactId).toBe(20);
+    expect(notifications.success).toHaveBeenCalledWith('booking.convertedContact');
+    expect(changed).toHaveBeenCalledTimes(1);
+
+    // convert with project: cancelled dialog -> no API call; confirmed role -> creates project
+    dialog.open.and.returnValue({ afterClosed: () => of(undefined) } as never);
+    component.convert(call, true);
+    expect(service.convert).toHaveBeenCalledTimes(1);
+
+    dialog.open.and.returnValue({ afterClosed: () => of('Lead Java') } as never);
+    service.convert.and.returnValue(of({ clientId: 10, contactId: 20, projectId: 55 }));
+    component.convert(call, true);
+    expect(service.convert).toHaveBeenCalledWith(3, true, 'Lead Java');
+    expect(notifications.success).toHaveBeenCalledWith('booking.convertedWithProject');
+
+    // convert error
+    service.convert.and.returnValue(throwError(() => new Error('500')));
+    component.convert(past, false);
+    expect(notifications.error).toHaveBeenCalledWith('booking.convertError');
+    expect(component.converting.has(past.id)).toBeFalse();
   });
 });

@@ -2,13 +2,15 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
+import { OfferClusterSibling } from '../../../models/offer.models';
 import { OfferClusterDialogComponent } from './offer-cluster-dialog.component';
 import { OfferService } from '../../../services/offer/offer.service';
 
 describe('OfferClusterDialogComponent', () => {
   let fixture: ComponentFixture<OfferClusterDialogComponent>;
   let offers: jasmine.SpyObj<OfferService>;
+  let dialogRef: jasmine.SpyObj<MatDialogRef<OfferClusterDialogComponent>>;
 
   beforeEach(async () => {
     offers = jasmine.createSpyObj<OfferService>('OfferService', ['cluster']);
@@ -54,13 +56,14 @@ describe('OfferClusterDialogComponent', () => {
       ]
     }));
 
+    dialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
     await TestBed.configureTestingModule({
       imports: [OfferClusterDialogComponent, TranslateModule.forRoot()],
       providers: [
         provideRouter([]),
         { provide: OfferService, useValue: offers },
         { provide: MAT_DIALOG_DATA, useValue: { offerId: 11, title: 'Lead Java' } },
-        { provide: MatDialogRef, useValue: jasmine.createSpyObj('MatDialogRef', ['close']) }
+        { provide: MatDialogRef, useValue: dialogRef }
       ]
     }).compileComponents();
 
@@ -75,5 +78,27 @@ describe('OfferClusterDialogComponent', () => {
     expect(el.textContent).toContain('ESN Beta');
     expect(el.textContent).toContain('ESN Alpha');
     expect(el.textContent).toContain('650–670 €/j');
+  });
+
+  it('formats all rate/budget variants, closes the dialog, and handles load errors', () => {
+    const component = fixture.componentInstance;
+    const base = { id: 1, title: 'x', site: 'FREE_WORK', siteName: 'FW', url: 'https://x', publishedAt: '', current: false } as OfferClusterSibling;
+    expect(component.rateLabel({ ...base, rateMin: 600, rateMax: 700 })).toBe('600–700 €/j');
+    expect(component.rateLabel({ ...base, rateMin: 650, rateMax: 650 })).toBe('650 €/j');
+    expect(component.rateLabel({ ...base, rateMin: 620, rateMax: undefined })).toBe('620 €/j');
+    expect(component.rateLabel({ ...base, rateMin: undefined, rateMax: 680 })).toBe('680 €/j');
+    expect(component.rateLabel({ ...base, budgetMin: 10000, budgetMax: 15000 })).toBe('15000 €');
+    expect(component.rateLabel({ ...base, budgetMin: 12000, budgetMax: undefined })).toBe('12000 €');
+    expect(component.rateLabel(base)).toBe('—');
+
+    component.close();
+    expect(dialogRef.close).toHaveBeenCalled();
+
+    offers.cluster.and.returnValue(throwError(() => new Error('down')));
+    const errFixture = TestBed.createComponent(OfferClusterDialogComponent);
+    errFixture.detectChanges();
+    expect(errFixture.componentInstance.loading).toBeFalse();
+    expect(errFixture.componentInstance.failed).toBeTrue();
+    expect(errFixture.nativeElement.textContent).toContain('offers.cluster.loadError');
   });
 });

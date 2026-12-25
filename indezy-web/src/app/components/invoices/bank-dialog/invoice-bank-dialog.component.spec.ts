@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
@@ -16,13 +16,17 @@ describe('InvoiceBankDialogComponent', () => {
     { date: '2026-11-21', label: 'REMISE CHEQUE', amount: 77.77, invoiceId: null, invoiceNumber: null, clientName: null, reason: null },
     { date: '2026-11-22', label: 'VIR BETA', amount: 900, invoiceId: 8, invoiceNumber: 'F2026-0002', clientName: 'Beta', reason: 'CLIENT' }];
 
-  function create() {
+  function create(openInvoices: Invoice[] = []) {
     const invoices = jasmine.createSpyObj('InvoiceService', ['reconcile', 'setPaid']);
     const dialog = jasmine.createSpyObj('MatDialogRef', ['close']);
     TestBed.configureTestingModule({
       imports: [InvoiceBankDialogComponent, TranslateModule.forRoot()],
-      providers: [{ provide: InvoiceService, useValue: invoices }, { provide: MatDialogRef, useValue: dialog },
-        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }]
+      providers: [
+        { provide: InvoiceService, useValue: invoices },
+        { provide: MatDialogRef, useValue: dialog },
+        { provide: MAT_DIALOG_DATA, useValue: { openInvoices } },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }
+      ]
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', en);
@@ -101,5 +105,47 @@ describe('InvoiceBankDialogComponent', () => {
     component.read({ target: { files: [new File(['Date;Libellé;Montant\n'], 's.csv')] } } as unknown as Event);
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(invoices.reconcile).toHaveBeenCalledWith('Date;Libellé;Montant\n');
+  });
+
+  it('manually assigns an open invoice to an unmatched row, excludes taken invoices, and guards toggle/markPaid/file errors', async () => {
+    const inv7 = { id: 7, number: 'F2026-0001', clientName: 'Acme', total: 1234.56, remainingAmount: 1234.56 } as Invoice;
+    const inv99 = { id: 99, number: 'F2026-0099', clientName: 'Gamma', total: 77.77 } as Invoice;
+    const { fixture, component, invoices } = create([inv7, inv99]);
+
+    // Guards before matches are loaded
+    expect(component.matched()).toEqual([]);
+    expect(component.availableInvoices(0).map(i => i.id)).toEqual([7, 99]);
+    component.assignInvoice(0, 99);
+    component.markPaid();
+    expect(invoices.setPaid).not.toHaveBeenCalled();
+
+    invoices.reconcile.and.returnValue(of(matches));
+    component.match('csv');
+    fixture.detectChanges();
+
+    // Row 1 is unmatched; invoice 7 is taken by row 0, so only 99 is available for row 1
+    expect(component.availableInvoices(1).map(i => i.id)).toEqual([99]);
+    // Null or unknown invoice id is a no-op
+    component.assignInvoice(1, null);
+    component.assignInvoice(1, 777);
+    expect(component.matches![1].invoiceId).toBeNull();
+
+    // Assigning 99 updates row 1 and checks it in kept
+    component.assignInvoice(1, 99);
+    expect(component.matches![1].invoiceId).toBe(99);
+    expect(component.matches![1].invoiceNumber).toBe('F2026-0099');
+    expect(component.kept.has(1)).toBeTrue();
+
+    // Toggle off and back on
+    component.toggle(1);
+    expect(component.kept.has(1)).toBeFalse();
+    component.toggle(1);
+    expect(component.kept.has(1)).toBeTrue();
+
+    // File.text() rejection sets readError
+    const unreadable = { size: 10, text: () => Promise.reject(new Error('io')) } as unknown as File;
+    component.read({ target: { files: [unreadable] } } as unknown as Event);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(component.error).toBe('invoices.bank.readError');
   });
 });
