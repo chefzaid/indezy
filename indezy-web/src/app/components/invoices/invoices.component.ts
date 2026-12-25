@@ -489,8 +489,9 @@ export class InvoicesComponent implements OnInit {
 
   exportYear(year: number, format: AccountingExportFormat): void {
     const english = this.translate.getCurrentLang() === 'en';
+    const siren = (this.billing?.siret?.replace(/\D/g, '') ?? '').slice(0, 9);
     this.invoiceService.exportYear(year, format, english ? 'EN' : 'FR').subscribe({
-      next: blob => saveBlob(blob, format === 'FEC' ? `${this.billing?.siret?.slice(0, 9) ?? ''}FEC${year}1231.txt` :
+      next: blob => saveBlob(blob, format === 'FEC' ? `${siren}FEC${year}1231.txt` :
         `${english ? 'invoices' : 'factures'}-${year}.csv`),
       error: () => this.notifications.error('invoices.exportError')
     });

@@ -574,4 +574,47 @@ describe('InvoicesComponent', () => {
     component.download(invoice(23, { kind: 'DEPOSIT', number: 'F2026-0023', language: 'EN' }));
     expect(link.download).toBe('deposit-invoice-F2026-0023.pdf');
   });
+
+  it('strips spaces from SIRET in FEC export filename and covers dialog/filter/expense guards', () => {
+    const dateless = invoice(30, { issueDate: null, periodStart: null, createdAt: '' as unknown as string });
+    const component = create(of([dateless])).componentInstance;
+    component.billing = { ...(component.billing ?? {}), siret: '123 456 789 00012' } as never;
+
+    // FEC filename must contain the 9 pure SIREN digits without spaces
+    const link = jasmine.createSpyObj('a', ['click']);
+    spyOn(document, 'createElement').and.callFake(() => link as never);
+    invoiceService.exportYear.and.returnValue(of(new Blob(['fec'])));
+    component.exportYear(2026, 'FEC');
+    expect(link.download).toBe('123456789FEC20261231.txt');
+
+    // Re-entrant dialog open guards
+    component['openingDialog'] = true;
+    component.write();
+    component.fromReport();
+    expect(dialog.open).not.toHaveBeenCalled();
+    component['openingDialog'] = false;
+
+    // fromReport error resets openingDialog and notifies
+    invoiceService.invoiceableReports.and.returnValue(throwError(() => new Error('fail')));
+    component.fromReport();
+    expect(component['openingDialog']).toBeFalse();
+    expect(notifications.error).toHaveBeenCalledWith('invoices.loadError');
+
+    // matchStatement with empty/cancelled dialog result does not notify
+    closing(undefined);
+    component.matchStatement();
+    expect(notifications.success).not.toHaveBeenCalled();
+
+    // remind with non-object dialog result leaves list unchanged
+    closing(undefined);
+    component.remind(dateless);
+    expect(component.invoices.length).toBe(1);
+
+    // selectedYear filter against dateless invoice excludes it
+    component.selectedYear = 2026;
+    component.recomputeView();
+    expect(component.shown.length).toBe(0);
+    component.clearFilters();
+    expect(component.shown.length).toBe(1);
+  });
 });

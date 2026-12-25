@@ -420,5 +420,64 @@ describe('ProfileComponent', () => {
       component.onExportData();
       expect(bed.users.exportUserData).not.toHaveBeenCalled();
     }));
+
+    it('handles 2FA guards, empty copy calls, update/password/preferences busy guards, and null vehicleType fallback', () => {
+      const component = bed.create().componentInstance;
+
+      // 2FA busy/empty guards
+      component.isProcessingTwoFactor = true;
+      component.startTwoFactorSetup();
+      component.verifyTwoFactorSetup();
+      expect(bed.users.enableTwoFactor).not.toHaveBeenCalled();
+      expect(bed.users.verifyTwoFactor).not.toHaveBeenCalled();
+      component.isProcessingTwoFactor = false;
+
+      // copyTwoFactorSecret / copyRecoveryCodes no-op when setup is null
+      component.twoFactorSetup = null;
+      component.copyTwoFactorSecret();
+      component.copyRecoveryCodes();
+
+      // verifyTwoFactorSetup no-op when code is blank
+      component.twoFactorCode = '   ';
+      component.verifyTwoFactorSetup();
+      expect(bed.users.verifyTwoFactor).not.toHaveBeenCalled();
+
+      // vehicleType defaults to CAR when control value is null
+      component.preferencesForm.patchValue({ vehicleType: null, vehicleHorsepower: 99 });
+      expect(component.vehicleType).toBe('CAR');
+      component.applyVehicleType();
+      expect(component.preferencesForm.get('vehicleHorsepower')?.value).toBeNull();
+
+      // Busy/invalid guards on updateProfile, changePassword, updatePreferences
+      component.isUpdating = true;
+      component.onUpdateProfile();
+      component.onChangePassword();
+      component.onUpdatePreferences();
+      expect(bed.users.updateUserProfile).not.toHaveBeenCalled();
+      expect(bed.users.changePassword).not.toHaveBeenCalled();
+      expect(bed.users.updateUserPreferences).not.toHaveBeenCalled();
+      component.isUpdating = false;
+
+      // Password form reset fallback when passwordFormDirective is absent
+      component.passwordForm.setValue({
+        currentPassword: 'OldPassword1!',
+        newPassword: 'NewPassword1!',
+        confirmPassword: 'NewPassword1!'
+      });
+      component['passwordFormDirective'] = undefined;
+      bed.users.changePassword.and.returnValue(of(true));
+      component.onChangePassword();
+      expect(bed.notifications.success).toHaveBeenCalledWith('profile.passwordChanged');
+
+      // suggestionInputsChanged with null before profile
+      component.userProfile = null;
+      component.profileForm.patchValue({ firstName: 'Jane', lastName: 'Doe', email: 'jane@test.fr' });
+      bed.users.updateUserProfile.and.returnValue(of({
+        id: 1, firstName: 'Jane', lastName: 'Doe', email: 'jane@test.fr', position: 'Architect', skills: ['Java'], city: 'Paris'
+      } as UserProfile));
+      bed.notifications.successWithAction.and.returnValue(of(undefined));
+      component.onUpdateProfile();
+      expect(bed.notifications.successWithAction).toHaveBeenCalled();
+    });
   });
 });

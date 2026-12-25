@@ -666,4 +666,56 @@ describe('ProfileBillingComponent', () => {
 
     fixture.destroy();
   });
+
+  it('covers formIdentity nullable defaults, showLogo dedup/destroyed guard, removeConfirmed cancel, and insertPlaceholder', () => {
+    const fixture = create(of({
+      ...defaults,
+      legalForm: 'MICRO_ENTREPRISE',
+      logoId: 9,
+      bodyBlocks: [],
+      blockStyles: undefined,
+      vatExempt: true
+    }));
+    const component = fixture.componentInstance;
+
+    // showLogo with same id is a no-op; cancel on removeConfirmed skips API calls
+    billing.logo.calls.reset();
+    component['showLogo'](9);
+    expect(billing.logo).not.toHaveBeenCalled();
+
+    confirmDialog.confirm.and.returnValue(of(false));
+    component.removeLogo();
+    component.removeFont();
+    component.removeLetterhead();
+    component.removeTermsFile();
+    expect(billing.removeLogo).not.toHaveBeenCalled();
+    expect(billing.removeFont).not.toHaveBeenCalled();
+    expect(billing.removeLetterhead).not.toHaveBeenCalled();
+    expect(billing.removeTermsFile).not.toHaveBeenCalled();
+
+    // insertPlaceholder without a focused input element appends to default footer zone
+    component.form.patchValue({ footer: 'Left ' });
+    component.insertPlaceholder('{{page}}');
+    expect(component.form.value.footer).toBe('Left {{page}}');
+
+    // formIdentity handles null/blank fields for non-company legal form (MICRO_ENTREPRISE)
+    component.form.patchValue({
+      legalName: '   ', siret: '', vatNumber: '', address: '', iban: '', bic: '',
+      invoicePrefix: '', quoteTerms: '', accentColor: '', header: '', font: null, theme: null,
+      microActivity: null, declarationFrequency: null, incomeTaxFrequency: null, vatRegime: null,
+      logoPlacement: null, logoSize: null, footer: '', footerCenter: '', footerRight: '',
+      pageHeaderLeft: '', pageHeaderRight: '', invoiceNotes: '', quoteNotes: ''
+    });
+    const identity = component['formIdentity']();
+    expect(identity.legalName).toBeNull();
+    expect(identity.shareCapital).toBeNull();
+    expect(identity.registration).toBeNull();
+    expect(identity.font).toBe('SANS');
+    expect(identity.theme).toBe('SIMPLE');
+    expect(identity.microActivity).toBe('BNC_SSI');
+    expect(identity.logoPlacement).toBe('LEFT');
+    expect(identity.logoSize).toBe('MEDIUM');
+
+    fixture.destroy();
+  });
 });

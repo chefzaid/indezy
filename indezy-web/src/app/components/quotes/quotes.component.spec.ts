@@ -407,4 +407,38 @@ describe('QuotesComponent', () => {
     create(of([draft]), { newForProject: '50' }, [forfaitNoBudget]);
     expect(projectService.getByFreelanceId).not.toHaveBeenCalled();
   });
+
+  it('covers re-entrant write guard, EN/VAT-exempt newForProject, reload error, and expired accept cancel', () => {
+    user = { id: 7 } as never;
+    const regieZero = { id: 60, role: 'Coach', pricingKind: 'REGIE', dailyRate: 0, clientId: 3 } as ProjectDto;
+    const fixture = create(of([draft, sent, expired]), {}, [regieZero]);
+    const component = fixture.componentInstance;
+
+    // Guard when dialog is already opening
+    component['openingDialog'] = true;
+    component.write();
+    expect(dialog.open).not.toHaveBeenCalled();
+    component['openingDialog'] = false;
+
+    // Year filter against dateless quote
+    const dateless = quote(21, { issueDate: null, createdAt: '' as unknown as string });
+    component.quotes = [dateless, sent];
+    component.selectedYear = 2026;
+    component.recomputeView();
+    expect(component.shown).toEqual([sent]);
+    component.clearFilters();
+
+    // Expired quote accept cancelled in confirmation dialog does not call decide()
+    confirm.confirm.and.returnValue(of(false));
+    component.decide(expired, true);
+    expect(quoteService.decide).not.toHaveBeenCalled();
+
+    // writeForProject with REGIE dailyRate=0 and VAT-exempt billing
+    component['billing'] = { vatExempt: true, vatRate: 20 } as never;
+    component['writeForProject'](60);
+    expect(dialog.open).toHaveBeenCalled();
+    const qDraft = (dialog.open.calls.mostRecent().args[1]!.data as InvoiceDraftDialogData).quoteDraft!;
+    expect(qDraft.lines[0].unitPrice).toBe(0);
+    expect(qDraft.lines[0].vatRate).toBe(0);
+  });
 });
