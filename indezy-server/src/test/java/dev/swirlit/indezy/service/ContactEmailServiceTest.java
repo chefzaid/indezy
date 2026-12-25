@@ -564,4 +564,130 @@ class ContactEmailServiceTest {
         assertThat(ok.getDoNotContact()).isTrue();
         verify(seqSvc).stopForContact(1L, dev.swirlit.indezy.model.enums.CampaignRecipientStatus.STOPPED_DNC);
     }
+
+    @Test
+    void coversSendFailuresCopyFallbackOpenedGuardsAndObjectionIdempotency() throws Exception {
+        ContactEmailService svc = service();
+        when(mailer.configured()).thenReturn(true);
+        Client esn = company(10L, "Alpha ESN", false, false);
+        Freelance ws = new Freelance();
+        ws.setId(1L);
+        ws.setFirstName(" ");
+        ws.setLastName(null);
+        ws.setEmail("z@example.com");
+        Contact ok = person(1L, "Alice", "alice@alpha.fr", esn);
+        ok.setFreelance(ws);
+        when(contacts.findById(1L)).thenReturn(Optional.of(ok));
+        when(freelances.findById(1L)).thenReturn(Optional.of(ws));
+        when(interactions.save(any())).thenAnswer(inv -> {
+            dev.swirlit.indezy.model.ContactInteraction i = inv.getArgument(0);
+            i.setId(55L);
+            return i;
+        });
+        when(composer.compose(any(), any(), any(), any(), any(), any(ContactEmailComposer.Delivery.class))).thenReturn(EMAIL);
+        Email copyMail = new Email("z@example.com", "Copy", "<p>c</p>", "c", java.util.Map.of(), "k-copy");
+        when(composer.copy(any(), any(), any(), any(), any(), any())).thenReturn(copyMail);
+
+        // MailException and InterruptedException roll back interaction via forget()
+        org.mockito.Mockito.doThrow(new dev.swirlit.indezy.mail.MailException("down")).when(mailer).send(EMAIL);
+        assertThatThrownBy(() -> svc.send(7L, 1L, 1L, message(false)))
+            .isInstanceOf(dev.swirlit.indezy.exception.ServiceUnavailableException.class);
+        verify(interactions).deleteById(55L);
+
+        org.mockito.Mockito.doThrow(new InterruptedException("stop")).when(mailer).send(EMAIL);
+        assertThatThrownBy(() -> svc.send(7L, 1L, 1L, message(false)))
+            .isInstanceOf(dev.swirlit.indezy.exception.ServiceUnavailableException.class);
+        assertThat(Thread.interrupted()).isTrue();
+
+        // sendCopy MailException and InterruptedException are swallowed without failing main send
+        org.mockito.Mockito.doReturn("ok").when(mailer).send(EMAIL);
+        org.mockito.Mockito.doThrow(new dev.swirlit.indezy.mail.MailException("copy down")).when(mailer).send(copyMail);
+        var copyMsg = new ContactEmailService.Message(null, "Sub", "Body", false, true, null, false, null, null, null, null, null, false);
+        assertThat(svc.send(7L, 1L, 1L, copyMsg)).isNotNull();
+
+        org.mockito.Mockito.doThrow(new InterruptedException("copy int")).when(mailer).send(copyMail);
+        assertThat(svc.send(7L, 1L, 1L, copyMsg)).isNotNull();
+        assertThat(Thread.interrupted()).isTrue();
+
+        // opened() ignores null/blank token, null emailSentAt, and scan-delay (<30s)
+        svc.opened(null);
+        svc.opened("   ");
+        dev.swirlit.indezy.model.ContactInteraction noSent = new dev.swirlit.indezy.model.ContactInteraction();
+        noSent.setId(60L);
+        when(interactions.findByEmailToken("nosent")).thenReturn(Optional.of(noSent));
+        svc.opened("nosent");
+        dev.swirlit.indezy.model.ContactInteraction tooEarly = new dev.swirlit.indezy.model.ContactInteraction();
+        tooEarly.setId(61L);
+        tooEarly.setEmailSentAt(NOW.minusSeconds(5));
+        when(interactions.findByEmailToken("early")).thenReturn(Optional.of(tooEarly));
+        svc.opened("early");
+        verify(interactions, never()).emailOpened(any(), any());
+
+        // objection() & object() null/blank token, senderOf fallback to "Indezy", and already DNC idempotency
+        assertThat(svc.objection(null)).isEmpty();
+        assertThat(svc.objection("  ")).isEmpty();
+        assertThat(svc.object(null)).isFalse();
+        assertThat(svc.object("  ")).isFalse();
+        ok.setDoNotContact(true);
+        dev.swirlit.indezy.model.ContactInteraction objInt = new dev.swirlit.indezy.model.ContactInteraction();
+        objInt.setContact(ok);
+        when(interactions.findByObjectionToken("tok")).thenReturn(Optional.of(objInt));
+        assertThat(svc.objection("tok")).get().extracting(ContactEmailService.Objection::senderName).isEqualTo("Indezy");
+        assertThat(svc.object("tok")).isTrue();
+    }
+
+    @Test
+    void coversPostingsMatchingCvProfilesForAndDailyOrInteractionLimitGuards() {
+        ContactEmailService svc = service();
+        Client esn = company(10L, "Alpha ESN", false, false);
+        Contact c1 = person(1L, "Alice", "a@alpha.fr", esn);
+        Contact c2 = person(2L, "Bob", "b@none.fr", null);
+        var offerRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.JobOfferRepository.class);
+        svc.setOffers(offerRepo);
+
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of());
+        when(interactions.findByContactFreelanceIdOrderByContactIdAscOccurredOnDescIdDesc(1L)).thenReturn(List.of());
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of(c1));
+        when(freelances.findProfileSkills(1L)).thenReturn(List.of("Java", " "));
+        String key = dev.swirlit.indezy.model.JobOffer.companyKeyOf("Alpha ESN");
+        when(offerRepo.findPublishersSkills(any(), any())).thenReturn(List.of(
+            new Object[] {101L, key, "Java", "Older Java Role", NOW.minusSeconds(3600)},
+            new Object[] {102L, key, "Java", "Newer Java Role", NOW.minusSeconds(60)},
+            new Object[] {103L, key, 12345, "NonStringSkill", NOW}));
+
+        List<ContactEmailService.Recipient> recs = svc.availabilityRecipients(1L);
+        assertThat(recs).singleElement().satisfies(r -> {
+            assertThat(r.postings()).isEqualTo(2);
+            assertThat(r.mission()).isEqualTo("Newer Java Role");
+            assertThat(r.related()).isTrue();
+        });
+
+        // cvProfilesFor handles null cvProfiles, empty contacts, and multi-contact lookup
+        when(contacts.findWithClientByIdInAndFreelanceId(List.of(1L, 2L), 1L)).thenReturn(List.of(c1, c2));
+        assertThat(svc.cvProfilesFor(7L, 1L, List.of(1L, 2L))).isEmpty();
+        var cvProfSvc = org.mockito.Mockito.mock(CvProfileService.class);
+        svc.setCvProfiles(cvProfSvc);
+        dev.swirlit.indezy.dto.CvProfileDtos.Profile prof = new dev.swirlit.indezy.dto.CvProfileDtos.Profile(
+            9L, "Java CV", true, dev.swirlit.indezy.model.enums.DocumentLanguage.FR, null, null,
+            List.of(), List.of(), List.of(), null, null, false, null, null, false, List.of(), null, null, null,
+            null, null, null, null, null);
+        when(cvProfSvc.closest(eq(7L), eq(1L), any(List.class))).thenReturn(List.of(Optional.of(prof), Optional.empty()));
+        assertThat(svc.cvProfilesFor(7L, 1L, List.of(1L, 2L))).containsOnlyKeys(1L);
+
+        // Daily limit and interaction limit guards
+        when(mailer.configured()).thenReturn(true);
+        Freelance ws = new Freelance();
+        ws.setId(1L);
+        c1.setFreelance(ws);
+        when(contacts.findById(1L)).thenReturn(Optional.of(c1));
+        when(freelances.findById(1L)).thenReturn(Optional.of(ws));
+        when(interactions.countByContactFreelanceIdAndEmailSentAtAfter(eq(1L), any())).thenReturn((long) ContactEmailService.DAILY_MAX);
+        assertThatThrownBy(() -> svc.send(7L, 1L, 1L, message(false)))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("50");
+
+        when(interactions.countByContactFreelanceIdAndEmailSentAtAfter(eq(1L), any())).thenReturn(0L);
+        when(interactions.countByContactId(1L)).thenReturn((long) ContactInteractionService.MAX_INTERACTIONS);
+        assertThatThrownBy(() -> svc.send(7L, 1L, 1L, message(false)))
+            .isInstanceOf(InvalidStateException.class);
+    }
 }

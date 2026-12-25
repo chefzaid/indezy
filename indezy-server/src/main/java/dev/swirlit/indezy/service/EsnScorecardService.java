@@ -157,7 +157,7 @@ public class EsnScorecardService {
                 continue;
             }
             Map<Long, Long> paid = paymentDelays.byClient(freelance.getId()).stream()
-                .collect(Collectors.toMap(InvoiceDtos.PaymentDelay::clientId, InvoiceDtos.PaymentDelay::averageDays));
+                .collect(Collectors.toMap(InvoiceDtos.PaymentDelay::clientId, InvoiceDtos.PaymentDelay::averageDays, (a, b) -> a));
             Map<String, Point> byKey = new HashMap<>();
             for (Client company : companies) {
                 String key = JobOffer.companyKeyOf(company.getCompanyName());

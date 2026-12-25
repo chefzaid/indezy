@@ -245,5 +245,23 @@ class CvTextReaderTest {
         assertThat(CvTextReader.period("13/2023 - 01/2024")).isNull();
         assertThat(CvTextReader.period("00/2023 - 01/2024")).isNull();
         assertThat(CvTextReader.positions(List.of("2020 - 2022", "2022 - 2024"))).isEmpty();
+
+        // Skill annotations with unclosed parens, maitrise/advanced/debutant, explicit years, and separator tokens
+        List<ProfileImportAiService.Skill> entries = CvTextReader.skillEntries(
+            List.of("Java (maitrise, 7 ans), Spring (advanced), Docker (debutant), C# (unclosed, Too Many Words In One Skill Name"),
+            "", List.of(), YearMonth.of(2026, 11));
+        assertThat(entries).extracting(s -> s.name() + ":" + s.years() + ":" + s.level())
+            .contains("Java:7:EXPERT", "Spring:0:ADVANCED", "Docker:0:BEGINNER");
+
+        // Positions with diverse separators and first-line date without employer
+        List<LinkedInProfileImport.Position> sepPos = CvTextReader.positions(List.of(
+            "Solo Role | 2024 - 2025",
+            "Dev — BigCo",
+            "2022 - 2023",
+            "Engineer at TechCo",
+            "2020 - 2021"));
+        assertThat(sepPos).hasSize(3);
+        assertThat(sepPos.get(1).company()).isEqualTo("BigCo");
+        assertThat(sepPos.get(2).company()).isEqualTo("TechCo");
     }
 }

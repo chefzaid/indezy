@@ -92,7 +92,7 @@ public class ExpenseService {
             expenses.findByFreelanceIdAndSpentOnBetweenOrderBySpentOnDescIdDesc(freelanceId, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31));
         Map<Long, ExpenseDtos.Receipt> byExpense = found.isEmpty() ? Map.of() :
             receipts.findSummariesByExpenseIdIn(found.stream().map(Expense::getId).toList()).stream()
-                .collect(Collectors.toMap(ExpenseReceiptRepository.Summary::getExpenseId, ExpenseService::toDto));
+                .collect(Collectors.toMap(ExpenseReceiptRepository.Summary::getExpenseId, ExpenseService::toDto, (first, second) -> first));
         return found.stream().map(expense -> toDto(expense, byExpense.get(expense.getId()))).toList();
     }
 

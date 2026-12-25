@@ -477,7 +477,7 @@ public class OfferSearchService {
         List<Long> ids = new ArrayList<>(found.stream().map(JobOffer::getId).toList());
         copies.values().forEach(group -> group.forEach(copy -> ids.add(copy.getId())));
         Map<Long, OfferStateDto> byOffer = states.findStates(freelanceId, ids).stream()
-            .collect(Collectors.toMap(OfferStateDto::offerId, Function.identity()));
+            .collect(Collectors.toMap(OfferStateDto::offerId, Function.identity(), (a, b) -> a));
         Map<Long, OfferStateDto> merged = new HashMap<>();
         for (JobOffer offer : found) {
             List<OfferStateDto> group = new ArrayList<>();
