@@ -291,4 +291,50 @@ describe('NetworkService', () => {
     expect(http.expectOne(call => call.url.endsWith('/network/restrictions')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     http.verify();
   });
+
+  it('covers post files, poll retraction/close, preview actions, drafts with extras, savedDocuments and paged pageViews', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const service = TestBed.inject(NetworkService);
+    const http = TestBed.inject(HttpTestingController);
+    const one = (method: string, path: string) => http.expectOne(call => call.method === method && call.url.endsWith(`/network${path}`));
+    const files = [{ id: 1, alt: 'slide' }];
+    const details = { role: 'Architect', rateMin: 700, rateMax: 800, city: 'Paris', remoteDays: 3, start: null, client: null, stack: ['Java'] };
+    const poll = { choices: ['A', 'B'], days: 3 };
+
+    service.post('With file', 'MISSION', details, poll, files).subscribe();
+    expect(one('POST', '/posts').request.body).toEqual({ text: 'With file', kind: 'MISSION', details, poll, files });
+
+    service.retractVote(8).subscribe();
+    one('DELETE', '/posts/8/vote');
+    service.closePoll(8).subscribe();
+    one('POST', '/posts/8/poll/close');
+    service.dismissPreview(8).subscribe();
+    one('DELETE', '/posts/8/preview');
+    service.refreshPreview(8).subscribe();
+    one('POST', '/posts/8/preview/refresh');
+    service.resetForYouDismissals().subscribe();
+    one('DELETE', '/feed/for-you/dismissals');
+
+    service.editPost(8, 'Updated', details).subscribe();
+    expect(one('PUT', '/posts/8').request.body).toEqual({ text: 'Updated', details });
+
+    service.createDraft('Rich draft', null, 'MISSION', details, poll, files).subscribe();
+    expect(one('POST', '/drafts').request.body).toEqual({ text: 'Rich draft', scheduledAt: null, kind: 'MISSION', details, poll, files });
+
+    service.updateDraft(3, 'Minimal', null).subscribe();
+    expect(one('PUT', '/drafts/3').request.body).toEqual({ text: 'Minimal', scheduledAt: null });
+
+    service.updateDraft(3, 'Full', '2026-12-20T09:00:00Z', 'POLL', details, poll, files).subscribe();
+    expect(one('PUT', '/drafts/3').request.body).toEqual({
+      text: 'Full', scheduledAt: '2026-12-20T09:00:00Z', kind: 'POLL', details, poll, files
+    });
+
+    service.savedDocuments(2).subscribe();
+    expect(one('GET', '/bookmarks/documents').request.params.get('page')).toBe('2');
+
+    service.pageViews(false, 2).subscribe();
+    expect(one('GET', '/page-views').request.params.get('page')).toBe('2');
+
+    http.verify();
+  });
 });

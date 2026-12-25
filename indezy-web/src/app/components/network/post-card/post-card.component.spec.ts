@@ -9,6 +9,7 @@ import { NetworkService } from '../../../services/network/network.service';
 import { PostImpressionsService } from '../../../services/network/post-impressions.service';
 import { SendPostDialogComponent } from '../send-post/send-post-dialog.component';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfidentialityGuardService } from '../confidentiality/confidentiality-guard.service';
 import { PostCardComponent, segments } from './post-card.component';
 import { ReportDialogComponent } from '../report-dialog/report-dialog.component';
 
@@ -30,7 +31,7 @@ describe('PostCardComponent', () => {
 
   function configure(): void {
     network = jasmine.createSpyObj('NetworkService', ['react', 'likers', 'closeComments', 'comments', 'editPost', 'postVersions', 'bookmark',
-      'repost', 'repostsOff', 'vote', 'postStats', 'pinPost']);
+      'repost', 'repostsOff', 'vote', 'retractVote', 'closePoll', 'dismissPreview', 'refreshPreview', 'postStats', 'pinPost']);
     network.comments.and.returnValue(of([]));
     impressions = jasmine.createSpyObj('PostImpressionsService', ['seen']);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
@@ -417,6 +418,93 @@ describe('PostCardComponent', () => {
     fixture.detectChanges();
     expect(element.querySelector('[data-poll-closed]')).not.toBeNull();
     expect((element.querySelector('[data-poll-result="0"]') as HTMLButtonElement).disabled).toBeTrue();
+  });
+
+  it('covers URL segments, link previews, poll retract/close, confidentiality guards, reactionEmoji and single-recipient send', () => {
+    configure();
+    expect(segments('Voir https://swirlit.dev/a., puis #Java')).toEqual([
+      { text: 'Voir ' }, { url: 'https://swirlit.dev/a' }, { text: '., puis ' }, { tag: 'Java' }
+    ]);
+
+    const fixture = TestBed.createComponent(PostCardComponent);
+    const confidentiality = TestBed.inject(ConfidentialityGuardService);
+    const linkPost: NetworkPost = { ...post, kind: 'MISSION', text: 'Check https://swirlit.dev/offer' };
+    fixture.componentRef.setInput('post', linkPost);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    expect(component.hasEditableDetails).toBeTrue();
+    expect(component.hasLink).toBeTrue();
+    expect(component.segmentsOf(null)).toEqual([]);
+    expect(component.urlOf({ url: 'https://a.test' })).toBe('https://a.test');
+    expect(component.urlOf({ text: 'plain' })).toBeNull();
+    expect(component.reactionEmoji()).toBe('❤️');
+    expect(component.reactionEmoji('BRAVO')).toBe('👏');
+
+    // Preview dismiss & refresh (success, busy guard, error)
+    network.dismissPreview.and.returnValue(of({ ...linkPost, preview: null }));
+    component.dismissPreview();
+    expect(network.dismissPreview).toHaveBeenCalledWith(4);
+    component.updatingPreview = true;
+    component.dismissPreview();
+    component.refreshPreview();
+    expect(network.refreshPreview).not.toHaveBeenCalled();
+    component.updatingPreview = false;
+
+    network.dismissPreview.and.returnValue(throwError(() => new Error('down')));
+    component.dismissPreview();
+    expect(notifications.error).toHaveBeenCalledWith('network.post.editError');
+
+    network.refreshPreview.and.returnValue(of(linkPost));
+    component.refreshPreview();
+    expect(network.refreshPreview).toHaveBeenCalledWith(4);
+    network.refreshPreview.and.returnValue(throwError(() => new Error('down')));
+    component.refreshPreview();
+    expect(notifications.error).toHaveBeenCalledTimes(2);
+
+    // Poll retract & close (success & error)
+    network.retractVote.and.returnValue(of(linkPost));
+    component.retractVote();
+    expect(network.retractVote).toHaveBeenCalledWith(4);
+    network.retractVote.and.returnValue(throwError(() => new Error('down')));
+    component.retractVote();
+    expect(notifications.error).toHaveBeenCalledWith('network.poll.voteError');
+
+    network.closePoll.and.returnValue(of(linkPost));
+    component.closePoll();
+    expect(network.closePoll).toHaveBeenCalledWith(4);
+    network.closePoll.and.returnValue(throwError(() => new Error('down')));
+    component.closePoll();
+    expect(component.isVoting).toBeFalse();
+
+    // Confidentiality review on edit: cancel and anonymize
+    const reviewSpy = spyOn(confidentiality, 'review');
+    component.startEditing();
+    reviewSpy.and.returnValue(of(null));
+    component.saveEdit();
+    expect(network.editPost).not.toHaveBeenCalled();
+
+    reviewSpy.and.returnValue(of({ action: 'edit', text: 'Anonymized line' }));
+    component.saveEdit();
+    expect(component.editing?.value).toBe('Anonymized line');
+    expect(notifications.success).toHaveBeenCalledWith('network.confidentiality.anonymized');
+
+    // Confidentiality review on repost: anonymize & cancel
+    component.startReposting();
+    component.reposting!.setValue('Chez SecretClient');
+    reviewSpy.and.returnValue(of({ action: 'edit', text: 'Chez [Client]' }));
+    component.repost();
+    expect(component.reposting?.value).toBe('Chez [Client]');
+    expect(component.sendingRepost).toBeFalse();
+
+    reviewSpy.and.returnValue(of(null));
+    component.repost();
+    expect(network.repost).not.toHaveBeenCalled();
+
+    // Send to 1 conversation uses doneOne
+    spyOn(SendPostDialogComponent, 'open').and.returnValue(of(1));
+    component.send();
+    expect(notifications.success).toHaveBeenCalledWith('network.send.doneOne', undefined, { count: 1 });
   });
 
 });
