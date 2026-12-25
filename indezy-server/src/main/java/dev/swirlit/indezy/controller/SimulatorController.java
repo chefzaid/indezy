@@ -69,6 +69,18 @@ public class SimulatorController {
         return engine.analyzeLevers(input);
     }
 
+    @Operation(summary = "Sweep salary/dividend ratios 0..100% + statutory breakpoints for curve visualization")
+    @PostMapping("/sweep")
+    public SimulatorDtos.SweepResponse sweep(@Valid @RequestBody SimulatorDtos.SimulationInput input) {
+        return engine.sweepSalaryDividend(input);
+    }
+
+    @Operation(summary = "Compute status crossover curves across 40k..260k EUR annual revenue")
+    @PostMapping("/crossover")
+    public SimulatorDtos.CrossoverResponse crossover(@Valid @RequestBody SimulatorDtos.CrossoverRequest request) {
+        return engine.computeCrossover(request.input(), request.statuses());
+    }
+
     @Operation(summary = "Auto-optimize salary/dividend mix and dividend tax mode for a chosen objective")
     @PostMapping("/optimize")
     public SimulatorDtos.OptimizeResponse optimize(@Valid @RequestBody SimulatorDtos.OptimizeRequest request) {

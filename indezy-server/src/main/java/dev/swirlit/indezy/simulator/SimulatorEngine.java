@@ -5,6 +5,7 @@ import dev.swirlit.indezy.simulator.SimulatorDtos.AreArceComparison;
 import dev.swirlit.indezy.simulator.SimulatorDtos.AreMode;
 import dev.swirlit.indezy.simulator.SimulatorDtos.ComparisonResponse;
 import dev.swirlit.indezy.simulator.SimulatorDtos.ComplianceAlert;
+import dev.swirlit.indezy.simulator.SimulatorDtos.CrossoverResponse;
 import dev.swirlit.indezy.simulator.SimulatorDtos.ExpensesBreakdown;
 import dev.swirlit.indezy.simulator.SimulatorDtos.ExpensesInput;
 import dev.swirlit.indezy.simulator.SimulatorDtos.FormulaLine;
@@ -25,6 +26,7 @@ import dev.swirlit.indezy.simulator.SimulatorDtos.SimulationResult;
 import dev.swirlit.indezy.simulator.SimulatorDtos.SocialProtectionScore;
 import dev.swirlit.indezy.simulator.SimulatorDtos.StaffRoiResult;
 import dev.swirlit.indezy.simulator.SimulatorDtos.StatusTjm;
+import dev.swirlit.indezy.simulator.SimulatorDtos.SweepResponse;
 import dev.swirlit.indezy.simulator.SimulatorDtos.TaxZoneRegime;
 import dev.swirlit.indezy.simulator.SimulatorDtos.VehicleComparison;
 import dev.swirlit.indezy.simulator.SimulatorDtos.YearProjection;
@@ -122,6 +124,16 @@ public class SimulatorEngine {
         return SimulatorAnalytics.analyzeLevers(this, input);
     }
 
+    /** Sweeps salary/dividend ratios (0..100% + statutory sweet spots) for interactive curve rendering. */
+    public SweepResponse sweepSalaryDividend(SimulationInput input) {
+        return SimulatorAnalytics.sweepSalaryDividend(this, input);
+    }
+
+    /** Computes status net cash & wealth across 40k..260k EUR revenue to plot legal-status crossover curves. */
+    public CrossoverResponse computeCrossover(SimulationInput input, List<LegalStatus> statuses) {
+        return SimulatorAnalytics.computeCrossover(this, input, statuses);
+    }
+
     /** Compares multiple legal statuses side-by-side on the exact same revenue, expenses and household profile. */
     public ComparisonResponse compare(SimulationInput input, List<LegalStatus> requested) {
         List<LegalStatus> statuses = requested == null || requested.isEmpty() ? DEFAULT_COMPARISON : requested;
@@ -155,8 +167,8 @@ public class SimulatorEngine {
         BigDecimal bestShare = input.safeRemuneration().effectiveSalaryShare();
         Boolean bestBareme = input.safeRemuneration().preferBaremeForDividends();
 
-        for (int pct = 0; pct <= 100; pct += 5) {
-            BigDecimal share = BigDecimal.valueOf(pct).divide(HUNDRED, 2, RoundingMode.HALF_UP);
+        TaxYearRules rules = TaxParametersRegistry.of(input.effectiveYear());
+        for (BigDecimal share : SimulatorAnalytics.candidateSalaryShares(input, rules)) {
             for (boolean bareme : new boolean[] {false, true}) {
                 SimulationInput candidateInput = withRemuneration(input, share, bareme);
                 SimulationResult candidate = simulate(candidateInput);
@@ -164,7 +176,7 @@ public class SimulatorEngine {
                     (candidate.socialProtection().retirementQuarters() < 4 || candidate.socialProtection().pumaTriggered())) {
                     continue;
                 }
-                if (obj == OptimizationObjective.MAX_NET_UNDER_ARE && pct > 0 &&
+                if (obj == OptimizationObjective.MAX_NET_UNDER_ARE && share.signum() > 0 &&
                     (candidate.status() == LegalStatus.SASU_IS || candidate.status() == LegalStatus.HOLDING_SASU_IS)) {
                     continue;
                 }

@@ -85,6 +85,23 @@ public final class SimulatorPdfRenderer {
                     }, item.status() == primary.status());
                 }
 
+                // PAS & Expenses summary for CPA briefing
+                if (primary.pasSummary() != null && primary.expensesBreakdown() != null) {
+                    heading(writer, en ? "PAS Tax Rate & Deductible Expenses" : "Taux PAS & Synthèse des Frais");
+                    var pas = primary.pasSummary();
+                    var exp = primary.expensesBreakdown();
+                    String pasLine = (en ? "Effective IR rate: " : "Taux moyen IR : ") + pas.effectiveIrRatePercent() + "% · " +
+                        (en ? "Applied PAS: " : "Taux PAS appliqué : ") + pas.appliedPasRatePercent() + "% · " +
+                        (en ? "Est. Sept. N+1 regularization: " : "Régularisation sept. N+1 estimée : ") +
+                        euros(pas.estimatedPasRegularization(), locale);
+                    writeWrapped(writer, pasLine, false, BODY);
+                    String expLine = (en ? "Deductible expenses HT: " : "Frais déductibles HT : ") +
+                        euros(exp.totalDeductibleHt(), locale) + " · " +
+                        (en ? "Recoverable VAT: " : "TVA récupérable : ") + euros(exp.recoverableVatAnnual(), locale) + " · " +
+                        (en ? "Real net cost: " : "Coût réel net : ") + euros(exp.realNetPersonalCostAnnual(), locale);
+                    writeWrapped(writer, expLine, false, BODY);
+                }
+
                 // Selected status audit trail
                 heading(writer, (en ? "Formula Audit Trail — " : "Détail des calculs — ") + primary.status().name());
                 for (FormulaLine line : primary.formulaTrail()) {

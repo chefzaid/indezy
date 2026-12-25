@@ -164,8 +164,13 @@ public class SimulatorScenarioService {
         ComparisonResponse comparison = engine.compare(scenario.input(), null);
         StringBuilder csv = new StringBuilder(
             "status,tax_year,ca_ht,expenses,social_contributions,corporate_tax,income_tax,flat_tax_ps,puma," +
-                "net_cash_annual,net_cash_monthly,perks,savings,retained_cash,total_wealth,retention_pct,retirement_quarters\n");
+                "net_cash_annual,net_cash_monthly,perks,savings,retained_cash,total_wealth,retention_pct,retirement_quarters," +
+                "effective_ir_pct,pas_regularization,recoverable_vat,lost_vat_micro\n");
         for (SimulationResult r : comparison.results()) {
+            BigDecimal effIr = r.pasSummary() == null ? BigDecimal.ZERO : r.pasSummary().effectiveIrRatePercent();
+            BigDecimal pasReg = r.pasSummary() == null ? BigDecimal.ZERO : r.pasSummary().estimatedPasRegularization();
+            BigDecimal recVat = r.expensesBreakdown() == null ? BigDecimal.ZERO : r.expensesBreakdown().recoverableVatAnnual();
+            BigDecimal lostVat = r.expensesBreakdown() == null ? BigDecimal.ZERO : r.expensesBreakdown().lostVatInMicroAnnual();
             csv.append(r.status()).append(',').append(r.taxYear()).append(',')
                 .append(r.annualRevenueHt()).append(',').append(r.operatingExpenses()).append(',')
                 .append(r.socialContributions()).append(',').append(r.corporateTax()).append(',')
@@ -173,7 +178,8 @@ public class SimulatorScenarioService {
                 .append(r.netImmediateCashAnnual()).append(',').append(r.netImmediateCashMonthly()).append(',')
                 .append(r.taxFreePerksAnnual()).append(',').append(r.retirementAndSavingsAnnual()).append(',')
                 .append(r.retainedCompanyCashAnnual()).append(',').append(r.totalNetWealthAnnual()).append(',')
-                .append(r.effectiveRetentionPercent()).append(',').append(r.socialProtection().retirementQuarters()).append('\n');
+                .append(r.effectiveRetentionPercent()).append(',').append(r.socialProtection().retirementQuarters()).append(',')
+                .append(effIr).append(',').append(pasReg).append(',').append(recVat).append(',').append(lostVat).append('\n');
         }
         return csv.toString().getBytes(StandardCharsets.UTF_8);
     }

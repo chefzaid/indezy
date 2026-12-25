@@ -423,6 +423,65 @@ public final class SimulatorDtos {
         }
     }
 
+    /** One point along the 0..100% salary/dividend optimization sweep curve. */
+    public record SweepPoint(
+        BigDecimal salarySharePercent,
+        BigDecimal salaryGross,
+        BigDecimal dividendsGross,
+        BigDecimal netImmediateCashAnnual,
+        BigDecimal totalNetWealthAnnual,
+        BigDecimal socialAndTaxesTotal,
+        BigDecimal pumaTax,
+        int retirementQuarters
+    ) {
+    }
+
+    /** Statutory vertical marker on the salary/dividend sweep chart (4 quarters, PUMa floor, ACRE cap, optimum). */
+    public record SweepMarker(String code, String label, BigDecimal salarySharePercent) {
+    }
+
+    public record SweepResponse(
+        LegalStatus status,
+        List<SweepPoint> points,
+        List<SweepMarker> markers,
+        BigDecimal optimalWealthSharePercent,
+        BigDecimal optimalSafeSharePercent
+    ) {
+        public SweepResponse {
+            points = List.copyOf(points);
+            markers = List.copyOf(markers);
+        }
+    }
+
+    public record CrossoverRequest(SimulationInput input, List<LegalStatus> statuses) {
+        public CrossoverRequest {
+            statuses = statuses == null ? null : List.copyOf(statuses);
+        }
+    }
+
+    public record CrossoverSeries(
+        LegalStatus status,
+        List<BigDecimal> netCashByRevenue,
+        List<BigDecimal> totalWealthByRevenue
+    ) {
+        public CrossoverSeries {
+            netCashByRevenue = List.copyOf(netCashByRevenue);
+            totalWealthByRevenue = List.copyOf(totalWealthByRevenue);
+        }
+    }
+
+    public record CrossoverResponse(
+        List<BigDecimal> revenuePointsHt,
+        List<CrossoverSeries> series,
+        List<LegalStatus> bestStatusByRevenue
+    ) {
+        public CrossoverResponse {
+            revenuePointsHt = List.copyOf(revenuePointsHt);
+            series = List.copyOf(series);
+            bestStatusByRevenue = List.copyOf(bestStatusByRevenue);
+        }
+    }
+
     /** Personal Prélèvement à la Source (PAS) effective rate and estimated September N+1 IR regularization. */
     public record PasSummary(
         BigDecimal effectiveIrRatePercent,

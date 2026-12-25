@@ -51,6 +51,15 @@ class SimulatorIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(levers.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(levers.getBody()).contains("recommendedLevers").contains("CESU");
 
+        ResponseEntity<String> sweep = call(alice, HttpMethod.POST, "/simulators/sweep", input, String.class);
+        assertThat(sweep.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(sweep.getBody()).contains("optimalSafeSharePercent").contains("FOUR_QUARTERS");
+
+        ResponseEntity<String> crossover = call(alice, HttpMethod.POST, "/simulators/crossover",
+            new SimulatorDtos.CrossoverRequest(input, null), String.class);
+        assertThat(crossover.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(crossover.getBody()).contains("revenuePointsHt").contains("bestStatusByRevenue");
+
         ScenarioRequest createReq = new ScenarioRequest("SASU 2026 Baseline", "Initial CPA test", 2026, true, input, null);
         ResponseEntity<ScenarioDto> created = call(alice, HttpMethod.POST, "/simulators/scenarios", createReq, ScenarioDto.class);
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);

@@ -4,6 +4,7 @@ import dev.swirlit.indezy.model.enums.VehicleType;
 import dev.swirlit.indezy.simulator.SimulatorDtos.AreArceComparison;
 import dev.swirlit.indezy.simulator.SimulatorDtos.AreMode;
 import dev.swirlit.indezy.simulator.SimulatorDtos.ComparisonResponse;
+import dev.swirlit.indezy.simulator.SimulatorDtos.CrossoverResponse;
 import dev.swirlit.indezy.simulator.SimulatorDtos.ExpensesBreakdown;
 import dev.swirlit.indezy.simulator.SimulatorDtos.ExpensesInput;
 import dev.swirlit.indezy.simulator.SimulatorDtos.HoldingProjection;
@@ -20,6 +21,7 @@ import dev.swirlit.indezy.simulator.SimulatorDtos.ReverseTjmResult;
 import dev.swirlit.indezy.simulator.SimulatorDtos.SimulationInput;
 import dev.swirlit.indezy.simulator.SimulatorDtos.SimulationResult;
 import dev.swirlit.indezy.simulator.SimulatorDtos.StaffRoiResult;
+import dev.swirlit.indezy.simulator.SimulatorDtos.SweepResponse;
 import dev.swirlit.indezy.simulator.SimulatorDtos.TaxZoneRegime;
 import dev.swirlit.indezy.simulator.SimulatorDtos.VehicleComparison;
 import dev.swirlit.indezy.tax.TaxParametersRegistry;
@@ -832,5 +834,32 @@ class SimulatorEngineTest {
             activeOpt, null, null));
         assertThat(activeLevers.activeLeverDeltas()).extracting(SimulatorDtos.OptimizationDelta::code)
             .contains("CESU", "ANCV", "FMD", "PER_INDIVIDUEL", "PER_MADELIN", "IK");
+    }
+
+    @Test
+    void phase5BreakpointAutoOptimizeSweepCurveAndCrossoverAnalysis() {
+        SimulationInput sasu = baseInput(LegalStatus.SASU_IS, 700, 210);
+
+        // 1. Breakpoint-aware autoOptimize finds exact PUMa-exempt + 4-quarters sweet spot (not coarse 5% jump)
+        OptimizeResponse safeOpt = engine.autoOptimize(sasu, OptimizationObjective.MAX_NET_SAFE_PROTECTION);
+        assertThat(safeOpt.optimized().socialProtection().retirementQuarters()).isEqualTo(4);
+        assertThat(safeOpt.optimized().socialProtection().pumaTriggered()).isFalse();
+        assertThat(safeOpt.optimized().netImmediateCashAnnual()).isGreaterThan(BigDecimal.ZERO);
+
+        // 2. Salary/dividend sweep returns 21+ points with statutory markers
+        SweepResponse sweep = engine.sweepSalaryDividend(sasu);
+        assertThat(sweep.status()).isEqualTo(LegalStatus.SASU_IS);
+        assertThat(sweep.points().size()).isGreaterThanOrEqualTo(21);
+        assertThat(sweep.markers()).extracting(SimulatorDtos.SweepMarker::code)
+            .contains("FOUR_QUARTERS", "PUMA_FLOOR", "OPTIMAL_WEALTH", "OPTIMAL_SAFE");
+
+        // 3. Revenue crossover sweeps 12 revenue levels across default 5 statuses and identifies winners
+        CrossoverResponse crossover = engine.computeCrossover(sasu, null);
+        assertThat(crossover.revenuePointsHt()).hasSize(12);
+        assertThat(crossover.series()).hasSize(5);
+        assertThat(crossover.bestStatusByRevenue()).hasSize(12);
+
+        CrossoverResponse customCross = engine.computeCrossover(sasu, List.of(LegalStatus.SASU_IS, LegalStatus.EURL_IS));
+        assertThat(customCross.series()).hasSize(2);
     }
 }
