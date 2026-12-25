@@ -84,9 +84,12 @@ public final class LinkedInProfileImport {
         while (urls.find()) {
             websites.add(urls.group());
         }
-        String github = websites.stream().filter(url -> url.contains("github.com")).findFirst().orElse(null);
-        String website = websites.stream().filter(url -> !url.contains("github.com") && !url.contains("linkedin.com")).findFirst().orElse(null);
-        String linkedin = websites.stream().filter(url -> url.contains("linkedin.com")).findFirst().orElse(null);
+        String github = websites.stream().filter(url -> url.toLowerCase(Locale.ROOT).contains("github.com")).findFirst().orElse(null);
+        String website = websites.stream().filter(url -> {
+            String lower = url.toLowerCase(Locale.ROOT);
+            return !lower.contains("github.com") && !lower.contains("linkedin.com");
+        }).findFirst().orElse(null);
+        String linkedin = websites.stream().filter(url -> url.toLowerCase(Locale.ROOT).contains("linkedin.com")).findFirst().orElse(null);
         String summary = column(profile, "summary");
         String place = column(profile, "geo location", "location");
         YearMonth now = YearMonth.from(today);
@@ -215,7 +218,7 @@ public final class LinkedInProfileImport {
 
     /** The years of the dated positions whose title or description names the skill, overlaps counted once; 0 when none. */
     static int years(String skill, List<Position> positions, YearMonth now) {
-        Pattern named = Pattern.compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(skill.strip()) + "(?![\\p{L}\\p{N}])",
+        Pattern named = Pattern.compile("(?<![\\p{L}\\p{N}+#.])" + Pattern.quote(skill.strip()) + "(?![\\p{L}\\p{N}+#])",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
         Set<YearMonth> months = new TreeSet<>();
         for (Position position : positions) {

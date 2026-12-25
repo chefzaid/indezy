@@ -1,0 +1,189 @@
+package dev.swirlit.indezy.service;
+
+import dev.swirlit.indezy.admin.AdminService;
+import dev.swirlit.indezy.dto.NetworkDtos;
+import dev.swirlit.indezy.dto.NetworkMeetupDtos;
+import dev.swirlit.indezy.exception.InvalidStateException;
+import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.exception.TooManyRequestsException;
+import dev.swirlit.indezy.model.NetworkMeetup;
+import dev.swirlit.indezy.model.NetworkMeetupAttendee;
+import dev.swirlit.indezy.model.NetworkMeetupComment;
+import dev.swirlit.indezy.model.NetworkMember;
+import dev.swirlit.indezy.model.enums.NetworkMeetupAttendance;
+import dev.swirlit.indezy.model.enums.NetworkNotificationType;
+import dev.swirlit.indezy.repository.NetworkMeetupAttendeeRepository;
+import dev.swirlit.indezy.repository.NetworkMeetupCommentRepository;
+import dev.swirlit.indezy.repository.NetworkMeetupRepository;
+import dev.swirlit.indezy.repository.NetworkMemberRepository;
+import dev.swirlit.indezy.repository.NetworkRestrictionRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class NetworkMeetupServiceTest {
+
+    private static final Clock FIXED_CLOCK = Clock.fixed(Instant.parse("2026-12-10T10:00:00Z"), ZoneOffset.UTC);
+
+    @Mock
+    private NetworkService network;
+    @Mock
+    private NetworkMeetupRepository meetups;
+    @Mock
+    private NetworkMeetupAttendeeRepository attendees;
+    @Mock
+    private NetworkMemberRepository members;
+    @Mock
+    private NetworkRestrictionRepository restrictions;
+    @Mock
+    private NetworkNotificationService notices;
+    @Mock
+    private AdminService admin;
+    @Mock
+    private NetworkMeetupCommentRepository comments;
+
+    private NetworkMeetupService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new NetworkMeetupService(network, meetups, attendees, members, restrictions, notices, admin, FIXED_CLOCK);
+        service.setComments(comments);
+        NetworkMember org = new NetworkMember();
+        org.setUserId(1L);
+        org.setActive(true);
+        NetworkDtos.MemberCard orgCard = new NetworkDtos.MemberCard("alice", "Alice", "Dev", null, null, List.of(), null,
+            false, null, null, List.of(), false);
+        lenient().when(members.findByUserId(1L)).thenReturn(Optional.of(org));
+        lenient().when(network.liveCard(org)).thenReturn(Optional.of(orgCard));
+        lenient().when(network.activeCards(any())).thenReturn(Map.of(1L, orgCard));
+        lenient().when(restrictions.blockedEitherWay(any())).thenReturn(List.of());
+    }
+
+    private NetworkMeetup futureMeetup(long id) {
+        NetworkMeetup m = new NetworkMeetup();
+        m.setId(id);
+        m.setOrganizerId(1L);
+        m.setTitle("Java Meetup");
+        m.setDescription("Line 1\rLine 2");
+        m.setStartsAt(LocalDateTime.of(2026, 12, 15, 19, 0));
+        m.setEndsAt(LocalDateTime.of(2026, 12, 15, 21, 0));
+        m.setOnline(false);
+        m.setPlace("Paris, 75001");
+        m.setTags("java,spring");
+        return m;
+    }
+
+    @Test
+    void createUpdateCancelAttendCommentsIcsAndRemindDueCoverFullLifecycle() {
+        LocalDateTime start = LocalDateTime.of(2026, 12, 15, 19, 0);
+        LocalDateTime end = LocalDateTime.of(2026, 12, 15, 21, 0);
+
+        // Validation guards: past start, end <= start, non-http link, missing place/link, daily limit
+        assertThatThrownBy(() -> service.create(1L, new NetworkMeetupDtos.NewMeetup(
+            "Past", null, LocalDateTime.of(2026, 12, 1, 10, 0), null, false, "Paris", null, List.of(), null)))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.create(1L, new NetworkMeetupDtos.NewMeetup(
+            "Bad end", null, start, start, false, "Paris", null, List.of(), null)))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.create(1L, new NetworkMeetupDtos.NewMeetup(
+            "Bad link", null, start, end, true, null, "javascript:alert(1)", List.of(), null)))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.create(1L, new NetworkMeetupDtos.NewMeetup(
+            "No place", null, start, end, false, "  ", null, List.of(), null)))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        when(meetups.countByOrganizerIdAndCreatedAtAfter(any(), any())).thenReturn((long) NetworkMeetupService.DAILY_MAX);
+        assertThatThrownBy(() -> service.create(1L, new NetworkMeetupDtos.NewMeetup(
+            "Too many", null, start, end, false, "Paris", null, List.of(), null)))
+            .isInstanceOf(TooManyRequestsException.class);
+
+        // Create succeeds
+        when(meetups.countByOrganizerIdAndCreatedAtAfter(any(), any())).thenReturn(0L);
+        when(meetups.save(any(NetworkMeetup.class))).thenAnswer(inv -> {
+            NetworkMeetup m = inv.getArgument(0);
+            m.setId(5L);
+            return m;
+        });
+        when(attendees.findByMeetupIdAndUserId(5L, 1L)).thenReturn(Optional.empty());
+        when(attendees.findByMeetupIdOrderByCreatedAtAsc(5L)).thenReturn(List.of());
+        NetworkMeetupDtos.Meetup created = service.create(1L, new NetworkMeetupDtos.NewMeetup(
+            "Java Meetup", "Desc", start, end, false, "Paris", null, List.of("#Java", "bad tag!"), null));
+        assertThat(created.tags()).containsExactly("java");
+
+        // Update time resets reminded flag; non-organizer gets 403
+        NetworkMeetup existing = futureMeetup(5L);
+        NetworkMeetupAttendee att = new NetworkMeetupAttendee();
+        att.setMeetupId(5L);
+        att.setUserId(2L);
+        att.setStatus(NetworkMeetupAttendance.GOING);
+        att.setReminded(true);
+        when(meetups.findById(5L)).thenReturn(Optional.of(existing));
+        when(attendees.findByMeetupIdOrderByCreatedAtAsc(5L)).thenReturn(List.of(att));
+        when(meetups.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+        service.update(1L, 5L, new NetworkMeetupDtos.NewMeetup("Renamed", null, start.plusDays(1), end.plusDays(1),
+            true, null, "https://meet.example/abc", List.of(), null));
+        assertThat(att.getReminded()).isNull();
+
+        assertThatThrownBy(() -> service.update(2L, 5L, new NetworkMeetupDtos.NewMeetup("Hack", null, start, end,
+            false, "Paris", null, List.of(), null))).isInstanceOf(AccessDeniedException.class);
+
+        // ICS escapes lone CR (\r) safely and includes VEVENT fields
+        existing.setDescription("Line 1\rINJECTED:VALUE");
+        String ics = service.ics(1L, 5L, "https://app.indezy.fr");
+        assertThat(ics).contains("Line 1\\nINJECTED:VALUE");
+        assertThat(ics).doesNotContain("\rINJECTED:VALUE");
+
+        // Comments: add, list, delete auth guard, delete
+        NetworkMeetupComment savedComment = new NetworkMeetupComment();
+        savedComment.setId(11L);
+        savedComment.setMeetupId(5L);
+        savedComment.setAuthorId(2L);
+        savedComment.setText("See you there!");
+        when(comments.save(any())).thenReturn(savedComment);
+        service.addComment(1L, 5L, new NetworkMeetupDtos.NewComment("  See you there!  "));
+        when(comments.findByMeetupIdOrderByCreatedAtAscIdAsc(5L)).thenReturn(List.of(savedComment));
+        assertThat(service.comments(1L, 5L)).isEmpty(); // author 2 not in activeCards map
+        when(comments.findById(11L)).thenReturn(Optional.of(savedComment));
+        assertThatThrownBy(() -> service.deleteComment(3L, 5L, 11L)).isInstanceOf(AccessDeniedException.class);
+        service.deleteComment(1L, 5L, 11L); // organizer can delete
+        verify(comments).delete(savedComment);
+
+        // remindDue notifies unreminded attendees once
+        when(meetups.findByStartsAtBetween(any(), any())).thenReturn(List.of(existing));
+        assertThat(service.remindDue()).isEqualTo(1);
+        verify(notices).meetup(2L, NetworkNotificationType.MEETUP_REMINDER, 5L);
+
+        // Cancel notifies attendees and blocks further attend()
+        service.cancel(1L, 5L);
+        verify(notices).meetup(2L, NetworkNotificationType.MEETUP_CANCELLED, 5L);
+        assertThatThrownBy(() -> service.attend(2L, 5L, NetworkMeetupAttendance.GOING))
+            .isInstanceOf(InvalidStateException.class);
+        // Taking answer back (null) works even when cancelled
+        when(attendees.findByMeetupIdAndUserId(5L, 2L)).thenReturn(Optional.of(att));
+        service.attend(2L, 5L, null);
+        verify(attendees).delete(att);
+
+        // Missing meetup -> 404
+        when(meetups.findById(999L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.get(1L, 999L)).isInstanceOf(ResourceNotFoundException.class);
+    }
+}

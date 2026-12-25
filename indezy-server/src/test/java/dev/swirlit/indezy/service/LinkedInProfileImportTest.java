@@ -148,4 +148,36 @@ public class LinkedInProfileImportTest {
         java.util.Arrays.fill(damaged, 40, 60, (byte) 0x7f);
         assertThatThrownBy(() -> LinkedInProfileImport.read(damaged, LocalDate.of(2026, 11, 22))).isInstanceOf(FieldRejectedException.class);
     }
+
+    @Test
+    void parsesProjectsRecommendationsBirthDatesCaseInsensitiveUrlsAndSkillBoundaries() throws IOException {
+        byte[] rich = zip(Map.of(
+            "Profile.csv", "First Name,Last Name,Address,Birth Date,Headline,Websites\n" +
+                "Bob,Roy,10 rue A,\"May 14, 1990\",Staff C++ Engineer,\"[https://GitHub.com/bob,https://WWW.LinkedIn.com/in/bob,https://bob.io]\"\n",
+            "Positions.csv", "Company Name,Title,Description,Started On,Finished On\n" +
+                "CoreSys,C++ Engineer,Built C++ and Docker engines,Jan 2020,Dec 2024\n",
+            "Skills.csv", "Name\nC\nC++\n",
+            "Projects.csv", "Title,Description,Url,Started On,Finished On\n" +
+                "Indezy,Platform,https://indezy.fr,2024-01,2025-06\n",
+            "Recommendations_Received.csv", "First Name,Last Name,Job Title,Company,Text,Status\n" +
+                "Clara,Lin,CTO,CoreSys,Great architect who delivered our platform on time and mentored the team.,VISIBLE\n" +
+                "Hidden,Guy,PM,Old,This hidden recommendation is long enough to pass length check.,HIDDEN\n"));
+
+        ProfileImportAiService.Reading reading = LinkedInProfileImport.read(rich, LocalDate.of(2026, 11, 22));
+        assertThat(reading.github()).isEqualTo("https://GitHub.com/bob");
+        assertThat(reading.linkedin()).isEqualTo("https://WWW.LinkedIn.com/in/bob");
+        assertThat(reading.website()).isEqualTo("https://bob.io");
+        assertThat(reading.birthDate()).isEqualTo("1990-05-14");
+        assertThat(reading.recommendations()).singleElement()
+            .satisfies(rec -> assertThat(rec.authorName()).isEqualTo("Clara Lin"));
+        // "C" must not falsely match "C++" in position text; "C++" gets 5 years.
+        assertThat(reading.skills()).extracting(s -> s.name() + ":" + s.years()).containsExactly("C:0", "C++:5");
+        assertThat(reading.positions()).hasSize(2);
+        assertThat(LinkedInProfileImport.pastPositions(List.of(
+            new LinkedInProfileImport.Position("Co", "Dev", "Desc", YearMonth.of(2020, 1), null)))).hasSize(1);
+        assertThat(LinkedInProfileImport.month("1800-01")).isNull();
+        assertThat(LinkedInProfileImport.month("2200")).isNull();
+        assertThat(LinkedInProfileImport.yearOf("invalid")).isZero();
+        assertThat(LinkedInProfileImport.extractStack("", "")).isNull();
+    }
 }
