@@ -399,6 +399,27 @@ describe('NetworkCommunityComponent', () => {
     component.text.setValue('Blocked');
     component.publish();
     expect(communities.post).not.toHaveBeenCalled();
+
+    // Empty first line in confidentiality edit falls back to raw text; null banned list; null confidentiality guard
+    fakeKindFields.valid = true;
+    (guard.review as jasmine.Spy).and.returnValue(of({ action: 'edit', text: '\nLead Java' }));
+    component.text.setValue('Secret mission');
+    component.publish();
+    expect(component.text.value).toBe('Secret mission');
+
+    component.banned = null;
+    communities.unban.and.returnValue(of(undefined));
+    component.unban(card('bob_x'));
+    expect(component.banned as MemberCard[] | null).toEqual([]);
+
+    const priv = component as unknown as { confidentiality: unknown };
+    const origGuard = priv.confidentiality;
+    priv.confidentiality = null;
+    communities.post.and.returnValue(of(post(88, true)));
+    component.text.setValue('Direct post');
+    component.publish();
+    expect(communities.post).toHaveBeenCalled();
+    priv.confidentiality = origGuard;
   }));
 });
 

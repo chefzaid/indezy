@@ -153,5 +153,24 @@ describe('InterviewStepDialogComponent submissions', () => {
       expect(component.checklist.at(0).value.done).toBeTrue();
       expect(component.suggestionsListed).toBeTrue();
     });
+
+    it('covers date-to-planned auto-status, pending newItem flush on submit, and midnight toLocalDateTime', () => {
+      const component = create();
+      component.stepForm.patchValue({ title: 'Screening', status: StepStatus.TO_PLAN });
+      component.stepForm.get('date')!.setValue(new Date(2026, 6, 15));
+      expect(component.stepForm.get('status')!.value).toBe(StepStatus.PLANNED);
+
+      // Pending newItem text is flushed into checklist on submit
+      component.newItem.setValue('Ask about team size');
+      service.create.and.returnValue(of({ id: 9, projectId: 9, title: 'Screening', status: StepStatus.PLANNED }));
+      component.onSubmit();
+      expect(service.create).toHaveBeenCalledWith(jasmine.objectContaining({
+        checklist: [{ label: 'Ask about team size', done: false }]
+      }));
+
+      // toLocalDateTime handles midnight (00:00) cleanly and ngOnDestroy unsubscribes
+      expect(InterviewStepDialogComponent.toLocalDateTime(new Date(2026, 6, 15), '00:00')).toBe('2026-07-15T00:00:00');
+      component.ngOnDestroy();
+    });
   });
 });

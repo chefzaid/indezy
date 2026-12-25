@@ -385,11 +385,27 @@ describe('ProfileNetworkComponent', () => {
     invitationsApi.cancel.calls.reset();
     component.cancelInvitation(inv1);
     expect(invitationsApi.cancel).not.toHaveBeenCalled();
+    component.busyInvitations.delete(inv1.id);
 
-    // Invitations list error falls back to empty list
+    // Invitations list error falls back to empty list; resend/cancel when sentInvitations is null; null about & undefined emailed
     component.sentInvitations = null;
+    invitationsApi.resend.and.returnValue(of(inv1));
+    component.resendInvitation(inv1);
+    expect(component.sentInvitations as SentInvitation[] | null).toEqual([]);
+
+    component.sentInvitations = null;
+    invitationsApi.cancel.and.returnValue(of(undefined));
+    component.cancelInvitation(inv1);
+    expect(component.sentInvitations as SentInvitation[] | null).toEqual([]);
+
+    component.sentInvitations = null;
+    (component as unknown as { aboutLoaded: boolean }).aboutLoaded = false;
+    component.noticesOff = null;
+    network.myAbout.and.returnValue(of({ about: null, showMissions: false }));
+    network.notificationSettings.and.returnValue(of({ off: [], emailed: undefined as unknown as [] }));
     invitationsApi.list.and.returnValue(throwError(() => new Error('down')));
     component.load();
     expect(component.sentInvitations as SentInvitation[] | null).toEqual([]);
+    expect(component.aboutForm.controls.about.value).toBe('');
   });
 });

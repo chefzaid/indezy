@@ -161,8 +161,21 @@ describe('NetworkSearchResultsComponent', () => {
     network = undefined as never;
     fixture = create({ q: 'kafka', tab: 'tags' });
     network.searchMembers.and.returnValue(throwError(() => new Error('down')));
+    network.searchPosts.and.returnValue(throwError(() => new Error('down')));
+    network.suggestTags.and.returnValue(throwError(() => new Error('down')));
     query.next(convertToParamMap({ q: 'spark', tab: 'tags' }));
     fixture.detectChanges();
     expect(notifications.error).toHaveBeenCalledWith('network.search.error');
+
+    // Pagination errors, toggleFollow 500 error, open('all'), and toggleKind with undefined kinds
+    const component = fixture.componentInstance;
+    component.moreMembers();
+    component.loadMorePosts();
+    network.follow.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.toggleFollow('alice_a');
+    expect(notifications.error).toHaveBeenCalledWith('network.page.followError');
+    component.open('all');
+    component.postFilters = { kinds: undefined, days: null, followed: false };
+    component.toggleKind('QUESTION');
   });
 });

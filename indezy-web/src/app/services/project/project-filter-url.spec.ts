@@ -30,8 +30,12 @@ describe('project filters in the address', () => {
   });
 
   it('gives back the filters it wrote', () => {
-    const written = { searchQuery: 'kafka', minRate: 600, startDateTo: new Date(2026, 5, 30), selectedTechStack: ['Go'], archived: 'active' as const };
+    const written = {
+      searchQuery: 'kafka', minRate: 600, startDateTo: new Date(2026, 5, 30), selectedTechStack: ['Go'],
+      archived: 'active' as const, source: 7, isFavorite: true
+    };
 
     expect(filtersFromParams(convertToParamMap(filtersToParams(written)))).toEqual(written);
+    expect(filtersFromParams(convertToParamMap({ source: '0', fav: 'false' }))).toEqual({});
   });
 });

@@ -187,5 +187,18 @@ describe('OpportunityMapComponent', () => {
     fixture.destroy();
     tick(0);
     expect(fixture.componentInstance.data).toEqual(data);
+
+    // Defensive guards when map is not initialized and pricingKind falls back to REGIE
+    const priv = fixture.componentInstance as unknown as {
+      map: unknown;
+      renderMarkers(fit: boolean): void;
+      fitPoints(pts: [number, number][]): void;
+    };
+    priv.map = undefined;
+    priv.renderMarkers(true);
+    priv.fitPoints([[48.85, 2.35]]);
+    fixture.componentInstance.data = { home: null, pins: [{ ...data.pins[0], pricingKind: undefined }], unplaced: 0 };
+    fixture.componentInstance.pricingKindFilter = 'REGIE';
+    expect(fixture.componentInstance.filteredPins().length).toBe(1);
   }));
 });

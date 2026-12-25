@@ -413,6 +413,47 @@ describe('MemberPageComponent', () => {
     network.memberPosts.and.returnValue(throwError(() => new Error('down')));
     component.loadPosts(0);
     expect(notifications.error).toHaveBeenCalledWith('network.feed.loadError');
+
+    // Deleting a pinned post clears pinnedPost; cover getter tolerates null page
+    const pinned = post(3);
+    component.posts = [pinned];
+    component.pinnedPost = pinned;
+    confirm.confirm.and.returnValue(of(true));
+    network.deletePost.and.returnValue(of(undefined));
+    component.removePost(pinned);
+    expect(component.pinnedPost).toBeNull();
+
+    component.page = null;
+    expect(component.cover).toContain('linear-gradient');
+  });
+
+  it('degrades cleanly when about, mutual, activity, pinned post, or recommendations fail to load', () => {
+    const prevAbout = aboutAnswer;
+    const prevMutual = mutualFollows;
+    const prevPinned = pinnedAnswer;
+    aboutAnswer = throwError(() => new Error('down'));
+    mutualFollows = throwError(() => new Error('down'));
+    pinnedAnswer = throwError(() => new Error('down'));
+    try {
+      const fixture = create(of({ ...page, own: false, pinnedPostId: 99 }), null, throwError(() => new Error('down')));
+      const component = fixture.componentInstance;
+      expect(component.about).toBeNull();
+      expect(component.mutual).toBeNull();
+      expect(component.pinnedPost).toBeNull();
+      expect(component.recommendations).toEqual([]);
+
+      // Own page activity failure falls back cleanly
+      TestBed.resetTestingModule();
+      const ownFixture = create(of({ ...page, own: true, pinnedPostId: null }));
+      network.activity.and.returnValue(throwError(() => new Error('down')));
+      network.page.and.returnValue(of({ ...page, own: true, pinnedPostId: null }));
+      ownFixture.componentInstance.ngOnInit();
+      expect(ownFixture.componentInstance.activity).toBeNull();
+    } finally {
+      aboutAnswer = prevAbout;
+      mutualFollows = prevMutual;
+      pinnedAnswer = prevPinned;
+    }
   });
 
   for (const [status, problem] of [[409, 'notMember'], [404, 'notFound'], [500, 'error']] as const) {
