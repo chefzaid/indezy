@@ -70,5 +70,26 @@ describe('PostPageComponent', () => {
     fixture = create(throwError(() => new HttpErrorResponse({ status: 500 })));
     expect(notifications.error).toHaveBeenCalledWith('network.feed.loadError');
     expect(fixture.componentInstance.missing).toBeFalse();
+
+    // reload() recovers on success, marks missing on 404, notifies on 500, and no-ops when currentId is null
+    network.onePost.and.returnValue(of(post));
+    fixture.componentInstance.reload();
+    expect(fixture.componentInstance.post).toEqual(post);
+    expect(fixture.componentInstance.loadFailed).toBeFalse();
+
+    network.onePost.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+    fixture.componentInstance.reload();
+    expect(fixture.componentInstance.missing).toBeTrue();
+
+    notifications.error.calls.reset();
+    network.onePost.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    fixture.componentInstance.reload();
+    expect(fixture.componentInstance.loadFailed).toBeTrue();
+    expect(notifications.error).toHaveBeenCalledWith('network.feed.loadError');
+
+    network.onePost.calls.reset();
+    fixture.componentInstance['currentId'] = null;
+    fixture.componentInstance.reload();
+    expect(network.onePost).not.toHaveBeenCalled();
   });
 });

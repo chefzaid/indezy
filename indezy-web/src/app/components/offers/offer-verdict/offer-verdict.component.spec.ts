@@ -1,8 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { TranslateModule } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { Subject, of, throwError } from 'rxjs';
 
 import { AiOfferVerdict } from '../../../models';
 import { AiService } from '../../../services/ai/ai.service';
@@ -52,5 +52,19 @@ describe('OfferVerdictComponent', () => {
     component.ask();
     expect(component.errorKey).toBe('ai.errors.accountLimit');
     expect(component.asking).toBeFalse();
+
+    // English language passed as 'EN', in-flight ask() ignored, and ngOnChanges tolerates offerVerdict errors
+    TestBed.inject(TranslateService).use('en');
+    const pending = new Subject<AiOfferVerdict>();
+    ai.triageOffer.and.returnValue(pending.asObservable());
+    component.ask();
+    component.ask();
+    expect(ai.triageOffer).toHaveBeenCalledWith(9, 'EN');
+    pending.next(verdict);
+    pending.complete();
+
+    ai.offerVerdict.and.returnValue(throwError(() => new Error('down')));
+    component.ngOnChanges();
+    expect(component.verdict).toBeNull();
   });
 });

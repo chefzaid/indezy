@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { UnavailabilityPanelComponent } from './unavailability-panel.component';
 import { UnavailabilityService } from '../../../services/unavailability/unavailability.service';
 import { UnavailabilityPeriod } from '../../../models/unavailability.models';
@@ -36,17 +36,39 @@ describe('UnavailabilityPanelComponent', () => {
     fixture.detectChanges();
   });
 
-  it('lists, adds, and removes unavailability periods', () => {
-    expect(fixture.componentInstance.periods().length).toBe(1);
-    fixture.componentInstance.startDate = '2027-09-01';
-    fixture.componentInstance.endDate = '2027-09-02';
-    fixture.componentInstance.label = 'Conference';
-    fixture.componentInstance.add();
-    expect(service.create).toHaveBeenCalled();
-    expect(fixture.componentInstance.periods().length).toBe(2);
+  it('lists, adds, and removes unavailability periods and handles guards and errors', () => {
+    const comp = fixture.componentInstance;
+    expect(comp.periods().length).toBe(1);
 
-    fixture.componentInstance.remove(1);
+    // Missing dates guard
+    comp.add();
+    expect(service.create).not.toHaveBeenCalled();
+
+    comp.startDate = '2027-09-01';
+    comp.endDate = '2027-09-02';
+    comp.label = 'Conference';
+    comp.add();
+    expect(service.create).toHaveBeenCalled();
+    expect(comp.periods().length).toBe(2);
+
+    // Blank label sends null; create error resets saving
+    service.create.and.returnValue(throwError(() => new Error('500')));
+    comp.startDate = '2027-10-01';
+    comp.endDate = '2027-10-02';
+    comp.label = '   ';
+    comp.add();
+    expect(service.create).toHaveBeenCalledWith(jasmine.objectContaining({ label: null }));
+    expect(comp.saving()).toBeFalse();
+
+    comp.remove(1);
     expect(service.delete).toHaveBeenCalledWith(1);
-    expect(fixture.componentInstance.periods().length).toBe(1);
+    expect(comp.periods().length).toBe(1);
+
+    // Non-array list & list error handled gracefully
+    service.list.and.returnValue(of(null as unknown as UnavailabilityPeriod[]));
+    comp.ngOnInit();
+    expect(comp.periods()).toEqual([]);
+    service.list.and.returnValue(throwError(() => new Error('down')));
+    comp.ngOnInit();
   });
 });
