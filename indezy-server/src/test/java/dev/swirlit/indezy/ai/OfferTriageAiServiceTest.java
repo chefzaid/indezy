@@ -146,5 +146,63 @@ class OfferTriageAiServiceTest {
         when(verdicts.deleteOrphans()).thenReturn(3);
         service.dropOrphans();
         verify(verdicts).deleteOrphans();
+        when(verdicts.deleteOrphans()).thenReturn(0);
+        service.dropOrphans();
+    }
+
+    @Test
+    void coversForfaitPricingCopyGroupLookupStalenessDetectionAndMissingUser() {
+        offer.setId(5L);
+        offer.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        offer.setBudgetMin(25000);
+        offer.setBudgetMax(35000);
+        offer.setRemoteDaysPerWeek(3);
+        offer.setDurationMonths(12);
+        User user = new User();
+        user.setSkills(List.of("Java"));
+        user.setTargetDailyRate(700);
+        when(users.findById(1L)).thenReturn(Optional.of(user));
+        answers(new OfferTriageAiService.Triage(true, "Fits", List.of(), "c".repeat(150)));
+
+        OfferTriageAiService.Verdict v = service.triage(1L, 7L, 5L, DocumentLanguage.FR);
+        assertThat(v.likelyClient()).hasSize(120);
+        assertThat(context()).contains("Pricing: FORFAIT", "25000-35000 EUR", "3 remote days a week", "12 months", "700 EUR");
+
+        when(users.findById(99L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.triage(99L, 7L, 5L, DocumentLanguage.FR)).isInstanceOf(ResourceNotFoundException.class);
+
+        // Copy group + staleness detection via OfferChangeRepository
+        JobOffer sibling = new JobOffer();
+        sibling.setId(6L);
+        when(offers.findCopyGroupOf(offer)).thenReturn(List.of(offer, sibling));
+        OfferVerdict vOlder = new OfferVerdict();
+        vOlder.setOfferId(6L);
+        vOlder.setVerdict("older");
+        vOlder.setCreatedAt(java.time.LocalDateTime.of(2026, 11, 1, 10, 0));
+        OfferVerdict vNewer = new OfferVerdict();
+        vNewer.setOfferId(5L);
+        vNewer.setVerdict("newer");
+        vNewer.setUpdatedAt(java.time.LocalDateTime.of(2026, 11, 10, 10, 0));
+        when(verdicts.findByFreelanceIdAndOfferIdIn(7L, List.of(5L, 6L))).thenReturn(List.of(vOlder, vNewer));
+
+        dev.swirlit.indezy.repository.OfferChangeRepository changeRepo = mock(dev.swirlit.indezy.repository.OfferChangeRepository.class);
+        service.setOfferChanges(changeRepo);
+        dev.swirlit.indezy.model.OfferChange later = new dev.swirlit.indezy.model.OfferChange();
+        later.setChangedAt(Instant.parse("2026-11-20T10:00:00Z"));
+        when(changeRepo.findByOfferIds(List.of(5L, 6L))).thenReturn(List.of(later));
+        assertThat(service.stored(7L, 5L)).get().satisfies(found -> {
+            assertThat(found.verdict()).isEqualTo("newer");
+            assertThat(found.stale()).isTrue();
+        });
+
+        // Empty changes -> not stale; null timestamp -> not stale; empty candidates -> empty
+        when(changeRepo.findByOfferIds(List.of(5L, 6L))).thenReturn(List.of());
+        assertThat(service.stored(7L, 5L)).get().satisfies(found -> assertThat(found.stale()).isFalse());
+        vNewer.setUpdatedAt(null);
+        vNewer.setCreatedAt(null);
+        when(verdicts.findByFreelanceIdAndOfferIdIn(7L, List.of(5L, 6L))).thenReturn(List.of(vNewer));
+        assertThat(service.stored(7L, 5L)).get().satisfies(found -> assertThat(found.stale()).isFalse());
+        when(verdicts.findByFreelanceIdAndOfferIdIn(7L, List.of(5L, 6L))).thenReturn(List.of());
+        assertThat(service.stored(7L, 5L)).isEmpty();
     }
 }

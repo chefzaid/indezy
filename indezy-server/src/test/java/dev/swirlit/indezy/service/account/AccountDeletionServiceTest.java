@@ -5,11 +5,17 @@ import dev.swirlit.indezy.mail.AccountDeletionEmailComposer;
 import dev.swirlit.indezy.mail.Email;
 import dev.swirlit.indezy.mail.MailException;
 import dev.swirlit.indezy.mail.ResendMailer;
+import dev.swirlit.indezy.model.AccountSession;
 import dev.swirlit.indezy.model.User;
+import dev.swirlit.indezy.model.enums.SignInMethod;
+import dev.swirlit.indezy.repository.AccountSessionRepository;
 import dev.swirlit.indezy.repository.UserRepository;
 import dev.swirlit.indezy.service.AccountEventService;
 import dev.swirlit.indezy.service.AccountSessionService;
+import dev.swirlit.indezy.service.ApiTokenService;
+import dev.swirlit.indezy.service.TotpService;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -116,5 +122,55 @@ class AccountDeletionServiceTest {
 
         when(users.heldBefore(any())).thenReturn(List.of());
         assertThat(service.purgeDue()).isZero();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void checksPasswordTotpSsoRevokesApiTokensRestoresAndHandlesInterruptedMail() throws Exception {
+        PasswordEncoder encoder = mock(PasswordEncoder.class);
+        TotpService totp = mock(TotpService.class);
+        AccountSessionRepository sessionRepo = mock(AccountSessionRepository.class);
+        ApiTokenService apiTokens = mock(ApiTokenService.class);
+        service.setSecurityDependencies(encoder, totp, sessionRepo);
+        service.setApiTokens(apiTokens);
+        when(transactions.execute(any())).thenAnswer(call -> ((TransactionCallback<Object>) call.getArgument(0)).doInTransaction(null));
+
+        User bob = user(10L);
+        bob.setLanguagePreference("fr");
+        bob.setPasswordHash("hashed");
+        bob.setTwoFactorEnabled(true);
+        bob.setTwoFactorSecret("SECRET");
+        when(users.findById(10L)).thenReturn(Optional.of(bob));
+        when(encoder.matches("good", "hashed")).thenReturn(true);
+
+        // Wrong email, missing/wrong password, invalid TOTP rejected
+        assertThatThrownBy(() -> service.request(10L, null, "wrong@example.test", "good", "123456"))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.request(10L, null, "camille@example.test", " ", "123456"))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.request(10L, null, "camille@example.test", "bad", "123456"))
+            .isInstanceOf(IllegalArgumentException.class);
+        when(totp.matchingStep("SECRET", "000000", null)).thenReturn(java.util.OptionalLong.empty());
+        assertThatThrownBy(() -> service.request(10L, null, "camille@example.test", "good", "000000"))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        // SSO session skips password check, valid TOTP succeeds, API tokens revoked, InterruptedException handled
+        AccountSession sso = new AccountSession();
+        sso.setMethod(SignInMethod.KEYCLOAK);
+        when(sessionRepo.findById(50L)).thenReturn(Optional.of(sso));
+        when(totp.matchingStep("SECRET", "123456", null)).thenReturn(java.util.OptionalLong.of(42L));
+        when(mailer.configured()).thenReturn(true);
+        when(composer.compose(any(), any(), any(), any(), any())).thenReturn(new Email("camille@example.test", "s", "h", "t", Map.of(), "k"));
+        when(mailer.send(any())).thenThrow(new InterruptedException("stop"));
+
+        assertThat(service.request(10L, 50L, "camille@example.test", null, " 123456 ")).isEqualTo(LocalDate.of(2026, 12, 17));
+        assertThat(Thread.interrupted()).isTrue();
+        assertThat(bob.getLastTotpStep()).isEqualTo(42L);
+        verify(apiTokens).revokeAll(10L);
+
+        // Restore clears deletedAt
+        service.restore(bob);
+        assertThat(bob.getDeletedAt()).isNull();
+        assertThat(service.restorable(bob)).isFalse();
     }
 }

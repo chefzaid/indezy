@@ -113,4 +113,79 @@ class InterviewAiServiceTest {
             org.mockito.ArgumentMatchers.any());
         assertThat(context.getValue()).contains("Role: Lead Java", "Health of Banque Exemple: closed\n</mission>\n<steps>");
     }
+
+    @Test
+    void coversProfileSkillsMiddlemanStepsDebriefNextRoundAndHealthWithoutDate() {
+        Client client = new Client();
+        client.setCompanyName("Acme");
+        assertThat(InterviewAiService.health(client, new CompanyHealthDto(true, false, CompanyHealthDto.Procedure.LIQUIDATION, null)))
+            .contains("Health of Acme: under insolvency proceedings (liquidation)");
+
+        AiService ai = org.mockito.Mockito.mock(AiService.class);
+        dev.swirlit.indezy.repository.ProjectRepository projects = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ProjectRepository.class);
+        dev.swirlit.indezy.repository.InterviewStepRepository steps = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.InterviewStepRepository.class);
+        dev.swirlit.indezy.repository.UserRepository users = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.UserRepository.class);
+        dev.swirlit.indezy.service.CompanyHealthService health = org.mockito.Mockito.mock(dev.swirlit.indezy.service.CompanyHealthService.class);
+
+        dev.swirlit.indezy.model.Freelance fl = new dev.swirlit.indezy.model.Freelance();
+        fl.setEmail("dev@indezy.test");
+        dev.swirlit.indezy.model.User user = new dev.swirlit.indezy.model.User();
+        user.setPosition("Principal");
+        user.setBio("Experienced architect");
+        user.setSkills(java.util.List.of("Java", "Rust"));
+        dev.swirlit.indezy.model.SkillDetail detail = new dev.swirlit.indezy.model.SkillDetail();
+        detail.setYears(10);
+        user.setSkillDetails(java.util.Map.of("Java", detail));
+        org.mockito.Mockito.when(users.findByEmail("dev@indezy.test")).thenReturn(java.util.Optional.of(user));
+
+        Client esn = new Client();
+        esn.setCompanyName("Big ESN");
+        dev.swirlit.indezy.model.Project project = new dev.swirlit.indezy.model.Project();
+        project.setRole("Architect");
+        project.setFreelance(fl);
+        project.setClient(client);
+        project.setMiddleman(esn);
+        project.setDescription("Long description");
+        org.mockito.Mockito.when(projects.findById(5L)).thenReturn(java.util.Optional.of(project));
+        org.mockito.Mockito.when(projects.findById(99L)).thenReturn(java.util.Optional.empty());
+
+        dev.swirlit.indezy.model.InterviewStep step1 = new dev.swirlit.indezy.model.InterviewStep();
+        step1.setTitle("Tech");
+        step1.setDate(java.time.LocalDateTime.of(2026, 6, 10, 14, 0));
+        step1.setNotes("Went well");
+        dev.swirlit.indezy.model.InterviewStep step2 = new dev.swirlit.indezy.model.InterviewStep();
+        step2.setTitle("HR");
+        org.mockito.Mockito.when(steps.findByProjectIdOrderByDate(5L)).thenReturn(java.util.List.of(step1, step2));
+        org.mockito.Mockito.when(health.check(org.mockito.ArgumentMatchers.any())).thenReturn(CompanyHealthDto.UNCHECKED);
+
+        org.mockito.Mockito.when(ai.structured(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.eq(InterviewAiService.Preparation.class), org.mockito.ArgumentMatchers.anyLong(),
+            org.mockito.ArgumentMatchers.any()))
+            .thenReturn(new InterviewAiService.Preparation(
+                java.util.List.of(new InterviewAiService.Question(" Q1 ", " H1 "), new InterviewAiService.Question(" ", "x"),
+                    new InterviewAiService.Question(null, null)),
+                java.util.List.of(), "Pitch", java.util.List.of()));
+
+        InterviewAiService service = new InterviewAiService(ai, dev.swirlit.indezy.service.Transactions.inline(), projects, steps, users, health);
+        InterviewAiService.Preparation prep = service.prepare(1L, 5L, dev.swirlit.indezy.model.enums.DocumentLanguage.FR);
+        assertThat(prep.technical()).hasSize(1);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.prepare(1L, 99L, dev.swirlit.indezy.model.enums.DocumentLanguage.FR))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+
+        org.mockito.Mockito.when(ai.structured(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.eq(InterviewAiService.Debrief.class), org.mockito.ArgumentMatchers.anyLong(),
+            org.mockito.ArgumentMatchers.any()))
+            .thenReturn(new InterviewAiService.Debrief(InterviewAiService.Outcome.NEXT_ROUND, null, "R".repeat(150),
+                java.util.List.of("  ", "Send CV"), "Thanks", "Body"))
+            .thenReturn(new InterviewAiService.Debrief(InterviewAiService.Outcome.REJECTED, dev.swirlit.indezy.model.enums.LostReason.RATE_TOO_LOW,
+                null, java.util.List.of(), "Thanks", "Body"));
+
+        InterviewAiService.Debrief nextRound = service.debrief(1L, 5L, "Notes", dev.swirlit.indezy.model.enums.DocumentLanguage.EN);
+        assertThat(nextRound.nextRound()).hasSize(120);
+        assertThat(nextRound.nextSteps()).containsExactly("Send CV");
+        InterviewAiService.Debrief rejectedRate = service.debrief(1L, 5L, "Notes", dev.swirlit.indezy.model.enums.DocumentLanguage.EN);
+        assertThat(rejectedRate.reason()).isEqualTo(dev.swirlit.indezy.model.enums.LostReason.RATE_TOO_LOW);
+    }
 }
