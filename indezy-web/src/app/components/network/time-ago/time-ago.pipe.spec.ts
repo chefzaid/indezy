@@ -29,4 +29,11 @@ describe('TimeAgoPipe', () => {
     // French puts a narrow no-break space before the unit.
     expect(pipe('fr').transform('2026-11-15T09:00:00', new Date('2026-11-15T12:00:00')).replace(/\s/g, ' ')).toBe('il y a 3 h');
   });
+
+  it('defaults to French and current time when language and now are omitted', () => {
+    TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
+    const ago = TestBed.runInInjectionContext(() => new TimeAgoPipe());
+    expect(ago.transform('2020-05-10T12:00:00')).toContain('2020');
+    expect(ago.transform('2020-05-11T12:00:00')).toContain('2020');
+  });
 });

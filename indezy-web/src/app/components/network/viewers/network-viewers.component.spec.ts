@@ -113,5 +113,12 @@ describe('NetworkViewersComponent', () => {
     network.pageViews.calls.reset();
     component.loadMore();
     expect(network.pageViews).not.toHaveBeenCalled();
+
+    // Handles omitted page and named fields on loadMore
+    component.views = { viewers: 1, viewsThisWeek: 1, anonymous: 0, privateViewing: false, more: true } as unknown as PageViews;
+    network.pageViews.and.returnValue(of({ ...secondPage, more: false }));
+    component.loadMore();
+    expect(network.pageViews).toHaveBeenCalledWith(false, 1);
+    expect(component.views?.named.length).toBe(1);
   });
 });

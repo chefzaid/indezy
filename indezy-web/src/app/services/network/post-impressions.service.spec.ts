@@ -54,4 +54,27 @@ describe('PostImpressionsService', () => {
     http.verify();
     service.ngOnDestroy();
   }));
+
+  it('drops pending impressions on clear and flushes oversized queues across batches', fakeAsync(() => {
+    const { service, http } = create();
+    // clear() with no timer active is a safe no-op
+    service.clear();
+    service.seen(10);
+    // clear() cancels active timer and discards pending impressions
+    service.clear();
+    tick(IMPRESSIONS_FLUSH_MS);
+    http.expectNone(call => call.url.endsWith('/network/posts/impressions'));
+
+    // Recursive flush when waiting exceeds IMPRESSIONS_BATCH
+    const waiting = (service as unknown as { waiting: Set<number> }).waiting;
+    for (let id = 1; id <= IMPRESSIONS_BATCH + 2; id++) {
+      waiting.add(id);
+    }
+    service.flush();
+    const calls = http.match(call => call.url.endsWith('/network/posts/impressions'));
+    expect(calls.length).toBe(2);
+    expect(calls[0].request.body.ids.length).toBe(IMPRESSIONS_BATCH);
+    expect(calls[1].request.body.ids.length).toBe(2);
+    http.verify();
+  }));
 });

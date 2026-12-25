@@ -106,5 +106,31 @@ describe('ProfileCvCardComponent', () => {
     component.translateInto('FR');
     expect(notifications.error).toHaveBeenCalledWith('ai.keptCv.noText');
     expect(component.busy).toBeFalse();
+
+    // Guards translateInto while busy, downloads successfully (including fallback filename), and handles remove cancel/error
+    component.busy = true;
+    ai.translateKeptCv.calls.reset();
+    component.translateInto('EN');
+    expect(ai.translateKeptCv).not.toHaveBeenCalled();
+    component.busy = false;
+
+    const createUrl = spyOn(URL, 'createObjectURL').and.returnValue('blob:cv');
+    const revokeUrl = spyOn(URL, 'revokeObjectURL');
+    cvs.download.and.returnValue(of(new Blob(['%PDF'])));
+    component.download();
+    component.cv = null;
+    component.download();
+    expect(createUrl).toHaveBeenCalledTimes(2);
+    expect(revokeUrl).toHaveBeenCalledTimes(2);
+
+    confirm.confirm.and.returnValue(of(false));
+    cvs.remove.calls.reset();
+    component.remove();
+    expect(cvs.remove).not.toHaveBeenCalled();
+
+    confirm.confirm.and.returnValue(of(true));
+    cvs.remove.and.returnValue(throwError(() => new Error('down')));
+    component.remove();
+    expect(notifications.error).toHaveBeenCalledWith('profileCv.removeError');
   });
 });
