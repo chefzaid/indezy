@@ -268,8 +268,16 @@ describe('MessengerDockComponent', () => {
 
     // Group with no member/last message, title() fallback, null lastMessageAt sorting, unfolding via openChat()
     const bare = conversation(77, { with: null, group: null, last: null, lastMessageAt: null });
+    const bare2 = conversation(78, { with: null, group: null, last: null, lastMessageAt: null });
     expect(comp.title(bare)).toBe('');
     comp.changed(bare);
+    comp.changed(bare2);
+
+    // startConversation returns early when api.open is absent
+    const origOpen = api.open;
+    (api as unknown as { open: unknown }).open = undefined;
+    comp.startConversation(card('sam', 'Sam'));
+    api.open = origOpen;
     comp.search.setValue('zzz');
     expect(comp.filteredConversations).toEqual([]);
     comp.search.setValue('');

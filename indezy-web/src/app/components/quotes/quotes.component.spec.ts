@@ -377,10 +377,16 @@ describe('QuotesComponent', () => {
   });
 
   it('covers dateless quotes, VAT-exempt/EN newForProject, quoteNotes, and email variants without firstName/validUntil', () => {
-    const dateless = quote(20, { issueDate: null, createdAt: '' as unknown as string, currency: undefined });
+    const dateless = quote(20, {
+      issueDate: null, createdAt: null as unknown as string, currency: undefined, projectId: undefined as unknown as null
+    });
     const fixture = create(of([dateless, sent, accepted]), {}, []);
     const component = fixture.componentInstance;
     expect(component.symbol(dateless)).toBe('€');
+    component.selectedYear = 2026;
+    expect(component.shown.map(q => q.id)).not.toContain(20);
+    component.selectedYear = '';
+    component.sendByEmail(dateless);
 
     // FR email without firstName & without validUntil; EN email with firstName & validUntil
     component.sendByEmail({ ...sent, validUntil: null, projectRole: null });

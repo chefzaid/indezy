@@ -29,6 +29,7 @@ import { QuoteService } from '../../services/quote/quote.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
+import { documentLanguage } from '../../shared/locale/app-locale';
 import { copyExtension, saveBlob } from '../../shared/utils/download-file';
 import { InvoiceDateDialogComponent, InvoiceDateDialogData } from '../invoices/date-dialog/invoice-date-dialog.component';
 import { InvoiceDraftDialogComponent, InvoiceDraftDialogData } from '../invoices/draft-dialog/invoice-draft-dialog.component';
@@ -248,7 +249,7 @@ export class QuotesComponent implements OnInit {
         const unitPrice = project.pricingKind === 'FORFAIT'
           ? (project.fixedBudget ?? 0)
           : (project.dailyRate || 0);
-        const language = this.translate.getCurrentLang() === 'en' ? 'EN' : 'FR';
+        const language = documentLanguage(this.translate);
         const vatRate = this.billing?.vatExempt === false ? this.billing.vatRate ?? 20 : 0;
         const draft: QuoteDraft = {
           clientId,

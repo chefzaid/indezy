@@ -283,10 +283,30 @@ describe('OfferPackComponent', () => {
     expect(autoProjects.addProjectNote).toHaveBeenCalledWith(99, jasmine.any(String));
     expect(navigate).toHaveBeenCalledWith(['/projects', 99]);
 
-    // prepare() does nothing when neither offerId nor projectId is set
+    // prepare() does nothing when neither offerId nor projectId is set; ngOnInit with neither skips lookup
     comp.offerId = undefined;
     comp.projectId = undefined;
     comp.prepare();
     expect(autoAi.applicationPack).not.toHaveBeenCalled();
+    comp.ngOnInit();
+
+    // prepare() with null subject, null screening in autopilot pack, and punctuation-only CV profile name fallback
+    comp.offerId = 8;
+    comp.pack = null;
+    autoAi.autopilotPackForOffer.and.returnValue(of({ subject: 'Hi', message: 'Body', screening: null, rate: 600 }));
+    comp.ngOnInit();
+    expect(comp.pack!.screening).toEqual([]);
+
+    autoAi.applicationPack.and.returnValue(of({ subject: null, message: 'No subj', screening: [], rate: 0, rateReasons: [] }));
+    comp.prepare();
+    expect(comp.subject.value).toBe('');
+
+    comp.closest = { id: 5, name: '!!!' } as CvProfile;
+    autoCv.dossier.and.returnValue(of(new Blob(['%PDF'])));
+    const dlLink = document.createElement('a');
+    spyOn(document, 'createElement').and.returnValue(dlLink);
+    spyOn(dlLink, 'click');
+    comp.downloadClosest();
+    expect(dlLink.download).toBe('cv-profile.pdf');
   });
 });
