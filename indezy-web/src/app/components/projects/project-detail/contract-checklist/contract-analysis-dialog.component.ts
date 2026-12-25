@@ -145,7 +145,8 @@ export class ContractAnalysisDialogComponent {
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
-    if (!file || !this.data.project.id) {
+    input.value = '';
+    if (!file || !this.data.project.id || this.analyzing) {
       return;
     }
     this.analyzing = true;
@@ -179,7 +180,7 @@ export class ContractAnalysisDialogComponent {
   }
 
   applySelected(): void {
-    if (!this.result || !this.data.project.id) {
+    if (!this.result || !this.data.project.id || this.applying) {
       return;
     }
     const chosen: ContractFinding[] = this.result.findings.filter((_, i) => this.selectedFindingIndexes.has(i));

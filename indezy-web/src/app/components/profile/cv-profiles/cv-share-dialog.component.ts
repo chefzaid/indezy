@@ -176,6 +176,7 @@ export class CvShareDialogComponent {
       return;
     }
     this.sharing = true;
+    this.leak = null;
     this.service.create(this.data.cv, recipient, this.layout, this.days).subscribe({
       next: created => {
         this.sharing = false;

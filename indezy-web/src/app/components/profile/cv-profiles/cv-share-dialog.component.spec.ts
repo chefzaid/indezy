@@ -21,7 +21,7 @@ describe('CvShareDialogComponent', () => {
   let confirmDialog: jasmine.SpyObj<ConfirmDialogService>;
 
   function create(data: CvShareData = { name: PROFILE.name, cv: { profileId: PROFILE.id } }): { component: CvShareDialogComponent; element: HTMLElement; detect: () => void } {
-    service = jasmine.createSpyObj('CvShareService', ['list', 'create', 'revoke']);
+    service = jasmine.createSpyObj('CvShareService', ['list', 'create', 'revoke', 'delete']);
     service.list.and.returnValue(of([SHARE, { ...SHARE, id: 6, profileId: 4 }, { ...SHARE, id: 8, profileId: null, versionId: 9, projectId: 42 }]));
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     clipboard = jasmine.createSpyObj('Clipboard', ['copy']);
@@ -108,5 +108,42 @@ describe('CvShareDialogComponent', () => {
     expect(notifications.error).not.toHaveBeenCalled();
     detect();
     expect(element.querySelector('[data-cv-share-leak]')).not.toBeNull();
+
+    // Successful retry clears prior leak; createAnother resets form; mailto & copy null guard & remove flows
+    service.create.and.returnValue(of({ share: SHARE, token: 'clean-tok' }));
+    component.share();
+    expect(component.leak).toBeNull();
+    expect(component.mailto(component.link!)).toContain('mailto:');
+
+    component.createAnother();
+    expect(component.link).toBeNull();
+    expect(component.recipient).toBe('');
+    clipboard.copy.calls.reset();
+    component.copy();
+    expect(clipboard.copy).not.toHaveBeenCalled();
+
+    // Empty recipient guard
+    service.create.calls.reset();
+    component.share();
+    expect(service.create).not.toHaveBeenCalled();
+
+    // Remove revoked/expired share (cancelled, succeeded, failed) + list load error
+    const expired: CvShare = { ...SHARE, id: 12, active: false, revokedAt: '2026-12-01T10:00:00Z' };
+    confirmDialog.confirm.and.returnValue(of(false));
+    component.remove(expired);
+    expect(service.delete).not.toHaveBeenCalled();
+
+    confirmDialog.confirm.and.returnValue(of(true));
+    service.delete.and.returnValue(of(undefined));
+    component.remove(expired);
+    expect(service.delete).toHaveBeenCalledWith(12);
+
+    service.delete.and.returnValue(throwError(() => new Error('500')));
+    component.remove(expired);
+    expect(notifications.error).toHaveBeenCalledWith('cvShares.deleteError');
+
+    service.list.and.returnValue(throwError(() => new Error('down')));
+    component['load']();
+    expect(notifications.error).toHaveBeenCalledWith('cvShares.loadError');
   });
 });
