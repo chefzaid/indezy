@@ -157,7 +157,8 @@ public class InvoiceService {
                     .subtract(credited.getOrDefault(invoice.getId(), BigDecimal.ZERO))
                     .subtract(Objects.requireNonNullElse(invoice.getPaidAmount(), BigDecimal.ZERO))
                     .max(BigDecimal.ZERO);
-                return new DashboardStatsDto.OverdueInvoice(invoice.getId(), invoice.getNumber(), invoice.getBuyer().getName(),
+                return new DashboardStatsDto.OverdueInvoice(invoice.getId(), invoice.getNumber(),
+                    invoice.getBuyer() != null ? invoice.getBuyer().getName() : null,
                     inEuros(invoice, due), invoice.getDueDate(),
                     ChronoUnit.DAYS.between(invoice.getDueDate(), today), invoice.getRemindedOn());
             })
@@ -694,7 +695,8 @@ public class InvoiceService {
             sampleQuote.setNotes(identity.quoteNotes());
             sampleQuote.setLines(sample.getLines());
             byte[] termsPdf = identity.quoteTermsFileId() == null || termsFiles == null ? null :
-                termsFiles.findById(identity.quoteTermsFileId()).map(dev.swirlit.indezy.model.DocumentTermsFile::getContent).orElse(null);
+                termsFiles.findByIdAndFreelanceId(identity.quoteTermsFileId(), freelanceId)
+                    .map(dev.swirlit.indezy.model.DocumentTermsFile::getContent).orElse(null);
             return dev.swirlit.indezy.pdf.PagePreview.of(quotePdf.render(sampleQuote, quoteSeller(identity), buyer, identity.paymentTermDays(),
                 identity.quoteTerms(), termsPdf), page);
         }

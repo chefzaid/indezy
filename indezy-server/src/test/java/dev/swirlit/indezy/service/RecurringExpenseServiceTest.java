@@ -423,4 +423,36 @@ class RecurringExpenseServiceTest {
         when(mailProperties.replyDomain()).thenReturn("  ");
         assertThat(service.forwardingAddress(6L, false).enabled()).isFalse();
     }
+
+    @Test
+    void nullOwnerNullFrequencyBlankLabelAndLongSubjectAreHandledSafely() {
+        assertThat(service.ingestForwardedEmail(null, "e-null", "a@b.fr", null)).isFalse();
+        assertThat(service.ingestForwardedEmail(new User(), "e-no-mail", "a@b.fr", null)).isFalse();
+
+        RecurringExpense nullFreq = new RecurringExpense();
+        nullFreq.setActive(true);
+        nullFreq.setFrequency(null);
+        nullFreq.setLastGeneratedMonth("2026-05");
+        assertThat(RecurringExpenseService.isDueForMonth(nullFreq, YearMonth.of(2026, 6))).isTrue();
+
+        ForwardedExpenseDraft blankLabel = new ForwardedExpenseDraft();
+        blankLabel.setId(32L);
+        blankLabel.setFreelanceId(1L);
+        blankLabel.setSpentOn(LocalDate.of(2026, 6, 2));
+        blankLabel.setLabel("   ");
+        blankLabel.setCategory(ExpenseCategory.OTHER);
+        blankLabel.setAmountTtc(new BigDecimal("19.90"));
+        blankLabel.setVatRate(BigDecimal.ZERO);
+        blankLabel.setStatus(ForwardedExpenseDraft.Status.PENDING_REVIEW);
+        when(forwardedRepo.findById(32L)).thenReturn(Optional.of(blankLabel));
+        assertThat(service.confirmForwarded(1L, 32L, null).label()).isEqualTo("Forwarded receipt");
+
+        User owner = new User();
+        owner.setEmail("dev@indezy.test");
+        when(forwardedRepo.existsByInboundEmailId("e-long")).thenReturn(false);
+        when(freelanceRepo.findByEmail("dev@indezy.test")).thenReturn(Optional.of(freelance));
+        String longSubject = "S".repeat(300);
+        assertThat(service.ingestForwardedEmail(owner, "e-long", "x".repeat(300),
+            new ResendMailer.Received("x@y.fr", longSubject, "12.00 €"))).isTrue();
+    }
 }

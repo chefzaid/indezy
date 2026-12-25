@@ -804,4 +804,131 @@ class InvoiceOverdueTest {
             assertThat(l.countryCode()).isEqualTo("EU");
         });
     }
+
+    @Test
+    void stylePreviewScopesTermsFileByWorkspaceAndHandlesQuoteAndInvoiceFallbacks() throws Exception {
+        byte[] minimalPdf;
+        try (var doc = new org.apache.pdfbox.pdmodel.PDDocument();
+             var out = new java.io.ByteArrayOutputStream()) {
+            doc.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+            doc.save(out);
+            minimalPdf = out.toByteArray();
+        }
+        var quotePdf = mock(dev.swirlit.indezy.pdf.QuotePdfRenderer.class);
+        var termsRepo = mock(dev.swirlit.indezy.repository.DocumentTermsFileRepository.class);
+        var termsDoc = new dev.swirlit.indezy.model.DocumentTermsFile();
+        termsDoc.setFreelanceId(7L);
+        termsDoc.setContent(minimalPdf);
+        invoices.setQuotePdf(quotePdf);
+        invoices.setTermsFiles(termsRepo);
+
+        Freelance fl = new Freelance();
+        fl.setId(7L);
+        BillingIdentity b = new BillingIdentity();
+        b.setVatExempt(false);
+        b.setVatRate(20.0);
+        b.setQuoteTermsFileId(44L);
+        fl.setBilling(b);
+        var identity = BillingIdentityService.toDto(fl);
+
+        when(invoiceRepository.findFirstByFreelanceIdOrderByCreatedAtDescIdDesc(7L)).thenReturn(Optional.empty());
+        when(termsRepo.findByIdAndFreelanceId(44L, 7L)).thenReturn(Optional.of(termsDoc));
+        when(quotePdf.render(any(), any(), any(), any(), any(), any())).thenReturn(minimalPdf);
+        when(pdfRenderer.render(any(), any(), any())).thenReturn(minimalPdf);
+
+        var quotePreview = invoices.stylePreview(7L, identity, true, 1, DocumentLanguage.EN);
+        assertThat(quotePreview.pages()).isEqualTo(1);
+        verify(termsRepo).findByIdAndFreelanceId(44L, 7L);
+
+        // Invoice preview with latest draft resolving buyer & null language defaulting to FR
+        Invoice latestDraft = invoice(600L, null, InvoiceCurrency.EUR, null, "400.00");
+        latestDraft.setStatus(InvoiceStatus.DRAFT);
+        latestDraft.setClientId(3L);
+        Client client = new Client();
+        client.setId(3L);
+        client.setCompanyName("Preview Co");
+        when(invoiceRepository.findFirstByFreelanceIdOrderByCreatedAtDescIdDesc(7L)).thenReturn(Optional.of(latestDraft));
+        when(clientRepository.findById(3L)).thenReturn(Optional.of(client));
+        assertThat(invoices.stylePreview(7L, identity, false, 1, null).pages()).isEqualTo(1);
+        assertThat(invoices.stylePreview(7L, identity, false, 1).pages()).isEqualTo(1);
+    }
+
+    @Test
+    void coversFromQuoteDepositGuardsCreditableBoundsAndRenderFilenames() {
+        // 1. fromQuote refuses draft deposit and handles FR deposit deduction with null unitCode
+        Quote quote = new Quote();
+        quote.setId(61L);
+        quote.setNumber("D2026-61");
+        quote.setLanguage(DocumentLanguage.FR);
+        quote.setLines(List.of(new InvoiceLine("Dev", new BigDecimal("2"), new BigDecimal("600"), BigDecimal.ZERO, null)));
+        Invoice draftDeposit = invoice(62L, null, InvoiceCurrency.EUR, null, "300.00");
+        draftDeposit.setKind(InvoiceKind.DEPOSIT);
+        draftDeposit.setStatus(InvoiceStatus.DRAFT);
+        when(invoiceRepository.findByQuoteId(61L)).thenReturn(List.of(draftDeposit));
+        assertThatThrownBy(() -> invoices.fromQuote(7L, quote))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("deposit");
+
+        draftDeposit.setStatus(InvoiceStatus.ISSUED);
+        draftDeposit.setNumber("F2026-62");
+        draftDeposit.setIssueDate(LocalDate.of(2026, 11, 1));
+        when(freelanceRepository.findById(7L)).thenReturn(Optional.empty());
+        when(invoiceRepository.save(any(Invoice.class))).thenAnswer(inv -> inv.getArgument(0));
+        InvoiceDtos.Invoice balance = invoices.fromQuote(7L, quote);
+        assertThat(balance.lines()).hasSize(2);
+        assertThat(balance.lines().get(0).unitCode()).isEqualTo("C62");
+        assertThat(balance.lines().get(1).description()).contains("Acompte facturé");
+
+        // 2. Credit note cannot change clientId on update, and issuing over remaining balance fails
+        Invoice cnDraft = invoice(63L, null, InvoiceCurrency.EUR, null, "500.00");
+        cnDraft.setFreelanceId(7L);
+        cnDraft.setKind(InvoiceKind.CREDIT_NOTE);
+        cnDraft.setStatus(InvoiceStatus.DRAFT);
+        cnDraft.setClientId(3L);
+        cnDraft.setCreditedInvoiceId(64L);
+        when(invoiceRepository.findByIdAndFreelanceId(63L, 7L)).thenReturn(Optional.of(cnDraft));
+        var line = new InvoiceDtos.Line("Adj", BigDecimal.ONE, new BigDecimal("500"), BigDecimal.ZERO);
+        var wrongClient = new InvoiceDtos.Draft(99L, null, null, null, null, null, List.of(line), null, null, null, null, null);
+        assertThatThrownBy(() -> invoices.update(7L, 63L, wrongClient))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("client");
+
+        // Credit note exceeding remaining balance rejected
+        Freelance fl = new Freelance();
+        fl.setId(7L);
+        BillingIdentity b = new BillingIdentity();
+        b.setLegalName("Swirl SASU");
+        b.setSiret("55210055400012");
+        b.setAddress("1 rue A\n75001 Paris");
+        b.setIban("FR7630006000011234567890189");
+        b.setBic("AGRIFRPP");
+        b.setVatExempt(true);
+        b.setInvoicePrefix("F");
+        b.setPaymentTermDays(30);
+        fl.setBilling(b);
+        Client client = new Client();
+        client.setId(3L);
+        client.setCompanyName("Acme");
+        client.setAddress("Paris");
+        Invoice orig = invoice(64L, "F2026-64", InvoiceCurrency.EUR, null, "200.00");
+        InvoiceCounter counter = new InvoiceCounter();
+        counter.setLastNumber(1);
+        when(freelanceRepository.findById(7L)).thenReturn(Optional.of(fl));
+        when(clientRepository.findById(3L)).thenReturn(Optional.of(client));
+        when(counterRepository.findByFreelanceIdAndYear(7L, 2026)).thenReturn(Optional.of(counter));
+        when(invoiceRepository.findLatestIssueDate(7L)).thenReturn(Optional.empty());
+        when(invoiceRepository.lockByIdAndFreelanceId(64L, 7L)).thenReturn(Optional.of(orig));
+        when(invoiceRepository.findByCreditedInvoiceIdAndNumberIsNotNull(64L)).thenReturn(List.of());
+        assertThatThrownBy(() -> invoices.issue(7L, 63L, new InvoiceDtos.Issue(TODAY)))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("what is left");
+
+        // 3. renderPdf handles FR draft filename & overdue() tolerates null buyer safely
+        when(pdfRenderer.render(any(), any(), any())).thenReturn(new byte[] {1});
+        cnDraft.setLanguage(DocumentLanguage.FR);
+        assertThat(invoices.renderPdf(7L, 63L).fileName()).isEqualTo("avoir-brouillon-63.pdf");
+        Invoice nullBuyer = invoice(65L, "F2026-65", InvoiceCurrency.EUR, null, "100.00");
+        nullBuyer.setBuyer(null);
+        when(invoiceRepository.findByFreelanceIdAndStatusAndDueDateBeforeOrderByDueDateAsc(7L, InvoiceStatus.ISSUED, TODAY))
+            .thenReturn(List.of(nullBuyer));
+        when(invoiceRepository.findByCreditedInvoiceIdInAndNumberIsNotNull(List.of(65L))).thenReturn(List.of());
+        assertThat(invoices.overdue(7L)).singleElement().satisfies(o -> assertThat(o.getClientName()).isNull());
+    }
 }

@@ -468,4 +468,51 @@ class ContactImportServiceTest {
             assertThat(c.notes()).isEqualTo("Path C:\\new\nSecond line, end;");
         });
     }
+
+    @Test
+    void parsesUtf8BomVcardFoldedLinesAppleGroupsSemicolonCsvAndLinkedInPreamble() {
+        // UTF-8 BOM vCard with folded lines and Apple item1.EMAIL prefix
+        String bomVcard = "\uFEFFBEGIN:VCARD\r\n" +
+            "FN:Alice \r\n Martin\r\n" +
+            "item1.EMAIL;type=INTERNET:alice@acme.fr\r\n" +
+            "NOTE:Part 1\r\n\tPart 2\r\n" +
+            "END:VCARD\r\n";
+        assertThat(contactImportService.parse(bomVcard)).singleElement().satisfies(c -> {
+            assertThat(c.firstName()).isEqualTo("Alice");
+            assertThat(c.lastName()).isEqualTo("Martin");
+            assertThat(c.email()).isEqualTo("alice@acme.fr");
+            assertThat(c.notes()).isEqualTo("Part 1Part 2");
+        });
+
+        // LinkedIn 3-line Notes preamble + French semicolon CSV
+        String linkedIn = "Notes:\n\"When exporting your connection data, you may notice that some email addresses are missing.\"\n\n" +
+            "Prénom;Nom;Courriel;Téléphone;Poste;Société;Commentaire\n" +
+            "Luc;Bernard;luc@beta.fr;0600000001;CTO;Beta SAS;LinkedIn\n";
+        assertThat(contactImportService.parse(linkedIn)).singleElement().satisfies(c -> {
+            assertThat(c.firstName()).isEqualTo("Luc");
+            assertThat(c.lastName()).isEqualTo("Bernard");
+            assertThat(c.email()).isEqualTo("luc@beta.fr");
+            assertThat(c.phone()).isEqualTo("0600000001");
+            assertThat(c.jobTitle()).isEqualTo("CTO");
+            assertThat(c.company()).isEqualTo("Beta SAS");
+            assertThat(c.notes()).isEqualTo("LinkedIn");
+        });
+
+        // Google Contacts label vs value columns (must skip E-mail 1 - Label / Phone 1 - Type)
+        String google = "Given Name,Family Name,E-mail 1 - Label,E-mail 1 - Value,Phone 1 - Type,Phone 1 - Value\n" +
+            "Nina,Roy,Work,nina@gamma.fr,Mobile,+33612345678\n";
+        assertThat(contactImportService.parse(google)).singleElement().satisfies(c -> {
+            assertThat(c.email()).isEqualTo("nina@gamma.fr");
+            assertThat(c.phone()).isEqualTo("+33612345678");
+        });
+
+        // importForClient enforces > CONTACTS_MAX cap
+        when(clientRepository.findById(5L)).thenReturn(Optional.of(client));
+        StringBuilder overLimit = new StringBuilder("First Name,Email\n");
+        for (int i = 0; i <= ContactImportService.CONTACTS_MAX; i++) {
+            overLimit.append("U").append(i).append(",u").append(i).append("@x.fr\n");
+        }
+        assertThatThrownBy(() -> contactImportService.importForClient(5L, overLimit.toString()))
+            .isInstanceOf(IllegalArgumentException.class);
+    }
 }

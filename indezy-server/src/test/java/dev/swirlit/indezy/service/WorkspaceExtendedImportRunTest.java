@@ -568,4 +568,34 @@ class WorkspaceExtendedImportRunTest {
         assertThat(orderCap.getValue()).hasSize(21);
         assertThat(orderCap.getValue().getLast()).isEqualTo(101L);
     }
+
+    @Test
+    void acceptsBlankIbanRejectsMalformedIbanAndHandlesMissingUserIdOnCvImport() throws Exception {
+        // Blank IBAN in GDPR export JSON must NOT be rejected as "Invalid IBAN"
+        WorkspaceImportFile blankIban = read("""
+            {"billing": {"legalName": "Beta SASU", "iban": "   ", "bic": "   ", "siret": "12345678901234"}}
+            """, WorkspaceImportFile.class);
+        var okRun = new WorkspaceExtendedImportRun(1L, writers, validator, true, Map.of(), Map.of(), Map.of());
+        Map<Kind, WorkspaceImportReport.Section> okSections = byKind(okRun.run(blankIban));
+        assertThat(okSections.get(Kind.BILLING).added()).isEqualTo(1);
+        assertThat(okSections.get(Kind.BILLING).invalid()).isZero();
+        verify(billing).importIdentity(eq(1L), any());
+
+        // Malformed non-blank IBAN is still rejected
+        WorkspaceImportFile badIban = read("""
+            {"billing": {"legalName": "Bad SASU", "iban": "NOT-AN-IBAN"}}
+            """, WorkspaceImportFile.class);
+        Map<Kind, WorkspaceImportReport.Section> badSections = byKind(
+            new WorkspaceExtendedImportRun(1L, writers, validator, false, Map.of(), Map.of(), Map.of()).run(badIban));
+        assertThat(badSections.get(Kind.BILLING).invalid()).isEqualTo(1);
+
+        // Missing userId marks CV profile invalid cleanly
+        when(writers.userIdFor(1L)).thenReturn(null);
+        WorkspaceImportFile cvFile = read("""
+            {"cvProfiles": [{"name": "Orphan CV", "archived": false}]}
+            """, WorkspaceImportFile.class);
+        Map<Kind, WorkspaceImportReport.Section> noUser = byKind(
+            new WorkspaceExtendedImportRun(1L, writers, validator, false, Map.of(), Map.of(), Map.of()).run(cvFile));
+        assertThat(noUser.get(Kind.CV_PROFILES).invalid()).isEqualTo(1);
+    }
 }

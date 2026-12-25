@@ -276,10 +276,11 @@ public class ContactImportService {
         if (content == null || content.isBlank()) {
             return List.of();
         }
-        if (content.stripLeading().toUpperCase(Locale.ROOT).startsWith("BEGIN:VCARD")) {
-            return parseVcard(content);
+        String normalized = content.startsWith("\uFEFF") ? content.substring(1) : content;
+        if (normalized.stripLeading().toUpperCase(Locale.ROOT).startsWith("BEGIN:VCARD")) {
+            return parseVcard(normalized);
         }
-        return parseCsv(content);
+        return parseCsv(normalized);
     }
 
     private List<ParsedContact> parseCsv(String content) {

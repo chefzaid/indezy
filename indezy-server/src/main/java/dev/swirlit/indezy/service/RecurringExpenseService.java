@@ -175,7 +175,8 @@ public class RecurringExpenseService {
     /** Ingests an email forwarded to {@code expenses+<token>@<replyDomain>} into a PENDING_REVIEW draft. */
     @Transactional
     public boolean ingestForwardedEmail(User owner, String emailId, String from, ResendMailer.Received received) {
-        if (emailId == null || emailId.isBlank() || forwardedRepo.existsByInboundEmailId(emailId)) {
+        if (owner == null || owner.getEmail() == null || emailId == null || emailId.isBlank() ||
+                forwardedRepo.existsByInboundEmailId(emailId)) {
             return false;
         }
         Long freelanceId = freelanceRepo.findByEmail(owner.getEmail())
@@ -227,6 +228,9 @@ public class RecurringExpenseService {
         }
         LocalDate spentOn = req != null && req.spentOn() != null ? req.spentOn() : draft.getSpentOn();
         String label = req != null && req.label() != null && !req.label().isBlank() ? req.label().strip() : draft.getLabel();
+        if (label == null || label.isBlank()) {
+            label = "Forwarded receipt";
+        }
         ExpenseCategory category = req != null && req.category() != null ? req.category() : draft.getCategory();
         BigDecimal amount = req != null && req.amountTtc() != null ? req.amountTtc() : draft.getAmountTtc();
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
@@ -276,7 +280,7 @@ public class RecurringExpenseService {
         }
         try {
             YearMonth last = YearMonth.parse(r.getLastGeneratedMonth());
-            int gapMonths = switch (r.getFrequency()) {
+            int gapMonths = r.getFrequency() == null ? 1 : switch (r.getFrequency()) {
                 case MONTHLY -> 1;
                 case QUARTERLY -> 3;
                 case ANNUAL -> 12;
