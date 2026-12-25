@@ -76,7 +76,8 @@ public class VoiceCaptureAiService {
 
     private static final Pattern EMAIL_PAT = Pattern.compile("([a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,})");
     private static final Pattern PHONE_PAT = Pattern.compile("(?:\\+33|0)[1-9](?:[\\s.\\-]?\\d{2}){4}");
-    private static final Pattern RATE_PAT = Pattern.compile("(?iu)(?:tjm|tarif|budget|à|at)?\\s*(\\d{3,4})\\s*(?:€|eur|euros?)");
+    private static final Pattern RATE_PAT = Pattern.compile(
+        "(?iu)(?:tjm|tarif|budget|à|at)?\\s*(\\d{1,2}[\\s\\u00a0]\\d{3}|\\d{3,4})(?:[.,]\\d{1,2})?\\s*(?:€|eur|euros?)");
     private static final Pattern REMOTE_WEEK_PAT = Pattern.compile("(?iu)(\\d)\\s*(?:j|jours?|days?)\\s*(?:de\\s*)?(?:remote|t[ée]l[ée]travail|tt)");
     private static final Pattern COMPANY_PAT = Pattern.compile(
         "(?iu)(?:chez|client|esn|soci[ée]t[ée]|cabinet|at|from)\\s+([A-Z][A-Za-z0-9&\\-']+(?:\\s+[A-Z][A-Za-z0-9&\\-']+){0,2})");
@@ -529,7 +530,7 @@ public class VoiceCaptureAiService {
         if (fr.find()) {
             try {
                 return LocalDate.parse(fr.group(1) + "/" + fr.group(2) + "/" + fr.group(3),
-                    DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+                    DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(java.time.format.ResolverStyle.STRICT));
             } catch (RuntimeException ignored) {
                 // fallback
             }
@@ -612,7 +613,7 @@ public class VoiceCaptureAiService {
             return null;
         }
         try {
-            return Integer.parseInt(raw.strip());
+            return Integer.parseInt(raw.replaceAll("[\\s\\u00a0]+", ""));
         } catch (NumberFormatException e) {
             return null;
         }

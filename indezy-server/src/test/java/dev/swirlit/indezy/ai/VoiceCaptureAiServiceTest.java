@@ -436,4 +436,59 @@ class VoiceCaptureAiServiceTest {
             false, null, null, null, null, null);
         assertThatThrownBy(() -> service.commit(1L, badProj)).isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void extractsSpacedFrenchRatesRejectsInvalidFrDatesAndCoversEnglishKeywordsAndClientReuse() {
+        Client globex = client(10L, "Globex Digital", "Paris", true);
+        Contact jean = contact(20L, globex, "Jean", "Luc", null);
+        when(clients.findByFreelanceId(1L)).thenReturn(List.of(globex));
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of(jean));
+
+        // French thousands-separated rate ("1 050,00 €") must extract 1050 (not 50!), invalid FR date 31/02/2026 skipped -> tomorrow
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("Europe/Paris"));
+        ParseResponse spaced = service.parse(null, 1L, new ParseRequest(
+            "Full remote interview at Globex, budget 1\u00a0050,00 €, invalid 31/02/2026, follow up tomorrow with Jean Luc", null, null));
+        assertThat(spaced.project().dailyRate()).isEqualTo(1050);
+        assertThat(spaced.project().remoteDaysPerMonth()).isEqualTo(20);
+        assertThat(spaced.project().status()).isEqualTo(ProjectStatus.INTERVIEW);
+        assertThat(spaced.client().matchedClientId()).isEqualTo(10L);
+        assertThat(spaced.contact().matchedContactId()).isEqualTo(20L);
+        assertThat(spaced.interaction().nextActionOn()).isEqualTo(today.plusDays(1));
+
+        // English weekdays, in-days out-of-range, transcript-only company match
+        assertThat(service.parse(null, 1L, new ParseRequest("Meeting on monday with Globex Digital", null, null))
+            .interaction().nextActionOn().getDayOfWeek()).isEqualTo(DayOfWeek.MONDAY);
+        assertThat(service.parse(null, 1L, new ParseRequest("Call tuesday", null, null))
+            .interaction().nextActionOn().getDayOfWeek()).isEqualTo(DayOfWeek.TUESDAY);
+        assertThat(service.parse(null, 1L, new ParseRequest("Call wednesday", null, null))
+            .interaction().nextActionOn().getDayOfWeek()).isEqualTo(DayOfWeek.WEDNESDAY);
+        assertThat(service.parse(null, 1L, new ParseRequest("Call thursday", null, null))
+            .interaction().nextActionOn().getDayOfWeek()).isEqualTo(DayOfWeek.THURSDAY);
+        assertThat(service.parse(null, 1L, new ParseRequest("Call friday", null, null))
+            .interaction().nextActionOn().getDayOfWeek()).isEqualTo(DayOfWeek.FRIDAY);
+        assertThat(service.parse(null, 1L, new ParseRequest("Check next week", null, null))
+            .interaction().nextActionOn()).isEqualTo(today.plusWeeks(1));
+        assertThat(service.parse(null, 1L, new ParseRequest("Check in 99 days", null, null))
+            .interaction().nextActionOn()).isNull();
+
+        // Commit reuses existing case-insensitive client, creates ONSITE project (0 remote days) via direct repo,
+        // and keeps existing project rate/status when omitted
+        when(freelances.findById(1L)).thenReturn(Optional.of(freelance));
+        when(clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(1L, "globex digital")).thenReturn(Optional.of(globex));
+        when(projects.save(any())).thenAnswer(inv -> {
+            Project p = inv.getArgument(0);
+            if (p.getId() == null) {
+                p.setId(305L);
+            }
+            return p;
+        });
+        CommitRequest onsite = new CommitRequest(
+            true, null, "globex digital", null, true,
+            false, null, null, null, null, null, null,
+            true, null, "Backend Dev", -10, 0, null, null, null,
+            false, null, null, null, null, null);
+        CommitResponse onsiteRes = service.commit(1L, onsite);
+        assertThat(onsiteRes.clientId()).isEqualTo(10L);
+        assertThat(onsiteRes.projectId()).isEqualTo(305L);
+    }
 }

@@ -174,4 +174,51 @@ class CvTextReaderTest {
         assertThat(CvTextReader.heading("A".repeat(45))).isNull();
         assertThat(CvTextReader.period("depuis bientôt")).isNull();
     }
+
+    @Test
+    void coversNestedParenthesesSkillLevelsLinksAndPositionEdgeCases() {
+        String cv = """
+            Marie Curie
+            92400 Courbevoie
+            Lead Cloud
+            http://marie.dev/cv, invalidtoken, (www.portfolio.fr)
+            https://example.org/extra
+
+            Compétences
+            - Java (Maîtrise, 6 yrs), Python (Avancé), Rust (Junior), Go (Beginner), Scala (Spring, Play - 3 years)
+            - Unclosed (paren, , TooLongSkillNameExceedingFortyCharactersLimitHere
+
+            Expérience
+            DevOps @ CloudCorp
+            since 2023
+            CI/CD pipelines.
+            Architect • FinTech · 2021 – 2022
+            2019 - 2020
+            Just a year range without title
+
+            Formation
+            2015 - 2018 : Master – – Ecole Centrale
+            2010 - 2012 : Licence -- Universite
+            2009 - 2010
+
+            Certifications
+            -
+            Kubernetes CKA
+            """;
+
+        ProfileImportAiService.Reading reading = CvTextReader.read(cv, LocalDate.of(2026, 11, 23));
+        assertThat(reading.website()).isEqualTo("http://marie.dev/cv");
+        assertThat(reading.position()).isEqualTo("DevOps");
+        assertThat(reading.company()).isEqualTo("CloudCorp");
+        assertThat(reading.skills()).extracting(s -> s.name() + ":" + s.years() + ":" + s.level())
+            .contains("Java:6:EXPERT", "Python:0:ADVANCED", "Rust:0:BEGINNER", "Go:0:BEGINNER");
+        assertThat(reading.education()).hasSize(2);
+        assertThat(reading.certifications()).extracting(ProfileImportAiService.Certification::name)
+            .containsExactly("Kubernetes CKA");
+
+        assertThat(CvTextReader.looksLikeName("Single")).isFalse();
+        assertThat(CvTextReader.looksLikeName("One Two Three Four Five")).isFalse();
+        assertThat(CvTextReader.looksLikeName("John 123")).isFalse();
+        assertThat(CvTextReader.city("69002 LyonCedex")).isEqualTo("LyonCedex");
+    }
 }

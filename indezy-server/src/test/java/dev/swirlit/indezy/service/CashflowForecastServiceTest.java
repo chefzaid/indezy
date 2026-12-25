@@ -436,4 +436,69 @@ class CashflowForecastServiceTest {
         assertThat(forecast.timeline().stream().flatMap(m -> m.items().stream())
             .anyMatch(item -> "F2026-42".equals(item.label()) && !item.inflow())).isTrue();
     }
+
+    @Test
+    void clampsZeroRecurringDayOfMonthAndCoversNullableSimulationAndMissionBranches() {
+        // LegalForm null falls back to ContributionService.rate(); null-field SimulationRequest uses safe defaults
+        when(freelances.findById(1L)).thenReturn(Optional.of(freelanceWith(null, false, 20.0, null)));
+        when(contributions.estimate(eq(1L), anyInt())).thenReturn(new ContributionService.Estimate(
+            2026, 2026, null, MicroActivity.BNC_SSI, false, DeclarationFrequency.QUARTERLY,
+            new BigDecimal("22.0"), true, new BigDecimal("50000"), null,
+            List.of(), null, null, List.of(), List.of(), null, null));
+
+        // Active mission with null client/middleman, mid-month start date, and zero-rate/non-WON ignored missions
+        Project midMonthNoClient = wonMission(400L, 10L, 500, null);
+        midMonthNoClient.setClient(null);
+        midMonthNoClient.setStartDate(LocalDate.of(2026, 4, 20));
+        Project farFuture = wonMission(401L, 10L, 500, null);
+        farFuture.setStartDate(LocalDate.of(2029, 1, 1));
+        Project zeroRate = wonMission(402L, 10L, 0, null);
+        Project notWon = wonMission(403L, 10L, 600, null);
+        notWon.setStatus(ProjectStatus.INTERVIEW);
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(midMonthNoClient, farFuture, zeroRate, notWon));
+
+        // PO with dayCeiling & null dailyRate (ignored), plus PO with zero amountCeiling (ignored)
+        PurchaseOrder zeroCeil = new PurchaseOrder();
+        zeroCeil.setProject(midMonthNoClient);
+        zeroCeil.setAmountCeiling(BigDecimal.ZERO);
+        when(purchaseOrders.findByProjectFreelanceIdOrderByIdAsc(1L)).thenReturn(List.of(zeroCeil));
+
+        // Recurring expense with dayOfMonth = 0 must clamp to 1 (no DateTimeException!) and null/zero amount skipped
+        service.setRecurringExpenseService(recurringExpenseService);
+        RecurringExpense dayZero = new RecurringExpense();
+        dayZero.setLabel("Cloud");
+        dayZero.setFrequency(ExpenseFrequency.MONTHLY);
+        dayZero.setAmountTtc(new BigDecimal("50.00"));
+        dayZero.setDayOfMonth(0);
+        RecurringExpense zeroAmt = new RecurringExpense();
+        zeroAmt.setLabel("Free");
+        zeroAmt.setFrequency(ExpenseFrequency.MONTHLY);
+        zeroAmt.setAmountTtc(BigDecimal.ZERO);
+        zeroAmt.setDayOfMonth(10);
+        when(recurringExpenseService.activeForCashflow(1L)).thenReturn(List.of(dayZero, zeroAmt));
+
+        // Old expense & null-spentOn expense filtered out; VAT_RETURN deadline with null amount skipped
+        Expense oldExp = new Expense();
+        oldExp.setSpentOn(LocalDate.of(2025, 1, 1));
+        oldExp.setAmount(new BigDecimal("999"));
+        Expense nullDateExp = new Expense();
+        nullDateExp.setAmount(new BigDecimal("999"));
+        when(expenses.findByFreelanceIdOrderBySpentOnDescIdDesc(1L)).thenReturn(List.of(oldExp, nullDateExp));
+        when(taxCalendar.upcoming(1L)).thenReturn(List.of(
+            new TaxCalendarService.Deadline(TaxCalendarService.Kind.VAT_RETURN, null, false, BigDecimal.TEN, null, null),
+            new TaxCalendarService.Deadline(TaxCalendarService.Kind.INCOME_TAX_INSTALMENT, LocalDate.of(2026, 6, 1), false, null, null, null)));
+
+        // Invoice with non-positive exchangeRate falls back to fx = 1
+        Invoice badFx = invoice(50L, InvoiceStatus.ISSUED, InvoiceKind.INVOICE, 10L, null, BigDecimal.ONE, new BigDecimal("100"));
+        badFx.setExchangeRate(BigDecimal.ZERO);
+        badFx.setDueDate(LocalDate.of(2026, 4, 25));
+        when(invoices.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(badFx));
+
+        SimulationRequest allNulls = new SimulationRequest(null, null, null, null, null, null, null, "  ", null);
+        SimulationResponse res = service.simulate(1L, allNulls);
+        assertThat(res.baseline().months()).isEqualTo(12);
+        assertThat(res.baseline().timeline().getFirst().expensesOut()).isEqualByComparingTo("50.00");
+        assertThat(res.baseline().timeline().getFirst().items())
+            .anyMatch(i -> "Cloud".equals(i.label()) && LocalDate.of(2026, 4, 1).equals(i.expectedOn()));
+    }
 }

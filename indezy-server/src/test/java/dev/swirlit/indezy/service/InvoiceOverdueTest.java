@@ -51,11 +51,13 @@ class InvoiceOverdueTest {
     private final InvoiceRepository invoiceRepository = mock(InvoiceRepository.class);
     private final InvoiceCounterRepository counterRepository = mock(InvoiceCounterRepository.class);
     private final ClientRepository clientRepository = mock(ClientRepository.class);
+    private final ProjectRepository projectRepository = mock(ProjectRepository.class);
     private final FreelanceRepository freelanceRepository = mock(FreelanceRepository.class);
+    private final ActivityReportService activityReportService = mock(ActivityReportService.class);
     private final ExpenseRepository expenseRepository = mock(ExpenseRepository.class);
     private final InvoicePdfRenderer pdfRenderer = mock(InvoicePdfRenderer.class);
     private final InvoiceService invoices = new InvoiceService(invoiceRepository, counterRepository,
-        clientRepository, mock(ProjectRepository.class), freelanceRepository, mock(ActivityReportService.class),
+        clientRepository, projectRepository, freelanceRepository, activityReportService,
         pdfRenderer, Clock.fixed(Instant.parse("2026-12-01T10:00:00Z"), ZoneOffset.UTC),
         expenseRepository);
 
@@ -466,5 +468,178 @@ class InvoiceOverdueTest {
         assertThatThrownBy(() -> InvoiceService.lines(List.of(
             new InvoiceDtos.Line("Zero", BigDecimal.ZERO, BigDecimal.TEN, BigDecimal.ZERO))))
             .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void listInvoiceableReportsAndFromReportCoverValidationAndPoNotes() {
+        // list() resolves draft client names in batch and attaches credited totals
+        Invoice draftNoBuyer = invoice(90L, null, InvoiceCurrency.EUR, null, "300.00");
+        draftNoBuyer.setStatus(InvoiceStatus.DRAFT);
+        draftNoBuyer.setBuyer(null);
+        draftNoBuyer.setClientId(3L);
+        Invoice issued = invoice(91L, "F2026-91", InvoiceCurrency.EUR, null, "400.00");
+        Client c = new Client();
+        c.setId(3L);
+        c.setCompanyName("Draft Client");
+        when(invoiceRepository.findByFreelanceIdOrderByCreatedAtDesc(7L)).thenReturn(List.of(draftNoBuyer, issued));
+        when(clientRepository.findAllById(List.of(3L))).thenReturn(List.of(c));
+        when(invoiceRepository.findByCreditedInvoiceIdInAndNumberIsNotNull(List.of(91L))).thenReturn(List.of());
+        assertThat(invoices.list(7L)).extracting(InvoiceDtos.Invoice::clientName).containsExactly("Draft Client", "Acme");
+
+        // invoiceableReports() skips already-invoiced & rejected, uses middleman when present
+        dev.swirlit.indezy.dto.ActivityReportDto okRep = new dev.swirlit.indezy.dto.ActivityReportDto();
+        okRep.setId(100L);
+        okRep.setProjectId(50L);
+        okRep.setYear(2026);
+        okRep.setMonth(11);
+        okRep.setWorkedDays(15.0);
+        okRep.setDailyRate(600);
+        okRep.setAmount(9000.0);
+        okRep.setStatus(dev.swirlit.indezy.model.enums.ActivityReportStatus.DRAFT);
+        dev.swirlit.indezy.dto.ActivityReportDto rejRep = new dev.swirlit.indezy.dto.ActivityReportDto();
+        rejRep.setId(101L);
+        rejRep.setProjectId(50L);
+        rejRep.setWorkedDays(5.0);
+        rejRep.setStatus(dev.swirlit.indezy.model.enums.ActivityReportStatus.REJECTED);
+        when(activityReportService.findByFreelanceId(7L)).thenReturn(List.of(okRep, rejRep));
+        dev.swirlit.indezy.model.Project proj = new dev.swirlit.indezy.model.Project();
+        proj.setId(50L);
+        proj.setRole("Java Arch");
+        proj.setDailyRate(600);
+        Client esn = new Client();
+        esn.setId(9L);
+        esn.setCompanyName("ESN Partner");
+        esn.setActivityReportLanguage(DocumentLanguage.EN);
+        proj.setMiddleman(esn);
+        Freelance fl = new Freelance();
+        fl.setId(7L);
+        BillingIdentity b = new BillingIdentity();
+        b.setVatExempt(false);
+        b.setVatRate(20.0);
+        b.setInvoiceNotes("Pay in 30d");
+        fl.setBilling(b);
+        proj.setFreelance(fl);
+        when(projectRepository.findAllById(java.util.Set.of(50L))).thenReturn(List.of(proj));
+        assertThat(invoices.invoiceableReports(7L)).singleElement()
+            .extracting(InvoiceDtos.InvoiceableReport::clientName).isEqualTo("ESN Partner");
+
+        // fromReport() appends PO line to notes, attaches rebillable expenses, and guards errors
+        when(activityReportService.getReport(50L, java.time.YearMonth.of(2026, 11))).thenReturn(okRep);
+        when(invoiceRepository.findFirstByActivityReportIdAndStatusNot(100L, InvoiceStatus.CREDITED))
+            .thenReturn(Optional.empty());
+        when(projectRepository.findById(50L)).thenReturn(Optional.of(proj));
+        when(expenseRepository.findToRebill(org.mockito.ArgumentMatchers.eq(50L), any(), any())).thenReturn(List.of());
+        PurchaseOrderRepository poRepo = mock(PurchaseOrderRepository.class);
+        PurchaseOrder po = new PurchaseOrder();
+        po.setId(1L);
+        po.setNumber("PO-NOV-26");
+        when(poRepo.findByProjectIdOrderByIdAsc(50L)).thenReturn(List.of(po));
+        invoices.setPurchaseOrders(poRepo);
+        when(invoiceRepository.save(any(Invoice.class))).thenAnswer(inv -> {
+            Invoice saved = inv.getArgument(0);
+            saved.setId(200L);
+            return saved;
+        });
+        InvoiceDtos.Invoice fromRep = invoices.fromReport(7L, new InvoiceDtos.FromReport(50L, 2026, 11));
+        assertThat(fromRep.notes()).contains("Purchase order: PO-NOV-26").contains("Pay in 30d");
+
+        // fromReport guards: rejected report, already invoiced, missing dailyRate, missing client
+        when(activityReportService.getReport(50L, java.time.YearMonth.of(2026, 10))).thenReturn(rejRep);
+        assertThatThrownBy(() -> invoices.fromReport(7L, new InvoiceDtos.FromReport(50L, 2026, 10)))
+            .isInstanceOf(InvalidStateException.class);
+        when(invoiceRepository.findFirstByActivityReportIdAndStatusNot(100L, InvoiceStatus.CREDITED))
+            .thenReturn(Optional.of(issued));
+        assertThatThrownBy(() -> invoices.fromReport(7L, new InvoiceDtos.FromReport(50L, 2026, 11)))
+            .isInstanceOf(InvalidStateException.class);
+        when(invoiceRepository.findFirstByActivityReportIdAndStatusNot(100L, InvoiceStatus.CREDITED))
+            .thenReturn(Optional.empty());
+        proj.setDailyRate(null);
+        assertThatThrownBy(() -> invoices.fromReport(7L, new InvoiceDtos.FromReport(50L, 2026, 11)))
+            .isInstanceOf(InvalidStateException.class);
+        proj.setDailyRate(600);
+        proj.setMiddleman(null);
+        assertThatThrownBy(() -> invoices.fromReport(7L, new InvoiceDtos.FromReport(50L, 2026, 11)))
+            .isInstanceOf(InvalidStateException.class);
+    }
+
+    @Test
+    void createUpdateIssueGuardsPayDedupRenderAndStylePreviewCoverRemainingBranches() {
+        Freelance fl = new Freelance();
+        fl.setId(7L);
+        BillingIdentity b = new BillingIdentity();
+        b.setInvoiceNotes("Default note");
+        fl.setBilling(b);
+        Client c = new Client();
+        c.setId(3L);
+        c.setFreelance(fl);
+        c.setCompanyName("Acme");
+        dev.swirlit.indezy.model.Project proj = new dev.swirlit.indezy.model.Project();
+        proj.setId(50L);
+        proj.setFreelance(fl);
+        proj.setRole("Lead");
+        when(freelanceRepository.findById(7L)).thenReturn(Optional.of(fl));
+        when(clientRepository.findById(3L)).thenReturn(Optional.of(c));
+        when(projectRepository.findById(50L)).thenReturn(Optional.of(proj));
+        when(invoiceRepository.save(any(Invoice.class))).thenAnswer(inv -> {
+            Invoice s = inv.getArgument(0);
+            s.setId(300L);
+            return s;
+        });
+
+        // create() fills default notes when null, attaches rebillable expense
+        dev.swirlit.indezy.model.Expense exp = new dev.swirlit.indezy.model.Expense();
+        exp.setRebillable(true);
+        when(expenseRepository.findByIdAndFreelanceId(11L, 7L)).thenReturn(Optional.of(exp));
+        var line = new InvoiceDtos.Line("Dev", BigDecimal.ONE, new BigDecimal("500"), BigDecimal.ZERO);
+        InvoiceDtos.Invoice created = invoices.create(7L, new InvoiceDtos.Draft(
+            3L, 50L, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), DocumentLanguage.FR,
+            null, List.of(line), InvoiceCurrency.USD, new BigDecimal("0.92"), null, List.of(11L), null));
+        assertThat(created.notes()).isEqualTo("Default note");
+        assertThat(exp.getInvoiceId()).isEqualTo(300L);
+
+        // update() rejects stale version, inverted period, credit note client change, and releases expenses on project change
+        Invoice existing = invoice(300L, null, InvoiceCurrency.EUR, null, "500.00");
+        existing.setFreelanceId(7L);
+        existing.setStatus(InvoiceStatus.DRAFT);
+        existing.setVersion(2L);
+        existing.setClientId(3L);
+        existing.setProjectId(50L);
+        when(invoiceRepository.findByIdAndFreelanceId(300L, 7L)).thenReturn(Optional.of(existing));
+        when(invoiceRepository.saveAndFlush(any(Invoice.class))).thenAnswer(inv -> inv.getArgument(0));
+        var staleDraft = new InvoiceDtos.Draft(3L, null, null, null, null, "", List.of(line), null, null, 1L, null, null);
+        assertThatThrownBy(() -> invoices.update(7L, 300L, staleDraft))
+            .isInstanceOf(org.springframework.orm.ObjectOptimisticLockingFailureException.class);
+        var inverted = new InvoiceDtos.Draft(3L, null, LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 1),
+            null, "", List.of(line), null, null, 2L, null, null);
+        assertThatThrownBy(() -> invoices.update(7L, 300L, inverted)).isInstanceOf(IllegalArgumentException.class);
+        existing.setProjectId(50L);
+        invoices.update(7L, 300L, new InvoiceDtos.Draft(3L, null, null, null, null, "", List.of(line), null, null, 2L, null, null));
+        verify(expenseRepository).release(300L);
+
+        // Editing paidOn on an already-PAID invoice must NOT re-fire webhook or push notification
+        WebhookPublisher webhooks = mock(WebhookPublisher.class);
+        dev.swirlit.indezy.push.PushService push = mock(dev.swirlit.indezy.push.PushService.class);
+        dev.swirlit.indezy.repository.UserRepository userRepo = mock(dev.swirlit.indezy.repository.UserRepository.class);
+        invoices.setWebhooks(webhooks);
+        invoices.setPushNotifications(push, userRepo);
+        Invoice alreadyPaid = invoice(310L, "F2026-310", InvoiceCurrency.EUR, null, "500.00");
+        alreadyPaid.setStatus(InvoiceStatus.PAID);
+        alreadyPaid.setIssueDate(LocalDate.of(2026, 11, 1));
+        alreadyPaid.setPaidOn(LocalDate.of(2026, 11, 10));
+        alreadyPaid.setPaidAmount(new BigDecimal("500.00"));
+        when(invoiceRepository.findByIdAndFreelanceId(310L, 7L)).thenReturn(Optional.of(alreadyPaid));
+        when(invoiceRepository.findByCreditedInvoiceIdAndNumberIsNotNull(310L)).thenReturn(List.of());
+        invoices.pay(7L, 310L, new InvoiceDtos.Payment(LocalDate.of(2026, 11, 12)));
+        assertThat(alreadyPaid.getPaidOn()).isEqualTo(LocalDate.of(2026, 11, 12));
+        verify(webhooks, org.mockito.Mockito.never()).publish(any(), any(), any());
+        verify(push, org.mockito.Mockito.never()).notify(any(), any(), any(), any());
+
+        // renderPdf / renderDocx file names for deposit & credit note
+        when(pdfRenderer.render(any(), any(), any())).thenReturn(new byte[] {1});
+        Invoice dep = invoice(311L, "F2026-311", InvoiceCurrency.EUR, null, "200.00");
+        dep.setKind(InvoiceKind.DEPOSIT);
+        dep.setLanguage(DocumentLanguage.FR);
+        when(invoiceRepository.findByIdAndFreelanceId(311L, 7L)).thenReturn(Optional.of(dep));
+        assertThat(invoices.renderPdf(7L, 311L).fileName()).isEqualTo("facture-acompte-F2026-311.pdf");
     }
 }

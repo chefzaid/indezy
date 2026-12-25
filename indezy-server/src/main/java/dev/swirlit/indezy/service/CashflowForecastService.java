@@ -340,7 +340,7 @@ public class CashflowForecastService {
                     };
                     if (hits && rec.getAmountTtc() != null && rec.getAmountTtc().signum() > 0) {
                         acc.expensesOut = acc.expensesOut.add(rec.getAmountTtc());
-                        int day = Math.min(rec.getDayOfMonth(), ym.lengthOfMonth());
+                        int day = Math.max(1, Math.min(rec.getDayOfMonth(), ym.lengthOfMonth()));
                         acc.items.add(new CashflowItem("RECURRING_EXPENSE", rec.getLabel(), ym.atDay(day),
                             rec.getAmountTtc().negate(), false, rec.getFrequency().name()));
                     }

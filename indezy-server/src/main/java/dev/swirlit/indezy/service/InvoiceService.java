@@ -535,11 +535,14 @@ public class InvoiceService {
         BigDecimal netTotal = InvoiceTotals.of(invoice.getLines()).total().subtract(creditedTotal(invoice)).max(BigDecimal.ZERO);
         BigDecimal amount = payment.amount();
         if (amount == null) {
+            boolean newlyPaid = invoice.getStatus() != InvoiceStatus.PAID;
             invoice.setPaidAmount(netTotal);
             invoice.setPaidOn(paidOn);
             invoice.setStatus(InvoiceStatus.PAID);
-            webhooks.publish(freelanceId, WebhookEvent.INVOICE_PAID, WebhookPayloads.invoice(invoice));
-            pushInvoice(freelanceId, invoice, true);
+            if (newlyPaid) {
+                webhooks.publish(freelanceId, WebhookEvent.INVOICE_PAID, WebhookPayloads.invoice(invoice));
+                pushInvoice(freelanceId, invoice, true);
+            }
             return toDto(invoice);
         }
         if (amount.signum() <= 0) {
@@ -550,12 +553,15 @@ public class InvoiceService {
         if (nextPaid.compareTo(netTotal) > 0) {
             throw new IllegalArgumentException("Payment exceeds the remaining amount due: " + netTotal.subtract(alreadyPaid).max(BigDecimal.ZERO));
         }
+        boolean newlyPaid = invoice.getStatus() != InvoiceStatus.PAID;
         invoice.setPaidAmount(nextPaid);
         invoice.setPaidOn(paidOn);
         if (nextPaid.compareTo(netTotal) >= 0) {
             invoice.setStatus(InvoiceStatus.PAID);
-            webhooks.publish(freelanceId, WebhookEvent.INVOICE_PAID, WebhookPayloads.invoice(invoice));
-            pushInvoice(freelanceId, invoice, true);
+            if (newlyPaid) {
+                webhooks.publish(freelanceId, WebhookEvent.INVOICE_PAID, WebhookPayloads.invoice(invoice));
+                pushInvoice(freelanceId, invoice, true);
+            }
         } else {
             invoice.setStatus(InvoiceStatus.ISSUED);
         }
