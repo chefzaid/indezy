@@ -148,7 +148,7 @@ public class ContractAnalysisAiService {
                 !req.purchaseOrder().number().isBlank()) {
             ExtractedPo po = req.purchaseOrder();
             LocalDate start = po.periodStart() != null ? po.periodStart() :
-                (project.getStartDate() != null ? project.getStartDate() : LocalDate.now());
+                (project.getStartDate() != null ? project.getStartDate() : LocalDate.now(dev.swirlit.indezy.scraping.FrenchDates.PARIS));
             PurchaseOrderDtos.Write write = new PurchaseOrderDtos.Write(
                 null, po.number().strip(), start, po.periodEnd(), po.dayCeiling(), po.amountCeiling(),
                 "Imported via Contract/PO Analyzer");

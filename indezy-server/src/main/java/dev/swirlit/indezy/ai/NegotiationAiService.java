@@ -147,7 +147,8 @@ public class NegotiationAiService {
         appendCompanySignal(signals, "ESN", project.getMiddleman());
         if (nonSolicitation != null && freelance != null) {
             try {
-                for (NonSolicitationDto clause : nonSolicitation.forFreelance(freelance.getId(), LocalDate.now())) {
+                for (NonSolicitationDto clause : nonSolicitation.forFreelance(freelance.getId(),
+                        LocalDate.now(dev.swirlit.indezy.scraping.FrenchDates.PARIS))) {
                     if (project.getId() != null && project.getId().equals(clause.projectId())) {
                         signals.append("Active non-solicitation clause with ").append(clause.middlemanName())
                             .append(" for ").append(clause.clientName()).append(" (").append(clause.months()).append(" months")

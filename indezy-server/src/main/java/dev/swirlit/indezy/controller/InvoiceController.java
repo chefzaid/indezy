@@ -137,7 +137,9 @@ public class InvoiceController {
         accessGuard.requireWorkspace(null);
         EcbExchangeRateService service = this.ecbRates;
         if (service == null) {
-            return new InvoiceDtos.ExchangeRateQuote(currency, date != null ? date : java.time.LocalDate.now(), java.math.BigDecimal.ONE, "FALLBACK");
+            return new InvoiceDtos.ExchangeRateQuote(currency,
+                date != null ? date : java.time.LocalDate.now(dev.swirlit.indezy.scraping.FrenchDates.PARIS),
+                java.math.BigDecimal.ONE, "FALLBACK");
         }
         return service.quote(currency, date);
     }

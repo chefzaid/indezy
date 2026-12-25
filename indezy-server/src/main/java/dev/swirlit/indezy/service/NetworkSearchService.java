@@ -117,7 +117,7 @@ public class NetworkSearchService {
         if (repo == null) {
             return List.of();
         }
-        LocalDateTime cutoff = LocalDateTime.now().minusMonths(6);
+        LocalDateTime cutoff = LocalDateTime.now(dev.swirlit.indezy.scraping.FrenchDates.PARIS).minusMonths(6);
         return repo.findTop1000ByStartsAtAfterOrderByStartsAtAscIdAsc(cutoff).stream()
             .filter(meetup -> !Boolean.TRUE.equals(meetup.getCancelled()))
             .map(meetup -> GlobalSearchService.hit(words, meetup.getId(), meetup.getTitle(),

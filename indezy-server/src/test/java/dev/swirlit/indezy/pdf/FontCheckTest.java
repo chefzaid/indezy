@@ -55,5 +55,6 @@ public class FontCheckTest {
         cff[3] = 'O';
         assertThatThrownBy(() -> FontCheck.family(cff)).hasMessageContaining("CFF outlines");
         assertThatThrownBy(() -> FontCheck.family("not a font".getBytes(StandardCharsets.UTF_8))).hasMessageContaining("not a font");
+        assertThatThrownBy(() -> FontCheck.family(new byte[] {'O', 'T'})).hasMessageContaining("not a font");
     }
 }

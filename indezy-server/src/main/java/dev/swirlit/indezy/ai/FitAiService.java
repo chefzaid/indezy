@@ -158,7 +158,8 @@ public class FitAiService {
         appendCompanySignal(signals, "ESN", project.getMiddleman());
         if (nonSolicitation != null && freelance != null) {
             try {
-                List<NonSolicitationDto> clauses = nonSolicitation.forFreelance(freelance.getId(), LocalDate.now());
+                List<NonSolicitationDto> clauses = nonSolicitation.forFreelance(freelance.getId(),
+                    LocalDate.now(dev.swirlit.indezy.scraping.FrenchDates.PARIS));
                 for (NonSolicitationDto clause : clauses) {
                     if (project.getId() != null && project.getId().equals(clause.projectId())) {
                         signals.append("Active non-solicitation clause with ").append(clause.middlemanName())

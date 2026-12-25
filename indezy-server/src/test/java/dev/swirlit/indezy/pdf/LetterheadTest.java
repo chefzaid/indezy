@@ -85,6 +85,34 @@ public class LetterheadTest {
             assertThatThrownBy(() -> Letterhead.check(out.toByteArray())).hasMessageContaining("protected");
         }
         assertThatThrownBy(() -> Letterhead.check("not a pdf".getBytes())).hasMessageContaining("not a PDF");
+
+        // 0-page PDF and rotated A4 page rejected
+        try (PDDocument empty = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            empty.save(out);
+            assertThatThrownBy(() -> Letterhead.check(out.toByteArray())).hasMessageContaining("one or two pages");
+        }
+        try (PDDocument rotated = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            PDPage page = new PDPage(PDRectangle.A4);
+            page.setRotation(90);
+            rotated.addPage(page);
+            rotated.save(out);
+            assertThatThrownBy(() -> Letterhead.check(out.toByteArray())).hasMessageContaining("upright A4");
+        }
+        // Single-page letterhead drawn under a 2-page target reuses page 1; 0-page letterhead drawUnder is a no-op
+        try (PDDocument target = new PDDocument();
+             Letterhead single = Letterhead.open(letterhead(PDRectangle.A4, true, "Only page"), target)) {
+            target.addPage(new PDPage(PDRectangle.A4));
+            target.addPage(new PDPage(PDRectangle.A4));
+            single.drawUnder(target);
+            assertThat(target.getNumberOfPages()).isEqualTo(2);
+        }
+        try (PDDocument emptySrc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            emptySrc.save(out);
+            try (PDDocument target = new PDDocument(); Letterhead emptyLh = Letterhead.open(out.toByteArray(), target)) {
+                target.addPage(new PDPage(PDRectangle.A4));
+                emptyLh.drawUnder(target);
+            }
+        }
     }
 
     @Test
