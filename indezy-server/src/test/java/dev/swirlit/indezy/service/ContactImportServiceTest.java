@@ -311,4 +311,50 @@ class ContactImportServiceTest {
         verify(clientRepository, times(1)).save(any(Client.class));
         verify(contactRepository, times(2)).save(any(Contact.class));
     }
+
+    @Test
+    void importForFreelanceHandlesDefaultsDuplicatesWithoutEmailNotesAndValidationGuards() {
+        // Missing FreelanceRepository guard
+        assertThatThrownBy(() -> contactImportService.importForFreelance(1L, "First Name\nAlice\n", null))
+            .isInstanceOf(IllegalStateException.class);
+
+        dev.swirlit.indezy.repository.FreelanceRepository freelanceRepo = mock(dev.swirlit.indezy.repository.FreelanceRepository.class);
+        contactImportService.setFreelanceRepository(freelanceRepo);
+        Freelance freelance = client.getFreelance();
+        client.setCompanyName("Default Corp");
+        when(freelanceRepo.findById(1L)).thenReturn(Optional.of(freelance));
+        when(clientRepository.findByFreelanceId(1L)).thenReturn(List.of(client));
+
+        // Unknown defaultClientId -> 404
+        assertThatThrownBy(() -> contactImportService.importForFreelance(1L, "First Name\nAlice\n", 999L))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+
+        // Existing contact without email deduplicated by normalized first+last+company
+        Contact existingNoEmail = new Contact();
+        existingNoEmail.setFirstName("Élodie");
+        existingNoEmail.setLastName("Martin");
+        existingNoEmail.setClient(client);
+        when(contactRepository.findByFreelanceId(1L)).thenReturn(List.of(existingNoEmail));
+        when(clientRepository.save(any(Client.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        String csv = "First Name,Last Name,Company,Email,Notes\n" +
+            "Elodie,Martin,,,Duplicate no email\n" +
+            "Paul,Durand,,,Falls back to default client\n" +
+            "Nadia,Ben,NewEsn,nadia@newesn.fr,Met at meetup\n";
+        ContactImportResultDto res = contactImportService.importForFreelance(1L, csv, 5L, Boolean.FALSE, "Lyon");
+        assertThat(res.getImported()).isEqualTo(2);
+        assertThat(res.getSkipped()).isEqualTo(1);
+        org.mockito.ArgumentCaptor<Client> savedClient = org.mockito.ArgumentCaptor.forClass(Client.class);
+        verify(clientRepository).save(savedClient.capture());
+        assertThat(savedClient.getValue().getCity()).isEqualTo("Lyon");
+        assertThat(savedClient.getValue().getIsFinal()).isFalse();
+
+        // Fallback "Sans entreprise" when no company and no defaultClientId + vCard NOTE unescaping
+        String vcard = "BEGIN:VCARD\nFN:Sam Lee\nNOTE:Line 1\\nLine 2\\, ok\nEND:VCARD\n";
+        List<ContactImportService.ParsedContact> vParsed = contactImportService.parse(vcard);
+        assertThat(vParsed).singleElement().extracting(ContactImportService.ParsedContact::notes)
+            .isEqualTo("Line 1\nLine 2, ok");
+        ContactImportResultDto fallbackRes = contactImportService.importForFreelance(1L, vcard, null, Boolean.TRUE, null);
+        assertThat(fallbackRes.getImported()).isEqualTo(1);
+    }
 }

@@ -296,4 +296,51 @@ class OfferClusteringServiceTest {
         when(offers.findById(999L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.detail(1L, 999L)).isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void doesNotFlagOfferAgainstItsOwnImportedProjectAndDetectsWhenBothSiblingsAreInPipeline() {
+        String body = "Nous recherchons un Architecte Java Spring Boot Kubernetes pour la refonte de la plateforme bancaire " +
+            "d'un grand compte à La Défense. Vous interviendrez sur les microservices Kafka, PostgreSQL et OpenTelemetry.";
+        JobOffer o1 = offer(1L, "ESN Alpha", "Architecte Java", body, "92", WorkMode.HYBRID);
+        o1.setClusterKey("ck-2");
+        JobOffer o2 = offer(2L, "ESN Beta", "Architecte Java", body, "92", WorkMode.HYBRID);
+        o2.setClusterKey("ck-2");
+
+        OfferCluster cluster = new OfferCluster();
+        cluster.setClusterKey("ck-2");
+        cluster.setOfferCount(2);
+        cluster.setPublisherCount(2);
+        when(clusters.findAllById(Set.of("ck-2"))).thenReturn(List.of(cluster));
+        when(offers.findByClusterKeyIn(Set.of("ck-2"))).thenReturn(List.of(o1, o2));
+        when(offers.findById(1L)).thenReturn(Optional.of(o1));
+        when(offers.findByClusterKey("ck-2")).thenReturn(List.of(o1, o2));
+
+        // Only o1 is imported as project 50 with link == o1.url -> neither detail(1L) nor summariesFor([o1]) should flag self!
+        Project ownProject = new Project();
+        ownProject.setId(50L);
+        ownProject.setStatus(ProjectStatus.INTERVIEW);
+        ownProject.setRole("Architecte Java");
+        ownProject.setLink(o1.getUrl());
+        ownProject.setDescription(body);
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(ownProject));
+        when(states.findStates(eq(1L), anyCollection())).thenReturn(List.of(
+            new OfferStateDto(1L, false, false, true, 50L, null, null)));
+
+        OfferClusterDtos.Detail selfDetail = service.detail(1L, 1L);
+        assertThat(selfDetail.alreadyInPipelineProjectId()).isNull();
+        assertThat(selfDetail.alreadyInPipelineCompany()).isNull();
+
+        Map<Long, OfferClusterDtos.Summary> selfSummary = service.summariesFor(1L, List.of(o1));
+        assertThat(selfSummary.get(1L).alreadyInPipelineProjectId()).isNull();
+
+        // When BOTH o1 and o2 are imported, summariesFor(o1) still detects sibling o2!
+        when(states.findStates(eq(1L), anyCollection())).thenReturn(List.of(
+            new OfferStateDto(1L, false, false, true, 50L, null, null),
+            new OfferStateDto(2L, false, false, true, 60L, null, null)));
+        Map<Long, OfferClusterDtos.Summary> bothSummaries = service.summariesFor(1L, List.of(o1, o2));
+        assertThat(bothSummaries.get(1L).alreadyInPipelineOfferId()).isEqualTo(2L);
+        assertThat(bothSummaries.get(1L).alreadyInPipelineCompany()).isEqualTo("ESN Beta");
+        assertThat(bothSummaries.get(2L).alreadyInPipelineOfferId()).isEqualTo(1L);
+        assertThat(bothSummaries.get(2L).alreadyInPipelineCompany()).isEqualTo("ESN Alpha");
+    }
 }

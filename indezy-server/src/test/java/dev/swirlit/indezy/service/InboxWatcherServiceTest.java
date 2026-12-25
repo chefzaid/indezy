@@ -1,10 +1,65 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.ai.AiService;
+import dev.swirlit.indezy.ai.InboxReadingAiService;
+import dev.swirlit.indezy.dto.InterviewStepDto;
+import dev.swirlit.indezy.dto.ProjectDto;
+import dev.swirlit.indezy.mail.Email;
+import dev.swirlit.indezy.mail.MailException;
+import dev.swirlit.indezy.mail.MailProperties;
+import dev.swirlit.indezy.mail.ReplyForwardComposer;
+import dev.swirlit.indezy.mail.ResendMailer;
+import dev.swirlit.indezy.model.AutopilotDraft;
+import dev.swirlit.indezy.model.Booking;
+import dev.swirlit.indezy.model.BookingPage;
+import dev.swirlit.indezy.model.Client;
+import dev.swirlit.indezy.model.Contact;
+import dev.swirlit.indezy.model.Freelance;
+import dev.swirlit.indezy.model.InboxEmail;
+import dev.swirlit.indezy.model.InterviewStep;
+import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.User;
+import dev.swirlit.indezy.model.enums.InboxEmailAction;
+import dev.swirlit.indezy.model.enums.InboxEmailKind;
+import dev.swirlit.indezy.model.enums.LostReason;
+import dev.swirlit.indezy.model.enums.ProjectStatus;
+import dev.swirlit.indezy.model.enums.RefusedBy;
+import dev.swirlit.indezy.model.enums.StepStatus;
+import dev.swirlit.indezy.repository.AutopilotDraftRepository;
+import dev.swirlit.indezy.repository.BookingPageRepository;
+import dev.swirlit.indezy.repository.BookingRepository;
+import dev.swirlit.indezy.repository.ClientRepository;
+import dev.swirlit.indezy.repository.ContactInteractionRepository;
+import dev.swirlit.indezy.repository.ContactRepository;
+import dev.swirlit.indezy.repository.FreelanceRepository;
+import dev.swirlit.indezy.repository.InboxEmailRepository;
+import dev.swirlit.indezy.repository.InterviewStepRepository;
+import dev.swirlit.indezy.repository.ProjectRepository;
+import dev.swirlit.indezy.repository.UserRepository;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.SimpleTransactionStatus;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class InboxWatcherServiceTest {
+
+    private static final Clock FIXED_CLOCK = Clock.fixed(Instant.parse("2026-12-10T10:00:00Z"), ZoneOffset.UTC);
 
     @Test
     void readsTheSenderFromTheEnvelopeOrFromTheMessageTheMemberForwardedByHand() {
@@ -72,5 +127,228 @@ class InboxWatcherServiceTest {
         // A company whose own name is a second level, under a generic ending, keeps it.
         assertThat(InboxWatcherService.companyName("co.com")).isEqualTo("Co");
         assertThat(InboxWatcherService.companyName("localhost")).isEqualTo("Localhost");
+    }
+
+    private record Harness(
+        InboxWatcherService service, UserRepository users, FreelanceRepository freelances, ContactRepository contacts,
+        ClientRepository clients, ContactInteractionRepository interactions, ProjectRepository projects,
+        ProjectService projectService, InterviewStepService steps, AutopilotDraftRepository drafts,
+        InboxEmailRepository emails, InboxReadingAiService reading, AiService ai, BookingPageRepository bookingPages,
+        MailProperties properties, ResendMailer mailer, ReplyForwardComposer composer,
+        InterviewStepRepository stepRepo, BookingRepository bookingRepo) {
+    }
+
+    private Harness harness(boolean repliesEnabled) {
+        UserRepository users = mock(UserRepository.class);
+        FreelanceRepository freelances = mock(FreelanceRepository.class);
+        ContactRepository contacts = mock(ContactRepository.class);
+        ClientRepository clients = mock(ClientRepository.class);
+        ContactInteractionRepository interactions = mock(ContactInteractionRepository.class);
+        ProjectRepository projects = mock(ProjectRepository.class);
+        ProjectService projectService = mock(ProjectService.class);
+        InterviewStepService steps = mock(InterviewStepService.class);
+        AutopilotDraftRepository drafts = mock(AutopilotDraftRepository.class);
+        InboxEmailRepository emails = mock(InboxEmailRepository.class);
+        InboxReadingAiService reading = mock(InboxReadingAiService.class);
+        AiService ai = mock(AiService.class);
+        BookingPageRepository bookingPages = mock(BookingPageRepository.class);
+        MailProperties properties = mock(MailProperties.class);
+        when(properties.replies()).thenReturn(repliesEnabled);
+        when(properties.replyDomain()).thenReturn("reply.indezy.fr");
+        when(properties.appUrl()).thenReturn("https://app.indezy.fr");
+        ResendMailer mailer = mock(ResendMailer.class);
+        ReplyForwardComposer composer = mock(ReplyForwardComposer.class);
+        PlatformTransactionManager txManager = mock(PlatformTransactionManager.class);
+        when(txManager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
+        InterviewStepRepository stepRepo = mock(InterviewStepRepository.class);
+        BookingRepository bookingRepo = mock(BookingRepository.class);
+
+        InboxWatcherService svc = new InboxWatcherService(users, freelances, contacts, clients, interactions, projects,
+            projectService, steps, drafts, emails, reading, ai, bookingPages, properties, mailer, composer, FIXED_CLOCK, txManager);
+        svc.setCalendarRepositories(stepRepo, bookingRepo);
+        return new Harness(svc, users, freelances, contacts, clients, interactions, projects, projectService, steps, drafts,
+            emails, reading, ai, bookingPages, properties, mailer, composer, stepRepo, bookingRepo);
+    }
+
+    @Test
+    void watcherRenewDisableAndSeenManagePrivateAddress() {
+        Harness h = harness(true);
+        User user = new User();
+        user.setId(1L);
+        user.setEmail("alice@example.com");
+        when(h.users.findById(1L)).thenReturn(Optional.of(user));
+        when(h.emails.findTop20ByFreelanceIdOrderByCreatedAtDescIdDesc(10L)).thenReturn(List.of());
+        when(h.emails.existsByEmailId("ev-1")).thenReturn(true);
+
+        assertThat(h.service.seen("ev-1")).isTrue();
+        assertThat(h.service.watcher(1L, 10L).address()).isNull();
+
+        InboxWatcherService.Watcher renewed = h.service.renew(1L, 10L);
+        assertThat(renewed.available()).isTrue();
+        assertThat(renewed.address()).startsWith("inbox+").endsWith("@reply.indezy.fr");
+
+        InboxWatcherService.Watcher disabled = h.service.disable(1L, 10L);
+        assertThat(disabled.address()).isNull();
+
+        Harness off = harness(false);
+        when(off.users.findById(1L)).thenReturn(Optional.of(user));
+        when(off.emails.findTop20ByFreelanceIdOrderByCreatedAtDescIdDesc(10L)).thenReturn(List.of());
+        assertThat(off.service.renew(1L, 10L).available()).isFalse();
+    }
+
+    @Test
+    void receiveForwardsGmailConfirmationAndHandlesMailerFailure() throws Exception {
+        Harness h = harness(true);
+        User user = new User();
+        user.setId(1L);
+        user.setEmail("alice@example.com");
+        user.setLanguagePreference("en");
+        Freelance workspace = new Freelance();
+        workspace.setId(10L);
+        when(h.freelances.findByEmail("alice@example.com")).thenReturn(Optional.of(workspace));
+        Email composed = mock(Email.class);
+        when(h.composer.compose(any())).thenReturn(composed);
+
+        ResendMailer.Received received = new ResendMailer.Received("forwarding-noreply@google.com", "Gmail Forwarding", "Code 123");
+        h.service.receive(user, "e-1", "forwarding-noreply@google.com", received);
+
+        ArgumentCaptor<InboxEmail> saved = ArgumentCaptor.forClass(InboxEmail.class);
+        verify(h.emails).save(saved.capture());
+        assertThat(saved.getValue().getKind()).isEqualTo(InboxEmailKind.FORWARDING_CONFIRMATION);
+        assertThat(saved.getValue().getAction()).isEqualTo(InboxEmailAction.FORWARDED);
+
+        doThrow(new MailException("smtp down")).when(h.mailer).send(composed);
+        h.service.receive(user, "e-2", "forwarding-noreply@google.com", received);
+        verify(h.emails, org.mockito.Mockito.times(2)).save(saved.capture());
+        assertThat(saved.getValue().getAction()).isEqualTo(InboxEmailAction.NONE);
+    }
+
+    @Test
+    void receiveInterviewInviteCreatesContactCompanyProjectStepAndDraft() throws Exception {
+        Harness h = harness(true);
+        User user = new User();
+        user.setId(1L);
+        user.setEmail("alice@example.com");
+        user.setTargetDailyRate(700);
+        user.setLanguagePreference("fr");
+        Freelance workspace = new Freelance();
+        workspace.setId(10L);
+        workspace.setFirstName("Alice");
+        workspace.setLastName("Dev");
+        when(h.freelances.findByEmail("alice@example.com")).thenReturn(Optional.of(workspace));
+        when(h.ai.status(1L)).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(true, null, false, null, java.util.Map.of(), 0.0, 10.0, java.util.Map.of()));
+
+        BookingPage bp = new BookingPage();
+        bp.setEnabled(true);
+        bp.setSlug("alice");
+        when(h.bookingPages.findByFreelanceId(10L)).thenReturn(Optional.of(bp));
+        InterviewStep busyStep = new InterviewStep();
+        busyStep.setDate(LocalDateTime.of(2026, 12, 11, 10, 0));
+        busyStep.setStatus(StepStatus.PLANNED);
+        when(h.stepRepo.findByFreelanceIdAndDateBetween(eq(10L), any(), any())).thenReturn(List.of(busyStep));
+        Booking busyBooking = new Booking();
+        busyBooking.setStartsAt(Instant.parse("2026-12-12T14:00:00Z"));
+        busyBooking.setEndsAt(Instant.parse("2026-12-12T14:30:00Z"));
+        when(h.bookingRepo.findByFreelanceIdAndEndsAtAfterOrderByStartsAtAsc(eq(10L), any())).thenReturn(List.of(busyBooking));
+
+        LocalDateTime slot1 = LocalDateTime.of(2026, 12, 14, 10, 0);
+        LocalDateTime slot2 = LocalDateTime.of(2026, 12, 15, 14, 0);
+        when(h.reading.read(eq(1L), any(), any(), any(), any())).thenReturn(
+            new InboxReadingAiService.Read(InboxEmailKind.INTERVIEW_INVITE, List.of(slot1, slot2), null, "Bonjour, ok pour mardi."));
+
+        when(h.contacts.findByFreelanceId(10L)).thenReturn(List.of());
+        when(h.clients.findByFreelanceId(10L)).thenReturn(List.of());
+        when(h.clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(10L, "Kappa")).thenReturn(Optional.empty());
+        when(h.clients.save(any(Client.class))).thenAnswer(inv -> {
+            Client c = inv.getArgument(0);
+            c.setId(50L);
+            return c;
+        });
+        when(h.contacts.save(any(Contact.class))).thenAnswer(inv -> {
+            Contact c = inv.getArgument(0);
+            c.setId(60L);
+            return c;
+        });
+        when(h.interactions.findByContactIdOrderByOccurredOnDescIdDesc(60L)).thenReturn(List.of());
+        when(h.projects.findByClientIdOrMiddlemanId(50L, 50L)).thenReturn(List.of());
+        ProjectDto createdDto = new ProjectDto();
+        createdDto.setId(70L);
+        when(h.projectService.create(any(ProjectDto.class))).thenReturn(createdDto);
+        Project createdEntity = new Project();
+        createdEntity.setId(70L);
+        createdEntity.setStatus(ProjectStatus.CONTACT);
+        when(h.projects.findById(70L)).thenReturn(Optional.of(createdEntity));
+
+        ResendMailer.Received received = new ResendMailer.Received("Léa Morel <lea.morel@kappa.fr>", "Fwd: Tr: Mission Java Senior",
+            "On vous propose deux créneaux.");
+        h.service.receive(user, "e-inv", "lea.morel@kappa.fr", received);
+
+        ArgumentCaptor<InterviewStepDto> stepCaptor = ArgumentCaptor.forClass(InterviewStepDto.class);
+        verify(h.steps).create(stepCaptor.capture());
+        assertThat(stepCaptor.getValue().getStatus()).isEqualTo(StepStatus.TO_PLAN);
+        assertThat(stepCaptor.getValue().getNotes()).contains("14/12/2026 10:00");
+        verify(h.projectService).updateStatus(70L, ProjectStatus.INTERVIEW, null, null);
+        verify(h.drafts).save(any(AutopilotDraft.class));
+        ArgumentCaptor<InboxEmail> savedEmail = ArgumentCaptor.forClass(InboxEmail.class);
+        verify(h.emails).save(savedEmail.capture());
+        assertThat(savedEmail.getValue().getAction()).isEqualTo(InboxEmailAction.INTERVIEW_STEP);
+        assertThat(savedEmail.getValue().getProjectId()).isEqualTo(70L);
+    }
+
+    @Test
+    void receiveRejectionMarksProjectLostAndHandlesAiFailureAndAvailabilityAsk() throws Exception {
+        Harness h = harness(true);
+        User user = new User();
+        user.setId(1L);
+        user.setEmail("alice@example.com");
+        Freelance workspace = new Freelance();
+        workspace.setId(10L);
+        when(h.freelances.findByEmail("alice@example.com")).thenReturn(Optional.of(workspace));
+        when(h.ai.status(1L)).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(true, null, false, null, java.util.Map.of(), 0.0, 10.0, java.util.Map.of()));
+        when(h.bookingPages.findByFreelanceId(10L)).thenReturn(Optional.empty());
+
+        Client client = new Client();
+        client.setId(50L);
+        client.setCompanyName("Acme");
+        Contact known = new Contact();
+        known.setId(60L);
+        known.setEmail("recruiter@acme.fr");
+        known.setClient(client);
+        Project open = new Project();
+        open.setId(70L);
+        open.setFreelance(workspace);
+        open.setStatus(ProjectStatus.INTERVIEW);
+
+        when(h.contacts.findByFreelanceId(10L)).thenReturn(List.of(known));
+        when(h.interactions.findByContactIdOrderByOccurredOnDescIdDesc(60L)).thenReturn(List.of());
+        when(h.projects.findByClientIdOrMiddlemanId(50L, 50L)).thenReturn(List.of(open));
+        when(h.reading.read(eq(1L), any(), any(), any(), any())).thenReturn(
+            new InboxReadingAiService.Read(InboxEmailKind.REJECTION, List.of(), LostReason.POSITION_FILLED, null));
+
+        h.service.receive(user, "e-rej", "recruiter@acme.fr",
+            new ResendMailer.Received("recruiter@acme.fr", "Suite entretien", "Le poste est pourvu."));
+        verify(h.projectService).updateStatus(70L, ProjectStatus.LOST, RefusedBy.RECRUITER, LostReason.POSITION_FILLED);
+
+        // Availability ask drafts reply
+        when(h.reading.read(eq(1L), any(), any(), any(), any())).thenReturn(
+            new InboxReadingAiService.Read(InboxEmailKind.AVAILABILITY_ASK, List.of(), null, "Disponible dès janvier."));
+        h.service.receive(user, "e-avail", "recruiter@acme.fr",
+            new ResendMailer.Received("recruiter@acme.fr", "Re: Dispo", "Êtes-vous dispo ?"));
+        verify(h.drafts).save(any(AutopilotDraft.class));
+
+        // Runtime failure during AI read records email safely with action NONE
+        when(h.reading.read(eq(1L), any(), any(), any(), any())).thenThrow(new RuntimeException("rate limited"));
+        h.service.receive(user, "e-err", "recruiter@acme.fr",
+            new ResendMailer.Received("recruiter@acme.fr", "Sujet", "Body"));
+        ArgumentCaptor<InboxEmail> lastSaved = ArgumentCaptor.forClass(InboxEmail.class);
+        verify(h.emails, org.mockito.Mockito.times(3)).save(lastSaved.capture());
+        assertThat(lastSaved.getValue().getAction()).isEqualTo(InboxEmailAction.NONE);
+        assertThat(lastSaved.getValue().getContactId()).isNull();
+
+        // Missing workspace returns early without saving
+        when(h.freelances.findByEmail("alice@example.com")).thenReturn(Optional.empty());
+        h.service.receive(user, "e-none", "recruiter@acme.fr", new ResendMailer.Received("a@b.fr", "x", "y"));
+        verify(h.emails, org.mockito.Mockito.times(3)).save(any());
+        verify(h.steps, never()).create(any());
     }
 }

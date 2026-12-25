@@ -167,7 +167,7 @@ public class OfferClusteringService {
             return Map.of();
         }
 
-        Map<String, PipelineMatch> pipelineByCluster = freelanceId == null ? Map.of() :
+        Map<String, List<PipelineMatch>> pipelineByCluster = freelanceId == null ? Map.of() :
             findPipelineMatches(freelanceId, keys);
         List<Project> openProjects = loadOpenProjects(freelanceId);
 
@@ -181,9 +181,16 @@ public class OfferClusteringService {
             if (c == null || c.getPublisherCount() < 2) {
                 continue;
             }
-            PipelineMatch match = pipelineByCluster.get(key);
+            List<PipelineMatch> clusterMatches = pipelineByCluster.getOrDefault(key, List.of());
+            Long selfProjectId = clusterMatches.stream()
+                .filter(m -> Objects.equals(m.offerId(), offer.getId()) && m.projectId() != null)
+                .map(PipelineMatch::projectId)
+                .findFirst().orElse(null);
+            PipelineMatch match = clusterMatches.stream()
+                .filter(m -> !Objects.equals(m.offerId(), offer.getId()))
+                .findFirst().orElse(null);
             if (match == null && !openProjects.isEmpty()) {
-                match = findManualProjectMatch(openProjects, offer);
+                match = findManualProjectMatch(openProjects, offer, selfProjectId);
             }
             boolean otherInPipeline = match != null && !Objects.equals(match.offerId(), offer.getId());
             result.put(offer.getId(), new OfferClusterDtos.Summary(
@@ -263,9 +270,11 @@ public class OfferClusteringService {
         }
 
         if (doublon == null && freelanceId != null) {
+            OfferStateDto selfState = stateByOffer.get(offer.getId());
+            Long selfProjectId = selfState == null ? null : selfState.importedProjectId();
             List<Project> openProjects = loadOpenProjects(freelanceId);
             for (JobOffer m : members) {
-                PipelineMatch manual = findManualProjectMatch(openProjects, m);
+                PipelineMatch manual = findManualProjectMatch(openProjects, m, selfProjectId);
                 if (manual != null) {
                     doublon = manual;
                     break;
@@ -441,14 +450,14 @@ public class OfferClusteringService {
         return map;
     }
 
-    private Map<String, PipelineMatch> findPipelineMatches(Long freelanceId, Collection<String> clusterKeys) {
+    private Map<String, List<PipelineMatch>> findPipelineMatches(Long freelanceId, Collection<String> clusterKeys) {
         List<JobOffer> siblings = offers.findByClusterKeyIn(clusterKeys);
         if (siblings.isEmpty()) {
             return Map.of();
         }
         Map<Long, JobOffer> byId = siblings.stream().collect(Collectors.toMap(JobOffer::getId, Function.identity()));
         List<OfferStateDto> siblingStates = states.findStates(freelanceId, byId.keySet());
-        Map<String, PipelineMatch> result = new HashMap<>();
+        Map<String, List<PipelineMatch>> result = new HashMap<>();
         for (OfferStateDto st : siblingStates) {
             boolean inPipeline = st.importedProjectId() != null || st.application() != null;
             if (!inPipeline) {
@@ -458,7 +467,8 @@ public class OfferClusteringService {
             if (sib != null && sib.getClusterKey() != null) {
                 String company = sib.getCompany() != null && !sib.getCompany().isBlank() ?
                     sib.getCompany() : sib.getSite().getDisplayName();
-                result.putIfAbsent(sib.getClusterKey(), new PipelineMatch(sib.getId(), st.importedProjectId(), company));
+                result.computeIfAbsent(sib.getClusterKey(), ignored -> new ArrayList<>())
+                    .add(new PipelineMatch(sib.getId(), st.importedProjectId(), company));
             }
         }
         return result;
@@ -473,8 +483,8 @@ public class OfferClusteringService {
             .toList();
     }
 
-    /** Matches an offer against manually added open pipeline projects by URL, company + role, or high text similarity. */
-    private static PipelineMatch findManualProjectMatch(List<Project> openProjects, JobOffer offer) {
+    /** Matches an offer against manually added open pipeline projects (excluding its own imported project). */
+    private static PipelineMatch findManualProjectMatch(List<Project> openProjects, JobOffer offer, Long excludeProjectId) {
         if (openProjects.isEmpty() || offer == null) {
             return null;
         }
@@ -483,6 +493,9 @@ public class OfferClusteringService {
         String offerTitle = TextFolding.words(offer.getTitle());
         Set<String> offerTokens = tokenSet(offer.getTitle(), offer.getDescription());
         for (Project p : openProjects) {
+            if (excludeProjectId != null && Objects.equals(excludeProjectId, p.getId())) {
+                continue;
+            }
             String company = p.getMiddleman() != null && p.getMiddleman().getCompanyName() != null ?
                 p.getMiddleman().getCompanyName() : (p.getClient() == null ? null : p.getClient().getCompanyName());
             if (offerUrl != null && p.getLink() != null && offerUrl.equalsIgnoreCase(p.getLink().strip())) {
