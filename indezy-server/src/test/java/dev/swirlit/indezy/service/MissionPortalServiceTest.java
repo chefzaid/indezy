@@ -497,4 +497,72 @@ class MissionPortalServiceTest {
         when(complianceDocs.findByIdAndFreelanceId(91L, 1L)).thenReturn(Optional.of(expired));
         assertThatThrownBy(() -> service.complianceDoc(raw, 91L)).isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void coversPermanentDocDraftAndForeignResourcesMissingLinksAndUrlMailerFallbacks() {
+        String raw = "tok-edges";
+        MissionPortalLink link = new MissionPortalLink();
+        link.setId(301L);
+        link.setProjectId(10L);
+        link.setFreelanceId(1L);
+        link.setTokenHash(Tokens.sha256Hex(raw));
+        link.setShowCras(true);
+        link.setShowInvoices(true);
+        link.setShowCompliancePack(true);
+        when(links.findByTokenHash(Tokens.sha256Hex(raw))).thenReturn(Optional.of(link));
+
+        ComplianceDocument permanent = new ComplianceDocument();
+        permanent.setId(92L);
+        permanent.setFileName("rib.pdf");
+        permanent.setContentType("application/pdf");
+        permanent.setContent(new byte[] {1});
+        permanent.setExpiresOn(null);
+        when(complianceDocs.findByIdAndFreelanceId(92L, 1L)).thenReturn(Optional.of(permanent));
+        assertThat(service.complianceDoc(raw, 92L).fileName()).isEqualTo("rib.pdf");
+
+        Invoice draftInv = new Invoice();
+        draftInv.setId(93L);
+        draftInv.setProjectId(10L);
+        draftInv.setStatus(InvoiceStatus.DRAFT);
+        when(invoices.findByIdAndFreelanceId(93L, 1L)).thenReturn(Optional.of(draftInv));
+        assertThatThrownBy(() -> service.invoicePdf(raw, 93L)).isInstanceOf(ResourceNotFoundException.class);
+
+        Invoice otherProjInv = new Invoice();
+        otherProjInv.setId(94L);
+        otherProjInv.setProjectId(999L);
+        otherProjInv.setStatus(InvoiceStatus.ISSUED);
+        when(invoices.findByIdAndFreelanceId(94L, 1L)).thenReturn(Optional.of(otherProjInv));
+        assertThatThrownBy(() -> service.invoicePdf(raw, 94L)).isInstanceOf(ResourceNotFoundException.class);
+
+        ActivityReport otherProjCra = new ActivityReport();
+        otherProjCra.setId(78L);
+        otherProjCra.setProject(null);
+        otherProjCra.setStatus(ActivityReportStatus.SUBMITTED);
+        when(reports.findById(78L)).thenReturn(Optional.of(otherProjCra));
+        assertThatThrownBy(() -> service.craPdf(raw, 78L)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.decideCra(raw, 78L, new CraDecisionRequest(true, "A", null)))
+            .isInstanceOf(ResourceNotFoundException.class);
+
+        assertThatThrownBy(() -> service.open(null)).isInstanceOf(ResourceNotFoundException.class);
+        when(links.findByIdAndProjectIdAndFreelanceId(999L, 10L, 1L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.patch(1L, 10L, 999L, new PatchRequest(null, null, null, null, null, null, null, null, null)))
+            .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.rotate(1L, 10L, 999L)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.revoke(1L, 10L, 999L)).isInstanceOf(ResourceNotFoundException.class);
+
+        when(links.findByProjectIdAndFreelanceIdOrderByCreatedAtDescIdDesc(10L, 1L)).thenReturn(List.of());
+        CreateRequest req = new CreateRequest("Portal", "c@corp.fr", null, true, true, true, true, true, true);
+        when(mailer.configured()).thenReturn(true);
+        project.setRole(null);
+        ReflectionTestUtils.setField(service, "publicUrl", "   ");
+        service.create(1L, 10L, req);
+        ReflectionTestUtils.setField(service, "publicUrl", "https://indezy.swirlit.dev");
+        service.create(1L, 10L, req);
+        service.setMailer(null);
+        assertThat(service.create(1L, 10L, req).token()).isNotBlank();
+
+        service.setUsers(null);
+        when(freelances.findById(1L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.open(raw)).isInstanceOf(ResourceNotFoundException.class);
+    }
 }

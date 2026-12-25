@@ -240,4 +240,99 @@ class QuoteServiceTest {
         assertThat(listed.expired()).isTrue();
         assertThat(listed.fullyDeposited()).isTrue();
     }
+
+    @Test
+    void createUpdateDeleteDraftRenderPreviewAndEdgeGuardsCoverAllRemainingBranches() {
+        // create with default notes (draft.notes == null), project lookup, and null defaults
+        freelance.getBilling().setQuoteNotes("Default quote notes");
+        dev.swirlit.indezy.model.Project proj = new dev.swirlit.indezy.model.Project();
+        proj.setId(50L);
+        proj.setRole("Lead Java");
+        proj.setFreelance(freelance);
+        when(projects.findById(50L)).thenReturn(Optional.of(proj));
+        when(quotes.save(any())).thenAnswer(inv -> {
+            Quote saved = inv.getArgument(0);
+            saved.setId(100L);
+            return saved;
+        });
+        List<dev.swirlit.indezy.dto.InvoiceDtos.Line> lines = List.of(
+            new dev.swirlit.indezy.dto.InvoiceDtos.Line("Work", BigDecimal.ONE, new BigDecimal("500"), BigDecimal.ZERO));
+
+        QuoteDtos.Quote created = service.create(1L, new QuoteDtos.Draft(2L, 50L, null, null, null, null, lines, null, null));
+        assertThat(created.notes()).isEqualTo("Default quote notes");
+        assertThat(created.projectRole()).isEqualTo("Lead Java");
+
+        // create with blank notes clears notes; missing client or wrong-freelance project -> 404
+        QuoteDtos.Quote blankNotes = service.create(1L, new QuoteDtos.Draft(2L, null, DocumentLanguage.FR, 15, 30, "   ", lines, null, null));
+        assertThat(blankNotes.notes()).isNull();
+        when(clients.findById(999L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.create(1L, new QuoteDtos.Draft(999L, null, null, null, null, null, lines, null, null)))
+            .isInstanceOf(ResourceNotFoundException.class);
+        when(projects.findById(999L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.create(1L, new QuoteDtos.Draft(2L, 999L, null, null, null, null, lines, null, null)))
+            .isInstanceOf(ResourceNotFoundException.class);
+
+        // update: version mismatch throws ObjectOptimisticLockingFailureException; matching version succeeds; sent quote throws
+        Quote draft = draftQuote(20L);
+        draft.setVersion(2L);
+        draft.setLanguage(DocumentLanguage.FR);
+        when(quotes.findByIdAndFreelanceId(20L, 1L)).thenReturn(Optional.of(draft));
+        when(quotes.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+        assertThatThrownBy(() -> service.update(1L, 20L, new QuoteDtos.Draft(2L, null, DocumentLanguage.FR, 30, null, "Note", lines, 99L, null)))
+            .isInstanceOf(org.springframework.orm.ObjectOptimisticLockingFailureException.class);
+        assertThat(service.update(1L, 20L, new QuoteDtos.Draft(2L, null, DocumentLanguage.FR, 30, null, "  Note  ", lines, 2L, null)).notes())
+            .isEqualTo("Note");
+        service.delete(1L, 20L);
+        verify(quotes).delete(draft);
+
+        // Draft FR renderPdf & renderDocx + previewTemplate when latest quote exists + null templates/termsFiles/webhooks
+        when(pdf.render(any(), any(), any(), any(), any(), any())).thenReturn(new byte[] {1});
+        when(pdf.renderDocx(any(), any(), any(), any(), any(), anyBoolean(), any())).thenReturn(new byte[] {2});
+        when(templates.content(1L, DocumentTemplateKind.QUOTE)).thenReturn(Optional.of(new byte[] {3}));
+        when(quotes.findFirstByFreelanceIdOrderByCreatedAtDescIdDesc(1L)).thenReturn(Optional.of(draft));
+        assertThat(service.renderPdf(1L, 20L).fileName()).isEqualTo("devis-brouillon-20.pdf");
+        assertThat(service.renderDocx(1L, 20L).fileName()).isEqualTo("devis-brouillon-20.docx");
+        assertThat(service.previewTemplate(1L).fileName()).isEqualTo("apercu-modele-devis.docx");
+
+        service.setTemplates(null);
+        service.setTermsFiles(null);
+        service.setWebhooks(null);
+        assertThatThrownBy(() -> service.previewTemplate(1L)).isInstanceOf(ResourceNotFoundException.class);
+        assertThat(service.renderDocx(1L, 20L).fileName()).isEqualTo("devis-brouillon-20.docx");
+
+        // send guards: incomplete billing identity & missing client; existing counter incremented without webhooks
+        freelance.getBilling().setSiret(null);
+        assertThatThrownBy(() -> service.send(1L, 20L, null)).isInstanceOf(InvalidStateException.class);
+        freelance.getBilling().setSiret("55210055400012");
+
+        dev.swirlit.indezy.model.QuoteCounter existingCounter = new dev.swirlit.indezy.model.QuoteCounter();
+        existingCounter.setLastNumber(4);
+        when(counters.findByFreelanceIdAndYear(1L, 2026)).thenReturn(Optional.of(existingCounter));
+        QuoteDtos.Quote sent = service.send(1L, 20L, null);
+        assertThat(sent.number()).isEqualTo("D2026-0005");
+        assertThat(sent.expired()).isFalse();
+
+        // extend with positive validityDays & null arg; decide without webhooks; deposit & invoice allowed when prior was CREDITED
+        assertThat(service.extend(1L, 20L, null).validityDays()).isEqualTo(30);
+        assertThat(service.extend(1L, 20L, 45).validityDays()).isEqualTo(45);
+        draft.setDepositPercent(30);
+        service.decide(1L, 20L, new QuoteDtos.Decision(true));
+
+        Invoice creditedDep = new Invoice();
+        creditedDep.setId(90L);
+        creditedDep.setKind(InvoiceKind.DEPOSIT);
+        creditedDep.setStatus(InvoiceStatus.CREDITED);
+        Invoice creditedFinal = new Invoice();
+        creditedFinal.setId(91L);
+        creditedFinal.setKind(InvoiceKind.INVOICE);
+        creditedFinal.setStatus(InvoiceStatus.CREDITED);
+        when(invoiceRepository.findByQuoteId(20L)).thenReturn(List.of(creditedDep, creditedFinal));
+        service.deposit(1L, 20L);
+        service.invoice(1L, 20L);
+        verify(invoiceService).depositFromQuote(1L, draft);
+        verify(invoiceService).fromQuote(1L, draft);
+
+        // Sent quote cannot be changed/deleted
+        assertThatThrownBy(() -> service.delete(1L, 20L)).isInstanceOf(InvalidStateException.class);
+    }
 }

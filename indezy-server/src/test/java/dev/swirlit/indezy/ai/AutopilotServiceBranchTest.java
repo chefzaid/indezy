@@ -168,4 +168,169 @@ class AutopilotServiceBranchTest {
         assertThat(AutopilotService.overtaken(d, List.of(outgoing))).isTrue();
         service.dropOld();
     }
+
+    @Test
+    void coversInactiveUsersQueueFilteringDismissalsNullGuardsAndLimits() {
+        UserRepository users = mock(UserRepository.class);
+        FreelanceRepository freelances = mock(FreelanceRepository.class);
+        OfferSearchService search = mock(OfferSearchService.class);
+        OfferTriageAiService triage = mock(OfferTriageAiService.class);
+        OfferVerdictRepository verdicts = mock(OfferVerdictRepository.class);
+        JobOfferRepository offers = mock(JobOfferRepository.class);
+        AiService ai = mock(AiService.class);
+        ContactInteractionService interactions = mock(ContactInteractionService.class);
+        MessageAiService messages = mock(MessageAiService.class);
+        AutopilotDraftRepository drafts = mock(AutopilotDraftRepository.class);
+        ContactRepository contacts = mock(ContactRepository.class);
+        ApplicationPackAiService applications = mock(ApplicationPackAiService.class);
+        AutopilotPackRepository packs = mock(AutopilotPackRepository.class);
+        ContactEmailService contactEmails = mock(ContactEmailService.class);
+        Clock clock = Clock.fixed(Instant.parse("2026-10-15T04:10:00Z"), ZoneOffset.UTC);
+
+        AutopilotService service = new AutopilotService(users, freelances, search, triage, verdicts, offers, ai,
+            interactions, messages, drafts, contacts, applications, packs, clock);
+
+        // Inactive or autopilot-off users return 0 in run() and draft()
+        User off = new User();
+        off.setId(2L);
+        off.setAutopilot(false);
+        assertThat(service.run(off)).isZero();
+        assertThat(service.draft(off)).isZero();
+
+        User disabled = new User();
+        disabled.setId(3L);
+        disabled.setAutopilot(true);
+        disabled.setDisabledAt(LocalDateTime.of(2026, 1, 1, 0, 0));
+        assertThat(service.run(disabled)).isZero();
+        assertThat(service.draft(disabled)).isZero();
+
+        // Missing freelance or AI unavailable return 0
+        User active = new User();
+        active.setId(4L);
+        active.setEmail("en@ex.com");
+        active.setAutopilot(true);
+        active.setLanguagePreference("en");
+        when(freelances.findByEmail("en@ex.com")).thenReturn(Optional.empty());
+        assertThat(service.run(active)).isZero();
+        assertThat(service.draft(active)).isZero();
+
+        Freelance f = new Freelance();
+        f.setId(20L);
+        when(freelances.findByEmail("en@ex.com")).thenReturn(Optional.of(f));
+        AiDtos.Status unavailable = mock(AiDtos.Status.class);
+        when(unavailable.available()).thenReturn(false);
+        when(ai.status(4L)).thenReturn(unavailable);
+        assertThat(service.run(active)).isZero();
+        assertThat(service.draft(active)).isZero();
+
+        // runNightly without jdbcTemplate catches per-user RuntimeException
+        when(users.findByAutopilotTrue()).thenReturn(List.of(active));
+        when(ai.status(4L)).thenThrow(new RuntimeException("boom"));
+        service.runNightly();
+
+        // dismiss / dismissPack 404 and happy paths
+        when(drafts.findByIdAndFreelanceId(99L, 20L)).thenReturn(Optional.empty());
+        when(packs.findByIdAndFreelanceId(99L, 20L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.dismiss(20L, 99L))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.dismissPack(20L, 99L))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+
+        // sendDraft with blank override falls back to original draft subject/body
+        service.setOptionalDependencies(contactEmails, null, null);
+        AutopilotDraft original = new AutopilotDraft();
+        original.setId(50L);
+        original.setContactId(7L);
+        original.setSubject("Orig Sub");
+        original.setBody("Orig Body");
+        when(drafts.findByIdAndFreelanceId(50L, 20L)).thenReturn(Optional.of(original));
+        when(contactEmails.send(eq(4L), eq(20L), eq(7L), any())).thenReturn(mock(ContactInteractionDto.class));
+        service.sendDraft(4L, 20L, 50L, new AutopilotService.SendDraftOptions("  ", null, false, false, false, DocumentLanguage.EN));
+        assertThat(original.getSubject()).isEqualTo("Orig Sub");
+        assertThat(original.getSentAt()).isNotNull();
+
+        // overtaken null/before/follow-up edge cases
+        AutopilotDraft noCreated = new AutopilotDraft();
+        assertThat(AutopilotService.overtaken(noCreated, List.of(new ContactInteraction()))).isFalse();
+        AutopilotDraft followUp = new AutopilotDraft();
+        followUp.setCreatedAt(LocalDateTime.of(2026, 10, 14, 10, 0));
+        followUp.setAnswer(false);
+        ContactInteraction nullTime = new ContactInteraction();
+        ContactInteraction before = new ContactInteraction();
+        before.setCreatedAt(LocalDateTime.of(2026, 10, 14, 9, 0));
+        ContactInteraction afterIn = new ContactInteraction();
+        afterIn.setCreatedAt(LocalDateTime.of(2026, 10, 14, 11, 0));
+        afterIn.setDirection(InteractionDirection.INCOMING);
+        assertThat(AutopilotService.overtaken(followUp, List.of(nullTime, before))).isFalse();
+        assertThat(AutopilotService.overtaken(followUp, List.of(afterIn))).isTrue();
+    }
+
+    @Test
+    void queueFiltersSentDraftsMissingOffersContactsNullClientAndBlankScreening() {
+        UserRepository users = mock(UserRepository.class);
+        FreelanceRepository freelances = mock(FreelanceRepository.class);
+        OfferSearchService search = mock(OfferSearchService.class);
+        OfferTriageAiService triage = mock(OfferTriageAiService.class);
+        OfferVerdictRepository verdicts = mock(OfferVerdictRepository.class);
+        JobOfferRepository offers = mock(JobOfferRepository.class);
+        AiService ai = mock(AiService.class);
+        ContactInteractionService interactions = mock(ContactInteractionService.class);
+        MessageAiService messages = mock(MessageAiService.class);
+        AutopilotDraftRepository drafts = mock(AutopilotDraftRepository.class);
+        ContactRepository contacts = mock(ContactRepository.class);
+        ApplicationPackAiService applications = mock(ApplicationPackAiService.class);
+        AutopilotPackRepository packs = mock(AutopilotPackRepository.class);
+        Clock clock = Clock.fixed(Instant.parse("2026-10-15T04:10:00Z"), ZoneOffset.UTC);
+
+        AutopilotService service = new AutopilotService(users, freelances, search, triage, verdicts, offers, ai,
+            interactions, messages, drafts, contacts, applications, packs, clock);
+
+        when(users.findById(4L)).thenReturn(Optional.empty());
+        dev.swirlit.indezy.model.OfferVerdict vMissing = new dev.swirlit.indezy.model.OfferVerdict();
+        vMissing.setOfferId(999L);
+        when(verdicts.findByFreelanceIdAndCreatedAtAfterOrderByCreatedAtDesc(eq(20L), any())).thenReturn(List.of(vMissing));
+
+        AutopilotDraft sentDraft = new AutopilotDraft();
+        sentDraft.setId(51L);
+        sentDraft.setContactId(7L);
+        sentDraft.setSentAt(Instant.EPOCH);
+        AutopilotDraft liveDraft = new AutopilotDraft();
+        liveDraft.setId(52L);
+        liveDraft.setContactId(7L);
+        liveDraft.setSubject("Hi");
+        liveDraft.setBody("Body");
+        liveDraft.setCreatedAt(LocalDateTime.of(2026, 10, 14, 10, 0));
+        AutopilotDraft orphanDraft = new AutopilotDraft();
+        orphanDraft.setId(53L);
+        orphanDraft.setContactId(888L);
+        when(drafts.findByFreelanceIdAndCreatedAtAfterOrderByCreatedAtDesc(eq(20L), any()))
+            .thenReturn(List.of(sentDraft, liveDraft, orphanDraft));
+
+        dev.swirlit.indezy.model.Contact cNoClient = new dev.swirlit.indezy.model.Contact();
+        cNoClient.setId(7L);
+        cNoClient.setFirstName("Sam");
+        cNoClient.setLastName("Lee");
+        when(contacts.findAllById(any())).thenReturn(List.of(cNoClient));
+        when(interactions.recordedSince(any(), any())).thenReturn(java.util.Map.of());
+
+        AutopilotPack pMissingOffer = new AutopilotPack();
+        pMissingOffer.setId(60L);
+        pMissingOffer.setOfferId(777L);
+        AutopilotPack pBlankScreen = new AutopilotPack();
+        pBlankScreen.setId(61L);
+        pBlankScreen.setOfferId(778L);
+        pBlankScreen.setScreening("   ");
+        JobOffer offer778 = new JobOffer();
+        offer778.setId(778L);
+        offer778.setTitle("Dev");
+        when(packs.findByFreelanceIdAndCreatedAtAfterOrderByCreatedAtDesc(eq(20L), any()))
+            .thenReturn(List.of(pMissingOffer, pBlankScreen));
+        when(offers.findAllById(any())).thenReturn(List.of(offer778));
+
+        AutopilotService.Queue q = service.queue(4L, 20L);
+        assertThat(q.on()).isFalse();
+        assertThat(q.offers()).isEmpty();
+        assertThat(q.drafts()).singleElement().satisfies(dr -> assertThat(dr.company()).isNull());
+        assertThat(q.packs()).singleElement().satisfies(pk -> assertThat(pk.screening()).isEmpty());
+    }
 }

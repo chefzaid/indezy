@@ -459,4 +459,57 @@ class ForfaitTrackingServiceTest {
         assertThat(zeroBudget.targetDailyRate()).isNull();
         assertThat(zeroBudget.health()).isEqualTo("NEUTRAL");
     }
+
+    @Test
+    void coversNullPercentageCapNullVersionNullEmailAndForeignOwnershipGuards() {
+        project.setFixedBudget(10_000);
+        ProjectMilestone noPct = new ProjectMilestone();
+        noPct.setId(13L);
+        noPct.setProject(project);
+        noPct.setFreelanceId(1L);
+        noPct.setTitle("Base");
+        noPct.setPercentage(null);
+        noPct.setAmountHt(new BigDecimal("12000.00"));
+        noPct.setStatus(MilestoneStatus.PLANNED);
+        when(milestones.findByProjectIdOrderBySortOrderAscIdAsc(10L)).thenReturn(List.of(noPct));
+        assertThat(service.listMilestones(1L, 10L).exceedsBudget()).isTrue();
+        noPct.setAmountHt(new BigDecimal("2000.00"));
+        assertThat(service.listMilestones(1L, 10L).exceedsBudget()).isFalse();
+        assertThat(service.createMilestone(1L, 10L, new MilestoneWrite(
+            "Add", new BigDecimal("50"), null, null, null, null, false, null)).percentage())
+            .isEqualByComparingTo("50.00");
+
+        noPct.setVersion(null);
+        when(milestones.findById(13L)).thenReturn(Optional.of(noPct));
+        MilestoneView unchangedStatus = service.updateMilestone(1L, 10L, 13L, new MilestoneWrite(
+            "Edited", null, new BigDecimal("3000"), null, MilestoneStatus.INVOICED, null, false, 1L));
+        assertThat(unchangedStatus.status()).isEqualTo(MilestoneStatus.PLANNED);
+
+        assertThat(service.addTimeEntry(1L, 10L, new TimeEntryWrite(LocalDate.of(2026, 6, 7), BigDecimal.ONE, null)).note()).isNull();
+        freelance.setEmail(null);
+        project.setDailyRate(null);
+        ProjectTimeEntry entry = new ProjectTimeEntry();
+        entry.setId(202L);
+        entry.setProject(project);
+        entry.setFreelanceId(1L);
+        entry.setDays(BigDecimal.ONE);
+        when(timeEntries.findByProjectIdOrderByWorkedOnDescIdDesc(10L)).thenReturn(List.of(entry));
+        TimeTrackingSummary noTarget = service.listTimeEntries(1L, 10L);
+        assertThat(noTarget.effectiveDailyRate()).isEqualByComparingTo("10000.00");
+        assertThat(noTarget.health()).isEqualTo("NEUTRAL");
+
+        ProjectMilestone otherFreelanceM = new ProjectMilestone();
+        otherFreelanceM.setId(14L);
+        otherFreelanceM.setProject(project);
+        otherFreelanceM.setFreelanceId(99L);
+        when(milestones.findById(14L)).thenReturn(Optional.of(otherFreelanceM));
+        assertThatThrownBy(() -> service.deleteMilestone(1L, 10L, 14L)).isInstanceOf(ResourceNotFoundException.class);
+
+        ProjectTimeEntry nullProjT = new ProjectTimeEntry();
+        nullProjT.setId(203L);
+        nullProjT.setFreelanceId(1L);
+        nullProjT.setProject(null);
+        when(timeEntries.findById(203L)).thenReturn(Optional.of(nullProjT));
+        assertThatThrownBy(() -> service.deleteTimeEntry(1L, 10L, 203L)).isInstanceOf(ResourceNotFoundException.class);
+    }
 }
