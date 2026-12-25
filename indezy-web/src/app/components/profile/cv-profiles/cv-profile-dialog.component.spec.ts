@@ -2,7 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { CvProfile, CvProfileSources } from '../../../models';
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -201,5 +202,71 @@ describe('CvProfileDialogComponent', () => {
     // Save guard blocks blank name
     component.save();
     expect(service.update).not.toHaveBeenCalled();
+  });
+
+  it('handles null source titles, stale chosen ids, dirty close guard, and null-body 409 conflicts', () => {
+    const sparseSources: CvProfileSources = {
+      headline: null, summary: null, skills: ['Java'],
+      missions: [{ id: 10, title: null as unknown as string, description: null }],
+      positions: []
+    };
+    const backdropClick = new Subject<MouseEvent>();
+    const keydownEvents = new Subject<KeyboardEvent>();
+    const afterClosed = new Subject<boolean | undefined>();
+    const confirmDialog = jasmine.createSpyObj<ConfirmDialogService>('ConfirmDialogService', ['confirm']);
+    confirmDialog.confirm.and.returnValue(of(false));
+    service = jasmine.createSpyObj('CvProfileService', ['sources', 'create', 'update', 'preview']);
+    service.sources.and.returnValue(of(sparseSources));
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    dialogRef = Object.assign(Object.create(MatDialogRef.prototype), {
+      disableClose: false,
+      close: jasmine.createSpy('close'),
+      backdropClick: () => backdropClick.asObservable(),
+      keydownEvents: () => keydownEvents.asObservable(),
+      afterClosed: () => afterClosed.asObservable()
+    }) as jasmine.SpyObj<MatDialogRef<CvProfileDialogComponent, boolean>>;
+    TestBed.configureTestingModule({
+      imports: [CvProfileDialogComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: CvProfileService, useValue: service },
+        { provide: NotificationService, useValue: notifications },
+        { provide: ConfirmDialogService, useValue: confirmDialog },
+        { provide: MatDialogRef, useValue: dialogRef },
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: {
+            profile: {
+              id: 5, name: 'Sparse', isDefault: false, language: 'FR', headline: null, summary: null,
+              skills: ['DeletedSkill', 'Java'],
+              missions: [{ id: 10, text: null }, { id: 999, text: 'Gone' }],
+              positions: null, updatedAt: null
+            } as CvProfile
+          }
+        }
+      ]
+    });
+    fixture = TestBed.createComponent(CvProfileDialogComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    expect(rows(component, 'missions')[0].label).toBe('—');
+    expect(rows(component, 'skills').map(r => r.label)).toEqual(['Java']);
+
+    // Unmodified dialog closes cleanly on backdrop click without prompting
+    backdropClick.next(new MouseEvent('click'));
+    expect(confirmDialog.confirm).not.toHaveBeenCalled();
+    expect(dialogRef.close).toHaveBeenCalledTimes(1);
+
+    // Dirty dialog prompts before closing
+    component.name = 'Changed';
+    backdropClick.next(new MouseEvent('click'));
+    expect(confirmDialog.confirm).toHaveBeenCalledTimes(1);
+    expect(dialogRef.close).toHaveBeenCalledTimes(1);
+
+    // 409 with null error body maps to cvProfiles.limit
+    service.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409, error: null })));
+    component.save();
+    expect(notifications.error).toHaveBeenCalledWith('cvProfiles.limit');
+    afterClosed.complete();
   });
 });

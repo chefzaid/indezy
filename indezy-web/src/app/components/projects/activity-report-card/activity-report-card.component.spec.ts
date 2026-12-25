@@ -610,4 +610,51 @@ describe('ActivityReportCardComponent', () => {
     expect(service.downloadPdf).toHaveBeenCalledWith(42, 2026, 11, true);
     expect(click).toHaveBeenCalled();
   });
+
+  it('covers English emailLink, invoiced lock, empty/unhyphenated role slugs, and missing company names', () => {
+    jasmine.clock().mockDate(new Date(2026, 10, 15));
+    const bareProject: ProjectDto = {
+      id: 42, role: '', status: ProjectStatus.WON, dailyRate: 600, clientId: 3
+    } as ProjectDto;
+    const fixture = create(bareProject, report({ id: 7, status: 'DRAFT', invoiceId: 99 }));
+    const component = fixture.componentInstance;
+
+    expect(component.isInvoiced).toBeTrue();
+    expect(component.editable).toBeFalse();
+
+    // emailLink uses EN language when translate.currentLang is 'en'
+    TestBed.inject(TranslateService).use('en');
+    component.link = 'https://example.com/activity-report#tok';
+    const open = spyOn(TestBed.inject(MatDialog), 'open').and.returnValue({ afterClosed: () => of(undefined) } as MatDialogRef<unknown>);
+    component.emailLink();
+    const emailData = open.calls.mostRecent().args[1]!.data as ClientEmailDialogData;
+    expect(emailData.language).toBe('EN');
+    expect(emailData.clientId).toBe(3);
+
+    // askValidator with missing clientName defaults name to ''
+    component.chooseValidator();
+    const valData = open.calls.mostRecent().args[1]!.data as ActivityValidatorDialogData;
+    expect(valData.companies).toEqual([{ id: 3, name: '' }]);
+
+    // Empty role slug and >40-char unhyphenated role slug
+    const click = spyOn(HTMLAnchorElement.prototype, 'click');
+    service.downloadPdf.and.returnValue(of(new Blob(['%PDF'])));
+    component.downloadPdf();
+    expect(click).toHaveBeenCalledTimes(1);
+
+    component.project = { ...bareProject, role: 'a'.repeat(50), middlemanId: 8 };
+    component.downloadPdf();
+    expect(click).toHaveBeenCalledTimes(2);
+
+    // askValidator with missing middlemanName defaults name to ''
+    component.chooseValidator();
+    const valData2 = open.calls.mostRecent().args[1]!.data as ActivityValidatorDialogData;
+    expect(valData2.companies).toEqual([{ id: 8, name: '' }, { id: 3, name: '' }]);
+
+    // ngOnChanges with project lacking id is ignored
+    service.getReport.calls.reset();
+    fixture.componentRef.setInput('project', { role: 'No id' } as ProjectDto);
+    fixture.detectChanges();
+    expect(service.getReport).not.toHaveBeenCalled();
+  });
 });

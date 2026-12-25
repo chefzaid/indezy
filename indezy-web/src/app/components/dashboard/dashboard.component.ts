@@ -246,10 +246,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
     if (season.startDate > today) {
       return 0;
     }
-    const start = new Date(season.startDate + 'T00:00:00');
-    const end = season.endDate ? new Date(season.endDate + 'T00:00:00') : new Date();
-    const last = end.getTime() < Date.now() ? end : new Date();
-    return Math.max(1, Math.floor((last.getTime() - start.getTime()) / 86_400_000) + 1);
+    const lastIso = season.endDate && season.endDate < today ? season.endDate : today;
+    const [sy, sm, sd] = season.startDate.split('-').map(Number);
+    const [ey, em, ed] = lastIso.split('-').map(Number);
+    return Math.max(1, Math.round((Date.UTC(ey, em - 1, ed) - Date.UTC(sy, sm - 1, sd)) / 86_400_000) + 1);
   }
 
   /** Average daily rate of the season compared with its target, in percent of the target. */

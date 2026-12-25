@@ -472,6 +472,94 @@ describe('DashboardComponent', () => {
     expect(Chart.getChart(status)).toBeUndefined();
   });
 
+  it('counts inclusive season days accurately across spring and autumn DST boundaries', () => {
+    create();
+    jasmine.clock().install();
+    try {
+      jasmine.clock().mockDate(new Date(2026, 11, 1, 12));
+      expect(component.seasonDays({ ...season, startDate: '2026-03-01', endDate: '2026-04-01' })).toBe(32);
+      expect(component.seasonDays({ ...season, startDate: '2026-10-01', endDate: '2026-11-01' })).toBe(32);
+      expect(component.seasonDays({ ...season, startDate: '2026-12-01', endDate: null })).toBe(1);
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
+
+  it('reacts to currentUser$, theme.isDark$, cached projects, referral failure, and nameless greeting', () => {
+    const currentUser$ = new Subject<User | null>();
+    const isDark$ = new Subject<boolean>();
+    let darkFlag = false;
+    projects = jasmine.createSpyObj('ProjectService', ['getByFreelanceId', 'getDashboardStats']);
+    projects.getByFreelanceId.and.returnValue(of([
+      project(undefined as unknown as number, undefined),
+      project(5, undefined),
+      project(undefined as unknown as number, undefined)
+    ]));
+    projects.getDashboardStats.and.returnValue(of(stats()));
+    auth = Object.assign(jasmine.createSpyObj('AuthService', ['getUser', 'logout']), { currentUser$ });
+    auth.getUser.and.returnValue({ id: 7, email: 'ada@example.com', firstName: '', lastName: '' } as User);
+    users = jasmine.createSpyObj('UserManagementService', ['getUserPreferences', 'updateUserPreferences']);
+    users.getUserPreferences.and.returnValue(of({ theme: 'light', language: 'en' } as UserPreferences));
+    dialog = jasmine.createSpyObj('MatDialog', ['open']);
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    TestBed.configureTestingModule({
+      imports: [DashboardComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        { provide: ProjectService, useValue: projects },
+        { provide: ProjectReferralService, useValue: { summary: () => throwError(() => new Error('down')) } },
+        { provide: AuthService, useValue: auth },
+        { provide: UserManagementService, useValue: users },
+        { provide: MatDialog, useValue: dialog },
+        { provide: NotificationService, useValue: notifications },
+        { provide: ThemeService, useValue: { isDark: () => darkFlag, isDark$ } }
+      ]
+    });
+    TestBed.overrideComponent(DashboardComponent, {
+      remove: { imports: [KanbanBoardComponent, SeasonPickerComponent, DashboardOffersComponent] },
+      add: { imports: [KanbanBoardStubComponent, SeasonPickerStubComponent, DashboardOffersStubComponent] }
+    });
+    fixture = TestBed.createComponent(DashboardComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    // Nameless user greeting omits comma and name
+    expect(component.greeting()).toBe(component.getGreeting());
+
+    // currentUser$ ignores null and updates on non-null user
+    currentUser$.next(null);
+    expect(component.currentUser?.id).toBe(7);
+    currentUser$.next({ id: 7, email: 'ada@example.com', firstName: 'Grace', lastName: 'Hopper' });
+    expect(component.greeting()).toContain(', Grace');
+
+    // First isDark$ emission is skipped; second before stats loaded is ignored
+    isDark$.next(false);
+    isDark$.next(true);
+    expect(component.dashboardStats).toBeNull();
+
+    // First season load fetches projects once; referral failure resolves to null
+    component.onSeasonChange(null);
+    expect(projects.getByFreelanceId).toHaveBeenCalledTimes(1);
+    expect(component.referralSummary).toBeNull();
+
+    // Second season change reuses cached projects without refetching
+    component.onSeasonChange(season);
+    expect(projects.getByFreelanceId).toHaveBeenCalledTimes(1);
+
+    // Theme change in overview mode rebuilds charts
+    darkFlag = true;
+    isDark$.next(true);
+    expect(Chart.getChart(canvas('status'))).toBeDefined();
+
+    // Non-hex color in dark mode passes through onSurface unchanged
+    expect((component as unknown as { onSurface(c: string): string }).onSurface('rgb(1, 2, 3)')).toBe('rgb(1, 2, 3)');
+
+    // Theme change in kanban mode does not rebuild charts
+    component.switchView('kanban');
+    isDark$.next(false);
+    expect(canvas('status')).toBeUndefined();
+  });
+
   it('lifts dark-theme status bar colours and handles unknown status/work-mode keys in charts', () => {
     document.documentElement.classList.add('dark-theme');
     try {

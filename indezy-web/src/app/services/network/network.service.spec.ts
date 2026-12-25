@@ -376,6 +376,40 @@ describe('NetworkService', () => {
     service.tagPage('java', 1, 'liked').subscribe();
     expect(one('GET', '/tags/java').request.params.get('sort')).toBe('liked');
 
+    // Default arguments & POST kind draft / empty files array
+    service.onePost(7).subscribe();
+    expect(one('GET', '/posts/7').request.context.get(SILENT_HTTP_ERRORS)).toBeFalse();
+    service.createDraft('Plain post draft', null, 'POST', null, null, []).subscribe();
+    expect(one('POST', '/drafts').request.body).toEqual({ text: 'Plain post draft', scheduledAt: null });
+    service.savedDocuments().subscribe();
+    expect(one('GET', '/bookmarks/documents').request.params.get('page')).toBe('0');
+    service.comment(5, 'Top level').subscribe();
+    expect(one('POST', '/posts/5/comments').request.body).toEqual({ text: 'Top level', parentId: null });
+    service.feed(2).subscribe();
+    expect(one('GET', '/feed').request.params.get('page')).toBe('2');
+    service.missions().subscribe();
+    expect(one('GET', '/feed/missions').request.params.get('page')).toBe('0');
+    service.forYou().subscribe();
+    expect(one('GET', '/feed/for-you').request.params.get('page')).toBe('0');
+    service.memberPosts('leo').subscribe();
+    expect(one('GET', '/members/leo/posts').request.params.get('page')).toBe('0');
+    service.tagPage('java').subscribe();
+    const defaultTag = one('GET', '/tags/java');
+    expect(defaultTag.request.params.get('page')).toBe('0');
+    expect(defaultTag.request.params.get('sort')).toBe('recent');
+    service.activity().subscribe();
+    expect(one('GET', '/activity').request.context.get(SILENT_HTTP_ERRORS)).toBeFalse();
+    service.pageViews().subscribe();
+    const defaultViews = one('GET', '/page-views');
+    expect(defaultViews.request.context.get(SILENT_HTTP_ERRORS)).toBeFalse();
+    expect(defaultViews.request.params.has('page')).toBeFalse();
+    service.searchMembers('bob').subscribe();
+    const defaultMembers = one('GET', '/search/members');
+    expect(defaultMembers.request.params.get('page')).toBe('0');
+    expect(defaultMembers.request.context.get(SILENT_HTTP_ERRORS)).toBeFalse();
+    service.followRequests().subscribe();
+    expect(one('GET', '/follow-requests').request.context.get(SILENT_HTTP_ERRORS)).toBeFalse();
+
     http.verify();
   });
 });
