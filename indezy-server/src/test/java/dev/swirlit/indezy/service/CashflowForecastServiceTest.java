@@ -530,4 +530,71 @@ class CashflowForecastServiceTest {
         assertThat(recForecast.timeline().get(3).expensesOut()).isEqualByComparingTo("110.00");
         assertThat(recForecast.timeline().get(2).taxOut()).isEqualByComparingTo("600.00");
     }
+
+    @Test
+    void coversFirstOfMonthFullBenchNullBillingYearBoundaryAndRemainingLegalForms() {
+        // 1. Clock on 1st of month + null billing on Freelance + 100% bench month + null receipt/contrib buckets
+        CashflowForecastService firstDaySvc = new CashflowForecastService(freelances, invoices, projects, purchaseOrders,
+            expenses, paymentDelays, taxCalendar, contributions,
+            Clock.fixed(Instant.parse("2026-12-01T10:00:00Z"), ZoneId.of("Europe/Paris")));
+        Freelance noBilling = new Freelance();
+        noBilling.setId(1L);
+        noBilling.setBilling(null);
+        when(freelances.findById(1L)).thenReturn(Optional.of(noBilling));
+        when(contributions.estimate(eq(1L), anyInt())).thenReturn(new ContributionService.Estimate(
+            2026, 2026, null, MicroActivity.BNC_SSI, false, DeclarationFrequency.QUARTERLY,
+            null, true, BigDecimal.ZERO, null,
+            List.of(), null, null, List.of(), List.of(), null, null));
+
+        Project active = wonMission(500L, 10L, 600, null);
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(active));
+
+        // 5 weeks bench wipes out month 0 completely (billableDays == 0)
+        SimulationResponse benched = firstDaySvc.simulate(1L, new SimulationRequest(
+            new BigDecimal("1000"), 3, null, 0, 5, 0, BigDecimal.ZERO, null, BigDecimal.ZERO));
+        assertThat(benched.simulated().timeline()).hasSize(3);
+
+        // 2. Invoice due beyond horizon (acc == null), PAID original + linked credit note skipped, null id & null clientId
+        Invoice farDue = invoice(60L, InvoiceStatus.ISSUED, InvoiceKind.INVOICE, null, null, BigDecimal.ONE, new BigDecimal("500"));
+        farDue.setDueDate(LocalDate.of(2028, 1, 1));
+        Invoice paidOrig = invoice(61L, InvoiceStatus.PAID, InvoiceKind.INVOICE, 10L, null, BigDecimal.ONE, new BigDecimal("500"));
+        Invoice paidCn = invoice(62L, InvoiceStatus.ISSUED, InvoiceKind.CREDIT_NOTE, 10L, null, BigDecimal.ONE, new BigDecimal("500"));
+        paidCn.setCreditedInvoiceId(61L);
+        Invoice nullIdInv = invoice(63L, InvoiceStatus.DRAFT, InvoiceKind.INVOICE, 10L, null, BigDecimal.ONE, new BigDecimal("100"));
+        nullIdInv.setId(null);
+        when(invoices.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(farDue, paidOrig, paidCn, nullIdInv));
+
+        // Tax deadline beyond horizon + VAT_RETURN/VAT_PERIOD_RETURN skipped when vatExempt=true
+        when(taxCalendar.upcoming(1L)).thenReturn(List.of(
+            new TaxCalendarService.Deadline(TaxCalendarService.Kind.VAT_RETURN, LocalDate.of(2026, 12, 20), false,
+                new BigDecimal("500"), null, null),
+            new TaxCalendarService.Deadline(TaxCalendarService.Kind.VAT_PERIOD_RETURN, LocalDate.of(2026, 12, 22), false,
+                new BigDecimal("500"), null, null),
+            new TaxCalendarService.Deadline(TaxCalendarService.Kind.CFE, LocalDate.of(2028, 12, 15), false,
+                new BigDecimal("600"), null, null)));
+
+        // PO with null amountCeiling & null dayCeiling (empty ceilingByProject) + recurring with null amountTtc
+        PurchaseOrder emptyPo = new PurchaseOrder();
+        emptyPo.setProject(active);
+        when(purchaseOrders.findByProjectFreelanceIdOrderByIdAsc(1L)).thenReturn(List.of(emptyPo));
+        firstDaySvc.setRecurringExpenseService(recurringExpenseService);
+        RecurringExpense nullAmt = new RecurringExpense();
+        nullAmt.setLabel("NullAmt");
+        nullAmt.setFrequency(ExpenseFrequency.MONTHLY);
+        nullAmt.setAmountTtc(null);
+        when(recurringExpenseService.activeForCashflow(1L)).thenReturn(List.of(nullAmt));
+
+        // Cover SAS, EURL (without ownContributionRate), ownContributionRate <= 0
+        for (LegalForm form : List.of(LegalForm.SAS, LegalForm.EURL)) {
+            when(freelances.findById(1L)).thenReturn(Optional.of(freelanceWith(form, true, null, 0.0)));
+            assertThat(firstDaySvc.forecast(1L, 3, new BigDecimal("500")).legalForm()).isEqualTo(form.name());
+        }
+
+        // Mission ending on Saturday before segStart -> projectDays == 0
+        Project weekendEnded = wonMission(501L, 10L, 600, LocalDate.of(2026, 4, 11));
+        weekendEnded.setStartDate(LocalDate.of(2026, 4, 11));
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(weekendEnded));
+        assertThat(service.forecast(1L, 3, BigDecimal.ZERO).timeline().getFirst().projectedBillingIn())
+            .isEqualByComparingTo("0.00");
+    }
 }

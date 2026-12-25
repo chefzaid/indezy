@@ -809,4 +809,138 @@ class ProjectServiceTest extends ProjectServiceTestSupport {
         assertThat(esnOnly.getEndedOn()).isEqualTo(java.time.LocalDate.of(2026, 12, 15));
         assertThat(esnOnly.getEndReason()).isNull();
     }
+
+    @Test
+    void coversMatchDeleteReferralUpdateRelationshipTransitionsAndFullKanbanCard() {
+        // 1. match(): missing project 404, null offerSearchService, null freelance, and wired delegation
+        when(projectRepository.findById(404L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> projectService.match(404L)).isInstanceOf(ResourceNotFoundException.class);
+        when(projectRepository.findById(1L)).thenReturn(Optional.of(testProject));
+        assertThat(projectService.match(1L)).isNull();
+
+        OfferSearchService searchSvc = mock(OfferSearchService.class);
+        projectService.setOfferSearchService(searchSvc);
+        testProject.setFreelance(null);
+        assertThat(projectService.match(1L)).isNull();
+        testProject.setFreelance(testFreelance);
+        dev.swirlit.indezy.dto.OfferMatchDto matchDto = mock(dev.swirlit.indezy.dto.OfferMatchDto.class);
+        when(searchSvc.matchProject(1L, testProject)).thenReturn(matchDto);
+        assertThat(projectService.match(1L)).isSameAs(matchDto);
+
+        // 2. delete() deletes existing ProjectReferral
+        dev.swirlit.indezy.model.ProjectReferral ref = new dev.swirlit.indezy.model.ProjectReferral();
+        when(projectRepository.existsById(1L)).thenReturn(true);
+        when(projectReferralRepository.findByProjectId(1L)).thenReturn(Optional.of(ref));
+        projectService.delete(1L);
+        verify(projectReferralRepository).delete(ref);
+
+        // 3. update(): optimistic lock mismatch, middleman/source/season unchanged vs changed vs cleared, webhook on status change
+        WebhookPublisher webhooks = mock(WebhookPublisher.class);
+        projectService.setWebhooks(webhooks);
+        testProject.setVersion(5L);
+        testProject.setStatus(ProjectStatus.CONTACT);
+        testProject.setClient(testClient);
+        Client esn = new Client();
+        esn.setId(20L);
+        esn.setCompanyName("ESN");
+        dev.swirlit.indezy.model.Source src = new dev.swirlit.indezy.model.Source();
+        src.setId(30L);
+        src.setName("Malt");
+        dev.swirlit.indezy.model.Season season = new dev.swirlit.indezy.model.Season();
+        season.setId(40L);
+        testProject.setMiddleman(esn);
+        testProject.setSource(src);
+        testProject.setSeason(season);
+
+        ProjectDto stale = new ProjectDto();
+        stale.setVersion(1L);
+        assertThatThrownBy(() -> projectService.update(1L, stale))
+            .isInstanceOf(org.springframework.orm.ObjectOptimisticLockingFailureException.class);
+
+        ProjectDto sameRefs = new ProjectDto();
+        sameRefs.setVersion(5L);
+        sameRefs.setClientId(1L);
+        sameRefs.setMiddlemanId(20L);
+        sameRefs.setSourceId(30L);
+        sameRefs.setSeasonId(40L);
+        when(projectRepository.saveAndFlush(testProject)).thenReturn(testProject);
+        when(projectMapper.toDto(testProject)).thenReturn(sameRefs);
+        projectService.update(1L, sameRefs);
+        verify(webhooks, never()).publish(any(), any(), any());
+
+        // Clearing middleman, source, season + changing status fires webhook
+        ProjectDto cleared = new ProjectDto();
+        cleared.setVersion(5L);
+        doAnswer(inv -> {
+            testProject.setStatus(ProjectStatus.OFFER);
+            return null;
+        }).when(projectMapper).updateEntity(cleared, testProject);
+        projectService.update(1L, cleared);
+        assertThat(testProject.getMiddleman()).isNull();
+        assertThat(testProject.getSource()).isNull();
+        assertThat(testProject.getSeason()).isNull();
+        verify(webhooks).publish(eq(1L), eq(dev.swirlit.indezy.model.enums.WebhookEvent.OPPORTUNITY_STATUS_CHANGED), any());
+
+        // 4. Kanban card with all optional fields populated + duplicate detection skipping id==null
+        Project rich = new Project();
+        rich.setId(50L);
+        rich.setRole("Staff Java");
+        rich.setStatus(ProjectStatus.LOST);
+        rich.setClient(testClient);
+        rich.setMiddleman(esn);
+        rich.setSource(src);
+        rich.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE);
+        rich.setWorkMode(dev.swirlit.indezy.model.enums.WorkMode.HYBRID);
+        rich.setStartDate(LocalDate.of(2026, 6, 1));
+        rich.setUpdatedAt(LocalDateTime.of(2026, 5, 1, 10, 0));
+        rich.setRefusedBy(dev.swirlit.indezy.model.enums.RefusedBy.RECRUITER);
+        rich.setLostReason(dev.swirlit.indezy.model.enums.LostReason.RATE_TOO_LOW);
+        Project noId = new Project();
+        noId.setRole("No ID");
+        noId.setStatus(ProjectStatus.CONTACT);
+        when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of(rich, noId));
+        KanbanBoardDto board = projectService.getKanbanBoard(1L, null);
+        assertThat(board.getColumns().get("LOST").getFirst().getSourceName()).isEqualTo("Malt");
+        assertThat(board.getColumns().get("LOST").getFirst().getRefusedBy()).isEqualTo("RECRUITER");
+    }
+
+    @Test
+    void renameTagHandlesMissingUserEmptySkillsUnchangedJsonAndNullSkillFields() {
+        testProject.setTechStack("Java, , Spring");
+        when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of(testProject));
+        UserRepository userRepo = mock(UserRepository.class);
+        CvProfileRepository cvRepo = mock(CvProfileRepository.class);
+        SavedOfferSearchRepository searchRepo = mock(SavedOfferSearchRepository.class);
+        projectService.setSkillRenameRepositories(userRepo, null, cvRepo, searchRepo);
+
+        // Same-case no-op rename does not save project; null freelance / null email / missing user exit cleanly
+        when(freelanceRepository.findById(1L)).thenReturn(Optional.empty());
+        CvProfile cvNull = new CvProfile();
+        cvNull.setSkills(null);
+        CvProfile cvNoMatch = new CvProfile();
+        cvNoMatch.setSkills("[\"Go\"]");
+        when(cvRepo.findByFreelanceIdOrderByCreatedAtAscIdAsc(1L)).thenReturn(List.of(cvNull, cvNoMatch));
+        SavedOfferSearch sNull = new SavedOfferSearch();
+        sNull.setFilters(null);
+        SavedOfferSearch sNoMatch = new SavedOfferSearch();
+        sNoMatch.setFilters("{\"skills\":[\"Go\"]}");
+        when(searchRepo.findByFreelanceIdOrderByNameAsc(1L)).thenReturn(List.of(sNull, sNoMatch));
+        assertThat(projectService.renameTag(1L, "Rust", "RustLang")).isZero();
+
+        dev.swirlit.indezy.model.Freelance noEmail = new dev.swirlit.indezy.model.Freelance();
+        noEmail.setId(1L);
+        noEmail.setEmail(null);
+        when(freelanceRepository.findById(1L)).thenReturn(Optional.of(noEmail));
+        assertThat(projectService.renameTag(1L, "Rust", "RustLang")).isZero();
+
+        noEmail.setEmail("u@x.fr");
+        when(userRepo.findByEmail("u@x.fr")).thenReturn(Optional.empty());
+        assertThat(projectService.renameTag(1L, "Rust", "RustLang")).isZero();
+
+        User emptyUser = new User();
+        emptyUser.setSkills(List.of());
+        when(userRepo.findByEmail("u@x.fr")).thenReturn(Optional.of(emptyUser));
+        assertThat(projectService.renameTag(1L, "Rust", "RustLang")).isZero();
+        verify(userRepo, never()).save(any());
+    }
 }

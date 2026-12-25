@@ -690,4 +690,151 @@ class ContactEmailServiceTest {
         assertThatThrownBy(() -> svc.send(7L, 1L, 1L, message(false)))
             .isInstanceOf(InvalidStateException.class);
     }
+
+    @Test
+    void coversRecipientSortingCampaignOpportunitiesAndOpenedExpiredWindow() {
+        ContactEmailService svc = service();
+        Client esn1 = company(10L, "Alpha ESN", false, false);
+        Client esn2 = company(11L, "Beta ESN", false, false);
+
+        // Missions: one ended before today, one ending > 84d out, one with null lastDay, one won in 20d, one created after campaign
+        Project pastWon = new Project();
+        pastWon.setStatus(ProjectStatus.WON);
+        pastWon.setClient(esn1);
+        pastWon.setStartDate(LocalDate.of(2025, 1, 1));
+        pastWon.setDurationInMonths(1);
+        Project farWon = new Project();
+        farWon.setStatus(ProjectStatus.WON);
+        farWon.setClient(esn1);
+        farWon.setStartDate(LocalDate.of(2026, 11, 1));
+        farWon.setDurationInMonths(12);
+        Project openEndedWon = new Project();
+        openEndedWon.setStatus(ProjectStatus.WON);
+        openEndedWon.setClient(esn1);
+        openEndedWon.setStartDate(LocalDate.of(2026, 11, 1));
+        Project soonWon = new Project();
+        soonWon.setStatus(ProjectStatus.WON);
+        soonWon.setClient(esn2);
+        soonWon.setDailyRate(600);
+        soonWon.setStartDate(LocalDate.of(2026, 11, 1));
+        soonWon.setDurationInMonths(2);
+        soonWon.setCreatedAt(LocalDateTime.of(2026, 6, 15, 10, 0));
+        Project beforeCamp = new Project();
+        beforeCamp.setStatus(ProjectStatus.CONTACT);
+        beforeCamp.setClient(esn2);
+        beforeCamp.setCreatedAt(LocalDateTime.of(2026, 1, 1, 10, 0));
+
+        Contact c1 = person(1L, "Alice", "a@alpha.fr", esn1);
+        Contact c2 = person(2L, "Bob", "b@beta.fr", esn2);
+        Contact recentContact = person(3L, "Recent", "r@beta.fr", esn2);
+        Contact nullEmail = person(4L, "NoMail", null, esn2);
+
+        // Outgoing campaign email (unanswered) + older replied email + recent touch
+        dev.swirlit.indezy.model.ContactInteraction campEmail = new dev.swirlit.indezy.model.ContactInteraction();
+        campEmail.setContact(c2);
+        campEmail.setCampaignId(5L);
+        campEmail.setDirection(dev.swirlit.indezy.model.enums.InteractionDirection.OUTGOING);
+        campEmail.setOccurredOn(LocalDate.of(2026, 6, 1));
+        dev.swirlit.indezy.model.ContactInteraction repliedOld = new dev.swirlit.indezy.model.ContactInteraction();
+        repliedOld.setContact(c1);
+        repliedOld.setDirection(dev.swirlit.indezy.model.enums.InteractionDirection.OUTGOING);
+        repliedOld.setReplied(true);
+        repliedOld.setOccurredOn(LocalDate.of(2026, 3, 1));
+        dev.swirlit.indezy.model.ContactInteraction recentTouch = new dev.swirlit.indezy.model.ContactInteraction();
+        recentTouch.setContact(recentContact);
+        recentTouch.setDirection(dev.swirlit.indezy.model.enums.InteractionDirection.OUTGOING);
+        recentTouch.setOccurredOn(LocalDate.of(2026, 11, 15));
+
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(pastWon, farWon, openEndedWon, soonWon, beforeCamp));
+        when(interactions.findByContactFreelanceIdOrderByContactIdAscOccurredOnDescIdDesc(1L))
+            .thenReturn(List.of(campEmail, repliedOld, recentTouch));
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of(c1, c2, recentContact, nullEmail));
+        when(freelances.findProfileSkills(1L)).thenReturn(List.of());
+
+        List<ContactEmailService.Recipient> recs = svc.availabilityRecipients(1L);
+        assertThat(recs).extracting(ContactEmailService.Recipient::id).containsExactly(2L, 1L);
+        assertThat(recs.getFirst().silentCampaigns()).isEqualTo(1);
+        assertThat(recs.getFirst().campaignOpportunities()).isEqualTo(1);
+        assertThat(recs.get(1).answers()).isEqualTo(1);
+
+        // opened() counts valid open (>30s, <30d) and ignores expired (>30d)
+        dev.swirlit.indezy.model.ContactInteraction validOpen = new dev.swirlit.indezy.model.ContactInteraction();
+        validOpen.setId(70L);
+        validOpen.setEmailSentAt(NOW.minusSeconds(120));
+        dev.swirlit.indezy.model.ContactInteraction expiredOpen = new dev.swirlit.indezy.model.ContactInteraction();
+        expiredOpen.setId(71L);
+        expiredOpen.setEmailSentAt(NOW.minus(java.time.Duration.ofDays(31)));
+        when(interactions.findByEmailToken("ok-tok")).thenReturn(Optional.of(validOpen));
+        when(interactions.findByEmailToken("old-tok")).thenReturn(Optional.of(expiredOpen));
+        svc.opened("ok-tok");
+        svc.opened("old-tok");
+        verify(interactions).emailOpened(70L, NOW);
+        verify(interactions, never()).emailOpened(71L, NOW);
+    }
+
+    @Test
+    void coversAttachmentCascadeBookingGuardsCvProfileForAndNullFreelanceSender() throws Exception {
+        ContactEmailService svc = service();
+        when(mailer.configured()).thenReturn(true);
+        Client esn = company(10L, "Alpha ESN", false, false);
+        Freelance ws = new Freelance();
+        ws.setId(1L);
+        ws.setFirstName("Ada");
+        ws.setEmail(null); // no email -> copy skipped even when copy=true
+        Contact c1 = person(1L, "Alice", "a@alpha.fr", esn);
+        c1.setFreelance(ws);
+        when(contacts.findById(1L)).thenReturn(Optional.of(c1));
+        when(freelances.findById(1L)).thenReturn(Optional.of(ws));
+        when(composer.compose(any(), any(), any(), any(), any(), any(ContactEmailComposer.Delivery.class))).thenReturn(EMAIL);
+
+        // Active user passes user check; blank appUrl disables bookingLink; disabled replies skips replyToken
+        var userRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.UserRepository.class);
+        var activeUser = new dev.swirlit.indezy.model.User();
+        activeUser.setId(7L);
+        when(userRepo.findById(7L)).thenReturn(Optional.of(activeUser));
+        svc.setUsers(userRepo);
+        var bookingRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.BookingPageRepository.class);
+        svc.setBookingPages(bookingRepo);
+        svc.setMailProperties(new dev.swirlit.indezy.mail.MailProperties("k", "f", "  ", "u", "  ", null, null));
+
+        // 1. cvVersionId exists -> attaches CV version
+        var cvVerSvc = org.mockito.Mockito.mock(CvVersionService.class);
+        when(cvVerSvc.exists(1L, 5L, 30L)).thenReturn(true);
+        when(cvVerSvc.file(eq(7L), eq(1L), eq(5L), eq(30L), any(), any()))
+            .thenReturn(new ActivityReportService.PdfFile("ver.pdf", new byte[] {1}));
+        svc.setCvVersions(cvVerSvc);
+        Project ownProj = new Project();
+        ownProj.setId(5L);
+        ownProj.setFreelance(ws);
+        ownProj.setTechStack("Java, , Kafka");
+        when(projects.findById(5L)).thenReturn(Optional.of(ownProj));
+
+        var verMsg = new ContactEmailService.Message(5L, "Hi", "Body", false, true, null, true, 9L, null, 30L, null, null, false);
+        assertThat(svc.send(7L, 1L, 1L, verMsg)).isNotNull();
+        verify(cvVerSvc).file(eq(7L), eq(1L), eq(5L), eq(30L), any(), any());
+
+        // 2. cvVersionId missing + cvProfileId exists -> attaches chosen CV profile; also kept CV with explicit contentType
+        var cvProfSvc = org.mockito.Mockito.mock(CvProfileService.class);
+        when(cvVerSvc.exists(1L, 5L, 31L)).thenReturn(false);
+        when(cvProfSvc.exists(1L, 40L)).thenReturn(true);
+        when(cvProfSvc.fileWithin(eq(7L), eq(1L), eq(40L), any(), any(), any()))
+            .thenReturn(new ActivityReportService.PdfFile("prof.pdf", new byte[] {2}));
+        svc.setCvProfiles(cvProfSvc);
+        var profMsg = new ContactEmailService.Message(5L, "Hi", "Body", false, false, null, true, null, 40L, 31L, null, null, false);
+        assertThat(svc.send(7L, 1L, 1L, profMsg)).isNotNull();
+        verify(cvProfSvc).fileWithin(eq(7L), eq(1L), eq(40L), any(), any(), any());
+
+        // 3. cvProfileFor + empty cvProfilesFor + senderOf with null freelance
+        when(cvProfSvc.closest(eq(7L), eq(1L), any(java.util.Set.class))).thenReturn(Optional.empty());
+        assertThat(svc.cvProfileFor(7L, 1L, 1L, 5L)).isEmpty();
+        when(contacts.findWithClientByIdInAndFreelanceId(List.of(99L), 1L)).thenReturn(List.of());
+        assertThat(svc.cvProfilesFor(7L, 1L, List.of(99L))).isEmpty();
+
+        Contact noFl = person(2L, "Solo", "s@x.fr", esn);
+        noFl.setFreelance(null);
+        dev.swirlit.indezy.model.ContactInteraction objInt = new dev.swirlit.indezy.model.ContactInteraction();
+        objInt.setContact(noFl);
+        when(interactions.findByObjectionToken("no-fl")).thenReturn(Optional.of(objInt));
+        assertThat(svc.objection("no-fl")).get().extracting(ContactEmailService.Objection::senderName).isEqualTo("Indezy");
+    }
 }

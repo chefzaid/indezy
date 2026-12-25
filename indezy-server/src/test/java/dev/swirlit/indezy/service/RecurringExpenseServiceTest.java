@@ -529,4 +529,81 @@ class RecurringExpenseServiceTest {
         assertThatThrownBy(() -> service.dismissForwarded(1L, 55L)).isInstanceOf(InvalidStateException.class);
         assertThat(service.mealAllowance(null).deductibleAmount()).isEqualByComparingTo("0.00");
     }
+
+    @Test
+    void coversRemainingCategoryKeywordsNullVersionsForeignReceiptAndNullReplyDomain() {
+        // Remaining inferCategory branches: jetbrains, openai, anthropic, saas, abonnement, repas, hotel, assurance
+        User owner = new User();
+        owner.setId(5L);
+        owner.setEmail("dev@indezy.test");
+        when(freelanceRepo.findByEmail("dev@indezy.test")).thenReturn(Optional.of(freelance));
+        when(forwardedRepo.existsByInboundEmailId(any())).thenReturn(false);
+        java.util.List<ForwardedExpenseDraft> savedDrafts = new java.util.ArrayList<>();
+        when(forwardedRepo.save(any(ForwardedExpenseDraft.class))).thenAnswer(inv -> {
+            ForwardedExpenseDraft d = inv.getArgument(0);
+            savedDrafts.add(d);
+            return d;
+        });
+
+        String[][] extra = {
+            {"k1", "JetBrains IntelliJ", "20 €"},
+            {"k2", "OpenAI API", "30 €"},
+            {"k3", "Anthropic Claude", "25 €"},
+            {"k4", "Mon SaaS tool", "15 €"},
+            {"k5", "Mon abonnement pro", "12 €"},
+            {"k6", "Repas client", "18 €"},
+            {"k7", "Hotel Mercure", "110 €"},
+            {"k8", "Assurance pro", "40 €"},
+            {"k9", null, null}
+        };
+        for (String[] s : extra) {
+            assertThat(service.ingestForwardedEmail(owner, s[0], "v@x.fr",
+                new ResendMailer.Received("v@x.fr", s[1], s[2]))).isTrue();
+        }
+        assertThat(savedDrafts).extracting(ForwardedExpenseDraft::getCategory).containsExactly(
+            ExpenseCategory.SOFTWARE, ExpenseCategory.SOFTWARE, ExpenseCategory.SOFTWARE,
+            ExpenseCategory.SOFTWARE, ExpenseCategory.SOFTWARE, ExpenseCategory.MEALS,
+            ExpenseCategory.ACCOMMODATION, ExpenseCategory.INSURANCE, ExpenseCategory.OTHER);
+
+        // forwardingAddress with blank existing token and null replyDomain
+        owner.setExpenseForwardToken("   ");
+        when(userRepo.findById(5L)).thenReturn(Optional.of(owner));
+        when(mailProperties.replies()).thenReturn(true);
+        when(mailProperties.replyDomain()).thenReturn(null);
+        assertThat(service.forwardingAddress(5L, false).enabled()).isFalse();
+
+        // updateRecurring with null version and null active, plus foreign project rejection
+        Freelance other = new Freelance();
+        other.setId(99L);
+        Project foreignProj = new Project();
+        foreignProj.setId(77L);
+        foreignProj.setFreelance(other);
+        when(projectRepo.findById(77L)).thenReturn(Optional.of(foreignProj));
+        assertThatThrownBy(() -> service.createRecurring(1L, new RecurringWrite("X", ExpenseCategory.OTHER,
+            BigDecimal.TEN, BigDecimal.ZERO, ExpenseFrequency.MONTHLY, 1, 77L, false, null, null)))
+            .isInstanceOf(ResourceNotFoundException.class);
+
+        RecurringExpense noVer = new RecurringExpense();
+        noVer.setId(45L);
+        noVer.setFreelanceId(1L);
+        noVer.setVersion(null);
+        noVer.setActive(true);
+        noVer.setLastGeneratedMonth("   ");
+        noVer.setDayOfMonth(10);
+        noVer.setLabel("Tool");
+        noVer.setCategory(ExpenseCategory.SOFTWARE);
+        noVer.setAmountTtc(BigDecimal.TEN);
+        noVer.setVatRate(BigDecimal.ZERO);
+        when(recurringRepo.findById(45L)).thenReturn(Optional.of(noVer));
+        assertThat(service.updateRecurring(1L, 45L, new RecurringWrite("Tool", ExpenseCategory.SOFTWARE,
+            BigDecimal.TEN, BigDecimal.ZERO, ExpenseFrequency.MONTHLY, 10, null, null, null, null)).active()).isTrue();
+
+        // Foreign receipt ignored during confirmRecurring; blank lastGeneratedMonth treated as due
+        ExpenseReceipt foreignRc = new ExpenseReceipt();
+        foreignRc.setId(95L);
+        foreignRc.setFreelanceId(99L);
+        when(receiptRepo.findById(95L)).thenReturn(Optional.of(foreignRc));
+        service.confirmRecurring(1L, 45L, new ConfirmRecurringRequest(null, 95L));
+        assertThat(foreignRc.getExpenseId()).isNull();
+    }
 }
