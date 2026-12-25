@@ -150,4 +150,42 @@ describe('BillingTemplatesComponent', () => {
     component.preview('INVOICE');
     expect(previewErrors()).toBe(3);
   });
+
+  it('covers init errors, French starter/example filenames, generic 500 upload refusal, and translated missing mentions', () => {
+    const { component } = create();
+    const link = jasmine.createSpyObj('a', ['click']);
+    spyOn(document, 'createElement').and.callFake(() => link as never);
+
+    // French filenames for invoice starter and invoice/quote starterExample
+    billing.starterTemplate.and.returnValue(of(new Blob(['PK'])));
+    component.starter('INVOICE');
+    expect(link.download).toBe('modele-facture.docx');
+
+    billing.starterExample.and.returnValue(of(new Blob(['PK'])));
+    component.starterExample('INVOICE');
+    expect(link.download).toBe('exemple-facture.docx');
+    component.starterExample('QUOTE');
+    expect(link.download).toBe('exemple-devis.docx');
+
+    TestBed.inject(TranslateService).use('en');
+    component.starter('QUOTE');
+    expect(link.download).toBe('quote-template.docx');
+    component.starterExample('INVOICE');
+    expect(link.download).toBe('invoice-example.docx');
+
+    // Non-400 upload error and 400 with unrecognised message fall back to refused
+    billing.uploadTemplate.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.upload('INVOICE', picked('ok.docx'));
+    expect(notifications.error).toHaveBeenCalledWith('billingTemplates.refused');
+
+    billing.uploadTemplate.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400, error: { message: 'corrupt zip' } })));
+    component.upload('INVOICE', picked('ok.docx'));
+    expect(notifications.error).toHaveBeenCalledWith('billingTemplates.refused');
+
+    // Init errors clear templates gracefully
+    billing.templates.and.returnValue(throwError(() => new Error('down')));
+    billing.placeholders.and.returnValue(throwError(() => new Error('down')));
+    component.ngOnInit();
+    expect(component.templates).toEqual([]);
+  });
 });

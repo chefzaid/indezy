@@ -26,7 +26,7 @@ describe('MemberDirectoryComponent', () => {
     muted: false, blocked: false, privateCard: false, requested: false };
 
   function setUp(answer = of(found)): void {
-    network = jasmine.createSpyObj('NetworkService', ['directory', 'follow', 'unfollow', 'membership', 'following', 'followers',
+    network = jasmine.createSpyObj('NetworkService', ['directory', 'searchMembers', 'follow', 'unfollow', 'membership', 'following', 'followers',
       'followRequests', 'sentFollowRequests', 'answerFollowRequest']);
     network.directory.and.returnValue(answer);
     network.membership.and.returnValue(of({ handle: 'camille' } as NetworkMembership));
@@ -248,5 +248,35 @@ describe('MemberDirectoryComponent', () => {
     fixture = create(throwError(() => new HttpErrorResponse({ status: 500 })));
     expect(fixture.componentInstance.notMember).toBeFalse();
     expect(notifications.error).toHaveBeenCalledWith('network.directory.loadError');
+  });
+
+  it('searches by free-text query with filters, handles same-tab no-op, 409 on tab load, and remoteLabel/onPage', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+
+    // show() on current tab is a no-op
+    network.directory.calls.reset();
+    component.show('all');
+    expect(network.directory).not.toHaveBeenCalled();
+
+    // Free-text query routes to searchMembers with city, availability, remote and now filters
+    network.searchMembers.and.returnValue(of({ members: [], page: 1, total: 0, size: 20, followed: [], requested: [], privateCards: [] }));
+    component.form.patchValue({ query: '  alice ', city: 'Lyon', availability: 'AVAILABLE', remote: true, now: true });
+    component.onPage({ pageIndex: 1, pageSize: 20, length: 40 });
+    expect(network.searchMembers).toHaveBeenCalledWith('alice', 1, {
+      city: 'Lyon', availability: 'AVAILABLE', remote: true, now: true
+    });
+
+    // remoteLabel covers all 3 states
+    expect(component.remoteLabel(null)).toBe('network.directory.remoteAny');
+    expect(component.remoteLabel(true)).toBe('network.directory.remoteYes');
+    expect(component.remoteLabel(false)).toBe('network.directory.remoteNo');
+
+    // 409 on non-directory tab marks notMember without error toast
+    notifications.error.calls.reset();
+    network.followRequests.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.show('received');
+    expect(component.notMember).toBeTrue();
+    expect(notifications.error).not.toHaveBeenCalled();
   });
 });

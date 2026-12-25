@@ -471,4 +471,19 @@ describe('DashboardComponent', () => {
 
     expect(Chart.getChart(status)).toBeUndefined();
   });
+
+  it('lifts dark-theme status bar colours and handles unknown status/work-mode keys in charts', () => {
+    document.documentElement.classList.add('dark-theme');
+    try {
+      create(user, of(stats({
+        projectsByStatus: { CONTACT: 2, CUSTOM_UNKNOWN: 1 } as never,
+        projectsByWorkMode: { REMOTE: 2, CUSTOM_MODE: 1 } as never
+      })));
+      component.onSeasonChange(null);
+      expect(Chart.getChart(canvas('status'))).toBeDefined();
+      expect(Chart.getChart(canvas('workMode'))).toBeDefined();
+    } finally {
+      document.documentElement.classList.remove('dark-theme');
+    }
+  });
 });

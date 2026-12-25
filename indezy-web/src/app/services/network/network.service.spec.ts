@@ -337,4 +337,45 @@ describe('NetworkService', () => {
 
     http.verify();
   });
+
+  it('covers searchMembers filters, searchPosts filters, missions filters, followTag, and default silent params', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const service = TestBed.inject(NetworkService);
+    const http = TestBed.inject(HttpTestingController);
+    const one = (method: string, path: string) => http.expectOne(call => call.method === method && call.url.endsWith(`/network${path}`));
+
+    service.searchMembers('java', 1, { city: 'Paris', availability: 'AVAILABLE', remote: true, now: true }, true).subscribe();
+    const sm = one('GET', '/search/members');
+    expect(sm.request.params.get('city')).toBe('Paris');
+    expect(sm.request.params.get('availability')).toBe('AVAILABLE');
+    expect(sm.request.params.get('remote')).toBe('true');
+    expect(sm.request.params.get('now')).toBe('true');
+    expect(sm.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+
+    service.searchPosts('kafka', 0, { kinds: ['MISSION', 'POST'], days: 7 }).subscribe();
+    const sp = one('GET', '/search/posts');
+    expect(sp.request.params.getAll('kind')).toEqual(['MISSION', 'POST']);
+    expect(sp.request.params.get('days')).toBe('7');
+
+    service.missions(1, { skill: 'Java', city: 'Lyon', remote: 2, rate: 600, before: '2026-12-31', hideTaken: true, bestMatch: true }, true).subscribe();
+    const ms = one('GET', '/feed/missions');
+    expect(ms.request.params.get('skill')).toBe('Java');
+    expect(ms.request.params.get('hideTaken')).toBe('true');
+
+    service.followTag('java', true).subscribe();
+    one('PUT', '/tags/java/follow');
+    service.followTag('java', false).subscribe();
+    one('DELETE', '/tags/java/follow');
+
+    service.trendingTags(true).subscribe();
+    expect(one('GET', '/tags/trending').request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    service.myAbout(true).subscribe();
+    expect(one('GET', '/membership/about').request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    service.activity(true).subscribe();
+    expect(one('GET', '/activity').request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    service.tagPage('java', 1, 'liked').subscribe();
+    expect(one('GET', '/tags/java').request.params.get('sort')).toBe('liked');
+
+    http.verify();
+  });
 });
