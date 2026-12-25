@@ -557,7 +557,8 @@ public class CvProfileService {
         twin.setAccent(source.getAccent());
         twin.setPhoto(source.getPhoto());
         // The availability line is wording, translated with the rest (kept as it is when the AI left it out); the rate is a fact.
-        twin.setAvailability(Objects.requireNonNullElse(cut(translated.get("availability"), CvProfile.AVAILABILITY_MAX), source.getAvailability()));
+        String translatedAvailability = cut(translated.get("availability"), CvProfile.AVAILABILITY_MAX);
+        twin.setAvailability(translatedAvailability != null ? translatedAvailability : source.getAvailability());
         twin.setDailyRate(source.getDailyRate());
         twin.setShowEducation(source.getShowEducation());
         twin.setShowCertifications(source.getShowCertifications());

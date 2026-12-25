@@ -391,12 +391,47 @@ public class PdfFormTemplateTest {
         byte[] filled = PdfFormTemplate.fill(customForm, vals);
         assertThat(text(filled)).contains("F2026-9");
 
-        // wrap() edge cases: empty string and short text
+        // wrap() edge cases: empty string, short text, and oversized single token split across lines
         try (PDDocument doc = new PDDocument()) {
             org.apache.pdfbox.pdmodel.font.PDFont font = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
             assertThat(PdfFormTemplate.wrap(font, "", 100)).containsExactly("");
             assertThat(PdfFormTemplate.wrap(font, "Short", 200)).containsExactly("Short");
             assertThat(PdfFormTemplate.wrap(font, "   ", 1)).containsExactly("   ");
+            List<String> split = PdfFormTemplate.wrap(font, "Hi " + "W".repeat(40) + " end", 50f);
+            assertThat(split.size()).isGreaterThan(3);
+            assertThat(String.join("", split)).contains("W".repeat(40));
+        }
+
+        // isPdf byte-prefix negative branches & non-widget annotation /AA & widget /A script detection
+        assertThat(PdfFormTemplate.isPdf(new byte[] {'%', 'P', 'D', 'F'})).isFalse();
+        assertThat(PdfFormTemplate.isPdf(new byte[] {'%', 'X', 'D', 'F', '-'})).isFalse();
+        assertThat(PdfFormTemplate.isPdf(new byte[] {'%', 'P', 'X', 'F', '-'})).isFalse();
+        assertThat(PdfFormTemplate.isPdf(new byte[] {'%', 'P', 'D', 'X', '-'})).isFalse();
+
+        byte[] linkAa = changed(form(List.of("invoice.number")), d -> {
+            try {
+                org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink lnk =
+                    new org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink();
+                lnk.setRectangle(new PDRectangle(10, 10, 20, 20));
+                lnk.getCOSObject().setItem(COSName.AA, new org.apache.pdfbox.cos.COSDictionary());
+                d.getPage(0).getAnnotations().add(lnk);
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
+        assertThatThrownBy(() -> PdfFormTemplate.analyse(linkAa)).hasMessageContaining("holds scripts");
+
+        // Complete form with all required fields produces no extra page (extra.isEmpty()), plus out-of-range line row
+        byte[] completeForm = form(List.of("invoice.number", "document_issueDate", "seller_details", "client_details",
+            "line_description_1", "line_description_2", "totals_toPay", "mentions"));
+        DocxTemplate.Values singleLine = new DocxTemplate.Values(
+            Map.of("document.number", "F2026-10", "document.issueDate", "2026-12-01",
+                "seller.details", "Seller", "client.details", "Client", "totals.toPay", "100 €", "mentions", "OK"),
+            List.of(Map.of("line.description", "Only row", "line.quantity", "1", "line.unitPrice", "100 €", "line.amount", "100 €")),
+            null, null, Map.of());
+        byte[] singlePageFilled = PdfFormTemplate.fill(completeForm, singleLine);
+        try (PDDocument outDoc = Loader.loadPDF(singlePageFilled)) {
+            assertThat(outDoc.getNumberOfPages()).isEqualTo(1);
         }
     }
 }

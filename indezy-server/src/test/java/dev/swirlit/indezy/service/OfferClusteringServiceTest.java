@@ -532,4 +532,62 @@ class OfferClusteringServiceTest {
         assertThat(d.rateSpread()).isNull();
         assertThat(d.alreadyInPipelineCompany()).isEqualTo("Free-Work");
     }
+
+    @Test
+    void coversTokenTrigramBucketAndManualMatchEdgeBranches() {
+        // tokenSet & trigramSet & bucketKey edge inputs
+        assertThat(OfferClusteringService.tokenSet("ab cd", null)).isEmpty();
+        assertThat(OfferClusteringService.tokenSet(null, "Java Spring")).containsExactlyInAnyOrder("java", "spring");
+        assertThat(OfferClusteringService.trigramSet(null)).isEmpty();
+        JobOffer blankCity = offer(50L, "ESN X", "Dev", "x".repeat(130), null, WorkMode.ONSITE);
+        blankCity.setCity("   ");
+        assertThat(OfferClusteringService.bucketKey(blankCity)).isNull();
+
+        // copyGroup mismatch falls through to skill Jaccard
+        JobOffer a = offer(51L, "ESN A", "Dev", "x".repeat(130), "75", WorkMode.HYBRID);
+        JobOffer b = offer(52L, "ESN B", "Dev", "x".repeat(130), "75", WorkMode.HYBRID);
+        a.setCopyGroup(1L);
+        b.setCopyGroup(2L);
+        var ca = new OfferClusteringService.Candidate(a, Set.of("java", "spring"), Set.of("java"), Set.of("jav"), "REGIE|DEPT:75");
+        var cb = new OfferClusteringService.Candidate(b, Set.of("react", "node"), Set.of("react"), Set.of("rea"), "REGIE|DEPT:75");
+        assertThat(OfferClusteringService.areSimilar(ca, cb)).isFalse();
+
+        // Manual project with null client/middleman and long non-matching description does not false-match;
+        // detail() with null companyKey on all members skips scorecard queries cleanly
+        String bodyA = "Architecte Java Spring Boot Kubernetes microservices Kafka PostgreSQL observabilité OpenTelemetry " +
+            "mission longue durée banque La Défense développement backend haute disponibilité.";
+        String bodyUnrelated = "Consultant SAP FI CO S4HANA migration comptable analytique contrôle de gestion déploiement " +
+            "international groupe industriel Paris formation utilisateurs finaux et support niveau trois.";
+        JobOffer noKey = offer(53L, null, "Architecte Java", bodyA, "75", WorkMode.HYBRID);
+        noKey.setClusterKey("ck-edge");
+        JobOffer sib = offer(54L, "  ", "Architecte Java", bodyA, "75", WorkMode.HYBRID);
+        sib.setClusterKey("ck-edge");
+        OfferCluster c = new OfferCluster();
+        c.setClusterKey("ck-edge");
+        c.setOfferCount(2);
+        c.setPublisherCount(2);
+        when(clusters.findAllById(Set.of("ck-edge"))).thenReturn(List.of(c));
+        when(offers.findByClusterKeyIn(Set.of("ck-edge"))).thenReturn(List.of(noKey, sib));
+        when(states.findStates(eq(1L), anyCollection())).thenReturn(List.of());
+
+        Client midNoName = new Client();
+        midNoName.setId(7L);
+        midNoName.setCompanyName(null);
+        Project longUnrelated = new Project();
+        longUnrelated.setId(80L);
+        longUnrelated.setStatus(ProjectStatus.CONTACT);
+        longUnrelated.setMiddleman(midNoName);
+        longUnrelated.setRole("Consultant SAP");
+        longUnrelated.setDescription(bodyUnrelated);
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(longUnrelated));
+
+        Map<Long, OfferClusterDtos.Summary> sum = service.summariesFor(1L, List.of(noKey));
+        assertThat(sum.get(53L).alreadyInPipelineProjectId()).isNull();
+
+        when(offers.findById(53L)).thenReturn(Optional.of(noKey));
+        when(offers.findByClusterKey("ck-edge")).thenReturn(List.of(noKey, sib));
+        OfferClusterDtos.Detail d = service.detail(1L, 53L);
+        assertThat(d.publisherCount()).isZero();
+        assertThat(d.alreadyInPipelineProjectId()).isNull();
+    }
 }

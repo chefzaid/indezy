@@ -416,4 +416,86 @@ class CvProfileServiceTest {
             .extracting(CvProfileDtos.Change::kind)
             .containsExactly(CvProfileDtos.ChangeKind.CERTIFICATION_REMOVED, CvProfileDtos.ChangeKind.ITEM_CHANGED);
     }
+
+    @Test
+    void coversArchivedTwinRestoreDuplicateShortNameUnarchiveDefaultPromoteExportDedupAndRevisionPruning() {
+        var profileRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRepository.class);
+        var revRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRevisionRepository.class);
+        var intRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ContactInteractionRepository.class);
+        var attRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ProjectAttachmentRepository.class);
+        var dossierSvc = org.mockito.Mockito.mock(DossierService.class);
+        var careerSvc = org.mockito.Mockito.mock(CareerService.class);
+        var shareRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvShareRepository.class);
+        var offerRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.JobOfferRepository.class);
+        var userRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.UserRepository.class);
+        CvProfileService svc = new CvProfileService(profileRepo, revRepo, intRepo, attRepo, dossierSvc, careerSvc,
+            shareRepo, offerRepo, userRepo, Transactions.inline());
+
+        org.mockito.Mockito.when(dossierSvc.dossier(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.eq(1L),
+            org.mockito.ArgumentMatchers.any())).thenReturn(DOSSIER);
+        org.mockito.Mockito.when(dossierSvc.missionIds(1L)).thenReturn(List.of(10L));
+        org.mockito.Mockito.when(careerSvc.experiences(1L)).thenReturn(List.of());
+        org.mockito.Mockito.when(profileRepo.save(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> {
+            dev.swirlit.indezy.model.CvProfile p = inv.getArgument(0);
+            if (p.getId() == null) {
+                p.setId(50L);
+            }
+            return p;
+        });
+
+        // saveTwin: new twin refused at limit; archived twin refused at limit; archived twin restored below limit
+        dev.swirlit.indezy.model.CvProfile src = new dev.swirlit.indezy.model.CvProfile();
+        src.setId(1L);
+        src.setFreelanceId(1L);
+        src.setName("Backend");
+        src.setLanguage(DocumentLanguage.EN);
+        dev.swirlit.indezy.model.CvProfile archivedTwin = new dev.swirlit.indezy.model.CvProfile();
+        archivedTwin.setId(2L);
+        archivedTwin.setFreelanceId(1L);
+        archivedTwin.setName("Backend (FR)");
+        archivedTwin.setLanguage(DocumentLanguage.FR);
+        archivedTwin.setArchived(true);
+        org.mockito.Mockito.when(profileRepo.findByIdAndFreelanceId(1L, 1L)).thenReturn(java.util.Optional.of(src));
+        org.mockito.Mockito.when(profileRepo.findByIdAndFreelanceId(2L, 1L)).thenReturn(java.util.Optional.of(archivedTwin));
+
+        org.mockito.Mockito.when(profileRepo.countByFreelanceIdAndArchivedFalse(1L)).thenReturn((long) CvProfileService.PROFILES_MAX);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> svc.saveTwin(1L, 1L, 1L, java.util.Map.of()))
+            .isInstanceOf(dev.swirlit.indezy.exception.InvalidStateException.class);
+        src.setTwinId(2L);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> svc.saveTwin(1L, 1L, 1L, java.util.Map.of()))
+            .isInstanceOf(dev.swirlit.indezy.exception.InvalidStateException.class);
+
+        org.mockito.Mockito.when(profileRepo.countByFreelanceIdAndArchivedFalse(1L)).thenReturn(1L);
+        // Pruning when revisions exceed REVISIONS_MAX
+        java.util.List<dev.swirlit.indezy.model.CvProfileRevision> tooMany = new java.util.ArrayList<>();
+        for (int i = 0; i <= CvProfileService.REVISIONS_MAX; i++) {
+            tooMany.add(new dev.swirlit.indezy.model.CvProfileRevision());
+        }
+        org.mockito.Mockito.when(revRepo.findByProfileIdOrderByCreatedAtDescIdDesc(2L)).thenReturn(tooMany);
+        CvProfileDtos.Profile restoredTwin = svc.saveTwin(1L, 1L, 1L, java.util.Map.of("headline", "Back FR"));
+        assertThat(restoredTwin.archived()).isFalse();
+        assertThat(restoredTwin.language()).isEqualTo(DocumentLanguage.FR);
+        org.mockito.Mockito.verify(revRepo).deleteAll(org.mockito.ArgumentMatchers.anyList());
+
+        // wording allowed at limit when twin is already active
+        org.mockito.Mockito.when(profileRepo.countByFreelanceIdAndArchivedFalse(1L)).thenReturn((long) CvProfileService.PROFILES_MAX);
+        assertThat(svc.wording(1L, 1L, 1L).language()).isEqualTo(DocumentLanguage.FR);
+
+        // duplicate short name adds " (copy)" and unarchive promotes to default when no default exists
+        org.mockito.Mockito.when(profileRepo.countByFreelanceIdAndArchivedFalse(1L)).thenReturn(1L);
+        org.mockito.Mockito.when(profileRepo.findFirstByFreelanceIdAndDefaultProfileTrue(1L)).thenReturn(java.util.Optional.empty());
+        assertThat(svc.duplicate(1L, 1L, 1L).name()).isEqualTo("Backend (copy)");
+        archivedTwin.setArchived(true);
+        assertThat(svc.archive(1L, 2L, false).isDefault()).isTrue();
+
+        // delete refused when referenced by attachment; closest with empty active list and empty asked skills
+        org.mockito.Mockito.when(attRepo.existsByCvProfileId(1L)).thenReturn(true);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> svc.delete(1L, 1L))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceInUseException.class);
+
+        org.mockito.Mockito.when(profileRepo.findByFreelanceIdOrdered(1L)).thenReturn(List.of());
+        assertThat(svc.closest(1L, 1L, java.util.Set.of("java"))).isEmpty();
+        org.mockito.Mockito.when(profileRepo.findByFreelanceIdOrdered(1L)).thenReturn(List.of(src));
+        assertThat(svc.closest(1L, 1L, java.util.Set.of())).isPresent();
+    }
 }

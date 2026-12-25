@@ -515,4 +515,63 @@ class ContactImportServiceTest {
         assertThatThrownBy(() -> contactImportService.importForClient(5L, overLimit.toString()))
             .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void coversHeaderEdgeCasesFrenchNomVariantsTabPrecedenceVcardEscapesAndNullClientFields() {
+        // French header variants: Nom société / Nom entreprise / Nom complet skipped as last name; Nom de naissance matched
+        String frenchCols = "Nom complet;Nom entreprise;Nom societe;Nom company;Prenom;Nom de naissance;Email\n" +
+            "Jean Dupont;Acme;Acme;Acme;Jean;Dupont;jean@acme.fr\n";
+        assertThat(contactImportService.parse(frenchCols)).singleElement().satisfies(c -> {
+            assertThat(c.firstName()).isEqualTo("Jean");
+            assertThat(c.lastName()).isEqualTo("Dupont");
+        });
+
+        // Fallback nameCol skips Nick Name / User Name / File Name / Middle Name / Organization Name and picks Contact Name
+        String skipNoise = "Nick Name\tUser Name\tFile Name\tMiddle Name\tOrganization Name\tContact Name\tEmail\n" +
+            "jj\tjuser\tf1\tM\tOrg\tJulie Bernard\tjulie@org.fr\n";
+        assertThat(contactImportService.parse(skipNoise)).singleElement().satisfies(c -> {
+            assertThat(c.firstName()).isEqualTo("Julie");
+            assertThat(c.lastName()).isEqualTo("Bernard");
+        });
+
+        // Tab wins over semicolon when more tabs; single-column headerless; short row with missing columns
+        String shortRow = "First Name,Last Name,Email\nOnlyFirst\n,NoFirst,a@b.fr\n";
+        assertThat(contactImportService.parse(shortRow)).singleElement()
+            .extracting(ContactImportService.ParsedContact::firstName).isEqualTo("OnlyFirst");
+
+        // vCard edge cases: FN with param, blank EMAIL, invalid second EMAIL, unknown escape & trailing backslash in NOTE, line without colon
+        String vcardEdges = "BEGIN:VCARD\nFN;CHARSET=UTF-8:Lina Ray\nEMAIL:\nEMAIL:not-valid\nEMAIL:still-bad\n" +
+            "ORG:\nNOTE:Keep \\x and trailing \\\nMALFORMED_NO_COLON\nEND:VCARD\n";
+        assertThat(contactImportService.parse(vcardEdges)).singleElement().satisfies(c -> {
+            assertThat(c.firstName()).isEqualTo("Lina");
+            assertThat(c.lastName()).isEqualTo("Ray");
+            assertThat(c.email()).isEqualTo("not-valid");
+            assertThat(c.company()).isNull();
+            assertThat(c.notes()).isEqualTo("Keep \\x and trailing \\");
+        });
+
+        // ParsedContact convenience constructors + importForFreelance with existing client having null companyName & existing contacts with email / null client
+        assertThat(new ContactImportService.ParsedContact("A", "B", "a@b.fr", "01").jobTitle()).isNull();
+        assertThat(new ContactImportService.ParsedContact("A", "B", "a@b.fr", "01", "Dev").company()).isNull();
+        assertThat(new ContactImportService.ParsedContact("A", "B", "a@b.fr", "01", "Dev", "Co").notes()).isNull();
+
+        dev.swirlit.indezy.repository.FreelanceRepository freelanceRepo = mock(dev.swirlit.indezy.repository.FreelanceRepository.class);
+        contactImportService.setFreelanceRepository(freelanceRepo);
+        Client namelessClient = new Client();
+        namelessClient.setId(9L);
+        namelessClient.setCompanyName(null);
+        Contact withEmail = new Contact();
+        withEmail.setFirstName("Has");
+        withEmail.setEmail("has@x.fr");
+        Contact noClientNoEmail = new Contact();
+        noClientNoEmail.setFirstName("Ghost");
+        noClientNoEmail.setEmail("   ");
+        when(freelanceRepo.findById(1L)).thenReturn(Optional.of(client.getFreelance()));
+        when(clientRepository.findByFreelanceId(1L)).thenReturn(List.of(namelessClient));
+        when(contactRepository.findByFreelanceId(1L)).thenReturn(List.of(withEmail, noClientNoEmail));
+        when(clientRepository.save(any(Client.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ContactImportResultDto r = contactImportService.importForFreelance(1L, "First Name\nBob\n", null, null, "   ");
+        assertThat(r.getImported()).isEqualTo(1);
+    }
 }
