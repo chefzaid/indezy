@@ -386,4 +386,64 @@ class OfferNormalizerTest {
         noRemote.setDescription("x".repeat(4500));
         assertThat(OfferNormalizer.readRemotePolicy(noRemote)).isFalse();
     }
+
+    @Test
+    void coversRemainingNormalizerEdgeBranches() {
+        // Blank description -> null; skills(null) -> empty; http:// webLink & hostless URI
+        JobOffer blankDesc = normalizer.normalize(OfferSite.FREE_WORK,
+            base().description("   ").remoteDaysPerWeek(-1).rateMin(50).rateMax(800).build(), NOW).orElseThrow();
+        assertThat(blankDesc.getDescription()).isNull();
+        assertThat(OfferNormalizer.skills(null)).isEmpty();
+        assertThat(blankDesc.getRemoteDaysPerWeek()).isNull();
+        assertThat(blankDesc.getRateMin()).isNull();
+        assertThat(blankDesc.getRateMax()).isEqualTo(800);
+        assertThat(OfferNormalizer.webLink("http://example.org/job/1")).isEqualTo("http://example.org/job/1");
+        assertThat(OfferNormalizer.webLink("http:///no-host")).isNull();
+
+        // FORFAIT with budgetMin <= budgetMax (no swap), valid USD currency, short currency fallback
+        JobOffer usdForfait = normalizer.normalize(OfferSite.FREE_WORK,
+            base().pricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT)
+                .budgetMin(2000).budgetMax(5000).budgetCurrency("USD").build(), NOW).orElseThrow();
+        assertThat(usdForfait.getBudgetMin()).isEqualTo(2000);
+        assertThat(usdForfait.getBudgetCurrency()).isEqualTo("USD");
+
+        // Remote text parsed while keeping explicit remoteDaysPerWeek; duration == 0 rejected
+        JobOffer keptDays = normalizer.normalize(OfferSite.FREE_WORK,
+            base().remoteText("Télétravail partiel").remoteDaysPerWeek(3).durationMonths(0).build(), NOW).orElseThrow();
+        assertThat(keptDays.getWorkMode()).isEqualTo(WorkMode.HYBRID);
+        assertThat(keptDays.getRemoteDaysPerWeek()).isEqualTo(3);
+        assertThat(keptDays.getDurationMonths()).isNull();
+
+        // Non-2-letter countryCode on foreign/unknown city -> null countryCode; half coordinate cleared when lookup fails;
+        // geoLocator fills missing department when both coordinates are already valid
+        when(geoLocator.locate("Nowhere", null)).thenReturn(Optional.empty());
+        JobOffer badCountry = normalizer.normalize(OfferSite.FREE_WORK,
+            base().city("Nowhere").countryCode("FRA").latitude(95.0).longitude(2.0).build(), NOW).orElseThrow();
+        assertThat(badCountry.getCountryCode()).isNull();
+        assertThat(badCountry.getLatitude()).isNull();
+
+        when(geoLocator.locate("Bordeaux", null))
+            .thenReturn(Optional.of(new GeoLocator.Place("Bordeaux", "33", "75", 44.84, -0.58)));
+        JobOffer keepsCoords = normalizer.normalize(OfferSite.FREE_WORK,
+            base().city("Bordeaux").latitude(44.85).longitude(-0.57).build(), NOW).orElseThrow();
+        assertThat(keepsCoords.getDepartmentCode()).isEqualTo("33");
+        assertThat(keepsCoords.getLatitude()).isEqualTo(44.85);
+
+        // relocate by postalCode only (city == null) & preserves existing regionCode when filling departmentCode
+        when(geoLocator.locate(null, "33000"))
+            .thenReturn(Optional.of(new GeoLocator.Place("Bordeaux", "33", "75", 44.84, -0.58)));
+        JobOffer byPostal = new JobOffer();
+        byPostal.setTitle("Dev");
+        byPostal.setPostalCode("33000");
+        byPostal.setRegionCode("75");
+        assertThat(normalizer.relocate(byPostal)).isTrue();
+        assertThat(byPostal.getDepartmentCode()).isEqualTo("33");
+        assertThat(byPostal.getRegionCode()).isEqualTo("75");
+
+        // searchText truncates > 4000 char description
+        JobOffer longDesc = new JobOffer();
+        longDesc.setTitle("Java");
+        longDesc.setDescription("alpha ".repeat(1000));
+        assertThat(OfferNormalizer.searchText(longDesc).length()).isLessThan(4100);
+    }
 }

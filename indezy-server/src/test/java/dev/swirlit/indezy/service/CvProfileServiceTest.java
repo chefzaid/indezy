@@ -498,4 +498,114 @@ class CvProfileServiceTest {
         org.mockito.Mockito.when(profileRepo.findByFreelanceIdOrdered(1L)).thenReturn(List.of(src));
         assertThat(svc.closest(1L, 1L, java.util.Set.of())).isPresent();
     }
+
+    @Test
+    void coversChangesMatrixClosestToProjectVisibilityTogglesAndTwinEdgeBranches() {
+        var profileRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRepository.class);
+        var revRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRevisionRepository.class);
+        var intRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ContactInteractionRepository.class);
+        var attRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ProjectAttachmentRepository.class);
+        var dossierSvc = org.mockito.Mockito.mock(DossierService.class);
+        var careerSvc = org.mockito.Mockito.mock(CareerService.class);
+        var shareRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvShareRepository.class);
+        var offerRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.JobOfferRepository.class);
+        var userRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.UserRepository.class);
+        var projRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ProjectRepository.class);
+        CvProfileService svc = new CvProfileService(profileRepo, revRepo, intRepo, attRepo, dossierSvc, careerSvc,
+            shareRepo, offerRepo, userRepo, Transactions.inline());
+
+        org.mockito.Mockito.when(dossierSvc.dossier(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.eq(1L),
+            org.mockito.ArgumentMatchers.any())).thenReturn(DOSSIER);
+        org.mockito.Mockito.when(dossierSvc.missionIds(1L)).thenReturn(List.of(10L, 11L));
+        org.mockito.Mockito.when(careerSvc.experiences(1L)).thenReturn(List.of());
+
+        // 1. changes(): null skills, certs disabled, ITEM_REMOVED, unworded item skipped, dates & stack diff, ITEM_ADDED, missing-before skipped
+        CvProfileDtos.Facts was = new CvProfileDtos.Facts(List.of("Java", "OldSkill"), List.of("CKA"), java.util.Map.of(
+            "mission-10", new CvProfileDtos.ItemFacts("Lead", "2024-01-01", "2025-01-01", "Java"),
+            "mission-11", new CvProfileDtos.ItemFacts("Gone", "2023-01-01", "2024-01-01", "Go"),
+            "mission-12", new CvProfileDtos.ItemFacts("Same", "2022-01-01", "2023-01-01", "SQL")));
+        CvProfileDtos.Facts now = new CvProfileDtos.Facts(List.of("Java", "Rust"), List.of("CKAD"), java.util.Map.of(
+            "mission-10", new CvProfileDtos.ItemFacts("Lead", "2024-01-01", "2025-06-01", "Java, Kafka"),
+            "mission-12", new CvProfileDtos.ItemFacts("Same", "2022-01-01", "2023-01-01", "SQL"),
+            "mission-13", new CvProfileDtos.ItemFacts("Added", "2026-01-01", null, "Rust")));
+        List<CvProfileDtos.Change> diff = CvProfileService.changes(was, now, List.of("Java", "OldSkill"),
+            List.of(new CvProfileDtos.Item(10L, "Custom"), new CvProfileDtos.Item(11L, null),
+                new CvProfileDtos.Item(12L, "  "), new CvProfileDtos.Item(99L, null)), null, false);
+        assertThat(diff).extracting(CvProfileDtos.Change::kind).containsExactlyInAnyOrder(
+            CvProfileDtos.ChangeKind.SKILL_REMOVED, CvProfileDtos.ChangeKind.SKILL_ADDED,
+            CvProfileDtos.ChangeKind.ITEM_CHANGED, CvProfileDtos.ChangeKind.ITEM_REMOVED,
+            CvProfileDtos.ChangeKind.ITEM_ADDED);
+        assertThat(CvProfileService.changes(was, now, null, null, null, true))
+            .extracting(CvProfileDtos.Change::kind)
+            .containsExactlyInAnyOrder(CvProfileDtos.ChangeKind.CERTIFICATION_ADDED, CvProfileDtos.ChangeKind.CERTIFICATION_REMOVED);
+
+        // 2. shape() with all show* toggles false & unknown mission id & blank text
+        CvProfileDtos.Profile hidden = new CvProfileDtos.Profile(1L, "Minimal", false, DocumentLanguage.FR, null, "Sum",
+            null, List.of(new CvProfileDtos.Item(10L, "  "), new CvProfileDtos.Item(999L, "X")), null,
+            null, null, false, dev.swirlit.indezy.model.enums.DossierStyle.CLASSIC, null, false, null, null, null, 0L,
+            false, false, false, false, 0);
+        DossierDto shaped = CvProfileService.shape(DOSSIER, List.of(10L, 11L), List.of(), hidden);
+        assertThat(shaped.summary()).isNull();
+        assertThat(shaped.languages()).isEmpty();
+        assertThat(shaped.certifications()).isEmpty();
+        assertThat(shaped.education()).isEmpty();
+        assertThat(shaped.missions()).hasSize(1);
+
+        // 3. closestToProject: null repo, foreign project, matching project with multi-separator stack
+        assertThat(svc.closestToProject(1L, 1L, 7L)).isEmpty();
+        svc.setProjectRepository(projRepo);
+        dev.swirlit.indezy.model.Freelance otherFl = new dev.swirlit.indezy.model.Freelance();
+        otherFl.setId(99L);
+        dev.swirlit.indezy.model.Project foreignProj = new dev.swirlit.indezy.model.Project();
+        foreignProj.setFreelance(otherFl);
+        org.mockito.Mockito.when(projRepo.findById(7L)).thenReturn(java.util.Optional.of(foreignProj));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> svc.closestToProject(1L, 1L, 7L))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+        dev.swirlit.indezy.model.Project ownProj = new dev.swirlit.indezy.model.Project();
+        ownProj.setTechStack("Java / , | Spring");
+        org.mockito.Mockito.when(projRepo.findById(8L)).thenReturn(java.util.Optional.of(ownProj));
+        dev.swirlit.indezy.model.CvProfile activeProf = new dev.swirlit.indezy.model.CvProfile();
+        activeProf.setId(3L);
+        activeProf.setFreelanceId(1L);
+        activeProf.setName("All");
+        activeProf.setLanguage(DocumentLanguage.FR);
+        org.mockito.Mockito.when(profileRepo.findByFreelanceIdOrdered(1L)).thenReturn(List.of(activeProf));
+        assertThat(svc.closestToProject(1L, 1L, 8L)).isPresent();
+
+        // 4. create limit, no-op update skips revision, duplicate long name, reorder ignores unknown id, exported dedup, makeDefault
+        org.mockito.Mockito.when(profileRepo.countByFreelanceIdAndArchivedFalse(1L)).thenReturn((long) CvProfileService.PROFILES_MAX);
+        CvProfileDtos.Details details = new CvProfileDtos.Details("All", DocumentLanguage.FR, null, null, null, null, null,
+            dev.swirlit.indezy.model.enums.DossierStyle.CLASSIC, null, false, null, null, null, true, true, true, true);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> svc.create(1L, 1L, details))
+            .isInstanceOf(dev.swirlit.indezy.exception.InvalidStateException.class);
+
+        org.mockito.Mockito.when(profileRepo.findByIdAndFreelanceId(3L, 1L)).thenReturn(java.util.Optional.of(activeProf));
+        org.mockito.Mockito.when(profileRepo.saveAndFlush(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> inv.getArgument(0));
+        svc.update(1L, 1L, 3L, details);
+        org.mockito.Mockito.verify(revRepo, org.mockito.Mockito.never()).save(org.mockito.ArgumentMatchers.any());
+
+        org.mockito.Mockito.when(profileRepo.countByFreelanceIdAndArchivedFalse(1L)).thenReturn(1L);
+        org.mockito.Mockito.when(profileRepo.save(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> inv.getArgument(0));
+        activeProf.setName("N".repeat(dev.swirlit.indezy.model.CvProfile.NAME_MAX));
+        assertThat(svc.duplicate(1L, 1L, 3L).name()).hasSize(dev.swirlit.indezy.model.CvProfile.NAME_MAX);
+        assertThat(svc.reorder(1L, List.of(999L, 3L))).hasSize(1);
+        org.mockito.Mockito.when(profileRepo.findByFreelanceIdOrderByCreatedAtAscIdAsc(1L)).thenReturn(List.of(activeProf));
+        assertThat(svc.makeDefault(1L, 3L).isDefault()).isTrue();
+
+        // listChecked with non-null facts JSON + exported dedup when latest EXPORT matches current details
+        activeProf.setName("All");
+        svc.review(1L, 1L, 3L);
+        assertThat(svc.listChecked(1L, 1L)).singleElement().satisfies(p -> assertThat(p.changes()).isEmpty());
+        dev.swirlit.indezy.model.CvProfileRevision exportRev = new dev.swirlit.indezy.model.CvProfileRevision();
+        exportRev.setKind(dev.swirlit.indezy.model.CvProfileRevision.Kind.EXPORT);
+        exportRev.setDetails("{\"name\":\"All\",\"language\":\"FR\",\"style\":\"CLASSIC\",\"photo\":false,\"showEducation\":true," +
+            "\"showCertifications\":true,\"showLanguages\":true,\"showSummary\":true}");
+        org.mockito.Mockito.when(revRepo.findByProfileIdOrderByCreatedAtDescIdDesc(3L)).thenReturn(List.of(exportRev));
+        org.mockito.Mockito.when(dossierSvc.render(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+            .thenReturn(new ActivityReportService.PdfFile("a.pdf", new byte[] {1}));
+        svc.file(1L, 1L, 3L, dev.swirlit.indezy.model.enums.DossierLayout.NAMED, DocumentLanguage.FR,
+            dev.swirlit.indezy.model.enums.DossierFormat.PDF);
+        org.mockito.Mockito.verify(revRepo, org.mockito.Mockito.never()).save(org.mockito.ArgumentMatchers.any());
+    }
 }

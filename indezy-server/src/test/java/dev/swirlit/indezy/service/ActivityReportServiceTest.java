@@ -621,4 +621,104 @@ class ActivityReportServiceTest extends ActivityReportServiceTestSupport {
         orphan.setProject(noFl);
         assertThatThrownBy(() -> service.getPublicReport("tok-orphan")).isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void coversRemainingNoticeValidatorTokenPushAndPdfFileEdgeBranches() {
+        // 1. DecisionNotice constructors & PdfFile inequality branches
+        ActivityReportService.DecisionNotice shortNotice = new ActivityReportService.DecisionNotice(
+            "dev@ex.com", "Lead", "Acme", NOVEMBER, true, "Val", "Ok");
+        assertThat(shortNotice.otherValidatorEmails()).isEmpty();
+        ActivityReportService.DecisionNotice nullListNotice = new ActivityReportService.DecisionNotice(
+            1L, "dev@ex.com", "Dev", "Lead", "Acme", NOVEMBER, false, "Val", "No", DocumentLanguage.FR, null);
+        assertThat(nullListNotice.otherValidatorEmails()).isEmpty();
+
+        ActivityReportService.PdfFile pdf1 = new ActivityReportService.PdfFile("a.pdf", new byte[] {1});
+        assertThat(pdf1).isNotEqualTo("not-a-pdf");
+        assertThat(pdf1).isNotEqualTo(new ActivityReportService.PdfFile("b.pdf", new byte[] {1}));
+        assertThat(pdf1).isNotEqualTo(new ActivityReportService.PdfFile("a.pdf", new byte[] {2}));
+
+        // 2. submit with primary & secondary validators vs secondary only when no primary set; validator with null freelance rejected
+        dev.swirlit.indezy.model.Contact noFlContact = new dev.swirlit.indezy.model.Contact();
+        noFlContact.setId(40L);
+        noFlContact.setEmail("x@y.fr");
+        when(contactRepository.findById(40L)).thenReturn(Optional.of(noFlContact));
+        assertThatThrownBy(() -> service.setValidator(PROJECT_ID, NOVEMBER, 40L))
+            .isInstanceOf(dev.swirlit.indezy.exception.FieldRejectedException.class);
+
+        dev.swirlit.indezy.model.Contact c1 = new dev.swirlit.indezy.model.Contact();
+        c1.setId(41L);
+        c1.setFreelance(project.getFreelance());
+        c1.setFirstName("Jean");
+        c1.setLastName("Dupont");
+        c1.setEmail("jean@client.fr");
+        dev.swirlit.indezy.model.Contact c2 = new dev.swirlit.indezy.model.Contact();
+        c2.setId(42L);
+        c2.setFreelance(project.getFreelance());
+        c2.setFirstName("Claire");
+        c2.setLastName(null);
+        c2.setEmail("claire@client.fr");
+        when(contactRepository.findById(41L)).thenReturn(Optional.of(c1));
+        when(contactRepository.findById(42L)).thenReturn(Optional.of(c2));
+
+        project.setActivityValidator(null);
+        report(ActivityReportStatus.DRAFT);
+        service.submit(PROJECT_ID, NOVEMBER, null, 42L);
+        assertThat(project.getSecondaryActivityValidator()).isNull();
+
+        report(ActivityReportStatus.DRAFT);
+        service.submit(PROJECT_ID, NOVEMBER, 41L, 42L);
+        assertThat(project.getActivityValidator()).isSameAs(c1);
+        assertThat(project.getSecondaryActivityValidator()).isSameAs(c2);
+
+        // 3. linkNotice & decisionNotice with REJECTED, single validator, approver == null, firstName match, and freelancer email exclusion
+        when(pdfRenderer.render(any())).thenReturn(new byte[] {5});
+        project.setClient(null);
+        project.setMiddleman(null);
+        assertThat(service.linkNotice(PROJECT_ID, NOVEMBER)).isPresent();
+
+        ActivityReport rej = submittedWithToken("tok-d1", NOW.plusSeconds(60));
+        rej.setStatus(ActivityReportStatus.REJECTED);
+        rej.setValidatorName("Claire");
+        project.getFreelance().setEmail("jean@client.fr");
+        assertThat(service.decisionNotice("tok-d1").orElseThrow().otherValidatorEmails()).isEmpty();
+        project.getFreelance().setEmail("dev@ex.com");
+        rej.setValidatorName(null);
+        assertThat(service.decisionNotice("tok-d1").orElseThrow().otherValidatorEmails())
+            .containsExactly("jean@client.fr", "claire@client.fr");
+        project.setSecondaryActivityValidator(null);
+        assertThat(service.decisionNotice("tok-d1").orElseThrow().otherValidatorEmails()).isEmpty();
+
+        // 4. decide rejects already-validated report; expired & null-expiry tokens rejected; unknown user fails ownerActive
+        assertThatThrownBy(() -> service.decide("tok-d1", decision(true, "Jean", null)))
+            .isInstanceOf(InvalidStateException.class);
+        submittedWithToken("tok-exp", NOW.minusSeconds(1));
+        assertThatThrownBy(() -> service.getPublicReport("tok-exp")).isInstanceOf(ResourceNotFoundException.class);
+        submittedWithToken("tok-nullexp", null);
+        assertThatThrownBy(() -> service.getPublicReport("tok-nullexp")).isInstanceOf(ResourceNotFoundException.class);
+
+        dev.swirlit.indezy.repository.UserRepository userRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.UserRepository.class);
+        dev.swirlit.indezy.push.PushService push = org.mockito.Mockito.mock(dev.swirlit.indezy.push.PushService.class);
+        service.setUsers(userRepo);
+        service.setPushService(push);
+        when(userRepo.findByEmail("dev@ex.com")).thenReturn(Optional.empty());
+        submittedWithToken("tok-nouser", NOW.plusSeconds(60));
+        assertThatThrownBy(() -> service.getPublicReport("tok-nouser")).isInstanceOf(ResourceNotFoundException.class);
+
+        // 5. invoicesByReport with empty list & null-id report; renderPdf with empty mission log & symbol-only role
+        dev.swirlit.indezy.repository.InvoiceRepository invRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.InvoiceRepository.class);
+        service.setInvoiceRepository(invRepo);
+        MissionLogService logSvc = org.mockito.Mockito.mock(MissionLogService.class);
+        service.setMissionLogService(logSvc);
+        when(reportRepository.findByProjectIdOrderByReportYearDescReportMonthDesc(PROJECT_ID)).thenReturn(List.of());
+        assertThat(service.getReports(PROJECT_ID)).isEmpty();
+        ActivityReport unsaved = new ActivityReport();
+        unsaved.setProject(project);
+        unsaved.setReportYear(2026);
+        unsaved.setReportMonth(11);
+        when(reportRepository.findByProjectIdOrderByReportYearDescReportMonthDesc(PROJECT_ID)).thenReturn(List.of(unsaved));
+        assertThat(service.getReports(PROJECT_ID)).hasSize(1);
+        project.setRole("!!!");
+        when(logSvc.monthlyCraBullets(PROJECT_ID, NOVEMBER)).thenReturn(List.of());
+        assertThat(service.renderPdf(PROJECT_ID, NOVEMBER, true).fileName()).isEqualTo("CRA-2026-11.pdf");
+    }
 }

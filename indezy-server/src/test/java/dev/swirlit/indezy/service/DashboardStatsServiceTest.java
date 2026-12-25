@@ -583,6 +583,159 @@ class DashboardStatsServiceTest extends DashboardStatsTestSupport {
         assertThat(dashboardStatsService.market(blankStack)).isNull();
     }
 
+    @Test
+    void getDashboardStats_CoversRemainingEdgeBranchesAcrossTaxesQuotesReportsFinancialsAndMarket() {
+        dashboardStatsService.setClock(java.time.Clock.fixed(java.time.Instant.parse("2026-06-15T10:00:00Z"), java.time.ZoneOffset.UTC));
+        var bookingRepo = mock(dev.swirlit.indezy.repository.BookingRepository.class);
+        var quoteRepo = mock(dev.swirlit.indezy.repository.QuoteRepository.class);
+        var reportRepo = mock(dev.swirlit.indezy.repository.ActivityReportRepository.class);
+        var clientRepo = mock(dev.swirlit.indezy.repository.ClientRepository.class);
+        var interactionRepo = mock(dev.swirlit.indezy.repository.ContactInteractionRepository.class);
+        var noteRepo = mock(dev.swirlit.indezy.repository.ProjectNoteRepository.class);
+        var contribService = mock(ContributionService.class);
+        var taxCalService = mock(TaxCalendarService.class);
+        dashboardStatsService.setExtendedDashboardRepositories(bookingRepo, quoteRepo, reportRepo, null,
+            null, null, clientRepo);
+        dashboardStatsService.setHeatmapRepositories(interactionRepo, noteRepo);
+        dashboardStatsService.setTaxServices(contribService, taxCalService);
+
+        // Notice period <= 0 falls back to default; projects with null status/workMode, source, middleman, WITHDRAWN without reason
+        testFreelance.setNoticePeriodInDays(0);
+        when(freelanceRepository.findById(1L)).thenReturn(Optional.of(testFreelance));
+        dev.swirlit.indezy.model.Source src = new dev.swirlit.indezy.model.Source();
+        src.setName("LinkedIn");
+        dev.swirlit.indezy.model.Client esn = new dev.swirlit.indezy.model.Client();
+        esn.setId(null);
+        esn.setCompanyName("ESN X");
+        Project pWithdrawn = new Project();
+        pWithdrawn.setStatus(ProjectStatus.WITHDRAWN);
+        pWithdrawn.setSource(src);
+        pWithdrawn.setMiddleman(esn);
+        Project pNullStatus = new Project();
+        pNullStatus.setStatus(null);
+        pNullStatus.setWorkMode(null);
+        Project pNoStart = wonMission(9L, "NoStart", null, null);
+        Project pSubmitted = wonMission(10L, "Sub", LocalDate.of(2026, 4, 1), null);
+        when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of(pWithdrawn, pNullStatus, pNoStart, pSubmitted));
+
+        // Unsubmitted reports: null project, wrong year/month, and SUBMITTED (non-editable)
+        dev.swirlit.indezy.model.ActivityReport rNull = new dev.swirlit.indezy.model.ActivityReport();
+        dev.swirlit.indezy.model.ActivityReport rOld = new dev.swirlit.indezy.model.ActivityReport();
+        rOld.setProject(pSubmitted);
+        rOld.setReportYear(2025);
+        rOld.setReportMonth(5);
+        dev.swirlit.indezy.model.ActivityReport rWrongM = new dev.swirlit.indezy.model.ActivityReport();
+        rWrongM.setProject(pSubmitted);
+        rWrongM.setReportYear(2026);
+        rWrongM.setReportMonth(4);
+        dev.swirlit.indezy.model.ActivityReport rSub = new dev.swirlit.indezy.model.ActivityReport();
+        rSub.setProject(pSubmitted);
+        rSub.setReportYear(2026);
+        rSub.setReportMonth(5);
+        rSub.setStatus(dev.swirlit.indezy.model.enums.ActivityReportStatus.SUBMITTED);
+        when(reportRepo.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(1L)).thenReturn(List.of(rNull, rOld, rWrongM, rSub));
+
+        // June tax reminders (single year), non-TO_DECLARE skipped, deadline with covers == null within 30d
+        when(contribService.estimate(1L, 2026)).thenReturn(new ContributionService.Estimate(
+            2026, 2026, dev.swirlit.indezy.model.enums.LegalForm.MICRO_ENTREPRISE,
+            dev.swirlit.indezy.model.enums.MicroActivity.BNC_SSI, false,
+            dev.swirlit.indezy.model.enums.DeclarationFrequency.QUARTERLY,
+            new java.math.BigDecimal("24"), true, java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO,
+            List.of(new ContributionService.Period(LocalDate.of(2026, 4, 1), LocalDate.of(2026, 6, 30),
+                java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO, LocalDate.of(2026, 7, 31),
+                ContributionService.PeriodState.RUNNING)),
+            null, null, List.of(), List.of(), null, null));
+        when(taxCalService.upcoming(1L)).thenReturn(List.of(
+            new TaxCalendarService.Deadline(TaxCalendarService.Kind.CFE, LocalDate.of(2026, 6, 25), true,
+                new java.math.BigDecimal("400"), null, null)));
+
+        // Booking with null startsAt skipped; quotes: DRAFT, null validUntil, too far, too old, buyer with null name
+        dev.swirlit.indezy.model.Booking bNull = new dev.swirlit.indezy.model.Booking();
+        when(bookingRepo.findByFreelanceIdAndEndsAtAfterOrderByStartsAtAsc(eq(1L), any())).thenReturn(List.of(bNull));
+        when(clientRepo.findByFreelanceId(1L)).thenReturn(List.of(esn));
+        dev.swirlit.indezy.model.Quote qDraft = new dev.swirlit.indezy.model.Quote();
+        qDraft.setStatus(dev.swirlit.indezy.model.enums.QuoteStatus.DRAFT);
+        dev.swirlit.indezy.model.Quote qNoDate = new dev.swirlit.indezy.model.Quote();
+        qNoDate.setStatus(dev.swirlit.indezy.model.enums.QuoteStatus.SENT);
+        dev.swirlit.indezy.model.Quote qOld = new dev.swirlit.indezy.model.Quote();
+        qOld.setStatus(dev.swirlit.indezy.model.enums.QuoteStatus.SENT);
+        qOld.setValidUntil(LocalDate.of(2026, 4, 1));
+        dev.swirlit.indezy.model.Quote qFar = new dev.swirlit.indezy.model.Quote();
+        qFar.setStatus(dev.swirlit.indezy.model.enums.QuoteStatus.SENT);
+        qFar.setValidUntil(LocalDate.of(2026, 9, 1));
+        dev.swirlit.indezy.model.Quote qNullBuyerName = new dev.swirlit.indezy.model.Quote();
+        qNullBuyerName.setId(99L);
+        qNullBuyerName.setStatus(dev.swirlit.indezy.model.enums.QuoteStatus.SENT);
+        qNullBuyerName.setValidUntil(LocalDate.of(2026, 6, 20));
+        qNullBuyerName.setBuyer(new dev.swirlit.indezy.model.InvoiceBuyer());
+        qNullBuyerName.setLines(List.of());
+        when(quoteRepo.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(qDraft, qNoDate, qOld, qFar, qNullBuyerName));
+        when(interactionRepo.findByContactFreelanceIdAndOccurredOnBetween(eq(1L), any(), any())).thenReturn(List.of());
+        when(noteRepo.findByFreelanceId(1L)).thenReturn(List.of());
+
+        DashboardStatsDto stats = dashboardStatsService.getDashboardStats(1L, null);
+        assertThat(stats.getUnsubmittedReports()).isEmpty();
+        assertThat(stats.getUpcomingBookings()).isEmpty();
+        assertThat(stats.getExpiringQuotes()).hasSize(1);
+        assertThat(stats.getTaxReminders()).hasSize(1);
+
+        // market() edge branches: null benchmarks, null techStack, non-positive rate
+        assertThat(dashboardStatsService.market(pNoStart)).isNull();
+        dashboardStatsService.setBenchmarks(mock(OfferRateBenchmarkService.class));
+        assertThat(dashboardStatsService.market(pNoStart)).isNull();
+        pNoStart.setDailyRate(600);
+        assertThat(dashboardStatsService.market(pNoStart)).isNull();
+    }
+
+    @Test
+    void getDashboardStats_CoversYtdFinancialsInvoiceAndExpenseEdgeFilters() {
+        dashboardStatsService.setClock(java.time.Clock.fixed(java.time.Instant.parse("2026-06-15T10:00:00Z"), java.time.ZoneOffset.UTC));
+        var invoiceRepo = mock(dev.swirlit.indezy.repository.InvoiceRepository.class);
+        var expenseRepo = mock(dev.swirlit.indezy.repository.ExpenseRepository.class);
+        dashboardStatsService.setExtendedDashboardRepositories(null, null, null, null, invoiceRepo, expenseRepo, null);
+        when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of());
+
+        // Invoices: DRAFT, null issueDate, prior year, EUR ISSUED with paidAmount, DRAFT credit note, USD credit note without rate
+        dev.swirlit.indezy.model.Invoice iDraft = new dev.swirlit.indezy.model.Invoice();
+        iDraft.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.DRAFT);
+        iDraft.setKind(dev.swirlit.indezy.model.enums.InvoiceKind.CREDIT_NOTE);
+        iDraft.setCreditedInvoiceId(1L);
+        dev.swirlit.indezy.model.Invoice iNoDate = new dev.swirlit.indezy.model.Invoice();
+        iNoDate.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        dev.swirlit.indezy.model.Invoice iOldYear = new dev.swirlit.indezy.model.Invoice();
+        iOldYear.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.PAID);
+        iOldYear.setIssueDate(LocalDate.of(2025, 12, 1));
+        dev.swirlit.indezy.model.Invoice iUsdCn = new dev.swirlit.indezy.model.Invoice();
+        iUsdCn.setKind(dev.swirlit.indezy.model.enums.InvoiceKind.CREDIT_NOTE);
+        iUsdCn.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        iUsdCn.setCurrency(dev.swirlit.indezy.model.enums.InvoiceCurrency.USD);
+        iUsdCn.setCreditedInvoiceId(500L);
+        iUsdCn.setIssueDate(LocalDate.of(2026, 5, 1));
+        iUsdCn.setLines(List.of(new dev.swirlit.indezy.model.InvoiceLine("CN", java.math.BigDecimal.ONE,
+            new java.math.BigDecimal("100"), java.math.BigDecimal.ZERO)));
+        dev.swirlit.indezy.model.Invoice iEurPartial = new dev.swirlit.indezy.model.Invoice();
+        iEurPartial.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        iEurPartial.setIssueDate(LocalDate.of(2026, 5, 2));
+        iEurPartial.setPaidAmount(new java.math.BigDecimal("200"));
+        iEurPartial.setLines(List.of(new dev.swirlit.indezy.model.InvoiceLine("Work", java.math.BigDecimal.ONE,
+            new java.math.BigDecimal("500"), java.math.BigDecimal.ZERO)));
+        when(invoiceRepo.findByFreelanceIdOrderByCreatedAtDesc(1L))
+            .thenReturn(List.of(iDraft, iNoDate, iOldYear, iUsdCn, iEurPartial));
+
+        // Expenses: null spentOn, prior year, null amount
+        dev.swirlit.indezy.model.Expense eNullDate = new dev.swirlit.indezy.model.Expense();
+        dev.swirlit.indezy.model.Expense eOld = new dev.swirlit.indezy.model.Expense();
+        eOld.setSpentOn(LocalDate.of(2025, 1, 1));
+        eOld.setAmount(java.math.BigDecimal.TEN);
+        dev.swirlit.indezy.model.Expense eNullAmt = new dev.swirlit.indezy.model.Expense();
+        eNullAmt.setSpentOn(LocalDate.of(2026, 2, 1));
+        when(expenseRepo.findByFreelanceIdOrderBySpentOnDescIdDesc(1L)).thenReturn(List.of(eNullDate, eOld, eNullAmt));
+
+        DashboardStatsDto stats = dashboardStatsService.getDashboardStats(1L, null);
+        assertThat(stats.getYtdFinancials().paidTtc()).isEqualByComparingTo("200.00");
+        assertThat(stats.getYtdFinancials().expensesTtc()).isEqualByComparingTo("0");
+    }
+
     private static Project wonMission(Long id, String role, LocalDate start, LocalDate end) {
         Project p = new Project();
         p.setId(id);

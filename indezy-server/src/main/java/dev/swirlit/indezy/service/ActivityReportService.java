@@ -144,7 +144,8 @@ public class ActivityReportService {
         Project project = findProject(projectId);
         List<ActivityReport> found = activityReportRepository.findByProjectIdOrderByReportYearDescReportMonthDesc(projectId);
         Map<Long, dev.swirlit.indezy.model.Invoice> invoices = invoicesByReport(found);
-        return found.stream().map(report -> toDto(project, report, true, invoices.get(report.getId()))).toList();
+        return found.stream().map(report -> toDto(project, report, true,
+            report.getId() == null ? null : invoices.get(report.getId()))).toList();
     }
 
     /** The month's report, or an empty draft with the month's calendar when nothing was saved yet. */
@@ -458,7 +459,8 @@ public class ActivityReportService {
     public List<ActivityReportDto> findByFreelanceId(Long freelanceId) {
         List<ActivityReport> found = activityReportRepository.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(freelanceId);
         Map<Long, dev.swirlit.indezy.model.Invoice> invoices = invoicesByReport(found);
-        return found.stream().map(report -> toDto(report.getProject(), report, true, invoices.get(report.getId()))).toList();
+        return found.stream().map(report -> toDto(report.getProject(), report, true,
+            report.getId() == null ? null : invoices.get(report.getId()))).toList();
     }
 
     private Map<Long, dev.swirlit.indezy.model.Invoice> invoicesByReport(List<ActivityReport> reports) {
