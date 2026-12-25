@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { ContactDto, Testimonial } from '../../../models';
 import { ContactService } from '../../../services/contact/contact.service';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -19,7 +19,7 @@ describe('TestimonialsSectionComponent', () => {
   const asked: Testimonial = { id: 2, recipientName: 'Paul', status: 'REQUESTED', expiresAt: '2026-12-14T10:00:00Z' };
 
   function create(list: Testimonial[] | Error = [received, asked], contacts: ContactDto[] | Error = []): HTMLElement {
-    testimonials = jasmine.createSpyObj('TestimonialService', ['list', 'request', 'setStatus', 'delete']);
+    testimonials = jasmine.createSpyObj('TestimonialService', ['list', 'request', 'renew', 'setStatus', 'delete']);
     testimonials.list.and.returnValue(list instanceof Error ? throwError(() => list) : of(list));
     const contactService = jasmine.createSpyObj('ContactService', ['getForCurrentFreelance']);
     contactService.getForCurrentFreelance.and.returnValue(contacts instanceof Error ? throwError(() => contacts) : of(contacts));
@@ -115,5 +115,53 @@ describe('TestimonialsSectionComponent', () => {
     fixture.componentInstance.copy({ recipient: 'Paul', url: 'https://x/testimonial#t', email: null, emailed: false });
     await Promise.resolve();
     expect(notifications.success).toHaveBeenCalledWith('profile.testimonials.copied');
+  });
+
+  it('detects expired requests, renews links with guards/errors, handles 409 conflicts, clipboard errors and cancel delete', async () => {
+    const expired: Testimonial = { id: 9, recipientName: 'Old', status: 'REQUESTED', expiresAt: '2020-01-01T00:00:00Z' };
+    create([received, expired]);
+    const component = fixture.componentInstance;
+
+    expect(component.isExpired(expired)).toBeTrue();
+    expect(component.isExpired(received)).toBeFalse();
+    expect(component.isExpired({ ...expired, expiresAt: '2099-01-01T00:00:00Z' })).toBeFalse();
+
+    // setStatus 409 conflict reloads list
+    testimonials.setStatus.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.setStatus(received, 'APPROVED');
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+    expect(testimonials.list).toHaveBeenCalledTimes(2);
+
+    // renew: busy guard, success, 409, and 500
+    const pending = new Subject<{ token: string; emailed: boolean; testimonial: Testimonial }>();
+    testimonials.renew.and.returnValue(pending);
+    component.renew(expired);
+    component.renew(expired);
+    expect(testimonials.renew).toHaveBeenCalledTimes(1);
+    pending.next({ token: 'tok9', emailed: true, testimonial: { ...expired, expiresAt: '2099-01-01T00:00:00Z' } });
+    pending.complete();
+    expect(component.renewingId).toBeNull();
+    expect(component.asked?.url).toContain('/testimonial#tok9');
+    expect(notifications.success).toHaveBeenCalledWith('profile.testimonials.renewed');
+
+    testimonials.renew.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.renew(expired);
+    expect(notifications.error).toHaveBeenCalledWith('profile.testimonials.askLimit');
+
+    testimonials.renew.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.renew(expired);
+    expect(notifications.error).toHaveBeenCalledWith('profile.testimonials.renewError');
+
+    // clipboard write failure
+    spyOn(navigator.clipboard, 'writeText').and.returnValue(Promise.reject(new Error('denied')));
+    component.copy({ recipient: 'Paul', url: 'https://x/testimonial#t', email: null, emailed: false });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(notifications.error).toHaveBeenCalledWith('profile.testimonials.copyError');
+
+    // cancel delete does not call service
+    confirm.confirm.and.returnValue(of(false));
+    component.remove(received);
+    expect(testimonials.delete).not.toHaveBeenCalled();
   });
 });

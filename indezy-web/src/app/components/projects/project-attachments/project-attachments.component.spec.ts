@@ -3,7 +3,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of, Subject, throwError } from 'rxjs';
+import { CvProfile } from '../../../models/cv-profile.models';
 import { ProjectAttachment } from '../../../models/project.models';
+import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 import { ProjectAttachmentService } from '../../../services/project/project-attachment.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
@@ -22,7 +24,7 @@ describe('ProjectAttachmentsComponent', () => {
     contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', createdAt: '2026-10-21T10:00:00', inline: false };
 
   function create(list = of([brief, contract])): ComponentFixture<ProjectAttachmentsComponent> {
-    attachments = jasmine.createSpyObj('ProjectAttachmentService', ['list', 'upload', 'content', 'delete']);
+    attachments = jasmine.createSpyObj('ProjectAttachmentService', ['list', 'upload', 'rename', 'content', 'delete']);
     attachments.list.and.returnValue(list);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'errorText']);
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
@@ -154,5 +156,84 @@ describe('ProjectAttachmentsComponent', () => {
     expect(notifications.error.calls.allArgs()).toEqual([
       ['projects.attachments.deleteError'], ['projects.attachments.openError'], ['projects.attachments.openError']
     ]);
+  });
+
+  it('supports drag-and-drop upload with CV profile tag, inline rename, projectId reload and image icon', () => {
+    const cvProfiles = jasmine.createSpyObj<CvProfileService>('CvProfileService', ['list']);
+    cvProfiles.list.and.returnValue(of([
+      { id: 10, name: 'Java Lead', archived: false } as CvProfile,
+      { id: 11, name: 'Old CV', archived: true } as CvProfile
+    ]));
+    attachments = jasmine.createSpyObj('ProjectAttachmentService', ['list', 'upload', 'rename', 'content', 'delete']);
+    attachments.list.and.returnValue(of([brief, contract]));
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'errorText']);
+    confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    dialog = jasmine.createSpyObj('MatDialog', ['open']);
+    TestBed.configureTestingModule({
+      imports: [ProjectAttachmentsComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: ProjectAttachmentService, useValue: attachments },
+        { provide: CvProfileService, useValue: cvProfiles },
+        { provide: NotificationService, useValue: notifications },
+        { provide: ConfirmDialogService, useValue: confirm },
+        { provide: MatDialog, useValue: dialog }
+      ]
+    });
+    const fixture = TestBed.createComponent(ProjectAttachmentsComponent);
+    fixture.componentRef.setInput('projectId', 8);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    expect(component.cvProfiles.map(p => p.id)).toEqual([10]);
+    expect(component.icon({ ...brief, contentType: 'image/png' })).toBe('image');
+
+    const dragEvent = { preventDefault: jasmine.createSpy('preventDefault') } as unknown as DragEvent;
+    component.onDragOver(dragEvent);
+    expect(component.dragOver).toBeTrue();
+    component.onDragLeave();
+    expect(component.dragOver).toBeFalse();
+
+    const emptyDrop = { preventDefault: jasmine.createSpy('preventDefault'), dataTransfer: null } as unknown as DragEvent;
+    component.onDrop(emptyDrop);
+    expect(attachments.upload).not.toHaveBeenCalled();
+
+    const droppedFile = new File(['%PDF'], 'cv.pdf');
+    attachments.upload.and.returnValue(of({ ...brief, id: 5, fileName: 'cv.pdf' }));
+    component.selectedCvProfileId = 10;
+    component.onDrop({
+      preventDefault: jasmine.createSpy('preventDefault'),
+      dataTransfer: { files: [droppedFile] }
+    } as unknown as DragEvent);
+    expect(attachments.upload).toHaveBeenCalledWith(8, droppedFile, 10);
+    expect(component.selectedCvProfileId).toBeNull();
+
+    // Rename flows: unchanged cancels, success updates list, error notifies
+    component.startRename(brief);
+    expect(component.renamingId).toBe(1);
+    component.saveRename(brief);
+    expect(attachments.rename).not.toHaveBeenCalled();
+    expect(component.renamingId).toBeNull();
+
+    component.startRename(brief);
+    component.renameValue = ' Updated brief.pdf ';
+    attachments.rename.and.returnValue(of({ ...brief, fileName: 'Updated brief.pdf' }));
+    component.saveRename(brief);
+    expect(attachments.rename).toHaveBeenCalledWith(1, 'Updated brief.pdf');
+    expect(component.attachments.find(a => a.id === 1)?.fileName).toBe('Updated brief.pdf');
+    expect(notifications.success).toHaveBeenCalledWith('projects.attachments.renamed');
+
+    component.startRename(contract);
+    component.renameValue = 'Renamed.docx';
+    attachments.rename.and.returnValue(throwError(() => new Error('down')));
+    component.saveRename(contract);
+    expect(notifications.error).toHaveBeenCalledWith('projects.attachments.renameError');
+    expect(component.renaming).toBeFalse();
+
+    // Changing projectId reloads and cancels active rename
+    component.startRename(contract);
+    fixture.componentRef.setInput('projectId', 9);
+    fixture.detectChanges();
+    expect(component.renamingId).toBeNull();
+    expect(attachments.list).toHaveBeenCalledWith(9);
   });
 });

@@ -132,4 +132,25 @@ describe('PublicProfileComponent', () => {
     expect(profiles.view).toHaveBeenCalledWith('bob');
     expect(text()).toContain('Bob Martin');
   });
+
+  it('applies English SEO metadata with http ogImage, fallback descriptions, publicCvUrl and years edge cases', () => {
+    const httpAvatarProfile = profile({
+      position: undefined,
+      bio: undefined,
+      city: undefined,
+      skills: [],
+      avatar: 'https://cdn.example.com/alice.png'
+    });
+    profiles.view.and.returnValue(of(httpAvatarProfile));
+    create();
+    const component = fixture.componentInstance;
+
+    expect(component.publicCvUrl).toContain('/public/profiles/alice/cv.pdf');
+    expect(component.years({ id: 1, school: 'EPITA', startYear: 2012, shownPublicly: true })).toBe('2012');
+    expect(component.years({ id: 2, school: 'EPITA', shownPublicly: true })).toBe('');
+
+    component.profile = undefined;
+    expect(component.initials).toBe('');
+    expect(component.fullName).toBe('');
+  });
 });

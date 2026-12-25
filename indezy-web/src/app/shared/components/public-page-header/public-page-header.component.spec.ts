@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
+import { AuthService } from '../../../services/auth/auth.service';
 import { PublicPageHeaderComponent } from './public-page-header.component';
 import { LANGUAGE_STORAGE_KEY } from '../../locale/app-locale';
 
@@ -60,5 +61,76 @@ describe('PublicPageHeaderComponent', () => {
     expect(header.isDark).toBe(!before);
     localStorage.removeItem('indezy-theme');
     document.documentElement.classList.remove('dark-theme');
+  });
+
+  it('hides when authenticated unless showWhenAuthenticated is true and reacts to language changes', () => {
+    const auth = { isAuthenticated: jasmine.createSpy('isAuthenticated').and.returnValue(true) };
+    TestBed.configureTestingModule({
+      imports: [PublicPageHeaderComponent, TranslateModule.forRoot()],
+      providers: [provideRouter([]), { provide: AuthService, useValue: auth }]
+    });
+    const fixture = TestBed.createComponent(PublicPageHeaderComponent);
+    fixture.detectChanges();
+    const header = fixture.componentInstance;
+
+    expect(header.visible).toBeFalse();
+    fixture.componentRef.setInput('showWhenAuthenticated', true);
+    expect(header.visible).toBeTrue();
+
+    const translate = TestBed.inject(TranslateService);
+    translate.use('en');
+    expect(header.language).toBe('en');
+    expect(header.homeRoute).toBe('/en');
+    translate.use('fr');
+    expect(header.language).toBe('fr');
+    expect(header.homeRoute).toBe('/');
+  });
+
+  it('maps calculator, facturx and English help URLs with query/hash and tolerates storage errors', () => {
+    TestBed.configureTestingModule({
+      imports: [PublicPageHeaderComponent, TranslateModule.forRoot()],
+      providers: [provideRouter([])]
+    });
+    const router = TestBed.inject(Router);
+    let currentUrl = '/en/help/offers?tab=1#top';
+    spyOnProperty(router, 'url', 'get').and.callFake(() => currentUrl);
+    const navigate = spyOn(router, 'navigateByUrl').and.resolveTo(true);
+    spyOn(localStorage, 'setItem').and.throwError('QuotaExceededError');
+
+    const fixture = TestBed.createComponent(PublicPageHeaderComponent);
+    fixture.detectChanges();
+    const header = fixture.componentInstance;
+    expect(header.language).toBe('en');
+
+    header.switchLanguage('fr');
+    expect(navigate).toHaveBeenCalledWith('/aide/offers?tab=1#top');
+
+    currentUrl = '/calculateur-tjm';
+    header.switchLanguage('en');
+    expect(navigate).toHaveBeenCalledWith('/en/tjm-calculator');
+
+    currentUrl = '/en/tjm-calculator';
+    header.switchLanguage('fr');
+    expect(navigate).toHaveBeenCalledWith('/calculateur-tjm');
+
+    currentUrl = '/verificateur-facturx';
+    header.switchLanguage('en');
+    expect(navigate).toHaveBeenCalledWith('/en/facturx-checker');
+
+    currentUrl = '/en/facturx-checker';
+    header.switchLanguage('fr');
+    expect(navigate).toHaveBeenCalledWith('/verificateur-facturx');
+  });
+
+  it('detects French from /aide routes when translate has no current language', () => {
+    TestBed.configureTestingModule({
+      imports: [PublicPageHeaderComponent, TranslateModule.forRoot()],
+      providers: [provideRouter([])]
+    });
+    const router = TestBed.inject(Router);
+    spyOnProperty(router, 'url', 'get').and.returnValue('/aide/guide');
+    const fixture = TestBed.createComponent(PublicPageHeaderComponent);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.language).toBe('fr');
   });
 });
