@@ -233,6 +233,9 @@ public class RecurringExpenseService {
             throw new InvalidStateException("An amount greater than 0 is required to confirm this forwarded expense");
         }
         BigDecimal vatRate = req != null && req.vatRate() != null ? req.vatRate() : draft.getVatRate();
+        if (vatRate != null && (vatRate.compareTo(BigDecimal.ZERO) < 0 || vatRate.compareTo(HUNDRED) > 0)) {
+            throw new IllegalArgumentException("VAT rate must be between 0 and 100");
+        }
         Long projectId = req != null ? req.projectId() : null;
         validateProject(freelanceId, projectId);
         boolean rebillable = req != null && Boolean.TRUE.equals(req.rebillable());
@@ -295,9 +298,10 @@ public class RecurringExpenseService {
         expense.setSpentOn(spec.spentOn());
         expense.setLabel(spec.label());
         expense.setCategory(spec.category());
-        expense.setAmount(spec.amountTtc().setScale(2, RoundingMode.HALF_UP));
+        BigDecimal roundedAmount = spec.amountTtc().setScale(2, RoundingMode.HALF_UP);
+        expense.setAmount(roundedAmount);
         expense.setVatRate(spec.vatRate());
-        expense.setVat(computeVat(spec.amountTtc(), spec.vatRate()));
+        expense.setVat(computeVat(roundedAmount, spec.vatRate()));
         if (spec.projectId() != null) {
             Project project = projectRepo.findById(spec.projectId()).orElse(null);
             if (project != null) {

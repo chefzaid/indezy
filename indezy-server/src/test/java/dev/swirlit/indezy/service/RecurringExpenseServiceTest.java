@@ -396,6 +396,13 @@ class RecurringExpenseServiceTest {
         assertThatThrownBy(() -> service.confirmForwarded(1L, 31L, null)).isInstanceOf(InvalidStateException.class);
 
         draft.setAmountTtc(new BigDecimal("42.00"));
+        assertThatThrownBy(() -> service.confirmForwarded(1L, 31L,
+            new ConfirmForwardedRequest(null, null, null, null, new BigDecimal("-1"), null, false)))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.confirmForwarded(1L, 31L,
+            new ConfirmForwardedRequest(null, null, null, null, new BigDecimal("101"), null, false)))
+            .isInstanceOf(IllegalArgumentException.class);
+
         ExpenseDtos.Expense confirmedDraft = service.confirmForwarded(1L, 31L,
             new ConfirmForwardedRequest(null, "  ", null, null, null, null, false));
         assertThat(confirmedDraft.label()).isEqualTo("Default Label");

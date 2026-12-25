@@ -435,4 +435,42 @@ class ActivityReportServiceTest extends ActivityReportServiceTestSupport {
         submittedWithToken("tok-sub", NOW.plusSeconds(60));
         assertThat(service.decisionNotice("tok-sub")).isEmpty();
     }
+
+    @Test
+    void rejectionPushSecondaryValidatorAndLongRoleFileName() {
+        dev.swirlit.indezy.repository.UserRepository userRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.UserRepository.class);
+        dev.swirlit.indezy.push.PushService push = org.mockito.Mockito.mock(dev.swirlit.indezy.push.PushService.class);
+        service.setUsers(userRepo);
+        service.setPushService(push);
+        project.getFreelance().setEmail("zoe@martin.example");
+        dev.swirlit.indezy.model.User owner = new dev.swirlit.indezy.model.User();
+        owner.setId(9L);
+        when(userRepo.findByEmail("zoe@martin.example")).thenReturn(Optional.of(owner));
+
+        dev.swirlit.indezy.model.Contact c1 = new dev.swirlit.indezy.model.Contact();
+        c1.setId(21L);
+        c1.setFreelance(project.getFreelance());
+        c1.setFirstName("Jean");
+        c1.setEmail("jean@client.example");
+        dev.swirlit.indezy.model.Contact c2 = new dev.swirlit.indezy.model.Contact();
+        c2.setId(22L);
+        c2.setFreelance(project.getFreelance());
+        c2.setFirstName("Claire");
+        c2.setEmail("claire@client.example");
+        project.setRole("Architecte Cloud Senior Plateforme Kubernetes Multi-Region");
+        project.setActivityValidator(c1);
+        when(contactRepository.findById(21L)).thenReturn(Optional.of(c1));
+        when(contactRepository.findById(22L)).thenReturn(Optional.of(c2));
+        when(pdfRenderer.render(any())).thenReturn(new byte[] {7, 8});
+
+        ActivityReport rejectedDraft = report(ActivityReportStatus.DRAFT);
+        service.submit(PROJECT_ID, NOVEMBER, null, 22L);
+        assertThat(project.getSecondaryActivityValidator()).isSameAs(c2);
+        assertThat(service.renderPdf(PROJECT_ID, NOVEMBER).fileName()).hasSizeLessThanOrEqualTo(56).endsWith(".pdf");
+
+        submittedWithToken("tok-rej", NOW.plusSeconds(60));
+        service.decide("tok-rej", decision(false, "Claire", "Missing day 12"));
+        verify(push).notify(any(), org.mockito.Mockito.eq(List.of(9L)), any(), any());
+        assertThat(rejectedDraft.getId()).isNotNull();
+    }
 }

@@ -490,5 +490,19 @@ class VoiceCaptureAiServiceTest {
         CommitResponse onsiteRes = service.commit(1L, onsite);
         assertThat(onsiteRes.clientId()).isEqualTo(10L);
         assertThat(onsiteRes.projectId()).isEqualTo(305L);
+
+        // Regression: single-digit French dates ("5/3/2026"), "100% télétravail", ESN-only context project fallback
+        Project esnOnly = new Project();
+        esnOnly.setId(40L);
+        esnOnly.setFreelance(freelance);
+        esnOnly.setClient(null);
+        esnOnly.setMiddleman(globex);
+        esnOnly.setRole("Architecte Cloud");
+        when(projects.findById(40L)).thenReturn(Optional.of(esnOnly));
+        ParseResponse singleDigit = service.parse(null, 1L, new ParseRequest(
+            "Mission 100% télétravail, rappel le 5/3/2026", 40L, null));
+        assertThat(singleDigit.interaction().nextActionOn()).isEqualTo(LocalDate.of(2026, 3, 5));
+        assertThat(singleDigit.project().remoteDaysPerMonth()).isEqualTo(20);
+        assertThat(singleDigit.client().matchedClientId()).isEqualTo(10L);
     }
 }

@@ -86,7 +86,7 @@ public class VoiceCaptureAiService {
     private static final Pattern ROLE_PAT = Pattern.compile(
         "(?iu)(?:mission|poste|r[ôo]le|pour\\s+(?:un|une)|looking\\s+for\\s+a)\\s+([^.,;\\n]{4,60})");
     private static final Pattern IN_DAYS_PAT = Pattern.compile("(?i)(?:dans|in)\\s+(\\d{1,2})\\s*(?:jours?|days?)");
-    private static final Pattern FR_DATE_PAT = Pattern.compile("\\b(\\d{2})/(\\d{2})/((?:20)\\d{2})\\b");
+    private static final Pattern FR_DATE_PAT = Pattern.compile("\\b(\\d{1,2})/(\\d{1,2})/((?:20)\\d{2})\\b");
     private static final Pattern ISO_DATE_PAT = Pattern.compile("\\b((?:20)\\d{2}-\\d{2}-\\d{2})\\b");
 
     private final ClientRepository clients;
@@ -329,14 +329,16 @@ public class VoiceCaptureAiService {
         if (remoteDays >= 20) {
             return dev.swirlit.indezy.model.enums.WorkMode.REMOTE;
         }
-        return remoteDays == 0 ? dev.swirlit.indezy.model.enums.WorkMode.ONSITE : dev.swirlit.indezy.model.enums.WorkMode.HYBRID;
+        return remoteDays <= 0 ? dev.swirlit.indezy.model.enums.WorkMode.ONSITE : dev.swirlit.indezy.model.enums.WorkMode.HYBRID;
     }
 
     private ParseResponse buildProposal(boolean usedAi, Extracted ext, List<Client> allClients,
                                         List<Contact> allContacts, Project ctxProject, Contact ctxContact) {
         String foldTranscript = fold(ext.rawTranscript);
-        Client matchedClient = ctxContact != null ? ctxContact.getClient() :
-            (ctxProject != null ? ctxProject.getClient() : matchClient(ext.companyName, foldTranscript, allClients));
+        Client matchedClient = ctxContact != null && ctxContact.getClient() != null ? ctxContact.getClient() :
+            (ctxProject != null && ctxProject.getClient() != null ? ctxProject.getClient() :
+                (ctxProject != null && ctxProject.getMiddleman() != null ? ctxProject.getMiddleman() :
+                    matchClient(ext.companyName, foldTranscript, allClients)));
         List<CandidateRef> clientCandidates = allClients.stream()
             .sorted(Comparator.comparingInt((Client c) -> scoreClient(c, ext.companyName, foldTranscript)).reversed())
             .limit(MAX_CANDIDATES)
@@ -400,7 +402,8 @@ public class VoiceCaptureAiService {
         Integer rate = parseInt(firstGroup(RATE_PAT, transcript, 1));
 
         Integer remoteDays = null;
-        if (lower.contains("full remote") || lower.contains("100% remote") || lower.contains("100 % télétravail")) {
+        if (lower.contains("full remote") || lower.contains("100% remote") || lower.contains("100 % remote") ||
+            lower.contains("100% télétravail") || lower.contains("100 % télétravail") || lower.contains("télétravail complet")) {
             remoteDays = 20;
         } else {
             Integer perWeek = parseInt(firstGroup(REMOTE_WEEK_PAT, transcript, 1));
@@ -530,7 +533,7 @@ public class VoiceCaptureAiService {
         if (fr.find()) {
             try {
                 return LocalDate.parse(fr.group(1) + "/" + fr.group(2) + "/" + fr.group(3),
-                    DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(java.time.format.ResolverStyle.STRICT));
+                    DateTimeFormatter.ofPattern("d/M/uuuu").withResolverStyle(java.time.format.ResolverStyle.STRICT));
             } catch (RuntimeException ignored) {
                 // fallback
             }
