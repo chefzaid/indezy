@@ -1,9 +1,11 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Subject, of, throwError } from 'rxjs';
 import { UserPreferences, UserProfile } from '../../models/user-management.models';
 import { ProfileComponent } from './profile.component';
-import { TestBed } from '@angular/core/testing';
+import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { profileTestBed, profile } from './profile-test-bed.spec';
+import { LANGUAGE_STORAGE_KEY } from '../../shared/locale/app-locale';
 import { BIO_MAX } from '../../shared/utils/text-limits';
 
 describe('ProfileComponent', () => {
@@ -88,11 +90,17 @@ describe('ProfileComponent', () => {
       };
       // With every feature on: 7 tabs before the public page, then the network, the privacy tab and the account's.
       expect(await opened('billing')).toBe(6);
+      expect(await opened('personal')).toBe(0);
+      expect(await opened('security')).toBe(1);
       // The car of the kilometre scale, as the expense dialog links it.
       expect(await opened('preferences')).toBe(2);
+      expect(await opened('notifications')).toBe(3);
+      expect(await opened('offers')).toBe(4);
+      expect(await opened('emails')).toBe(5);
       expect(await opened('public')).toBe(7);
       expect(await opened('network')).toBe(8);
       expect(await opened('privacy')).toBe(9);
+      expect(await opened('account')).toBe(10);
       expect(await opened('unknown')).toBe(0);
 
       component.openTab('preferences');
@@ -354,5 +362,63 @@ describe('ProfileComponent', () => {
       await expectAsync(ProfileComponent.downscaleImage(new Blob(['not an image'], { type: 'image/png' }), 16))
         .toBeRejectedWithError('Unreadable image');
     });
+  });
+
+  describe('conflicts, language reload, and upload/export guards', () => {
+    it('reloads profile when update hits a 409 optimistic lock conflict', () => {
+      const component = bed.create().componentInstance;
+      bed.notifications.errorWithAction.and.returnValue(of(undefined));
+      bed.users.updateUserProfile.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+      bed.users.getUserProfile.calls.reset();
+
+      component.onUpdateProfile();
+
+      expect(bed.notifications.errorWithAction).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 'common.reload', 8000);
+      expect(bed.users.getUserProfile).toHaveBeenCalledTimes(1);
+    });
+
+    it('reloads the page when preferred language changes and guards avatar/export actions', fakeAsync(() => {
+      localStorage.setItem(LANGUAGE_STORAGE_KEY, 'fr');
+      const component = bed.create().componentInstance;
+      const reloadSpy = spyOn(component, 'reloadPage');
+      bed.users.updateUserPreferences.and.returnValue(of({ language: 'en' } as UserPreferences));
+      component.preferencesForm.patchValue({ language: 'en' });
+
+      component.onUpdatePreferences();
+      tick(850);
+      expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('en');
+      expect(reloadSpy).toHaveBeenCalled();
+      localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+
+      // Avatar upload guards: no file, non-image, oversized, already updating
+      const makeEvt = (file?: File): Event => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        if (file) {
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          input.files = dt.files;
+        }
+        return { target: input } as unknown as Event;
+      };
+      component.onAvatarUpload(makeEvt());
+      expect(bed.users.uploadAvatar).not.toHaveBeenCalled();
+
+      component.onAvatarUpload(makeEvt(new File(['txt'], 'a.txt', { type: 'text/plain' })));
+      expect(bed.notifications.error).toHaveBeenCalledWith('profile.errors.selectImage');
+
+      const huge = new File(['x'], 'big.png', { type: 'image/png' });
+      Object.defineProperty(huge, 'size', { value: 11 * 1024 * 1024 });
+      component.onAvatarUpload(makeEvt(huge));
+      expect(bed.notifications.error).toHaveBeenCalledWith('profile.errors.imageTooLarge');
+
+      component.isUpdating = true;
+      component.onAvatarUpload(makeEvt(new File(['x'], 'ok.png', { type: 'image/png' })));
+      expect(bed.users.uploadAvatar).not.toHaveBeenCalled();
+
+      component.isExporting = true;
+      component.onExportData();
+      expect(bed.users.exportUserData).not.toHaveBeenCalled();
+    }));
   });
 });

@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
 
-import { MemberPage, MemberSuggestion, NetworkPost, NetworkPosts, Offer, OfferPage } from '../../../models';
+import { HeldForReview, MemberPage, MemberSuggestion, NetworkDraft, NetworkPost, NetworkPosts, Offer, OfferPage } from '../../../models';
 import { OfferService } from '../../../services/offer/offer.service';
 import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -431,5 +431,66 @@ describe('NetworkFeedComponent', () => {
     expect(element.querySelector('[data-composer] app-member-avatar')).not.toBeNull();
     // The network's sections, My page among them, are the bar's (network-nav.component.spec.ts).
     expect(element.querySelector('[data-network-nav]')).not.toBeNull();
+  });
+
+  it('checks newer posts, refreshes feed, formats single-rate offers, handles confidentiality edits and drafts', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+
+    // rate() single rate vs range
+    expect(component.rate({ rateMin: 700, rateMax: 700 } as Offer)).toBe('700 €');
+    expect(component.rate({ rateMin: 650, rateMax: null } as unknown as Offer)).toBe('650 €');
+
+    // show() same tab is a no-op
+    network.feed.calls.reset();
+    component.show('following');
+    expect(network.feed).not.toHaveBeenCalled();
+
+    // checkNewer() success and error, and showNewer() reloads from page 0
+    component.posts = [post(10)];
+    network.newerCount.and.returnValue(of(3));
+    component.checkNewer();
+    expect(component.newer).toBe(3);
+
+    network.newerCount.and.returnValue(throwError(() => new Error('down')));
+    component.checkNewer();
+    expect(component.newer).toBe(0);
+
+    network.feed.and.returnValue(of({ posts: [post(11)], page: 0, more: false }));
+    component.showNewer();
+    expect(component.newer).toBe(0);
+    expect(network.feed).toHaveBeenCalledWith(0);
+
+    // Confidentiality review returning anonymized text replaces draft instead of posting
+    guard.review.and.returnValue(of({ action: 'edit', text: 'Anonymized post' }));
+    component.draft.setValue('Client Secret post');
+    component.publish();
+    expect(component.draft.value).toBe('Anonymized post');
+    expect(notifications.success).toHaveBeenCalledWith('network.confidentiality.anonymized');
+    expect(component.isPosting).toBeFalse();
+
+    // Held post notification and 429 rate-limit error
+    guard.review.and.returnValue(of({ action: 'publish', text: 'Held text' }));
+    network.post.and.returnValue(of({ held: true } as HeldForReview));
+    component.draft.setValue('Held text');
+    component.publish();
+    expect(notifications.success).toHaveBeenCalledWith('network.feed.held');
+
+    network.post.and.returnValue(throwError(() => new HttpErrorResponse({ status: 429 })));
+    component.draft.setValue('Too fast');
+    component.publish();
+    expect(notifications.error).toHaveBeenCalledWith('network.feed.tooManyPosts');
+
+    // Saving a plain draft and a scheduled draft
+    network.createDraft.and.returnValue(of({} as NetworkDraft));
+    component.draft.setValue('Draft body');
+    component.scheduleAt.setValue('');
+    component.keep();
+    expect(notifications.success).toHaveBeenCalledWith('network.drafts.keptDone');
+
+    component.draft.setValue('Scheduled body');
+    component.scheduleAt.setValue('2026-12-01T09:00');
+    component.keep();
+    expect(notifications.success).toHaveBeenCalledWith('network.drafts.scheduledDone');
   });
 });

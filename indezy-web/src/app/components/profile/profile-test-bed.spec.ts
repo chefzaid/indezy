@@ -57,7 +57,7 @@ export function profileTestBed(): ProfileTestBed {
       bed.users.getUserPreferences.and.returnValue(isObservable(prefs) ? prefs : of(prefs));
       bed.users.getNotificationSettings.and.returnValue(of(notificationSettings));
       bed.users.getSecuritySettings.and.returnValue(of({ twoFactorEnabled: false, lastPasswordChange: new Date() }));
-      bed.notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'successWithAction']);
+      bed.notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'successWithAction', 'errorWithAction']);
       bed.theme = jasmine.createSpyObj('ThemeService', ['apply']);
       TestBed.configureTestingModule({
         imports: [ProfileComponent, TranslateModule.forRoot()],

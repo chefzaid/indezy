@@ -45,7 +45,7 @@ describe('ProfileBillingComponent', () => {
     billing = jasmine.createSpyObj('BillingService', ['identity', 'saveIdentity', 'uploadLogo', 'removeLogo', 'logo', 'uploadTermsFile', 'removeTermsFile', 'termsFile',
       'uploadFont', 'removeFont', 'uploadLetterhead', 'removeLetterhead', 'letterhead', 'stylePreview']);
     billing.logo.and.returnValue(of(new Blob(['png'], { type: 'image/png' })));
-    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'errorWithAction']);
   });
 
   it('shows the identity and what it lacks to issue invoices', () => {
@@ -585,5 +585,46 @@ describe('ProfileBillingComponent', () => {
     expect(notifications.error.calls.allArgs().filter(([key]) => key === 'common.deleteError').length).toBe(4);
     expect(component.letterheadId).toBe(3);
     expect(component.termsFileId).toBe(4);
+  });
+
+  it('handles 409 conflict reload on save, multi-page previews, and client-side upload guards', () => {
+    const fixture = create(of({ ...defaults, version: 5, quoteTheme: 'CLASSIC' }));
+    const component = fixture.componentInstance;
+
+    // 409 conflict triggers reload action
+    notifications.errorWithAction.and.returnValue(of(undefined));
+    billing.saveIdentity.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    billing.identity.and.returnValue(of({ ...defaults, version: 6, legalName: 'Refreshed Corp' }));
+    component.save();
+    expect(notifications.errorWithAction).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 'common.reload', 8000);
+    expect(component.form.value.legalName).toBe('Refreshed Corp');
+
+    // Multi-page stylePreview fetches pages 1..3
+    spyOn(URL, 'createObjectURL').and.returnValue('blob:page');
+    spyOn(URL, 'revokeObjectURL');
+    billing.stylePreview.and.returnValue(of({ image: new Blob(['png']), pages: 3 }));
+    component.preview(true);
+    expect(billing.stylePreview).toHaveBeenCalledTimes(3);
+    expect(component.previewUrls.length).toBe(3);
+    expect(component.previewPages).toBe(3);
+
+    // Client-side file type / count guards
+    notifications.error.calls.reset();
+    component.uploadLogo(picked(new File(['gif'], 'logo.gif', { type: 'image/gif' })));
+    expect(notifications.error).toHaveBeenCalledWith('profile.billing.logoRefused');
+
+    component.uploadTermsFile(picked(new File(['txt'], 'cgv.txt', { type: 'text/plain' })));
+    expect(notifications.error).toHaveBeenCalledWith('profile.billing.termsFileRefused');
+
+    component.uploadLetterhead(picked(new File(['txt'], 'head.txt', { type: 'text/plain' })));
+    expect(notifications.error).toHaveBeenCalledWith('profile.billing.letterheadRefused');
+
+    component.uploadFont(picked(new File(['woff'], 'Inter.woff')));
+    expect(notifications.error).toHaveBeenCalledWith('profile.billing.fontRefused');
+
+    component.uploadFont(picked(new File(['a'], 'a.ttf'), new File(['b'], 'b.ttf'), new File(['c'], 'c.ttf')));
+    expect(billing.uploadFont).not.toHaveBeenCalled();
+
+    fixture.destroy();
   });
 });
