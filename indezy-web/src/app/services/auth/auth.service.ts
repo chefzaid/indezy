@@ -11,15 +11,17 @@ import { clearOfflineData } from '../../shared/utils/offline-data';
  * Pages opened without an Indezy account: an ESN validating an activity report, opening shared documents or booking a
  * call, an email's unsubscribe link, a public profile.
  */
-export const PUBLIC_PAGE_PATHS = ['/activity-report', '/aide', '/book', '/contact', '/documents-pack', '/emails/unsubscribe',
-  '/en/help', '/forgot-password', '/help', '/legal', '/market-report', '/network-invitation', '/p', '/reset-password',
-  '/shared-cv', '/testimonial', '/verify-email', '/404'];
+export const PUBLIC_PAGE_PATHS = ['/activity-report', '/aide', '/book', '/calculateur-tjm', '/contact', '/documents-pack',
+  '/emails/unsubscribe', '/en/facturx-checker', '/en/help', '/en/tjm-calculator', '/forgot-password', '/help', '/legal',
+  '/market-report', '/mission-portal', '/network-invitation', '/p', '/reset-password', '/shared-cv', '/testimonial',
+  '/verificateur-facturx', '/verify-email', '/404'];
 
 /** The presentation page's addresses: the session is exchanged there to know who is signed in, never asked for. */
 export const HOME_PAGE_PATHS = ['/', '/en'];
 
 /** User-scoped localStorage keys cleared on sign-out so switching accounts never leaks state. */
 const USER_STORAGE_KEYS = [
+  'indezy.cashflow.startingBalance',
   'indezy.network.recentSearches',
   'indezy.reminders.dismissed',
   'indezy.offers.declinedBlocks',

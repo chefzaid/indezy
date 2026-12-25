@@ -181,6 +181,36 @@ describe('SupportComponent', () => {
       support.resolve.and.returnValue(throwError(() => new Error('down')));
       component.markResolved(openReq);
       expect(notifications.error).toHaveBeenCalledWith('support.resolveError');
+
+      // Guard concurrent send, description/file unsaved checks, empty file rejection, and reduced-motion scroll
+      component.form.patchValue({ subject: '', description: 'Only desc' });
+      expect(component.hasUnsavedChanges()).toBeTrue();
+      component.form.patchValue({ description: '' });
+      component.files = [new File(['a'], 'a.png', { type: 'image/png' })];
+      expect(component.hasUnsavedChanges()).toBeTrue();
+      component.sending = true;
+      expect(component.hasUnsavedChanges()).toBeFalse();
+      component.send();
+      expect(support.send).not.toHaveBeenCalled();
+      component.sending = false;
+      component.files = [];
+
+      const emptyInput = document.createElement('input');
+      emptyInput.type = 'file';
+      const dt = new DataTransfer();
+      dt.items.add(new File([], 'empty.png', { type: 'image/png' }));
+      emptyInput.files = dt.files;
+      component.choose({ target: emptyInput } as unknown as Event);
+      expect(notifications.error).toHaveBeenCalledWith('support.fileRefused', 6000, { name: 'empty.png' });
+
+      const matchSpy = spyOn(window, 'matchMedia').and.returnValue({ matches: true } as MediaQueryList);
+      try {
+        (component as unknown as { scrollToFragment(id: string): void }).scrollToFragment('mine');
+        tick();
+        expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
+      } finally {
+        matchSpy.and.callThrough();
+      }
     } finally {
       anchor.remove();
     }

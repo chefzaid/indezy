@@ -535,4 +535,51 @@ describe('AuthService', () => {
       expect(isAuth).toBeFalse();
     });
   });
+
+  describe('public tools, SSO 2FA, session state, and corrupt storage', () => {
+    it('skips SSO exchange on public calculator, facturx checker, and mission portal routes', async () => {
+      for (const path of ['/calculateur-tjm', '/en/tjm-calculator', '/verificateur-facturx', '/en/facturx-checker', '/mission-portal/tok123']) {
+        await service.initializeSso(true, path);
+      }
+      httpMock.expectNone('http://localhost:8080/api/auth/sso');
+    });
+
+    it('redirects to login with ssoTwoFactor=1 when SSO requires 2FA', async () => {
+      routerSpy.navigate.and.returnValue(Promise.resolve(true));
+      const init = service.initializeSso(true, '/dashboard');
+      httpMock.expectOne('http://localhost:8080/api/auth/sso')
+        .flush({ twoFactorRequired: true }, { status: 401, statusText: 'Unauthorized' });
+      await init;
+      expect(routerSpy.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { ssoTwoFactor: 1 } });
+    });
+
+    it('does not open a session on register when email verification is required', () => {
+      service.register(mockRegisterRequest).subscribe();
+      httpMock.expectOne('http://localhost:8080/api/auth/register')
+        .flush({ ...mockLoginResponse, emailVerificationRequired: true });
+      expect(localStorage.setItem).not.toHaveBeenCalled();
+    });
+
+    it('tracks isSsoSession, updates current user safely, clears corrupt user JSON, and clears cashflow balance on logout', () => {
+      localStorageSpy.and.callFake((key: string) => key === 'indezy.sign-in' ? 'sso' : null);
+      expect(service.isSsoSession()).toBeTrue();
+
+      // updateCurrentUser no-op when logged out, merges when logged in
+      service.updateCurrentUser({ firstName: 'Ignored' });
+      expect(localStorage.setItem).not.toHaveBeenCalled();
+
+      localStorageSpy.and.callFake((key: string) => key === 'indezy_user' ? JSON.stringify(mockLoginResponse.user) : null);
+      service.updateCurrentUser({ firstName: 'Updated' });
+      expect(localStorage.setItem).toHaveBeenCalledWith('indezy_user',
+        JSON.stringify({ ...mockLoginResponse.user, firstName: 'Updated' }));
+
+      // Corrupt stored user JSON is removed and returns null
+      localStorageSpy.and.callFake((key: string) => key === 'indezy_user' ? '{corrupt' : null);
+      expect(service.getUser()).toBeNull();
+      expect(localStorage.removeItem).toHaveBeenCalledWith('indezy_user');
+
+      service.logout();
+      expect(localStorage.removeItem).toHaveBeenCalledWith('indezy.cashflow.startingBalance');
+    });
+  });
 });

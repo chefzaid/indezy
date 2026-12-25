@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { Observable, of, throwError } from 'rxjs';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -268,5 +268,19 @@ describe('AutopilotQueueComponent', () => {
     expect(fixture.componentInstance.queue).toBeNull();
     expect(fixture.componentInstance.drafts).toEqual([]);
     expect(fixture.componentInstance.packs).toEqual([]);
+
+    // addPackToPipeline no-ops cleanly when OfferService is not provided in injector
+    expect(() => fixture.componentInstance.addPackToPipeline({
+      id: 99, offerId: 12, title: 'T', company: null, subject: null, message: 'M', screening: [], rate: null, at: ''
+    })).not.toThrow();
+
+    // English language branch in send() and editAndSend()
+    TestBed.inject(TranslateService).use('en');
+    const draft = { id: 7, contactId: 3, contact: 'Bob', company: null, projectId: null, subject: null, body: 'Hi', at: '' };
+    fixture.componentInstance.queue = { on: true, offers: [], drafts: [draft] };
+    ai.sendDraft.and.returnValue(of({} as ContactInteraction));
+    (TestBed.inject(ConfirmDialogService) as jasmine.SpyObj<ConfirmDialogService>).confirm.and.returnValue(of(true));
+    fixture.componentInstance.send(draft);
+    expect(ai.sendDraft).toHaveBeenCalledWith(7, jasmine.objectContaining({ language: 'EN' }));
   });
 });
