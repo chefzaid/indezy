@@ -142,8 +142,105 @@ class PushServiceTest {
             status.set(410);
             service.send(subscription, "t", "b", "/");
             org.mockito.Mockito.verify(subscriptions).deleteByEndpoint(subscription.getEndpoint());
+            status.set(404);
+            service.send(subscription, "t", "b", "/");
+            org.mockito.Mockito.verify(subscriptions, org.mockito.Mockito.times(2)).deleteByEndpoint(subscription.getEndpoint());
+
+            // Malformed endpoint / crypto exception caught cleanly without propagating
+            dev.swirlit.indezy.model.PushSubscription broken = browser(1L, "not a uri");
+            service.send(broken, "t", "b", "/");
         } finally {
             server.stop(0);
         }
+    }
+
+    @Test
+    void managesSubscriptionsEventsAndTestNotifications() {
+        dev.swirlit.indezy.repository.PushSubscriptionRepository subscriptions =
+            org.mockito.Mockito.mock(dev.swirlit.indezy.repository.PushSubscriptionRepository.class);
+        dev.swirlit.indezy.repository.UserRepository users = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.UserRepository.class);
+        PushService unconfigured = new PushService(new PushProperties(null, null), subscriptions, users, Runnable::run,
+            tools.jackson.databind.json.JsonMapper.builder().build(), java.time.Clock.systemUTC(), null);
+        assertThat(unconfigured.available()).isFalse();
+        assertThat(unconfigured.key().publicKey()).isNull();
+        PushDtos.Subscription subReq = new PushDtos.Subscription("https://fcm.googleapis.com/fcm/send/1", new PushDtos.Keys("k", "a"));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> unconfigured.subscribe(1L, subReq))
+            .isInstanceOf(dev.swirlit.indezy.exception.InvalidStateException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> unconfigured.sendTest(1L))
+            .isInstanceOf(dev.swirlit.indezy.exception.InvalidStateException.class);
+
+        PushService service = org.mockito.Mockito.spy(new PushService(new PushProperties("pub", "priv"), subscriptions, users,
+            Runnable::run, tools.jackson.databind.json.JsonMapper.builder().build(), java.time.Clock.systemUTC(), null));
+        assertThat(service.available()).isTrue();
+        assertThat(service.key().publicKey()).isEqualTo("pub");
+
+        // Disallowed host rejected
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.subscribe(1L,
+            new PushDtos.Subscription("https://evil.example/push", new PushDtos.Keys("k", "a"))))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        // Max per account enforced for new browser, allowed when updating same user's existing browser
+        java.util.List<dev.swirlit.indezy.model.PushSubscription> ten = java.util.stream.IntStream.range(0, 10)
+            .mapToObj(i -> browser(1L, "https://fcm.googleapis.com/" + i)).toList();
+        org.mockito.Mockito.when(subscriptions.findByUserId(1L)).thenReturn(ten);
+        org.mockito.Mockito.when(subscriptions.findByEndpoint(subReq.endpoint())).thenReturn(java.util.Optional.empty());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.subscribe(1L, subReq))
+            .isInstanceOf(dev.swirlit.indezy.exception.InvalidStateException.class);
+
+        dev.swirlit.indezy.model.PushSubscription existing = browser(1L, subReq.endpoint());
+        existing.setId(5L);
+        org.mockito.Mockito.when(subscriptions.findByEndpoint(subReq.endpoint())).thenReturn(java.util.Optional.of(existing));
+        service.subscribe(1L, subReq);
+        org.mockito.Mockito.verify(subscriptions).save(existing);
+
+        service.unsubscribe(1L, subReq.endpoint());
+        org.mockito.Mockito.verify(subscriptions).deleteByUserIdAndEndpoint(1L, subReq.endpoint());
+
+        // listSubscriptions handles valid host, null host, and invalid URI
+        dev.swirlit.indezy.model.PushSubscription noHost = browser(1L, "mailto:test@example.com");
+        dev.swirlit.indezy.model.PushSubscription badUri = browser(1L, "http://bad host");
+        org.mockito.Mockito.when(subscriptions.findByUserId(1L)).thenReturn(java.util.List.of(existing, noHost, badUri));
+        assertThat(service.listSubscriptions(1L).stream().map(PushDtos.Device::host))
+            .containsExactly("fcm.googleapis.com", "browser", "browser");
+
+        // deleteSubscription found and not found
+        org.mockito.Mockito.when(subscriptions.findByIdAndUserId(5L, 1L)).thenReturn(java.util.Optional.of(existing));
+        service.deleteSubscription(1L, 5L);
+        org.mockito.Mockito.verify(subscriptions).delete(existing);
+        org.mockito.Mockito.when(subscriptions.findByIdAndUserId(99L, 1L)).thenReturn(java.util.Optional.empty());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.deleteSubscription(1L, 99L))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+
+        // sendTest: empty devices rejected, EN and FR sent
+        org.mockito.Mockito.when(subscriptions.findByUserId(2L)).thenReturn(java.util.List.of());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.sendTest(2L))
+            .isInstanceOf(dev.swirlit.indezy.exception.InvalidStateException.class);
+        org.mockito.Mockito.doNothing().when(service).send(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        org.mockito.Mockito.when(subscriptions.findByUserId(1L)).thenReturn(java.util.List.of(existing));
+        org.mockito.Mockito.when(users.findById(1L)).thenReturn(java.util.Optional.of(account(1L, "en", null)));
+        service.sendTest(1L);
+        org.mockito.Mockito.verify(service).send(existing, "Indezy — Test notification",
+            "Web push notifications are working on this browser.", "/profile?tab=notifications");
+        org.mockito.Mockito.when(users.findById(1L)).thenReturn(java.util.Optional.of(account(1L, "fr", null)));
+        service.sendTest(1L);
+        org.mockito.Mockito.verify(service).send(existing, "Indezy — Notification de test",
+            "Les notifications push fonctionnent bien sur ce navigateur.", "/profile?tab=notifications");
+
+        // events and setEvents
+        dev.swirlit.indezy.model.User user = account(1L, "fr", null);
+        org.mockito.Mockito.when(users.findById(1L)).thenReturn(java.util.Optional.of(user));
+        java.util.Map<PushEvent, Boolean> changes = new java.util.HashMap<>();
+        changes.put(PushEvent.MESSAGES, false);
+        changes.put(null, true);
+        changes.put(PushEvent.NETWORK, null);
+        assertThat(service.setEvents(1L, changes)).containsEntry(PushEvent.MESSAGES, false);
+        assertThat(user.getPushEventsOff()).isEqualTo("MESSAGES");
+        assertThat(service.setEvents(1L, java.util.Map.of(PushEvent.MESSAGES, true))).containsEntry(PushEvent.MESSAGES, true);
+        assertThat(user.getPushEventsOff()).isNull();
+
+        org.mockito.Mockito.when(users.findById(99L)).thenReturn(java.util.Optional.empty());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.events(99L))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
     }
 }

@@ -215,4 +215,89 @@ class NetworkInvitationServiceTest {
         when(invitations.findByToken("missing")).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.read("missing")).isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void coversStandingEdgeCasesListVariationsAndResendCancelFailureGuards() throws Exception {
+        // Anonymized contact & null email
+        contact.setAnonymizedAt(LocalDateTime.of(2026, 5, 1, 0, 0));
+        assertThat(service.standing(1L, 20L).standing()).isEqualTo(NetworkInvitationDtos.Standing.DO_NOT_CONTACT);
+        assertThatThrownBy(() -> service.invite(1L, 20L)).isInstanceOf(InvalidStateException.class);
+        contact.setAnonymizedAt(null);
+        contact.setEmail(null);
+        assertThat(service.standing(1L, 20L).standing()).isEqualTo(NetworkInvitationDtos.Standing.NO_EMAIL);
+
+        // Invited without resentAt uses createdAt
+        contact.setEmail("alice@peer.fr");
+        String hash = NetworkInvitationService.hash("alice@peer.fr");
+        NetworkInvitation inv = new NetworkInvitation();
+        inv.setId(101L);
+        inv.setInviterId(1L);
+        inv.setEmailHash(hash);
+        inv.setCreatedAt(LocalDateTime.of(2026, 6, 1, 8, 0));
+        when(invitations.findFirstByInviterIdAndEmailHash(1L, hash)).thenReturn(Optional.of(inv));
+        assertThat(service.standing(1L, 20L).invitedAt()).isEqualTo(LocalDateTime.of(2026, 6, 1, 8, 0));
+
+        // list with null contactId and anonymized contact
+        NetworkInvitation noContact = new NetworkInvitation();
+        noContact.setId(102L);
+        noContact.setEmailHash(hash);
+        when(invitations.findByInviterIdOrderByCreatedAtDescIdDesc(1L)).thenReturn(List.of(noContact));
+        assertThat(service.list(1L).get(0).canResend()).isFalse();
+
+        // invite InterruptedException rolls back invitation
+        when(invitations.findFirstByInviterIdAndEmailHash(1L, hash)).thenReturn(Optional.empty());
+        inviter.setLanguagePreference("fr");
+        Email email = new Email("alice@peer.fr", "Invite", "<p>hi</p>", "hi", Map.of(), "k");
+        when(composer.compose(eq("alice@peer.fr"), eq("Alice"), eq("Zaid Dev"), eq(DocumentLanguage.FR), any(), any()))
+            .thenReturn(email);
+        doThrow(new InterruptedException("stop")).when(mailer).send(email);
+        assertThatThrownBy(() -> service.invite(1L, 20L)).isInstanceOf(InvalidStateException.class);
+        assertThat(Thread.interrupted()).isTrue();
+        verify(invitations).deleteById(100L);
+
+        // resend error guards: not found, opted out, null contact, blocked, blank email, daily cap, unconfigured, mail fail
+        when(invitations.findByIdAndInviterId(999L, 1L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.resend(1L, 999L)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.cancel(1L, 999L)).isInstanceOf(ResourceNotFoundException.class);
+
+        when(invitations.findByIdAndInviterId(101L, 1L)).thenReturn(Optional.of(inv));
+        when(optOuts.existsByEmailHash(hash)).thenReturn(true);
+        assertThatThrownBy(() -> service.resend(1L, 101L)).isInstanceOf(InvalidStateException.class);
+        // idempotent decline when already opted out
+        when(invitations.findByToken("tok-opt")).thenReturn(Optional.of(inv));
+        assertThat(service.decline("tok-opt").declined()).isTrue();
+        when(optOuts.existsByEmailHash(hash)).thenReturn(false);
+
+        inv.setContactId(null);
+        assertThatThrownBy(() -> service.resend(1L, 101L)).isInstanceOf(InvalidStateException.class);
+        inv.setContactId(20L);
+        contact.setDoNotContact(true);
+        assertThatThrownBy(() -> service.resend(1L, 101L)).isInstanceOf(InvalidStateException.class);
+        contact.setDoNotContact(false);
+        contact.setEmail(" ");
+        assertThatThrownBy(() -> service.resend(1L, 101L)).isInstanceOf(InvalidStateException.class);
+        contact.setEmail("alice@peer.fr");
+
+        when(invitations.countByInviterIdAndCreatedAtAfter(eq(1L), any())).thenReturn((long) NetworkInvitationService.DAILY_MAX);
+        assertThatThrownBy(() -> service.resend(1L, 101L)).isInstanceOf(TooManyRequestsException.class);
+        when(invitations.countByInviterIdAndCreatedAtAfter(eq(1L), any())).thenReturn(0L);
+        when(mailer.configured()).thenReturn(false);
+        assertThatThrownBy(() -> service.resend(1L, 101L)).isInstanceOf(InvalidStateException.class);
+        when(mailer.configured()).thenReturn(true);
+
+        when(invitations.findById(101L)).thenReturn(Optional.of(inv));
+        doThrow(new MailException("down")).when(mailer).send(email);
+        assertThatThrownBy(() -> service.resend(1L, 101L)).isInstanceOf(InvalidStateException.class);
+        assertThat(inv.getResentAt()).isNull();
+
+        doThrow(new InterruptedException("stop")).when(mailer).send(email);
+        assertThatThrownBy(() -> service.resend(1L, 101L)).isInstanceOf(InvalidStateException.class);
+        assertThat(Thread.interrupted()).isTrue();
+
+        // contact belonging to another freelance -> not found
+        Freelance other = new Freelance();
+        other.setId(99L);
+        contact.setFreelance(other);
+        assertThatThrownBy(() -> service.standing(1L, 20L)).isInstanceOf(ResourceNotFoundException.class);
+    }
 }

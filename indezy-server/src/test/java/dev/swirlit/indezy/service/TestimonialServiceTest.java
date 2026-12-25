@@ -3,10 +3,13 @@ package dev.swirlit.indezy.service;
 import dev.swirlit.indezy.dto.TestimonialDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.model.Client;
+import dev.swirlit.indezy.model.Contact;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.Testimonial;
 import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.TestimonialStatus;
+import dev.swirlit.indezy.model.enums.WebhookEvent;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.TestimonialRepository;
@@ -14,16 +17,20 @@ import dev.swirlit.indezy.repository.UserRepository;
 import dev.swirlit.indezy.util.Tokens;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class TestimonialServiceTest {
@@ -115,5 +122,147 @@ class TestimonialServiceTest {
         assertThatThrownBy(() -> service.answer("disabled",
             new TestimonialDtos.Answer("Léa Martin", null, "Un consultant rigoureux et très fiable.", true)))
             .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void requestsForContactExternalAndEnforcesDailyEmailLimit() {
+        Contact contact = new Contact();
+        contact.setId(5L);
+        contact.setFirstName("Claire");
+        contact.setLastName("Dupont");
+        contact.setEmail(" CLAIRE@ACME.FR ");
+        when(contacts.findById(5L)).thenReturn(Optional.of(contact));
+        TestimonialDtos.Link contactLink = service.request(1L, new TestimonialDtos.Request(5L, null));
+        assertThat(contactLink.testimonial().recipientName()).isEqualTo("Claire Dupont");
+        assertThat(contactLink.testimonial().recipientEmail()).isEqualTo("claire@acme.fr");
+
+        // Blank contact name rejected
+        Contact nameless = new Contact();
+        nameless.setId(6L);
+        nameless.setFirstName(" ");
+        nameless.setLastName(null);
+        when(contacts.findById(6L)).thenReturn(Optional.of(nameless));
+        assertThatThrownBy(() -> service.request(1L, new TestimonialDtos.Request(6L, null)))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        // External request requires firstName, lastName, and email
+        assertThatThrownBy(() -> service.request(1L, new TestimonialDtos.Request(null, null, "Marc", null, "m@x.fr")))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.request(1L, new TestimonialDtos.Request(null, null, null, "Roi", "m@x.fr")))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.request(1L, new TestimonialDtos.Request(null, null, "Marc", "Roi", " ")))
+            .isInstanceOf(IllegalArgumentException.class);
+        TestimonialDtos.Link ext = service.request(1L, new TestimonialDtos.Request(null, null, "Marc", "Roi", "Marc@X.FR"));
+        assertThat(ext.testimonial().recipientName()).isEqualTo("Marc Roi");
+        assertThat(ext.testimonial().recipientEmail()).isEqualTo("marc@x.fr");
+
+        when(repository.countByFreelanceIdAndRecipientEmailIsNotNullAndCreatedAtAfter(eq(1L), any()))
+            .thenReturn((long) TestimonialService.MAX_EMAILED_A_DAY);
+        assertThatThrownBy(() -> service.request(1L, new TestimonialDtos.Request(null, null, "Marc", "Roi", "marc@x.fr")))
+            .isInstanceOf(InvalidStateException.class);
+    }
+
+    @Test
+    void importsIdempotentlyManagesStatusRenewsDeletesAndListsApproved() {
+        Testimonial existing = new Testimonial();
+        existing.setId(10L);
+        existing.setFreelanceId(1L);
+        existing.setAuthorName("Jean");
+        existing.setText("Great partner on Kubernetes.");
+        existing.setStatus(TestimonialStatus.HIDDEN);
+        Testimonial partial = new Testimonial();
+        partial.setId(11L);
+        when(repository.findByFreelanceIdOrderByIdDesc(1L)).thenReturn(List.of(partial, existing));
+
+        assertThat(service.list(1L)).hasSize(2);
+        TestimonialDtos.Testimonial dup = service.importRecommendation(1L,
+            new TestimonialDtos.ImportRequest(" jean ", "CTO", " Great partner on Kubernetes. "));
+        assertThat(dup.id()).isEqualTo(10L);
+
+        TestimonialDtos.Testimonial created = service.importRecommendation(1L,
+            new TestimonialDtos.ImportRequest("Sofia", "VP Eng", "Delivered ahead of schedule on cloud migration."));
+        assertThat(created.status()).isEqualTo(TestimonialStatus.HIDDEN);
+        assertThat(created.authorTitle()).isEqualTo("VP Eng");
+
+        // setStatus: missing, requested, optimistic lock, approved/hidden
+        when(repository.findByIdAndFreelanceId(99L, 1L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.setStatus(1L, 99L, TestimonialStatus.APPROVED))
+            .isInstanceOf(ResourceNotFoundException.class);
+
+        Testimonial requested = new Testimonial();
+        requested.setId(20L);
+        requested.setFreelanceId(1L);
+        requested.setStatus(TestimonialStatus.REQUESTED);
+        requested.setVersion(2L);
+        when(repository.findByIdAndFreelanceId(20L, 1L)).thenReturn(Optional.of(requested));
+        assertThatThrownBy(() -> service.setStatus(1L, 20L, TestimonialStatus.APPROVED, 1L))
+            .isInstanceOf(ObjectOptimisticLockingFailureException.class);
+        assertThatThrownBy(() -> service.setStatus(1L, 20L, TestimonialStatus.APPROVED, 2L))
+            .isInstanceOf(InvalidStateException.class);
+
+        when(repository.saveAndFlush(any(Testimonial.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(repository.findByIdAndFreelanceId(10L, 1L)).thenReturn(Optional.of(existing));
+        assertThat(service.setStatus(1L, 10L, TestimonialStatus.APPROVED).status()).isEqualTo(TestimonialStatus.APPROVED);
+
+        // renew: non-requested rejected, email daily cap enforced, no-email succeeds
+        assertThatThrownBy(() -> service.renew(1L, 10L)).isInstanceOf(InvalidStateException.class);
+        requested.setRecipientEmail("a@b.fr");
+        when(repository.countByFreelanceIdAndRecipientEmailIsNotNullAndCreatedAtAfter(eq(1L), any()))
+            .thenReturn((long) TestimonialService.MAX_EMAILED_A_DAY);
+        assertThatThrownBy(() -> service.renew(1L, 20L)).isInstanceOf(InvalidStateException.class);
+        requested.setRecipientEmail(null);
+        TestimonialDtos.Link renewed = service.renew(1L, 20L);
+        assertThat(renewed.token()).isNotBlank();
+        assertThat(renewed.testimonial().expiresAt()).isEqualTo(NOW.plus(TestimonialService.LINK_VALIDITY));
+
+        // delete & approved
+        service.delete(1L, 20L);
+        verify(repository).delete(requested);
+        when(repository.findByFreelanceIdAndStatusOrderByReceivedAtDesc(1L, TestimonialStatus.APPROVED))
+            .thenReturn(List.of(existing));
+        assertThat(service.approved(1L)).hasSize(1);
+    }
+
+    @Test
+    void opensDefaultAuthorTitlePublishesWebhookAndBuildsReceivedNotice() {
+        Client client = new Client();
+        client.setCompanyName("Acme");
+        Contact both = new Contact();
+        both.setId(31L);
+        both.setJobTitle("CTO");
+        both.setClient(client);
+        Contact jobOnly = new Contact();
+        jobOnly.setId(32L);
+        jobOnly.setJobTitle("Lead");
+        Contact companyOnly = new Contact();
+        companyOnly.setId(33L);
+        companyOnly.setClient(client);
+        when(contacts.findById(31L)).thenReturn(Optional.of(both));
+        when(contacts.findById(32L)).thenReturn(Optional.of(jobOnly));
+        when(contacts.findById(33L)).thenReturn(Optional.of(companyOnly));
+        when(contacts.findById(34L)).thenReturn(Optional.empty());
+
+        Testimonial testimonial = stored("t1", TestimonialStatus.REQUESTED, NOW.plusSeconds(60));
+        testimonial.setContactId(31L);
+        assertThat(service.open("t1").authorTitle()).isEqualTo("CTO, Acme");
+        testimonial.setContactId(32L);
+        assertThat(service.open("t1").authorTitle()).isEqualTo("Lead");
+        testimonial.setContactId(33L);
+        assertThat(service.open("t1").authorTitle()).isEqualTo("Acme");
+        testimonial.setContactId(34L);
+        assertThat(service.open("t1").authorTitle()).isNull();
+        testimonial.setAuthorTitle("Saved Title");
+        assertThat(service.open("t1").authorTitle()).isEqualTo("Saved Title");
+
+        WebhookPublisher webhooks = mock(WebhookPublisher.class);
+        service.setWebhooks(webhooks);
+        service.answer("t1", new TestimonialDtos.Answer("Léa", "CTO", "Excellent engineering partner.", true));
+        verify(webhooks).publish(eq(1L), eq(WebhookEvent.TESTIMONIAL_RECEIVED), any());
+        assertThat(service.receivedNotice("t1")).isPresent();
+
+        assertThatThrownBy(() -> service.answer("t1", new TestimonialDtos.Answer("Léa", "CTO", "Second try rejected.", true)))
+            .isInstanceOf(InvalidStateException.class);
+        testimonial.setStatus(TestimonialStatus.APPROVED);
+        assertThat(service.receivedNotice("t1")).isEmpty();
     }
 }

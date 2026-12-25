@@ -52,4 +52,32 @@ class ApiTokenScopeInterceptorTest {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(7L, null, List.of()));
         assertThat(handles("DELETE", "/api/users/sessions/3")).isTrue();
     }
+
+    @Test
+    void enforcesGrantedScopesIncludingProfileAndBookingsAccountEndpoints() {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(7L, null, List.of(
+            new SimpleGrantedAuthority(SecurityUtils.API_TOKEN_AUTHORITY),
+            new SimpleGrantedAuthority(SecurityUtils.API_SCOPE_PREFIX + "PROFILE"),
+            new SimpleGrantedAuthority(SecurityUtils.API_SCOPE_PREFIX + "CONTACTS")
+        )));
+
+        assertThat(handles("GET", "/api/users/profile")).isTrue();
+        assertThat(handles("GET", "/api/clients")).isTrue();
+        assertThatThrownBy(() -> handles("GET", "/api/users")).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> handles("GET", "/api/users/booking-page")).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> handles("GET", "/api/projects")).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> handles("GET", "/api/unscoped-endpoint")).isInstanceOf(AccessDeniedException.class);
+
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(7L, null, List.of(
+            new SimpleGrantedAuthority(SecurityUtils.API_TOKEN_AUTHORITY),
+            new SimpleGrantedAuthority(SecurityUtils.API_SCOPE_PREFIX + "BOOKINGS")
+        )));
+        assertThat(handles("GET", "/api/users/booking-page")).isTrue();
+        assertThatThrownBy(() -> handles("GET", "/api/users/profile")).isInstanceOf(AccessDeniedException.class);
+
+        org.springframework.web.servlet.config.annotation.InterceptorRegistry registry =
+            org.mockito.Mockito.mock(org.springframework.web.servlet.config.annotation.InterceptorRegistry.class);
+        interceptor.addInterceptors(registry);
+        org.mockito.Mockito.verify(registry).addInterceptor(interceptor);
+    }
 }

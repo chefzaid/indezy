@@ -19,6 +19,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -78,5 +79,50 @@ class TestimonialRequestEmailsTest {
         when(composer.compose(any(), any(), any(), eq(DocumentLanguage.FR), any(), any(), any())).thenReturn(mock(Email.class));
         when(mailer.send(any())).thenThrow(new MailException("Resend answered 422"));
         assertThat(emails.send(7L, link("jean@client.example")).emailed()).isFalse();
+
+        // Null keySuffix, blank freelance email, and InterruptedException handling
+        Freelance noEmail = new Freelance();
+        noEmail.setFirstName(" ");
+        noEmail.setLastName("Martin");
+        when(freelances.findById(8L)).thenReturn(Optional.of(noEmail));
+        doThrow(new InterruptedException("stop")).when(mailer).send(any());
+        assertThat(emails.send(8L, link("jean@client.example"), null).emailed()).isFalse();
+        assertThat(Thread.interrupted()).isTrue();
+    }
+
+    @Test
+    void notifiesFreelancerWhenTestimonialReceivedAndHandlesErrors() throws InterruptedException {
+        TestimonialService.ReceivedNotice notice = new TestimonialService.ReceivedNotice(4L, 7L, "Jean", "CTO", "Super mission.");
+        emails.notifyReceived(null);
+        emails.notifyReceived(notice);
+        verify(mailer, never()).send(any());
+
+        when(mailer.configured()).thenReturn(true);
+        when(freelances.findById(7L)).thenReturn(Optional.empty());
+        emails.notifyReceived(notice);
+
+        Freelance blankEmail = freelance();
+        blankEmail.setEmail(" ");
+        when(freelances.findById(7L)).thenReturn(Optional.of(blankEmail));
+        emails.notifyReceived(notice);
+        blankEmail.setEmail(null);
+        emails.notifyReceived(notice);
+        verify(mailer, never()).send(any());
+
+        when(freelances.findById(7L)).thenReturn(Optional.of(freelance()));
+        User user = new User();
+        user.setLanguagePreference("en");
+        when(users.findByEmail("alice@example.com")).thenReturn(Optional.of(user));
+        Email received = mock(Email.class);
+        when(composer.received("alice@example.com", "Jean", "CTO", "Super mission.", DocumentLanguage.EN, "testimonial-received-4"))
+            .thenReturn(received);
+        emails.notifyReceived(notice);
+        verify(mailer).send(received);
+
+        doThrow(new MailException("down")).when(mailer).send(received);
+        emails.notifyReceived(notice);
+        doThrow(new InterruptedException("stop")).when(mailer).send(received);
+        emails.notifyReceived(notice);
+        assertThat(Thread.interrupted()).isTrue();
     }
 }
