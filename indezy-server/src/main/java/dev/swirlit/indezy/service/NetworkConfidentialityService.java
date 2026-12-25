@@ -42,11 +42,11 @@ public class NetworkConfidentialityService {
     /** Minimum standalone last name length to avoid false positives on very short surnames. */
     static final int MIN_LAST_NAME = 4;
 
-    private static final Pattern EMAIL_PATTERN = Pattern.compile("(?<![\\p{L}\\p{N}._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}(?![\\p{L}\\p{N}])");
     private static final Pattern FRENCH_PHONE_PATTERN = Pattern.compile("(?<![\\p{L}\\p{N}])(?:\\+33[\\s.-]?|0033[\\s.-]?|0)[1-9](?:[\\s.-]?\\d{2}){4}(?![\\p{L}\\p{N}])");
     private static final Pattern IBAN_PATTERN = Pattern.compile("(?<![\\p{L}\\p{N}])[A-Z]{2}\\d{2}(?:[\\s-]?[A-Z0-9]{4}){3,7}(?:[\\s-]?[A-Z0-9]{1,4})?(?![\\p{L}\\p{N}])");
     private static final Pattern SIRET_PATTERN = Pattern.compile("(?<![\\p{L}\\p{N}])\\d{3}[\\s.]?\\d{3}[\\s.]?\\d{3}[\\s.]?\\d{5}(?![\\p{L}\\p{N}])");
-    private static final Pattern LABELED_SIREN_PATTERN = Pattern.compile("(?i)(?:siren|siret)\\s*:?\\s*(\\d{3}[\\s.]?\\d{3}[\\s.]?\\d{3}(?:[\\s.]?\\d{5})?)(?![\\p{L}\\p{N}])");
+    private static final Pattern LABELED_SIREN_PATTERN = Pattern.compile(
+        "(?i)(?:siren|siret)(?:\\s{0,3}:\\s{0,3}|\\s{1,3})(\\d{3}[\\s.]?\\d{3}[\\s.]?\\d{3}(?:[\\s.]?\\d{5})?)(?![\\p{L}\\p{N}])");
 
     private final NetworkService network;
     private final UserRepository users;
@@ -129,7 +129,12 @@ public class NetworkConfidentialityService {
         }
 
         // Generic PII patterns (emails, French phones, IBANs, SIRET/labeled SIREN) not already matched as a workspace entity.
-        matchPattern(text, EMAIL_PATTERN, NetworkDtos.ConfidentialKind.EMAIL, 0, taken, found);
+        for (dev.swirlit.indezy.util.TextEmails.Span span : dev.swirlit.indezy.util.TextEmails.findAll(text)) {
+            if (isRangeFree(taken, span.start(), span.end())) {
+                markRange(taken, span.start(), span.end());
+                found.putIfAbsent(span.value(), new NetworkDtos.ConfidentialMatch(span.value(), NetworkDtos.ConfidentialKind.EMAIL, null));
+            }
+        }
         matchPattern(text, FRENCH_PHONE_PATTERN, NetworkDtos.ConfidentialKind.PHONE, 0, taken, found);
         matchIban(text, taken, found);
         matchPattern(text, SIRET_PATTERN, NetworkDtos.ConfidentialKind.IDENTIFIER, 0, taken, found);

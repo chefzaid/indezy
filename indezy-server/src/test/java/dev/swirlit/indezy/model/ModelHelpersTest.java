@@ -9,6 +9,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class ModelHelpersTest {
 
+    @Test
+    void jobOfferCompanyKeyHandlesBlankAndNull() {
+        assertThat(JobOffer.companyKeyOf(null)).isNull();
+        assertThat(JobOffer.companyKeyOf("   ")).isNull();
+    }
+
     @Nested
     class JobOfferTest {
 

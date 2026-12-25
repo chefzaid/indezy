@@ -18,8 +18,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Collective.work's job pages ({@code /jobs/fr?page=}), 30 offers each, newest first. The offers are in
@@ -30,8 +28,9 @@ public class CollectiveReader implements OfferReader {
 
     static final String LIST_URL = "https://www.collective.work/jobs/fr?page=";
     static final String OFFER_URL = "https://www.collective.work/jobs/fr/";
-    /** "92400 Courbevoie, France" or "Paris, France". */
-    private static final Pattern LOCATION = Pattern.compile("^(?:(\\d{5})\\s+)?(.+?)(?:,\\s*([^,]+))?$");
+
+    private record Location(String postalCode, String city, String country) {
+    }
 
     @Override
     public OfferSite site() {
@@ -74,8 +73,7 @@ public class CollectiveReader implements OfferReader {
         boolean freelance = Json.each(project.path("contractTypes"), Json::text).contains("FREELANCE");
         String description = HtmlText.toText(Json.text(project.path("description")));
         String location = Json.text(project.path("location").path("fullNameFrench"));
-        Matcher place = location == null ? null : LOCATION.matcher(location);
-        boolean located = place != null && place.matches();
+        Location place = parseLocation(location);
         List<String> skills = new ArrayList<>(Json.each(project.path("projectTypeSuggestions"), Json::text));
         skills.addAll(Json.each(project.path("projectTypes"), type -> label(Json.text(type))));
         return ScrapedOffer.builder()
@@ -85,15 +83,34 @@ public class CollectiveReader implements OfferReader {
             .company(Json.text(project.path("company").path("name")))
             .description(description != null ? description : Json.text(project.path("sumUp")))
             .rateText(Json.text(project.path("budgetBrief")))
-            .postalCode(located ? place.group(1) : null)
-            .city(located ? place.group(2) : null)
-            .countryCode(located ? Countries.code(place.group(3)) : null)
+            .postalCode(place != null ? place.postalCode() : null)
+            .city(place != null ? place.city() : null)
+            .countryCode(place != null ? Countries.code(place.country()) : null)
             .workMode(workMode(Json.each(project.path("workPreferences"), Json::text)))
             .skills(skills)
             .publishedAt(Json.instant(project.path("publishedAt")))
             .expiresAt(Json.instant(project.path("expirationDate")))
             .freelance(freelance)
             .build();
+    }
+
+    private static Location parseLocation(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String text = raw.strip();
+        String country = null;
+        int comma = text.lastIndexOf(',');
+        if (comma > 0 && comma < text.length() - 1) {
+            country = text.substring(comma + 1).strip();
+            text = text.substring(0, comma).strip();
+        }
+        String postal = null;
+        if (text.length() > 6 && Character.isWhitespace(text.charAt(5)) && text.substring(0, 5).chars().allMatch(Character::isDigit)) {
+            postal = text.substring(0, 5);
+            text = text.substring(6).strip();
+        }
+        return text.isEmpty() ? null : new Location(postal, text, country);
     }
 
     /** Full remote when remote work is accepted at all, hybrid, then on site. */

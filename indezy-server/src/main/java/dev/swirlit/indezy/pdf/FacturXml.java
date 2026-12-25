@@ -40,7 +40,7 @@ final class FacturXml {
     private static final Pattern POSTCODE_FOUR = Pattern.compile("^(?:(?:CH|BE|LU|AT|DK|NO|B|L)-)?(\\d{4})\\s++(.+)$", Pattern.CASE_INSENSITIVE);
     private static final Pattern POSTCODE_NL = Pattern.compile("^(\\d{4}\\s?[A-Z]{2})\\s++(.+)$", Pattern.CASE_INSENSITIVE);
     private static final Pattern POSTCODE_UK_FIRST = Pattern.compile("^([A-Z]{1,2}\\d[A-Z\\d]?\\s*\\d[A-Z]{2})\\s++(.+)$", Pattern.CASE_INSENSITIVE);
-    private static final Pattern POSTCODE_UK_LAST = Pattern.compile("^(.+?)[,\\s]+([A-Z]{1,2}\\d[A-Z\\d]?\\s*\\d[A-Z]{2})$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern POSTCODE_UK_LAST = Pattern.compile("[,\\s]([A-Z]{1,2}\\d[A-Z\\d]?\\s?\\d[A-Z]{2})$", Pattern.CASE_INSENSITIVE);
     private static final Pattern POSTCODE_UK_ANY = Pattern.compile("\\b[A-Z]{1,2}\\d[A-Z\\d]?\\s*\\d[A-Z]{2}\\b", Pattern.CASE_INSENSITIVE);
     private static final Map<String, String> COUNTRY_NAMES = Map.ofEntries(
         Map.entry("france", "FR"),
@@ -245,9 +245,12 @@ final class FacturXml {
         } else if (ukFirst.matches()) {
             postcode = ukFirst.group(1).toUpperCase(java.util.Locale.ROOT);
             city = ukFirst.group(2);
-        } else if (ukLast.matches()) {
-            city = ukLast.group(1).strip();
-            postcode = ukLast.group(2).toUpperCase(java.util.Locale.ROOT);
+        } else if (ukLast.find() && ukLast.start() > 0) {
+            String before = dev.swirlit.indezy.util.TextEdges.stripEnd(city.substring(0, ukLast.start()), " ,\t");
+            if (!before.isEmpty()) {
+                city = before;
+                postcode = ukLast.group(1).toUpperCase(java.util.Locale.ROOT);
+            }
         }
         if (postcode != null) {
             text("ram:PostcodeCode", postcode);

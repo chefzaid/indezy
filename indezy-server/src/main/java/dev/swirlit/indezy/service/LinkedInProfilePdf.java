@@ -3,6 +3,7 @@ package dev.swirlit.indezy.service;
 import dev.swirlit.indezy.ai.ProfileImportAiService;
 import dev.swirlit.indezy.exception.FieldRejectedException;
 import dev.swirlit.indezy.util.TextEdges;
+import dev.swirlit.indezy.util.TextEmails;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -21,6 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -36,12 +38,9 @@ public final class LinkedInProfilePdf {
     /** The left column ends before this share of the page's width. */
     private static final float SIDEBAR = 0.33f;
     private static final Pattern PAGE = Pattern.compile("(?i)^page \\d+ (of|sur) \\d+$");
-    private static final Pattern EMAIL = Pattern.compile("(?<![\\w.+-])[\\w.+-]++@[\\w-]++(?:\\.[\\w-]++)++");
     private static final Pattern PHONE = Pattern.compile("^\\+?\\d[\\d .()-]{7,}\\d");
     private static final Pattern LINK = Pattern.compile("^(\\S+)\\s*\\((\\p{L}+)\\)$");
-    private static final Pattern DATES = Pattern.compile("^(.+?)\\s+[-–]\\s+(.+?)(\\s*\\(.*\\))?$");
-    private static final Pattern DURATION = Pattern.compile(
-        "(?i)^\\d+\\s+(?:years?|ans?|months?|mois)(?:\\s+\\d+\\s+(?:years?|ans?|months?|mois))*$");
+    private static final Set<String> DURATION_UNITS = Set.of("year", "years", "an", "ans", "month", "months", "mois");
     private static final Pattern PRESENT = Pattern.compile("(?iu)^(present|présent|aujourd['’]hui|now|actuel(lement)?)$");
     private static final Pattern SCHOOL_YEARS = Pattern.compile("\\(([^()]*\\d{4}[^()]*)\\)\\s*$");
     private static final Pattern YEAR = Pattern.compile("\\b(19|20)\\d{2}\\b");
@@ -148,7 +147,7 @@ public final class LinkedInProfilePdf {
         }
         for (String line : joined) {
             Matcher link = LINK.matcher(line);
-            if (EMAIL.matcher(line).find()) {
+            if (TextEmails.contains(line)) {
                 continue;
             }
             if (link.matches() && link.group(1).contains(".")) {
@@ -184,7 +183,7 @@ public final class LinkedInProfilePdf {
             }
             int title = index - 1;
             int above = title - 1;
-            while (above >= 0 && DURATION.matcher(lines.get(above).text()).matches()) {
+            while (above >= 0 && isDurationLine(lines.get(above).text())) {
                 above--;
             }
             int previous = dated.isEmpty() ? -1 : dated.getLast();
@@ -246,15 +245,39 @@ public final class LinkedInProfilePdf {
 
     /** A dates line's period; null when the line is not one. */
     static Period dates(String line) {
-        Matcher dates = DATES.matcher(line.strip());
-        if (!dates.matches()) {
+        String text = line.strip();
+        if (text.endsWith(")")) {
+            int open = text.lastIndexOf('(');
+            if (open > 0) {
+                text = text.substring(0, open).strip();
+            }
+        }
+        String normalized = text.replaceAll("\\s+", " ");
+        int sep = normalized.indexOf(" - ");
+        if (sep < 0) {
+            sep = normalized.indexOf(" – ");
+        }
+        if (sep <= 0 || sep + 3 >= normalized.length()) {
             return null;
         }
-        YearMonth start = LinkedInProfileImport.month(dates.group(1));
-        String to = dates.group(2).strip();
+        YearMonth start = LinkedInProfileImport.month(normalized.substring(0, sep).strip());
+        String to = normalized.substring(sep + 3).strip();
         boolean running = PRESENT.matcher(to).matches();
         YearMonth end = running ? null : LinkedInProfileImport.month(to);
         return start == null || !running && end == null ? null : new Period(start, end);
+    }
+
+    private static boolean isDurationLine(String text) {
+        String[] parts = text.strip().split("\\s+");
+        if (parts.length < 2 || parts.length % 2 != 0) {
+            return false;
+        }
+        for (int i = 0; i < parts.length; i += 2) {
+            if (!parts[i].chars().allMatch(Character::isDigit) || !DURATION_UNITS.contains(parts[i + 1].toLowerCase(Locale.ROOT))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static List<Line> lines(byte[] pdf) {

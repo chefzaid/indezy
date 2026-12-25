@@ -11,12 +11,13 @@ final class ForfaitBudget {
         static final Range NONE = new Range(null, null);
     }
 
-    private static final Pattern NUMBER = Pattern.compile("\\d[\\d\\s\\u00A0\\u202F.,]*");
-    private static final Pattern LESS_THAN = Pattern.compile("(?:moins de|<|jusqu['’]a|up to)\\s*+(\\d[\\d\\s\\u00A0\\u202F.,]*)",
+    private static final String AMOUNT = "\\d(?:[ .,']?\\d){0,12}";
+    private static final Pattern NUMBER = Pattern.compile(AMOUNT);
+    private static final Pattern LESS_THAN = Pattern.compile("(?:moins de|<|jusqu['’]a|up to) ?(" + AMOUNT + ")",
         Pattern.CASE_INSENSITIVE);
-    private static final Pattern MORE_THAN = Pattern.compile("(?:plus de|>|a partir de|from|>=)\\s*+(\\d[\\d\\s\\u00A0\\u202F.,]*)",
+    private static final Pattern MORE_THAN = Pattern.compile("(?:plus de|>|a partir de|from|>=) ?(" + AMOUNT + ")",
         Pattern.CASE_INSENSITIVE);
-    private static final Pattern BETWEEN = Pattern.compile("(\\d[\\d\\s\\u00A0\\u202F.,]*)\\s*(?:€|eur)?\\s*(?:a|à|-|–|to)\\s*(\\d[\\d\\s\\u00A0\\u202F.,]*)",
+    private static final Pattern BETWEEN = Pattern.compile("(" + AMOUNT + ") ?(?:€|eur)? ?(?:a|-|–|to) ?(" + AMOUNT + ")",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private ForfaitBudget() {
@@ -26,7 +27,7 @@ final class ForfaitBudget {
         if (text == null || text.isBlank()) {
             return Range.NONE;
         }
-        String normalized = text.replace('à', 'a').replace('À', 'A').strip();
+        String normalized = text.replaceAll("[\\s\\u00A0\\u202F]+", " ").replace('à', 'a').replace('À', 'A').strip();
         Matcher between = BETWEEN.matcher(normalized);
         if (between.find()) {
             Integer low = integer(between.group(1));

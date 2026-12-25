@@ -35,7 +35,8 @@ public final class PlaceNames {
 
     private static final Pattern PARENTHESES = Pattern.compile("\\(([^()]*)\\)");
     /** What separates the places of a list: "Lille, Dijon ou Toulouse", "Malakoff/Corbeil", "La Défense et remote". */
-    private static final Pattern LIST = Pattern.compile("\\s*+[,;/|+]\\s*+|\\s++(?:ou|et|or|and|&)\\s++", Pattern.CASE_INSENSITIVE);
+    private static final Pattern PUNCTUATION_LIST = Pattern.compile("[,;/|+&]");
+    private static final Pattern CONJUNCTION_LIST = Pattern.compile(" (?:ou|et|or|and) ", Pattern.CASE_INSENSITIVE);
     private static final Pattern CEDEX = Pattern.compile("\\s+cedex\\b.*$", Pattern.CASE_INSENSITIVE);
     private static final Pattern ARRONDISSEMENT = Pattern.compile("^(paris|lyon|marseille)\\s+\\d{1,2}\\D*$",
         Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
@@ -59,10 +60,13 @@ public final class PlaceNames {
             String outside = PARENTHESES.matcher(text).replaceAll(" ").strip();
             text = clean(outside) == null ? inside.group(1) : outside;
         }
-        for (String part : LIST.split(text)) {
-            String commune = clean(part);
-            if (commune != null) {
-                return DISTRICTS.getOrDefault(TextFolding.words(commune), commune);
+        for (String chunk : PUNCTUATION_LIST.split(text)) {
+            String normalized = chunk.replaceAll("\\s+", " ").strip();
+            for (String part : CONJUNCTION_LIST.split(normalized)) {
+                String commune = clean(part);
+                if (commune != null) {
+                    return DISTRICTS.getOrDefault(TextFolding.words(commune), commune);
+                }
             }
         }
         return null;

@@ -196,11 +196,13 @@ class BlockStylesTest {
     private static float[] signatureBox(byte[] pdf) throws IOException {
         try (PDDocument document = Loader.loadPDF(pdf)) {
             String operators = new String(document.getPage(0).getContents().readAllBytes(), StandardCharsets.ISO_8859_1);
-            java.util.regex.Matcher rect = java.util.regex.Pattern.compile("([\\d.-]+) ([\\d.-]+) ([\\d.-]+) ([\\d.-]+) re").matcher(operators);
             float[] last = null;
-            while (rect.find()) {
-                last = new float[] {Float.parseFloat(rect.group(1)), Float.parseFloat(rect.group(2)), Float.parseFloat(rect.group(3)),
-                    Float.parseFloat(rect.group(4))};
+            for (String line : operators.split("\\R")) {
+                String[] tokens = line.strip().split("\\s+");
+                if (tokens.length == 5 && "re".equals(tokens[4])) {
+                    last = new float[] {Float.parseFloat(tokens[0]), Float.parseFloat(tokens[1]),
+                        Float.parseFloat(tokens[2]), Float.parseFloat(tokens[3])};
+                }
             }
             return new float[] {last[0], last[1], last[2], last[3]};
         }

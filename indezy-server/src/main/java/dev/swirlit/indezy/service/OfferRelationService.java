@@ -56,13 +56,37 @@ public class OfferRelationService {
             return null;
         }
         // The folding keeps dots (".NET"): a sentence's last one is dropped so that "Airbus." names Airbus.
-        String text = (" " + Objects.toString(TextFolding.words(Objects.toString(offer.getTitle(), "") + " " +
-            Objects.toString(offer.getDescription(), "")), "") + " ").replaceAll("(?<!\\.)\\.++ ", " ");
+        String text = dropTrailingDots(" " + Objects.toString(TextFolding.words(Objects.toString(offer.getTitle(), "") + " " +
+            Objects.toString(offer.getDescription(), "")), "") + " ");
         String publisher = offer.getCompanyKey() != null ? offer.getCompanyKey() : JobOffer.companyKeyOf(offer.getCompany());
         return endClients.stream().filter(name -> {
             String key = JobOffer.companyKeyOf(name);
             return key != null && !key.equals(publisher) && text.contains(" " + key + " ");
         }).findFirst().orElse(null);
+    }
+
+    private static String dropTrailingDots(String text) {
+        StringBuilder out = new StringBuilder(text.length());
+        int i = 0;
+        while (i < text.length()) {
+            if (text.charAt(i) == '.') {
+                int j = i;
+                while (j < text.length() && text.charAt(j) == '.') {
+                    j++;
+                }
+                if (j < text.length() && text.charAt(j) == ' ') {
+                    out.append(' ');
+                    i = j + 1;
+                    continue;
+                }
+                out.append(text, i, j);
+                i = j;
+            } else {
+                out.append(text.charAt(i));
+                i++;
+            }
+        }
+        return out.toString();
     }
 
     private static void putName(Map<String, String> byKey, String name) {

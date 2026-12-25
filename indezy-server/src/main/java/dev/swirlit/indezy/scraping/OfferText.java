@@ -62,19 +62,19 @@ public final class OfferText {
     private static final Pattern FULL_REMOTE = Pattern.compile("\\b(?:full remote|fully remote|100 remote|remote only|100 teletravail" +
         "|teletravail complet|teletravail total|totalement en teletravail|full teletravail|full distanciel|100 distanciel)\\b");
     private static final String DAYS = "(?:j|jr|jrs|jours?|days?)\\b";
-    private static final String WEEK = "(?:\\s*(?:par|per)?\\s*(?:semaine|sem|week))?";
+    private static final String WEEK = "(?: (?:(?:par|per) )?(?:semaine|sem|week))?";
     private static final Pattern TEXT_REMOTE_DAYS = Pattern.compile(
-        "(?<!\\d)([1-4])(?:\\s*(?:a|ou)\\s*[1-4])?\\s*" + DAYS + WEEK + "\\s*(?:de\\s+)?(?:teletravail|tt|remote|a distance|distanciel)\\b" +
-            "|\\b(?:teletravail|remote|tt)\\s*(?:possible\\s*)?(?:de\\s*)?(?<!\\d)([1-4])(?:\\s*(?:a|ou)\\s*[1-4])?\\s*" + DAYS +
-            "(?!\\s*(?:par\\s*)?mois)");
+        "(?<!\\d)([1-4])(?: ?(?:a|ou) ?[1-4])? ?" + DAYS + WEEK + " (?:de )?(?:teletravail|tt|remote|a distance|distanciel)\\b" +
+            "|\\b(?:teletravail|remote|tt) (?:possible )?(?:de )?(?<!\\d)([1-4])(?: ?(?:a|ou) ?[1-4])? ?" + DAYS +
+            "(?! (?:par )?mois)");
     private static final Pattern TEXT_REMOTE_DAYS_A_MONTH = Pattern.compile(
-        "\\bteletravail\\s*(?:possible\\s*)?(?:de\\s*)?(\\d{1,2})\\s*" + DAYS + "\\s*(?:par\\s*)?mois");
+        "\\bteletravail (?:possible )?(?:de )?(\\d{1,2}) ?" + DAYS + " (?:par )?mois");
     private static final Pattern TEXT_REMOTE_SHARE = Pattern.compile(
-        "(?<!\\d)([1-9]0)\\s*(?:de\\s+)?(?:teletravail|remote)\\b|\\bteletravail\\s*(?:possible\\s*)?(?:jusqu a\\s*)?(?<!\\d)([1-9]0)\\b(?!\\s*" +
+        "(?<!\\d)([1-9]0) (?:de )?(?:teletravail|remote)\\b|\\bteletravail (?:possible )?(?:jusqu a )?(?<!\\d)([1-9]0)\\b(?! ?" +
             DAYS + ")");
     private static final Pattern TEXT_ONSITE_DAYS = Pattern.compile(
-        "(?<!\\d)([1-4])\\s*" + DAYS + WEEK + "\\s*(?:sur site|on site|en presentiel|de presence|au bureau|dans les bureaux)\\b" +
-            "|\\b(?:presence sur site|sur site|presentiel)\\s*(?<!\\d)([1-4])\\s*" + DAYS);
+        "(?<!\\d)([1-4]) ?" + DAYS + WEEK + " (?:sur site|on site|en presentiel|de presence|au bureau|dans les bureaux)\\b" +
+            "|\\b(?:presence sur site|sur site|presentiel) (?<!\\d)([1-4]) ?" + DAYS);
     private static final Pattern HYBRID_WORK = Pattern.compile("\\b(?:teletravail partiel|teletravail possible|partiellement en teletravail" +
         "|mode hybride|format hybride|rythme hybride|travail hybride|organisation hybride|en hybride|hybrid work|hybrid remote)\\b");
     private static final float WEEKS_A_MONTH = 4.33f;

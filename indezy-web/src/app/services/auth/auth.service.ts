@@ -101,7 +101,7 @@ export class AuthService {
 
   /** Signs out; a session opened through Keycloak ends there too where Keycloak signs in (production). */
   logout(keycloak = environment.production): void {
-    this.endSession(this.getToken());
+    void this.endSession(this.getToken());
     const throughSso = localStorage.getItem(this.SIGN_IN_KEY) === 'sso';
     this.clearSessionStorage();
     this.currentUserSubject.next(null);
@@ -301,18 +301,16 @@ export class AuthService {
    * Ends the token's session on the server, so the token stops working even if copied. A keepalive request survives
    * the redirect to Keycloak's sign-out that follows; a failure leaves the session to expire with its token.
    */
-  private endSession(token: string | null): void {
+  private async endSession(token: string | null): Promise<void> {
     if (!token || typeof fetch !== 'function') {
       return;
     }
-    let pending: Promise<Response> | null = null;
     try {
-      pending = fetch(`${environment.apiUrl}/users/sessions/current`, {
+      await fetch(`${environment.apiUrl}/users/sessions/current`, {
         method: 'DELETE', keepalive: true, headers: { Authorization: `Bearer ${token}` }
       });
     } catch {
-      // No fetch (an old browser): the session expires with its token.
+      // No fetch (an old browser) or network error: the session expires with its token.
     }
-    void pending?.catch(() => undefined);
   }
 }
