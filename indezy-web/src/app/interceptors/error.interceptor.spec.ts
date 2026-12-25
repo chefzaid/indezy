@@ -191,6 +191,32 @@ describe('errorInterceptor', () => {
     });
   });
 
+  describe('413 & 429 quota and rate-limit errors', () => {
+    it('notifies storage quota exceeded on 413', () => {
+      spyOn(console, 'error');
+      httpClient.post('/api/projects/1/attachments', {}).subscribe({
+        next: () => fail('Expected error'),
+        error: (error: HttpErrorResponse) => {
+          expect(error.status).toBe(413);
+          expect(notificationService.error).toHaveBeenCalledWith('errors.storageQuotaExceeded', 5000);
+        }
+      });
+      httpMock.expectOne('/api/projects/1/attachments').flush('Storage Quota Exceeded', { status: 413, statusText: 'Payload Too Large' });
+    });
+
+    it('notifies rate limit exceeded on 429', () => {
+      spyOn(console, 'error');
+      httpClient.get('/api/projects').subscribe({
+        next: () => fail('Expected error'),
+        error: (error: HttpErrorResponse) => {
+          expect(error.status).toBe(429);
+          expect(notificationService.error).toHaveBeenCalledWith('errors.tooManyRequests', 5000);
+        }
+      });
+      httpMock.expectOne('/api/projects').flush('Too Many Requests', { status: 429, statusText: 'Too Many Requests' });
+    });
+  });
+
   describe('404 Not Found errors', () => {
     it('should leave resource-level 404 handling to the requesting component', () => {
       const testUrl = '/api/nonexistent';

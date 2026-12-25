@@ -11,10 +11,20 @@
       </button>
     </div>
   }
+
   <header class="top">
     <a [routerLink]="language === 'en' ? '/en' : '/'" class="brand" [attr.aria-label]="'home.brand' | translate">
       <app-logo [height]="36"></app-logo>
     </a>
+
+    <nav class="section-nav" [attr.aria-label]="'home.nav.features' | translate">
+      <a href="#features">{{ 'home.nav.features' | translate }}</a>
+      <a href="#pillars">{{ 'home.nav.simulators' | translate }}</a>
+      <a href="#tools">{{ 'home.nav.tools' | translate }}</a>
+      <a href="#security">{{ 'home.nav.security' | translate }}</a>
+      <a href="#faq">{{ 'home.nav.faq' | translate }}</a>
+    </nav>
+
     <nav class="top-actions" [attr.aria-label]="'home.navLabel' | translate">
       <button mat-icon-button type="button" class="theme-toggle" (click)="toggleTheme()"
         [attr.aria-label]="(isDark ? 'theme.useLight' : 'theme.useDark') | translate"
@@ -38,20 +48,34 @@
   </header>
 
   <main id="main-content" tabindex="-1">
+    <!-- HERO -->
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-text">
-        <p class="eyebrow">{{ 'home.hero.eyebrow' | translate }}</p>
+        <p class="eyebrow">
+          <mat-icon aria-hidden="true">verified</mat-icon>
+          <span>{{ 'home.hero.eyebrow' | translate }}</span>
+        </p>
         <h1 id="hero-title">{{ 'home.hero.title' | translate }}</h1>
         <p class="lead">{{ 'home.hero.lead' | translate }}</p>
         <div class="cta">
           @if (auth.isAuthenticated()) {
-            <a mat-flat-button color="primary" routerLink="/dashboard">{{ 'home.openDashboard' | translate }}</a>
+            <a mat-flat-button color="primary" routerLink="/dashboard" class="cta-primary">
+              <mat-icon aria-hidden="true">dashboard</mat-icon>
+              {{ 'home.openDashboard' | translate }}
+            </a>
           } @else {
             @if (signUpOpen) {
-              <a mat-flat-button color="primary" routerLink="/register" data-sign-up>{{ 'home.signUp' | translate }}</a>
+              <a mat-flat-button color="primary" routerLink="/register" class="cta-primary" data-sign-up>
+                <mat-icon aria-hidden="true">rocket_launch</mat-icon>
+                {{ 'home.signUp' | translate }}
+              </a>
             }
             <button mat-stroked-button type="button" (click)="signIn()">{{ 'home.signIn' | translate }}</button>
           }
+          <a mat-stroked-button [routerLink]="toolRoute(publicTools[0])" data-hero-calc-link>
+            <mat-icon aria-hidden="true">calculate</mat-icon>
+            {{ 'home.tools.tjm.title' | translate }}
+          </a>
         </div>
         <p class="hero-note">
           <span>{{ 'home.hero.note' | translate }}</span>
@@ -59,28 +83,59 @@
           <a routerLink="/market-report" data-market-report-link>{{ 'home.hero.marketReport' | translate }}</a>
         </p>
       </div>
-      <div class="scene" role="img" [attr.aria-label]="'home.hero.sceneLabel' | translate">
-        @for (lane of board; track lane.column) {
-          <div class="lane" [attr.data-column]="lane.column" aria-hidden="true">
-            <span class="lane-title">{{ 'projects.statuses.' + lane.column | translate }}</span>
-            @for (card of lane.cards; track card.role) {
-              <span class="card" [class.won]="lane.column === 'WON'" [class.lost]="lane.column === 'LOST'">
-                <strong>{{ card.role }}</strong>
-                <span>{{ card.client }}</span>
-                <span class="rate">{{ card.rate }} €{{ 'common.perDay' | translate }}</span>
-              </span>
-            }
-          </div>
-        }
+
+      <div class="workspace-frame" role="img" [attr.aria-label]="'home.hero.sceneLabel' | translate">
+        <div class="frame-chrome" aria-hidden="true">
+          <span class="chrome-dots"><i></i><i></i><i></i></span>
+          <span class="chrome-url">{{ 'home.hero.previewUrl' | translate }}</span>
+        </div>
+        <div class="frame-kpis" aria-hidden="true">
+          <span class="kpi-pill">{{ 'home.hero.previewKpiTjm' | translate }}</span>
+          <span class="kpi-pill">{{ 'home.hero.previewKpiPipe' | translate }}</span>
+          <span class="kpi-pill kpi-positive">{{ 'home.hero.previewKpiTax' | translate }}</span>
+        </div>
+        <div class="scene" aria-hidden="true">
+          @for (lane of board; track lane.column) {
+            <div class="lane" [attr.data-column]="lane.column">
+              <span class="lane-title">{{ 'projects.statuses.' + lane.column | translate }}</span>
+              @for (card of lane.cards; track card.role) {
+                <span class="card" [class.won]="lane.column === 'WON'" [class.lost]="lane.column === 'LOST'">
+                  <strong>{{ card.role }}</strong>
+                  <span>{{ card.client }}</span>
+                  <span class="rate">{{ card.rate }} €{{ 'common.perDay' | translate }}</span>
+                </span>
+              }
+            </div>
+          }
+        </div>
       </div>
     </section>
 
-    <section class="features" aria-labelledby="features-title">
-      <h2 id="features-title">{{ 'home.features.title' | translate }}</h2>
+    <!-- KEY METRICS STRIP -->
+    <section class="metrics" [attr.aria-label]="'home.metrics.ariaLabel' | translate" data-home-metrics>
+      @for (m of metrics; track m) {
+        <div class="metric-card">
+          <strong class="metric-val">{{ 'home.metrics.' + m + '.value' | translate }}</strong>
+          <span class="metric-label">{{ 'home.metrics.' + m + '.label' | translate }}</span>
+        </div>
+      }
+    </section>
+
+    <!-- 9-MODULE ENTERPRISE FEATURE SUITE -->
+    <section id="features" class="features" aria-labelledby="features-title">
+      <div class="section-head">
+        <h2 id="features-title">{{ 'home.features.title' | translate }}</h2>
+        <p class="section-subtitle">{{ 'home.features.subtitle' | translate }}</p>
+      </div>
       <div class="feature-grid">
         @for (feature of features; track feature.key) {
           <article class="feature" [attr.data-feature]="feature.key">
-            <mat-icon aria-hidden="true">{{ feature.icon }}</mat-icon>
+            <div class="feature-top">
+              <span class="feature-icon-wrap"><mat-icon aria-hidden="true">{{ feature.icon }}</mat-icon></span>
+              @if (feature.category) {
+                <span class="feature-tag">{{ 'home.features.categories.' + feature.category | translate }}</span>
+              }
+            </div>
             <h3>{{ 'home.features.' + feature.key + '.title' | translate }}</h3>
             <p>{{ 'home.features.' + feature.key + '.text' | translate }}</p>
           </article>
@@ -88,13 +143,70 @@
       </div>
     </section>
 
+    <!-- 3 ENTERPRISE LIFECYCLE PILLARS -->
+    <section id="pillars" class="pillars" aria-labelledby="pillars-title" data-home-pillars>
+      <div class="section-head">
+        <h2 id="pillars-title">{{ 'home.pillars.title' | translate }}</h2>
+        <p class="section-subtitle">{{ 'home.pillars.subtitle' | translate }}</p>
+      </div>
+      <div class="pillars-grid">
+        @for (p of pillars; track p.key) {
+          <article class="pillar-card" [attr.data-pillar]="p.key">
+            <div class="pillar-head">
+              <span class="pillar-badge">{{ 'home.pillars.' + p.key + '.badge' | translate }}</span>
+              <mat-icon aria-hidden="true">{{ p.icon }}</mat-icon>
+            </div>
+            <h3>{{ 'home.pillars.' + p.key + '.title' | translate }}</h3>
+            <p class="pillar-text">{{ 'home.pillars.' + p.key + '.text' | translate }}</p>
+            <ul class="pillar-points">
+              @for (idx of p.pointIndices; track idx) {
+                <li>
+                  <mat-icon aria-hidden="true">check_circle</mat-icon>
+                  <span>{{ 'home.pillars.' + p.key + '.points.' + idx | translate }}</span>
+                </li>
+              }
+            </ul>
+          </article>
+        }
+      </div>
+    </section>
+
+    <!-- FREE PUBLIC TOOLS (ZERO SIGNUP) -->
+    <section id="tools" class="public-tools" aria-labelledby="tools-title" data-home-tools>
+      <div class="section-head">
+        <h2 id="tools-title">{{ 'home.tools.title' | translate }}</h2>
+        <p class="section-subtitle">{{ 'home.tools.subtitle' | translate }}</p>
+      </div>
+      <div class="tools-grid">
+        @for (tool of publicTools; track tool.key) {
+          <article class="tool-card" [attr.data-tool]="tool.key">
+            <div class="tool-top">
+              <span class="feature-icon-wrap"><mat-icon aria-hidden="true">{{ tool.icon }}</mat-icon></span>
+              <span class="feature-tag">{{ 'home.tools.' + tool.key + '.badge' | translate }}</span>
+            </div>
+            <h3>{{ 'home.tools.' + tool.key + '.title' | translate }}</h3>
+            <p>{{ 'home.tools.' + tool.key + '.text' | translate }}</p>
+            <a mat-stroked-button color="primary" [routerLink]="toolRoute(tool)" class="tool-link">
+              {{ 'home.tools.cta' | translate }}
+              <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+            </a>
+          </article>
+        }
+      </div>
+    </section>
+
+    <!-- PRODUCT SCREENSHOTS -->
     <section class="screens" aria-labelledby="screens-title">
-      <h2 id="screens-title">{{ 'home.screens.title' | translate }}</h2>
+      <div class="section-head">
+        <h2 id="screens-title">{{ 'home.screens.title' | translate }}</h2>
+      </div>
       <div class="screen-grid">
         @for (screen of screens; track screen) {
-          <figure [attr.data-screen]="screen">
-            <img [src]="'assets/screens/' + screen + '-' + language + (isDark ? '-dark' : '-light') + '.jpg'" width="1280" height="800" loading="lazy"
-              [alt]="'home.screens.' + screen + '.alt' | translate">
+          <figure class="screen-card" [attr.data-screen]="screen">
+            <div class="screen-frame">
+              <img [src]="'assets/screens/' + screen + '-' + language + (isDark ? '-dark' : '-light') + '.jpg'" width="1280" height="800" loading="lazy"
+                [alt]="'home.screens.' + screen + '.alt' | translate">
+            </div>
             <figcaption>{{ 'home.screens.' + screen + '.caption' | translate }}</figcaption>
           </figure>
         }
@@ -102,8 +214,42 @@
       <p class="screens-note">{{ 'home.screens.note' | translate }}</p>
     </section>
 
+    <!-- BEFORE / AFTER COMPARISON -->
+    <section class="comparison" aria-labelledby="comparison-title" data-home-comparison>
+      <div class="section-head">
+        <h2 id="comparison-title">{{ 'home.comparison.title' | translate }}</h2>
+        <p class="section-subtitle">{{ 'home.comparison.subtitle' | translate }}</p>
+      </div>
+      <div class="table-wrap" tabindex="0">
+        <table class="comparison-table">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'home.comparison.colNeed' | translate }}</th>
+              <th scope="col">{{ 'home.comparison.colBefore' | translate }}</th>
+              <th scope="col" class="col-indezy">{{ 'home.comparison.colIndezy' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of comparisonRows; track row) {
+              <tr>
+                <th scope="row">{{ 'home.comparison.rows.' + row + '.need' | translate }}</th>
+                <td class="before-cell">{{ 'home.comparison.rows.' + row + '.before' | translate }}</td>
+                <td class="indezy-cell">
+                  <mat-icon aria-hidden="true">check_circle</mat-icon>
+                  <span>{{ 'home.comparison.rows.' + row + '.indezy' | translate }}</span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5-STEP WORKFLOW -->
     <section class="steps" aria-labelledby="steps-title">
-      <h2 id="steps-title">{{ 'home.steps.title' | translate }}</h2>
+      <div class="section-head">
+        <h2 id="steps-title">{{ 'home.steps.title' | translate }}</h2>
+      </div>
       <ol>
         @for (step of steps; track step) {
           <li>
@@ -114,11 +260,15 @@
       </ol>
     </section>
 
-    <section class="trust" aria-labelledby="trust-title">
-      <h2 id="trust-title">{{ 'home.trust.title' | translate }}</h2>
+    <!-- ENTERPRISE SECURITY & SOVEREIGNTY -->
+    <section id="security" class="trust" aria-labelledby="trust-title">
+      <div class="section-head">
+        <h2 id="trust-title">{{ 'home.trust.title' | translate }}</h2>
+        <p class="section-subtitle">{{ 'home.trust.subtitle' | translate }}</p>
+      </div>
       <ul>
         @for (point of trust; track point.key) {
-          <li>
+          <li class="trust-card">
             <mat-icon aria-hidden="true">{{ point.icon }}</mat-icon>
             <div>
               <h3>{{ 'home.trust.' + point.key + '.title' | translate }}</h3>
@@ -129,8 +279,11 @@
       </ul>
     </section>
 
-    <section class="faq" aria-labelledby="faq-title">
-      <h2 id="faq-title">{{ 'home.faq.title' | translate }}</h2>
+    <!-- FAQ -->
+    <section id="faq" class="faq" aria-labelledby="faq-title">
+      <div class="section-head">
+        <h2 id="faq-title">{{ 'home.faq.title' | translate }}</h2>
+      </div>
       <div class="questions">
         @for (question of questions; track question) {
           <details class="faq-item" [attr.data-question]="question">
@@ -142,20 +295,23 @@
       <a mat-stroked-button [routerLink]="faqPath" data-home-faq>{{ 'home.faq.more' | translate }}</a>
     </section>
 
+    <!-- CLOSING CTA -->
     <section class="closing-cta" aria-labelledby="closing-title" data-closing-cta>
-      <h2 id="closing-title">{{ 'home.closing.title' | translate }}</h2>
-      <p>{{ 'home.closing.text' | translate }}</p>
-      <div class="cta">
-        @if (auth.isAuthenticated()) {
-          <a mat-flat-button color="primary" routerLink="/dashboard">{{ 'home.openDashboard' | translate }}</a>
-        } @else {
-          @if (signUpOpen) {
-            <a mat-flat-button color="primary" routerLink="/register">{{ 'home.signUp' | translate }}</a>
+      <div class="closing-inner">
+        <h2 id="closing-title">{{ 'home.closing.title' | translate }}</h2>
+        <p>{{ 'home.closing.text' | translate }}</p>
+        <div class="cta">
+          @if (auth.isAuthenticated()) {
+            <a mat-flat-button color="primary" routerLink="/dashboard">{{ 'home.openDashboard' | translate }}</a>
+          } @else {
+            @if (signUpOpen) {
+              <a mat-flat-button color="primary" routerLink="/register">{{ 'home.signUp' | translate }}</a>
+            }
+            <button mat-stroked-button type="button" (click)="signIn()">{{ 'home.signIn' | translate }}</button>
           }
-          <button mat-stroked-button type="button" (click)="signIn()">{{ 'home.signIn' | translate }}</button>
-        }
-        <a mat-button [routerLink]="helpPath">{{ 'home.closing.help' | translate }}</a>
-        <a mat-button routerLink="/market-report">{{ 'home.closing.marketReport' | translate }}</a>
+          <a mat-button [routerLink]="helpPath">{{ 'home.closing.help' | translate }}</a>
+          <a mat-button routerLink="/market-report">{{ 'home.closing.marketReport' | translate }}</a>
+        </div>
       </div>
     </section>
   </main>

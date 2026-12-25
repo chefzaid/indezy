@@ -52,11 +52,14 @@ export function profileTestBed(): ProfileTestBed {
     create(loaded: Observable<UserProfile> = of(profile), prefs: UserPreferences | Observable<UserPreferences> = preferences): ComponentFixture<ProfileComponent> {
       bed.users = jasmine.createSpyObj('UserManagementService', ['getUserProfile', 'updateUserProfile', 'uploadAvatar',
         'changePassword', 'getUserPreferences', 'updateUserPreferences', 'getNotificationSettings', 'updateNotificationSettings',
-        'getSecuritySettings', 'enableTwoFactor', 'verifyTwoFactor', 'disableTwoFactor', 'exportUserData']);
+        'getSecuritySettings', 'enableTwoFactor', 'verifyTwoFactor', 'disableTwoFactor', 'exportUserData', 'getStorageUsage']);
       bed.users.getUserProfile.and.returnValue(loaded);
       bed.users.getUserPreferences.and.returnValue(isObservable(prefs) ? prefs : of(prefs));
       bed.users.getNotificationSettings.and.returnValue(of(notificationSettings));
       bed.users.getSecuritySettings.and.returnValue(of({ twoFactorEnabled: false, lastPasswordChange: new Date() }));
+      bed.users.getStorageUsage.and.returnValue(of({ usedBytes: 0, quotaBytes: 524_288_000, remainingBytes: 524_288_000,
+        percentUsed: 0, breakdown: { projectAttachments: 0, complianceDocuments: 0, expenseReceipts: 0, profileCv: 0,
+          billingDocuments: 0, networkFiles: 0, supportAttachments: 0 } }));
       bed.notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'successWithAction', 'errorWithAction']);
       bed.theme = jasmine.createSpyObj('ThemeService', ['apply']);
       TestBed.configureTestingModule({

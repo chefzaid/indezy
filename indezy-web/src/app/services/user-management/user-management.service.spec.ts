@@ -83,4 +83,11 @@ describe('UserManagementService', () => {
     service.getUserProfile(true).subscribe();
     expect(http.expectOne(call => call.url.endsWith('/users/profile')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
   });
+
+  it('reads storage usage silently from /users/storage', () => {
+    service.getStorageUsage().subscribe();
+    const req = http.expectOne(call => call.url.endsWith('/users/storage'));
+    expect(req.request.method).toBe('GET');
+    expect(req.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+  });
 });

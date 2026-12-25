@@ -208,6 +208,7 @@ export const COVERAGE_SOURCES: readonly string[] = [
   'components/profile/push-toggle/push-toggle.component',
   'components/profile/sessions/profile-sessions.component',
   'components/profile/skills-editor/profile-skills-editor.component',
+  'components/profile/storage/profile-storage-card.component',
   'components/profile/testimonials/testimonials-section.component',
   'components/profile/webhooks/profile-webhooks.component',
   'components/project-selection-bar/project-selection-bar.component',

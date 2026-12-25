@@ -2391,6 +2391,21 @@
       "title": "Formations et certifications",
       "hint": "Les certifications valides enregistrées dans votre suivi des formations apparaissent automatiquement dans votre dossier de compétences et sur votre profil public.",
       "open": "Gérer mes formations et certifications"
+    },
+    "storage": {
+      "title": "Stockage du compte",
+      "description": "Espace occupé par vos pièces jointes, documents de conformité, justificatifs de frais, CV, modèles de facturation et fichiers réseau.",
+      "usedOf": "{{ used }} utilisés sur {{ quota }} ({{ percent }} %)",
+      "nearLimit": "Votre espace de stockage approche de la limite. Supprimez des fichiers inutilisés pour libérer de la place.",
+      "categories": {
+        "projectAttachments": "Pièces jointes d'opportunités",
+        "complianceDocuments": "Coffre conformité",
+        "expenseReceipts": "Justificatifs de frais",
+        "profileCv": "CV du profil",
+        "billingDocuments": "Facturation (logos, modèles, polices, CGV)",
+        "networkFiles": "Fichiers réseau",
+        "supportAttachments": "Pièces jointes support"
+      }
     }
   },
   "errors": {
@@ -2446,7 +2461,9 @@
     "offline": "Vous êtes hors ligne : cette action demande une connexion.",
     "sessionExpired": "Votre session a pris fin : reconnectez-vous pour continuer.",
     "projectChangedMeanwhile": "Cette opportunité a été modifiée ailleurs (un autre onglet ou appareil) depuis son ouverture : rechargez la page pour voir ces changements, puis refaites les vôtres.",
-    "recordChangedMeanwhile": "Ceci a été modifié ailleurs (un autre onglet ou appareil) depuis son ouverture : rechargez la page pour voir ces changements, puis refaites les vôtres."
+    "recordChangedMeanwhile": "Ceci a été modifié ailleurs (un autre onglet ou appareil) depuis son ouverture : rechargez la page pour voir ces changements, puis refaites les vôtres.",
+    "tooManyRequests": "Trop de requêtes effectuées. Veuillez patienter quelques instants avant de réessayer.",
+    "storageQuotaExceeded": "Quota de stockage dépassé ou fichier trop volumineux. Supprimez des fichiers inutilisés pour libérer de l'espace."
   },
   "steps": {
     "notesOptional": "Notes (optionnel)",
@@ -4625,7 +4642,11 @@
       "lead": "Indezy agrège 28 sites de missions freelance et marchés publics, suit chaque opportunité du premier contact à la signature, puis génère vos CRA, devis, factures Factur-X et exports comptables — avec un copilote IA Claude optionnel.",
       "note": "Gratuit · Sans carte bancaire · Open source (MIT)",
       "marketReport": "Consulter le baromètre TJM trimestriel",
-      "sceneLabel": "Un pipeline Indezy présentant des opportunités de mission par étape, du premier contact à la mission signée, avec poste, client et TJM."
+      "sceneLabel": "Un pipeline Indezy présentant des opportunités de mission par étape, du premier contact à la mission signée, avec poste, client et TJM.",
+      "previewUrl": "indezy.swirlit.dev/projects",
+      "previewKpiTjm": "TJM moyen : 676 €/j",
+      "previewKpiPipe": "Pipeline actif : 5 opportunités",
+      "previewKpiTax": "Rétention nette optimisée : 64,8 %"
     },
     "features": {
       "title": "Tout votre quotidien de freelance, au même endroit",
@@ -4652,6 +4673,30 @@
       "community": {
         "title": "Réseau de freelances et baromètre TJM",
         "text": "Échangez entre freelances IT en France : transmettez les missions que vous ne pouvez pas prendre, consultez les avis sur les ESN et clients, rejoignez communautés et meetups, discutez en direct et situez votre TJM grâce au baromètre trimestriel."
+      },
+      "subtitle": "Une suite complète pensée pour remplacer vos tableurs, outils de facturation, CRM génériques et simulateurs éparpillés.",
+      "categories": {
+        "sourcing": "Prospection",
+        "crm": "Commercial",
+        "fiscal": "Fiscalité 2026",
+        "billing": "Facturation",
+        "ai": "Intelligence IA",
+        "profile": "Identité & CV",
+        "finance": "Pilotage",
+        "network": "Communauté",
+        "automation": "Productivité"
+      },
+      "simulators": {
+        "title": "Simulateurs fiscaux et optimisation (20 statuts)",
+        "text": "Comparez Micro, EI, EURL, SASU, Portage, Holding/SCI, SELAS et cumuls selon les barèmes 2026. Simulez vos frais réels, IK vs véhicule électrique, CESU, PEE/PERCOL, PER, ARE vs ARCE et votre trajectoire sur 3 à 10 ans avec explications fiscales détaillées."
+      },
+      "cashflow": {
+        "title": "Trésorerie, URSSAF, TVA et seuils en temps réel",
+        "text": "Projetez votre trésorerie mensuelle, anticipez vos échéances URSSAF, CFE, TVA et IS, suivez vos plafonds de chiffre d'affaires et votre reste à facturer sur vos bons de commande."
+      },
+      "extension": {
+        "title": "Extension navigateur et import universel",
+        "text": "Capturez une mission depuis n'importe quel site web en un clic, ajoutez vos opportunités externes au même pipeline, et importez votre profil depuis votre CV PDF/Word ou votre archive LinkedIn."
       }
     },
     "steps": {
@@ -4694,6 +4739,15 @@
       "links": {
         "title": "Vous maîtrisez chaque partage",
         "text": "Profil public, lien de réservation, CV partagé ou dossier conformité n'exposent que ce que vous choisissez et se révoquent en un clic."
+      },
+      "subtitle": "Sécurité de niveau entreprise, souveraineté européenne et transparence totale sur le code comme sur vos données.",
+      "security": {
+        "title": "Chiffrement, 2FA TOTP et protection anti-abus",
+        "text": "Double authentification TOTP, clés API chiffrées en AES-256-GCM, scan antivirus ClamAV des documents, limitation de débit multi-niveaux et quotas de stockage isolés par compte."
+      },
+      "sovereign": {
+        "title": "Transparence open source et zéro verrouillage",
+        "text": "Code source auditable sous licence MIT, aucune revente de données, aucun modèle IA entraîné sur vos fichiers et suppression définitive du compte à la demande."
       }
     },
     "faq": {
@@ -4722,7 +4776,15 @@
         "q": "Dans quelles langues l'application est-elle disponible ?",
         "a": "Toute l'interface, le centre d'aide, les pages publiques et les exports PDF sont disponibles en français et en anglais."
       },
-      "more": "Lire toute la FAQ"
+      "more": "Lire toute la FAQ",
+      "simulators": {
+        "q": "Les simulateurs fiscaux tiennent-ils compte des règles françaises 2026 ?",
+        "a": "Oui. Ils intègrent les barèmes LFSS/LFI 2026 (PASS, cotisations Micro/TNS/assimilé-salarié, PFU 31,4 %, abattement AEN électrique -70 %, plafond CESU, PEE/PERCOL, PER Madelin, ZFRR/JEI) avec une infobulle explicative sur chaque levier."
+      },
+      "security": {
+        "q": "Comment mes documents et pièces comptables sont-ils sécurisés ?",
+        "a": "Vos données sont isolées par espace de travail sur des serveurs OVHcloud en France, protégées par 2FA TOTP, chiffrement AES-256-GCM des secrets, scan antivirus ClamAV à l'envoi et protection anti-DDoS multi-couches."
+      }
     },
     "closing": {
       "title": "Prêt à structurer votre activité freelance ?",
@@ -4750,6 +4812,120 @@
       "dashboard": {
         "caption": "Le tableau de bord : indicateurs, relances et graphiques de revenus.",
         "alt": "Le tableau de bord d'Indezy affichant opportunités, TJM moyen, revenus estimés et prévus, et graphiques par étape et mode de travail."
+      }
+    },
+    "nav": {
+      "features": "Fonctionnalités",
+      "simulators": "Simulateurs",
+      "tools": "Outils gratuits",
+      "security": "Sécurité",
+      "faq": "FAQ"
+    },
+    "metrics": {
+      "ariaLabel": "Chiffres clés de la plateforme",
+      "boards": {
+        "value": "28+",
+        "label": "Sites d'offres et marchés publics agrégés"
+      },
+      "statuses": {
+        "value": "20",
+        "label": "Statuts juridiques français simulés (2026)"
+      },
+      "compliance": {
+        "value": "100 %",
+        "label": "Factur-X EN 16931, CRA et export FEC"
+      },
+      "pricing": {
+        "value": "0 €",
+        "label": "Gratuit, open source MIT et hébergé en France"
+      }
+    },
+    "pillars": {
+      "title": "Conçu pour tout le cycle de vie d'un freelance IT exigeant",
+      "subtitle": "Trois modules intégrés qui partagent les mêmes données — zéro double saisie, de la première prise de contact au bilan comptable.",
+      "acquire": {
+        "badge": "01 · Acquisition & Négociation",
+        "title": "Identifiez les meilleures missions et négociez avec des données réelles",
+        "text": "Croisez 28 sources de missions avec votre profil, repérez les doublons multi-ESN, situez chaque TJM face au marché et pilotez vos entretiens avec une précision commerciale.",
+        "points": {
+          "0": "Scoring automatique sur vos compétences, votre TJM cible et votre temps de trajet",
+          "1": "Saisie manuelle ou capture navigateur pour vos opportunités hors job boards",
+          "2": "Lien de prise de rendez-vous recruteurs synchronisé à votre agenda .ics"
+        }
+      },
+      "optimize": {
+        "badge": "02 · Stratégie Fiscale & Revenus",
+        "title": "Maximisez votre revenu net et votre patrimoine légalement",
+        "text": "Modélisez vos arbitrages salaire/dividendes, frais déductibles et leviers d'optimisation (IK, vélo de fonction, CESU, épargne salariale, PER, Holding) avec des infobulles détaillant chaque règle CGI et URSSAF.",
+        "points": {
+          "0": "20 statuts juridiques français conformes LFSS/LFI 2026 et projections 2027",
+          "1": "Comparateur IK vs véhicule de société électrique (-70 % AEN, 0 € TVS)",
+          "2": "Export dossier PDF prêt pour votre rendez-vous expert-comptable"
+        }
+      },
+      "deliver": {
+        "badge": "03 · Exécution & Conformité",
+        "title": "Facturez vite, restez conforme et collaborez sans friction avec vos clients",
+        "text": "Faites signer vos CRA en un clic sans créer de compte à votre client, transformez-les en factures Factur-X PDF/A-3B et livrez votre FEC prêt à l'emploi à votre comptable.",
+        "points": {
+          "0": "Portail mission et validation CRA par lien sécurisé et horodaté",
+          "1": "Factures Factur-X EN 16931, devis, avoirs, notes de frais et bons de commande",
+          "2": "Coffre conformité (KBIS, URSSAF, RC Pro) partagé par lien révocable"
+        }
+      }
+    },
+    "tools": {
+      "title": "Essayez nos outils publics gratuits dès maintenant",
+      "subtitle": "Accessibles sans création de compte pour évaluer votre TJM, vérifier vos factures électroniques et suivre le marché IT français.",
+      "cta": "Ouvrir l'outil",
+      "tjm": {
+        "badge": "Barèmes 2026",
+        "title": "Calculateur TJM et Statuts 2026",
+        "text": "Estimez instantanément votre net mensuel et le TJM requis selon votre statut (Micro, EURL, SASU, Portage) avant même de créer un compte."
+      },
+      "facturx": {
+        "badge": "Réforme 2026",
+        "title": "Vérificateur Factur-X PDF/A-3B",
+        "text": "Contrôlez gratuitement la conformité XML EN 16931, les montants TVA et les métadonnées d'une facture Factur-X avant de l'envoyer à un client."
+      },
+      "barometer": {
+        "badge": "Données marché",
+        "title": "Baromètre TJM trimestriel",
+        "text": "Consultez les TJM médians et tendances du marché freelance IT en France par technologie, région et mode de télétravail."
+      }
+    },
+    "comparison": {
+      "title": "Un seul poste de pilotage au lieu de 6 outils dispersés",
+      "subtitle": "Éliminez les abonnements redondants et les copier-coller entre tableurs, CRM et facturation.",
+      "colNeed": "Besoin freelance",
+      "colBefore": "Sans Indezy",
+      "colIndezy": "Avec Indezy",
+      "rows": {
+        "sourcing": {
+          "need": "Veille missions & appels d'offres",
+          "before": "10 onglets ouverts, doublons ESN, alertes dispersées",
+          "indezy": "Flux unifié de 28+ sources notées sur votre profil et TJM"
+        },
+        "crm": {
+          "need": "Suivi commercial & entretiens",
+          "before": "Tableur Excel vite obsolète, relances oubliées",
+          "indezy": "Kanban dédié, checklists, relances automatiques et lien de booking"
+        },
+        "fiscal": {
+          "need": "Simulation TJM, frais & fiscalité",
+          "before": "Calculateurs incomplets, frais oubliés, statuts non comparés",
+          "indezy": "Simulateur 20 statuts 2026, frais pro, IK/VE, Holding et infobulles CGI"
+        },
+        "billing": {
+          "need": "CRA, factures & comptabilité",
+          "before": "PDF manuels, relances CRA par e-mail, facturation payante",
+          "indezy": "CRA validés par lien, Factur-X PDF/A-3B, notes de frais et export FEC"
+        },
+        "privacy": {
+          "need": "Confidentialité & souveraineté",
+          "before": "Données revendues aux cabinets, verrouillage propriétaire",
+          "indezy": "Hébergé en France, chiffrement AES-256-GCM, open source MIT, 0 €"
+        }
       }
     }
   },
@@ -7689,6 +7865,74 @@
       "training": "Formations pro (HT)",
       "subcontracting": "Sous-traitance (HT)",
       "other": "Autres frais déductibles (HT)"
+    },
+    "tooltips": {
+      "infoAria": "Explication fiscale",
+      "activityYear": "Impacte les exonérations liées à l'ancienneté : exonération de CFE en année 1, ACRE en année 1, et dégressivité des zones ZFRR / ZFU-TE / JEI.",
+      "taxZone": "Zones d'exonération fiscale : ZFRR (ex-ZRR, exonération IS/IR 100 % pendant 5 ans puis dégressive 75/50/25 %), ZFU-TE (exonération plafonnée 50 k€/an) et JEI (jeune entreprise innovante R&D, exonération charges patronales + IS).",
+      "vatOptIn": "En franchise en base de TVA (Micro), vous ne facturez pas la TVA mais vous perdez la TVA sur vos achats pro. L'option TVA réelle permet de récupérer 20 % sur vos frais professionnels (neutre pour les clients B2B).",
+      "acre": "Aide à la Création ou Reprise d'Entreprise : réduction partielle des cotisations sociales la 1re année d'activité (taux réduit en Micro-entreprise, exonération dégressive jusqu'à 1 PASS en société).",
+      "vfl": "Versement Libératoire de l'Impôt sur le Revenu (Micro uniquement) : IR payé au fil de l'eau à taux fixe (2,2 % BNC, 1,7 % BIC services) si le RFR N-2 par part reste sous le plafond légal (~29 315 €).",
+      "personalPasRate": "Taux de Prélèvement à la Source (DGFiP) appliqué à vos acomptes ou bulletins. Permet d'estimer la régularisation d'impôt à payer ou à recevoir en septembre N+1.",
+      "useCustomPas": "Remplace le calcul au barème progressif du foyer par une application directe de votre taux PAS personnalisé sur le revenu net imposable.",
+      "impatriate": "Régime des impatriés (art. 155 B CGI) : exonération d'impôt sur le revenu de 30 % de la rémunération pendant 8 ans pour les dirigeants venant s'installer en France.",
+      "applyCdhr": "Contribution Différentielle sur les Hauts Revenus (LFI 2026) : garantit une imposition minimale de 20 % du revenu fiscal de référence au-delà de 250 k€ (célibataire) ou 500 k€ (couple).",
+      "customPfu": "Prélèvement Forfaitaire Unique (Flat Tax) sur les dividendes : 31,4 % en 2026 suite à la LFSS (12,8 % IR + 18,6 % prélèvements sociaux), modifiable pour tester une variante.",
+      "soloMealDays": "Frais supplémentaires de repas pris seul en mission (DGFiP 2026) : la part au-delà d'un repas à domicile (5,45 €) jusqu'au plafond (21,40 €), soit jusqu'à 15,95 €/jour déductible avec justificatif.",
+      "businessMeals": "Repas d'affaires avec clients ou prospects : 100 % déductibles du résultat imposable et TVA récupérable, à condition d'inscrire le nom et la société des invités sur la note.",
+      "kmPerYear": "Indemnités Kilométriques (barème fiscal DGFiP) : remboursement net de charges sociales et d'IR pour l'usage pro de votre véhicule personnel. Majoration de +20 % pour un véhicule 100 % électrique.",
+      "companyVehicle": "Véhicule pris par la société (LLD ou achat) : amortissements non déductibles (AND) selon le taux de CO2, TVS, et avantage en nature (30 % du coût annuel). En 100 % électrique éco-score (2025–2027) : 0 € de TVS et abattement AEN de -70 % plafonné à 4 641,60 €/an.",
+      "companyBike": "Vélo de fonction en location longue durée (art. 220 undecies A CGI) : 0 % d'avantage en nature pour le dirigeant, 100 % déductible en charge + réduction d'IS égale à 25 % des loyers annuels.",
+      "hwUnder500": "Petit matériel informatique, périphériques et mobilier d'une valeur unitaire inférieure à 500 € HT : déduit intégralement en charge l'année d'achat sans amortissement.",
+      "hwEquipment": "Équipements professionnels supérieurs à 500 € HT (ordinateur, écran, téléphone) : immobilisés au bilan et amortis linéairement (généralement sur 3 ans), générant une charge déductible chaque année.",
+      "homeUtils": "Quote-part de charges du domicile (électricité, chauffage, internet, assurance habitation) au prorata de la surface dédiée au bureau : remboursée au dirigeant en net d'impôt et de charges.",
+      "homeRent": "Loyer versé par la société au dirigeant propriétaire pour son bureau à domicile (convention d'occupation) : déductible de l'IS, puis imposé côté personnel en Micro-foncier (30 % d'abattement jusqu'à 15 000 €/an) + IR + prélèvements sociaux.",
+      "grandDeplacement": "Indemnités forfaitaires URSSAF de Grand Déplacement (mission à ≥ 50 km ET ≥ 1h30 en transport du domicile) : repas + logement 100 % exonérés de charges et d'IR (décote -15 % du mois 4 à 24, -30 % après 24 mois). Éligible Portage / assimilé-salarié.",
+      "salaryShare": "Répartition entre rémunération (salaire ou gérance TNS) et bénéfice laissé en dividendes. Les raccourcis positionnent automatiquement 0 € (ARE), 4 trimestres retraite (~7 212 €), le seuil anti-PUMa (~9 612 €) ou le plafond ACRE.",
+      "distributeDividends": "Lorsque coché, le bénéfice net après IS est distribué en dividendes. Sinon, il est capitalisé en trésorerie de société (0 % IR immédiat, utile en phase de maintien ARE ou projet d'investissement).",
+      "dividendMode": "Choix d'imposition des dividendes : PFU (Flat Tax 31,4 % en 2026) ou barème progressif de l'IR (abattement de 40 % + 6,8 % de CSG déductible, souvent plus avantageux si votre TMI est à 0 % ou 11 %).",
+      "shareCapital": "En EURL, SELARL ou SELAS, les dividendes dépassant 10 % du capital social (+ primes d'émission et CCA) sont soumis aux cotisations sociales TNS (~45 %). Augmenter le capital élargit ce bouclier.",
+      "ccaBalance": "Compte Courant d'Associé (CCA) : liquidités personnelles avancées à la société, remboursables à tout moment sans impôt ni charges, et prises en compte dans la base des 10 % de dividendes exonérés TNS en EURL.",
+      "ccaRate": "Taux d'intérêt rémunérant votre Compte Courant d'Associé : déductible de l'IS dans la limite du taux légal TMP publié par la DGFiP, imposé au PFU sans cotisations TNS.",
+      "accidentRate": "Taux de cotisation Accidents du Travail et Maladies Professionnelles (AT/MP) applicable au salaire brut en SASU ou Portage salarial (environ 0,8 % à 1,5 % en conseil informatique).",
+      "portageFeeRate": "Commission de gestion prélevée par la société de portage salarial sur le CA HT (généralement entre 5 % et 10 %), déduite avant le calcul du salaire brut.",
+      "hasEmployee": "Embaucher au moins un salarié (même à temps partiel, hors dirigeant) débloque légalement l'épargne salariale (PEE, PERCOL, Intéressement, PPV) et les avantages CSE/May pour le dirigeant en société.",
+      "cesu": "CESU Préfinancé (art. L7233-4 / 244 quater F CGI) : jusqu'à 2 591 €/an (2026) exonérés de charges sociales et d'IR pour ménage, garde d'enfants ou jardinage, + 25 % de Crédit d'Impôt Famille sur l'IS. Éligible même en dirigeant solo !",
+      "ancv": "Chèques-Vacances ANCV : déductibles du résultat de la société et exonérés de cotisations sociales (hors CSG/CRDS) ainsi que d'IR dans les plafonds annuels URSSAF 2026.",
+      "fmd": "Forfait Mobilités Durables : remboursement net de charges et d'IR pour trajets domicile-client à vélo, covoiturage ou mobilité douce (plafond 600 €/an seul, ou 900 €/an cumulé avec un abonnement de transport).",
+      "remoteDays": "Indemnité forfaitaire de télétravail URSSAF : remboursement exonéré de charges sociales et d'impôt sur le revenu en fonction du nombre de jours télétravaillés par semaine (jusqu'à ~55 €/mois).",
+      "transitPass": "Abonnement de transports en commun (Navigo, TER, etc.) : prise en charge employeur à hauteur de 50 % minimum, totalement exonérée de charges sociales et d'impôt sur le revenu.",
+      "cultureVouchers": "Chèques Culture (livres, cinéma, musées, spectacles) : 100 % exonérés de cotisations sociales et d'IR sans plafond réglementaire via le CSE ou le Portage salarial.",
+      "mayCse": "Avantages CSE / cartes avantages type May (chèques cadeaux, chèques culture, titres-restaurant) : exonérés de charges et d'IR. Légalement accessibles en Portage salarial ou en société employant au moins un salarié.",
+      "giftEvents": "Chèques cadeaux CSE exonérés pour jusqu'à 11 événements URSSAF reconnus par an (Noël, rentrée scolaire, naissance, mariage, fête des mères/pères…), plafonnés à 5 % du PMSS (~196 €) par événement.",
+      "trDays": "Titres-Restaurant : la contribution employeur (50 % à 60 % de la valeur faciale) est exonérée de charges et d'IR jusqu'à ~7,26 € par jour travaillé en 2026. Requiert le Portage ou un salarié.",
+      "creche": "Crèche d'entreprise (art. 244 quater F CGI) : le financement de berceaux est 100 % déductible de l'IS et ouvre droit à un Crédit d'Impôt Famille de 50 %, ramenant le coût réel net pour la société à une fraction du tarif.",
+      "pee": "Plan d'Épargne Entreprise (PEE) : abondement employeur jusqu'à 8 % du PASS (~3 768 €/an), déductible IS, 0 % d'IR, 0 % de forfait social (< 50 salariés), hors CSG/CRDS 9,7 %. Bloqué 5 ans (déblocage anticipé possible : achat RP, mariage, création…).",
+      "percol": "Plan d'Épargne Retraite Collectif (PERCOL) : abondement employeur jusqu'à 16 % du PASS (~7 536 €/an), déductible IS, 0 % d'IR, 0 % de forfait social (< 50 salariés), hors CSG/CRDS 9,7 %. Déblocable à la retraite ou pour l'achat de la résidence principale.",
+      "interessement": "Prime d'Intéressement (jusqu'à 75 % du PASS) : exonérée de charges patronales, 0 % de forfait social (< 250 salariés), et 0 % d'IR si placée dans les 15 jours sur PEE/PERCOL. Nécessite un accord et au moins un salarié ou le Portage.",
+      "perIn": "PER Individuel (art. 163 quatervicies CGI) : versements personnels déductibles du revenu net global imposable à l'IR dans la limite de 10 % des revenus pro (plafonné à 8 PASS). Très rentable dès une tranche marginale (TMI) de 30 %.",
+      "perMadelin": "PER Madelin TNS (art. 154 bis CGI) : réservé aux travailleurs non salariés (EI, EURL, SELARL). Payé directement par la société, plafond majoré (10 % + 15 % entre 1 et 8 PASS jusqu'à 88 911 € en 2026), réintégré dans l'assiette sociale TNS.",
+      "perCarryForward": "Plafonds de déduction PER non consommés au cours des 3 à 5 dernières années, consultables à la fin de votre avis d'imposition sur le revenu. S'ajoutent au plafond annuel.",
+      "ppv": "Prime de Partage de la Valeur (ex-prime Macron) : exonérée de cotisations sociales jusqu'à 3 000 €/an (ou 6 000 €/an avec un accord d'intéressement). Requiert le statut salarié/Portage ou au moins un salarié.",
+      "madelin": "Mutuelle santé et prévoyance (Madelin TNS ou contrat collectif SASU) : cotisations payées et déduites par la société pour couvrir maladie, maintien de revenus et invalidité.",
+      "vplrQuarters": "Rachat de trimestres retraite VPLR (art. 156 CGI) : rachat jusqu'à 12 trimestres (années d'études ou incomplètes), 100 % déductible du revenu imposable à l'IR sans aucun plafonnement des niches fiscales.",
+      "art": "Achat d'œuvre d'art originale d'artiste vivant (art. 238 bis AB CGI) : déduction fiscale d'1/5e du prix par an pendant 5 ans, plafonnée à 20 000 € ou 0,5 % du CA, sous réserve d'exposition dans un lieu accessible au public ou aux salariés pendant 5 ans.",
+      "mecenat": "Mécénat d'entreprise (art. 238 bis CGI) : réduction d'IS égale à 60 % du don aux organismes d'intérêt général, plafonnée à 20 000 € ou 0,5 % du CA HT (excédent reportable 5 ans).",
+      "cir": "Crédit d'Impôt Recherche CIR (art. 244 quater B CGI) : 30 % des dépenses de R&D scientifique ou technique éligibles déduites de l'IS ou remboursées en trésorerie pour les PME.",
+      "cii": "Crédit d'Impôt Innovation CII (art. 244 quater B CGI) : 20 % des dépenses de conception de prototypes ou installations pilotes pour les PME, sur une assiette plafonnée à 400 000 €/an.",
+      "trademarkRate": "Redevance de marque : la société verse une licence au dirigeant propriétaire personnel de la marque déposée à l'INPI. Déductible de l'IS et imposée en BNC (34 % d'abattement), mais exige un contrat valorisé et un usage commercial réel (risque de contrôle).",
+      "ipBox": "Régime IP Box (art. 238 CGI) : taux d'IS réduit à 10 % (au lieu de 25 %) sur les bénéfices nets tirés de la concession ou cession de logiciels protégés par droit d'auteur ou de brevets, pondéré par le ratio nexus.",
+      "personalNiches": "Niches fiscales personnelles à l'IR (emploi à domicile, garde d'enfants, investissement PME/IR-PME) : soumises au plafonnement global des niches fiscales de 10 000 €/an (art. 200-0 A CGI).",
+      "girardin": "Girardin Industriel Outre-Mer (art. 199 undecies B CGI) : investissement à fonds perdus générant une réduction d'IR one-shot supérieure à l'apport (~110–120 % dès N+1) et portant le plafond global des niches à 18 000 €. À sécuriser via un monteur garanti.",
+      "donsPersonal": "Dons personnels aux associations (art. 200 CGI) : réduction d'IR de 66 % (ou 75 % Coluche jusqu'à 1 000 € pour l'aide aux personnes en difficulté), totalement hors du plafond des niches fiscales de 10 000 €.",
+      "holdingOpCo": "Société opérationnelle fille (SASU ou EURL IS) détenue à au moins 5 % pendant 2 ans par la Holding pour bénéficier du régime fiscal Mère-Fille.",
+      "holdingOverhead": "Frais annuels récurrents de fonctionnement de la Holding (comptabilité, banque, juridique) permettant de calculer le seuil de rentabilité face au report d'imposition.",
+      "treasuryYield": "Rendement brut annuel estimé des placements de trésorerie en Holding (comptes à terme, ETF, obligations) capitalisés avant frottement PFU personnel.",
+      "usufruit": "Usufruit temporaire de parts de SCPI : la société à l'IS achète uniquement l'usufruit sur 5 à 15 ans, perçoit 100 % des loyers et amortit comptablement l'intégralité de son investissement en charge déductible IS.",
+      "sci": "Acquisition immobilière par une SCI financée par la trésorerie remontée en Holding : à l'IS, l'amortissement du bien réduit l'impôt pendant la détention ; à l'IR, la plus-value bénéficie des abattements pour durée de détention.",
+      "integrationFiscale": "Régime Mère-Fille (exonération de 95 % des dividendes remontés, QPFC 5 % soit ~1,25 % d'IS) ou Intégration Fiscale (détention ≥ 95 %, QPFC réduite à 1 % soit ~0,25 % d'IS).",
+      "areArce": "Compare deux dispositifs France Travail : le Maintien mensuel de l'ARE (en SASU à 0 € de salaire pendant que les bénéfices restent en société) contre l'ARCE (capital immédiat de 60 % des droits en deux versements + 40 % de reliquat).",
+      "staffRoi": "Évalue si embaucher un salarié à temps partiel (charges patronales allégées Fillon) s'autofinance grâce aux dispositifs CSE/May, PEE, PERCOL et Intéressement alors légalement ouverts au dirigeant."
     }
   },
   "cashflow": {

@@ -1336,4 +1336,36 @@ export class SimulatorsComponent implements OnInit {
       ctx.fillText(`${Math.round(r / 1000)}k`, xOf(r) - 10, height - 8);
     }
   }
+
+  /** Maps a backend optimization lever/delta code to its detailed i18n tooltip key. */
+  leverTooltipKey(code: string): string {
+    const map: Record<string, string> = {
+      IK: 'simulators.tooltips.kmPerYear',
+      COMPANY_BIKE: 'simulators.tooltips.companyBike',
+      COMPANY_VEHICLE: 'simulators.tooltips.companyVehicle',
+      GRAND_DEPLACEMENT: 'simulators.tooltips.grandDeplacement',
+      CESU: 'simulators.tooltips.cesu',
+      ANCV: 'simulators.tooltips.ancv',
+      FMD: 'simulators.tooltips.fmd',
+      MAY_CSE: 'simulators.tooltips.mayCse',
+      CRECHE: 'simulators.tooltips.creche',
+      EPARGNE_SALARIALE: 'simulators.tooltips.pee',
+      PEE_PERCOL: 'simulators.tooltips.pee',
+      PER_INDIVIDUEL: 'simulators.tooltips.perIn',
+      PER_MADELIN: 'simulators.tooltips.perMadelin',
+      HOME_OFFICE: 'simulators.tooltips.homeUtils',
+      MADELIN: 'simulators.tooltips.madelin',
+      VPLR: 'simulators.tooltips.vplrQuarters',
+      IP_BOX: 'simulators.tooltips.ipBox',
+      SCPI_USUFRUIT: 'simulators.tooltips.usufruit',
+      ART: 'simulators.tooltips.art',
+      MECENAT: 'simulators.tooltips.mecenat',
+      CIR: 'simulators.tooltips.cir',
+      CII: 'simulators.tooltips.cii',
+      TRADEMARK: 'simulators.tooltips.trademarkRate',
+      GIRARDIN: 'simulators.tooltips.girardin',
+      DONS: 'simulators.tooltips.donsPersonal'
+    };
+    return map[code] ?? 'simulators.tooltips.salaryShare';
+  }
 }

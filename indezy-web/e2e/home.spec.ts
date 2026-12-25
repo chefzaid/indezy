@@ -22,14 +22,14 @@ for (const theme of ['light', 'dark'] as const) {
       await page.goto('/');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Trouvez la mission, décrochez-la au bon TJM, puis menez-la.');
       await expect(page).toHaveTitle(/Trouvez la mission/);
-      await expect(page.locator('[data-feature]')).toHaveCount(6);
+      await expect(page.locator('[data-feature]')).toHaveCount(9);
       // The screenshot of the visitor's theme loads.
       const screen = page.locator('[data-screen="kanban"] img');
       await screen.scrollIntoViewIfNeeded();
       await expect.poll(() => screen.evaluate(image => (image as HTMLImageElement).currentSrc)).toContain(`kanban-fr-${theme}.jpg`);
       await expect(page.getByRole('button', { name: 'Se connecter' }).first()).toBeVisible();
       // Inline FAQ answers plus the link to the help center's full FAQ.
-      await expect(page.locator('[data-question]')).toHaveCount(6);
+      await expect(page.locator('[data-question]')).toHaveCount(8);
       await expect(page.locator('[data-home-faq]')).toHaveAttribute('href', '/aide/faq');
       const audit = await new AxeBuilder({ page }).withTags(WCAG).analyze();
       expect(audit.violations.map(violation => violation.id)).toEqual([]);

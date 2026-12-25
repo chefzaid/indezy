@@ -2391,6 +2391,21 @@
       "title": "Trainings & certifications",
       "hint": "Valid certifications recorded in your training log appear automatically on your dossier de compétences and public profile.",
       "open": "Manage trainings & certifications"
+    },
+    "storage": {
+      "title": "Account storage",
+      "description": "Space used across your opportunity attachments, compliance vault, expense receipts, profile CV, billing templates and network files.",
+      "usedOf": "{{ used }} used of {{ quota }} ({{ percent }}%)",
+      "nearLimit": "Your account storage is approaching its quota. Delete unused files to free up space.",
+      "categories": {
+        "projectAttachments": "Opportunity attachments",
+        "complianceDocuments": "Compliance vault",
+        "expenseReceipts": "Expense receipts",
+        "profileCv": "Profile CV",
+        "billingDocuments": "Billing (logos, templates, fonts, terms)",
+        "networkFiles": "Network files",
+        "supportAttachments": "Support attachments"
+      }
     }
   },
   "errors": {
@@ -2446,7 +2461,9 @@
     "offline": "You are offline: this needs a connection.",
     "sessionExpired": "Your session ended: sign in again to go on.",
     "projectChangedMeanwhile": "This opportunity was changed elsewhere (another tab or device) since you opened it: reload the page to see those changes, then make yours again.",
-    "recordChangedMeanwhile": "This was changed elsewhere (another tab or device) since you opened it: reload the page to see those changes, then make yours again."
+    "recordChangedMeanwhile": "This was changed elsewhere (another tab or device) since you opened it: reload the page to see those changes, then make yours again.",
+    "tooManyRequests": "Too many requests. Please wait a moment before trying again.",
+    "storageQuotaExceeded": "Storage quota exceeded or file too large. Delete unused files to free up space."
   },
   "steps": {
     "notesOptional": "Notes (optional)",
@@ -4625,7 +4642,11 @@
       "lead": "Indezy aggregates 28 French freelance job boards and public tenders, tracks every opportunity from first contact to signature, and handles your timesheets, quotes, Factur-X invoices, and accounting exports — with an optional Claude AI copilot.",
       "note": "Free · No credit card · Open source (MIT)",
       "marketReport": "Explore the quarterly IT rate barometer",
-      "sceneLabel": "An Indezy pipeline showing freelance opportunities across stages from first contact to won, each with its role, client, and daily rate."
+      "sceneLabel": "An Indezy pipeline showing freelance opportunities across stages from first contact to won, each with its role, client, and daily rate.",
+      "previewUrl": "indezy.swirlit.dev/projects",
+      "previewKpiTjm": "Avg daily rate: €676/d",
+      "previewKpiPipe": "Active pipeline: 5 opportunities",
+      "previewKpiTax": "Optimized net retention: 64.8%"
     },
     "features": {
       "title": "Everything you need to find, win, and run your missions",
@@ -4652,6 +4673,30 @@
       "community": {
         "title": "Freelance network & rate benchmarks",
         "text": "Exchange with IT freelancers in France: pass along missions you cannot take, read agency and client reviews, join tech communities and meetups, chat directly, and benchmark rates with the quarterly market report."
+      },
+      "subtitle": "A unified enterprise-grade workspace built to replace scattered spreadsheets, generic CRMs, paid invoicing apps, and incomplete tax calculators.",
+      "categories": {
+        "sourcing": "Sourcing",
+        "crm": "Sales CRM",
+        "fiscal": "2026 Tax Lab",
+        "billing": "Billing",
+        "ai": "AI Copilot",
+        "profile": "Profile & CVs",
+        "finance": "Cashflow",
+        "network": "Community",
+        "automation": "Productivity"
+      },
+      "simulators": {
+        "title": "Fiscal & optimization simulators (20 statuses)",
+        "text": "Compare Micro, EI, EURL, SASU, Portage, Holding/SCI, SELAS and hybrid regimes under 2026 French tax rules. Model business expenses, mileage vs EV company car, CESU, PEE/PERCOL, PER, ARE vs ARCE and 3–10 year trajectories with detailed tooltips."
+      },
+      "cashflow": {
+        "title": "Cashflow, URSSAF, VAT & revenue ceilings",
+        "text": "Project monthly cashflow, anticipate URSSAF, CFE, VAT and corporate tax deadlines, monitor statutory revenue ceilings and track remaining purchase-order budgets."
+      },
+      "extension": {
+        "title": "Browser extension & universal import",
+        "text": "Capture any mission from any website in one click, add external opportunities directly to your pipeline, and import your profile from PDF/Word CVs or your LinkedIn archive."
       }
     },
     "steps": {
@@ -4694,6 +4739,15 @@
       "links": {
         "title": "You control every share link",
         "text": "Public profiles, booking pages, shared CVs, and compliance packs show only what you pick and can be revoked in one click."
+      },
+      "subtitle": "Enterprise-grade security, European data sovereignty, and full transparency over both source code and your workspace data.",
+      "security": {
+        "title": "Encryption, 2FA TOTP & abuse protection",
+        "text": "Two-factor TOTP authentication, AES-256-GCM encryption for stored keys, ClamAV document scanning, multi-tier rate limiting, and per-account storage quotas."
+      },
+      "sovereign": {
+        "title": "Open-source transparency & zero lock-in",
+        "text": "Auditable MIT-licensed codebase, zero data resale, zero AI training on your files, and full self-service account export or deletion anytime."
       }
     },
     "faq": {
@@ -4722,7 +4776,15 @@
         "q": "Which languages are supported?",
         "a": "The entire interface, help center, public pages, and PDF exports are available in French and English."
       },
-      "more": "Read the full FAQ"
+      "more": "Read the full FAQ",
+      "simulators": {
+        "q": "Do the fiscal simulators reflect 2026 French tax and social rules?",
+        "a": "Yes. They embed 2026 LFSS/LFI statutory parameters (PASS, Micro/TNS/assimilated-employee rates, 31.4% PFU, -70% EV AEN abatement, CESU, PEE/PERCOL, PER Madelin, ZFRR/JEI) with an info tooltip explaining every single optimization lever."
+      },
+      "security": {
+        "q": "How are my workspace documents and financial records secured?",
+        "a": "Workspaces are strictly isolated on OVHcloud servers in France, protected by TOTP 2FA, AES-256-GCM at-rest encryption for secrets, ClamAV malware scanning on upload, and multi-layer DDoS/rate-limit protection."
+      }
     },
     "closing": {
       "title": "Ready to organize your freelance business?",
@@ -4750,6 +4812,120 @@
       "dashboard": {
         "caption": "Your dashboard: pipeline KPIs, reminders, and revenue charts.",
         "alt": "Indezy's dashboard displaying active opportunities, average daily rate, estimated and forecast revenue, and charts by stage and work mode."
+      }
+    },
+    "nav": {
+      "features": "Features",
+      "simulators": "Simulators",
+      "tools": "Free tools",
+      "security": "Security",
+      "faq": "FAQ"
+    },
+    "metrics": {
+      "ariaLabel": "Platform key figures",
+      "boards": {
+        "value": "28+",
+        "label": "Job boards and public tenders aggregated"
+      },
+      "statuses": {
+        "value": "20",
+        "label": "French legal statuses modeled (2026 rules)"
+      },
+      "compliance": {
+        "value": "100%",
+        "label": "Factur-X EN 16931, timesheets & FEC export"
+      },
+      "pricing": {
+        "value": "€0",
+        "label": "Free, open source MIT & hosted in France"
+      }
+    },
+    "pillars": {
+      "title": "Built for every stage of a high-performing IT freelance business",
+      "subtitle": "Three tightly integrated pillars sharing one source of truth — zero duplicate entry from first recruiter message to annual accounting.",
+      "acquire": {
+        "badge": "01 · Sourcing & Negotiation",
+        "title": "Spot the best missions and negotiate rates backed by real market data",
+        "text": "Cross-check 28 mission boards against your profile, deduplicate multi-agency postings, benchmark every daily rate against market medians, and run interviews with precision.",
+        "points": {
+          "0": "Automatic match scoring on skills, target daily rate, and commute time",
+          "1": "Manual entry and browser capture for direct or off-board opportunities",
+          "2": "Recruiter booking link synced to your calendar .ics feed"
+        }
+      },
+      "optimize": {
+        "badge": "02 · Tax Strategy & Net Income",
+        "title": "Maximize net take-home pay and long-term wealth legally",
+        "text": "Model salary/dividend splits, deductible expenses, and statutory levers (mileage, company bike, CESU, employee savings, PER, Holding) with built-in tooltips explaining every French tax rule.",
+        "points": {
+          "0": "20 French legal statuses aligned with 2026 LFSS/LFI and 2027 projections",
+          "1": "Live mileage (IK) vs electric company vehicle comparator (-70% AEN, €0 TVS)",
+          "2": "Accountant-ready PDF briefing export for your CPA meetings"
+        }
+      },
+      "deliver": {
+        "badge": "03 · Delivery & Compliance",
+        "title": "Get paid faster, stay compliant, and remove client friction",
+        "text": "Collect one-click client timesheet approvals with no account needed, convert them into Factur-X PDF/A-3B invoices, and deliver a clean FEC export to your accountant.",
+        "points": {
+          "0": "Mission portal and timestamped CRA validation links",
+          "1": "Factur-X EN 16931 invoices, quotes, credit notes, expenses & purchase orders",
+          "2": "Compliance vault (KBIS, URSSAF, insurance) shared via revocable links"
+        }
+      }
+    },
+    "tools": {
+      "title": "Try our free public tools right now",
+      "subtitle": "No account required — benchmark your daily rate, validate Factur-X e-invoices, and explore French IT market trends immediately.",
+      "cta": "Launch tool",
+      "tjm": {
+        "badge": "2026 Rules",
+        "title": "2026 Daily Rate & Status Calculator",
+        "text": "Instantly estimate net monthly take-home pay and required daily rate across Micro, EURL, SASU, and Portage before creating an account."
+      },
+      "facturx": {
+        "badge": "2026 Mandate",
+        "title": "Factur-X PDF/A-3B Validator",
+        "text": "Check EN 16931 XML compliance, VAT calculations, and embedded metadata on any Factur-X invoice for free before sending it to a client."
+      },
+      "barometer": {
+        "badge": "Market Data",
+        "title": "Quarterly Rate Barometer",
+        "text": "Explore median daily rates and demand trends across French IT freelance roles, skills, regions, and remote-work policies."
+      }
+    },
+    "comparison": {
+      "title": "One sovereign command center instead of 6 disconnected tools",
+      "subtitle": "Stop paying for overlapping subscriptions and copying data between spreadsheets, CRMs, and invoicing tools.",
+      "colNeed": "Freelance workflow",
+      "colBefore": "Without Indezy",
+      "colIndezy": "With Indezy",
+      "rows": {
+        "sourcing": {
+          "need": "Mission sourcing & tenders",
+          "before": "10 browser tabs, duplicate agency posts, noisy alerts",
+          "indezy": "Unified 28+ board feed scored against your profile & rate"
+        },
+        "crm": {
+          "need": "Pipeline & interview tracking",
+          "before": "Stale spreadsheets, missed recruiter follow-ups",
+          "indezy": "Purpose-built Kanban, checklists, reminders & booking link"
+        },
+        "fiscal": {
+          "need": "Daily rate, expenses & tax planning",
+          "before": "Incomplete calculators, missed expenses, no multi-status view",
+          "indezy": "20-status 2026 tax workbench, expenses, IK/EV & Holding with tooltips"
+        },
+        "billing": {
+          "need": "Timesheets, invoicing & accounting",
+          "before": "Manual PDFs, email approvals, paid billing subscriptions",
+          "indezy": "Link-validated CRA, Factur-X PDF/A-3B, receipts & FEC export"
+        },
+        "privacy": {
+          "need": "Privacy & data sovereignty",
+          "before": "Leads resold to agencies, proprietary vendor lock-in",
+          "indezy": "Hosted in France, AES-256-GCM encryption, MIT open source, €0"
+        }
       }
     }
   },
@@ -7689,6 +7865,74 @@
       "training": "Professional training (HT)",
       "subcontracting": "Subcontracting (HT)",
       "other": "Other deductible expenses (HT)"
+    },
+    "tooltips": {
+      "infoAria": "Tax explanation",
+      "activityYear": "Controls tenure-based exemptions: Year 1 CFE exemption, Year 1 ACRE relief, and phase-out schedules for ZFRR / ZFU-TE / JEI tax zones.",
+      "taxZone": "Regional and innovation tax zones: ZFRR (100% IS/IR exemption for 5 years then 75/50/25%), ZFU-TE (capped at €50k/yr), and JEI (Young Innovative Company R&D social & IS relief).",
+      "vatOptIn": "Under VAT franchise (Micro), you do not charge VAT but cannot reclaim VAT on purchases. Real VAT lets you recover 20% VAT on business expenses (cash-neutral for B2B clients).",
+      "acre": "ACRE (New Business Relief): partial social contribution reduction in Year 1 (reduced rate in Micro-entreprise; tapered relief up to 1 PASS in companies).",
+      "vfl": "Versement Libératoire (Micro-entreprise only): flat pay-as-you-go income tax (2.2% BNC, 1.7% BIC services) available when household RFR N-2 per tax share stays below the statutory ceiling (~€29,315).",
+      "personalPasRate": "Your DGFiP withholding tax rate (Prélèvement à la Source). Used to estimate your September N+1 income tax regularization balance or refund.",
+      "useCustomPas": "Applies your custom PAS withholding rate directly to taxable income instead of computing the progressive household IR scale.",
+      "impatriate": "Impatriate regime (art. 155 B CGI): 30% income tax exemption on eligible compensation for up to 8 years when relocating to France.",
+      "applyCdhr": "CDHR 2026 minimum tax (Contribution Différentielle sur les Hauts Revenus): enforces a 20% minimum effective tax rate on reference income above €250k (single) or €500k (couple).",
+      "customPfu": "Flat Tax (PFU) on dividends: 31.4% in 2026 under LFSS (12.8% IR + 18.6% social levies); editable to test alternate scenarios.",
+      "soloMealDays": "Additional solo business meal allowance (DGFiP 2026): deductible excess above home meal value (€5.45) up to the €21.40 daily ceiling (max €15.95/day with receipt).",
+      "businessMeals": "Client and prospect business meals: 100% tax-deductible with VAT recovery when guest names and companies are recorded on the receipt.",
+      "kmPerYear": "Mileage allowances (Indemnités Kilométriques, official DGFiP scale): 0% social charges, 0% income tax, deductible by the company. +20% bonus for 100% electric vehicles.",
+      "companyVehicle": "Company-leased or owned car: CO2-based non-deductible depreciation caps (AND), TVS tax, and 30% benefit-in-kind (AEN). Eco-scored 100% EVs (2025–2027) get €0 TVS and a 70% AEN abatement capped at €4,641.60/yr.",
+      "companyBike": "Company leased bicycle (art. 220 undecies A CGI): 0% personal benefit-in-kind, 100% deductible lease, plus a 25% corporate tax (IS) credit.",
+      "hwUnder500": "Small IT equipment, peripherals and office supplies under €500 ex-VAT per unit: expensed immediately in full without multi-year depreciation.",
+      "hwEquipment": "Business hardware above €500 ex-VAT (laptop, monitor, phone): capitalized and depreciated linearly (typically over 3 years) as an annual deductible expense.",
+      "homeUtils": "Home-office utility share (electricity, heating, internet, insurance) proportional to dedicated office area: reimbursed tax-free and social-charge-free to the founder.",
+      "homeRent": "Rent paid by the company to the founder-owner for a home office: deductible from IS; personally taxed under Micro-foncier (30% abatement up to €15,000/yr) plus IR and social levies.",
+      "grandDeplacement": "URSSAF Long-Distance Travel allowance (client site ≥ 50 km AND ≥ 1h30 transit from home): meal + lodging allowances 100% exempt from social charges and IR (-15% months 4–24, -30% after month 24). Eligible in Portage / assimilated-employee setups.",
+      "salaryShare": "Split between salary/TNS remuneration and retained profit/dividends. Sweet-spot presets jump to €0 (ARE), 4 retirement quarters (~€7,212), PUMa floor (~€9,612), or max ACRE.",
+      "distributeDividends": "When enabled, net after-IS profit is paid out as dividends. When unchecked, profits stay retained in company treasury with 0% immediate personal IR.",
+      "dividendMode": "Dividend taxation choice: 31.4% Flat Tax (PFU) vs progressive IR scale (40% allowance + 6.8% deductible CSG, often cheaper when marginal IR bracket is 0% or 11%).",
+      "shareCapital": "In EURL, SELARL or SELAS, dividends exceeding 10% of share capital (+ share premiums and CCA) trigger ~45% TNS social contributions. Higher capital widens the 10% shield.",
+      "ccaBalance": "Shareholder Current Account (CCA): personal funds lent to the company, repayable tax-free anytime, and counted inside the 10% EURL dividend shield.",
+      "ccaRate": "Interest paid on your CCA balance: IS-deductible up to the official DGFiP TMP cap, taxed at PFU without TNS social charges.",
+      "accidentRate": "Workplace accident contribution rate (AT/MP) applied to gross salary in SASU or Portage salarial (typically 0.8%–1.5% for IT consulting).",
+      "portageFeeRate": "Management fee charged by the umbrella company (Portage salarial) on ex-VAT revenue (typically 5%–10%), deducted before gross salary.",
+      "hasEmployee": "Hiring at least one employee (even part-time, excluding the founder) legally unlocks employee savings plans (PEE, PERCOL, Intéressement, PPV) and CSE/May perks for the founder.",
+      "cesu": "Pre-funded CESU (art. L7233-4 / 244 quater F CGI): up to €2,591/yr (2026) exempt from social charges and IR for home services/childcare, plus a 25% corporate Family Tax Credit (CIF). Eligible even for solo founders!",
+      "ancv": "ANCV Holiday Vouchers: company-deductible and exempt from social charges (except CSG/CRDS) and income tax within 2026 URSSAF caps.",
+      "fmd": "Sustainable Mobility Package (FMD): tax-free and social-charge-free allowance for cycling, carpooling or soft mobility (capped at €600/yr alone, or €900/yr combined with a transit pass).",
+      "remoteDays": "URSSAF Remote Work Allowance: flat tax-free and social-charge-free reimbursement based on weekly remote days (up to ~€55/month).",
+      "transitPass": "Public transit subscription (Navigo, regional rail): mandatory 50% employer reimbursement, 100% exempt from social charges and income tax.",
+      "cultureVouchers": "Culture Vouchers (books, cinema, museums, shows): 100% exempt from social contributions and income tax with no statutory cap via CSE or Portage.",
+      "mayCse": "CSE / May employee benefit perks (gift vouchers, culture vouchers, meal vouchers): exempt from social charges and IR. Legally available in Portage salarial or any company with at least one employee.",
+      "giftEvents": "CSE gift vouchers exempt for up to 11 URSSAF-recognized life events per year (Christmas, back-to-school, birth, wedding…), capped at 5% of monthly SS ceiling (~€196) per event.",
+      "trDays": "Meal Vouchers (Titres-Restaurant): employer share (50%–60% of face value) exempt from social charges and IR up to ~€7.26 per worked day in 2026. Requires Portage or an employee.",
+      "creche": "Company Crèche (art. 244 quater F CGI): reserved childcare slots are 100% IS-deductible and grant a 50% corporate Family Tax Credit (CIF), dramatically lowering net cost.",
+      "pee": "Company Savings Plan (PEE): employer matching up to 8% PASS (~€3,768/yr), IS-deductible, 0% IR, 0% forfait social (< 50 staff), only 9.7% CSG/CRDS. 5-year lock-in with early release events (home purchase, marriage, etc.).",
+      "percol": "Collective Retirement Plan (PERCOL): employer matching up to 16% PASS (~€7,536/yr), IS-deductible, 0% IR, 0% forfait social (< 50 staff), only 9.7% CSG/CRDS. Accessible at retirement or for primary residence purchase.",
+      "interessement": "Profit-Sharing (Intéressement, up to 75% PASS): 0% employer social charges, 0% forfait social (< 250 staff), and 0% IR when invested into PEE/PERCOL within 15 days. Requires an agreement and an employee or Portage.",
+      "perIn": "Individual Retirement Plan — PER (art. 163 quatervicies CGI): personal contributions deducted from taxable IR income up to 10% of professional income (capped at 8 PASS). Highly effective from the 30% marginal bracket.",
+      "perMadelin": "Madelin TNS PER (art. 154 bis CGI): reserved for TNS founders (EI, EURL, SELARL). Paid directly by the company with an enhanced cap (10% + 15% between 1 and 8 PASS up to €88,911 in 2026); reintegrated into TNS social base.",
+      "perCarryForward": "Unused PER deduction allowance carried forward from the last 3 to 5 tax years (shown at the bottom of your French income tax notice). Adds on top of your annual cap.",
+      "ppv": "Value Sharing Bonus (PPV, formerly Macron bonus): exempt from social contributions up to €3,000/yr (or €6,000/yr with a profit-sharing agreement). Requires Portage or an employee.",
+      "madelin": "Health & Income Protection Insurance (Madelin TNS or collective SASU plan): premiums paid and deducted by the company for health, sick-leave and disability coverage.",
+      "vplrQuarters": "Retirement Quarter Buyback — VPLR (art. 156 CGI): buy up to 12 missing/study quarters, 100% deductible from taxable IR income with no tax-niche cap.",
+      "art": "Living Artist Artwork Purchase (art. 238 bis AB CGI): deduct 1/5th of purchase price per year over 5 years, capped at €20,000 or 0.5% of revenue; artwork must be displayed publicly or to staff for 5 years.",
+      "mecenat": "Corporate Patronage / Mécénat (art. 238 bis CGI): 60% corporate tax credit on donations to eligible charities, capped at €20,000 or 0.5% of revenue (excess carried forward 5 years).",
+      "cir": "R&D Tax Credit — CIR (art. 244 quater B CGI): 30% of qualifying scientific or technical R&D expenses credited against IS or refunded in cash for SMEs.",
+      "cii": "Innovation Tax Credit — CII (art. 244 quater B CGI): 20% of SME prototype and pilot-installation expenses, on an eligible base capped at €400,000/yr.",
+      "trademarkRate": "Trademark Royalty: license fee paid by the company to the founder personally owning an INPI-registered trademark. IS-deductible and taxed as BNC (34% allowance), but requires formal valuation and real commercial use (audit risk).",
+      "ipBox": "IP Box Regime (art. 238 CGI): reduced 10% corporate tax rate (instead of 25%) on net profits from copyrighted software or patents after applying the nexus ratio.",
+      "personalNiches": "Standard personal IR tax credits/reductions (home help, childcare, SME investment): subject to the €10,000 annual global tax-niche cap (art. 200-0 A CGI).",
+      "girardin": "Girardin Industriel Overseas Tax Credit (art. 199 undecies B CGI): non-recoverable outlay generating a one-shot ~110%–120% IR reduction the next year and raising the niche cap to €18,000. Requires a vetted operator.",
+      "donsPersonal": "Personal Charitable Donations (art. 200 CGI): 66% IR tax reduction (or 75% Coluche rate up to €1,000 for poverty-relief charities), fully outside the €10,000 global tax-niche cap.",
+      "holdingOpCo": "Operating subsidiary (SASU or EURL IS) owned at least 5% for 2 years by the Holding to qualify for the French Mother-Daughter (Mère-Fille) dividend exemption.",
+      "holdingOverhead": "Annual Holding running costs (accounting, banking, legal filings) weighed against the flat-tax deferral gain to compute break-even surplus.",
+      "treasuryYield": "Expected annual gross return on treasury invested inside the Holding (term deposits, ETFs, bonds) compounding before personal PFU.",
+      "usufruit": "Temporary SCPI Usufruct: the IS company acquires only the usufruct for 5–15 years, collects 100% of rental yields, and depreciates the full purchase price against IS.",
+      "sci": "Real estate via SCI funded with Holding cash: under IS, property depreciation shelters rental tax during ownership; under IR, capital gains enjoy long-term holding allowances.",
+      "integrationFiscale": "Mother-Daughter regime (95% dividend exemption, 5% QPFC ≈ 1.25% IS) vs Tax Consolidation (≥ 95% ownership, QPFC lowered to 1% ≈ 0.25% IS).",
+      "areArce": "Compares France Travail options: Monthly ARE continuation (SASU at €0 salary while profits build up inside the company) vs ARCE (lump-sum 60% of rights in two payments + 40% remainder).",
+      "staffRoi": "Tests whether hiring a part-time employee (reduced Fillon employer charges) pays for itself by unlocking CSE/May, PEE, PERCOL and Intéressement for the founder."
     }
   },
   "cashflow": {

@@ -84,6 +84,9 @@
               <mat-option [value]="yr">{{ 'simulators.inputs.activityYear' | translate }} {{ yr }}</mat-option>
             }
           </mat-select>
+          <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.activityYear' | translate"
+            [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.inputs.activityYear' | translate)"
+            (click)="$event.stopPropagation()" data-sim-tip="activityYear"><mat-icon>info_outline</mat-icon></button>
         </mat-form-field>
 
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -93,12 +96,30 @@
               <mat-option [value]="z">{{ 'simulators.taxZones.' + z | translate }}</mat-option>
             }
           </mat-select>
+          <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.taxZone' | translate"
+            [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.inputs.taxZone' | translate)"
+            (click)="$event.stopPropagation()" data-sim-tip="taxZone"><mat-icon>info_outline</mat-icon></button>
         </mat-form-field>
 
         <div class="toggles-cell">
-          <mat-checkbox [(ngModel)]="input.vatOptIn" (ngModelChange)="scheduleRecompute()" data-sim-vat-optin>{{ 'simulators.inputs.vatOptIn' | translate }}</mat-checkbox>
-          <mat-checkbox [(ngModel)]="input.remuneration.acreEligible" (ngModelChange)="scheduleRecompute()">{{ 'simulators.inputs.acre' | translate }}</mat-checkbox>
-          <mat-checkbox [(ngModel)]="input.household.microVersementLiberatoire" (ngModelChange)="scheduleRecompute()">{{ 'simulators.inputs.vfl' | translate }}</mat-checkbox>
+          <div class="check-with-tip">
+            <mat-checkbox [(ngModel)]="input.vatOptIn" (ngModelChange)="scheduleRecompute()" data-sim-vat-optin>{{ 'simulators.inputs.vatOptIn' | translate }}</mat-checkbox>
+            <button mat-icon-button type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.vatOptIn' | translate"
+              [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.inputs.vatOptIn' | translate)"
+              data-sim-tip="vatOptIn"><mat-icon>info_outline</mat-icon></button>
+          </div>
+          <div class="check-with-tip">
+            <mat-checkbox [(ngModel)]="input.remuneration.acreEligible" (ngModelChange)="scheduleRecompute()">{{ 'simulators.inputs.acre' | translate }}</mat-checkbox>
+            <button mat-icon-button type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.acre' | translate"
+              [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.inputs.acre' | translate)"
+              data-sim-tip="acre"><mat-icon>info_outline</mat-icon></button>
+          </div>
+          <div class="check-with-tip">
+            <mat-checkbox [(ngModel)]="input.household.microVersementLiberatoire" (ngModelChange)="scheduleRecompute()">{{ 'simulators.inputs.vfl' | translate }}</mat-checkbox>
+            <button mat-icon-button type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.vfl' | translate"
+              [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.inputs.vfl' | translate)"
+              data-sim-tip="vfl"><mat-icon>info_outline</mat-icon></button>
+          </div>
         </div>
 
         <div class="ca-preview">
@@ -140,12 +161,20 @@
         <div class="inputs-grid pas-grid" data-sim-pas-panel>
           <div class="toggles-cell">
             <mat-checkbox [(ngModel)]="input.household.married" (ngModelChange)="scheduleRecompute()">{{ 'simulators.inputs.married' | translate }}</mat-checkbox>
-            <mat-checkbox [(ngModel)]="input.household.useCustomPasRate" (ngModelChange)="scheduleRecompute()" data-sim-custom-pas-toggle>{{ 'simulators.inputs.useCustomPas' | translate }}</mat-checkbox>
+            <div class="check-with-tip">
+              <mat-checkbox [(ngModel)]="input.household.useCustomPasRate" (ngModelChange)="scheduleRecompute()" data-sim-custom-pas-toggle>{{ 'simulators.inputs.useCustomPas' | translate }}</mat-checkbox>
+              <button mat-icon-button type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.useCustomPas' | translate"
+                [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.inputs.useCustomPas' | translate)"
+                data-sim-tip="useCustomPas"><mat-icon>info_outline</mat-icon></button>
+            </div>
           </div>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ 'simulators.inputs.personalPasRate' | translate }}</mat-label>
             <input matInput type="number" min="0" max="45" step="0.5" [(ngModel)]="input.household.personalPasRate" (ngModelChange)="scheduleRecompute()" autocomplete="off" data-sim-pas-rate>
             <span matTextSuffix>%</span>
+            <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.personalPasRate' | translate"
+              [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.inputs.personalPasRate' | translate)"
+              (click)="$event.stopPropagation()" data-sim-tip="personalPasRate"><mat-icon>info_outline</mat-icon></button>
           </mat-form-field>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ 'simulators.inputs.children' | translate }}</mat-label>
@@ -175,10 +204,23 @@
             <mat-label>{{ 'simulators.inputs.customPfu' | translate }}</mat-label>
             <input matInput type="number" min="0" max="50" step="0.2" [(ngModel)]="input.household.customPfuRate" (ngModelChange)="scheduleRecompute()" autocomplete="off">
             <span matTextSuffix>%</span>
+            <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.customPfu' | translate"
+              [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.inputs.customPfu' | translate)"
+              (click)="$event.stopPropagation()" data-sim-tip="customPfu"><mat-icon>info_outline</mat-icon></button>
           </mat-form-field>
           <div class="toggles-cell">
-            <mat-checkbox [(ngModel)]="input.household.impatriateRegime" (ngModelChange)="scheduleRecompute()">{{ 'simulators.inputs.impatriate' | translate }}</mat-checkbox>
-            <mat-checkbox [(ngModel)]="input.household.applyCdhr" (ngModelChange)="scheduleRecompute()">{{ 'simulators.inputs.applyCdhr' | translate }}</mat-checkbox>
+            <div class="check-with-tip">
+              <mat-checkbox [(ngModel)]="input.household.impatriateRegime" (ngModelChange)="scheduleRecompute()">{{ 'simulators.inputs.impatriate' | translate }}</mat-checkbox>
+              <button mat-icon-button type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.impatriate' | translate"
+                [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.inputs.impatriate' | translate)"
+                data-sim-tip="impatriate"><mat-icon>info_outline</mat-icon></button>
+            </div>
+            <div class="check-with-tip">
+              <mat-checkbox [(ngModel)]="input.household.applyCdhr" (ngModelChange)="scheduleRecompute()">{{ 'simulators.inputs.applyCdhr' | translate }}</mat-checkbox>
+              <button mat-icon-button type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.applyCdhr' | translate"
+                [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.inputs.applyCdhr' | translate)"
+                data-sim-tip="applyCdhr"><mat-icon>info_outline</mat-icon></button>
+            </div>
           </div>
         </div>
       }
@@ -516,6 +558,9 @@
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.expenses.soloMealDays' | translate }}</mat-label>
                   <input matInput type="number" min="0" max="250" [(ngModel)]="input.expenses.mealAloneDays" (ngModelChange)="scheduleRecompute()" autocomplete="off" data-sim-exp-meal-days>
+                  <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.soloMealDays' | translate"
+                    [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.expenses.soloMealDays' | translate)"
+                    (click)="$event.stopPropagation()" data-sim-tip="expSoloMealDays"><mat-icon>info_outline</mat-icon></button>
                 </mat-form-field>
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.expenses.soloMealAvgTtc' | translate }}</mat-label>
@@ -528,6 +573,9 @@
                 <mat-label>{{ 'simulators.expenses.businessMeals' | translate }}</mat-label>
                 <input matInput type="number" min="0" step="50" [ngModel]="expVal('businessMealsAnnual')" (ngModelChange)="setExpVal('businessMealsAnnual', $event)" autocomplete="off" data-sim-exp-business-meals>
                 <span matTextSuffix>{{ expensePeriodMode === 'monthly' ? '€/m' : '€/an' }}</span>
+                <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.businessMeals' | translate"
+                  [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.expenses.businessMeals' | translate)"
+                  (click)="$event.stopPropagation()" data-sim-tip="businessMeals"><mat-icon>info_outline</mat-icon></button>
               </mat-form-field>
             </mat-card-content>
           </mat-card>
@@ -548,6 +596,9 @@
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.lab.kmPerYear' | translate }}</mat-label>
                   <input matInput type="number" min="0" step="500" [(ngModel)]="input.expenses.kmPerYear" (ngModelChange)="scheduleRecompute()" autocomplete="off" data-sim-exp-km>
+                  <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.kmPerYear' | translate"
+                    [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.kmPerYear' | translate)"
+                    (click)="$event.stopPropagation()" data-sim-tip="expKmPerYear"><mat-icon>info_outline</mat-icon></button>
                 </mat-form-field>
               </div>
               <div class="two-col">
@@ -562,6 +613,9 @@
                   <mat-label>{{ 'simulators.expenses.companyVehicleCost' | translate }}</mat-label>
                   <input matInput type="number" min="0" step="500" [(ngModel)]="input.expenses.companyVehicleAnnualCost" (ngModelChange)="scheduleRecompute()" autocomplete="off">
                   <span matTextSuffix>€</span>
+                  <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.companyVehicle' | translate"
+                    [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.expenses.companyVehicleCost' | translate)"
+                    (click)="$event.stopPropagation()" data-sim-tip="companyVehicle"><mat-icon>info_outline</mat-icon></button>
                 </mat-form-field>
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.expenses.companyVehiclePrice' | translate }}</mat-label>
@@ -578,6 +632,9 @@
                   <mat-label>{{ 'simulators.lab.companyBike' | translate }}</mat-label>
                   <input matInput type="number" min="0" step="100" [(ngModel)]="input.expenses.companyBikeLeaseAnnual" (ngModelChange)="scheduleRecompute()" autocomplete="off">
                   <span matTextSuffix>€</span>
+                  <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.companyBike' | translate"
+                    [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.companyBike' | translate)"
+                    (click)="$event.stopPropagation()" data-sim-tip="expCompanyBike"><mat-icon>info_outline</mat-icon></button>
                 </mat-form-field>
               </div>
               <mat-checkbox [(ngModel)]="input.expenses.companyVehicleElectricEcoScore" (ngModelChange)="scheduleRecompute()">
@@ -622,12 +679,18 @@
                 <mat-label>{{ 'simulators.expenses.hwUnder500' | translate }}</mat-label>
                 <input matInput type="number" min="0" step="50" [ngModel]="expVal('hardwareUnder500Annual')" (ngModelChange)="setExpVal('hardwareUnder500Annual', $event)" autocomplete="off">
                 <span matTextSuffix>{{ expensePeriodMode === 'monthly' ? '€/m' : '€/an' }}</span>
+                <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.hwUnder500' | translate"
+                  [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.expenses.hwUnder500' | translate)"
+                  (click)="$event.stopPropagation()" data-sim-tip="hwUnder500"><mat-icon>info_outline</mat-icon></button>
               </mat-form-field>
               <div class="two-col">
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.expenses.hwEquipment' | translate }}</mat-label>
                   <input matInput type="number" min="0" step="250" [(ngModel)]="input.expenses.hardwareEquipmentPurchaseHt" (ngModelChange)="scheduleRecompute()" autocomplete="off" data-sim-exp-hardware>
                   <span matTextSuffix>€</span>
+                  <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.hwEquipment' | translate"
+                    [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.expenses.hwEquipment' | translate)"
+                    (click)="$event.stopPropagation()" data-sim-tip="hwEquipment"><mat-icon>info_outline</mat-icon></button>
                 </mat-form-field>
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.expenses.hwYears' | translate }}</mat-label>
@@ -684,11 +747,17 @@
                 <mat-label>{{ 'simulators.expenses.homeUtils' | translate }}</mat-label>
                 <input matInput type="number" min="0" step="50" [ngModel]="expVal('homeOfficeUtilitiesAnnual')" (ngModelChange)="setExpVal('homeOfficeUtilitiesAnnual', $event)" autocomplete="off">
                 <span matTextSuffix>{{ expensePeriodMode === 'monthly' ? '€/m' : '€/an' }}</span>
+                <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.homeUtils' | translate"
+                  [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.expenses.homeUtils' | translate)"
+                  (click)="$event.stopPropagation()" data-sim-tip="homeUtils"><mat-icon>info_outline</mat-icon></button>
               </mat-form-field>
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>{{ 'simulators.expenses.homeRent' | translate }}</mat-label>
                 <input matInput type="number" min="0" step="50" [(ngModel)]="input.expenses.homeOfficeRentMonthly" (ngModelChange)="scheduleRecompute()" autocomplete="off">
                 <span matTextSuffix>€/m</span>
+                <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.homeRent' | translate"
+                  [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.expenses.homeRent' | translate)"
+                  (click)="$event.stopPropagation()" data-sim-tip="homeRent"><mat-icon>info_outline</mat-icon></button>
               </mat-form-field>
               <span class="rhythm-hint">{{ 'simulators.expenses.homeRentHint' | translate }}</span>
             </mat-card-content>
@@ -714,6 +783,9 @@
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.lab.gdDays' | translate }}</mat-label>
                   <input matInput type="number" min="0" max="250" [(ngModel)]="input.expenses.grandDeplacementDays" (ngModelChange)="scheduleRecompute()" autocomplete="off">
+                  <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.grandDeplacement' | translate"
+                    [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.gdDays' | translate)"
+                    (click)="$event.stopPropagation()" data-sim-tip="expGrandDeplacement"><mat-icon>info_outline</mat-icon></button>
                 </mat-form-field>
                 <mat-checkbox [(ngModel)]="input.expenses.grandDeplacementParis" (ngModelChange)="scheduleRecompute()">{{ 'simulators.lab.gdParis' | translate }}</mat-checkbox>
               </div>
@@ -803,9 +875,14 @@
           <mat-card>
             <mat-card-header><mat-card-title>{{ 'simulators.lab.cards.remuneration' | translate }}</mat-card-title></mat-card-header>
             <mat-card-content class="form-stack">
-              <label class="slider-label" for="sim-salary-share">
-                {{ 'simulators.lab.salaryShare' | translate }}: <strong>{{ (input.remuneration.salaryShare * 100) | number:'1.0-1' }} %</strong>
-              </label>
+              <div class="label-with-tip">
+                <label class="slider-label" for="sim-salary-share">
+                  {{ 'simulators.lab.salaryShare' | translate }}: <strong>{{ (input.remuneration.salaryShare * 100) | number:'1.0-1' }} %</strong>
+                </label>
+                <button mat-icon-button type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.salaryShare' | translate"
+                  [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.salaryShare' | translate)"
+                  data-sim-tip="salaryShare"><mat-icon>info_outline</mat-icon></button>
+              </div>
               <mat-slider min="0" max="1" step="0.01"><input id="sim-salary-share" matSliderThumb [(ngModel)]="input.remuneration.salaryShare" autocomplete="off" [attr.aria-label]="'simulators.lab.salaryShare' | translate"></mat-slider>
               <div class="presets-chips">
                 <button mat-stroked-button type="button" class="preset-chip" (click)="applySweetSpot(0)">{{ 'simulators.lab.sweetSpots.zero' | translate }}</button>
@@ -813,7 +890,12 @@
                 <button mat-stroked-button type="button" class="preset-chip" (click)="applySweetSpot(9612)">{{ 'simulators.lab.sweetSpots.noPuma' | translate }}</button>
                 <button mat-stroked-button type="button" class="preset-chip" (click)="applySweetSpot(36045)">{{ 'simulators.lab.sweetSpots.maxAcre' | translate }}</button>
               </div>
-              <mat-checkbox [(ngModel)]="input.remuneration.distributeDividends">{{ 'simulators.lab.distributeDividends' | translate }}</mat-checkbox>
+              <div class="check-with-tip">
+                <mat-checkbox [(ngModel)]="input.remuneration.distributeDividends">{{ 'simulators.lab.distributeDividends' | translate }}</mat-checkbox>
+                <button mat-icon-button type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.distributeDividends' | translate"
+                  [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.distributeDividends' | translate)"
+                  data-sim-tip="distributeDividends"><mat-icon>info_outline</mat-icon></button>
+              </div>
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>{{ 'simulators.lab.dividendMode' | translate }}</mat-label>
                 <mat-select [(ngModel)]="input.remuneration.preferBaremeForDividends" (selectionChange)="runLab()">
@@ -821,17 +903,26 @@
                   <mat-option [value]="false">{{ 'simulators.lab.dividendPfu' | translate }}</mat-option>
                   <mat-option [value]="true">{{ 'simulators.lab.dividendBareme' | translate }}</mat-option>
                 </mat-select>
+                <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.dividendMode' | translate"
+                  [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.dividendMode' | translate)"
+                  (click)="$event.stopPropagation()" data-sim-tip="dividendMode"><mat-icon>info_outline</mat-icon></button>
               </mat-form-field>
               <div class="two-col">
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.lab.shareCapital' | translate }}</mat-label>
                   <input matInput type="number" min="1" [(ngModel)]="input.remuneration.shareCapital" autocomplete="off">
                   <span matTextSuffix>€</span>
+                  <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.shareCapital' | translate"
+                    [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.shareCapital' | translate)"
+                    (click)="$event.stopPropagation()" data-sim-tip="shareCapital"><mat-icon>info_outline</mat-icon></button>
                 </mat-form-field>
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.lab.ccaBalance' | translate }}</mat-label>
                   <input matInput type="number" min="0" step="1000" [(ngModel)]="input.remuneration.ccaBalance" autocomplete="off">
                   <span matTextSuffix>€</span>
+                  <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.ccaBalance' | translate"
+                    [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.ccaBalance' | translate)"
+                    (click)="$event.stopPropagation()" data-sim-tip="ccaBalance"><mat-icon>info_outline</mat-icon></button>
                 </mat-form-field>
               </div>
               <div class="two-col">
@@ -839,19 +930,33 @@
                   <mat-label>{{ 'simulators.lab.ccaRate' | translate }}</mat-label>
                   <input matInput type="number" min="0" max="10" step="0.25" [(ngModel)]="input.remuneration.ccaInterestRate" autocomplete="off">
                   <span matTextSuffix>%</span>
+                  <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.ccaRate' | translate"
+                    [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.ccaRate' | translate)"
+                    (click)="$event.stopPropagation()" data-sim-tip="ccaRate"><mat-icon>info_outline</mat-icon></button>
                 </mat-form-field>
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.lab.accidentRate' | translate }}</mat-label>
                   <input matInput type="number" min="0" max="10" step="0.1" [(ngModel)]="input.remuneration.accidentWorkRate" autocomplete="off">
                   <span matTextSuffix>%</span>
+                  <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.accidentRate' | translate"
+                    [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.accidentRate' | translate)"
+                    (click)="$event.stopPropagation()" data-sim-tip="accidentRate"><mat-icon>info_outline</mat-icon></button>
                 </mat-form-field>
               </div>
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>{{ 'simulators.lab.portageFeeRate' | translate }}</mat-label>
                 <input matInput type="number" min="0" max="20" step="0.5" [(ngModel)]="input.remuneration.portageFeeRate" autocomplete="off">
                 <span matTextSuffix>%</span>
+                <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.portageFeeRate' | translate"
+                  [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.portageFeeRate' | translate)"
+                  (click)="$event.stopPropagation()" data-sim-tip="portageFeeRate"><mat-icon>info_outline</mat-icon></button>
               </mat-form-field>
-              <mat-checkbox [(ngModel)]="input.remuneration.hasEmployee">{{ 'simulators.lab.hasEmployee' | translate }}</mat-checkbox>
+              <div class="check-with-tip">
+                <mat-checkbox [(ngModel)]="input.remuneration.hasEmployee">{{ 'simulators.lab.hasEmployee' | translate }}</mat-checkbox>
+                <button mat-icon-button type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.hasEmployee' | translate"
+                  [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.hasEmployee' | translate)"
+                  data-sim-tip="hasEmployee"><mat-icon>info_outline</mat-icon></button>
+              </div>
               @if (input.remuneration.hasEmployee) {
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.lab.employeeGross' | translate }}</mat-label>
@@ -869,6 +974,9 @@
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.lab.kmPerYear' | translate }}</mat-label>
                   <input matInput type="number" min="0" step="500" [(ngModel)]="input.expenses.kmPerYear" autocomplete="off">
+                  <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.kmPerYear' | translate"
+                    [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.kmPerYear' | translate)"
+                    (click)="$event.stopPropagation()" data-sim-tip="kmPerYear"><mat-icon>info_outline</mat-icon></button>
                 </mat-form-field>
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.lab.horsepower' | translate }}</mat-label>
@@ -880,15 +988,24 @@
                 <mat-label>{{ 'simulators.lab.companyBike' | translate }}</mat-label>
                 <input matInput type="number" min="0" step="100" [(ngModel)]="input.expenses.companyBikeLeaseAnnual" autocomplete="off">
                 <span matTextSuffix>€</span>
+                <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.companyBike' | translate"
+                  [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.companyBike' | translate)"
+                  (click)="$event.stopPropagation()" data-sim-tip="companyBike"><mat-icon>info_outline</mat-icon></button>
               </mat-form-field>
               <div class="two-col">
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.lab.gdDays' | translate }}</mat-label>
                   <input matInput type="number" min="0" max="250" [(ngModel)]="input.expenses.grandDeplacementDays" autocomplete="off">
+                  <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.grandDeplacement' | translate"
+                    [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.gdDays' | translate)"
+                    (click)="$event.stopPropagation()" data-sim-tip="grandDeplacement"><mat-icon>info_outline</mat-icon></button>
                 </mat-form-field>
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.lab.mealAloneDays' | translate }}</mat-label>
                   <input matInput type="number" min="0" max="250" [(ngModel)]="input.expenses.mealAloneDays" autocomplete="off">
+                  <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.soloMealDays' | translate"
+                    [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.mealAloneDays' | translate)"
+                    (click)="$event.stopPropagation()" data-sim-tip="mealAloneDays"><mat-icon>info_outline</mat-icon></button>
                 </mat-form-field>
               </div>
               <mat-checkbox [(ngModel)]="input.expenses.grandDeplacementParis">{{ 'simulators.lab.gdParis' | translate }}</mat-checkbox>
@@ -904,11 +1021,17 @@
                     <mat-label>{{ 'simulators.lab.cesu' | translate }}</mat-label>
                     <input matInput type="number" min="0" max="2591" [(ngModel)]="input.optimizations.cesuAnnual" autocomplete="off">
                     <span matTextSuffix>€</span>
+                    <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.cesu' | translate"
+                      [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.cesu' | translate)"
+                      (click)="$event.stopPropagation()" data-sim-tip="cesu"><mat-icon>info_outline</mat-icon></button>
                   </mat-form-field>
                   <mat-form-field appearance="outline" subscriptSizing="dynamic">
                     <mat-label>{{ 'simulators.lab.ancv' | translate }}</mat-label>
                     <input matInput type="number" min="0" max="1867" [(ngModel)]="input.optimizations.ancvAnnual" autocomplete="off">
                     <span matTextSuffix>€</span>
+                    <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.ancv' | translate"
+                      [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.ancv' | translate)"
+                      (click)="$event.stopPropagation()" data-sim-tip="ancv"><mat-icon>info_outline</mat-icon></button>
                   </mat-form-field>
                 </div>
                 <div class="two-col">
@@ -916,10 +1039,16 @@
                     <mat-label>{{ 'simulators.lab.fmd' | translate }}</mat-label>
                     <input matInput type="number" min="0" max="900" [(ngModel)]="input.optimizations.fmdAnnual" autocomplete="off">
                     <span matTextSuffix>€</span>
+                    <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.fmd' | translate"
+                      [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.fmd' | translate)"
+                      (click)="$event.stopPropagation()" data-sim-tip="fmd"><mat-icon>info_outline</mat-icon></button>
                   </mat-form-field>
                   <mat-form-field appearance="outline" subscriptSizing="dynamic">
                     <mat-label>{{ 'simulators.lab.remoteDays' | translate }}</mat-label>
                     <input matInput type="number" min="0" max="5" [(ngModel)]="input.optimizations.remoteDaysPerWeek" autocomplete="off">
+                    <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.remoteDays' | translate"
+                      [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.remoteDays' | translate)"
+                      (click)="$event.stopPropagation()" data-sim-tip="remoteDays"><mat-icon>info_outline</mat-icon></button>
                   </mat-form-field>
                 </div>
                 <div class="two-col">
@@ -927,23 +1056,40 @@
                     <mat-label>{{ 'simulators.lab.transitPass' | translate }}</mat-label>
                     <input matInput type="number" min="0" step="100" [(ngModel)]="input.optimizations.transitPassAnnual" autocomplete="off">
                     <span matTextSuffix>€</span>
+                    <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.transitPass' | translate"
+                      [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.transitPass' | translate)"
+                      (click)="$event.stopPropagation()" data-sim-tip="transitPass"><mat-icon>info_outline</mat-icon></button>
                   </mat-form-field>
                   <mat-form-field appearance="outline" subscriptSizing="dynamic">
                     <mat-label>{{ 'simulators.lab.cultureVouchers' | translate }}</mat-label>
                     <input matInput type="number" min="0" step="50" [(ngModel)]="input.optimizations.chequesCultureAnnual" autocomplete="off">
                     <span matTextSuffix>€</span>
+                    <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.cultureVouchers' | translate"
+                      [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.cultureVouchers' | translate)"
+                      (click)="$event.stopPropagation()" data-sim-tip="cultureVouchers"><mat-icon>info_outline</mat-icon></button>
                   </mat-form-field>
                 </div>
-                <mat-checkbox [(ngModel)]="input.optimizations.mayCseEnabled">{{ 'simulators.lab.mayCse' | translate }}</mat-checkbox>
+                <div class="check-with-tip">
+                  <mat-checkbox [(ngModel)]="input.optimizations.mayCseEnabled">{{ 'simulators.lab.mayCse' | translate }}</mat-checkbox>
+                  <button mat-icon-button type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.mayCse' | translate"
+                    [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.mayCse' | translate)"
+                    data-sim-tip="mayCse"><mat-icon>info_outline</mat-icon></button>
+                </div>
                 @if (input.optimizations.mayCseEnabled) {
                   <div class="two-col">
                     <mat-form-field appearance="outline" subscriptSizing="dynamic">
                       <mat-label>{{ 'simulators.lab.giftEvents' | translate }}</mat-label>
                       <input matInput type="number" min="0" max="11" [(ngModel)]="input.optimizations.chequesCadeauxEvents" autocomplete="off">
+                      <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.giftEvents' | translate"
+                        [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.giftEvents' | translate)"
+                        (click)="$event.stopPropagation()" data-sim-tip="giftEvents"><mat-icon>info_outline</mat-icon></button>
                     </mat-form-field>
                     <mat-form-field appearance="outline" subscriptSizing="dynamic">
                       <mat-label>{{ 'simulators.lab.trDays' | translate }}</mat-label>
                       <input matInput type="number" min="0" max="230" [(ngModel)]="input.optimizations.titresRestaurantDays" autocomplete="off">
+                      <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.trDays' | translate"
+                        [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.trDays' | translate)"
+                        (click)="$event.stopPropagation()" data-sim-tip="trDays"><mat-icon>info_outline</mat-icon></button>
                     </mat-form-field>
                   </div>
                 }
@@ -951,6 +1097,9 @@
                   <mat-label>{{ 'simulators.lab.creche' | translate }}</mat-label>
                   <input matInput type="number" min="0" step="500" [(ngModel)]="input.optimizations.crecheAnnual" autocomplete="off">
                   <span matTextSuffix>€</span>
+                  <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.creche' | translate"
+                    [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.creche' | translate)"
+                    (click)="$event.stopPropagation()" data-sim-tip="creche"><mat-icon>info_outline</mat-icon></button>
                 </mat-form-field>
               </mat-card-content>
             </mat-card>
@@ -963,11 +1112,17 @@
                     <mat-label>{{ 'simulators.lab.pee' | translate }}</mat-label>
                     <input matInput type="number" min="0" step="200" [(ngModel)]="input.optimizations.peeEmployerAbondement" autocomplete="off">
                     <span matTextSuffix>€</span>
+                    <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.pee' | translate"
+                      [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.pee' | translate)"
+                      (click)="$event.stopPropagation()" data-sim-tip="pee"><mat-icon>info_outline</mat-icon></button>
                   </mat-form-field>
                   <mat-form-field appearance="outline" subscriptSizing="dynamic">
                     <mat-label>{{ 'simulators.lab.percol' | translate }}</mat-label>
                     <input matInput type="number" min="0" step="200" [(ngModel)]="input.optimizations.percolEmployerAbondement" autocomplete="off">
                     <span matTextSuffix>€</span>
+                    <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.percol' | translate"
+                      [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.percol' | translate)"
+                      (click)="$event.stopPropagation()" data-sim-tip="percol"><mat-icon>info_outline</mat-icon></button>
                   </mat-form-field>
                 </div>
                 <div class="two-col">
@@ -975,11 +1130,17 @@
                     <mat-label>{{ 'simulators.lab.interessement' | translate }}</mat-label>
                     <input matInput type="number" min="0" step="500" [(ngModel)]="input.optimizations.interessementAmount" autocomplete="off">
                     <span matTextSuffix>€</span>
+                    <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.interessement' | translate"
+                      [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.interessement' | translate)"
+                      (click)="$event.stopPropagation()" data-sim-tip="interessement"><mat-icon>info_outline</mat-icon></button>
                   </mat-form-field>
                   <mat-form-field appearance="outline" subscriptSizing="dynamic">
                     <mat-label>{{ 'simulators.lab.perIn' | translate }}</mat-label>
                     <input matInput type="number" min="0" step="500" [(ngModel)]="input.optimizations.perIndividuelContribution" autocomplete="off">
                     <span matTextSuffix>€</span>
+                    <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.perIn' | translate"
+                      [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.perIn' | translate)"
+                      (click)="$event.stopPropagation()" data-sim-tip="perIn"><mat-icon>info_outline</mat-icon></button>
                   </mat-form-field>
                 </div>
                 <div class="two-col">
@@ -987,27 +1148,42 @@
                     <mat-label>{{ 'simulators.lab.perMadelin' | translate }}</mat-label>
                     <input matInput type="number" min="0" step="500" [(ngModel)]="input.optimizations.perMadelinContribution" autocomplete="off">
                     <span matTextSuffix>€</span>
+                    <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.perMadelin' | translate"
+                      [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.perMadelin' | translate)"
+                      (click)="$event.stopPropagation()" data-sim-tip="perMadelin"><mat-icon>info_outline</mat-icon></button>
                   </mat-form-field>
                   <mat-form-field appearance="outline" subscriptSizing="dynamic">
                     <mat-label>{{ 'simulators.lab.perCarryForward' | translate }}</mat-label>
                     <input matInput type="number" min="0" step="1000" [(ngModel)]="input.optimizations.perUnusedCarryForward" autocomplete="off">
                     <span matTextSuffix>€</span>
+                    <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.perCarryForward' | translate"
+                      [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.perCarryForward' | translate)"
+                      (click)="$event.stopPropagation()" data-sim-tip="perCarryForward"><mat-icon>info_outline</mat-icon></button>
                   </mat-form-field>
                 </div>
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.lab.ppv' | translate }}</mat-label>
                   <input matInput type="number" min="0" max="6000" step="500" [(ngModel)]="input.optimizations.ppvAmount" autocomplete="off">
                   <span matTextSuffix>€</span>
+                  <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.ppv' | translate"
+                    [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.ppv' | translate)"
+                    (click)="$event.stopPropagation()" data-sim-tip="ppv"><mat-icon>info_outline</mat-icon></button>
                 </mat-form-field>
                 <div class="two-col">
                   <mat-form-field appearance="outline" subscriptSizing="dynamic">
                     <mat-label>{{ 'simulators.lab.madelin' | translate }}</mat-label>
                     <input matInput type="number" min="0" step="200" [(ngModel)]="input.optimizations.madelinMutuellePrevoyance" autocomplete="off">
                     <span matTextSuffix>€</span>
+                    <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.madelin' | translate"
+                      [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.madelin' | translate)"
+                      (click)="$event.stopPropagation()" data-sim-tip="madelin"><mat-icon>info_outline</mat-icon></button>
                   </mat-form-field>
                   <mat-form-field appearance="outline" subscriptSizing="dynamic">
                     <mat-label>{{ 'simulators.lab.vplrQuarters' | translate }}</mat-label>
                     <input matInput type="number" min="0" max="12" [(ngModel)]="input.optimizations.rachatTrimestresCount" autocomplete="off">
+                    <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.vplrQuarters' | translate"
+                      [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.vplrQuarters' | translate)"
+                      (click)="$event.stopPropagation()" data-sim-tip="vplrQuarters"><mat-icon>info_outline</mat-icon></button>
                   </mat-form-field>
                 </div>
               </mat-card-content>
@@ -1023,11 +1199,17 @@
                     <mat-label>{{ 'simulators.lab.art' | translate }}</mat-label>
                     <input matInput type="number" min="0" step="500" [(ngModel)]="input.optimizations.artPurchaseAnnual" autocomplete="off">
                     <span matTextSuffix>€</span>
+                    <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.art' | translate"
+                      [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.art' | translate)"
+                      (click)="$event.stopPropagation()" data-sim-tip="art"><mat-icon>info_outline</mat-icon></button>
                   </mat-form-field>
                   <mat-form-field appearance="outline" subscriptSizing="dynamic">
                     <mat-label>{{ 'simulators.lab.mecenat' | translate }}</mat-label>
                     <input matInput type="number" min="0" step="500" [(ngModel)]="input.optimizations.mecenatAnnual" autocomplete="off">
                     <span matTextSuffix>€</span>
+                    <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.mecenat' | translate"
+                      [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.mecenat' | translate)"
+                      (click)="$event.stopPropagation()" data-sim-tip="mecenat"><mat-icon>info_outline</mat-icon></button>
                   </mat-form-field>
                 </div>
                 <div class="two-col">
@@ -1035,11 +1217,17 @@
                     <mat-label>{{ 'simulators.lab.cir' | translate }}</mat-label>
                     <input matInput type="number" min="0" step="1000" [(ngModel)]="input.optimizations.cirEligibleExpenses" autocomplete="off">
                     <span matTextSuffix>€</span>
+                    <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.cir' | translate"
+                      [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.cir' | translate)"
+                      (click)="$event.stopPropagation()" data-sim-tip="cir"><mat-icon>info_outline</mat-icon></button>
                   </mat-form-field>
                   <mat-form-field appearance="outline" subscriptSizing="dynamic">
                     <mat-label>{{ 'simulators.lab.cii' | translate }}</mat-label>
                     <input matInput type="number" min="0" step="1000" [(ngModel)]="input.optimizations.ciiEligibleExpenses" autocomplete="off">
                     <span matTextSuffix>€</span>
+                    <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.cii' | translate"
+                      [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.cii' | translate)"
+                      (click)="$event.stopPropagation()" data-sim-tip="cii"><mat-icon>info_outline</mat-icon></button>
                   </mat-form-field>
                 </div>
                 <div class="two-col">
@@ -1047,11 +1235,17 @@
                     <mat-label>{{ 'simulators.lab.trademarkRate' | translate }}</mat-label>
                     <input matInput type="number" min="0" max="15" step="0.5" [(ngModel)]="input.optimizations.trademarkRoyaltyRate" autocomplete="off">
                     <span matTextSuffix>%</span>
+                    <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.trademarkRate' | translate"
+                      [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.trademarkRate' | translate)"
+                      (click)="$event.stopPropagation()" data-sim-tip="trademarkRate"><mat-icon>info_outline</mat-icon></button>
                   </mat-form-field>
                   <mat-form-field appearance="outline" subscriptSizing="dynamic">
                     <mat-label>{{ 'simulators.lab.ipBox' | translate }}</mat-label>
                     <input matInput type="number" min="0" step="1000" [(ngModel)]="input.optimizations.ipBoxEligibleProfit" autocomplete="off">
                     <span matTextSuffix>€</span>
+                    <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.ipBox' | translate"
+                      [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.ipBox' | translate)"
+                      (click)="$event.stopPropagation()" data-sim-tip="ipBox"><mat-icon>info_outline</mat-icon></button>
                   </mat-form-field>
                 </div>
                 <div class="two-col">
@@ -1059,11 +1253,17 @@
                     <mat-label>{{ 'simulators.lab.personalNiches' | translate }}</mat-label>
                     <input matInput type="number" min="0" max="10000" step="500" [(ngModel)]="input.optimizations.personalNichesAmount" autocomplete="off">
                     <span matTextSuffix>€</span>
+                    <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.personalNiches' | translate"
+                      [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.personalNiches' | translate)"
+                      (click)="$event.stopPropagation()" data-sim-tip="personalNiches"><mat-icon>info_outline</mat-icon></button>
                   </mat-form-field>
                   <mat-form-field appearance="outline" subscriptSizing="dynamic">
                     <mat-label>{{ 'simulators.lab.girardin' | translate }}</mat-label>
                     <input matInput type="number" min="0" step="1000" [(ngModel)]="input.optimizations.girardinAmount" autocomplete="off">
                     <span matTextSuffix>€</span>
+                    <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.girardin' | translate"
+                      [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.girardin' | translate)"
+                      (click)="$event.stopPropagation()" data-sim-tip="girardin"><mat-icon>info_outline</mat-icon></button>
                   </mat-form-field>
                 </div>
                 <div class="two-col">
@@ -1071,6 +1271,9 @@
                     <mat-label>{{ 'simulators.lab.donsPersonal' | translate }}</mat-label>
                     <input matInput type="number" min="0" step="100" [(ngModel)]="input.optimizations.donsPersonalAmount" autocomplete="off">
                     <span matTextSuffix>€</span>
+                    <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.donsPersonal' | translate"
+                      [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.donsPersonal' | translate)"
+                      (click)="$event.stopPropagation()" data-sim-tip="donsPersonal"><mat-icon>info_outline</mat-icon></button>
                   </mat-form-field>
                   <mat-checkbox [(ngModel)]="input.optimizations.donsColuche">{{ 'simulators.lab.donsColuche' | translate }}</mat-checkbox>
                 </div>
@@ -1111,7 +1314,12 @@
                   @for (rec of la.recommendedLevers; track rec.code) {
                     <li>
                       <div>
-                        <strong>{{ rec.label }}</strong>
+                        <div class="lever-title-row">
+                          <strong>{{ rec.label }}</strong>
+                          <button mat-icon-button type="button" class="info-tip-btn" [matTooltip]="leverTooltipKey(rec.code) | translate"
+                            [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + rec.label"
+                            [attr.data-sim-lever-tip]="rec.code"><mat-icon>info_outline</mat-icon></button>
+                        </div>
                         <span class="delta-note">{{ rec.rationale }} <span class="ref">({{ rec.reference }})</span></span>
                       </div>
                       <div class="lever-apply-cell">
@@ -1134,7 +1342,12 @@
                   @for (d of la.activeLeverDeltas; track d.code) {
                     <li [class.ineligible]="!d.eligible">
                       <div>
-                        <strong>{{ d.label }}</strong>
+                        <div class="lever-title-row">
+                          <strong>{{ d.label }}</strong>
+                          <button mat-icon-button type="button" class="info-tip-btn" [matTooltip]="leverTooltipKey(d.code) | translate"
+                            [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + d.label"
+                            [attr.data-sim-delta-tip]="d.code"><mat-icon>info_outline</mat-icon></button>
+                        </div>
                         <span class="delta-note">{{ d.note }}</span>
                       </div>
                       <strong class="delta-gain">+{{ d.netGainAnnual | number:'1.0-0' }} €/an</strong>
@@ -1152,7 +1365,12 @@
                 @for (d of labResult.optimizationDeltas; track d.code) {
                   <li [class.ineligible]="!d.eligible">
                     <div>
-                      <strong>{{ d.label }}</strong>
+                      <div class="lever-title-row">
+                        <strong>{{ d.label }}</strong>
+                        <button mat-icon-button type="button" class="info-tip-btn" [matTooltip]="leverTooltipKey(d.code) | translate"
+                          [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + d.label"
+                          [attr.data-sim-delta-tip]="d.code"><mat-icon>info_outline</mat-icon></button>
+                      </div>
                       <span class="delta-note">{{ d.note }}</span>
                     </div>
                     <strong class="delta-gain">+{{ d.netGainAnnual | number:'1.0-0' }} €/an</strong>
@@ -1177,21 +1395,33 @@
                   <mat-option [value]="op">{{ 'simulators.statuses.' + op | translate }}</mat-option>
                 }
               </mat-select>
+              <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.holdingOpCo' | translate"
+                [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.holding.opCoStatus' | translate)"
+                (click)="$event.stopPropagation()" data-sim-tip="holdingOpCo"><mat-icon>info_outline</mat-icon></button>
             </mat-form-field>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'simulators.holding.overhead' | translate }}</mat-label>
               <input matInput type="number" min="0" step="250" [(ngModel)]="input.optimizations.holdingOverheadAnnual" autocomplete="off">
               <span matTextSuffix>€</span>
+              <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.holdingOverhead' | translate"
+                [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.holding.overhead' | translate)"
+                (click)="$event.stopPropagation()" data-sim-tip="holdingOverhead"><mat-icon>info_outline</mat-icon></button>
             </mat-form-field>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'simulators.holding.treasuryYield' | translate }}</mat-label>
               <input matInput type="number" min="0" max="15" step="0.25" [(ngModel)]="input.optimizations.treasuryYieldPercent" autocomplete="off">
               <span matTextSuffix>%</span>
+              <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.treasuryYield' | translate"
+                [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.holding.treasuryYield' | translate)"
+                (click)="$event.stopPropagation()" data-sim-tip="treasuryYield"><mat-icon>info_outline</mat-icon></button>
             </mat-form-field>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'simulators.holding.usufruitAmount' | translate }}</mat-label>
               <input matInput type="number" min="0" step="5000" [(ngModel)]="input.optimizations.usufruitAmount" autocomplete="off">
               <span matTextSuffix>€</span>
+              <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.usufruit' | translate"
+                [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.holding.usufruitAmount' | translate)"
+                (click)="$event.stopPropagation()" data-sim-tip="usufruit"><mat-icon>info_outline</mat-icon></button>
             </mat-form-field>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'simulators.holding.usufruitDuration' | translate }}</mat-label>
@@ -1206,6 +1436,9 @@
               <mat-label>{{ 'simulators.holding.sciPrice' | translate }}</mat-label>
               <input matInput type="number" min="0" step="10000" [(ngModel)]="input.optimizations.sciPurchasePrice" autocomplete="off">
               <span matTextSuffix>€</span>
+              <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.sci' | translate"
+                [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.holding.sciPrice' | translate)"
+                (click)="$event.stopPropagation()" data-sim-tip="sci"><mat-icon>info_outline</mat-icon></button>
             </mat-form-field>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'simulators.holding.sciYield' | translate }}</mat-label>
@@ -1213,8 +1446,18 @@
               <span matTextSuffix>%</span>
             </mat-form-field>
             <div class="toggles-cell">
-              <mat-checkbox [(ngModel)]="input.optimizations.holdingIntegrationFiscale">{{ 'simulators.holding.integrationFiscale' | translate }}</mat-checkbox>
-              <mat-checkbox [(ngModel)]="input.optimizations.sciIsMode">{{ 'simulators.holding.sciIsMode' | translate }}</mat-checkbox>
+              <div class="check-with-tip">
+                <mat-checkbox [(ngModel)]="input.optimizations.holdingIntegrationFiscale">{{ 'simulators.holding.integrationFiscale' | translate }}</mat-checkbox>
+                <button mat-icon-button type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.integrationFiscale' | translate"
+                  [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.holding.integrationFiscale' | translate)"
+                  data-sim-tip="integrationFiscale"><mat-icon>info_outline</mat-icon></button>
+              </div>
+              <div class="check-with-tip">
+                <mat-checkbox [(ngModel)]="input.optimizations.sciIsMode">{{ 'simulators.holding.sciIsMode' | translate }}</mat-checkbox>
+                <button mat-icon-button type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.sci' | translate"
+                  [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.holding.sciIsMode' | translate)"
+                  data-sim-tip="sciIsMode"><mat-icon>info_outline</mat-icon></button>
+              </div>
             </div>
             <button mat-flat-button color="primary" type="button" (click)="runHolding()" [disabled]="loadingHolding" data-sim-run-holding>
               <mat-icon>account_tree</mat-icon>
@@ -1283,7 +1526,14 @@
           </mat-card>
 
           <mat-card>
-            <mat-card-header><mat-card-title>{{ 'simulators.reverse.areTitle' | translate }}</mat-card-title></mat-card-header>
+            <mat-card-header>
+              <mat-card-title class="card-title-with-tip">
+                <span>{{ 'simulators.reverse.areTitle' | translate }}</span>
+                <button mat-icon-button type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.areArce' | translate"
+                  [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.reverse.areTitle' | translate)"
+                  data-sim-tip="areArce"><mat-icon>info_outline</mat-icon></button>
+              </mat-card-title>
+            </mat-card-header>
             <mat-card-content class="form-stack">
               <div class="two-col">
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -1326,7 +1576,14 @@
           </mat-card>
 
           <mat-card>
-            <mat-card-header><mat-card-title>{{ 'simulators.reverse.staffTitle' | translate }}</mat-card-title></mat-card-header>
+            <mat-card-header>
+              <mat-card-title class="card-title-with-tip">
+                <span>{{ 'simulators.reverse.staffTitle' | translate }}</span>
+                <button mat-icon-button type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.staffRoi' | translate"
+                  [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.reverse.staffTitle' | translate)"
+                  data-sim-tip="staffRoi"><mat-icon>info_outline</mat-icon></button>
+              </mat-card-title>
+            </mat-card-header>
             <mat-card-content class="form-stack">
               <div class="inline-row">
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">

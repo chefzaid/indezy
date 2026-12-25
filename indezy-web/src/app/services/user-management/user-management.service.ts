@@ -9,7 +9,8 @@ import {
   UserNotificationSettings,
   UserPreferences,
   PasswordChangeRequest,
-  WorkspaceImportReport
+  WorkspaceImportReport,
+  StorageUsage
 } from '../../models/user-management.models';
 import { AiProfileImport } from '../../models/ai.models';
 
@@ -129,6 +130,11 @@ export class UserManagementService {
 
   exportUserData(): Observable<Blob> {
     return this.http.get(`${this.API_URL}/export`, { responseType: 'blob' });
+  }
+
+  /** Live storage consumption across all uploaded files vs the per-user quota. */
+  getStorageUsage(): Observable<StorageUsage> {
+    return this.http.get<StorageUsage>(`${this.API_URL}/storage`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
   /** What importing the export file would add to the workspace, without writing anything. */

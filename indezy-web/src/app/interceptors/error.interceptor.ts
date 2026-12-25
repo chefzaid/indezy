@@ -73,6 +73,12 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         }
       } else if (error.status === 403) {
         notify('errors.forbidden');
+      } else if (error.status === 413) {
+        report('Payload or storage quota exceeded:', error);
+        notify('errors.storageQuotaExceeded');
+      } else if (error.status === 429) {
+        report('Rate limit exceeded:', error);
+        notify('errors.tooManyRequests');
       } else if (error.status === 404) {
         // Resource-level misses belong to the requesting component. Redirecting
         // globally would replace an otherwise healthy authenticated page.

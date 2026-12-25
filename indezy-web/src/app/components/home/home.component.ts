@@ -15,10 +15,24 @@ import { ThemeService } from '../../shared/theme/theme.service';
 
 const ENGLISH_BANNER_DISMISSED_KEY = 'indezy.home.englishBannerDismissed';
 
-/** A feature or trust block: its icon and i18n key. */
+/** A feature or trust block: its icon, i18n key, and optional category tag. */
 interface HomeCard {
   key: string;
   icon: string;
+  category?: string;
+}
+
+interface PillarBlock {
+  key: 'acquire' | 'optimize' | 'deliver';
+  icon: string;
+  pointIndices: readonly number[];
+}
+
+interface PublicToolCard {
+  key: 'tjm' | 'facturx' | 'barometer';
+  icon: string;
+  frRoute: string;
+  enRoute: string;
 }
 
 interface BoardLane {
@@ -47,9 +61,8 @@ const HERO_BOARDS: Record<AppLanguage, BoardLane[]> = {
 export const HOME_PATHS: Record<AppLanguage, string> = { fr: '/', en: '/en' };
 
 /**
- * The presentation page every visitor lands on (see docs/features.md#presentation-page): what Indezy does for French IT
- * freelancers, in French at `/` and English at `/en`, with **Sign in** or **Open the dashboard**. It never sends the
- * visitor to sign in by itself, and gives search engines and link previews its title, description, languages and card.
+ * Enterprise presentation website every visitor lands on (see docs/features.md#presentation-page): what Indezy delivers
+ * for French IT freelancers, in French at `/` and English at `/en`, with **Sign in** or **Open the dashboard**.
  */
 @Component({
   selector: 'app-home',
@@ -72,25 +85,48 @@ export class HomeComponent implements OnInit, OnDestroy {
   language: AppLanguage = 'fr';
   isDark = false;
   showEnglishBanner = false;
+
+  readonly metrics = ['boards', 'statuses', 'compliance', 'pricing'] as const;
+
   readonly features: HomeCard[] = [
-    { key: 'feed', icon: 'travel_explore' },
-    { key: 'ai', icon: 'auto_awesome' },
-    { key: 'pipeline', icon: 'view_kanban' },
-    { key: 'billing', icon: 'receipt_long' },
-    { key: 'documents', icon: 'verified' },
-    { key: 'community', icon: 'diversity_3' }
+    { key: 'feed', icon: 'travel_explore', category: 'sourcing' },
+    { key: 'pipeline', icon: 'view_kanban', category: 'crm' },
+    { key: 'simulators', icon: 'calculate', category: 'fiscal' },
+    { key: 'billing', icon: 'receipt_long', category: 'billing' },
+    { key: 'ai', icon: 'auto_awesome', category: 'ai' },
+    { key: 'documents', icon: 'verified', category: 'profile' },
+    { key: 'cashflow', icon: 'account_balance_wallet', category: 'finance' },
+    { key: 'community', icon: 'diversity_3', category: 'network' },
+    { key: 'extension', icon: 'extension', category: 'automation' }
   ];
+
+  readonly pillars: PillarBlock[] = [
+    { key: 'acquire', icon: 'radar', pointIndices: [0, 1, 2] },
+    { key: 'optimize', icon: 'insights', pointIndices: [0, 1, 2] },
+    { key: 'deliver', icon: 'task_alt', pointIndices: [0, 1, 2] }
+  ];
+
+  readonly publicTools: PublicToolCard[] = [
+    { key: 'tjm', icon: 'calculate', frRoute: '/calculateur-tjm', enRoute: '/en/tjm-calculator' },
+    { key: 'facturx', icon: 'fact_check', frRoute: '/verificateur-facturx', enRoute: '/en/facturx-checker' },
+    { key: 'barometer', icon: 'query_stats', frRoute: '/market-report', enRoute: '/market-report' }
+  ];
+
+  readonly comparisonRows = ['sourcing', 'crm', 'fiscal', 'billing', 'privacy'] as const;
+
   /** The screenshots, taken from a demo workspace (scripts/screenshots), in the page's language and the visitor's theme. */
   readonly screens = ['kanban', 'offers', 'report', 'dashboard'];
   readonly steps = ['profile', 'network', 'opportunities', 'pipeline', 'reports'];
   readonly trust: HomeCard[] = [
     { key: 'yours', icon: 'lock' },
     { key: 'hosted', icon: 'dns' },
+    { key: 'security', icon: 'shield' },
     { key: 'export', icon: 'download' },
-    { key: 'links', icon: 'link' }
+    { key: 'links', icon: 'link' },
+    { key: 'sovereign', icon: 'verified_user' }
   ];
   /** The questions freelancers ask most, answered inline and in the help center's FAQ. */
-  readonly questions = ['price', 'who', 'sites', 'ai', 'data', 'languages'];
+  readonly questions = ['price', 'who', 'sites', 'simulators', 'ai', 'security', 'data', 'languages'];
 
   /** The help center in the page's language, as search engines find it. */
   get helpPath(): string {
@@ -100,6 +136,11 @@ export class HomeComponent implements OnInit, OnDestroy {
   /** The FAQ in the page's language, as search engines find it. */
   get faqPath(): string {
     return `${this.helpPath}/faq`;
+  }
+
+  /** Returns the localized route for a free public tool card. */
+  toolRoute(tool: PublicToolCard): string {
+    return this.language === 'en' ? tool.enRoute : tool.frRoute;
   }
 
   /** The Kanban scene of the hero, localized to the active language. */

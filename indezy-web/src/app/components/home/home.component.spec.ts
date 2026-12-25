@@ -59,7 +59,11 @@ describe('HomeComponent', () => {
     expect(element.querySelector('h1')!.textContent).toBe('Trouvez la mission, décrochez-la au bon TJM, puis menez-la.');
     expect(element.querySelector('main#main-content')).not.toBeNull();
     expect(element.querySelector('main header')).toBeNull();
-    expect(element.querySelectorAll('[data-feature]').length).toBe(6);
+    expect(element.querySelectorAll('[data-feature]').length).toBe(9);
+    expect(element.querySelector('[data-home-metrics]')).not.toBeNull();
+    expect(element.querySelectorAll('[data-pillar]').length).toBe(3);
+    expect(element.querySelectorAll('[data-tool]').length).toBe(3);
+    expect(element.querySelector('[data-home-comparison]')).not.toBeNull();
     expect(element.querySelector('.trust')!.textContent).toContain('Hébergé en France');
     expect(element.querySelector('[data-screen="kanban"] img')!.getAttribute('src')).toBe('assets/screens/kanban-fr-light.jpg');
     element.querySelector<HTMLButtonElement>('[data-theme-toggle]')!.click();
@@ -84,7 +88,7 @@ describe('HomeComponent', () => {
     const faqData = scripts.find(entry => entry['@type'] === 'FAQPage');
     expect(appData.offers.price).toBe('0');
     expect(appData.publisher.name).toBe('Swirlit');
-    expect(faqData.mainEntity.length).toBe(6);
+    expect(faqData.mainEntity.length).toBe(8);
   });
 
   it('presents it in English at /en, and opens the dashboard for a signed-in visitor', () => {
@@ -92,6 +96,7 @@ describe('HomeComponent', () => {
 
     expect(element.querySelector('h1')!.textContent).toBe('Find the right mission, negotiate your rate, and run it smoothly.');
     expect(element.querySelector('[data-open-dashboard]')!.getAttribute('href')).toBe('/dashboard');
+    expect(element.querySelector('[data-hero-calc-link]')!.getAttribute('href')).toBe('/en/tjm-calculator');
     expect(element.querySelector('[data-sign-in]')).toBeNull();
     expect(element.querySelector('[data-question] p')!.textContent).toContain('free');
     expect(element.querySelector('[data-market-report-link]')!.getAttribute('href')).toBe('/market-report');

@@ -4,7 +4,15 @@ import { test } from 'node:test';
 import { page } from '../prerender-home.mjs';
 
 const index = readFileSync(new URL('../../src/index.html', import.meta.url), 'utf8');
+const nginx = readFileSync(new URL('../../nginx.conf', import.meta.url), 'utf8');
 const homeOf = language => JSON.parse(readFileSync(new URL(`../../src/assets/i18n/${language}.json`, import.meta.url), 'utf8')).home;
+
+test('nginx serves SPA routes directly on hard reload instead of 301-redirecting internal /index.html fallbacks', () => {
+  const block = nginx.match(/location\s*=\s*\/index\.html\s*\{[\s\S]*?\n\s{8}\}/);
+  assert.ok(block, 'Expected location = /index.html block in nginx.conf');
+  assert.match(block[0], /\$request_uri/, 'Redirect of /index.html must be gated on external $request_uri');
+  assert.match(block[0], /try_files\s+\/index\.html\s+=404;/, 'Internal try_files fallback must serve /index.html');
+});
 
 test('writes the French page with its text, title, description, card and languages', () => {
   const html = page(index, homeOf('fr'), 'fr', 'https://indezy.example');
@@ -28,7 +36,7 @@ test('writes the French page with its text, title, description, card and languag
   assert.equal(appData.url, 'https://indezy.example/');
   assert.equal(appData.offers.price, '0');
   assert.equal(appData.publisher.name, 'Swirlit');
-  assert.equal(faqData.mainEntity.length, 6);
+  assert.equal(faqData.mainEntity.length, 8);
 });
 
 test('writes the English page at /en, escaping what it writes', () => {

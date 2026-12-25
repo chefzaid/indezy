@@ -804,4 +804,18 @@ describe('SimulatorsComponent', () => {
     expect(component.view).toBe('lab');
     expect(api.simulate).toHaveBeenCalled();
   }));
+
+  it('renders info tooltips for fiscal optimization items and maps every lever code to a tooltip key', () => {
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('[data-sim-tip]').length).toBeGreaterThanOrEqual(5);
+
+    expect(component.leverTooltipKey('CESU')).toBe('simulators.tooltips.cesu');
+    expect(component.leverTooltipKey('IK')).toBe('simulators.tooltips.kmPerYear');
+    expect(component.leverTooltipKey('COMPANY_BIKE')).toBe('simulators.tooltips.companyBike');
+    expect(component.leverTooltipKey('MAY_CSE')).toBe('simulators.tooltips.mayCse');
+    expect(component.leverTooltipKey('EPARGNE_SALARIALE')).toBe('simulators.tooltips.pee');
+    expect(component.leverTooltipKey('IP_BOX')).toBe('simulators.tooltips.ipBox');
+    expect(component.leverTooltipKey('UNKNOWN_CODE')).toBe('simulators.tooltips.salaryShare');
+  });
 });

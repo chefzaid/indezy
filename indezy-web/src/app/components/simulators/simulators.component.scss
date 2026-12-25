@@ -531,3 +531,38 @@
   margin: 8px 0;
   opacity: 0.75;
 }
+
+.info-tip-btn {
+  width: 28px !important;
+  height: 28px !important;
+  padding: 2px !important;
+  line-height: 24px !important;
+  opacity: 0.65;
+  transition: opacity 0.15s ease;
+
+  &:hover,
+  &:focus-visible {
+    opacity: 1;
+  }
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    line-height: 18px;
+  }
+}
+
+.check-with-tip,
+.label-with-tip,
+.lever-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.card-title-with-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

@@ -13,9 +13,10 @@ export function escape(text) {
   return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-const FEATURES = ['feed', 'ai', 'pipeline', 'billing', 'documents', 'community'];
+const FEATURES = ['feed', 'pipeline', 'simulators', 'billing', 'ai', 'documents', 'cashflow', 'community', 'extension'];
 const SCREENS = ['kanban', 'offers', 'report', 'dashboard'];
-const QUESTIONS = ['price', 'who', 'sites', 'ai', 'data', 'languages'];
+const QUESTIONS = ['price', 'who', 'sites', 'simulators', 'ai', 'security', 'data', 'languages'];
+const TRUST_KEYS = ['yours', 'hosted', 'security', 'export', 'links', 'sovereign'];
 
 /** The head tags of the page in {@code language}, each marked so the app can replace them. */
 export function head(home, language, site = SITE) {
@@ -81,13 +82,19 @@ export function body(home, language = 'fr') {
   const features = FEATURES
     .filter(key => home.features[key])
     .map(key => `<article><h3>${escape(home.features[key].title)}</h3><p>${escape(home.features[key].text)}</p></article>`).join('');
+  const tools = home.tools
+    ? section(home.tools.title, ['tjm', 'facturx', 'barometer']
+        .filter(key => home.tools[key])
+        .map(key => `<article><h3>${escape(home.tools[key].title)}</h3><p>${escape(home.tools[key].text)}</p></article>`).join(''))
+    : '';
   const screens = SCREENS
     .filter(key => home.screens?.[key])
     .map(key => `<figure><img src="assets/screens/${key}-${language}-light.jpg" width="1280" height="800" loading="lazy" alt="${escape(home.screens[key].alt)}"><figcaption>${escape(home.screens[key].caption)}</figcaption></figure>`)
     .join('');
   const steps = ['profile', 'network', 'opportunities', 'pipeline', 'reports']
     .map(key => `<li><h3>${escape(home.steps[key].title)}</h3><p>${escape(home.steps[key].text)}</p></li>`).join('');
-  const trust = ['yours', 'hosted', 'export', 'links']
+  const trust = TRUST_KEYS
+    .filter(key => home.trust?.[key])
     .map(key => `<li><h3>${escape(home.trust[key].title)}</h3><p>${escape(home.trust[key].text)}</p></li>`).join('');
   const faq = QUESTIONS
     .filter(key => home.faq?.[key])
@@ -101,6 +108,7 @@ export function body(home, language = 'fr') {
   const main = `<main class="prerendered-home"><p>${escape(home.hero.eyebrow)}</p><h1>${escape(home.hero.title)}</h1>` +
     `<p>${escape(home.hero.lead)}</p>` +
     section(home.features.title, features) +
+    tools +
     (screens ? section(home.screens.title, screens) : '') +
     section(home.steps.title, `<ol>${steps}</ol>`) +
     section(home.trust.title, `<ul>${trust}</ul>`) +

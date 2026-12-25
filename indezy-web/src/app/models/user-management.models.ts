@@ -150,3 +150,23 @@ export interface WorkspaceImportReport {
   applied: boolean;
   sections: WorkspaceImportSection[];
 }
+
+/** Per-category byte counts contributing to the account storage quota. */
+export interface StorageBreakdown {
+  projectAttachments: number;
+  complianceDocuments: number;
+  expenseReceipts: number;
+  profileCv: number;
+  billingDocuments: number;
+  networkFiles: number;
+  supportAttachments: number;
+}
+
+/** Live account + workspace storage consumption against the configured per-user quota. */
+export interface StorageUsage {
+  usedBytes: number;
+  quotaBytes: number;
+  remainingBytes: number;
+  percentUsed: number;
+  breakdown: StorageBreakdown;
+}

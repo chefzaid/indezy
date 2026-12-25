@@ -35,6 +35,7 @@ import { saveBlob } from '../../shared/utils/download-file';
 import { rejectedPasswordField } from './password-rejection';
 import { ProfileAccountDeletionComponent } from './account-deletion/profile-account-deletion.component';
 import { ProfileDataImportComponent } from './data-import/profile-data-import.component';
+import { ProfileStorageCardComponent } from './storage/profile-storage-card.component';
 import { ProfilePublicPageComponent } from './public-page/profile-public-page.component';
 import { ProfileNetworkComponent } from './network/profile-network.component';
 import { ProfilePrivacyComponent, type ProfileTab } from './privacy/profile-privacy.component';
@@ -63,7 +64,7 @@ const PROFILE_TABS_BEFORE_NETWORK = 7;
 @Component({
     selector: 'app-profile',
     imports: [AiSettingsComponent, InboxWatcherComponent, DossierButtonComponent, CvRewriteButtonComponent, LoadFailedComponent, PageHeaderComponent,
-    ProfileDataImportComponent, ProfilePublicPageComponent, ProfileNetworkComponent, ProfilePrivacyComponent, ProfileSessionsComponent, ProfileApiTokensComponent,
+    ProfileDataImportComponent, ProfileStorageCardComponent, ProfilePublicPageComponent, ProfileNetworkComponent, ProfilePrivacyComponent, ProfileSessionsComponent, ProfileApiTokensComponent,
     ProfileWebhooksComponent, ProfileAccountDeletionComponent,
     ProfileNotificationsComponent, ProfileBillingComponent, ProfilePersonalInfoComponent, ProfileCareerComponent, ProfileCvCardComponent, ProfileCvProfilesComponent, BillingTemplatesComponent,
     BlockedPublishersComponent, EmailTemplatesSettingsComponent, PipelineTemplatesSettingsComponent, ReactiveFormsModule, FormsModule, RouterLink, TranslateModule,
