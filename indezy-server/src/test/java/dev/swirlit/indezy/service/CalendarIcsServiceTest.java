@@ -194,5 +194,17 @@ class CalendarIcsServiceTest {
         // Static bookingIcs helper
         String singleBooking = CalendarIcsService.bookingIcs(activeBooking, "Zaid Dev", NOW);
         assertThat(singleBooking).contains("SUMMARY:Call — Zaid Dev").contains("alice@esn.fr");
+
+        // Blank company does not render empty parentheses in summary
+        Booking blankCompany = new Booking();
+        blankCompany.setId(22L);
+        blankCompany.setName("Bob");
+        blankCompany.setCompany("   ");
+        blankCompany.setEmail("bob@example.com");
+        blankCompany.setStartsAt(Instant.parse("2026-06-22T10:00:00Z"));
+        blankCompany.setEndsAt(Instant.parse("2026-06-22T10:30:00Z"));
+        assertThat(CalendarIcsService.bookingIcs(blankCompany, null, NOW))
+            .contains("SUMMARY:Call — Bob\r\n")
+            .doesNotContain("()");
     }
 }

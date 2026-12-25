@@ -89,6 +89,7 @@ public class ContactEmailService {
     private final Transactions transactions;
     private UserRepository users;
     private ProfileCvService profileCvs;
+    private ProspectionSequenceService prospectionSequences;
 
     @Autowired(required = false)
     void setUsers(UserRepository users) {
@@ -98,6 +99,11 @@ public class ContactEmailService {
     @Autowired(required = false)
     void setProfileCvs(ProfileCvService profileCvs) {
         this.profileCvs = profileCvs;
+    }
+
+    @Autowired(required = false)
+    void setProspectionSequences(ProspectionSequenceService prospectionSequences) {
+        this.prospectionSequences = prospectionSequences;
     }
 
     /**
@@ -230,7 +236,7 @@ public class ContactEmailService {
         LocalDate recent = today.minusDays(RECENT_DAYS);
         List<Contact> reachable = contacts.findByFreelanceId(freelanceId).stream()
             .filter(contact -> contact.getEmail() != null && !contact.getEmail().isBlank() && contact.getAnonymizedAt() == null)
-            .filter(contact -> !Boolean.TRUE.equals(contact.getDoNotContact()))
+            .filter(contact -> !Boolean.TRUE.equals(contact.getDoNotContact()) && contact.getEmailComplainedAt() == null)
             .filter(contact -> contact.getClient() != null && !Boolean.TRUE.equals(contact.getClient().getIsFinal()) &&
                 !Boolean.TRUE.equals(contact.getClient().getIsBlacklisted()))
             .filter(contact -> lastInTouch.get(contact.getId()) == null || lastInTouch.get(contact.getId()).isBefore(recent))
@@ -655,6 +661,10 @@ public class ContactEmailService {
             objection.setDirection(InteractionDirection.INCOMING);
             objection.setSummary("Asked not to be contacted again (link in a prospecting email)");
             interactions.save(objection);
+        }
+        ProspectionSequenceService sequences = this.prospectionSequences;
+        if (sequences != null && contact.getId() != null) {
+            sequences.stopForContact(contact.getId(), dev.swirlit.indezy.model.enums.CampaignRecipientStatus.STOPPED_DNC);
         }
         return true;
     }

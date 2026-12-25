@@ -134,9 +134,23 @@ class ContactEmailServiceTest {
     }
 
     @Test
-    void answersThatAnUnknownObjectionLinkLeadsNowhere() {
+    void answersThatAnUnknownObjectionLinkLeadsNowhereAndValidObjectionStopsSequences() {
         when(interactions.findByObjectionToken("unknown")).thenReturn(Optional.empty());
         assertThat(service().object("unknown")).isFalse();
+
+        Contact target = new Contact();
+        target.setId(42L);
+        target.setFirstName("Léa");
+        dev.swirlit.indezy.model.ContactInteraction orig = new dev.swirlit.indezy.model.ContactInteraction();
+        orig.setContact(target);
+        when(interactions.findByObjectionToken("opt-out")).thenReturn(Optional.of(orig));
+        ProspectionSequenceService sequences = org.mockito.Mockito.mock(ProspectionSequenceService.class);
+        ContactEmailService svc = service();
+        svc.setProspectionSequences(sequences);
+
+        assertThat(svc.object("opt-out")).isTrue();
+        assertThat(target.getDoNotContact()).isTrue();
+        verify(sequences).stopForContact(42L, dev.swirlit.indezy.model.enums.CampaignRecipientStatus.STOPPED_DNC);
     }
 
     @Test
@@ -156,7 +170,9 @@ class ContactEmailServiceTest {
         Contact noMail = person(5L, "Nina", " ", conseil);
         Contact refused = person(6L, "Rémi", "remi@conseil.example", conseil);
         refused.setDoNotContact(true);
-        when(contacts.findByFreelanceId(1L)).thenReturn(List.of(paul, lea, anonymized, noMail, refused,
+        Contact complained = person(9L, "Claire", "claire@conseil.example", conseil);
+        complained.setEmailComplainedAt(LocalDateTime.of(2026, 10, 1, 9, 0));
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of(paul, lea, anonymized, noMail, refused, complained,
             person(7L, "Bea", "bea@banque.example", bank), person(8L, "Bob", "bob@bannie.example", banned)));
 
         List<ContactEmailService.Recipient> recipients = service().availabilityRecipients(1L);

@@ -239,9 +239,11 @@ public class CalendarIcsService {
     }
 
     private static void appendBooking(StringBuilder ics, Booking booking, String freelancerName, String location, Instant stamp) {
+        String company = booking.getCompany() != null && !booking.getCompany().isBlank() ?
+            " (" + booking.getCompany().strip() + ")" : "";
         String summary = freelancerName != null && !freelancerName.isBlank() ?
             "Call — " + freelancerName :
-            "Call — " + booking.getName() + (booking.getCompany() != null ? " (" + booking.getCompany() + ")" : "");
+            "Call — " + booking.getName() + company;
         StringBuilder description = new StringBuilder();
         description.append(booking.getName());
         if (booking.getCompany() != null && !booking.getCompany().isBlank()) {

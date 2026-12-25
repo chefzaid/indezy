@@ -217,7 +217,8 @@ class RecurringExpenseServiceTest {
             new String[]{"e7", "GitHub Pro SaaS", "19 EUR"},
             new String[]{"e8", "Qonto Banque", "9.00 €"},
             new String[]{"e9", "Hiscox RC Pro Assurance", "45 eur"},
-            new String[]{"e10", "", "No amount here"}
+            new String[]{"e10", "", "No amount here"},
+            new String[]{"e11", "Facture n° 2026-0042", "Total TTC : 49,90 €"}
         );
         for (String[] s : samples) {
             when(forwardedRepo.existsByInboundEmailId(s[0])).thenReturn(false);
@@ -231,6 +232,9 @@ class RecurringExpenseServiceTest {
             ExpenseCategory.TRAIN, ExpenseCategory.TAXI, ExpenseCategory.PUBLIC_TRANSPORT,
             ExpenseCategory.ACCOMMODATION, ExpenseCategory.MEALS, ExpenseCategory.PHONE_INTERNET,
             ExpenseCategory.SOFTWARE, ExpenseCategory.BANK_FEES, ExpenseCategory.INSURANCE, ExpenseCategory.OTHER);
+        assertThat(cap.getAllValues()).filteredOn(d -> "e11".equals(d.getInboundEmailId()))
+            .singleElement()
+            .satisfies(d -> assertThat(d.getAmountTtc()).isEqualByComparingTo("49.90"));
     }
 
     @Test

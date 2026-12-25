@@ -57,7 +57,7 @@ public class RecurringExpenseService {
     private static final BigDecimal HUNDRED = new BigDecimal("100");
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Pattern AMOUNT_PAT = Pattern.compile(
-        "(?i)(?:total|ttc|montant|amount|paid|facture)[^\\d]{0,20}(\\d{1,5}(?:[.,]\\d{1,2})?)\\s*(?:€|eur)?");
+        "(?i)(?:total|ttc|montant|amount|paid)[^\\d]{0,20}(\\d{1,5}(?:[.,]\\d{1,2})?)\\s*(?:€|eur)?");
     private static final Pattern ANY_EUR_PAT = Pattern.compile("(?i)(\\d{1,5}(?:[.,]\\d{1,2})?)\\s*(?:€|EUR)");
 
     private final RecurringExpenseRepository recurringRepo;
