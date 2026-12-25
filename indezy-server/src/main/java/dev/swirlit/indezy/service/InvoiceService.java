@@ -152,10 +152,15 @@ public class InvoiceService {
             .stream().filter(invoice -> !invoice.isCreditNote()).toList();
         Map<Long, BigDecimal> credited = creditedTotals(overdue.stream().map(Invoice::getId).toList());
         return overdue.stream()
-            .map(invoice -> new DashboardStatsDto.OverdueInvoice(invoice.getId(), invoice.getNumber(), invoice.getBuyer().getName(),
-                inEuros(invoice, InvoiceTotals.of(invoice.getLines()).total()
-                    .subtract(credited.getOrDefault(invoice.getId(), BigDecimal.ZERO))), invoice.getDueDate(),
-                ChronoUnit.DAYS.between(invoice.getDueDate(), today), invoice.getRemindedOn()))
+            .map(invoice -> {
+                BigDecimal due = InvoiceTotals.of(invoice.getLines()).total()
+                    .subtract(credited.getOrDefault(invoice.getId(), BigDecimal.ZERO))
+                    .subtract(Objects.requireNonNullElse(invoice.getPaidAmount(), BigDecimal.ZERO))
+                    .max(BigDecimal.ZERO);
+                return new DashboardStatsDto.OverdueInvoice(invoice.getId(), invoice.getNumber(), invoice.getBuyer().getName(),
+                    inEuros(invoice, due), invoice.getDueDate(),
+                    ChronoUnit.DAYS.between(invoice.getDueDate(), today), invoice.getRemindedOn());
+            })
             .toList();
     }
 
@@ -369,9 +374,10 @@ public class InvoiceService {
         note.setPeriodStart(original.getPeriodStart());
         note.setPeriodEnd(original.getPeriodEnd());
         note.setLanguage(original.getLanguage());
-        // In the currency and at the rate of its invoice.
+        // In the currency, rate and VAT treatment of its invoice (so intra-EU credit notes net in DES declarations).
         note.setCurrency(original.getCurrency());
         note.setExchangeRate(original.getExchangeRate());
+        note.setVatTreatment(original.getVatTreatment());
         note.setLines(original.getLines());
         return toDto(invoices.save(note));
     }

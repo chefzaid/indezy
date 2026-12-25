@@ -1,19 +1,31 @@
 package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.dto.DashboardStatsDto;
+import dev.swirlit.indezy.dto.InvoiceDtos;
+import dev.swirlit.indezy.exception.InvalidStateException;
+import dev.swirlit.indezy.model.BillingIdentity;
+import dev.swirlit.indezy.model.Client;
+import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.Invoice;
 import dev.swirlit.indezy.model.InvoiceBuyer;
+import dev.swirlit.indezy.model.InvoiceCounter;
 import dev.swirlit.indezy.model.InvoiceLine;
+import dev.swirlit.indezy.model.PurchaseOrder;
+import dev.swirlit.indezy.model.Quote;
+import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.InvoiceCurrency;
 import dev.swirlit.indezy.model.enums.InvoiceKind;
 import dev.swirlit.indezy.model.enums.InvoiceStatus;
+import dev.swirlit.indezy.model.enums.VatTreatment;
 import dev.swirlit.indezy.pdf.InvoicePdfRenderer;
 import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.ExpenseRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.InvoiceCounterRepository;
 import dev.swirlit.indezy.repository.InvoiceRepository;
+import dev.swirlit.indezy.repository.ProjectMilestoneRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
+import dev.swirlit.indezy.repository.PurchaseOrderRepository;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -22,9 +34,13 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /** The invoices past their due date on the dashboard: what is left due, in euros whatever their currency. */
@@ -33,10 +49,14 @@ class InvoiceOverdueTest {
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 1);
 
     private final InvoiceRepository invoiceRepository = mock(InvoiceRepository.class);
-    private final InvoiceService invoices = new InvoiceService(invoiceRepository, mock(InvoiceCounterRepository.class),
-        mock(ClientRepository.class), mock(ProjectRepository.class), mock(FreelanceRepository.class), mock(ActivityReportService.class),
+    private final InvoiceCounterRepository counterRepository = mock(InvoiceCounterRepository.class);
+    private final ClientRepository clientRepository = mock(ClientRepository.class);
+    private final FreelanceRepository freelanceRepository = mock(FreelanceRepository.class);
+    private final ExpenseRepository expenseRepository = mock(ExpenseRepository.class);
+    private final InvoiceService invoices = new InvoiceService(invoiceRepository, counterRepository,
+        clientRepository, mock(ProjectRepository.class), freelanceRepository, mock(ActivityReportService.class),
         mock(InvoicePdfRenderer.class), Clock.fixed(Instant.parse("2026-12-01T10:00:00Z"), ZoneOffset.UTC),
-        mock(ExpenseRepository.class));
+        expenseRepository);
 
     private static Invoice invoice(long id, String number, InvoiceCurrency currency, String rate, String price) {
         Invoice invoice = new Invoice();
@@ -74,5 +94,165 @@ class InvoiceOverdueTest {
         assertThat(overdue.get(1).getTotal()).isEqualByComparingTo("500.00");
         assertThat(overdue.get(0).getDaysLate()).isEqualTo(10);
         assertThat(overdue.get(0).getClientName()).isEqualTo("Acme");
+
+        // Partial payments are deducted from the overdue amount reported on the dashboard.
+        euros.setPaidAmount(new BigDecimal("150.00"));
+        assertThat(invoices.overdue(7L).get(1).getTotal()).isEqualByComparingTo("350.00");
+    }
+
+    @Test
+    void creditNoteInheritsVatTreatmentAndDesSummaryNetsEuReverseChargeCreditNotes() {
+        Invoice euInv = invoice(10L, "F2026-0010", InvoiceCurrency.EUR, null, "5000.00");
+        euInv.setIssueDate(LocalDate.of(2026, 11, 10));
+        euInv.setVatTreatment(VatTreatment.EU_REVERSE_CHARGE);
+        euInv.getBuyer().setVatNumber("BE0123456789");
+
+        when(invoiceRepository.findByIdAndFreelanceId(10L, 7L)).thenReturn(Optional.of(euInv));
+        when(invoiceRepository.save(any(Invoice.class))).thenAnswer(inv -> inv.getArgument(0));
+        InvoiceDtos.Invoice createdNote = invoices.creditNote(7L, 10L);
+        assertThat(createdNote.vatTreatment()).isEqualTo(VatTreatment.EU_REVERSE_CHARGE);
+
+        Invoice euNote = invoice(11L, "F2026-0011", InvoiceCurrency.EUR, null, "1000.00");
+        euNote.setKind(InvoiceKind.CREDIT_NOTE);
+        euNote.setIssueDate(LocalDate.of(2026, 11, 20));
+        euNote.setVatTreatment(VatTreatment.EU_REVERSE_CHARGE);
+        euNote.getBuyer().setVatNumber("be0123456789");
+
+        Invoice draftEu = invoice(12L, null, InvoiceCurrency.EUR, null, "500.00");
+        draftEu.setStatus(InvoiceStatus.DRAFT);
+        draftEu.setVatTreatment(VatTreatment.EU_REVERSE_CHARGE);
+
+        Invoice otherMonth = invoice(13L, "F2026-0013", InvoiceCurrency.EUR, null, "700.00");
+        otherMonth.setIssueDate(LocalDate.of(2026, 10, 5));
+        otherMonth.setVatTreatment(VatTreatment.EU_REVERSE_CHARGE);
+
+        when(invoiceRepository.findByFreelanceIdOrderByCreatedAtDesc(7L))
+            .thenReturn(List.of(euInv, euNote, draftEu, otherMonth));
+
+        InvoiceDtos.DesSummary des = invoices.desSummary(7L, 2026, 11);
+        assertThat(des.lines()).hasSize(1);
+        assertThat(des.lines().getFirst().buyerVatNumber()).isEqualTo("BE0123456789");
+        assertThat(des.lines().getFirst().countryCode()).isEqualTo("BE");
+        assertThat(des.lines().getFirst().amountEur()).isEqualByComparingTo("4000.00");
+        assertThat(des.totalEur()).isEqualByComparingTo("4000.00");
+    }
+
+    @Test
+    void partialPaymentsAndIssueVatTreatmentGuardsAndDeleteMilestoneReleaseWork() {
+        Invoice inv = invoice(20L, "F2026-0020", InvoiceCurrency.EUR, null, "1000.00");
+        inv.setIssueDate(LocalDate.of(2026, 11, 15));
+        when(invoiceRepository.findByIdAndFreelanceId(20L, 7L)).thenReturn(Optional.of(inv));
+        when(invoiceRepository.findByCreditedInvoiceIdAndNumberIsNotNull(20L)).thenReturn(List.of());
+
+        // Partial payment keeps ISSUED status, second partial completes PAID
+        InvoiceDtos.Invoice partial = invoices.pay(7L, 20L, new InvoiceDtos.Payment(LocalDate.of(2026, 11, 20), new BigDecimal("400")));
+        assertThat(partial.status()).isEqualTo(InvoiceStatus.ISSUED);
+        assertThat(partial.paidAmount()).isEqualByComparingTo("400.00");
+        assertThat(partial.remainingAmount()).isEqualByComparingTo("600.00");
+
+        // Overpayment, before issue date, and future payment date rejected
+        assertThatThrownBy(() -> invoices.pay(7L, 20L, new InvoiceDtos.Payment(LocalDate.of(2026, 11, 21), new BigDecimal("700"))))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> invoices.pay(7L, 20L, new InvoiceDtos.Payment(LocalDate.of(2026, 11, 1), new BigDecimal("100"))))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> invoices.pay(7L, 20L, new InvoiceDtos.Payment(TODAY.plusDays(1), new BigDecimal("100"))))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        InvoiceDtos.Invoice settled = invoices.pay(7L, 20L, new InvoiceDtos.Payment(LocalDate.of(2026, 11, 25), new BigDecimal("600")));
+        assertThat(settled.status()).isEqualTo(InvoiceStatus.PAID);
+
+        // Clearing payment resets paidAmount & status
+        InvoiceDtos.Invoice reset = invoices.pay(7L, 20L, new InvoiceDtos.Payment(null, null));
+        assertThat(reset.status()).isEqualTo(InvoiceStatus.ISSUED);
+        assertThat(reset.paidAmount()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void issueVatTreatmentGuardsPurchaseOrderAttachmentFullDepositGuardAndMilestoneReleaseWork() {
+        // Issue VAT treatment guards + activePurchaseOrderNumber with amendment
+        Freelance freelance = new Freelance();
+        freelance.setId(7L);
+        BillingIdentity b = new BillingIdentity();
+        b.setLegalName("Swirl SASU");
+        b.setSiret("55210055400012");
+        b.setAddress("1 rue A\n75001 Paris");
+        b.setIban("FR7630006000011234567890189");
+        b.setBic("AGRIFRPP");
+        b.setVatExempt(false);
+        b.setVatNumber("FR40552100554");
+        b.setVatRate(20.0);
+        b.setInvoicePrefix("F");
+        b.setPaymentTermDays(30);
+        freelance.setBilling(b);
+        when(freelanceRepository.findById(7L)).thenReturn(Optional.of(freelance));
+
+        Client buyer = new Client();
+        buyer.setId(3L);
+        buyer.setCompanyName("EU Corp");
+        buyer.setAddress("Brussels");
+        when(clientRepository.findById(3L)).thenReturn(Optional.of(buyer));
+
+        Invoice draft = invoice(21L, null, InvoiceCurrency.EUR, null, "1000.00");
+        draft.setStatus(InvoiceStatus.DRAFT);
+        draft.setClientId(3L);
+        draft.setProjectId(99L);
+        draft.setVatTreatment(VatTreatment.EU_REVERSE_CHARGE);
+        when(invoiceRepository.findByIdAndFreelanceId(21L, 7L)).thenReturn(Optional.of(draft));
+
+        assertThatThrownBy(() -> invoices.issue(7L, 21L, new InvoiceDtos.Issue(TODAY)))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("EU VAT");
+
+        buyer.setVatNumber("BE0123456789");
+        draft.setLines(List.of(new InvoiceLine("Service", BigDecimal.ONE, new BigDecimal("1000"), new BigDecimal("20"))));
+        assertThatThrownBy(() -> invoices.issue(7L, 21L, new InvoiceDtos.Issue(TODAY)))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("0% VAT");
+
+        draft.setVatTreatment(VatTreatment.NON_EU_EXPORT);
+        assertThatThrownBy(() -> invoices.issue(7L, 21L, new InvoiceDtos.Issue(TODAY)))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("non-EU export");
+
+        // Issue succeeds with PO amendment attached
+        draft.setLines(List.of(new InvoiceLine("Service", BigDecimal.ONE, new BigDecimal("1000"), BigDecimal.ZERO)));
+        InvoiceCounter counter = new InvoiceCounter();
+        counter.setLastNumber(4);
+        when(counterRepository.findByFreelanceIdAndYear(7L, 2026)).thenReturn(Optional.of(counter));
+        when(invoiceRepository.findLatestIssueDate(7L)).thenReturn(Optional.empty());
+        PurchaseOrderRepository poRepo = mock(PurchaseOrderRepository.class);
+        PurchaseOrder rootPo = new PurchaseOrder();
+        rootPo.setId(1L);
+        rootPo.setNumber("PO-2026");
+        rootPo.setPeriodStart(LocalDate.of(2026, 1, 1));
+        rootPo.setPeriodEnd(LocalDate.of(2026, 6, 30));
+        PurchaseOrder amend = new PurchaseOrder();
+        amend.setId(2L);
+        amend.setAmendsId(1L);
+        amend.setPeriodEnd(LocalDate.of(2026, 12, 31));
+        when(poRepo.findByProjectIdOrderByIdAsc(99L)).thenReturn(List.of(rootPo, amend));
+        invoices.setPurchaseOrders(poRepo);
+        InvoiceDtos.Invoice issued = invoices.issue(7L, 21L, new InvoiceDtos.Issue(TODAY));
+        assertThat(issued.number()).isEqualTo("F2026-0005");
+        assertThat(draft.getPurchaseOrderNumber()).isEqualTo("PO-2026");
+
+        // fromQuote throws when deposit covers full quote
+        Quote quote = new Quote();
+        quote.setId(50L);
+        quote.setNumber("D2026-0001");
+        quote.setLanguage(DocumentLanguage.EN);
+        quote.setLines(List.of(new InvoiceLine("Build", BigDecimal.ONE, new BigDecimal("1000"), BigDecimal.ZERO)));
+        Invoice fullDeposit = invoice(51L, "F2026-0051", InvoiceCurrency.EUR, null, "1000.00");
+        fullDeposit.setKind(InvoiceKind.DEPOSIT);
+        fullDeposit.setIssueDate(LocalDate.of(2026, 11, 1));
+        when(invoiceRepository.findByQuoteId(50L)).thenReturn(List.of(fullDeposit));
+        assertThatThrownBy(() -> invoices.fromQuote(7L, quote))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("full quote");
+
+        // delete releases project milestones
+        Invoice deletable = invoice(22L, null, InvoiceCurrency.EUR, null, "100.00");
+        deletable.setStatus(InvoiceStatus.DRAFT);
+        when(invoiceRepository.findByIdAndFreelanceId(22L, 7L)).thenReturn(Optional.of(deletable));
+        ProjectMilestoneRepository milestoneRepo = mock(ProjectMilestoneRepository.class);
+        invoices.setProjectMilestones(milestoneRepo);
+        invoices.delete(7L, 22L);
+        verify(milestoneRepo).releaseInvoice(22L);
     }
 }

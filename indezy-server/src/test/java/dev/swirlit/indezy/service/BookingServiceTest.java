@@ -300,4 +300,49 @@ class BookingServiceTest {
         verify(steps).save(any());
         verify(interactions).save(any());
     }
+
+    @Test
+    void convertToCrmReusesExistingContactBackfillsPhoneTruncatesLongNoteAndHonorsEnLanguage() {
+        user.setLanguagePreference("en");
+        Client existingClient = new Client();
+        existingClient.setId(12L);
+        Contact existingContact = new Contact();
+        existingContact.setId(22L);
+        existingContact.setEmail("claire@esn.fr");
+        existingContact.setClient(existingClient);
+
+        Booking b = new Booking();
+        b.setId(61L);
+        b.setFreelanceId(1L);
+        b.setStartsAt(NOW.plusSeconds(7200));
+        b.setEndsAt(NOW.plusSeconds(9000));
+        b.setName("Madonna");
+        b.setEmail("claire@esn.fr");
+        b.setPhone("0699887766");
+        b.setMessage("x".repeat(dev.swirlit.indezy.model.ContactInteraction.SUMMARY_MAX + 50));
+
+        when(bookings.findByIdAndFreelanceId(61L, 1L)).thenReturn(Optional.of(b));
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of(existingContact));
+        ProjectDto createdDto = new ProjectDto();
+        createdDto.setId(31L);
+        when(projectService.create(any())).thenReturn(createdDto);
+        Project storedProj = new Project();
+        storedProj.setId(31L);
+        when(projectRepository.findById(31L)).thenReturn(Optional.of(storedProj));
+
+        BookingDtos.ConvertResult res = service.convertToCrm(1L, 61L, new BookingDtos.ConvertRequest(true, "  Lead Java  "));
+        assertThat(res.clientId()).isEqualTo(12L);
+        assertThat(res.contactId()).isEqualTo(22L);
+        assertThat(existingContact.getPhone()).isEqualTo("0699887766");
+        verify(contacts).save(existingContact);
+        verify(interactions).save(any());
+
+        // Export and missing CRM dependencies guard
+        when(bookings.findByFreelanceIdOrderByStartsAtAsc(1L)).thenReturn(List.of(b));
+        assertThat(service.export(1L)).hasSize(1);
+
+        service.setCrmDependencies(null, null, null);
+        assertThatThrownBy(() -> service.convertToCrm(1L, 61L, null))
+            .isInstanceOf(IllegalStateException.class);
+    }
 }
