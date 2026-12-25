@@ -92,6 +92,7 @@ public class NetworkPipelineService {
         NetworkPostDetails facts = post.getDetails();
         ProjectDto project = new ProjectDto();
         project.setRole(facts.getRole());
+        project.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE);
         project.setStatus(ProjectStatus.CONTACT);
         project.setDescription(post.getText() + "\n\n— @" + handle);
         project.setTechStack(cleanStack(facts.getStack()));
@@ -145,6 +146,7 @@ public class NetworkPipelineService {
         String handle = members.findByUserId(senderId).map(NetworkMember::getHandle).orElse("member");
         ProjectDto project = new ProjectDto();
         project.setRole(card.getRole());
+        project.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE);
         project.setStatus(ProjectStatus.CONTACT);
         project.setDescription("— @" + handle);
         project.setTechStack(cleanStack(card.getTechStack()));

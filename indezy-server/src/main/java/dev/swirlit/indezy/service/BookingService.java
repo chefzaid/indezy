@@ -316,6 +316,7 @@ public class BookingService {
             String role = request.projectRole() != null && !request.projectRole().isBlank() ?
                 request.projectRole().strip() : prefix + companyName;
             dto.setRole(role);
+            dto.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE);
             dto.setStatus(ProjectStatus.CONTACT);
             dto.setDailyRate(freelances.findTargetDailyRate(freelanceId).filter(rate -> rate > 0).orElse(0));
             dto.setDescription(booking.getMessage());

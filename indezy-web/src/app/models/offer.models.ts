@@ -413,6 +413,10 @@ export type OfferLinkStatus =
 export interface OfferDraft {
   project: ProjectDto;
   clientName: string;
+  /** Whether a newly created client should be marked as a final client (true) or ESN (false). */
+  clientIsFinal?: boolean;
+  /** Optional ESN/intermediary name to create or link alongside a final client. */
+  middlemanName?: string;
   sourceName: string;
   /** The site's home, for a posting of a site the feed does not collect (POSTING). */
   sourceLink?: string;
@@ -422,6 +426,8 @@ export interface OfferDraft {
 export interface PostingImport {
   project: ProjectDto;
   clientName: string;
+  clientIsFinal?: boolean;
+  middlemanName?: string;
   sourceName: string;
   sourceLink?: string;
 }

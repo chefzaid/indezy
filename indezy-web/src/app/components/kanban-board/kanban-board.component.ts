@@ -203,6 +203,8 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
       .subscribe(created => {
         if (created) {
           this.loadKanbanBoard();
+          this.loadCommutes();
+          this.loadClauses();
         }
       });
   }

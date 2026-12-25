@@ -218,7 +218,7 @@ describe('ProjectFormComponent editing, errors and helpers', () => {
     it('explains what is missing instead of saving', () => {
       const fixture = create();
       const component = fixture.componentInstance;
-      component.projectForm.patchValue({ role: 'X', dailyRate: 0 });
+      component.projectForm.patchValue({ role: 'X', dailyRate: -1 });
 
       component.onSubmit();
       fixture.detectChanges();

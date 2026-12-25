@@ -608,7 +608,19 @@
       "nonSolicitationError": "Saisissez un nombre entier de mois entre 1 et 36, ou laissez vide.",
       "workAddress": "Lieu de travail",
       "workAddressPlaceholder": "Tour First, La Défense",
-      "workAddressHint": "Facultatif. Où se déroule la mission quand ce n'est pas à l'adresse du client ; le trajet y mène."
+      "workAddressHint": "Facultatif. Où se déroule la mission quand ce n'est pas à l'adresse du client ; le trajet y mène.",
+      "inlineNewClient": "Créer un nouveau client ou une ESN",
+      "inlineNewEsn": "Créer une nouvelle ESN / intermédiaire",
+      "inlineClientFinal": "Client final direct (pas une ESN)",
+      "inlineClientCreated": "Client créé et sélectionné",
+      "inlineNewSource": "Créer une nouvelle source",
+      "inlineSourceName": "Nom de la source",
+      "inlineSourceType": "Type de source",
+      "inlineSourceLink": "Site web (facultatif)",
+      "inlineSourceCreated": "Source créée et sélectionnée",
+      "addContactToggle": "Ajouter un recruteur ou contact (facultatif)",
+      "addContactHint": "Enregistré sous l’ESN (si choisie) ou le client lors de la création de l’opportunité.",
+      "contactCreateError": "L’opportunité a été enregistrée, mais le contact n’a pas pu être créé."
     },
     "lostReason": {
       "label": "Raison du refus (facultatif)",
@@ -778,7 +790,8 @@
         "EXPIRED": "Cette offre a expiré ou a été publiée il y a plus de 90 jours.",
         "GONE": "Cette page ne contient plus d'offre : elle a peut-être été retirée.",
         "SITE_UNAVAILABLE": "{{site}} n'a pas pu être lu à l'instant. Réessayez plus tard, ou remplissez le formulaire à la main."
-      }
+      },
+      "newClient": "{{name}} (nouveau client, créé à l’enregistrement)"
     },
     "attachments": {
       "title": "Fichiers",
@@ -1049,7 +1062,8 @@
       }
     },
     "openWebsite": "Ouvrir le site de {{name}} (nouvel onglet)",
-    "exportCsv": "Exporter en CSV"
+    "exportCsv": "Exporter en CSV",
+    "companyName": "Nom de l’entreprise"
   },
   "contacts": {
     "title": "Contacts",
@@ -1218,7 +1232,9 @@
       "doNotContact": "Ne pas contacter",
       "anonymized": "Anonymisés"
     },
-    "dncBadge": "Ne pas contacter"
+    "dncBadge": "Ne pas contacter",
+    "lastName": "Nom",
+    "email": "E-mail"
   },
   "sources": {
     "title": "Sources",
@@ -6338,7 +6354,8 @@
       "pdfTooLarge": "Choisissez un PDF de 5 Mo au plus.",
       "pdfProtected": "Ce PDF est protégé : enregistrez-le sans mot de passe.",
       "pdfNoText": "Ce PDF n'a pas de texte à lire : c'est peut-être une page scannée. Collez plutôt le texte.",
-      "pdfUnreadable": "Ce fichier n'a pas pu être lu comme un PDF."
+      "pdfUnreadable": "Ce fichier n'a pas pu être lu comme un PDF.",
+      "useRawText": "Utiliser le texte comme description"
     },
     "message": {
       "open": "Rédiger un message (IA)",

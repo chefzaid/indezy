@@ -210,8 +210,19 @@ public class OfferImportService {
         if (project.getStatus() == null) {
             project.setStatus(ProjectStatus.CONTACT);
         }
+        if (project.getPricingKind() == null) {
+            project.setPricingKind(OfferPricingKind.REGIE);
+        }
+        String city = project.getWorkAddress() != null && !project.getWorkAddress().isBlank() ?
+            cut(project.getWorkAddress().strip()) : POSTING_CLIENT_CITY;
         if (project.getClientId() == null) {
-            project.setClientId(client(freelance, cut(request.getClientName()), POSTING_CLIENT_CITY).getId());
+            project.setClientId(client(freelance, cut(request.getClientName()), city, Boolean.TRUE.equals(request.getClientIsFinal())).getId());
+        }
+        if (project.getMiddlemanId() == null && request.getMiddlemanName() != null && !request.getMiddlemanName().isBlank()) {
+            Long middlemanId = client(freelance, cut(request.getMiddlemanName()), city, false).getId();
+            if (!middlemanId.equals(project.getClientId())) {
+                project.setMiddlemanId(middlemanId);
+            }
         }
         if (project.getSourceId() == null) {
             project.setSourceId(source(freelance, cut(request.getSourceName()), request.getSourceLink()).getId());

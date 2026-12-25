@@ -9,10 +9,13 @@ import dev.swirlit.indezy.model.Contact;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.enums.InteractionChannel;
 import dev.swirlit.indezy.model.enums.InteractionDirection;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
+import dev.swirlit.indezy.model.enums.WorkMode;
 import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
+import dev.swirlit.indezy.repository.ProjectRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
@@ -28,6 +31,7 @@ class VoiceCaptureIntegrationTest extends TwoAccountsIntegrationTest {
     @Autowired private ClientRepository clients;
     @Autowired private ContactRepository contacts;
     @Autowired private FreelanceRepository freelances;
+    @Autowired private ProjectRepository projects;
 
     @Test
     void parsesRecruiterNoteMatchesExistingWorkspaceEntitiesAndCommitsAtomically() {
@@ -78,6 +82,10 @@ class VoiceCaptureIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(res.projectId()).isNotNull();
         assertThat(res.interactionId()).isNotNull();
         assertThat(res.nextActionStepId()).isNotNull();
+        var savedProject = projects.findById(res.projectId()).orElseThrow();
+        assertThat(savedProject.getPricingKind()).isEqualTo(OfferPricingKind.REGIE);
+        assertThat(savedProject.getWorkMode()).isEqualTo(WorkMode.HYBRID);
+        assertThat(savedProject.getStatus()).isEqualTo(ProjectStatus.CONTACT);
 
         // Bob cannot commit against Alice's existing client
         ResponseEntity<String> bobAttempt = call(bob, HttpMethod.POST, "/crm/capture-commit",

@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, inject, HostList
 import { Location } from '@angular/common';
 
 import { RouterModule, Router, ActivatedRoute } from '@angular/router';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -13,18 +13,19 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { Subject, forkJoin, takeUntil } from 'rxjs';
+import { Subject, catchError, forkJoin, of, switchMap, takeUntil } from 'rxjs';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { HttpErrorResponse } from '@angular/common/http';
 import { ProjectService } from '../../../services/project/project.service';
 import { OfferService } from '../../../services/offer/offer.service';
 import { ClientService } from '../../../services/client/client.service';
+import { ContactService } from '../../../services/contact/contact.service';
 import { SourceService } from '../../../services/source/source.service';
 import { SeasonService } from '../../../services/season/season.service';
 import { Season } from '../../../models/season.models';
 import { AuthService } from '../../../services/auth/auth.service';
-import { ProjectDto, ClientDto, SourceDto, User, ProjectStatus, LOST_REASONS, isRefusedStatus, PROJECT_STATUS_COLORS, OfferLink, DEFAULT_DAYS_PER_YEAR, DAILY_RATE_MAX } from '../../../models';
+import { ProjectDto, ClientDto, SourceDto, SourceType, User, ProjectStatus, LOST_REASONS, isRefusedStatus, PROJECT_STATUS_COLORS, OfferLink, DEFAULT_DAYS_PER_YEAR, DAILY_RATE_MAX, PostingImport } from '../../../models';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { fromIsoDate, toIsoDate } from '../../../shared/locale/app-locale';
 import { blankToNull } from '../../../shared/utils/form-payload';
@@ -49,8 +50,9 @@ export const MONTHS_MAX = 120;
 
 @Component({
     selector: 'app-project-form',
-    imports: [AiRateSuggestionComponent, PageHeaderComponent, 
+    imports: [AiRateSuggestionComponent, PageHeaderComponent,
     RouterModule,
+    FormsModule,
     ReactiveFormsModule,
     MatCardModule,
     MatButtonModule,
@@ -76,7 +78,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
 
   /** Whether what was typed would be lost by leaving: the form changed and not saved. */
   hasUnsavedChanges(): boolean {
-    return !this.saved && this.projectForm.dirty;
+    return !this.saved && (this.projectForm.dirty || this.contactForm.dirty);
   }
 
   @HostListener('window:beforeunload', ['$event'])
@@ -85,6 +87,24 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   }
 
   projectForm: FormGroup;
+  /** Optional recruiter/contact created alongside a new opportunity. */
+  contactForm: FormGroup;
+  showContactSection = false;
+
+  /** Inline creation state so a manual opportunity never forces leaving the page. */
+  addingClientTarget: 'client' | 'middleman' | null = null;
+  inlineClientName = '';
+  inlineClientCity = '';
+  inlineClientIsFinal = true;
+  inlineClientSaving = false;
+
+  addingSource = false;
+  inlineSourceName = '';
+  inlineSourceType: SourceType = 'NETWORK';
+  inlineSourceLink = '';
+  inlineSourceSaving = false;
+  readonly sourceTypeOptions: SourceType[] = ['NETWORK', 'REFERRAL', 'SOCIAL_MEDIA', 'EMAIL', 'CALL', 'SMS', 'JOB_BOARD'];
+
   /** Final clients (companies the mission is delivered for). */
   clients: ClientDto[] = [];
   /** Intermediaries (ESN, agencies) between the freelance and the final client, or the client when that one is unknown. */
@@ -102,6 +122,8 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   offerLink?: OfferLink;
   /** The offer's publisher and site, when the workspace has no client or source of that name yet. */
   newClientName?: string;
+  newClientIsFinal?: boolean;
+  newMiddlemanName?: string;
   newSourceName?: string;
   /** The page was opened to start from an offer's link. */
   startFromLink = false;
@@ -133,6 +155,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   private readonly dialog = inject(MatDialog);
   private readonly backNavigation = inject(BackNavigationService);
   private readonly location = inject(Location);
+  private readonly contactService = inject(ContactService, { optional: true });
 
   constructor(
     private readonly fb: FormBuilder,
@@ -148,6 +171,13 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
     private readonly offerService: OfferService
   ) {
     this.projectForm = this.createForm();
+    this.contactForm = this.fb.group({
+      firstName: ['', [Validators.maxLength(80)]],
+      lastName: ['', [Validators.maxLength(80)]],
+      email: ['', [Validators.email, Validators.maxLength(150)]],
+      phone: ['', [Validators.maxLength(40)]],
+      jobTitle: ['', [Validators.maxLength(120)]]
+    });
   }
 
   ngOnInit(): void {
@@ -170,6 +200,16 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
     this.projectForm.get('pricingKind')?.valueChanges
       .pipe(takeUntil(this.destroy$))
       .subscribe(kind => this.followPricingKind(kind));
+    this.projectForm.get('workMode')?.valueChanges
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(mode => this.followWorkMode(mode));
+    this.projectForm.get('middlemanId')?.valueChanges
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(middlemanId => {
+        if (!middlemanId) {
+          this.projectForm.get('nonSolicitationMonths')?.setValue('', { emitEvent: false });
+        }
+      });
 
     const requestedStatus = this.route.snapshot.queryParamMap.get('status');
     if (requestedStatus && this.statusOptions.includes(requestedStatus as ProjectStatus)) {
@@ -204,6 +244,15 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
     }
   }
 
+  /** Clears hidden location/remote fields when switching work mode so stale values are not submitted. */
+  private followWorkMode(mode: string | null): void {
+    if (mode === 'REMOTE') {
+      this.projectForm.patchValue({ remoteDaysPerMonth: '', onsiteDaysPerMonth: '', workAddress: '' }, { emitEvent: false });
+    } else if (mode === 'ONSITE') {
+      this.projectForm.patchValue({ remoteDaysPerMonth: '', onsiteDaysPerMonth: '' }, { emitEvent: false });
+    }
+  }
+
   /** Switches validation between daily-rate (REGIE) and fixed-price (FORFAIT) missions. */
   private followPricingKind(kind: 'REGIE' | 'FORFAIT' | null): void {
     const dailyRate = this.projectForm.get('dailyRate');
@@ -212,7 +261,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
       dailyRate?.setValidators([Validators.min(0), Validators.max(RATE_MAX), Validators.pattern('^[0-9]+$')]);
       fixedBudget?.setValidators([Validators.required, Validators.min(1), Validators.max(10_000_000), Validators.pattern('^[0-9]+$')]);
     } else {
-      dailyRate?.setValidators([Validators.required, Validators.min(1), Validators.max(RATE_MAX), Validators.pattern('^[0-9]+$')]);
+      dailyRate?.setValidators([Validators.required, Validators.min(0), Validators.max(RATE_MAX), Validators.pattern('^[0-9]+$')]);
       fixedBudget?.setValidators([Validators.min(1), Validators.max(10_000_000), Validators.pattern('^[0-9]+$')]);
       fixedBudget?.setValue(null, { emitEvent: false });
     }
@@ -238,7 +287,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
       techStack: [''],
       pricingKind: ['REGIE'],
       fixedBudget: ['', [Validators.min(1), Validators.max(10_000_000), Validators.pattern('^[0-9]+$')]],
-      dailyRate: ['', [Validators.required, Validators.min(1), Validators.max(RATE_MAX), Validators.pattern('^[0-9]+$')]],
+      dailyRate: ['', [Validators.required, Validators.min(0), Validators.max(RATE_MAX), Validators.pattern('^[0-9]+$')]],
       clientDailyRate: ['', [Validators.min(1), Validators.max(RATE_MAX)]],
       askedDailyRate: ['', [Validators.min(1), Validators.max(RATE_MAX)]],
       offeredDailyRate: ['', [Validators.min(1), Validators.max(RATE_MAX)]],
@@ -386,16 +435,49 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
       if (fromOffer || fromPosting) {
         // Unset, the server takes the offer's publisher and site, created when missing.
         projectData.clientId = projectData.clientId === NEW_RECORD ? undefined : projectData.clientId;
+        projectData.middlemanId = projectData.middlemanId === NEW_RECORD ? undefined : projectData.middlemanId;
         projectData.sourceId = projectData.sourceId === NEW_RECORD ? undefined : projectData.sourceId;
       }
+      const postingPayload: PostingImport | undefined = fromPosting ? {
+        project: projectData,
+        clientName: fromPosting.clientName,
+        ...(this.newClientIsFinal !== undefined ? { clientIsFinal: this.newClientIsFinal } : {}),
+        ...(this.newMiddlemanName && !projectData.middlemanId ? { middlemanName: this.newMiddlemanName } : {}),
+        sourceName: fromPosting.sourceName,
+        sourceLink: fromPosting.sourceLink
+      } : undefined;
       const operation = this.isEditMode
         ? this.projectService.update(this.projectId!, projectData)
         : fromOffer ? this.offerService.importOffer(fromOffer.id, projectData)
-          : fromPosting ? this.offerService.importPosting({ project: projectData, clientName: fromPosting.clientName,
-            sourceName: fromPosting.sourceName, sourceLink: fromPosting.sourceLink })
+          : postingPayload ? this.offerService.importPosting(postingPayload)
             : this.projectService.create(projectData);
 
-      operation.pipe(takeUntil(this.destroy$)).subscribe({
+      operation.pipe(
+        switchMap((saved) => {
+          const contactFirstName = (this.contactForm.get('firstName')?.value as string | null | undefined)?.trim();
+          const targetClientId = saved?.middlemanId ?? saved?.clientId ?? projectData.middlemanId ?? projectData.clientId;
+          if (!this.isEditMode && this.contactService && contactFirstName && this.contactForm.valid && targetClientId && targetClientId > 0) {
+            const c = blankToNull(this.contactForm.value);
+            return this.contactService.create({
+              firstName: contactFirstName,
+              lastName: c.lastName ?? undefined,
+              email: c.email ?? undefined,
+              phone: c.phone ?? undefined,
+              jobTitle: c.jobTitle ?? undefined,
+              clientId: targetClientId
+            }).pipe(
+              catchError((err) => {
+                console.error('Error creating recruiter contact:', err);
+                this.notificationService.error('projects.form.contactCreateError');
+                return of(null);
+              }),
+              switchMap(() => of(saved))
+            );
+          }
+          return of(saved);
+        }),
+        takeUntil(this.destroy$)
+      ).subscribe({
         next: (saved) => {
           this.notificationService.success(this.isEditMode ? 'projects.updateSuccess' : 'projects.createSuccess');
           const savedId = saved?.id ?? this.projectId;
@@ -430,6 +512,112 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
     }
   }
 
+  /** Preserves an external URL in the project link field when lookup could not scrape it automatically. */
+  keepExternalLink(url: string): void {
+    const existing = (this.projectForm.get('link')?.value as string | null | undefined)?.trim();
+    if (!existing && url) {
+      this.projectForm.patchValue({ link: url });
+      this.projectForm.markAsDirty();
+    }
+  }
+
+  openInlineClient(target: 'client' | 'middleman'): void {
+    if (this.addingClientTarget === target) {
+      this.cancelInlineClient();
+      return;
+    }
+    this.addingClientTarget = target;
+    this.inlineClientName = '';
+    this.inlineClientCity = '';
+    this.inlineClientIsFinal = target === 'client';
+  }
+
+  cancelInlineClient(): void {
+    this.addingClientTarget = null;
+    this.inlineClientName = '';
+    this.inlineClientCity = '';
+    this.inlineClientSaving = false;
+  }
+
+  saveInlineClient(): void {
+    const companyName = this.inlineClientName.trim();
+    const freelanceId = this.currentUser?.id;
+    if (!companyName || !freelanceId || this.inlineClientSaving) {
+      return;
+    }
+    const target = this.addingClientTarget;
+    const isFinal = target === 'middleman' ? false : this.inlineClientIsFinal;
+    this.inlineClientSaving = true;
+    this.clientService.create({
+      companyName,
+      city: this.inlineClientCity.trim() || undefined,
+      isFinal,
+      freelanceId
+    } as ClientDto).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (created) => {
+        const byName = (a: ClientDto, b: ClientDto): number => a.companyName.localeCompare(b.companyName);
+        if (created.isFinal === false) {
+          this.intermediaries = [...this.intermediaries, created].sort(byName);
+        } else {
+          this.clients = [...this.clients, created].sort(byName);
+        }
+        if (target === 'middleman') {
+          this.newMiddlemanName = undefined;
+          this.projectForm.patchValue({ middlemanId: created.id });
+        } else {
+          this.newClientName = undefined;
+          this.newClientIsFinal = undefined;
+          this.projectForm.patchValue({ clientId: created.id });
+        }
+        this.projectForm.markAsDirty();
+        this.notificationService.success('projects.form.inlineClientCreated');
+        this.cancelInlineClient();
+      },
+      error: () => {
+        this.notificationService.error('errors.creatingClient');
+        this.inlineClientSaving = false;
+      }
+    });
+  }
+
+  toggleInlineSource(): void {
+    this.addingSource = !this.addingSource;
+    if (!this.addingSource) {
+      this.inlineSourceName = '';
+      this.inlineSourceType = 'NETWORK';
+      this.inlineSourceLink = '';
+      this.inlineSourceSaving = false;
+    }
+  }
+
+  saveInlineSource(): void {
+    const name = this.inlineSourceName.trim();
+    const freelanceId = this.currentUser?.id;
+    if (!name || !freelanceId || this.inlineSourceSaving) {
+      return;
+    }
+    this.inlineSourceSaving = true;
+    this.sourceService.create({
+      name,
+      type: this.inlineSourceType,
+      link: this.inlineSourceLink.trim() || undefined,
+      freelanceId
+    } as SourceDto).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (created) => {
+        this.sources = [...this.sources, created].sort((a, b) => a.name.localeCompare(b.name));
+        this.newSourceName = undefined;
+        this.projectForm.patchValue({ sourceId: created.id });
+        this.projectForm.markAsDirty();
+        this.notificationService.success('projects.form.inlineSourceCreated');
+        this.toggleInlineSource();
+      },
+      error: () => {
+        this.notificationService.error('errors.creatingSource');
+        this.inlineSourceSaving = false;
+      }
+    });
+  }
+
   /** Fills the form in from an offer found by its link, or a posting read from another site; the stage chosen stays. */
   fillFromOffer(link: OfferLink): void {
     const draft = link.draft;
@@ -439,9 +627,15 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
     const project = draft.project;
     const existingDescription = (this.projectForm.get('description')?.value as string | null | undefined)?.trim() ?? '';
     const scrapedDescription = project.description?.trim() ?? '';
-    const preservedDescription = scrapedDescription || this.capturedPosting || existingDescription;
+    const preservedDescription = scrapedDescription &&
+      (scrapedDescription.length >= 120 || !this.capturedPosting || this.capturedPosting.length <= scrapedDescription.length)
+      ? scrapedDescription
+      : (this.capturedPosting || scrapedDescription || existingDescription);
+    const existingLink = (this.projectForm.get('link')?.value as string | null | undefined)?.trim() ?? '';
     this.offerLink = link;
     this.newClientName = project.clientId ? undefined : draft.clientName;
+    this.newClientIsFinal = project.clientId ? undefined : draft.clientIsFinal;
+    this.newMiddlemanName = project.middlemanId ? undefined : draft.middlemanName;
     this.newSourceName = project.sourceId ? undefined : draft.sourceName;
     this.projectForm.patchValue({
       role: project.role,
@@ -455,8 +649,9 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
       workAddress: project.workAddress ?? '',
       startDate: fromIsoDate(project.startDate),
       durationInMonths: project.durationInMonths ?? '',
-      link: project.link ?? this.initialLink ?? '',
+      link: project.link || existingLink || this.initialLink || '',
       clientId: project.clientId ?? NEW_RECORD,
+      ...(project.middlemanId || draft.middlemanName ? { middlemanId: project.middlemanId ?? NEW_RECORD } : {}),
       sourceId: project.sourceId ?? NEW_RECORD
     });
     this.followPricingKind(project.pricingKind ?? 'REGIE');
@@ -501,31 +696,72 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   }
 
   /**
-   * A posting read by AI fills the form in as a posting of another site does: the client named after the end client
-   * when an ESN posts it and names one, else the company posting it, created on saving when the workspace has none.
+   * A posting read by AI fills the form in as a posting of another site does: when an ESN posts a mission and names
+   * the end client, both the final client and the ESN middleman are preserved (matching existing workspace clients first).
+   * When AI is skipped, the raw text is placed directly into the description field.
    */
   private fillFromPosting({ posting, text }: AiPostingResult): void {
-    const clientName = (posting.companyIsIntermediary ? posting.endClient : null) ?? posting.company ?? posting.endClient ??
+    if (!posting) {
+      this.projectForm.patchValue({ description: text });
+      this.projectForm.markAsDirty();
+      return;
+    }
+    const trimName = (v: string | null | undefined): string | undefined => {
+      const cleaned = v?.trim();
+      return cleaned ? cleaned.slice(0, 200) : undefined;
+    };
+    const matchClient = (list: ClientDto[], name: string | undefined): ClientDto | undefined => {
+      if (!name) { return undefined; }
+      const lower = name.toLowerCase();
+      return list.find(c => c.companyName.trim().toLowerCase() === lower);
+    };
+
+    const company = trimName(posting.company);
+    const endClient = trimName(posting.endClient);
+    const hasBoth = Boolean(posting.companyIsIntermediary && endClient && company && endClient.toLowerCase() !== company.toLowerCase());
+
+    const clientName = (posting.companyIsIntermediary ? endClient : undefined) ?? company ?? endClient ??
       this.translate.instant('ai.posting.unknownCompany');
+    const clientIsFinal = hasBoth ? true : (posting.companyIsIntermediary ? false : (company ? true : undefined));
+    const matchedClient = matchClient(clientIsFinal === false ? this.intermediaries : this.clients, clientName)
+      ?? matchClient([...this.clients, ...this.intermediaries], clientName);
+
+    const middlemanName = hasBoth ? company : undefined;
+    const matchedMiddleman = matchClient(this.intermediaries, middlemanName);
+
+    const summary = posting.summary?.trim();
+    const description = summary && !text.includes(summary) ? `${summary}\n\n${text}` : text;
+
     const project = {
-      role: posting.role ?? '', description: text, techStack: posting.techStack.join(', '), dailyRate: posting.dailyRate ?? undefined,
+      role: posting.role ?? '', description, techStack: posting.techStack.join(', '), dailyRate: posting.dailyRate ?? undefined,
       pricingKind: posting.pricingKind ?? undefined, fixedBudget: posting.fixedBudget ?? undefined,
       workMode: posting.workMode ?? undefined, remoteDaysPerMonth: posting.remoteDaysPerMonth ?? undefined,
-      workAddress: posting.place ?? undefined, startDate: posting.startDate ?? undefined, durationInMonths: posting.durationInMonths ?? undefined
+      workAddress: posting.place ?? undefined, startDate: posting.startDate ?? undefined, durationInMonths: posting.durationInMonths ?? undefined,
+      clientId: matchedClient?.id,
+      middlemanId: matchedMiddleman?.id
     } as ProjectDto;
     this.fillFromOffer({ status: 'POSTING', siteName: this.translate.instant('ai.posting.site'),
-      draft: { project, clientName, sourceName: this.translate.instant('ai.posting.sourceName') } });
+      draft: {
+        project,
+        clientName,
+        ...(clientIsFinal !== undefined ? { clientIsFinal } : {}),
+        ...(middlemanName && !matchedMiddleman ? { middlemanName } : {}),
+        sourceName: this.translate.instant('ai.posting.sourceName')
+      } });
   }
 
   /** Keeps what the offer filled in, as a new opportunity of its own. */
   unlinkOffer(): void {
-    const { clientId, sourceId } = this.projectForm.value;
+    const { clientId, middlemanId, sourceId } = this.projectForm.value;
     this.projectForm.patchValue({
       clientId: clientId === NEW_RECORD ? null : clientId,
+      middlemanId: middlemanId === NEW_RECORD ? null : middlemanId,
       sourceId: sourceId === NEW_RECORD ? null : sourceId
     });
     this.offerLink = undefined;
     this.newClientName = undefined;
+    this.newClientIsFinal = undefined;
+    this.newMiddlemanName = undefined;
     this.newSourceName = undefined;
   }
 

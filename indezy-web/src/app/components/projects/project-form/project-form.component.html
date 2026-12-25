@@ -11,7 +11,7 @@
       }
 
       @if (!isLoading && !isEditMode) {
-        <app-offer-link-field [autofocus]="startFromLink" [initialLink]="initialLink" (found)="fillFromOffer($event)"></app-offer-link-field>
+        <app-offer-link-field [autofocus]="startFromLink" [initialLink]="initialLink" (found)="fillFromOffer($event)" (linkKept)="keepExternalLink($event)"></app-offer-link-field>
         <button mat-stroked-button type="button" class="ai-posting" (click)="readPosting()" data-ai-posting>
           <mat-icon>auto_awesome</mat-icon>{{ (capturedPosting ? 'ai.posting.extractCaptured' : 'ai.posting.open') | translate }}
         </button>
@@ -82,59 +82,114 @@
                 </div>
               }
               <div class="form-row">
-                <mat-form-field appearance="outline" class="half-width">
-                  <mat-label>{{ 'projects.form.client' | translate }}</mat-label>
-                  <mat-select formControlName="clientId">
-                    @if (clients.length) {
-                      <mat-optgroup [label]="'clients.finalClients' | translate">
-                        @for (client of clients; track client.id) {
-                          <mat-option [value]="client.id">{{ client.companyName }}</mat-option>
-                        }
-                      </mat-optgroup>
+                <div class="field-with-add half-width">
+                  <mat-form-field appearance="outline" class="full-width">
+                    <mat-label>{{ 'projects.form.client' | translate }}</mat-label>
+                    <mat-select formControlName="clientId">
+                      @if (clients.length || (newClientName && newClientIsFinal === true)) {
+                        <mat-optgroup [label]="'clients.finalClients' | translate">
+                          @if (newClientName && newClientIsFinal === true) {
+                            <mat-option [value]="NEW_RECORD" data-new-client>{{ 'projects.offerLink.newClient' | translate: { name: newClientName } }}</mat-option>
+                          }
+                          @for (client of clients; track client.id) {
+                            <mat-option [value]="client.id">{{ client.companyName }}</mat-option>
+                          }
+                        </mat-optgroup>
+                      }
+                      <!-- An ESN is the client when the final client is unknown, as for missions added from the offer feed. -->
+                      @if (intermediaries.length || (newClientName && newClientIsFinal !== true)) {
+                        <mat-optgroup [label]="'clients.esnPlural' | translate">
+                          @if (newClientName && newClientIsFinal !== true) {
+                            <mat-option [value]="NEW_RECORD" data-new-client>{{ 'projects.offerLink.newEsn' | translate: { name: newClientName } }}</mat-option>
+                          }
+                          @for (esn of intermediaries; track esn.id) {
+                            <mat-option [value]="esn.id">{{ esn.companyName }}</mat-option>
+                          }
+                        </mat-optgroup>
+                      }
+                    </mat-select>
+                    @if (clients.length === 0 && intermediaries.length === 0 && !newClientName) {
+                      <mat-hint>
+                        {{ 'projects.form.noClientsHint' | translate }}
+                        <a routerLink="/clients/new">{{ 'projects.form.createClient' | translate }}</a>
+                      </mat-hint>
                     }
-                    <!-- An ESN is the client when the final client is unknown, as for missions added from the offer feed. -->
-                    @if (intermediaries.length || newClientName) {
-                      <mat-optgroup [label]="'clients.esnPlural' | translate">
-                        @if (newClientName) {
-                          <mat-option [value]="NEW_RECORD" data-new-client>{{ 'projects.offerLink.newEsn' | translate: { name: newClientName } }}</mat-option>
-                        }
-                        @for (esn of intermediaries; track esn.id) {
-                          <mat-option [value]="esn.id">{{ esn.companyName }}</mat-option>
-                        }
-                      </mat-optgroup>
-                    }
-                  </mat-select>
-                  @if (clients.length === 0 && !newClientName) {
-                    <mat-hint>
-                      {{ 'projects.form.noClientsHint' | translate }}
-                      <a routerLink="/clients/new">{{ 'projects.form.createClient' | translate }}</a>
-                    </mat-hint>
-                  }
-                  <mat-error>{{ getFieldError('clientId') }}</mat-error>
-                </mat-form-field>
-                <mat-form-field appearance="outline" class="half-width">
-                  <mat-label>{{ 'projects.form.middleman' | translate }}</mat-label>
-                  <mat-select formControlName="middlemanId">
-                    <mat-option [value]="null">{{ 'projects.form.noMiddleman' | translate }}</mat-option>
-                    @for (esn of intermediaries; track esn.id) {
-                      <mat-option [value]="esn.id">{{ esn.companyName }}</mat-option>
-                    }
-                  </mat-select>
-                </mat-form-field>
+                    <mat-error>{{ getFieldError('clientId') }}</mat-error>
+                  </mat-form-field>
+                  <button mat-icon-button type="button" class="inline-add-btn" (click)="openInlineClient('client')"
+                    [matTooltip]="'projects.form.inlineNewClient' | translate" [attr.aria-label]="'projects.form.inlineNewClient' | translate"
+                    data-inline-add-client>
+                    <mat-icon>{{ addingClientTarget === 'client' ? 'close' : 'add' }}</mat-icon>
+                  </button>
+                </div>
+                <div class="field-with-add half-width">
+                  <mat-form-field appearance="outline" class="full-width">
+                    <mat-label>{{ 'projects.form.middleman' | translate }}</mat-label>
+                    <mat-select formControlName="middlemanId">
+                      <mat-option [value]="null">{{ 'projects.form.noMiddleman' | translate }}</mat-option>
+                      @if (newMiddlemanName) {
+                        <mat-option [value]="NEW_RECORD" data-new-middleman>{{ 'projects.offerLink.newEsn' | translate: { name: newMiddlemanName } }}</mat-option>
+                      }
+                      @for (esn of intermediaries; track esn.id) {
+                        <mat-option [value]="esn.id">{{ esn.companyName }}</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                  <button mat-icon-button type="button" class="inline-add-btn" (click)="openInlineClient('middleman')"
+                    [matTooltip]="'projects.form.inlineNewEsn' | translate" [attr.aria-label]="'projects.form.inlineNewEsn' | translate"
+                    data-inline-add-middleman>
+                    <mat-icon>{{ addingClientTarget === 'middleman' ? 'close' : 'add' }}</mat-icon>
+                  </button>
+                </div>
               </div>
+              @if (addingClientTarget) {
+                <div class="inline-create-box" data-inline-client-panel>
+                  <div class="inline-create-fields">
+                    <mat-form-field appearance="outline">
+                      <mat-label>{{ 'clients.companyName' | translate }}</mat-label>
+                      <input matInput autocomplete="organization" maxlength="120" [(ngModel)]="inlineClientName"
+                        [ngModelOptions]="{ standalone: true }" data-inline-client-name>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                      <mat-label>{{ 'clients.city' | translate }}</mat-label>
+                      <input matInput autocomplete="address-level2" maxlength="100" [(ngModel)]="inlineClientCity"
+                        [ngModelOptions]="{ standalone: true }" data-inline-client-city>
+                    </mat-form-field>
+                    @if (addingClientTarget === 'client') {
+                      <mat-slide-toggle [(ngModel)]="inlineClientIsFinal" [ngModelOptions]="{ standalone: true }">
+                        {{ 'projects.form.inlineClientFinal' | translate }}
+                      </mat-slide-toggle>
+                    }
+                  </div>
+                  <div class="inline-create-actions">
+                    <button mat-button type="button" (click)="cancelInlineClient()" [disabled]="inlineClientSaving">{{ 'common.cancel' | translate }}</button>
+                    <button mat-flat-button color="primary" type="button" (click)="saveInlineClient()"
+                      [disabled]="!inlineClientName.trim() || inlineClientSaving" data-inline-client-save>
+                      {{ 'common.add' | translate }}
+                    </button>
+                  </div>
+                </div>
+              }
               <div class="form-row">
-                <mat-form-field appearance="outline" class="half-width">
-                  <mat-label>{{ 'projects.form.source' | translate }}</mat-label>
-                  <mat-select formControlName="sourceId">
-                    <mat-option [value]="null">{{ 'projects.form.noSource' | translate }}</mat-option>
-                    @if (newSourceName) {
-                      <mat-option [value]="NEW_RECORD">{{ 'projects.offerLink.newSource' | translate: { name: newSourceName } }}</mat-option>
-                    }
-                    @for (source of sources; track source.id) {
-                      <mat-option [value]="source.id">{{ source.name }}</mat-option>
-                    }
-                  </mat-select>
-                </mat-form-field>
+                <div class="field-with-add half-width">
+                  <mat-form-field appearance="outline" class="full-width">
+                    <mat-label>{{ 'projects.form.source' | translate }}</mat-label>
+                    <mat-select formControlName="sourceId">
+                      <mat-option [value]="null">{{ 'projects.form.noSource' | translate }}</mat-option>
+                      @if (newSourceName) {
+                        <mat-option [value]="NEW_RECORD">{{ 'projects.offerLink.newSource' | translate: { name: newSourceName } }}</mat-option>
+                      }
+                      @for (source of sources; track source.id) {
+                        <mat-option [value]="source.id">{{ source.name }}</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                  <button mat-icon-button type="button" class="inline-add-btn" (click)="toggleInlineSource()"
+                    [matTooltip]="'projects.form.inlineNewSource' | translate" [attr.aria-label]="'projects.form.inlineNewSource' | translate"
+                    data-inline-add-source>
+                    <mat-icon>{{ addingSource ? 'close' : 'add' }}</mat-icon>
+                  </button>
+                </div>
                 <mat-form-field appearance="outline" class="half-width">
                   <mat-label>{{ 'seasons.label' | translate }}</mat-label>
                   <mat-select formControlName="seasonId">
@@ -147,6 +202,72 @@
                   </mat-select>
                 </mat-form-field>
               </div>
+              @if (addingSource) {
+                <div class="inline-create-box" data-inline-source-panel>
+                  <div class="inline-create-fields">
+                    <mat-form-field appearance="outline">
+                      <mat-label>{{ 'projects.form.inlineSourceName' | translate }}</mat-label>
+                      <input matInput autocomplete="off" maxlength="100" [(ngModel)]="inlineSourceName"
+                        [ngModelOptions]="{ standalone: true }" data-inline-source-name>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                      <mat-label>{{ 'projects.form.inlineSourceType' | translate }}</mat-label>
+                      <mat-select [(ngModel)]="inlineSourceType" [ngModelOptions]="{ standalone: true }">
+                        @for (t of sourceTypeOptions; track t) {
+                          <mat-option [value]="t">{{ 'sources.types.' + t | translate }}</mat-option>
+                        }
+                      </mat-select>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                      <mat-label>{{ 'projects.form.inlineSourceLink' | translate }}</mat-label>
+                      <input matInput inputmode="url" maxlength="500" [(ngModel)]="inlineSourceLink"
+                        [ngModelOptions]="{ standalone: true }" placeholder="https://...">
+                    </mat-form-field>
+                  </div>
+                  <div class="inline-create-actions">
+                    <button mat-button type="button" (click)="toggleInlineSource()" [disabled]="inlineSourceSaving">{{ 'common.cancel' | translate }}</button>
+                    <button mat-flat-button color="primary" type="button" (click)="saveInlineSource()"
+                      [disabled]="!inlineSourceName.trim() || inlineSourceSaving" data-inline-source-save>
+                      {{ 'common.add' | translate }}
+                    </button>
+                  </div>
+                </div>
+              }
+              @if (!isEditMode) {
+                <div class="inline-contact-toggle">
+                  <button mat-button type="button" (click)="showContactSection = !showContactSection" data-toggle-inline-contact>
+                    <mat-icon>{{ showContactSection ? 'expand_less' : 'person_add' }}</mat-icon>
+                    {{ 'projects.form.addContactToggle' | translate }}
+                  </button>
+                </div>
+                @if (showContactSection) {
+                  <div class="inline-create-box" [formGroup]="contactForm" data-inline-contact-panel>
+                    <p class="inline-create-hint">{{ 'projects.form.addContactHint' | translate }}</p>
+                    <div class="inline-create-fields">
+                      <mat-form-field appearance="outline">
+                        <mat-label>{{ 'contacts.firstName' | translate }}</mat-label>
+                        <input matInput autocomplete="given-name" maxlength="80" formControlName="firstName" data-inline-contact-first-name>
+                      </mat-form-field>
+                      <mat-form-field appearance="outline">
+                        <mat-label>{{ 'contacts.lastName' | translate }}</mat-label>
+                        <input matInput autocomplete="family-name" maxlength="80" formControlName="lastName">
+                      </mat-form-field>
+                      <mat-form-field appearance="outline">
+                        <mat-label>{{ 'contacts.email' | translate }}</mat-label>
+                        <input matInput type="email" autocomplete="email" maxlength="150" formControlName="email">
+                      </mat-form-field>
+                      <mat-form-field appearance="outline">
+                        <mat-label>{{ 'contacts.phone' | translate }}</mat-label>
+                        <input matInput type="tel" autocomplete="tel" maxlength="40" formControlName="phone">
+                      </mat-form-field>
+                      <mat-form-field appearance="outline">
+                        <mat-label>{{ 'contacts.jobTitle' | translate }}</mat-label>
+                        <input matInput autocomplete="organization-title" maxlength="120" formControlName="jobTitle">
+                      </mat-form-field>
+                    </div>
+                  </div>
+                }
+              }
             </div>
             <!-- Rates -->
             <div class="form-section">

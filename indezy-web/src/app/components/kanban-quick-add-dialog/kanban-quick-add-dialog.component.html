@@ -17,30 +17,64 @@
         }
       </mat-form-field>
 
-      <mat-form-field appearance="outline" class="full-width">
-        <mat-label>{{ 'projects.form.client' | translate }}</mat-label>
-        <mat-select formControlName="clientId">
-          @if (clients.length) {
-            <mat-optgroup [label]="'clients.finalClients' | translate">
-              @for (client of clients; track client.id) {
-                <mat-option [value]="client.id">{{ client.companyName }}</mat-option>
-              }
-            </mat-optgroup>
+      <div class="client-row">
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>{{ 'projects.form.client' | translate }}</mat-label>
+          <mat-select formControlName="clientId">
+            @if (clients.length) {
+              <mat-optgroup [label]="'clients.finalClients' | translate">
+                @for (client of clients; track client.id) {
+                  <mat-option [value]="client.id">{{ client.companyName }}</mat-option>
+                }
+              </mat-optgroup>
+            }
+            @if (intermediaries.length) {
+              <mat-optgroup [label]="'clients.esnPlural' | translate">
+                @for (esn of intermediaries; track esn.id) {
+                  <mat-option [value]="esn.id">{{ esn.companyName }}</mat-option>
+                }
+              </mat-optgroup>
+            }
+          </mat-select>
+          @if (clients.length === 0 && intermediaries.length === 0) {
+            <mat-hint>{{ 'projects.form.noClientsHint' | translate }}</mat-hint>
           }
-          @if (intermediaries.length) {
-            <mat-optgroup [label]="'clients.esnPlural' | translate">
-              @for (esn of intermediaries; track esn.id) {
-                <mat-option [value]="esn.id">{{ esn.companyName }}</mat-option>
-              }
-            </mat-optgroup>
+          @if (quickAddForm.get('clientId')?.hasError('required')) {
+            <mat-error>
+              {{ 'errors.fieldRequired' | translate }}
+            </mat-error>
           }
-        </mat-select>
-        @if (quickAddForm.get('clientId')?.hasError('required')) {
-          <mat-error>
-            {{ 'errors.fieldRequired' | translate }}
-          </mat-error>
-        }
-      </mat-form-field>
+        </mat-form-field>
+        <button mat-icon-button type="button" class="inline-add-btn" (click)="toggleInlineClient()"
+          [attr.aria-label]="'projects.form.inlineNewClient' | translate" data-quick-add-new-client>
+          <mat-icon>{{ addingClient ? 'close' : 'add' }}</mat-icon>
+        </button>
+      </div>
+
+      @if (addingClient) {
+        <div class="inline-client-box" data-quick-add-client-panel>
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>{{ 'clients.companyName' | translate }}</mat-label>
+            <input matInput autocomplete="organization" maxlength="120" [(ngModel)]="inlineClientName"
+              [ngModelOptions]="{ standalone: true }" data-quick-add-client-name>
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>{{ 'clients.city' | translate }}</mat-label>
+            <input matInput autocomplete="address-level2" maxlength="100" [(ngModel)]="inlineClientCity"
+              [ngModelOptions]="{ standalone: true }">
+          </mat-form-field>
+          <mat-slide-toggle [(ngModel)]="inlineClientIsFinal" [ngModelOptions]="{ standalone: true }">
+            {{ 'projects.form.inlineClientFinal' | translate }}
+          </mat-slide-toggle>
+          <div class="inline-client-actions">
+            <button mat-button type="button" (click)="toggleInlineClient()" [disabled]="inlineClientSaving">{{ 'common.cancel' | translate }}</button>
+            <button mat-flat-button color="primary" type="button" (click)="saveInlineClient()"
+              [disabled]="!inlineClientName.trim() || inlineClientSaving" data-quick-add-client-save>
+              {{ 'common.add' | translate }}
+            </button>
+          </div>
+        </div>
+      }
 
       @if (intermediaries.length) {
         <mat-form-field appearance="outline" class="full-width" data-quick-add-middleman>
@@ -72,7 +106,7 @@
               {{ 'errors.fieldRequired' | translate }}
             </mat-error>
           } @else if (quickAddForm.get('dailyRate')?.hasError('min')) {
-            <mat-error data-quick-add-rate-min>{{ 'errors.minValue' | translate:{ value: 1 } }}</mat-error>
+            <mat-error data-quick-add-rate-min>{{ 'errors.minValue' | translate:{ value: 0 } }}</mat-error>
           } @else if (quickAddForm.get('dailyRate')?.hasError('max')) {
             <mat-error data-quick-add-rate-max>{{ 'errors.maxValue' | translate:{ value: rateMax } }}</mat-error>
           } @else if (quickAddForm.get('dailyRate')?.hasError('pattern')) {
@@ -93,6 +127,21 @@
           }
         </mat-form-field>
       }
+
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>{{ 'projects.workMode' | translate }}</mat-label>
+        <mat-select formControlName="workMode" data-quick-add-work-mode>
+          <mat-option value="">{{ 'projects.form.noSource' | translate }}</mat-option>
+          @for (mode of workModeOptions; track mode.value) {
+            <mat-option [value]="mode.value">{{ mode.labelKey | translate }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>{{ 'projects.form.projectLink' | translate }}</mat-label>
+        <input aria-label="{{ 'projects.form.projectLink' | translate }}" matInput inputmode="url" formControlName="link" maxlength="1000" placeholder="https://..." data-quick-add-link>
+      </mat-form-field>
     </form>
   </mat-dialog-content>
 

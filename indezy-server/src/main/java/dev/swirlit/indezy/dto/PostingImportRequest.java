@@ -23,6 +23,13 @@ public class PostingImportRequest {
     @Size(max = 200)
     private String clientName;
 
+    /** Whether a newly created client is a final client (true) or an ESN/intermediary (false/null). */
+    private Boolean clientIsFinal;
+
+    /** Optional ESN/intermediary name when both end client and ESN were extracted from the posting. */
+    @Size(max = 200)
+    private String middlemanName;
+
     @NotBlank
     @Size(max = 255)
     private String sourceName;

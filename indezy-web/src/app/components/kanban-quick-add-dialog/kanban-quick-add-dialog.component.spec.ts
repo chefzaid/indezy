@@ -38,7 +38,7 @@ describe('KanbanQuickAddDialogComponent', () => {
   beforeEach(async () => {
     mockDialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
     mockProjectService = jasmine.createSpyObj('ProjectService', ['create']);
-    mockClientService = jasmine.createSpyObj('ClientService', ['getForCurrentFreelance']);
+    mockClientService = jasmine.createSpyObj('ClientService', ['getForCurrentFreelance', 'create']);
     mockNotificationService = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     mockClientService.getForCurrentFreelance.and.returnValue(of(mockClients));
 
@@ -77,11 +77,14 @@ describe('KanbanQuickAddDialogComponent', () => {
     expect(component.quickAddForm.valid).toBeTrue();
   });
 
-  it('takes a daily rate between 1 and what the server takes, and says which bound a typing slip crosses', () => {
+  it('takes a daily rate between 0 and what the server takes, and says which bound a typing slip crosses', () => {
     const rate = component.quickAddForm.get('dailyRate')!;
     const shown = (selector: string) => (fixture.nativeElement as HTMLElement).querySelector(selector);
     rate.setValue(0);
     rate.markAsTouched();
+    fixture.detectChanges();
+    expect(rate.valid).toBeTrue();
+    rate.setValue(-1);
     fixture.detectChanges();
     expect(shown('[data-quick-add-rate-min]')).not.toBeNull();
     rate.setValue(DAILY_RATE_MAX + 1);
@@ -91,6 +94,26 @@ describe('KanbanQuickAddDialogComponent', () => {
     fixture.detectChanges();
     expect(rate.valid).toBeTrue();
     expect(shown('[data-quick-add-rate-max]')).toBeNull();
+  });
+
+  it('creates an inline client and submits optional work mode and link', () => {
+    mockClientService.create.and.returnValue(of({ id: 12, companyName: 'Direct Corp', isFinal: true, freelanceId: 7 } as ClientDto));
+    mockProjectService.create.and.returnValue(of({ id: 101 } as ProjectDto));
+    component.toggleInlineClient();
+    component.inlineClientName = 'Direct Corp';
+    component.saveInlineClient();
+
+    expect(component.quickAddForm.value.clientId).toBe(12);
+    component.quickAddForm.patchValue({ role: 'Tech Lead', dailyRate: 0, workMode: 'REMOTE', link: 'https://example.org/job/1' });
+    component.onSubmit();
+
+    expect(mockProjectService.create).toHaveBeenCalledWith(jasmine.objectContaining({
+      role: 'Tech Lead',
+      dailyRate: 0,
+      clientId: 12,
+      workMode: 'REMOTE',
+      link: 'https://example.org/job/1'
+    }));
   });
 
   it('should not submit while the form is invalid', () => {

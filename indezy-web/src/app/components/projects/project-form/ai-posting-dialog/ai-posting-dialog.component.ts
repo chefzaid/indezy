@@ -18,9 +18,9 @@ export interface AiPostingDialogData {
   initialText?: string;
 }
 
-/** What the dialog gives back: the posting read, and its text to keep as the description. */
+/** What the dialog gives back: the posting read (or null when using raw text without AI), and its text to keep as the description. */
 export interface AiPostingResult {
-  posting: AiPosting;
+  posting: AiPosting | null;
   text: string;
 }
 
@@ -80,6 +80,16 @@ export class AiPostingDialogComponent {
         this.changes.markForCheck();
       }
     });
+  }
+
+  /** Closes with the raw/extracted text directly as the description, without calling AI. */
+  useRawText(): void {
+    const text = this.text.value.trim();
+    if (!text || this.text.invalid || this.reading) {
+      this.text.markAsTouched();
+      return;
+    }
+    this.dialogRef.close({ posting: null, text });
   }
 
   read(): void {

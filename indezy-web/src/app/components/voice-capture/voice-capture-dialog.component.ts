@@ -173,6 +173,14 @@ type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
                   <mat-label>{{ 'voiceCapture.remoteDays' | translate }}</mat-label>
                   <input matInput type="number" min="0" max="20" [ngModel]="remoteDays()" (ngModelChange)="remoteDays.set($event)">
                 </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>{{ 'projects.form.status' | translate }}</mat-label>
+                  <mat-select [ngModel]="status()" (ngModelChange)="status.set($event)" data-vc-status>
+                    @for (st of statusOptions; track st) {
+                      <mat-option [value]="st">{{ 'projects.statuses.' + st | translate }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
               </div>
             }
           </section>
@@ -260,6 +268,12 @@ export class VoiceCaptureDialogComponent implements OnDestroy {
   readonly dailyRate = signal<number | null>(null);
   readonly remoteDays = signal<number | null>(null);
   readonly status = signal<ProjectStatus>(ProjectStatus.CONTACT);
+  readonly statusOptions: ProjectStatus[] = [
+    ProjectStatus.CONTACT,
+    ProjectStatus.INTERVIEW,
+    ProjectStatus.OFFER,
+    ProjectStatus.WON
+  ];
 
   readonly channel = signal<InteractionChannel>('PHONE');
   readonly direction = signal<InteractionDirection>('INCOMING');

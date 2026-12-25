@@ -38,6 +38,14 @@ describe('AiPostingDialogComponent', () => {
     expect(close).toHaveBeenCalledWith({ posting, text: 'Mission Java lead' });
   });
 
+  it('allows keeping raw text directly without calling AI', () => {
+    const component = create();
+    component.text.setValue('  Raw posting text  ');
+    component.useRawText();
+    expect(ai.readPosting).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledWith({ posting: null, text: 'Raw posting text' });
+  });
+
   it('says why the posting could not be read, and stays open', () => {
     const component = create();
     ai.readPosting.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'AI is not available yet' } })));

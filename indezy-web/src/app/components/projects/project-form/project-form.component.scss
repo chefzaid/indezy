@@ -257,3 +257,46 @@
 .ai-posting {
   margin: 0 0 16px;
 }
+
+.field-with-add {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+
+  .inline-add-btn {
+    margin-top: 8px;
+    flex-shrink: 0;
+  }
+}
+
+.inline-create-box {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px dashed var(--app-border);
+  border-radius: 8px;
+  background: var(--app-hover);
+
+  .inline-create-hint {
+    margin: 0 0 10px;
+    font-size: 0.85rem;
+    color: var(--app-text-muted);
+  }
+
+  .inline-create-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    align-items: center;
+  }
+
+  .inline-create-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 4px;
+  }
+}
+
+.inline-contact-toggle {
+  margin-bottom: 8px;
+}

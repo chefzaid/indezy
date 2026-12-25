@@ -204,7 +204,7 @@ public class InboxWatcherService {
                 // In a transaction of its own: what fails there is undone alone, and the email is still recorded.
                 // Asked outside any transaction; what it calls for done in one of its own, undone alone when it fails.
                 InboxReadingAiService.Read read = reading.read(user.getId(), subject, received.text(), profile(user, workspace, now), today);
-                isolated().executeWithoutResult(status -> act(user, workspace, email, resolved, subject, read, today));
+                isolated().executeWithoutResult(status -> act(user, workspace, email, resolved, received, read, today));
             }
         } catch (RuntimeException e) {
             log.warn("A forwarded email of workspace {} could not be read: {}", workspace.getId(), e.getMessage());
@@ -230,7 +230,9 @@ public class InboxWatcherService {
         }
     }
 
-    private void act(User user, Freelance workspace, InboxEmail email, Sender from, String subject, InboxReadingAiService.Read read, LocalDate today) {
+    private void act(User user, Freelance workspace, InboxEmail email, Sender from, ResendMailer.Received received,
+                     InboxReadingAiService.Read read, LocalDate today) {
+        String subject = Objects.toString(received.subject(), "").strip();
         String sender = from.address();
         email.setKind(read.kind());
         if (read.kind() == InboxEmailKind.OTHER || sender == null) {
@@ -239,7 +241,7 @@ public class InboxWatcherService {
         Contact contact = contact(workspace, sender, from.header(), read.kind());
         Project project = contact == null ? null : project(workspace, contact);
         if (read.kind() == InboxEmailKind.INTERVIEW_INVITE && contact != null && project == null && contact.getClient() != null) {
-            project = createInterviewProject(workspace, contact, subject, user);
+            project = createInterviewProject(workspace, contact, subject, received.text(), user);
         }
         email.setContactId(contact == null ? null : contact.getId());
         email.setProjectId(project == null ? null : project.getId());
@@ -267,15 +269,19 @@ public class InboxWatcherService {
         }
     }
 
-    private Project createInterviewProject(Freelance workspace, Contact contact, String subject, User user) {
+    private Project createInterviewProject(Freelance workspace, Contact contact, String subject, String bodyText, User user) {
         String cleanSubject = subject == null ? "" : subject.replaceFirst("(?i)^(?:(?:re|fwd|tr)\\s*:\\s*)+", "").strip();
         boolean english = "en".equalsIgnoreCase(user.getLanguagePreference());
         String role = !cleanSubject.isBlank() ? cut(cleanSubject, InboxEmail.TEXT_MAX) :
             (english ? "Interview — " : "Entretien — ") + contact.getClient().getCompanyName();
         ProjectDto dto = new ProjectDto();
         dto.setRole(role);
+        dto.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE);
         dto.setStatus(ProjectStatus.INTERVIEW);
         dto.setDailyRate(user.getTargetDailyRate() != null && user.getTargetDailyRate() > 0 ? user.getTargetDailyRate() : 0);
+        if (bodyText != null && !bodyText.isBlank()) {
+            dto.setDescription(cut(bodyText.strip(), 4_000));
+        }
         dto.setClientId(contact.getClient().getId());
         dto.setFreelanceId(workspace.getId());
         ProjectDto created = projectService.create(dto);

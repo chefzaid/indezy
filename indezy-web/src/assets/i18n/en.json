@@ -608,7 +608,19 @@
       "nonSolicitationError": "Enter a whole number of months from 1 to 36, or leave blank.",
       "workAddress": "Place of work",
       "workAddressPlaceholder": "Tour First, La Défense",
-      "workAddressHint": "Optional. Where the mission is worked when not at the client's address; the commute goes there."
+      "workAddressHint": "Optional. Where the mission is worked when not at the client's address; the commute goes there.",
+      "inlineNewClient": "Create a new client or ESN",
+      "inlineNewEsn": "Create a new ESN / intermediary",
+      "inlineClientFinal": "Direct end client (not an ESN)",
+      "inlineClientCreated": "Client created and selected",
+      "inlineNewSource": "Create a new source",
+      "inlineSourceName": "Source name",
+      "inlineSourceType": "Source type",
+      "inlineSourceLink": "Website (optional)",
+      "inlineSourceCreated": "Source created and selected",
+      "addContactToggle": "Add a recruiter or contact (optional)",
+      "addContactHint": "Saved under the ESN (if selected) or client when you create the opportunity.",
+      "contactCreateError": "The opportunity was saved, but the contact could not be created."
     },
     "lostReason": {
       "label": "Reason (optional)",
@@ -778,7 +790,8 @@
         "EXPIRED": "This offer has expired or was published more than 90 days ago.",
         "GONE": "This page no longer holds an offer: it may have been taken down.",
         "SITE_UNAVAILABLE": "{{site}} could not be read just now. Try again later, or fill the form in by hand."
-      }
+      },
+      "newClient": "{{name}} (new client, created on save)"
     },
     "attachments": {
       "title": "Files",
@@ -1049,7 +1062,8 @@
       }
     },
     "openWebsite": "Open the website of {{name}} (new tab)",
-    "exportCsv": "Export CSV"
+    "exportCsv": "Export CSV",
+    "companyName": "Company name"
   },
   "contacts": {
     "title": "Contacts",
@@ -1218,7 +1232,9 @@
       "doNotContact": "Do not contact",
       "anonymized": "Anonymized"
     },
-    "dncBadge": "Do not contact"
+    "dncBadge": "Do not contact",
+    "lastName": "Last name",
+    "email": "Email"
   },
   "sources": {
     "title": "Sources",
@@ -6338,7 +6354,8 @@
       "pdfTooLarge": "Choose a PDF of 5 MB at most.",
       "pdfProtected": "This PDF is protected: save it without a password.",
       "pdfNoText": "This PDF has no text to read: it may be a scanned page. Paste the text instead.",
-      "pdfUnreadable": "This file could not be read as a PDF."
+      "pdfUnreadable": "This file could not be read as a PDF.",
+      "useRawText": "Use text as description"
     },
     "message": {
       "open": "Draft a message (AI)",

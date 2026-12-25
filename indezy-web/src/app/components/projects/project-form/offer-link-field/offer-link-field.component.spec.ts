@@ -69,6 +69,16 @@ describe('OfferLinkFieldComponent', () => {
     expect(emitted).toEqual([]);
   });
 
+  it('emits linkKept when an external link cannot be scraped so the user can keep the URL', () => {
+    const kept: string[] = [];
+    fixture.componentInstance.linkKept.subscribe(url => kept.push(url));
+    offers.resolveLink.and.returnValue(of({ status: 'SITE_UNAVAILABLE', siteName: 'linkedin.com' } as OfferLink));
+
+    paste('https://www.linkedin.com/jobs/view/123');
+
+    expect(kept).toEqual(['https://www.linkedin.com/jobs/view/123']);
+  });
+
   it('looks again while the site is being read', fakeAsync(() => {
     offers.resolveLink.and.returnValues(of({ status: 'READING', siteName: 'Free-Work' } as OfferLink), of(found));
 

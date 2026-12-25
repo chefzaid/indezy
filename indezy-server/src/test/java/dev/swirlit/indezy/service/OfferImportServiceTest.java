@@ -366,4 +366,40 @@ class OfferImportServiceTest {
         assertThat(project.getValue().getFixedBudget()).isEqualTo(5000);
         assertThat(project.getValue().getDailyRate()).isZero();
     }
+
+    @Test
+    void importsAPostingWithFinalClientAndMiddlemanAndUsesWorkAddressCity() {
+        Freelance freelance = new Freelance();
+        freelance.setId(3L);
+        when(freelances.getReferenceById(3L)).thenReturn(freelance);
+        when(clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(3L, "Banque Y")).thenReturn(Optional.empty());
+        when(clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(3L, "Conseil X")).thenReturn(Optional.empty());
+        when(clients.save(any(Client.class))).thenAnswer(invocation -> {
+            Client c = invocation.getArgument(0);
+            return withId(c, "Banque Y".equals(c.getCompanyName()) ? 21L : 22L);
+        });
+        PostingImportRequest request = new PostingImportRequest();
+        ProjectDto project = new ProjectDto();
+        project.setRole("Tech Lead Java");
+        project.setWorkAddress("92400 Courbevoie");
+        request.setProject(project);
+        request.setClientName("Banque Y");
+        request.setClientIsFinal(true);
+        request.setMiddlemanName("Conseil X");
+        request.setSourceName("Annonce");
+
+        service.importPosting(3L, request);
+
+        ArgumentCaptor<Client> savedClients = ArgumentCaptor.forClass(Client.class);
+        verify(clients, org.mockito.Mockito.times(2)).save(savedClients.capture());
+        assertThat(savedClients.getAllValues().get(0))
+            .extracting(Client::getCompanyName, Client::getCity, Client::getIsFinal)
+            .containsExactly("Banque Y", "92400 Courbevoie", true);
+        assertThat(savedClients.getAllValues().get(1))
+            .extracting(Client::getCompanyName, Client::getCity, Client::getIsFinal)
+            .containsExactly("Conseil X", "92400 Courbevoie", false);
+        assertThat(project.getClientId()).isEqualTo(21L);
+        assertThat(project.getMiddlemanId()).isEqualTo(22L);
+        assertThat(project.getPricingKind()).isEqualTo(dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE);
+    }
 }

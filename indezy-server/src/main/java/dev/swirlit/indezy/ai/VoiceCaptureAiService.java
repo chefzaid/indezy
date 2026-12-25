@@ -67,7 +67,7 @@ public class VoiceCaptureAiService {
         contactFirstName, contactLastName, contactJobTitle, contactEmail, contactPhone,
         hasOpportunity (true if a mission/role/TJM is mentioned), role, dailyRate (integer EUR),
         remoteDaysPerMonth (integer 0-20; convert N days/week by multiplying by 4), workCity, startDate (YYYY-MM-DD),
-        status (CONTACT, QUALIFYING, INTERVIEW, OFFER, WON),
+        status (CONTACT, INTERVIEW, OFFER, WON),
         channel (PHONE, EMAIL, LINKEDIN, MEETING, OTHER), direction (INCOMING or OUTGOING),
         summary (concise 1-2 sentence recap), nextActionOn (YYYY-MM-DD if follow-up mentioned), nextActionLabel.
         Return null for fields not mentioned.
@@ -94,10 +94,16 @@ public class VoiceCaptureAiService {
     private final InterviewStepRepository steps;
     private final FreelanceRepository freelances;
     private AiService ai;
+    private dev.swirlit.indezy.service.ProjectService projectService;
 
     @Autowired(required = false)
     void setAi(AiService aiService) {
         this.ai = aiService;
+    }
+
+    @Autowired(required = false)
+    void setProjectService(dev.swirlit.indezy.service.ProjectService service) {
+        this.projectService = service;
     }
 
     /** Parses a raw transcript into matched workspace CRM proposals without mutating any data. */
@@ -278,17 +284,49 @@ public class VoiceCaptureAiService {
         if (client == null) {
             throw new FieldRejectedException("companyName", "A client company is required to create an opportunity");
         }
+        dev.swirlit.indezy.model.enums.WorkMode workMode = deriveWorkMode(req.remoteDaysPerMonth());
+        ProjectStatus status = req.status() != null ? req.status() : ProjectStatus.CONTACT;
+        int rate = req.dailyRate() != null && req.dailyRate() >= 0 ? req.dailyRate() : 0;
+        if (projectService != null) {
+            dev.swirlit.indezy.dto.ProjectDto dto = new dev.swirlit.indezy.dto.ProjectDto();
+            dto.setFreelanceId(freelance.getId());
+            dto.setClientId(client.getId());
+            dto.setRole(role);
+            dto.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE);
+            dto.setDailyRate(rate);
+            dto.setWorkMode(workMode);
+            dto.setRemoteDaysPerMonth(req.remoteDaysPerMonth());
+            dto.setWorkAddress(blankToNull(req.workCity()));
+            dto.setStartDate(req.startDate());
+            dto.setStatus(status);
+            dto.setNotes(blankToNull(req.summary()));
+            dev.swirlit.indezy.dto.ProjectDto created = projectService.create(dto);
+            return projects.findById(created.getId()).orElseThrow(() -> new ResourceNotFoundException("Project not found"));
+        }
         Project p = new Project();
         p.setFreelance(freelance);
         p.setClient(client);
         p.setRole(role);
-        p.setDailyRate(req.dailyRate() != null && req.dailyRate() >= 0 ? req.dailyRate() : 0);
+        p.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE);
+        p.setDailyRate(rate);
+        p.setWorkMode(workMode);
         p.setRemoteDaysPerMonth(req.remoteDaysPerMonth());
         p.setWorkAddress(blankToNull(req.workCity()));
         p.setStartDate(req.startDate());
-        p.setStatus(req.status() != null ? req.status() : ProjectStatus.CONTACT);
+        p.setStatus(status);
         p.setNotes(blankToNull(req.summary()));
+        p.clearOtherOutcomes();
         return projects.save(p);
+    }
+
+    private static dev.swirlit.indezy.model.enums.WorkMode deriveWorkMode(Integer remoteDays) {
+        if (remoteDays == null) {
+            return null;
+        }
+        if (remoteDays >= 20) {
+            return dev.swirlit.indezy.model.enums.WorkMode.REMOTE;
+        }
+        return remoteDays == 0 ? dev.swirlit.indezy.model.enums.WorkMode.ONSITE : dev.swirlit.indezy.model.enums.WorkMode.HYBRID;
     }
 
     private ParseResponse buildProposal(boolean usedAi, Extracted ext, List<Client> allClients,

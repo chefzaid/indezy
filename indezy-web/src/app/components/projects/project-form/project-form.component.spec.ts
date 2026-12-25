@@ -8,6 +8,7 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { AiPosting, ClientDto, Offer, OfferLink, ProjectDto, ProjectStatus } from '../../../models';
 import { AuthService } from '../../../services/auth/auth.service';
 import { ClientService } from '../../../services/client/client.service';
+import { ContactService } from '../../../services/contact/contact.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { OfferService } from '../../../services/offer/offer.service';
 import { ProjectService } from '../../../services/project/project.service';
@@ -23,12 +24,20 @@ describe('ProjectFormComponent', () => {
   ] as ClientDto[];
   let projects: jasmine.SpyObj<ProjectService>;
   let offers: jasmine.SpyObj<OfferService>;
+  let clientService: jasmine.SpyObj<ClientService>;
+  let sourceService: jasmine.SpyObj<SourceService>;
+  let contactService: jasmine.SpyObj<ContactService>;
   let notifications: jasmine.SpyObj<NotificationService>;
   let navigate: jasmine.Spy;
 
   function create(id?: number, query: Record<string, string> = {}): ComponentFixture<ProjectFormComponent> {
     projects = jasmine.createSpyObj('ProjectService', ['getById', 'create', 'update']);
     offers = jasmine.createSpyObj('OfferService', ['resolveLink', 'importOffer', 'importPosting']);
+    clientService = jasmine.createSpyObj('ClientService', ['getByFreelanceId', 'create']);
+    clientService.getByFreelanceId.and.returnValue(of(clients));
+    sourceService = jasmine.createSpyObj('SourceService', ['getByFreelanceId', 'create']);
+    sourceService.getByFreelanceId.and.returnValue(of([]));
+    contactService = jasmine.createSpyObj('ContactService', ['create']);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     TestBed.configureTestingModule({
       imports: [ProjectFormComponent, TranslateModule.forRoot()],
@@ -38,8 +47,9 @@ describe('ProjectFormComponent', () => {
         { provide: ActivatedRoute, useValue: { params: of(id ? { id } : {}), snapshot: { queryParamMap: convertToParamMap(query) } } },
         { provide: ProjectService, useValue: projects },
         { provide: OfferService, useValue: offers },
-        { provide: ClientService, useValue: { getByFreelanceId: () => of(clients) } },
-        { provide: SourceService, useValue: { getByFreelanceId: () => of([]) } },
+        { provide: ClientService, useValue: clientService },
+        { provide: SourceService, useValue: sourceService },
+        { provide: ContactService, useValue: contactService },
         { provide: SeasonService, useValue: { getByFreelanceId: () => of([{ id: 4, name: 'Automne', startDate: '2026-09-01', active: true }]) } },
         { provide: AuthService, useValue: { getUser: () => ({ id: 7 }) } },
         { provide: NotificationService, useValue: notifications }
@@ -256,26 +266,80 @@ describe('ProjectFormComponent', () => {
       expect(fixture.componentInstance.offerLink).toBe(posting);
     });
 
-    it('fills the form in from a posting read by AI, the end client as client when an ESN posts it', () => {
+    it('fills the form in from a posting read by AI, preserving both end client and ESN middleman', () => {
       const fixture = create();
       fixture.detectChanges();
       const dialog = TestBed.inject(MatDialog);
       const posting = { role: 'Développeur Java Senior', company: 'Conseil X', companyIsIntermediary: true, endClient: 'Banque Y',
         dailyRate: 650, techStack: ['Java', 'Kafka'], place: '92400 Courbevoie', workMode: 'HYBRID', remoteDaysPerMonth: 8,
-        startDate: '2027-01-04', durationInMonths: null, summary: null } as AiPosting;
+        startDate: '2027-01-04', durationInMonths: null, summary: 'Mission backend Java' } as AiPosting;
       spyOn(dialog, 'open').and.returnValue({ afterClosed: () => of({ posting, text: 'Mission Java Senior...' }) } as MatDialogRef<unknown>);
       fixture.componentInstance.readPosting();
       fixture.detectChanges();
 
       expect(fixture.componentInstance.newClientName).toBe('Banque Y');
+      expect(fixture.componentInstance.newClientIsFinal).toBeTrue();
+      expect(fixture.componentInstance.newMiddlemanName).toBe('Conseil X');
       expect(fixture.componentInstance.offerLink?.status).toBe('POSTING');
       expect(fixture.componentInstance.projectForm.value).toEqual(jasmine.objectContaining({ role: 'Développeur Java Senior', dailyRate: 650,
         techStack: 'Java, Kafka', workMode: 'HYBRID', remoteDaysPerMonth: 8, workAddress: '92400 Courbevoie',
-        description: 'Mission Java Senior...', durationInMonths: '' }));
+        description: 'Mission backend Java\n\nMission Java Senior...', durationInMonths: '', middlemanId: NEW_RECORD }));
       offers.importPosting.and.returnValue(of({ id: 45 } as ProjectDto));
       fixture.componentInstance.onSubmit();
-      expect(offers.importPosting.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ clientName: 'Banque Y',
-        sourceName: 'ai.posting.sourceName' }));
+      expect(offers.importPosting.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({
+        clientName: 'Banque Y',
+        clientIsFinal: true,
+        middlemanName: 'Conseil X',
+        sourceName: 'ai.posting.sourceName'
+      }));
+    });
+
+    it('uses raw posting text as description when AI extraction is skipped', () => {
+      const fixture = create();
+      fixture.detectChanges();
+      const dialog = TestBed.inject(MatDialog);
+      spyOn(dialog, 'open').and.returnValue({ afterClosed: () => of({ posting: null, text: 'Raw PDF posting text' }) } as MatDialogRef<unknown>);
+      fixture.componentInstance.readPosting();
+      expect(fixture.componentInstance.projectForm.value.description).toBe('Raw PDF posting text');
+      expect(fixture.componentInstance.offerLink).toBeUndefined();
+    });
+
+    it('creates inline client, inline source, and optional recruiter contact without leaving the page', () => {
+      const fixture = create();
+      fixture.detectChanges();
+      const comp = fixture.componentInstance;
+
+      clientService.create.and.returnValue(of({ id: 50, companyName: 'Nouvelle Corp', city: 'Nantes', isFinal: true, freelanceId: 7 } as ClientDto));
+      comp.openInlineClient('client');
+      comp.inlineClientName = 'Nouvelle Corp';
+      comp.inlineClientCity = 'Nantes';
+      comp.saveInlineClient();
+      expect(comp.projectForm.value.clientId).toBe(50);
+      expect(comp.clients.some(c => c.id === 50)).toBeTrue();
+
+      sourceService.create.and.returnValue(of({ id: 60, name: 'Cooptation LinkedIn', type: 'REFERRAL', freelanceId: 7 }));
+      comp.toggleInlineSource();
+      comp.inlineSourceName = 'Cooptation LinkedIn';
+      comp.inlineSourceType = 'REFERRAL';
+      comp.saveInlineSource();
+      expect(comp.projectForm.value.sourceId).toBe(60);
+
+      comp.keepExternalLink('https://linkedin.com/jobs/123');
+      expect(comp.projectForm.value.link).toBe('https://linkedin.com/jobs/123');
+
+      comp.projectForm.patchValue({ role: 'Architecte Data', dailyRate: 0, workMode: 'HYBRID', remoteDaysPerMonth: 10, workAddress: 'Paris' });
+      comp.projectForm.patchValue({ workMode: 'REMOTE' });
+      expect(comp.projectForm.value.remoteDaysPerMonth).toBe('');
+      expect(comp.projectForm.value.workAddress).toBe('');
+
+      comp.contactForm.patchValue({ firstName: 'Léa', lastName: 'Martin', email: 'lea@nouvelle.fr' });
+      projects.create.and.returnValue(of({ id: 99, clientId: 50 } as ProjectDto));
+      contactService.create.and.returnValue(of({ id: 88, firstName: 'Léa', clientId: 50 }));
+      comp.onSubmit();
+
+      expect(projects.create).toHaveBeenCalled();
+      expect(contactService.create).toHaveBeenCalledWith(jasmine.objectContaining({ firstName: 'Léa', lastName: 'Martin', email: 'lea@nouvelle.fr', clientId: 50 }));
+      expect(navigate).toHaveBeenCalledWith(['/projects', 99], { replaceUrl: true });
     });
 
     it('keeps what was filled in as an opportunity of its own once unlinked', () => {

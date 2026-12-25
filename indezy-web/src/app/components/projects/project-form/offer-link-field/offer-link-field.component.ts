@@ -52,6 +52,8 @@ export class OfferLinkFieldComponent implements OnInit, AfterViewInit {
   @Input() initialLink?: string | null;
   /** An offer found, or a posting read from another site, not in the pipeline yet: its draft fills the form in. */
   @Output() readonly found = new EventEmitter<OfferLink>();
+  /** Fired when an external URL could not be read automatically, so the form still keeps the link. */
+  @Output() readonly linkKept = new EventEmitter<string>();
   @ViewChild('linkInput') private linkInput?: ElementRef<HTMLInputElement>;
 
   /** Optional for the project form, so not marked required: an empty field is told on "Fill in". */
@@ -118,6 +120,11 @@ export class OfferLinkFieldComponent implements OnInit, AfterViewInit {
       this.message = messageOf(link);
       if (link.status === 'FOUND' || link.status === 'POSTING') {
         this.found.emit(link);
+      } else if (link.status !== 'IN_PIPELINE') {
+        const rawUrl = this.link.value.trim();
+        if (rawUrl) {
+          this.linkKept.emit(rawUrl);
+        }
       }
     }
     this.changes.markForCheck();

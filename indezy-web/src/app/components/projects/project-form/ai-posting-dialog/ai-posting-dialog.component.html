@@ -27,6 +27,9 @@
 </mat-dialog-content>
 <mat-dialog-actions align="end">
   <button mat-button type="button" mat-dialog-close>{{ 'common.cancel' | translate }}</button>
+  <button mat-stroked-button type="button" (click)="useRawText()" [disabled]="reading || loadingPdf || !text.value.trim()" data-ai-posting-use-raw>
+    {{ 'ai.posting.useRawText' | translate }}
+  </button>
   <button mat-flat-button color="primary" type="button" (click)="read()" [disabled]="reading" data-ai-posting-read>
     @if (reading) {
       <mat-spinner diameter="18" [attr.aria-label]="'common.loading' | translate"></mat-spinner>

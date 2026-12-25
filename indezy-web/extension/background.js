@@ -9,14 +9,20 @@ async function base() {
   return normalizeBase(saved) ?? DEFAULT_BASE;
 }
 
-/** Reads the visible text of the active tab so login-walled postings can prefill Indezy's form. */
+/** Reads the main visible text of the active tab so login-walled postings can prefill Indezy's form. */
 async function capturePageText(tabId) {
   if (!tabId) {
     return '';
   }
   const [page] = await chrome.scripting.executeScript({
     target: { tabId },
-    func: () => `${document.title}\n${document.body?.innerText ?? ''}`.slice(0, 20000)
+    func: () => {
+      const main = document.querySelector('main, article, [role="main"]');
+      const bodyText = (main && main.innerText && main.innerText.trim().length >= 120)
+        ? main.innerText
+        : (document.body?.innerText ?? '');
+      return `${document.title}\n${bodyText}`.slice(0, 20000);
+    }
   }).catch(() => []);
   return page?.result ?? '';
 }
