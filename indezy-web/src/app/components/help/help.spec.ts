@@ -269,7 +269,28 @@ describe('HelpArticleComponent', () => {
     expect(enComp.answered).toBeTrue();
     setSpy.and.callThrough();
     TestBed.inject(HttpTestingController).expectOne(req => req.url.endsWith(`/public/help/${HELP_ARTICLES[0].slug}/feedback`)).flush({});
-    localStorage.removeItem('indezy.help.answered');
+
+    // Non-boolean storage values ignored, history.replaceState throw tolerated, reduced motion uses auto scroll
+    localStorage.setItem('indezy.help.answered', JSON.stringify({ offers: 'bad', pipeline: false }));
+    enParams.next(convertToParamMap({ slug: 'offers' }));
+    enFixture.detectChanges();
+    expect(enComp.answered).toBeNull();
+
+    const target = document.createElement('h2');
+    target.id = 'reduced-sec';
+    const reducedScroll = spyOn(target, 'scrollIntoView');
+    document.body.appendChild(target);
+    const replaceSpy = spyOn(history, 'replaceState').and.throwError('sandboxed');
+    const matchSpy = spyOn(window, 'matchMedia').and.returnValue({ matches: true } as MediaQueryList);
+    try {
+      enComp.jump(new Event('click', { cancelable: true }), 'reduced-sec');
+      expect(reducedScroll).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
+    } finally {
+      replaceSpy.and.callThrough();
+      matchSpy.and.callThrough();
+      target.remove();
+      localStorage.removeItem('indezy.help.answered');
+    }
   }));
 });
 

@@ -4,13 +4,14 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
-import { Observable, isObservable, of, throwError } from 'rxjs';
+import { Observable, Subject, isObservable, of, throwError } from 'rxjs';
 
 import { ContactDto, ContactInteraction, Invoice } from '../../../models';
 import { UserProfile } from '../../../models/user-management.models';
 import { ContactService } from '../../../services/contact/contact.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { UserManagementService } from '../../../services/user-management/user-management.service';
+import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { ClientEmailDialogComponent, ClientEmailDialogData } from './client-email-dialog.component';
 import { reminderText } from '../../../components/invoices/payment-reminder/payment-reminder';
 
@@ -174,5 +175,67 @@ describe('ClientEmailDialogComponent', () => {
     failFix.detectChanges();
     expect(failFix.componentInstance.contactsFailed).toBeTrue();
     expect(failFix.componentInstance.status).toBeNull();
+  });
+
+  it('asks before closing when dirty, preserves edited subject on load, and handles nameless recipient & null error body', () => {
+    const backdrop = new Subject<MouseEvent>();
+    const closed = new Subject<unknown>();
+    const pendingContact = new Subject<ContactDto>();
+    const confirm = jasmine.createSpyObj<ConfirmDialogService>('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(false));
+    const contactSvc = jasmine.createSpyObj<ContactService>('ContactService', ['getById', 'emailStatus', 'sendEmail']);
+    contactSvc.getById.and.returnValue(pendingContact.asObservable());
+    contactSvc.emailStatus.and.returnValue(of({ available: true, sentToday: 0, dailyMax: 50 }));
+    const users = jasmine.createSpyObj<UserManagementService>('UserManagementService', ['getUserProfile']);
+    users.getUserProfile.and.returnValue(of({ firstName: 'Ada', lastName: 'Lovelace' } as UserProfile));
+    const notifs = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error']);
+    const ref = Object.assign(Object.create(MatDialogRef.prototype), {
+      close: jasmine.createSpy('close'),
+      disableClose: false,
+      backdropClick: () => backdrop.asObservable(),
+      keydownEvents: () => new Subject<KeyboardEvent>().asObservable(),
+      afterClosed: () => closed.asObservable()
+    });
+    const data: ClientEmailDialogData = {
+      title: 'Send', contactId: 22, projectId: null, language: 'FR',
+      write: firstName => ({ subject: `Auto ${firstName ?? ''}`, body: 'Body' })
+    };
+    TestBed.configureTestingModule({
+      imports: [ClientEmailDialogComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: MAT_DIALOG_DATA, useValue: data },
+        { provide: ContactService, useValue: contactSvc },
+        { provide: UserManagementService, useValue: users },
+        { provide: NotificationService, useValue: notifs },
+        { provide: ConfirmDialogService, useValue: confirm },
+        { provide: MatDialogRef, useValue: ref }
+      ]
+    });
+    const fixture = TestBed.createComponent(ClientEmailDialogComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+
+    // User edits subject before contacts resolve -> load must not overwrite it
+    comp.form.controls.subject.setValue('Custom subject');
+    comp.form.controls.subject.markAsDirty();
+    pendingContact.next({ id: 22, firstName: undefined, lastName: undefined, email: 'x@y.fr' } as unknown as ContactDto);
+    pendingContact.complete();
+    expect(comp.form.controls.subject.value).toBe('Custom subject');
+
+    // Dirty backdrop triggers confirm dialog
+    backdrop.next(new MouseEvent('click'));
+    expect(confirm.confirm).toHaveBeenCalledTimes(1);
+
+    // Null error payload falls back to generic error, and nameless recipient succeeds cleanly
+    contactSvc.sendEmail.and.returnValues(
+      throwError(() => new HttpErrorResponse({ status: 500, error: null })),
+      of({} as ContactInteraction)
+    );
+    comp.send();
+    expect(notifs.error).toHaveBeenCalledWith('emails.send.error');
+    comp.send();
+    expect(notifs.success).toHaveBeenCalledWith('emails.send.sent', undefined, { name: '' });
+    closed.complete();
   });
 });

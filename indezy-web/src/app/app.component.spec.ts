@@ -1,6 +1,8 @@
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { SwUpdate, VersionEvent, UnrecoverableStateEvent } from '@angular/service-worker';
 import { AppComponent } from './app.component';
+import { NotificationService } from './services/notification/notification.service';
 import { AuthService } from './services/auth/auth.service';
 import { RouterTestingModule } from '@angular/router/testing';
 import { MatToolbarModule } from '@angular/material/toolbar';
@@ -390,5 +392,99 @@ describe('AppComponent toolbar', () => {
   it('unfolds the menu when this browser keeps nothing', () => {
     spyOn(localStorage, 'getItem').and.throwError('blocked');
     expect(TestBed.createComponent(AppComponent).componentInstance.menuCollapsed).toBeFalse();
+  });
+
+  it('handles PWA install prompts, skip-to-content, storage-blocked language switch, and SwUpdate reload notifications', async () => {
+    const versionUpdates$ = new Subject<VersionEvent>();
+    const unrecoverable$ = new Subject<UnrecoverableStateEvent>();
+    const swUpdate = {
+      isEnabled: true,
+      versionUpdates: versionUpdates$.asObservable(),
+      unrecoverable: unrecoverable$.asObservable(),
+      activateUpdate: jasmine.createSpy('activateUpdate').and.resolveTo(true)
+    };
+    const updateAction$ = new Subject<void>();
+    const notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['successWithAction']);
+    notifications.successWithAction.and.returnValue(updateAction$.asObservable());
+
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [AppComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([{ path: '**', children: [] }]),
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: AuthService, useValue: auth },
+        { provide: UserManagementService, useValue: preferences },
+        { provide: ThemeService, useValue: theme },
+        { provide: HelpPanelService, useValue: help },
+        { provide: SwUpdate, useValue: swUpdate },
+        { provide: NotificationService, useValue: notifications },
+        provideHttpClient(),
+        provideHttpClientTesting()
+      ]
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const reload = spyOn(component, 'reloadPage');
+
+    // installApp() no-op when no prompt captured
+    await component.installApp();
+
+    // Capture beforeinstallprompt, trigger installApp, and reset on appinstalled
+    const promptSpy = jasmine.createSpy('prompt').and.resolveTo();
+    const installEvent = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+      prompt: promptSpy,
+      userChoice: Promise.resolve({ outcome: 'accepted' as const })
+    });
+    component.onBeforeInstallPrompt(installEvent);
+    expect(installEvent.defaultPrevented).toBeTrue();
+    expect(component.installPrompt).not.toBeNull();
+    await component.installApp();
+    expect(promptSpy).toHaveBeenCalledTimes(1);
+    expect(component.installPrompt).toBeNull();
+
+    component.onBeforeInstallPrompt(installEvent);
+    component.onAppInstalled();
+    expect(component.installPrompt).toBeNull();
+
+    // skipToContent focuses #main-content
+    const existingMain = document.getElementById('main-content');
+    const main = existingMain ?? Object.assign(document.createElement('main'), { id: 'main-content', tabIndex: -1 });
+    if (!existingMain) {
+      document.body.appendChild(main);
+    }
+    const focusSpy = spyOn(main, 'focus');
+    try {
+      const evt = new Event('click', { cancelable: true });
+      component.skipToContent(evt);
+      expect(evt.defaultPrevented).toBeTrue();
+      expect(focusSpy).toHaveBeenCalled();
+    } finally {
+      if (!existingMain) {
+        main.remove();
+      }
+    }
+
+    // SwUpdate VERSION_READY -> notification action -> activateUpdate -> reloadPage
+    versionUpdates$.next({ type: 'VERSION_DETECTED' } as VersionEvent);
+    expect(notifications.successWithAction).not.toHaveBeenCalled();
+    versionUpdates$.next({ type: 'VERSION_READY' } as VersionEvent);
+    expect(notifications.successWithAction).toHaveBeenCalledWith('offline.updateReady', 'offline.reload', 15000);
+    updateAction$.next();
+    await Promise.resolve();
+    expect(swUpdate.activateUpdate).toHaveBeenCalled();
+    expect(reload).toHaveBeenCalledTimes(1);
+
+    // Unrecoverable cache triggers immediate reload
+    unrecoverable$.next({ type: 'UNRECOVERABLE_STATE', reason: 'corrupt' } as UnrecoverableStateEvent);
+    expect(reload).toHaveBeenCalledTimes(2);
+
+    // switchLanguage still reloads when localStorage throws
+    spyOn(localStorage, 'setItem').and.throwError('denied');
+    const other = component.currentLang === 'fr' ? 'en' : 'fr';
+    component.switchLanguage(other);
+    expect(reload).toHaveBeenCalledTimes(3);
   });
 });

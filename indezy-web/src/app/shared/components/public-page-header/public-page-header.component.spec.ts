@@ -132,5 +132,29 @@ describe('PublicPageHeaderComponent', () => {
     const fixture = TestBed.createComponent(PublicPageHeaderComponent);
     fixture.detectChanges();
     expect(fixture.componentInstance.language).toBe('fr');
+
+    // Toggle theme from dark back to light covers both branches
+    fixture.componentInstance.isDark = true;
+    fixture.componentInstance.toggleTheme();
+    expect(fixture.componentInstance.isDark).toBeFalse();
+    localStorage.removeItem('indezy-theme');
+    document.documentElement.classList.remove('dark-theme');
+  });
+
+  it('falls back to saved language on non-localized routes when translate has no active language', () => {
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en');
+    try {
+      TestBed.configureTestingModule({
+        imports: [PublicPageHeaderComponent, TranslateModule.forRoot()],
+        providers: [provideRouter([])]
+      });
+      const router = TestBed.inject(Router);
+      spyOnProperty(router, 'url', 'get').and.returnValue('/contact');
+      const fixture = TestBed.createComponent(PublicPageHeaderComponent);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.language).toBe('en');
+    } finally {
+      localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+    }
   });
 });
