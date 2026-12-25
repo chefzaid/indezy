@@ -420,4 +420,46 @@ describe('ClientDetailComponent', () => {
       expect(notifications.error).toHaveBeenCalledWith('errors.deletingContact');
     });
   });
+
+  describe('emailing, non-solicitation clauses, and custom CRA templates', () => {
+    it('detects emailable contacts, opens email dialog, computes non-solicitation end dates, and detects custom CRA template', () => {
+      const wonWithClause = project(20, {
+        status: ProjectStatus.WON,
+        clientId: 3,
+        middlemanId: 9,
+        clientName: 'Airbus',
+        startDate: '2026-01-31',
+        endedOn: '2026-01-31',
+        nonSolicitationMonths: 1
+      });
+      const wonDirectClause = project(21, {
+        status: ProjectStatus.WON,
+        clientId: 9,
+        middlemanName: 'Alten',
+        nonSolicitationMonths: 6
+      });
+      const fixture = create({ projectList: [wonWithClause, wonDirectClause] });
+      const component = fixture.componentInstance;
+
+      expect(component.hasEmailableContact).toBeTrue();
+      const openSpy = spyOn(fixture.debugElement.injector.get(MatDialog), 'open');
+      component.onSendEmail(component.contacts[0]);
+      expect(openSpy).toHaveBeenCalled();
+
+      // Non-solicitation end date clamps 31 Jan + 1 month -> 28 Feb 2026
+      expect(component.nonSolicitationClauses).toEqual([
+        jasmine.objectContaining({ projectId: 20, counterparty: 'Airbus', months: 1, endsOn: '2026-02-28' }),
+        jasmine.objectContaining({ projectId: 21, counterparty: 'Alten', months: 6, endsOn: null })
+      ]);
+
+      expect(component.hasCustomActivityReportTemplate()).toBeFalse();
+      component.client = { ...client, activityReportShowsLocation: false };
+      expect(component.hasCustomActivityReportTemplate()).toBeTrue();
+      component.client = undefined;
+      expect(component.hasCustomActivityReportTemplate()).toBeFalse();
+      openSpy.calls.reset();
+      component.onSendEmail();
+      expect(openSpy).not.toHaveBeenCalled();
+    });
+  });
 });
