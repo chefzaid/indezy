@@ -518,7 +518,7 @@ public class OfferClusteringService {
             String key = JobOffer.companyKeyOf(c.getCompanyName());
             if (key != null && needed.contains(key) && !out.containsKey(key)) {
                 CompanyScorecardService.Scorecard sc = scorecards.scorecard(c.getId());
-                if (sc != null && sc.opportunities() > 0) {
+                if (sc.opportunities() > 0) {
                     out.put(key, sc);
                 }
             }

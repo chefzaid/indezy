@@ -24,6 +24,9 @@ public final class MissionLogDtos {
         boolean includeInCra,
         Long version,
         LocalDateTime updatedAt) {
+        public EntryView {
+            impactTags = impactTags == null ? List.of() : List.copyOf(impactTags);
+        }
     }
 
     public record EntryWrite(
@@ -32,6 +35,9 @@ public final class MissionLogDtos {
         List<String> impactTags,
         Boolean includeInCra,
         Long version) {
+        public EntryWrite {
+            impactTags = impactTags == null ? List.of() : List.copyOf(impactTags);
+        }
     }
 
     public record SynthesisResponse(
@@ -39,5 +45,8 @@ public final class MissionLogDtos {
         int entriesCount,
         List<String> bullets,
         String renewalPitch) {
+        public SynthesisResponse {
+            bullets = bullets == null ? List.of() : List.copyOf(bullets);
+        }
     }
 }

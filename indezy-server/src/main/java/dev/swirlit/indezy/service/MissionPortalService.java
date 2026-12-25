@@ -359,6 +359,10 @@ public class MissionPortalService {
     }
 
     private void sendPortalEmail(Project project, MissionPortalLink link, String rawToken) {
+        ResendMailer sender = this.mailer;
+        if (sender == null) {
+            return;
+        }
         try {
             String base = publicUrl.endsWith("/") ? publicUrl.substring(0, publicUrl.length() - 1) : publicUrl;
             String url = base + "/mission-portal/" + rawToken;
@@ -367,7 +371,7 @@ public class MissionPortalService {
                 "\" via ce lien sécurisé :\n" + url + "\n\nBien cordialement.";
             String html = "<p>Bonjour,</p><p>Vous pouvez consulter les documents de la mission <strong>" +
                 project.getRole() + "</strong> via ce lien sécurisé :</p><p><a href=\"" + url + "\">" + url + "</a></p>";
-            mailer.send(new Email(link.getRecipientEmail(), subject, html, body, java.util.Map.of(), "mission-portal-" + link.getId()));
+            sender.send(new Email(link.getRecipientEmail(), subject, html, body, java.util.Map.of(), "mission-portal-" + link.getId()));
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             log.warn("Interrupted emailing mission portal link {}: {}", link.getId(), ex.getMessage());

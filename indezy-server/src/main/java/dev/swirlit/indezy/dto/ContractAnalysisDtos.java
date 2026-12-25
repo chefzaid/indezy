@@ -70,11 +70,31 @@ public final class ContractAnalysisDtos {
         List<CheckUpdate> checks,
         Long version
     ) {
+        public ApplyRequest {
+            checks = checks == null ? List.of() : List.copyOf(checks);
+        }
     }
 
     public record ApplyResponse(
         ProjectDto project,
         PurchaseOrderDtos.Order createdPurchaseOrder
     ) {
+        public ApplyResponse {
+            project = copyProject(project);
+        }
+
+        @Override
+        public ProjectDto project() {
+            return copyProject(project);
+        }
+
+        private static ProjectDto copyProject(ProjectDto source) {
+            if (source == null) {
+                return null;
+            }
+            ProjectDto copy = new ProjectDto();
+            org.springframework.beans.BeanUtils.copyProperties(source, copy);
+            return copy;
+        }
     }
 }

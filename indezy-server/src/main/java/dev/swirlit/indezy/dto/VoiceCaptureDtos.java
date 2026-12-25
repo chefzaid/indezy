@@ -32,6 +32,9 @@ public final class VoiceCaptureDtos {
         String city,
         Boolean isFinal,
         List<CandidateRef> candidates) {
+        public ClientProposal {
+            candidates = candidates == null ? List.of() : List.copyOf(candidates);
+        }
     }
 
     public record ContactProposal(
@@ -42,6 +45,9 @@ public final class VoiceCaptureDtos {
         String email,
         String phone,
         List<CandidateRef> candidates) {
+        public ContactProposal {
+            candidates = candidates == null ? List.of() : List.copyOf(candidates);
+        }
 
         @Override
         public String toString() {

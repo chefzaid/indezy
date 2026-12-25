@@ -153,7 +153,7 @@ public class SimulatorScenarioService {
         ComparisonResponse comparison = engine.compare(scenario.input(), null);
         DocumentLanguage lang = language == null ? DocumentLanguage.FR : language;
         byte[] bytes = pdfRenderer.render(scenario.name(), primary, comparison, lang, LocalDate.now(clock.withZone(PARIS)));
-        String slug = scenario.name().toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
+        String slug = scenario.name().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
         return new ActivityReportService.PdfFile("indezy-simulation-" + (slug.isEmpty() ? id : slug) + ".pdf", bytes);
     }
 

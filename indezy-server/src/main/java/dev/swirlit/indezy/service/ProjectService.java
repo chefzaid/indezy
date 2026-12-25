@@ -273,7 +273,7 @@ public class ProjectService {
             changed = true;
         }
         Map<String, SkillDetail> details = user.getSkillDetails();
-        if (details != null && !details.isEmpty()) {
+        if (!details.isEmpty()) {
             String matchedKey = details.keySet().stream().filter(k -> k.equalsIgnoreCase(fromTag)).findFirst().orElse(null);
             if (matchedKey != null && !matchedKey.equals(toTag)) {
                 SkillDetail moved = details.remove(matchedKey);

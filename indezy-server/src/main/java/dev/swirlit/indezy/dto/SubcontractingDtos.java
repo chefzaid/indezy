@@ -50,6 +50,9 @@ public final class SubcontractingDtos {
         BigDecimal totalCostHt,
         List<EntryView> entries,
         Long version) {
+        public SubcontractorView {
+            entries = entries == null ? List.of() : List.copyOf(entries);
+        }
     }
 
     public record SubcontractorWrite(
@@ -69,5 +72,8 @@ public final class SubcontractingDtos {
         BigDecimal netMarginHt,
         BigDecimal netMarginPct,
         List<SubcontractorView> subcontractors) {
+        public SubcontractingSummary {
+            subcontractors = subcontractors == null ? List.of() : List.copyOf(subcontractors);
+        }
     }
 }

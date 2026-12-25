@@ -21,9 +21,6 @@ public interface SourceMapper {
 
     /** Non-archived opportunities attached to the source. */
     default List<Project> activeProjects(Source source) {
-        if (source.getProjects() == null) {
-            return List.of();
-        }
         return source.getProjects().stream()
             .filter(p -> p.getArchivedAt() == null)
             .toList();

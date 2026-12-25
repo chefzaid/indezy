@@ -109,11 +109,12 @@ public class ApplicationPackAiService {
 
     /** Prepares the same channel-tailored application pack for any pipeline opportunity (manual or feed-imported). */
     public Draft packProject(Long userId, Long freelanceId, Long projectId, Channel channel, DocumentLanguage language) {
-        if (projects == null) {
+        ProjectRepository projectRepo = this.projects;
+        if (projectRepo == null) {
             throw new ResourceNotFoundException("Project not found");
         }
         Asked read = transactions.read(() -> {
-            Project project = projects.findById(projectId).orElseThrow(() -> new ResourceNotFoundException("Project not found"));
+            Project project = projectRepo.findById(projectId).orElseThrow(() -> new ResourceNotFoundException("Project not found"));
             User user = users.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
             LocalDate available = freelances.findAvailabilityDate(freelanceId).orElse(null);
             String stack = Objects.toString(project.getTechStack(), "");

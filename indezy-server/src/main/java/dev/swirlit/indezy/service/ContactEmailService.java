@@ -491,14 +491,20 @@ public class ContactEmailService {
     }
 
     private String bookingLinkFor(Long freelanceId) {
-        if (bookingPages == null || mailProperties == null || mailProperties.appUrl() == null || mailProperties.appUrl().isBlank()) {
+        var pages = this.bookingPages;
+        var mail = this.mailProperties;
+        if (pages == null || mail == null) {
             return null;
         }
-        return bookingPages.findByFreelanceId(freelanceId)
+        String appUrl = mail.appUrl();
+        if (appUrl.isBlank()) {
+            return null;
+        }
+        return pages.findByFreelanceId(freelanceId)
             .filter(dev.swirlit.indezy.model.BookingPage::isEnabled)
             .map(dev.swirlit.indezy.model.BookingPage::getSlug)
             .filter(slug -> slug != null && !slug.isBlank())
-            .map(slug -> mailProperties.appUrl() + "/book/" + slug)
+            .map(slug -> appUrl + "/book/" + slug)
             .orElse(null);
     }
 

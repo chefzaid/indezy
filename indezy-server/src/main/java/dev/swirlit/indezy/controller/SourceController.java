@@ -26,6 +26,9 @@ public class SourceController {
     private final AccessGuard accessGuard;
 
     public record BulkDeleteRequest(@NotEmpty @Size(max = 500) List<@NotNull Long> ids) {
+        public BulkDeleteRequest {
+            ids = ids == null ? List.of() : List.copyOf(ids);
+        }
     }
 
     public record MergeRequest(@NotNull Long targetId) {

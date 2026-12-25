@@ -208,5 +208,8 @@ public class MissionLogService {
     public record AiSynthesis(
         @JsonPropertyDescription("3 to 5 crisp impact bullets") List<String> bullets,
         @JsonPropertyDescription("2-sentence renewal pitch") String renewalPitch) {
+        public AiSynthesis {
+            bullets = bullets == null ? List.of() : List.copyOf(bullets);
+        }
     }
 }

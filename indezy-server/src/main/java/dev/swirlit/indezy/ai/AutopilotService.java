@@ -331,9 +331,6 @@ public class AutopilotService {
             } catch (InvalidStateException e) {
                 break;
             }
-            if (written == null) {
-                continue;
-            }
             AutopilotDraft draft = new AutopilotDraft();
             draft.setFreelanceId(freelanceId);
             draft.setContactId(due.getContactId());

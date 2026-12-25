@@ -97,7 +97,7 @@ final class WorkspaceExtendedImportRun {
         BillingIdentityDto incoming = file.billing();
         String label = blank(incoming.legalName()) != null ? incoming.legalName() : "Billing identity";
         BillingIdentityDto existing = extended.getBilling().get(freelanceId);
-        if (existing != null && (blank(existing.legalName()) != null || blank(existing.siret()) != null)) {
+        if (blank(existing.legalName()) != null || blank(existing.siret()) != null) {
             section.duplicate(label);
             return section.build();
         }

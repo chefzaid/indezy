@@ -289,6 +289,9 @@ public final class SimulatorDtos {
     }
 
     public record CompareRequest(SimulationInput input, List<LegalStatus> statuses) {
+        public CompareRequest {
+            statuses = statuses == null ? null : List.copyOf(statuses);
+        }
     }
 
     public record ComparisonResponse(
@@ -390,6 +393,9 @@ public final class SimulatorDtos {
     }
 
     public record MultiYearRequest(SimulationInput baseInput, List<MultiYearStep> steps) {
+        public MultiYearRequest {
+            steps = steps == null ? List.of() : List.copyOf(steps);
+        }
     }
 
     public record YearProjection(

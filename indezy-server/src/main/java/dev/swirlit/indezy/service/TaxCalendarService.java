@@ -145,16 +145,17 @@ public class TaxCalendarService {
                     share(instalmentBase, DECEMBER_SHARE)));
             }
         }
-        if (invoices != null) {
-            deadlines.addAll(desDeadlines(freelanceId, today, until));
+        InvoiceRepository invoiceRepo = this.invoices;
+        if (invoiceRepo != null) {
+            deadlines.addAll(desDeadlines(invoiceRepo, freelanceId, today, until));
         }
         return deadlines.stream().filter(deadline -> !deadline.dueOn().isBefore(today) && !deadline.dueOn().isAfter(until))
             .sorted(Comparator.comparing(Deadline::dueOn)).toList();
     }
 
-    private List<Deadline> desDeadlines(Long freelanceId, LocalDate today, LocalDate until) {
+    private List<Deadline> desDeadlines(InvoiceRepository invoiceRepo, Long freelanceId, LocalDate today, LocalDate until) {
         java.util.Map<YearMonth, BigDecimal> byMonth = new java.util.TreeMap<>();
-        for (Invoice inv : invoices.findByFreelanceIdOrderByCreatedAtDesc(freelanceId)) {
+        for (Invoice inv : invoiceRepo.findByFreelanceIdOrderByCreatedAtDesc(freelanceId)) {
             if (inv.getStatus() == InvoiceStatus.DRAFT || inv.getStatus() == InvoiceStatus.CREDITED ||
                     inv.getVatTreatment() != VatTreatment.EU_REVERSE_CHARGE || inv.getIssueDate() == null) {
                 continue;

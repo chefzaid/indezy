@@ -49,6 +49,10 @@ public final class ProspectionSequenceDtos {
         @NotBlank @Size(max = 200) String campaignName,
         @NotEmpty @Size(min = 1, max = 3) List<@Valid StepWrite> steps,
         @NotEmpty @Size(min = 1, max = 200) List<Long> contactIds) {
+        public CreateSequenceRequest {
+            steps = steps == null ? List.of() : List.copyOf(steps);
+            contactIds = contactIds == null ? List.of() : List.copyOf(contactIds);
+        }
     }
 
     public record SequenceView(
@@ -56,5 +60,9 @@ public final class ProspectionSequenceDtos {
         String campaignName,
         List<StepView> steps,
         List<RecipientView> recipients) {
+        public SequenceView {
+            steps = steps == null ? List.of() : List.copyOf(steps);
+            recipients = recipients == null ? List.of() : List.copyOf(recipients);
+        }
     }
 }

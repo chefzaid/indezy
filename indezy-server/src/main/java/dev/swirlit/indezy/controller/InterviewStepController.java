@@ -67,6 +67,9 @@ public class InterviewStepController {
     }
 
     public record ReorderRequest(List<Long> stepIds) {
+        public ReorderRequest {
+            stepIds = stepIds == null ? List.of() : List.copyOf(stepIds);
+        }
     }
 
     @Operation(summary = "Change the status of an interview step")

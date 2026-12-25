@@ -145,7 +145,11 @@ public class OfferController {
     @Operation(summary = "Compare all intermediaries (ESNs) posting the same underlying mission, with rate spread and doublon detection")
     @GetMapping("/{id}/cluster")
     public dev.swirlit.indezy.dto.OfferClusterDtos.Detail cluster(@PathVariable Long id, @RequestParam(required = false) Long freelanceId) {
-        return clusteringService.detail(accessGuard.resolveFreelanceId(freelanceId), id);
+        var svc = this.clusteringService;
+        if (svc == null) {
+            throw new dev.swirlit.indezy.exception.ResourceNotFoundException("Offer clustering is not available");
+        }
+        return svc.detail(accessGuard.resolveFreelanceId(freelanceId), id);
     }
 
     @Operation(summary = "Save, hide or mark an offer as seen")

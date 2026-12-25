@@ -182,7 +182,7 @@ public class NegotiationAiService {
         if (companyScorecard != null && company.getId() != null) {
             try {
                 CompanyScorecardService.Scorecard sc = companyScorecard.scorecard(company.getId());
-                if (sc != null && sc.opportunities() > 0) {
+                if (sc.opportunities() > 0) {
                     signals.append(label).append(" history (").append(company.getCompanyName()).append("): ")
                         .append(sc.opportunities()).append(" opportunities, ").append(sc.won()).append(" won");
                     if (sc.offerRate() != null) {

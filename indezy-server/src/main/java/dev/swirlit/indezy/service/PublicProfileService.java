@@ -149,6 +149,14 @@ public class PublicProfileService {
 
     /** A downloadable public CV file with its content type. */
     public record PublicCvDownload(String fileName, String contentType, byte[] content) {
+        public PublicCvDownload {
+            content = content == null ? new byte[0] : content.clone();
+        }
+
+        @Override
+        public byte[] content() {
+            return content.clone();
+        }
     }
 
     /** Renders the public CV/dossier PDF (or serves the kept CV) attached to an active public profile without writing revisions. */

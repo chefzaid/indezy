@@ -132,7 +132,7 @@ public class PurchaseOrderService {
             })
             .sorted(Comparator.comparing(DashboardStatsDto.PurchaseOrderAlert::isExceeded).reversed()
                 .thenComparing(Comparator.comparing(DashboardStatsDto.PurchaseOrderAlert::getPercentUsed).reversed())
-                .thenComparing(alert -> alert.getDaysUntilEnd() == null ? Long.MAX_VALUE : alert.getDaysUntilEnd()))
+                .thenComparingLong(alert -> alert.getDaysUntilEnd() == null ? Long.MAX_VALUE : alert.getDaysUntilEnd()))
             .toList();
     }
 

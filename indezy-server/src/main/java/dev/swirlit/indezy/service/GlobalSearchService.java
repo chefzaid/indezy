@@ -191,7 +191,7 @@ public class GlobalSearchService {
     private static Hit invoiceHit(List<String> words, Invoice invoice, String buyer) {
         String title = invoice.getNumber() != null && !invoice.getNumber().isBlank() ? invoice.getNumber() : invoice.getProjectRole();
         String subtitle = buyer != null ? buyer : invoice.getProjectRole();
-        String lineDescriptions = invoice.getLines() == null ? null : invoice.getLines().stream()
+        String lineDescriptions = invoice.getLines().stream()
             .map(InvoiceLine::getDescription).filter(Objects::nonNull).collect(Collectors.joining(" · "));
         return hit(words, invoice.getId(), title != null ? title : "#" + invoice.getId(), subtitle,
             invoice.getNumber(), buyer, invoice.getProjectRole(), invoice.getPurchaseOrderNumber(),
@@ -211,7 +211,7 @@ public class GlobalSearchService {
     private static Hit quoteHit(List<String> words, Quote quote, String buyer) {
         String title = quote.getNumber() != null && !quote.getNumber().isBlank() ? quote.getNumber() : quote.getProjectRole();
         String subtitle = buyer != null ? buyer : quote.getProjectRole();
-        String lineDescriptions = quote.getLines() == null ? null : quote.getLines().stream()
+        String lineDescriptions = quote.getLines().stream()
             .map(InvoiceLine::getDescription).filter(Objects::nonNull).collect(Collectors.joining(" · "));
         return hit(words, quote.getId(), title != null ? title : "#" + quote.getId(), subtitle,
             quote.getNumber(), buyer, quote.getProjectRole(), lineDescriptions, quote.getTerms(), quote.getNotes());

@@ -917,7 +917,6 @@ Completed (all 19 items shipped 2026-12-05/06, modeled on BoondManager's CRA and
 
 Bugs, failing checks, security findings and code smells found while working on another task. Fixed bugs are removed once verified (full history in Git).
 
-- [ ] **Fix 76 SpotBugs violations blocking `./mvnw spotbugs:check` (CI `01-build` failure)** (`indezy-server`): introduced during recent feature batches (`EI_EXPOSE_REP`/`EI_EXPOSE_REP2` on records holding mutable `List`/`byte[]`, `RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE`, `BX_UNBOXING_IMMEDIATELY_REBOXED`, `UWF_FIELD_NOT_INITIALIZED_IN_CONSTRUCTOR`, `DM_CONVERT_CASE`, etc.). Reproduce with `./mvnw spotbugs:check` in `indezy-server`.
 - [ ] **Raise JaCoCo backend branch coverage from 72% back to >= 80%** (`indezy-server`): `./mvnw verify` fails at `jacoco:check` (`branches covered ratio is 0.72, but expected minimum is 0.80`; line coverage is 89.91%). Reproduce with `./mvnw verify` in `indezy-server`.
 
 ## Needs Input

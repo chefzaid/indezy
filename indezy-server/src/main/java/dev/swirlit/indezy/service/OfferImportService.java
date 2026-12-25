@@ -289,11 +289,7 @@ public class OfferImportService {
         return client(freelance, publisherName(offer), cityOf(offer), offer.getPricingKind() == OfferPricingKind.FORFAIT);
     }
 
-    /** The workspace's client of that name, else a new intermediary (or final client for direct forfait briefs) in {@code city}. */
-    private Client client(Freelance freelance, String name, String city) {
-        return client(freelance, name, city, false);
-    }
-
+    /** The workspace's client of that name, else a new intermediary (or final client) in {@code city}. */
     private Client client(Freelance freelance, String name, String city, boolean isFinal) {
         return clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(freelance.getId(), name).orElseGet(() -> {
             Client client = new Client();

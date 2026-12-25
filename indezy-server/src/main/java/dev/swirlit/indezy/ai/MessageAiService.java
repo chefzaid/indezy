@@ -186,7 +186,7 @@ public class MessageAiService {
             context.append("Daily rate: ").append(project.getDailyRate()).append(" EUR\n");
         }
         context.append("Description: ").append(description, 0, Math.min(description.length(), DESCRIPTION_MAX)).append('\n');
-        if (project.getSteps() != null && !project.getSteps().isEmpty()) {
+        if (!project.getSteps().isEmpty()) {
             List<InterviewStep> recentSteps = project.getSteps().stream()
                 .skip(Math.max(0, project.getSteps().size() - 5)).toList();
             for (InterviewStep step : recentSteps) {

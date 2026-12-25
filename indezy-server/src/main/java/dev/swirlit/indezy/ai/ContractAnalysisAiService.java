@@ -432,5 +432,8 @@ public class ContractAnalysisAiService {
         @JsonPropertyDescription("Structured findings mapped to ContractPoint") List<Finding> findings,
         @JsonPropertyDescription("Concise 2-sentence review summary") String summary
     ) {
+        public AiReading {
+            findings = findings == null ? List.of() : List.copyOf(findings);
+        }
     }
 }

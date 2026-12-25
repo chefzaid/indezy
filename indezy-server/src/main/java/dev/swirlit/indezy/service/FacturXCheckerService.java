@@ -110,7 +110,7 @@ public class FacturXCheckerService {
 
             // 2. Embedded factur-x.xml presence & XXE-hardened parsing
             byte[] xmlBytes = extractFacturXml(doc);
-            boolean hasXml = xmlBytes != null && xmlBytes.length > 0;
+            boolean hasXml = xmlBytes.length > 0;
             String profile = null;
             ExtractedSummary extracted = null;
 
@@ -147,7 +147,7 @@ public class FacturXCheckerService {
                     boolean mathOk = checkMath(ht, vat, ttc);
                     checks.add(new CheckItem("MATH_CONSISTENCY", mathOk ? "PASS" : "FAIL",
                         mathOk ? "HT + VAT = TTC verified" : "Mismatch between HT, VAT and TTC totals"));
-                } catch (Exception e) {
+                } catch (javax.xml.parsers.ParserConfigurationException | org.xml.sax.SAXException | java.io.IOException e) {
                     checks.add(new CheckItem("XML_WELL_FORMED", "FAIL", "Embedded XML could not be parsed safely"));
                 }
             }
@@ -174,17 +174,15 @@ public class FacturXCheckerService {
             String overall = anyFail ? "FAIL" : (anyWarn ? "WARN" : "PASS");
 
             return new CheckReport(overall, pdfA3, hasXml, profile, pages, extracted, checks);
-        } catch (IllegalArgumentException | InvalidStateException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new IllegalArgumentException("Could not read PDF file: file appears corrupted or encrypted");
+        } catch (java.io.IOException e) {
+            throw new IllegalArgumentException("Could not read PDF file: file appears corrupted or encrypted", e);
         }
     }
 
-    private static byte[] extractFacturXml(PDDocument doc) throws Exception {
+    private static byte[] extractFacturXml(PDDocument doc) throws java.io.IOException {
         PDDocumentNameDictionary names = doc.getDocumentCatalog().getNames();
         if (names == null || names.getEmbeddedFiles() == null || names.getEmbeddedFiles().getNames() == null) {
-            return null;
+            return new byte[0];
         }
         for (var entry : names.getEmbeddedFiles().getNames().entrySet()) {
             String key = entry.getKey() == null ? "" : entry.getKey().toLowerCase(Locale.ROOT);
@@ -195,10 +193,11 @@ public class FacturXCheckerService {
                 }
             }
         }
-        return null;
+        return new byte[0];
     }
 
-    private static Document parseSecureXml(byte[] xmlBytes) throws Exception {
+    private static Document parseSecureXml(byte[] xmlBytes)
+        throws javax.xml.parsers.ParserConfigurationException, org.xml.sax.SAXException, java.io.IOException {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setNamespaceAware(true);
         factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
@@ -235,7 +234,7 @@ public class FacturXCheckerService {
         try {
             String val = (String) xpath.evaluate(expr, doc, XPathConstants.STRING);
             return val == null || val.isBlank() ? null : val.strip();
-        } catch (Exception e) {
+        } catch (javax.xml.xpath.XPathExpressionException e) {
             return null;
         }
     }
@@ -283,7 +282,7 @@ public class FacturXCheckerService {
             stripper.setStartPage(1);
             stripper.setEndPage(Math.min(doc.getNumberOfPages(), MAX_PAGES));
             return stripper.getText(doc);
-        } catch (Exception e) {
+        } catch (java.io.IOException e) {
             return "";
         }
     }

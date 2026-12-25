@@ -96,7 +96,10 @@ public class EcbExchangeRateService {
                     return parsed;
                 }
             }
-        } catch (Exception e) {
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            log.debug("ECB exchange rate fetch interrupted: {}", e.getMessage());
+        } catch (java.io.IOException | IllegalArgumentException e) {
             log.debug("ECB exchange rate fetch unavailable: {}", e.getMessage());
         }
         return current;
@@ -138,11 +141,15 @@ public class EcbExchangeRateService {
                 }
             }
             return toEur.size() > 1 ? new CachedRates(publishedDate, Map.copyOf(toEur), fetchedAt) : null;
-        } catch (Exception e) {
+        } catch (javax.xml.parsers.ParserConfigurationException | org.xml.sax.SAXException | java.io.IOException |
+                 IllegalArgumentException | java.time.format.DateTimeParseException e) {
             return null;
         }
     }
 
     public record CachedRates(LocalDate publishedDate, Map<InvoiceCurrency, BigDecimal> toEur, Instant fetchedAt) {
+        public CachedRates {
+            toEur = toEur == null ? Map.of() : Map.copyOf(toEur);
+        }
     }
 }

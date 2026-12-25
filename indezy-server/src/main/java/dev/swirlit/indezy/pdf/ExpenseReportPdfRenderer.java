@@ -134,7 +134,7 @@ public final class ExpenseReportPdfRenderer {
             return null;
         }
         byte[] bytes = isWebp(content) ? transcodeWebpToPng(content) : content;
-        if (bytes == null) {
+        if (bytes.length == 0) {
             return null;
         }
         try {
@@ -172,11 +172,11 @@ public final class ExpenseReportPdfRenderer {
             {"ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "webp_pipe", "-i", "pipe:0", "-f", "image2pipe", "-vcodec", "png", "pipe:1"}
         }) {
             byte[] converted = runTranscoder(command, webp);
-            if (converted != null && converted.length > 8) {
+            if (converted.length > 8) {
                 return converted;
             }
         }
-        return null;
+        return new byte[0];
     }
 
     private static byte[] runTranscoder(String[] command, byte[] input) {
@@ -188,12 +188,12 @@ public final class ExpenseReportPdfRenderer {
             }
             byte[] output = process.getInputStream().readAllBytes();
             boolean finished = process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-            return finished && process.exitValue() == 0 ? output : null;
+            return finished && process.exitValue() == 0 ? output : new byte[0];
         } catch (IOException | InterruptedException ignored) {
             if (ignored instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
             }
-            return null;
+            return new byte[0];
         } finally {
             if (process != null) {
                 process.destroyForcibly();

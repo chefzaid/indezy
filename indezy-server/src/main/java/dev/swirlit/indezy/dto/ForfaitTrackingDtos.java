@@ -49,6 +49,9 @@ public final class ForfaitTrackingDtos {
         BigDecimal paidHt,
         boolean exceedsBudget,
         List<MilestoneView> milestones) {
+        public MilestoneSummary {
+            milestones = milestones == null ? List.of() : List.copyOf(milestones);
+        }
     }
 
     public record DraftedMilestoneInvoice(
@@ -78,5 +81,8 @@ public final class ForfaitTrackingDtos {
         BigDecimal targetGapPct,
         String health,
         List<TimeEntryView> entries) {
+        public TimeTrackingSummary {
+            entries = entries == null ? List.of() : List.copyOf(entries);
+        }
     }
 }

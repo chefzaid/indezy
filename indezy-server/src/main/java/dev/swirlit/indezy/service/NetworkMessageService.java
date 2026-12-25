@@ -194,7 +194,7 @@ public class NetworkMessageService {
         if (offer.getRemoteDaysPerWeek() != null) {
             card.setRemoteDaysPerMonth(offer.getRemoteDaysPerWeek() * 4);
         }
-        if (offer.getSkills() != null && !offer.getSkills().isEmpty()) {
+        if (!offer.getSkills().isEmpty()) {
             String stack = String.join(", ", offer.getSkills());
             card.setTechStack(stack.length() > NetworkOpportunityCard.FIELD_MAX ? stack.substring(0, NetworkOpportunityCard.FIELD_MAX) : stack);
         }

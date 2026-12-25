@@ -100,7 +100,7 @@ public class SemanticSearchAiService {
                 .limit(OPPORTUNITIES_MAX).forEach(project -> {
                     String id = "O" + project.getId();
                     String title = title(project);
-                    String stepNotes = project.getSteps() == null ? null : project.getSteps().stream()
+                    String stepNotes = project.getSteps().stream()
                         .map(InterviewStep::getNotes)
                         .filter(n -> n != null && !n.isBlank())
                         .collect(Collectors.joining(" · "));
