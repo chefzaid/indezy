@@ -1,6 +1,7 @@
 import { LOCALE_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { MatDialog } from '@angular/material/dialog';
 import { MatTooltip } from '@angular/material/tooltip';
 import { registerLocaleData } from '@angular/common';
 import localeFr from '@angular/common/locales/fr';
@@ -8,6 +9,7 @@ import { provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import fr from '../../../../assets/i18n/fr.json';
 import { Offer } from '../../../models/offer.models';
+import { OfferClusterDialogComponent } from '../offer-cluster-dialog/offer-cluster-dialog.component';
 import { OfferShareService } from '../../../services/offer/offer-share.service';
 import { OfferCardComponent } from './offer-card.component';
 
@@ -507,5 +509,40 @@ describe('OfferCardComponent', () => {
   it('names the end client the offer likely hides', () => {
     const guessed = create({ ...offer(), relation: { workedWith: false, endClient: 'Airbus' } });
     expect(element(guessed, '[data-offer-end-client]').textContent).toContain('Airbus');
+  });
+
+  it('formats cluster pill labels with or without rates and opens the cluster dialog', () => {
+    const dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
+    const fixture = create(offer({ clusterSummary: { offerCount: 3, publisherCount: 3, minDailyRate: 550, maxDailyRate: 650 } }));
+    const comp = fixture.componentInstance;
+    expect(comp.clusterPillLabel).toContain('550 €–650 €');
+
+    comp.offer = offer({ clusterSummary: { offerCount: 2, publisherCount: 2, minDailyRate: 600, maxDailyRate: 600 } });
+    expect(comp.clusterPillLabel).toContain('600 €');
+
+    comp.offer = offer({ clusterSummary: { offerCount: 2, publisherCount: 2 } });
+    expect(comp.clusterPillLabel).toBeTruthy();
+
+    comp.offer = offer({ clusterSummary: undefined, application: undefined });
+    expect(comp.clusterPillLabel).toBe('');
+    expect(comp.appliedAgo).toBe('');
+    expect(comp.appliedDetails).toBe('');
+    // No dialog injected -> safe no-op
+    comp.openClusterDialog();
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [OfferCardComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        { provide: LOCALE_ID, useValue: 'fr-FR' },
+        { provide: OfferShareService, useValue: share },
+        { provide: MatDialog, useValue: dialog }
+      ]
+    });
+    const f2 = TestBed.createComponent(OfferCardComponent);
+    f2.componentRef.setInput('offer', offer());
+    f2.componentInstance.openClusterDialog();
+    expect(dialog.open).toHaveBeenCalledWith(OfferClusterDialogComponent, jasmine.objectContaining({ data: { offerId: 7, title: 'Développeur Java Spring' } }));
   });
 });
