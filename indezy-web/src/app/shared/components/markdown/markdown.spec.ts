@@ -112,10 +112,14 @@ describe('MarkdownViewComponent', () => {
     (el.querySelector('a[href="/invoices"]') as HTMLAnchorElement).click();
     expect(navigate).toHaveBeenCalledWith('/invoices');
 
-    // Ctrl+click is ignored
+    // Ctrl+click is ignored (prevent default on host after component handler so Chrome does not open a new tab)
     navigate.calls.reset();
+    const invLink = el.querySelector('a[href="/invoices"]')!;
+    const prevent = (event: Event) => event.preventDefault();
+    el.addEventListener('click', prevent);
     const ctrlEvt = new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true });
-    el.querySelector('a[href="/invoices"]')!.dispatchEvent(ctrlEvt);
+    invLink.dispatchEvent(ctrlEvt);
+    el.removeEventListener('click', prevent);
     expect(navigate).not.toHaveBeenCalled();
 
     // Custom linkHandler intercepts when returning true
