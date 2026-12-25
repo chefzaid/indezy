@@ -163,7 +163,7 @@ export class HelpPanelComponent implements OnInit {
         return true;
       }
     }
-    if (href.startsWith('/')) {
+    if (href.startsWith('/') && !href.startsWith('//')) {
       this.close();
       void this.router.navigateByUrl(href);
       return true;

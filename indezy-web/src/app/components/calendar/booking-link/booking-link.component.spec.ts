@@ -192,5 +192,18 @@ describe('BookingLinkComponent', () => {
     component.convert(past, false);
     expect(notifications.error).toHaveBeenCalledWith('booking.convertError');
     expect(component.converting.has(past.id)).toBeFalse();
+
+    // openDaysCount when page is null, convert with blank company placeholder & empty role string, and preserving existing projectId
+    expect(component.openDaysCount).toBe(0);
+    const noCompanyCall: Booking = { ...call, id: 88, company: '   ', projectId: 77 };
+    component.calls = [past, noCompanyCall];
+    dialog.open.and.returnValue({ afterClosed: () => of('') } as never);
+    service.convert.and.returnValue(of({ clientId: 10, contactId: 33, projectId: null }));
+    component.convert(noCompanyCall, true);
+    expect(dialog.open).toHaveBeenCalledWith(jasmine.anything(), jasmine.objectContaining({
+      data: { name: noCompanyCall.name, placeholder: noCompanyCall.name }
+    }));
+    expect(service.convert).toHaveBeenCalledWith(88, true, null);
+    expect(component.calls.find(c => c.id === 88)?.projectId).toBe(77);
   });
 });

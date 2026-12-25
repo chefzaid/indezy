@@ -697,4 +697,72 @@ describe('AvailabilityEmailsComponent', () => {
     component.cancelCampaignWaiting(camp);
     expect(notifications.error).toHaveBeenCalledWith('availabilityEmails.cancelFailed');
   });
+
+  it('covers retryScheduled multi-item map, writeEach max/empty guards, null fields in filter, non-array responses, and all-fail send', () => {
+    const backend = { id: 4, name: 'Backend', archived: false } as CvProfile;
+    const { component, contacts, notifications, ai } = create(
+      of([lea, marc, { id: 3, firstName: null, name: null as unknown as string, company: null as unknown as string, email: null as unknown as string,
+        answers: 0, lastContactedOn: null, postings: 0, mission: null, silentCampaigns: undefined as unknown as number, campaignOpportunities: 0 }]),
+      of({ posts: undefined as unknown as NetworkPost[], page: 0, more: false }),
+      [backend]
+    );
+    expect(component.memberMissions).toEqual([]);
+
+    // Non-array targetCvProfiles response safely ignored
+    contacts.targetCvProfiles.and.returnValue(of(null as never));
+    component.closestCv.clear();
+    component['loadClosestCvs']();
+
+    // Null fields in filteredRecipients don't throw
+    component.recipientQuery = 'conseil';
+    expect(component.filteredRecipients().map(r => r.id)).toEqual([1]);
+    component.recipientQuery = '';
+
+    // retryScheduled preserves other items in waiting array
+    const w1: ScheduledEmail = { id: 10, contactId: 1, name: 'Léa', company: 'Conseil', subject: 'A', sendAt: '2026-12-01T09:00:00Z', failedAt: '2026-12-01T09:05:00Z' };
+    const w2: ScheduledEmail = { id: 11, contactId: 2, name: 'Marc', company: 'Autre', subject: 'B', sendAt: '2026-12-01T10:00:00Z' };
+    component.waiting = [w1, w2];
+    contacts.retryScheduledEmail.and.returnValue(of({ ...w1, failedAt: null }));
+    component.retryScheduled(w1);
+    expect(component.waiting.map(w => w.id)).toEqual([10, 11]);
+    expect(component.waiting[0].failedAt).toBeNull();
+
+    // writeEach guards: empty chosen, > maxWritten chosen, sending in progress
+    component.selectNone();
+    component.body = 'Bonjour {{firstName}}';
+    component.writeEach();
+    expect(ai.prospectionMessages).not.toHaveBeenCalled();
+
+    for (let i = 1; i <= 21; i++) {
+      component.chosen.add(i);
+    }
+    component.writeEach();
+    expect(ai.prospectionMessages).not.toHaveBeenCalled();
+
+    component.selectNone();
+    component.toggle(1);
+    component.sending = true;
+    component.writeEach();
+    component.send();
+    expect(ai.prospectionMessages).not.toHaveBeenCalled();
+    expect(contacts.sendEmail).not.toHaveBeenCalled();
+    component.sending = false;
+
+    // send() when all recipients fail (sent.length === 0, failed.length > 0)
+    component.subject = 'Dispo';
+    component.body = 'Bonjour';
+    contacts.sendEmail.and.returnValue(throwError(() => new Error('smtp')));
+    component.send();
+    expect(notifications.error).toHaveBeenCalledWith('availabilityEmails.failed', 8000, { names: 'Léa Martin' });
+
+    // prospectAgain handles undefined silentCampaigns
+    component.prospectAgain({ id: 5, name: 'Wave', startedAt: '2026-12-01', sent: 0, waiting: 0, answered: 0, opportunities: 0, won: 0, contactIds: [1] });
+    expect(component.chosen.has(3)).toBeTrue();
+
+    // send() with null recipients returns early
+    component.recipients = null;
+    contacts.sendEmail.calls.reset();
+    component.send();
+    expect(contacts.sendEmail).not.toHaveBeenCalled();
+  });
 });

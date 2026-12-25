@@ -131,8 +131,9 @@ describe('HelpPanelComponent', () => {
     expect(panel.article.slug).toBe('simulators');
     expect(close).not.toHaveBeenCalled();
 
-    // External link returns false and does not close or navigate
+    // External and protocol-relative links return false and do not close or navigate
     expect(panel.handleLink('https://example.com')).toBeFalse();
+    expect(panel.handleLink('//evil.example/phish')).toBeFalse();
     expect(close).not.toHaveBeenCalled();
     expect(navSpy).not.toHaveBeenCalled();
 

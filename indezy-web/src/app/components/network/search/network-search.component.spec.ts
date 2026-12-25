@@ -109,5 +109,40 @@ describe('NetworkSearchComponent', () => {
     component.query.setValue('#k', { emitEvent: false });
     component.search();
     expect(navigate).not.toHaveBeenCalled();
+
+    // Non-array JSON, mixed types, storage errors, focused() while non-empty, and suggestTags error fallback
+    localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify({ not: 'array' }));
+    expect(recentSearches()).toEqual([]);
+    localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(['ok', 42, null]));
+    expect(recentSearches()).toEqual(['ok']);
+    const setSpy = spyOn(Storage.prototype, 'setItem').and.throwError('quota');
+    const rmSpy = spyOn(Storage.prototype, 'removeItem').and.throwError('denied');
+    component.query.setValue('kafka', { emitEvent: false });
+    component.focused();
+    expect(component.options).toEqual([]);
+    component.search();
+    component.pick(picked({ kind: 'forget' }));
+    setSpy.and.callThrough();
+    rmSpy.and.callThrough();
+    localStorage.removeItem(RECENT_SEARCHES_KEY);
   });
+
+  it('handles empty query returning recents, non-string value, and suggestTags failure', fakeAsync(() => {
+    localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(['java']));
+    const component = create().componentInstance;
+    network.suggestTags.and.returnValue(throwError(() => new Error('down')));
+    component.query.setValue('ka');
+    tick(NETWORK_SEARCH_DELAY_MS);
+    expect(component.options.some(o => o.kind === 'tag')).toBeFalse();
+    expect(component.options.some(o => o.kind === 'member')).toBeTrue();
+
+    component.query.setValue('');
+    tick(NETWORK_SEARCH_DELAY_MS);
+    expect(component.options[0]).toEqual({ kind: 'recent', query: 'java' });
+
+    component.query.setValue(null as unknown as string);
+    tick(NETWORK_SEARCH_DELAY_MS);
+    expect(component.options[0]).toEqual({ kind: 'recent', query: 'java' });
+    localStorage.removeItem(RECENT_SEARCHES_KEY);
+  }));
 });
