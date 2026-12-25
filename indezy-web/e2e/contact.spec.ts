@@ -47,6 +47,6 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     await page.locator('[data-contact-subject]').fill('Again');
     await page.locator('[data-contact-description]').fill('?');
     await page.locator('[data-contact-send]').click();
-    await expect(page.locator('[data-contact-error]')).toContainText(en ? 'Up to 3 messages an hour' : 'Trois messages par heure au plus');
+    await expect(page.locator('[data-contact-error]')).toContainText(en ? 'Too many messages right now' : 'Trop de messages pour le moment');
   });
 }

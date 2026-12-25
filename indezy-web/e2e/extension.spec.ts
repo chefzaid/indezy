@@ -135,7 +135,9 @@ test('fills an application form with the Indezy profile read with its token, the
     expect(postings.at(-1)).toContain('Lead Angular');
     await expect(board.getByRole('status')).toContainText('7 fields filled');
     const indezy = await opened;
-    await indezy.waitForURL(`${local}/projects/new?from=link&url=${encodeURIComponent(`${local}/apply`)}`);
+    await indezy.waitForURL(url => url.origin === local && url.pathname === '/projects/new'
+      && url.searchParams.get('from') === 'link' && url.searchParams.get('url') === `${local}/apply`);
+    expect(new URLSearchParams(new URL(indezy.url()).hash.slice(1)).get('posting')).toContain('Lead Angular');
 
     expect(picked.at(-1)).toBeNull();
 
@@ -144,11 +146,16 @@ test('fills an application form with the Indezy profile read with its token, the
     const options = await context.newPage();
     await options.goto(`chrome-extension://${id}/options.html`);
     const choice = options.getByLabel('CV to attach to application forms');
-    await expect(choice.locator('option')).toHaveText(['The CV kept in Indezy, else the CV profile closest to the offer', 'Backend (FR)', 'Front (EN)']);
+    await expect(choice.locator('option')).toHaveText([
+      'Auto: CV profile closest to the offer, else kept CV or dossier',
+      'Always use my uploaded Kept CV file',
+      'Backend (FR)',
+      'Front (EN)'
+    ]);
     await expect(choice).toHaveValue('');
     await choice.selectOption({ label: 'Front (EN)' });
     await options.getByRole('button', { name: 'Save' }).click();
-    await expect(options.getByRole('status')).toHaveText('Saved.');
+    await expect(options.getByRole('status')).toHaveText('Saved and connected to Indezy.');
     await expect(choice).toHaveValue('8');
     expect(await worker.evaluate(() => chrome.storage.local.get('cvProfileId'))).toEqual({ cvProfileId: 8 });
     expect(await worker.evaluate(given => (globalThis as unknown as Fill).fillForm(given), tab)).toBe(0);

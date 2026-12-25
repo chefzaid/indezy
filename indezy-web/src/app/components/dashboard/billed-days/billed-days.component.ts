@@ -14,7 +14,8 @@ import { countKey } from '../../../shared/utils/count-key';
     <section [attr.aria-label]="'dashboard.billedDays.title' | translate:{ year: days.year }" data-billed-days>
       <h3><mat-icon>event_available</mat-icon>{{ 'dashboard.billedDays.title' | translate:{ year: days.year } }}</h3>
       @if (days.target) {
-        <div class="progress-track" role="progressbar" [attr.aria-valuenow]="share()" aria-valuemin="0" aria-valuemax="100" data-billed-days-progress>
+        <div class="progress-track" role="progressbar" [attr.aria-label]="'dashboard.billedDays.title' | translate:{ year: days.year }"
+          [attr.aria-valuenow]="share()" aria-valuemin="0" aria-valuemax="100" data-billed-days-progress>
           <span class="progress-billed" [style.width.%]="billedPercent()"></span>
           @if (submittedPercent() > 0) {
             <span class="progress-submitted" [style.width.%]="submittedPercent()"></span>

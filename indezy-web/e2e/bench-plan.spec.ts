@@ -85,7 +85,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     expect(drafts[0]).toEqual({ text: en ? 'Free on 1 February.' : 'Dispo le 1er février.', scheduledAt: null });
 
     // The ESN contacts worked with, written to once ticked, the dossier attached.
-    await dialog.locator('[data-availability-emails] summary').click();
+    await dialog.locator('[data-availability-emails] > summary').click();
     await expect(dialog.locator('[data-availability-emails-body]')).toHaveValue(new RegExp(en ? 'Free on 1 February' : 'Dispo le 1er février'));
     const emailsAudit = await new AxeBuilder({ page }).include('[data-availability-emails]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
     expect(emailsAudit.violations.map(violation => violation.id)).toEqual([]);

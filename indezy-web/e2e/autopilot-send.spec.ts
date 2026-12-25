@@ -16,15 +16,10 @@ for (const language of ['en', 'fr'] as const) {
     let drafts = [draft];
     await page.route('**/api/ai/autopilot', route => route.fulfill({ json: { on: false, offers: [], drafts } }));
     const sent: unknown[] = [];
-    await page.route('**/api/contacts/3/emails', route => {
+    await page.route('**/api/ai/autopilot/drafts/5/send', route => {
       sent.push(route.request().postDataJSON());
-      return route.fulfill({ json: { id: 90, occurredOn: '2026-11-25', channel: 'EMAIL', direction: 'OUTGOING', summary: draft.subject } });
-    });
-    const dismissed: string[] = [];
-    await page.route('**/api/ai/autopilot/drafts/5', route => {
-      dismissed.push(route.request().method());
       drafts = [];
-      return route.fulfill({ status: 204 });
+      return route.fulfill({ json: { id: 90, occurredOn: '2026-11-25', channel: 'EMAIL', direction: 'OUTGOING', summary: draft.subject } });
     });
 
     await page.goto('/dashboard');
@@ -49,8 +44,7 @@ for (const language of ['en', 'fr'] as const) {
     await page.getByRole('dialog').getByRole('button', { name: en ? 'Send from Indezy' : 'Envoyer depuis Indezy' }).click();
     await expect(page.getByText(en ? 'Email sent to Inès Roy' : 'E-mail envoyé à Inès Roy')).toBeVisible();
     await expect(queue.locator('[data-autopilot-send="5"]')).toHaveCount(0);
-    await expect.poll(() => sent).toEqual([expect.objectContaining({ projectId: 42, subject: 'Re: Dispo en janvier ?', body: draft.body, track: false,
+    await expect.poll(() => sent).toEqual([expect.objectContaining({ subject: 'Re: Dispo en janvier ?', body: draft.body, track: false,
       language: en ? 'EN' : 'FR' })]);
-    await expect.poll(() => dismissed).toEqual(['DELETE']);
   });
 }
