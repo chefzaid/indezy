@@ -152,5 +152,22 @@ describe('OpportunityMapComponent', () => {
     const focusSpy = spyOn(mapEl, 'focus');
     mapEl.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
+
+    // Empty data returns [] from filteredPins, and sorting multiple seasons/ESNs works
+    const multi: OpportunityMap = {
+      home: null,
+      pins: [
+        { ...rich.pins[0], seasonId: 2, seasonName: 'Winter', middlemanName: 'Zeta ESN' },
+        { ...rich.pins[1], seasonId: 1, seasonName: 'Autumn', middlemanName: 'Alpha ESN' }
+      ],
+      unplaced: 0
+    };
+    fixture.destroy();
+    TestBed.resetTestingModule();
+    create(multi);
+    expect(fixture.componentInstance.seasonOptions.map(s => s.name)).toEqual(['Autumn', 'Winter']);
+    expect(fixture.componentInstance.esnOptions).toEqual(['Alpha ESN', 'Zeta ESN']);
+    fixture.componentInstance.data = null;
+    expect(fixture.componentInstance.filteredPins()).toEqual([]);
   });
 });

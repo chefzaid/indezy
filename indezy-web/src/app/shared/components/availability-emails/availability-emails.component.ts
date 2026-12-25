@@ -662,7 +662,7 @@ export class AvailabilityEmailsComponent implements OnInit {
   /** One email to each contact ticked, one after the other; those that could not go are said and stay ticked. */
   send(): void {
     const recipients = (this.recipients ?? []).filter(recipient => this.chosen.has(recipient.id));
-    if (!recipients.length || this.sending) {
+    if (!recipients.length || this.sending || !this.subject.trim() || !this.body.trim()) {
       return;
     }
     this.sending = true;
@@ -783,6 +783,9 @@ export class AvailabilityEmailsComponent implements OnInit {
    */
   writeEach(): void {
     const ids = [...this.chosen];
+    if (this.writing || this.sending || !ids.length || ids.length > this.maxWritten || !this.body.trim()) {
+      return;
+    }
     this.writing = true;
     this.ai.prospectionMessages(this.subject.trim(), this.body, ids, this.language).subscribe({
       next: messages => {

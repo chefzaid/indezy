@@ -479,5 +479,55 @@ describe('ProfileComponent', () => {
       component.onUpdateProfile();
       expect(bed.notifications.successWithAction).toHaveBeenCalled();
     });
+
+    it('opens tabs via openTab, handles 2FA disable/cancel/invalid paths, and tracks unsaved changes', () => {
+      const component = bed.create().componentInstance;
+      component.openTab('preferences');
+      expect(component.selectedTabIndex).toBe(2);
+      component.openTab('notifications');
+      expect(component.selectedTabIndex).toBe(3);
+      component.openTab('offers');
+      expect(component.selectedTabIndex).toBe(4);
+      component.openTab('publicPage');
+      component.openTab('network');
+      component.openTab('account');
+      expect(component.selectedTabIndex).toBeGreaterThanOrEqual(7);
+
+      // 2FA verify returning false + error + disableTwoFactor guards/success/error + cancelTwoFactorSetup
+      component.twoFactorCode = '123456';
+      bed.users.verifyTwoFactor.and.returnValue(of(false));
+      component.verifyTwoFactorSetup();
+      expect(bed.notifications.error).toHaveBeenCalledWith('profile.twoFactor.invalidCode');
+
+      bed.users.verifyTwoFactor.and.returnValue(throwError(() => new Error('500')));
+      component.verifyTwoFactorSetup();
+      expect(bed.notifications.error).toHaveBeenCalledWith('profile.twoFactor.error');
+
+      component.twoFactorCode = '   ';
+      component.disableTwoFactor();
+      expect(bed.users.disableTwoFactor).not.toHaveBeenCalled();
+
+      component.twoFactorCode = '654321';
+      bed.users.disableTwoFactor.and.returnValue(throwError(() => new Error('bad')));
+      component.disableTwoFactor();
+      expect(bed.notifications.error).toHaveBeenCalledWith('profile.twoFactor.invalidCode');
+
+      bed.users.disableTwoFactor.and.returnValue(of(true));
+      component.disableTwoFactor();
+      expect(component.twoFactorEnabled).toBeFalse();
+      expect(bed.notifications.success).toHaveBeenCalledWith('profile.twoFactor.disabled');
+
+      component.twoFactorSetup = { secret: 'ABC', otpauthUri: 'otpauth://totp/x', recoveryCodes: ['111'] };
+      component.cancelTwoFactorSetup();
+      expect(component.twoFactorSetup).toBeNull();
+
+      // hasUnsavedChanges & cvRewritten
+      expect(component.hasUnsavedChanges()).toBeFalse();
+      component.profileForm.markAsDirty();
+      expect(component.hasUnsavedChanges()).toBeTrue();
+      bed.users.getUserProfile.calls.reset();
+      component.cvRewritten();
+      expect(bed.users.getUserProfile).toHaveBeenCalledTimes(1);
+    });
   });
 });

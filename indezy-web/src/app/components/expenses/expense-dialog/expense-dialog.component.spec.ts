@@ -492,5 +492,35 @@ describe('ExpenseDialogComponent', () => {
     const uploaded = expenses.uploadReceipt.calls.mostRecent().args[0];
     expect(uploaded.name).toBe('photo.png');
     expect(uploaded.type).toBe('image/png');
+
+    // Concurrent upload guard and 409/500 upload errors
+    component.isUploading = true;
+    expenses.uploadReceipt.calls.reset();
+    pick(component, new File(['%PDF'], 'second.pdf', { type: 'application/pdf' }));
+    expect(expenses.uploadReceipt).not.toHaveBeenCalled();
+    component.isUploading = false;
+
+    expenses.uploadReceipt.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    pick(component, new File(['%PDF'], 'limit.pdf', { type: 'application/pdf' }));
+    expect(component.receiptError).toBe('expenses.receiptTooMany');
+
+    expenses.uploadReceipt.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
+    pick(component, new File(['%PDF'], 'bad.pdf', { type: 'application/pdf' }));
+    expect(component.receiptError).toBe('expenses.receiptRefused');
+
+    // carLabel for MOPED, MOTORCYCLE, and null
+    TestBed.resetTestingModule();
+    const moped = create({ car: { type: 'MOPED', horsepower: null, electric: false } });
+    expect(moped.carLabel).toEqual({ key: 'profile.vehicleTypes.MOPED' });
+    expect(moped.carBand).toBeTruthy();
+
+    TestBed.resetTestingModule();
+    const moto = create({ car: { type: 'MOTORCYCLE', horsepower: 4, electric: false } });
+    expect(moto.carLabel?.key).toBe('expenses.mileageMotorcycle');
+
+    TestBed.resetTestingModule();
+    const noCar = create({ car: null });
+    expect(noCar.carLabel).toBeNull();
+    expect(noCar.carHorsepower).toBeNull();
   });
 });

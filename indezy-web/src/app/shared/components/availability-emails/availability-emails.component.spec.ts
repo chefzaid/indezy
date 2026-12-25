@@ -5,7 +5,7 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable, of, throwError } from 'rxjs';
-import { AvailabilityRecipient, BookingPage, ContactInteraction, CvProfile, EmailTemplate, NetworkPost, NetworkPosts } from '../../../models';
+import { AvailabilityRecipient, BookingPage, ContactEmailStatus, ContactInteraction, CvProfile, EmailTemplate, NetworkPost, NetworkPosts, ProspectionCampaign, ScheduledEmail } from '../../../models';
 import { UserProfile } from '../../../models/user-management.models';
 import { AiService } from '../../../services/ai/ai.service';
 import { BookingService } from '../../../services/booking/booking.service';
@@ -636,5 +636,65 @@ describe('AvailabilityEmailsComponent', () => {
     component.recipients = null;
     expect(component.filteredRecipients()).toEqual([]);
     expect(component.newTargets({ id: 1, name: 'X', startedAt: '', sent: 0, waiting: 0, answered: 0, opportunities: 0, won: 0, contactIds: undefined as never })).toEqual([]);
+  });
+
+  it('guards blank send and concurrent writeEach, and covers bulk cancel, retry, quota, and target CV helpers', () => {
+    const { component, contacts, notifications, ai } = create();
+    component.toggle(1);
+    component.subject = '   ';
+    component.body = 'Body';
+    component.send();
+    expect(contacts.sendEmail).not.toHaveBeenCalled();
+
+    component.subject = 'Subj';
+    component.body = '   ';
+    component.writeEach();
+    expect(ai.prospectionMessages).not.toHaveBeenCalled();
+
+    component.body = 'Body';
+    component.writing = true;
+    component.writeEach();
+    expect(ai.prospectionMessages).not.toHaveBeenCalled();
+    component.writing = false;
+
+    // remainingQuota with & without emailStatus
+    component.emailStatus = null;
+    expect(component.remainingQuota).toBe(50);
+    component.emailStatus = { available: true, dailyMax: 50, sentToday: 60 } as ContactEmailStatus;
+    expect(component.remainingQuota).toBe(0);
+
+    // selectAllVisible & targetCv precedence
+    component.selectNone();
+    component.selectAllVisible();
+    expect(component.chosenIds).toEqual([1, 2]);
+    component.cvProfileId = 10;
+    expect(component.targetCv(lea)).toBe(10);
+    component.setTargetCv(lea, 22);
+    expect(component.targetCv(lea)).toBe(22);
+
+    // cancelAllWaiting, cancelCampaignWaiting, retryScheduled (success & error)
+    const scheduled: ScheduledEmail = { id: 77, contactId: 1, name: 'Léa', company: 'Conseil', subject: 'Hi', sendAt: '2026-12-01T09:00:00', reminder: false, failedAt: '2026-12-01T09:05:00' };
+    component.waiting = [scheduled];
+    contacts.retryScheduledEmail = jasmine.createSpy('retryScheduledEmail').and.returnValue(of({ ...scheduled, failedAt: null }));
+    component.retryScheduled(scheduled);
+    expect(notifications.success).toHaveBeenCalledWith('availabilityEmails.retried');
+    contacts.retryScheduledEmail.and.returnValue(throwError(() => new Error('500')));
+    component.retryScheduled(scheduled);
+    expect(notifications.error).toHaveBeenCalledWith('availabilityEmails.retryFailed');
+
+    contacts.cancelScheduledEmailsBulk = jasmine.createSpy('cancelScheduledEmailsBulk').and.returnValue(of(undefined));
+    component.cancelAllWaiting();
+    expect(component.waiting).toEqual([]);
+    contacts.cancelScheduledEmailsBulk.and.returnValue(throwError(() => new Error('500')));
+    component.cancelAllWaiting();
+    expect(notifications.error).toHaveBeenCalledWith('availabilityEmails.cancelFailed');
+
+    const camp: ProspectionCampaign = { id: 9, name: 'Q1', startedAt: '2026-12-01', sent: 1, waiting: 1, answered: 0, opportunities: 0, won: 0, contactIds: [1] };
+    contacts.cancelCampaignScheduledEmails = jasmine.createSpy('cancelCampaignScheduledEmails').and.returnValue(of(undefined));
+    component.cancelCampaignWaiting(camp);
+    expect(notifications.success).toHaveBeenCalledWith('availabilityEmails.cancelledAll');
+    contacts.cancelCampaignScheduledEmails.and.returnValue(throwError(() => new Error('500')));
+    component.cancelCampaignWaiting(camp);
+    expect(notifications.error).toHaveBeenCalledWith('availabilityEmails.cancelFailed');
   });
 });

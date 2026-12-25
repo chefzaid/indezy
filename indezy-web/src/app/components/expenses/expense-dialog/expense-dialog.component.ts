@@ -298,7 +298,7 @@ export class ExpenseDialogComponent implements OnInit {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file) {
+    if (!file || this.isUploading) {
       return;
     }
     this.isUploading = true;
