@@ -331,5 +331,45 @@ describe('NetworkIdeasComponent', () => {
     component.mergeSearch.setValue('');
     tick(200);
     expect(component.mergeCandidates.map(c => c.id)).toEqual([2]);
+
+    // mergeSearch when not merging returns empty candidates
+    component.merging = null;
+    component.mergeSearch.setValue('other');
+    tick(200);
+    expect(component.mergeCandidates).toEqual([]);
+
+    // Non-409 remove error & non-404 merge error show generic saveError; edit with null/blank description
+    const target = idea(2, { description: null, own: true });
+    component.ideas = [idea(1), target];
+    component.startEdit(target);
+    expect(component.editDescription.value).toBe('');
+    component.editDescription.setValue('   ');
+    ideas.update.and.returnValue(of(target));
+    component.saveEdit(target);
+    expect(ideas.update).toHaveBeenCalledWith(2, 'Idée 2', null);
+
+    confirm.confirm.and.returnValue(of(true));
+    ideas.remove.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.remove(target);
+    expect(notifications.error).toHaveBeenCalledWith('network.ideas.saveError');
+
+    component.startMerge(target);
+    component.mergeInto.setValue(1);
+    ideas.merge.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.saveMerge(target);
+    expect(notifications.error).toHaveBeenCalledWith('network.ideas.saveError');
+
+    // replace() also updates similar list; loadMore & startMerge & create work when ideas is null
+    component.similar = [idea(1, { votes: 1 })];
+    ideas.vote.and.returnValue(of(idea(1, { votes: 2, voted: true })));
+    component.vote(component.similar[0]);
+    expect(component.similar[0].votes).toBe(2);
+
+    component.ideas = null;
+    component.startMerge(idea(1));
+    expect(component.mergeCandidates).toEqual([]);
+    ideas.list.and.returnValue(of(board([idea(9)], { page: 1, more: false })));
+    component.loadMore();
+    expect(component.ideas as NetworkIdea[] | null).toEqual([idea(9)]);
   }));
 });

@@ -263,4 +263,79 @@ describe('ClientFormComponent', () => {
     creating.onCancel();
     expect(navigate).toHaveBeenCalledWith(['/clients']);
   });
+
+  it('handles unsaved-changes guard, preset name param, 401/500 load errors, edit errors, and full payload fields', fakeAsync(() => {
+    // Query param ?name=Acme prefills companyName without triggering company search
+    TestBed.resetTestingModule();
+    clients = jasmine.createSpyObj('ClientService', ['getById', 'create', 'update']);
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'errorWithAction']);
+    directory = jasmine.createSpyObj('CompanyService', ['search']);
+    directory.search.and.returnValue(of([]));
+    TestBed.configureTestingModule({
+      imports: [ClientFormComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: {
+          params: of({}),
+          snapshot: { queryParamMap: convertToParamMap({ name: '  Acme  ' }) }
+        } },
+        { provide: ClientService, useValue: clients },
+        { provide: AuthService, useValue: { getUser: () => ({ id: 7 }) } },
+        { provide: NotificationService, useValue: notifications },
+        { provide: CompanyService, useValue: directory }
+      ]
+    });
+    navigate = spyOn(TestBed.inject(Router), 'navigate');
+    const preset = TestBed.createComponent(ClientFormComponent).componentInstance;
+    preset.ngOnInit();
+    expect(preset.clientForm.value.companyName).toBe('Acme');
+    preset.clientForm.patchValue({ companyName: null });
+    tick(300);
+    expect(preset.companies).toEqual([]);
+
+    // Unsaved changes guard & beforeunload
+    expect(preset.hasUnsavedChanges()).toBeFalse();
+    preset.clientForm.markAsDirty();
+    expect(preset.hasUnsavedChanges()).toBeTrue();
+    const unload = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
+    preset.warnBeforeUnload(unload);
+    expect(unload.defaultPrevented).toBeTrue();
+
+    // Full payload with address/domain/notes/rating/blacklistReason + saved without id navigates to /clients
+    preset.clientForm.patchValue({
+      companyName: 'Acme', city: 'Paris', address: ' 1 rue A ', domain: ' Fintech ',
+      notes: ' Great ', rating: 5, isBlacklisted: true, blacklistReason: ' Slow pay '
+    });
+    clients.create.and.returnValue(of({} as ClientDto));
+    preset.onSubmit();
+    expect(clients.create).toHaveBeenCalledWith(jasmine.objectContaining({
+      address: '1 rue A', domain: 'Fintech', notes: 'Great', rating: 5, isBlacklisted: true, blacklistReason: 'Slow pay'
+    }));
+    expect(navigate).toHaveBeenCalledWith(['/clients'], { replaceUrl: true });
+    expect(preset.hasUnsavedChanges()).toBeFalse();
+
+    // 401 load error returns silently; 500 load error notifies loadingClient
+    TestBed.resetTestingModule();
+    const authErr = create(9);
+    clients.getById.and.returnValue(throwError(() => ({ status: 401 })));
+    authErr.ngOnInit();
+    expect(notifications.error).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+
+    spyOn(console, 'error');
+    clients.getById.and.returnValue(throwError(() => ({ status: 500 })));
+    authErr.ngOnInit();
+    expect(notifications.error).toHaveBeenCalledWith('errors.loadingClient');
+
+    // Edit mode non-409 error notifies updatingClient; missing freelanceId in edit mode notifies updatingClient
+    clients.getById.and.returnValue(of({ id: 9, companyName: 'Acme', city: 'Lyon', isFinal: true } as ClientDto));
+    authErr.ngOnInit();
+    clients.update.and.returnValue(throwError(() => ({ status: 500 })));
+    authErr.onSubmit();
+    expect(notifications.error).toHaveBeenCalledWith('errors.updatingClient');
+
+    spyOn(TestBed.inject(AuthService), 'getUser').and.returnValue(null);
+    authErr.onSubmit();
+    expect(notifications.error).toHaveBeenCalledWith('errors.updatingClient');
+  }));
 });

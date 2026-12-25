@@ -375,4 +375,36 @@ describe('QuotesComponent', () => {
     third.componentInstance.write();
     expect(notifications.error).toHaveBeenCalledWith('quotes.loadError');
   });
+
+  it('covers dateless quotes, VAT-exempt/EN newForProject, quoteNotes, and email variants without firstName/validUntil', () => {
+    const dateless = quote(20, { issueDate: null, createdAt: '' as unknown as string, currency: undefined });
+    const fixture = create(of([dateless, sent, accepted]), {}, []);
+    const component = fixture.componentInstance;
+    expect(component.symbol(dateless)).toBe('€');
+
+    // FR email without firstName & without validUntil; EN email with firstName & validUntil
+    component.sendByEmail({ ...sent, validUntil: null, projectRole: null });
+    const frBare = (dialog.open.calls.mostRecent().args[1]!.data as ClientEmailDialogData).write('', 'Sig');
+    expect(frBare.subject).toBe('Devis D2026-0001');
+    expect(frBare.body).toContain('Bonjour,');
+    expect(frBare.body).not.toContain('valable');
+
+    component.sendByEmail({ ...accepted, validUntil: '2026-12-31', projectRole: 'Lead' });
+    const enFull = (dialog.open.calls.mostRecent().args[1]!.data as ClientEmailDialogData).write('Jane', 'Sig');
+    expect(enFull.subject).toBe('Quote D2026-0003 — Lead');
+    expect(enFull.body).toContain('Hello Jane,');
+    expect(enFull.body).toContain('valid until');
+
+    // newForProject with VAT-exempt billing, EN language, missing fixedBudget & zero dailyRate
+    TestBed.resetTestingModule();
+    const forfaitNoBudget = { id: 50, role: 'Audit', pricingKind: 'FORFAIT', fixedBudget: null, clientId: 3 } as unknown as ProjectDto;
+    create(of([draft]), { newForProject: '50' }, [forfaitNoBudget]);
+    expect(dialog.open).toHaveBeenCalled();
+
+    // No user skips writeForProject cleanly
+    TestBed.resetTestingModule();
+    user = null;
+    create(of([draft]), { newForProject: '50' }, [forfaitNoBudget]);
+    expect(projectService.getByFreelanceId).not.toHaveBeenCalled();
+  });
 });

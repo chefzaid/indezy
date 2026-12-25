@@ -263,4 +263,38 @@ describe('InvoiceDraftDialogComponent', () => {
     component.attachExpense(exp);
     expect(component.lines.at(1).value.unitPrice).toBe(150);
   });
+
+  it('handles empty draft lines, null currency/language/vatTreatment, unsorted rebillable expenses, and zero-line save guard', () => {
+    const exp: Expense = {
+      id: 31, spentOn: '2026-11-05', label: 'Train', category: 'TRAVEL', amount: 60, vat: 0, vatRate: 0,
+      projectId: 9, projectRole: null, notes: null, receipt: null, rebillable: true, invoiceId: null,
+      distanceKm: null, vehicleHorsepower: null, vehicleElectric: false
+    };
+    const emptyQuoteDraft = { clientId: 3, projectId: null, language: 'FR', validityDays: 30, depositPercent: 20, notes: null, lines: [] } as QuoteDraft;
+    const qComp = create({ forQuote: true, quoteDraft: emptyQuoteDraft, defaultNotes: 'Default' });
+    expect(qComp.lines.length).toBe(1);
+    qComp.lines.at(0).patchValue({ description: 'Scope', quantity: 1, unitPrice: 500, vatRate: 20 });
+    qComp.form.patchValue({ language: null, currency: null, notes: 'Custom note' });
+    expect(qComp.symbol).toBe('€');
+    qComp.save();
+    expect(close).toHaveBeenCalledWith(jasmine.objectContaining({
+      language: 'FR', currency: 'EUR', depositPercent: 20, notes: 'Custom note'
+    }));
+
+    TestBed.resetTestingModule();
+    const emptyInvDraft = { clientId: 3, projectId: null, language: 'FR', lines: [] } as InvoiceDraft;
+    const invComp = create({ draft: emptyInvDraft, rebillableExpenses: [exp] });
+    expect(invComp.lines.length).toBe(1);
+    expect(invComp.availableRebillableExpenses.map(e => e.id)).toEqual([31]);
+    invComp.form.patchValue({ currency: null, language: null });
+    expect(invComp.foreign).toBeFalse();
+    invComp.fetchEcbRate(); // no InvoiceService / null currency -> safe no-op
+    invComp.onVatTreatmentChange(null); // keeps existing vatRate
+    expect(invComp.lines.at(0).get('vatRate')?.value).toBe(20);
+    invComp.lines.at(0).patchValue({ quantity: null, unitPrice: null, vatRate: null });
+    expect(invComp.totals).toEqual({ excludingVat: 0, vat: 0, total: 0 });
+    invComp.removeLine(0);
+    invComp.save();
+    expect(close).not.toHaveBeenCalled();
+  });
 });

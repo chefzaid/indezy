@@ -573,5 +573,50 @@ describe('KanbanBoardComponent', () => {
       expect(mockNotificationService.error).toHaveBeenCalledWith('errors.movingCard');
       expect(mockProjectService.getKanbanBoard).toHaveBeenCalledTimes(1);
     });
+
+    it('handles null user, unknown column metadata, invalid drop container, non-shortcut key, and undefined favorites', () => {
+      // Non-matching keydown does not open menu
+      const trigger = jasmine.createSpyObj('MatMenuTrigger', ['openMenu']);
+      component.onCardKeydown(new KeyboardEvent('keydown', { key: 'x' }), trigger);
+      expect(trigger.openMenu).not.toHaveBeenCalled();
+
+      // Drop into a container without the kanban-col- prefix is ignored
+      mockProjectService.updateStatus.calls.reset();
+      component.onCardDrop(dropEvent(`kanban-col-${ProjectStatus.CONTACT}`, 'other-container'));
+      expect(mockProjectService.updateStatus).not.toHaveBeenCalled();
+
+      // Unknown status falls back to default color and icon; null board accessors return empty
+      expect(component.getColumnColor('UNKNOWN')).toBe('#bdbdbd');
+      expect(component.getColumnIcon('UNKNOWN')).toBe('folder');
+      component.kanbanBoard = null;
+      expect(component.getColumns()).toEqual([]);
+      expect(component.getCardsForColumn(ProjectStatus.CONTACT)).toEqual([]);
+      component.rebuildCardMeta();
+      expect(component.cardMeta.size).toBe(0);
+
+      // Card with dailyRate=0 has null formattedRate; sortColumn handles undefined isFavorite
+      const cardNoFav: KanbanProjectCardDto = { ...mockCard, projectId: 50, dailyRate: 0, isFavorite: undefined };
+      const cardFav: KanbanProjectCardDto = { ...mockCard, projectId: 51, isFavorite: true };
+      component.kanbanBoard = {
+        columns: { [ProjectStatus.CONTACT]: [cardNoFav, cardFav] },
+        inactivityDays: 14,
+        columnOrder: [ProjectStatus.CONTACT]
+      };
+      component.rebuildCardMeta();
+      expect(component.cardMeta.get(50)?.formattedRate).toBeNull();
+      mockProjectService.toggleFavorite.and.returnValue(of({ isFavorite: false } as ProjectDto));
+      component.toggleFavorite(cardNoFav, jasmine.createSpyObj('Event', ['stopPropagation', 'preventDefault']));
+
+      // Guards when currentUserId is null
+      component.currentUserId = null;
+      mockProjectService.getKanbanBoard.calls.reset();
+      mockProjectService.reorderKanbanColumn.calls.reset();
+      component.loadKanbanBoard();
+      component.openQuickAdd(ProjectStatus.CONTACT);
+      const container = { data: [cardNoFav, cardFav], id: `kanban-col-${ProjectStatus.CONTACT}` };
+      component.onCardDrop({ previousContainer: container, container, previousIndex: 0, currentIndex: 1 } as unknown as CdkDragDrop<KanbanProjectCardDto[]>);
+      expect(mockProjectService.getKanbanBoard).not.toHaveBeenCalled();
+      expect(mockProjectService.reorderKanbanColumn).not.toHaveBeenCalled();
+    });
   });
 });
