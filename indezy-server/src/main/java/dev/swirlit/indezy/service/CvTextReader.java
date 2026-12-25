@@ -38,7 +38,7 @@ public final class CvTextReader {
     private static final String MONTH = "(?:janv(?:ier)?|f[ée]vr?(?:ier)?|mars|avr(?:il)?|mai|juin|juil(?:let)?|ao[uû]t|sept?(?:embre)?|oct(?:obre)?" +
         "|nov(?:embre)?|d[ée]c(?:embre)?|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:tember)?" +
         "|october|november|dec(?:ember)?)\\.?";
-    private static final String WHEN = "(?:(?:" + MONTH + "\\s+)?(?:19|20)\\d{2}|(?:0?[1-9]|1[0-2])/(?:19|20)\\d{2})";
+    private static final String WHEN = "(?:(?:" + MONTH + "\\s+)?(?<![\\d/])(?:19|20)\\d{2}|(?<!\\d)(?:0?[1-9]|1[0-2])/(?:19|20)\\d{2})";
     private static final Pattern RANGE = Pattern.compile("(?iu)(?:de\\s+|from\\s+|depuis\\s+)?(" + WHEN + ")\\s*(?:[-–—]|à|a|to|au)\\s*(" + WHEN +
         "|aujourd['’]hui|pr[ée]sent|now|ce jour|en cours|actuel(?:lement)?)");
     private static final Pattern SINCE = Pattern.compile("(?iu)(?:depuis|since)\\s+(" + WHEN + ")");
@@ -70,7 +70,8 @@ public final class CvTextReader {
     }
 
     public static ProfileImportAiService.Reading read(String text, LocalDate today) {
-        List<String> lines = text.replace('\u00a0', ' ').lines().map(String::strip).filter(line -> !line.isEmpty()).toList();
+        String safe = text == null ? "" : text;
+        List<String> lines = safe.replace('\u00a0', ' ').lines().map(String::strip).filter(line -> !line.isEmpty()).toList();
         Map<Section, List<String>> sections = new EnumMap<>(Section.class);
         List<String> top = new ArrayList<>();
         Section current = null;
@@ -85,8 +86,8 @@ public final class CvTextReader {
                 sections.get(current).add(line);
             }
         }
-        String phone = first(PHONE, text).map(number -> number.replaceAll("[.-]", " ").replaceAll("\\s+", " ").strip()).orElse(null);
-        List<String> links = links(text);
+        String phone = first(PHONE, safe).map(number -> number.replaceAll("[.-]", " ").replaceAll("\\s+", " ").strip()).orElse(null);
+        List<String> links = links(safe);
         String linkedin = links.stream().filter(link -> link.toLowerCase(Locale.ROOT).contains("linkedin.com/")).findFirst().orElse(null);
         String github = links.stream().filter(link -> link.toLowerCase(Locale.ROOT).contains("github.com/")).findFirst().orElse(null);
         String website = links.stream().filter(link -> {
@@ -102,7 +103,7 @@ public final class CvTextReader {
         String city = top.stream().map(CvTextReader::city).filter(found -> found != null).findFirst().orElse(null);
         List<LinkedInProfileImport.Position> positions = positions(sections.getOrDefault(Section.EXPERIENCE, List.of()));
         YearMonth now = YearMonth.from(today);
-        List<ProfileImportAiService.Skill> skills = skillEntries(sections.getOrDefault(Section.SKILLS, List.of()), text, positions, now);
+        List<ProfileImportAiService.Skill> skills = skillEntries(sections.getOrDefault(Section.SKILLS, List.of()), safe, positions, now);
         List<String> languages = sections.getOrDefault(Section.LANGUAGES, List.of()).stream()
             .flatMap(line -> splitList(BULLET.matcher(line).replaceFirst("")).stream())
             .map(entry -> TextEdges.upToAny(entry, ":(–-").strip()).filter(entry -> entry.matches("\\p{L}{3,15}"))
@@ -336,7 +337,8 @@ public final class CvTextReader {
     private static YearMonth when(String text) {
         Matcher slash = Pattern.compile("^(\\d{1,2})/(\\d{4})$").matcher(text.strip());
         if (slash.matches()) {
-            return YearMonth.of(Integer.parseInt(slash.group(2)), Integer.parseInt(slash.group(1)));
+            int month = Integer.parseInt(slash.group(1));
+            return month >= 1 && month <= 12 ? YearMonth.of(Integer.parseInt(slash.group(2)), month) : null;
         }
         return LinkedInProfileImport.month(text.replace(".", ""));
     }

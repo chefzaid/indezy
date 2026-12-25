@@ -404,11 +404,14 @@ public class CvProfileService {
     public ActivityReportService.PdfFile defaultFile(Long userId, Long freelanceId, DossierLayout layout, DocumentLanguage language,
                                                      DossierFormat format) {
         // Read (and its export kept) in a short transaction; drawn after it, with no connection held.
-        Optional<Drawing> drawing = transactions.write(() -> profiles.findFirstByFreelanceIdAndDefaultProfileTrue(freelanceId).map(profile -> {
-            CvProfile drawn = inLanguage(freelanceId, profile, language);
-            exported(drawn);
-            return new Drawing(shaped(userId, freelanceId, drawn, layout), language, look(drawn, userId, layout));
-        }));
+        Optional<Drawing> drawing = transactions.write(() -> profiles.findFirstByFreelanceIdAndDefaultProfileTrue(freelanceId)
+            .filter(profile -> !profile.isArchived())
+            .map(profile -> {
+                CvProfile drawn = inLanguage(freelanceId, profile, language);
+                exported(drawn);
+                DocumentLanguage chosenLanguage = language == null ? drawn.getLanguage() : language;
+                return new Drawing(shaped(userId, freelanceId, drawn, layout), chosenLanguage, look(drawn, userId, layout));
+            }));
         return drawing.map(drawn -> dossiers.render(drawn.dossier(), drawn.language(), format, drawn.look()))
             .orElseGet(() -> dossiers.file(userId, freelanceId, layout, language, format));
     }
@@ -736,7 +739,7 @@ public class CvProfileService {
         profile.setMissions(json(details.missions()));
         profile.setPositions(json(details.positions()));
         profile.setStyle(details.style() == null ? DossierStyle.CLASSIC : details.style());
-        profile.setAccent(details.accent() == null ? null : details.accent().toUpperCase(Locale.ROOT));
+        profile.setAccent(blank(details.accent()) == null ? null : details.accent().strip().toUpperCase(Locale.ROOT));
         profile.setPhoto(Boolean.TRUE.equals(details.photo()) ? Boolean.TRUE : null);
         profile.setAvailability(blank(details.availability()));
         profile.setDailyRate(details.dailyRate());

@@ -443,8 +443,10 @@ public class OfferClusteringService {
         for (int start = 0; start < ids.size(); start += UPDATE_CHUNK) {
             List<Long> chunk = ids.subList(start, Math.min(ids.size(), start + UPDATE_CHUNK));
             for (Object[] row : offers.findSkillsOf(chunk)) {
-                map.computeIfAbsent((Long) row[0], k -> new HashSet<>())
-                    .add(((String) row[1]).strip().toLowerCase(Locale.ROOT));
+                if (row[0] instanceof Long id && row[1] instanceof String skill && !skill.isBlank()) {
+                    map.computeIfAbsent(id, k -> new HashSet<>())
+                        .add(skill.strip().toLowerCase(Locale.ROOT));
+                }
             }
         }
         return map;

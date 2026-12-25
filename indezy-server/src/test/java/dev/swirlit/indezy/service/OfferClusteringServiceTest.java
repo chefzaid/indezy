@@ -503,4 +503,33 @@ class OfferClusteringServiceTest {
         missing.setClusterKey("ck-missing");
         assertThat(service.summariesFor(1L, List.of(missing))).isEmpty();
     }
+
+    @Test
+    void ignoresNullOrBlankSkillsInRefreshAndCoversJaccardAsymmetryAndDetailNullRates() {
+        String body = "Nous recherchons un Architecte Java Spring Boot Kubernetes pour la refonte de la plateforme bancaire " +
+            "d'un grand compte à La Défense. Vous interviendrez sur les microservices Kafka, PostgreSQL et OpenTelemetry.";
+        JobOffer a = offer(40L, "ESN One", "Architecte Java", body, "75", WorkMode.HYBRID);
+        JobOffer b = offer(41L, "ESN Two", "Architecte Java", body, "75", WorkMode.HYBRID);
+        when(offers.findClusterCandidates(any(), any())).thenReturn(List.of(a, b));
+        when(offers.findSkillsOf(anyList())).thenReturn(List.of(
+            new Object[]{40L, null}, new Object[]{40L, "   "}, new Object[]{40L, "Java"}, new Object[]{40L, "Spring"},
+            new Object[]{41L, "Java"}, new Object[]{41L, "Spring"}));
+        assertThat(service.refresh()).isEqualTo(1);
+
+        // Jaccard when first set is larger than second
+        assertThat(OfferClusteringService.jaccard(Set.of("a", "b", "c"), Set.of("b"))).isCloseTo(1.0 / 3.0, org.assertj.core.data.Offset.offset(0.001));
+        assertThat(OfferClusteringService.jaccard(Set.of("a"), Set.of())).isZero();
+
+        // detail() when rates are null and company is null -> spread null, doublon falls back to site display name
+        JobOffer noCompany = offer(42L, null, "Role", body, "75", WorkMode.HYBRID);
+        noCompany.setClusterKey("ck-nulls");
+        a.setClusterKey("ck-nulls");
+        when(offers.findById(40L)).thenReturn(Optional.of(a));
+        when(offers.findByClusterKey("ck-nulls")).thenReturn(List.of(a, noCompany));
+        when(states.findStates(eq(1L), anyCollection())).thenReturn(List.of(
+            new OfferStateDto(42L, false, false, true, 99L, null, null)));
+        OfferClusterDtos.Detail d = service.detail(1L, 40L);
+        assertThat(d.rateSpread()).isNull();
+        assertThat(d.alreadyInPipelineCompany()).isEqualTo("Free-Work");
+    }
 }

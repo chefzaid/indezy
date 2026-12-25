@@ -221,4 +221,29 @@ class CvTextReaderTest {
         assertThat(CvTextReader.looksLikeName("John 123")).isFalse();
         assertThat(CvTextReader.city("69002 LyonCedex")).isEqualTo("LyonCedex");
     }
+
+    @Test
+    void handlesNullInputHeaderTitleFallbackInvalidSlashMonthAndCertificationEdges() {
+        ProfileImportAiService.Reading empty = CvTextReader.read(null, LocalDate.of(2026, 11, 23));
+        assertThat(empty.firstName()).isNull();
+        assertThat(empty.skills()).isEmpty();
+
+        String cv = """
+            Paul Durand
+            Architecte Solutions
+            +33 6 11 22 33 44
+
+            Certifications
+            2024
+            """ + "C".repeat(130) + "\n";
+        ProfileImportAiService.Reading reading = CvTextReader.read(cv, LocalDate.of(2026, 11, 23));
+        assertThat(reading.position()).isEqualTo("Architecte Solutions");
+        assertThat(reading.phone()).isEqualTo("+33 6 11 22 33 44");
+        assertThat(reading.certifications()).isEmpty();
+        assertThat(reading.bio()).isNull();
+
+        assertThat(CvTextReader.period("13/2023 - 01/2024")).isNull();
+        assertThat(CvTextReader.period("00/2023 - 01/2024")).isNull();
+        assertThat(CvTextReader.positions(List.of("2020 - 2022", "2022 - 2024"))).isEmpty();
+    }
 }
