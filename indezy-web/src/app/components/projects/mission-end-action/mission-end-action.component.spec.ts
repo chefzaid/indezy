@@ -94,4 +94,26 @@ describe('MissionEndActionComponent', () => {
     expect(projects.resumeMission).toHaveBeenCalledWith(12);
     expect(notifications.success).toHaveBeenCalledWith('missionEnd.resumedSuccess');
   });
+
+  it('guards missing id / busy state and notifies when resuming fails', () => {
+    const fixture = create({ ...mission, id: undefined });
+    fixture.componentInstance.end();
+    fixture.componentInstance.resume();
+    expect(dialog.open).not.toHaveBeenCalled();
+    expect(projects.resumeMission).not.toHaveBeenCalled();
+
+    TestBed.resetTestingModule();
+    const endedFixture = create({ ...mission, endedOn: '2026-10-31' });
+    endedFixture.componentInstance.busy = true;
+    endedFixture.componentInstance.end();
+    endedFixture.componentInstance.resume();
+    expect(dialog.open).not.toHaveBeenCalled();
+    expect(projects.resumeMission).not.toHaveBeenCalled();
+
+    endedFixture.componentInstance.busy = false;
+    projects.resumeMission.and.returnValue(throwError(() => new Error('down')));
+    endedFixture.componentInstance.resume();
+    expect(notifications.error).toHaveBeenCalledWith('missionEnd.resumeError');
+    expect(endedFixture.componentInstance.busy).toBeFalse();
+  });
 });

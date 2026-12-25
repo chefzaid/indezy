@@ -2,24 +2,38 @@ import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideNativeDateAdapter, MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { TranslateModule } from '@ngx-translate/core';
+import { of, Subject } from 'rxjs';
 
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { MissionEndDialogComponent } from './mission-end-dialog.component';
 
 describe('MissionEndDialogComponent', () => {
-  function create(startDate?: string, written?: { endedOn: string; reason: string }): { component: MissionEndDialogComponent; close: jasmine.Spy } {
-    const dialogRef = jasmine.createSpyObj<MatDialogRef<MissionEndDialogComponent>>('MatDialogRef', ['close']);
+  function create(startDate?: string, written?: { endedOn: string; reason: string }) {
+    const backdrop$ = new Subject<MouseEvent>();
+    const keydown$ = new Subject<KeyboardEvent>();
+    const afterClosed$ = new Subject<unknown>();
+    const dialogRef = Object.assign(Object.create(MatDialogRef.prototype), {
+      close: jasmine.createSpy('close'),
+      backdropClick: () => backdrop$.asObservable(),
+      keydownEvents: () => keydown$.asObservable(),
+      afterClosed: () => afterClosed$.asObservable(),
+      disableClose: false
+    }) as MatDialogRef<MissionEndDialogComponent>;
+    const confirmDialog = jasmine.createSpyObj<ConfirmDialogService>('ConfirmDialogService', ['confirm']);
+    confirmDialog.confirm.and.returnValue(of(true));
     TestBed.configureTestingModule({
       imports: [MissionEndDialogComponent, TranslateModule.forRoot()],
       providers: [
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         provideNativeDateAdapter(),
         { provide: MatDialogRef, useValue: dialogRef },
+        { provide: ConfirmDialogService, useValue: confirmDialog },
         { provide: MAT_DIALOG_DATA, useValue: { role: 'Développeur Java', startDate, written } }
       ]
     });
     const fixture = TestBed.createComponent(MissionEndDialogComponent);
     fixture.detectChanges();
-    return { component: fixture.componentInstance, close: dialogRef.close };
+    return { component: fixture.componentInstance, close: dialogRef.close as jasmine.Spy, backdrop$, confirmDialog };
   }
 
   it('ends today by default and needs a reason that says something', () => {
@@ -52,5 +66,21 @@ describe('MissionEndDialogComponent', () => {
     expect(component.form.get('endedOn')!.hasError('matDatepickerMin')).toBeTrue();
     component.confirm();
     expect(close).not.toHaveBeenCalled();
+  });
+
+  it('closes immediately on backdrop when pristine, and asks when dirty or prefilled with written data', () => {
+    const clean = create('2026-01-05');
+    clean.backdrop$.next(new MouseEvent('click'));
+    expect(clean.confirmDialog.confirm).not.toHaveBeenCalled();
+    expect(clean.close).toHaveBeenCalledTimes(1);
+
+    clean.component.form.markAsDirty();
+    clean.backdrop$.next(new MouseEvent('click'));
+    expect(clean.confirmDialog.confirm).toHaveBeenCalledTimes(1);
+
+    TestBed.resetTestingModule();
+    const retry = create('2026-01-05', { endedOn: '2026-10-31', reason: 'Done' });
+    retry.backdrop$.next(new MouseEvent('click'));
+    expect(retry.confirmDialog.confirm).toHaveBeenCalledTimes(1);
   });
 });

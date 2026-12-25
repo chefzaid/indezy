@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 
-import { AdminOverview } from '../../models';
+import { AdminOverview, AiSpendSummary, HelpFeedbackTotals, OfferSiteHealth } from '../../models';
 import { AdminService } from '../../services/admin/admin.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { AdminComponent } from './admin.component';
@@ -35,8 +35,10 @@ describe('AdminComponent', () => {
   }
 
   beforeEach(() => {
-    admin = jasmine.createSpyObj('AdminService', ['overview', 'accounts', 'setDisabled', 'features', 'setFeature', 'helpFeedback']);
+    admin = jasmine.createSpyObj('AdminService', ['overview', 'accounts', 'setDisabled', 'features', 'setFeature', 'helpFeedback', 'aiSpend', 'offerSites']);
     admin.helpFeedback.and.returnValue(of([]));
+    admin.aiSpend.and.returnValue(of({ totalCostMicros: 0, totalCalls: 0, activeWorkspaces: 0, byFeature: [] } as unknown as AiSpendSummary));
+    admin.offerSites.and.returnValue(of({ sites: [] } as unknown as OfferSiteHealth));
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
   });
 
@@ -71,5 +73,35 @@ describe('AdminComponent', () => {
 
     expect(notifications.error).toHaveBeenCalledWith('admin.loadError');
     expect(fixture.componentInstance.overview).toBeUndefined();
+  });
+
+  it('loads AI spend and offer site health, handles non-array/error secondary streams, and formats dollars', () => {
+    admin.overview.and.returnValue(of(overview));
+    admin.helpFeedback.and.returnValue(of(null as unknown as HelpFeedbackTotals[]));
+    admin.aiSpend.and.returnValue(of({ totalCostMicros: 2_500_000, totalCalls: 12, activeWorkspaces: 3, byFeature: [] } as unknown as AiSpendSummary));
+    admin.offerSites.and.returnValue(of({ sites: [{ site: 'freework', healthy: true }] } as unknown as OfferSiteHealth));
+    const fixture = create();
+    const component = fixture.componentInstance;
+
+    expect(component.helpFeedback).toEqual([]);
+    expect(component.aiSpend?.totalCostMicros).toBe(2_500_000);
+    expect(component.offerSites).toBeDefined();
+    expect(component.dollars(2_500_000)).toBe(2.5);
+
+    admin.helpFeedback.and.returnValue(throwError(() => new Error('down')));
+    admin.aiSpend.and.returnValue(throwError(() => new Error('down')));
+    admin.offerSites.and.returnValue(throwError(() => new Error('down')));
+    component.loadOverview();
+    expect(component.helpFeedback).toEqual([]);
+  });
+
+  it('tolerates an AdminService without optional aiSpend or offerSites methods', () => {
+    const minimal = jasmine.createSpyObj('AdminService', ['overview', 'accounts', 'setDisabled', 'features', 'setFeature', 'helpFeedback']);
+    minimal.overview.and.returnValue(of(overview));
+    minimal.helpFeedback.and.returnValue(of([]));
+    admin = minimal;
+    const fixture = create();
+    expect(fixture.componentInstance.aiSpend).toBeUndefined();
+    expect(fixture.componentInstance.offerSites).toBeUndefined();
   });
 });

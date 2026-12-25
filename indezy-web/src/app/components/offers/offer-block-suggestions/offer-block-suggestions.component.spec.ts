@@ -53,4 +53,26 @@ describe('OfferBlockSuggestionsComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.suggestions).toEqual([]);
   });
+
+  it('handles non-array responses, empty or non-array storage, server dismissal, and storage write failures', () => {
+    localStorage.removeItem('indezy.offers.declinedBlockSuggestions');
+    const offers = jasmine.createSpyObj('OfferService', ['blockSuggestions', 'blockPublisher', 'dismissBlockSuggestion']);
+    offers.blockSuggestions.and.returnValue(of(null as never));
+    offers.dismissBlockSuggestion.and.returnValue(throwError(() => new Error('down')));
+    TestBed.configureTestingModule({
+      imports: [OfferBlockSuggestionsComponent, TranslateModule.forRoot()],
+      providers: [{ provide: OfferService, useValue: offers }]
+    });
+    const fixture = TestBed.createComponent(OfferBlockSuggestionsComponent);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.suggestions).toEqual([]);
+
+    localStorage.setItem('indezy.offers.declinedBlockSuggestions', '{"not":"an-array"}');
+    spyOn(Storage.prototype, 'setItem').and.throwError('QuotaExceededError');
+    const item = { name: 'ESN Z', hidden: 5 };
+    fixture.componentInstance.suggestions = [item];
+    expect(() => fixture.componentInstance.decline(item)).not.toThrow();
+    expect(offers.dismissBlockSuggestion).toHaveBeenCalledWith('ESN Z');
+    expect(fixture.componentInstance.suggestions).toEqual([]);
+  });
 });
