@@ -130,4 +130,57 @@ class RevenueCeilingServiceTest {
         assertThat(payments.getFirst().amount()).isEqualByComparingTo("5000.00");
         assertThat(payments.getFirst().vat()).isEqualByComparingTo("1000.00");
     }
+
+    @Test
+    void handlesMissingBillingZeroNetPartialsForeignCurrencyCreditOveragesAndVatNearUnderLevels() {
+        // Missing freelance -> null form, vatExempt defaults to true, UNDER level
+        when(freelances.findById(99L)).thenReturn(Optional.empty());
+        when(invoices.findByFreelanceIdOrderByCreatedAtDesc(99L)).thenReturn(List.of());
+        RevenueCeilingService.Ceilings empty = service.ceilings(99L, 2026);
+        assertThat(empty.legalForm()).isNull();
+        assertThat(empty.vatExempt()).isTrue();
+        assertThat(empty.vat().level()).isEqualTo(RevenueCeilingService.Level.UNDER);
+
+        // NEAR VAT level (>= 80% of 37,500 = 30,000) + credit notes filtering + partial payment edge cases
+        workspace(LegalForm.MICRO_ENTREPRISE, true);
+        // 1) Paid invoice in 2026 bringing revenue into VAT NEAR band (31,000)
+        invoice("31000", InvoiceStatus.PAID, LocalDate.of(2026, 2, 10));
+        // 2) Draft credit note (no number) and orphan credit note (null creditedInvoiceId) -> ignored
+        Invoice draftCredit = invoice("500", InvoiceStatus.DRAFT, null);
+        draftCredit.setKind(InvoiceKind.CREDIT_NOTE);
+        draftCredit.setNumber(null);
+        Invoice orphanCredit = invoice("500", InvoiceStatus.ISSUED, null);
+        orphanCredit.setKind(InvoiceKind.CREDIT_NOTE);
+        orphanCredit.setCreditedInvoiceId(null);
+        // 3) Fully over-credited PAID invoice -> net floored to 0, excluded from payments
+        Invoice overCredited = invoice("1000", InvoiceStatus.PAID, LocalDate.of(2026, 3, 1));
+        Invoice bigNote = invoice("1500", InvoiceStatus.ISSUED, null);
+        bigNote.setKind(InvoiceKind.CREDIT_NOTE);
+        bigNote.setCreditedInvoiceId(overCredited.getId());
+        bigNote.setIssueDate(null);
+        // 4) ISSUED partially paid VAT-exempt invoice in foreign currency WITH exchangeRate
+        Invoice fxPartial = invoice("1000", InvoiceStatus.ISSUED, LocalDate.of(2026, 4, 1));
+        fxPartial.setCurrency(dev.swirlit.indezy.model.enums.InvoiceCurrency.USD);
+        fxPartial.setExchangeRate(new BigDecimal("0.90"));
+        fxPartial.setPaidAmount(new BigDecimal("500"));
+        // 5) ISSUED partially paid foreign currency WITHOUT exchangeRate, and fully credited (netTtc <= 0)
+        Invoice zeroNetPartial = invoice("1000", InvoiceStatus.ISSUED, LocalDate.of(2026, 4, 2));
+        zeroNetPartial.setCurrency(dev.swirlit.indezy.model.enums.InvoiceCurrency.USD);
+        zeroNetPartial.setExchangeRate(null);
+        zeroNetPartial.setPaidAmount(new BigDecimal("200"));
+        Invoice fullNote = invoice("1000", InvoiceStatus.ISSUED, null);
+        fullNote.setKind(InvoiceKind.CREDIT_NOTE);
+        fullNote.setCreditedInvoiceId(zeroNetPartial.getId());
+        // 6) ISSUED with paidOn != null but paidAmount == 0 -> excluded
+        Invoice zeroPaid = invoice("500", InvoiceStatus.ISSUED, LocalDate.of(2026, 4, 3));
+        zeroPaid.setPaidAmount(BigDecimal.ZERO);
+        // 7) Payment from previous year inside vat() loop
+        invoice("5000", InvoiceStatus.PAID, LocalDate.of(2025, 11, 1));
+
+        RevenueCeilingService.Ceilings c = service.ceilings(7L, 2026);
+        assertThat(c.vat().level()).isEqualTo(RevenueCeilingService.Level.NEAR);
+        assertThat(c.received()).isEqualByComparingTo("31450.00");
+        assertThat(new RevenueCeilingService.Payment(LocalDate.of(2026, 1, 1), BigDecimal.TEN).vat())
+            .isEqualByComparingTo("0.00");
+    }
 }
