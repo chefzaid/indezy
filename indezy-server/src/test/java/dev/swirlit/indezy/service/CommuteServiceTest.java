@@ -29,7 +29,6 @@ import org.mockito.quality.Strictness;
 import org.slf4j.LoggerFactory;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -45,7 +44,6 @@ import java.util.stream.IntStream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -62,7 +60,7 @@ class CommuteServiceTest {
     @Mock
     private ProjectMapper projectMapper;
     @Mock
-    private RestTemplate restTemplate;
+    private CommuteService.MatrixClient matrixClient;
     @Mock
     private GeoLocator geoLocator;
 
@@ -74,7 +72,7 @@ class CommuteServiceTest {
     @BeforeEach
     void setUp() {
         // No API key configured by default: the service must degrade gracefully without calling Google.
-        commuteService = new CommuteService(freelanceRepository, projectRepository, projectMapper, restTemplate,
+        commuteService = new CommuteService(freelanceRepository, projectRepository, projectMapper, matrixClient,
             Clock.fixed(Instant.parse("2026-10-27T10:00:00Z"), ZoneOffset.UTC), geoLocator, Transactions.inline());
         freelance = new Freelance();
         freelance.setId(1L);
@@ -176,7 +174,7 @@ class CommuteServiceTest {
         assertThat(commuteOf(results, 1).getUnavailable()).isEqualTo(CommuteUnavailable.NO_HOME_ADDRESS);
         assertThat(commuteOf(results, 3).isRemote()).isTrue();
         assertThat(commuteOf(results, 3).getUnavailable()).isEqualTo(CommuteUnavailable.NO_HOME_ADDRESS);
-        verify(restTemplate, never()).getForObject(any(URI.class), eq(JsonNode.class));
+        verify(matrixClient, never()).get(any(URI.class));
     }
 
     @Test
@@ -184,12 +182,12 @@ class CommuteServiceTest {
         ReflectionTestUtils.setField(commuteService, "googleMapsApiKey", "secret-key");
         assertThat(commuteService.drivingMeters("", "Lyon")).isEmpty();
         assertThat(commuteService.drivingMeters("10 rue de la Paix, Paris", " ")).isEmpty();
-        verify(restTemplate, never()).getForObject(any(URI.class), eq(JsonNode.class));
+        verify(matrixClient, never()).get(any(URI.class));
 
-        when(restTemplate.getForObject(any(URI.class), eq(JsonNode.class))).thenReturn(json(
+        when(matrixClient.get(any(URI.class))).thenReturn(json(
             "{\"status\": \"OK\", \"rows\": [{\"elements\": [" + element(1800) + "]}]}"));
         assertThat(commuteService.drivingMeters("10 rue de la Paix, Paris", "Lyon")).contains(18000);
-        when(restTemplate.getForObject(any(URI.class), eq(JsonNode.class))).thenReturn(json(
+        when(matrixClient.get(any(URI.class))).thenReturn(json(
             "{\"status\": \"OK\", \"rows\": [{\"elements\": [{\"status\": \"ZERO_RESULTS\"}]}]}"));
         assertThat(commuteService.drivingMeters("10 rue de la Paix, Paris", "Ajaccio")).isEmpty();
     }
@@ -200,7 +198,7 @@ class CommuteServiceTest {
         project(1, "Lyon", WorkMode.ONSITE);
         project(2, "Nanterre {La Défense}", WorkMode.HYBRID).setOnsiteDaysPerMonth(4);
         project(3, "Lyon", WorkMode.HYBRID);
-        when(restTemplate.getForObject(any(URI.class), eq(JsonNode.class))).thenReturn(json(
+        when(matrixClient.get(any(URI.class))).thenReturn(json(
             "{\"status\": \"OK\", \"rows\": [{\"elements\": [" + element(1800) + ", " + element(3600) + "]}]}"));
 
         List<ProjectCommuteDto> results = commuteService.getProjectsSortedByCommute(1L, TravelMode.DRIVING);
@@ -217,22 +215,22 @@ class CommuteServiceTest {
         assertThat(commuteOf(results, 2).getMonthlySeconds()).isEqualTo(28800);
         assertThat(commuteOf(results, 3).getMonthlySeconds()).isEqualTo(36000);
         ArgumentCaptor<URI> asked = ArgumentCaptor.forClass(URI.class);
-        verify(restTemplate).getForObject(asked.capture(), eq(JsonNode.class));
+        verify(matrixClient).get(asked.capture());
         assertThat(asked.getValue().getRawQuery()).contains("departure_time=1793172600", "origins=10%20rue%20de%20la%20Paix,%20Paris",
             "destinations=Lyon%7CNanterre%20%7BLa%20D%C3%A9fense%7D", "mode=driving", "key=secret-key");
 
         // Asked again: the answers kept are used; another mode is asked anew.
         commuteService.getProjectsSortedByCommute(1L, TravelMode.DRIVING);
-        verify(restTemplate, times(1)).getForObject(any(URI.class), eq(JsonNode.class));
+        verify(matrixClient, times(1)).get(any(URI.class));
         commuteService.getProjectsSortedByCommute(1L, TravelMode.TRANSIT);
-        verify(restTemplate, times(2)).getForObject(any(URI.class), eq(JsonNode.class));
+        verify(matrixClient, times(2)).get(any(URI.class));
     }
 
     @Test
     void asksTwentyFiveDestinationsAtATime() {
         ReflectionTestUtils.setField(commuteService, "googleMapsApiKey", "secret-key");
         IntStream.rangeClosed(1, 30).forEach(id -> project(id, "City " + id, WorkMode.ONSITE));
-        when(restTemplate.getForObject(any(URI.class), eq(JsonNode.class)))
+        when(matrixClient.get(any(URI.class)))
             .thenReturn(json("{\"status\": \"OK\", \"rows\": [{\"elements\": [" +
                 String.join(", ", IntStream.range(0, 25).mapToObj(i -> element(600 + i)).toList()) + "]}]}"))
             .thenReturn(json("{\"status\": \"OK\", \"rows\": [{\"elements\": [" +
@@ -240,7 +238,7 @@ class CommuteServiceTest {
 
         List<ProjectCommuteDto> results = commuteService.getProjectsSortedByCommute(1L, TravelMode.DRIVING);
 
-        verify(restTemplate, times(2)).getForObject(any(URI.class), eq(JsonNode.class));
+        verify(matrixClient, times(2)).get(any(URI.class));
         assertThat(results.get(0).getProject().getId()).isEqualTo(26L);
         assertThat(commuteOf(results, 30).getDurationInSeconds()).isEqualTo(64);
     }
@@ -250,7 +248,7 @@ class CommuteServiceTest {
         ReflectionTestUtils.setField(commuteService, "googleMapsApiKey", "secret-key");
         project(1, "Lyon", WorkMode.ONSITE);
         project(2, "Nowhere", WorkMode.ONSITE);
-        when(restTemplate.getForObject(any(URI.class), eq(JsonNode.class)))
+        when(matrixClient.get(any(URI.class)))
             .thenThrow(new RestClientException("I/O error on GET request for \"https://maps.googleapis.com/?origins=10 rue de la Paix&key=secret-key\""))
             .thenReturn(json("{\"status\": \"REQUEST_DENIED\"}"))
             .thenReturn(json("{\"status\": \"OK\", \"rows\": [{\"elements\": [" + element(900) + ", {\"status\": \"ZERO_RESULTS\"}]}]}"))
@@ -266,7 +264,7 @@ class CommuteServiceTest {
         assertThat(commuteOf(results, 2).getMonthlySeconds()).isNull();
         // Both answers are kept: nothing more is asked.
         commuteService.getProjectsSortedByCommute(1L, TravelMode.DRIVING);
-        verify(restTemplate, times(3)).getForObject(any(URI.class), eq(JsonNode.class));
+        verify(matrixClient, times(3)).get(any(URI.class));
         // An element Google could not answer is not kept either.
         project(3, "Far", WorkMode.ONSITE);
         assertThat(commuteOf(commuteService.getProjectsSortedByCommute(1L, TravelMode.DRIVING), 3).getUnavailable())
@@ -304,7 +302,7 @@ class CommuteServiceTest {
         assertThat(commuteOf(results, 2).getDurationInSeconds()).isBetween(4 * 3600, 5 * 3600);
         assertThat(commuteOf(results, 3).getUnavailable()).isEqualTo(CommuteUnavailable.NOT_FOUND);
         assertThat(commuteOf(results, 3).isEstimated()).isFalse();
-        verify(restTemplate, never()).getForObject(any(URI.class), eq(JsonNode.class));
+        verify(matrixClient, never()).get(any(URI.class));
 
         // A home address the search cannot find: no estimate for anyone.
         when(geoLocator.locateAddress("10 rue de la Paix, Paris")).thenReturn(Optional.empty());
@@ -433,7 +431,7 @@ class CommuteServiceTest {
     void countsGooglesTimeInTrafficForTheMonth() {
         ReflectionTestUtils.setField(commuteService, "googleMapsApiKey", "secret-key");
         project(1, "Montrouge", WorkMode.ONSITE);
-        when(restTemplate.getForObject(any(URI.class), eq(JsonNode.class))).thenReturn(json("{\"status\": \"OK\", \"rows\": [{\"elements\": [" +
+        when(matrixClient.get(any(URI.class))).thenReturn(json("{\"status\": \"OK\", \"rows\": [{\"elements\": [" +
             element(3000).replace("}}", "}, \"duration_in_traffic\": {\"value\": 6300, \"text\": \"1 h 45\"}}") + "]}]}"));
 
         CommuteInfoDto commute = commuteOf(commuteService.getProjectsSortedByCommute(1L, TravelMode.DRIVING), 1);
@@ -442,5 +440,32 @@ class CommuteServiceTest {
         assertThat(commute.getRushDurationInSeconds()).isEqualTo(6300);
         assertThat(commute.getMonthlySeconds()).isEqualTo(6300 * 2 * 20);
         assertThat(commute.isEstimated()).isFalse();
+    }
+
+    @Test
+    void handlesNullDistanceMatrixBodyAndCoversPublicConstructorAndStaticHelpers() {
+        ReflectionTestUtils.setField(commuteService, "googleMapsApiKey", "secret-key");
+        project(1, "Bordeaux", WorkMode.ONSITE);
+        when(matrixClient.get(any(URI.class))).thenReturn(null);
+        assertThat(commuteOf(commuteService.getProjectsSortedByCommute(1L, TravelMode.DRIVING), 1).getUnavailable())
+            .isEqualTo(CommuteUnavailable.LOOKUP_FAILED);
+        assertThat(logs.list).extracting(ILoggingEvent::getFormattedMessage)
+            .contains("The Distance Matrix answered nothing");
+
+        // Public constructor builds default RestClient-backed MatrixClient
+        CommuteService defaultWired = new CommuteService(freelanceRepository, projectRepository, projectMapper,
+            Clock.fixed(Instant.parse("2026-10-27T10:00:00Z"), ZoneOffset.UTC), geoLocator, Transactions.inline());
+        assertThat(defaultWired.drivingMeters("", "Lyon")).isEmpty();
+
+        // Static helpers: reachKm, offerCommute, route with null freelance, and weekend rushHour roll-over
+        assertThat(CommuteService.reachKm(45, TravelMode.DRIVING, true)).isGreaterThan(0);
+        assertThat(CommuteService.reachKm(45, TravelMode.TRANSIT, false)).isGreaterThan(0);
+        assertThat(CommuteService.offerCommute(15.0, "75").carRushMinutes()).isGreaterThan(0);
+        assertThat(CommuteService.offerCommute(15.0, "69", false).transitMinutes()).isGreaterThan(0);
+        assertThat(CommuteService.route(new Project())).containsExactly("", "");
+        // Friday 2026-10-30 -> next weekday is Monday 2026-11-02 at 08:30 Paris
+        Instant mondayRush = CommuteService.rushHour(Instant.parse("2026-10-30T10:00:00Z"));
+        assertThat(mondayRush.atZone(java.time.ZoneId.of("Europe/Paris")).getDayOfWeek())
+            .isEqualTo(java.time.DayOfWeek.MONDAY);
     }
 }

@@ -23,7 +23,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.math.BigDecimal;
@@ -100,10 +100,16 @@ public class CommuteService {
     private record Key(String origin, String destination, TravelMode mode) {
     }
 
+    /** Fetches JSON from a Distance Matrix URI; backed by Spring's {@link RestClient} in production. */
+    @FunctionalInterface
+    interface MatrixClient {
+        JsonNode get(URI uri);
+    }
+
     private final FreelanceRepository freelanceRepository;
     private final ProjectRepository projectRepository;
     private final ProjectMapper projectMapper;
-    private final RestTemplate restTemplate;
+    private final MatrixClient matrixClient;
     private final Clock clock;
     private final GeoLocator geoLocator;
     private final Transactions transactions;
@@ -115,26 +121,27 @@ public class CommuteService {
     @Autowired
     public CommuteService(FreelanceRepository freelanceRepository, ProjectRepository projectRepository, ProjectMapper projectMapper,
                           Clock clock, GeoLocator geoLocator, Transactions transactions) {
-        this(freelanceRepository, projectRepository, projectMapper, timedRestTemplate(), clock, geoLocator, transactions);
+        this(freelanceRepository, projectRepository, projectMapper, timedRestClient(), clock, geoLocator, transactions);
     }
 
     CommuteService(FreelanceRepository freelanceRepository, ProjectRepository projectRepository, ProjectMapper projectMapper,
-                   RestTemplate restTemplate, Clock clock, GeoLocator geoLocator, Transactions transactions) {
+                   MatrixClient matrixClient, Clock clock, GeoLocator geoLocator, Transactions transactions) {
         this.freelanceRepository = freelanceRepository;
         this.projectRepository = projectRepository;
         this.projectMapper = projectMapper;
-        this.restTemplate = restTemplate;
+        this.matrixClient = matrixClient;
         this.clock = clock;
         this.geoLocator = geoLocator;
         this.transactions = transactions;
     }
 
     /** Google's Distance Matrix given 5 seconds to answer the connection and 15 to send its trips: never a request held. */
-    private static RestTemplate timedRestTemplate() {
+    private static MatrixClient timedRestClient() {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(5));
         factory.setReadTimeout(Duration.ofSeconds(15));
-        return new RestTemplate(factory);
+        RestClient client = RestClient.builder().requestFactory(factory).build();
+        return uri -> client.get().uri(uri).retrieve().body(JsonNode.class);
     }
 
     /** An opportunity as its commute reads it, taken from the database before Google is asked. */
@@ -347,7 +354,7 @@ public class CommuteService {
                 .build()
                 .encode()
                 .toUri();
-            response = restTemplate.getForObject(uri, JsonNode.class);
+            response = matrixClient.get(uri);
         } catch (RuntimeException e) {
             // The exception's message quotes the address asked, key included: only its type is logged.
             log.warn("The Distance Matrix could not be asked: {}", e.getClass().getSimpleName());

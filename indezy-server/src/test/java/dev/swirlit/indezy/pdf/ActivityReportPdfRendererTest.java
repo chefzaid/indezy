@@ -2,6 +2,7 @@ package dev.swirlit.indezy.pdf;
 
 import dev.swirlit.indezy.model.ActivityDay;
 import dev.swirlit.indezy.model.Client;
+import dev.swirlit.indezy.model.DocumentLetterhead;
 import dev.swirlit.indezy.model.DocumentLogo;
 import dev.swirlit.indezy.model.InvoiceSeller;
 import dev.swirlit.indezy.model.enums.ActivityDayPeriod;
@@ -10,6 +11,8 @@ import dev.swirlit.indezy.model.enums.ActivityReportLayout;
 import dev.swirlit.indezy.model.enums.ActivityReportStatus;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.LegalForm;
+import dev.swirlit.indezy.repository.DocumentFontFileRepository;
+import dev.swirlit.indezy.repository.DocumentLetterheadRepository;
 import dev.swirlit.indezy.repository.DocumentLogoRepository;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSName;
@@ -226,6 +229,58 @@ class ActivityReportPdfRendererTest {
         client.setActivityReportFooter(" Merci ");
         assertThat(ActivityReportTemplate.of(client)).isEqualTo(new ActivityReportTemplate("Relevé",
             ActivityReportLayout.DAILY_TABLE, false, DocumentLanguage.FR, "Merci"));
+    }
+
+    @Test
+    void portraitWithLetterheadFontsAndMissionLogBullets_ShouldRenderCleanlyAndSkipLetterheadOnLandscape() throws IOException {
+        byte[] letterheadPdf;
+        try (PDDocument bg = new PDDocument()) {
+            bg.addPage(new org.apache.pdfbox.pdmodel.PDPage(PDRectangle.A4));
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            bg.save(out);
+            letterheadPdf = out.toByteArray();
+        }
+        DocumentLetterhead lh = new DocumentLetterhead();
+        lh.setContent(letterheadPdf);
+        DocumentLetterheadRepository letterheads = mock(DocumentLetterheadRepository.class);
+        when(letterheads.findById(5L)).thenReturn(Optional.of(lh));
+        when(letterheads.findById(99L)).thenReturn(Optional.empty());
+        DocumentFontFileRepository fontFiles = mock(DocumentFontFileRepository.class);
+        DocumentLogoRepository logos = mock(DocumentLogoRepository.class);
+
+        renderer.setLetterheads(letterheads);
+        renderer.setFonts(fontFiles);
+        renderer.setLogos(logos);
+
+        InvoiceSeller seller = new InvoiceSeller();
+        seller.setName("Lefèvre Conseil");
+        seller.setLetterheadId(5L);
+        seller.setLetterheadTopMm(35);
+        seller.setLetterheadBottomMm(20);
+        ActivityReportDocument.Company withLh = ActivityReportDocument.Company.of(seller, "zoe@lefevre.example", DocumentLanguage.FR);
+
+        ActivityReportDocument portrait = document(template(ActivityReportLayout.DAILY_TABLE, true, DocumentLanguage.FR),
+            ActivityReportStatus.DRAFT, null).withCompany(withLh);
+        byte[] portraitBytes = renderer.render(portrait, List.of("Livraison API v2", "Migration Kafka"));
+        try (PDDocument pdf = Loader.loadPDF(portraitBytes)) {
+            assertThat(pdf.getNumberOfPages()).isGreaterThanOrEqualTo(1);
+            assertThat(new PDFTextStripper().getText(pdf)).contains("Livraison API v2");
+        }
+
+        // Missing letterhead ID and landscape layout skip letterhead cleanly
+        seller.setLetterheadId(99L);
+        ActivityReportDocument missingLh = document(template(ActivityReportLayout.DAILY_TABLE, true, DocumentLanguage.FR),
+            ActivityReportStatus.DRAFT, null).withCompany(ActivityReportDocument.Company.of(seller, null, DocumentLanguage.FR));
+        assertThat(renderer.render(missingLh)).isNotEmpty();
+
+        ActivityReportDocument landscape = document(template(ActivityReportLayout.CALENDAR_GRID, true, DocumentLanguage.FR),
+            ActivityReportStatus.DRAFT, null).withCompany(withLh);
+        assertThat(renderer.render(landscape)).isNotEmpty();
+
+        // Null company with letterheads/logos wired
+        ActivityReportDocument noCompany = document(template(ActivityReportLayout.DAILY_TABLE, true, DocumentLanguage.FR),
+            ActivityReportStatus.DRAFT, null);
+        assertThat(renderer.render(noCompany)).isNotEmpty();
     }
 
     private static ActivityReportTemplate template(ActivityReportLayout layout, boolean showsLocation, DocumentLanguage language) {

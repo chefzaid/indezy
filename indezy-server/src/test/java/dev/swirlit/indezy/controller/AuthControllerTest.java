@@ -379,4 +379,50 @@ class AuthControllerTest {
             java.time.LocalDate.of(2026, 12, 17)));
         assertThat(authController.sso("held-token").getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
     }
+
+    @Test
+    void coversUnverifiedEmailSso2faBlankRestoreHeaderRateLimitedAccountFlowsAndRedactedToStrings() {
+        org.springframework.mock.web.MockHttpServletRequest req = new org.springframework.mock.web.MockHttpServletRequest();
+
+        // Unverified email -> 403
+        LoginRequest loginReq = loginRequest("Password123!");
+        when(authService.login(loginReq)).thenThrow(new dev.swirlit.indezy.exception.EmailUnverifiedException());
+        ResponseEntity<LoginResponse> unverified = authController.login(loginReq, req);
+        assertThat(unverified.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(unverified.getBody().getEmailVerificationRequired()).isTrue();
+        verify(loginAttemptService).loginSucceeded(EMAIL);
+
+        // SSO 2FA -> 401 and blank X-Requested-With on restoreSso -> 403
+        when(authService.loginWithKeycloak("2fa-token", false)).thenThrow(new TwoFactorRequiredException());
+        ResponseEntity<LoginResponse> sso2fa = authController.sso("2fa-token");
+        assertThat(sso2fa.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(sso2fa.getBody().getTwoFactorRequired()).isTrue();
+        assertThat(authController.restoreSso("token", "   ").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        // Verify / resend / forgot / reset allowed paths + redacted record toStrings
+        AuthController.LinkRequest linkReq = new AuthController.LinkRequest("secret-tok");
+        AuthController.EmailRequest emailReq = new AuthController.EmailRequest(EMAIL);
+        AuthController.ResetRequest resetReq = new AuthController.ResetRequest("secret-tok", "NewPass123!");
+        assertThat(linkReq.toString()).isEqualTo("LinkRequest[]");
+        assertThat(emailReq.toString()).isEqualTo("EmailRequest[]");
+        assertThat(resetReq.toString()).isEqualTo("ResetRequest[]");
+
+        LoginResponse ok = new LoginResponse();
+        ok.setToken("tok");
+        when(authService.verifyEmail("secret-tok")).thenReturn(ok);
+        when(authService.resetPassword("secret-tok", "NewPass123!")).thenReturn(ok);
+
+        assertThat(authController.verifyEmail(linkReq, req).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(authController.resendVerification(emailReq, req).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(authController.forgotPassword(emailReq, req).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(authController.resetPassword(resetReq, req).getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        // Rate-limited (429) on register, verifyEmail, resendVerification, forgotPassword, resetPassword
+        when(limiter.allow(any())).thenReturn(false);
+        assertThat(authController.register(registerRequest(), req).getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(authController.verifyEmail(linkReq, req).getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(authController.resendVerification(emailReq, req).getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(authController.forgotPassword(emailReq, req).getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(authController.resetPassword(resetReq, req).getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+    }
 }

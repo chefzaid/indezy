@@ -230,7 +230,7 @@ public class ContactEmailController {
             @RequestHeader(value = "svix-signature", required = false) String signature,
             @RequestBody String body) throws InterruptedException {
         if (body != null && body.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_INBOUND_WEBHOOK_BYTES) {
-            return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).build();
+            return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).build();
         }
         InboundEmailService.Outcome outcome = inbound.receive(new InboundEmailService.Delivery(id, timestamp, signature, body));
         return outcome == InboundEmailService.Outcome.REFUSED ? ResponseEntity.status(HttpStatus.UNAUTHORIZED).build() :
