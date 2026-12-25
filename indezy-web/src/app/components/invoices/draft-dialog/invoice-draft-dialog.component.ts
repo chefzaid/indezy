@@ -17,6 +17,7 @@ import {
 import { InvoiceService } from '../../../services/invoice/invoice.service';
 import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 import { roundHalfUp } from '../../../shared/utils/money';
+import { trimmed } from '../../../shared/utils/trimmed-email';
 
 export interface InvoiceDraftDialogData {
   clients: ClientDto[];
@@ -118,8 +119,12 @@ export class InvoiceDraftDialogComponent implements OnInit {
     if (!this.canAddLine || this.attachedExpenseIds.has(expense.id)) {
       return;
     }
-    const vatRate = this.data.vatRate;
-    const unitPrice = vatRate === 0 ? expense.amount : Math.round((expense.amount - expense.vat) * 100) / 100;
+    const treatment = this.form.controls.vatTreatment.value;
+    const zeroVat = treatment === 'EU_REVERSE_CHARGE' || treatment === 'NON_EU_EXPORT' || treatment === 'VAT_EXEMPT_FRANCHISE';
+    const vatRate = zeroVat ? 0 : this.data.vatRate;
+    const unitPrice = (this.data.vatRate === 0 || treatment === 'VAT_EXEMPT_FRANCHISE')
+      ? expense.amount
+      : Math.round((expense.amount - (expense.vat ?? 0)) * 100) / 100;
     const isEn = this.form.controls.language.value === 'EN';
     const detail = [expense.label, expense.notes, expense.projectRole].filter(Boolean).join(' · ');
     const description = `${isEn ? 'Expense rebilled' : 'Frais refacturés'} (${expense.spentOn})${detail ? ': ' + detail : ''}`.slice(0, 300);
@@ -197,7 +202,7 @@ export class InvoiceDraftDialogComponent implements OnInit {
 
   addLine(line?: InvoiceLine): void {
     this.lines.push(this.fb.group({
-      description: [line?.description ?? '', [Validators.required, Validators.maxLength(300)]],
+      description: [line?.description ?? '', [trimmed(Validators.required), Validators.maxLength(300)]],
       quantity: [line?.quantity ?? 1, [Validators.required, Validators.min(-9999), Validators.max(9999), nonZero]],
       unitPrice: [line?.unitPrice ?? null, [Validators.required, Validators.min(0), Validators.max(999999)]],
       vatRate: [line?.vatRate ?? this.data.vatRate, [Validators.required, Validators.min(0), Validators.max(30)]]

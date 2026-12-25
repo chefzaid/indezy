@@ -511,6 +511,43 @@ describe('PostCardComponent', () => {
     spyOn(SendPostDialogComponent, 'open').and.returnValue(of(1));
     component.send();
     expect(notifications.success).toHaveBeenCalledWith('network.send.doneOne', undefined, { count: 1 });
+
+    // Busy poll guard blocks concurrent vote, retractVote, and closePoll calls
+    network.vote.calls.reset();
+    network.retractVote.calls.reset();
+    network.closePoll.calls.reset();
+    component.isVoting = true;
+    component.vote(0);
+    component.retractVote();
+    component.closePoll();
+    expect(network.vote).not.toHaveBeenCalled();
+    expect(network.retractVote).not.toHaveBeenCalled();
+    expect(network.closePoll).not.toHaveBeenCalled();
+    component.isVoting = false;
+
+    // editKindFields invalid blocks saveEdit; valid passes details through to editPost
+    component.startEditing();
+    component.editing!.setValue('Updated mission');
+    component.editKindFields = { valid: false, facts: () => ({ role: 'Dev' }) } as never;
+    network.editPost.calls.reset();
+    component.saveEdit();
+    expect(network.editPost).not.toHaveBeenCalled();
+
+    const facts = { role: 'Lead', rateMin: 600, rateMax: 700, city: 'Paris', remoteDays: 2, start: null, client: 'Acme', stack: ['Java'] };
+    component.editKindFields = { valid: true, facts: () => facts } as never;
+    reviewSpy.and.returnValue(of({ action: 'publish', text: 'Updated mission' }));
+    network.editPost.and.returnValue(of({ ...linkPost, text: 'Updated mission', details: facts }));
+    component.saveEdit();
+    expect(network.editPost).toHaveBeenCalledWith(4, 'Updated mission', facts);
+
+    // Helper accessors and share() with null choice votes
+    expect(component.segmentsOf('Hi @leo_m #Java')).toHaveSize(4);
+    expect(component.textOf({ tag: 'Java' })).toBeNull();
+    expect(component.handleOf({ text: 'Hi' })).toBeNull();
+    expect(component.tagOf({ text: 'Hi' })).toBeNull();
+    expect(component.share({ choices: [{ text: 'A', votes: null }], endsAt: '', closed: false, myChoice: null, total: 5 }, 0)).toBe(0);
+    component.post = { ...linkPost, text: undefined as unknown as string };
+    expect(component.hasLink).toBeFalse();
   });
 
 });

@@ -460,6 +460,24 @@ describe('ClientDetailComponent', () => {
       openSpy.calls.reset();
       component.onSendEmail();
       expect(openSpy).not.toHaveBeenCalled();
+
+      // Anonymized / email-less contacts report hasEmailableContact = false; missing clientId skips loadClient and passes {} to onNewProject
+      component.contacts = [contact(1, 'Anon', { email: 'a@b.fr', anonymizedAt: '2026-01-01' }), contact(2, 'NoMail')];
+      expect(component.hasEmailableContact).toBeFalse();
+
+      component.projects = [
+        project(30, { status: ProjectStatus.WON, clientId: 3, middlemanId: 9, nonSolicitationMonths: 3 }),
+        project(31, { status: ProjectStatus.WON, clientId: 9, nonSolicitationMonths: 2 })
+      ];
+      expect(component.nonSolicitationClauses.map(c => c.counterparty)).toEqual(['', '']);
+
+      component.clientId = undefined;
+      clients.getById.calls.reset();
+      component.loadClient();
+      expect(clients.getById).not.toHaveBeenCalled();
+      navigate.calls.reset();
+      component.onNewProject();
+      expect(navigate).toHaveBeenCalledWith(['/projects/new'], {});
     });
   });
 });

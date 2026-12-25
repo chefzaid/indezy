@@ -445,5 +445,11 @@ describe('ProfileCvImportDialogComponent', () => {
     expect(component.skills).toEqual([]);
     expect(component.languages).toEqual([]);
     expect(component.certifications).toEqual([]);
+
+    // apply() while already saving is a no-op
+    component.saving = true;
+    dialogRef.close.calls.reset();
+    component.apply();
+    expect(dialogRef.close).not.toHaveBeenCalled();
   });
 });

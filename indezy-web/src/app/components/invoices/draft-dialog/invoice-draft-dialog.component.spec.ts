@@ -203,13 +203,23 @@ describe('InvoiceDraftDialogComponent', () => {
     component.attachExpense(expMatching);
     expect(component.lines.length).toBe(2);
 
-    // EN language + clearing defaultNotes emits empty string '' (not null)
+    // EN language + clearing defaultNotes emits empty string '' (not null); EU reverse charge attaches expense at 0% VAT (HT)
     component.form.patchValue({ language: 'EN', notes: '   ', vatTreatment: 'EU_REVERSE_CHARGE' });
     component.onVatTreatmentChange('EU_REVERSE_CHARGE');
     expect(component.lines.at(0).get('vatRate')?.value).toBe(0);
     expect(component.lines.at(1).get('vatRate')?.value).toBe(0);
     component.attachExpense(expOther);
-    expect(component.lines.at(2).value.description).toBe('Expense rebilled (2026-11-06)');
+    expect(component.lines.at(2).value).toEqual({
+      description: 'Expense rebilled (2026-11-06)',
+      quantity: 1,
+      unitPrice: 27,
+      vatRate: 0
+    });
+
+    // Whitespace-only line description is rejected client-side
+    component.lines.at(0).patchValue({ description: '   ', unitPrice: 600 });
+    component.save();
+    expect(close).not.toHaveBeenCalled();
 
     component.lines.at(0).patchValue({ description: 'Consulting', unitPrice: 600 });
     component.save();
@@ -222,6 +232,9 @@ describe('InvoiceDraftDialogComponent', () => {
     // Quote and credit note dialogs hide rebillable expenses
     TestBed.resetTestingModule();
     expect(create({ forQuote: true, rebillableExpenses: [expMatching] }).availableRebillableExpenses).toEqual([]);
+    TestBed.resetTestingModule();
+    expect(create({ invoice: { id: 6, kind: 'CREDIT_NOTE', clientId: 3, projectId: null, language: 'FR', lines: [] } as unknown as Invoice,
+      rebillableExpenses: [expMatching] }).availableRebillableExpenses).toEqual([]);
   });
 
   it('fetches ECB exchange rates for foreign currencies and handles errors cleanly', () => {

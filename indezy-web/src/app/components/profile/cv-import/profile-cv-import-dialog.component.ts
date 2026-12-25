@@ -577,6 +577,9 @@ export class ProfileCvImportDialogComponent {
 
   /** Closes with what is ticked, as the profile form's values. */
   apply(): void {
+    if (this.saving) {
+      return;
+    }
     const patch: Partial<UserProfile> = {};
     for (const row of this.rows.filter(chosen => chosen.chosen)) {
       patch[row.field] = row.found;

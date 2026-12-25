@@ -372,6 +372,9 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
 
   /** Votes for a choice of the poll, or changes the vote. */
   vote(choice: number): void {
+    if (this.isVoting) {
+      return;
+    }
     this.isVoting = true;
     this.network.vote(this.post.id, choice).subscribe({
       next: updated => {
@@ -387,6 +390,9 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
 
   /** Retracts the reader's vote from an open poll. */
   retractVote(): void {
+    if (this.isVoting) {
+      return;
+    }
     this.isVoting = true;
     this.network.retractVote(this.post.id).subscribe({
       next: updated => {
@@ -402,6 +408,9 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
 
   /** Closes the author's own poll early. */
   closePoll(): void {
+    if (this.isVoting) {
+      return;
+    }
     this.isVoting = true;
     this.network.closePoll(this.post.id).subscribe({
       next: updated => {
