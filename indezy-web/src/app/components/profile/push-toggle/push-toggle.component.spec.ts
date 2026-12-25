@@ -167,5 +167,47 @@ describe('PushToggleComponent', () => {
     expect(unread.componentInstance.events).toBeNull();
     expect((unread.nativeElement as HTMLElement).querySelector('[data-push-event]')).toBeNull();
   });
+
+  it('lists and revokes registered devices and sends a test notification with concurrency guards', () => {
+    const fixture = create(true, 'BKey', true);
+    const component = fixture.componentInstance;
+    const device = { id: 10, userAgent: 'Chrome', createdAt: '2026-12-01T10:00:00Z', lastUsedAt: null } as unknown as import('../../../services/push/web-push.service').PushDevice;
+    push.subscriptions = jasmine.createSpy('subscriptions').and.returnValue(of([device]));
+    push.removeSubscription = jasmine.createSpy('removeSubscription').and.returnValue(of(undefined));
+    push.sendTest = jasmine.createSpy('sendTest').and.returnValue(of(undefined));
+
+    component['loadDevices']();
+    expect(component.devices).toEqual([device]);
+
+    // Concurrency guard on removeDevice & success / error paths
+    component.removingDevices.add(10);
+    component.removeDevice(device);
+    expect(push.removeSubscription).not.toHaveBeenCalled();
+    component.removingDevices.delete(10);
+
+    component.removeDevice(device);
+    expect(component.devices).toEqual([]);
+    expect(notifications.success).toHaveBeenCalledWith('profile.push.deviceRemoved');
+
+    push.removeSubscription = jasmine.createSpy('removeSubscription').and.returnValue(throwError(() => new Error('down')));
+    component.removeDevice(device);
+    expect(notifications.error).toHaveBeenCalledWith('profile.push.error');
+
+    // sendTest concurrency guard, success & error
+    component.testing = true;
+    component.sendTest();
+    expect(push.sendTest).not.toHaveBeenCalled();
+    component.testing = false;
+    component.sendTest();
+    expect(notifications.success).toHaveBeenCalledWith('profile.push.testSent');
+
+    push.sendTest = jasmine.createSpy('sendTest').and.returnValue(throwError(() => new Error('down')));
+    component.sendTest();
+    expect(notifications.error).toHaveBeenCalledWith('profile.push.testError');
+
+    // loadDevices error is silently ignored
+    push.subscriptions = jasmine.createSpy('subscriptions').and.returnValue(throwError(() => new Error('down')));
+    expect(() => component['loadDevices']()).not.toThrow();
+  });
 });
 

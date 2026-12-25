@@ -71,4 +71,28 @@ describe('BookingSettingsDialogComponent', () => {
   it('starts from an empty title', () => {
     expect(create({ ...settings, title: '' }).form.controls.title.value).toBe('');
   });
+
+  it('sorts existing windows, caps split ranges at maxRangesPerDay, picks evening slot after 13:00, and keeps at least one range', () => {
+    const multi: BookingSettings = {
+      ...settings,
+      windows: [
+        { dayOfWeek: 'TUESDAY', start: '14:00:00', end: '16:00:00' },
+        { dayOfWeek: 'TUESDAY', start: '09:00:00', end: '11:00:00' }
+      ]
+    };
+    const dialog = create(multi);
+    expect(dialog.rangesOf(1).length).toBe(2);
+    expect(dialog.rangesOf(1).at(0).get('start')?.value).toBe('09:00');
+
+    // Adding a range after 16:00 (> 13:00) defaults to 18:00–20:00, capped at maxRangesPerDay (4)
+    dialog.addRange(1);
+    expect(dialog.rangesOf(1).at(2).value).toEqual({ start: '18:00', end: '20:00' });
+    dialog.addRange(1);
+    dialog.addRange(1); // capped at 4
+    expect(dialog.rangesOf(1).length).toBe(4);
+
+    // Removing down to 1 range leaves the last range intact
+    dialog.removeRange(0, 0);
+    expect(dialog.rangesOf(0).length).toBe(1);
+  });
 });

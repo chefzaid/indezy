@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Location } from '@angular/common';
-import { NavigationEnd, NavigationStart, Router, provideRouter } from '@angular/router';
+import { NavigationCancel, NavigationEnd, NavigationError, NavigationStart, Router, provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import { BackNavigationService } from './back-navigation.service';
 
@@ -135,5 +135,23 @@ describe('BackNavigationService', () => {
     visit(3, '/projects');
     expect(service.canGoBack).toBeTrue();
     expect(service.previousUrl).toBe('/dashboard');
+  });
+
+  it('resets pending state on cancel/error, handles unknown popstate IDs, and clears stack on reset()', () => {
+    visit(1, '/projects');
+    events.next(new NavigationStart(2, '/clients', 'imperative', null));
+    events.next(new NavigationCancel(2, '/clients', 'guard'));
+    events.next(new NavigationStart(3, '/broken', 'imperative', null));
+    events.next(new NavigationError(3, '/broken', new Error('fail')));
+    expect(service.canGoBack).toBeFalse();
+
+    // popstate with an unknown navigationId appends cleanly instead of crashing
+    visit(4, '/invoices', { popstateTo: 999 });
+    expect(service.canGoBack).toBeTrue();
+    expect(service.previousUrl).toBe('/projects');
+
+    service.reset();
+    expect(service.canGoBack).toBeFalse();
+    expect(service.previousUrl).toBeNull();
   });
 });
