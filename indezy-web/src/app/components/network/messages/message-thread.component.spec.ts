@@ -574,17 +574,22 @@ describe('MessageThreadComponent', () => {
     component.loadOpportunities();
     expect(component.feedOffers?.map(o => o.id)).toEqual([88]);
 
-    // shareOffer with empty draft -> sends directly
+    // shareOffer with empty draft -> sends directly and emits changed for the sidebar list
     const offer = { id: 88, title: 'Architecte Java' } as Offer;
-    api.send.and.returnValue(of(message(10, { mine: true, text: '' })));
+    emitted.length = 0;
+    api.send.and.returnValue(of(message(10, { mine: true, text: '', sentAt: '2026-11-16T10:10:00' })));
     component.shareOffer(offer);
     expect(api.send).toHaveBeenCalledWith(4, '', null, null, [], 88);
+    expect(emitted.at(-1)?.last?.sentAt).toBe('2026-11-16T10:10:00');
+    expect(emitted.at(-1)?.lastMessageAt).toBe('2026-11-16T10:10:00');
 
     // shareOffer with draft text: publish, anonymize, cancel, error, closed guard
     component.draft.setValue('Regarde cette offre');
     guard.review.and.returnValue(of({ action: 'publish' as const, text: 'Regarde cette offre' }));
+    api.send.and.returnValue(of(message(11, { mine: true, text: 'Regarde cette offre', sentAt: '2026-11-16T10:11:00' })));
     component.shareOffer(offer);
     expect(api.send).toHaveBeenCalledWith(4, 'Regarde cette offre', null, null, [], 88);
+    expect(emitted.at(-1)?.last?.text).toBe('Regarde cette offre');
 
     component.draft.setValue('Chez SecretClient');
     guard.review.and.returnValue(of({ action: 'edit' as const, text: 'Chez [Client]' }));
@@ -601,8 +606,16 @@ describe('MessageThreadComponent', () => {
     component.shareOffer(offer);
     expect(notifications.error).toHaveBeenCalledWith('network.messages.sendError');
 
-    // share(project) confidentiality anonymize & cancel + closed guard
+    // share(project) with no draft and undefined project.id updates sidebar list via changed event
     const proj = { id: 7, role: 'Lead Java' } as ProjectDto;
+    emitted.length = 0;
+    api.send.and.returnValue(of(message(12, { mine: true, text: '', sentAt: '2026-11-16T10:12:00' })));
+    component.reply(message(1));
+    component.share({ role: 'No id' } as ProjectDto);
+    expect(api.send).toHaveBeenCalledWith(4, '', 1, null);
+    expect(emitted.at(-1)?.lastMessageAt).toBe('2026-11-16T10:12:00');
+
+    // share(project) confidentiality anonymize & cancel + closed guard
     component.draft.setValue('Chez ClientX');
     guard.review.and.returnValue(of({ action: 'edit' as const, text: 'Chez un client' }));
     component.share(proj);
@@ -658,6 +671,64 @@ describe('MessageThreadComponent', () => {
     component.remove(message(3, { mine: true }));
     expect(notifications.error).toHaveBeenCalledWith('network.messages.editWindow');
 
+    // Non-409 or body-less 409 on remove uses changeError
+    notifications.error.calls.reset();
+    api.remove.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.remove(message(3, { mine: true }));
+    expect(notifications.error).toHaveBeenCalledWith('network.messages.changeError');
+
+    discardPeriodicTasks();
+  }));
+
+  it('handles stale loads, empty threads, feed-offer errors, silent markRead errors, group PDF fallback, and addMembers generic errors', fakeAsync(() => {
+    const delayed = new Subject<MessageThread>();
+    const offers = jasmine.createSpyObj<OfferService>('OfferService', ['search']);
+    offers.search.and.returnValue(throwError(() => new Error('down')));
+    create(delayed.asObservable(), [
+      { provide: OfferService, useValue: offers },
+      { provide: AuthService, useValue: { getUser: () => null } }
+    ]);
+    const component = fixture.componentInstance;
+
+    // Stale load response ignored when conversationId changed before response arrived
+    api.thread.and.returnValue(of(thread([], { conversation: { ...conversation, id: 9, with: null,
+      group: { title: 'Group', members: [], size: 2, creator: 'camille', admin: true } } })));
+    api.read.and.returnValue(throwError(() => new Error('read-fail')));
+    fixture.componentRef.setInput('conversationId', 9);
+    fixture.detectChanges();
+    delayed.next(thread([message(1)]));
+    tick();
+    expect(component.messages).toEqual([]);
+
+    // Typing event with undefined name falls back to empty string
+    events.next({ type: 'typing', conversationId: 9 });
+    expect(component.typing).toBe('');
+
+    // loadOpportunities with null user and failing offerService search
+    projects.getByFreelanceId.and.returnValue(of([]));
+    component.loadOpportunities();
+    expect(projects.getByFreelanceId).toHaveBeenCalledWith(0);
+    expect(component.feedOffers).toEqual([]);
+
+    // take() with multiple messages and project without id leaves unrelated messages intact
+    const card = { role: 'Dev', dailyRate: 600, city: 'Paris', startDate: null, remoteDaysPerMonth: null, stack: [], takenProjectId: null };
+    component.messages = [message(1, { card }), message(2)];
+    api.take.and.returnValue(of({} as ProjectDto));
+    component.take(component.messages[0]);
+    expect(component.messages[0].card?.takenProjectId).toBeNull();
+    expect(component.messages[1].card).toBeNull();
+
+    // downloadPdf without `with` handle falls back to conversationId in filename
+    const click = spyOn(HTMLAnchorElement.prototype, 'click');
+    api.pdf.and.returnValue(of(new Blob(['%PDF'], { type: 'application/pdf' })));
+    component.downloadPdf();
+    expect(click).toHaveBeenCalled();
+
+    // addMembers non-409 error reports generic group error
+    spyOn(GroupDialogComponent, 'open').and.returnValue(of({ title: 'Group', handles: ['paul_d'] }));
+    api.addMembers.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.addMembers();
+    expect(notifications.error).toHaveBeenCalledWith('network.groups.error');
     discardPeriodicTasks();
   }));
 });

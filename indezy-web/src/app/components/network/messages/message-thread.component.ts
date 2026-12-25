@@ -422,6 +422,8 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
         this.replyTo = null;
         this.messages = withMessage(this.messages, message);
         this.scrollDown = true;
+        this.changed.emit({ ...this.conversation!, last: { mine: true, text: message.text, deleted: false, sentAt: message.sentAt },
+          lastMessageAt: message.sentAt, unread: 0 });
         this.changes.markForCheck();
       },
       error: () => {
@@ -465,6 +467,8 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
         this.replyTo = null;
         this.messages = withMessage(this.messages, message);
         this.scrollDown = true;
+        this.changed.emit({ ...this.conversation!, last: { mine: true, text: message.text, deleted: false, sentAt: message.sentAt },
+          lastMessageAt: message.sentAt, unread: 0 });
         this.changes.markForCheck();
       },
       error: () => {

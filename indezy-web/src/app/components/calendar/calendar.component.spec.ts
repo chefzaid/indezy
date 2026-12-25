@@ -306,5 +306,30 @@ describe('CalendarComponent', () => {
     bookings.calendarFeedToken.and.returnValue(throwError(() => new Error('down')));
     component.copyFeedUrl(false);
     expect(notifications.error).toHaveBeenCalledWith('calendar.exportError');
+
+    // Default parameter on copyFeedUrl() and converting guard / blank company fallback / empty role -> null / multi-booking preservation
+    bookings.calendarFeedToken.and.returnValue(of({ token: 'tok789' }));
+    component.copyFeedUrl();
+    expect(copier.copy).toHaveBeenCalledWith(jasmine.stringMatching(/\/public\/calendar\/tok789\.ics$/), 'calendar.feedCopied');
+
+    const secondCall: Booking = { ...call, id: 9, name: 'NoCompany', company: '   ' };
+    bookings.list.and.returnValue(of([call, secondCall]));
+    component.loadBookings();
+    component.converting.add(9);
+    bookings.convert.calls.reset();
+    component.convertBooking(secondCall, true);
+    expect(bookings.convert).not.toHaveBeenCalled();
+    component.converting.delete(9);
+
+    dialog.open.and.returnValue({ afterClosed: () => of('') } as MatDialogRef<unknown>);
+    bookings.convert.and.returnValue(of({ contactId: 51, clientId: 11, projectId: null }));
+    component.convertBooking(secondCall, true);
+    expect(dialog.open).toHaveBeenCalledWith(jasmine.anything(), jasmine.objectContaining({ data: { name: 'NoCompany', placeholder: 'NoCompany' } }));
+    expect(bookings.convert).toHaveBeenCalledWith(9, true, null);
+
+    confirm.confirm.and.returnValue(of(true));
+    bookings.cancel.and.returnValue(of({ ...secondCall, cancelledAt: '2026-10-19T09:00:00Z' }));
+    component.cancelBooking(secondCall);
+    expect(bookings.cancel).toHaveBeenCalledWith(9);
   });
 });

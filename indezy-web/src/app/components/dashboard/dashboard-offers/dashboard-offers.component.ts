@@ -72,7 +72,7 @@ export class DashboardOffersComponent implements OnInit {
 
   /** The members' missions fitting the profile best, not in the pipeline; none away from the network. */
   private bestMissions(): Observable<Recommendation[]> {
-    return this.network.missions(0, { bestMatch: true, hideTaken: true }).pipe(
+    return this.network.missions(0, { bestMatch: true, hideTaken: true }, true).pipe(
       switchMap(page => {
         const posts = page.posts.filter(post => post.kind === 'MISSION').slice(0, SHOWN);
         return posts.length ? forkJoin([of(posts), this.network.missionMatches(posts.map(post => post.id))]) : of([posts, {}] as const);

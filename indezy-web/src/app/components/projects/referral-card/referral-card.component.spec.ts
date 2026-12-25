@@ -1,6 +1,6 @@
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
@@ -25,7 +25,7 @@ describe('ReferralCardComponent', () => {
   function create(found: ProjectReferralView | null = null) {
     referrals = jasmine.createSpyObj('ProjectReferralService', ['get', 'save', 'remove']);
     referrals.get.and.returnValue(of(found));
-    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'errorWithAction']);
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
     TestBed.configureTestingModule({ imports: [ReferralCardComponent, TranslateModule.forRoot()],
       providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }, { provide: ProjectReferralService, useValue: referrals },
@@ -104,6 +104,65 @@ describe('ReferralCardComponent', () => {
     fixture.detectChanges();
     expect(referrals.remove).toHaveBeenCalledWith(7);
     expect(element.querySelector('[data-referral-add]')).not.toBeNull();
+  });
+
+  it('rejects whitespace-only referrer, validates percent/bonus combinations, handles 409 reload, paid/version payload, load/remove errors', () => {
+    const fixture = create(view({ version: 3, status: 'PAID', paidOn: '2026-12-05', note: 'Merci' }, 100));
+    const component = fixture.componentInstance;
+
+    // Whitespace-only referrer is rejected client-side
+    component.edit();
+    component.form.patchValue({ referrer: '   ' });
+    component.save();
+    expect(referrals.save).not.toHaveBeenCalled();
+
+    // Percent > 100 and bonusAmount without bonusKind are invalid
+    component.form.patchValue({ referrer: '@leo_m', bonusKind: 'PERCENT', bonusAmount: 120 });
+    expect(component.amountInvalid).toBeTrue();
+    component.form.patchValue({ bonusKind: 'PERCENT', bonusAmount: null });
+    expect(component.amountInvalid).toBeTrue();
+    component.form.patchValue({ bonusKind: null, bonusAmount: 50 });
+    expect(component.amountInvalid).toBeTrue();
+
+    // Paid status preserves paidOn, trimmed note and optimistic-lock version; saving guard prevents duplicate submits
+    component.form.patchValue({ bonusKind: 'FIXED', bonusAmount: 500, status: 'PAID', paidOn: '2026-12-05', note: '  Merci  ' });
+    component.saving = true;
+    component.save();
+    expect(referrals.save).not.toHaveBeenCalled();
+    component.saving = false;
+
+    const updated = view({ version: 4, bonusKind: 'FIXED', bonusAmount: 500, status: 'PAID', paidOn: '2026-12-05', note: 'Merci' }, 500);
+    referrals.save.and.returnValue(of(updated));
+    component.save();
+    expect(referrals.save).toHaveBeenCalledWith(7, {
+      referrer: '@leo_m', direction: 'I_PAY', bonusKind: 'FIXED', bonusAmount: 500,
+      status: 'PAID', paidOn: '2026-12-05', note: 'Merci', version: 3
+    });
+
+    // 409 conflict offers reload action that closes edit mode and reloads
+    component.edit();
+    notifications.errorWithAction.and.returnValue(of(undefined));
+    referrals.save.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    referrals.get.calls.reset();
+    component.save();
+    expect(notifications.errorWithAction).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 'common.reload', 8000);
+    expect(component.editing).toBeFalse();
+    expect(referrals.get).toHaveBeenCalledWith(7);
+
+    // remove() cancel and error
+    confirm.confirm.and.returnValue(of(false));
+    component.remove();
+    expect(referrals.remove).not.toHaveBeenCalled();
+
+    confirm.confirm.and.returnValue(of(true));
+    referrals.remove.and.returnValue(throwError(() => new Error('down')));
+    component.remove();
+    expect(notifications.error).toHaveBeenCalledWith('common.deleteError');
+
+    // ngOnChanges load error clears loading flag
+    referrals.get.and.returnValue(throwError(() => new Error('down')));
+    component.ngOnChanges();
+    expect(component.loading).toBeFalse();
   });
 });
 

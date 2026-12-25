@@ -16,6 +16,7 @@ import { ProjectReferral, ProjectReferralView, ReferralBonusKind, ReferralDirect
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ProjectReferralService } from '../../../services/project/project-referral.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+import { trimmed } from '../../../shared/utils/trimmed-email';
 
 /** The member who referred an opportunity added from the network, as its source names them (`Indezy @handle`). */
 export function referrerFromSource(sourceName: string | null | undefined): string {
@@ -48,7 +49,7 @@ export class ReferralCardComponent implements OnChanges {
   readonly kinds: ReferralBonusKind[] = ['FIXED', 'PER_DAY', 'PERCENT'];
   readonly statuses: ReferralStatus[] = ['PROMISED', 'DUE', 'PAID'];
   readonly form = new FormGroup({
-    referrer: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(120)] }),
+    referrer: new FormControl('', { nonNullable: true, validators: [trimmed(Validators.required), Validators.maxLength(120)] }),
     direction: new FormControl<ReferralDirection>('I_PAY', { nonNullable: true }),
     bonusKind: new FormControl<ReferralBonusKind | null>(null),
     bonusAmount: new FormControl<number | null>(null, { validators: [Validators.min(0), Validators.max(1000000)] }),

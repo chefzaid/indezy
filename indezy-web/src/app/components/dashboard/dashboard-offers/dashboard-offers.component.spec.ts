@@ -10,7 +10,7 @@ import { Offer, OfferPage } from '../../../models/offer.models';
 import { OfferService } from '../../../services/offer/offer.service';
 import { NetworkService } from '../../../services/network/network.service';
 import { NetworkPost } from '../../../models/network.models';
-import { DashboardOffersComponent } from './dashboard-offers.component';
+import { DashboardOffersComponent, rankOf } from './dashboard-offers.component';
 
 describe('DashboardOffersComponent', () => {
   let missionsSet = false;
@@ -114,7 +114,7 @@ describe('DashboardOffersComponent', () => {
       offer(2, { match: { score: 79, skills: ['Java'] } })], true)));
     const component = fixture.componentInstance;
 
-    expect(network.missions).toHaveBeenCalledWith(0, { bestMatch: true, hideTaken: true });
+    expect(network.missions).toHaveBeenCalledWith(0, { bestMatch: true, hideTaken: true }, true);
     expect(network.missionMatches).toHaveBeenCalledWith([7, 8]);
     // 78 + 4 for a rate 20 % above the median, then the mission's 80, then 79; the mission at 20 is left out.
     expect(component.items.map(item => item.kind === 'offer' ? `offer ${item.offer.id}` : `mission ${item.post.id}`))
@@ -123,5 +123,29 @@ describe('DashboardOffersComponent', () => {
     expect(row.textContent).toContain('Lead 7');
     expect(row.querySelector('[data-mission-from]')!.textContent).toContain('Léo Martin');
     expect(component.missionRate(mission(7))).toContain('600');
+  });
+
+  it('handles empty mission lists, partial mission rates, missing author last names, and clamped market ranks', () => {
+    network = jasmine.createSpyObj('NetworkService', ['missions', 'missionMatches']);
+    missionsSet = true;
+    network.missions.and.returnValue(of({ posts: [], page: 0, more: false }));
+    const fixture = create(of(page([offer(1, { match: { score: 70, skills: ['Java'] } })], true)));
+    const component = fixture.componentInstance;
+
+    expect(network.missions).toHaveBeenCalledWith(0, { bestMatch: true, hideTaken: true }, true);
+    expect(network.missionMatches).not.toHaveBeenCalled();
+
+    const makePost = (details: Record<string, unknown> | null, author: { firstName: string; lastName?: string | null } = { firstName: 'Ada', lastName: null }) =>
+      ({ id: 9, kind: 'MISSION', author, details }) as unknown as NetworkPost;
+    expect(component.missionRate(makePost(null))).toBeNull();
+    expect(component.missionRate(makePost({ rateMin: null, rateMax: null }))).toBeNull();
+    expect(component.missionRate(makePost({ rateMin: 550, rateMax: null }))).toBe('550 €');
+    expect(component.missionRate(makePost({ rateMin: null, rateMax: 650 }))).toBe('650 €');
+    expect(component.missionRate(makePost({ rateMin: 600, rateMax: 600 }))).toBe('600 €');
+    expect(component.authorName(makePost(null))).toBe('Ada');
+
+    expect(rankOf(offer(10))).toBe(0);
+    expect(rankOf(offer(11, { match: { score: 60, skills: [] }, rateMarket: { percent: -50, median: 600, offers: 10, skill: 'Java' } }))).toBe(55);
+    expect(rankOf(offer(12, { match: { score: 60, skills: [] }, rateMarket: { percent: 80, median: 600, offers: 10, skill: 'Java' } }))).toBe(65);
   });
 });
