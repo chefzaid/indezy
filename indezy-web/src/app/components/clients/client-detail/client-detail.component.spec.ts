@@ -473,11 +473,30 @@ describe('ClientDetailComponent', () => {
 
       component.clientId = undefined;
       clients.getById.calls.reset();
+      contacts.getByClientId.calls.reset();
       component.loadClient();
+      (component as unknown as { loadContacts(): void }).loadContacts();
       expect(clients.getById).not.toHaveBeenCalled();
+      expect(contacts.getByClientId).not.toHaveBeenCalled();
       navigate.calls.reset();
       component.onNewProject();
       expect(navigate).toHaveBeenCalledWith(['/projects/new'], {});
+
+      // Projects without startDate sort cleanly; snapshot queryParamMap fallback works when observable is absent
+      TestBed.resetTestingModule();
+      const undatedFixture = create({
+        projectList: [
+          project(40, { startDate: undefined }),
+          project(41, { startDate: '2026-05-01' })
+        ]
+      });
+      expect(undatedFixture.componentInstance.projects.length).toBe(2);
+      const priv = undatedFixture.componentInstance as unknown as {
+        route: { queryParamMap: unknown; snapshot: { queryParamMap: { get(k: string): string | null } }; params: unknown };
+      };
+      priv.route = { queryParamMap: undefined, snapshot: { queryParamMap: { get: () => 'contacts' } }, params: of({}) };
+      undatedFixture.componentInstance.ngOnInit();
+      expect(undatedFixture.componentInstance.selectedTabIndex).toBe(2);
     });
   });
 });

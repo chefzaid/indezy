@@ -1,3 +1,4 @@
+import { InjectionToken } from '@angular/core';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { TestimonialService } from '../../../services/testimonial/testimonial.service';
 import { ContactService } from '../../../services/contact/contact.service';
@@ -177,5 +178,15 @@ describe('ProfilePublicPageComponent', () => {
     component.form.controls.cvProfileId.setValue(99);
     changed$.next();
     expect(component.form.controls.cvProfileId.value).toBeNull();
+
+    // Missing optionalService token returns null; saving disabled with empty slug sets slug: null & cvProfileId: null
+    const priv = component as unknown as { optionalService<T>(t: InjectionToken<T>): T | null };
+    expect(priv.optionalService(new InjectionToken('missing'))).toBeNull();
+
+    profiles.save.and.returnValue(of({ enabled: false, slug: null, cvProfileId: undefined as unknown as null, useKeptCv: false }));
+    component.form.setValue({ enabled: false, slug: '', cvProfileId: null });
+    component.save();
+    expect(profiles.save).toHaveBeenCalledWith({ enabled: false, slug: null, cvProfileId: null });
+    expect(component.form.controls.slug.value).toBe('');
   });
 });

@@ -191,5 +191,24 @@ describe('SourceFormComponent', () => {
       expect(navigate).toHaveBeenCalledWith(['/sources']);
       expect(component.isLoading).toBeFalse();
     });
+
+    it('stops quietly on 401 load, guards missing sourceId, and reports duplicate name 409 on edit', () => {
+      spyOn(console, 'error');
+      const comp401 = create(4, throwError(() => ({ status: 401 }))).componentInstance;
+      expect(comp401.isLoading).toBeFalse();
+      expect(notifications.error).not.toHaveBeenCalled();
+
+      TestBed.resetTestingModule();
+      const comp = create(4, of({ ...malt, version: 2 })).componentInstance;
+      sources.update.and.returnValue(throwError(() => ({ status: 409, error: { message: 'Source already exists' } })));
+      comp.onSubmit();
+      expect(notifications.error).toHaveBeenCalledWith('sources.duplicateName');
+
+      const priv = comp as unknown as { sourceId: number | null; loadSource(): void };
+      priv.sourceId = null;
+      sources.getById.calls.reset();
+      priv.loadSource();
+      expect(sources.getById).not.toHaveBeenCalled();
+    });
   });
 });

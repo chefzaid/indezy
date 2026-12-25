@@ -138,4 +138,30 @@ describe('FilePickerComponent', () => {
     expect(element.querySelector('[data-picked-confidential]')).toBeNull();
     expect(fixture.componentInstance.valid).toBeTrue();
   });
+
+  it('handles null input.files, too many documents, and removing an item while its upload is still in flight', () => {
+    const element = create();
+    const comp = fixture.componentInstance;
+
+    // Null input.files is safely ignored
+    comp.pick({ files: null, value: '' } as unknown as HTMLInputElement, false);
+    expect(comp.picked).toEqual([]);
+
+    // Too many documents (> 3) notifies tooManyDocuments
+    api.upload.and.returnValue(of(uploaded(10, 'DOCUMENT')));
+    choose(element, [1, 2, 3, 4].map(i => file(`doc${i}.pdf`)), false);
+    expect(notifications.error).toHaveBeenCalledWith('network.files.tooManyDocuments');
+    comp.clear();
+
+    // Removing a file before its upload completes discards the server file when it resolves
+    const pending = new Subject<UploadedFile>();
+    api.upload.and.returnValue(pending);
+    choose(element, [file('race.pdf')], false);
+    const inFlight = comp.picked[0];
+    comp.remove(inFlight);
+    api.discard.calls.reset();
+    pending.next(uploaded(77, 'DOCUMENT'));
+    pending.complete();
+    expect(api.discard).toHaveBeenCalledWith(77);
+  });
 });
