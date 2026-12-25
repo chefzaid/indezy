@@ -184,6 +184,8 @@ class MissionPortalServiceTest {
 
         service.revoke(1L, 10L, 100L);
         assertThat(stored.getRevokedAt()).isEqualTo(NOW);
+        // Reviving a revoked link via rotate respects MAX_ACTIVE_PER_PROJECT
+        assertThatThrownBy(() -> service.rotate(1L, 10L, 100L)).isInstanceOf(InvalidStateException.class);
         // Second revoke is idempotent
         service.revoke(1L, 10L, 100L);
     }
@@ -230,7 +232,19 @@ class MissionPortalServiceTest {
         Invoice draftInv = new Invoice();
         draftInv.setId(21L);
         draftInv.setStatus(InvoiceStatus.DRAFT);
-        when(invoices.findByProjectId(10L)).thenReturn(List.of(issuedInv, draftInv));
+        Invoice creditNote = new Invoice();
+        creditNote.setId(22L);
+        creditNote.setProjectId(10L);
+        creditNote.setKind(dev.swirlit.indezy.model.enums.InvoiceKind.CREDIT_NOTE);
+        creditNote.setNumber("AV2026-001");
+        creditNote.setStatus(InvoiceStatus.ISSUED);
+        creditNote.setCurrency(InvoiceCurrency.EUR);
+        InvoiceLine cnLine = new InvoiceLine();
+        cnLine.setQuantity(new BigDecimal("2"));
+        cnLine.setUnitPrice(new BigDecimal("500"));
+        cnLine.setVatRate(new BigDecimal("20"));
+        creditNote.setLines(List.of(cnLine));
+        when(invoices.findByProjectId(10L)).thenReturn(List.of(issuedInv, draftInv, creditNote));
 
         PurchaseOrderDtos.Order po = new PurchaseOrderDtos.Order(
             30L, 10L, "PO-1", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31),
@@ -252,11 +266,16 @@ class MissionPortalServiceTest {
 
         PublicPortal portal = service.open(raw);
         assertThat(portal.cras()).hasSize(1);
-        assertThat(portal.invoices()).hasSize(1);
+        assertThat(portal.invoices()).hasSize(2);
         assertThat(portal.invoices().getFirst().totalTtc()).isEqualByComparingTo("8400.00");
+        assertThat(portal.invoices().get(1).totalTtc()).isEqualByComparingTo("-1200.00");
         assertThat(portal.purchaseOrders()).hasSize(1);
         assertThat(portal.complianceDocuments()).hasSize(1);
         verify(links).recordOpen(55L, NOW);
+
+        // Draft CRA PDF must not be exposed via portal token
+        when(reports.findById(1L)).thenReturn(Optional.of(draftCra));
+        assertThatThrownBy(() -> service.craPdf(raw, 1L)).isInstanceOf(ResourceNotFoundException.class);
 
         // CRA PDF & decision
         when(reports.findById(2L)).thenReturn(Optional.of(submittedCra));

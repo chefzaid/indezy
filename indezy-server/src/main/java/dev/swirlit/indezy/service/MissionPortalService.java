@@ -174,6 +174,13 @@ public class MissionPortalService {
     public CreatedLink rotate(Long freelanceId, Long projectId, Long id) {
         MissionPortalLink entity = links.findByIdAndProjectIdAndFreelanceId(id, projectId, freelanceId)
             .orElseThrow(() -> new ResourceNotFoundException("Mission portal link not found"));
+        if (entity.getRevokedAt() != null) {
+            long activeCount = links.findByProjectIdAndFreelanceIdOrderByCreatedAtDescIdDesc(projectId, freelanceId).stream()
+                .filter(this::isActive).count();
+            if (activeCount >= MAX_ACTIVE_PER_PROJECT) {
+                throw new InvalidStateException("Up to " + MAX_ACTIVE_PER_PROJECT + " active portal links per mission");
+            }
+        }
         String rawToken = Tokens.random();
         entity.setTokenHash(Tokens.sha256Hex(rawToken));
         entity.setRevokedAt(null);
@@ -235,7 +242,8 @@ public class MissionPortalService {
             throw new ResourceNotFoundException("Not available");
         }
         ActivityReport report = reports.findById(reportId)
-            .filter(r -> r.getProject() != null && Objects.equals(r.getProject().getId(), link.getProjectId()))
+            .filter(r -> r.getProject() != null && Objects.equals(r.getProject().getId(), link.getProjectId()) &&
+                r.getStatus() != ActivityReportStatus.DRAFT)
             .orElseThrow(() -> new ResourceNotFoundException("Activity report not found"));
         return activityReportService.renderPdf(link.getProjectId(), YearMonth.of(report.getReportYear(), report.getReportMonth()));
     }
@@ -247,7 +255,8 @@ public class MissionPortalService {
             throw new ResourceNotFoundException("Not available");
         }
         ActivityReport report = reports.findById(reportId)
-            .filter(r -> r.getProject() != null && Objects.equals(r.getProject().getId(), link.getProjectId()))
+            .filter(r -> r.getProject() != null && Objects.equals(r.getProject().getId(), link.getProjectId()) &&
+                r.getStatus() != ActivityReportStatus.DRAFT)
             .orElseThrow(() -> new ResourceNotFoundException("Activity report not found"));
         if (report.getStatus() != ActivityReportStatus.SUBMITTED) {
             throw new InvalidStateException("Only submitted activity reports can be decided");
@@ -399,15 +408,16 @@ public class MissionPortalService {
     }
 
     private static BigDecimal totalTtc(Invoice inv) {
-        BigDecimal sum = BigDecimal.ZERO;
+        BigDecimal sum = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         for (InvoiceLine line : inv.getLines()) {
             BigDecimal q = line.getQuantity() == null ? BigDecimal.ONE : line.getQuantity();
             BigDecimal p = line.getUnitPrice() == null ? BigDecimal.ZERO : line.getUnitPrice();
             BigDecimal r = line.getVatRate() == null ? BigDecimal.ZERO : line.getVatRate();
-            BigDecimal ht = q.multiply(p);
-            sum = sum.add(ht).add(ht.multiply(r).divide(HUNDRED, 4, RoundingMode.HALF_UP));
+            BigDecimal ht = q.multiply(p).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal vat = ht.multiply(r).divide(HUNDRED, 2, RoundingMode.HALF_UP);
+            sum = sum.add(ht).add(vat);
         }
-        return sum.setScale(2, RoundingMode.HALF_UP);
+        return inv.isCreditNote() ? sum.negate() : sum;
     }
 
     private static String blankToNull(String raw) {

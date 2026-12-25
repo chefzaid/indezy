@@ -85,9 +85,10 @@ public class ProjectReferralService {
     public ProjectReferralDtos.Summary summary(Long freelanceId) {
         Map<Long, Project> mine = projects.findByFreelanceId(freelanceId).stream().collect(Collectors.toMap(Project::getId, Function.identity()));
         List<ProjectReferral> all = mine.isEmpty() ? List.of() : referrals.findByProjectIdIn(mine.keySet());
-        // Batch-load worked days for the workspace's missions in one query instead of one query per referral.
+        // Batch-load worked days (excluding rejected CRAs) for the workspace's missions in one query.
         Map<Long, Double> workedByProject = all.isEmpty() ? Map.of() :
             reports.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(freelanceId).stream()
+                .filter(r -> r.getStatus() != dev.swirlit.indezy.model.enums.ActivityReportStatus.REJECTED)
                 .collect(Collectors.groupingBy(r -> r.getProject().getId(), Collectors.summingDouble(ActivityReport::getWorkedDays)));
         List<ProjectReferralDtos.View> views = all.stream()
             .filter(referral -> mine.containsKey(referral.getProjectId()))
@@ -103,6 +104,7 @@ public class ProjectReferralService {
 
     private ProjectReferralDtos.View view(Project project, ProjectReferral referral) {
         double worked = reports.findByProjectIdOrderByReportYearDescReportMonthDesc(project.getId()).stream()
+            .filter(r -> r.getStatus() != dev.swirlit.indezy.model.enums.ActivityReportStatus.REJECTED)
             .mapToDouble(ActivityReport::getWorkedDays).sum();
         return view(project, referral, worked);
     }
