@@ -39,4 +39,25 @@ describe('RateTargetComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('dd')[1].textContent.trim()).toBe('€0');
   });
+
+  it('handles zero target, missing obtained fallback for netEstimate, and non-positive reversionRate', () => {
+    const comp = fixture.componentInstance;
+    fixture.componentRef.setInput('target', 0);
+    fixture.componentRef.setInput('obtained', null);
+    fixture.componentRef.setInput('reversionRate', 50);
+    expect(comp.delta()).toBeNull();
+    expect(comp.deltaPercent()).toBeNull();
+    expect(comp.netEstimate()).toBeNull();
+    expect(comp.share().text).toBe('dashboard.rateShare');
+
+    fixture.componentRef.setInput('target', 600);
+    expect(comp.netEstimate()).toBe(300);
+
+    fixture.componentRef.setInput('reversionRate', 0);
+    expect(comp.netEstimate()).toBeNull();
+
+    fixture.componentRef.setInput('target', 0);
+    fixture.componentRef.setInput('obtained', 500);
+    expect(comp.deltaPercent()).toBeNull();
+  });
 });

@@ -68,6 +68,6 @@ export class ContributionsComponent implements OnInit, OnChanges {
 
   /** "Q3" for a quarter, else null (a month is written by the date pipe). */
   quarter(period: ContributionPeriod): string | null {
-    return this.estimate?.frequency === 'QUARTERLY' ? 'Q' + (Math.floor(Number(period.from.substring(5, 7)) / 3) + 1) : null;
+    return this.estimate?.frequency === 'QUARTERLY' ? 'Q' + (Math.floor((Number(period.from.substring(5, 7)) - 1) / 3) + 1) : null;
   }
 }

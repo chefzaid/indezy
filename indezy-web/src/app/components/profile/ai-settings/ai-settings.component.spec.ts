@@ -171,4 +171,43 @@ describe('AiSettingsComponent', () => {
     expect(notifications.success).not.toHaveBeenCalled();
     expect(component.saving).toBeFalse();
   });
+
+  it('handles zero limitUsd, non-400 saveKey errors, cancelled removeKey, and status load error', () => {
+    const fixture = create({ ...indezy, limitUsd: 0 });
+    const component = fixture.componentInstance;
+    expect(component.used).toBe(0);
+
+    // Non-400 saveKey error maps through aiErrorKey
+    ai.setKey.and.returnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    component.form.setValue({ apiKey: 'sk-ant-valid', model: null });
+    component.saveKey();
+    expect(notifications.error).toHaveBeenCalled();
+
+    // Cancelled removeKey does not call ai.removeKey
+    confirmDialog.confirm.and.returnValue(of(false));
+    component.removeKey();
+    expect(ai.removeKey).not.toHaveBeenCalled();
+
+    // Status load error leaves status null silently
+    TestBed.resetTestingModule();
+    ai = jasmine.createSpyObj('AiService', ['status', 'setKey', 'removeKey', 'setTaskModels']);
+    ai.status.and.returnValue(throwError(() => new Error('down')));
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    users = jasmine.createSpyObj('UserManagementService', ['getUserPreferences', 'updateUserPreferences']);
+    users.getUserPreferences.and.returnValue(of({ theme: 'auto', language: 'en', inactivityDays: 14 }));
+    TestBed.configureTestingModule({
+      imports: [AiSettingsComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: AiService, useValue: ai },
+        { provide: NotificationService, useValue: notifications },
+        { provide: UserManagementService, useValue: users },
+        { provide: ConfirmDialogService, useValue: confirmDialog }
+      ]
+    });
+    const f2 = TestBed.createComponent(AiSettingsComponent);
+    f2.detectChanges();
+    expect(f2.componentInstance.status).toBeNull();
+    expect(f2.componentInstance.used).toBe(0);
+  });
 });

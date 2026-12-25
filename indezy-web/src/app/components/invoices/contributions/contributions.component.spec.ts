@@ -1,7 +1,8 @@
+import { SimpleChange } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { ContributionEstimate } from '../../../models';
 import { InvoiceService } from '../../../services/invoice/invoice.service';
@@ -78,5 +79,40 @@ describe('ContributionsComponent', () => {
     expect(create({ ...quarterly, legalForm: 'SASU', rate: null, periods: [] }).element.querySelector('[data-contributions]')).toBeNull();
     expect(create({ ...quarterly, legalForm: 'SASU', rate: 45, officialRate: false, periods: [] }).element
       .querySelector('[data-contributions-summary]')!.textContent).toContain('invoices.contributions.own');
+  });
+
+  it('computes exact quarters for all 12 start months, refreshes on refreshKey/selectYear, and tolerates load errors', () => {
+    const invoices = jasmine.createSpyObj<InvoiceService>('InvoiceService', ['contributions']);
+    invoices.contributions.and.returnValue(of(quarterly));
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [ContributionsComponent, TranslateModule.forRoot()],
+      providers: [provideRouter([]), { provide: InvoiceService, useValue: invoices }]
+    });
+    const fixture = TestBed.createComponent(ContributionsComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+    expect(invoices.contributions).toHaveBeenCalledTimes(1);
+
+    // Regression: March/June/September/December start months must stay in Q1/Q2/Q3/Q4 (never Q2/Q3/Q4/Q5)
+    expect(component.quarter({ ...quarterly.periods[0], from: '2026-03-01' })).toBe('Q1');
+    expect(component.quarter({ ...quarterly.periods[0], from: '2026-06-01' })).toBe('Q2');
+    expect(component.quarter({ ...quarterly.periods[0], from: '2026-09-01' })).toBe('Q3');
+    expect(component.quarter({ ...quarterly.periods[0], from: '2026-12-01' })).toBe('Q4');
+
+    // Monthly frequency returns null for quarter()
+    component.estimate = { ...quarterly, frequency: 'MONTHLY' };
+    expect(component.quarter(quarterly.periods[0])).toBeNull();
+
+    // selectYear passes the selected year and ngOnChanges refreshes on refreshKey changes
+    component.selectYear(2025);
+    expect(invoices.contributions).toHaveBeenCalledWith(2025);
+    component.ngOnChanges({ refreshKey: new SimpleChange(0, 1, false) });
+    expect(invoices.contributions).toHaveBeenCalledTimes(3);
+
+    // Load error leaves existing estimate untouched
+    invoices.contributions.and.returnValue(throwError(() => new Error('down')));
+    component.selectYear(2024);
+    expect(component.estimate).not.toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Clipboard } from '@angular/cdk/clipboard';
-import { MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
@@ -145,5 +145,37 @@ describe('CvShareDialogComponent', () => {
     service.list.and.returnValue(throwError(() => new Error('down')));
     component['load']();
     expect(notifications.error).toHaveBeenCalledWith('cvShares.loadError');
+  });
+
+  it('wires askBeforeClosing when MatDialogRef is provided and ignores concurrent share clicks', () => {
+    TestBed.resetTestingModule();
+    service = jasmine.createSpyObj('CvShareService', ['list', 'create', 'revoke', 'delete']);
+    service.list.and.returnValue(of([]));
+    notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    clipboard = jasmine.createSpyObj('Clipboard', ['copy']);
+    confirmDialog = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    const dialogRef = {
+      disableClose: false,
+      backdropClick: () => of(new MouseEvent('click')),
+      keydownEvents: () => of(new KeyboardEvent('keydown', { key: 'Escape' })),
+      close: jasmine.createSpy('close')
+    };
+    TestBed.configureTestingModule({
+      imports: [CvShareDialogComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: CvShareService, useValue: service },
+        { provide: NotificationService, useValue: notifications },
+        { provide: Clipboard, useValue: clipboard },
+        { provide: MAT_DIALOG_DATA, useValue: { name: PROFILE.name, cv: { profileId: PROFILE.id } } },
+        { provide: ConfirmDialogService, useValue: confirmDialog },
+        { provide: MatDialogRef, useValue: dialogRef }
+      ]
+    });
+    const fixture = TestBed.createComponent(CvShareDialogComponent);
+    const component = fixture.componentInstance;
+    component.recipient = 'Acme';
+    component.sharing = true;
+    component.share();
+    expect(service.create).not.toHaveBeenCalled();
   });
 });

@@ -118,4 +118,28 @@ describe('ProfilePrivacyComponent', () => {
     expect(element.querySelector('[data-privacy-switch="messageEmails"]')).toBeNull();
     expect(element.querySelector('[data-privacy-switch="weeklyReports"]')).not.toBeNull();
   });
+
+  it('saves esnSuggestions and privateCard switches and sets loadFailed when any initial fetch fails', () => {
+    const fixture = create();
+    const element: HTMLElement = fixture.nativeElement;
+    network.setEsnSuggestions.and.returnValue(of(membership({ esnSuggestions: true })));
+    toggle(element, 'esnSuggestions').click();
+    expect(network.setEsnSuggestions).toHaveBeenCalledWith(true);
+
+    network.setPrivate.and.returnValue(of(membership({ privateCard: true })));
+    toggle(element, 'privateCard').click();
+    expect(network.setPrivate).toHaveBeenCalledWith(true);
+
+    users.getNotificationSettings.and.returnValue(throwError(() => new Error('down')));
+    users.getUserPreferences.and.returnValue(throwError(() => new Error('down')));
+    network.membership.and.returnValue(throwError(() => new Error('down')));
+    fixture.componentInstance.load();
+    expect(fixture.componentInstance.loadFailed).toBeTrue();
+
+    network.membership.and.returnValue(of(membership({ joined: true })));
+    messages.messaging.and.returnValue(throwError(() => new Error('down')));
+    network.pageViews.and.returnValue(throwError(() => new Error('down')));
+    fixture.componentInstance.load();
+    expect(fixture.componentInstance.loadFailed).toBeTrue();
+  });
 });
