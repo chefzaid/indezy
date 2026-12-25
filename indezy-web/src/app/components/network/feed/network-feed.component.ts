@@ -100,6 +100,7 @@ export class NetworkFeedComponent implements OnInit {
   trending: TrendingTag[] = [];
   notMember = false;
   isPosting = false;
+  private readonly followingHandles = new Set<string>();
   /** The tags the reader follows, each opening its page. */
   tags: string[] = [];
   /** Members to follow, each with its reason. */
@@ -228,13 +229,21 @@ export class NetworkFeedComponent implements OnInit {
 
   /** Follows a suggested member, who leaves the suggestions, and reads the feed again with their posts. */
   follow(suggestion: MemberSuggestion): void {
-    this.network.follow(suggestion.card.handle).subscribe({
+    const handle = suggestion.card.handle;
+    if (this.followingHandles.has(handle)) {
+      return;
+    }
+    this.followingHandles.add(handle);
+    this.network.follow(handle).subscribe({
       next: () => {
+        this.followingHandles.delete(handle);
         this.suggestions = this.suggestions.filter(item => item !== suggestion);
         this.load(0);
       },
-      error: (error: HttpErrorResponse) =>
-        this.notifications.error(error.status === 429 ? 'network.page.tooManyFollows' : 'network.page.followError')
+      error: (error: HttpErrorResponse) => {
+        this.followingHandles.delete(handle);
+        this.notifications.error(error.status === 429 ? 'network.page.tooManyFollows' : 'network.page.followError');
+      }
     });
   }
 

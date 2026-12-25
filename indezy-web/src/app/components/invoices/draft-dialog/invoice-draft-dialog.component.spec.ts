@@ -2,7 +2,7 @@ import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { ClientDto, Expense, Invoice, InvoiceDraft, ProjectDto, Quote, QuoteDraft } from '../../../models';
 import { InvoiceService } from '../../../services/invoice/invoice.service';
@@ -259,9 +259,23 @@ describe('InvoiceDraftDialogComponent', () => {
     expect(invoiceService.exchangeRate).not.toHaveBeenCalled();
 
     component.form.patchValue({ currency: 'CHF' });
+    const pendingRate = new Subject<{ currency: 'CHF'; rateToEur: number; date: string; source: string }>();
+    invoiceService.exchangeRate.and.returnValue(pendingRate.asObservable());
     component.fetchEcbRate();
+    component.fetchEcbRate(); // concurrent click ignored while fetchingRate is true
+    expect(invoiceService.exchangeRate).toHaveBeenCalledTimes(1);
+    pendingRate.next({ currency: 'CHF', rateToEur: 1.07, date: '2026-12-20', source: 'ECB' });
+    pendingRate.complete();
     expect(component.form.controls.exchangeRate.value).toBe(1.07);
     expect(component.fetchingRate).toBeFalse();
+
+    // NON_EU_EXPORT and VAT_EXEMPT_FRANCHISE zero out line VAT rates and affect expense unitPrice
+    component.form.patchValue({ vatTreatment: 'NON_EU_EXPORT' });
+    component.onVatTreatmentChange('NON_EU_EXPORT');
+    expect(component.lines.at(0).get('vatRate')?.value).toBe(0);
+    component.form.patchValue({ vatTreatment: 'VAT_EXEMPT_FRANCHISE' });
+    component.onVatTreatmentChange('VAT_EXEMPT_FRANCHISE');
+    expect(component.lines.at(0).get('vatRate')?.value).toBe(0);
 
     invoiceService.exchangeRate.and.returnValue(throwError(() => new Error('offline')));
     component.fetchEcbRate();

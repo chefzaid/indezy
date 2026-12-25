@@ -233,7 +233,7 @@ export class InvoiceDraftDialogComponent implements OnInit {
 
   fetchEcbRate(): void {
     const currency = this.form.controls.currency.value;
-    if (!currency || currency === 'EUR' || !this.invoiceService) { return; }
+    if (!currency || currency === 'EUR' || !this.invoiceService || this.fetchingRate) { return; }
     this.fetchingRate = true;
     this.invoiceService.exchangeRate(currency).subscribe({
       next: (quote) => {

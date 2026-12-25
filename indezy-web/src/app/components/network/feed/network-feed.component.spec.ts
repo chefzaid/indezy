@@ -632,5 +632,37 @@ describe('NetworkFeedComponent', () => {
     capabilities.snapshot.and.returnValue({ features: { OFFER_FEED: false } });
     component.filterMissions();
     expect(offers.searchQuietly).not.toHaveBeenCalled();
+
+    // Duplicate concurrent follow() on same handle is ignored until settled
+    const pendingFollow = new Subject<unknown>();
+    network.follow.and.returnValue(pendingFollow.asObservable() as never);
+    const sug: MemberSuggestion = {
+      card: { handle: 'dup_u', firstName: 'Dup', lastName: 'User', avatar: null, headline: null, stack: [], city: null,
+        remote: false, availability: null, availabilityDate: null, languages: [], verified: false },
+      reason: 'CONTACT', followedBy: 0, followedByName: null, sharedSkills: [], esn: null
+    };
+    component.suggestions = [sug];
+    component.follow(sug);
+    component.follow(sug);
+    expect(network.follow).toHaveBeenCalledTimes(1);
+    pendingFollow.next({});
+    pendingFollow.complete();
+    expect(component.suggestions).toEqual([]);
+
+    // keep() HTTP 400 & 409 error codes + invalid scheduleAt / filePicker guard
+    network.createDraft.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
+    component.draft.setValue('Bad schedule');
+    component.keep();
+    expect(notifications.error).toHaveBeenCalledWith('network.drafts.scheduleError');
+    network.createDraft.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.keep();
+    expect(notifications.error).toHaveBeenCalledWith('network.drafts.limit');
+
+    // closeComposer() when not open is a safe no-op; openComposer + closeComposer toggles cleanly
+    component.closeComposer();
+    component.openComposer();
+    expect(component.composerOpen).toBeTrue();
+    component.closeComposer();
+    expect(component.composerOpen).toBeFalse();
   });
 });

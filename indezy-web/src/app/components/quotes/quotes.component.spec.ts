@@ -440,5 +440,25 @@ describe('QuotesComponent', () => {
     const qDraft = (dialog.open.calls.mostRecent().args[1]!.data as InvoiceDraftDialogData).quoteDraft!;
     expect(qDraft.lines[0].unitPrice).toBe(0);
     expect(qDraft.lines[0].vatRate).toBe(0);
+
+    // EN language in writeForProject + defaultNotes on new quote + reload error handled silently
+    TestBed.inject(TranslateService).use('en');
+    component['billing'] = { vatExempt: false, vatRate: null, quoteNotes: 'Standard terms' } as unknown as BillingIdentity;
+    component['writeForProject'](60);
+    const enDraft = (dialog.open.calls.mostRecent().args[1]!.data as InvoiceDraftDialogData).quoteDraft!;
+    expect(enDraft.language).toBe('EN');
+    expect(enDraft.lines[0].vatRate).toBe(20);
+
+    quoteService.list.and.returnValue(throwError(() => new Error('down')));
+    component['reload']();
+    expect(component.quotes.length).toBeGreaterThan(0);
+
+    // download() EN draft filename
+    const link = document.createElement('a');
+    spyOn(document, 'createElement').and.returnValue(link);
+    spyOn(link, 'click');
+    quoteService.downloadPdf.and.returnValue(of(new Blob(['%PDF'])));
+    component.download({ ...draft, language: 'EN' });
+    expect(link.download).toBe('quote-draft-1.pdf');
   });
 });

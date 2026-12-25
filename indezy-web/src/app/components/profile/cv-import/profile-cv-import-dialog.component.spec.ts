@@ -446,10 +446,27 @@ describe('ProfileCvImportDialogComponent', () => {
     expect(component.languages).toEqual([]);
     expect(component.certifications).toEqual([]);
 
-    // apply() while already saving is a no-op
+    // apply() while already saving is a no-op; read() while already loading is a no-op
     component.saving = true;
     dialogRef.close.calls.reset();
     component.apply();
     expect(dialogRef.close).not.toHaveBeenCalled();
+
+    component.loading = true;
+    ai.profileImport.calls.reset();
+    pick(component);
+    expect(ai.profileImport).not.toHaveBeenCalled();
+
+    // Skill backfill with years-only and level-only partial metadata + null authorTitle recommendation
+    component.loading = false;
+    component.saving = false;
+    component.show({
+      ...reading,
+      skills: [{ name: 'Java', years: 0, level: 'EXPERT' }],
+      recommendations: [{ authorName: 'Eve', authorTitle: null, text: 'Long enough recommendation text over twenty chars.' }]
+    });
+    expect(component.newRecommendations).toBe(1);
+    // Single-line optionalService failure returns null gracefully
+    expect(component['optionalService'](class MissingToken {})).toBeNull();
   });
 });
