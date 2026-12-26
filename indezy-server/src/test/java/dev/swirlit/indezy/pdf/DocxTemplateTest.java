@@ -294,4 +294,45 @@ public class DocxTemplateTest {
             new InvoicePage(null, invoice(), seller(), buyer()), png.toByteArray()));
         assertThat(new String(filledExisting.get("word/document.xml"), StandardCharsets.UTF_8)).contains("F2026-0007");
     }
+
+    @Test
+    void coversUnknownOnlyAnalyseStructureEdgesLogoTypesAndZipTotalAndMissingContentTypes() throws Exception {
+        // 1. analyse() with ONLY an unknown placeholder succeeds (found empty, unknown non-empty)
+        byte[] unknownOnly = docx(Map.of(
+            "[Content_Types].xml", "<?xml version=\"1.0\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"></Types>",
+            "word/document.xml", "<w:document><w:p><w:r><w:t>{{custom.unknown}}</w:t></w:r></w:p></w:document>"));
+        DocxTemplate.Analysis unk = DocxTemplate.analyse(unknownOnly);
+        assertThat(unk.found()).isEmpty();
+        assertThat(unk.unknown()).containsExactly("custom.unknown");
+
+        // 2. fill() on document without </w:body> or <w:sectPr> hits at < 0 fallback cleanly;
+        //    and document with <w:tbl></w:tbl><w:sectPr/><w:p></w:p> hits section > </w:tbl> when section <= </w:p>
+        assertThat(DocxTemplate.fill(unknownOnly, new InvoicePage(null, invoice(), seller(), buyer()), null)).isNotEmpty();
+        byte[] tblSect = docx(Map.of(
+            "[Content_Types].xml", "<?xml version=\"1.0\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"></Types>",
+            "word/document.xml", "<w:document><w:body><w:tbl></w:tbl><w:sectPr/><w:p><w:r><w:t>{{logo}} {{custom.unknown}}</w:t></w:r></w:p></w:body></w:document>"));
+        // Short logo (len <= 3) and 0x89 non-'P' logo exercise addLogo PNG magic branches
+        assertThat(DocxTemplate.fill(tblSect, new InvoicePage(null, invoice(), seller(), buyer()), new byte[] {1, 2})).isNotEmpty();
+        assertThat(DocxTemplate.fill(tblSect, new InvoicePage(null, invoice(), seller(), buyer()), new byte[] {(byte) 0x89, 'X', 0, 0})).isNotEmpty();
+
+        // 3. keepStructure with '<' after '>' (lastTagEnd < firstTag); repeatLines with open in w:tr & close outside, and unclosed <w:p>
+        assertThat(DocxTemplate.cases("{{#vatExempt}}<unclosed{{/vatExempt}}", Map.of("vatExempt", false))).isEmpty();
+        assertThat(DocxTemplate.repeatLines("<w:tr>{{#lines}}</w:tr>{{/lines}}", List.of())).isEqualTo("<w:tr></w:tr>");
+        assertThat(DocxTemplate.repeatLines("<w:p>{{#lines}}{{/lines}}", List.of())).isEqualTo("<w:p>");
+
+        // 4. parts(): ZIP missing [Content_Types].xml (has word/document.xml) & ZIP exceeding 4*maxBytes total unpacked
+        byte[] noTypes = DocxTemplate.zip(Map.of("word/document.xml", "<w:document/>".getBytes(StandardCharsets.UTF_8)));
+        assertThatThrownBy(() -> DocxTemplate.parts(noTypes, 1024, "too big"))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Word document");
+
+        byte[] chunk = "x".repeat(1000).getBytes(StandardCharsets.UTF_8);
+        byte[] hugeTotal = DocxTemplate.zip(Map.of(
+            "[Content_Types].xml", chunk,
+            "word/document.xml", chunk,
+            "word/a.xml", chunk,
+            "word/b.xml", chunk,
+            "word/c.xml", chunk));
+        assertThatThrownBy(() -> DocxTemplate.parts(hugeTotal, 1000, "too big"))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("unpacked");
+    }
 }

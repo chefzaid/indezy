@@ -58,6 +58,8 @@ final class DocxDocument {
     private final PdfPageWriter.Zones zones;
     private byte[] picture;
     private String pictureType;
+    private int pictureWidth;
+    private int pictureHeight;
 
     /** {@code font}: the family the document is written in; {@code footer}: the text at the bottom of each page, or none. */
     DocxDocument(String font, String footer) {
@@ -204,6 +206,8 @@ final class DocxDocument {
         long cx = Math.round(read.getWidth() * scale * EMU_PER_POINT);
         long cy = Math.round(read.getHeight() * scale * EMU_PER_POINT);
         picture = image.clone();
+        pictureWidth = read.getWidth();
+        pictureHeight = read.getHeight();
         pictureType = image.length > 3 && (image[0] & 0xFF) == 0x89 && image[1] == 'P' ? "png" : "jpeg";
         bodyXml.append("<w:p><w:pPr><w:spacing w:after=\"120\"/><w:jc w:val=\"").append(jc(align)).append("\"/></w:pPr><w:r><w:drawing>")
             .append("<wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"").append(cx).append("\" cy=\"").append(cy)
@@ -229,17 +233,8 @@ final class DocxDocument {
         if (picture == null) {
             return "";
         }
-        BufferedImage read;
-        try {
-            read = ImageIO.read(new ByteArrayInputStream(picture));
-        } catch (IOException e) {
-            return "";
-        }
-        if (read == null) {
-            return "";
-        }
         long cy = (long) ZONE_LOGO_HEIGHT * EMU_PER_POINT;
-        long cx = Math.round((double) read.getWidth() / read.getHeight() * ZONE_LOGO_HEIGHT * EMU_PER_POINT);
+        long cx = Math.round((double) pictureWidth / pictureHeight * ZONE_LOGO_HEIGHT * EMU_PER_POINT);
         return "<w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"" + cx + "\" cy=\"" + cy +
             "\"/><wp:docPr id=\"2\" name=\"Logo\"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect=\"1\"/></wp:cNvGraphicFramePr>" +
             "<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr>" +

@@ -126,4 +126,92 @@ class PdfRenderersBranchTest {
         byte[] filled = DocxTemplate.fill(baos.toByteArray(), c);
         assertThat(filled).isNotEmpty();
     }
+
+    @Test
+    void billingFontsCoversFacesSemanticsFamiliesCustomAndClassicBranches() {
+        BillingFonts fonts = new BillingFonts();
+        BillingFonts.Faces f1 = new BillingFonts.Faces(new byte[] {1, 2}, new byte[] {3, 4});
+        BillingFonts.Faces f2 = new BillingFonts.Faces(new byte[] {1, 2}, new byte[] {3, 4});
+        BillingFonts.Faces fDiffReg = new BillingFonts.Faces(new byte[] {9, 2}, new byte[] {3, 4});
+        BillingFonts.Faces fDiffBold = new BillingFonts.Faces(new byte[] {1, 2}, new byte[] {9, 4});
+        assertThat(f1).isEqualTo(f2).hasSameHashCodeAs(f2);
+        assertThat(f1).isNotEqualTo("other").isNotEqualTo(fDiffReg).isNotEqualTo(fDiffBold);
+        assertThat(f1.toString()).isEqualTo("Faces[regular=2B, bold=2B]");
+
+        assertThat(fonts.family(dev.swirlit.indezy.model.BlockStyle.Family.SERIF)).isNotEqualTo(
+            fonts.family(dev.swirlit.indezy.model.BlockStyle.Family.SANS));
+
+        var repo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.DocumentFontFileRepository.class);
+        dev.swirlit.indezy.model.InvoiceSeller seller = new dev.swirlit.indezy.model.InvoiceSeller();
+        seller.setTheme(dev.swirlit.indezy.model.enums.DocumentTheme.CLASSIC);
+        seller.setFont(dev.swirlit.indezy.model.enums.DocumentFont.CUSTOM);
+        seller.setFontFileId(null);
+        seller.setFontFamily("Inter");
+        assertThat(BillingFonts.family(seller)).isEqualTo("Liberation Serif");
+        assertThat(fonts.of(seller, repo)).isEqualTo(fonts.family(dev.swirlit.indezy.model.BlockStyle.Family.SERIF));
+
+        seller.setFontFileId(7L);
+        seller.setFontFamily(null);
+        assertThat(BillingFonts.family(seller)).isEqualTo("Liberation Sans");
+        assertThat(fonts.of(seller, null)).isEqualTo(fonts.family(dev.swirlit.indezy.model.BlockStyle.Family.SANS));
+
+        seller.setFont(dev.swirlit.indezy.model.enums.DocumentFont.SANS);
+        assertThat(BillingFonts.family(seller)).isEqualTo("Liberation Serif");
+    }
+
+    @Test
+    void pdfPageWriterCoversFitsWrappingEllipsizeZonesPageStartAndSanitizeEdgeCases() throws Exception {
+        try (org.apache.pdfbox.pdmodel.PDDocument doc = new org.apache.pdfbox.pdmodel.PDDocument()) {
+            var regular = org.apache.pdfbox.pdmodel.font.PDType0Font.load(doc, new java.io.ByteArrayInputStream(PdfFonts.read(PdfFonts.REGULAR)));
+            var bold = org.apache.pdfbox.pdmodel.font.PDType0Font.load(doc, new java.io.ByteArrayInputStream(PdfFonts.read(PdfFonts.BOLD)));
+            int[] startedCount = {0};
+            try (PdfPageWriter writer = new PdfPageWriter(doc, org.apache.pdfbox.pdmodel.common.PDRectangle.A4, regular, bold)) {
+                assertThat(writer.fits(10f)).isTrue();
+                assertThat(writer.fits(10_000f)).isFalse();
+                assertThat(writer.wrap("AB", false, 10f, 1f)).containsExactly("A", "B");
+                assertThat(writer.ellipsize(null, false, 10f, 50f)).isNull();
+                assertThat(writer.ellipsize("AB", false, 10f, 1f)).isEqualTo("A…");
+                writer.text(40f, 700f, null, false, 10f);
+                writer.zones(null);
+                assertThat(new PdfPageWriter.Zones("L", null, null, null, null).empty()).isFalse();
+                assertThat(new PdfPageWriter.Zones(null, "C", null, null, null).empty()).isFalse();
+                assertThat(new PdfPageWriter.Zones(null, null, "R", null, null).empty()).isFalse();
+                assertThat(new PdfPageWriter.Zones(null, null, null, "HL", null).empty()).isFalse();
+                assertThat(new PdfPageWriter.Zones(null, null, null, null, "HR").empty()).isFalse();
+                writer.zones(new PdfPageWriter.Zones("\u0007", null, null, null, "Right"));
+                writer.zoneLogo(new byte[] {1, 2, 3});
+                writer.onPageStart(() -> startedCount[0]++);
+                writer.startPage();
+            }
+            assertThat(startedCount[0]).isEqualTo(1);
+            assertThat(doc.getNumberOfPages()).isEqualTo(2);
+        }
+    }
+
+    @Test
+    void docxDocumentCoversNullZonesJpegPictureDuplicatePictureHeaderOnlyRightAndXmlEscape() throws Exception {
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(8, 8, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream jpg = new ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(img, "jpg", jpg);
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(img, "png", png);
+
+        // Null zones constructor + corrupt picture ignored + JPEG picture + second picture ignored + XML control/non-char escaping
+        DocxDocument d1 = new DocxDocument("Liberation Sans", (PdfPageWriter.Zones) null);
+        d1.picture(new byte[] {1, 2, 3}, 50f, 50f, DocxDocument.Align.LEFT);
+        d1.picture(jpg.toByteArray(), 50f, 50f, DocxDocument.Align.RIGHT);
+        d1.picture(png.toByteArray(), 50f, 50f, DocxDocument.Align.CENTER);
+        byte[] savedJpg = d1.save("Title", "Author", DocumentLanguage.FR);
+        assertThat(BillingDocxTest.parts(savedJpg)).containsKey("word/media/logo.jpeg");
+
+        // Header right only + zoneLogoShown in footer only (header()==false)
+        DocxDocument d2 = new DocxDocument("Liberation Sans", new PdfPageWriter.Zones("{{logo}}", null, null, null, null));
+        d2.picture(png.toByteArray(), 40f, 40f, DocxDocument.Align.LEFT);
+        assertThat(BillingDocxTest.parts(d2.save("T", "A", DocumentLanguage.EN))).doesNotContainKey("word/_rels/header1.xml.rels");
+
+        DocxDocument d3 = new DocxDocument("Liberation Sans", new PdfPageWriter.Zones(null, null, null, null, "Header Right"));
+        assertThat(BillingDocxTest.parts(d3.save("T", "A", DocumentLanguage.EN))).containsKey("word/header1.xml");
+
+        assertThat(DocxDocument.escape("a\tb\u0001c\uFFFE\uFFFFd")).isEqualTo("a\tbcd");
+    }
 }

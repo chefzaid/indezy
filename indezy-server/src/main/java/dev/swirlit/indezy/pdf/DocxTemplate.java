@@ -398,7 +398,7 @@ public final class DocxTemplate {
         parts.put("word/media/indezy-logo." + extension, logo.clone());
         for (String partName : logoParts) {
             int slash = partName.lastIndexOf('/');
-            String relsName = (slash < 0 ? "" : partName.substring(0, slash + 1)) + "_rels/" + partName.substring(slash + 1) + ".rels";
+            String relsName = partName.substring(0, slash + 1) + "_rels/" + partName.substring(slash + 1) + ".rels";
             String rels = parts.containsKey(relsName) ? new String(parts.get(relsName), StandardCharsets.UTF_8) :
                 "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships " +
                     "xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"></Relationships>";
