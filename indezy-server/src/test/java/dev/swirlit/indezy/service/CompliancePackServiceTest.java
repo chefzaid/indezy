@@ -124,6 +124,58 @@ class CompliancePackServiceTest {
         assertThat(service.open("token").sharedBy()).isEmpty();
     }
 
+    @Test
+    void coversZipFilenameSanitizationEmptyPackAndOwnerActiveChecks() {
+        CompliancePack emptyPack = pack(NOW.plusSeconds(60), null);
+        emptyPack.setDocumentIds(Set.of());
+        when(packs.findByTokenHash(anyString())).thenReturn(Optional.of(emptyPack));
+        when(freelances.findById(7L)).thenReturn(Optional.empty());
+        assertThat(service.open("tok").documents()).isEmpty();
+
+        // ZIP with null, blank, ".", and duplicate extension filenames (kbis.pdf x3)
+        dev.swirlit.indezy.model.ComplianceDocument dNull = new dev.swirlit.indezy.model.ComplianceDocument();
+        dNull.setId(1L);
+        dNull.setFileName(null);
+        dNull.setContent(new byte[]{1});
+        dev.swirlit.indezy.model.ComplianceDocument dDot = new dev.swirlit.indezy.model.ComplianceDocument();
+        dDot.setId(2L);
+        dDot.setFileName(".");
+        dDot.setContent(new byte[]{2});
+        dev.swirlit.indezy.model.ComplianceDocument dPdf1 = new dev.swirlit.indezy.model.ComplianceDocument();
+        dPdf1.setId(3L);
+        dPdf1.setFileName("kbis.pdf");
+        dPdf1.setContent(new byte[]{3});
+        dev.swirlit.indezy.model.ComplianceDocument dPdf2 = new dev.swirlit.indezy.model.ComplianceDocument();
+        dPdf2.setId(4L);
+        dPdf2.setFileName("kbis.pdf");
+        dPdf2.setContent(new byte[]{4});
+        dev.swirlit.indezy.model.ComplianceDocument dPdf3 = new dev.swirlit.indezy.model.ComplianceDocument();
+        dPdf3.setId(5L);
+        dPdf3.setFileName("kbis.pdf");
+        dPdf3.setContent(new byte[]{5});
+        emptyPack.setDocumentIds(Set.of(1L, 2L, 3L, 4L, 5L));
+        when(documents.findByIdAndFreelanceId(1L, 7L)).thenReturn(Optional.of(dNull));
+        when(documents.findByIdAndFreelanceId(2L, 7L)).thenReturn(Optional.of(dDot));
+        when(documents.findByIdAndFreelanceId(3L, 7L)).thenReturn(Optional.of(dPdf1));
+        when(documents.findByIdAndFreelanceId(4L, 7L)).thenReturn(Optional.of(dPdf2));
+        when(documents.findByIdAndFreelanceId(5L, 7L)).thenReturn(Optional.of(dPdf3));
+        assertThat(service.zip("tok").content()).isNotEmpty();
+
+        // Owner active check with UserRepository wired: inactive or missing user rejects pack
+        dev.swirlit.indezy.repository.UserRepository userRepo = mock(dev.swirlit.indezy.repository.UserRepository.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "users", userRepo);
+        Freelance fl = new Freelance();
+        fl.setEmail("owner@example.com");
+        dev.swirlit.indezy.model.User activeUser = new dev.swirlit.indezy.model.User();
+        activeUser.setEmail("owner@example.com");
+        when(freelances.findById(7L)).thenReturn(Optional.of(fl));
+        when(userRepo.findByEmail("owner@example.com")).thenReturn(Optional.of(activeUser));
+        assertThat(service.open("tok")).isNotNull();
+
+        activeUser.setDeletedAt(java.time.LocalDateTime.now());
+        assertThatThrownBy(() -> service.open("tok")).isInstanceOf(ResourceNotFoundException.class);
+    }
+
     private static CompliancePack pack(Instant expiresAt, Instant revokedAt) {
         CompliancePack pack = new CompliancePack();
         pack.setFreelanceId(7L);

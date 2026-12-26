@@ -173,4 +173,43 @@ class AccountDeletionServiceTest {
         assertThat(bob.getDeletedAt()).isNull();
         assertThat(service.restorable(bob)).isFalse();
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void coversPasswordAndTotpValidationAndPurgeEdgeBranches() {
+        PasswordEncoder encoder = mock(PasswordEncoder.class);
+        TotpService totp = mock(TotpService.class);
+        AccountSessionRepository sessionRepo = mock(AccountSessionRepository.class);
+        service.setSecurityDependencies(encoder, totp, sessionRepo);
+        when(transactions.execute(any())).thenAnswer(call -> ((TransactionCallback<Object>) call.getArgument(0)).doInTransaction(null));
+
+        User u = new User();
+        u.setId(20L);
+        u.setEmail("pw@example.test");
+        u.setPasswordHash("$2a$hash");
+        u.setTwoFactorEnabled(true);
+        u.setTwoFactorSecret("SEC");
+        when(users.findById(20L)).thenReturn(Optional.of(u));
+        AccountSession pwSession = new AccountSession();
+        pwSession.setMethod(SignInMethod.PASSWORD);
+        when(sessionRepo.findById(60L)).thenReturn(Optional.of(pwSession));
+
+        // Blank password and wrong password rejected
+        assertThatThrownBy(() -> service.request(20L, 60L, "pw@example.test", "  ", "123456"))
+            .isInstanceOf(IllegalArgumentException.class);
+        when(encoder.matches("wrong", "$2a$hash")).thenReturn(false);
+        assertThatThrownBy(() -> service.request(20L, 60L, "pw@example.test", "wrong", "123456"))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        // Valid password + invalid/null TOTP rejected
+        when(encoder.matches("good", "$2a$hash")).thenReturn(true);
+        when(totp.matchingStep("SEC", null, null)).thenReturn(java.util.OptionalLong.empty());
+        assertThatThrownBy(() -> service.request(20L, 60L, "pw@example.test", "good", null))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        // Blank passwordHash user bypasses password check; null secret bypasses TOTP check
+        u.setPasswordHash("  ");
+        u.setTwoFactorSecret(null);
+        assertThat(service.request(20L, null, "pw@example.test", null, null)).isEqualTo(LocalDate.of(2026, 12, 17));
+    }
 }

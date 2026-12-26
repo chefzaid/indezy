@@ -1217,5 +1217,12 @@ class SimulatorEngineTest {
         assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(500), 200, BigDecimal.ZERO, true,
             LegalStatus.EI_IR, closePas, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.NONE))
             .alerts()).extracting(SimulatorDtos.ComplianceAlert::code).doesNotContain("PAS_UNDER_WITHHELD", "PAS_OVER_WITHHELD");
+
+        // 9. compare() with cumul-only statuses covers isCumulStatus() & empty singleActivity winnerPool fallback
+        SimulatorDtos.ComparisonResponse cumulOnly = engine.compare(
+            baseInput(LegalStatus.SASU_IS, 600, 200),
+            List.of(LegalStatus.CUMUL_MICRO_SASU, LegalStatus.CUMUL_PORTAGE_MICRO, LegalStatus.CUMUL_CDI_MICRO, LegalStatus.CUMUL_CDI_SASU));
+        assertThat(cumulOnly.results()).hasSize(4);
+        assertThat(cumulOnly.bestByCash()).isNotNull();
     }
 }

@@ -134,4 +134,30 @@ class ActivityReportEmailsTest {
         emails.sendDecision("tok");
         verify(mailer).send(email);
     }
+
+    @Test
+    void sendLink_ShouldFallBackThroughRecipientLabelHierarchyAndHandleNullValidatorNames() throws InterruptedException {
+        when(mailer.configured()).thenReturn(true);
+        LinkNotice blankFull = new LinkNotice("Marc", "  ", "marc@client.example", "Zoé", null,
+            "Dev", "Client", NOVEMBER, 20, new PdfFile("CRA.pdf", new byte[0]), DocumentLanguage.FR);
+        LinkNotice blankFirst = new LinkNotice("  ", null, "solo@client.example", "Zoé", null,
+            "Dev", "Client", NOVEMBER, 20, new PdfFile("CRA.pdf", new byte[0]), DocumentLanguage.FR);
+        LinkNotice nullFirst = new LinkNotice(null, null, "third@client.example", "Zoé", null,
+            "Dev", "Client", NOVEMBER, 20, new PdfFile("CRA.pdf", new byte[0]), DocumentLanguage.FR);
+        when(reports.linkNotices(7L, NOVEMBER)).thenReturn(List.of(blankFull, blankFirst, nullFirst));
+        when(composer.validationRequest(any(), any(), any(), any(), any())).thenReturn(mock(Email.class));
+
+        ActivityReportDto report = new ActivityReportDto();
+        report.setId(41L);
+        report.setValidatorContactName(null);
+        report.setSecondaryValidatorContactName("  ");
+        ActivityReportLinkDto dto = new ActivityReportLinkDto("tok", expires, report);
+        assertThat(emails.sendLink(7L, NOVEMBER, dto).getEmailedTo()).isEqualTo("Marc, solo@client.example, third@client.example");
+
+        // When validatorContactName is set and notice.contactFullName is blank, uses validatorContactName
+        report.setValidatorContactName("Named Validator");
+        when(reports.linkNotices(7L, NOVEMBER)).thenReturn(List.of(blankFull));
+        assertThat(emails.sendLink(7L, NOVEMBER, new ActivityReportLinkDto("tok", expires, report)).getEmailedTo())
+            .isEqualTo("Named Validator");
+    }
 }

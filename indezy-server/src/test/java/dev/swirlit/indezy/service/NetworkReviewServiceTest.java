@@ -600,4 +600,67 @@ class NetworkReviewServiceTest {
         service.write(7L, 10L, 20L, new NetworkReviewDtos.Draft(5, 5, 5, "Great validated CRA mission experience."));
         verify(watchService).notifyWatchersOfNewReview(eq(7L), any());
     }
+
+    @Test
+    void coversAdditionalNullGuardAndNudgeFilterBranches() {
+        // delete(null track) defaults to MISSION; toggleHelpful on missing/HELD review throws 404
+        NetworkReview existing = new NetworkReview();
+        existing.setId(70L);
+        existing.setAuthorId(7L);
+        existing.setStatus(NetworkReviewStatus.PUBLISHED);
+        NetworkReviewVoteRepository votes = mock(NetworkReviewVoteRepository.class);
+        service.setReviewVotes(votes);
+        when(reviews.findByAuthorIdAndCompanyKeyAndTrack(7L, "name:acme corp", NetworkReviewTrack.MISSION))
+            .thenReturn(Optional.of(existing));
+        service.delete(7L, 10L, 20L, null);
+        verify(votes).deleteByReviewId(70L);
+
+        NetworkReview held = new NetworkReview();
+        held.setId(71L);
+        held.setStatus(NetworkReviewStatus.HELD);
+        when(reviews.findById(71L)).thenReturn(Optional.of(held));
+        assertThatThrownBy(() -> service.toggleHelpful(7L, 71L)).isInstanceOf(ResourceNotFoundException.class);
+        when(reviews.findById(72L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.toggleHelpful(7L, 72L)).isInstanceOf(ResourceNotFoundException.class);
+
+        // migrateNameKeyToSiren when client has no SIREN returns immediately
+        client.setSiren(null);
+        client.setSiret(null);
+        service.migrateNameKeyToSiren(client);
+
+        // nudges: WITHDRAWN recent (not interviewed -> skipped), LOST stale (>60d -> skipped), WON <3m without paid invoice (-> skipped), CONTACT status (-> skipped)
+        Project withdrawnUninterviewed = new Project();
+        withdrawnUninterviewed.setId(501L);
+        withdrawnUninterviewed.setStatus(ProjectStatus.WITHDRAWN);
+        withdrawnUninterviewed.setClient(client);
+        withdrawnUninterviewed.setUpdatedAt(LocalDateTime.now().minusDays(5));
+
+        Project staleLost = new Project();
+        staleLost.setId(502L);
+        staleLost.setStatus(ProjectStatus.LOST);
+        staleLost.setClient(client);
+        staleLost.setUpdatedAt(LocalDateTime.now().minusDays(90));
+
+        Project nullDateLost = new Project();
+        nullDateLost.setId(503L);
+        nullDateLost.setStatus(ProjectStatus.LOST);
+        nullDateLost.setClient(client);
+        nullDateLost.setUpdatedAt(null);
+
+        Project youngWon = new Project();
+        youngWon.setId(504L);
+        youngWon.setStatus(ProjectStatus.WON);
+        youngWon.setClient(client);
+        youngWon.setStartDate(LocalDate.now().minusDays(10));
+
+        Project contactStatus = new Project();
+        contactStatus.setId(505L);
+        contactStatus.setStatus(ProjectStatus.CONTACT);
+        contactStatus.setClient(client);
+
+        when(reviews.findByAuthorId(7L)).thenReturn(List.of());
+        when(projects.findByFreelanceId(10L)).thenReturn(List.of(withdrawnUninterviewed, staleLost, nullDateLost, youngWon, contactStatus));
+        when(projects.interviewedWith(10L, 20L)).thenReturn(false);
+        assertThat(service.nudges(7L, 10L)).isEmpty();
+    }
 }
