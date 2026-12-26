@@ -68,8 +68,13 @@ class DocumentFontServiceTest {
         assertThat(freelance.getBilling().getFontFileId()).isEqualTo(12L);
         assertThat(freelance.getBilling().getFontFamily()).isEqualTo(saved.getValue().getFamily());
 
-        // Uploading regular face alone (bold == null) succeeds cleanly
+        // Uploading regular face alone (bold == null) succeeds cleanly; storageQuota exercised with both null and non-null bold
+        UserStorageQuotaService quota = mock(UserStorageQuotaService.class);
+        service.setStorageQuota(quota);
         service.upload(7L, regular, null);
+        service.upload(7L, regular, bold);
+        verify(quota).checkWorkspaceQuota(7L, regular.length, 0L);
+        verify(quota).checkWorkspaceQuota(7L, (long) regular.length + bold.length, 0L);
         assertThat(freelance.getBilling().getFont()).isEqualTo(DocumentFont.CUSTOM);
     }
 
