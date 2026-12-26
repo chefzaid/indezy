@@ -785,7 +785,7 @@ public class NetworkReviewService {
     }
 
     private static NetworkReviewDtos.Review toDto(NetworkReview review, Long readerId, VoteIndex votes) {
-        long helpful = votes.counts().getOrDefault(review.getId(), 0L);
+        long helpful = review.getId() == null ? 0L : votes.counts().getOrDefault(review.getId(), 0L);
         boolean voted = review.getId() != null && votes.votedByMe().contains(review.getId());
         return new NetworkReviewDtos.Review(
             review.getId(), review.getKind(), safeTrack(review),

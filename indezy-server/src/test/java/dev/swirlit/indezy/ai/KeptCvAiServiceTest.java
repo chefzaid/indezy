@@ -183,5 +183,30 @@ class KeptCvAiServiceTest {
             new KeptCvAiService.Masks(List.of()), KeptCvAiService.Selection.TRANSLATION);
         assertThat(translated.masked()).containsOnlyKeys(0, 3);
         assertThat(translated.cut()).isFalse();
+
+        // Count limit cuts off once masked.size() >= selection.count()
+        KeptCvAiService.Candidates countCut = KeptCvAiService.candidates(
+            List.of("Alpha text", "Beta text", "Gamma text"),
+            new KeptCvAiService.Masks(List.of()),
+            new KeptCvAiService.Selection(1, 2, 10_000));
+        assertThat(countCut.masked()).hasSize(2);
+        assertThat(countCut.cut()).isTrue();
+
+        // Unmask leaves index < 0 (e.g. ⟦0⟧) untouched
+        KeptCvAiService.Masks masks = new KeptCvAiService.Masks(List.of("Azur"));
+        masks.mask("Azur");
+        assertThat(masks.unmask("⟦0⟧ et ⟦1⟧")).isEqualTo("⟦0⟧ et Azur");
+
+        // Null fileName rejected as non-docx; AI response with null text or unknown paragraph number skipped
+        keep(null, docx(paragraph(prose)));
+        assertThatThrownBy(() -> service.reviewProject(1L, 5L, 9L)).isInstanceOf(InvalidStateException.class);
+
+        keep("cv.docx", docx(paragraph(prose)));
+        when(ai.structured(eq(1L), eq(AiFeature.DOSSIER), anyString(), anyString(), eq(KeptCvAiService.Rewriting.class), anyLong(),
+            any(OutputConfig.Effort.class)))
+            .thenReturn(new KeptCvAiService.Rewriting(List.of(
+                new KeptCvAiService.Rewritten(0, null),
+                new KeptCvAiService.Rewritten(999, "Orphan paragraph"))));
+        assertThat(service.reviewProject(1L, 5L, 9L).changes()).isEmpty();
     }
 }

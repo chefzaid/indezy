@@ -380,4 +380,43 @@ class ReputationAiServiceTest {
         assertThat(ReputationAiService.sanitizeDeterministic("Normal long lowercase review text here.", java.util.Arrays.asList(null, "ab")))
             .isEqualTo("Normal long lowercase review text here.");
     }
+
+    @Test
+    void coversAiUnavailableNullAiNullSnapshotsFourStrengthCapAndShortUppercaseSanitize() {
+        // 1. summarize() with ai wired but unavailable -> deterministic; snapshots == null -> loadPrivateSnapshot empty
+        ReputationAiService noSnapService = new ReputationAiService(network, reputation, clients, contacts);
+        noSnapService.setAi(ai);
+        when(ai.status(1L)).thenReturn(new AiDtos.Status(false, null, false, null, Map.of(), 0.0, 10.0, Map.of()));
+        CompanyReputationDtos.CompanySummary fullGood = new CompanyReputationDtos.CompanySummary(
+            "name:cap4", "Cap4Co", null, NetworkReviewKind.CLIENT,
+            5, 5, 0, 4.6, 4.5, 4.4, null, 90.0, 5, 25, null, null, null, 0, List.of(), true, 40L);
+        NetworkReviewDtos.Review revWithPros = new NetworkReviewDtos.Review(
+            1L, NetworkReviewKind.CLIENT, NetworkReviewTrack.MISSION, 5, 5, 5, true,
+            null, null, null, null, null, null, null, null, null, null,
+            List.of(), "Super mission.", "Pro 1", "Con 1", null, 2026, 1, null, null, true, true, 0L, false, null, false);
+        when(reputation.profile(1L, 10L, "name:cap4")).thenReturn(new CompanyReputationDtos.CompanyProfile(
+            fullGood, null, null, null, List.of(), List.of(revWithPros, revWithPros), null, null, List.of()));
+        // 4 metric strengths already added -> review pros hits strengths.size() < 4 == false
+        CompanyReputationDtos.ReputationBrief capped = noSnapService.summarize(1L, 10L, "name:cap4");
+        assertThat(capped.aiGenerated()).isFalse();
+        assertThat(capped.strengths()).hasSize(4);
+
+        // 2. polish() with ai == null
+        ReputationAiService noAiService = new ReputationAiService(network, reputation, clients, contacts);
+        Freelance fl = new Freelance();
+        fl.setId(10L);
+        Client c = new Client();
+        c.setId(12L);
+        c.setFreelance(fl);
+        c.setCompanyName("NoAiCo");
+        when(clients.findById(12L)).thenReturn(Optional.of(c));
+        when(contacts.findByClientId(12L)).thenReturn(List.of());
+        NetworkReviewDtos.PolishResponse detOnly = noAiService.polish(1L, 10L, 12L,
+            new NetworkReviewDtos.PolishRequest("OK", null, null, null));
+        assertThat(detOnly.aiGenerated()).isFalse();
+        assertThat(detOnly.text()).isEqualTo("OK");
+
+        // 3. sanitizeDeterministic: short uppercase (< SHOUTING_LETTERS) kept as-is
+        assertThat(ReputationAiService.sanitizeDeterministic("OK MISSION", List.of())).isEqualTo("OK MISSION");
+    }
 }

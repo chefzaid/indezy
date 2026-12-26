@@ -505,5 +505,20 @@ class ContractAnalysisAiServiceTest {
                 "PO-END", null, "2026-12-31", null, null, null, null, null, null, List.of(), "ok"));
         AnalysisResult endOnly = service.analyze(5L, 1L, 10L, "end.docx", docxWithText("Contrat\n   \nLigne 2"));
         assertThat(endOnly.purchaseOrder().periodEnd()).isEqualTo(LocalDate.of(2026, 12, 31));
+
+        // Exclusivité-only & unaccented exclusivite-only subordination clauses; dailyRate-only PO; apply with applyPo=false & non-null PO
+        AnalysisResult exclAcc = ContractAnalysisAiService.deterministicAnalyze("e1.pdf", "Clause d'exclusivité stricte.");
+        assertThat(exclAcc.findings()).anyMatch(f -> f.point() == ContractPoint.PLACE_OF_WORK);
+        AnalysisResult exclPlain = ContractAnalysisAiService.deterministicAnalyze("e2.pdf", "Clause d'exclusivite stricte.");
+        assertThat(exclPlain.findings()).anyMatch(f -> f.point() == ContractPoint.PLACE_OF_WORK);
+        AnalysisResult rateOnly = ContractAnalysisAiService.deterministicAnalyze("rate.pdf", "TJM : 720 EUR.");
+        assertThat(rateOnly.purchaseOrder().dailyRate()).isEqualTo(720);
+
+        when(projects.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(projectMapper.toDto(any())).thenReturn(new ProjectDto());
+        ApplyRequest skipPo = new ApplyRequest(
+            false, new ExtractedPo("BC-SKIP", null, null, null, null, null, null),
+            false, null, false, null, null, null);
+        assertThat(service.apply(1L, 10L, skipPo).createdPurchaseOrder()).isNull();
     }
 }

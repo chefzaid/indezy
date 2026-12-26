@@ -355,6 +355,52 @@ class CompanyReputationServiceTest {
         assertThat(esnRes.created()).isTrue();
     }
 
+    @Test
+    void coversTieBreakerNullOverallWithReviewsOnlyLookupNullNameMixedProfileAndCityAddressCrm() {
+        // Two companies with equal reviewCount=1: one interview-only (missionOverall==null), one mission-only (missionOverall!=null, null processRating)
+        NetworkReview ivOnly = interviewReview(71L, "name:tieiv", "TieIv", "GHOSTING");
+        NetworkReview missOnly = missionReview(72L, "name:tiemiss", "TieMiss", NetworkReviewKind.CLIENT, 4, 4);
+        missOnly.setProcessRating(null);
+        // Mixed company with BOTH mission & interview reviews for profile() filter branches
+        NetworkReview mixM = missionReview(73L, "siren:552100554", "MixCo", NetworkReviewKind.CLIENT, 5, 5);
+        NetworkReview mixI = interviewReview(74L, "siren:552100554", "MixCo", "FAST_AND_RESPECTFUL");
+        when(reviews.findByStatusOrderByUpdatedAtDescIdDesc(NetworkReviewStatus.PUBLISHED))
+            .thenReturn(List.of(ivOnly, missOnly, mixM, mixI));
+        when(esnScorecards.board(7L)).thenReturn(new EsnScorecardService.Board(List.of(
+            new EsnScorecardService.Figures("ZeroRevEsn", 5, 5, 10, 10, 12, 15, 1, 30, true)), 5, true));
+        when(clients.findByFreelanceId(10L)).thenReturn(List.of());
+
+        // withReviewsOnly=true filters out ZeroRevEsn (reviewCount==0); tie-breaker compares missionOverall null vs non-null
+        List<CompanyReputationDtos.CompanySummary> found = service.search(7L, 10L, null, null, null, null, true);
+        assertThat(found).hasSize(3);
+        assertThat(found).extracting(CompanyReputationDtos.CompanySummary::companyName)
+            .doesNotContain("ZeroRevEsn");
+
+        // lookup: null name + null siren -> null; matching SIREN with non-blank name -> found != null skips name fallback
+        assertThat(service.lookup(7L, 10L, null, null)).isNull();
+        assertThat(service.lookup(7L, 10L, "MixCo", "552100554")).isNotNull();
+
+        // profile on company having BOTH MISSION and INTERVIEW reviews
+        when(directory.profileBySiren("552100554")).thenReturn(Optional.empty());
+        when(votes.findByReviewIdIn(any())).thenReturn(List.of());
+        CompanyReputationDtos.CompanyProfile mixedProfile = service.profile(7L, 10L, "siren:552100554");
+        assertThat(mixedProfile.summary().missionCount()).isEqualTo(1);
+        assertThat(mixedProfile.summary().interviewCount()).isEqualTo(1);
+
+        // addToCrm with non-blank city & blank address
+        Freelance fl = new Freelance();
+        fl.setId(10L);
+        when(freelances.findById(10L)).thenReturn(Optional.of(fl));
+        when(clients.save(any(Client.class))).thenAnswer(inv -> {
+            Client c = inv.getArgument(0);
+            c.setId(96L);
+            return c;
+        });
+        assertThat(service.addToCrm(7L, 10L,
+            new CompanyReputationDtos.AddToCrmRequest("CityOnlyCo", null, NetworkReviewKind.CLIENT, " Lyon ", "   ")).created())
+            .isTrue();
+    }
+
     private static NetworkReview missionReview(Long id, String key, String name, NetworkReviewKind kind, int pay, int rate) {
         NetworkReview r = new NetworkReview();
         r.setId(id);

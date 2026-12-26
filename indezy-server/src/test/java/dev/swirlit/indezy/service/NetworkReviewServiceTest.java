@@ -773,4 +773,145 @@ class NetworkReviewServiceTest {
         when(projects.findByFreelanceId(10L)).thenReturn(mix);
         assertThat(service.nudges(7L, 10L)).hasSize(NetworkReviewService.MAX_NUDGES);
     }
+
+    @Test
+    void coversNudgeDedupLegacyTrackNullRatingsEmptyIdsTrendAndBlankNameKeys() {
+        NetworkReviewVoteRepository votes = mock(NetworkReviewVoteRepository.class);
+        service.setReviewVotes(votes);
+
+        // 1. Nudge dedup (!seen.add) & alreadyReviewed on both MISSION and INTERVIEW + MAX_NUDGES cap in mission inner & outer loops
+        Client dupC = new Client();
+        dupC.setId(401L);
+        dupC.setCompanyName("DupCo");
+        Client revC = new Client();
+        revC.setId(402L);
+        revC.setCompanyName("RevCo");
+        NetworkReview existingM = new NetworkReview();
+        existingM.setCompanyKey("name:revco");
+        existingM.setTrack(NetworkReviewTrack.MISSION);
+        NetworkReview existingI = new NetworkReview();
+        existingI.setCompanyKey("name:revco");
+        existingI.setTrack(NetworkReviewTrack.INTERVIEW);
+
+        List<Project> dedupProjects = new java.util.ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            Project wonDup = new Project();
+            wonDup.setId(700L + i);
+            wonDup.setRole("Won " + i);
+            wonDup.setStatus(ProjectStatus.WON);
+            wonDup.setClient(dupC);
+            wonDup.setMiddleman(revC);
+            wonDup.setStartDate(LocalDate.now().minusMonths(6));
+            dedupProjects.add(wonDup);
+
+            Project lostDup = new Project();
+            lostDup.setId(710L + i);
+            lostDup.setRole("Lost " + i);
+            lostDup.setStatus(ProjectStatus.LOST);
+            lostDup.setClient(dupC);
+            lostDup.setMiddleman(revC);
+            lostDup.setUpdatedAt(LocalDateTime.now().minusDays(2));
+            dedupProjects.add(lostDup);
+        }
+        // Add 3 more WON projects with distinct client+middleman to exceed MAX_NUDGES inside addMissionNudgesForProject & outer loop
+        for (int i = 0; i < 3; i++) {
+            Client a = new Client();
+            a.setId(410L + i * 2);
+            a.setCompanyName("CapA " + i);
+            Client b = new Client();
+            b.setId(411L + i * 2);
+            b.setCompanyName("CapB " + i);
+            Project p = new Project();
+            p.setId(720L + i);
+            p.setRole("Cap " + i);
+            p.setStatus(ProjectStatus.WON);
+            p.setClient(a);
+            p.setMiddleman(b);
+            p.setStartDate(LocalDate.now().minusMonths(6));
+            dedupProjects.add(p);
+        }
+        when(reviews.findByAuthorId(7L)).thenReturn(List.of(existingM, existingI));
+        when(projects.findByFreelanceId(10L)).thenReturn(dedupProjects);
+        when(projects.interviewedWith(10L, 401L)).thenReturn(true);
+        assertThat(service.nudges(7L, 10L)).hasSize(NetworkReviewService.MAX_NUDGES);
+    }
+
+    @Test
+    void coversLegacyTrackNullRatingsEmptyIdsTrendAndBlankNameKeys() {
+        NetworkReviewVoteRepository votes = mock(NetworkReviewVoteRepository.class);
+        service.setReviewVotes(votes);
+
+        // 2. Legacy findMine fallback returning INTERVIEW review (filtered out); loadVotes with only null-id reviews;
+        //    null track, null processRating/rateRating on MISSION & INTERVIEW; trend with >=2 recent and <2 older
+        NetworkReview legacyIv = new NetworkReview();
+        legacyIv.setTrack(NetworkReviewTrack.INTERVIEW);
+        when(reviews.findByAuthorIdAndCompanyKeyAndTrack(7L, "name:acme corp", NetworkReviewTrack.MISSION)).thenReturn(Optional.empty());
+        when(reviews.findByAuthorIdAndCompanyKey(7L, "name:acme corp")).thenReturn(Optional.of(legacyIv));
+
+        NetworkReview mNullRatings1 = new NetworkReview();
+        mNullRatings1.setId(null);
+        mNullRatings1.setAuthorId(11L);
+        mNullRatings1.setTrack(null);
+        mNullRatings1.setPaymentRating(4);
+        mNullRatings1.setProcessRating(null);
+        mNullRatings1.setRateRating(null);
+        mNullRatings1.setStatus(NetworkReviewStatus.PUBLISHED);
+        mNullRatings1.setUpdatedAt(LocalDateTime.now().minusMonths(1));
+
+        NetworkReview mNullRatings2 = new NetworkReview();
+        mNullRatings2.setId(null);
+        mNullRatings2.setAuthorId(12L);
+        mNullRatings2.setTrack(NetworkReviewTrack.MISSION);
+        mNullRatings2.setPaymentRating(5);
+        mNullRatings2.setProcessRating(5);
+        mNullRatings2.setRateRating(5);
+        mNullRatings2.setVerifiedBilling(true);
+        mNullRatings2.setStatus(NetworkReviewStatus.PUBLISHED);
+        mNullRatings2.setUpdatedAt(LocalDateTime.now().minusMonths(2));
+
+        NetworkReview mOlderOne = new NetworkReview();
+        mOlderOne.setId(null);
+        mOlderOne.setAuthorId(13L);
+        mOlderOne.setTrack(NetworkReviewTrack.MISSION);
+        mOlderOne.setPaymentRating(3);
+        mOlderOne.setProcessRating(3);
+        mOlderOne.setRateRating(3);
+        mOlderOne.setStatus(NetworkReviewStatus.PUBLISHED);
+        mOlderOne.setUpdatedAt(LocalDateTime.now().minusMonths(18));
+
+        NetworkReview ivNullRatings = new NetworkReview();
+        ivNullRatings.setId(null);
+        ivNullRatings.setAuthorId(14L);
+        ivNullRatings.setTrack(NetworkReviewTrack.INTERVIEW);
+        ivNullRatings.setProcessRating(null);
+        ivNullRatings.setRateRating(null);
+        ivNullRatings.setCommunicationRating(4);
+        ivNullRatings.setTechnicalRelevanceRating(4);
+        ivNullRatings.setStatus(NetworkReviewStatus.PUBLISHED);
+
+        when(reviews.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc("name:acme corp", NetworkReviewStatus.PUBLISHED))
+            .thenReturn(List.of(mNullRatings1, mNullRatings2, mOlderOne, ivNullRatings));
+        NetworkReviewDtos.Company comp = service.company(7L, 10L, 20L, null, true, "HIGHEST");
+        assertThat(comp.mine()).isNull();
+        assertThat(comp.trend()).isNull();
+        assertThat(comp.reviews()).hasSize(1);
+
+        // 3. Client with SIREN and null/blank companyName covers nameKey null/blank & lookupKeys fallback == null
+        client.setSiren("552100554");
+        client.setCompanyName(null);
+        when(reviews.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc("siren:552100554", NetworkReviewStatus.PUBLISHED))
+            .thenReturn(List.of());
+        assertThat(service.company(7L, 10L, 20L).count()).isZero();
+        client.setCompanyName("   ");
+        assertThat(service.company(7L, 10L, 20L).count()).isZero();
+
+        // 4. write() with null processTags exercises serializeTags(null)
+        client.setCompanyName("Acme Corp");
+        when(projects.interviewedWith(10L, 20L)).thenReturn(true);
+        NetworkReviewDtos.Draft nullTagsDraft = new NetworkReviewDtos.Draft(
+            NetworkReviewTrack.INTERVIEW, null, 4, 4, "Processus clair et transparent avec retour rapide.",
+            null, null, null, null, null, null, null, null, null,
+            4, 4, null, null, null, null, null, null, null, null, null);
+        service.write(7L, 10L, 20L, nullTagsDraft);
+    }
 }
