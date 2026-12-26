@@ -474,4 +474,36 @@ class ContractAnalysisAiServiceTest {
             false, null, false, null, null, null);
         assertThat(service.apply(1L, 10L, nullPoNum).createdPurchaseOrder()).isNull();
     }
+
+    @Test
+    void coversOwnerEncryptedPdfPayDaysOnlyPoAndPeriodEndOnlyAi() throws Exception {
+        when(projects.findById(10L)).thenReturn(Optional.of(project));
+
+        // Owner-password-only encrypted PDF (empty user password -> Loader loads, doc.isEncrypted() == true)
+        byte[] ownerEncrypted;
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            doc.addPage(new PDPage());
+            doc.protect(new org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy(
+                "owner", "", new org.apache.pdfbox.pdmodel.encryption.AccessPermission()));
+            doc.save(out);
+            ownerEncrypted = out.toByteArray();
+        }
+        assertThatThrownBy(() -> service.analyze(1L, 1L, 10L, "owner.pdf", ownerEncrypted))
+            .isInstanceOf(FieldRejectedException.class)
+            .hasMessageContaining("password-protected");
+
+        // Deterministic PO triggered solely by paymentTermDays (all other PO fields null)
+        AnalysisResult payOnly = ContractAnalysisAiService.deterministicAnalyze("pay.pdf", "Règlement à 30 jours net.");
+        assertThat(payOnly.purchaseOrder()).isNotNull();
+        assertThat(payOnly.purchaseOrder().paymentTermDays()).isEqualTo(30);
+
+        // AI reading with periodEnd set while periodStart is null (skips date swap)
+        service.setAi(ai);
+        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        when(ai.structured(eq(5L), eq(AiFeature.CONTRACT_ANALYSIS), any(), any(), eq(ContractAnalysisAiService.AiReading.class),
+            anyLong(), any())).thenReturn(new ContractAnalysisAiService.AiReading(
+                "PO-END", null, "2026-12-31", null, null, null, null, null, null, List.of(), "ok"));
+        AnalysisResult endOnly = service.analyze(5L, 1L, 10L, "end.docx", docxWithText("Contrat\n   \nLigne 2"));
+        assertThat(endOnly.purchaseOrder().periodEnd()).isEqualTo(LocalDate.of(2026, 12, 31));
+    }
 }

@@ -333,4 +333,93 @@ class AutopilotServiceBranchTest {
         assertThat(q.drafts()).singleElement().satisfies(dr -> assertThat(dr.company()).isNull());
         assertThat(q.packs()).singleElement().satisfies(pk -> assertThat(pk.screening()).isEmpty());
     }
+
+    @Test
+    void coversForfaitNullFiltersSendDraftNullAndBlankTruncationAndMultilineBreakers() {
+        UserRepository users = mock(UserRepository.class);
+        FreelanceRepository freelances = mock(FreelanceRepository.class);
+        OfferSearchService search = mock(OfferSearchService.class);
+        OfferTriageAiService triage = mock(OfferTriageAiService.class);
+        OfferVerdictRepository verdicts = mock(OfferVerdictRepository.class);
+        JobOfferRepository offers = mock(JobOfferRepository.class);
+        AiService ai = mock(AiService.class);
+        ContactInteractionService interactions = mock(ContactInteractionService.class);
+        MessageAiService messages = mock(MessageAiService.class);
+        AutopilotDraftRepository drafts = mock(AutopilotDraftRepository.class);
+        ContactRepository contacts = mock(ContactRepository.class);
+        ApplicationPackAiService applications = mock(ApplicationPackAiService.class);
+        AutopilotPackRepository packs = mock(AutopilotPackRepository.class);
+        ContactEmailService contactEmails = mock(ContactEmailService.class);
+        SavedOfferSearchRepository savedSearches = mock(SavedOfferSearchRepository.class);
+        Clock clock = Clock.fixed(Instant.parse("2026-10-15T04:10:00Z"), ZoneOffset.UTC);
+
+        AutopilotService service = new AutopilotService(users, freelances, search, triage, verdicts, offers, ai,
+            interactions, messages, drafts, contacts, applications, packs, clock);
+        service.setOptionalDependencies(contactEmails, null, savedSearches);
+
+        // Saved searches with null filters and non-FORFAIT filters -> hasForfaitSavedSearch false
+        User user = new User();
+        user.setId(1L);
+        user.setEmail("u@ex.com");
+        user.setAutopilot(true);
+        Freelance f = new Freelance();
+        f.setId(10L);
+        when(freelances.findByEmail("u@ex.com")).thenReturn(Optional.of(f));
+        AiDtos.Status ok = mock(AiDtos.Status.class);
+        when(ok.available()).thenReturn(true);
+        when(ai.status(1L)).thenReturn(ok);
+        SavedOfferSearch sNull = new SavedOfferSearch();
+        SavedOfferSearch sRegie = new SavedOfferSearch();
+        sRegie.setFilters("{\"pricingKind\":\"REGIE\"}");
+        when(savedSearches.findByFreelanceIdOrderByNameAsc(10L)).thenReturn(List.of(sNull, sRegie));
+        when(search.foundBetween(eq(10L), any(), any(), any(), anyInt()))
+            .thenReturn(new OfferPageDto(List.of(), 0, 0, 0, 30, false, false));
+        assertThat(service.run(user)).isZero();
+
+        // sendDraft with null subject + blank body (keeps originals), then oversized subject/body (triggers cut truncation)
+        AutopilotDraft d1 = new AutopilotDraft();
+        d1.setId(71L);
+        d1.setContactId(5L);
+        d1.setSubject("OrigS");
+        d1.setBody("OrigB");
+        AutopilotDraft d2 = new AutopilotDraft();
+        d2.setId(72L);
+        d2.setContactId(5L);
+        when(drafts.findByIdAndFreelanceId(71L, 10L)).thenReturn(Optional.of(d1));
+        when(drafts.findByIdAndFreelanceId(72L, 10L)).thenReturn(Optional.of(d2));
+        when(contactEmails.send(eq(1L), eq(10L), eq(5L), any())).thenReturn(mock(ContactInteractionDto.class));
+        service.sendDraft(1L, 10L, 71L, new AutopilotService.SendDraftOptions(null, "   ", false, false, false, DocumentLanguage.FR));
+        assertThat(d1.getBody()).isEqualTo("OrigB");
+        service.sendDraft(1L, 10L, 72L, new AutopilotService.SendDraftOptions(
+            "S".repeat(AutopilotDraft.SUBJECT_MAX + 20), "B".repeat(AutopilotDraft.BODY_MAX + 20),
+            false, false, false, DocumentLanguage.FR));
+        assertThat(d2.getSubject()).hasSize(AutopilotDraft.SUBJECT_MAX);
+        assertThat(d2.getBody()).hasSize(AutopilotDraft.BODY_MAX);
+
+        // draft() with null subject/body from MessageAiService triggers cut(null, ...)
+        DashboardStatsDto.FollowUpDue due = new DashboardStatsDto.FollowUpDue();
+        due.setContactId(6L);
+        when(interactions.followUpsDue(eq(10L), anyInt(), any(LocalDate.class))).thenReturn(List.of(due));
+        when(drafts.existsByFreelanceIdAndContactIdAndCreatedAtAfter(eq(10L), eq(6L), any())).thenReturn(false);
+        when(messages.draftContactFollowUp(1L, 6L, DocumentLanguage.EN)).thenReturn(new MessageAiService.Draft(null, null));
+        assertThat(service.draft(user)).isEqualTo(1);
+
+        // packForOffer with null screening & multiline screening containing blank lines
+        JobOffer offer = new JobOffer();
+        offer.setId(100L);
+        offer.setTitle("Dev");
+        when(offers.findById(100L)).thenReturn(Optional.of(offer));
+        AutopilotPack nullScreen = new AutopilotPack();
+        nullScreen.setId(80L);
+        nullScreen.setOfferId(100L);
+        nullScreen.setScreening(null);
+        AutopilotPack multiScreen = new AutopilotPack();
+        multiScreen.setId(81L);
+        multiScreen.setOfferId(100L);
+        multiScreen.setScreening("Line 1\n   \nLine 2");
+        when(packs.findFirstByFreelanceIdAndOfferIdOrderByCreatedAtDesc(10L, 100L))
+            .thenReturn(Optional.of(nullScreen), Optional.of(multiScreen));
+        assertThat(service.packForOffer(10L, 100L).orElseThrow().screening()).isEmpty();
+        assertThat(service.packForOffer(10L, 100L).orElseThrow().screening()).containsExactly("Line 1", "Line 2");
+    }
 }

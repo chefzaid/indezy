@@ -417,4 +417,103 @@ class DashboardRemindersTest extends DashboardStatsTestSupport {
         assertThat(stats.getDormantContacts()).extracting(DashboardStatsDto.DormantContact::getId).containsExactly(6L);
         assertThat(stats.getDormantContacts().getFirst().getMonthsSinceActivity()).isEqualTo(9L);
     }
+
+    @Test
+    void coversNullStatusNullClientsBenchPlanEdgeCasesAndDormantFallbacks() {
+        LocalDate today = LocalDate.of(2026, 6, 15);
+        LocalDateTime now = today.atTime(10, 0);
+
+        // Stale opportunity with null status skipped; stale with null client keeps null clientName
+        Project nullStatus = new Project();
+        nullStatus.setId(10L);
+        nullStatus.setStatus(null);
+        nullStatus.setUpdatedAt(now.minusDays(30));
+        Project noClient = new Project();
+        noClient.setId(11L);
+        noClient.setStatus(ProjectStatus.CONTACT);
+        noClient.setUpdatedAt(now.minusDays(30));
+        assertThat(DashboardReminders.buildStaleOpportunities(List.of(nullStatus, noClient), now, 7))
+            .singleElement().satisfies(s -> assertThat(s.getClientName()).isNull());
+
+        // BenchPlan: open-ended returns null; >12w returns null; 2 overlapping missions + archived/future/no-start/past + earlier createdAt
+        Project openEnded = new Project();
+        openEnded.setStatus(ProjectStatus.WON);
+        openEnded.setStartDate(today.minusMonths(1));
+        assertThat(DashboardReminders.buildBenchPlan(List.of(openEnded), today)).isNull();
+
+        Project farWon = new Project();
+        farWon.setStatus(ProjectStatus.WON);
+        farWon.setStartDate(today.minusDays(5));
+        farWon.setDurationInMonths(6);
+        assertThat(DashboardReminders.buildBenchPlan(List.of(farWon), today)).isNull();
+
+        Project archivedWon = new Project();
+        archivedWon.setStatus(ProjectStatus.WON);
+        archivedWon.setArchivedAt(now);
+        Project noStartWon = new Project();
+        noStartWon.setStatus(ProjectStatus.WON);
+        Project futureWon = new Project();
+        futureWon.setStatus(ProjectStatus.WON);
+        futureWon.setStartDate(today.plusDays(5));
+        Project pastWon = new Project();
+        pastWon.setStatus(ProjectStatus.WON);
+        pastWon.setStartDate(today.minusMonths(6));
+        pastWon.setDurationInMonths(1);
+        Project longer = new Project();
+        longer.setId(21L);
+        longer.setStatus(ProjectStatus.WON);
+        longer.setStartDate(today.minusDays(10));
+        longer.setDurationInMonths(2);
+        Project shorter = new Project();
+        shorter.setId(22L);
+        shorter.setStatus(ProjectStatus.WON);
+        shorter.setStartDate(today.minusDays(10));
+        shorter.setDurationInMonths(1);
+        Project oppRecent = new Project();
+        oppRecent.setStatus(ProjectStatus.INTERVIEW);
+        oppRecent.setCreatedAt(now.minusHours(1));
+        Project oppOlder = new Project();
+        oppOlder.setStatus(ProjectStatus.CONTACT);
+        oppOlder.setCreatedAt(now.minusDays(10));
+        Project oppNoDate = new Project();
+        oppNoDate.setStatus(ProjectStatus.OFFER);
+        Project oppArchived = new Project();
+        oppArchived.setStatus(ProjectStatus.CONTACT);
+        oppArchived.setArchivedAt(now);
+
+        DashboardStatsDto.BenchPlan plan = DashboardReminders.buildBenchPlan(
+            List.of(archivedWon, noStartWon, futureWon, pastWon, longer, shorter, oppRecent, oppOlder, oppNoDate, oppArchived), today);
+        assertThat(plan).isNotNull();
+        assertThat(plan.getProjectId()).isEqualTo(21L);
+
+        // Renewals with null/zero orderRenewalInMonths & null startDate skipped
+        Project noRenew = new Project();
+        noRenew.setStatus(ProjectStatus.WON);
+        noRenew.setStartDate(today);
+        Project zeroRenew = new Project();
+        zeroRenew.setStatus(ProjectStatus.WON);
+        zeroRenew.setStartDate(today);
+        zeroRenew.setOrderRenewalInMonths(0);
+        Project noStartRenew = new Project();
+        noStartRenew.setStatus(ProjectStatus.WON);
+        noStartRenew.setOrderRenewalInMonths(1);
+        assertThat(DashboardReminders.buildUpcomingRenewals(List.of(noRenew, zeroRenew, noStartRenew), today, 30)).isEmpty();
+
+        // Upcoming interview with null client; dormant contacts with createdAt fallback, null dates + exchange, and all-null skipped
+        InterviewStep noClientStep = step(99L, noClient, "Call", StepStatus.PLANNED, now.plusHours(1));
+        assertThat(DashboardReminders.buildUpcomingInterviews(List.of(noClientStep), now))
+            .singleElement().satisfies(ui -> assertThat(ui.getClientName()).isNull());
+
+        Contact createdOnly = new Contact();
+        createdOnly.setId(80L);
+        createdOnly.setCreatedAt(now.minusMonths(8));
+        Contact exchangeOnly = new Contact();
+        exchangeOnly.setId(81L);
+        Contact allNull = new Contact();
+        allNull.setId(82L);
+        assertThat(DashboardReminders.buildDormantContacts(
+            List.of(createdOnly, exchangeOnly, allNull), Map.of(81L, today.minusMonths(7)), now))
+            .extracting(DashboardStatsDto.DormantContact::getId)
+            .containsExactlyInAnyOrder(80L, 81L);
+    }
 }

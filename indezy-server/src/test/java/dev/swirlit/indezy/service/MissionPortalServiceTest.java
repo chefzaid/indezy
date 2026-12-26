@@ -655,4 +655,48 @@ class MissionPortalServiceTest {
         assertThatThrownBy(() -> service.open(raw)).isInstanceOf(ResourceNotFoundException.class);
         assertThatThrownBy(() -> service.list(1L, 10L)).isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void coversNoRecipientEmailPatchNullLabelDraftCraDecideWrongOwnerOpenAndNullLegalName() {
+        // create with sendEmail=true and null recipientEmail does not invoke mailer
+        when(links.findByProjectIdAndFreelanceIdOrderByCreatedAtDescIdDesc(10L, 1L)).thenReturn(List.of());
+        CreateRequest noEmail = new CreateRequest("Portal", null, null, true, true, true, true, true, true);
+        assertThat(service.create(1L, 10L, noEmail).token()).isNotBlank();
+
+        // patch with null label and clearExpiry=false, expiresAt=null leaves existing fields intact
+        MissionPortalLink link = new MissionPortalLink();
+        link.setId(500L);
+        link.setProjectId(10L);
+        link.setFreelanceId(1L);
+        link.setLabel("Kept");
+        link.setShowCras(true);
+        String raw = "tok-500";
+        link.setTokenHash(Tokens.sha256Hex(raw));
+        when(links.findByIdAndProjectIdAndFreelanceId(500L, 10L, 1L)).thenReturn(Optional.of(link));
+        LinkDto unchanged = service.patch(1L, 10L, 500L,
+            new PatchRequest(null, null, null, false, null, null, null, null, null));
+        assertThat(unchanged.label()).isEqualTo("Kept");
+
+        // decideCra rejects DRAFT report
+        when(links.findByTokenHash(Tokens.sha256Hex(raw))).thenReturn(Optional.of(link));
+        ActivityReport draft = new ActivityReport();
+        draft.setId(501L);
+        draft.setProject(project);
+        draft.setStatus(ActivityReportStatus.DRAFT);
+        when(reports.findById(501L)).thenReturn(Optional.of(draft));
+        assertThatThrownBy(() -> service.decideCra(raw, 501L, new CraDecisionRequest(true, "Ann", null)))
+            .isInstanceOf(ResourceNotFoundException.class);
+
+        // open() with null billing.legalName and null firstName falls back to lastName; wrong freelance owner throws 404
+        freelance.getBilling().setLegalName(null);
+        freelance.setFirstName(null);
+        freelance.setLastName("Solo");
+        when(reports.findByProjectIdOrderByReportYearDescReportMonthDesc(10L)).thenReturn(List.of());
+        assertThat(service.open(raw).seller().name()).isEqualTo("Solo");
+
+        Freelance other = new Freelance();
+        other.setId(999L);
+        project.setFreelance(other);
+        assertThatThrownBy(() -> service.open(raw)).isInstanceOf(ResourceNotFoundException.class);
+    }
 }

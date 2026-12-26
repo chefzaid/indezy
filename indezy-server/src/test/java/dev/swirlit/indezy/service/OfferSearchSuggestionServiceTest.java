@@ -181,6 +181,45 @@ class OfferSearchSuggestionServiceTest {
         });
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void coversBlankPositionEmptyProfileAndWorkspaceCacheEvictionAndLruTrim() throws Exception {
+        // Blank profile position ignored; empty profile (canMatch() == false) reports SKILLS missing and computes good=0
+        when(offerSearch.profile(3L)).thenReturn(new OfferMatch.Profile(List.of(), null, null));
+        when(freelances.findProfilePosition(3L)).thenReturn(Optional.of("   "));
+        when(offers.count(any(Specification.class))).thenReturn(2L);
+        OfferSearchSuggestionsDto noSkills = service.suggestions(3L);
+        assertThat(noSkills.getMissing()).contains(ProfileField.SKILLS, ProfileField.POSITION);
+
+        // Prefill `found` cache to MAX_CACHED_WORKSPACES (1000): first with expired entries (removeIf frees space),
+        // then with fresh entries (triggers oldest-20% LRU eviction)
+        var foundField = OfferSearchSuggestionService.class.getDeclaredField("found");
+        foundField.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        java.util.Map<Long, Object> cache = (java.util.Map<Long, Object>) foundField.get(service);
+        Object sampleEntry = cache.get(3L);
+        var foundCtor = sampleEntry.getClass().getDeclaredConstructors()[0];
+        foundCtor.setAccessible(true);
+        var inputsField = sampleEntry.getClass().getDeclaredField("inputs");
+        inputsField.setAccessible(true);
+        Object sampleInputs = inputsField.get(sampleEntry);
+
+        cache.clear();
+        Instant expiredAt = NOW.minus(OfferSearchSuggestionService.KEEP_FOR).minusSeconds(60);
+        for (long i = 100; i < 1100; i++) {
+            cache.put(i, foundCtor.newInstance(sampleInputs, expiredAt, List.of()));
+        }
+        service.suggestions(3L);
+        assertThat(cache).hasSize(1);
+
+        cache.clear();
+        for (long i = 100; i < 1100; i++) {
+            cache.put(i, foundCtor.newInstance(sampleInputs, NOW.minusSeconds(i - 99), List.of()));
+        }
+        service.suggestions(3L);
+        assertThat(cache.size()).isLessThan(900);
+    }
+
     private static OfferSearchRequest search(List<String> skills) {
         OfferSearchRequest search = new OfferSearchRequest();
         search.setRateMin(600);

@@ -434,4 +434,65 @@ class QuoteServiceTest {
         assertThatThrownBy(() -> service.create(1L, new QuoteDtos.Draft(2L, 61L, null, null, null, null, lines, null, null)))
             .isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void coversSampleTermsFlagNullTermsRepoUnsavedQuotePartialDepositAndFutureValidUntil() {
+        // Sample previewTemplate when quoteTermsFileId != null
+        freelance.getBilling().setQuoteTermsFileId(91L);
+        when(templates.content(1L, DocumentTemplateKind.QUOTE)).thenReturn(Optional.of(new byte[] {9}));
+        when(quotes.findFirstByFreelanceIdOrderByCreatedAtDescIdDesc(1L)).thenReturn(Optional.empty());
+        when(pdf.renderDocx(any(), any(), any(), any(), any(), anyBoolean(), any())).thenReturn(new byte[] {5});
+        assertThat(service.previewTemplate(1L).fileName()).isEqualTo("apercu-modele-devis.docx");
+
+        // renderPdf when termsFile != null but termsFiles repo is null
+        Quote qTerms = draftQuote(40L);
+        when(quotes.findByIdAndFreelanceId(40L, 1L)).thenReturn(Optional.of(qTerms));
+        when(pdf.render(any(), any(), any(), any(), any(), any())).thenReturn(new byte[] {7});
+        service.setTermsFiles(null);
+        assertThat(service.renderPdf(1L, 40L).fileName()).isEqualTo("quote-draft-40.pdf");
+
+        // create returning quote with null id (exercises quote.getId() == null branch in toDto)
+        when(quotes.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        List<dev.swirlit.indezy.dto.InvoiceDtos.Line> lines = List.of(
+            new dev.swirlit.indezy.dto.InvoiceDtos.Line("Work", BigDecimal.ONE, new BigDecimal("1000"), BigDecimal.ZERO));
+        assertThat(service.create(1L, new QuoteDtos.Draft(2L, null, DocumentLanguage.FR, 30, 30, "n", lines, null, null)).id()).isNull();
+
+        // list() with partial deposit (< total, depositPercent != 100), CREDITED deposit, future validUntil, nameless buyer
+        Quote partial = draftQuote(41L);
+        partial.setStatus(QuoteStatus.SENT);
+        partial.setDepositPercent(30);
+        partial.setValidUntil(TODAY.plusDays(15));
+        partial.setBuyer(new dev.swirlit.indezy.model.InvoiceBuyer());
+        Invoice smallDep = new Invoice();
+        smallDep.setId(95L);
+        smallDep.setQuoteId(41L);
+        smallDep.setKind(InvoiceKind.DEPOSIT);
+        smallDep.setStatus(InvoiceStatus.ISSUED);
+        smallDep.setLines(List.of(new InvoiceLine("Dep", BigDecimal.ONE, new BigDecimal("300"), BigDecimal.ZERO)));
+        Invoice creditedDep = new Invoice();
+        creditedDep.setId(96L);
+        creditedDep.setQuoteId(41L);
+        creditedDep.setKind(InvoiceKind.DEPOSIT);
+        creditedDep.setStatus(InvoiceStatus.CREDITED);
+        creditedDep.setLines(List.of(new InvoiceLine("Cred", BigDecimal.ONE, new BigDecimal("300"), BigDecimal.ZERO)));
+        Invoice creditedFinal = new Invoice();
+        creditedFinal.setId(97L);
+        creditedFinal.setQuoteId(41L);
+        creditedFinal.setKind(InvoiceKind.INVOICE);
+        creditedFinal.setStatus(InvoiceStatus.CREDITED);
+        when(invoiceRepository.findByFreelanceIdAndQuoteIdIsNotNull(1L)).thenReturn(List.of(smallDep, creditedDep, creditedFinal));
+        when(quotes.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(partial));
+        when(clients.findAllById(any())).thenReturn(List.of(client));
+        QuoteDtos.Quote dto = service.list(1L).getFirst();
+        assertThat(dto.fullyDeposited()).isFalse();
+        assertThat(dto.expired()).isFalse();
+        assertThat(dto.depositInvoiceId()).isEqualTo(95L);
+        assertThat(dto.invoiceId()).isNull();
+
+        // extend() single-quote toDto() fallback when buyer != null with null name (names == null -> clients.findById)
+        when(quotes.findByIdAndFreelanceId(41L, 1L)).thenReturn(Optional.of(partial));
+        when(quotes.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(invoiceRepository.findByQuoteId(41L)).thenReturn(List.of());
+        assertThat(service.extend(1L, 41L, 20).clientName()).isEqualTo("Acme");
+    }
 }

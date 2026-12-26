@@ -296,6 +296,39 @@ class GeoLocatorTest {
         assertThat(queries).hasSize(4);
     }
 
+    @Test
+    void coversNullCityNoBackgroundBlankCityAddressMissingCoordsScoreContextAndHalfCoords() {
+        // cachedCities with null city and background == null; cachedCity helper
+        GeoLocator noBg = locator(true);
+        assertThat(noBg.cachedCities(java.util.Arrays.asList(null, "Lyon"))).isEmpty();
+        assertThat(noBg.cachedCity("Lyon")).isEmpty();
+
+        // Blank city with valid postal code skips &nom= param
+        assertThat(locator(true).locate("   ", "92400")).isPresent();
+
+        // locateAddress with empty features (null coords), missing score, and missing context
+        addressAnswer = "{\"type\":\"FeatureCollection\",\"features\":[]}";
+        assertThat(locator(true).locateAddress("1 rue vide")).isEmpty();
+
+        addressAnswer = "{\"type\":\"FeatureCollection\",\"features\":[{\"type\":\"Feature\"," +
+            "\"geometry\":{\"type\":\"Point\",\"coordinates\":[2.33,48.86]},\"properties\":{\"city\":\"Paris\"}}]}";
+        assertThat(locator(true).locateAddress("2 rue sans score")).isEmpty();
+
+        addressAnswer = "{\"type\":\"FeatureCollection\",\"features\":[{\"type\":\"Feature\"," +
+            "\"geometry\":{\"type\":\"Point\",\"coordinates\":[2.33,48.86]},\"properties\":{\"score\":0.9,\"city\":\"Paris\"}}]}";
+        assertThat(locator(true).locateAddress("3 rue sans contexte"))
+            .hasValueSatisfying(p -> assertThat(p.departmentCode()).isNull());
+
+        // Cached GeoPlace with found=true, latitude != null, longitude == null -> empty
+        GeoPlace half = new GeoPlace();
+        half.setQueryKey("|half");
+        half.setFound(true);
+        half.setLatitude(48.85);
+        half.setLongitude(null);
+        when(places.findById("|half")).thenReturn(Optional.of(half));
+        assertThat(locator(true).locate("half", null)).isEmpty();
+    }
+
     private GeoLocator locator(boolean enabled) {
         OfferProperties properties = new OfferProperties(true, Duration.ofMinutes(5), Duration.ofSeconds(2), 10,
             Duration.ofHours(1), 90, "IndezyBot/test", enabled, "http://127.0.0.1:" + server.getAddress().getPort(),

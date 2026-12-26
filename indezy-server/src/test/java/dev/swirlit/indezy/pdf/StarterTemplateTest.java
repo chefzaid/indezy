@@ -85,4 +85,30 @@ class StarterTemplateTest {
             assertThat(filled).as(theme.name()).contains("Facture", "N° F2026-0007", "Net à payer : 14 574,00 €").doesNotContain("{{");
         }
     }
+
+    @Test
+    void coversFrQuoteEnInvoiceLogoPlacementsNullThemeAndNullSellerName() throws IOException {
+        InvoiceSeller frQuoteSeller = DocxTemplateTest.seller();
+        frQuoteSeller.setName(null);
+        frQuoteSeller.setTheme(null);
+        frQuoteSeller.setAccentColor(null);
+        frQuoteSeller.setLogoPlacement(dev.swirlit.indezy.model.enums.LogoPlacement.RIGHT);
+        byte[] frQuote = StarterTemplate.write(DocumentTemplateKind.QUOTE, DocumentLanguage.FR, frQuoteSeller, null);
+        String frQuoteXml = new String(BillingDocxTest.parts(frQuote).get("word/document.xml"), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(frQuoteXml).contains("Valable jusqu'au : ", "Destinataire");
+
+        InvoiceSeller enInvSeller = DocxTemplateTest.seller();
+        enInvSeller.setTheme(dev.swirlit.indezy.model.enums.DocumentTheme.SIMPLE);
+        enInvSeller.setLogoPlacement(dev.swirlit.indezy.model.enums.LogoPlacement.CENTER);
+        byte[] enInv = StarterTemplate.write(DocumentTemplateKind.INVOICE, DocumentLanguage.EN, enInvSeller, null);
+        String enInvXml = new String(BillingDocxTest.parts(enInv).get("word/document.xml"), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(enInvXml).contains("Due: ", "Billed to");
+
+        InvoiceSeller modernNoAccent = DocxTemplateTest.seller();
+        modernNoAccent.setAccentColor(null);
+        modernNoAccent.setLogoPlacement(null);
+        byte[] modern = StarterTemplate.write(DocumentTemplateKind.INVOICE, DocumentLanguage.EN, modernNoAccent,
+            dev.swirlit.indezy.model.enums.DocumentTheme.MODERN);
+        assertThat(DocxTemplate.analyse(modern).missing()).isEmpty();
+    }
 }
