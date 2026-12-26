@@ -837,4 +837,132 @@ class ContactEmailServiceTest {
         when(interactions.findByObjectionToken("no-fl")).thenReturn(Optional.of(objInt));
         assertThat(svc.objection("no-fl")).get().extracting(ContactEmailService.Objection::senderName).isEqualTo("Indezy");
     }
+
+    @Test
+    void coversRemainingContactEmailBranches() throws Exception {
+        ContactEmailService svc = service();
+        Client esn = company(10L, "Alpha ESN", false, false);
+        Freelance ws = new Freelance();
+        ws.setId(1L);
+        ws.setFirstName("Ada");
+        ws.setEmail("ada@example.com");
+        Contact c1 = person(1L, "Alice", "a@alpha.fr", esn);
+        c1.setFreelance(ws);
+
+        // 1. availabilityRecipients: interaction on clientless contact, answered campaign, non-matching skill in postings
+        Contact noClient = person(5L, "NoCo", "nc@x.fr", null);
+        dev.swirlit.indezy.model.ContactInteraction incNoClient = new dev.swirlit.indezy.model.ContactInteraction();
+        incNoClient.setContact(noClient);
+        incNoClient.setDirection(dev.swirlit.indezy.model.enums.InteractionDirection.INCOMING);
+        incNoClient.setOccurredOn(LocalDate.of(2026, 2, 1));
+        dev.swirlit.indezy.model.ContactInteraction incOld = new dev.swirlit.indezy.model.ContactInteraction();
+        incOld.setContact(c1);
+        incOld.setDirection(dev.swirlit.indezy.model.enums.InteractionDirection.INCOMING);
+        incOld.setOccurredOn(LocalDate.of(2026, 4, 1));
+        dev.swirlit.indezy.model.ContactInteraction campOut = new dev.swirlit.indezy.model.ContactInteraction();
+        campOut.setContact(c1);
+        campOut.setCampaignId(8L);
+        campOut.setDirection(dev.swirlit.indezy.model.enums.InteractionDirection.OUTGOING);
+        campOut.setOccurredOn(LocalDate.of(2026, 3, 1));
+        dev.swirlit.indezy.model.ContactInteraction campOut2 = new dev.swirlit.indezy.model.ContactInteraction();
+        campOut2.setContact(c1);
+        campOut2.setCampaignId(9L);
+        campOut2.setDirection(dev.swirlit.indezy.model.enums.InteractionDirection.OUTGOING);
+        campOut2.setOccurredOn(LocalDate.of(2026, 1, 15));
+        dev.swirlit.indezy.model.ContactInteraction campOutNoClient = new dev.swirlit.indezy.model.ContactInteraction();
+        campOutNoClient.setContact(noClient);
+        campOutNoClient.setCampaignId(10L);
+        campOutNoClient.setDirection(dev.swirlit.indezy.model.enums.InteractionDirection.OUTGOING);
+        campOutNoClient.setOccurredOn(LocalDate.of(2026, 1, 10));
+
+        Project nullCreated = new Project();
+        nullCreated.setClient(esn);
+        nullCreated.setCreatedAt(null);
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(nullCreated));
+        when(interactions.findByContactFreelanceIdOrderByContactIdAscOccurredOnDescIdDesc(1L))
+            .thenReturn(List.of(incOld, campOut, campOut2, incNoClient, campOutNoClient));
+        Client punctOnly = company(12L, "!!!", false, false);
+        Contact cPunct = person(6L, "Punct", "p@x.fr", punctOnly);
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of(c1, cPunct));
+        when(freelances.findProfileSkills(1L)).thenReturn(List.of("Java"));
+        var offerRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.JobOfferRepository.class);
+        svc.setOffers(offerRepo);
+        String key = dev.swirlit.indezy.model.JobOffer.companyKeyOf("Alpha ESN");
+        when(offerRepo.findPublishersSkills(any(), any())).thenReturn(List.of(
+            new Object[] {1L, key, "Python", "Python Role", NOW},
+            new Object[] {2L, key, "Java", "Newer", NOW.minusSeconds(10)},
+            new Object[] {3L, key, "Java", "Older", NOW.minusSeconds(500)}));
+        List<ContactEmailService.Recipient> recs = svc.availabilityRecipients(1L);
+        assertThat(recs).hasSize(2);
+        assertThat(recs.getFirst().postings()).isEqualTo(2);
+    }
+
+    @Test
+    void coversForeignProjectBookingPageGuardsKeptCvFallbackAndContactValidation() throws Exception {
+        ContactEmailService svc = service();
+        when(mailer.configured()).thenReturn(true);
+        Client esn = company(10L, "Alpha ESN", false, false);
+        Freelance ws = new Freelance();
+        ws.setId(1L);
+        ws.setFirstName("Ada");
+        ws.setEmail("ada@example.com");
+        Contact c1 = person(1L, "Alice", "a@alpha.fr", esn);
+        c1.setFreelance(ws);
+        when(contacts.findById(1L)).thenReturn(Optional.of(c1));
+        when(freelances.findById(1L)).thenReturn(Optional.of(ws));
+        when(composer.compose(any(), any(), any(), any(), any(), any(ContactEmailComposer.Delivery.class))).thenReturn(EMAIL);
+
+        // Send with foreign projectId, bookingPage disabled/blank slug, kept CV with explicit contentType,
+        // and fallback to focused dossier when cvProfiles is null
+        Project foreignProj = new Project();
+        foreignProj.setId(77L);
+        Freelance otherWs = new Freelance();
+        otherWs.setId(99L);
+        foreignProj.setFreelance(otherWs);
+        when(projects.findById(77L)).thenReturn(Optional.of(foreignProj));
+        var bookingRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.BookingPageRepository.class);
+        var disabledPage = new dev.swirlit.indezy.model.BookingPage();
+        disabledPage.setEnabled(false);
+        disabledPage.setSlug("disabled");
+        when(bookingRepo.findByFreelanceId(1L)).thenReturn(Optional.of(disabledPage));
+        svc.setBookingPages(bookingRepo);
+        svc.setMailProperties(new dev.swirlit.indezy.mail.MailProperties("k", "f", "https://app.indezy.dev", "u", null, null, null));
+
+        // Kept CV with explicit contentType
+        var profileCvSvc = org.mockito.Mockito.mock(ProfileCvService.class);
+        var kept = new dev.swirlit.indezy.model.ProfileCv();
+        kept.setFileName("cv.pdf");
+        kept.setContent(new byte[] {1});
+        kept.setContentType("application/pdf");
+        when(profileCvSvc.info(1L)).thenReturn(Optional.of(new dev.swirlit.indezy.dto.ProfileCvDto(
+            "cv.pdf", "application/pdf", 1, LocalDateTime.of(2026, 11, 1, 10, 0))));
+        when(profileCvSvc.file(1L)).thenReturn(kept);
+        svc.setProfileCvs(profileCvSvc);
+        var keptMsg = new ContactEmailService.Message(77L, "Hi {{bookingLink}}", "Body without link", false, false,
+            null, true, null, null, null, null, null, true);
+        assertThat(svc.send(7L, 1L, 1L, keptMsg)).isNotNull();
+
+        // Enabled bookingPage with blank slug + useKeptCv=true when no kept CV -> falls back to dossiers.render
+        disabledPage.setEnabled(true);
+        disabledPage.setSlug("   ");
+        when(profileCvSvc.info(1L)).thenReturn(Optional.empty());
+        dev.swirlit.indezy.dto.DossierDto dossier = new dev.swirlit.indezy.dto.DossierDto(
+            "Ada", null, null, List.of(), null, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null, null);
+        when(dossiers.dossier(eq(7L), eq(1L), any())).thenReturn(dossier);
+        when(dossiers.render(any(), any(), any())).thenReturn(new ActivityReportService.PdfFile("d.pdf", new byte[] {3}));
+        assertThat(svc.send(7L, 1L, 1L, keptMsg)).isNotNull();
+
+        // 3. cvProfileFor when contact has null client & cvProfiles is null; foreign contact throws 404
+        assertThat(svc.cvProfileFor(7L, 1L, 1L, null)).isEmpty();
+        Contact foreignContact = person(8L, "For", "f@x.fr", esn);
+        foreignContact.setFreelance(otherWs);
+        when(contacts.findById(8L)).thenReturn(Optional.of(foreignContact));
+        assertThatThrownBy(() -> svc.cvProfileFor(7L, 1L, 8L, null))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+        assertThatThrownBy(() -> svc.send(7L, 1L, 8L, message(false)))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+        // Contact with blank email rejected
+        c1.setEmail("   ");
+        assertThatThrownBy(() -> svc.send(7L, 1L, 1L, message(false))).isInstanceOf(FieldRejectedException.class);
+    }
 }

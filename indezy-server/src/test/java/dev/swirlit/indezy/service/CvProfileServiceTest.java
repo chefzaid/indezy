@@ -608,4 +608,103 @@ class CvProfileServiceTest {
             dev.swirlit.indezy.model.enums.DossierFormat.PDF);
         org.mockito.Mockito.verify(revRepo, org.mockito.Mockito.never()).save(org.mockito.ArgumentMatchers.any());
     }
+
+    @Test
+    void coversDefaultFileLanguageTwinFallbackWriteNullsAndClosestToProjectEdges() {
+        var profileRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRepository.class);
+        var revRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRevisionRepository.class);
+        var intRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ContactInteractionRepository.class);
+        var attRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ProjectAttachmentRepository.class);
+        var dossierSvc = org.mockito.Mockito.mock(DossierService.class);
+        var careerSvc = org.mockito.Mockito.mock(CareerService.class);
+        var shareRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvShareRepository.class);
+        var offerRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.JobOfferRepository.class);
+        var userRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.UserRepository.class);
+        var projRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ProjectRepository.class);
+        CvProfileService svc = new CvProfileService(profileRepo, revRepo, intRepo, attRepo, dossierSvc, careerSvc,
+            shareRepo, offerRepo, userRepo, Transactions.inline());
+        svc.setProjectRepository(projRepo);
+
+        org.mockito.Mockito.when(dossierSvc.dossier(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.eq(1L),
+            org.mockito.ArgumentMatchers.any())).thenReturn(DOSSIER);
+        org.mockito.Mockito.when(dossierSvc.missionIds(1L)).thenReturn(List.of(10L));
+        org.mockito.Mockito.when(careerSvc.experiences(1L)).thenReturn(List.of());
+        org.mockito.Mockito.when(dossierSvc.render(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+            .thenReturn(new ActivityReportService.PdfFile("cv.pdf", new byte[] {1}));
+        org.mockito.Mockito.when(dossierSvc.file(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+            .thenReturn(new ActivityReportService.PdfFile("fallback.pdf", new byte[] {2}));
+
+        // 1. defaultFile: archived default falls back to dossiers.file(); active default with null language & archived/same-lang twin
+        dev.swirlit.indezy.model.CvProfile defProf = new dev.swirlit.indezy.model.CvProfile();
+        defProf.setId(10L);
+        defProf.setFreelanceId(1L);
+        defProf.setName("Default");
+        defProf.setDefaultProfile(true);
+        defProf.setLanguage(DocumentLanguage.FR);
+        defProf.setArchived(true);
+        org.mockito.Mockito.when(profileRepo.findFirstByFreelanceIdAndDefaultProfileTrue(1L))
+            .thenReturn(java.util.Optional.of(defProf));
+        assertThat(svc.defaultFile(1L, 1L, dev.swirlit.indezy.model.enums.DossierLayout.NAMED, null,
+            dev.swirlit.indezy.model.enums.DossierFormat.PDF).fileName()).isEqualTo("fallback.pdf");
+
+        defProf.setArchived(false);
+        defProf.setTwinId(11L);
+        dev.swirlit.indezy.model.CvProfile wrongLangTwin = new dev.swirlit.indezy.model.CvProfile();
+        wrongLangTwin.setId(11L);
+        wrongLangTwin.setFreelanceId(1L);
+        wrongLangTwin.setName("Twin");
+        wrongLangTwin.setLanguage(DocumentLanguage.FR);
+        org.mockito.Mockito.when(profileRepo.findByIdAndFreelanceId(11L, 1L)).thenReturn(java.util.Optional.of(wrongLangTwin));
+        assertThat(svc.defaultFile(1L, 1L, dev.swirlit.indezy.model.enums.DossierLayout.NAMED, null,
+            dev.swirlit.indezy.model.enums.DossierFormat.PDF).fileName()).isEqualTo("cv.pdf");
+        assertThat(svc.defaultFile(1L, 1L, dev.swirlit.indezy.model.enums.DossierLayout.NAMED, DocumentLanguage.EN,
+            dev.swirlit.indezy.model.enums.DossierFormat.PDF).fileName()).isEqualTo("cv.pdf");
+        wrongLangTwin.setArchived(true);
+        assertThat(svc.defaultFile(1L, 1L, dev.swirlit.indezy.model.enums.DossierLayout.NAMED, DocumentLanguage.EN,
+            dev.swirlit.indezy.model.enums.DossierFormat.PDF).fileName()).isEqualTo("cv.pdf");
+
+        // 2. closestToProject with owned freelance & punctuation-only skill token + closest with explicit skills list
+        dev.swirlit.indezy.model.Freelance fl = new dev.swirlit.indezy.model.Freelance();
+        fl.setId(1L);
+        dev.swirlit.indezy.model.Project ownedProj = new dev.swirlit.indezy.model.Project();
+        ownedProj.setFreelance(fl);
+        ownedProj.setTechStack("Java, --- , Spring");
+        org.mockito.Mockito.when(projRepo.findById(20L)).thenReturn(java.util.Optional.of(ownedProj));
+        defProf.setSkills("[\"Java\"]");
+        defProf.setStyle(null);
+        org.mockito.Mockito.when(profileRepo.findByFreelanceIdOrdered(1L)).thenReturn(List.of(defProf));
+        assertThat(svc.closestToProject(1L, 1L, 20L)).isPresent();
+        assertThat(CvProfileService.dto(defProf).style()).isEqualTo(dev.swirlit.indezy.model.enums.DossierStyle.CLASSIC);
+
+        // 3. write() with null language, null style, null/blank skill entries, non-blank accent, photo=true, show*=false
+        org.mockito.Mockito.when(profileRepo.countByFreelanceIdAndArchivedFalse(1L)).thenReturn(0L);
+        org.mockito.Mockito.when(profileRepo.save(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> {
+            dev.swirlit.indezy.model.CvProfile p = inv.getArgument(0);
+            p.setId(30L);
+            return p;
+        });
+        CvProfileDtos.Details custom = new CvProfileDtos.Details("Custom", null, " ", " ",
+            java.util.Arrays.asList(null, "  ", "Java", "Java"), List.of(), List.of(),
+            null, " #1a2b3c ", true, "  ", 700, null, false, false, false, false);
+        CvProfileDtos.Profile created = svc.create(1L, 1L, custom);
+        assertThat(created.language()).isEqualTo(DocumentLanguage.FR);
+        assertThat(created.accent()).isEqualTo("#1A2B3C");
+        assertThat(created.photo()).isTrue();
+        assertThat(created.skills()).containsExactly("Java");
+
+        // 4. saveTwin with max-length source name skips suffix; wording with archived twin under limit & blank availability
+        dev.swirlit.indezy.model.CvProfile longSrc = new dev.swirlit.indezy.model.CvProfile();
+        longSrc.setId(40L);
+        longSrc.setFreelanceId(1L);
+        longSrc.setName("X".repeat(dev.swirlit.indezy.model.CvProfile.NAME_MAX));
+        longSrc.setLanguage(DocumentLanguage.FR);
+        longSrc.setAvailability("   ");
+        org.mockito.Mockito.when(profileRepo.findByIdAndFreelanceId(40L, 1L)).thenReturn(java.util.Optional.of(longSrc));
+        assertThat(svc.saveTwin(1L, 1L, 40L, java.util.Map.of()).name())
+            .hasSize(dev.swirlit.indezy.model.CvProfile.NAME_MAX);
+        longSrc.setTwinId(11L);
+        assertThat(svc.wording(1L, 1L, 40L).language()).isEqualTo(DocumentLanguage.EN);
+    }
 }

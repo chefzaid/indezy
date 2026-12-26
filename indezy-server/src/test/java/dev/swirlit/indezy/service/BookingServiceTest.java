@@ -795,4 +795,111 @@ class BookingServiceTest {
         service.cancel(1L, 103L);
         assertThat(Thread.interrupted()).isTrue();
     }
+
+    @Test
+    void coversSplitNameMultiWordNullDependenciesAndRemainingBookingGuards() {
+        // Two-word name exercises splitName(space >= 0), blank phone, zero targetDailyRate, and null projectRepository
+        Booking multi = new Booking();
+        multi.setId(200L);
+        multi.setFreelanceId(1L);
+        multi.setStartsAt(NOW.plusSeconds(3600));
+        multi.setEndsAt(NOW.plusSeconds(5400));
+        multi.setName("Jean Dupont");
+        multi.setEmail("jean@esn.fr");
+        multi.setCompany("Dupont ESN");
+        multi.setPhone("  ");
+        multi.setMessage(null);
+        when(bookings.findByIdAndFreelanceId(200L, 1L)).thenReturn(Optional.of(multi));
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of());
+        when(clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(1L, "Dupont ESN")).thenReturn(Optional.empty());
+        when(clients.save(any())).thenAnswer(inv -> {
+            Client c = inv.getArgument(0);
+            c.setId(201L);
+            return c;
+        });
+        org.mockito.ArgumentCaptor<Contact> contactCap = org.mockito.ArgumentCaptor.forClass(Contact.class);
+        when(contacts.save(contactCap.capture())).thenAnswer(inv -> {
+            Contact c = inv.getArgument(0);
+            c.setId(202L);
+            return c;
+        });
+        when(freelances.findTargetDailyRate(1L)).thenReturn(Optional.of(0));
+        ProjectDto createdProj = new ProjectDto();
+        createdProj.setId(203L);
+        when(projectService.create(any())).thenReturn(createdProj);
+        service.setConversionDependencies(null, null);
+
+        BookingDtos.ConvertResult res = service.convertToCrm(1L, 200L, new BookingDtos.ConvertRequest(true, "Dev"));
+        assertThat(res.projectId()).isEqualTo(203L);
+        assertThat(contactCap.getValue().getFirstName()).isEqualTo("Jean");
+        assertThat(contactCap.getValue().getLastName()).isEqualTo("Dupont");
+
+        // Re-converting with createProject=true when projectId already set skips creating a second project;
+        // existingContact with null phone and booking with null phone skips phone update
+        Contact existingNullPhone = new Contact();
+        existingNullPhone.setId(202L);
+        existingNullPhone.setEmail("other@esn.fr");
+        Contact matchingNullPhone = new Contact();
+        matchingNullPhone.setId(204L);
+        matchingNullPhone.setEmail("jean@esn.fr");
+        matchingNullPhone.setClient(new Client());
+        matchingNullPhone.getClient().setId(201L);
+        multi.setPhone(null);
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of(existingNullPhone, matchingNullPhone));
+        assertThat(service.convertToCrm(1L, 200L, new BookingDtos.ConvertRequest(true, "Ignored")).projectId()).isEqualTo(203L);
+
+        // Partial CRM repo nulls throw IllegalStateException
+        service.setCrmDependencies(clients, null, projectService);
+        assertThatThrownBy(() -> service.convertToCrm(1L, 200L, null)).isInstanceOf(IllegalStateException.class);
+        service.setCrmDependencies(clients, contacts, null);
+        assertThatThrownBy(() -> service.convertToCrm(1L, 200L, null)).isInstanceOf(IllegalStateException.class);
+
+        // Blank cancel token, inactive owner on cancelByToken, missing owner email, null emailComposer, and null unavailability repo
+        assertThatThrownBy(() -> service.cancelByToken("   ")).isInstanceOf(ResourceNotFoundException.class);
+        user.setDisabledAt(LocalDateTime.of(2026, 6, 1, 0, 0));
+        when(bookings.findByCancelToken(Tokens.sha256Hex("inactive-tok"))).thenReturn(Optional.of(multi));
+        assertThatThrownBy(() -> service.cancelByToken("inactive-tok")).isInstanceOf(ResourceNotFoundException.class);
+        user.setDisabledAt(null);
+
+        // Missing ownerEmail + null emailComposer on cancel & cancelByToken + blank freelance firstName
+        freelance.setFirstName(" ");
+        freelance.setLastName("Dev");
+        freelance.setEmail(null);
+        Booking active = new Booking();
+        active.setId(205L);
+        active.setFreelanceId(1L);
+        active.setStartsAt(NOW.plusSeconds(3600));
+        active.setEndsAt(NOW.plusSeconds(5400));
+        active.setName("Solo");
+        active.setEmail("solo@esn.fr");
+        when(bookings.findByIdAndFreelanceId(205L, 1L)).thenReturn(Optional.of(active));
+        service.setMailDependencies(mailer, null);
+        service.cancel(1L, 205L);
+
+        active.setCancelledAt(null);
+        service.setUsers(null);
+        when(bookings.findByCancelToken(Tokens.sha256Hex("no-owner-mail"))).thenReturn(Optional.of(active));
+        assertThat(service.cancelByToken("no-owner-mail").freelancer()).isEqualTo("Dev");
+
+        // ownerEmail present but emailComposer null
+        freelance.setEmail("owner@esn.fr");
+        active.setCancelledAt(null);
+        assertThat(service.cancelByToken("no-owner-mail").cancelToken()).isEqualTo("no-owner-mail");
+
+        // Null unavailability repo in free()
+        service.setUnavailability(null);
+        BookingPage page = new BookingPage();
+        page.setFreelanceId(1L);
+        page.setEnabled(true);
+        page.setTitle("Call");
+        page.setDurationMinutes(30);
+        page.setBufferMinutes(0);
+        page.setMinNoticeHours(0);
+        page.setMaxDaysAhead(7);
+        page.setWindows(List.of(new BookingWindow(DayOfWeek.TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0))));
+        when(pages.findBySlug("no-unavail")).thenReturn(Optional.of(page));
+        when(bookings.findByFreelanceIdAndEndsAtAfterOrderByStartsAtAsc(eq(1L), any())).thenReturn(List.of());
+        when(steps.findByFreelanceIdAndDateBetween(eq(1L), any(), any())).thenReturn(List.of());
+        assertThat(service.publicPage("no-unavail").days()).isNotEmpty();
+    }
 }

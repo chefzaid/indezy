@@ -943,4 +943,135 @@ class ProjectServiceTest extends ProjectServiceTestSupport {
         assertThat(projectService.renameTag(1L, "Rust", "RustLang")).isZero();
         verify(userRepo, never()).save(any());
     }
+
+    @Test
+    void coversSkillRenameEdgeCasesRestoreImportLifecycleAndCreateUpdateNullBranches() {
+        // 1. renameTag: experience stack > EXPERIENCE_STACK_MAX throws; null/blank/dedup skills & skillDetails merge
+        UserRepository userRepo = mock(UserRepository.class);
+        dev.swirlit.indezy.repository.ProfileExperienceRepository expRepo = mock(dev.swirlit.indezy.repository.ProfileExperienceRepository.class);
+        CvProfileRepository cvRepo = mock(CvProfileRepository.class);
+        SavedOfferSearchRepository searchRepo = mock(SavedOfferSearchRepository.class);
+        projectService.setSkillRenameRepositories(userRepo, expRepo, cvRepo, searchRepo);
+
+        dev.swirlit.indezy.model.ProfileExperience longExp = new dev.swirlit.indezy.model.ProfileExperience();
+        longExp.setStack("a".repeat(498) + ",x");
+        when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of());
+        when(expRepo.findByFreelanceId(1L)).thenReturn(List.of(longExp));
+        assertThatThrownBy(() -> projectService.renameTag(1L, "x", "LongerTag"))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        when(expRepo.findByFreelanceId(1L)).thenReturn(List.of());
+        User user = new User();
+        user.setEmail("u@x.fr");
+        user.setSkills(Arrays.asList(null, "  ", "JS", "JavaScript", "Spring"));
+        java.util.Map<String, dev.swirlit.indezy.model.SkillDetail> details = new java.util.LinkedHashMap<>();
+        dev.swirlit.indezy.model.SkillDetail moved = new dev.swirlit.indezy.model.SkillDetail();
+        moved.setLevel(dev.swirlit.indezy.model.enums.SkillLevel.EXPERT);
+        moved.setYears(6);
+        dev.swirlit.indezy.model.SkillDetail existing = new dev.swirlit.indezy.model.SkillDetail();
+        details.put("JS", moved);
+        details.put("JavaScript", existing);
+        user.setSkillDetails(details);
+        dev.swirlit.indezy.model.Freelance fl = new dev.swirlit.indezy.model.Freelance();
+        fl.setId(1L);
+        fl.setEmail("u@x.fr");
+        when(freelanceRepository.findById(1L)).thenReturn(Optional.of(fl));
+        when(userRepo.findByEmail("u@x.fr")).thenReturn(Optional.of(user));
+        // Invalid JSON in cvProfile & savedSearch + blank strings are safely skipped
+        CvProfile badJsonCv = new CvProfile();
+        badJsonCv.setId(1L);
+        badJsonCv.setSkills("{not-json");
+        CvProfile blankCv = new CvProfile();
+        blankCv.setSkills("   ");
+        when(cvRepo.findByFreelanceIdOrderByCreatedAtAscIdAsc(1L)).thenReturn(List.of(badJsonCv, blankCv));
+        SavedOfferSearch badJsonSearch = new SavedOfferSearch();
+        badJsonSearch.setId(2L);
+        badJsonSearch.setFilters("{bad");
+        SavedOfferSearch blankSearch = new SavedOfferSearch();
+        blankSearch.setFilters("  ");
+        when(searchRepo.findByFreelanceIdOrderByNameAsc(1L)).thenReturn(List.of(badJsonSearch, blankSearch));
+
+        assertThat(projectService.renameTag(1L, "JS", "JavaScript")).isZero();
+        assertThat(user.getSkills()).containsExactly("JavaScript", "Spring");
+        assertThat(user.getSkillDetails().get("JavaScript").getLevel())
+            .isEqualTo(dev.swirlit.indezy.model.enums.SkillLevel.EXPERT);
+        assertThat(user.getSkillDetails().get("JavaScript").getYears()).isEqualTo(6);
+
+        // 2. Same skillDetail key (matchedKey.equals(toTag)) and already-populated target skillDetail
+        java.util.Map<String, dev.swirlit.indezy.model.SkillDetail> details2 = new java.util.LinkedHashMap<>(user.getSkillDetails());
+        dev.swirlit.indezy.model.SkillDetail moved2 = new dev.swirlit.indezy.model.SkillDetail();
+        moved2.setLevel(null);
+        moved2.setYears(null);
+        details2.put("js", moved2);
+        user.setSkillDetails(details2);
+        user.setSkills(List.of("JavaScript"));
+        projectService.renameTag(1L, "js", "JavaScript");
+        assertThat(user.getSkillDetails().get("JavaScript").getYears()).isEqualTo(6);
+    }
+
+    @Test
+    void coversNullStatusCreateUpdateRestoreImportLifecycleAndDuplicateDetection() {
+        // create() with null status & null freelanceId; update() with null previousStatus -> defaults to CONTACT
+        ProjectDto bareDto = new ProjectDto();
+        bareDto.setClientId(1L);
+        Project bareEntity = new Project();
+        bareEntity.setStatus(null);
+        when(projectMapper.toEntity(bareDto)).thenReturn(bareEntity);
+        when(clientRepository.findById(1L)).thenReturn(Optional.of(testClient));
+        when(projectRepository.save(bareEntity)).thenReturn(bareEntity);
+        when(projectMapper.toDto(bareEntity)).thenReturn(bareDto);
+        projectService.create(bareDto);
+        assertThat(bareEntity.getStatus()).isEqualTo(ProjectStatus.CONTACT);
+
+        Project nullStatusExisting = new Project();
+        nullStatusExisting.setId(80L);
+        nullStatusExisting.setStatus(null);
+        nullStatusExisting.setFreelance(null);
+        ProjectDto updateSeason = new ProjectDto();
+        updateSeason.setSeasonId(9L);
+        when(projectRepository.findById(80L)).thenReturn(Optional.of(nullStatusExisting));
+        when(seasonService.getSeasonOfFreelance(9L, null)).thenReturn(new dev.swirlit.indezy.model.Season());
+        when(projectRepository.saveAndFlush(nullStatusExisting)).thenReturn(nullStatusExisting);
+        when(projectMapper.toDto(nullStatusExisting)).thenReturn(updateSeason);
+        projectService.update(80L, updateSeason);
+        assertThat(nullStatusExisting.getStatus()).isEqualTo(ProjectStatus.CONTACT);
+
+        // 4. restoreImportLifecycle with all-null and all-populated values + duplicate detection with null client/middleman ids
+        Project imported = new Project();
+        imported.setId(90L);
+        when(projectRepository.findById(90L)).thenReturn(Optional.of(imported));
+        projectService.restoreImportLifecycle(90L, null, null, "   ");
+        assertThat(imported.getArchivedAt()).isNull();
+        assertThat(imported.getEndedOn()).isNull();
+        assertThat(imported.getEndReason()).isNull();
+        LocalDateTime arch = LocalDateTime.of(2026, 4, 1, 9, 0);
+        LocalDate end = LocalDate.of(2026, 5, 1);
+        projectService.restoreImportLifecycle(90L, arch, end, "  Finished  ");
+        assertThat(imported.getArchivedAt()).isEqualTo(arch);
+        assertThat(imported.getEndedOn()).isEqualTo(end);
+        assertThat(imported.getEndReason()).isEqualTo("Finished");
+
+        // Duplicate detection with client/middleman whose id is null and matching middleman duplicates
+        Client noIdClient = new Client();
+        Project p1 = new Project();
+        p1.setId(101L);
+        p1.setRole("Lead Java");
+        p1.setStatus(ProjectStatus.CONTACT);
+        p1.setClient(noIdClient);
+        p1.setMiddleman(testClient);
+        Project p2 = new Project();
+        p2.setId(102L);
+        p2.setRole("Lead Java");
+        p2.setStatus(ProjectStatus.CONTACT);
+        p2.setMiddleman(testClient);
+        Project p3 = new Project();
+        p3.setId(103L);
+        p3.setRole("Lead Java");
+        p3.setStatus(ProjectStatus.CONTACT);
+        p3.setMiddleman(noIdClient);
+        when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of(p1, p2, p3));
+        KanbanBoardDto dupBoard = projectService.getKanbanBoard(1L, null);
+        assertThat(dupBoard.getColumns().get("CONTACT"))
+            .filteredOn(card -> Boolean.TRUE.equals(card.getIsPotentialDuplicate())).hasSize(2);
+    }
 }
