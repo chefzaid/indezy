@@ -182,6 +182,18 @@ describe('OpportunityMapComponent', () => {
     fixture.componentInstance.onFilterChange();
     tick(0);
 
+    // Deferred timer safely exits if map was cleared before tick fires
+    const priv = fixture.componentInstance as unknown as {
+      map: unknown;
+      renderMarkers(fit: boolean): void;
+      fitPoints(pts: [number, number][]): void;
+    };
+    const savedMap = priv.map;
+    fixture.componentInstance.onFilterChange();
+    priv.map = undefined;
+    tick(0);
+    priv.map = savedMap;
+
     // Destroy before pending timer fires cleans up without error
     fixture.componentInstance.onFilterChange();
     fixture.destroy();
@@ -189,11 +201,6 @@ describe('OpportunityMapComponent', () => {
     expect(fixture.componentInstance.data).toEqual(data);
 
     // Defensive guards when map is not initialized and pricingKind falls back to REGIE
-    const priv = fixture.componentInstance as unknown as {
-      map: unknown;
-      renderMarkers(fit: boolean): void;
-      fitPoints(pts: [number, number][]): void;
-    };
     priv.map = undefined;
     priv.renderMarkers(true);
     priv.fitPoints([[48.85, 2.35]]);

@@ -100,9 +100,10 @@ describe('MarkdownViewComponent', () => {
     fixture.componentRef.setInput('name', 'offers');
     fixture.componentRef.setInput('helpBasePath', '/aide');
     fixture.detectChanges();
-    // Theme flip while sourceText is still null is a safe no-op
+    // Theme flip and direct renderCurrent() while sourceText is still null are safe no-ops
     isDark$.next(true);
     isDark$.next(false);
+    (fixture.componentInstance as unknown as { renderCurrent(): void }).renderCurrent();
 
     const http = TestBed.inject(HttpTestingController);
     http.expectOne('assets/help/fr/offers.md')

@@ -64,4 +64,19 @@ describe('ThemeService', () => {
       meta.remove();
     }
   });
+
+  it('handles environments without window.matchMedia cleanly', () => {
+    const desc = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+    Object.defineProperty(window, 'matchMedia', { value: undefined, configurable: true, writable: true });
+    try {
+      const noMedia = new ThemeService();
+      noMedia.restore();
+      expect(noMedia.isDark()).toBeFalse();
+      noMedia.ngOnDestroy();
+    } finally {
+      if (desc) {
+        Object.defineProperty(window, 'matchMedia', desc);
+      }
+    }
+  });
 });

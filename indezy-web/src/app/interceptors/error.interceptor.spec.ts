@@ -453,4 +453,16 @@ describe('errorInterceptor', () => {
     httpMock.expectOne('/api/offers/searches/alerts').flush('Expired', { status: 401, statusText: 'Unauthorized' });
     expect(authService.forgetSession).toHaveBeenCalled();
   });
+
+  it('handles 401 safely when routerState is absent', () => {
+    const savedState = router.routerState;
+    Object.defineProperty(router, 'routerState', { value: undefined, configurable: true });
+    try {
+      httpClient.get('/api/public/ping').subscribe({ error: () => undefined });
+      httpMock.expectOne('/api/public/ping').flush('Expired', { status: 401, statusText: 'Unauthorized' });
+      expect(authService.forgetSession).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(router, 'routerState', { value: savedState, configurable: true });
+    }
+  });
 });

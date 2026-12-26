@@ -603,9 +603,9 @@ describe('KanbanBoardComponent', () => {
       // Card with dailyRate=0 and stale updatedAt; sortColumn handles undefined isFavorite on both sides
       const oldDate = new Date();
       oldDate.setDate(oldDate.getDate() - 30);
-      const cardNoFav: KanbanProjectCardDto = { ...mockCard, projectId: 50, dailyRate: 0, isFavorite: undefined, updatedAt: oldDate.toISOString() };
-      const cardNoFav2: KanbanProjectCardDto = { ...mockCard, projectId: 52, dailyRate: 500, isFavorite: undefined };
-      const cardFav: KanbanProjectCardDto = { ...mockCard, projectId: 51, isFavorite: true };
+      const cardNoFav: KanbanProjectCardDto = { ...mockCard, projectId: 50, status: ProjectStatus.CONTACT, dailyRate: 0, isFavorite: undefined, updatedAt: oldDate.toISOString() };
+      const cardNoFav2: KanbanProjectCardDto = { ...mockCard, projectId: 52, status: ProjectStatus.CONTACT, dailyRate: 500, isFavorite: undefined };
+      const cardFav: KanbanProjectCardDto = { ...mockCard, projectId: 51, status: ProjectStatus.CONTACT, isFavorite: true };
       component.kanbanBoard = {
         columns: { [ProjectStatus.CONTACT]: [cardNoFav, cardNoFav2, cardFav] },
         inactivityDays: 14,

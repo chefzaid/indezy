@@ -293,6 +293,15 @@ describe('MessengerDockComponent', () => {
     spyOnProperty(document, 'hidden').and.returnValue(true);
     tick(DOCK_REFRESH_MS);
     expect(api.conversations).not.toHaveBeenCalled();
+
+    // When router has already navigated, ngOnInit reads router.url directly
+    const router = TestBed.inject(Router) as unknown as { navigated: boolean; url: string };
+    const prevNavigated = router.navigated;
+    router.navigated = true;
+    spyOnProperty(TestBed.inject(Router), 'url', 'get').and.returnValue('/network/messages');
+    comp.ngOnInit();
+    expect(comp.onMessagesPage).toBeTrue();
+    router.navigated = prevNavigated;
     discardPeriodicTasks();
   }));
 });

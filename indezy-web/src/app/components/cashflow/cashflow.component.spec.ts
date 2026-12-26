@@ -160,6 +160,12 @@ describe('CashflowComponent', () => {
     expect(component.activeForecast?.timeline).toEqual([]);
 
     api.forecast.and.returnValue(of(sampleForecast));
+    const dprSpy = spyOnProperty(window, 'devicePixelRatio', 'get').and.returnValue(0);
+    component.loadForecast();
+    fixture.detectChanges();
+    tick(10);
+    dprSpy.and.callThrough();
+
     component.loadForecast();
     fixture.detectChanges();
     const canvas = fixture.nativeElement.querySelector('canvas') as HTMLCanvasElement | null;

@@ -43,6 +43,9 @@ describe('Career dialogs', () => {
     dialog.form.patchValue({ endsOn: '' });
     dialog.save();
     expect(dialogRef.close).toHaveBeenCalledWith(jasmine.objectContaining({ startsOn: '2020-05-01', endsOn: null, shownPublicly: false }));
+    dialog.form.patchValue({ startsOn: '', endsOn: '' });
+    dialog.save();
+    expect(dialogRef.close).toHaveBeenCalledWith(jasmine.objectContaining({ startsOn: null, endsOn: null }));
   });
 
   it('writes a school with its years', () => {

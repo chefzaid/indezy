@@ -645,6 +645,8 @@ describe('ProjectFormComponent', () => {
       });
       expect(comp.newClientName).toBe('Grand Compte');
       expect(comp.newMiddlemanName).toBe('Unmatched ESN');
+      comp.unlinkOffer();
+      expect(comp.projectForm.value.middlemanId).toBeNull();
 
       // fillFromPosting with direct company (companyIsIntermediary=false) and with matched intermediary ESN
       comp['fillFromPosting']({

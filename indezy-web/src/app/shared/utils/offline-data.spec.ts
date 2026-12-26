@@ -16,5 +16,14 @@ describe('clearOfflineData', () => {
   it('does nothing without cache storage and supports default global cache storage', async () => {
     await expectAsync(clearOfflineData(null)).toBeResolved();
     await expectAsync(clearOfflineData()).toBeResolved();
+    const desc = Object.getOwnPropertyDescriptor(globalThis, 'caches');
+    Object.defineProperty(globalThis, 'caches', { value: undefined, configurable: true });
+    try {
+      await expectAsync(clearOfflineData()).toBeResolved();
+    } finally {
+      if (desc) {
+        Object.defineProperty(globalThis, 'caches', desc);
+      }
+    }
   });
 });

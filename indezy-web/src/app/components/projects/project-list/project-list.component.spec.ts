@@ -436,9 +436,13 @@ describe('ProjectListComponent', () => {
       queryParams: { q: 'kafka', min: '500' }, replaceUrl: true
     }));
 
-    // Null searchQuery, missing sortOrder/sortBy, and loadSources error fallback
+    // Null searchQuery, missing sortOrder/sortBy, setupFilters with null query, and loadSources error fallback
     component.filterForm.patchValue({ searchQuery: null, sortBy: 'dailyRate', sortOrder: null });
     tick(150);
+    component.filterForm.patchValue({ searchQuery: null }, { emitEvent: false });
+    const patchSpy = spyOn(component.filterForm, 'patchValue');
+    (component as unknown as { setupFilters(): void }).setupFilters();
+    patchSpy.and.callThrough();
     component.filterForm.patchValue({ sortBy: '' });
     component.applyFilters();
     const sourcesSvc = TestBed.inject(SourceService);

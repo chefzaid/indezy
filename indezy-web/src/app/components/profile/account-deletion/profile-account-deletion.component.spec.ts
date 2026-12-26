@@ -104,4 +104,19 @@ describe('ProfileAccountDeletionComponent', () => {
     comp.delete();
     expect(api.request).toHaveBeenCalledWith('camille@example.test', undefined, '123456');
   });
+
+  it('defaults requiresPassword to true when AuthService omits isSsoSession', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [ProfileAccountDeletionComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        { provide: AccountDeletionService, useValue: jasmine.createSpyObj('AccountDeletionService', ['request']) },
+        { provide: AuthService, useValue: { getUser: () => ({ email: 'a@b.test' }), forgetSession: () => undefined } },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error']) }
+      ]
+    });
+    const f = TestBed.createComponent(ProfileAccountDeletionComponent);
+    expect(f.componentInstance.requiresPassword).toBeTrue();
+  });
 });

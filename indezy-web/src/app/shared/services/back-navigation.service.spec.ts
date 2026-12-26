@@ -153,5 +153,12 @@ describe('BackNavigationService', () => {
     service.reset();
     expect(service.canGoBack).toBeFalse();
     expect(service.previousUrl).toBeNull();
+
+    // NavigationStart with undefined trigger defaults to 'imperative'
+    const startNoTrigger = new NavigationStart(10, '/dashboard');
+    (startNoTrigger as unknown as { navigationTrigger?: string }).navigationTrigger = undefined;
+    events.next(startNoTrigger);
+    events.next(new NavigationEnd(10, '/dashboard', '/dashboard'));
+    expect(service.canGoBack).toBeFalse();
   });
 });
