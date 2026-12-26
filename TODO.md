@@ -1,5 +1,65 @@
 # TODO
 
+## Product Roadmap — Company & Client Reputation Intelligence v2 (specced 2026-12-26)
+
+Expands Indezy's existing company/client review foundations (`NetworkReviewService`, `NetworkReviewFilter`, `ClientReviewsComponent`, `CompanyScorecardService`, `EsnScorecardService`, `CompanyHealthService`, `CompanyDirectory`, and `indezy-web/extension`) into a full **360° Freelancer Reputation & Company Intelligence** system — keeping **Indezy Freelancer Reviews**, **Objective Workspace Telemetry**, and **External Public Benchmarks (Glassdoor & French open data)** cleanly combined side-by-side yet **strictly separate** (never blended into a single opaque score).
+
+- [ ] **Phase 1 — Rich Freelancer Reviews v2: Mission vs. Interview Tracks, Differentiated Axes & Verification Tiers**
+  - **Goal:** Evolve `NetworkReview` from a won-mission-only 3-rating box into a high-trust, high-signal freelance review system that covers both completed/active missions and hiring/interview experiences without muddling them.
+  - **Two distinct review tracks (`ReviewTrack`: `MISSION` vs. `INTERVIEW`), kept separate in UI & averages:**
+    - **Mission Review** (requires a `WON` mission with the client/ESN):
+      - *Core shared ratings (1–5):* Payment reliability, Hiring process, Rate & scope honesty, plus **Overall / Would work with again?** (`wouldWorkAgain` boolean → recommendation %).
+      - *End-Client specific ratings (optional 1–5):* Engineering culture & team, Tech stack & autonomy, Remote-work reality (promised vs. actual), Renewal & long-term friendliness.
+      - *ESN specific ratings (optional 1–5):* Margin & end-client transparency, Administrative / CRA / invoicing smoothness, Account manager responsiveness, Contract & non-solicitation fairness.
+    - **Interview & Process Review** (unlocked once an opportunity reaches `INTERVIEW`, `OFFER`, `LOST`/`ABANDONED`, or `WITHDRAWN` with ≥ 1 logged `InterviewStep` or interaction):
+      - Dedicated ratings (1–5): Process speed, Communication & feedback quality, Rate transparency, Technical interview relevance.
+      - Structured process signal tags (multi-select): `GHOSTING`, `RATE_BAIT_AND_SWITCH`, `PHANTOM_MISSION` (CV harvesting), `EXCESSIVE_STEPS`, `FAST_AND_RESPECTFUL`, `CLEAR_TECHNICAL_FIT`.
+  - **Structured content & anti-fake-review trust badges (anonymous to readers):**
+    - Structured **Pros**, **Cons**, and **Advice to fellow freelancers** fields (alongside summary text), mission year/quarter, `pricingKind` (`REGIE`/`FORFAIT`), work mode, and optional anonymous TJM bracket (e.g. `550–650 €`, aggregated only once ≥ 5 freelancers report it).
+    - **Auto-derived Verification Badges** (zero author identity leaked): **Verified Indezy Billing** (author had ≥ 1 validated CRA or paid `Invoice` linked to that client/SIREN — strongest proof of real working relationship) and **Verified Freelancer (SIRET)** (author's INSEE SIRET verified on Network).
+  - **Freshness, helpfulness & lifecycle nudges:**
+    - **Helpful votes** (`network_review_votes`, 1 per member, sort by `Most helpful`, `Newest`, `Highest/Lowest`, filter by `Mission` vs `Interview` and `Verified billing only`).
+    - **12-Month Reputation Trend** (*Improving ↑* / *Stable* / *Declining ↓* comparing last 12 months vs. older reviews so companies that improved payment terms aren't permanently anchored to 3-year-old reviews).
+    - **Contextual review nudges** (dismissible): prompt to leave an anonymous review after 1st paid invoice or 3 months on a `WON` mission, inside the Mission Transition Plan, or when closing a post-interview `LOST`/`WITHDRAWN` opportunity.
+    - Extend `NetworkReviewFilter` across Pros/Cons/Advice and include new fields in GDPR export & purge.
+
+- [ ] **Phase 2 — 360° Company & ESN Reputation Hub (`/network/companies`) & Cross-App Surfacing**
+  - **Goal:** Make company reputation searchable *before* replying to a recruiter and visible directly where freelancers make daily decisions, instead of burying reviews inside a CRM client's Details tab.
+  - **Searchable Company & ESN Directory (`/network/companies` & `/network/companies/:companyKey`):**
+    - Search any French company or ESN by name or SIREN (backed by `CompanyDirectory` + existing `network_reviews` + `EsnScorecardService` + `JobOffer` publishers) — works even if the company is not yet in the user's CRM, with a 1-click **"Add to my CRM"** action.
+    - Filters: `End Client` / `ESN`, minimum Indezy rating, verified payment speed (`< 35d`, `35–60d`, `> 60d`), open missions count, and review count.
+    - **Community Leaderboards & Red-Flag Radar** (k-anonymity threshold ≥ 5 freelancers per ADR 0016): *Fastest-Paying Clients & ESNs*, *Most Transparent ESNs*, *Top-Rated End Clients*, and *High-Republishing / Ghosting Watchlist* (combining `OfferPublisherInsightService` republish ratios with `INTERVIEW` ghosting tags).
+    - **Unify company matching on SIREN + expand cross-member objective scorecards to Final Clients** *(waiting: see Needs Input › Glassdoor sourcing & Final-Client scorecards)*: resolve subsidiaries/spellings (`Capgemini`, `Capgemini Technology Services`) via SIREN alongside folded name, and optionally extend ADR 0016's ≥ 5-freelancer objective payment/process telemetry to final clients as well as ESNs.
+  - **Surface Reputation Where Decisions Happen:**
+    - Compact Indezy rating + payment-delay chip on **Offer Feed cards** (`OfferCardComponent`), **Offer Detail** (`OfferPageComponent`), **Offer Publisher page** (`OfferPublisherComponent`), **Opportunity Detail** (`ProjectDetailComponent`), and **ESN Duplicate-Offer & Margin Radar** drawer (compare competing ESNs pitching the same mission by TJM + Indezy score + real payment delay + margin range).
+    - Inject top recent **Interview Reviews & Red-Flag Tags** into the **Live Interview Cheat Sheet** (`InterviewBriefService` / `/projects/:id/interview-prep/:stepId`) so freelancers see real peer warnings 10 minutes before the call.
+    - Keep the user's **Private CRM layer** (`Client.rating`, `isBlacklisted`, `blacklistReason`, private `CompanyScorecard`) visually separated from **Community Freelancer Reviews** and **External Benchmarks**.
+
+- [ ] **Phase 3 — Dual-Lens External Benchmarks: Glassdoor & French Open Data (Strictly Separate from User Reviews)**
+  - **Feasibility & Compliance Assessment (checked 2026-12-26):**
+    - Glassdoor's legacy public Partner API (`api.glassdoor.com`) is permanently retired (`410 Gone`); official programmatic access requires a custom enterprise B2B contract.
+    - Direct server-side scraping of Glassdoor violates Glassdoor's Terms of Use and Indezy's [ADR 0009](docs/adr/0009-collecting-job-offers.md) politeness rules (Cloudflare anti-bot, JS fingerprinting, login/"Give-to-Get" walls) and will **not** be implemented.
+  - **Dual-Lens Presentation ("Salaried Employee Lens vs. Freelancer Lens" — NEVER averaged together):**
+    - Display two clearly separated sections side-by-side on `/network/companies/:key` and `ClientDetailComponent`:
+      1. **Indezy Freelancers (B2B / Mission Lens — Primary):** verified freelancer ratings, real payment delay, ESN margin IQR, interview ghosting signals, and mission reviews.
+      2. **External Public Benchmarks (Salaried / Market Lens — Separate):** Glassdoor employee score & sub-ratings (Culture & Values, Work-Life Balance, Senior Management, Comp & Benefits, Recommend to a Friend %, CEO Approval %, review count, attribution link & `"Last updated"` date) + French official open-data signals.
+    - **"CDI vs. Freelance Reality Gap" Insight Banner:** When both Indezy reviews (≥ 3) and a Glassdoor score exist, automatically highlight meaningful divergence (e.g., *"3.0/5 from CDI employees on Glassdoor vs. 4.5/5 from Indezy freelancers — pays in 31 days"* or *"4.4/5 on Glassdoor, but Indezy freelancers report 68-day payment delays"*).
+  - **Tier 1 — Zero-Risk, Free & Compliant (ships immediately, no external API cost):**
+    - **Smart External Deep-Links** on every company/client/publisher page opening pre-filled lookups on Glassdoor (`glassdoor.fr`), Welcome to the Jungle, ChooseMyCompany (HappyAtWork), LinkedIn, Pappers, and Annuaire des Entreprises.
+    - **Browser Extension 1-Click Glassdoor Snapshot (`indezy-web/extension`):** While a freelancer views a company's Glassdoor page in their own logged-in browser, a 1-click **"Save Glassdoor snapshot to Indezy"** action parses the visible summary metrics (overall rating, sub-scores, review count, Glassdoor URL, captured date) and stores them privately on their workspace `Client` (`ExternalCompanySnapshot`, included in GDPR export/purge) — 100% user-initiated, zero server scraping, zero anti-bot bypass, zero API cost.
+    - **Free French Government Open-Data Enrichment** (keyless, SIREN-matched, backend-cached 7–30d alongside `CompanyHealthService` BODACC):
+      - Extend `CompanyDirectory` (`recherche-entreprises.api.gouv.fr`) to surface headcount bracket (`tranche_effectif_salarie`), company age (`date_creation`), NAF sector label, `convention collective` (IDCC, e.g. Syntec 1486), and ESS / *Société à mission* flags.
+      - Add keyless **Index Égalité Professionnelle (Egapro)** score (`/100`) from `data.gouv.fr` open dataset by SIREN.
+  - **Tier 2 — Optional Shared External Reputation Connector** *(waiting: see Needs Input › Glassdoor sourcing & Final-Client scorecards)*:
+    - Pluggable `ExternalReputationProvider` abstraction behind feature flag `EXTERNAL_COMPANY_REVIEWS` + PostgreSQL 30-day cache (`external_company_ratings` keyed by SIREN / normalized company key, max 1 refresh per company per 30 days) + manual SIREN ↔ external profile link verification (preventing false matches like `"CGI"` vs `"CGI Finance"`).
+    - Supports whichever source the owner approves (official Glassdoor enterprise partner feed, opt-in third-party managed Glassdoor API via Vault key, or official documented Trustpilot Business Units API for product companies), strictly attributed and displayed separately from Indezy reviews.
+
+- [ ] **Phase 4 — AI Reputation Copilot, Watchlist Alerts & Side-by-Side Offer Decision Matrix**
+  - **AI Review Consensus (`AiFeature.COMPANY_REPUTATION_SUMMARY`, optional when AI enabled):** When a company has ≥ 3 Indezy reviews (and optionally an external Glassdoor snapshot), generate a cached structured brief: *Top Strengths*, *Recurring Watch-Outs*, *CDI vs. Freelance Takeaway*, and *3 Targeted Questions to Ask in the Interview* (surfaced directly in the Live Interview Cheat Sheet).
+  - **AI-Assisted Defamation-Safe Review Polish:** When a draft review triggers `NetworkReviewFilter` (e.g., accidental contact name or accusatory wording), offer an optional 1-click **"Rewrite factually"** helper preserving the freelancer's honest experience while removing PII and French defamation risk (*loi du 29 juillet 1881*).
+  - **Company Watchlist & Reputation Alerts:** Watch any current client, ESN, or dream target to receive in-app/digest alerts when a new Indezy review is published, BODACC records collective proceedings, or aggregated payment delays spike.
+  - **Side-by-Side Offer & Company Decision Comparator:** Compare 2–3 shortlisted opportunities (from Pipeline or ESN Duplicate-Offer Radar) in one table combining Effective Net TJM (after commute), Indezy Freelancer Rating, Verified Payment Delay, ESN Margin Range, BODACC Health, and External Glassdoor Score.
+
 ## High priority — Simulators v2 Complete Fiscal & Input-First Workbench (2026-12-25)
 
 User-requested deep brainstorm, 2026 statutory verification, and 9-phase full-stack implementation across `indezy-server` (`tax`, `simulator`, `pdf`, `controller`) and `indezy-web` (`SimulatorsComponent`, `SimulatorService`, `simulator.models.ts`, i18n, help center).
@@ -936,6 +996,20 @@ Bugs, failing checks, security findings and code smells found while working on a
 Decisions and external owner actions that cannot advance without the owner. Step-by-step instructions for infrastructure actions live in [docs/owner-actions.md](docs/owner-actions.md). Answer under an item (or reply `done` once configured) and the next agent run applies it and removes the entry.
 
 ### Decisions needed
+
+- [ ] **Glassdoor sourcing & Final-Client scorecards** *(task: Company & Client Reputation Intelligence v2 › Phase 2 & Phase 3; asked by: Coding Agent, 2026-12-26)*
+  - Checked on 2026-12-26: Glassdoor's legacy public Partner API (`api.glassdoor.com`) is retired (`410 Gone`), official API access requires a custom enterprise B2B contract, and direct backend scraping violates Glassdoor's Terms of Use and ADR 0009 (Cloudflare/anti-bot/login walls). Tier 1 (deep-links + user-initiated Browser Extension snapshot saved privately to the user's `Client` + free keyless French open data from `recherche-entreprises.api.gouv.fr` & `data.gouv.fr` Egapro) is 100% compliant and free; automated shared Glassdoor ratings require choosing a paid/partner data path. Separately, ADR 0016 currently scopes cross-member objective scorecards (≥ 5 freelancers) to ESNs matched by folded name only.
+  - Questions:
+    1. Which Glassdoor sourcing tier should Indezy target for the separate **External Public Benchmarks** panel?
+    2. May ADR 0016 be amended to also compute ≥ 5-freelancer anonymized objective scorecards (payment delay, offer rate, process length) for **Final Clients** and match companies by **SIREN** (with folded-name fallback)?
+  - Options (Glassdoor):
+    - (a) **Tier 1 only (recommended baseline):** Zero-risk deep-links + 1-click Browser Extension personal Glassdoor snapshot on each user's `Client` + free French open data (INSEE Sirene enrichment + Egapro + BODACC). Free, compliant, no fragile scraper or recurring API bill.
+    - (b) **Tier 1 + Tier 2 managed third-party Glassdoor API** (e.g. RapidAPI / OpenWeb Ninja / Piloterr) behind `EXTERNAL_COMPANY_REVIEWS` feature flag, Vault API key, and 30-day PostgreSQL cache per company (small per-lookup cost; downstream provider operates in Glassdoor ToS gray zone).
+    - (c) **Tier 1 + official enterprise/documented APIs only** (add official Trustpilot Business Units API now for B2C/product companies, and only enable shared Glassdoor API if an official partner agreement is signed).
+  - Options (ADR 0016 Final-Client scorecards):
+    - (1) Amend ADR 0016 to include Final Clients (≥ 5 freelancers, matched by SIREN then folded name, reusing the existing opt-out toggle).
+    - (2) Keep cross-member objective scorecards strictly for ESNs (only upgrade matching to SIREN-first).
+  - Answer:
 
 - [ ] **Direct client career pages radar** *(task: Job Board Integrations › Direct client career pages & public ATS radar; asked by: Coding Agent, 2026-12-16)*
   - Checked live on 2026-12-16: Lever (`api.lever.co/v0/postings/<company>`, `robots.txt` allows all, crawl delay 1 s) and Greenhouse (`boards-api.greenhouse.io/v1/boards/<board>/jobs`, only `/embed/` disallowed) publish public JSON with each job's commitment; SmartRecruiters' API `robots.txt` disallows every crawler but LinkedInBot, Ashby's job pages disallow `/api/`, and Teamtailor's and Welcome Kit's APIs need the company's key, so those four stay out. ADR 0009 keeps readers on a site's own domain and its company's API domain ("third-party hosts stay out"), and collected offers are shared by every workspace.
