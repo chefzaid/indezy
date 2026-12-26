@@ -551,6 +551,12 @@ describe('ProjectListComponent', () => {
     component.openRenameTag();
     expect(notifications.error).toHaveBeenCalledWith('projects.skills.renameError');
 
+    // Fallback to authService.getUser()?.id when currentUser is null
+    component.currentUser = null;
+    projectService.renameTag.and.returnValue(of(1));
+    component.openRenameTag();
+    expect(projectService.renameTag).toHaveBeenCalledWith(7, 'Java', 'Java 25');
+
     // Empty tags list does not open dialog
     component.projects = [];
     openSpy.calls.reset();

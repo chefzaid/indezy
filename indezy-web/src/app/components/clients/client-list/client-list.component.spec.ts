@@ -278,7 +278,7 @@ describe('ClientListComponent', () => {
     const sparse: ClientDto = {
       id: 99, companyName: undefined as unknown as string, city: undefined as unknown as string, isFinal: true, isBlacklisted: true
     };
-    component.clients = [acme, sparse, capgemini];
+    component.clients = [acme, sparse, capgemini, withFormula];
     component.filterForm.patchValue({ sortBy: 'city', sortOrder: 'asc' });
     component.applyFilters(false);
     component.filterForm.patchValue({ sortBy: 'name', sortOrder: 'desc' });

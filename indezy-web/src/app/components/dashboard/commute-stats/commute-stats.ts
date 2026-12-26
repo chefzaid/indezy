@@ -26,7 +26,7 @@ export function commuteStats(results: ProjectCommuteDto[]): CommuteStats {
   const average = (values: number[]): number | null => values.length === 0 ? null : values.reduce((sum, value) => sum + value, 0) / values.length;
   const known = live.filter(result => hours(result) !== null);
   const hoursOf = (stages: string[]): number | null => {
-    const value = average(known.filter(result => stages.includes(result.project.status ?? '')).map(result => hours(result)!));
+    const value = average(known.filter(result => stages.includes(result.project.status!)).map(result => hours(result)!));
     return value === null ? null : Math.round(value * 10) / 10;
   };
   const remote = average(live.map(result => (WORKING_DAYS - result.commute!.onsiteDaysPerMonth) / WORKING_DAYS));

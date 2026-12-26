@@ -105,7 +105,7 @@ export class ResetPasswordComponent {
           confirm.setErrors({ ...confirm.errors, mismatch: true });
         }
       } else if (confirm.hasError('mismatch')) {
-        const remaining = Object.entries(confirm.errors ?? {}).filter(([key]) => key !== 'mismatch');
+        const remaining = Object.entries(confirm.errors!).filter(([key]) => key !== 'mismatch');
         confirm.setErrors(remaining.length ? Object.fromEntries(remaining) : null);
       }
     }

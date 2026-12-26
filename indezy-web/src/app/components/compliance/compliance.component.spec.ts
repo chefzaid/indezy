@@ -203,8 +203,9 @@ describe('ComplianceComponent', () => {
   });
 
   it('previews, handles 409 edit conflict, and replaces document files via dialog or input with full error handling', () => {
-    const versioned = document(1, { version: 3 });
-    const component = create(of([versioned, document(2, { type: 'BANK_DETAILS' })])).componentInstance;
+    const versioned = document(1, { version: 3, createdAt: '2026-10-20T09:00:00Z' });
+    const olderSameType = document(3, { type: 'URSSAF_VIGILANCE', createdAt: '2026-10-10T09:00:00Z' });
+    const component = create(of([olderSameType, versioned, document(2, { type: 'BANK_DETAILS' })])).componentInstance;
 
     component.preview(versioned);
     expect(dialog.open).toHaveBeenCalled();
@@ -228,6 +229,7 @@ describe('ComplianceComponent', () => {
     component.startReplaceFile(versioned);
     expect(service.replaceFile).toHaveBeenCalledWith(1, replacement, 3, '2026-06-01', '2026-12-01');
     expect(notifications.success).toHaveBeenCalledWith('compliance.fileReplaced');
+    expect(component.documents.map(d => d.id)).toEqual([1, 3, 2]);
 
     for (const [status, expectedKey] of [
       [413, 'compliance.tooLarge'], [503, 'compliance.scanUnavailable'], [400, 'compliance.refused'], [500, 'compliance.saveError']

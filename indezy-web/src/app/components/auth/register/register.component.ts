@@ -73,7 +73,7 @@ export class RegisterComponent implements OnInit {
     if (password && confirmPassword && password.value !== confirmPassword.value) {
       confirmPassword.setErrors({ ...confirmPassword.errors, passwordMismatch: true });
     } else if (confirmPassword?.hasError('passwordMismatch')) {
-      const remaining = Object.entries(confirmPassword.errors ?? {}).filter(([key]) => key !== 'passwordMismatch');
+      const remaining = Object.entries(confirmPassword.errors!).filter(([key]) => key !== 'passwordMismatch');
       confirmPassword.setErrors(remaining.length ? Object.fromEntries(remaining) : null);
     }
   }

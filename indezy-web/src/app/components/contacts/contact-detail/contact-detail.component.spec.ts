@@ -246,12 +246,14 @@ describe('ContactDetailComponent', () => {
       expect(contacts.personalData).not.toHaveBeenCalled();
       expect(contacts.erase).not.toHaveBeenCalled();
 
-      // 401 leaves the page without navigating away or notifying
+      // 401 leaves the page without navigating away or notifying; loadContact without id is a no-op
       TestBed.resetTestingModule();
       const unauth = create(throwError(() => ({ status: 401 }))).componentInstance;
       expect(unauth.isLoading).toBeFalse();
       expect(notifications.error).not.toHaveBeenCalled();
       expect(navigate).not.toHaveBeenCalled();
+      unauth.contactId = undefined;
+      (unauth as unknown as { loadContact(): void }).loadContact();
     });
   });
 });

@@ -100,6 +100,9 @@ describe('MarkdownViewComponent', () => {
     fixture.componentRef.setInput('name', 'offers');
     fixture.componentRef.setInput('helpBasePath', '/aide');
     fixture.detectChanges();
+    // Theme flip while sourceText is still null is a safe no-op
+    isDark$.next(true);
+    isDark$.next(false);
 
     const http = TestBed.inject(HttpTestingController);
     http.expectOne('assets/help/fr/offers.md')
@@ -142,13 +145,16 @@ describe('MarkdownViewComponent', () => {
     fixture.detectChanges();
     expect(el.innerHTML).toContain('/assets/screens/a-fr-dark.jpg');
 
-    // Protocol-relative anchor is NOT routed internally via Router.navigateByUrl
+    // Protocol-relative anchor and href-less anchor are NOT routed internally via Router.navigateByUrl
     navigate.calls.reset();
     const fakeProto = document.createElement('a');
     fakeProto.setAttribute('href', '//evil.example/phish');
     el.appendChild(fakeProto);
+    const bareAnchor = document.createElement('a');
+    el.appendChild(bareAnchor);
     el.addEventListener('click', prevent);
     fakeProto.click();
+    bareAnchor.click();
     el.removeEventListener('click', prevent);
     expect(navigate).not.toHaveBeenCalled();
 

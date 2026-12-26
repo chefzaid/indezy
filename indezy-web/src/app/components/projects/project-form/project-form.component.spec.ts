@@ -633,6 +633,18 @@ describe('ProjectFormComponent', () => {
         text: 'Mission text'
       });
       expect(comp.newClientName).toBe('Direct Final');
+
+      // fillFromPosting with both intermediary company & distinct endClient -> sets middlemanName when unmatched
+      comp['fillFromPosting']({
+        posting: {
+          role: 'Architect', company: 'Unmatched ESN', companyIsIntermediary: true, endClient: 'Grand Compte',
+          dailyRate: 750, techStack: ['Java'], place: 'Paris', workMode: 'HYBRID',
+          remoteDaysPerMonth: 8, startDate: null, durationInMonths: 6, summary: null
+        } as unknown as AiPosting,
+        text: 'Mission text'
+      });
+      expect(comp.newClientName).toBe('Grand Compte');
+      expect(comp.newMiddlemanName).toBe('Unmatched ESN');
     });
   });
 });

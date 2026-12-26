@@ -314,6 +314,12 @@ describe('ClientFormComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/clients'], { replaceUrl: true });
     expect(preset.hasUnsavedChanges()).toBeFalse();
 
+    // Blacklisted client with blank reason sends undefined blacklistReason
+    preset.isSaving = false;
+    preset.clientForm.patchValue({ isBlacklisted: true, blacklistReason: '   ' });
+    preset.onSubmit();
+    expect(clients.create).toHaveBeenCalledWith(jasmine.objectContaining({ isBlacklisted: true, blacklistReason: undefined }));
+
     // 401 load error returns silently; 500 load error notifies loadingClient
     TestBed.resetTestingModule();
     const authErr = create(9);
