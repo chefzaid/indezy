@@ -304,4 +304,80 @@ class ReputationAiServiceTest {
             new NetworkReviewDtos.PolishRequest("Text", null, null, null)))
             .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
     }
+
+    @Test
+    void coversAllProcessTagLabelsCacheEvictionNullAiAndSanitizeEdgeCases() {
+        ReputationAiService service = new ReputationAiService(network, reputation, clients, contacts);
+        service.setAi(ai);
+        service.setSnapshots(snapshots);
+
+        // Cover all 6 ReviewProcessTag switch arms in tagLabel() using null averages so watchOuts starts empty
+        CompanyReputationDtos.CompanySummary tags1 = new CompanyReputationDtos.CompanySummary(
+            "name:t1", "TagCo1", null, NetworkReviewKind.CLIENT,
+            3, 0, 3, null, null, null, null, null, 0, null, null, null, null, 4,
+            List.of(ReviewProcessTag.GHOSTING, ReviewProcessTag.RATE_BAIT_AND_SWITCH,
+                ReviewProcessTag.PHANTOM_MISSION, ReviewProcessTag.EXCESSIVE_STEPS),
+            false, null);
+        CompanyReputationDtos.CompanySummary tags2 = new CompanyReputationDtos.CompanySummary(
+            "name:t2", "TagCo2", null, NetworkReviewKind.CLIENT,
+            3, 0, 3, null, null, null, null, null, 0, null, null, null, null, 2,
+            List.of(ReviewProcessTag.FAST_AND_RESPECTFUL, ReviewProcessTag.CLEAR_TECHNICAL_FIT),
+            false, null);
+        ExternalCompanySnapshot gdOnly = new ExternalCompanySnapshot();
+        gdOnly.setOverallRating(BigDecimal.valueOf(3.5));
+        NetworkReviewDtos.Review blankProsCons = new NetworkReviewDtos.Review(
+            1L, NetworkReviewKind.CLIENT, NetworkReviewTrack.INTERVIEW, null, 4, 4, null,
+            null, null, null, null, null, null, null, null, 4, 4,
+            List.of(), "Avis court.", "   ", "   ", "   ",
+            null, null, null, null, false, false, 0L, false, null, false);
+        assertThat(ReputationAiService.deterministicBrief(
+            new CompanyReputationDtos.CompanyProfile(tags1, null, null, null, List.of(), List.of(blankProsCons), null, null, List.of()), gdOnly)
+            .watchOuts()).hasSize(4);
+        assertThat(ReputationAiService.deterministicBrief(
+            new CompanyReputationDtos.CompanyProfile(tags2, null, null, null, List.of(), List.of(), null, null, List.of()), null)
+            .watchOuts()).hasSize(2);
+
+        // Prefill briefCache to MAX_CACHE_ENTRIES to trigger clear; userId == null; ai returning null / null strengths
+        @SuppressWarnings("unchecked")
+        Map<String, CompanyReputationDtos.ReputationBrief> cache =
+            (Map<String, CompanyReputationDtos.ReputationBrief>) org.springframework.test.util.ReflectionTestUtils.getField(service, "briefCache");
+        for (int i = 0; i < 200; i++) {
+            cache.put("k-" + i, new CompanyReputationDtos.ReputationBrief(true, false, 3, List.of("x"), List.of(), null, List.of()));
+        }
+        var p1 = new CompanyReputationDtos.CompanyProfile(tags1, null, null, null, List.of(), List.of(), null, null, List.of());
+        when(reputation.profile(null, null, "name:t1")).thenReturn(p1);
+        assertThat(service.summarize(null, null, "name:t1").aiGenerated()).isFalse();
+        assertThat(cache).hasSize(1);
+
+        when(reputation.profile(1L, 10L, "name:t2"))
+            .thenReturn(new CompanyReputationDtos.CompanyProfile(tags2, null, null, null, List.of(), List.of(), null, null, List.of()));
+        when(ai.status(1L)).thenReturn(new AiDtos.Status(true, "claude", false, null, Map.of(), 0.0, 10.0, Map.of()));
+        when(ai.structured(eq(1L), eq(AiFeature.COMPANY_REPUTATION_SUMMARY), any(), any(), eq(ReputationAiService.AiBrief.class), anyLong(), any()))
+            .thenReturn(null, new ReputationAiService.AiBrief(null, null, null, null),
+                new ReputationAiService.AiBrief(java.util.Arrays.asList(null, "Ok"), null, null, null));
+        assertThat(service.summarize(1L, 10L, "name:t2").aiGenerated()).isFalse();
+        cache.clear();
+        assertThat(service.summarize(1L, 10L, "name:t2").aiGenerated()).isFalse();
+        cache.clear();
+        assertThat(service.summarize(1L, 10L, "name:t2").strengths()).containsExactly("Ok");
+
+        // polish with null userId, null AI response, null text in AI response, null contact name, and email-only optional field becoming blank
+        Freelance fl = new Freelance();
+        fl.setId(10L);
+        Client c = new Client();
+        c.setId(9L);
+        c.setFreelance(fl);
+        c.setCompanyName("TagCo");
+        when(clients.findById(9L)).thenReturn(Optional.of(c));
+        when(contacts.findByClientId(9L)).thenReturn(List.of());
+        assertThat(service.polish(null, 10L, 9L, new NetworkReviewDtos.PolishRequest("OK", "only@email.fr", null, null)).pros()).isNull();
+        when(ai.structured(eq(1L), eq(AiFeature.REVIEW_POLISH), any(), any(), eq(ReputationAiService.AiPolished.class), anyLong(), any()))
+            .thenReturn(null, new ReputationAiService.AiPolished(null, null, null, null));
+        assertThat(service.polish(1L, 10L, 9L, new NetworkReviewDtos.PolishRequest("Avis factuel et long en minuscules.", null, null, null)).aiGenerated())
+            .isFalse();
+        assertThat(service.polish(1L, 10L, 9L, new NetworkReviewDtos.PolishRequest("Avis factuel.", null, null, null)).aiGenerated())
+            .isFalse();
+        assertThat(ReputationAiService.sanitizeDeterministic("Normal long lowercase review text here.", java.util.Arrays.asList(null, "ab")))
+            .isEqualTo("Normal long lowercase review text here.");
+    }
 }

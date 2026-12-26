@@ -160,6 +160,38 @@ class ExternalBenchmarksServiceTest {
         assertThatThrownBy(() -> service.getBenchmarks(10L, 20L)).isInstanceOf(ResourceNotFoundException.class);
     }
 
+    @Test
+    void coversBlankSourceNullUrlNullSnapshotRatingAndBlankCompanyNameWithSiren() {
+        // Blank source defaults to GLASSDOOR on save & delete; null sourceUrl allowed
+        when(snapshots.findByFreelanceIdAndClientIdAndSource(10L, 20L, "GLASSDOOR")).thenReturn(Optional.empty());
+        when(directory.profileBySiren("330703844")).thenReturn(Optional.empty());
+        service.saveSnapshot(10L, 20L, new ExternalBenchmarksDtos.SnapshotRequest(
+            "   ", null, null, null, null, null, null, null, null, null, null));
+        service.deleteSnapshot(10L, 20L, "   ");
+        verify(snapshots).deleteByFreelanceIdAndClientIdAndSource(10L, 20L, "GLASSDOOR");
+
+        // Snapshot with null overallRating skips reality gap
+        ExternalCompanySnapshot nullRating = new ExternalCompanySnapshot();
+        nullRating.setId(9L);
+        nullRating.setSource("GLASSDOOR");
+        nullRating.setOverallRating(null);
+        when(snapshots.findByFreelanceIdAndClientIdAndSource(10L, 20L, "GLASSDOOR")).thenReturn(Optional.of(nullRating));
+        assertThat(service.getBenchmarks(10L, 20L).realityGap()).isNull();
+
+        // Client with SIREN and blank/null companyName falls back to single SIREN key lookup
+        ExternalCompanySnapshot rated = new ExternalCompanySnapshot();
+        rated.setId(10L);
+        rated.setSource("GLASSDOOR");
+        rated.setOverallRating(new BigDecimal("4.0"));
+        when(snapshots.findByFreelanceIdAndClientIdAndSource(10L, 20L, "GLASSDOOR")).thenReturn(Optional.of(rated));
+        when(reviews.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc("siren:330703844", NetworkReviewStatus.PUBLISHED))
+            .thenReturn(List.of(missionReview(1L, 4, 4, 4), missionReview(2L, 4, 4, 4), missionReview(3L, 4, 4, 4)));
+        client.setCompanyName("   ");
+        assertThat(service.getBenchmarks(10L, 20L).realityGap().direction()).isEqualTo("ALIGNED");
+        client.setCompanyName(null);
+        assertThat(service.getBenchmarks(10L, 20L).realityGap().direction()).isEqualTo("ALIGNED");
+    }
+
     private static NetworkReview missionReview(Long id, int pay, int proc, int rate) {
         NetworkReview r = new NetworkReview();
         r.setId(id);

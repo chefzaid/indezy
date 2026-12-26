@@ -707,4 +707,87 @@ class CvProfileServiceTest {
         longSrc.setTwinId(11L);
         assertThat(svc.wording(1L, 1L, 40L).language()).isEqualTo(DocumentLanguage.EN);
     }
+
+    @Test
+    void coversRemainingChangesArchiveDeleteMakeDefaultExportAndAvatarPhotoBranches() {
+        var profileRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRepository.class);
+        var revRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRevisionRepository.class);
+        var intRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ContactInteractionRepository.class);
+        var attRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ProjectAttachmentRepository.class);
+        var dossierSvc = org.mockito.Mockito.mock(DossierService.class);
+        var careerSvc = org.mockito.Mockito.mock(CareerService.class);
+        var shareRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvShareRepository.class);
+        var offerRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.JobOfferRepository.class);
+        var userRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.UserRepository.class);
+        CvProfileService svc = new CvProfileService(profileRepo, revRepo, intRepo, attRepo, dossierSvc, careerSvc,
+            shareRepo, offerRepo, userRepo, Transactions.inline());
+
+        // 1. changes(): chosen item absent in `was` but present in `now`, plus startsOn change
+        CvProfileDtos.Facts was = new CvProfileDtos.Facts(List.of("Java"), List.of(), java.util.Map.of(
+            "mission-10", new CvProfileDtos.ItemFacts("Lead", "2024-01-01", "2025-01-01", "Java")));
+        CvProfileDtos.Facts now = new CvProfileDtos.Facts(List.of("Java"), List.of(), java.util.Map.of(
+            "mission-10", new CvProfileDtos.ItemFacts("Lead", "2024-02-01", "2025-01-01", "Java"),
+            "mission-11", new CvProfileDtos.ItemFacts("New", "2025-02-01", null, "Go")));
+        List<CvProfileDtos.Change> changes = CvProfileService.changes(was, now, List.of("Java"),
+            List.of(new CvProfileDtos.Item(10L, "Custom"), new CvProfileDtos.Item(11L, "New text")), null, false);
+        assertThat(changes).singleElement().satisfies(c -> assertThat(c.fields()).containsExactly("dates"));
+
+        // 2. archive non-default & unarchive when a default already exists; makeDefault flips non-chosen to false
+        dev.swirlit.indezy.model.CvProfile def = new dev.swirlit.indezy.model.CvProfile();
+        def.setId(1L);
+        def.setFreelanceId(1L);
+        def.setName("Def");
+        def.setLanguage(DocumentLanguage.FR);
+        def.setDefaultProfile(true);
+        dev.swirlit.indezy.model.CvProfile other = new dev.swirlit.indezy.model.CvProfile();
+        other.setId(2L);
+        other.setFreelanceId(1L);
+        other.setName("Other");
+        other.setLanguage(DocumentLanguage.FR);
+        other.setDefaultProfile(false);
+        org.mockito.Mockito.when(profileRepo.findByIdAndFreelanceId(2L, 1L)).thenReturn(java.util.Optional.of(other));
+        org.mockito.Mockito.when(profileRepo.findFirstByFreelanceIdAndDefaultProfileTrue(1L))
+            .thenReturn(java.util.Optional.of(def));
+        org.mockito.Mockito.when(profileRepo.countByFreelanceIdAndArchivedFalse(1L)).thenReturn(1L);
+        assertThat(svc.archive(1L, 2L, true).archived()).isTrue();
+        assertThat(svc.archive(1L, 2L, false).isDefault()).isFalse();
+
+        org.mockito.Mockito.when(profileRepo.findByFreelanceIdOrderByCreatedAtAscIdAsc(1L)).thenReturn(List.of(def, other));
+        svc.makeDefault(1L, 2L);
+        assertThat(def.isDefaultProfile()).isFalse();
+        assertThat(other.isDefaultProfile()).isTrue();
+
+        // 3. delete default profile promotes next; exported saves new EXPORT when latest EXPORT differs or is EDIT
+        org.mockito.Mockito.when(profileRepo.findByIdAndFreelanceId(1L, 1L)).thenReturn(java.util.Optional.of(def));
+        org.mockito.Mockito.when(profileRepo.findByFreelanceIdOrderByCreatedAtAscIdAsc(1L)).thenReturn(List.of(other));
+        def.setDefaultProfile(true);
+        other.setDefaultProfile(false);
+        svc.delete(1L, 1L);
+        assertThat(other.isDefaultProfile()).isTrue();
+
+        org.mockito.Mockito.when(dossierSvc.dossier(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.eq(1L),
+            org.mockito.ArgumentMatchers.any())).thenReturn(DOSSIER);
+        org.mockito.Mockito.when(dossierSvc.missionIds(1L)).thenReturn(List.of(10L));
+        org.mockito.Mockito.when(careerSvc.experiences(1L)).thenReturn(List.of());
+        org.mockito.Mockito.when(dossierSvc.render(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+            .thenReturn(new ActivityReportService.PdfFile("cv.pdf", new byte[] {1}));
+
+        dev.swirlit.indezy.model.CvProfileRevision editRev = new dev.swirlit.indezy.model.CvProfileRevision();
+        editRev.setKind(dev.swirlit.indezy.model.CvProfileRevision.Kind.EDIT);
+        dev.swirlit.indezy.model.CvProfileRevision staleExport = new dev.swirlit.indezy.model.CvProfileRevision();
+        staleExport.setKind(dev.swirlit.indezy.model.CvProfileRevision.Kind.EXPORT);
+        staleExport.setDetails("{\"name\":\"Different\",\"language\":\"FR\"}");
+        org.mockito.Mockito.when(revRepo.findByProfileIdOrderByCreatedAtDescIdDesc(2L))
+            .thenReturn(List.of(editRev), List.of(editRev), List.of(staleExport), List.of(staleExport));
+        other.setPhoto(true);
+        dev.swirlit.indezy.model.User user = new dev.swirlit.indezy.model.User();
+        user.setAvatarImage("data:image/png;base64,iVBORw0KGgo=");
+        org.mockito.Mockito.when(userRepo.findById(1L)).thenReturn(java.util.Optional.of(user));
+        svc.file(1L, 1L, 2L, dev.swirlit.indezy.model.enums.DossierLayout.NAMED, DocumentLanguage.FR,
+            dev.swirlit.indezy.model.enums.DossierFormat.PDF);
+        svc.file(1L, 1L, 2L, dev.swirlit.indezy.model.enums.DossierLayout.NAMED, DocumentLanguage.FR,
+            dev.swirlit.indezy.model.enums.DossierFormat.PDF);
+        org.mockito.Mockito.verify(revRepo, org.mockito.Mockito.times(2)).save(org.mockito.ArgumentMatchers.any());
+    }
 }

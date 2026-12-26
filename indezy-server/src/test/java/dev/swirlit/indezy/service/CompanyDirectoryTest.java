@@ -199,4 +199,78 @@ class CompanyDirectoryTest {
         status = 503;
         assertThat(directory.profileBySiren("555666777")).isEmpty();
     }
+
+    @Test
+    void coversNullFieldsNonMatchingEgaproOlderNotesAndInterruptedHttp() throws Exception {
+        // search with null nature_juridique; registration with missing prenoms/nom/nom_complet & non-matching etab
+        answer = """
+            {"results": [{"siren": "666777888", "nom_raison_sociale": "NULL NATURE", "etat_administratif": "A",
+              "siege": {"adresse": "5 rue B"}}]}""";
+        assertThat(directory.search("nullnature")).singleElement()
+            .satisfies(c -> assertThat(c.legalForm()).isNull());
+        answer = """
+            {"results": [{"siren": "666777888", "nom_raison_sociale": "NULL NATURE", "etat_administratif": "A",
+              "dirigeants": [{"nom": "SOLO", "type_dirigeant": "personne physique"},
+                             {"type_dirigeant": "personne physique"}],
+              "matching_etablissements": [{"siret": "66677788899999", "etat_administratif": "F"}],
+              "nature_juridique": "1000"}]}""";
+        assertThat(directory.registration("66677788800011")).hasValueSatisfying(reg -> {
+            assertThat(reg.people()).containsExactly("SOLO");
+            assertThat(reg.establishmentActive()).isTrue();
+        });
+
+        // Egapro: non-matching siren item, older year after newer year, non-object notes, note without numeric annee, null egaproUrl, null idcc
+        final String[] egaproBody = {"""
+            {"data": [{"siren": "000000000", "note": 50},
+                      {"siren": "666777888", "notes": {"2025": 95, "2024": 80}}]}"""};
+        server.createContext("/egapro3/search", exchange -> {
+            byte[] body = egaproBody[0].getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, body.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(body);
+            }
+        });
+        ReflectionTestUtils.setField(directory, "egaproUrl", "http://127.0.0.1:" + server.getAddress().getPort() + "/egapro3");
+        answer = """
+            {"results": [{"siren": "666777888", "nom_raison_sociale": "EGAPRO REVERSE",
+              "complements": {"liste_idcc": [null, "1486"], "egapro_renseignee": true}}]}""";
+        assertThat(directory.profileBySiren("666777888").orElseThrow().egaproScore()).isEqualTo(95);
+
+        egaproBody[0] = """
+            {"data": [{"siren": "777888999", "notes": "not-obj", "note": 82, "annee": "na"}]}""";
+        answer = """
+            {"results": [{"siren": "777888999", "nom_raison_sociale": "EGAPRO NO YEAR",
+              "complements": {"egapro_renseignee": true}}]}""";
+        var pNoYr = directory.profileBySiren("777888999").orElseThrow();
+        assertThat(pNoYr.egaproScore()).isEqualTo(82);
+        assertThat(pNoYr.egaproYear()).isNull();
+
+        egaproBody[0] = """
+            {"data": [{"siren": "888999000", "notes": "not-obj", "note": "na"}]}""";
+        answer = """
+            {"results": [{"siren": "888999000", "nom_raison_sociale": "EGAPRO EMPTY",
+              "complements": {"egapro_renseignee": true}}]}""";
+        assertThat(directory.profileBySiren("888999000").orElseThrow().egaproScore()).isNull();
+
+        ReflectionTestUtils.setField(directory, "egaproUrl", null);
+        answer = """
+            {"results": [{"siren": "888999001", "nom_raison_sociale": "NULL EGAPRO URL",
+              "complements": {"egapro_renseignee": true}}]}""";
+        assertThat(directory.profileBySiren("888999001").orElseThrow().egaproScore()).isNull();
+
+        // InterruptedException handled cleanly across search, registration, profileBySiren
+        HttpClient interrupting = org.mockito.Mockito.mock(HttpClient.class);
+        org.mockito.Mockito.when(interrupting.send(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+            .thenThrow(new InterruptedException("stop"));
+        CompanyDirectory interruptedDir = new CompanyDirectory(interrupting,
+            Clock.fixed(Instant.parse("2026-10-31T10:00:00Z"), ZoneOffset.UTC), "IndezyTest");
+        ReflectionTestUtils.setField(interruptedDir, "url", "http://127.0.0.1:1");
+        assertThat(interruptedDir.search("acme")).isEmpty();
+        assertThat(Thread.interrupted()).isTrue();
+        assertThatThrownBy(() -> interruptedDir.registration("55210055400012"))
+            .isInstanceOf(CompanyDirectory.UnavailableException.class);
+        assertThat(Thread.interrupted()).isTrue();
+        assertThat(interruptedDir.profileBySiren("552100554")).isEmpty();
+        assertThat(Thread.interrupted()).isTrue();
+    }
 }

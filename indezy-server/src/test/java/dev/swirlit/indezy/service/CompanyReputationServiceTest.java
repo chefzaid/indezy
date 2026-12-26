@@ -256,6 +256,105 @@ class CompanyReputationServiceTest {
             .isInstanceOf(ResourceNotFoundException.class);
     }
 
+    @Test
+    void coversRemainingSearchLeaderboardsProfileLookupAndScoreBranches() {
+        // Build reviews covering null ratings on mission & interview, blank companyName, blank tjmBracket, null review id, blank tags
+        NetworkReview sparseMission = new NetworkReview();
+        sparseMission.setId(null);
+        sparseMission.setAuthorId(7L);
+        sparseMission.setCompanyKey("siren:444555666");
+        sparseMission.setCompanyName("SparseClient");
+        sparseMission.setKind(NetworkReviewKind.CLIENT);
+        sparseMission.setTrack(NetworkReviewTrack.MISSION);
+        sparseMission.setProcessRating(3);
+        sparseMission.setRateRating(3);
+        sparseMission.setTjmBracket("   ");
+        sparseMission.setStatus(NetworkReviewStatus.PUBLISHED);
+
+        NetworkReview blankNameRev = missionReview(61L, "name:blank", "   ", NetworkReviewKind.ESN, 4, 4);
+        blankNameRev.setRateRating(null);
+        NetworkReview blankNameRev2 = missionReview(62L, "name:blank", "   ", NetworkReviewKind.ESN, 4, 4);
+        blankNameRev2.setRateRating(null);
+
+        NetworkReview sparseIv = new NetworkReview();
+        sparseIv.setId(63L);
+        sparseIv.setAuthorId(77L);
+        sparseIv.setCompanyKey("name:ivlow");
+        sparseIv.setCompanyName("IvLow");
+        sparseIv.setKind(NetworkReviewKind.ESN);
+        sparseIv.setTrack(NetworkReviewTrack.INTERVIEW);
+        sparseIv.setProcessRating(null);
+        sparseIv.setRateRating(null);
+        sparseIv.setCommunicationRating(2);
+        sparseIv.setTechnicalRelevanceRating(2);
+        sparseIv.setProcessTags("   ");
+        sparseIv.setStatus(NetworkReviewStatus.PUBLISHED);
+
+        when(reviews.findByStatusOrderByUpdatedAtDescIdDesc(NetworkReviewStatus.PUBLISHED))
+            .thenReturn(List.of(sparseMission, blankNameRev, blankNameRev2, sparseIv));
+
+        // ESN scorecard with blank name (skipped) + unmatched ESN (created as 0-review aggregate)
+        when(esnScorecards.board(7L)).thenReturn(new EsnScorecardService.Board(List.of(
+            new EsnScorecardService.Figures("   ", 5, 5, 10, 10, 12, 15, 1, 30, true),
+            new EsnScorecardService.Figures("ZeroRevESN", 5, 5, 10, 10, 12, 15, 1, 30, true)
+        ), 5, true));
+
+        // Directory returns DTO with null name (skipped) and DTO with new SIREN matching existing nameKey "name:ivlow"
+        when(directory.search("ivlow")).thenReturn(List.of(
+            new CompanyDto("777888999", null, null, null, null, null, null, null, false),
+            new CompanyDto("888999000", "IvLow", null, null, null, null, null, null, false)
+        ));
+
+        // CRM index with blank company name + SIREN client not matching query
+        Client blankCrm = new Client();
+        blankCrm.setId(91L);
+        blankCrm.setCompanyName("   ");
+        Client otherSiren = new Client();
+        otherSiren.setId(92L);
+        otherSiren.setCompanyName("Other");
+        otherSiren.setSiren("111000222");
+        when(clients.findByFreelanceId(10L)).thenReturn(List.of(blankCrm, otherSiren));
+
+        // Search filters: minRating rejects 0-review ZeroRevESN & low IvLow; query matching companyKey; SIREN mismatch
+        assertThat(service.search(7L, 10L, "ivlow", null, 4.0, null, false)).isEmpty();
+        assertThat(service.search(7L, 10L, "zerorevesn", null, 3.0, null, false)).isEmpty();
+        assertThat(service.search(7L, 10L, "siren", null, null, null, false)).hasSize(1);
+        assertThat(service.search(7L, 10L, "zzzzz", null, null, null, false)).isEmpty();
+
+        // Leaderboards with single-mission client & ESN with null rateAverage
+        CompanyReputationDtos.Leaderboards lb = service.leaderboards(7L, 10L);
+        assertThat(lb.topRatedClients()).isEmpty();
+        assertThat(lb.mostTransparentEsns()).isEmpty();
+
+        // Lookup edge cases: blank name, unknown SIREN with null/blank name
+        assertThat(service.lookup(7L, 10L, "   ", null)).isNull();
+        assertThat(service.lookup(7L, 10L, null, "999999999")).isNull();
+        assertThat(service.lookup(7L, 10L, "   ", "999999999")).isNull();
+
+        // Profile edge cases: null key, "name:" too short, openData with non-null name, existing agg with empty openData
+        assertThatThrownBy(() -> service.profile(7L, 10L, null)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.profile(7L, 10L, "name:")).isInstanceOf(ResourceNotFoundException.class);
+        when(directory.profileBySiren("444555666")).thenReturn(Optional.empty());
+        assertThat(service.profile(7L, 10L, "siren:444555666").openData()).isNull();
+        when(directory.profileBySiren("777666555")).thenReturn(Optional.of(
+            new ExternalBenchmarksDtos.OpenDataProfile("777666555", "NamedCorp", null, null, null, null, null,
+                List.of(), null, false, false, null, null)));
+        assertThat(service.profile(7L, 10L, "siren:777666555").summary().companyName()).isEqualTo("NamedCorp");
+
+        // addToCrm creating a NEW ESN with blank city & non-blank address
+        Freelance fl = new Freelance();
+        fl.setId(10L);
+        when(freelances.findById(10L)).thenReturn(Optional.of(fl));
+        when(clients.save(any(Client.class))).thenAnswer(inv -> {
+            Client c = inv.getArgument(0);
+            c.setId(95L);
+            return c;
+        });
+        CompanyReputationDtos.AddToCrmResponse esnRes = service.addToCrm(7L, 10L,
+            new CompanyReputationDtos.AddToCrmRequest("BrandNewESN", "777666555", NetworkReviewKind.ESN, "   ", " 10 rue Paix "));
+        assertThat(esnRes.created()).isTrue();
+    }
+
     private static NetworkReview missionReview(Long id, String key, String name, NetworkReviewKind kind, int pay, int rate) {
         NetworkReview r = new NetworkReview();
         r.setId(id);

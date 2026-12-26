@@ -477,6 +477,47 @@ class JobOfferSpecificationsTest {
         assertThat(JobOfferSpecifications.keywords("Java, java; C++ a b c d e f g h i j")).containsExactly("java", "c++");
     }
 
+    @Test
+    void filtersForfaitBudgetsAndHandlesRemainingEdgeCases() {
+        persist("forfait-small", offer -> {
+            offer.setTitle("Site vitrine forfait");
+            offer.setSearchText("site vitrine forfait");
+            offer.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+            offer.setBudgetMin(5000);
+            offer.setBudgetMax(8000);
+            offer.setPublishedAt(NOW.minus(Duration.ofHours(2)));
+        });
+        persist("forfait-big", offer -> {
+            offer.setTitle("Portail SaaS forfait");
+            offer.setSearchText("portail saas forfait");
+            offer.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+            offer.setBudgetMin(20000);
+            offer.setBudgetMax(30000);
+            offer.setPublishedAt(NOW.minus(Duration.ofHours(3)));
+        });
+
+        // PricingKind FORFAIT with budgetMin, budgetMax, and RATE sort (orders by budget instead of rate)
+        assertThat(search(request(r -> {
+            r.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+            r.setBudgetMin(10000);
+            r.setBudgetMax(35000);
+            r.setSort(OfferSearchRequest.Sort.RATE);
+        }), null)).containsExactly("forfait-big");
+
+        assertThat(JobOfferSpecifications.narrowed(request(r -> r.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT)))).isTrue();
+        assertThat(JobOfferSpecifications.narrowed(request(r -> r.setBudgetMin(5000)))).isTrue();
+        assertThat(JobOfferSpecifications.narrowed(request(r -> r.setBudgetMax(10000)))).isTrue();
+
+        // Null skill entry, punctuation-only skill, unseenOnly with null freelanceId, radiusKm with null origin, minRemoteDays == 0
+        assertThat(search(request(r -> {
+            r.setSkills(java.util.Arrays.asList(null, "Java"));
+            r.setUnseenOnly(true);
+            r.setRadiusKm(20);
+            r.setMinRemoteDays(0);
+        }), null)).containsExactly("java", "lyon");
+        assertThat(search(request(r -> r.setSkills(List.of("---"))), null)).isEmpty();
+    }
+
     /** The feed sorted and filtered on the match in the database as the cards score each open offer. */
     private void assertSortedAndFilteredAsScored(OfferMatch.Profile profile) {
         List<JobOffer> open = repository.findAll().stream().filter(offer -> offer.getExpiresAt() == null).toList();

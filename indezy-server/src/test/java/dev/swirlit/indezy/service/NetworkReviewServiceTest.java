@@ -663,4 +663,114 @@ class NetworkReviewServiceTest {
         when(projects.interviewedWith(10L, 20L)).thenReturn(false);
         assertThat(service.nudges(7L, 10L)).isEmpty();
     }
+
+    @Test
+    void coversRemainingTrackVoteScoreNudgeCapAndExportNullBranches() {
+        NetworkReviewVoteRepository votes = mock(NetworkReviewVoteRepository.class);
+        NetworkMemberRepository members = mock(NetworkMemberRepository.class);
+        InvoiceRepository invoices = mock(InvoiceRepository.class);
+        ActivityReportRepository cra = mock(ActivityReportRepository.class);
+        service.setReviewVotes(votes);
+        service.setNetworkMembers(members);
+        service.setInvoices(invoices);
+        service.setActivityReports(cra);
+
+        // delete review with null id skips deleteByReviewId; INTERVIEW missing technicalRelevanceRating throws
+        NetworkReview noId = new NetworkReview();
+        noId.setId(null);
+        noId.setAuthorId(7L);
+        noId.setProcessRating(4);
+        noId.setRateRating(4);
+        noId.setStatus(NetworkReviewStatus.PUBLISHED);
+        when(reviews.findByAuthorIdAndCompanyKeyAndTrack(7L, "name:acme corp", NetworkReviewTrack.MISSION))
+            .thenReturn(Optional.of(noId));
+        service.delete(7L, 10L, 20L, NetworkReviewTrack.MISSION);
+        verify(votes, never()).deleteByReviewId(any());
+
+        when(projects.interviewedWith(10L, 20L)).thenReturn(true);
+        NetworkReviewDtos.Draft missingTech = new NetworkReviewDtos.Draft(
+            NetworkReviewTrack.INTERVIEW, null, 4, 5, "Clear interview process with transparent rate.",
+            null, null, null, null, null, null, null, null, null,
+            5, null, List.of(),
+            "   ", "   ", "   ", null, null, null, null, null);
+        assertThatThrownBy(() -> service.write(7L, 10L, 20L, missingTech)).isInstanceOf(InvalidStateException.class);
+
+        // Write valid INTERVIEW with blank pros/cons/advice, member with blank verifiedSiret, empty & non-empty tags
+        NetworkMember blankSiret = new NetworkMember();
+        blankSiret.setUserId(7L);
+        blankSiret.setVerifiedSiret("   ");
+        when(members.findByUserId(7L)).thenReturn(Optional.of(blankSiret));
+        when(reviews.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc("name:acme corp", NetworkReviewStatus.PUBLISHED))
+            .thenReturn(List.of());
+        NetworkReviewDtos.Draft okIv = new NetworkReviewDtos.Draft(
+            NetworkReviewTrack.INTERVIEW, null, 4, 5, "Clear interview process with transparent rate.",
+            null, null, null, null, null, null, null, null, null,
+            5, 4, List.of(ReviewProcessTag.FAST_AND_RESPECTFUL),
+            "   ", "   ", "   ", null, null, null, null, null);
+        service.write(7L, 10L, 20L, okIv);
+
+        // company() with same author on MISSION & INTERVIEW, sparse/null ratings, null id review, foreign vote, blank processTags
+        NetworkReview sparseM = new NetworkReview();
+        sparseM.setId(null);
+        sparseM.setAuthorId(7L);
+        sparseM.setTrack(NetworkReviewTrack.MISSION);
+        sparseM.setProcessRating(3);
+        sparseM.setRateRating(3);
+        sparseM.setStatus(NetworkReviewStatus.PUBLISHED);
+        NetworkReview sparseIv = new NetworkReview();
+        sparseIv.setId(95L);
+        sparseIv.setAuthorId(7L);
+        sparseIv.setTrack(NetworkReviewTrack.INTERVIEW);
+        sparseIv.setProcessRating(3);
+        sparseIv.setRateRating(3);
+        sparseIv.setProcessTags("   ");
+        sparseIv.setStatus(NetworkReviewStatus.PUBLISHED);
+        NetworkReviewVote otherVote = new NetworkReviewVote();
+        otherVote.setReviewId(95L);
+        otherVote.setUserId(999L);
+        when(votes.findByReviewIdIn(any())).thenReturn(List.of(otherVote));
+        when(reviews.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc("name:acme corp", NetworkReviewStatus.PUBLISHED))
+            .thenReturn(List.of(sparseM, sparseIv));
+        NetworkReviewDtos.Company bothTracks = service.company(7L, 10L, 20L, null, false, "HIGHEST");
+        assertThat(bothTracks.count()).isEqualTo(2);
+        assertThat(bothTracks.reviews()).anyMatch(r -> r.id() == null && !r.helpfulVotedByMe());
+
+        // migrateNameKeyToSiren skips when already migrated on track; Exported null processTags defaults to empty
+        client.setSiren("552100554");
+        NetworkReview legacy = new NetworkReview();
+        legacy.setAuthorId(12L);
+        legacy.setTrack(NetworkReviewTrack.INTERVIEW);
+        when(reviews.findByCompanyKey("name:acme corp")).thenReturn(List.of(legacy));
+        when(reviews.findByAuthorIdAndCompanyKeyAndTrack(12L, "siren:552100554", NetworkReviewTrack.INTERVIEW))
+            .thenReturn(Optional.of(new NetworkReview()));
+        service.migrateNameKeyToSiren(client);
+        assertThat(new NetworkReviewService.Exported("Acme", NetworkReviewKind.CLIENT, NetworkReviewTrack.MISSION,
+            5, 5, 5, true, null, null, null, "t", null, null, null, null, null, null, null, null, false, false,
+            NetworkReviewStatus.PUBLISHED, null).processTags()).isEmpty();
+
+        // Nudge inner-loop MAX_NUDGES cap with distinct client & middleman and interview nudges cap
+        List<Project> mix = new java.util.ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            Client c1 = new Client();
+            c1.setId(300L + i * 2);
+            c1.setCompanyName("MC " + i);
+            Client c2 = new Client();
+            c2.setId(301L + i * 2);
+            c2.setCompanyName("ME " + i);
+            Project p = new Project();
+            p.setId(600L + i);
+            p.setRole("R " + i);
+            p.setStatus(i < 2 ? ProjectStatus.WON : ProjectStatus.LOST);
+            p.setClient(c1);
+            p.setMiddleman(c2);
+            p.setStartDate(i == 0 ? null : LocalDate.now().minusMonths(4));
+            p.setUpdatedAt(LocalDateTime.now().minusDays(2));
+            mix.add(p);
+            when(projects.interviewedWith(10L, c1.getId())).thenReturn(true);
+            when(projects.interviewedWith(10L, c2.getId())).thenReturn(true);
+        }
+        when(reviews.findByAuthorId(7L)).thenReturn(List.of());
+        when(projects.findByFreelanceId(10L)).thenReturn(mix);
+        assertThat(service.nudges(7L, 10L)).hasSize(NetworkReviewService.MAX_NUDGES);
+    }
 }

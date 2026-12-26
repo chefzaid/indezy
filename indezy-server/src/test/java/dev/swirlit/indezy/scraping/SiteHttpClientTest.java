@@ -396,6 +396,93 @@ class SiteHttpClientTest {
         assertThat(lastMap.size()).isLessThan(10);
     }
 
+    @Test
+    void coversExpiredEvictionWithoutClearExactZeroWaitHttpsSchemeNullHostAnd1xxStatus() throws Exception {
+        // Pre-fill maps with EXPIRED entries -> removeIf drops size below cap so clear() is NOT needed
+        MovingClock evictClock = new MovingClock();
+        SiteHttpClient bounded = clientAt(evictClock);
+        var robotsField = SiteHttpClient.class.getDeclaredField("robots");
+        robotsField.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> robotsMap = (Map<String, Object>) robotsField.get(bounded);
+        var cachedCtor = Class.forName("dev.swirlit.indezy.scraping.SiteHttpClient$CachedRobots")
+            .getDeclaredConstructor(RobotsRules.class, Instant.class);
+        cachedCtor.setAccessible(true);
+        var lastField = SiteHttpClient.class.getDeclaredField("lastRequests");
+        lastField.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        Map<String, Instant> lastMap = (Map<String, Instant>) lastField.get(bounded);
+        Instant old = evictClock.instant().minus(Duration.ofHours(24));
+        for (int i = 0; i < 2_000; i++) {
+            robotsMap.put("http://old-" + i, cachedCtor.newInstance(RobotsRules.allowAll(), old));
+            lastMap.put("old-" + i, old);
+        }
+        assertThat(bounded.fetcherFor(DOMAIN).get(base + "/page")).isEqualTo("Café");
+        assertThat(robotsMap).hasSize(1);
+
+        // Exact delay elapsed (wait == ZERO) skips sleeper
+        evictClock.advance(Duration.ofSeconds(2));
+        int waitsBefore = waits.size();
+        assertThat(bounded.fetcherFor(DOMAIN).get(base + "/page")).isEqualTo("Café");
+        assertThat(waits).hasSize(waitsBefore);
+
+        // Exact zero remaining deadline inside exchange()
+        var zeroTick = new java.util.concurrent.atomic.AtomicInteger(0);
+        Clock zeroRemainingClock = new Clock() {
+            @Override
+            public ZoneId getZone() {
+                return ZoneOffset.UTC;
+            }
+
+            @Override
+            public Clock withZone(ZoneId zone) {
+                return this;
+            }
+
+            @Override
+            public Instant instant() {
+                int n = zeroTick.getAndIncrement();
+                return Instant.parse("2026-10-19T10:00:00Z").plusSeconds(n >= 4 ? 45 : 0);
+            }
+        };
+        assertThatThrownBy(() -> clientAt(zeroRemainingClock).fetcherFor(DOMAIN).get(base + "/page"))
+            .isInstanceOf(SiteResponseException.class);
+
+        // https scheme with wrong domain & URI with null host rejected; 199 status rejected via mocked HttpClient
+        assertThatThrownBy(() -> client.fetcherFor("example.org").get("https://other.org/jobs"))
+            .isInstanceOf(SiteResponseException.class);
+        assertThatThrownBy(() -> client.fetcherFor(DOMAIN).get("https:///no-host"))
+            .isInstanceOf(SiteResponseException.class);
+
+        HttpClient mockHttp = org.mockito.Mockito.mock(HttpClient.class);
+        @SuppressWarnings("unchecked")
+        java.net.http.HttpResponse<java.io.InputStream> resp199 = org.mockito.Mockito.mock(java.net.http.HttpResponse.class);
+        org.mockito.Mockito.when(resp199.statusCode()).thenReturn(199);
+        org.mockito.Mockito.when(resp199.headers()).thenReturn(java.net.http.HttpHeaders.of(Map.of(), (a, b) -> true));
+        org.mockito.Mockito.when(resp199.body()).thenAnswer(inv -> new java.io.ByteArrayInputStream(new byte[0]));
+        @SuppressWarnings("unchecked")
+        java.net.http.HttpResponse<java.io.InputStream> robotsOk = org.mockito.Mockito.mock(java.net.http.HttpResponse.class);
+        org.mockito.Mockito.when(robotsOk.statusCode()).thenReturn(404);
+        org.mockito.Mockito.when(robotsOk.headers()).thenReturn(java.net.http.HttpHeaders.of(Map.of(), (a, b) -> true));
+        org.mockito.Mockito.when(robotsOk.body()).thenAnswer(inv -> new java.io.ByteArrayInputStream(new byte[0]));
+        org.mockito.Mockito.when(mockHttp.send(org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.<java.net.http.HttpResponse.BodyHandler<java.io.InputStream>>any()))
+            .thenReturn(robotsOk, resp199, resp199);
+
+        OfferProperties props = new OfferProperties(true, Duration.ofMinutes(5), Duration.ZERO, 10,
+            Duration.ofHours(1), 90, "IndezyBot/test", false, "http://127.0.0.1", "http://127.0.0.1:9/geocodage");
+        SiteHttpClient mockClient = new SiteHttpClient(props, mockHttp,
+            Clock.fixed(Instant.parse("2026-10-19T10:00:00Z"), ZoneOffset.UTC), waits::add);
+        assertThatThrownBy(() -> mockClient.fetcherFor(DOMAIN).get(base + "/page"))
+            .isInstanceOf(SiteResponseException.class)
+            .extracting(e -> ((SiteResponseException) e).getStatus()).isEqualTo(199);
+        // 199 on robots.txt disallows all
+        SiteHttpClient mockClient2 = new SiteHttpClient(props, mockHttp,
+            Clock.fixed(Instant.parse("2026-10-19T10:00:00Z"), ZoneOffset.UTC), waits::add);
+        assertThatThrownBy(() -> mockClient2.fetcherFor(DOMAIN).get(base + "/page"))
+            .isInstanceOf(SiteResponseException.class).hasMessageContaining("robots.txt");
+    }
+
     private SiteHttpClient clientAt(Clock clock) {
         return new SiteHttpClient(new OfferProperties(true, Duration.ofMinutes(5), Duration.ofSeconds(2), 10, Duration.ofHours(1), 90,
             "IndezyBot/test", false, "http://127.0.0.1", "http://127.0.0.1:9/geocodage"), HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build(), clock, waits::add);
