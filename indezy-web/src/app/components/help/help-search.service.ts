@@ -134,7 +134,7 @@ export class HelpSearchService {
         } else if (excerpt !== null) {
           byText.push({ article, excerpt });
         } else if (excerptAround(`${title} ${body}`, typed) !== null) {
-          byText.push({ article, excerpt: excerptAround(body, queryTerms(typed)[0] ?? typed) });
+          byText.push({ article, excerpt: excerptAround(body, queryTerms(typed)[0]) });
         }
       }
       return [...byTitle, ...byText];

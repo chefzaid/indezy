@@ -110,9 +110,11 @@ describe('ContributionsComponent', () => {
     component.ngOnChanges({ refreshKey: new SimpleChange(0, 1, false) });
     expect(invoices.contributions).toHaveBeenCalledTimes(3);
 
-    // Load error leaves existing estimate untouched
+    // Load error leaves existing estimate untouched; null estimate returns empty periods
     invoices.contributions.and.returnValue(throwError(() => new Error('down')));
     component.selectYear(2024);
     expect(component.estimate).not.toBeNull();
+    component.estimate = null;
+    expect(component.periods).toEqual([]);
   });
 });

@@ -147,5 +147,16 @@ describe('InvoiceBankDialogComponent', () => {
     component.read({ target: { files: [unreadable] } } as unknown as Event);
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(component.error).toBe('invoices.bank.readError');
+
+    // Optional MAT_DIALOG_DATA omitted defaults openInvoices to []
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [InvoiceBankDialogComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: InvoiceService, useValue: invoices },
+        { provide: MatDialogRef, useValue: jasmine.createSpyObj('MatDialogRef', ['close']) }
+      ]
+    });
+    expect(TestBed.createComponent(InvoiceBankDialogComponent).componentInstance.openInvoices).toEqual([]);
   });
 });

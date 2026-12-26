@@ -140,7 +140,7 @@ export class HelpPanelComponent implements OnInit {
   /** The section to scroll to once the first article shows, none after. */
   private section = this.data.section;
   /** The page the help was opened from, sent with a request to support. */
-  readonly page = globalThis.location?.pathname ?? '';
+  readonly page = globalThis.location.pathname;
   readonly query = new FormControl('', { nonNullable: true });
   /** The articles found while a search is typed (two characters or more); null otherwise, showing the article. */
   hits: HelpHit[] | null = null;

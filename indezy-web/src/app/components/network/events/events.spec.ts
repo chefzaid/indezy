@@ -484,6 +484,21 @@ describe('NetworkEventComponent', () => {
     formComp.submit();
     expect(emitted.length).toBe(1);
     expect(emitted[0].endsAt).toBe('2026-12-03T20:30');
+
+    // Online event emits place=null; offline event with blank link/description/endsAt emits link=null
+    formComp.form.patchValue({
+      title: 'Webinaire', description: '   ', startsAt: '2026-12-04T18:00', endsAt: '',
+      online: true, place: '', link: 'https://meet.example.org', tags: ''
+    });
+    formComp.submit();
+    formComp.form.patchValue({
+      title: 'Apéro offline', description: '   ', startsAt: '2026-12-05T18:00', endsAt: '',
+      online: false, place: 'Lyon', link: '', tags: ''
+    });
+    formComp.submit();
+    expect(emitted.length).toBe(3);
+    expect(emitted[1].place).toBeNull();
+    expect(emitted[2].link).toBeNull();
   });
 });
 

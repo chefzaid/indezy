@@ -156,9 +156,12 @@ describe('NetworkDraftsComponent', () => {
     expect(comp.drafts[0].text).toBe('Paragraphe 1\nParagraphe 2 chez [client]');
     expect(notifications.success).toHaveBeenCalledWith('network.confidentiality.anonymized');
 
-    // Error while saving anonymized draft notifies saveError
+    // Empty edit text falls back to original draft.text; error while saving notifies saveError
+    confidentiality.review.and.returnValue(of({ action: 'edit', text: '' }));
     network.updateDraft.and.returnValue(throwError(() => new Error('save failed')));
     comp.publish(drafts[0]);
+    expect(network.updateDraft).toHaveBeenCalledWith(
+      drafts[0].id, drafts[0].text, drafts[0].scheduledAt, drafts[0].kind, drafts[0].details, drafts[0].poll);
     expect(notifications.error).toHaveBeenCalledWith('network.drafts.saveError');
     expect(comp.publishing.size).toBe(0);
   });

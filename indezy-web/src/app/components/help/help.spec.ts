@@ -300,6 +300,14 @@ describe('HelpArticleComponent', () => {
       target.remove();
       localStorage.removeItem('indezy.help.answered');
     }
+
+    // Unauthenticated route without data.language falls back to currentLanguage(translate)
+    TestBed.resetTestingModule();
+    const neutralParams = new BehaviorSubject(convertToParamMap({ slug: 'offers' }));
+    configure(HelpArticleComponent, [{ provide: ActivatedRoute, useValue: { paramMap: neutralParams } }], false);
+    const neutralFixture = TestBed.createComponent(HelpArticleComponent);
+    neutralFixture.detectChanges();
+    expect(neutralFixture.componentInstance.basePath).toBe('/help');
   }));
 });
 

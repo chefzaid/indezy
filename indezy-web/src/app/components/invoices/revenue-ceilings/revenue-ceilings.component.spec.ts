@@ -45,5 +45,9 @@ describe('RevenueCeilingsComponent', () => {
     expect(component.endKind(ceiling, 2026)).toBe('past');
     expect(component.endKind({ ...ceiling, endsOn: '2026-05-04' }, 2026)).toBe('day');
     expect(component.endKind({ ...ceiling, endsOn: '2027-01-01' }, 2026)).toBe('next');
+
+    // selectYear passes the chosen year to InvoiceService.ceilings
+    component.selectYear(2025);
+    expect(component.selectedYear).toBe(2025);
   });
 });

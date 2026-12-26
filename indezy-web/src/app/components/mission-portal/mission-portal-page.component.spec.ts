@@ -10,9 +10,10 @@ describe('MissionPortalPageComponent', () => {
   let fixture: ComponentFixture<MissionPortalPageComponent>;
   let component: MissionPortalPageComponent;
   let api: jasmine.SpyObj<MissionPortalService>;
+  let paramMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
 
   beforeEach(async () => {
-    const paramMap$ = new BehaviorSubject(convertToParamMap({ token: 'tok-123' }));
+    paramMap$ = new BehaviorSubject(convertToParamMap({ token: 'tok-123' }));
     api = jasmine.createSpyObj<MissionPortalService>('MissionPortalService', [
       'openPublic', 'downloadPublicCraPdf', 'decidePublicCra', 'downloadPublicInvoicePdf', 'downloadPublicComplianceDoc'
     ]);
@@ -115,5 +116,10 @@ describe('MissionPortalPageComponent', () => {
     component.load();
     expect(component.notFound).toBeTrue();
     expect(component.loading).toBeFalse();
+
+    // Missing token route param defaults token to ''
+    paramMap$.next(convertToParamMap({}));
+    expect(component.token).toBe('');
+    expect(component.notFound).toBeTrue();
   });
 });

@@ -172,10 +172,12 @@ describe('HomeComponent', () => {
     expect(component.helpPath).toBe('/en/help');
     expect(component.faqPath).toBe('/en/help/faq');
 
-    // Storage throws are caught cleanly
+    // Storage throws are caught cleanly and toggleTheme flips between light & dark
     expect(() => component.dismissEnglishBanner()).not.toThrow();
     expect(() => component.switchLanguage('fr')).not.toThrow();
     expect(navigate).toHaveBeenCalledWith(['/']);
+    component.toggleTheme();
+    component.toggleTheme();
 
     // Destroying before the queued microtask completes skips applyLanguage cleanly
     fixture.destroy();

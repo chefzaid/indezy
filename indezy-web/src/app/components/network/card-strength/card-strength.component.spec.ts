@@ -56,5 +56,6 @@ describe('CardStrengthComponent', () => {
     TestBed.resetTestingModule();
     fixture = create(throwError(() => new Error('down')));
     expect(fixture.componentInstance.percent).toBeNull();
+    expect(fixture.componentInstance.level).toBe('low');
   });
 });

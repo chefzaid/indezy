@@ -31,6 +31,8 @@ describe('client shares', () => {
     ]);
     expect(clientShares([], today)).toEqual([]);
     expect(clientShares([invoice(9, 1, 100, '2026-10-01', { kind: 'CREDIT_NOTE' })], today)).toEqual([]);
+    expect(clientShares([invoice(10, 5, 500, '2026-10-01', { clientName: undefined })], today))
+      .toEqual([{ clientId: 5, clientName: '', revenue: 500, percent: 100 }]);
   });
 
   it('warns when one client pays half the revenue or more', () => {
