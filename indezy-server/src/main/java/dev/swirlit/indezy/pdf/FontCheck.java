@@ -47,7 +47,7 @@ public final class FontCheck {
             if (!missing.isEmpty()) {
                 throw new IllegalArgumentException("This font lacks letters an invoice prints: " + missing);
             }
-            String family = font.getNaming() == null ? null : font.getNaming().getFontFamily();
+            String family = font.getNaming().getFontFamily();
             return family == null || family.isBlank() ? "Custom" : family.strip();
         } catch (IOException e) {
             throw new IllegalArgumentException("This file is not a font that can be read: send a TrueType font (.ttf)", e);

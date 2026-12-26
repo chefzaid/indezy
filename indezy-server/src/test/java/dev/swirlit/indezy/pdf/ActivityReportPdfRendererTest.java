@@ -283,6 +283,60 @@ class ActivityReportPdfRendererTest {
         assertThat(renderer.render(noCompany)).isNotEmpty();
     }
 
+    @Test
+    void coversNullBulletsEnAccomplishmentsNoHolidayGridTablePageBreakBlankCommentAndHalfDayAbsenceVariants() throws IOException {
+        // 1. Null bullets, blank comment, VALIDATED with null decidedAt, half-day MORNING absence & half-day absence without period
+        YearMonth feb = YearMonth.of(2026, 2); // No French public holidays
+        List<ActivityDay> edgeDays = List.of(
+            new ActivityDay(feb.atDay(2), ActivityDayType.ABSENCE, true, ActivityDayPeriod.MORNING),
+            new ActivityDay(feb.atDay(3), ActivityDayType.ABSENCE, true, null));
+        ActivityReportDocument enDoc = new ActivityReportDocument(
+            template(ActivityReportLayout.DAILY_TABLE, true, DocumentLanguage.EN),
+            "Zoé", "Acme", null, "Dev", feb, edgeDays, "   ",
+            ActivityReportStatus.VALIDATED, "Validator", null, null, null);
+        assertThat(renderer.render(enDoc, null)).isNotEmpty();
+        byte[] enBullets = renderer.render(enDoc, List.of("Shipped billing v2"));
+        try (PDDocument pdf = Loader.loadPDF(enBullets)) {
+            String text = new PDFTextStripper().getText(pdf);
+            assertThat(text).contains("Key accomplishments", "Shipped billing v2");
+        }
+
+        // 2. Calendar grid in a month with zero public holidays
+        ActivityReportDocument febGrid = new ActivityReportDocument(
+            template(ActivityReportLayout.CALENDAR_GRID, true, DocumentLanguage.FR),
+            "Zoé", "Acme", null, "Dev", feb, edgeDays, null,
+            ActivityReportStatus.DRAFT, null, null, null, null);
+        assertThat(renderer.render(febGrid)).isNotEmpty();
+
+        // 3. Tall letterhead margins on a 31-day month force dailyTable() across 2 pages (reprinting tableHeader)
+        byte[] letterheadPdf;
+        try (PDDocument bg = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            bg.addPage(new org.apache.pdfbox.pdmodel.PDPage(PDRectangle.A4));
+            bg.save(out);
+            letterheadPdf = out.toByteArray();
+        }
+        DocumentLetterhead lh = new DocumentLetterhead();
+        lh.setContent(letterheadPdf);
+        DocumentLetterheadRepository letterheads = mock(DocumentLetterheadRepository.class);
+        when(letterheads.findById(8L)).thenReturn(Optional.of(lh));
+        renderer.setLetterheads(letterheads);
+
+        InvoiceSeller seller = new InvoiceSeller();
+        seller.setName("Tall Margin SASU");
+        seller.setLetterheadId(8L);
+        seller.setLetterheadTopMm(65);
+        seller.setLetterheadBottomMm(65);
+        ActivityReportDocument dec = new ActivityReportDocument(
+            template(ActivityReportLayout.DAILY_TABLE, true, DocumentLanguage.FR),
+            "Zoé", "Acme", null, "Dev", YearMonth.of(2026, 12), List.of(), null,
+            ActivityReportStatus.DRAFT, null, null, null, null)
+            .withCompany(ActivityReportDocument.Company.of(seller, null, DocumentLanguage.FR));
+        byte[] multiPage = renderer.render(dec);
+        try (PDDocument pdf = Loader.loadPDF(multiPage)) {
+            assertThat(pdf.getNumberOfPages()).isGreaterThanOrEqualTo(2);
+        }
+    }
+
     private static ActivityReportTemplate template(ActivityReportLayout layout, boolean showsLocation, DocumentLanguage language) {
         return new ActivityReportTemplate(null, layout, showsLocation, language, "Retour avant le 25 à adv@esn.example");
     }

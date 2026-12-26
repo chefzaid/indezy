@@ -111,9 +111,55 @@ class AttachmentCvAndSourceBranchTest {
         existing.setContentType("application/pdf");
         when(attachments.findById(7L)).thenReturn(Optional.of(existing));
         assertThatThrownBy(() -> service.rename(7L, "   ")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.rename(7L, null)).isInstanceOf(IllegalArgumentException.class);
         assertThat(service.rename(7L, "new.pdf").fileName()).isEqualTo("new.pdf");
         assertThat(ProjectAttachmentService.fileName(null)).isEqualTo("attachment");
         assertThat(ProjectAttachmentService.fileName("a".repeat(300))).hasSize(ProjectAttachment.NAME_MAX);
+
+        // Oversized file rejected
+        MockMultipartFile oversized = new MockMultipartFile("f", "big.pdf", "application/pdf", "%PDF-1.7".getBytes()) {
+            @Override
+            public long getSize() {
+                return ProjectAttachment.MAX_BYTES + 1L;
+            }
+        };
+        assertThatThrownBy(() -> service.upload(1L, oversized, null)).isInstanceOf(IllegalArgumentException.class);
+
+        // Scripted PDF rejected; encrypted PDF & unreadable PDF allowed by rejectScriptedPdf
+        byte[] scriptedPdf;
+        try (org.apache.pdfbox.pdmodel.PDDocument doc = new org.apache.pdfbox.pdmodel.PDDocument();
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            doc.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+            doc.getDocumentCatalog().getCOSObject().setItem(org.apache.pdfbox.cos.COSName.AA, new org.apache.pdfbox.cos.COSDictionary());
+            doc.save(out);
+            scriptedPdf = out.toByteArray();
+        }
+        assertThatThrownBy(() -> service.upload(1L, new MockMultipartFile("f", "bad.pdf", "application/pdf", scriptedPdf), null))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("scripts");
+
+        byte[] encryptedPdf;
+        try (org.apache.pdfbox.pdmodel.PDDocument doc = new org.apache.pdfbox.pdmodel.PDDocument();
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            doc.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+            doc.protect(new org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy("owner", "",
+                new org.apache.pdfbox.pdmodel.encryption.AccessPermission()));
+            doc.save(out);
+            encryptedPdf = out.toByteArray();
+        }
+        // Minimal service without scanner/tx, with storageQuota wired, plus missing cvProfile & null freelance project
+        ProjectAttachmentService bare = new ProjectAttachmentService(attachments, projects, cvProfiles);
+        UserStorageQuotaService quota = mock(UserStorageQuotaService.class);
+        bare.setStorageQuota(quota);
+        when(cvProfiles.findByIdAndFreelanceId(88L, 5L)).thenReturn(Optional.empty());
+        assertThat(bare.upload(1L, new MockMultipartFile("f", "enc.pdf", "application/pdf", encryptedPdf), 88L).cvProfileId()).isNull();
+        verify(quota).checkWorkspaceQuota(5L, encryptedPdf.length, 0L);
+
+        Project noFreelance = new Project();
+        noFreelance.setId(2L);
+        when(projects.findById(2L)).thenReturn(Optional.of(noFreelance));
+        when(attachments.countByProjectId(2L)).thenReturn(0L);
+        assertThat(bare.upload(2L, new MockMultipartFile("f", "corrupt.pdf", "application/pdf", "%PDF-1.7 broken".getBytes()), 9L)
+            .cvProfileId()).isNull();
     }
 
     @Test

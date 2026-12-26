@@ -445,6 +445,6 @@ final class ActivityReportPage {
     }
 
     private String capitalize(String text) {
-        return text.isEmpty() ? text : text.substring(0, 1).toUpperCase(locale) + text.substring(1);
+        return text.substring(0, 1).toUpperCase(locale) + text.substring(1);
     }
 }

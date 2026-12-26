@@ -179,4 +179,41 @@ class AdminServiceTest {
         assertThat(minimal.aiSpend("bad").totalRequests()).isZero();
         assertThat(minimal.offerSiteHealth(1L).refreshEnabled()).isFalse();
     }
+
+    @Test
+    void coversBlankAllStatusDeletedFlagInvalidLastSeenRowsNullMonthAndMinimalFallbacks() {
+        User deleted = new User();
+        deleted.setId(5L);
+        deleted.setEmail("del@test.fr");
+        deleted.setDeletedAt(LocalDateTime.of(2026, 5, 1, 0, 0));
+        deleted.setEmailVerified(false);
+        when(users.findById(5L)).thenReturn(Optional.of(deleted));
+        when(admins.isAdmin("del@test.fr")).thenReturn(false);
+
+        // Blank status, "ALL" status, empty page, and malformed last-seen rows (non-Long id & null timestamp)
+        when(users.search(any(), any())).thenReturn(new PageImpl<>(List.of(deleted)), new PageImpl<>(List.of()));
+        when(sessionRepository.findLastSeenByUserIds(List.of(5L))).thenReturn(List.<Object[]>of(
+            new Object[]{"bad-id", LocalDateTime.of(2026, 6, 1, 0, 0)},
+            new Object[]{5L, "not-a-date"}));
+        AdminDtos.AccountPage p1 = service.accounts(null, "   ", 0);
+        assertThat(p1.accounts()).singleElement().satisfies(a -> {
+            assertThat(a.deleted()).isTrue();
+            assertThat(a.lastLoginAt()).isNull();
+        });
+        assertThat(service.accounts("x", "ALL", 0).accounts()).isEmpty();
+
+        // aiSpend(null) falls back to current Paris month
+        when(aiUsage.findByMonthOrderByCostMicrosDesc("2026-06")).thenReturn(List.of());
+        assertThat(service.aiSpend(null).month()).isEqualTo("2026-06");
+
+        // Minimal AdminService without optional dependencies: setDisabled, accounts, forceSignOut, resendVerification
+        AdminService minimal = new AdminService(users, admins, adoption, flags, sessions, events, FIXED_CLOCK);
+        when(users.search(any(), any())).thenReturn(new PageImpl<>(List.of(deleted)));
+        assertThat(minimal.accounts("", 0).accounts().getFirst().lastLoginAt()).isNull();
+        assertThat(minimal.setDisabled(1L, 5L, true).lastLoginAt()).isNull();
+        assertThat(minimal.forceSignOut(1L, 5L).lastLoginAt()).isNull();
+        assertThatThrownBy(() -> minimal.resendVerification(1L, 5L))
+            .isInstanceOf(InvalidStateException.class)
+            .hasMessageContaining("unavailable");
+    }
 }

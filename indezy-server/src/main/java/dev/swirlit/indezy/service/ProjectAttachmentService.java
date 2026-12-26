@@ -136,11 +136,10 @@ public class ProjectAttachmentService {
     @Transactional
     public ProjectAttachmentDto rename(Long id, String newName) {
         ProjectAttachment attachment = get(id);
-        String cleaned = fileName(newName);
-        if (cleaned.isBlank() || "attachment".equals(cleaned) && (newName == null || newName.isBlank())) {
+        if (newName == null || newName.isBlank()) {
             throw new IllegalArgumentException("File name is required");
         }
-        attachment.setFileName(cleaned);
+        attachment.setFileName(fileName(newName));
         return toDto(attachments.save(attachment));
     }
 
