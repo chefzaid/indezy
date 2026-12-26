@@ -372,4 +372,86 @@ class PdfRenderersBranchTest {
         buyer.setName("Client");
         assertThat(new InvoicePdfRenderer().renderDocx(inv, seller, buyer, docxTemplate)).isNotEmpty();
     }
+
+    @Test
+    void coversBatch29aBillingPageAndDossierPageBranches() throws Exception {
+        try (org.apache.pdfbox.pdmodel.PDDocument doc = new org.apache.pdfbox.pdmodel.PDDocument()) {
+            var regular = org.apache.pdfbox.pdmodel.font.PDType0Font.load(doc, new java.io.ByteArrayInputStream(PdfFonts.read(PdfFonts.REGULAR)));
+            var bold = org.apache.pdfbox.pdmodel.font.PDType0Font.load(doc, new java.io.ByteArrayInputStream(PdfFonts.read(PdfFonts.BOLD)));
+            try (PdfPageWriter writer = new PdfPageWriter(doc, org.apache.pdfbox.pdmodel.common.PDRectangle.A4, regular, bold)) {
+                dev.swirlit.indezy.model.Quote quote = new dev.swirlit.indezy.model.Quote();
+                quote.setLanguage(DocumentLanguage.FR);
+                quote.setNumber("D2026-01");
+                dev.swirlit.indezy.model.InvoiceSeller seller = new dev.swirlit.indezy.model.InvoiceSeller();
+                seller.setName("Acme");
+                dev.swirlit.indezy.model.InvoiceBuyer buyer = new dev.swirlit.indezy.model.InvoiceBuyer();
+                buyer.setName("Client");
+                QuotePage page = new QuotePage(writer, quote, seller, buyer, 30, null, false);
+                assertThat(page.currencyCode()).isEqualTo("EUR");
+
+                // Shaded-only (framed=false, shaded=true) + GREY color + RIGHT align
+                var greyRightShaded = new dev.swirlit.indezy.model.BlockStyle(
+                    dev.swirlit.indezy.model.BlockStyle.Size.SMALL,
+                    dev.swirlit.indezy.model.BlockStyle.Align.RIGHT,
+                    false, true,
+                    dev.swirlit.indezy.model.BlockStyle.Color.GREY,
+                    false,
+                    dev.swirlit.indezy.model.BlockStyle.Family.DOCUMENT);
+                org.springframework.test.util.ReflectionTestUtils.invokeMethod(
+                    page, "styled", "Notes", List.of("Mentions grises alignées à droite"), greyRightShaded);
+
+                // Tall shaded+framed block exceeding page height (whole == false on L482 & L500)
+                var tallBox = new dev.swirlit.indezy.model.BlockStyle(
+                    dev.swirlit.indezy.model.BlockStyle.Size.LARGE,
+                    dev.swirlit.indezy.model.BlockStyle.Align.LEFT,
+                    true, true,
+                    dev.swirlit.indezy.model.BlockStyle.Color.TEXT,
+                    false,
+                    dev.swirlit.indezy.model.BlockStyle.Family.DOCUMENT);
+                List<String> manyLines = new java.util.ArrayList<>();
+                for (int i = 0; i < 80; i++) {
+                    manyLines.add("Ligne longue de conditions générales numéro " + i + " pour dépasser la hauteur d'une page A4.");
+                }
+                org.springframework.test.util.ReflectionTestUtils.invokeMethod(page, "styled", "CGV", manyLines, tallBox);
+            }
+            assertThat(doc.getNumberOfPages()).isGreaterThan(1);
+        }
+
+        // DossierPage: 3-arg constructor, MODERN multi-page with CONTACT + invalid photo bytes, capitalized("")
+        List<dev.swirlit.indezy.dto.DossierDto.Mission> missions = new java.util.ArrayList<>();
+        for (int i = 0; i < 14; i++) {
+            missions.add(new dev.swirlit.indezy.dto.DossierDto.Mission(
+                "Lead Java #" + i, "Client " + i, LocalDate.of(2024, 1, 1), LocalDate.of(2024, 6, 1),
+                "Conception d'architecture distribuée haute disponibilité et optimisation JVM " + "x ".repeat(40),
+                "Java, Spring, Kafka"));
+        }
+        var dossier = new dev.swirlit.indezy.dto.DossierDto(
+            "Ada Lovelace", "Principal Engineer", "Paris", List.of("ada@example.com", "+33 6 00 00 00 00"),
+            "Architecte Java expérimentée.", List.of(new dev.swirlit.indezy.dto.DossierDto.Skill("Java", null, null)),
+            List.of("Français", "Anglais"), List.of("AWS Certified"), missions, List.of(),
+            List.of(new dev.swirlit.indezy.dto.DossierDto.Education("Polytechnique", "Ingénieur", 2010, 2015)),
+            "Immédiate", 800);
+
+        try (org.apache.pdfbox.pdmodel.PDDocument doc = new org.apache.pdfbox.pdmodel.PDDocument()) {
+            var regular = org.apache.pdfbox.pdmodel.font.PDType0Font.load(doc, new java.io.ByteArrayInputStream(PdfFonts.read(PdfFonts.REGULAR)));
+            var bold = org.apache.pdfbox.pdmodel.font.PDType0Font.load(doc, new java.io.ByteArrayInputStream(PdfFonts.read(PdfFonts.BOLD)));
+            try (PdfPageWriter writer = new PdfPageWriter(doc, org.apache.pdfbox.pdmodel.common.PDRectangle.A4, regular, bold)) {
+                new DossierPage(writer, dossier, DocumentLanguage.FR).write(LocalDate.of(2026, 6, 15));
+            }
+            assertThat(doc.getNumberOfPages()).isGreaterThan(1);
+        }
+
+        try (org.apache.pdfbox.pdmodel.PDDocument doc = new org.apache.pdfbox.pdmodel.PDDocument()) {
+            var regular = org.apache.pdfbox.pdmodel.font.PDType0Font.load(doc, new java.io.ByteArrayInputStream(PdfFonts.read(PdfFonts.REGULAR)));
+            var bold = org.apache.pdfbox.pdmodel.font.PDType0Font.load(doc, new java.io.ByteArrayInputStream(PdfFonts.read(PdfFonts.BOLD)));
+            try (PdfPageWriter writer = new PdfPageWriter(doc, org.apache.pdfbox.pdmodel.common.PDRectangle.A4, regular, bold)) {
+                DossierLook modernBadPhoto = new DossierLook(
+                    dev.swirlit.indezy.model.enums.DossierStyle.MODERN, "#1F4E79", new byte[] {1, 2, 3, 4});
+                new DossierPage(writer, dossier, DocumentLanguage.FR, modernBadPhoto).write(LocalDate.of(2026, 6, 15));
+            }
+            assertThat(doc.getNumberOfPages()).isGreaterThan(1);
+        }
+        assertThat((String) org.springframework.test.util.ReflectionTestUtils.invokeMethod(
+            DossierPage.class, "capitalized", "", DocumentLanguage.FR)).isEmpty();
+    }
 }

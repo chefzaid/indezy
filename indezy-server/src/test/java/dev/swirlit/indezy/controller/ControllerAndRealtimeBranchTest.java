@@ -508,4 +508,29 @@ class ControllerAndRealtimeBranchTest {
             org.springframework.security.core.context.SecurityContextHolder.clearContext();
         }
     }
+
+    @Test
+    void coversBatch29aNetworkEventRelayBranches() throws Exception {
+        var hub = mock(dev.swirlit.indezy.realtime.NetworkEventHub.class);
+        var ds = mock(javax.sql.DataSource.class);
+        var jdbc = mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        var exec = mock(org.springframework.core.task.TaskExecutor.class);
+        when(jdbc.execute(any(org.springframework.jdbc.core.ConnectionCallback.class))).thenReturn(true);
+        when(ds.getConnection()).thenThrow(new java.sql.SQLException("boom"));
+
+        var relay = new NetworkEventRelay(hub, ds, jdbc, exec);
+        // Already running -> start() skips spawning listener (L54 postgres && !running false branch)
+        org.springframework.test.util.ReflectionTestUtils.setField(relay, "running", true);
+        relay.start();
+
+        // listen() catches SQLException and pause() handles InterruptedException immediately
+        Thread.currentThread().interrupt();
+        try {
+            org.springframework.test.util.ReflectionTestUtils.invokeMethod(relay, "listen");
+            assertThat(Thread.interrupted()).isTrue();
+        } finally {
+            Thread.interrupted();
+        }
+        assertThat((Boolean) org.springframework.test.util.ReflectionTestUtils.getField(relay, "running")).isFalse();
+    }
 }
