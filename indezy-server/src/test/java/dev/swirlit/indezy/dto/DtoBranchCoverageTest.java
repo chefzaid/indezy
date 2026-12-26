@@ -285,5 +285,12 @@ class DtoBranchCoverageTest {
         assertThat(new WebhookDtos.Write("https://example.com/hook", null, true).events()).isNull();
         WorkspaceImportFile allNullBilling = mapper.readValue("{\"billing\":{}}", WorkspaceImportFile.class);
         assertThat(allNullBilling.hasBillingData()).isFalse();
+
+        // GlobalSearchResultDto 7-arg convenience constructor & Hit 5-arg constructor
+        var shortSearch = new GlobalSearchResultDto(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+        assertThat(shortSearch.invoices()).isEmpty();
+        var hit = new GlobalSearchResultDto.Hit(1L, "Lead", "Acme", "excerpt", 2L);
+        assertThat(hit.handle()).isNull();
+        assertThat(hit.toString()).isEqualTo("Hit[id=1]");
     }
 }

@@ -177,6 +177,10 @@ class WebhookServiceTest {
         assertThat(service.retryDelivery(7L, 3L, 11L).status())
             .isEqualTo(dev.swirlit.indezy.model.enums.WebhookDeliveryStatus.PENDING);
         assertThat(failed.getAttempts()).isZero();
+
+        when(webhooks.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        WebhookDtos.Created rotated = service.rotateSecret(7L, 3L);
+        assertThat(rotated.secret()).hasSize(64).isNotEqualTo("s");
     }
 
     private static Webhook webhook() {

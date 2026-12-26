@@ -301,4 +301,29 @@ class UserDataExportServiceTest {
             .contains("\"MALT\"")
             .contains("\"name\" : \"Exemple Conseil\"");
     }
+
+    @Test
+    void exportUserData_WithoutWorkspaceAndWithPushAndAiUsage_ShouldExportAccountOnly() {
+        var pushRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.PushSubscriptionRepository.class);
+        var usageRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.AiUsageRepository.class);
+        var sub = new dev.swirlit.indezy.model.PushSubscription();
+        sub.setId(1L);
+        sub.setEndpoint("https://push.test/sub");
+        var usage = new dev.swirlit.indezy.model.AiUsage();
+        usage.setMonth("2026-11");
+        usage.setFeature(dev.swirlit.indezy.ai.AiFeature.CHAT);
+        usage.setRequests(3);
+        when(pushRepo.findByUserId(1L)).thenReturn(List.of(sub));
+        when(usageRepo.findByUserIdOrderByMonthDescFeatureAsc(1L)).thenReturn(List.of(usage));
+        org.springframework.test.util.ReflectionTestUtils.setField(userDataExportService, "pushSubscriptions", pushRepo);
+        org.springframework.test.util.ReflectionTestUtils.setField(userDataExportService, "aiUsage", usageRepo);
+
+        String json = new String(userDataExportService.exportUserData(1L, null), StandardCharsets.UTF_8);
+        assertThat(json)
+            .contains("\"pushSubscriptions\"")
+            .contains("https://push.test/sub")
+            .contains("\"aiUsage\"")
+            .contains("2026-11")
+            .doesNotContain("\"freelance\"");
+    }
 }
