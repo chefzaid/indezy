@@ -332,4 +332,180 @@ class ControllerAndRealtimeBranchTest {
         assertThat(new dev.swirlit.indezy.dto.NetworkMessageDtos.Exported(4L, "bob", "hi", null, false).toString())
             .isEqualTo("Exported[conversationId=4]");
     }
+
+    @Test
+    void coversBatch28bWorkspaceAndPublicControllers() {
+        AccessGuard accessGuard = mock(AccessGuard.class);
+        when(accessGuard.requireWorkspace(any())).thenReturn(7L);
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+            new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(99L, null, List.of()));
+        try {
+            // ContactController.importWorkspaceContacts
+            var contactImport = mock(dev.swirlit.indezy.service.ContactImportService.class);
+            var contactCtrl = new ContactController(mock(dev.swirlit.indezy.service.ContactService.class),
+                contactImport, mock(dev.swirlit.indezy.service.ContactPrivacyService.class), accessGuard);
+            var importReq = new dev.swirlit.indezy.dto.ContactImportRequest();
+            importReq.setContent("first,last\nA,B");
+            contactCtrl.importWorkspaceContacts(7L, importReq);
+            verify(contactImport).importForFreelance(7L, "first,last\nA,B", null, null, null);
+
+            // PublicMissionPortalController craPdf & invoicePdf
+            var portalSvc = mock(dev.swirlit.indezy.service.MissionPortalService.class);
+            var pdf = new ActivityReportService.PdfFile("doc.pdf", new byte[] {1, 2});
+            when(portalSvc.craPdf("tok", 1L)).thenReturn(pdf);
+            when(portalSvc.invoicePdf("tok", 2L)).thenReturn(pdf);
+            var pubPortal = new PublicMissionPortalController(portalSvc);
+            assertThat(pubPortal.craPdf("tok", 1L).getStatusCode().value()).isEqualTo(200);
+            assertThat(pubPortal.invoicePdf("tok", 2L).getStatusCode().value()).isEqualTo(200);
+
+            // MissionPortalController list & patch
+            var portalCtrl = new MissionPortalController(portalSvc, accessGuard);
+            portalCtrl.list(10L);
+            portalCtrl.patch(10L, 1L, null);
+            verify(portalSvc).patch(7L, 10L, 1L, null);
+
+            // TestimonialController importRecommendation & renew
+            var testiSvc = mock(dev.swirlit.indezy.service.TestimonialService.class);
+            var testiEmails = mock(dev.swirlit.indezy.service.TestimonialRequestEmails.class);
+            var testiRec = mock(dev.swirlit.indezy.dto.TestimonialDtos.Testimonial.class);
+            when(testiRec.expiresAt()).thenReturn(java.time.Instant.ofEpochMilli(12345L));
+            var renewed = new dev.swirlit.indezy.dto.TestimonialDtos.Link("t", testiRec, false);
+            when(testiSvc.renew(7L, 5L)).thenReturn(renewed);
+            var testiCtrl = new TestimonialController(testiSvc, testiEmails, accessGuard);
+            testiCtrl.importRecommendation(null);
+            testiCtrl.renew(5L);
+            verify(testiEmails).send(7L, renewed, "-renew-12345");
+
+            // PublicCompliancePackController.zip
+            var packSvc = mock(dev.swirlit.indezy.service.CompliancePackService.class);
+            when(packSvc.zip("tok")).thenReturn(new dev.swirlit.indezy.service.ComplianceDocumentService.StoredFile(
+                "pack.zip", "application/zip", new byte[] {1}));
+            assertThat(new PublicCompliancePackController(packSvc).zip("tok").getStatusCode().value()).isEqualTo(200);
+
+            // ProjectNoteController.updateNote & PipelineTemplateController.update
+            var noteSvc = mock(dev.swirlit.indezy.service.ProjectNoteService.class);
+            var noteDto = new dev.swirlit.indezy.dto.ProjectNoteDto();
+            noteDto.setContent("updated");
+            assertThat(new ProjectNoteController(noteSvc, accessGuard).updateNote(10L, 2L, noteDto).getStatusCode().value())
+                .isEqualTo(200);
+
+            var tplSvc = mock(dev.swirlit.indezy.service.PipelineTemplateService.class);
+            new PipelineTemplateController(tplSvc, accessGuard).update(3L, null);
+            verify(tplSvc).update(3L, null);
+
+            // OfferPublisherBlockController, UnavailabilityController, ExpenseController, WebhookController, MissionLogController, CvProfileController
+            var blockSvc = mock(dev.swirlit.indezy.service.OfferPublisherBlockService.class);
+            new OfferPublisherBlockController(blockSvc, accessGuard)
+                .dismissSuggestion(new dev.swirlit.indezy.dto.OfferPublisherBlockRequest("SpamCo"), null);
+            verify(blockSvc).dismissSuggestion(7L, "SpamCo");
+
+            var unavailSvc = mock(dev.swirlit.indezy.service.UnavailabilityService.class);
+            var unavailCtrl = new UnavailabilityController(unavailSvc, accessGuard);
+            unavailCtrl.list();
+            unavailCtrl.update(1L, null);
+            verify(unavailSvc).update(7L, 1L, null);
+
+            var expSvc = mock(dev.swirlit.indezy.service.ExpenseService.class);
+            when(expSvc.exportCsv(7L, 2026, null, DocumentLanguage.FR))
+                .thenReturn(new ActivityReportService.PdfFile("exp.csv", new byte[] {65}));
+            assertThat(new ExpenseController(expSvc, accessGuard, null, null)
+                .exportCsv(2026, null, DocumentLanguage.FR).getStatusCode().value()).isEqualTo(200);
+
+            var hookSvc = mock(dev.swirlit.indezy.service.WebhookService.class);
+            var hookCtrl = new WebhookController(hookSvc, accessGuard);
+            hookCtrl.retryDelivery(1L, 2L);
+            hookCtrl.rotateSecret(1L);
+            verify(hookSvc).rotateSecret(7L, 1L);
+
+            var logSvc = mock(dev.swirlit.indezy.service.MissionLogService.class);
+            var logCtrl = new MissionLogController(logSvc, accessGuard);
+            logCtrl.update(10L, 1L, null);
+            logCtrl.delete(10L, 1L);
+            verify(logSvc).delete(7L, 10L, 1L);
+
+            var cvSvc = mock(dev.swirlit.indezy.service.CvProfileService.class);
+            var cvCtrl = new CvProfileController(cvSvc, accessGuard, null, null, null);
+            when(cvSvc.closestToProject(99L, 7L, 10L)).thenReturn(java.util.Optional.empty());
+            assertThat(cvCtrl.closestToProject(10L).getStatusCode().value()).isEqualTo(204);
+            var cvProf = mock(dev.swirlit.indezy.dto.CvProfileDtos.Profile.class);
+            when(cvSvc.closestToProject(99L, 7L, 11L)).thenReturn(java.util.Optional.of(cvProf));
+            assertThat(cvCtrl.closestToProject(11L).getStatusCode().value()).isEqualTo(200);
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void coversBatch28bNetworkAndUnsubscribeControllers() {
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+            new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(99L, null, List.of()));
+        try {
+            // NetworkCommunityController: held post (202), pin, unpin, banned, unban
+            var commSvc = mock(dev.swirlit.indezy.service.NetworkCommunityService.class);
+            when(commSvc.post(99L, "java", (dev.swirlit.indezy.dto.NetworkDtos.NewPost) null)).thenReturn(java.util.Optional.empty());
+            var commCtrl = new NetworkCommunityController(commSvc);
+            assertThat(commCtrl.post("java", (dev.swirlit.indezy.dto.NetworkDtos.NewPost) null).getStatusCode().value()).isEqualTo(202);
+            commCtrl.pinPost("java", 5L);
+            commCtrl.unpinPost("java");
+            commCtrl.banned("java");
+            commCtrl.unban("java", "bob");
+            verify(commSvc).unban(99L, "java", "bob");
+
+            // NetworkInvitationController: list, resend, cancel
+            var invSvc = mock(dev.swirlit.indezy.service.NetworkInvitationService.class);
+            var invCtrl = new NetworkInvitationController(invSvc);
+            invCtrl.list();
+            invCtrl.resend(1L);
+            invCtrl.cancel(1L);
+            verify(invSvc).cancel(99L, 1L);
+
+            // NetworkMeetupController: comments, addComment, deleteComment
+            var meetupSvc = mock(dev.swirlit.indezy.service.NetworkMeetupService.class);
+            var meetupCtrl = new NetworkMeetupController(meetupSvc, null);
+            meetupCtrl.comments(1L);
+            meetupCtrl.addComment(1L, null);
+            meetupCtrl.deleteComment(1L, 2L);
+            verify(meetupSvc).deleteComment(99L, 1L, 2L);
+
+            // NetworkPostController: dismissPreview, refreshPreview, retractVote, closePoll, savedDocuments, resetForYouDismissals, workspaceOrNull catch
+            var postSvc = mock(dev.swirlit.indezy.service.NetworkPostService.class);
+            var pollSvc = mock(dev.swirlit.indezy.service.NetworkPollService.class);
+            var forYouSvc = mock(dev.swirlit.indezy.service.NetworkForYouService.class);
+            var guard = mock(AccessGuard.class);
+            when(guard.requireWorkspace(null)).thenThrow(new IllegalArgumentException("no workspace"));
+            var postCtrl = new NetworkPostController(postSvc, null, null, null, null, pollSvc, null, forYouSvc, guard, null, null);
+            postCtrl.dismissPreview(1L);
+            postCtrl.refreshPreview(1L);
+            postCtrl.retractVote(1L);
+            postCtrl.closePoll(1L);
+            postCtrl.savedDocuments(0);
+            postCtrl.resetForYouDismissals();
+            assertThat((Object) org.springframework.test.util.ReflectionTestUtils.invokeMethod(postCtrl, "workspaceOrNull")).isNull();
+            verify(forYouSvc).resetDismissals(99L);
+
+            // Public unsubscribe controllers: WeeklyDigest, NetworkNoticeEmail, NetworkMessageEmail
+            var digestSvc = mock(dev.swirlit.indezy.service.WeeklyDigestService.class);
+            var digestCtrl = new PublicWeeklyDigestController(digestSvc);
+            digestCtrl.status("t");
+            digestCtrl.unsubscribeFromBrowser("t");
+            digestCtrl.unsubscribeAll("t");
+            verify(digestSvc).unsubscribeAll("t");
+
+            var noticeSvc = mock(dev.swirlit.indezy.service.NetworkNoticeEmailService.class);
+            var noticeCtrl = new PublicNetworkNoticeEmailController(noticeSvc);
+            noticeCtrl.status("t");
+            noticeCtrl.unsubscribeFromBrowser("t");
+            noticeCtrl.unsubscribeAll("t");
+            verify(noticeSvc).unsubscribeAll("t");
+
+            var msgSvc = mock(dev.swirlit.indezy.service.NetworkMessageEmailService.class);
+            var msgCtrl = new PublicNetworkMessageEmailController(msgSvc);
+            msgCtrl.status("t");
+            msgCtrl.unsubscribeFromBrowser("t");
+            msgCtrl.unsubscribeAll("t");
+            verify(msgSvc).unsubscribeAll("t");
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
+    }
 }
