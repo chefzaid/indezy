@@ -135,4 +135,59 @@ class DtoBranchCoverageTest {
             null, null, null, null, null, null, null, null);
         assertThat(badHexQuote.isQuoteAccentReadable()).isTrue();
     }
+
+    @Test
+    void coversNetworkReviewInterviewBriefCvProfileAndProspectionSequenceNullGuards() {
+        var review = new NetworkReviewDtos.Review(
+            1L, null, null, null, 4, 4, true, null, null, null, null, null, null, null, null, null, null,
+            null, "text", null, null, null, 2026, 1, null, null, false, false, 0L, false, null, true);
+        assertThat(review.processTags()).isEmpty();
+
+        var mine = new NetworkReviewDtos.Mine(
+            1L, null, null, null, 4, 4, null, null, null, null, null, null, null, null, null, null, null,
+            null, "text", null, null, null, null, null, null, null, null, false, false, null, null);
+        assertThat(mine.processTags()).isEmpty();
+        assertThat(mine.heldReasons()).isEmpty();
+
+        var iAvg = new NetworkReviewDtos.InterviewAverages(null, null, null, null, null, null);
+        assertThat(iAvg.tagCounts()).isEmpty();
+
+        var company = new NetworkReviewDtos.Company(
+            "Acme", null, 0, null, null, null, null, null, false, false, null, 0, 0, 0, null, null, null, null);
+        assertThat(company.reviews()).isEmpty();
+        assertThat(company.tjmBrackets()).isEmpty();
+
+        var held = new NetworkReviewDtos.Held(1L, null, "Acme", null, null, null, 4, 4, "txt", null, null);
+        assertThat(held.reasons()).isEmpty();
+        assertThat(held.toString()).contains("Held[id=1");
+
+        var polishNull = new NetworkReviewDtos.PolishRequest(null, null, null, null);
+        assertThat(polishNull.toString()).isEqualTo("PolishRequest[len=0]");
+        var polishResp = new NetworkReviewDtos.PolishResponse(false, null, "t", null, null, null);
+        assertThat(polishResp.detectedReasons()).isEmpty();
+
+        var snippet = new InterviewBriefDtos.PeerReviewSnippet(4, 4, null, null, null, "t", null);
+        assertThat(snippet.processTags()).isEmpty();
+        var insight = new InterviewBriefDtos.PeerInterviewInsight("Acme", null, 1, 4.0, null, null);
+        assertThat(insight.tagCounts()).isEmpty();
+        assertThat(insight.snippets()).isEmpty();
+        var brief = new InterviewBriefDtos.InterviewBrief(
+            1L, "Dev", null, null, null, null, null, null, null, null, null, null, null, null,
+            null, null, List.of(), List.of(), null, null, null);
+        assertThat(brief.cvs()).isEmpty();
+        assertThat(brief.peerInsights()).isEmpty();
+
+        assertThat(new CvProfileDtos.OrderRequest(null).ids()).isEmpty();
+        var facts = new CvProfileDtos.Facts(null, null, null);
+        assertThat(facts.skills()).isEmpty();
+        assertThat(facts.certifications()).isEmpty();
+        assertThat(facts.items()).isEmpty();
+
+        var createSeq = new ProspectionSequenceDtos.CreateSequenceRequest("Camp", null, null);
+        assertThat(createSeq.steps()).isEmpty();
+        assertThat(createSeq.contactIds()).isEmpty();
+        var seqView = new ProspectionSequenceDtos.SequenceView(1L, "Camp", null, null);
+        assertThat(seqView.steps()).isEmpty();
+        assertThat(seqView.recipients()).isEmpty();
+    }
 }

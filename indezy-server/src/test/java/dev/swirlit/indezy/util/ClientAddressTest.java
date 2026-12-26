@@ -52,4 +52,23 @@ class ClientAddressTest {
         request.addHeader("X-Forwarded-For", "198.51.100.4, 203.0.113.9");
         assertThat(ClientAddress.of(request)).isEqualTo("203.0.113.9");
     }
+
+    @org.junit.jupiter.api.Test
+    void handlesNullRemoteNullHeadersEnumerationBlankAndNullHeaderValues() {
+        jakarta.servlet.http.HttpServletRequest nullRemote = org.mockito.Mockito.mock(jakarta.servlet.http.HttpServletRequest.class);
+        org.mockito.Mockito.when(nullRemote.getRemoteAddr()).thenReturn(null);
+        assertThat(ClientAddress.of(nullRemote)).isNull();
+
+        jakarta.servlet.http.HttpServletRequest nullEnum = org.mockito.Mockito.mock(jakarta.servlet.http.HttpServletRequest.class);
+        org.mockito.Mockito.when(nullEnum.getRemoteAddr()).thenReturn("10.0.0.1");
+        org.mockito.Mockito.when(nullEnum.getHeaders("X-Forwarded-For")).thenReturn(null);
+        org.mockito.Mockito.when(nullEnum.getHeader("X-Forwarded-For")).thenReturn("   ");
+        assertThat(ClientAddress.of(nullEnum)).isEqualTo("10.0.0.1");
+
+        jakarta.servlet.http.HttpServletRequest mixedEnum = org.mockito.Mockito.mock(jakarta.servlet.http.HttpServletRequest.class);
+        org.mockito.Mockito.when(mixedEnum.getRemoteAddr()).thenReturn("10.0.0.1");
+        java.util.List<String> values = java.util.Arrays.asList(null, "   ", "203.0.113.5");
+        org.mockito.Mockito.when(mixedEnum.getHeaders("X-Forwarded-For")).thenReturn(java.util.Collections.enumeration(values));
+        assertThat(ClientAddress.of(mixedEnum)).isEqualTo("203.0.113.5");
+    }
 }

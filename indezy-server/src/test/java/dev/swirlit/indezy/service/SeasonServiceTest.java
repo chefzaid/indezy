@@ -157,6 +157,37 @@ class SeasonServiceTest {
         assertThat(season.isActiveOn(today.plusDays(1))).isFalse();
     }
 
+    @Test
+    void updateAndLookupCoverOptimisticLockClosedSeasonNullDatesAndNullFreelanceFilter() {
+        Season open = season(10L, today.minusDays(10), null);
+        open.setVersion(2L);
+        when(seasonRepository.findById(10L)).thenReturn(Optional.of(open));
+        when(seasonRepository.saveAndFlush(any(Season.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(projectRepository.findUnassignedCreatedBetween(eq(1L), any(), any())).thenReturn(List.of());
+        when(projectRepository.countBySeasonId(10L)).thenReturn(0L);
+
+        // Stale version rejected with ObjectOptimisticLockingFailureException
+        SeasonDto stale = seasonDto("Stale", today.minusDays(10), null);
+        stale.setVersion(1L);
+        assertThatThrownBy(() -> seasonService.update(10L, stale))
+            .isInstanceOf(org.springframework.orm.ObjectOptimisticLockingFailureException.class);
+
+        // Matching version on open season adopts unassigned opportunities
+        SeasonDto validOpen = seasonDto("Updated Open", today.minusDays(10), null);
+        validOpen.setVersion(2L);
+        assertThat(seasonService.update(10L, validOpen).getName()).isEqualTo("Updated Open");
+
+        // Closed season skips adoptUnassignedProjects; null startDate passes validateDates
+        SeasonDto closing = seasonDto("Closed", null, today.minusDays(1));
+        closing.setClosed(true);
+        closing.setVersion(null);
+        assertThat(seasonService.update(10L, closing).getName()).isEqualTo("Closed");
+
+        // getSeasonOfFreelance with null freelanceId and matching freelanceId
+        assertThat(seasonService.getSeasonOfFreelance(10L, null)).isSameAs(open);
+        assertThat(seasonService.getSeasonOfFreelance(10L, 1L)).isSameAs(open);
+    }
+
     private SeasonDto seasonDto(String name, LocalDate start, LocalDate end) {
         SeasonDto dto = new SeasonDto();
         dto.setName(name);

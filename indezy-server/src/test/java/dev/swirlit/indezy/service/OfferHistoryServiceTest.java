@@ -63,6 +63,27 @@ class OfferHistoryServiceTest {
         verify(appearances, never()).countSince(any(), any());
     }
 
+    @Test
+    void aggregatesCopyGroupSiblingsDeduplicatingSameSiteAndPublisherKey() {
+        JobOffer primary = offer(1L, OfferSite.FREE_WORK, "ref-1");
+        JobOffer samePairSibling = offer(2L, OfferSite.FREE_WORK, "ref-1");
+        JobOffer otherKeySibling = offer(3L, OfferSite.COLLECTIVE, "ref-2");
+        JobOffer nullKeySibling = offer(4L, OfferSite.YEETS, null);
+
+        when(changes.findByOfferIds(List.of(1L, 2L, 3L, 4L))).thenReturn(List.of());
+        when(appearances.countSince(List.of("ref-1", "ref-2"), NOW.minus(OfferHistoryService.REPUBLISHED_WITHIN)))
+            .thenReturn(List.of(
+                new Object[] {OfferSite.FREE_WORK, "ref-1", 2L},
+                new Object[] {OfferSite.COLLECTIVE, "ref-2", 4L}));
+
+        Map<Long, OfferHistoryDto> histories = service.of(
+            List.of(primary),
+            Map.of(1L, List.of(samePairSibling, otherKeySibling, nullKeySibling)),
+            NOW);
+
+        assertThat(histories.get(1L).publishedTimes()).isEqualTo(4);
+    }
+
     private static JobOffer offer(Long id, OfferSite site, String publisherKey) {
         JobOffer offer = new JobOffer();
         offer.setId(id);

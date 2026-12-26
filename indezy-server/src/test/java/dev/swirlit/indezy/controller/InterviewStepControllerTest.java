@@ -87,4 +87,25 @@ class InterviewStepControllerTest {
         verify(accessGuard).requireInterviewStep(1L);
         verify(interviewStepService).delete(1L);
     }
+
+    @Test
+    void reorderAndDownloadIcsCoverNullStepIdsAndMissingOrPresentCalendarService() {
+        var nullReorder = new InterviewStepController.ReorderRequest(null);
+        assertThat(nullReorder.stepIds()).isEmpty();
+        when(interviewStepService.reorder(1L, List.of(2L, 1L))).thenReturn(List.of(step));
+        assertThat(interviewStepController.reorderSteps(1L, new InterviewStepController.ReorderRequest(List.of(2L, 1L))))
+            .containsExactly(step);
+        verify(accessGuard).requireProject(1L);
+
+        // CalendarIcsService not wired -> 503
+        assertThat(interviewStepController.downloadIcs(1L).getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+
+        // CalendarIcsService wired -> 200 with ICS attachment
+        dev.swirlit.indezy.service.CalendarIcsService ics = org.mockito.Mockito.mock(dev.swirlit.indezy.service.CalendarIcsService.class);
+        when(ics.exportStep(1L)).thenReturn("BEGIN:VCALENDAR");
+        interviewStepController.setCalendarIcs(ics);
+        ResponseEntity<String> ok = interviewStepController.downloadIcs(1L);
+        assertThat(ok.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(ok.getBody()).isEqualTo("BEGIN:VCALENDAR");
+    }
 }

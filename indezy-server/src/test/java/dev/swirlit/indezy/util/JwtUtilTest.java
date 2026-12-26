@@ -103,4 +103,26 @@ class JwtUtilTest {
         // Then
         assertThat(expiration).isAfter(java.time.Instant.now());
     }
+
+    @Test
+    void coversClockSetterStrongSecretValidationAndClockSkewedExpiry() {
+        // Null clock is ignored; non-null clock replaces system clock
+        jwtUtil.setClock(null);
+        String token = jwtUtil.generateToken("test@example.com", 1L, "sid-1");
+        assertThat(jwtUtil.validateToken(token, "test@example.com")).isTrue();
+
+        // Advance JwtUtil's clock past expiration while JJWT parser still sees wall-clock valid token
+        jwtUtil.setClock(java.time.Clock.fixed(java.time.Instant.now().plusSeconds(100_000), java.time.ZoneOffset.UTC));
+        assertThat(jwtUtil.validateToken(token, "test@example.com")).isFalse();
+
+        // Strong secret enforcement rejects null, blank, default dev secret, and short secrets; accepts strong secret
+        ReflectionTestUtils.setField(jwtUtil, "requireStrongSecret", true);
+        jwtUtil.validateSecret();
+
+        for (String weak : new String[] {null, "   ", JwtUtil.DEFAULT_DEV_SECRET, "too-short"}) {
+            ReflectionTestUtils.setField(jwtUtil, "secret", weak);
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> jwtUtil.validateSecret())
+                .isInstanceOf(IllegalStateException.class);
+        }
+    }
 }
