@@ -300,4 +300,46 @@ class CvTextReaderTest {
         assertThat(reading.skills()).extracting(ProfileImportAiService.Skill::name).contains("Java", "Docker");
         assertThat(CvTextReader.skills(List.of("(Expert), Java, Java"), "C and R and Java")).contains("Java");
     }
+
+    @Test
+    void coversSplitChunksDashEdgesNonWebDotTokensDuplicateSkillsAndAdjacentDates() {
+        // Links with bare dots ("..."), non-web dot token ("v2.0"), and trailing punctuation
+        String cv = """
+            Lucie Bernard
+            Architecte
+            v2.0 ... https://lucie.dev/
+            Compétences
+            - Java (Expert, 5 ans) - - Java (Confirmé, 2 ans) - Spring (Boot - Cloud) - Docker
+            - ( ) - - Kubernetes - -
+            """;
+        ProfileImportAiService.Reading reading = CvTextReader.read(cv, LocalDate.of(2026, 11, 23));
+        assertThat(reading.website()).isEqualTo("https://lucie.dev/");
+        assertThat(reading.skills()).filteredOn(s -> s.name().equals("Java"))
+            .extracting(ProfileImportAiService.Skill::years).containsExactly(5);
+        assertThat(reading.skills()).extracting(ProfileImportAiService.Skill::name)
+            .contains("Java", "Spring", "Docker", "Kubernetes");
+
+        // Positions: adjacent dated lines (rest empty & employer null right after dated line) + second separator AFTER first
+        List<LinkedInProfileImport.Position> positions = CvTextReader.positions(List.of(
+            "Lead Dev - BigCo, Paris",
+            "2023 - 2024",
+            "Solo Role",
+            "2021 - 2022",
+            "2019 - 2020",
+            "Another Role",
+            "2018 - 2019"));
+        assertThat(positions).extracting(LinkedInProfileImport.Position::title, LinkedInProfileImport.Position::company)
+            .containsExactly(
+                tuple("Lead Dev", "BigCo, Paris"),
+                tuple("Solo Role", null),
+                tuple("Another Role", null));
+
+        // Skill annotations: unclosed parens, whitespace-only meta, single-char skills, >40 chars base, and known skill from body only
+        List<ProfileImportAiService.Skill> entries = CvTextReader.skillEntries(
+            List.of("Rust (   ), Go (unclosed, " + "X".repeat(45) + ",  -  "),
+            "Experience with PostgreSQL and Kafka",
+            List.of(),
+            YearMonth.of(2026, 11));
+        assertThat(entries).extracting(ProfileImportAiService.Skill::name).contains("Rust", "PostgreSQL");
+    }
 }

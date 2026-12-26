@@ -305,4 +305,141 @@ class NetworkCommunityServiceTest {
         verify(memberships).deleteByCommunityId(6L);
         verify(communities).delete(open);
     }
+
+    @Test
+    void coversRemainingAdminJoinLeavePinnedPostAndModerationBranches() {
+        NetworkCommunity open = community(6L, "java", "Java Devs", 1L, false);
+        NetworkCommunityMember creator = membership(6L, 1L, true, false, false);
+        NetworkCommunityMember coMod = membership(6L, 2L, true, false, false);
+        NetworkCommunityMember regular = membership(6L, 3L, false, false, false);
+        NetworkCommunityMember pendingMem = membership(6L, 4L, false, true, false);
+        NetworkCommunityMember removedMod = membership(6L, 5L, true, false, true);
+        when(communities.findBySlug("java")).thenReturn(Optional.of(open));
+        when(communities.findBySlug("")).thenReturn(Optional.empty());
+        when(memberships.findByCommunityIdAndRemovedFalseOrderByCreatedAtAsc(6L))
+            .thenReturn(List.of(creator, coMod, regular, pendingMem));
+        when(network.activeCards(anyList())).thenReturn(Map.of(1L, aliceCard));
+
+        // community(null) throws NOT_FOUND; list filters by name match and pending/removed views
+        assertThatThrownBy(() -> service.page(1L, null)).isInstanceOf(ResourceNotFoundException.class);
+        when(communities.findAllByOrderByNameAsc()).thenReturn(List.of(open));
+        when(memberships.sizes()).thenReturn(List.of());
+        when(memberships.findByUserIdAndRemovedFalse(4L)).thenReturn(List.of(pendingMem));
+        List<NetworkCommunityDtos.Community> byName = service.list(4L, "devs");
+        assertThat(byName).singleElement().satisfies(c -> {
+            assertThat(c.joined()).isFalse();
+            assertThat(c.requested()).isTrue();
+        });
+        assertThat(service.list(4L, "nomatch")).isEmpty();
+
+        // page as admin (non-creator) grants moderator & creator flags; missing mod card filtered
+        when(admin.isAdmin(99L)).thenReturn(true);
+        when(memberships.findByCommunityIdAndUserId(6L, 99L)).thenReturn(Optional.empty());
+        NetworkCommunityDtos.Page adminPage = service.page(99L, "java");
+        assertThat(adminPage.community().moderator()).isTrue();
+        assertThat(adminPage.creator()).isTrue();
+        assertThat(adminPage.moderators()).containsExactly(aliceCard);
+
+        // update with privateCommunity == null and privateCommunity == true; removed moderator refused
+        when(memberships.findByCommunityIdAndUserId(6L, 5L)).thenReturn(Optional.of(removedMod));
+        assertThatThrownBy(() -> service.update(5L, "java", new NetworkCommunityDtos.NewCommunity("X", null, null)))
+            .isInstanceOf(AccessDeniedException.class);
+        service.update(99L, "java", new NetworkCommunityDtos.NewCommunity("Java", null, null));
+        assertThat(open.isPrivate()).isFalse();
+        service.update(99L, "java", new NetworkCommunityDtos.NewCommunity("Java Private", "desc", true));
+        assertThat(open.isPrivate()).isTrue();
+
+        // join: open community direct join & already-member idempotent no-op
+        open.setPrivateCommunity(false);
+        when(memberships.findByCommunityIdAndUserId(6L, 7L)).thenReturn(Optional.empty());
+        service.join(7L, "java");
+        verify(memberships).save(any(NetworkCommunityMember.class));
+        when(memberships.findByCommunityIdAndUserId(6L, 3L)).thenReturn(Optional.of(regular));
+        service.join(3L, "java");
+
+        // leave: non-member, removed member, remaining moderator still present, and empty after last leaves
+        when(memberships.findByCommunityIdAndUserId(6L, 8L)).thenReturn(Optional.empty());
+        service.leave(8L, "java");
+        service.leave(5L, "java");
+        when(memberships.findByCommunityIdAndRemovedFalseOrderByCreatedAtAsc(6L)).thenReturn(List.of());
+        service.leave(3L, "java");
+    }
+
+    @Test
+    void coversPrivatePinnedPostsUnbanAndAdminModerationBranches() {
+        NetworkCommunity open = community(6L, "java", "Java Devs", 1L, true);
+        NetworkCommunityMember coMod = membership(6L, 2L, true, false, false);
+        NetworkCommunityMember regular = membership(6L, 3L, false, false, false);
+        NetworkCommunityMember pendingMem = membership(6L, 4L, false, true, false);
+        NetworkCommunityMember removedMod = membership(6L, 5L, true, false, true);
+        when(communities.findBySlug("java")).thenReturn(Optional.of(open));
+        when(admin.isAdmin(99L)).thenReturn(true);
+        when(memberships.findByCommunityIdAndUserId(6L, 3L)).thenReturn(Optional.of(regular));
+        when(memberships.findByCommunityIdAndUserId(6L, 5L)).thenReturn(Optional.of(removedMod));
+        when(memberships.findByCommunityIdAndRemovedFalseOrderByCreatedAtAsc(6L)).thenReturn(List.of());
+        // posts: private community read by active member vs pending vs removed; non-empty excluded; page 1 skips pinned; wrong/excluded pinned ignored
+        open.setPinnedPostId(77L);
+        when(memberships.findByCommunityIdAndUserId(6L, 4L)).thenReturn(Optional.of(pendingMem));
+        assertThat(service.posts(4L, "java", 0).posts()).isEmpty();
+        assertThat(service.posts(5L, "java", 0).posts()).isEmpty();
+        when(feed.excluded(3L)).thenReturn(Set.of(88L));
+        Page<NetworkPost> emptyPage = new PageImpl<>(List.of());
+        when(posts.inCommunity(eq(6L), eq(List.of(88L)), any())).thenReturn(emptyPage);
+        when(postService.page(eq(emptyPage), eq(3L))).thenReturn(new NetworkDtos.Posts(List.of(), 1, false));
+        assertThat(service.posts(3L, "java", 1).posts()).isEmpty();
+        NetworkPost excludedPinned = new NetworkPost();
+        excludedPinned.setId(77L);
+        excludedPinned.setCommunityId(6L);
+        excludedPinned.setAuthorId(88L);
+        when(posts.findById(77L)).thenReturn(Optional.of(excludedPinned));
+        assertThat(service.posts(3L, "java", 0).posts()).isEmpty();
+        NetworkPost otherCommPinned = new NetworkPost();
+        otherCommPinned.setId(77L);
+        otherCommPinned.setCommunityId(999L);
+        otherCommPinned.setAuthorId(1L);
+        when(posts.findById(77L)).thenReturn(Optional.of(otherCommPinned));
+        assertThat(service.posts(3L, "java", 0).posts()).isEmpty();
+
+        // post: pending/removed rejected, empty postService result sends no notice
+        assertThatThrownBy(() -> service.post(4L, "java", new NetworkCommunityDtos.NewCommunityPost("hi")))
+            .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> service.post(5L, "java", new NetworkCommunityDtos.NewCommunityPost("hi")))
+            .isInstanceOf(AccessDeniedException.class);
+        when(postService.post(eq(3L), any(), eq(6L))).thenReturn(Optional.empty());
+        assertThat(service.post(3L, "java", new NetworkCommunityDtos.NewCommunityPost("hi"))).isEmpty();
+
+        // unban non-removed member is a no-op; removePost wrong/missing post; admin removeMember/setModerator/delete; answer accept & errors
+        NetworkMember regMember = new NetworkMember();
+        regMember.setUserId(3L);
+        regMember.setHandle("carol");
+        NetworkMember modMember = new NetworkMember();
+        modMember.setUserId(2L);
+        modMember.setHandle("bob");
+        NetworkMember pendMember = new NetworkMember();
+        pendMember.setUserId(4L);
+        pendMember.setHandle("dan");
+        when(members.findByHandle("carol")).thenReturn(Optional.of(regMember));
+        when(members.findByHandle("bob")).thenReturn(Optional.of(modMember));
+        when(members.findByHandle("dan")).thenReturn(Optional.of(pendMember));
+        when(members.findByHandle("")).thenReturn(Optional.empty());
+        when(memberships.findByCommunityIdAndRemovedTrueOrderByUpdatedAtDesc(6L)).thenReturn(List.of());
+        service.unban(99L, "java", "carol");
+
+        when(posts.findById(404L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.removePost(99L, "java", 404L)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.removeMember(99L, "java", null)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.removeMember(99L, "java", "dan")).isInstanceOf(ResourceNotFoundException.class);
+        when(memberships.findByCommunityIdAndUserId(6L, 99L)).thenReturn(Optional.empty());
+        when(memberships.findByCommunityIdAndUserId(6L, 2L)).thenReturn(Optional.of(coMod));
+        service.removeMember(99L, "java", "bob");
+        assertThat(coMod.isRemoved()).isTrue();
+        service.setModerator(99L, "java", "carol", false);
+        assertThatThrownBy(() -> service.answer(99L, "java", null, true)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.answer(99L, "java", "carol", true)).isInstanceOf(ResourceNotFoundException.class);
+        service.answer(99L, "java", "dan", true);
+        assertThat(pendingMem.isPending()).isFalse();
+        verify(notices).notify(4L, 99L, NetworkNotificationType.COMMUNITY_ACCEPTED, null, 6L);
+        service.delete(99L, "java");
+        verify(communities).delete(open);
+    }
 }

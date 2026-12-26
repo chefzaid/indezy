@@ -320,4 +320,137 @@ class NetworkMessageServiceTest {
             assertThat(found.title()).isEqualTo("Java Paris");
         });
     }
+
+    @Test
+    void coversGroupSendOfferCardVariantsOwnInWindowReactAndSearchFallbacks() {
+        // thread with empty messages & missing conversation
+        when(messages.page(eq(10L), eq(99L), any())).thenReturn(List.of());
+        NetworkMessageDtos.Thread emptyThread = service.thread(1L, 10L, 99L);
+        assertThat(emptyThread.more()).isFalse();
+        assertThat(emptyThread.messages()).isEmpty();
+        when(conversations.findById(404L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.thread(1L, 404L, null)).isInstanceOf(ResourceNotFoundException.class);
+
+        // Group send: skips closed(), accepts files-only, rejects empty files list, validates replyTo missing/present, null createdAt
+        NetworkConversation group = new NetworkConversation();
+        group.setId(30L);
+        group.setTitle("Group");
+        group.setCreatedBy(1L);
+        NetworkConversationMember gm = new NetworkConversationMember();
+        gm.setUserId(1L);
+        when(conversations.findById(30L)).thenReturn(Optional.of(group));
+        when(shared.mine(1L, 30L)).thenReturn(gm);
+        when(conversationService.seen(group, 1L)).thenReturn(new NetworkConversations.Seen(group, null, null, null));
+        when(participants.findByConversationId(30L)).thenReturn(List.of(gm));
+
+        assertThatThrownBy(() -> service.send(1L, 30L, new NetworkMessageDtos.NewMessage("", null, null, List.of(), null)))
+            .isInstanceOf(IllegalArgumentException.class);
+        when(messages.findById(888L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.send(1L, 30L, new NetworkMessageDtos.NewMessage("hi", 888L, null)))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        NetworkMessage prevInGroup = msg(50L, 30L, 2L, "prev");
+        when(messages.findById(50L)).thenReturn(Optional.of(prevInGroup));
+        NetworkMessageDtos.Message sentFile = service.send(1L, 30L,
+            new NetworkMessageDtos.NewMessage(null, 50L, null, List.of(new dev.swirlit.indezy.dto.NetworkFileDtos.Ref(123L, "pic")), null));
+        assertThat(sentFile.id()).isEqualTo(500L);
+        assertThat(group.getLastMessageAt()).isEqualTo(NOW_DT);
+
+        // offerCard variants: missing offer, null title/city/remote, rateMax preferred, short city & skills
+        when(jobOffers.findById(404L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.send(1L, 30L, new NetworkMessageDtos.NewMessage(null, null, null, null, 404L)))
+            .isInstanceOf(ResourceNotFoundException.class);
+        JobOffer minimal = new JobOffer();
+        minimal.setId(78L);
+        minimal.setRateMax(850);
+        minimal.setRateMin(600);
+        minimal.setSkills(List.of());
+        when(jobOffers.findById(78L)).thenReturn(Optional.of(minimal));
+        NetworkMessageDtos.Message sentMin = service.send(1L, 30L, new NetworkMessageDtos.NewMessage(null, null, null, null, 78L));
+        assertThat(sentMin.card().dailyRate()).isEqualTo(850);
+        assertThat(sentMin.card().city()).isNull();
+        assertThat(sentMin.card().stack()).isEmpty();
+
+        JobOffer shortOffer = new JobOffer();
+        shortOffer.setId(79L);
+        shortOffer.setTitle("Dev");
+        shortOffer.setCity("Lyon");
+        shortOffer.setSkills(List.of("Java"));
+        when(jobOffers.findById(79L)).thenReturn(Optional.of(shortOffer));
+        NetworkMessageDtos.Message sentShort = service.send(1L, 30L, new NetworkMessageDtos.NewMessage(null, null, null, null, 79L));
+        assertThat(sentShort.card().city()).isEqualTo("Lyon");
+        assertThat(sentShort.card().stack()).containsExactly("Java");
+    }
+
+    @Test
+    void coversOwnInWindowReactTakeViewsAndSearchFallbacks() {
+        NetworkConversation group = new NetworkConversation();
+        group.setId(30L);
+        group.setTitle("Group");
+        group.setCreatedBy(1L);
+        // ownInWindow: not sender & missing message; react update existing & delete absent; take without card; removeByModerators missing
+        NetworkMessage bobs = msg(60L, 10L, 2L, "Bob msg");
+        when(messages.findById(60L)).thenReturn(Optional.of(bobs));
+        assertThatThrownBy(() -> service.edit(1L, 60L, new NetworkMessageDtos.EditedMessage("nope")))
+            .isInstanceOf(ResourceNotFoundException.class);
+        when(messages.findById(404L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.delete(1L, 404L)).isInstanceOf(ResourceNotFoundException.class);
+        service.removeByModerators(404L);
+
+        NetworkMessageReaction existingReaction = new NetworkMessageReaction();
+        when(reactions.findByMessageIdAndUserId(60L, 1L)).thenReturn(Optional.of(existingReaction));
+        service.react(1L, 60L, NetworkReaction.BRAVO);
+        assertThat(existingReaction.getReaction()).isEqualTo(NetworkReaction.BRAVO);
+        when(reactions.findByMessageIdAndUserId(60L, 1L)).thenReturn(Optional.empty());
+        service.react(1L, 60L, null);
+        assertThatThrownBy(() -> service.take(1L, 60L)).isInstanceOf(InvalidStateException.class);
+
+        // views: missing replyTo original, card with null role / null techStack / deleted message with card
+        NetworkMessage odd1 = msg(70L, 10L, 1L, "hi");
+        odd1.setReplyToId(999L);
+        NetworkOpportunityCard noRole = new NetworkOpportunityCard();
+        odd1.setCard(noRole);
+        NetworkMessage odd2 = msg(71L, 10L, 2L, "del");
+        odd2.setDeletedAt(NOW);
+        NetworkOpportunityCard delCard = new NetworkOpportunityCard();
+        delCard.setRole("X");
+        odd2.setCard(delCard);
+        when(messages.page(eq(10L), eq(null), any())).thenReturn(List.of(odd2, odd1));
+        when(messages.findAllById(List.of(999L))).thenReturn(List.of());
+        NetworkMessageDtos.Thread oddThread = service.thread(1L, 10L, null);
+        assertThat(oddThread.messages().get(0).replyTo()).isNull();
+        assertThat(oddThread.messages().get(0).card()).isNull();
+        assertThat(oddThread.messages().get(1).card()).isNull();
+
+        // search: null query, empty reachable, direct conversation hit, group hit with uncached sender & searchAll missing message
+        assertThat(service.search(1L, null)).isEmpty();
+        when(participants.findByUserId(1L)).thenReturn(List.of());
+        when(conversations.findAllById(List.of())).thenReturn(List.of());
+        NetworkConversations.Listing emptyListing = new NetworkConversations.Listing(
+            1L, Set.of(), Map.of(), Map.of(), Map.of(), Set.of(), Map.of());
+        when(shared.listing(1L, List.of())).thenReturn(emptyListing);
+        assertThat(service.searchAll(1L, List.of("java"), 5)).isEmpty();
+
+        NetworkConversationMember dm = new NetworkConversationMember();
+        dm.setConversationId(10L);
+        dm.setUserId(1L);
+        NetworkConversationMember gm2 = new NetworkConversationMember();
+        gm2.setConversationId(30L);
+        gm2.setUserId(1L);
+        when(participants.findByUserId(1L)).thenReturn(List.of(dm, gm2));
+        when(conversations.findAllById(List.of(10L, 30L))).thenReturn(List.of(directConv, group));
+        when(shared.listing(1L, List.of(directConv, group))).thenReturn(emptyListing);
+        when(shared.seen(emptyListing, directConv)).thenReturn(Optional.of(new NetworkConversations.Seen(directConv, 2L, bobCard, null)));
+        when(shared.seen(emptyListing, group)).thenReturn(Optional.of(new NetworkConversations.Seen(group, null, null, null)));
+        NetworkMessage directHit = msg(80L, 10L, 2L, "java direct");
+        NetworkMessage groupHit = msg(81L, 30L, 3L, "java group");
+        NetworkMessage ownGroupHit = msg(82L, 30L, 1L, "java own");
+        when(shared.card(3L)).thenReturn(Optional.empty());
+        when(messages.search(eq(Set.of(10L, 30L)), eq("%java%"), any())).thenReturn(List.of(directHit, groupHit, ownGroupHit));
+        when(messages.findAllById(anyCollection())).thenReturn(List.of(directHit));
+        assertThat(service.searchAll(1L, List.of("java"), 5)).singleElement().satisfies(f -> {
+            assertThat(f.messageId()).isEqualTo(80L);
+            assertThat(f.with()).isEqualTo(bobCard);
+        });
+    }
 }
