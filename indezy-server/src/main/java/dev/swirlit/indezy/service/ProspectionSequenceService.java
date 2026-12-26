@@ -207,9 +207,6 @@ public class ProspectionSequenceService {
                 remaining--;
             }
         }
-        while (!isWorkingDay(day)) {
-            day = day.plusDays(1);
-        }
         return ZonedDateTime.of(day, SEND_HOUR, PARIS).toInstant();
     }
 
