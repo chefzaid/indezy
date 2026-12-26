@@ -20,8 +20,7 @@ import dev.swirlit.indezy.scraping.PostingReader;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpEntity;
@@ -32,6 +31,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -50,7 +51,7 @@ import static org.mockito.Mockito.when;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "indezy.security.permit-all=false")
-@AutoConfigureTestRestTemplate
+@AutoConfigureRestTestClient
 @ActiveProfiles("test")
 abstract class OfferIntegrationTestSupport {
 
@@ -58,7 +59,7 @@ abstract class OfferIntegrationTestSupport {
     protected int port;
 
     @Autowired
-    protected TestRestTemplate restTemplate;
+    protected RestTestClient restClient;
 
     @Autowired
     protected JobOfferRepository offers;
@@ -159,7 +160,7 @@ abstract class OfferIntegrationTestSupport {
         request.setLastName("Test");
         request.setEmail(name.toLowerCase() + "." + UUID.randomUUID() + "@example.com");
         request.setPassword("Password123!");
-        ResponseEntity<Map> response = restTemplate.postForEntity(url("/auth/register"), request, Map.class);
+        ResponseEntity<Map> response = exchange(HttpMethod.POST, "/auth/register", new HttpEntity<>(request), Map.class);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         Map<?, ?> user = (Map<?, ?>) response.getBody().get("user");
         return new Account((String) response.getBody().get("token"), ((Number) user.get("id")).longValue(), request.getEmail());
@@ -173,7 +174,19 @@ abstract class OfferIntegrationTestSupport {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(account.token());
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(url(path), method, new HttpEntity<>(body, headers), type);
+        return exchange(method, path, new HttpEntity<>(body, headers), type);
+    }
+
+    protected <T> ResponseEntity<T> exchange(HttpMethod method, String path, HttpEntity<?> request, Class<T> type) {
+        RestTestClient.RequestBodySpec spec = restClient.method(method).uri(path);
+        if (request != null) {
+            spec.headers(headers -> headers.putAll(request.getHeaders()));
+            if (request.getBody() != null) {
+                spec.body(request.getBody());
+            }
+        }
+        EntityExchangeResult<T> result = spec.exchange().returnResult(type);
+        return ResponseEntity.status(result.getStatus()).headers(result.getResponseHeaders()).body(result.getResponseBody());
     }
 
     protected String url(String path) {

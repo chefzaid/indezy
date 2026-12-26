@@ -12,16 +12,14 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.ByteArrayResource;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 
@@ -34,20 +32,22 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@AutoConfigureTestRestTemplate
+@AutoConfigureRestTestClient
 @ActiveProfiles("test")
 class PublicFacturXCheckerIntegrationTest {
 
-    @Autowired private TestRestTemplate rest;
-    @Autowired private InvoicePdfRenderer renderer;
+    @Autowired
+    private RestTestClient rest;
+    @Autowired
+    private InvoicePdfRenderer renderer;
 
     @Test
     void validatesFacturXPdfFlagsPlainPdfAndRejectsCorruptUploads() throws Exception {
         // 1. Valid Indezy Factur-X PDF passes all checks
         byte[] validFacturX = renderSampleFacturX();
-        ResponseEntity<CheckReport> passResp = upload(validFacturX, "invoice-facturx.pdf", CheckReport.class);
-        assertThat(passResp.getStatusCode()).isEqualTo(HttpStatus.OK);
-        CheckReport pass = passResp.getBody();
+        EntityExchangeResult<CheckReport> passResp = upload(validFacturX, "invoice-facturx.pdf", CheckReport.class);
+        assertThat(passResp.getStatus()).isEqualTo(HttpStatus.OK);
+        CheckReport pass = passResp.getResponseBody();
         assertThat(pass).isNotNull();
         assertThat(pass.overallStatus()).isEqualTo("PASS");
         assertThat(pass.pdfA3()).isTrue();
@@ -61,17 +61,17 @@ class PublicFacturXCheckerIntegrationTest {
             plainDoc.addPage(new PDPage());
             plainDoc.save(plainOut);
         }
-        ResponseEntity<CheckReport> plainResp = upload(plainOut.toByteArray(), "plain.pdf", CheckReport.class);
-        assertThat(plainResp.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(plainResp.getBody().hasFacturXml()).isFalse();
-        assertThat(plainResp.getBody().overallStatus()).isEqualTo("FAIL");
+        EntityExchangeResult<CheckReport> plainResp = upload(plainOut.toByteArray(), "plain.pdf", CheckReport.class);
+        assertThat(plainResp.getStatus()).isEqualTo(HttpStatus.OK);
+        assertThat(plainResp.getResponseBody().hasFacturXml()).isFalse();
+        assertThat(plainResp.getResponseBody().overallStatus()).isEqualTo("FAIL");
 
         // 3. Corrupt / non-PDF bytes rejected with 400
-        ResponseEntity<String> badResp = upload("not a pdf".getBytes(StandardCharsets.UTF_8), "fake.pdf", String.class);
-        assertThat(badResp.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        EntityExchangeResult<String> badResp = upload("not a pdf".getBytes(StandardCharsets.UTF_8), "fake.pdf", String.class);
+        assertThat(badResp.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
-    private <T> ResponseEntity<T> upload(byte[] bytes, String filename, Class<T> responseType) {
+    private <T> EntityExchangeResult<T> upload(byte[] bytes, String filename, Class<T> responseType) {
         MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
         ByteArrayResource resource = new ByteArrayResource(bytes) {
             @Override
@@ -80,9 +80,9 @@ class PublicFacturXCheckerIntegrationTest {
             }
         };
         body.add("file", resource);
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-        return rest.postForEntity("/public/tools/facturx-check", new HttpEntity<>(body, headers), responseType);
+        return rest.post().uri("/public/tools/facturx-check")
+            .contentType(MediaType.MULTIPART_FORM_DATA)
+            .body(body).exchange().returnResult(responseType);
     }
 
     private byte[] renderSampleFacturX() {

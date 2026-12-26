@@ -117,7 +117,7 @@ class SavedSearchEmailIntegrationTest extends OfferIntegrationTestSupport {
         // A mailbox's one-click unsubscribe, posted as RFC 8058 says.
         HttpHeaders form = new HttpHeaders();
         form.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
-        ResponseEntity<String> oneClick = restTemplate.exchange(url("/public/saved-search-emails/unsubscribe/" + token), HttpMethod.POST,
+        ResponseEntity<String> oneClick = exchange(HttpMethod.POST, "/public/saved-search-emails/unsubscribe/" + token,
             new HttpEntity<>("List-Unsubscribe=One-Click", form), String.class);
         assertThat(oneClick.getStatusCode()).isEqualTo(HttpStatus.OK);
 
@@ -179,6 +179,6 @@ class SavedSearchEmailIntegrationTest extends OfferIntegrationTestSupport {
     private ResponseEntity<Map> linkCall(HttpMethod method, String path, String token) {
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Email-Token", token);
-        return restTemplate.exchange(url(path), method, new HttpEntity<>(headers), Map.class);
+        return exchange(method, path, new HttpEntity<>(headers), Map.class);
     }
 }

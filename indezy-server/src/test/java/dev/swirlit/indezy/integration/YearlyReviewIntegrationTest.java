@@ -6,17 +6,14 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 
 import java.io.IOException;
 import java.time.LocalDate;
@@ -31,17 +28,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "indezy.security.permit-all=false")
-@AutoConfigureTestRestTemplate
+@AutoConfigureRestTestClient
 @ActiveProfiles("test")
 class YearlyReviewIntegrationTest {
 
     private static final int YEAR = LocalDate.now(ZoneId.of("Europe/Paris")).getYear();
 
-    @LocalServerPort
-    private int port;
-
     @Autowired
-    private TestRestTemplate restTemplate;
+    private RestTestClient restClient;
 
     @Test
     @SuppressWarnings("unchecked")
@@ -56,9 +50,9 @@ class YearlyReviewIntegrationTest {
         call(alice, HttpMethod.POST, "/projects", Map.of("role", "Go Dev", "status", "LOST", "lostReason", "RATE_TOO_LOW",
             "dailyRate", 700, "clientId", client, "techStack", "Go, Kafka"), Map.class);
 
-        ResponseEntity<Map> review = call(alice, HttpMethod.GET, review(alice) + "?year=" + YEAR, null, Map.class);
-        assertThat(review.getStatusCode()).isEqualTo(HttpStatus.OK);
-        Map<String, Object> body = review.getBody();
+        EntityExchangeResult<Map> review = call(alice, HttpMethod.GET, review(alice) + "?year=" + YEAR, null, Map.class);
+        assertThat(review.getStatus()).isEqualTo(HttpStatus.OK);
+        Map<String, Object> body = review.getResponseBody();
         assertThat(body).containsEntry("year", YEAR).containsEntry("name", "Alice Test");
         List<Map<String, Object>> missions = (List<Map<String, Object>>) body.get("missions");
         assertThat(missions).singleElement().satisfies(mission -> assertThat(mission)
@@ -71,24 +65,24 @@ class YearlyReviewIntegrationTest {
             .satisfies(skill -> assertThat(skill).containsEntry("skill", "Kafka").containsEntry("count", 2));
         assertThat((Map<String, Object>) body.get("network")).containsEntry("clients", 1).containsEntry("esns", 0);
 
-        ResponseEntity<byte[]> pdf = call(alice, HttpMethod.GET, review(alice) + "/pdf?year=" + YEAR + "&language=EN", null,
+        EntityExchangeResult<byte[]> pdf = call(alice, HttpMethod.GET, review(alice) + "/pdf?year=" + YEAR + "&language=EN", null,
             byte[].class);
-        assertThat(pdf.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PDF);
-        assertThat(pdf.getHeaders().getContentDisposition().getFilename()).isEqualTo("indezy-year-in-review-" + YEAR + ".pdf");
-        try (PDDocument document = Loader.loadPDF(pdf.getBody())) {
+        assertThat(pdf.getResponseHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PDF);
+        assertThat(pdf.getResponseHeaders().getContentDisposition().getFilename()).isEqualTo("indezy-year-in-review-" + YEAR + ".pdf");
+        try (PDDocument document = Loader.loadPDF(pdf.getResponseBody())) {
             assertThat(new PDFTextStripper().getText(document).replaceAll("[ \\t]+", " "))
                 .contains(YEAR + " in review", "Alice Test", "Java Lead", "Acme", "Kafka");
         }
         assertThat(call(alice, HttpMethod.GET, review(alice) + "/pdf?year=" + YEAR, null, byte[].class)
-            .getHeaders().getContentDisposition().getFilename()).isEqualTo("indezy-bilan-" + YEAR + ".pdf");
+            .getResponseHeaders().getContentDisposition().getFilename()).isEqualTo("indezy-bilan-" + YEAR + ".pdf");
 
-        assertThat(call(alice, HttpMethod.GET, review(alice) + "?year=1999", null, String.class).getStatusCode())
+        assertThat(call(alice, HttpMethod.GET, review(alice) + "?year=1999", null, String.class).getStatus())
             .isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(call(bob, HttpMethod.GET, review(alice) + "?year=" + YEAR, null, String.class).getStatusCode())
+        assertThat(call(bob, HttpMethod.GET, review(alice) + "?year=" + YEAR, null, String.class).getStatus())
             .isEqualTo(HttpStatus.FORBIDDEN);
-        assertThat(call(bob, HttpMethod.GET, review(alice) + "/pdf?year=" + YEAR, null, String.class).getStatusCode())
+        assertThat(call(bob, HttpMethod.GET, review(alice) + "/pdf?year=" + YEAR, null, String.class).getStatus())
             .isEqualTo(HttpStatus.FORBIDDEN);
-        assertThat((List<?>) call(bob, HttpMethod.GET, review(bob) + "?year=" + YEAR, null, Map.class).getBody().get("missions"))
+        assertThat((List<?>) call(bob, HttpMethod.GET, review(bob) + "?year=" + YEAR, null, Map.class).getResponseBody().get("missions"))
             .isEmpty();
     }
 
@@ -105,25 +99,26 @@ class YearlyReviewIntegrationTest {
         request.setLastName("Test");
         request.setEmail(name.toLowerCase() + "." + UUID.randomUUID() + "@example.com");
         request.setPassword("Password123!");
-        ResponseEntity<Map> response = restTemplate.postForEntity(url("/auth/register"), request, Map.class);
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        Map<?, ?> user = (Map<?, ?>) response.getBody().get("user");
-        return new Account((String) response.getBody().get("token"), ((Number) user.get("id")).longValue());
+        EntityExchangeResult<Map> response = restClient.post().uri("/auth/register").body(request).exchange().returnResult(Map.class);
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.OK);
+        Map<?, ?> user = (Map<?, ?>) response.getResponseBody().get("user");
+        return new Account((String) response.getResponseBody().get("token"), ((Number) user.get("id")).longValue());
     }
 
-    private <T> ResponseEntity<T> call(Account account, HttpMethod method, String path, Object body, Class<T> type) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(account.token());
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(url(path), method, new HttpEntity<>(body, headers), type);
+    private <T> EntityExchangeResult<T> call(Account account, HttpMethod method, String path, Object body, Class<T> type) {
+        RestTestClient.RequestBodySpec spec = restClient.method(method).uri(path)
+            .headers(headers -> {
+                headers.setBearerAuth(account.token());
+                headers.setContentType(MediaType.APPLICATION_JSON);
+            });
+        if (body != null) {
+            spec.body(body);
+        }
+        return spec.exchange().returnResult(type);
     }
 
-    private static long idOf(ResponseEntity<Map> response) {
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        return ((Number) response.getBody().get("id")).longValue();
-    }
-
-    private String url(String path) {
-        return "http://localhost:" + port + "/api" + path;
+    private static long idOf(EntityExchangeResult<Map> response) {
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.CREATED);
+        return ((Number) response.getResponseBody().get("id")).longValue();
     }
 }

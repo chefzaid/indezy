@@ -8,16 +8,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.*;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
@@ -33,18 +33,17 @@ import static org.junit.jupiter.api.Assertions.*;
  * {@code toString}, so the two-factor tests also read the log of their request: the code never appears in it.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@AutoConfigureTestRestTemplate
+@AutoConfigureRestTestClient
 @ActiveProfiles("test")
 @Sql(scripts = "/test-data.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @ExtendWith(OutputCaptureExtension.class)
 class UserManagementIntegrationTest {
 
-    @LocalServerPort
-    private int port;
-
     @Autowired
-    private TestRestTemplate restTemplate;
+    private RestTestClient restClient;
+
+    private String bearerToken;
 
     @Autowired
     private AccountSessionService accountSessions;
@@ -55,22 +54,34 @@ class UserManagementIntegrationTest {
     @Autowired
     private dev.swirlit.indezy.service.TotpService totpService;
 
+    private <T> ResponseEntity<T> get(String path, Class<T> type) {
+        return send(HttpMethod.GET, path, null, type);
+    }
+
+    private <T> ResponseEntity<T> send(HttpMethod method, String path, Object body, Class<T> type) {
+        RestTestClient.RequestBodySpec spec = restClient.method(method).uri("/users" + path)
+            .headers(headers -> {
+                headers.setBearerAuth(bearerToken);
+                if (body != null) {
+                    headers.setContentType(MediaType.APPLICATION_JSON);
+                }
+            });
+        if (body != null) {
+            spec.body(body);
+        }
+        EntityExchangeResult<T> result = spec.exchange().returnResult(type);
+        return ResponseEntity.status(result.getStatus()).headers(result.getResponseHeaders()).body(result.getResponseBody());
+    }
+
     /** Enables 2FA setup and returns the freshly generated Base32 secret. */
     private String startTwoFactorSetupAndGetSecret() throws Exception {
-        String url = getBaseUrl() + "/security/2fa/enable";
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        ResponseEntity<String> response = restTemplate.exchange(
-            url, HttpMethod.POST, new HttpEntity<>("{}", headers), String.class);
+        ResponseEntity<String> response = send(HttpMethod.POST, "/security/2fa/enable", "{}", String.class);
         return JsonMapper.builder().build().readTree(response.getBody()).get("secret").asString();
     }
 
     /** Posts a two-factor code, as a {@link TwoFactorCodeRequest} or as raw JSON, to {@code /security/2fa/<action>}. */
     private ResponseEntity<String> postTwoFactorCode(String action, Object body) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(getBaseUrl() + "/security/2fa/" + action, HttpMethod.POST,
-            new HttpEntity<>(body, headers), String.class);
+        return send(HttpMethod.POST, "/security/2fa/" + action, body, String.class);
     }
 
     private static TwoFactorCodeRequest codeRequest(String code) {
@@ -96,23 +107,12 @@ class UserManagementIntegrationTest {
      */
     @BeforeEach
     void authenticateAsSeededUser() {
-        String token = accountSessions.open(userRepository.findById(1L).orElseThrow(), SignInMethod.PASSWORD);
-        restTemplate.getRestTemplate().getInterceptors().clear();
-        restTemplate.getRestTemplate().getInterceptors().add((request, body, execution) -> {
-            request.getHeaders().setBearerAuth(token);
-            return execution.execute(request, body);
-        });
-    }
-
-    private String getBaseUrl() {
-        return "http://localhost:" + port + "/api/users";
+        bearerToken = accountSessions.open(userRepository.findById(1L).orElseThrow(), SignInMethod.PASSWORD);
     }
 
     @Test
     void testGetUserProfile() {
-        String url = getBaseUrl() + "/profile";
-        
-        ResponseEntity<String> response = restTemplate.getForEntity(url, String.class);
+        ResponseEntity<String> response = get("/profile", String.class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
         
@@ -124,8 +124,6 @@ class UserManagementIntegrationTest {
 
     @Test
     void testUpdateUserProfile() {
-        String url = getBaseUrl() + "/profile";
-        
         // Create update request
         String updateRequest = """
             {
@@ -137,11 +135,7 @@ class UserManagementIntegrationTest {
             }
             """;
 
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<String> entity = new HttpEntity<>(updateRequest, headers);
-
-        ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.PUT, entity, String.class);
+        ResponseEntity<String> response = send(HttpMethod.PUT, "/profile", updateRequest, String.class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
         
@@ -153,36 +147,30 @@ class UserManagementIntegrationTest {
 
     @Test
     void updatingTheProfileKeepsItsSkillsAndTheirLevels() {
-        String url = getBaseUrl() + "/profile";
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
         String update = """
             {"firstName": "John", "lastName": "Doe", "email": "john.doe@example.com", "skills": ["Java", "Spring Boot", "Kubernetes"],
              "skillDetails": {"Java": {"level": "EXPERT", "years": 10}, "Kubernetes": {"years": 3},
                               "Cobol": {"level": "BEGINNER"}, "Spring Boot": {}}}
             """;
 
-        restTemplate.exchange(url, HttpMethod.PUT, new HttpEntity<>(update, headers), String.class);
-        Map<?, ?> profile = restTemplate.getForObject(url, Map.class);
+        send(HttpMethod.PUT, "/profile", update, String.class);
+        Map<?, ?> profile = get("/profile", Map.class).getBody();
 
         assertEquals(List.of("Java", "Spring Boot", "Kubernetes"), profile.get("skills"));
         // Details are kept for the profile's skills only, and only when they say something.
         assertEquals(Map.of("Java", Map.of("level", "EXPERT", "years", 10), "Kubernetes", Map.of("years", 3)),
             profile.get("skillDetails"));
 
-        restTemplate.exchange(url, HttpMethod.PUT, new HttpEntity<>("""
+        send(HttpMethod.PUT, "/profile", """
             {"firstName": "John", "lastName": "Doe", "email": "john.doe@example.com", "skills": ["Kubernetes"], "skillDetails": {"Kubernetes": {"years": 4}}}
-            """, headers), String.class);
-        profile = restTemplate.getForObject(url, Map.class);
+            """, String.class);
+        profile = get("/profile", Map.class).getBody();
         assertEquals(List.of("Kubernetes"), profile.get("skills"));
         assertEquals(Map.of("Kubernetes", Map.of("years", 4)), profile.get("skillDetails"));
     }
 
     @Test
     void refusesAnOverlongSkillOrLanguageTooManyLanguagesOrAnImpossibleExperience() {
-        String url = getBaseUrl() + "/profile";
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
         for (String body : new String[] {
             "{\"firstName\": \"John\", \"lastName\": \"Doe\", \"email\": \"john.doe@example.com\", \"skills\": [\"" + "x".repeat(61) + "\"]}",
             "{\"firstName\": \"John\", \"lastName\": \"Doe\", \"email\": \"john.doe@example.com\", \"skills\": [\"Java\"], \"skillDetails\": {\"Java\": {\"years\": 61}}}",
@@ -191,14 +179,12 @@ class UserManagementIntegrationTest {
             "{\"firstName\": \"John\", \"lastName\": \"Doe\", \"email\": \"john.doe@example.com\", \"languages\": [" +
                 String.join(", ", java.util.Collections.nCopies(31, "\"Breton\"")) + "]}"}) {
             assertEquals(HttpStatus.BAD_REQUEST,
-                restTemplate.exchange(url, HttpMethod.PUT, new HttpEntity<>(body, headers), String.class).getStatusCode());
+                send(HttpMethod.PUT, "/profile", body, String.class).getStatusCode());
         }
     }
 
     @Test
     void testChangePassword() {
-        String url = getBaseUrl() + "/change-password";
-        
         String passwordRequest = """
             {
                 "currentPassword": "password123",
@@ -207,20 +193,14 @@ class UserManagementIntegrationTest {
             }
             """;
 
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<String> entity = new HttpEntity<>(passwordRequest, headers);
-
-        ResponseEntity<Boolean> response = restTemplate.exchange(url, HttpMethod.POST, entity, Boolean.class);
+        ResponseEntity<Boolean> response = send(HttpMethod.POST, "/change-password", passwordRequest, Boolean.class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertTrue(response.getBody());
     }
 
     @Test
     void testGetUserPreferences() {
-        String url = getBaseUrl() + "/preferences";
-        
-        ResponseEntity<String> response = restTemplate.getForEntity(url, String.class);
+        ResponseEntity<String> response = get("/preferences", String.class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
         
@@ -233,10 +213,7 @@ class UserManagementIntegrationTest {
     }
 
     @Test
-
     void testUpdateUserPreferences() {
-        String url = getBaseUrl() + "/preferences";
-        
         // A page loaded before the display settings went still sends them: they are read past.
         String preferencesRequest = """
             {
@@ -248,11 +225,7 @@ class UserManagementIntegrationTest {
             }
             """;
 
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<String> entity = new HttpEntity<>(preferencesRequest, headers);
-
-        ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.PUT, entity, String.class);
+        ResponseEntity<String> response = send(HttpMethod.PUT, "/preferences", preferencesRequest, String.class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
         
@@ -265,9 +238,7 @@ class UserManagementIntegrationTest {
 
     @Test
     void testGetNotificationSettings() {
-        String url = getBaseUrl() + "/notifications";
-        
-        ResponseEntity<String> response = restTemplate.getForEntity(url, String.class);
+        ResponseEntity<String> response = get("/notifications", String.class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
         
@@ -279,19 +250,13 @@ class UserManagementIntegrationTest {
 
     @Test
     void testUpdateNotificationSettings() {
-        String url = getBaseUrl() + "/notifications";
-        
         String notificationRequest = """
             {
                 "newOffersBadge": false
             }
             """;
 
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<String> entity = new HttpEntity<>(notificationRequest, headers);
-
-        ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.PUT, entity, String.class);
+        ResponseEntity<String> response = send(HttpMethod.PUT, "/notifications", notificationRequest, String.class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
         
@@ -303,7 +268,7 @@ class UserManagementIntegrationTest {
 
     @Test
     void testGetSecuritySettings() {
-        ResponseEntity<String> response = restTemplate.getForEntity(getBaseUrl() + "/security", String.class);
+        ResponseEntity<String> response = get("/security", String.class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
         assertTrue(response.getBody().contains("twoFactorEnabled"));
@@ -312,13 +277,7 @@ class UserManagementIntegrationTest {
 
     @Test
     void testEnableTwoFactor() {
-        String url = getBaseUrl() + "/security/2fa/enable";
-
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<String> entity = new HttpEntity<>("{}", headers);
-
-        ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = send(HttpMethod.POST, "/security/2fa/enable", "{}", String.class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
 
@@ -374,9 +333,7 @@ class UserManagementIntegrationTest {
 
     @Test
     void testExportUserData() {
-        String url = getBaseUrl() + "/export";
-        
-        ResponseEntity<byte[]> response = restTemplate.getForEntity(url, byte[].class);
+        ResponseEntity<byte[]> response = get("/export", byte[].class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
         assertTrue(response.getBody().length > 0);
@@ -387,8 +344,6 @@ class UserManagementIntegrationTest {
 
     @Test
     void testInvalidPasswordChange() {
-        String url = getBaseUrl() + "/change-password";
-        
         String invalidRequest = """
             {
                 "currentPassword": "wrongPassword",
@@ -397,20 +352,14 @@ class UserManagementIntegrationTest {
             }
             """;
 
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<String> entity = new HttpEntity<>(invalidRequest, headers);
-
-        ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.POST, entity, String.class);
+        ResponseEntity<String> response = send(HttpMethod.POST, "/change-password", invalidRequest, String.class);
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
     }
 
     @Test
     void testCorsConfiguration() {
-        String url = getBaseUrl() + "/profile";
-        
         // Test that CORS headers are present
-        ResponseEntity<String> response = restTemplate.getForEntity(url, String.class);
+        ResponseEntity<String> response = get("/profile", String.class);
         assertNotNull(response.getHeaders());
         // CORS headers should be configured in the indezy-server
     }

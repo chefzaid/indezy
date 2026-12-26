@@ -2,13 +2,12 @@ package dev.swirlit.indezy.integration;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -16,47 +15,40 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "indezy.security.permit-all=false")
-@AutoConfigureTestRestTemplate
+@AutoConfigureRestTestClient
 @ActiveProfiles("test")
 class SecurityConfigStrictIntegrationTest {
 
-    @LocalServerPort
-    private int port;
-
     @Autowired
-    private TestRestTemplate restTemplate;
-
-    private String url(String path) {
-        return "http://localhost:" + port + "/api" + path;
-    }
+    private RestTestClient restClient;
 
     @Test
     void anonymousRequestsToApplicationEndpointsAreRejected() {
-        ResponseEntity<String> response = restTemplate.getForEntity(url("/projects"), String.class);
+        EntityExchangeResult<String> response = restClient.get().uri("/projects").exchange().returnResult(String.class);
 
-        assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
+        assertEquals(HttpStatus.UNAUTHORIZED, response.getStatus());
     }
 
     @Test
     void healthEndpointRemainsPublic() {
-        ResponseEntity<String> response = restTemplate.getForEntity(url("/actuator/health"), String.class);
+        EntityExchangeResult<String> response = restClient.get().uri("/actuator/health").exchange().returnResult(String.class);
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals(HttpStatus.OK, response.getStatus());
     }
 
     @Test
     void prometheusEndpointRemainsPublic() {
-        ResponseEntity<String> response = restTemplate.getForEntity(url("/actuator/prometheus"), String.class);
+        EntityExchangeResult<String> response = restClient.get().uri("/actuator/prometheus").exchange().returnResult(String.class);
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertTrue(response.getBody() != null && response.getBody().contains("jvm_memory_used_bytes"));
+        assertEquals(HttpStatus.OK, response.getStatus());
+        assertTrue(response.getResponseBody() != null && response.getResponseBody().contains("jvm_memory_used_bytes"));
     }
 
     @Test
     void requestDurationsArePublishedWithTheirAlertBuckets() {
-        restTemplate.getForEntity(url("/actuator/health"), String.class);
+        restClient.get().uri("/actuator/health").exchange().returnResult(String.class);
 
-        String metrics = restTemplate.getForEntity(url("/actuator/prometheus"), String.class).getBody();
+        String metrics = restClient.get().uri("/actuator/prometheus").exchange().returnResult(String.class).getResponseBody();
 
         assertTrue(metrics != null && metrics.lines().anyMatch(line ->
             line.startsWith("http_server_requests_seconds_bucket{") && line.contains("le=\"1.0\"")), metrics);

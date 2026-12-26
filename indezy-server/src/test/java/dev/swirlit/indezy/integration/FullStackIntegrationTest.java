@@ -2,15 +2,14 @@ package dev.swirlit.indezy.integration;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -21,120 +20,107 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Tests the complete integration between indezy-web services and indezy-server APIs.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@AutoConfigureTestRestTemplate
+@AutoConfigureRestTestClient
 @ActiveProfiles("test")
 @Sql(scripts = "/test-data.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class FullStackIntegrationTest {
 
-    @LocalServerPort
-    private int port;
-
     @Autowired
-    private TestRestTemplate restTemplate;
+    private RestTestClient restClient;
+
+    private EntityExchangeResult<String> get(String path) {
+        return restClient.get().uri(path).exchange().returnResult(String.class);
+    }
 
     @Test
     void testFreelanceEndpoints() {
-        String baseUrl = "http://localhost:" + port + "/api/freelances";
-        
         // Test GET freelance by ID
-        ResponseEntity<String> freelanceResponse = restTemplate.getForEntity(baseUrl + "/1", String.class);
-        assertEquals(HttpStatus.OK, freelanceResponse.getStatusCode());
-        assertNotNull(freelanceResponse.getBody());
-        assertTrue(freelanceResponse.getBody().contains("\"id\":1"));
-        assertTrue(freelanceResponse.getBody().contains("John"));
+        EntityExchangeResult<String> freelanceResponse = get("/freelances/1");
+        assertEquals(HttpStatus.OK, freelanceResponse.getStatus());
+        assertNotNull(freelanceResponse.getResponseBody());
+        assertTrue(freelanceResponse.getResponseBody().contains("\"id\":1"));
+        assertTrue(freelanceResponse.getResponseBody().contains("John"));
     }
 
     @Test
     void testClientEndpoints() {
-        String baseUrl = "http://localhost:" + port + "/api/clients";
-        
         // Test GET the workspace's clients
-        ResponseEntity<String> response = restTemplate.getForEntity(baseUrl + "/by-freelance/1", String.class);
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertTrue(response.getBody().contains("Test Company"));
+        EntityExchangeResult<String> response = get("/clients/by-freelance/1");
+        assertEquals(HttpStatus.OK, response.getStatus());
+        assertNotNull(response.getResponseBody());
+        assertTrue(response.getResponseBody().contains("Test Company"));
 
         // Test GET client by ID
-        ResponseEntity<String> clientResponse = restTemplate.getForEntity(baseUrl + "/1", String.class);
-        assertEquals(HttpStatus.OK, clientResponse.getStatusCode());
-        assertNotNull(clientResponse.getBody());
-        assertTrue(clientResponse.getBody().contains("\"id\":1"));
-        assertTrue(clientResponse.getBody().contains("Test Company"));
+        EntityExchangeResult<String> clientResponse = get("/clients/1");
+        assertEquals(HttpStatus.OK, clientResponse.getStatus());
+        assertNotNull(clientResponse.getResponseBody());
+        assertTrue(clientResponse.getResponseBody().contains("\"id\":1"));
+        assertTrue(clientResponse.getResponseBody().contains("Test Company"));
     }
 
     @Test
     void testContactEndpoints() {
-        String baseUrl = "http://localhost:" + port + "/api/contacts";
-        
         // Test GET the workspace's contacts
-        ResponseEntity<String> response = restTemplate.getForEntity(baseUrl + "/by-freelance/1", String.class);
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertTrue(response.getBody().contains("Jane"));
-        assertTrue(response.getBody().contains("Smith"));
+        EntityExchangeResult<String> response = get("/contacts/by-freelance/1");
+        assertEquals(HttpStatus.OK, response.getStatus());
+        assertNotNull(response.getResponseBody());
+        assertTrue(response.getResponseBody().contains("Jane"));
+        assertTrue(response.getResponseBody().contains("Smith"));
 
         // Test GET contact by ID
-        ResponseEntity<String> contactResponse = restTemplate.getForEntity(baseUrl + "/1", String.class);
-        assertEquals(HttpStatus.OK, contactResponse.getStatusCode());
-        assertNotNull(contactResponse.getBody());
-        assertTrue(contactResponse.getBody().contains("\"id\":1"));
-        assertTrue(contactResponse.getBody().contains("Jane"));
+        EntityExchangeResult<String> contactResponse = get("/contacts/1");
+        assertEquals(HttpStatus.OK, contactResponse.getStatus());
+        assertNotNull(contactResponse.getResponseBody());
+        assertTrue(contactResponse.getResponseBody().contains("\"id\":1"));
+        assertTrue(contactResponse.getResponseBody().contains("Jane"));
     }
 
     @Test
     void testProjectEndpoints() {
-        String baseUrl = "http://localhost:" + port + "/api/projects";
-        
         // Test GET the workspace's projects
-        ResponseEntity<String> response = restTemplate.getForEntity(baseUrl + "/by-freelance/1", String.class);
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertTrue(response.getBody().contains("Senior Full Stack Developer"));
+        EntityExchangeResult<String> response = get("/projects/by-freelance/1");
+        assertEquals(HttpStatus.OK, response.getStatus());
+        assertNotNull(response.getResponseBody());
+        assertTrue(response.getResponseBody().contains("Senior Full Stack Developer"));
 
         // Test GET project by ID
-        ResponseEntity<String> projectResponse = restTemplate.getForEntity(baseUrl + "/1", String.class);
-        assertEquals(HttpStatus.OK, projectResponse.getStatusCode());
-        assertNotNull(projectResponse.getBody());
-        assertTrue(projectResponse.getBody().contains("\"id\":1"));
-        assertTrue(projectResponse.getBody().contains("Senior Full Stack Developer"));
+        EntityExchangeResult<String> projectResponse = get("/projects/1");
+        assertEquals(HttpStatus.OK, projectResponse.getStatus());
+        assertNotNull(projectResponse.getResponseBody());
+        assertTrue(projectResponse.getResponseBody().contains("\"id\":1"));
+        assertTrue(projectResponse.getResponseBody().contains("Senior Full Stack Developer"));
     }
 
     @Test
     void testSourceEndpoints() {
-        String baseUrl = "http://localhost:" + port + "/api/sources";
-        
         // Test GET the workspace's sources
-        ResponseEntity<String> response = restTemplate.getForEntity(baseUrl + "/by-freelance/1", String.class);
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertTrue(response.getBody().contains("LinkedIn"));
+        EntityExchangeResult<String> response = get("/sources/by-freelance/1");
+        assertEquals(HttpStatus.OK, response.getStatus());
+        assertNotNull(response.getResponseBody());
+        assertTrue(response.getResponseBody().contains("LinkedIn"));
 
         // Test GET source by ID
-        ResponseEntity<String> sourceResponse = restTemplate.getForEntity(baseUrl + "/1", String.class);
-        assertEquals(HttpStatus.OK, sourceResponse.getStatusCode());
-        assertNotNull(sourceResponse.getBody());
-        assertTrue(sourceResponse.getBody().contains("\"id\":1"));
-        assertTrue(sourceResponse.getBody().contains("LinkedIn"));
+        EntityExchangeResult<String> sourceResponse = get("/sources/1");
+        assertEquals(HttpStatus.OK, sourceResponse.getStatus());
+        assertNotNull(sourceResponse.getResponseBody());
+        assertTrue(sourceResponse.getResponseBody().contains("\"id\":1"));
+        assertTrue(sourceResponse.getResponseBody().contains("LinkedIn"));
     }
 
     @Test
     void testInterviewStepEndpoints() {
-        String baseUrl = "http://localhost:" + port + "/api/interview-steps/by-project/1/ordered";
-
-        ResponseEntity<String> response = restTemplate.getForEntity(baseUrl, String.class);
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertTrue(response.getBody().contains("Phone Screening"));
-        assertTrue(response.getBody().contains("VALIDATED"));
+        EntityExchangeResult<String> response = get("/interview-steps/by-project/1/ordered");
+        assertEquals(HttpStatus.OK, response.getStatus());
+        assertNotNull(response.getResponseBody());
+        assertTrue(response.getResponseBody().contains("Phone Screening"));
+        assertTrue(response.getResponseBody().contains("VALIDATED"));
     }
 
     @Test
     void testErrorHandling() {
-        String baseUrl = "http://localhost:" + port + "/api/freelances";
-        
         // Test GET non-existent freelance
-        ResponseEntity<String> response = restTemplate.getForEntity(baseUrl + "/999", String.class);
-        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+        EntityExchangeResult<String> response = get("/freelances/999");
+        assertEquals(HttpStatus.NOT_FOUND, response.getStatus());
     }
 }

@@ -2,13 +2,12 @@ package dev.swirlit.indezy.integration;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -19,47 +18,40 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * probes rely on ({@code /api/actuator/health}, plus the liveness/readiness groups).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@AutoConfigureTestRestTemplate
+@AutoConfigureRestTestClient
 @ActiveProfiles("test")
 class ActuatorHealthIntegrationTest {
 
-    @LocalServerPort
-    private int port;
-
     @Autowired
-    private TestRestTemplate restTemplate;
-
-    private String url(String path) {
-        return "http://localhost:" + port + "/api" + path;
-    }
+    private RestTestClient restClient;
 
     @Test
     void healthEndpointReportsUp() {
-        ResponseEntity<String> response = restTemplate.getForEntity(url("/actuator/health"), String.class);
+        EntityExchangeResult<String> response = restClient.get().uri("/actuator/health").exchange().returnResult(String.class);
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertTrue(response.getBody().contains("\"status\":\"UP\""),
-                "Expected health status UP but was: " + response.getBody());
+        assertEquals(HttpStatus.OK, response.getStatus());
+        assertNotNull(response.getResponseBody());
+        assertTrue(response.getResponseBody().contains("\"status\":\"UP\""),
+                "Expected health status UP but was: " + response.getResponseBody());
         // Every answer names the request it answers, for its log lines.
-        assertTrue(response.getHeaders().getFirst("X-Request-Id").matches("[0-9a-f-]{36}"));
+        assertTrue(response.getResponseHeaders().getFirst("X-Request-Id").matches("[0-9a-f-]{36}"));
     }
 
     @Test
     void livenessProbeIsAvailable() {
-        ResponseEntity<String> response = restTemplate.getForEntity(url("/actuator/health/liveness"), String.class);
+        EntityExchangeResult<String> response = restClient.get().uri("/actuator/health/liveness").exchange().returnResult(String.class);
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertTrue(response.getBody().contains("\"status\":\"UP\""));
+        assertEquals(HttpStatus.OK, response.getStatus());
+        assertNotNull(response.getResponseBody());
+        assertTrue(response.getResponseBody().contains("\"status\":\"UP\""));
     }
 
     @Test
     void readinessProbeIsAvailable() {
-        ResponseEntity<String> response = restTemplate.getForEntity(url("/actuator/health/readiness"), String.class);
+        EntityExchangeResult<String> response = restClient.get().uri("/actuator/health/readiness").exchange().returnResult(String.class);
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertTrue(response.getBody().contains("\"status\":\"UP\""));
+        assertEquals(HttpStatus.OK, response.getStatus());
+        assertNotNull(response.getResponseBody());
+        assertTrue(response.getResponseBody().contains("\"status\":\"UP\""));
     }
 }

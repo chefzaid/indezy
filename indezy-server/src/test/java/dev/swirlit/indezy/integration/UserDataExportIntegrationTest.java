@@ -3,17 +3,15 @@ package dev.swirlit.indezy.integration;
 import dev.swirlit.indezy.dto.RegisterRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
@@ -26,19 +24,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "indezy.security.permit-all=false")
-@AutoConfigureTestRestTemplate
+@AutoConfigureRestTestClient
 @ActiveProfiles("test")
 class UserDataExportIntegrationTest {
 
     @org.springframework.beans.factory.annotation.Autowired
     private dev.swirlit.indezy.service.FeatureFlagService flags;
 
-
-    @LocalServerPort
-    private int port;
-
     @Autowired
-    private TestRestTemplate restTemplate;
+    private RestTestClient restClient;
 
     @Test
     @SuppressWarnings("unchecked")
@@ -112,9 +106,9 @@ class UserDataExportIntegrationTest {
         request.setLastName("Test");
         request.setEmail(name + "." + UUID.randomUUID() + "@example.com");
         request.setPassword("Password123!");
-        ResponseEntity<Map> response = restTemplate.postForEntity(url("/auth/register"), request, Map.class);
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        return response.getBody();
+        EntityExchangeResult<Map> response = restClient.post().uri("/auth/register").body(request).exchange().returnResult(Map.class);
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.OK);
+        return response.getResponseBody();
     }
 
     /** The export comes as a file to download, so it is read as text. */
@@ -128,13 +122,15 @@ class UserDataExportIntegrationTest {
     }
 
     private <T> ResponseEntity<T> call(String token, HttpMethod method, String path, Object body, Class<T> type) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(token);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(url(path), method, new HttpEntity<>(body, headers), type);
-    }
-
-    private String url(String path) {
-        return "http://localhost:" + port + "/api" + path;
+        RestTestClient.RequestBodySpec spec = restClient.method(method).uri(path)
+            .headers(headers -> {
+                headers.setBearerAuth(token);
+                headers.setContentType(MediaType.APPLICATION_JSON);
+            });
+        if (body != null) {
+            spec.body(body);
+        }
+        EntityExchangeResult<T> result = spec.exchange().returnResult(type);
+        return ResponseEntity.status(result.getStatus()).headers(result.getResponseHeaders()).body(result.getResponseBody());
     }
 }

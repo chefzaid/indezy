@@ -18,18 +18,16 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.web.client.RestClientException;
 
 import java.nio.file.Files;
@@ -82,7 +80,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         "logging.level.org.springframework.web=INFO",
         "logging.level.org.springframework.security=INFO"
     })
-@AutoConfigureTestRestTemplate
+@AutoConfigureRestTestClient
 @ActiveProfiles("test")
 class OfferSearchLoadTest {
 
@@ -133,11 +131,8 @@ class OfferSearchLoadTest {
         new Scenario("Skill suggestions: \"ja\"", "/offers/skills?q=ja"),
         new Scenario("Market of a keyword search", "/offers/market?q=java"));
 
-    @LocalServerPort
-    private int port;
-
     @Autowired
-    private TestRestTemplate restTemplate;
+    private RestTestClient restClient;
 
     @Autowired
     private OfferNormalizer normalizer;
@@ -359,9 +354,9 @@ class OfferSearchLoadTest {
         request.setLastName("Test");
         request.setEmail("load." + UUID.randomUUID() + "@example.com");
         request.setPassword("Password123!");
-        ResponseEntity<Map> response = restTemplate.postForEntity(url("/auth/register"), request, Map.class);
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        return new Account((String) response.getBody().get("token"), request.getEmail());
+        EntityExchangeResult<Map> response = restClient.post().uri("/auth/register").body(request).exchange().returnResult(Map.class);
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.OK);
+        return new Account((String) response.getResponseBody().get("token"), request.getEmail());
     }
 
     private void exchange(Account account, HttpMethod method, String path, Object body) {
@@ -369,14 +364,16 @@ class OfferSearchLoadTest {
     }
 
     private ResponseEntity<String> send(Account account, HttpMethod method, String path, Object body) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(account.token());
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(url(path), method, new HttpEntity<>(body, headers), String.class);
-    }
-
-    private String url(String path) {
-        return "http://localhost:" + port + "/api" + path;
+        RestTestClient.RequestBodySpec spec = restClient.method(method).uri(path)
+            .headers(headers -> {
+                headers.setBearerAuth(account.token());
+                headers.setContentType(MediaType.APPLICATION_JSON);
+            });
+        if (body != null) {
+            spec.body(body);
+        }
+        EntityExchangeResult<String> result = spec.exchange().returnResult(String.class);
+        return ResponseEntity.status(result.getStatus()).headers(result.getResponseHeaders()).body(result.getResponseBody());
     }
 
     private record Account(String token, String email) {

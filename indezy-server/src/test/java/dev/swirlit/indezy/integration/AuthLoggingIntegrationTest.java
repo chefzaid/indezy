@@ -5,16 +5,17 @@ import dev.swirlit.indezy.dto.RegisterRequest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -26,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * print each request and response body through its {@code toString}, so the auth DTOs are posted as they are.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@AutoConfigureTestRestTemplate
+@AutoConfigureRestTestClient
 @ActiveProfiles("test")
 @ExtendWith(OutputCaptureExtension.class)
 class AuthLoggingIntegrationTest {
@@ -36,11 +37,8 @@ class AuthLoggingIntegrationTest {
     private static final String PASSWORD = "Password123!";
     private static final String WRONG_PASSWORD = "WrongPassword1!";
 
-    @LocalServerPort
-    private int port;
-
     @Autowired
-    private TestRestTemplate restTemplate;
+    private RestTestClient restClient;
 
     @Test
     void rejectedRegistrationAndLogins_ShouldLogAtWarnWithoutTheEmailOrPasswords(CapturedOutput output) {
@@ -81,11 +79,11 @@ class AuthLoggingIntegrationTest {
             account.setLastName(fields[1]);
             account.setEmail(fields[2]);
             account.setPassword(PASSWORD);
-            org.springframework.http.ResponseEntity<java.util.Map> refused = restTemplate.postForEntity("http://localhost:" + port + "/api/auth/register",
-                account, java.util.Map.class);
-            assertThat(refused.getStatusCode().value()).isEqualTo(400);
-            assertThat(refused.getBody()).as(fields[3]).isNotNull();
-            assertThat(String.valueOf(refused.getBody().get("validationErrors"))).as(fields[3]).contains(fields[3] + "=");
+            EntityExchangeResult<Map> refused = restClient.post().uri("/auth/register")
+                .body(account).exchange().returnResult(Map.class);
+            assertThat(refused.getStatus().value()).isEqualTo(400);
+            assertThat(refused.getResponseBody()).as(fields[3]).isNotNull();
+            assertThat(String.valueOf(refused.getResponseBody().get("validationErrors"))).as(fields[3]).contains(fields[3] + "=");
         }
     }
 
@@ -107,7 +105,7 @@ class AuthLoggingIntegrationTest {
     }
 
     private HttpStatusCode post(String path, Object body) {
-        return restTemplate.postForEntity("http://localhost:" + port + "/api" + path, body, String.class).getStatusCode();
+        return restClient.post().uri(path).body(body).exchange().returnResult(String.class).getStatus();
     }
 
     private static LoginRequest login(String email, String password) {

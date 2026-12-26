@@ -3,18 +3,16 @@ package dev.swirlit.indezy.integration;
 import dev.swirlit.indezy.dto.RegisterRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.io.ByteArrayResource;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.util.LinkedMultiValueMap;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -30,15 +28,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "indezy.security.permit-all=false")
-@AutoConfigureTestRestTemplate
+@AutoConfigureRestTestClient
 @ActiveProfiles("test")
 class WorkspaceImportIntegrationTest {
 
-    @LocalServerPort
-    private int port;
-
     @Autowired
-    private TestRestTemplate restTemplate;
+    private RestTestClient restClient;
 
     private final JsonMapper json = JsonMapper.builder().build();
 
@@ -141,7 +136,7 @@ class WorkspaceImportIntegrationTest {
             .isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(upload(carol, "/users/import", "{\"profile\": {}}".getBytes(StandardCharsets.UTF_8), String.class).getStatusCode())
             .isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(restTemplate.postForEntity(url("/users/import/preview"), null, String.class).getStatusCode())
+        assertThat(restClient.post().uri("/users/import/preview").exchange().returnResult(String.class).getStatus())
             .isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
@@ -218,10 +213,10 @@ class WorkspaceImportIntegrationTest {
         request.setLastName("Test");
         request.setEmail(name + "." + UUID.randomUUID() + "@example.com");
         request.setPassword("Password123!");
-        ResponseEntity<Map> response = restTemplate.postForEntity(url("/auth/register"), request, Map.class);
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        Map<?, ?> user = (Map<?, ?>) response.getBody().get("user");
-        return new Account((String) response.getBody().get("token"), ((Number) user.get("id")).longValue());
+        EntityExchangeResult<Map> response = restClient.post().uri("/auth/register").body(request).exchange().returnResult(Map.class);
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.OK);
+        Map<?, ?> user = (Map<?, ?>) response.getResponseBody().get("user");
+        return new Account((String) response.getResponseBody().get("token"), ((Number) user.get("id")).longValue());
     }
 
     private <T> ResponseEntity<T> upload(Account account, String path, byte[] content, Class<T> type) {
@@ -232,25 +227,30 @@ class WorkspaceImportIntegrationTest {
                 return "user-data.json";
             }
         });
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(account.token());
-        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-        return restTemplate.exchange(url(path), HttpMethod.POST, new HttpEntity<>(form, headers), type);
+        EntityExchangeResult<T> result = restClient.post().uri(path)
+            .headers(headers -> {
+                headers.setBearerAuth(account.token());
+                headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+            })
+            .body(form).exchange().returnResult(type);
+        return ResponseEntity.status(result.getStatus()).headers(result.getResponseHeaders()).body(result.getResponseBody());
     }
 
     private <T> ResponseEntity<T> call(Account account, HttpMethod method, String path, Object body, Class<T> type) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(account.token());
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(url(path), method, new HttpEntity<>(body, headers), type);
+        RestTestClient.RequestBodySpec spec = restClient.method(method).uri(path)
+            .headers(headers -> {
+                headers.setBearerAuth(account.token());
+                headers.setContentType(MediaType.APPLICATION_JSON);
+            });
+        if (body != null) {
+            spec.body(body);
+        }
+        EntityExchangeResult<T> result = spec.exchange().returnResult(type);
+        return ResponseEntity.status(result.getStatus()).headers(result.getResponseHeaders()).body(result.getResponseBody());
     }
 
     private static long id(ResponseEntity<Map> response) {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         return ((Number) response.getBody().get("id")).longValue();
-    }
-
-    private String url(String path) {
-        return "http://localhost:" + port + "/api" + path;
     }
 }

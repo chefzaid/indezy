@@ -536,7 +536,7 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(((List<Map<String, Object>>) call(alice, HttpMethod.GET, "/contacts/emails/campaigns", null, List.class).getBody()).getFirst())
             .containsEntry("interviews", 1);
         // The account export carries the campaigns and the emails waiting to go.
-        tools.jackson.databind.JsonNode export = new tools.jackson.databind.ObjectMapper().readTree(
+        tools.jackson.databind.JsonNode export = tools.jackson.databind.json.JsonMapper.builder().build().readTree(
             call(alice, HttpMethod.GET, "/users/export", null, String.class).getBody());
         assertThat(export.get("prospectionCampaigns")).anySatisfy(item -> {
             assertThat(item.get("name").asText()).isEqualTo("Disponible en janvier");

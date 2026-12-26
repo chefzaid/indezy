@@ -8,20 +8,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 
 import java.io.IOException;
 import java.util.List;
@@ -37,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "indezy.security.permit-all=false")
-@AutoConfigureTestRestTemplate
+@AutoConfigureRestTestClient
 @ActiveProfiles("test")
 @ExtendWith(OutputCaptureExtension.class)
 class ActivityReportIntegrationTest {
@@ -45,11 +43,8 @@ class ActivityReportIntegrationTest {
     private static final String TOKEN_HEADER = "X-Report-Token";
     private static final String NOVEMBER = "/2026/11";
 
-    @LocalServerPort
-    private int port;
-
     @Autowired
-    private TestRestTemplate restTemplate;
+    private RestTestClient restClient;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -212,7 +207,7 @@ class ActivityReportIntegrationTest {
             .isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(call(bob, HttpMethod.GET, reports() + NOVEMBER + "/pdf", null, String.class).getStatusCode())
             .isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(restTemplate.getForEntity(url(reports() + NOVEMBER), String.class).getStatusCode())
+        assertThat(restClient.get().uri(reports() + NOVEMBER).exchange().returnResult(String.class).getStatus())
             .isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(anonymous(HttpMethod.GET, "/public/activity-reports", "made-up-token", null, String.class).getStatusCode())
             .isEqualTo(HttpStatus.NOT_FOUND);
@@ -270,28 +265,36 @@ class ActivityReportIntegrationTest {
         request.setLastName("Test");
         request.setEmail(name + "." + UUID.randomUUID() + "@example.com");
         request.setPassword("Password123!");
-        ResponseEntity<Map> response = restTemplate.postForEntity(url("/auth/register"), request, Map.class);
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        Map<?, ?> user = (Map<?, ?>) response.getBody().get("user");
-        return new Account((String) response.getBody().get("token"), ((Number) user.get("id")).longValue());
+        EntityExchangeResult<Map> response = restClient.post().uri("/auth/register").body(request).exchange().returnResult(Map.class);
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.OK);
+        Map<?, ?> user = (Map<?, ?>) response.getResponseBody().get("user");
+        return new Account((String) response.getResponseBody().get("token"), ((Number) user.get("id")).longValue());
     }
 
     private <T> ResponseEntity<T> call(Account account, HttpMethod method, String path, Object body, Class<T> type) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(account.token());
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(url(path), method, new HttpEntity<>(body, headers), type);
+        RestTestClient.RequestBodySpec spec = restClient.method(method).uri(path)
+            .headers(headers -> {
+                headers.setBearerAuth(account.token());
+                headers.setContentType(MediaType.APPLICATION_JSON);
+            });
+        if (body != null) {
+            spec.body(body);
+        }
+        EntityExchangeResult<T> result = spec.exchange().returnResult(type);
+        return ResponseEntity.status(result.getStatus()).headers(result.getResponseHeaders()).body(result.getResponseBody());
     }
 
     private <T> ResponseEntity<T> anonymous(HttpMethod method, String path, String token, Object body, Class<T> type) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.set(TOKEN_HEADER, token);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(url(path), method, new HttpEntity<>(body, headers), type);
-    }
-
-    private String url(String path) {
-        return "http://localhost:" + port + "/api" + path;
+        RestTestClient.RequestBodySpec spec = restClient.method(method).uri(path)
+            .headers(headers -> {
+                headers.set(TOKEN_HEADER, token);
+                headers.setContentType(MediaType.APPLICATION_JSON);
+            });
+        if (body != null) {
+            spec.body(body);
+        }
+        EntityExchangeResult<T> result = spec.exchange().returnResult(type);
+        return ResponseEntity.status(result.getStatus()).headers(result.getResponseHeaders()).body(result.getResponseBody());
     }
 
     private record Account(String token, long freelanceId) {

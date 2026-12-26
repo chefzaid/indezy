@@ -3,8 +3,7 @@ package dev.swirlit.indezy.integration;
 import dev.swirlit.indezy.dto.RegisterRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.io.ByteArrayResource;
@@ -16,6 +15,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.util.LinkedMultiValueMap;
 
 import java.nio.charset.StandardCharsets;
@@ -31,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "indezy.security.permit-all=false")
-@AutoConfigureTestRestTemplate
+@AutoConfigureRestTestClient
 @ActiveProfiles("test")
 abstract class TwoAccountsIntegrationTest {
 
@@ -39,7 +40,7 @@ abstract class TwoAccountsIntegrationTest {
     private int port;
 
     @Autowired
-    private TestRestTemplate restTemplate;
+    private RestTestClient restClient;
 
     @Autowired
     protected JdbcTemplate jdbcTemplate;
@@ -95,7 +96,7 @@ abstract class TwoAccountsIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(account.token());
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return restTemplate.exchange(url(path), method, new HttpEntity<>(body, headers), type);
+        return exchange(path, method, new HttpEntity<>(body, headers), type);
     }
 
     /** Uploads a receipt, a small PDF by default, for an expense to be saved with; its id. */
@@ -115,16 +116,24 @@ abstract class TwoAccountsIntegrationTest {
                 return name;
             }
         });
-        return restTemplate.exchange(url("/expenses/receipts"), HttpMethod.POST, new HttpEntity<>(form, headers), type);
+        return exchange("/expenses/receipts", HttpMethod.POST, new HttpEntity<>(form, headers), type);
     }
 
     protected <T> ResponseEntity<T> exchange(String path, HttpMethod method, HttpEntity<?> request, Class<T> type) {
-        return restTemplate.exchange(url(path), method, request, type);
+        RestTestClient.RequestBodySpec spec = restClient.method(method).uri(path);
+        if (request != null) {
+            spec.headers(headers -> headers.putAll(request.getHeaders()));
+            if (request.getBody() != null) {
+                spec.body(request.getBody());
+            }
+        }
+        EntityExchangeResult<T> result = spec.exchange().returnResult(type);
+        return ResponseEntity.status(result.getStatus()).headers(result.getResponseHeaders()).body(result.getResponseBody());
     }
 
     /** Posts without a token. */
     protected ResponseEntity<Map> post(String path, Object body) {
-        return restTemplate.postForEntity(url(path), body, Map.class);
+        return exchange(path, HttpMethod.POST, new HttpEntity<>(body), Map.class);
     }
 
     protected String url(String path) {

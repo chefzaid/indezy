@@ -88,10 +88,10 @@ class WeeklyDigestIntegrationTest extends OfferIntegrationTestSupport {
 
         // The mailbox's one-click unsubscribe stops it.
         String token = unsubscribe.substring(unsubscribe.lastIndexOf('/') + 1, unsubscribe.length() - 1);
-        assertThat(restTemplate.postForEntity(url("/public/weekly-digest/unsubscribe/" + token), null, String.class).getStatusCode())
+        assertThat(exchange(HttpMethod.POST, "/public/weekly-digest/unsubscribe/" + token, null, String.class).getStatusCode())
             .isEqualTo(HttpStatus.OK);
         assertThat(call(alice, HttpMethod.GET, "/users/notifications", null).getBody()).containsEntry("weeklyReports", false);
-        assertThat(restTemplate.postForEntity(url("/public/weekly-digest/unsubscribe/not-a-token"), null, String.class).getStatusCode())
+        assertThat(exchange(HttpMethod.POST, "/public/weekly-digest/unsubscribe/not-a-token", null, String.class).getStatusCode())
             .isEqualTo(HttpStatus.NOT_FOUND);
         clearInvocations(mailer);
         assertThat(digests.send(week.plusWeeks(1))).isZero();
@@ -187,7 +187,7 @@ class WeeklyDigestIntegrationTest extends OfferIntegrationTestSupport {
 
         assertThatThrownBy(() -> digests.unsubscribe(null)).isInstanceOf(ResourceNotFoundException.class);
         assertThatThrownBy(() -> digests.unsubscribe("  ")).isInstanceOf(ResourceNotFoundException.class);
-        assertThat(restTemplate.postForEntity(url("/public/weekly-digest/unsubscribe/" + "a".repeat(65)), null, String.class).getStatusCode())
+        assertThat(exchange(HttpMethod.POST, "/public/weekly-digest/unsubscribe/" + "a".repeat(65), null, String.class).getStatusCode())
             .isEqualTo(HttpStatus.NOT_FOUND);
     }
 }

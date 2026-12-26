@@ -66,7 +66,7 @@ class OfferFeedIntegrationTest extends OfferIntegrationTestSupport {
         assertThat(titles(call(bob, HttpMethod.GET, "/offers?view=SAVED", null))).isEmpty();
         assertThat(call(bob, HttpMethod.GET, "/offers?freelanceId=" + alice.freelanceId(), null).getStatusCode())
             .isEqualTo(HttpStatus.FORBIDDEN);
-        assertThat(restTemplate.getForEntity(url("/offers"), Map.class).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(exchange(HttpMethod.GET, "/offers", null, Map.class).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
     @Test
@@ -332,7 +332,7 @@ class OfferFeedIntegrationTest extends OfferIntegrationTestSupport {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(alice.token());
         headers.setOrigin("http://localhost:4200");
-        ResponseEntity<String> crossOrigin = restTemplate.exchange(url("/offers/sites/health"), HttpMethod.GET, new HttpEntity<>(headers),
+        ResponseEntity<String> crossOrigin = exchange(HttpMethod.GET, "/offers/sites/health", new HttpEntity<>(headers),
             String.class);
         assertThat(crossOrigin.getHeaders().getAccessControlExposeHeaders()).contains("Retry-After");
     }

@@ -5,18 +5,14 @@ import dev.swirlit.indezy.mail.ResendMailer;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -39,17 +35,14 @@ import static org.mockito.Mockito.when;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {"indezy.security.permit-all=false", "indezy.auth.email-verification=true", "indezy.mail.resend-api-key=re_test"})
-@AutoConfigureTestRestTemplate
+@AutoConfigureRestTestClient
 @ActiveProfiles("test")
 class AccountEmailIntegrationTest {
 
     private static final Pattern TOKEN = Pattern.compile("/(?:verify-email|reset-password)#([A-Za-z0-9%_-]+)");
 
-    @LocalServerPort
-    private int port;
-
     @Autowired
-    private TestRestTemplate rest;
+    private RestTestClient rest;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -57,8 +50,8 @@ class AccountEmailIntegrationTest {
     @MockitoBean
     private ResendMailer mailer;
 
-    private ResponseEntity<Map> post(String path, Object body) {
-        return rest.postForEntity("http://localhost:" + port + "/api" + path, body, Map.class);
+    private EntityExchangeResult<Map> post(String path, Object body) {
+        return rest.post().uri(path).body(body).exchange().returnResult(Map.class);
     }
 
     private String sentToken() throws Exception {
@@ -85,51 +78,49 @@ class AccountEmailIntegrationTest {
         String email = "camille." + UUID.randomUUID() + "@example.com";
         Map<String, Object> registration = Map.of("firstName", "Camille", "lastName", "Test", "email", email, "password", "Password123!");
 
-        ResponseEntity<Map> registered = post("/auth/register", registration);
-        assertThat(registered.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(registered.getBody()).containsEntry("emailVerificationRequired", true).containsEntry("token", null);
+        EntityExchangeResult<Map> registered = post("/auth/register", registration);
+        assertThat(registered.getStatus()).isEqualTo(HttpStatus.OK);
+        assertThat(registered.getResponseBody()).containsEntry("emailVerificationRequired", true).containsEntry("token", null);
         String verification = sentToken();
         // Signing in waits for the link; asking again within two minutes sends nothing more.
-        ResponseEntity<Map> early = post("/auth/login", Map.of("email", email, "password", "Password123!"));
-        assertThat(early.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-        assertThat(early.getBody()).containsEntry("emailVerificationRequired", true);
-        assertThat(post("/auth/verify-email/resend", Map.of("email", email)).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        EntityExchangeResult<Map> early = post("/auth/login", Map.of("email", email, "password", "Password123!"));
+        assertThat(early.getStatus()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(early.getResponseBody()).containsEntry("emailVerificationRequired", true);
+        assertThat(post("/auth/verify-email/resend", Map.of("email", email)).getStatus()).isEqualTo(HttpStatus.NO_CONTENT);
         verify(mailer, never()).send(any());
-        assertThat(post("/auth/verify-email", Map.of("token", "wrong")).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(post("/auth/verify-email", Map.of("token", "wrong")).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
 
-        ResponseEntity<Map> verified = post("/auth/verify-email", Map.of("token", verification));
-        assertThat(verified.getStatusCode()).isEqualTo(HttpStatus.OK);
-        String session = (String) verified.getBody().get("token");
+        EntityExchangeResult<Map> verified = post("/auth/verify-email", Map.of("token", verification));
+        assertThat(verified.getStatus()).isEqualTo(HttpStatus.OK);
+        String session = (String) verified.getResponseBody().get("token");
         assertThat(session).isNotBlank();
-        assertThat(post("/auth/verify-email", Map.of("token", verification)).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(post("/auth/login", Map.of("email", email, "password", "Password123!")).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(post("/auth/verify-email", Map.of("token", verification)).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(post("/auth/login", Map.of("email", email, "password", "Password123!")).getStatus()).isEqualTo(HttpStatus.OK);
 
         // A forgotten password: an unknown address answers the same, and sends nothing.
-        assertThat(post("/auth/password/forgot", Map.of("email", "nobody." + UUID.randomUUID() + "@example.com")).getStatusCode())
+        assertThat(post("/auth/password/forgot", Map.of("email", "nobody." + UUID.randomUUID() + "@example.com")).getStatus())
             .isEqualTo(HttpStatus.NO_CONTENT);
         verify(mailer, never()).send(any());
         jdbc.update("UPDATE users SET account_email_sent_at = NULL WHERE email = ?", email);
-        assertThat(post("/auth/password/forgot", Map.of("email", email)).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(post("/auth/password/forgot", Map.of("email", email)).getStatus()).isEqualTo(HttpStatus.NO_CONTENT);
         String reset = sentToken();
-        assertThat(post("/auth/password/reset", Map.of("token", reset, "password", "short")).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        ResponseEntity<Map> renewed = post("/auth/password/reset", Map.of("token", reset, "password", "NewPassword456!"));
-        assertThat(renewed.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat((String) renewed.getBody().get("token")).isNotBlank();
-        assertThat(post("/auth/password/reset", Map.of("token", reset, "password", "NewPassword456!")).getStatusCode())
+        assertThat(post("/auth/password/reset", Map.of("token", reset, "password", "short")).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+        EntityExchangeResult<Map> renewed = post("/auth/password/reset", Map.of("token", reset, "password", "NewPassword456!"));
+        assertThat(renewed.getStatus()).isEqualTo(HttpStatus.OK);
+        assertThat((String) renewed.getResponseBody().get("token")).isNotBlank();
+        assertThat(post("/auth/password/reset", Map.of("token", reset, "password", "NewPassword456!")).getStatus())
             .isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(post("/auth/login", Map.of("email", email, "password", "Password123!")).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
-        assertThat(post("/auth/login", Map.of("email", email, "password", "NewPassword456!")).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(post("/auth/login", Map.of("email", email, "password", "Password123!")).getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(post("/auth/login", Map.of("email", email, "password", "NewPassword456!")).getStatus()).isEqualTo(HttpStatus.OK);
         // The session opened before the reset ended with it.
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(session);
-        assertThat(rest.exchange("http://localhost:" + port + "/api/users/profile", HttpMethod.GET, new HttpEntity<>(headers), String.class)
-            .getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(rest.get().uri("/users/profile").headers(h -> h.setBearerAuth(session))
+            .exchange().returnResult(String.class).getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
         // An expired link works no more.
         jdbc.update("UPDATE users SET account_email_sent_at = NULL WHERE email = ?", email);
         post("/auth/password/forgot", Map.of("email", email));
         String late = sentToken();
         jdbc.update("UPDATE users SET password_reset_expires_at = ? WHERE email = ?",
             java.sql.Timestamp.from(java.time.Instant.now().minusSeconds(60)), email);
-        assertThat(post("/auth/password/reset", Map.of("token", late, "password", "Another789!")).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(post("/auth/password/reset", Map.of("token", late, "password", "Another789!")).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 }
