@@ -214,4 +214,48 @@ class PdfRenderersBranchTest {
 
         assertThat(DocxDocument.escape("a\tb\u0001c\uFFFE\uFFFFd")).isEqualTo("a\tbcd");
     }
+
+    @Test
+    void billingPageCoversBlankHeaderInvalidAccentBlockStylesClassicNoIbanAndQuoteCurrency() {
+        dev.swirlit.indezy.model.InvoiceSeller seller = new dev.swirlit.indezy.model.InvoiceSeller();
+        seller.setName("Acme Consulting");
+        seller.setHeader("   ");
+        seller.setAddress("10 rue A\n   \n75001 Paris");
+        seller.setAccentColor("invalid");
+        seller.setTheme(dev.swirlit.indezy.model.enums.DocumentTheme.CLASSIC);
+        seller.setIban(null);
+
+        dev.swirlit.indezy.model.InvoiceBuyer buyer = new dev.swirlit.indezy.model.InvoiceBuyer();
+        buyer.setName("Client SA");
+        buyer.setAddress("20 avenue B");
+
+        dev.swirlit.indezy.model.InvoiceLine line = new dev.swirlit.indezy.model.InvoiceLine();
+        line.setDescription("Audit");
+        line.setQuantity(BigDecimal.ONE);
+        line.setUnitPrice(new BigDecimal("1000"));
+        line.setVatRate(new BigDecimal("20"));
+
+        dev.swirlit.indezy.model.Quote quote = new dev.swirlit.indezy.model.Quote();
+        quote.setNumber("D2026-001");
+        quote.setIssueDate(LocalDate.of(2026, 10, 15));
+        quote.setValidUntil(LocalDate.of(2026, 11, 15));
+        quote.setLanguage(DocumentLanguage.FR);
+        quote.setLines(List.of(line));
+        quote.setNotes("Grey right-aligned framed note");
+
+        // Classic theme without IBAN + default currencyCode() on QuotePage
+        QuotePdfRenderer quoteRenderer = new QuotePdfRenderer();
+        assertThat(quoteRenderer.render(quote, seller, buyer, null, null)).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
+
+        // BlockStyle with GREY color, RIGHT align, framed-only, shaded-only, and oversized (>1 page) block where whole==false
+        seller.setTheme(dev.swirlit.indezy.model.enums.DocumentTheme.SIMPLE);
+        seller.setBlockStyles("{\"NOTES\":{\"color\":\"GREY\",\"align\":\"RIGHT\",\"framed\":true,\"shaded\":false,\"size\":\"LARGE\"}," +
+            "\"MENTIONS\":{\"color\":\"TEXT\",\"align\":\"LEFT\",\"framed\":false,\"shaded\":true,\"size\":\"SMALL\"}}");
+        assertThat(quoteRenderer.render(quote, seller, buyer, null, null)).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
+
+        // Huge notes block taller than 1 page exercises whole == false on both shaded and framed guards
+        seller.setBlockStyles("{\"NOTES\":{\"color\":\"GREY\",\"align\":\"RIGHT\",\"framed\":true,\"shaded\":true,\"size\":\"LARGE\"}}");
+        quote.setNotes("Long legal note paragraph. ".repeat(350));
+        assertThat(quoteRenderer.render(quote, seller, buyer, null, null)).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
+    }
 }

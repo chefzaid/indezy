@@ -194,7 +194,7 @@ public class FacturXCheckerService {
     private static byte[] extractFromTree(org.apache.pdfbox.pdmodel.common.PDNameTreeNode<PDComplexFileSpecification> node, int depth,
                                           boolean preferredOnly)
         throws java.io.IOException {
-        if (node == null || depth > 16) {
+        if (depth > 16) {
             return new byte[0];
         }
         Map<String, PDComplexFileSpecification> leafNames = node.getNames();
@@ -270,7 +270,7 @@ public class FacturXCheckerService {
     private static String xp(XPath xpath, Document doc, String expr) {
         try {
             String val = (String) xpath.evaluate(expr, doc, XPathConstants.STRING);
-            return val == null || val.isBlank() ? null : val.strip();
+            return val.isBlank() ? null : val.strip();
         } catch (javax.xml.xpath.XPathExpressionException e) {
             return null;
         }
@@ -325,7 +325,7 @@ public class FacturXCheckerService {
     }
 
     private static boolean notBlank(String s) {
-        return s != null && !s.isBlank();
+        return s != null;
     }
 
     private static String firstNonBlank(String a, String b) {

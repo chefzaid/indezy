@@ -526,4 +526,49 @@ class FacturXCheckerServiceTest {
             assertThat(service.check(out.toByteArray()).hasFacturXml()).isFalse();
         }
     }
+
+    @Test
+    void coversRemainingCoreFieldsShortCircuitsAccentedIndemnityAndComfortProfile() throws Exception {
+        // Accented "indemnité" + comfort-only URN without "en16931"
+        byte[] comfortPdf = buildPdf(1, true, "factur-x.xml",
+            ciiXml("urn:factur-x.eu:1p0:comfort", "100.00", "20.00", "120.00"),
+            "TVA 20% - retard de paiement - 40 EUR indemnité");
+        FacturXCheckerService.CheckReport comfort = service.check(comfortPdf);
+        assertThat(comfort.detectedProfile()).isEqualTo("EN 16931");
+        assertThat(comfort.checks()).anyMatch(c -> "FR_RECOVERY_40".equals(c.code()) && "PASS".equals(c.status()));
+
+        // Missing issueDate only, missing sellerName only, and missing ttc only
+        String noDate = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
+              xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100">
+              <rsm:ExchangedDocument><ram:ID>F1</ram:ID></rsm:ExchangedDocument>
+            </rsm:CrossIndustryInvoice>""";
+        String noSeller = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
+              xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
+              xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
+              <rsm:ExchangedDocument><ram:ID>F1</ram:ID>
+                <ram:IssueDateTime><udt:DateTimeString>20260615</udt:DateTimeString></ram:IssueDateTime>
+              </rsm:ExchangedDocument>
+            </rsm:CrossIndustryInvoice>""";
+        String noTtc = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
+              xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
+              xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
+              <rsm:ExchangedDocument><ram:ID>F1</ram:ID>
+                <ram:IssueDateTime><udt:DateTimeString>20260615</udt:DateTimeString></ram:IssueDateTime>
+              </rsm:ExchangedDocument>
+              <rsm:SupplyChainTradeTransaction><ram:ApplicableHeaderTradeAgreement>
+                <ram:SellerTradeParty><ram:Name>S</ram:Name></ram:SellerTradeParty>
+                <ram:BuyerTradeParty><ram:Name>B</ram:Name></ram:BuyerTradeParty>
+              </ram:ApplicableHeaderTradeAgreement></rsm:SupplyChainTradeTransaction>
+            </rsm:CrossIndustryInvoice>""";
+        for (String xml : java.util.List.of(noDate, noSeller, noTtc)) {
+            assertThat(service.check(buildPdf(1, false, "factur-x.xml", xml, "")).checks())
+                .anyMatch(c -> "XML_CORE_FIELDS".equals(c.code()) && "WARN".equals(c.status()));
+        }
+    }
 }
