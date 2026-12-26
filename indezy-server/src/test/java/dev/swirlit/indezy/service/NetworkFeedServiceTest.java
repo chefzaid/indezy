@@ -228,15 +228,16 @@ class NetworkFeedServiceTest {
         when(posts.findTop500ByKindAndAuthorIdNotInOrderByCreatedAtDescIdDesc(eq(NetworkPostKind.MISSION), any()))
             .thenReturn(List.of(openComm, variantRole, nullCity, nullRemote, lowRateMax, lowRateMin, nullRates, lateStart));
 
-        // 1. skill prefix "spr" + open community + hideTaken=false + bestFor with null missionMatches
-        service.missions(READER, 0, new NetworkFeedService.MissionFilters("spr", null, null, null, null, false, 10L));
+        // 1. skill prefix "spr" + blank city (city.isEmpty()) + open community + hideTaken=false + bestFor with null missionMatches
+        service.missions(READER, 0, new NetworkFeedService.MissionFilters("spr", "   ", null, null, null, false, 10L));
         // 2. skill alias variant "k8s" matched in role + city + remote + rate + startBy filters
         service.missions(READER, 0, new NetworkFeedService.MissionFilters("k8s", "Lyon", 2, 650, LocalDate.of(2026, 12, 1), false, null));
         // 3. no skill filter (skill=null), city/remote/rate/startBy filtering hits nullCity, nullRemote, lowRateMax, lowRateMin, nullRates, lateStart
         service.missions(READER, 0, new NetworkFeedService.MissionFilters("", "Lyon", 2, 650, LocalDate.of(2026, 12, 1), false, null));
-        // 4. missionMatches with open community post
+        // 4. missionMatches with empty ids when matcher is wired, plus open community post
         NetworkMissionMatchService matcher = mock(NetworkMissionMatchService.class);
         service.setMissionMatches(matcher);
+        assertThat(service.missionMatches(READER, 10L, List.of())).isEmpty();
         when(posts.findAllById(any())).thenReturn(List.of(openComm));
         when(matcher.scores(eq(10L), any())).thenReturn(Map.of(10L, new OfferMatchDto(80, List.of(), null, null, null)));
         assertThat(service.missionMatches(READER, 10L, List.of(10L))).containsKey(10L);

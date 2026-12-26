@@ -26,8 +26,10 @@ class OfferSchedulerTest {
         when(store.keyStoredOffers()).thenReturn(OfferStore.KEY_BATCH, OfferStore.KEY_BATCH, 12);
         when(store.keyStoredCompanies(0L)).thenReturn(812L);
         when(store.keyStoredCompanies(812L)).thenReturn(null);
-        when(store.cleanStoredDescriptions(0L)).thenReturn(null);
-        when(store.readStoredRemotePolicies(0L)).thenReturn(null);
+        when(store.cleanStoredDescriptions(0L)).thenReturn(10L);
+        when(store.cleanStoredDescriptions(10L)).thenReturn(null);
+        when(store.readStoredRemotePolicies(0L)).thenReturn(20L);
+        when(store.readStoredRemotePolicies(20L)).thenReturn(null);
         when(relocation.locateStoredOffers(0L)).thenReturn(50L);
         when(relocation.locateStoredOffers(50L)).thenReturn(null);
 
@@ -35,8 +37,8 @@ class OfferSchedulerTest {
 
         verify(store, times(3)).keyStoredOffers();
         verify(store).keyStoredCompanies(812L);
-        verify(store).cleanStoredDescriptions(0L);
-        verify(store).readStoredRemotePolicies(0L);
+        verify(store).cleanStoredDescriptions(10L);
+        verify(store).readStoredRemotePolicies(20L);
         verify(relocation).locateStoredOffers(50L);
     }
 

@@ -144,16 +144,23 @@ class SupportServiceTest {
         visitorReq.setSubject("Pricing");
         visitorReq.setDescription("Question");
 
+        SupportRequest noEmailReq = new SupportRequest();
+        noEmailReq.setId(12L);
+        noEmailReq.setUserId(888L);
+        noEmailReq.setKind(SupportRequest.Kind.PROBLEM);
+        noEmailReq.setSubject("Other");
+        noEmailReq.setDescription("Desc");
+
         User u = new User();
         u.setId(1L);
         u.setEmail("member@test.fr");
         when(users.findAllById(anyList())).thenReturn(List.of(u));
         when(requests.findByUserIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(memberReq));
-        when(requests.findForAdministrators(any())).thenReturn(List.of(memberReq, visitorReq));
+        when(requests.findForAdministrators(any())).thenReturn(List.of(memberReq, visitorReq, noEmailReq));
         when(requests.findPageForAdministrators(any())).thenReturn(new PageImpl<>(List.of(memberReq)));
 
         assertThat(service.mine(1L).getFirst().messages()).hasSize(1);
-        assertThat(service.received(99L)).hasSize(2);
+        assertThat(service.received(99L)).hasSize(3);
         assertThat(service.received(99L, SupportRequest.Kind.PROBLEM, "member@test")).hasSize(1);
         Page<SupportDtos.Received> page = service.received(99L, PageRequest.of(0, 10));
         assertThat(page.getContent()).hasSize(1);
@@ -230,10 +237,13 @@ class SupportServiceTest {
         req.setAnsweredAt(NOW.minusSeconds(60));
         when(requests.findById(10L)).thenReturn(Optional.of(req));
 
-        // Member reply preserves legacy answer and reopens
+        // Member reply preserves legacy answer and reopens; blank legacy answer is skipped
         SupportDtos.Request replied = service.reply(1L, 10L, new SupportDtos.Reply("  Follow-up  "));
         assertThat(replied.status()).isEqualTo(SupportRequest.Status.OPEN);
         verify(messages, org.mockito.Mockito.times(2)).save(any(SupportMessage.class));
+
+        req.setAnswer("   ");
+        service.reply(1L, 10L, new SupportDtos.Reply("Second follow-up"));
 
         // Resolve -> CLOSED, reply on closed rejected, admin reopen & close
         assertThat(service.resolve(1L, 10L).status()).isEqualTo(SupportRequest.Status.CLOSED);

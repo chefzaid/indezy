@@ -189,7 +189,7 @@ class RateBenchmarkServiceTest {
             newer.setStatus(ProjectStatus.WON);
             newer.setDailyRate(600 + i * 20);
             newer.setCreatedAt(java.time.LocalDateTime.of(2026, 6, 1, 9, 0));
-            newer.setTechStack("Java");
+            newer.setTechStack(i == 1 ? "Java, Rust" : "Java");
             newer.setWorkMode(WorkMode.REMOTE);
             wonList.add(older);
             wonList.add(newer);
@@ -199,6 +199,10 @@ class RateBenchmarkServiceTest {
         Project notWon = new Project();
         notWon.setFreelance(fiveWs.get(0));
         notWon.setStatus(ProjectStatus.LOST);
+        Project nullRate = new Project();
+        nullRate.setFreelance(fiveWs.get(0));
+        nullRate.setStatus(ProjectStatus.WON);
+        nullRate.setDailyRate(null);
         Project zeroRate = new Project();
         zeroRate.setFreelance(fiveWs.get(0));
         zeroRate.setStatus(ProjectStatus.WON);
@@ -217,7 +221,7 @@ class RateBenchmarkServiceTest {
         noStack.setStatus(ProjectStatus.WON);
         noStack.setDailyRate(600);
         noStack.setStartDate(LocalDate.of(2026, 5, 1));
-        wonList.addAll(List.of(nullFl, notWon, zeroRate, noDate, stale, noStack));
+        wonList.addAll(List.of(nullFl, notWon, nullRate, zeroRate, noDate, stale, noStack));
 
         when(freelances.findByEmailIn(org.mockito.ArgumentMatchers.anyCollection())).thenReturn(fiveWs);
         when(projects.findByFreelanceIdInAndStatus(org.mockito.ArgumentMatchers.anyCollection(),

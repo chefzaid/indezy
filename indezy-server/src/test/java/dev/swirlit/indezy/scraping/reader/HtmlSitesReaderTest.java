@@ -248,6 +248,15 @@ class HtmlSitesReaderTest {
 
         assertThat(batch.offers).extracting(ScrapedOffer::getExternalId)
             .containsExactly("5d62b7e4-1497-4d89-89e9-eed726c3e03f", "d19e75cd-4427-4e73-99b7-23798f4eb47e");
+
+        // Edge cases: link without id skipped + non-ASAP start text leaves startAsap null
+        FakeFetcher emptyIdHome = new FakeFetcher()
+            .page(SixiemeHommeReader.HOME_URL, "<a href=\"https://freelance.sixiemehomme.io/mission/\">Empty</a>");
+        assertThat(reader.entries(emptyIdHome)).isEmpty();
+        ScrapedOffer plannedStart = reader.offer(new DetailPagesReader.Entry(mission + "abc", "abc", null), Jsoup.parse(
+            "<div class=\"mission-details-header\"><h1>Lead</h1></div>" +
+                "<div class=\"mission-row\"><span class=\"row-label\">Début</span><span class=\"row-value\">Septembre 2026</span></div>"));
+        assertThat(plannedStart.getStartAsap()).isNull();
         ScrapedOffer risk = batch.offers.get(0);
         assertThat(risk.getTitle()).isEqualTo("Consultant risk management");
         assertThat(risk.getSkills()).containsExactly("Risque", "Gestion des risques");

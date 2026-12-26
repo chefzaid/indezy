@@ -55,6 +55,10 @@ class OfferSiteRunsTest {
         assertThat(runs.requestRefresh(OfferSite.YEETS, NOW)).isTrue();
         verify(statuses).saveAndFlush(any());
 
+        when(statuses.existsById(OfferSite.YEETS)).thenReturn(true);
+        when(statuses.requestRefresh(any(), any(), any(), any())).thenReturn(0);
+        assertThat(runs.requestRefresh(OfferSite.YEETS, NOW)).isFalse();
+
         OfferSiteStatus status = new OfferSiteStatus(OfferSite.YEETS, NOW);
         assertThat(OfferSiteRuns.refreshAvailableAt(status)).isNull();
         status.setRefreshRequestedAt(NOW);

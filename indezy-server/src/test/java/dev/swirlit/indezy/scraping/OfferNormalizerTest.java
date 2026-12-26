@@ -163,6 +163,14 @@ class OfferNormalizerTest {
         assertThat(district.getCity()).isEqualTo("La Défense");
         assertThat(paris.getDepartmentCode()).isEqualTo("75");
         assertThat(paris.getLatitude()).isEqualTo(48.8589);
+
+        // Area city ("Île-de-France") paired with a postal code passes null commune to geoLocator; swapped rates normalized
+        when(geoLocator.locate(null, "75001")).thenReturn(Optional.of(new GeoLocator.Place("Paris", "75", "11", 48.86, 2.34)));
+        JobOffer areaWithZip = normalizer.normalize(OfferSite.COLLECTIVE,
+            base().city("Île-de-France").postalCode("75001").rateMin(800).rateMax(600).build(), NOW).orElseThrow();
+        assertThat(areaWithZip.getRateMin()).isEqualTo(600);
+        assertThat(areaWithZip.getRateMax()).isEqualTo(800);
+        assertThat(areaWithZip.getLatitude()).isEqualTo(48.86);
     }
 
     @Test

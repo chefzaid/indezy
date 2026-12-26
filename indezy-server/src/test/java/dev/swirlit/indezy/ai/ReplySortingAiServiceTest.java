@@ -31,8 +31,9 @@ class ReplySortingAiServiceTest {
         assertThat(context.getValue()).contains("<today>2026-11-24</today>", "<subject>Re: Mission Java</subject>").hasSizeLessThan(ReplySortingAiService.TEXT_MAX + 100);
 
         when(ai.structured(eq(4L), any(), any(), any(), eq(ReplySortingAiService.Sorted.class), anyLong(), any()))
-            .thenReturn(new ReplySortingAiService.Sorted(null, null));
+            .thenReturn(new ReplySortingAiService.Sorted(null, null), (ReplySortingAiService.Sorted) null);
         assertThat(sorting.sort(4L, null, null, TODAY)).isEqualTo(new ReplySortingAiService.Sort(ReplyKind.OTHER, null));
+        assertThat(sorting.sort(4L, "s", "t", TODAY)).isEqualTo(new ReplySortingAiService.Sort(ReplyKind.OTHER, null));
     }
 
     @Test
@@ -42,6 +43,7 @@ class ReplySortingAiServiceTest {
         assertThat(notNow("2026-11-01")).isNull();
         assertThat(notNow("2030-01-01")).isNull();
         assertThat(notNow(" ")).isNull();
+        assertThat(notNow(null)).isNull();
     }
 
     private LocalDate notNow(String writeBackOn) {

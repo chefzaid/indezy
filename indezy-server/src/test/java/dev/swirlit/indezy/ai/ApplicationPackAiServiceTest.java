@@ -176,6 +176,14 @@ class ApplicationPackAiServiceTest {
         assertThat(shortLi.message()).isEqualTo("Short LinkedIn message");
         assertThat(shortLi.screening()).isEmpty();
 
+        // REGIE project with empty techStack skips market lookup
+        dev.swirlit.indezy.model.Project noStackRegie = new dev.swirlit.indezy.model.Project();
+        noStackRegie.setId(21L);
+        noStackRegie.setRole("PMO");
+        noStackRegie.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE);
+        when(projectRepo.findById(21L)).thenReturn(Optional.of(noStackRegie));
+        assertThat(service.packProject(1L, 7L, 21L, Channel.MALT, DocumentLanguage.FR).message()).isEqualTo("Short LinkedIn message");
+
         // Direct static context tests covering remaining projectContext and offer context branches
         User user = new User();
         user.setFirstName("Ada");
@@ -194,6 +202,8 @@ class ApplicationPackAiServiceTest {
         assertThat(ApplicationPackAiService.projectContext(p2, user, null, null, Channel.MALT, DocumentLanguage.FR, LocalDate.of(2026, 12, 1)))
             .contains("Rate: not stated", "Company: \n");
         p2.setDailyRate(null);
+        assertThat(ApplicationPackAiService.projectContext(p2, user, null, null, Channel.MALT, DocumentLanguage.FR, LocalDate.of(2026, 12, 1)))
+            .contains("Rate: not stated");
         p2.setFixedBudget(null);
         p2.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
         assertThat(ApplicationPackAiService.projectContext(p2, user, null, null, Channel.MALT, DocumentLanguage.FR, LocalDate.of(2026, 12, 1)))

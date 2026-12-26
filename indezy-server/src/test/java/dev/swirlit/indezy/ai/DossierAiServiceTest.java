@@ -51,6 +51,8 @@ class DossierAiServiceTest {
         DossierDto empty = new DossierDto("A. M.", null, null, List.of(), null, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null, null);
         assertThat(DossierAiService.apply(empty, new DossierAiService.Tailoring("Experte reconnue.", List.of("Java"), List.of())).summary())
             .isNull();
+        assertThat(DossierAiService.apply(empty, new DossierAiService.Tailoring("Titre", "Experte reconnue.", List.of("Java"), List.of(), List.of(), List.of())).position())
+            .isNull();
 
         String longSummary = "mot ".repeat(400);
         assertThat(DossierAiService.apply(base, new DossierAiService.Tailoring(longSummary, null, null)).summary())
@@ -176,8 +178,11 @@ class DossierAiServiceTest {
         org.mockito.Mockito.when(dossiers.render(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any())).thenReturn(pdfFile);
 
         assertThat(svc.reviewProject(1L, 9L, 1L, DocumentLanguage.FR, true).fileText()).isEqualTo("Redacted CV");
+        assertThat(svc.reviewProject(1L, 9L, 1L, DocumentLanguage.FR, false).fileText()).isNull();
         assertThat(svc.reviewOffer(1L, 9L, 2L, DocumentLanguage.EN, false).fileText()).isNull();
+        assertThat(svc.reviewOffer(1L, 9L, 2L, DocumentLanguage.EN, true).fileText()).isEqualTo("Redacted CV");
         assertThat(svc.reviewPosting(1L, 9L, "Java role", DocumentLanguage.FR, true).fileText()).isEqualTo("Redacted CV");
+        assertThat(svc.reviewPosting(1L, 9L, "Java role", DocumentLanguage.FR, false).fileText()).isNull();
         assertThat(svc.pdf(1L, 9L, 1L, dev.swirlit.indezy.model.enums.DossierLayout.NAMED, DocumentLanguage.FR)).isEqualTo(pdfFile);
         assertThat(svc.offerPdf(1L, 9L, 2L, dev.swirlit.indezy.model.enums.DossierLayout.NAMED, DocumentLanguage.FR)).isEqualTo(pdfFile);
         assertThat(svc.postingPdf(1L, 9L, "Java", dev.swirlit.indezy.model.enums.DossierLayout.NAMED, DocumentLanguage.FR)).isEqualTo(pdfFile);
