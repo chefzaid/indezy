@@ -518,6 +518,14 @@ class JobOfferSpecificationsTest {
         assertThat(search(request(r -> r.setSkills(List.of("---"))), null)).isEmpty();
     }
 
+    @Test
+    void matchesShortOnlySkillWithZeroPlaceAndStartWeights() {
+        OfferMatch.Profile shortOnlyZeroWeights = new OfferMatch.Profile(
+            List.of("R"), 600, PARIS, LocalDate.of(2026, 11, 16), NOW.atZone(java.time.ZoneOffset.UTC).toLocalDate())
+            .weighing(new OfferMatch.Weights(1, 1, 0, 0));
+        assertSortedAndFilteredAsScored(shortOnlyZeroWeights);
+    }
+
     /** The feed sorted and filtered on the match in the database as the cards score each open offer. */
     private void assertSortedAndFilteredAsScored(OfferMatch.Profile profile) {
         List<JobOffer> open = repository.findAll().stream().filter(offer -> offer.getExpiresAt() == null).toList();

@@ -270,4 +270,45 @@ class WeeklyDigestServiceTest {
         assertThat(digests.send(monday)).isZero();
         assertThat(en.getWeeklyDigestSentOn()).isNull();
     }
+
+    @Test
+    void coversFrenchLanguageAndOffersExcludedInSendTestAndClaim() throws Exception {
+        UserRepository users = mock(UserRepository.class);
+        FreelanceRepository freelances = mock(FreelanceRepository.class);
+        DashboardStatsService dashboard = mock(DashboardStatsService.class);
+        OfferSearchService offers = mock(OfferSearchService.class);
+        WeeklyDigestComposer composer = mock(WeeklyDigestComposer.class);
+        NetworkTagService tags = mock(NetworkTagService.class);
+        NetworkDigestService network = mock(NetworkDigestService.class);
+        FeatureFlagService flags = mock(FeatureFlagService.class);
+        ResendMailer mailer = mock(ResendMailer.class);
+        LocalDate monday = LocalDate.of(2026, 10, 26);
+        WeeklyDigestService digests = new WeeklyDigestService(users, freelances, dashboard, offers, composer, tags,
+            network, flags, mailer, new TransactionTemplate(mock(PlatformTransactionManager.class)),
+            Clock.fixed(Instant.parse("2026-10-26T08:00:00Z"), ZoneOffset.UTC));
+
+        when(mailer.configured()).thenReturn(true);
+        when(flags.isEnabled(FeatureFlag.SOCIAL_NETWORK)).thenReturn(false);
+
+        User fr = subscriber(30L, "fr@example.com");
+        fr.setLanguagePreference("fr");
+        fr.setEmailVerified(true);
+        fr.setWeeklyDigestSections(java.util.Set.of(dev.swirlit.indezy.model.enums.DigestSection.PIPELINE));
+        Freelance fl = new Freelance();
+        fl.setId(60L);
+        when(users.findById(30L)).thenReturn(Optional.of(fr));
+        when(users.findIdsDueForWeeklyDigest(monday)).thenReturn(List.of(30L));
+        when(freelances.findByEmail("fr@example.com")).thenReturn(Optional.of(fl));
+        DashboardStatsDto stats = new DashboardStatsDto();
+        stats.setProjectsByStatus(Map.of("INTERVIEW", 1L));
+        when(dashboard.getDashboardStats(60L, null)).thenReturn(stats);
+        Email frMail = new Email("fr@example.com", "Votre semaine", "<p/>", "t", Map.of(), "k-fr");
+        when(composer.composeTest(any(), any())).thenReturn(frMail);
+        when(composer.compose(any())).thenReturn(frMail);
+
+        digests.sendTest(30L);
+        assertThat(digests.send(monday)).isEqualTo(1);
+        verify(mailer, times(2)).send(frMail);
+        verify(offers, never()).profile(any());
+    }
 }

@@ -209,5 +209,15 @@ class ContributionServiceTest {
         ContributionService.Estimate eiRev = service.estimate(7L, 2026);
         assertThat(eiRev.rate()).isPositive();
         assertThat(eiRev.lines()).isNotEmpty();
+
+        // Years earlier than the official tables (2024 for micro, 2025 for EI and SASU) return no official rate/lines
+        billing.setLegalForm(LegalForm.MICRO_ENTREPRISE);
+        billing.setOwnContributionRate(null);
+        assertThat(service.estimate(7L, 2024).rate()).isNull();
+        billing.setLegalForm(LegalForm.EI);
+        assertThat(service.estimate(7L, 2025).lines()).isEmpty();
+        billing.setLegalForm(LegalForm.SASU);
+        billing.setManagerPay(50000);
+        assertThat(service.estimate(7L, 2025).payroll()).isEmpty();
     }
 }

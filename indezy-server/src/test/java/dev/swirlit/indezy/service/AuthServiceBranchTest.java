@@ -99,6 +99,19 @@ class AuthServiceBranchTest {
 
         user.setDeletedAt(null);
         user.setTwoFactorEnabled(true);
+        // Reset password and Keycloak login when twoFactorEnabled=true but secret is null
+        user.setTwoFactorSecret(null);
+        assertThat(service.resetPassword("rst", "newpw").getToken()).isEqualTo("tok");
+        Jwt noAcr = Jwt.withTokenValue("t").header("alg", "none").claim("email", "z@ex.com")
+            .claim("preferred_username", "z").claim("email_verified", true)
+            .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(60)).build();
+        when(decoder.decode("noacr")).thenReturn(noAcr);
+        assertThat(service.loginWithKeycloak("noacr", false).getToken()).isEqualTo("kc-tok");
+
+        // Secret present + missing acr/amr claims -> requires 2FA
+        user.setTwoFactorSecret("SECRET");
+        assertThatThrownBy(() -> service.loginWithKeycloak("noacr", false)).isInstanceOf(TwoFactorRequiredException.class);
+
         Jwt noMfa = Jwt.withTokenValue("t").header("alg", "none").claim("email", "z@ex.com")
             .claim("preferred_username", "z").claim("email_verified", true).claim("acr", "loa-1")
             .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(60)).build();

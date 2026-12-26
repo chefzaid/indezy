@@ -201,6 +201,22 @@ class CvVersionServiceTest {
         );
         assertThat(out.missions()).containsExactly(new CvRewriteAiService.Text(2, "moved mission"));
 
+        // Version with facts & anchors containing out-of-range item numbers exercises items() filter bounds
+        CvVersion outOfRangeItems = new CvVersion();
+        outOfRangeItems.setId(16L);
+        outOfRangeItems.setFreelanceId(1L);
+        outOfRangeItems.setProjectId(20L);
+        outOfRangeItems.setLanguage(DocumentLanguage.FR);
+        outOfRangeItems.setWording(JSON.writeValueAsString(new CvRewriteAiService.Reviewed(
+            "H", "S", List.of("Java"),
+            List.of(new CvRewriteAiService.Text(0, "low"), new CvRewriteAiService.Text(99, "high"), new CvRewriteAiService.Text(1, "ok")),
+            List.of())));
+        outOfRangeItems.setAnchors(JSON.writeValueAsString(new CvVersionService.Anchors(List.of(100L), List.of(200L))));
+        outOfRangeItems.setFacts(JSON.writeValueAsString(sampleFacts));
+        outOfRangeItems.setVersion(1L);
+        when(versions.findByProjectIdOrderByCreatedAtDescIdDesc(20L)).thenReturn(List.of(outOfRangeItems));
+        assertThat(service.list(5L, 1L, 20L)).singleElement().satisfies(v -> assertThat(v.id()).isEqualTo(16L));
+
         // Rename with null label + version having facts != null and anchors == null
         CvVersion factsNoAnchors = new CvVersion();
         factsNoAnchors.setId(15L);

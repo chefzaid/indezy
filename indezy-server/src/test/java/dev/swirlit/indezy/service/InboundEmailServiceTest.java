@@ -291,4 +291,41 @@ class InboundEmailServiceTest {
             "\"to\":[\"expenses+" + TOKEN + "@replies.swirlit.dev\",\"inbox+" + TOKEN + "@replies.swirlit.dev\"]}}")))
             .isEqualTo(InboundEmailService.Outcome.IGNORED);
     }
+
+    @Test
+    void recordsFrenchOwnerReplyAndSkipsSequenceStopWhenReloadedContactIsNull() throws Exception {
+        Freelance freelance = new Freelance();
+        freelance.setEmail("fr@indezy.test");
+        Contact contact = new Contact();
+        contact.setId(21L);
+        contact.setFirstName("Claire");
+        contact.setLastName("Dupont");
+        contact.setEmail("claire@esn.fr");
+        contact.setFreelance(freelance);
+
+        ContactInteraction orig = new ContactInteraction();
+        orig.setId(60L);
+        orig.setContact(contact);
+        orig.setSummary("Initial");
+
+        ContactInteraction reloadedNoContact = new ContactInteraction();
+        reloadedNoContact.setId(60L);
+        reloadedNoContact.setContact(null);
+
+        User frUser = new User();
+        frUser.setLanguagePreference("fr");
+        when(interactions.existsByInboundEmailId("em-fr")).thenReturn(false);
+        when(interactions.findByReplyToken(TOKEN)).thenReturn(Optional.of(orig));
+        when(interactions.findById(60L)).thenReturn(Optional.of(reloadedNoContact));
+        when(users.findByEmail("fr@indezy.test")).thenReturn(Optional.of(frUser));
+        when(mailer.received("em-fr")).thenReturn(new ResendMailer.Received("claire@esn.fr", "Re: Bonjour", "Oui"));
+        when(followThrough.sort(eq("fr@indezy.test"), eq("Re: Bonjour"), eq("Oui"), any())).thenReturn(Optional.empty());
+        Email fwd = new Email("fr@indezy.test", "Re: Bonjour", "<p>ok</p>", "ok", Map.of(), "k-fr");
+        when(composer.compose(any())).thenReturn(fwd);
+
+        String body = "{\"type\":\"email.received\",\"data\":{\"email_id\":\"em-fr\",\"from\":\"claire@esn.fr\"," +
+            "\"to\":[\"reply+" + TOKEN + "@replies.swirlit.dev\"]}}";
+        assertThat(service.receive(signed(body))).isEqualTo(InboundEmailService.Outcome.RECORDED);
+        verify(mailer).send(fwd);
+    }
 }

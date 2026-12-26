@@ -107,17 +107,20 @@ class OfferRelationServiceTest {
 
         Project archived = mission(ProjectStatus.WON, company("ArchivedCo"), company("ESN1"), 6, LocalDate.of(2026, 6, 1), 6);
         archived.setArchivedAt(java.time.LocalDateTime.now());
+        Project archivedLonger = mission(ProjectStatus.WON, company("ArchivedCo"), company("ESN1B"), 12, LocalDate.of(2026, 6, 1), 6);
+        archivedLonger.setArchivedAt(java.time.LocalDateTime.now());
         Project noClause = mission(ProjectStatus.WON, company("DirectCo"), null, null, null, null);
         Project shorter = mission(ProjectStatus.WON, company("Airbus"), company("ESN2"), 3, LocalDate.of(2026, 10, 1), 2);
         Project longer = mission(ProjectStatus.WON, company("Airbus"), company("ESN3"), 12, LocalDate.of(2026, 10, 1), 6);
         org.mockito.Mockito.when(projectRepo.findByFreelanceIdAndStatus(1L, ProjectStatus.WON))
-            .thenReturn(List.of(archived, noClause, shorter, longer));
+            .thenReturn(List.of(archived, archivedLonger, noClause, shorter, longer));
         org.mockito.Mockito.when(interactionRepo.findByContactFreelanceIdOrderByContactIdAscOccurredOnDescIdDesc(1L)).thenReturn(List.of());
 
         Map<String, OfferRelationDto> result = svc.of(1L, TODAY);
         assertThat(result).containsKeys("directco", "airbus");
         assertThat(result.get("airbus").clauseEsn()).isEqualTo("ESN3");
         assertThat(result.get("archivedco").workedWith()).isFalse();
+        assertThat(result.get("archivedco").clauseEsn()).isEqualTo("ESN1B");
 
         // Trailing dots stripped at sentence end, preserved inside ".NET"
         dev.swirlit.indezy.model.JobOffer offer = new dev.swirlit.indezy.model.JobOffer();

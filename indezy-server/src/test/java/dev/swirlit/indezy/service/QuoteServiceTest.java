@@ -480,7 +480,8 @@ class QuoteServiceTest {
         creditedFinal.setQuoteId(41L);
         creditedFinal.setKind(InvoiceKind.INVOICE);
         creditedFinal.setStatus(InvoiceStatus.CREDITED);
-        when(invoiceRepository.findByFreelanceIdAndQuoteIdIsNotNull(1L)).thenReturn(List.of(smallDep, creditedDep, creditedFinal));
+        // list() with non-deposit & CREDITED deposit BEFORE valid deposit so findFirst() evaluates all filter branches
+        when(invoiceRepository.findByFreelanceIdAndQuoteIdIsNotNull(1L)).thenReturn(List.of(creditedFinal, creditedDep, smallDep));
         when(quotes.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(partial));
         when(clients.findAllById(any())).thenReturn(List.of(client));
         QuoteDtos.Quote dto = service.list(1L).getFirst();
@@ -488,6 +489,11 @@ class QuoteServiceTest {
         assertThat(dto.expired()).isFalse();
         assertThat(dto.depositInvoiceId()).isEqualTo(95L);
         assertThat(dto.invoiceId()).isNull();
+
+        // Deposit invoice < quote total with depositPercent == 100 evaluates the right side of fullyDeposited OR
+        partial.setDepositPercent(100);
+        assertThat(service.list(1L).getFirst().fullyDeposited()).isTrue();
+        partial.setDepositPercent(30);
 
         // extend() single-quote toDto() fallback when buyer != null with null name (names == null -> clients.findById)
         when(quotes.findByIdAndFreelanceId(41L, 1L)).thenReturn(Optional.of(partial));

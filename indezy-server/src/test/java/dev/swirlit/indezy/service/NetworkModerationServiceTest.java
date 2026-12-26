@@ -381,4 +381,78 @@ class NetworkModerationServiceTest {
         assertThat(postReport.getNote()).isEqualTo("cool off");
         assertThat(targetMember.getSuspendedUntil()).isNotNull();
     }
+
+    @Test
+    void decideCoversWarnedBannedDismissedAndRemovingPostReviewAndComment() {
+        NetworkMember target = new NetworkMember();
+        target.setUserId(2L);
+        target.setActive(true);
+        when(members.findByUserId(2L)).thenReturn(Optional.of(target));
+
+        // WARNED
+        NetworkReport warnReport = new NetworkReport();
+        warnReport.setId(20L);
+        warnReport.setTargetType(NetworkReportTarget.POST);
+        warnReport.setTargetId(201L);
+        warnReport.setTargetUserId(2L);
+        warnReport.setReporterId(3L);
+        when(reports.findById(20L)).thenReturn(Optional.of(warnReport));
+        when(reports.findByTargetTypeAndTargetIdAndOutcomeIsNull(NetworkReportTarget.POST, 201L)).thenReturn(List.of(warnReport));
+        service.decide(1L, 20L, new NetworkModerationDtos.Decision(NetworkReportOutcome.WARNED, null, null));
+        verify(notices).moderation(2L, NetworkNotificationType.WARNED);
+
+        // BANNED
+        NetworkReport banReport = new NetworkReport();
+        banReport.setId(21L);
+        banReport.setTargetType(NetworkReportTarget.MEMBER);
+        banReport.setTargetId(2L);
+        banReport.setTargetUserId(2L);
+        banReport.setReporterId(3L);
+        when(reports.findById(21L)).thenReturn(Optional.of(banReport));
+        when(reports.findByTargetTypeAndTargetIdAndOutcomeIsNull(NetworkReportTarget.MEMBER, 2L)).thenReturn(List.of(banReport));
+        service.decide(1L, 21L, new NetworkModerationDtos.Decision(NetworkReportOutcome.BANNED, null, null));
+        assertThat(target.isActive()).isFalse();
+        assertThat(target.getBannedAt()).isNotNull();
+
+        // REMOVED on COMMENT (else arm after MESSAGE)
+        NetworkReport commentReport = new NetworkReport();
+        commentReport.setId(22L);
+        commentReport.setTargetType(NetworkReportTarget.COMMENT);
+        commentReport.setTargetId(202L);
+        commentReport.setTargetUserId(2L);
+        commentReport.setReporterId(3L);
+        NetworkComment comment = new NetworkComment();
+        comment.setId(202L);
+        when(reports.findById(22L)).thenReturn(Optional.of(commentReport));
+        when(reports.findByTargetTypeAndTargetIdAndOutcomeIsNull(NetworkReportTarget.COMMENT, 202L)).thenReturn(List.of(commentReport));
+        when(comments.findById(202L)).thenReturn(Optional.of(comment));
+        service.decide(1L, 22L, new NetworkModerationDtos.Decision(NetworkReportOutcome.REMOVED, null, null));
+        verify(commentService).remove(comment);
+
+        // REMOVED on POST and REVIEW
+        NetworkReport postReport = new NetworkReport();
+        postReport.setId(23L);
+        postReport.setTargetType(NetworkReportTarget.POST);
+        postReport.setTargetId(203L);
+        postReport.setTargetUserId(2L);
+        postReport.setReporterId(3L);
+        NetworkPost post = new NetworkPost();
+        post.setId(203L);
+        when(reports.findById(23L)).thenReturn(Optional.of(postReport));
+        when(reports.findByTargetTypeAndTargetIdAndOutcomeIsNull(NetworkReportTarget.POST, 203L)).thenReturn(List.of(postReport));
+        when(posts.findById(203L)).thenReturn(Optional.of(post));
+        service.decide(1L, 23L, new NetworkModerationDtos.Decision(NetworkReportOutcome.REMOVED, null, null));
+        verify(postService).remove(post);
+
+        NetworkReport reviewReport = new NetworkReport();
+        reviewReport.setId(24L);
+        reviewReport.setTargetType(NetworkReportTarget.REVIEW);
+        reviewReport.setTargetId(204L);
+        reviewReport.setTargetUserId(2L);
+        reviewReport.setReporterId(3L);
+        when(reports.findById(24L)).thenReturn(Optional.of(reviewReport));
+        when(reports.findByTargetTypeAndTargetIdAndOutcomeIsNull(NetworkReportTarget.REVIEW, 204L)).thenReturn(List.of(reviewReport));
+        service.decide(1L, 24L, new NetworkModerationDtos.Decision(NetworkReportOutcome.REMOVED, null, null));
+        verify(reviewService).remove(204L);
+    }
 }

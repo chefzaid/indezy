@@ -78,12 +78,14 @@ class ExpenseReportServiceTest {
         assertThatThrownBy(() -> service.report(7L, month, DocumentLanguage.FR, 98L))
             .isInstanceOf(ResourceNotFoundException.class);
 
-        // Empty expenses list skips receipt query
+        // Empty expenses list skips receipt query; null firstName exercises null-part filter
+        freelance.setFirstName(null);
         when(expenses.findByFreelanceIdAndSpentOnBetweenOrderBySpentOnDescIdDesc(7L, month.atDay(1), month.atEndOfMonth()))
             .thenReturn(List.of());
         when(renderer.render(any())).thenReturn(new byte[] {1, 2});
         ActivityReportService.PdfFile empty = service.report(7L, month, DocumentLanguage.EN, null);
         assertThat(empty.fileName()).isEqualTo("expense-report-2026-11.pdf");
+        freelance.setFirstName("  Alice ");
 
         // Scoped to a project with duplicate receipts, null VAT, mileage, and non-matching expense filtered out
         Project mission = new Project();
