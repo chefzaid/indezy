@@ -54,4 +54,12 @@ describe('NetworkInvitationComponent', () => {
     detect();
     expect(element.querySelector('h1')?.textContent).toContain('Alice Martin invites you');
   });
+
+  it('marks decline as failed when the server rejects declining an invitation', () => {
+    const element = create('tok');
+    invitations.decline.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    (element.querySelector('[data-invitation-decline]') as HTMLButtonElement).click();
+    detect();
+    expect(invitations.decline).toHaveBeenCalledWith('tok');
+  });
 });

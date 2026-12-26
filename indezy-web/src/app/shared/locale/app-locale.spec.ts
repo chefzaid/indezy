@@ -1,6 +1,7 @@
+import { LOCALE_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DATE_LOCALE } from '@angular/material/core';
-import { AppDateAdapter, LANGUAGE_STORAGE_KEY, currentLanguage, documentLanguage, fromIsoDate, getAppLocale, getSavedLanguage, toIsoDate } from './app-locale';
+import { AppDateAdapter, LANGUAGE_STORAGE_KEY, currentLanguage, documentLanguage, fromIsoDate, getAppLocale, getSavedLanguage, provideAppLocale, toIsoDate } from './app-locale';
 
 describe('app locale helpers', () => {
   it('serializes local calendar days without a UTC shift', () => {
@@ -65,5 +66,13 @@ describe('AppDateAdapter', () => {
   it('keeps month-first parsing for US English', () => {
     const date = adapterFor('en-US').parse('12/08/2026', null)!;
     expect([date.getMonth(), date.getDate()]).toEqual([11, 8]);
+  });
+
+  it('wires LOCALE_ID and MAT_DATE_LOCALE via provideAppLocale()', () => {
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en');
+    TestBed.configureTestingModule({ providers: [provideAppLocale()] });
+    expect(TestBed.inject(LOCALE_ID)).toBe('en-US');
+    expect(TestBed.inject(MAT_DATE_LOCALE)).toBe('en-US');
+    localStorage.removeItem(LANGUAGE_STORAGE_KEY);
   });
 });

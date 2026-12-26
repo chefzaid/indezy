@@ -278,4 +278,29 @@ describe('OfferService', () => {
     service.openSearch(5).subscribe();
     expect(http.expectOne(`${api}/searches/5/open`).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
   });
+
+  it('loads offer clusters, updates saved searches, and dismisses block and word suggestions', () => {
+    service.cluster(7).subscribe();
+    expect(http.expectOne(`${api}/7/cluster`).request.method).toBe('GET');
+
+    service.updateSearch(3, 'Java Senior', { ...defaultOfferQuery(), q: 'java' }).subscribe();
+    const updated = http.expectOne(`${api}/searches/3`);
+    expect(updated.request.method).toBe('PUT');
+    expect(updated.request.body).toEqual(jasmine.objectContaining({ name: 'Java Senior' }));
+    updated.flush({ id: 3 });
+
+    service.dismissBlockSuggestion('Acme').subscribe();
+    const blockDismiss = http.expectOne(`${api}/blocked-publishers/suggestions/dismiss`);
+    expect(blockDismiss.request.method).toBe('POST');
+    expect(blockDismiss.request.body).toEqual({ name: 'Acme' });
+    expect(blockDismiss.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    blockDismiss.flush(null);
+
+    service.dismissWordSuggestion('stage').subscribe();
+    const wordDismiss = http.expectOne(`${api}/hidden-words/suggestions/dismiss`);
+    expect(wordDismiss.request.method).toBe('POST');
+    expect(wordDismiss.request.body).toEqual({ word: 'stage' });
+    expect(wordDismiss.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    wordDismiss.flush(null);
+  });
 });

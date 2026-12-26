@@ -4,9 +4,10 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable, of, throwError } from 'rxjs';
 
-import { MemberCard, NetworkPost, Offer, OfferPage, TagPage } from '../../../models';
+import { MemberCard, NetworkMeetup, NetworkMeetups, NetworkPost, Offer, OfferPage, TagPage } from '../../../models';
 import { OfferService } from '../../../services/offer/offer.service';
 import { CapabilitiesService, DEFAULT_CAPABILITIES } from '../../../services/admin/capabilities.service';
+import { NetworkMeetupsService } from '../../../services/network/network-meetups.service';
 import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { TagPageComponent } from './tag-page.component';
@@ -15,6 +16,7 @@ import { stubNetworkNav } from '../nav/network-nav.stub';
 describe('TagPageComponent', () => {
   let network: jasmine.SpyObj<NetworkService>;
   let notifications: jasmine.SpyObj<NotificationService>;
+  let meetups: jasmine.SpyObj<NetworkMeetupsService>;
   const leo: MemberCard = { handle: 'leo_m', firstName: 'Léo', lastName: 'Martin', avatar: null, headline: null, stack: ['Kafka'], city: null,
     remote: false, availability: null, availabilityDate: null, languages: [], verified: false };
   const post = (id: number): NetworkPost => ({ id, text: `#kafka ${id}`, tags: ['kafka'], createdAt: '2026-11-14T10:00:00', own: false,
@@ -25,20 +27,26 @@ describe('TagPageComponent', () => {
   const offer = (id: number, changes: Partial<Offer> = {}): Offer => ({ id, site: 'FREEWORK', siteName: 'Free-Work',
     url: `https://example.test/${id}`, title: `Lead Kafka ${id}`, city: 'Lyon', rateMin: 600, rateMax: 700, ...changes } as Offer);
   const found = (content: Offer[]): OfferPage => ({ content, page: 0, size: 5, totalElements: content.length, totalPages: 1 } as OfferPage);
+  const meetup = (id: number): NetworkMeetup => ({ id, title: `Kafka ${id}`, description: null, startsAt: '2026-12-01T18:00:00Z', endsAt: null,
+    online: true, place: null, link: null, tags: ['kafka'], organizer: leo, going: 2, interested: 1, myStatus: null, own: false, cancelled: false } as unknown as NetworkMeetup);
 
   function create(answer = of(page), offerFeed = true,
-                  missions: Observable<OfferPage> = of(found([offer(1), offer(2, { rateMin: undefined, rateMax: 650, city: undefined })])))
+                  missions: Observable<OfferPage> = of(found([offer(1), offer(2, { rateMin: undefined, rateMax: 650, city: undefined })])),
+                  events: Observable<NetworkMeetups> = of({ meetups: [meetup(1), meetup(2), meetup(3), meetup(4)], page: 0, more: false }))
     : ComponentFixture<TagPageComponent> {
     offers = jasmine.createSpyObj('OfferService', ['searchQuietly']);
     offers.searchQuietly.and.returnValue(missions);
     network = jasmine.createSpyObj('NetworkService', ['tagPage', 'followTag']);
     network.tagPage.and.returnValue(answer);
+    meetups = jasmine.createSpyObj('NetworkMeetupsService', ['list']);
+    meetups.list.and.returnValue(events);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     TestBed.configureTestingModule({
       imports: [TagPageComponent, TranslateModule.forRoot()],
       providers: [provideRouter([]), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ tag: 'kafka' })) } },
         { provide: NetworkService, useValue: network }, { provide: NotificationService, useValue: notifications },
+        { provide: NetworkMeetupsService, useValue: meetups },
         { provide: OfferService, useValue: offers }, { provide: CapabilitiesService, useValue: { snapshot: () => ({ admin: false,
           features: { ...DEFAULT_CAPABILITIES.features, OFFER_FEED: offerFeed } }) } }]
     });
@@ -162,5 +170,14 @@ describe('TagPageComponent', () => {
     const missingTagFixture = TestBed.createComponent(TagPageComponent);
     missingTagFixture.detectChanges();
     expect(network.tagPage).toHaveBeenCalledWith('');
+
+    // Upcoming events are capped to 3 on success and ignored on error
+    TestBed.resetTestingModule();
+    const withEvents = create().componentInstance;
+    expect(withEvents.events?.length).toBe(3);
+
+    TestBed.resetTestingModule();
+    const failedEvents = create(of(page), true, of(found([])), throwError(() => new Error('down'))).componentInstance;
+    expect(failedEvents.events).toBeNull();
   });
 });

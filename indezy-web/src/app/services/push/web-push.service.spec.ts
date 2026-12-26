@@ -78,6 +78,15 @@ describe('WebPushService', () => {
     const changed = http.expectOne(call => call.url.endsWith('/push/events') && call.method === 'PUT');
     expect(changed.request.body).toEqual({ INTERVIEWS: false });
     changed.flush({});
+
+    service.events().subscribe();
+    http.expectOne(call => call.url.endsWith('/push/events') && call.method === 'GET').flush({});
+    service.subscriptions().subscribe();
+    http.expectOne(call => call.url.endsWith('/users/push/subscriptions') && call.method === 'GET').flush([]);
+    service.removeSubscription(4).subscribe();
+    http.expectOne(call => call.url.endsWith('/users/push/subscriptions/4') && call.method === 'DELETE').flush(null);
+    service.sendTest().subscribe();
+    http.expectOne(call => call.url.endsWith('/users/push/test') && call.method === 'POST').flush(null);
     http.verify();
   });
 });

@@ -7,6 +7,7 @@ import { PipelineTemplateService } from '../../../services/pipeline-template/pip
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { TemplateSaveDialogComponent } from '../template-save-dialog/template-save-dialog.component';
+import { PipelineTemplatesSettingsComponent } from '../../profile/pipeline-templates-settings/pipeline-templates-settings.component';
 import { StepTemplatesComponent } from './step-templates.component';
 import en from '../../../../assets/i18n/en.json';
 
@@ -109,5 +110,21 @@ describe('StepTemplatesComponent', () => {
     expect(notifications.error.calls.allArgs()).toEqual([
       ['steps.templates.loadError'], ['steps.templates.applyError'], ['steps.templates.deleteError']
     ]);
+  });
+
+  it('applies directly without confirmation when there are no existing steps and reloads after managing templates', () => {
+    const fixture = create();
+    fixture.componentRef.setInput('hasSteps', false);
+    const component = fixture.componentInstance;
+    templates.apply.and.returnValue(of([{ title: 'Call', status: StepStatus.TO_PLAN }]));
+    component.apply(usual);
+    expect(confirm.confirm).not.toHaveBeenCalled();
+    expect(templates.apply).toHaveBeenCalledWith(1, 8);
+
+    templates.list.and.returnValue(of([usual]));
+    dialog.open.and.returnValue({ afterClosed: () => of(undefined) } as never);
+    component.manage();
+    expect(dialog.open).toHaveBeenCalledWith(PipelineTemplatesSettingsComponent, { width: '680px', maxWidth: '95vw', autoFocus: false });
+    expect(templates.list).toHaveBeenCalled();
   });
 });

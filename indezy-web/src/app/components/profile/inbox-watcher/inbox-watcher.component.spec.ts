@@ -16,9 +16,9 @@ describe('InboxWatcherComponent', () => {
   let notifications: jasmine.SpyObj<NotificationService>;
   let confirm: jasmine.SpyObj<ConfirmDialogService>;
 
-  function create(watcher: InboxWatcher) {
-    ai = jasmine.createSpyObj<AiService>('AiService', ['inboxWatcher', 'renewInboxAddress']);
-    ai.inboxWatcher.and.returnValue(of(watcher));
+  function create(watcher: InboxWatcher, init = of(watcher)) {
+    ai = jasmine.createSpyObj<AiService>('AiService', ['inboxWatcher', 'renewInboxAddress', 'disableInboxAddress']);
+    ai.inboxWatcher.and.returnValue(init);
     notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error']);
     confirm = jasmine.createSpyObj<ConfirmDialogService>('ConfirmDialogService', ['confirm']);
     TestBed.configureTestingModule({
@@ -89,5 +89,28 @@ describe('InboxWatcherComponent', () => {
     (element.querySelector('[data-inbox-renew]') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(element.querySelector('[data-inbox-address]')!.textContent).toContain('inbox+new@replies.example');
+  });
+
+  it('disables the address once confirmed, reports disable errors, and ignores initial load errors', () => {
+    const fixture = create({ available: true, address, recent: [] });
+    const element = fixture.nativeElement as HTMLElement;
+    confirm.confirm.and.returnValue(of(false));
+    (element.querySelector('[data-inbox-disable]') as HTMLButtonElement).click();
+    expect(ai.disableInboxAddress).not.toHaveBeenCalled();
+
+    confirm.confirm.and.returnValue(of(true));
+    ai.disableInboxAddress.and.returnValue(throwError(() => new Error('down')));
+    (element.querySelector('[data-inbox-disable]') as HTMLButtonElement).click();
+    expect(notifications.error).toHaveBeenCalledWith('inboxWatcher.failed');
+
+    ai.disableInboxAddress.and.returnValue(of({ available: true, address: null, recent: [] }));
+    (element.querySelector('[data-inbox-disable]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(notifications.success).toHaveBeenCalledWith('inboxWatcher.disabled');
+    expect(element.querySelector('[data-inbox-address]')).toBeNull();
+
+    TestBed.resetTestingModule();
+    const failed = create({ available: true, address: null, recent: [] }, throwError(() => new Error('down')));
+    expect(failed.componentInstance.watcher).toBeNull();
   });
 });

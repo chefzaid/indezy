@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { TestBed } from '@angular/core/testing';
 import { Clipboard } from '@angular/cdk/clipboard';
-import { MatDialog } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
 
@@ -10,7 +10,7 @@ import { Booking, BookingPage } from '../../../models';
 import { BookingService } from '../../../services/booking/booking.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
-import { BookingLinkComponent } from './booking-link.component';
+import { BookingConvertRoleDialogComponent, BookingLinkComponent } from './booking-link.component';
 import en from '../../../../assets/i18n/en.json';
 
 describe('BookingLinkComponent', () => {
@@ -205,5 +205,21 @@ describe('BookingLinkComponent', () => {
     }));
     expect(service.convert).toHaveBeenCalledWith(88, true, null);
     expect(component.calls.find(c => c.id === 88)?.projectId).toBe(77);
+  });
+
+  it('prompts for an optional opportunity role in BookingConvertRoleDialogComponent', () => {
+    const dialogRef = jasmine.createSpyObj<MatDialogRef<BookingConvertRoleDialogComponent, string | undefined>>('MatDialogRef', ['close']);
+    TestBed.configureTestingModule({
+      imports: [BookingConvertRoleDialogComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: MAT_DIALOG_DATA, useValue: { name: 'Bob', placeholder: 'ESN' } },
+        { provide: MatDialogRef, useValue: dialogRef }
+      ]
+    });
+    const fixture = TestBed.createComponent(BookingConvertRoleDialogComponent);
+    fixture.componentInstance.role = '  Lead Java  ';
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('[data-booking-role-confirm]') as HTMLButtonElement).click();
+    expect(dialogRef.close).toHaveBeenCalledWith('Lead Java');
   });
 });

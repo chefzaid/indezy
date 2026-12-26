@@ -29,6 +29,16 @@ describe('SupportService', () => {
     expect(contact.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     service.file({ id: 9, requestId: 3, fileName: 'a.jpg', contentType: 'image/jpeg', sizeBytes: 1 }).subscribe();
     expect(http.expectOne(`${environment.apiUrl}/support/requests/3/attachments/9`).request.responseType).toBe('blob');
+    service.reply(3, 'Thanks!').subscribe();
+    const reply = http.expectOne(`${environment.apiUrl}/support/requests/3/reply`);
+    expect(reply.request.method).toBe('POST');
+    expect(reply.request.body).toEqual({ body: 'Thanks!' });
+    service.resolve(3).subscribe();
+    expect(http.expectOne(`${environment.apiUrl}/support/requests/3/resolve`).request.method).toBe('POST');
+    service.close(3).subscribe();
+    expect(http.expectOne(`${environment.apiUrl}/admin/support/requests/3/close`).request.method).toBe('POST');
+    service.reopen(3).subscribe();
+    expect(http.expectOne(`${environment.apiUrl}/admin/support/requests/3/reopen`).request.method).toBe('POST');
     http.verify();
   });
 });

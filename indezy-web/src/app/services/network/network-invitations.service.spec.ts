@@ -19,6 +19,18 @@ describe('NetworkInvitationsService', () => {
     service.decline('tok').subscribe();
     const declined = http.expectOne(call => call.method === 'POST' && call.url.endsWith('/public/network-invitations/decline'));
     expect(declined.request.headers.get('X-Invitation-Token')).toBe('tok');
+    service.list().subscribe();
+    http.expectOne(call => call.method === 'GET' && call.url.endsWith('/network/invitations')).flush([]);
+    service.standing(5).subscribe();
+    const standing = http.expectOne(call => call.method === 'GET' && call.url.endsWith('/network/invitations/contacts/5'));
+    expect(standing.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
+    standing.flush({});
+    service.invite(5).subscribe();
+    http.expectOne(call => call.method === 'POST' && call.url.endsWith('/network/invitations/contacts/5')).flush({});
+    service.resend(9).subscribe();
+    http.expectOne(call => call.method === 'POST' && call.url.endsWith('/network/invitations/9/resend')).flush({});
+    service.cancel(9).subscribe();
+    http.expectOne(call => call.method === 'DELETE' && call.url.endsWith('/network/invitations/9')).flush(null);
     http.verify();
   });
 });

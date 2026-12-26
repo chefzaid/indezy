@@ -90,4 +90,12 @@ describe('UserManagementService', () => {
     expect(req.request.method).toBe('GET');
     expect(req.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
   });
+
+  it('sends a test digest and unsubscribes from all notification emails', () => {
+    service.sendTestDigest().subscribe();
+    http.expectOne(call => call.method === 'POST' && call.url.endsWith('/users/notifications/test-digest')).flush(null);
+
+    service.unsubscribeAllEmails().subscribe();
+    http.expectOne(call => call.method === 'POST' && call.url.endsWith('/users/notifications/unsubscribe-all')).flush({});
+  });
 });
