@@ -82,4 +82,82 @@ class UserModelTest {
         f.setDraftId(4L);
         assertThat(f.isAttached()).isTrue();
     }
+
+    @Test
+    void coversBatch22aModelNullCollectionsPrePersistAndEnumBranches() {
+        Quote quote = new Quote();
+        ReflectionTestUtils.setField(quote, "lines", null);
+        assertThat(quote.getLines()).isEmpty();
+        quote.setLines(null);
+        assertThat(quote.getLines()).isEmpty();
+
+        NetworkPost post = new NetworkPost();
+        ReflectionTestUtils.setField(post, "tags", null);
+        assertThat(post.getTags()).isEmpty();
+        post.setTags(null);
+        assertThat(post.getTags()).isEmpty();
+
+        Webhook webhook = new Webhook();
+        webhook.setEvents(java.util.Set.of());
+        assertThat(webhook.getEvents()).isEmpty();
+
+        MissionLogEntry logEntry = new MissionLogEntry();
+        ReflectionTestUtils.setField(logEntry, "impactTags", null);
+        assertThat(logEntry.getImpactTags()).isEmpty();
+        logEntry.setImpactTags(null);
+        assertThat(logEntry.getImpactTags()).isEmpty();
+
+        Source source = new Source();
+        ReflectionTestUtils.setField(source, "projects", null);
+        assertThat(source.getProjects()).isEmpty();
+        source.setProjects(null);
+        assertThat(source.getProjects()).isEmpty();
+
+        ActivityReport report = new ActivityReport();
+        ReflectionTestUtils.setField(report, "days", null);
+        assertThat(report.getDays()).isEmpty();
+        report.setDays(null);
+        assertThat(report.getDays()).isEmpty();
+
+        CompanyWatch watch = new CompanyWatch();
+        watch.setKind(null);
+        watch.setCreatedAt(null);
+        watch.onCreate();
+        assertThat(watch.getCreatedAt()).isNotNull();
+        assertThat(watch.getKind()).isEqualTo(dev.swirlit.indezy.model.enums.NetworkReviewKind.CLIENT);
+        watch.onCreate();
+
+        NetworkMeetup meetup = new NetworkMeetup();
+        meetup.setTags(null);
+        assertThat(meetup.tagList()).isEmpty();
+        meetup.setTags("   ");
+        assertThat(meetup.tagList()).isEmpty();
+        meetup.setTags("java, ,spring");
+        assertThat(meetup.tagList()).containsExactly("java", "spring");
+
+        Project forfaitNoEnd = new Project();
+        forfaitNoEnd.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        forfaitNoEnd.setFixedBudget(20000);
+        forfaitNoEnd.setStartDate(java.time.LocalDate.of(2026, 1, 1));
+        assertThat(forfaitNoEnd.missionValueFrom(java.time.LocalDate.of(2026, 6, 1))).isEqualTo(20000.0);
+        forfaitNoEnd.setClientDailyRate(0);
+        forfaitNoEnd.setDailyRate(500);
+        assertThat(forfaitNoEnd.getMarginPercentage()).isNull();
+
+        assertThat(dev.swirlit.indezy.model.enums.ActivityDayPeriod.MORNING.other())
+            .isEqualTo(dev.swirlit.indezy.model.enums.ActivityDayPeriod.AFTERNOON);
+        assertThat(dev.swirlit.indezy.model.enums.ActivityDayPeriod.AFTERNOON.other())
+            .isEqualTo(dev.swirlit.indezy.model.enums.ActivityDayPeriod.MORNING);
+
+        for (dev.swirlit.indezy.model.enums.LegalForm form : dev.swirlit.indezy.model.enums.LegalForm.values()) {
+            boolean expected = form == dev.swirlit.indezy.model.enums.LegalForm.EURL ||
+                form == dev.swirlit.indezy.model.enums.LegalForm.SASU ||
+                form == dev.swirlit.indezy.model.enums.LegalForm.SARL ||
+                form == dev.swirlit.indezy.model.enums.LegalForm.SAS;
+            assertThat(form.isCompany()).isEqualTo(expected);
+        }
+
+        assertThat(dev.swirlit.indezy.model.enums.OfferLeftOutSite.INDEED.freelanceSearchUrl("   ", "   "))
+            .doesNotContain("&q=").doesNotContain("&l=");
+    }
 }

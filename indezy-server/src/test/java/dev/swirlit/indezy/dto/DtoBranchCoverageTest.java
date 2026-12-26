@@ -201,4 +201,62 @@ class DtoBranchCoverageTest {
             List.of(), null, null, null, null);
         assertThat(msg.files()).isEmpty();
     }
+
+    @Test
+    void coversBatch22aNullListAndStringCompactConstructors() {
+        var aiStatus = new dev.swirlit.indezy.ai.AiDtos.Status(true, null, false, null, java.util.Map.of(), 0.0, 1.0, null);
+        assertThat(aiStatus.chosen()).isEmpty();
+        assertThat(new dev.swirlit.indezy.ai.AiDtos.TaskModels(null).models()).isEmpty();
+
+        var quote = new QuoteDtos.Quote(1L, "D1", null, false, 1L, "Acme", null, null, null, 30, null, null,
+            null, null, null, null, null, null, null, null, null, null, null, null, false);
+        assertThat(quote.lines()).isEmpty();
+        assertThat(new QuoteDtos.Draft(1L, null, null, null, null, null, null, null, null).lines()).isNull();
+
+        var cfMonth = new CashflowDtos.CashflowMonth("2026-01", null, null, null, null, null, null, null, null, null, null);
+        assertThat(cfMonth.items()).isEmpty();
+        var cfForecast = new CashflowDtos.CashflowForecast(12, null, "SASU", false, null, null, null, null, null, 0, null, null);
+        assertThat(cfForecast.timeline()).isEmpty();
+
+        var dossier = new DossierDto("Ada", "Dev", "Paris", List.of(), "Bio", List.of(), List.of(), List.of(), List.of(),
+            null, null, null, null);
+        assertThat(dossier.positions()).isEmpty();
+        assertThat(dossier.education()).isEmpty();
+
+        var inv = new InvoiceDtos.Invoice(1L, null, "F1", null, false, null, null, null, null, 1L, "Acme", null, null, null,
+            null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+            null, null, null, null);
+        assertThat(inv.lines()).isEmpty();
+        assertThat(new InvoiceDtos.Draft(1L, null, null, null, null, null, null, null, null, null, null, null).lines()).isNull();
+
+        var msSummary = new ForfaitTrackingDtos.MilestoneSummary(null, null, null, null, null, false, null);
+        assertThat(msSummary.milestones()).isEmpty();
+        var ttSummary = new ForfaitTrackingDtos.TimeTrackingSummary(null, null, null, null, null, "OK", null);
+        assertThat(ttSummary.entries()).isEmpty();
+
+        var analysis = new ContractAnalysisDtos.AnalysisResult("c.pdf", false, null, null, null, null, "ok");
+        assertThat(analysis.findings()).isEmpty();
+        var applyResp = new ContractAnalysisDtos.ApplyResponse(null, null);
+        assertThat(applyResp.project()).isNull();
+
+        var openData = new ExternalBenchmarksDtos.OpenDataProfile(
+            "123456789", "Acme", null, null, null, null, null, null, null, false, false, null, null);
+        assertThat(openData.idccCodes()).isEmpty();
+        var bench = new ExternalBenchmarksDtos.Benchmarks(1L, "Acme", null, openData, null, null, null);
+        assertThat(bench.links()).isEmpty();
+
+        assertThat(new StepChecklistItemDto(null, false).label()).isNull();
+        assertThat(new StepChecklistItemDto("Line 1\n\n  Line 2 ", true).label()).isEqualTo("Line 1 Line 2");
+
+        var logView = new MissionLogDtos.EntryView(1L, 2L, null, "Did stuff", null, false, 0L, null);
+        assertThat(logView.impactTags()).isEmpty();
+        var synth = new MissionLogDtos.SynthesisResponse(false, 0, null, null);
+        assertThat(synth.bullets()).isEmpty();
+
+        var subView = new SubcontractingDtos.SubcontractorView(
+            1L, 2L, null, null, "Partner", null, null, null, null, null, null, null, 0L);
+        assertThat(subView.entries()).isEmpty();
+        var subSummary = new SubcontractingDtos.SubcontractingSummary(null, null, null, null, null);
+        assertThat(subSummary.subcontractors()).isEmpty();
+    }
 }
