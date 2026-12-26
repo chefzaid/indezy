@@ -74,8 +74,14 @@ describe('CompanyReputationService', () => {
     expect(errResult).toBeNull();
 
     service.clearCache();
-    service.lookupCached('Acme', null).subscribe();
-    http.expectOne(`${base}/lookup?name=Acme`).flush(null);
+    service.lookupCached(null, '552100554').subscribe();
+    http.expectOne(`${base}/lookup?siren=552100554`).flush(null);
+
+    // Exercise 250-entry cache eviction
+    for (let i = 0; i < 252; i++) {
+      service.lookupCached(`Co${i}`, null).subscribe();
+      http.expectOne(`${base}/lookup?name=Co${i}`).flush(null);
+    }
 
     http.verify();
   });

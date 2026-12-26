@@ -112,5 +112,12 @@ describe('CompanyReputationBadgeComponent', () => {
     const payOnlyFixture = create({ ...sample, reviewCount: 0, missionOverall: null, interviewOverall: null, paymentDays: 29 }, { name: 'Pay Co' });
     expect(payOnlyFixture.componentInstance.toneClass).toBe('neutral');
     expect(payOnlyFixture.nativeElement.querySelector('[data-company-reputation-badge]')).not.toBeNull();
+
+    const marginOnlyFixture = create(
+      { ...sample, reviewCount: 0, missionOverall: null, interviewOverall: null, paymentDays: null, marginLow: 15, marginHigh: 20 },
+      { name: 'Margin Co', showMargin: true }
+    );
+    expect(marginOnlyFixture.componentInstance.hasSignals).toBeTrue();
+    expect(marginOnlyFixture.nativeElement.textContent).toContain('15–20%');
   });
 });

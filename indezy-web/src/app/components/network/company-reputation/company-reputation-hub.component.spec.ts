@@ -201,5 +201,37 @@ describe('CompanyReputationHubComponent', () => {
     reputation.aiSummary.and.returnValue(throwError(() => new Error('down')));
     component.generateBrief('siren:552100554');
     expect(notifications.error).toHaveBeenCalledWith('network.companies.briefError');
+
+    // Cover watchlist load error, watch/unwatch/removeWatched errors, and busy guards
+    reputation.watchlist.and.returnValue(throwError(() => new Error('down')));
+    component.loadWatchlist();
+    expect(component.watchlist).toEqual([]);
+
+    reputation.watch.and.returnValue(throwError(() => new Error('down')));
+    component.toggleWatch(summary);
+    expect(notifications.error).toHaveBeenCalledWith('network.companies.watchError');
+
+    component.watchedKeys.add('siren:552100554');
+    reputation.unwatch.and.returnValue(throwError(() => new Error('down')));
+    component.toggleWatch(summary);
+    component.removeWatched('siren:552100554');
+    expect(notifications.error).toHaveBeenCalledWith('network.companies.watchError');
+
+    component.watchBusyKey = 'siren:552100554';
+    component.toggleWatch(summary);
+    component.removeWatched('siren:552100554');
+    component.watchBusyKey = null;
+
+    component.loadingBrief = true;
+    component.generateBrief('siren:552100554');
+    component.loadingBrief = false;
+
+    component.addingKey = 'siren:552100554';
+    component.addToCrm(summary);
+    component.addingKey = null;
+
+    component.votingReviewId = 9;
+    component.toggleHelpful(component.selectedProfile!.reviews[0]);
+    component.votingReviewId = null;
   });
 });

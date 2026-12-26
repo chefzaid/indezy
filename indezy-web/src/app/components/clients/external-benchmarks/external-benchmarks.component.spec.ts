@@ -157,7 +157,22 @@ describe('ExternalBenchmarksComponent', () => {
     expect(component.form.value.overallRating).toBe(3.9);
     expect(component.form.value.recommendPercent).toBe(74);
 
-    // Invalid gdRating ignored + load error handled gracefully
+    // Invalid gdRating ignored + non-numeric optional query params + empty snapshot editor + empty save fields
+    TestBed.resetTestingModule();
+    const invalidRatingFixture = create(of({ ...sample, snapshot: null }), { gdRating: '99' });
+    expect(invalidRatingFixture.componentInstance.editing).toBeFalse();
+    invalidRatingFixture.componentInstance.openEditor();
+    expect(invalidRatingFixture.componentInstance.form.value.overallRating).toBeNull();
+    invalidRatingFixture.componentInstance.form.patchValue({ overallRating: 4.0, sourceUrl: '  ', notes: '' });
+    service.saveSnapshot.and.returnValue(of(sample));
+    invalidRatingFixture.componentInstance.save();
+    expect(service.saveSnapshot).toHaveBeenCalledWith(7, jasmine.objectContaining({ sourceUrl: null, notes: null }));
+
+    TestBed.resetTestingModule();
+    const partialQueryFixture = create(of({ ...sample, snapshot: null }), { gdRating: '4.2', gdRecommend: 'abc' });
+    expect(partialQueryFixture.componentInstance.form.value.recommendPercent).toBeNull();
+    expect(partialQueryFixture.componentInstance.form.value.sourceUrl).toBe('');
+
     TestBed.resetTestingModule();
     const errFixture = create(throwError(() => new Error('offline')), { gdRating: '99' });
     expect(errFixture.componentInstance.benchmarks).toBeNull();

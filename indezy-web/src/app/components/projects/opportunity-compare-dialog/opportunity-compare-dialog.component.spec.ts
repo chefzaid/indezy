@@ -91,9 +91,62 @@ describe('OpportunityCompareDialogComponent', () => {
     fixture.componentInstance.close();
   });
 
-  it('handles empty selection gracefully', () => {
-    const fixture = setup([]);
-    expect(fixture.componentInstance.loading).toBeFalse();
-    expect(fixture.componentInstance.items.length).toBe(0);
+  it('handles empty selection, forfait projects, client ratings, and service errors gracefully', () => {
+    const emptyFixture = setup([]);
+    expect(emptyFixture.componentInstance.loading).toBeFalse();
+    expect(emptyFixture.componentInstance.items.length).toBe(0);
+
+    // Missing project id (3) is filtered out while valid ones load
+    const partialFixture = setup([1, 3]);
+    expect(partialFixture.componentInstance.items.length).toBe(1);
+
+    // Forfait / missing client fields / erroring enrichment services
+    TestBed.resetTestingModule();
+    const forfaitProject: ProjectDto = {
+      id: 9, role: 'Forfait App', status: ProjectStatus.CONTACT, pricingKind: 'FORFAIT', fixedBudget: 15000
+    } as ProjectDto;
+    const clientRatedProject: ProjectDto = {
+      id: 10, role: 'Direct Mission', status: ProjectStatus.OFFER, dailyRate: 620, clientId: 30, clientName: 'Client Direct'
+    } as ProjectDto;
+    const projects = jasmine.createSpyObj<ProjectService>('ProjectService', ['getById']);
+    projects.getById.and.callFake((id: number) => of(id === 9 ? forfaitProject : clientRatedProject));
+    const commute = jasmine.createSpyObj<CommuteService>('CommuteService', ['getProjectCommute']);
+    commute.getProjectCommute.and.returnValue(throwError(() => new Error('down')));
+    const clients = jasmine.createSpyObj<ClientService>('ClientService', ['getHealth']);
+    clients.getHealth.and.returnValue(throwError(() => new Error('down')));
+    const reputation = jasmine.createSpyObj<CompanyReputationService>('CompanyReputationService', ['lookupCached']);
+    reputation.lookupCached.and.returnValue(of({
+      companyKey: 'name:client direct', companyName: 'Client Direct', siren: null, kind: 'CLIENT',
+      reviewCount: 2, missionCount: 0, interviewCount: 2, missionOverall: null, paymentAverage: null,
+      rateAverage: null, interviewOverall: 4.1, wouldWorkAgainPercent: null, verifiedBillingCount: 0,
+      paymentDays: 28, marginLow: null, marginHigh: null, offerRate: null, negativeSignalCount: 0,
+      topRedFlags: [], inMyCrm: true, myClientId: 30
+    }));
+    const benchmarks = jasmine.createSpyObj<ExternalBenchmarksService>('ExternalBenchmarksService', ['get']);
+    benchmarks.get.and.returnValue(throwError(() => new Error('down')));
+    const ref = jasmine.createSpyObj<MatDialogRef<OpportunityCompareDialogComponent>>('MatDialogRef', ['close']);
+
+    TestBed.configureTestingModule({
+      imports: [OpportunityCompareDialogComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        { provide: MAT_DIALOG_DATA, useValue: { projectIds: [9, 10] } },
+        { provide: MatDialogRef, useValue: ref },
+        { provide: ProjectService, useValue: projects },
+        { provide: CommuteService, useValue: commute },
+        { provide: ClientService, useValue: clients },
+        { provide: CompanyReputationService, useValue: reputation },
+        { provide: ExternalBenchmarksService, useValue: benchmarks }
+      ]
+    });
+    const fixture = TestBed.createComponent(OpportunityCompareDialogComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+    expect(comp.items.length).toBe(2);
+    expect(comp.items[0].effectiveDailyRate).toBeNull();
+    expect(comp.bestRating(comp.items[0])).toBeNull();
+    expect(comp.paymentDays(comp.items[0])).toBeNull();
+    expect(comp.bestRating(comp.items[1])?.interviewOverall).toBe(4.1);
+    expect(comp.paymentDays(comp.items[1])).toBe(28);
   });
 });

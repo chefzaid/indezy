@@ -302,15 +302,20 @@ describe('ClientReviewsComponent', () => {
     const fixture = create();
     const component = fixture.componentInstance;
     component.write('MISSION');
-    component.form.patchValue({ text: 'Jean Dupont est un escroc sur les délais.' });
+    // Blank text guard
+    component.form.patchValue({ text: '   ' });
+    component.polishDraft();
+    expect(reviews.polish).not.toHaveBeenCalled();
+
+    component.form.patchValue({ text: 'Jean Dupont est un escroc sur les délais.', pros: 'Bonne ambiance', cons: 'Retard', advice: 'Demander' });
 
     reviews.polish.and.returnValue(of({
       aiGenerated: false,
       detectedReasons: ['CONTACT_NAME', 'ACCUSATION'],
       text: 'Des retards de règlement ont été constatés.',
-      pros: null,
-      cons: null,
-      advice: null
+      pros: 'Bonne ambiance',
+      cons: 'Retard',
+      advice: 'Demander'
     }));
     component.polishDraft();
     expect(component.form.controls.text.value).toBe('Des retards de règlement ont été constatés.');
