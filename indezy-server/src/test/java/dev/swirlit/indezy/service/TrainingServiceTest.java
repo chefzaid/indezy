@@ -134,4 +134,58 @@ class TrainingServiceTest {
         assertThatThrownBy(() -> service.create(1L, details("Y", null, null, null, null, null)))
             .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void updatesDeletesListsExpiringCertificationsAndValidatesCertificationDates() {
+        // Certification date validation
+        assertThatThrownBy(() -> service.create(1L, new TrainingDtos.Details("X", null, null, TODAY, null, null,
+            "   ", TODAY, null, null, null, null, null, null, null))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.create(1L, new TrainingDtos.Details("X", null, TODAY, null, null, null,
+            null, null, TODAY.plusDays(10), null, null, null, null, null, null))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.create(1L, new TrainingDtos.Details("X", null, TODAY, TODAY.plusDays(2), null, null,
+            "CKAD", TODAY, TODAY.minusDays(1), null, null, null, null, null, null))).isInstanceOf(IllegalArgumentException.class);
+
+        // Update with optimistic locking + fundedAmount + valid certification dates + non-blank notes
+        Training existing = training("CKA", TODAY.plusDays(60));
+        existing.setId(5L);
+        existing.setVersion(2L);
+        when(repository.findByIdAndFreelanceId(5L, 1L)).thenReturn(Optional.of(existing));
+        when(repository.saveAndFlush(any(Training.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        TrainingDtos.Details stale = new TrainingDtos.Details("CKA", "Linux", TODAY, TODAY.plusDays(1), 14,
+            BigDecimal.TEN, "CKA", TODAY, TODAY.plusYears(1), TrainingFund.FIF_PL, FundingStatus.ACCEPTED,
+            TODAY, new BigDecimal("500.00"), "Important", 1L);
+        assertThatThrownBy(() -> service.update(1L, 5L, stale))
+            .isInstanceOf(org.springframework.orm.ObjectOptimisticLockingFailureException.class);
+
+        TrainingDtos.Details fresh = new TrainingDtos.Details("CKA v2", "Linux", TODAY, TODAY.plusDays(1), 14,
+            BigDecimal.TEN, "CKA", TODAY, TODAY.plusYears(1), TrainingFund.FIF_PL, FundingStatus.ACCEPTED,
+            TODAY, new BigDecimal("500.00"), "Important", 2L);
+        TrainingDtos.Training updated = service.update(1L, 5L, fresh);
+        assertThat(updated.title()).isEqualTo("CKA v2");
+        assertThat(updated.fundedAmount()).isEqualByComparingTo("500.00");
+        assertThat(updated.notes()).isEqualTo("Important");
+
+        // Delete existing
+        service.delete(1L, 5L);
+        org.mockito.Mockito.verify(repository).delete(existing);
+
+        // expiringCertifications: expired & within 30d sorted soonest first; ignores null cert, null expiry, >30d
+        Training noCert = training(null, TODAY.plusDays(5));
+        noCert.setId(1L);
+        Training noExp = training("NoExp", null);
+        noExp.setId(2L);
+        Training farExp = training("Far", TODAY.plusDays(45));
+        farExp.setId(3L);
+        Training soonExp = training("Soon", TODAY.plusDays(10));
+        soonExp.setId(4L);
+        Training expired = training("Old", TODAY.minusDays(3));
+        expired.setId(5L);
+        stored.addAll(List.of(noCert, noExp, farExp, soonExp, expired));
+
+        List<dev.swirlit.indezy.dto.DashboardStatsDto.ExpiringCertification> expiring = service.expiringCertifications(1L);
+        assertThat(expiring).extracting(dev.swirlit.indezy.dto.DashboardStatsDto.ExpiringCertification::certification)
+            .containsExactly("Old", "Soon");
+        assertThat(expiring.getFirst().daysLeft()).isEqualTo(-3L);
+    }
 }

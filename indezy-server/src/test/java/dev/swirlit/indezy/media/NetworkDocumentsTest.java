@@ -71,4 +71,60 @@ class NetworkDocumentsTest {
         byte[] bomb = NetworkFixtures.archive(Map.of("word/document.xml", "a".repeat((int) NetworkDocuments.MAX_UNPACKED + 1)));
         assertThatThrownBy(() -> NetworkDocuments.detect("bomb.docx", bomb)).hasMessageContaining("too much");
     }
+
+    @Test
+    void coversPreviewRecordMethodsZeroPagePdfMacroPathsAndTruncation() throws Exception {
+        // Preview value semantics
+        NetworkDocuments.Preview p1 = new NetworkDocuments.Preview(new byte[] {1, 2}, 2);
+        NetworkDocuments.Preview p2 = new NetworkDocuments.Preview(new byte[] {1, 2}, 2);
+        NetworkDocuments.Preview p3 = new NetworkDocuments.Preview(new byte[] {1, 2}, 3);
+        NetworkDocuments.Preview p4 = new NetworkDocuments.Preview(new byte[] {9, 9}, 2);
+        assertThat(p1).isEqualTo(p2).hasSameHashCodeAs(p2).isNotEqualTo(p3).isNotEqualTo(p4).isNotEqualTo("other");
+        assertThat(p1.toString()).contains("pages=2").contains("bytes=2");
+
+        // 0-page PDF -> empty preview; zero-width page PDF -> fallback scale
+        try (var emptyDoc = new org.apache.pdfbox.pdmodel.PDDocument();
+             var out = new java.io.ByteArrayOutputStream()) {
+            emptyDoc.save(out);
+            assertThat(NetworkDocuments.preview(NetworkDocuments.PDF, out.toByteArray())).isEmpty();
+        }
+        try (var zeroWidth = new org.apache.pdfbox.pdmodel.PDDocument();
+             var out = new java.io.ByteArrayOutputStream()) {
+            zeroWidth.addPage(new org.apache.pdfbox.pdmodel.PDPage(new org.apache.pdfbox.pdmodel.common.PDRectangle(0, 100)));
+            zeroWidth.save(out);
+            // Zero-width page exercises width <= 0 guard (PDFBox may render or fail safely)
+            NetworkDocuments.preview(NetworkDocuments.PDF, out.toByteArray());
+        }
+
+        // detect: no extension, short/partial PK magic, empty zip, Scripts/ and /vbaData.xml macros
+        assertThatThrownBy(() -> NetworkDocuments.detect("noext", new byte[] {'P', 'K', 3, 4}))
+            .hasMessageContaining("Send a PDF");
+        assertThatThrownBy(() -> NetworkDocuments.detect("a.docx", new byte[] {'P', 'K', 3}))
+            .hasMessageContaining("Send a PDF");
+        assertThatThrownBy(() -> NetworkDocuments.detect("a.docx", new byte[] {'P', 'K', 3, 9}))
+            .hasMessageContaining("Send a PDF");
+        assertThatThrownBy(() -> NetworkDocuments.detect("a.docx", new byte[] {'P', 'K', 9, 4}))
+            .hasMessageContaining("Send a PDF");
+        assertThatThrownBy(() -> NetworkDocuments.detect("a.docx", new byte[] {'P', 'X', 3, 4}))
+            .hasMessageContaining("Send a PDF");
+        assertThatThrownBy(() -> NetworkDocuments.detect("empty.docx", NetworkFixtures.archive(Map.of())))
+            .hasMessageContaining("Send a PDF");
+        byte[] scriptsMacro = NetworkFixtures.archive(Map.of("content.xml", "x", "Scripts/python/run.py", "print(1)"));
+        assertThatThrownBy(() -> NetworkDocuments.detect("s.odt", scriptsMacro)).hasMessageContaining("macros");
+        byte[] vbaXml = NetworkFixtures.archive(Map.of("word/document.xml", "x", "word/vbaData.xml", "<vba/>"));
+        assertThatThrownBy(() -> NetworkDocuments.detect("v.docx", vbaXml)).hasMessageContaining("macros");
+
+        // pptx slide*.xml.rels ignored, and text > TEXT_MAX stops & truncates cleanly (plus >10MB entry cap)
+        Map<String, String> slides = new LinkedHashMap<>();
+        slides.put("ppt/slides/slide1.xml.rels", "<Relationships/>");
+        slides.put("ppt/slides/slide1.xml", "<a:t>" + "word ".repeat(12_000) + "</a:t>");
+        slides.put("ppt/slides/slide2.xml", "<a:t>never reached</a:t>");
+        byte[] bigPptx = NetworkFixtures.archive(slides);
+        String extracted = NetworkDocuments.text(NetworkDocuments.detect("big.pptx", bigPptx), bigPptx);
+        assertThat(extracted).hasSize(NetworkDocuments.TEXT_MAX);
+
+        byte[] hugeEntry = NetworkFixtures.archive(Map.of("word/document.xml", "a".repeat(10 * 1024 * 1024 + 2048)));
+        assertThat(NetworkDocuments.text(NetworkDocuments.detect("huge.docx", hugeEntry), hugeEntry))
+            .hasSize(NetworkDocuments.TEXT_MAX);
+    }
 }

@@ -4,16 +4,26 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import dev.swirlit.indezy.dto.BulkDeleteResult;
 import dev.swirlit.indezy.dto.ContactDto;
+import dev.swirlit.indezy.exception.FieldRejectedException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.mapper.ContactMapper;
 import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Contact;
 import dev.swirlit.indezy.model.Freelance;
+import dev.swirlit.indezy.model.enums.CampaignRecipientStatus;
+import dev.swirlit.indezy.model.enums.ContactLegalBasis;
 import dev.swirlit.indezy.model.enums.EmploymentStatus;
+import dev.swirlit.indezy.repository.AutopilotDraftRepository;
+import dev.swirlit.indezy.repository.BookingRepository;
 import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
+import dev.swirlit.indezy.repository.InboxEmailRepository;
+import dev.swirlit.indezy.repository.NetworkInvitationRepository;
+import dev.swirlit.indezy.repository.ScheduledContactEmailRepository;
+import dev.swirlit.indezy.repository.TestimonialRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,6 +31,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+
+import java.time.LocalDateTime;
 
 import java.util.List;
 import java.util.Optional;
@@ -263,6 +276,147 @@ class ContactServiceTest {
         assertThatThrownBy(() -> contactService.delete(999L))
             .isInstanceOf(ResourceNotFoundException.class);
         verify(contactRepository, never()).deleteById(any());
+    }
+
+    @Test
+    void createAndUpdateEnforceOwnersOptimisticLockBounceResetDncAndManagerHierarchy() {
+        // create missing owners
+        ContactDto noFreelance = new ContactDto();
+        noFreelance.setClientId(1L);
+        assertThatThrownBy(() -> contactService.create(noFreelance)).isInstanceOf(IllegalArgumentException.class);
+        ContactDto noClient = new ContactDto();
+        noClient.setFreelanceId(1L);
+        assertThatThrownBy(() -> contactService.create(noClient)).isInstanceOf(IllegalArgumentException.class);
+
+        // create with managerId (new contact has id == null)
+        Contact mgr = new Contact();
+        mgr.setId(50L);
+        testContactDto.setManagerId(50L);
+        when(freelanceRepository.findById(1L)).thenReturn(Optional.of(testFreelance));
+        when(clientRepository.findById(1L)).thenReturn(Optional.of(testClient));
+        when(contactMapper.toEntity(testContactDto)).thenReturn(testContact);
+        when(contactRepository.findById(50L)).thenReturn(Optional.of(mgr));
+        when(contactRepository.save(testContact)).thenReturn(testContact);
+        when(contactMapper.toDto(testContact)).thenReturn(testContactDto);
+        contactService.create(testContactDto);
+        assertThat(testContact.getManager()).isSameAs(mgr);
+
+        // update: version mismatch throws
+        testContact.setId(1L);
+        testContact.setVersion(5L);
+        testContactDto.setVersion(4L);
+        when(contactRepository.findById(1L)).thenReturn(Optional.of(testContact));
+        assertThatThrownBy(() -> contactService.update(1L, testContactDto))
+            .isInstanceOf(ObjectOptimisticLockingFailureException.class);
+
+        // update: missing new freelance / missing new client
+        testContactDto.setVersion(5L);
+        testContactDto.setFreelanceId(88L);
+        when(freelanceRepository.findById(88L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> contactService.update(1L, testContactDto)).isInstanceOf(ResourceNotFoundException.class);
+        testContactDto.setFreelanceId(null);
+        testContactDto.setClientId(88L);
+        when(clientRepository.findById(88L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> contactService.update(1L, testContactDto)).isInstanceOf(ResourceNotFoundException.class);
+
+        // update: email changed clears bounce, blank firstName & null legalBasis restored, DNC stops sequences
+        testContactDto.setClientId(null);
+        testContactDto.setManagerId(null);
+        testContact.setEmailBouncedAt(LocalDateTime.now());
+        testContact.setEmailBounceReason("550");
+        testContact.setEmailComplainedAt(LocalDateTime.now());
+        testContact.setLegalBasis(ContactLegalBasis.LEGITIMATE_INTEREST);
+        testContact.setDoNotContact(true);
+        org.mockito.Mockito.doAnswer(inv -> {
+            testContact.setEmail(null);
+            testContact.setFirstName("   ");
+            testContact.setLegalBasis(null);
+            return null;
+        }).when(contactMapper).updateEntity(testContactDto, testContact);
+        when(contactRepository.saveAndFlush(testContact)).thenReturn(testContact);
+        ProspectionSequenceService seq = org.mockito.Mockito.mock(ProspectionSequenceService.class);
+        contactService.setProspectionSequences(seq);
+
+        contactService.update(1L, testContactDto);
+        assertThat(testContact.getEmailBouncedAt()).isNull();
+        assertThat(testContact.getFirstName()).isEqualTo("Jane");
+        assertThat(testContact.getLegalBasis()).isEqualTo(ContactLegalBasis.LEGITIMATE_INTEREST);
+        verify(seq).stopForContact(1L, CampaignRecipientStatus.STOPPED_DNC);
+
+        // update: previousEmail null -> non-null, null firstName restored, explicit legalBasis kept
+        testContact.setEmail(null);
+        testContactDto.setLegalBasis(ContactLegalBasis.CONSENT);
+        org.mockito.Mockito.doAnswer(inv -> {
+            testContact.setEmail("new@example.com");
+            testContact.setFirstName(null);
+            testContact.setLegalBasis(ContactLegalBasis.CONSENT);
+            return null;
+        }).when(contactMapper).updateEntity(testContactDto, testContact);
+        contactService.update(1L, testContactDto);
+        assertThat(testContact.getFirstName()).isEqualTo("Jane");
+        assertThat(testContact.getLegalBasis()).isEqualTo(ContactLegalBasis.CONSENT);
+    }
+
+    @Test
+    void managerHierarchyRejectsSelfMissingAndLoopsAndBulkDeleteCleansAllRefs() {
+        testContact.setId(1L);
+        when(contactRepository.findById(1L)).thenReturn(Optional.of(testContact));
+        testContactDto.setFreelanceId(null);
+        testContactDto.setClientId(null);
+
+        // Self-manager rejected
+        testContactDto.setManagerId(1L);
+        assertThatThrownBy(() -> contactService.update(1L, testContactDto)).isInstanceOf(FieldRejectedException.class);
+
+        // Missing manager rejected
+        testContactDto.setManagerId(404L);
+        when(contactRepository.findById(404L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> contactService.update(1L, testContactDto)).isInstanceOf(ResourceNotFoundException.class);
+
+        // Loop rejected (subordinate -> contact)
+        Contact sub = new Contact();
+        sub.setId(2L);
+        sub.setManager(testContact);
+        testContactDto.setManagerId(2L);
+        when(contactRepository.findById(2L)).thenReturn(Optional.of(sub));
+        assertThatThrownBy(() -> contactService.update(1L, testContactDto)).isInstanceOf(FieldRejectedException.class);
+
+        // Non-looping chain succeeds
+        Contact boss = new Contact();
+        boss.setId(3L);
+        Contact vp = new Contact();
+        vp.setId(4L);
+        boss.setManager(vp);
+        testContactDto.setManagerId(3L);
+        when(contactRepository.findById(3L)).thenReturn(Optional.of(boss));
+        when(contactRepository.saveAndFlush(testContact)).thenReturn(testContact);
+        when(contactMapper.toDto(testContact)).thenReturn(testContactDto);
+        contactService.update(1L, testContactDto);
+        assertThat(testContact.getManager()).isSameAs(boss);
+
+        // deleteAll empty & non-empty with all cleanup repositories wired
+        AutopilotDraftRepository drafts = org.mockito.Mockito.mock(AutopilotDraftRepository.class);
+        InboxEmailRepository inbox = org.mockito.Mockito.mock(InboxEmailRepository.class);
+        TestimonialRepository testimonials = org.mockito.Mockito.mock(TestimonialRepository.class);
+        NetworkInvitationRepository invitations = org.mockito.Mockito.mock(NetworkInvitationRepository.class);
+        ScheduledContactEmailRepository scheduled = org.mockito.Mockito.mock(ScheduledContactEmailRepository.class);
+        BookingRepository bookings = org.mockito.Mockito.mock(BookingRepository.class);
+        contactService.setCleanupRepositories(drafts, inbox, testimonials, invitations, scheduled);
+        contactService.setBookingRepository(bookings);
+
+        contactService.cleanupContactReferences(null);
+        contactService.cleanupContactReferences(List.of());
+        when(contactRepository.findAllById(List.of())).thenReturn(List.of());
+        assertThat(contactService.deleteAll(List.of())).isEqualTo(new BulkDeleteResult(0, 0));
+
+        when(contactRepository.findAllById(List.of(1L))).thenReturn(List.of(testContact));
+        assertThat(contactService.deleteAll(List.of(1L))).isEqualTo(new BulkDeleteResult(1, 0));
+        verify(drafts).deleteByContactIdIn(List.of(1L));
+        verify(inbox).anonymizeContacts(List.of(1L));
+        verify(testimonials).deleteByContactIdIn(List.of(1L));
+        verify(invitations).deleteByContactIdIn(List.of(1L));
+        verify(scheduled).deleteByContactIdIn(List.of(1L));
+        verify(bookings).clearContact(List.of(1L));
     }
 
 }

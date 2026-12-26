@@ -195,4 +195,115 @@ class NetworkReviewServiceTest {
         client.setFreelance(other);
         assertThatThrownBy(() -> service.company(7L, 10L, 20L)).isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void coversSingleKeyEmptyAdminsNullFieldsAndReleaseBranches() {
+        NetworkReviewService noAdmins = new NetworkReviewService(network, notices, reviews, clients, contacts,
+            projects, users, new AdminProperties(List.of()), events);
+
+        // Missing client & null freelance on client -> 404
+        when(clients.findById(999L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> noAdmins.company(7L, 10L, 999L)).isInstanceOf(ResourceNotFoundException.class);
+        client.setFreelance(null);
+        assertThatThrownBy(() -> noAdmins.company(7L, 10L, 20L)).isInstanceOf(ResourceNotFoundException.class);
+        client.setFreelance(fl);
+
+        // Single-key company with empty reviews -> null averages; non-null heldReasons in mine
+        NetworkReview heldMine = new NetworkReview();
+        heldMine.setId(30L);
+        heldMine.setAuthorId(7L);
+        heldMine.setStatus(NetworkReviewStatus.HELD);
+        heldMine.setPaymentRating(4);
+        heldMine.setProcessRating(4);
+        heldMine.setRateRating(4);
+        heldMine.setText("Pending review");
+        heldMine.setHeldReasons("PHONE");
+        when(reviews.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc("name:acme corp", NetworkReviewStatus.PUBLISHED))
+            .thenReturn(List.of());
+        when(reviews.findByAuthorIdAndCompanyKey(7L, "name:acme corp")).thenReturn(Optional.of(heldMine));
+        NetworkReviewDtos.Company emptyView = noAdmins.company(7L, 10L, 20L);
+        assertThat(emptyView.paymentAverage()).isNull();
+        assertThat(emptyView.mine().heldReasons()).containsExactly("PHONE");
+
+        // lookupKeys with siren + blank companyName -> single key; write clean published review + contacts with blank names + existing other review
+        client.setSiren("552100554");
+        client.setCompanyName("   ");
+        when(projects.wonWith(10L, 20L)).thenReturn(true);
+        Contact blankContact = new Contact();
+        blankContact.setFirstName(" ");
+        blankContact.setLastName(" ");
+        Contact firstOnly = new Contact();
+        firstOnly.setFirstName("Paul");
+        firstOnly.setLastName(null);
+        when(contacts.findByClientId(20L)).thenReturn(List.of(blankContact, firstOnly));
+        NetworkReview ownExisting = new NetworkReview();
+        ownExisting.setId(40L);
+        ownExisting.setAuthorId(7L);
+        ownExisting.setText("Previous text");
+        ownExisting.setStatus(NetworkReviewStatus.PUBLISHED);
+        NetworkReview otherCompanyReview = new NetworkReview();
+        otherCompanyReview.setId(41L);
+        otherCompanyReview.setAuthorId(7L);
+        otherCompanyReview.setText("Different company review text");
+        when(reviews.findByAuthorIdAndCompanyKey(7L, "siren:552100554")).thenReturn(Optional.of(ownExisting));
+        when(reviews.findByAuthorId(7L)).thenReturn(List.of(ownExisting, otherCompanyReview));
+        NetworkReview foreign = new NetworkReview();
+        foreign.setId(42L);
+        foreign.setAuthorId(88L);
+        foreign.setPaymentRating(5);
+        foreign.setProcessRating(5);
+        foreign.setRateRating(5);
+        foreign.setText("Great client");
+        foreign.setStatus(NetworkReviewStatus.PUBLISHED);
+        when(reviews.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc("siren:552100554", NetworkReviewStatus.PUBLISHED))
+            .thenReturn(List.of(foreign));
+
+        NetworkReviewDtos.Company pub = noAdmins.write(7L, 10L, 20L, new NetworkReviewDtos.Draft(5, 4, 5, "Smooth payments and clear feedback."));
+        assertThat(pub.reviews().getFirst().mine()).isFalse();
+        assertThat(ownExisting.getStatus()).isEqualTo(NetworkReviewStatus.PUBLISHED);
+
+        // Held review with empty admins list (no admin notification)
+        client.setCompanyName("Acme Corp");
+        when(reviews.findFirstByAuthorIdAndCompanyKeyIn(7L, List.of("siren:552100554", "name:acme corp")))
+            .thenReturn(Optional.of(ownExisting));
+        when(reviews.findByCompanyKeyInAndStatusOrderByUpdatedAtDescIdDesc(List.of("siren:552100554", "name:acme corp"),
+            NetworkReviewStatus.PUBLISHED)).thenReturn(List.of());
+        noAdmins.write(7L, 10L, 20L, new NetworkReviewDtos.Draft(3, 3, 3, "Call 06 12 34 56 78 for info"));
+        assertThat(ownExisting.getStatus()).isEqualTo(NetworkReviewStatus.HELD);
+
+        // Dual-key delete succeeds, then missing throws
+        noAdmins.delete(7L, 10L, 20L);
+        verify(reviews).delete(ownExisting);
+        when(reviews.findFirstByAuthorIdAndCompanyKeyIn(7L, List.of("siren:552100554", "name:acme corp")))
+            .thenReturn(Optional.empty());
+        assertThatThrownBy(() -> noAdmins.delete(7L, 10L, 20L)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void coversHeldWithoutReasonsAndReleaseBlankOrMissing() {
+        NetworkReview noReasons = new NetworkReview();
+        noReasons.setId(50L);
+        noReasons.setAuthorId(7L);
+        noReasons.setPaymentRating(4);
+        noReasons.setProcessRating(4);
+        noReasons.setRateRating(4);
+        noReasons.setText("Keep me");
+        noReasons.setStatus(NetworkReviewStatus.HELD);
+        noReasons.setHeldReasons(null);
+        when(reviews.findByStatusOrderByUpdatedAtAscIdAsc(eq(NetworkReviewStatus.HELD), any())).thenReturn(List.of(noReasons));
+        assertThat(service.held(id -> new NetworkModerationDtos.Party(id, "h", "N")).getFirst().reasons()).isEmpty();
+
+        when(reviews.findById(50L)).thenReturn(Optional.of(noReasons));
+        service.release(99L, 50L, new NetworkReviewDtos.Release(true, "   "));
+        assertThat(noReasons.getText()).isEqualTo("Keep me");
+        noReasons.setStatus(NetworkReviewStatus.HELD);
+        service.release(99L, 50L, new NetworkReviewDtos.Release(true, null));
+        assertThat(noReasons.getText()).isEqualTo("Keep me");
+        // Already published -> release throws 404
+        assertThatThrownBy(() -> service.release(99L, 50L, new NetworkReviewDtos.Release(true, null)))
+            .isInstanceOf(ResourceNotFoundException.class);
+        when(reviews.findById(999L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.release(99L, 999L, new NetworkReviewDtos.Release(true, null)))
+            .isInstanceOf(ResourceNotFoundException.class);
+    }
 }
