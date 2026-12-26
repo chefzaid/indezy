@@ -94,15 +94,15 @@ public class CashflowForecastService {
             balance, clampedMonths, req.dailyRateOverride(), req.renewalShiftMonths(),
             req.benchWeeks(), req.vacationWeeks(), req.plannedLargeExpense(), req.plannedExpenseMonth(),
             req.monthlyRemunerationDraw()));
-        BigDecimal baseEnd = baseline.timeline().isEmpty() ? balance : baseline.timeline().getLast().endingBalance();
-        BigDecimal simEnd = simulated.timeline().isEmpty() ? balance : simulated.timeline().getLast().endingBalance();
+        BigDecimal baseEnd = baseline.timeline().getLast().endingBalance();
+        BigDecimal simEnd = simulated.timeline().getLast().endingBalance();
         return new SimulationResponse(baseline, simulated, simEnd.subtract(baseEnd).setScale(2, RoundingMode.HALF_UP),
             simulated.runwayMonths() - baseline.runwayMonths());
     }
 
     private CashflowForecast compute(Long freelanceId, SimulationRequest req) {
         LocalDate today = LocalDate.now(clock.withZone(PARIS));
-        int months = req.months() == null ? 12 : Math.max(3, Math.min(24, req.months()));
+        int months = req.months();
         YearMonth startYm = YearMonth.from(today);
 
         Freelance freelance = freelances.findById(freelanceId).orElse(null);
@@ -367,7 +367,7 @@ public class CashflowForecastService {
 
     private CashflowForecast buildForecast(Context ctx, SimulationRequest req, BigDecimal pendingVatCollected,
                                            BigDecimal pendingVatDeductible, BigDecimal upcomingTaxes90d) {
-        BigDecimal startingBalance = req.startingBalance() == null ? ZERO : req.startingBalance().max(ZERO);
+        BigDecimal startingBalance = req.startingBalance();
         BigDecimal running = startingBalance;
         BigDecimal minBalance = running;
         String minBalanceMonth = ctx.startYm().toString();
@@ -422,7 +422,7 @@ public class CashflowForecastService {
         BigDecimal accruedContributions = ZERO;
         if (!ctx.portage()) {
             ContributionService.Estimate est = contributions.estimate(ctx.freelanceId(), ctx.today().getYear());
-            if (est.periods() != null && !est.periods().isEmpty()) {
+            if (!est.periods().isEmpty()) {
                 accruedContributions = est.periods().stream()
                     .filter(p -> p.state() != ContributionService.PeriodState.PAST)
                     .map(ContributionService.Period::contributions).filter(Objects::nonNull)
@@ -548,14 +548,9 @@ public class CashflowForecastService {
         if (from.isAfter(to)) {
             return 0;
         }
-        int loadedYear = from.getYear();
-        var holidays = FrenchPublicHolidays.of(loadedYear);
+        var holidays = FrenchPublicHolidays.of(from.getYear());
         int count = 0;
         for (LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)) {
-            if (d.getYear() != loadedYear) {
-                loadedYear = d.getYear();
-                holidays = FrenchPublicHolidays.of(loadedYear);
-            }
             if (!FrenchPublicHolidays.isWeekend(d) && !holidays.containsKey(d)) {
                 count++;
             }

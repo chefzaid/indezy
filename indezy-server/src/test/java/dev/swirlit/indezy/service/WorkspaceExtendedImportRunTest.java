@@ -688,4 +688,54 @@ class WorkspaceExtendedImportRunTest {
         verify(cvProfiles, never()).makeDefault(anyLong(), anyLong());
         verify(cvProfiles, never()).reorder(anyLong(), any());
     }
+
+    @Test
+    void coversValidationErrorsNullExperienceIdsArchivedExistingCvAndTestimonialTextNull() throws Exception {
+        // Existing archived CV profile + 20 active CVs (activeCount == PROFILES_MAX while hasArchived == true)
+        List<CvProfileDtos.Profile> existingCvs = new java.util.ArrayList<>();
+        existingCvs.add(read("{\"id\":1,\"name\":\"Old Arch\",\"archived\":true}", CvProfileDtos.Profile.class));
+        for (int i = 0; i < CvProfileService.PROFILES_MAX; i++) {
+            existingCvs.add(read("{\"id\":" + (i + 2) + ",\"name\":\"Act " + i + "\",\"archived\":false}", CvProfileDtos.Profile.class));
+        }
+        when(cvProfiles.list(1L)).thenReturn(existingCvs);
+        when(career.experiences(1L)).thenReturn(List.of(read(
+            "{\"id\":888,\"employer\":\"DupCo\",\"title\":\"Dev\",\"startsOn\":\"2020-01-01\"}", CareerDtos.Experience.class)));
+        when(testimonials.list(1L)).thenReturn(List.of(
+            read("{\"authorName\":\"NoTextAuthor\",\"text\":null}", TestimonialDtos.Testimonial.class)));
+
+        String longStr = "x".repeat(1200);
+        String json = """
+            {
+              "billing": {"legalName": "%s"},
+              "activityReports": [
+                {"projectId": 20, "year": 2026, "month": 13},
+                {"projectId": 20, "year": 2026, "month": 2, "comment": "%s"}
+              ],
+              "contactRelations": [
+                {"contactId": 30, "otherId": 31, "otherName": "LongNote", "note": "%s"}
+              ],
+              "experiences": [
+                {"employer": "DupCo", "title": "Dev", "startsOn": "2020-01-01"},
+                {"id": 55, "employer": "NullCreatedIdCo", "title": "Lead", "startsOn": "2024-01-01"}
+              ],
+              "cvProfiles": [
+                {"name": "Incoming Archived", "archived": true}
+              ]
+            }
+            """.formatted(longStr, longStr, longStr);
+
+        when(career.createExperience(eq(1L), any()))
+            .thenReturn(read("{\"id\":null,\"employer\":\"NullCreatedIdCo\",\"title\":\"Lead\"}", CareerDtos.Experience.class));
+
+        var run = new WorkspaceExtendedImportRun(1L, writers, validator, true,
+            Map.of(10L, 100L), Map.of(30L, 300L, 31L, 301L), Map.of(20L, 200L));
+        Map<Kind, WorkspaceImportReport.Section> res = byKind(run.run(read(json, WorkspaceImportFile.class)));
+
+        assertThat(res.get(Kind.BILLING).invalid()).isEqualTo(1);
+        assertThat(res.get(Kind.ACTIVITY_REPORTS).invalid()).isEqualTo(2);
+        assertThat(res.get(Kind.CONTACT_RELATIONS).invalid()).isEqualTo(1);
+        assertThat(res.get(Kind.EXPERIENCES).duplicates()).isEqualTo(1);
+        assertThat(res.get(Kind.EXPERIENCES).added()).isEqualTo(1);
+        assertThat(res.get(Kind.CV_PROFILES).invalid()).isEqualTo(1);
+    }
 }

@@ -300,13 +300,11 @@ final class WorkspaceExtendedImportRun {
             }
             if (apply) {
                 PurchaseOrderDtos.Order created = extended.getPurchaseOrders().create(freelanceId, mappedProject, write);
-                if (po.amendments() != null) {
-                    for (PurchaseOrderDtos.Amendment amend : po.amendments()) {
-                        PurchaseOrderDtos.Write amendWrite = new PurchaseOrderDtos.Write(created.id(), amend.number(),
-                            null, amend.periodEnd(), amend.dayCeiling(), amend.amountCeiling(), amend.notes());
-                        if (violations(amendWrite).isEmpty()) {
-                            extended.getPurchaseOrders().create(freelanceId, mappedProject, amendWrite);
-                        }
+                for (PurchaseOrderDtos.Amendment amend : po.amendments()) {
+                    PurchaseOrderDtos.Write amendWrite = new PurchaseOrderDtos.Write(created.id(), amend.number(),
+                        null, amend.periodEnd(), amend.dayCeiling(), amend.amountCeiling(), amend.notes());
+                    if (violations(amendWrite).isEmpty()) {
+                        extended.getPurchaseOrders().create(freelanceId, mappedProject, amendWrite);
                     }
                 }
             }
@@ -573,7 +571,7 @@ final class WorkspaceExtendedImportRun {
         }
         List<CvProfileDtos.Item> remapped = new ArrayList<>();
         for (CvProfileDtos.Item item : items) {
-            if (item == null || item.id() == null) {
+            if (item.id() == null) {
                 continue;
             }
             Long targetId = idMap.get(item.id());
@@ -656,7 +654,7 @@ final class WorkspaceExtendedImportRun {
                 section.duplicate(label);
                 continue;
             }
-            List<PipelineTemplateStepsRequest.Step> steps = template.steps() == null ? List.of() : template.steps().stream()
+            List<PipelineTemplateStepsRequest.Step> steps = template.steps().stream()
                 .map(s -> new PipelineTemplateStepsRequest.Step(s.title(), s.checklist())).toList();
             PipelineTemplateStepsRequest req = new PipelineTemplateStepsRequest(template.name(), freelanceId, steps);
             String err = violations(req);
@@ -700,19 +698,19 @@ final class WorkspaceExtendedImportRun {
     }
 
     private static String keyId(Long fileId, Long mappedId) {
-        return mappedId != null && mappedId == WorkspaceImportRun.PENDING ? "new:" + fileId : String.valueOf(mappedId);
+        return mappedId == WorkspaceImportRun.PENDING ? "new:" + fileId : String.valueOf(mappedId);
     }
 
     private static String invoiceStructKey(String clientKey, java.time.LocalDate periodStart, java.time.LocalDate periodEnd,
                                            List<InvoiceDtos.Line> lines) {
-        String lineSig = lines == null ? "" : lines.stream()
+        String lineSig = lines.stream()
             .map(l -> ImportWorkspaceIndex.name(l.description()) + ":" + l.quantity() + ":" + l.unitPrice())
             .collect(Collectors.joining(";"));
         return clientKey + "|" + periodStart + "|" + periodEnd + "|" + lineSig;
     }
 
     private static String quoteStructKey(String clientKey, int validityDays, List<InvoiceDtos.Line> lines) {
-        String lineSig = lines == null ? "" : lines.stream()
+        String lineSig = lines.stream()
             .map(l -> ImportWorkspaceIndex.name(l.description()) + ":" + l.quantity() + ":" + l.unitPrice())
             .collect(Collectors.joining(";"));
         return clientKey + "|" + validityDays + "|" + lineSig;

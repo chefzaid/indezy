@@ -689,4 +689,92 @@ class InboxWatcherServiceTest {
             new ResendMailer.Received("solo@alpha.fr", "Re : Sujet", "Body"));
         verify(h.drafts, org.mockito.Mockito.atLeast(2)).save(any(AutopilotDraft.class));
     }
+
+    @Test
+    void coversRemainingActBranchesPrefixEdgeCasesDomainAndDisplayNameNullGuards() throws Exception {
+        Harness h = harness(true);
+        User user = new User();
+        user.setId(1L);
+        user.setEmail("alice@example.com");
+        user.setLanguagePreference("fr");
+        Freelance workspace = new Freelance();
+        workspace.setId(10L);
+        when(h.freelances.findByEmail("alice@example.com")).thenReturn(Optional.of(workspace));
+        when(h.ai.status(1L)).thenReturn(new dev.swirlit.indezy.ai.AiDtos.Status(
+            true, null, false, null, java.util.Map.of(), 0.0, 10.0, java.util.Map.of()));
+        when(h.bookingPages.findByFreelanceId(10L)).thenReturn(Optional.empty());
+
+        // Step with null date ignored in profile()
+        InterviewStep undated = new InterviewStep();
+        undated.setDate(null);
+        undated.setStatus(StepStatus.TO_PLAN);
+        when(h.stepRepo.findByFreelanceIdAndDateBetween(eq(10L), any(), any())).thenReturn(List.of(undated));
+
+        // 1. INTERVIEW_INVITE from webmail (contact == null) + FORWARDING_CONFIRMATION hitting default switch branch
+        when(h.contacts.findByFreelanceId(10L)).thenReturn(List.of());
+        when(h.reading.read(eq(1L), any(), any(), any(), any())).thenReturn(
+            new InboxReadingAiService.Read(InboxEmailKind.INTERVIEW_INVITE, List.of(), null, "Ok"));
+        h.service.receive(user, "e-webmail-inv", "someone@gmail.com",
+            new ResendMailer.Received("someone@gmail.com", "Re", null));
+
+        // 2. INTERVIEW_INVITE for known contact with null client + subject "Re something" (no colon) + default switch branch
+        Contact solo = new Contact();
+        solo.setId(70L);
+        solo.setEmail("solo@beta.fr");
+        solo.setClient(null);
+        when(h.contacts.findByFreelanceId(10L)).thenReturn(List.of(solo));
+        when(h.interactions.findByContactIdOrderByOccurredOnDescIdDesc(70L)).thenReturn(List.of());
+        h.service.receive(user, "e-solo-inv", "solo@beta.fr",
+            new ResendMailer.Received("solo@beta.fr", "Re meeting", null));
+
+        when(h.reading.read(eq(1L), any(), any(), any(), any())).thenReturn(
+            new InboxReadingAiService.Read(InboxEmailKind.FORWARDING_CONFIRMATION, List.of(), null, null));
+        h.service.receive(user, "e-default-switch", "solo@beta.fr",
+            new ResendMailer.Received("solo@beta.fr", "Confirmation", "Body"));
+
+        // 3. company() with non-matching domain client, contact with client & null email, contact with client & other domain,
+        //    and project with null freelance; plus INTERVIEW_INVITE creating project with null bodyText
+        Client otherDomain = new Client();
+        otherDomain.setId(80L);
+        otherDomain.setCompanyName("OtherCo");
+        otherDomain.setDomain("other.fr");
+        Client zeta = new Client();
+        zeta.setId(81L);
+        zeta.setCompanyName("Zeta");
+        Contact noEmailWithClient = new Contact();
+        noEmailWithClient.setId(71L);
+        noEmailWithClient.setClient(otherDomain);
+        noEmailWithClient.setEmail(null);
+        Contact otherDomainContact = new Contact();
+        otherDomainContact.setId(72L);
+        otherDomainContact.setClient(otherDomain);
+        otherDomainContact.setEmail("x@other.fr");
+        when(h.clients.findByFreelanceId(10L)).thenReturn(List.of(otherDomain));
+        when(h.clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(10L, "Zeta")).thenReturn(Optional.of(zeta));
+        when(h.contacts.findByFreelanceId(10L)).thenReturn(List.of(noEmailWithClient, otherDomainContact));
+        when(h.contacts.save(any(Contact.class))).thenAnswer(inv -> {
+            Contact c = inv.getArgument(0);
+            c.setId(73L);
+            return c;
+        });
+        when(h.interactions.findByContactIdOrderByOccurredOnDescIdDesc(73L)).thenReturn(List.of());
+        Project orphanProj = new Project();
+        orphanProj.setId(82L);
+        orphanProj.setFreelance(null);
+        orphanProj.setStatus(ProjectStatus.CONTACT);
+        when(h.projects.findByClientIdOrMiddlemanId(81L, 81L)).thenReturn(List.of(orphanProj));
+        when(h.projectService.create(any(ProjectDto.class))).thenReturn(null);
+        when(h.reading.read(eq(1L), any(), any(), any(), any())).thenReturn(
+            new InboxReadingAiService.Read(InboxEmailKind.INTERVIEW_INVITE, List.of(), null, "Bonjour"));
+
+        h.service.receive(user, "e-zeta", "lea@zeta.fr",
+            new ResendMailer.Received("lea@zeta.fr", "Re", null));
+        verify(h.projectService).create(any(ProjectDto.class));
+
+        // 4. Static helpers: companyName 3-label .com & empty label, displayName null sender, resolveSender with From: line lacking email
+        assertThat(InboxWatcherService.companyName("mail.acme.com")).isEqualTo("Acme");
+        assertThat(InboxWatcherService.companyName(".fr")).isEqualTo(".fr");
+        assertThat(InboxWatcherService.displayName("Alice <a@b.fr>", null)).isEmpty();
+        assertThat(InboxWatcherService.sender("alice@example.com", "From: nobody here\nBody", "alice@example.com")).isNull();
+    }
 }

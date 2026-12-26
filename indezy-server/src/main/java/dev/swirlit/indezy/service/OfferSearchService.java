@@ -357,7 +357,7 @@ public class OfferSearchService {
     Optional<GeoLocator.Place> home(Long freelanceId) {
         return freelances.findProfileCity(freelanceId)
             .filter(city -> !city.isBlank())
-            .or(() -> freelances.findById(freelanceId).map(Freelance::getCity).filter(city -> city != null && !city.isBlank()))
+            .or(() -> freelances.findById(freelanceId).map(Freelance::getCity).filter(city -> !city.isBlank()))
             .flatMap(geoLocator::cachedCity);
     }
 
@@ -520,7 +520,7 @@ public class OfferSearchService {
                 .orElse(null);
             if (chosen != null) {
                 OfferHistoryDto hist = histories.get(offer.getId());
-                Instant latestChange = hist != null && hist.changes() != null && !hist.changes().isEmpty() ?
+                Instant latestChange = hist != null && hist.changes() != null ?
                     hist.changes().getFirst().changedAt() : null;
                 java.time.LocalDateTime stamp = chosen.getUpdatedAt() != null ? chosen.getUpdatedAt() : chosen.getCreatedAt();
                 boolean stale = latestChange != null && stamp != null &&

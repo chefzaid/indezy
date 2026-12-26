@@ -481,6 +481,73 @@ class OfferSearchServiceTest {
         assertThat(service.get(3L, 7L).verdict()).isNull();
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void coversHealthySiteStatusBlankWorkspaceCityFutureExpiryNullLongitudeAndVerdictEdgeCases() {
+        // Healthy site with OfferSiteStatus (consecutiveFailures == 0)
+        OfferSiteStatus healthy = new OfferSiteStatus(OfferSite.FREE_WORK, NOW);
+        healthy.setConsecutiveFailures(0);
+        healthy.setLastSuccessAt(NOW.minusSeconds(60));
+        when(statuses.findAll()).thenReturn(List.of(healthy));
+        when(offers.countOpenBySite(NOW)).thenReturn(List.of());
+        assertThat(service.sites(null)).filteredOn(s -> s.site() == OfferSite.FREE_WORK)
+            .singleElement().satisfies(s -> assertThat(s.failing()).isFalse());
+
+        // Blank workspace city fallback & matchProject with null place
+        Freelance blankCity = new Freelance();
+        blankCity.setCity("   ");
+        when(freelances.findProfileCity(3L)).thenReturn(Optional.empty());
+        when(freelances.findById(3L)).thenReturn(Optional.of(blankCity));
+        assertThat(service.home(3L)).isEmpty();
+
+        when(freelances.findProfileSkills(3L)).thenReturn(List.of("Java"));
+        dev.swirlit.indezy.model.Project nullPlaceProject = new dev.swirlit.indezy.model.Project();
+        nullPlaceProject.setRole("Java Dev");
+        assertThat(service.matchProject(3L, nullPlaceProject)).isNotNull();
+
+        // Search with verdicts enabled on empty page (found.isEmpty() in verdictsOf)
+        dev.swirlit.indezy.repository.OfferVerdictRepository verdictRepo = mock(dev.swirlit.indezy.repository.OfferVerdictRepository.class);
+        service.setVerdicts(verdictRepo);
+        when(offers.findAll(any(Specification.class), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+        assertThat(service.search(3L, new OfferSearchRequest()).content()).isEmpty();
+
+        // Multi-offer page: one with copyGroup + future expiry + verdict with null timestamps + empty history,
+        // one without copyGroup + null longitude + no verdict
+        JobOffer withGroup = offer(10L);
+        withGroup.setCopyGroup(10L);
+        withGroup.setExpiresAt(NOW.plusSeconds(3600));
+        JobOffer openCopy = copy(11L, OfferSite.COLLECTIVE, NOW.minusSeconds(60), NOW.plusSeconds(3600));
+        openCopy.setCopyGroup(10L);
+        JobOffer noGroup = offer(12L);
+        noGroup.setCopyGroup(null);
+        noGroup.setLongitude(null);
+        when(offers.findAll(any(Specification.class), any(Pageable.class)))
+            .thenReturn(new PageImpl<>(List.of(withGroup, noGroup), PageRequest.of(0, 20), 2));
+        when(offers.findByCopyGroupIn(Set.of(10L))).thenReturn(List.of(withGroup, openCopy));
+        when(offers.findSkillsOf(List.of(10L, 12L))).thenReturn(List.of());
+        when(freelances.findProfileCity(3L)).thenReturn(Optional.of("Paris"));
+        when(geoLocator.cachedCity("Paris")).thenReturn(Optional.of(new GeoLocator.Place("Paris", "75", "11", 48.8589, 2.347)));
+
+        dev.swirlit.indezy.model.OfferVerdict stampNull = new dev.swirlit.indezy.model.OfferVerdict();
+        stampNull.setOfferId(10L);
+        stampNull.setGoodFit(true);
+        stampNull.setVerdict("Fit");
+        when(verdictRepo.findByFreelanceIdAndOfferIdIn(eq(3L), any())).thenReturn(List.of(stampNull));
+        when(history.of(anyList(), any(), eq(NOW)))
+            .thenReturn(java.util.Map.of(10L, new dev.swirlit.indezy.dto.OfferHistoryDto(1, List.of())));
+
+        OfferPageDto page = service.search(3L, new OfferSearchRequest());
+        assertThat(page.content()).hasSize(2);
+        assertThat(page.content().get(0).expired()).isFalse();
+        assertThat(page.content().get(0).verdict().stale()).isFalse();
+        assertThat(page.content().get(1).verdict()).isNull();
+        assertThat(page.content().get(1).distanceKm()).isNull();
+
+        // Also cover null history entry with a change-free verdict
+        when(history.of(anyList(), any(), eq(NOW))).thenReturn(java.util.Map.of());
+        assertThat(service.search(3L, new OfferSearchRequest()).content().get(0).verdict().stale()).isFalse();
+    }
+
     private static JobOffer copy(Long id, OfferSite site, Instant publishedAt, Instant expiresAt) {
         JobOffer copy = offer(id);
         copy.setSite(site);

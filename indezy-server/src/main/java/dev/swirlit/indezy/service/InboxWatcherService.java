@@ -288,9 +288,6 @@ public class InboxWatcherService {
     }
 
     private static String stripReplyPrefixes(String subject) {
-        if (subject == null) {
-            return "";
-        }
         String text = subject.strip();
         while (true) {
             String lower = text.toLowerCase(Locale.ROOT);

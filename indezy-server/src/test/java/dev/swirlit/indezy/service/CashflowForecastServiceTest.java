@@ -597,4 +597,45 @@ class CashflowForecastServiceTest {
         assertThat(service.forecast(1L, 3, BigDecimal.ZERO).timeline().getFirst().projectedBillingIn())
             .isEqualByComparingTo("0.00");
     }
+
+    @Test
+    void coversNullVatRateDraftCreditNoteNullRateMissionZeroRateOverrideExplicitMicroActivityAndNullLineUnitPrice() {
+        // Non-exempt with null vatRate (falls back to DEFAULT_VAT_RATE)
+        when(freelances.findById(1L)).thenReturn(Optional.of(freelanceWith(LegalForm.SASU, false, null, null)));
+
+        // Draft credit note + ISSUED invoice with null unitPrice & null clientId (non-null issueDate)
+        Invoice draftCredit = invoice(70L, InvoiceStatus.DRAFT, InvoiceKind.CREDIT_NOTE, 10L, null, BigDecimal.ONE, new BigDecimal("100"));
+        draftCredit.setCreditedInvoiceId(1L);
+        Invoice nullPriceNoClient = invoice(71L, InvoiceStatus.ISSUED, InvoiceKind.INVOICE, null, null, BigDecimal.ONE, null);
+        nullPriceNoClient.setIssueDate(LocalDate.of(2026, 4, 1));
+        nullPriceNoClient.setDueDate(LocalDate.of(2026, 4, 20));
+        Invoice normalInv = invoice(72L, InvoiceStatus.ISSUED, InvoiceKind.INVOICE, 10L, null, BigDecimal.ONE, new BigDecimal("500"));
+        normalInv.setIssueDate(LocalDate.of(2026, 4, 1));
+        when(invoices.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(draftCredit, nullPriceNoClient, normalInv));
+
+        // Active mission with startDate > endedOn (workableDaysBetween from.isAfter(to)), plus WON mission with null dailyRate
+        Project invertedDates = wonMission(600L, 10L, 700, LocalDate.of(2026, 4, 15));
+        invertedDates.setStartDate(LocalDate.of(2026, 4, 20));
+        Project nullDailyRate = wonMission(601L, 10L, 700, null);
+        nullDailyRate.setDailyRate(null);
+        Project regular = wonMission(602L, 10L, 600, null);
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(invertedDates, nullDailyRate, regular));
+
+        // PO with dayCeiling != null on project whose dailyRate == null
+        PurchaseOrder nullRatePo = new PurchaseOrder();
+        nullRatePo.setProject(nullDailyRate);
+        nullRatePo.setDayCeiling(new BigDecimal("10"));
+        when(purchaseOrders.findByProjectFreelanceIdOrderByIdAsc(1L)).thenReturn(List.of(nullRatePo));
+
+        // dailyRateOverride = 0 (non-null, non-positive) falls back to project.dailyRate
+        SimulationResponse sim = service.simulate(1L, new SimulationRequest(
+            new BigDecimal("2000"), 4, BigDecimal.ZERO, 0, 0, 0, BigDecimal.ZERO, null, BigDecimal.ZERO));
+        assertThat(sim.simulated().timeline()).hasSize(4);
+
+        // Micro-entreprise with explicit non-null microActivity (BNC_CIPAV)
+        Freelance micro = freelanceWith(LegalForm.MICRO_ENTREPRISE, true, null, null);
+        micro.getBilling().setMicroActivity(MicroActivity.BNC_CIPAV);
+        when(freelances.findById(1L)).thenReturn(Optional.of(micro));
+        assertThat(service.forecast(1L, 4, BigDecimal.ZERO).legalForm()).isEqualTo("MICRO_ENTREPRISE");
+    }
 }
