@@ -21,6 +21,7 @@
     </mat-card>
   } @else if (publisher) {
     <app-page-header icon="storefront" [title]="publisher.name">
+        <app-company-reputation-badge [name]="publisher.name" [showMargin]="true"></app-company-reputation-badge>
         @if (publisher.client; as client) {
           <a mat-stroked-button [routerLink]="['/clients', client.id]" data-publisher-client>
             <mat-icon>business</mat-icon>

@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, catchError, of, shareReplay } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   CompanyReview,
@@ -96,8 +96,9 @@ export interface AddToCrmResponse {
   providedIn: 'root'
 })
 export class CompanyReputationService {
-  private readonly http = inject(HttpClient);
+  private readonly http = inject(HttpClient, { optional: true });
   private readonly API_URL = `${environment.apiUrl}/network/companies`;
+  private readonly lookupCache = new Map<string, Observable<CompanyReputationSummary | null>>();
 
   search(filters?: CompanySearchFilters): Observable<CompanyReputationSummary[]> {
     let params = new HttpParams();
@@ -116,11 +117,11 @@ export class CompanyReputationService {
     if (filters?.withReviewsOnly) {
       params = params.set('withReviewsOnly', 'true');
     }
-    return this.http.get<CompanyReputationSummary[]>(this.API_URL, params.keys().length ? { params } : {});
+    return this.http!.get<CompanyReputationSummary[]>(this.API_URL, params.keys().length ? { params } : {});
   }
 
   leaderboards(): Observable<CompanyReputationLeaderboards> {
-    return this.http.get<CompanyReputationLeaderboards>(`${this.API_URL}/leaderboards`);
+    return this.http!.get<CompanyReputationLeaderboards>(`${this.API_URL}/leaderboards`);
   }
 
   lookup(name?: string | null, siren?: string | null): Observable<CompanyReputationSummary | null> {
@@ -131,14 +132,47 @@ export class CompanyReputationService {
     if (siren?.trim()) {
       params = params.set('siren', siren.trim());
     }
-    return this.http.get<CompanyReputationSummary | null>(`${this.API_URL}/lookup`, { params });
+    return this.http!.get<CompanyReputationSummary | null>(`${this.API_URL}/lookup`, { params });
+  }
+
+  /**
+   * Cached lookup for high-frequency UI surfaces (offer feed cards, cluster tables, opportunity headers).
+   * Deduplicates concurrent requests for the same company and degrades silently to null on error.
+   */
+  lookupCached(name?: string | null, siren?: string | null): Observable<CompanyReputationSummary | null> {
+    const cleanName = name?.trim() ?? '';
+    const cleanSiren = siren?.trim() ?? '';
+    if (!this.http || (!cleanName && !cleanSiren)) {
+      return of(null);
+    }
+    const cacheKey = `${cleanSiren}|${cleanName.toLowerCase()}`;
+    const existing = this.lookupCache.get(cacheKey);
+    if (existing) {
+      return existing;
+    }
+    if (this.lookupCache.size >= 250) {
+      const oldest = this.lookupCache.keys().next().value;
+      if (oldest !== undefined) {
+        this.lookupCache.delete(oldest);
+      }
+    }
+    const request$ = this.lookup(cleanName || null, cleanSiren || null).pipe(
+      catchError(() => of(null)),
+      shareReplay(1)
+    );
+    this.lookupCache.set(cacheKey, request$);
+    return request$;
+  }
+
+  clearCache(): void {
+    this.lookupCache.clear();
   }
 
   profile(companyKey: string): Observable<CompanyReputationProfile> {
-    return this.http.get<CompanyReputationProfile>(`${this.API_URL}/${encodeURIComponent(companyKey)}`);
+    return this.http!.get<CompanyReputationProfile>(`${this.API_URL}/${encodeURIComponent(companyKey)}`);
   }
 
   addToCrm(payload: AddToCrmPayload): Observable<AddToCrmResponse> {
-    return this.http.post<AddToCrmResponse>(`${this.API_URL}/add-to-crm`, payload);
+    return this.http!.post<AddToCrmResponse>(`${this.API_URL}/add-to-crm`, payload);
   }
 }

@@ -14,6 +14,7 @@ import { NotificationService } from '../../../services/notification/notification
 import { OfferService } from '../../../services/offer/offer.service';
 import { offerBudget, offerRate } from '../../../shared/utils/offer-format';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { CompanyReputationBadgeComponent } from '../../../shared/components/company-reputation-badge/company-reputation-badge.component';
 import { BackNavigationService } from '../../../shared/services/back-navigation.service';
 import { countKey } from '../../../shared/utils/count-key';
 
@@ -24,7 +25,7 @@ import { countKey } from '../../../shared/utils/count-key';
  */
 @Component({
   selector: 'app-offer-publisher',
-  imports: [PageHeaderComponent, DatePipe, RouterModule, MatButtonModule, MatCardModule, MatIconModule, MatProgressSpinnerModule, TranslateModule],
+  imports: [PageHeaderComponent, CompanyReputationBadgeComponent, DatePipe, RouterModule, MatButtonModule, MatCardModule, MatIconModule, MatProgressSpinnerModule, TranslateModule],
   templateUrl: './offer-publisher.component.html',
   styleUrls: ['./offer-publisher.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush

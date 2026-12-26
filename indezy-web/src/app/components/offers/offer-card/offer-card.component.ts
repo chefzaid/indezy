@@ -17,6 +17,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Offer } from '../../../models/offer.models';
 import { OfferClusterDialogComponent } from '../offer-cluster-dialog/offer-cluster-dialog.component';
+import { CompanyReputationBadgeComponent } from '../../../shared/components/company-reputation-badge/company-reputation-badge.component';
 import { OfferShareService } from '../../../services/offer/offer-share.service';
 import { describeOfferChange } from '../../../services/offer/offer-history';
 import { relativeDay, relativeTime } from '../../../shared/utils/relative-time';
@@ -34,7 +35,7 @@ const FAIR_MATCH = 35;
 @Component({
   selector: 'app-offer-card',
   imports: [DatePipe, NgTemplateOutlet, FormsModule, RouterModule, MatButtonModule, MatCardModule, MatCheckboxModule, MatFormFieldModule, MatIconModule,
-    MatInputModule, MatMenuModule, MatProgressSpinnerModule, MatTooltipModule, TranslateModule],
+    MatInputModule, MatMenuModule, MatProgressSpinnerModule, MatTooltipModule, TranslateModule, CompanyReputationBadgeComponent],
   templateUrl: './offer-card.component.html',
   styleUrls: ['./offer-card.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush

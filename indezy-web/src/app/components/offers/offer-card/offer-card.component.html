@@ -80,6 +80,7 @@
     <p class="company">
       <a [routerLink]="['/offers/publishers', offer.company]" [attr.aria-label]="'offers.card.publisherPage' | translate: { publisher: offer.company }"
         data-publisher-link>{{ offer.company }}</a>
+      <app-company-reputation-badge [name]="offer.company" [compact]="true"></app-company-reputation-badge>
       @if (offer.publisherSpread; as spread) {
         <span class="spread" data-publisher-spread>· {{ spreadLabel }}</span>
       }

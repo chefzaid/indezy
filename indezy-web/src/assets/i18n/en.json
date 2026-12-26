@@ -6031,7 +6031,13 @@
       "lbTopClients": "Top-rated end clients",
       "lbTransparentEsns": "Most rate-transparent ESNs",
       "lbRedFlags": "Interview red-flag radar",
-      "lbEmpty": "Not enough community data for this leaderboard yet."
+      "lbEmpty": "Not enough community data for this leaderboard yet.",
+      "badgeDaysUnit": "d",
+      "badgeTooltipRating": "Indezy rating: {{rating}}/5 ({{count}} reviews)",
+      "badgeTooltipRecommend": "{{percent}}% recommend",
+      "badgeTooltipPayment": "Verified payment: {{days}}d",
+      "badgeTooltipMargin": "ESN margin: {{low}}–{{high}}%",
+      "badgeTooltipFlags": "{{count}} process red flags"
     },
     "communities": {
       "tab": "Communities",

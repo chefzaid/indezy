@@ -23,7 +23,7 @@ Expands Indezy's existing company/client review foundations (`NetworkReviewServi
     - **Contextual review nudges** (dismissible): prompt to leave an anonymous review after 1st paid invoice or 3 months on a `WON` mission, inside the Mission Transition Plan, or when closing a post-interview `LOST`/`WITHDRAWN` opportunity.
     - Extend `NetworkReviewFilter` across Pros/Cons/Advice and include new fields in GDPR export & purge.
 
-- [ ] **Phase 2 — 360° Company & ESN Reputation Hub (`/network/companies`) & Cross-App Surfacing**
+- [ ] **Phase 2 — 360° Company & ESN Reputation Hub (`/network/companies`) & Cross-App Surfacing** *(Hub, leaderboards, 1-click CRM add, Interview Cheat Sheet peer insights, and cross-app `CompanyReputationBadgeComponent` on offers/publishers/clusters/opportunities shipped; only ADR 0016 Final-Client cross-member objective scorecards wait on Needs Input)*
   - **Goal:** Make company reputation searchable *before* replying to a recruiter and visible directly where freelancers make daily decisions, instead of burying reviews inside a CRM client's Details tab.
   - **Searchable Company & ESN Directory (`/network/companies` & `/network/companies/:companyKey`):**
     - Search any French company or ESN by name or SIREN (backed by `CompanyDirectory` + existing `network_reviews` + `EsnScorecardService` + `JobOffer` publishers) — works even if the company is not yet in the user's CRM, with a 1-click **"Add to my CRM"** action.

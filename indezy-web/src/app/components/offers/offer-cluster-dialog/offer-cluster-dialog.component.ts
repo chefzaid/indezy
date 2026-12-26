@@ -9,6 +9,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 import { OfferClusterDetail, OfferClusterSibling } from '../../../models/offer.models';
 import { OfferService } from '../../../services/offer/offer.service';
+import { CompanyReputationBadgeComponent } from '../../../shared/components/company-reputation-badge/company-reputation-badge.component';
 
 export interface OfferClusterDialogData {
   offerId: number;
@@ -17,7 +18,7 @@ export interface OfferClusterDialogData {
 
 @Component({
   selector: 'app-offer-cluster-dialog',
-  imports: [DatePipe, DecimalPipe, RouterModule, MatDialogModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, TranslateModule],
+  imports: [DatePipe, DecimalPipe, RouterModule, MatDialogModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule, TranslateModule, CompanyReputationBadgeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h2 mat-dialog-title>
@@ -75,6 +76,7 @@ export interface OfferClusterDialogData {
                   <td>
                     @if (s.company) {
                       <a [routerLink]="['/offers/publishers', s.company]" (click)="close()">{{ s.company }}</a>
+                      <app-company-reputation-badge [name]="s.company" [compact]="true" [showMargin]="true" (clicked)="close()"></app-company-reputation-badge>
                     } @else {
                       <span>{{ s.siteName }}</span>
                     }

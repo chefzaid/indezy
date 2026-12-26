@@ -89,6 +89,7 @@
                     <td>
                       @if (s.company) {
                         <a [routerLink]="['/offers/publishers', s.company]">{{ s.company }}</a>
+                        <app-company-reputation-badge [name]="s.company" [compact]="true" [showMargin]="true"></app-company-reputation-badge>
                       } @else {
                         <span>{{ s.siteName }}</span>
                       }

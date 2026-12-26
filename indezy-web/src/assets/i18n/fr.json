@@ -6031,7 +6031,13 @@
       "lbTopClients": "Clients finaux les mieux notés",
       "lbTransparentEsns": "ESN les plus transparentes sur le TJM",
       "lbRedFlags": "Radar signaux d'alerte (entretiens)",
-      "lbEmpty": "Pas encore assez de données pour ce classement."
+      "lbEmpty": "Pas encore assez de données pour ce classement.",
+      "badgeDaysUnit": "j",
+      "badgeTooltipRating": "Note Indezy : {{rating}}/5 ({{count}} avis)",
+      "badgeTooltipRecommend": "{{percent}} % recommandent",
+      "badgeTooltipPayment": "Paiement vérifié : {{days}} j",
+      "badgeTooltipMargin": "Marge ESN : {{low}}–{{high}} %",
+      "badgeTooltipFlags": "{{count}} alertes process"
     },
     "communities": {
       "tab": "Communautés",

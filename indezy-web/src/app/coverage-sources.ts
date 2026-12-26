@@ -436,6 +436,7 @@ export const COVERAGE_SOURCES: readonly string[] = [
   'shared/components/availability-emails/prospection-sequence-panel.component',
   'shared/components/client-email-dialog/client-email-dialog.component',
   'shared/components/company-health/company-health.component',
+  'shared/components/company-reputation-badge/company-reputation-badge.component',
   'shared/components/company-scorecard/company-scorecard.component',
   'shared/components/confirm-dialog/confirm-dialog.component',
   'shared/components/kept-cv-review-dialog/kept-cv-review-dialog.component',

@@ -21,6 +21,7 @@ import { offerShare } from '../../network/share/network-shares';
 import { OfferActions, OfferActionsHost } from '../offer-feed/offer-actions';
 import { OfferPackComponent } from '../offer-pack/offer-pack.component';
 import { OfferVerdictComponent } from '../offer-verdict/offer-verdict.component';
+import { CompanyReputationBadgeComponent } from '../../../shared/components/company-reputation-badge/company-reputation-badge.component';
 import { TranslatedTitleStrategy } from '../../../shared/services/translated-title.strategy';
 import { BackNavigationService } from '../../../shared/services/back-navigation.service';
 
@@ -30,7 +31,7 @@ import { BackNavigationService } from '../../../shared/services/back-navigation.
  */
 @Component({
   selector: 'app-offer-page',
-  imports: [OfferVerdictComponent, OfferPackComponent, DatePipe, DecimalPipe, RouterModule, MatButtonModule, MatCardModule, MatIconModule, MatProgressSpinnerModule, TranslateModule,
+  imports: [OfferVerdictComponent, OfferPackComponent, CompanyReputationBadgeComponent, DatePipe, DecimalPipe, RouterModule, MatButtonModule, MatCardModule, MatIconModule, MatProgressSpinnerModule, TranslateModule,
     OfferCardComponent, ShareToNetworkComponent],
   templateUrl: './offer-page.component.html',
   styleUrls: ['./offer-page.component.scss'],

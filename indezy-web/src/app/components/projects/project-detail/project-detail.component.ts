@@ -72,6 +72,7 @@ import { ProjectCommuteComponent } from './project-commute/project-commute.compo
 import { ContractChecklistComponent } from './contract-checklist/contract-checklist.component';
 import { NonSolicitationNoticeComponent } from './non-solicitation-notice/non-solicitation-notice.component';
 import { CompanyHealthComponent } from '../../../shared/components/company-health/company-health.component';
+import { CompanyReputationBadgeComponent } from '../../../shared/components/company-reputation-badge/company-reputation-badge.component';
 import { AiMessageDialogComponent, AiMessageDialogData } from '../../../shared/components/ai-message-dialog/ai-message-dialog.component';
 import { AiFitDialogComponent, AiFitDialogData } from '../../../shared/components/ai-fit-dialog/ai-fit-dialog.component';
 import { AiInterviewDialogComponent, AiInterviewDialogData } from '../../../shared/components/ai-interview-dialog/ai-interview-dialog.component';
@@ -89,7 +90,7 @@ import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-cha
 
 @Component({
     selector: 'app-project-detail',
-    imports: [AiChatComponent, DossierButtonComponent, OfferPackComponent, CvVersionsComponent, CompanyHealthComponent, ProjectCommuteComponent, ContractChecklistComponent, NonSolicitationNoticeComponent, PaymentDelayComponent,
+    imports: [AiChatComponent, DossierButtonComponent, OfferPackComponent, CvVersionsComponent, CompanyHealthComponent, CompanyReputationBadgeComponent, ProjectCommuteComponent, ContractChecklistComponent, NonSolicitationNoticeComponent, PaymentDelayComponent,
         ProjectLinkComponent, ShareToNetworkComponent,
         ProjectResourcesComponent,
         ActivityReportCardComponent,

@@ -43,6 +43,9 @@
             } @else {
               <span>{{ project.clientName }}</span>
             }
+            @if (project.clientName) {
+              <app-company-reputation-badge [name]="project.clientName" [compact]="true"></app-company-reputation-badge>
+            }
             @if (project.middlemanName) {
               <span class="subtitle-sep">•</span>
               @if (project.middlemanId) {
@@ -50,6 +53,7 @@
               } @else {
                 <span>{{ 'projects.detail.via' | translate:{ name: project.middlemanName } }}</span>
               }
+              <app-company-reputation-badge [name]="project.middlemanName" [compact]="true" [showMargin]="true"></app-company-reputation-badge>
             }
             @if (project.sourceName) {
               <span class="subtitle-sep">•</span>

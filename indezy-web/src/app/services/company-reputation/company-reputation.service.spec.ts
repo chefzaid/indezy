@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { environment } from '../../../environments/environment';
 import { CompanyReputationService } from './company-reputation.service';
@@ -31,6 +31,44 @@ describe('CompanyReputationService', () => {
     expect(post.request.method).toBe('POST');
     post.flush({ clientId: 10, companyName: 'Acme', created: true });
 
+    let emptyResult: unknown = 'unset';
+    service.lookupCached('', '').subscribe(v => {
+      emptyResult = v;
+    });
+    expect(emptyResult).toBeNull();
+
+    let first: unknown;
+    let second: unknown;
+    service.lookupCached('Acme', null).subscribe(v => {
+      first = v;
+    });
+    service.lookupCached(' acme ', null).subscribe(v => {
+      second = v;
+    });
+    http.expectOne(`${base}/lookup?name=Acme`).flush({ companyKey: 'name:acme', companyName: 'Acme' });
+    expect(first).toEqual(second);
+
+    let errResult: unknown = 'unset';
+    service.lookupCached('Broken', null).subscribe(v => {
+      errResult = v;
+    });
+    http.expectOne(`${base}/lookup?name=Broken`).flush('err', { status: 500, statusText: 'Err' });
+    expect(errResult).toBeNull();
+
+    service.clearCache();
+    service.lookupCached('Acme', null).subscribe();
+    http.expectOne(`${base}/lookup?name=Acme`).flush(null);
+
     http.verify();
+  });
+
+  it('degrades gracefully when HttpClient is not provided', () => {
+    TestBed.configureTestingModule({ providers: [{ provide: HttpClient, useValue: null }] });
+    const service = TestBed.inject(CompanyReputationService);
+    let value: unknown = 'unset';
+    service.lookupCached('Acme').subscribe(v => {
+      value = v;
+    });
+    expect(value).toBeNull();
   });
 });
