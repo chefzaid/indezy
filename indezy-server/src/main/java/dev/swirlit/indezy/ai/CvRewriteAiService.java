@@ -244,7 +244,7 @@ public class CvRewriteAiService {
             OutputConfig.Effort.LOW);
         Set<String> keys = given.stream().map(block -> block.key().strip()).collect(Collectors.toSet());
         Map<String, Question> byKey = new LinkedHashMap<>();
-        asked.questions().stream().filter(question -> question != null && question.key() != null && keys.contains(question.key().strip()))
+        asked.questions().stream().filter(question -> question.key() != null && keys.contains(question.key().strip()))
             .map(question -> new Question(question.key().strip(), cut(clean(question.question()), QUESTION_MAX)))
             .filter(question -> question.question() != null).forEach(question -> byKey.putIfAbsent(question.key(), question));
         return byKey.values().stream().limit(QUESTIONS_MAX).toList();
@@ -504,8 +504,8 @@ public class CvRewriteAiService {
         Map<Long, CareerDtos.Experience> byId = new LinkedHashMap<>();
         career.experiences(freelanceId).forEach(experience -> byId.put(experience.id(), experience));
         for (PositionText text : approved.positions()) {
-            CareerDtos.Experience experience = text == null ? null : byId.get(text.id());
-            String description = text == null ? null : cut(clean(text.description()), EXPERIENCE_DESCRIPTION_MAX);
+            CareerDtos.Experience experience = byId.get(text.id());
+            String description = cut(clean(text.description()), EXPERIENCE_DESCRIPTION_MAX);
             if (experience == null || description == null) {
                 continue;
             }

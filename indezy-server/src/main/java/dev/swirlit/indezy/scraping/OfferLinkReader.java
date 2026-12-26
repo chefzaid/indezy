@@ -86,7 +86,7 @@ public class OfferLinkReader {
                 port != -1 && port != 80 && port != 443) {
                 throw new IllegalArgumentException(ErrorMessages.OFFER_LINK_INVALID);
             }
-            String path = uri.getRawPath() == null ? "" : uri.getRawPath();
+            String path = uri.getRawPath();
             while (path.endsWith("/")) {
                 path = path.substring(0, path.length() - 1);
             }

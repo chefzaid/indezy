@@ -349,4 +349,61 @@ class NetworkMeetupServiceTest {
         when(members.findByUserId(1L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.get(1L, 30L)).isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void coversPastOngoingFilterBlockedInListMemberCommentsAuthorDeleteNullTagAndHttpLink() {
+        // PAST scope skips ongoing/future meetups; UPCOMING skips blocked organizers
+        NetworkMeetup ongoing = futureMeetup(40L);
+        when(meetups.findTop200ByStartsAtBeforeOrderByStartsAtDescIdDesc(any())).thenReturn(List.of(ongoing));
+        when(attendees.findByUserId(1L)).thenReturn(List.of());
+        when(attendees.counts()).thenReturn(List.of());
+        assertThat(service.list(1L, NetworkMeetupService.Scope.PAST, null, null, 0).meetups()).isEmpty();
+
+        when(restrictions.blockedEitherWay(2L)).thenReturn(List.of(1L));
+        when(meetups.findTop1000ByStartsAtAfterOrderByStartsAtAscIdAsc(any())).thenReturn(List.of(ongoing));
+        when(attendees.findByUserId(2L)).thenReturn(List.of());
+        assertThat(service.list(2L, NetworkMeetupService.Scope.UPCOMING, null, null, 0).meetups()).isEmpty();
+        when(restrictions.blockedEitherWay(2L)).thenReturn(List.of());
+
+        // Non-organizer non-admin reads comments: own comment deletable, organizer's comment not deletable; author can delete own comment
+        NetworkDtos.MemberCard card1 = new NetworkDtos.MemberCard("alice", "Alice", "Dev", null, null, List.of(), null, false, null, null, List.of(), false);
+        NetworkDtos.MemberCard card2 = new NetworkDtos.MemberCard("bob", "Bob", "Dev", null, null, List.of(), null, false, null, null, List.of(), false);
+        when(meetups.findById(40L)).thenReturn(Optional.of(ongoing));
+        when(network.activeCards(any())).thenReturn(Map.of(1L, card1, 2L, card2));
+        NetworkMeetupComment c1 = new NetworkMeetupComment();
+        c1.setId(60L);
+        c1.setMeetupId(40L);
+        c1.setAuthorId(1L);
+        c1.setText("Org note");
+        NetworkMeetupComment c2 = new NetworkMeetupComment();
+        c2.setId(61L);
+        c2.setMeetupId(40L);
+        c2.setAuthorId(2L);
+        c2.setText("My note");
+        when(comments.findByMeetupIdOrderByCreatedAtAscIdAsc(40L)).thenReturn(List.of(c1, c2));
+        List<NetworkMeetupDtos.Comment> visible = service.comments(2L, 40L);
+        assertThat(visible).extracting(NetworkMeetupDtos.Comment::deletable).containsExactly(false, true);
+
+        when(comments.findById(61L)).thenReturn(Optional.of(c2));
+        service.deleteComment(2L, 40L, 61L);
+        verify(comments).delete(c2);
+
+        // Null tag in tags list ignored; http:// link accepted; https:///nohost rejected
+        LocalDateTime start = LocalDateTime.of(2026, 12, 16, 18, 0);
+        when(meetups.countByOrganizerIdAndCreatedAtAfter(any(), any())).thenReturn(0L);
+        when(meetups.save(any(NetworkMeetup.class))).thenAnswer(inv -> {
+            NetworkMeetup m = inv.getArgument(0);
+            m.setId(41L);
+            return m;
+        });
+        when(attendees.findByMeetupIdAndUserId(41L, 1L)).thenReturn(Optional.empty());
+        when(attendees.findByMeetupIdOrderByCreatedAtAsc(41L)).thenReturn(List.of());
+        NetworkMeetupDtos.Meetup httpMeetup = service.create(1L, new NetworkMeetupDtos.NewMeetup(
+            "HTTP Event", null, start, null, true, null, "http://meet.example/room",
+            List.of("#java"), null));
+        assertThat(httpMeetup.tags()).containsExactly("java");
+        assertThatThrownBy(() -> service.create(1L, new NetworkMeetupDtos.NewMeetup(
+            "No Host", null, start, null, true, null, "https:///no-host", List.of(), null)))
+            .isInstanceOf(IllegalArgumentException.class);
+    }
 }

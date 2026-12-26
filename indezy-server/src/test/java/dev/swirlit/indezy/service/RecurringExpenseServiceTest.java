@@ -606,4 +606,74 @@ class RecurringExpenseServiceTest {
         service.confirmRecurring(1L, 45L, new ConfirmRecurringRequest(null, 95L));
         assertThat(foreignRc.getExpenseId()).isNull();
     }
+
+    @Test
+    void coversNullVersionMatchNullLabelAndVatRebillableWithoutProjectDeletedProjectAndKeywords() {
+        // updateRecurring with non-null req.version when entity.version is null succeeds; rebillable=true with null projectId -> false
+        RecurringExpense entity = new RecurringExpense();
+        entity.setId(60L);
+        entity.setFreelanceId(1L);
+        entity.setVersion(null);
+        entity.setDayOfMonth(5);
+        entity.setLabel("Sub");
+        entity.setCategory(ExpenseCategory.SOFTWARE);
+        entity.setAmountTtc(new BigDecimal("30.00"));
+        entity.setVatRate(new BigDecimal("20.0"));
+        entity.setProjectId(777L);
+        entity.setRebillable(true);
+        when(recurringRepo.findById(60L)).thenReturn(Optional.of(entity));
+        RecurringView updated = service.updateRecurring(1L, 60L, new RecurringWrite("Sub", ExpenseCategory.SOFTWARE,
+            new BigDecimal("30"), new BigDecimal("20"), ExpenseFrequency.MONTHLY, 5, null, true, true, 1L));
+        assertThat(updated.rebillable()).isFalse();
+
+        // confirmRecurring when linked project was deleted (projectRepo returns empty) still saves expense
+        entity.setProjectId(777L);
+        entity.setRebillable(true);
+        when(projectRepo.findById(777L)).thenReturn(Optional.empty());
+        assertThat(service.confirmRecurring(1L, 60L, new ConfirmRecurringRequest("2026-07", null)).projectRole()).isNull();
+
+        // confirmRecurring with rebillable=true and null projectId
+        entity.setProjectId(null);
+        assertThat(service.confirmRecurring(1L, 60L, new ConfirmRecurringRequest("2026-08", null)).rebillable()).isFalse();
+
+        // confirmForwarded with null label and null vatRate
+        ForwardedExpenseDraft draft = new ForwardedExpenseDraft();
+        draft.setId(61L);
+        draft.setFreelanceId(1L);
+        draft.setSpentOn(LocalDate.of(2026, 6, 15));
+        draft.setLabel(null);
+        draft.setCategory(ExpenseCategory.OTHER);
+        draft.setAmountTtc(new BigDecimal("25.00"));
+        draft.setVatRate(null);
+        draft.setStatus(ForwardedExpenseDraft.Status.PENDING_REVIEW);
+        when(forwardedRepo.findById(61L)).thenReturn(Optional.of(draft));
+        ExpenseDtos.Expense confirmed = service.confirmForwarded(1L, 61L, null);
+        assertThat(confirmed.label()).isEqualTo("Forwarded receipt");
+        assertThat(confirmed.vat()).isEqualByComparingTo("0.00");
+
+        // Project with null freelance rejected by validateProject
+        Project orphan = new Project();
+        orphan.setId(888L);
+        orphan.setFreelance(null);
+        when(projectRepo.findById(888L)).thenReturn(Optional.of(orphan));
+        assertThatThrownBy(() -> service.createRecurring(1L, new RecurringWrite("X", ExpenseCategory.OTHER,
+            BigDecimal.TEN, BigDecimal.ZERO, ExpenseFrequency.MONTHLY, 1, 888L, false, true, null)))
+            .isInstanceOf(ResourceNotFoundException.class);
+
+        // Standalone "banque" and "rc pro" keywords in inferCategory
+        User owner = new User();
+        owner.setEmail("dev@indezy.test");
+        when(freelanceRepo.findByEmail("dev@indezy.test")).thenReturn(Optional.of(freelance));
+        when(forwardedRepo.existsByInboundEmailId(any())).thenReturn(false);
+        java.util.List<ForwardedExpenseDraft> captured = new java.util.ArrayList<>();
+        when(forwardedRepo.save(any(ForwardedExpenseDraft.class))).thenAnswer(inv -> {
+            ForwardedExpenseDraft d = inv.getArgument(0);
+            captured.add(d);
+            return d;
+        });
+        service.ingestForwardedEmail(owner, "b-only", "b@x.fr", new ResendMailer.Received("b@x.fr", "Frais banque", "5 €"));
+        service.ingestForwardedEmail(owner, "rc-only", "r@x.fr", new ResendMailer.Received("r@x.fr", "Contrat RC Pro", "40 €"));
+        assertThat(captured).extracting(ForwardedExpenseDraft::getCategory)
+            .containsExactly(ExpenseCategory.BANK_FEES, ExpenseCategory.INSURANCE);
+    }
 }

@@ -327,4 +327,79 @@ class CvRewriteAiServiceTest {
             new CvRewriteAiService.PositionText(10L, "   "))));
         org.mockito.Mockito.verify(career, org.mockito.Mockito.never()).updateExperience(any(), any(), any());
     }
+
+    @Test
+    void coversNullElementsOverlongLockedRedactedFileTruncationSkillLevelAndItemsCap() throws java.io.IOException {
+        AiService ai = mock(AiService.class);
+        DossierService dossiers = mock(DossierService.class);
+        CareerService career = mock(CareerService.class);
+        UserRepository users = mock(UserRepository.class);
+        dev.swirlit.indezy.service.ProfileCvService cvFiles = mock(dev.swirlit.indezy.service.ProfileCvService.class);
+        CvRewriteAiService service = new CvRewriteAiService(ai, dossiers, career, users, cvFiles);
+
+        // Valid question returned in questions()
+        when(ai.structured(eq(3L), eq(AiFeature.DOSSIER), any(), any(), eq(CvRewriteAiService.Questions.class), anyLong(), any()))
+            .thenReturn(new CvRewriteAiService.Questions(List.of(new CvRewriteAiService.Question("b1", "Scale?"))));
+        assertThat(service.questions(3L, List.of(new CvRewriteAiService.BlockText("b1", "Built API")), DocumentLanguage.FR)).hasSize(1);
+
+        // Locked phrase > LOCKED_LENGTH (200 chars) filtered out in refine()
+        when(ai.structured(eq(3L), eq(AiFeature.DOSSIER), any(), any(), eq(CvRewriteAiService.Refined.class), anyLong(), any()))
+            .thenReturn(new CvRewriteAiService.Refined("Shortened"));
+        String bigBlock = "Z".repeat(250);
+        assertThat(service.refine(3L, bigBlock, CvRewriteAiService.Refinement.SHORTER, null, List.of("Z".repeat(210)), DocumentLanguage.FR))
+            .isEqualTo("Shortened");
+
+        // fileText() / rewrite(fromFile=true) with short and >FILE_TEXT_MAX text + 1-char name token filtered in terms()
+        DossierDto named = new DossierDto("A Martin", "Dev", "Lyon", List.of(), "Sum",
+            List.of(new DossierDto.Skill("Java", dev.swirlit.indezy.model.enums.SkillLevel.EXPERT, 10)),
+            List.of(), List.of(), List.of(), List.of(), List.of(), null, null);
+        assertThat(CvRewriteAiService.terms(named)).containsExactly("A Martin", "Martin");
+        assertThat(CvRewriteAiService.context(named, "Lead", CvRewriteAiService.Style.IMPACT, DocumentLanguage.FR))
+            .contains("- Java, expert, 10 years");
+
+        dev.swirlit.indezy.model.ProfileCv shortCv = new dev.swirlit.indezy.model.ProfileCv();
+        shortCv.setFileName("cv.docx");
+        shortCv.setContent(docx("Martin built API"));
+        dev.swirlit.indezy.model.ProfileCv longCv = new dev.swirlit.indezy.model.ProfileCv();
+        longCv.setFileName("cv.docx");
+        longCv.setContent(docx("X".repeat(CvRewriteAiService.FILE_TEXT_MAX + 50)));
+        when(cvFiles.file(9L)).thenReturn(shortCv, longCv);
+        when(dossiers.dossier(3L, 9L, dev.swirlit.indezy.model.enums.DossierLayout.NAMED)).thenReturn(named);
+        assertThat(service.fileText(3L, 9L)).doesNotContain("Martin");
+        assertThat(service.fileText(3L, 9L)).hasSize(CvRewriteAiService.FILE_TEXT_MAX);
+
+        // review(): empty=false via skills only & via positions only; >15 items capped by ITEMS_MAX
+        DossierDto skillsOnly = new DossierDto(null, "Dev", null, List.of(), null,
+            List.of(new DossierDto.Skill("Java", null, 5)), List.of(), List.of(), List.of(), List.of(), List.of(), null, null);
+        assertThat(CvRewriteAiService.review(skillsOnly, List.of(),
+            new CvRewriteAiService.Rewriting("Lead", "Sum", List.of("Java"), List.of(), List.of())).headline().after()).isEqualTo("Lead");
+        List<DossierDto.Mission> sixteen = java.util.stream.IntStream.rangeClosed(1, 16)
+            .mapToObj(i -> new DossierDto.Mission("R" + i, null, null, null, null, "D" + i)).toList();
+        DossierDto posOnly = new DossierDto(null, "Dev", null, List.of(), null, List.of(), List.of(), List.of(),
+            List.of(), sixteen, List.of(), null, null);
+        CvRewriteAiService.CvRewrite capped = CvRewriteAiService.review(posOnly, List.of(),
+            new CvRewriteAiService.Rewriting("Lead", null, List.of(), List.of(), List.of(new CvRewriteAiService.Text(16, "Changed"))));
+        assertThat(capped.positions().get(15).after()).isEqualTo("D16");
+
+        // approve() with empty positions list makes no experience updates
+        User user = new User();
+        when(users.findById(3L)).thenReturn(Optional.of(user));
+        when(career.experiences(9L)).thenReturn(List.of());
+        service.approve(3L, 9L, new CvRewriteAiService.Approved(null, null, List.of()));
+        verify(career, never()).updateExperience(any(), any(), any());
+    }
+
+    private static byte[] docx(String text) throws java.io.IOException {
+        java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+        try (java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(baos)) {
+            zos.putNextEntry(new java.util.zip.ZipEntry("[Content_Types].xml"));
+            zos.write("<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"/>".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            zos.closeEntry();
+            zos.putNextEntry(new java.util.zip.ZipEntry("word/document.xml"));
+            zos.write(("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:r><w:t>" +
+                text + "</w:t></w:r></w:p></w:body></w:document>").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            zos.closeEntry();
+        }
+        return baos.toByteArray();
+    }
 }

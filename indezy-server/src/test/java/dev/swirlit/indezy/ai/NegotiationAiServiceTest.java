@@ -129,4 +129,60 @@ class NegotiationAiServiceTest {
         when(projects.findById(9L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.prepare(1L, 9L, DocumentLanguage.FR)).isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void coversWorkspaceSignalsNullIdsForfaitAndExceptionFallbacks() {
+        var health = mock(dev.swirlit.indezy.service.CompanyHealthService.class);
+        var scorecard = mock(dev.swirlit.indezy.service.CompanyScorecardService.class);
+        var nonSolicit = mock(dev.swirlit.indezy.service.NonSolicitationService.class);
+        var commute = mock(dev.swirlit.indezy.service.CommuteService.class);
+        service.setWorkspaceSignals(health, scorecard, nonSolicit, commute);
+
+        // 1. Null offered rate + non-null client rate; null projectId; client with null id/blank siren; middleman with procedure=null
+        project.setId(null);
+        project.setOfferedDailyRate(null);
+        project.setDailyRate(null);
+        project.setClientDailyRate(750);
+        project.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        project.setFixedBudget(25_000);
+        project.setDurationInMonths(6);
+        Client client = new Client();
+        client.setCompanyName("Client A");
+        client.setSiren("   ");
+        project.setClient(client);
+        Client esn = project.getMiddleman();
+        esn.setId(20L);
+        esn.setSiren("552100554");
+        when(scorecard.scorecard(20L)).thenReturn(
+            new dev.swirlit.indezy.service.CompanyScorecardService.Scorecard(3, 1, 1, null, null, 0, null, null, 0, null, null, 0));
+        when(health.check("552100554")).thenReturn(
+            new dev.swirlit.indezy.dto.CompanyHealthDto(true, false, null, null));
+        when(nonSolicit.forFreelance(any(), any())).thenReturn(List.of(
+            new dev.swirlit.indezy.dto.NonSolicitationDto(99L, 1L, "Dev", "ESN", "Client", 12, null)));
+        answers(new NegotiationAiService.Answer(600, 550, "Hold", List.of("Arg")));
+        assertThat(service.prepare(1L, 4L, DocumentLanguage.FR).marginEuros()).isNull();
+
+        // 2. Non-null projectId with matching nonSolicit (endsOn=null) + non-matching clause + health=null + unchecked health + commute
+        project.setId(4L);
+        client.setId(10L);
+        client.setSiren("123456789");
+        when(scorecard.scorecard(10L)).thenReturn(
+            new dev.swirlit.indezy.service.CompanyScorecardService.Scorecard(2, 1, 1, 620, null, 0, null, null, 0, null, null, 0));
+        when(health.check("123456789")).thenReturn(null);
+        when(health.check("552100554")).thenReturn(dev.swirlit.indezy.dto.CompanyHealthDto.UNCHECKED);
+        when(nonSolicit.forFreelance(any(), any())).thenReturn(List.of(
+            new dev.swirlit.indezy.dto.NonSolicitationDto(99L, 1L, "Dev", "Other", "Other", 6, null),
+            new dev.swirlit.indezy.dto.NonSolicitationDto(4L, 2L, "Lead", "ESN", "Client A", 12, null)));
+        when(commute.getProjectCommute(4L)).thenReturn(List.of(
+            dev.swirlit.indezy.dto.CommuteInfoDto.builder().travelMode(dev.swirlit.indezy.model.enums.TravelMode.DRIVING)
+                .durationInSeconds(1800).build()));
+        service.prepare(1L, 4L, DocumentLanguage.FR);
+
+        // 3. nonSolicit throwing RuntimeException + client with null siren + closed health + procedure health
+        client.setSiren(null);
+        when(health.check("552100554")).thenReturn(
+            new dev.swirlit.indezy.dto.CompanyHealthDto(true, false, dev.swirlit.indezy.dto.CompanyHealthDto.Procedure.SAUVEGARDE, null));
+        when(nonSolicit.forFreelance(any(), any())).thenThrow(new RuntimeException("boom"));
+        service.prepare(1L, 4L, DocumentLanguage.FR);
+    }
 }

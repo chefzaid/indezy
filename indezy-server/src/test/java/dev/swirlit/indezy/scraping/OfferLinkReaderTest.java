@@ -191,6 +191,37 @@ class OfferLinkReaderTest {
             .isEqualTo(new OfferLinkReader.Lookup(OfferLinkStatus.NOT_COLLECTED, null, null));
     }
 
+    @Test
+    void coversStandardPortsMissingHostQueryEdgesPathWithoutSchemeAndNullRefreshTimestamps() {
+        // Explicit ports 80 and 443 are accepted; missing host rejected; empty query, && empty param, and multiple kept params
+        assertThat(OfferLinkReader.parse("http://example.com:80/offer")).isEqualTo(URI.create("https://example.com/offer"));
+        assertThat(OfferLinkReader.parse("https://example.com:443/offer?")).isEqualTo(URI.create("https://example.com/offer"));
+        assertThat(OfferLinkReader.parse("https://example.com/offer?a=1&&b=2&utm_source=x"))
+            .isEqualTo(URI.create("https://example.com/offer?a=1&b=2"));
+        assertThatThrownBy(() -> OfferLinkReader.parse("https:///no-host")).isInstanceOf(IllegalArgumentException.class);
+
+        // pathOf without scheme + queryOf with trailing fragment
+        assertThat(OfferLinkReader.lastSegment("example.com/offre/java")).isEqualTo("java");
+        JobOffer withFrag = offer(7L, "https://www.cherry-pick.io/offre?id=5#top");
+        when(offers.findTop20BySiteAndUrlContainingIgnoreCaseOrderByIdDesc(OfferSite.CHERRY_PICK, "/offre"))
+            .thenReturn(List.of(withFrag));
+        assertThat(linkReader(true).stored(OfferSite.CHERRY_PICK, OfferLinkReader.parse("https://www.cherry-pick.io/offre?id=5")))
+            .contains(withFrag);
+
+        // underWay(): refreshRequestedAt == null, and refreshRequestedAt != null with lastRunAt == null
+        when(refresher.refresh(OfferSite.FREE_WORK)).thenThrow(new TooManyRequestsException("too soon", Duration.ofMinutes(10)));
+        OfferSiteStatus status = new OfferSiteStatus(OfferSite.FREE_WORK, NOW);
+        status.setLastRunAt(null);
+        status.setRefreshRequestedAt(null);
+        when(statuses.findById(OfferSite.FREE_WORK)).thenReturn(Optional.of(status));
+        assertThat(linkReader(true).find(OfferSite.FREE_WORK, URI.create(MISSION), () -> { }).status())
+            .isEqualTo(OfferLinkStatus.NOT_COLLECTED);
+
+        status.setRefreshRequestedAt(NOW.minusSeconds(10));
+        assertThat(linkReader(true).find(OfferSite.FREE_WORK, URI.create(MISSION), () -> { }).status())
+            .isEqualTo(OfferLinkStatus.READING);
+    }
+
     private OfferLinkReader linkReader(boolean collectionEnabled) {
         OfferProperties properties = new OfferProperties(collectionEnabled, Duration.ofMinutes(5), Duration.ofSeconds(2), 3,
             Duration.ofHours(1), 90, "IndezyBot/test", false, "http://127.0.0.1", "http://127.0.0.1:9/geocodage");

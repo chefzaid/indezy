@@ -323,7 +323,7 @@ public class NetworkMeetupService {
         }
         Set<String> tags = new LinkedHashSet<>();
         for (String tag : request.tags()) {
-            String clean = tag == null ? "" : tag.strip().replaceFirst("^#", "").toLowerCase(Locale.ROOT);
+            String clean = tag.strip().replaceFirst("^#", "").toLowerCase(Locale.ROOT);
             if (TAG.matcher(clean).matches()) {
                 tags.add(clean);
             }

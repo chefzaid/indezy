@@ -278,4 +278,57 @@ class SubcontractingServiceTest {
         when(entries.findById(201L)).thenReturn(Optional.of(wrongSub));
         assertThatThrownBy(() -> service.deleteEntry(1L, 10L, 100L, 201L)).isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void coversNullVersionFixedCostWriteDaysWithoutDailyCostAndNullRelationsGuards() {
+        // createSubcontractor with null dailyCostHt and non-null fixedCostHt
+        SubcontractorView fixedOnly = service.createSubcontractor(1L, 10L, new SubcontractorWrite(
+            null, null, "Fixed Co", null, new BigDecimal("4000"), null, null, null));
+        assertThat(fixedOnly.fixedCostHt()).isEqualByComparingTo("4000.00");
+
+        // updateSubcontractor with null req.version, and with null entity version + non-null req.version
+        ProjectSubcontractor sub = new ProjectSubcontractor();
+        sub.setId(100L);
+        sub.setProject(project);
+        sub.setFreelanceId(1L);
+        sub.setPartnerName("Fixed Co");
+        sub.setVersion(2L);
+        when(subcontractors.findById(100L)).thenReturn(Optional.of(sub));
+        when(entries.findBySubcontractorIdInOrderByEntryMonthDescIdDesc(List.of(100L))).thenReturn(List.of());
+        service.updateSubcontractor(1L, 10L, 100L, new SubcontractorWrite(null, null, "Fixed Co", null, null, null, null, null));
+        sub.setVersion(null);
+        service.updateSubcontractor(1L, 10L, 100L, new SubcontractorWrite(null, null, "Fixed Co", null, null, null, null, 5L));
+
+        // addEntry with days != null when dailyCostHt == null and fixedCostHt == null -> rejected
+        sub.setDailyCostHt(null);
+        sub.setFixedCostHt(null);
+        assertThatThrownBy(() -> service.addEntry(1L, 10L, 100L, new EntryWrite("2026-06", new BigDecimal("5"), null, null, null, false, null)))
+            .isInstanceOf(FieldRejectedException.class);
+
+        // requireProject with null freelance; requireSub with null project or other project; deleteEntry with wrong freelance or null sub
+        Project noFreelance = new Project();
+        noFreelance.setId(11L);
+        noFreelance.setFreelance(null);
+        when(projects.findById(11L)).thenReturn(Optional.of(noFreelance));
+        assertThatThrownBy(() -> service.summary(1L, 11L)).isInstanceOf(ResourceNotFoundException.class);
+
+        sub.setProject(null);
+        assertThatThrownBy(() -> service.deleteSubcontractor(1L, 10L, 100L)).isInstanceOf(ResourceNotFoundException.class);
+        sub.setProject(noFreelance);
+        assertThatThrownBy(() -> service.deleteSubcontractor(1L, 10L, 100L)).isInstanceOf(ResourceNotFoundException.class);
+
+        sub.setProject(project);
+        SubcontractorEntry wrongFl = new SubcontractorEntry();
+        wrongFl.setId(202L);
+        wrongFl.setFreelanceId(999L);
+        wrongFl.setSubcontractor(sub);
+        SubcontractorEntry nullSub = new SubcontractorEntry();
+        nullSub.setId(203L);
+        nullSub.setFreelanceId(1L);
+        nullSub.setSubcontractor(null);
+        when(entries.findById(202L)).thenReturn(Optional.of(wrongFl));
+        when(entries.findById(203L)).thenReturn(Optional.of(nullSub));
+        assertThatThrownBy(() -> service.deleteEntry(1L, 10L, 100L, 202L)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.deleteEntry(1L, 10L, 100L, 203L)).isInstanceOf(ResourceNotFoundException.class);
+    }
 }

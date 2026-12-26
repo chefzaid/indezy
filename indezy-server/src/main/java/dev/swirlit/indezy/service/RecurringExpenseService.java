@@ -328,7 +328,7 @@ public class RecurringExpenseService {
     }
 
     private static BigDecimal computeVat(BigDecimal amountTtc, BigDecimal vatRate) {
-        if (amountTtc == null || vatRate == null || vatRate.compareTo(BigDecimal.ZERO) <= 0) {
+        if (vatRate == null || vatRate.compareTo(BigDecimal.ZERO) <= 0) {
             return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         }
         return amountTtc.multiply(vatRate).divide(HUNDRED.add(vatRate), 2, RoundingMode.HALF_UP);
