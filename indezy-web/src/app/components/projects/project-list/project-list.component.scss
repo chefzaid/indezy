@@ -1,3 +1,12 @@
+.embedded-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
 .filters-card {
   margin-bottom: 24px;
   border-radius: var(--app-radius);

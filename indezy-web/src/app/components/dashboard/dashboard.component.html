@@ -14,6 +14,10 @@
           <mat-icon>view_kanban</mat-icon>
           {{ 'dashboard.kanban' | translate }}
         </mat-button-toggle>
+        <mat-button-toggle value="list" [matTooltip]="'dashboard.listTooltip' | translate" data-dashboard-list-toggle>
+          <mat-icon>work</mat-icon>
+          {{ 'dashboard.list' | translate }}
+        </mat-button-toggle>
       </mat-button-toggle-group>
     </app-page-header>
     @if (currentUser?.id) {
@@ -107,6 +111,17 @@
       </div>
     } @placeholder {
       <div class="kanban-mode" role="status">{{ 'common.loading' | translate }}</div>
+    }
+  }
+
+  <!-- Opportunities List Mode -->
+  @if (viewMode === 'list' && seasonResolved) {
+    @defer (on immediate) {
+      <div class="list-mode" data-dashboard-list-mode>
+        <app-project-list [embedded]="true" [externalSeasonId]="selectedSeason?.id ?? null"></app-project-list>
+      </div>
+    } @placeholder {
+      <div class="list-mode" role="status">{{ 'common.loading' | translate }}</div>
     }
   }
 
@@ -292,7 +307,7 @@
               <div class="recent-projects-section">
                 <div class="section-header">
                   <h2 class="section-title"><mat-icon aria-hidden="true">work</mat-icon>{{ 'dashboard.recentProjects' | translate }}</h2>
-                  <button mat-flat-button color="primary" routerLink="/projects">
+                  <button mat-flat-button color="primary" type="button" (click)="switchView('list')">
                     {{ 'dashboard.viewAllProjects' | translate }}
                   </button>
                 </div>

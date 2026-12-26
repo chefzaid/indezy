@@ -122,7 +122,7 @@ class SimulatorDtosAndOptimizationsTest {
             BigDecimal.ZERO, BigDecimal.ZERO, false, false, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, true, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false,
-            10, BigDecimal.ZERO, BigDecimal.ZERO, LegalStatus.SASU_IS);
+            10, BigDecimal.ZERO, BigDecimal.ZERO, LegalStatus.SASU_IS, BigDecimal.ZERO);
 
         BigDecimal ca = new BigDecimal("120000");
         var hold = SimulatorOptimizations.evaluate(LegalStatus.HOLDING_SASU_IS, ca, new BigDecimal("40000"),
@@ -136,7 +136,14 @@ class SimulatorDtosAndOptimizationsTest {
 
         var eurl = SimulatorOptimizations.evaluate(LegalStatus.EURL_IS, ca, new BigDecimal("40000"),
             lowCo2AndGd, empZeroGross, perks, rules);
-        assertThat(eurl.grandDeplacementAmount()).isEqualByComparingTo("0");
+        assertThat(eurl.grandDeplacementAmount()).isPositive();
+
+        // Solo director (no employee) gets warning on Grand Déplacement forfait instead of tax-free allowance
+        var soloEurl = SimulatorOptimizations.evaluate(LegalStatus.EURL_IS, ca, new BigDecimal("40000"),
+            lowCo2AndGd, RemunerationInput.DEFAULT, perks, rules);
+        assertThat(soloEurl.grandDeplacementAmount()).isEqualByComparingTo("0");
+        assertThat(soloEurl.alerts()).extracting(SimulatorDtos.ComplianceAlert::code)
+            .contains("GRAND_DEPLACEMENT_REEL_MANDATAIRE", "CESU_CIF_REQUIRES_EMPLOYEE");
 
         var nullCo2Res = SimulatorOptimizations.evaluate(LegalStatus.SASU_IS, ca, new BigDecimal("40000"),
             nullCo2, empZeroGross, perks, rules);
@@ -146,5 +153,34 @@ class SimulatorDtosAndOptimizationsTest {
         var micro = SimulatorOptimizations.evaluate(LegalStatus.MICRO_BNC, ca, BigDecimal.ZERO,
             lowCo2AndGd, empZeroGross, perks, rules);
         assertThat(micro.deductibleCompanyExpenses()).isEqualByComparingTo("0");
+
+        // PPV caps at 3,000 EUR without intéressement (emits info alert) and unlocks 6,000 EUR with intéressement
+        OptimizationsInput ppvNoInt = new OptimizationsInput(false, BigDecimal.ZERO, 0, BigDecimal.ZERO, 0,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("5000"),
+            BigDecimal.ZERO, 0, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false, false, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, true, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false, 10, new BigDecimal("5.5"),
+            BigDecimal.ZERO, LegalStatus.SASU_IS, BigDecimal.ZERO);
+        var ppvCapped = SimulatorOptimizations.evaluate(LegalStatus.PORTAGE, ca, new BigDecimal("50000"),
+            ExpensesInput.ZERO_ALL, RemunerationInput.DEFAULT, ppvNoInt, rules);
+        assertThat(ppvCapped.savingsAndRetirementToFounder()).isEqualByComparingTo("3000.00");
+        assertThat(ppvCapped.alerts()).extracting(SimulatorDtos.ComplianceAlert::code)
+            .contains("PPV_CAP_3000_WITHOUT_INTERESSEMENT");
+
+        OptimizationsInput ppvWithInt = new OptimizationsInput(false, BigDecimal.ZERO, 0, BigDecimal.ZERO, 0,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("2000"), new BigDecimal("5000"),
+            BigDecimal.ZERO, 0, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false, false, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, true, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false, 10, new BigDecimal("5.5"),
+            BigDecimal.ZERO, LegalStatus.SASU_IS, BigDecimal.ZERO);
+        var ppvUnlocked = SimulatorOptimizations.evaluate(LegalStatus.PORTAGE, ca, new BigDecimal("50000"),
+            ExpensesInput.ZERO_ALL, RemunerationInput.DEFAULT, ppvWithInt, rules);
+        assertThat(ppvUnlocked.deductibleCompanyExpenses()).isEqualByComparingTo("7000.00");
+        assertThat(ppvUnlocked.alerts()).extracting(SimulatorDtos.ComplianceAlert::code)
+            .doesNotContain("PPV_CAP_3000_WITHOUT_INTERESSEMENT");
     }
 }

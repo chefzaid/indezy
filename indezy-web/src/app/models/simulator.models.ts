@@ -105,6 +105,7 @@ export interface RemunerationInput {
 export interface OptimizationsInput {
   mayCseEnabled: boolean;
   maySaasMonthly: number;
+  mayBudgetAnnual: number;
   chequesCadeauxEvents: number;
   chequesCultureAnnual: number;
   titresRestaurantDays: number;
@@ -487,7 +488,7 @@ export const CORE_COMPARE_STATUSES: readonly LegalStatus[] = [
   'EI_IR',
   'EURL_IR',
   'SASU_IR',
-  'CUMUL_MICRO_SASU'
+  'HOLDING_SASU_IS'
 ];
 
 export const TAX_ZONE_REGIMES: readonly TaxZoneRegime[] = ['NONE', 'ZFRR', 'ZFU_TE', 'JEI'];
@@ -572,6 +573,7 @@ export function defaultSimulationInput(taxYear = 2026): SimulationInput {
     optimizations: {
       mayCseEnabled: false,
       maySaasMonthly: 25,
+      mayBudgetAnnual: 0,
       chequesCadeauxEvents: 0,
       chequesCultureAnnual: 0,
       titresRestaurantDays: 0,

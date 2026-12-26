@@ -221,6 +221,8 @@ export class SimulatorsComponent implements OnInit {
         optimizations: {
           ...base.optimizations,
           mayCseEnabled: true,
+          maySaasMonthly: 0,
+          mayBudgetAnnual: 3000,
           chequesCadeauxEvents: 4,
           chequesCultureAnnual: 500,
           titresRestaurantDays: 180,
@@ -248,6 +250,8 @@ export class SimulatorsComponent implements OnInit {
         optimizations: {
           ...base.optimizations,
           mayCseEnabled: true,
+          maySaasMonthly: 25,
+          mayBudgetAnnual: 3000,
           chequesCadeauxEvents: 4,
           titresRestaurantDays: 180,
           cesuAnnual: 2591,
@@ -333,6 +337,7 @@ export class SimulatorsComponent implements OnInit {
   daysPerMonth = 19;
   monthsPerYear = 11;
   showPasPanel = false;
+  showInlineExpenses = false;
   showAllStatuses = false;
   showChartTable = false;
 
@@ -427,6 +432,38 @@ export class SimulatorsComponent implements OnInit {
     return (this.view === 'lab' ? this.labResult?.pasSummary : this.inspectedResult?.pasSummary) ?? null;
   }
 
+  get activeExpensesBreakdown(): ExpensesBreakdown | null {
+    return this.expensesBreakdown ?? (this.view === 'lab' ? this.labResult?.expensesBreakdown : this.inspectedResult?.expensesBreakdown) ?? null;
+  }
+
+  openView(view: SimulatorView): void {
+    this.onTabChange(Math.max(0, VIEWS.indexOf(view)));
+  }
+
+  get isMayEligible(): boolean {
+    const st = this.input.status;
+    if (st === 'PORTAGE' || st === 'CAE' || st === 'CUMUL_PORTAGE_MICRO') {
+      return true;
+    }
+    const isMicro = st === 'MICRO_BNC' || st === 'MICRO_BNC_CIPAV' || st === 'MICRO_BIC_SERVICES';
+    return !isMicro && this.input.remuneration.hasEmployee;
+  }
+
+  setMayBudget(amount: number): void {
+    const safe = Math.max(0, Number(amount) || 0);
+    this.input.optimizations.mayBudgetAnnual = safe;
+    this.input.optimizations.mayCseEnabled = safe > 0;
+    this.scheduleRecompute();
+  }
+
+  toggleInlineExpenses(): void {
+    this.showInlineExpenses = !this.showInlineExpenses;
+    if (this.showInlineExpenses && !this.expensesBreakdown) {
+      this.runExpenses();
+    }
+    this.cdr.markForCheck();
+  }
+
   setWorkRhythmMode(mode: WorkRhythmMode): void {
     this.workRhythmMode = mode;
     if (mode === 'month') {
@@ -491,6 +528,11 @@ export class SimulatorsComponent implements OnInit {
     this.scheduleRecompute();
   }
 
+  /** Non-perk deductible operating expenses so the stacked chart and table never double-count perks or savings. */
+  pureOperatingExpenses(r: SimulationResult): number {
+    return Math.max(0, r.operatingExpenses - r.taxFreePerksAnnual - r.retirementAndSavingsAnnual);
+  }
+
   applySweetSpot(targetGross: number): void {
     const expEst = this.inspectedResult?.operatingExpenses ?? this.labResult?.operatingExpenses ?? 7800;
     const avail = Math.max(1, this.annualRevenuePreview - expEst);
@@ -537,9 +579,10 @@ export class SimulatorsComponent implements OnInit {
   ngOnInit(): void {
     this.recompute$.pipe(debounceTime(250), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.runCompare();
-      if (this.view === 'expenses') {
+      if (this.view === 'expenses' || this.showInlineExpenses) {
         this.runExpenses();
-      } else if (this.view === 'lab') {
+      }
+      if (this.view === 'lab') {
         this.runLab();
       } else if (this.view === 'holding') {
         this.runHolding();
@@ -596,7 +639,11 @@ export class SimulatorsComponent implements OnInit {
     this.input = preset.apply(defaultSimulationInput(this.input.taxYear));
     this.daysPerMonth = Math.round((this.input.billedDays || 0) / Math.max(1, this.monthsPerYear));
     this.optimizeResult = null;
+    this.expensesBreakdown = null;
     this.runCompare();
+    if (this.view === 'expenses' || this.showInlineExpenses) {
+      this.runExpenses();
+    }
     if (this.view === 'lab') {
       this.runLab();
     } else if (this.view === 'holding') {
@@ -861,7 +908,6 @@ export class SimulatorsComponent implements OnInit {
         areRemainingDays: this.input.remuneration.areRemainingDays > 0 ? this.input.remuneration.areRemainingDays : 540
       }
     };
-    this.input = effectiveInput;
     this.cdr.markForCheck();
     this.api.areArce(effectiveInput, this.areHorizonMonths).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
@@ -887,7 +933,6 @@ export class SimulatorsComponent implements OnInit {
         employeeAnnualGross: this.input.remuneration.employeeAnnualGross > 0 ? this.input.remuneration.employeeAnnualGross : 6000
       }
     };
-    this.input = effectiveInput;
     this.cdr.markForCheck();
     this.api.staffRoi(effectiveInput).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
@@ -1152,8 +1197,8 @@ export class SimulatorsComponent implements OnInit {
     ctx.clearRect(0, 0, width, height);
 
     const maxCa = Math.max(...results.map(r => r.annualRevenueHt), 1);
-    const labelWidth = 150;
-    const barArea = Math.max(120, width - labelWidth - 80);
+    const labelWidth = 190;
+    const barArea = Math.max(120, width - labelWidth - 72);
 
     results.forEach((r, idx) => {
       const y = 16 + idx * rowHeight;
@@ -1161,13 +1206,14 @@ export class SimulatorsComponent implements OnInit {
       ctx.font = '12px system-ui, sans-serif';
       ctx.textBaseline = 'middle';
       const label = this.statusLabel(r.status);
-      ctx.fillText(label.slice(0, 22), 4, y + 12);
+      ctx.fillText(label.length > 27 ? `${label.slice(0, 26)}…` : label, 4, y + 12);
 
       let x = labelWidth;
       const segments: { value: number; color: string }[] = [
         { value: r.netImmediateCashAnnual, color: '#10b981' },
         { value: r.taxFreePerksAnnual + r.retirementAndSavingsAnnual, color: '#6366f1' },
         { value: r.retainedCompanyCashAnnual, color: '#0ea5e9' },
+        { value: this.pureOperatingExpenses(r), color: '#14b8a6' },
         { value: r.socialContributions, color: '#f59e0b' },
         { value: r.corporateTax + r.incomeTax + r.flatTaxAndPs + r.pumaTax, color: '#ef4444' }
       ];

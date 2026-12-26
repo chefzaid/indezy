@@ -817,5 +817,54 @@ describe('SimulatorsComponent', () => {
     expect(component.leverTooltipKey('EPARGNE_SALARIALE')).toBe('simulators.tooltips.pee');
     expect(component.leverTooltipKey('IP_BOX')).toBe('simulators.tooltips.ipBox');
     expect(component.leverTooltipKey('UNKNOWN_CODE')).toBe('simulators.tooltips.salaryShare');
+
+    // Inline business expenses simulator on first page
+    component.expensesBreakdown = null;
+    api.expenses.calls.reset();
+    component.toggleInlineExpenses();
+    expect(component.showInlineExpenses).toBeTrue();
+    expect(api.expenses).toHaveBeenCalled();
+    expect(component.activeExpensesBreakdown?.totalDeductibleHt).toBe(10200);
+    component.toggleInlineExpenses();
+    expect(component.showInlineExpenses).toBeFalse();
+    component.expensesBreakdown = null;
+    component.view = 'lab';
+    component.labResult = null;
+    expect(component.activeExpensesBreakdown).toBeNull();
+
+    // openView navigates to named tab without magic index
+    component.openView('scenarios');
+    expect(component.view).toBe('scenarios');
+
+    // runStaffRoi and runAreArce do not mutate shared input.remuneration.hasEmployee
+    component.input.remuneration.hasEmployee = false;
+    component.input.remuneration.employeeAnnualGross = 0;
+    component.runStaffRoi();
+    expect(component.input.remuneration.hasEmployee).toBeFalse();
+    expect(component.input.remuneration.employeeAnnualGross).toBe(0);
+
+    // May.fr dedicated budget and eligibility checks
+    component.input.status = 'PORTAGE';
+    expect(component.isMayEligible).toBeTrue();
+    component.input.status = 'MICRO_BNC';
+    component.input.remuneration.hasEmployee = true;
+    expect(component.isMayEligible).toBeFalse();
+    component.input.status = 'SASU_IS';
+    expect(component.isMayEligible).toBeTrue();
+    component.input.remuneration.hasEmployee = false;
+    expect(component.isMayEligible).toBeFalse();
+    component.setMayBudget(3500);
+    expect(component.input.optimizations.mayBudgetAnnual).toBe(3500);
+    expect(component.input.optimizations.mayCseEnabled).toBeTrue();
+    component.setMayBudget(0);
+    expect(component.input.optimizations.mayBudgetAnnual).toBe(0);
+    expect(component.input.optimizations.mayCseEnabled).toBeFalse();
+
+    expect(component.pureOperatingExpenses({
+      ...mockResult('PORTAGE'),
+      operatingExpenses: 10000,
+      taxFreePerksAnnual: 3000,
+      retirementAndSavingsAnnual: 2000
+    })).toBe(5000);
   });
 });

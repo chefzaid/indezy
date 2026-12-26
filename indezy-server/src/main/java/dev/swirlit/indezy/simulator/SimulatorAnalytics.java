@@ -230,52 +230,9 @@ final class SimulatorAnalytics {
 
         List<OptimizationDelta> active = new ArrayList<>();
         List<RecommendedLever> recs = new ArrayList<>();
+        boolean employeeEligible = SimulatorOptimizations.hasEmployeeBenefitEligibility(status, input.safeRemuneration());
 
-        // 1. CESU Préfinancé (2,591 EUR + 25% CIF)
-        if (SimulatorOptimizations.isCompany(status) || SimulatorOptimizations.isPortageLike(status)) {
-            if (nz(opt.cesuAnnual()).signum() > 0) {
-                BigDecimal gain = deltaWhenZeroed(engine, current, withOpt(input, setCesu(opt, BigDecimal.ZERO)));
-                active.add(new OptimizationDelta("CESU", "CESU Préfinancé", gain, true, "0% charges, 0% IR + 25% CIF"));
-            } else {
-                BigDecimal suggested = rules.benefits().cesuAnnualCap();
-                BigDecimal gain = deltaWhenAdded(engine, current, withOpt(input, setCesu(opt, suggested)));
-                if (gain.signum() > 0) {
-                    recs.add(new RecommendedLever("CESU", "Activer le CESU préfinancé (2 591 €/an)", "optimizations.cesuAnnual",
-                        suggested, gain, "Exonéré de charges/IR + 25% de crédit d'impôt famille (dirigeant solo éligible).",
-                        "art. L7233-4 / 244 quater F CGI"));
-                }
-            }
-        }
-
-        // 2. Chèques-Vacances ANCV (1,867 EUR)
-        if (!SimulatorOptimizations.isMicro(status)) {
-            if (nz(opt.ancvAnnual()).signum() > 0) {
-                BigDecimal gain = deltaWhenZeroed(engine, current, withOpt(input, setAncv(opt, BigDecimal.ZERO)));
-                active.add(new OptimizationDelta("ANCV", "Chèques-Vacances ANCV", gain, true, "Déductible résultat, 0% IR"));
-            } else {
-                BigDecimal suggested = rules.benefits().ancvFiscalCap();
-                BigDecimal gain = deltaWhenAdded(engine, current, withOpt(input, setAncv(opt, suggested)));
-                if (gain.signum() > 0) {
-                    recs.add(new RecommendedLever("ANCV", "Chèques-Vacances ANCV (1 867 €/an)", "optimizations.ancvAnnual",
-                        suggested, gain, "Financés par la société sans IR (hors CSG 9,7% sur la tranche sociale).", "URSSAF 2026"));
-                }
-            }
-        }
-
-        // 3. FMD + Télétravail
-        if (SimulatorOptimizations.isCompany(status) || SimulatorOptimizations.isPortageLike(status)) {
-            if (nz(opt.fmdAnnual()).signum() > 0) {
-                BigDecimal gain = deltaWhenZeroed(engine, current, withOpt(input, setFmd(opt, BigDecimal.ZERO)));
-                active.add(new OptimizationDelta("FMD", "Forfait Mobilités Durables", gain, true, "0% charges & 0% IR"));
-            } else {
-                BigDecimal suggested = rules.benefits().fmdSoloCap();
-                BigDecimal gain = deltaWhenAdded(engine, current, withOpt(input, setFmd(opt, suggested)));
-                if (gain.signum() > 0) {
-                    recs.add(new RecommendedLever("FMD", "Forfait Mobilités Durables (600 €/an)", "optimizations.fmdAnnual",
-                        suggested, gain, "Exonération totale de cotisations et d'IR pour trajets vélo/covoiturage.", "URSSAF 2026"));
-                }
-            }
-        }
+        analyzeBenefitsAndMayLevers(engine, input, current, rules, active, recs);
 
         // 4. PER Individuel (art. 163 quatervicies CGI)
         if (nz(opt.perIndividuelContribution()).signum() > 0) {
@@ -323,17 +280,21 @@ final class SimulatorAnalytics {
             }
         }
 
-        // 7. Vélo de fonction LLD (0% AEN + 25% réduction IS)
+        // 7. Vélo de fonction LLD (0% AEN; +25% IS reduction strictly when company has >= 1 employee)
         if (SimulatorOptimizations.isCompany(status)) {
             if (nz(exp.companyBikeLeaseAnnual()).signum() > 0) {
                 BigDecimal gain = deltaWhenZeroed(engine, current, withExpenses(input, setBike(exp, BigDecimal.ZERO)));
-                active.add(new OptimizationDelta("COMPANY_BIKE", "Vélo de fonction LLD", gain, true, "0% AEN + 25% crédit IS"));
+                active.add(new OptimizationDelta("COMPANY_BIKE", "Vélo de fonction LLD", gain, true,
+                    employeeEligible ? "0% AEN + 25% crédit IS" : "Loyer pro déductible (crédit IS 25% réservé ≥ 1 salarié)"));
             } else {
                 BigDecimal suggested = new BigDecimal("1800");
                 BigDecimal gain = deltaWhenAdded(engine, current, withExpenses(input, setBike(exp, suggested)));
                 if (gain.signum() > 0) {
                     recs.add(new RecommendedLever("COMPANY_BIKE", "Vélo de fonction LLD (1 800 €/an)", "expenses.companyBikeLeaseAnnual",
-                        suggested, gain, "0% avantage en nature + 25% de réduction d'IS sur le loyer 36 mois.", "art. 220 undecies A CGI"));
+                        suggested, gain,
+                        employeeEligible ? "0% avantage en nature + 25% de réduction d'IS sur le loyer 36 mois." :
+                            "Loyer pro déductible (la réduction d'IS de 25% est réservée aux entreprises employant au moins 1 salarié).",
+                        "art. 220 undecies A CGI"));
                 }
             }
         }
@@ -351,6 +312,89 @@ final class SimulatorAnalytics {
 
         recs.sort(Comparator.comparing(RecommendedLever::estimatedNetGainAnnual).reversed());
         return new LeversAnalysis(active, recs);
+    }
+
+    private static void analyzeBenefitsAndMayLevers(SimulatorEngine engine, SimulationInput input, SimulationResult current,
+                                                    TaxYearRules rules, List<OptimizationDelta> active,
+                                                    List<RecommendedLever> recs) {
+        LegalStatus status = current.status();
+        OptimizationsInput opt = input.safeOptimizations();
+        boolean employeeEligible = SimulatorOptimizations.hasEmployeeBenefitEligibility(status, input.safeRemuneration());
+
+        // 1. CESU préfinancé (0% charges & 0% IR; +25% CIF strictly when company has >= 1 salaried employee)
+        if (!SimulatorOptimizations.isMicro(status)) {
+            if (nz(opt.cesuAnnual()).signum() > 0) {
+                BigDecimal gain = deltaWhenZeroed(engine, current, withOpt(input, setCesu(opt, BigDecimal.ZERO)));
+                String detail = SimulatorOptimizations.isCompany(status) && employeeEligible ?
+                    "0% charges, 0% IR + 25% Crédit d'Impôt Famille" : "0% charges, 0% IR (CIF 25% réservé ≥ 1 salarié)";
+                active.add(new OptimizationDelta("CESU", "CESU Préfinancé", gain, true, detail));
+            } else {
+                BigDecimal suggested = rules.benefits().cesuAnnualCap();
+                BigDecimal gain = deltaWhenAdded(engine, current, withOpt(input, setCesu(opt, suggested)));
+                if (gain.signum() > 0) {
+                    String rationale = SimulatorOptimizations.isCompany(status) && employeeEligible ?
+                        "Exonéré de charges et d'IR jusqu'à 2 591 €/an + 25% de Crédit d'Impôt Famille." :
+                        "Exonéré de charges et d'IR jusqu'à 2 591 €/an (le CIF 25% nécessite ≥ 1 salarié).";
+                    recs.add(new RecommendedLever("CESU", "Activer le CESU Préfinancé (" + suggested.intValue() + " €/an)",
+                        "optimizations.cesuAnnual", suggested, gain, rationale, "art. L7233-4 C. trav. / 244 quater F CGI"));
+                }
+            }
+        }
+
+        // 2. Chèques-Vacances ANCV (30% SMIC cap for solo directors; 1 SMIC for Portage / >= 1 employee)
+        if (!SimulatorOptimizations.isMicro(status)) {
+            BigDecimal ancvCap = employeeEligible ? rules.benefits().ancvFiscalCap() : rules.benefits().ancvSocialCap();
+            if (nz(opt.ancvAnnual()).signum() > 0) {
+                BigDecimal gain = deltaWhenZeroed(engine, current, withOpt(input, setAncv(opt, BigDecimal.ZERO)));
+                active.add(new OptimizationDelta("ANCV", "Chèques-Vacances ANCV", gain, true,
+                    employeeEligible ? "0% charges sociales & 0% IR" : "Plafonné à 30% SMIC mensuel brut (dirigeant solo)"));
+            } else {
+                BigDecimal gain = deltaWhenAdded(engine, current, withOpt(input, setAncv(opt, ancvCap)));
+                if (gain.signum() > 0) {
+                    recs.add(new RecommendedLever("ANCV", "Activer les Chèques-Vacances ANCV (" + ancvCap.intValue() + " €/an)",
+                        "optimizations.ancvAnnual", ancvCap, gain,
+                        employeeEligible ? "Jusqu'à 1 SMIC mensuel brut exonéré d'IR et de cotisations." :
+                            "Dirigeant sans salarié : exonéré de cotisations hors CSG-CRDS jusqu'à 30% du SMIC mensuel.",
+                        "art. L411-18 C. tourisme"));
+                }
+            }
+        }
+
+        // 3. Forfait Mobilités Durables (strictly reserved for salaried / Portage / >= 1 employee)
+        if (employeeEligible) {
+            if (nz(opt.fmdAnnual()).signum() > 0) {
+                BigDecimal gain = deltaWhenZeroed(engine, current, withOpt(input, setFmd(opt, BigDecimal.ZERO)));
+                active.add(new OptimizationDelta("FMD", "Forfait Mobilités Durables", gain, true, "0% charges & 0% IR"));
+            } else {
+                BigDecimal suggested = rules.benefits().fmdSoloCap();
+                BigDecimal gain = deltaWhenAdded(engine, current, withOpt(input, setFmd(opt, suggested)));
+                if (gain.signum() > 0) {
+                    recs.add(new RecommendedLever("FMD", "Activer le Forfait Mobilités Durables (600 €/an)",
+                        "optimizations.fmdAnnual", suggested, gain,
+                        "Réservé aux salariés (portage ou société avec ≥ 1 salarié) : vélo, covoiturage ou trottinette.",
+                        "art. L3261-3-1 C. trav."));
+                }
+            }
+        }
+
+        // 4. May.fr — Cagnotte avantages salariés / CSE (Portage or company with >= 1 salaried employee)
+        if (employeeEligible) {
+            boolean mayActive = nz(opt.mayBudgetAnnual()).signum() > 0 || Boolean.TRUE.equals(opt.mayCseEnabled());
+            if (mayActive) {
+                BigDecimal gain = deltaWhenZeroed(engine, current, withOpt(input, setMayBudget(opt, false, BigDecimal.ZERO)));
+                active.add(new OptimizationDelta("MAY_CSE", "May.fr (Cagnotte avantages / CSE)", gain, true,
+                    "0% charges sociales & 0% IR (TR, cadeaux URSSAF, culture, loisirs)"));
+            } else {
+                BigDecimal suggested = new BigDecimal("3000");
+                BigDecimal gain = deltaWhenAdded(engine, current, withOpt(input, setMayBudget(opt, true, suggested)));
+                if (gain.signum() > 0) {
+                    recs.add(new RecommendedLever("MAY_CSE", "Activer la cagnotte May.fr (3 000 €/an)",
+                        "optimizations.mayBudgetAnnual", suggested, gain,
+                        "Convertit votre budget avantages (portage ou société ≥ 1 salarié) en pouvoir d'achat net 0% charges / 0% IR.",
+                        "URSSAF CSE / BOSS 2026"));
+                }
+            }
+        }
     }
 
     private static BigDecimal deltaWhenZeroed(SimulatorEngine engine, SimulationResult current, SimulationInput withoutLever) {
@@ -415,7 +459,7 @@ final class SimulatorAnalytics {
             o.ipBoxEligibleProfit(), o.holdingEnabled(), o.holdingIntegrationFiscale(), o.holdingOverheadAnnual(),
             o.sciPurchasePrice(), o.sciGrossYieldPercent(), o.sciIsMode(), o.usufruitAmount(), o.personalNichesAmount(),
             o.girardinAmount(), o.perMadelinContribution(), o.perUnusedCarryForward(), o.donsPersonalAmount(), o.donsColuche(),
-            o.usufruitDurationYears(), o.usufruitGrossYieldPercent(), o.treasuryYieldPercent(), o.holdingOpCoStatus());
+            o.usufruitDurationYears(), o.usufruitGrossYieldPercent(), o.treasuryYieldPercent(), o.holdingOpCoStatus(), o.mayBudgetAnnual());
     }
 
     private static OptimizationsInput setAncv(OptimizationsInput o, BigDecimal v) {
@@ -427,7 +471,7 @@ final class SimulatorAnalytics {
             o.ipBoxEligibleProfit(), o.holdingEnabled(), o.holdingIntegrationFiscale(), o.holdingOverheadAnnual(),
             o.sciPurchasePrice(), o.sciGrossYieldPercent(), o.sciIsMode(), o.usufruitAmount(), o.personalNichesAmount(),
             o.girardinAmount(), o.perMadelinContribution(), o.perUnusedCarryForward(), o.donsPersonalAmount(), o.donsColuche(),
-            o.usufruitDurationYears(), o.usufruitGrossYieldPercent(), o.treasuryYieldPercent(), o.holdingOpCoStatus());
+            o.usufruitDurationYears(), o.usufruitGrossYieldPercent(), o.treasuryYieldPercent(), o.holdingOpCoStatus(), o.mayBudgetAnnual());
     }
 
     private static OptimizationsInput setFmd(OptimizationsInput o, BigDecimal v) {
@@ -439,7 +483,22 @@ final class SimulatorAnalytics {
             o.ipBoxEligibleProfit(), o.holdingEnabled(), o.holdingIntegrationFiscale(), o.holdingOverheadAnnual(),
             o.sciPurchasePrice(), o.sciGrossYieldPercent(), o.sciIsMode(), o.usufruitAmount(), o.personalNichesAmount(),
             o.girardinAmount(), o.perMadelinContribution(), o.perUnusedCarryForward(), o.donsPersonalAmount(), o.donsColuche(),
-            o.usufruitDurationYears(), o.usufruitGrossYieldPercent(), o.treasuryYieldPercent(), o.holdingOpCoStatus());
+            o.usufruitDurationYears(), o.usufruitGrossYieldPercent(), o.treasuryYieldPercent(), o.holdingOpCoStatus(), o.mayBudgetAnnual());
+    }
+
+    private static OptimizationsInput setMayBudget(OptimizationsInput o, boolean enabled, BigDecimal budget) {
+        Integer gifts = enabled ? o.chequesCadeauxEvents() : Integer.valueOf(0);
+        Integer trDays = enabled ? o.titresRestaurantDays() : Integer.valueOf(0);
+        return new OptimizationsInput(enabled, o.maySaasMonthly(), gifts,
+            enabled ? o.chequesCultureAnnual() : BigDecimal.ZERO, trDays,
+            o.cesuAnnual(), o.ancvAnnual(), o.fmdAnnual(), o.transitPassAnnual(), o.remoteDaysPerWeek(),
+            o.crecheAnnual(), o.peeEmployerAbondement(), o.percolEmployerAbondement(), o.interessementAmount(), o.ppvAmount(),
+            o.perIndividuelContribution(), o.rachatTrimestresCount(), o.rachatTrimestresCostPerQuarter(), o.madelinMutuellePrevoyance(),
+            o.artPurchaseAnnual(), o.mecenatAnnual(), o.cirEligibleExpenses(), o.ciiEligibleExpenses(), o.trademarkRoyaltyRate(),
+            o.ipBoxEligibleProfit(), o.holdingEnabled(), o.holdingIntegrationFiscale(), o.holdingOverheadAnnual(),
+            o.sciPurchasePrice(), o.sciGrossYieldPercent(), o.sciIsMode(), o.usufruitAmount(), o.personalNichesAmount(),
+            o.girardinAmount(), o.perMadelinContribution(), o.perUnusedCarryForward(), o.donsPersonalAmount(), o.donsColuche(),
+            o.usufruitDurationYears(), o.usufruitGrossYieldPercent(), o.treasuryYieldPercent(), o.holdingOpCoStatus(), budget);
     }
 
     private static OptimizationsInput setPerInd(OptimizationsInput o, BigDecimal v) {
@@ -451,7 +510,7 @@ final class SimulatorAnalytics {
             o.ipBoxEligibleProfit(), o.holdingEnabled(), o.holdingIntegrationFiscale(), o.holdingOverheadAnnual(),
             o.sciPurchasePrice(), o.sciGrossYieldPercent(), o.sciIsMode(), o.usufruitAmount(), o.personalNichesAmount(),
             o.girardinAmount(), o.perMadelinContribution(), o.perUnusedCarryForward(), o.donsPersonalAmount(), o.donsColuche(),
-            o.usufruitDurationYears(), o.usufruitGrossYieldPercent(), o.treasuryYieldPercent(), o.holdingOpCoStatus());
+            o.usufruitDurationYears(), o.usufruitGrossYieldPercent(), o.treasuryYieldPercent(), o.holdingOpCoStatus(), o.mayBudgetAnnual());
     }
 
     private static OptimizationsInput setPerMadelin(OptimizationsInput o, BigDecimal v) {
@@ -463,7 +522,7 @@ final class SimulatorAnalytics {
             o.ipBoxEligibleProfit(), o.holdingEnabled(), o.holdingIntegrationFiscale(), o.holdingOverheadAnnual(),
             o.sciPurchasePrice(), o.sciGrossYieldPercent(), o.sciIsMode(), o.usufruitAmount(), o.personalNichesAmount(),
             o.girardinAmount(), v, o.perUnusedCarryForward(), o.donsPersonalAmount(), o.donsColuche(),
-            o.usufruitDurationYears(), o.usufruitGrossYieldPercent(), o.treasuryYieldPercent(), o.holdingOpCoStatus());
+            o.usufruitDurationYears(), o.usufruitGrossYieldPercent(), o.treasuryYieldPercent(), o.holdingOpCoStatus(), o.mayBudgetAnnual());
     }
 
     private static BigDecimal nz(BigDecimal v) {

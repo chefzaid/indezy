@@ -1,6 +1,6 @@
 import { Component, OnInit, ChangeDetectorRef, ViewChild, ElementRef, OnDestroy, ChangeDetectionStrategy, NgZone, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -22,6 +22,7 @@ import { UserManagementService } from '../../services/user-management/user-manag
 import { NotificationService } from '../../services/notification/notification.service';
 import { ThemeService } from '../../shared/theme/theme.service';
 import { KanbanBoardComponent } from '../kanban-board/kanban-board.component';
+import { ProjectListComponent } from '../projects/project-list/project-list.component';
 import { SeasonPickerComponent } from '../seasons/season-picker/season-picker.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
@@ -35,7 +36,7 @@ import { toIsoDate } from '../../shared/locale/app-locale';
 
 registerAppCharts();
 
-type ViewMode = 'overview' | 'kanban';
+type ViewMode = 'overview' | 'kanban' | 'list';
 
 @Component({
     selector: 'app-dashboard',
@@ -49,6 +50,7 @@ type ViewMode = 'overview' | 'kanban';
         MatTooltipModule,
         TranslateModule,
         KanbanBoardComponent,
+        ProjectListComponent,
         SeasonPickerComponent,
         PageHeaderComponent,
         DashboardRemindersComponent,
@@ -85,6 +87,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private statsSubscription: Subscription | null = null;
   private themeSubscription: Subscription | null = null;
   private userSubscription: Subscription | null = null;
+  private routeSubscription: Subscription | null = null;
   stats = {
     totalProjects: 0,
     averageDailyRate: 0,
@@ -103,6 +106,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private readonly dialog = inject(MatDialog);
   private readonly notifications = inject(NotificationService);
   private readonly theme = inject(ThemeService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   /** The overview's blocks in the account's order, shown or hidden. */
   widgets: DashboardWidget[] = USUAL_LAYOUT;
   private preferences: UserPreferences | null = null;
@@ -123,6 +128,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
       }
     }) ?? null;
     this.viewMode = DashboardComponent.readSavedViewMode();
+    this.routeSubscription = this.route.queryParamMap.subscribe(params => {
+      const requested = params.get('view');
+      if (requested === 'overview' || requested === 'kanban' || requested === 'list') {
+        this.viewMode = requested;
+      }
+    });
     this.users.getUserPreferences().subscribe({
       next: preferences => {
         this.preferences = preferences;
@@ -153,6 +164,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.statsSubscription?.unsubscribe();
     this.themeSubscription?.unsubscribe();
     this.userSubscription?.unsubscribe();
+    this.routeSubscription?.unsubscribe();
     this.destroyCharts();
   }
 
@@ -265,15 +277,23 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   switchView(mode: string): void {
-    if (mode === 'overview' || mode === 'kanban') {
-      const leavingKanban = this.viewMode === 'kanban' && mode === 'overview';
+    if (mode === 'overview' || mode === 'kanban' || mode === 'list') {
+      const leavingPipeline = (this.viewMode === 'kanban' || this.viewMode === 'list') && mode === 'overview';
       this.viewMode = mode;
       try {
         localStorage.setItem(DashboardComponent.VIEW_MODE_KEY, mode);
       } catch {
         // Storage can be unavailable (private mode); the choice then lasts for this visit only.
       }
-      if (leavingKanban) {
+      if (this.route.snapshot.queryParamMap.has('view')) {
+        void this.router.navigate([], {
+          relativeTo: this.route,
+          queryParams: mode === 'list' ? { view: 'list' } : { view: mode === 'overview' ? null : mode },
+          queryParamsHandling: mode === 'list' ? 'merge' : '',
+          replaceUrl: true
+        });
+      }
+      if (leavingPipeline) {
         this.loadedProjectsForUserId = null;
         this.loadDashboardData(true);
       }
@@ -286,7 +306,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   private static readSavedViewMode(): ViewMode {
     try {
-      return localStorage.getItem(DashboardComponent.VIEW_MODE_KEY) === 'kanban' ? 'kanban' : 'overview';
+      const saved = localStorage.getItem(DashboardComponent.VIEW_MODE_KEY);
+      if (saved === 'kanban' || saved === 'list') {
+        return saved;
+      }
+      return 'overview';
     } catch {
       return 'overview';
     }

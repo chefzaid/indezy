@@ -145,7 +145,6 @@ export class AppComponent implements OnInit {
     { labelKey: 'nav.dashboard', route: '/dashboard', icon: 'dashboard' },
     { labelKey: 'nav.calendar', route: '/calendar', icon: 'calendar_month' },
     { labelKey: 'nav.offers', route: '/offers', icon: 'travel_explore', badge$: this.offerAlerts.newOffers$, badgeLabelKey: 'nav.newOffers', feature: 'OFFER_FEED' },
-    { labelKey: 'nav.projects', route: '/projects', icon: 'work' },
     { labelKey: 'nav.network', route: '/network', icon: 'diversity_3', badge$: this.networkNotices.total$, badgeLabelKey: 'nav.networkNotices', feature: 'SOCIAL_NETWORK' },
     { labelKey: 'nav.clients', route: '/clients', icon: 'business', dividerBefore: true },
     { labelKey: 'nav.contacts', route: '/contacts', icon: 'contacts' },

@@ -566,5 +566,16 @@ describe('ProjectListComponent', () => {
     openSpy.calls.reset();
     component.openRenameTag();
     expect(openSpy).not.toHaveBeenCalled();
+
+    // Embedded mode syncs externalSeasonId and preserves view=list in URL query params
+    component.embedded = true;
+    component.externalSeasonId = 42;
+    expect(component.externalSeasonId).toBe(42);
+    expect(component.filterForm.get('season')?.value).toBe(42);
+    component.setupFilters();
+    component.filterForm.patchValue({ minDailyRate: 600 });
+    component.externalSeasonId = null;
+    expect(component.filterForm.get('season')?.value).toBe('');
+    component.setupFilters();
   });
 });

@@ -1,6 +1,7 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, ActivatedRouteSnapshot, CanActivateFn, Router, RouterStateSnapshot, convertToParamMap, provideRouter } from '@angular/router';
+import { projectRoutes } from '../projects/projects.routes';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { UserManagementService } from '../../services/user-management/user-management.service';
 import { NotificationService } from '../../services/notification/notification.service';
@@ -15,6 +16,7 @@ import { ProjectService } from '../../services/project/project.service';
 import { ProjectReferralService } from '../../services/project/project-referral.service';
 import { ThemeService } from '../../shared/theme/theme.service';
 import { KanbanBoardComponent } from '../kanban-board/kanban-board.component';
+import { ProjectListComponent } from '../projects/project-list/project-list.component';
 import { SeasonPickerComponent } from '../seasons/season-picker/season-picker.component';
 import { DashboardAnalyticsComponent } from './dashboard-analytics/dashboard-analytics.component';
 import { DashboardOffersComponent } from './dashboard-offers/dashboard-offers.component';
@@ -23,6 +25,12 @@ import { DashboardComponent } from './dashboard.component';
 @Component({ selector: 'app-kanban-board', template: 'kanban board' })
 class KanbanBoardStubComponent {
   @Input() seasonId: number | null = null;
+}
+
+@Component({ selector: 'app-project-list', template: 'opportunities list' })
+class ProjectListStubComponent {
+  @Input() embedded = false;
+  @Input() externalSeasonId: number | null = null;
 }
 
 @Component({ selector: 'app-season-picker', template: '' })
@@ -114,8 +122,8 @@ describe('DashboardComponent', () => {
       ]
     });
     TestBed.overrideComponent(DashboardComponent, {
-      remove: { imports: [KanbanBoardComponent, SeasonPickerComponent, DashboardOffersComponent] },
-      add: { imports: [KanbanBoardStubComponent, SeasonPickerStubComponent, DashboardOffersStubComponent] }
+      remove: { imports: [KanbanBoardComponent, ProjectListComponent, SeasonPickerComponent, DashboardOffersComponent] },
+      add: { imports: [KanbanBoardStubComponent, ProjectListStubComponent, SeasonPickerStubComponent, DashboardOffersStubComponent] }
     });
     fixture = TestBed.createComponent(DashboardComponent);
     component = fixture.componentInstance;
@@ -516,8 +524,8 @@ describe('DashboardComponent', () => {
       ]
     });
     TestBed.overrideComponent(DashboardComponent, {
-      remove: { imports: [KanbanBoardComponent, SeasonPickerComponent, DashboardOffersComponent] },
-      add: { imports: [KanbanBoardStubComponent, SeasonPickerStubComponent, DashboardOffersStubComponent] }
+      remove: { imports: [KanbanBoardComponent, ProjectListComponent, SeasonPickerComponent, DashboardOffersComponent] },
+      add: { imports: [KanbanBoardStubComponent, ProjectListStubComponent, SeasonPickerStubComponent, DashboardOffersStubComponent] }
     });
     fixture = TestBed.createComponent(DashboardComponent);
     component = fixture.componentInstance;
@@ -583,5 +591,74 @@ describe('DashboardComponent', () => {
     } finally {
       document.documentElement.classList.remove('dark-theme');
     }
+  });
+
+  it('embeds the opportunities list as a third dashboard view, persists it, and reloads stats when returning to overview', () => {
+    create();
+    component.onSeasonChange(null);
+    projects.getDashboardStats.calls.reset();
+
+    component.switchView('list');
+    expect(component.viewMode).toBe('list');
+    expect(localStorage.getItem(DashboardComponent.VIEW_MODE_KEY)).toBe('list');
+
+    component.switchView('overview');
+    expect(component.viewMode).toBe('overview');
+    expect(projects.getDashboardStats).toHaveBeenCalled();
+
+    // Restores 'list' from localStorage on fresh mount
+    localStorage.setItem(DashboardComponent.VIEW_MODE_KEY, 'list');
+    TestBed.resetTestingModule();
+    create();
+    expect(component.viewMode).toBe('list');
+  });
+
+  it('syncs ?view= query param with switchView and redirects legacy /projects route to /dashboard?view=list', () => {
+    const queryMap = convertToParamMap({ view: 'list' });
+    projects = jasmine.createSpyObj('ProjectService', ['getByFreelanceId', 'getDashboardStats']);
+    projects.getByFreelanceId.and.returnValue(of([]));
+    projects.getDashboardStats.and.returnValue(of(stats()));
+    auth = jasmine.createSpyObj('AuthService', ['getUser', 'logout']);
+    auth.getUser.and.returnValue(user);
+    users = jasmine.createSpyObj('UserManagementService', ['getUserPreferences', 'updateUserPreferences']);
+    users.getUserPreferences.and.returnValue(preferences);
+    TestBed.configureTestingModule({
+      imports: [DashboardComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { queryParamMap: of(queryMap), snapshot: { queryParamMap: queryMap } } },
+        { provide: ProjectService, useValue: projects },
+        { provide: ProjectReferralService, useValue: { summary: () => of({ referrals: [], toPay: 0, toReceive: 0 }) } },
+        { provide: AuthService, useValue: auth },
+        { provide: UserManagementService, useValue: users },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error']) },
+        { provide: ThemeService, useValue: { isDark: () => false } }
+      ]
+    });
+    TestBed.overrideComponent(DashboardComponent, {
+      remove: { imports: [KanbanBoardComponent, ProjectListComponent, SeasonPickerComponent, DashboardOffersComponent] },
+      add: { imports: [KanbanBoardStubComponent, ProjectListStubComponent, SeasonPickerStubComponent, DashboardOffersStubComponent] }
+    });
+    fixture = TestBed.createComponent(DashboardComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    expect(component.viewMode).toBe('list');
+
+    const router = TestBed.inject(Router);
+    const navSpy = spyOn(router, 'navigate').and.resolveTo(true);
+    component.switchView('kanban');
+    component.switchView('list');
+    component.switchView('overview');
+    expect(navSpy).toHaveBeenCalledTimes(3);
+
+    const redirectGuard = projectRoutes[0].canActivate?.[1] as CanActivateFn | undefined;
+    expect(redirectGuard).toBeDefined();
+    const tree = TestBed.runInInjectionContext(() =>
+      redirectGuard!({ queryParams: { q: 'java' } } as unknown as ActivatedRouteSnapshot, {} as RouterStateSnapshot)
+    );
+    expect(tree.toString()).toContain('/dashboard');
+    expect(tree.toString()).toContain('view=list');
+    expect(tree.toString()).toContain('q=java');
   });
 });

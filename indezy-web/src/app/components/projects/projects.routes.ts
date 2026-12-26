@@ -1,11 +1,16 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanActivateFn, Router, Routes } from '@angular/router';
 import { projectLinkGuard } from '../../guards/project-link.guard';
 import { unsavedChangesGuard } from '../../shared/guards/unsaved-changes.guard';
+
+/** Redirects the legacy /projects list URL to the unified Dashboard opportunities view, preserving filters. */
+const redirectToDashboardList: CanActivateFn = route =>
+  inject(Router).createUrlTree(['/dashboard'], { queryParams: { ...route.queryParams, view: 'list' } });
 
 export const projectRoutes: Routes = [
   {
     path: '',
-    canActivate: [projectLinkGuard],
+    canActivate: [projectLinkGuard, redirectToDashboardList],
     runGuardsAndResolvers: 'paramsOrQueryParamsChange',
     loadComponent: () => import('./project-list/project-list.component').then(m => m.ProjectListComponent)
   },

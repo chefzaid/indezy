@@ -137,7 +137,7 @@ final class SimulatorOptimizations {
         boolean realExpensesAllowed = !isMicro(status);
         boolean employeeEligible = hasEmployeeBenefitEligibility(status, rem);
 
-        applyMobilityAndHome(acc, status, realExpensesAllowed, exp, rules);
+        applyMobilityAndHome(acc, status, realExpensesAllowed, employeeEligible, exp, rules);
         applyEmployeePayroll(acc, status, rem);
         applyBenefitsAndMay(acc, status, realExpensesAllowed, employeeEligible, opt, rules);
         applySavingsAndRetirement(acc, status, realExpensesAllowed, employeeEligible, grossSalaryOrRem, opt, rules);
@@ -168,7 +168,7 @@ final class SimulatorOptimizations {
     }
 
     private static void applyMobilityAndHome(Acc acc, LegalStatus status, boolean realExpensesAllowed,
-                                             ExpensesInput exp, TaxYearRules rules) {
+                                             boolean employeeEligible, ExpensesInput exp, TaxYearRules rules) {
         BigDecimal wedge = statusWedge(status);
         int km = exp.kmPerYear() == null ? 0 : Math.max(0, exp.kmPerYear());
         if (km > 0) {
@@ -193,34 +193,52 @@ final class SimulatorOptimizations {
         if (bikeLease.signum() > 0 && isCompany(status)) {
             acc.deductible = acc.deductible.add(bikeLease);
             acc.perks = acc.perks.add(bikeLease);
-            BigDecimal bikeCredit = pct(bikeLease, rules.vehicles().companyBikeTaxCreditPercent());
+            // art. 220 undecies A CGI: 25% IS reduction strictly requires bikes put at the disposal of employees
+            BigDecimal bikeCredit = employeeEligible ? pct(bikeLease, rules.vehicles().companyBikeTaxCreditPercent()) : BigDecimal.ZERO;
             acc.isCredits = acc.isCredits.add(bikeCredit);
-            acc.trail.add(new FormulaLine("MOBILITY", "Vélo de fonction (0% AEN + 25% IS)", bikeLease,
-                rules.vehicles().companyBikeTaxCreditPercent(), bikeCredit, "art. 220 undecies A CGI"));
-            acc.deltas.add(new OptimizationDelta("COMPANY_BIKE", "Vélo de fonction LLD",
-                bikeLease.multiply(wedge).add(bikeCredit).setScale(2, RoundingMode.HALF_UP), true, "0% AEN + 25% réduction IS"));
+            if (employeeEligible) {
+                acc.trail.add(new FormulaLine("MOBILITY", "Vélo de fonction (0% AEN + 25% réduction IS)", bikeLease,
+                    rules.vehicles().companyBikeTaxCreditPercent(), bikeCredit, "art. 220 undecies A CGI"));
+                acc.deltas.add(new OptimizationDelta("COMPANY_BIKE", "Vélo de fonction LLD",
+                    bikeLease.multiply(wedge).add(bikeCredit).setScale(2, RoundingMode.HALF_UP), true, "0% AEN + 25% réduction IS (≥ 1 salarié)"));
+            } else {
+                acc.trail.add(new FormulaLine("MOBILITY", "Vélo de fonction (loyer déductible, 0% réduction IS sans salarié)", bikeLease,
+                    null, bikeLease, "art. 220 undecies A CGI"));
+                acc.alerts.add(new ComplianceAlert("INFO", "COMPANY_BIKE_IS_REQUIRES_EMPLOYEE",
+                    "La réduction d'IS de 25 % pour flotte de vélos (art. 220 undecies A CGI) exige au moins 1 salarié. En dirigeant seul, seul le loyer pro reste déductible.",
+                    "art. 220 undecies A CGI"));
+                acc.deltas.add(new OptimizationDelta("COMPANY_BIKE", "Vélo de fonction LLD",
+                    bikeLease.multiply(wedge).setScale(2, RoundingMode.HALF_UP), true, "Déductible (réduction IS 25% réservée aux sociétés avec salarié)"));
+            }
         }
 
         int gdDays = exp.grandDeplacementDays() == null ? 0 : Math.max(0, exp.grandDeplacementDays());
-        if (gdDays > 0 && (isPortageLike(status) || status == LegalStatus.SASU_IS ||
-                status == LegalStatus.SARL_MINORITAIRE || status == LegalStatus.HOLDING_SASU_IS)) {
-            BigDecimal dailyLodging = Boolean.FALSE.equals(exp.grandDeplacementParis()) ?
-                rules.grandDeplacement().lodgingProvince() : rules.grandDeplacement().lodgingParisIdf();
-            BigDecimal dailyTotal = rules.grandDeplacement().mealAllowance().multiply(BigDecimal.valueOf(2)).add(dailyLodging);
-            int monthNum = exp.grandDeplacementMonthNumber() == null ? 1 : Math.max(1, exp.grandDeplacementMonthNumber());
-            BigDecimal factor = monthNum >= 25 ?
-                BigDecimal.ONE.subtract(rules.grandDeplacement().discountAfterMonth24Percent().divide(HUNDRED, 4, RoundingMode.HALF_UP)) :
-                monthNum >= 4 ?
-                BigDecimal.ONE.subtract(rules.grandDeplacement().discountAfterMonth3Percent().divide(HUNDRED, 4, RoundingMode.HALF_UP)) :
-                BigDecimal.ONE;
-            BigDecimal gdAmount = dailyTotal.multiply(BigDecimal.valueOf(gdDays)).multiply(factor).setScale(2, RoundingMode.HALF_UP);
-            acc.deductible = acc.deductible.add(gdAmount);
-            acc.perks = acc.perks.add(gdAmount);
-            acc.grandDeplacementAmount = acc.grandDeplacementAmount.add(gdAmount);
-            acc.trail.add(new FormulaLine("MOBILITY", "Frais de Grand Déplacement URSSAF", BigDecimal.valueOf(gdDays),
-                factor.multiply(HUNDRED), gdAmount, "URSSAF 2026"));
-            acc.deltas.add(new OptimizationDelta("GRAND_DEPLACEMENT", "Indemnités Grand Déplacement",
-                gdAmount.multiply(new BigDecimal("0.50")).setScale(2, RoundingMode.HALF_UP), true, "≥ 50 km & ≥ 1h30 trajet"));
+        if (gdDays > 0) {
+            if (employeeEligible) {
+                BigDecimal dailyLodging = Boolean.FALSE.equals(exp.grandDeplacementParis()) ?
+                    rules.grandDeplacement().lodgingProvince() : rules.grandDeplacement().lodgingParisIdf();
+                BigDecimal dailyTotal = rules.grandDeplacement().mealAllowance().multiply(BigDecimal.valueOf(2)).add(dailyLodging);
+                int monthNum = exp.grandDeplacementMonthNumber() == null ? 1 : Math.max(1, exp.grandDeplacementMonthNumber());
+                BigDecimal factor = monthNum >= 25 ?
+                    BigDecimal.ONE.subtract(rules.grandDeplacement().discountAfterMonth24Percent().divide(HUNDRED, 4, RoundingMode.HALF_UP)) :
+                    monthNum >= 4 ?
+                    BigDecimal.ONE.subtract(rules.grandDeplacement().discountAfterMonth3Percent().divide(HUNDRED, 4, RoundingMode.HALF_UP)) :
+                    BigDecimal.ONE;
+                BigDecimal gdAmount = dailyTotal.multiply(BigDecimal.valueOf(gdDays)).multiply(factor).setScale(2, RoundingMode.HALF_UP);
+                acc.deductible = acc.deductible.add(gdAmount);
+                acc.perks = acc.perks.add(gdAmount);
+                acc.grandDeplacementAmount = acc.grandDeplacementAmount.add(gdAmount);
+                acc.trail.add(new FormulaLine("MOBILITY", "Frais de Grand Déplacement URSSAF (salarié / Portage)", BigDecimal.valueOf(gdDays),
+                    factor.multiply(HUNDRED), gdAmount, "BOSS / URSSAF 2026"));
+                acc.deltas.add(new OptimizationDelta("GRAND_DEPLACEMENT", "Indemnités Grand Déplacement",
+                    gdAmount.multiply(new BigDecimal("0.50")).setScale(2, RoundingMode.HALF_UP), true, "≥ 50 km & ≥ 1h30 trajet (Portage / salarié)"));
+            } else if (isCompany(status)) {
+                acc.alerts.add(new ComplianceAlert("WARNING", "GRAND_DEPLACEMENT_REEL_MANDATAIRE",
+                    "Mandataire social seul : les forfaits URSSAF de grand déplacement sont réservés aux salariés (BOSS). Remboursez l'hôtel et les repas aux frais réels sur justificatifs.",
+                    "BOSS / URSSAF"));
+                acc.deltas.add(new OptimizationDelta("GRAND_DEPLACEMENT", "Forfaits Grand Déplacement URSSAF",
+                    BigDecimal.ZERO, false, "Réservé Portage / salariés (frais réels en dirigeant seul)"));
+            }
         }
 
         int mealDays = exp.mealAloneDays() == null ? 0 : Math.max(0, exp.mealAloneDays());
@@ -328,20 +346,45 @@ final class SimulatorOptimizations {
         if (cesu.signum() > 0 && (isCompany(status) || isPortageLike(status))) {
             acc.deductible = acc.deductible.add(cesu);
             acc.perks = acc.perks.add(cesu);
-            BigDecimal cif = isCompany(status) ? pct(cesu, rules.benefits().cesuFamilyTaxCreditPercent()) : BigDecimal.ZERO;
+            // art. 244 quater F CGI: 25% Crédit d'Impôt Famille strictly requires >= 1 employee (excluded for solo directors)
+            BigDecimal cif = (isCompany(status) && employeeEligible) ?
+                pct(cesu, rules.benefits().cesuFamilyTaxCreditPercent()) : BigDecimal.ZERO;
             acc.isCredits = acc.isCredits.add(cif);
-            acc.trail.add(new FormulaLine("BENEFITS", "CESU préfinancé + 25% CIF", cesu,
-                rules.benefits().cesuFamilyTaxCreditPercent(), cesu.add(cif), "art. L7233-4 / 244 quater F CGI"));
-            acc.deltas.add(new OptimizationDelta("CESU", "CESU Préfinancé",
-                cesu.multiply(new BigDecimal("0.45")).add(cif).setScale(2, RoundingMode.HALF_UP), true, "Éligible dirigeant solo & Portage"));
+            if (cif.signum() > 0) {
+                acc.trail.add(new FormulaLine("BENEFITS", "CESU préfinancé + 25% CIF (≥ 1 salarié)", cesu,
+                    rules.benefits().cesuFamilyTaxCreditPercent(), cesu.add(cif), "art. L7233-5 / 244 quater F CGI"));
+                acc.deltas.add(new OptimizationDelta("CESU", "CESU Préfinancé",
+                    cesu.multiply(new BigDecimal("0.45")).add(cif).setScale(2, RoundingMode.HALF_UP), true, "0% charges/IR + 25% CIF"));
+            } else {
+                acc.trail.add(new FormulaLine("BENEFITS", "CESU préfinancé (0% charges & IR, sans CIF en dirigeant seul)", cesu,
+                    null, cesu, "art. L7233-5 C. trav. / BOI-BIC-CHG-40-50-10"));
+                if (isCompany(status)) {
+                    acc.alerts.add(new ComplianceAlert("INFO", "CESU_CIF_REQUIRES_EMPLOYEE",
+                        "CESU préfinancé exonéré (max 2 591 €/an) autorisé en dirigeant seul, mais le Crédit d'Impôt Famille de 25 % (art. 244 quater F CGI) exige au moins 1 salarié.",
+                        "art. 244 quater F CGI"));
+                }
+                acc.deltas.add(new OptimizationDelta("CESU", "CESU Préfinancé",
+                    cesu.multiply(new BigDecimal("0.45")).setScale(2, RoundingMode.HALF_UP), true, "Éligible dirigeant solo & Portage (0% charges & IR)"));
+            }
         }
 
-        BigDecimal ancv = nz(opt.ancvAnnual()).min(rules.benefits().ancvFiscalCap());
-        if (ancv.signum() > 0 && realExpensesAllowed) {
+        BigDecimal rawAncv = nz(opt.ancvAnnual());
+        if (rawAncv.signum() > 0 && realExpensesAllowed) {
+            // Solo directors (no employees): URSSAF social & IR exemption is capped at 30% monthly gross SMIC (~560 EUR/yr)
+            BigDecimal effectiveCap = employeeEligible ? rules.benefits().ancvFiscalCap() : rules.benefits().ancvSocialCap();
+            BigDecimal ancv = rawAncv.min(effectiveCap);
             acc.deductible = acc.deductible.add(ancv);
             BigDecimal csg = pct(ancv.min(rules.benefits().ancvSocialCap()), new BigDecimal("9.7"));
             acc.perks = acc.perks.add(ancv.subtract(csg).max(BigDecimal.ZERO));
-            acc.trail.add(new FormulaLine("BENEFITS", "Chèques-Vacances ANCV", ancv, null, ancv, "URSSAF 2026"));
+            acc.trail.add(new FormulaLine("BENEFITS", employeeEligible ?
+                "Chèques-Vacances ANCV (salarié / Portage)" : "Chèques-Vacances ANCV (plafond dirigeant 30% SMIC)",
+                ancv, new BigDecimal("9.7"), ancv.subtract(csg).max(BigDecimal.ZERO), "URSSAF / ANCV 2026"));
+            if (!employeeEligible && rawAncv.compareTo(effectiveCap) > 0) {
+                acc.alerts.add(new ComplianceAlert("INFO", "ANCV_SOLO_CAP_30_SMIC",
+                    "Dirigeant sans salarié : l'exonération ANCV est plafonnée à 30 % du SMIC mensuel brut (" + effectiveCap +
+                        " €/an, hors CSG-CRDS 9,7 %). L'excédent serait soumis à cotisations et IR.",
+                    "URSSAF / art. L411-9 C. tourisme"));
+            }
         }
 
         BigDecimal fmd = nz(opt.fmdAnnual()).min(nz(opt.transitPassAnnual()).signum() > 0 ?
@@ -351,44 +394,75 @@ final class SimulatorOptimizations {
         BigDecimal remoteAllowance = rules.benefits().remoteMonthlyPerWeeklyDay()
             .multiply(BigDecimal.valueOf(remoteDays)).min(rules.benefits().remoteMonthlyMax()).multiply(TWELVE);
         BigDecimal dailyPerks = fmd.add(transitEmployer).add(remoteAllowance);
-        if (dailyPerks.signum() > 0 && (isPortageLike(status) || isCompany(status))) {
-            acc.deductible = acc.deductible.add(dailyPerks);
-            acc.perks = acc.perks.add(dailyPerks);
-            acc.trail.add(new FormulaLine("BENEFITS", "FMD, transport & indemnités télétravail", dailyPerks, null, dailyPerks, "URSSAF 2026"));
+        if (dailyPerks.signum() > 0) {
+            if (employeeEligible) {
+                acc.deductible = acc.deductible.add(dailyPerks);
+                acc.perks = acc.perks.add(dailyPerks);
+                acc.trail.add(new FormulaLine("BENEFITS", "FMD, transport 50% & forfait télétravail URSSAF",
+                    dailyPerks, null, dailyPerks, "BOSS / URSSAF 2026"));
+            } else if (isCompany(status)) {
+                acc.alerts.add(new ComplianceAlert("WARNING", "DAILY_PERKS_REQUIRE_EMPLOYEE",
+                    "FMD, forfait télétravail URSSAF et prise en charge 50 % Navigo sont réservés aux salariés (Portage ou ≥ 1 salarié). " +
+                        "En mandataire social seul, utilisez les frais réels justifiés (quote-part domicile, IK).",
+                    "BOSS / URSSAF"));
+                acc.deltas.add(new OptimizationDelta("FMD", "FMD / Télétravail forfaitaire / Transport 50%",
+                    BigDecimal.ZERO, false, "Réservé Portage / salariés (frais réels en dirigeant seul)"));
+            }
         }
 
-        if (Boolean.TRUE.equals(opt.mayCseEnabled())) {
+        BigDecimal mayBudget = nz(opt.mayBudgetAnnual());
+        if (Boolean.TRUE.equals(opt.mayCseEnabled()) || mayBudget.signum() > 0) {
             int giftEvents = opt.chequesCadeauxEvents() == null ? 0 : Math.min(11, Math.max(0, opt.chequesCadeauxEvents()));
             BigDecimal gifts = rules.benefits().giftVoucherCapPerEvent().multiply(BigDecimal.valueOf(giftEvents));
             BigDecimal culture = nz(opt.chequesCultureAnnual());
             int trDays = opt.titresRestaurantDays() == null ? 0 : Math.min(230, Math.max(0, opt.titresRestaurantDays()));
             BigDecimal trEmployer = rules.benefits().mealVoucherEmployerMaxPerDay().multiply(BigDecimal.valueOf(trDays));
             BigDecimal maySaas = nz(opt.maySaasMonthly()).multiply(TWELVE);
-            BigDecimal totalMay = gifts.add(culture).add(trEmployer);
+            BigDecimal itemizedMay = gifts.add(culture).add(trEmployer);
+            BigDecimal totalMay = mayBudget.signum() > 0 ? mayBudget.max(itemizedMay) : itemizedMay;
             if (employeeEligible) {
-                acc.deductible = acc.deductible.add(totalMay).add(maySaas);
-                acc.perks = acc.perks.add(totalMay);
-                acc.trail.add(new FormulaLine("MAY_CSE", "Avantages May / CSE (cadeaux, culture, TR)",
-                    totalMay, null, totalMay.subtract(maySaas), "URSSAF CSE"));
-                acc.deltas.add(new OptimizationDelta("MAY_CSE", "Avantages May / CSE",
-                    totalMay.multiply(new BigDecimal("0.45")).subtract(maySaas).setScale(2, RoundingMode.HALF_UP),
-                    true, isPortageLike(status) ? "Inclus en Portage" : "Débloqué avec ≥ 1 salarié"));
+                if (totalMay.signum() > 0) {
+                    acc.deductible = acc.deductible.add(totalMay).add(maySaas);
+                    acc.perks = acc.perks.add(totalMay);
+                    acc.trail.add(new FormulaLine("MAY_CSE",
+                        "Cagnotte May.fr / CSE (TR, cadeaux, culture, sport/loisirs)",
+                        totalMay, null, totalMay.subtract(maySaas), "URSSAF / May.fr"));
+                    if (isCompany(status)) {
+                        acc.alerts.add(new ComplianceAlert("INFO", "MAY_COLLECTIVE_RULE",
+                            "Cagnotte May.fr en société : attribution collective et non discriminatoire obligatoire pour les salariés " +
+                                "(respect des plafonds URSSAF par enveloppe : TR 7,32 €/j, cadeaux 200 €/événement, culture non plafonnée).",
+                            "BOSS / URSSAF"));
+                    }
+                    acc.deltas.add(new OptimizationDelta("MAY_CSE", "Cagnotte May.fr / CSE",
+                        totalMay.multiply(new BigDecimal("0.45")).subtract(maySaas).setScale(2, RoundingMode.HALF_UP),
+                        true, isPortageLike(status) ? "Inclus en Portage salarial" : "Débloqué avec ≥ 1 salarié"));
+                }
             } else {
                 acc.alerts.add(new ComplianceAlert("WARNING", "MAY_REQUIRES_EMPLOYEE",
-                    "May / CSE (chèques cadeaux, culture, titres-restaurant) requiert le Portage salarial ou au moins 1 salarié hors dirigeant.",
+                    "May.fr / CSE (cagnotte avantages, chèques cadeaux, culture, titres-restaurant) requiert le Portage salarial " +
+                        "ou au moins 1 salarié hors dirigeant.",
                     "BOSS / URSSAF"));
-                acc.deltas.add(new OptimizationDelta("MAY_CSE", "Avantages May / CSE", BigDecimal.ZERO, false, "Requiert Portage ou ≥ 1 salarié"));
+                acc.deltas.add(new OptimizationDelta("MAY_CSE", "Cagnotte May.fr / CSE",
+                    BigDecimal.ZERO, false, "Requiert Portage ou ≥ 1 salarié"));
             }
         }
 
         BigDecimal creche = nz(opt.crecheAnnual());
         if (creche.signum() > 0 && isCompany(status)) {
-            acc.deductible = acc.deductible.add(creche);
-            acc.perks = acc.perks.add(creche);
-            BigDecimal crecheCredit = pct(creche, rules.benefits().crecheTaxCreditPercent());
-            acc.isCredits = acc.isCredits.add(crecheCredit);
-            acc.trail.add(new FormulaLine("BENEFITS", "Crèche d'entreprise (50% CIF)", creche,
-                rules.benefits().crecheTaxCreditPercent(), crecheCredit, "art. 244 quater F CGI"));
+            if (employeeEligible) {
+                acc.deductible = acc.deductible.add(creche);
+                acc.perks = acc.perks.add(creche);
+                BigDecimal crecheCredit = pct(creche, rules.benefits().crecheTaxCreditPercent());
+                acc.isCredits = acc.isCredits.add(crecheCredit);
+                acc.trail.add(new FormulaLine("BENEFITS", "Crèche d'entreprise (50% CIF)", creche,
+                    rules.benefits().crecheTaxCreditPercent(), crecheCredit, "art. 244 quater F CGI"));
+            } else {
+                acc.alerts.add(new ComplianceAlert("WARNING", "CRECHE_REQUIRES_EMPLOYEE",
+                    "La crèche d'entreprise et le Crédit d'Impôt Famille de 50 % (art. 244 quater F CGI) exigent au moins 1 salarié (risque d'avantage en nature occulte / ABS en dirigeant seul).",
+                    "art. 244 quater F CGI / BOFiP"));
+                acc.deltas.add(new OptimizationDelta("CRECHE", "Crèche d'entreprise",
+                    BigDecimal.ZERO, false, "Requiert ≥ 1 salarié (art. 244 quater F CGI)"));
+            }
         }
     }
 
@@ -398,10 +472,17 @@ final class SimulatorOptimizations {
         BigDecimal pee = nz(opt.peeEmployerAbondement()).min(rules.pass().multiply(rules.benefits().peeEmployerMaxPassShare()));
         BigDecimal percol = nz(opt.percolEmployerAbondement()).min(rules.pass().multiply(rules.benefits().percolEmployerMaxPassShare()));
         BigDecimal interessement = nz(opt.interessementAmount()).min(rules.pass().multiply(rules.benefits().interessementIndividualPassShare()));
-        BigDecimal ppv = nz(opt.ppvAmount()).min(rules.benefits().ppvEnhancedCap());
+        BigDecimal rawPpv = nz(opt.ppvAmount());
+        BigDecimal ppvCap = interessement.signum() > 0 ? rules.benefits().ppvEnhancedCap() : rules.benefits().ppvStandardCap();
+        BigDecimal ppv = rawPpv.min(ppvCap);
         BigDecimal totalEpargne = pee.add(percol).add(interessement).add(ppv);
         if (totalEpargne.signum() > 0) {
             if (employeeEligible) {
+                if (rawPpv.compareTo(ppvCap) > 0 && interessement.signum() == 0) {
+                    acc.alerts.add(new ComplianceAlert("INFO", "PPV_CAP_3000_WITHOUT_INTERESSEMENT",
+                        "Prime de Partage de la Valeur plafonnée à 3 000 €/an sans accord d'intéressement (6 000 € avec intéressement).",
+                        "Loi 2022-1158 / URSSAF"));
+                }
                 BigDecimal csgCrds = pct(pee.add(percol).add(interessement), new BigDecimal("9.7"));
                 acc.deductible = acc.deductible.add(totalEpargne);
                 acc.savings = acc.savings.add(totalEpargne.subtract(csgCrds).max(BigDecimal.ZERO));
@@ -467,7 +548,16 @@ final class SimulatorOptimizations {
         if (madelin.signum() > 0 && realExpensesAllowed) {
             acc.deductible = acc.deductible.add(madelin);
             acc.perks = acc.perks.add(madelin);
-            acc.trail.add(new FormulaLine("PROTECTION", "Mutuelle & Prévoyance (Madelin / collectif)", madelin, null, madelin, "art. 154 bis CGI"));
+            if (isTns(status)) {
+                // Loi Madelin (art. 154 bis CGI): deductible from BNC/IS, reintegrated into TNS social base (art. L131-6 CSS)
+                acc.madelinTnsReintegration = acc.madelinTnsReintegration.add(madelin);
+                acc.trail.add(new FormulaLine("PROTECTION", "Mutuelle & Prévoyance Madelin TNS (déduit, réintégré assiette TNS)",
+                    madelin, null, madelin, "art. 154 bis CGI / L131-6 CSS"));
+            } else {
+                acc.trail.add(new FormulaLine("PROTECTION", isPortageLike(status) ?
+                    "Mutuelle & Prévoyance collective (Portage)" : "Mutuelle & Prévoyance collective (DUE requise en SASU)",
+                    madelin, null, madelin, "art. L242-1 CSS"));
+            }
         }
 
         int quartersBought = opt.rachatTrimestresCount() == null ? 0 : Math.min(12, Math.max(0, opt.rachatTrimestresCount()));

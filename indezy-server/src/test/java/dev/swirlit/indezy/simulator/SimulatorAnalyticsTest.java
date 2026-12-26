@@ -105,7 +105,7 @@ class SimulatorAnalyticsTest {
         assertThat(zero.activeLeverDeltas()).isEmpty();
         assertThat(zero.recommendedLevers()).isEmpty();
 
-        // EURL_IS (TNS + Company) with all levers OFF -> recommends CESU, ANCV, FMD, PER Ind, PER Madelin, IK, Bike, HomeOffice
+        // EURL_IS (TNS + Company, solo) with all levers OFF -> recommends CESU, ANCV (560 EUR), PER Ind, PER Madelin, IK, Bike, HomeOffice (NOT FMD!)
         ExpensesInput noLeversExp = new ExpensesInput(null, null, null, null, null, null, null, null,
             0, 5, false, null, null, BigDecimal.ZERO, null, BigDecimal.ZERO,
             null, null, null, null, null, null, null, null, null, null, null, null,
@@ -114,9 +114,10 @@ class SimulatorAnalyticsTest {
             input(LegalStatus.EURL_IS, new BigDecimal("750"), 210, noLeversExp, OptimizationsInput.DEFAULT));
         assertThat(eurlOff.activeLeverDeltas()).isEmpty();
         assertThat(eurlOff.recommendedLevers()).extracting(r -> r.code())
-            .contains("CESU", "ANCV", "FMD", "PER_INDIVIDUEL", "PER_MADELIN", "IK", "COMPANY_BIKE", "HOME_OFFICE");
+            .contains("CESU", "ANCV", "PER_INDIVIDUEL", "PER_MADELIN", "IK", "COMPANY_BIKE", "HOME_OFFICE")
+            .doesNotContain("FMD");
 
-        // EURL_IS with all levers ON -> computes active deltas for all 7 levers & omits HOME_OFFICE recommendation
+        // EURL_IS (solo) with all levers ON -> computes active deltas for all 6 solo-eligible levers & omits HOME_OFFICE recommendation
         ExpensesInput allLeversExp = new ExpensesInput(null, null, null, null, null, null, null, null,
             5000, 5, false, null, null, new BigDecimal("1800"), null, new BigDecimal("1200"),
             null, null, null, null, null, null, null, null, null, null, null, null,
@@ -126,21 +127,25 @@ class SimulatorAnalyticsTest {
             null, null, null, null, null, null, null, new BigDecimal("4806"),
             null, null, null, null, null, null, null, null, null,
             false, false, null, null, null, false, null, null, null,
-            new BigDecimal("6000"), null, null, false, null, null, null, null);
+            new BigDecimal("6000"), null, null, false, null, null, null, null, BigDecimal.ZERO);
         LeversAnalysis eurlOn = SimulatorAnalytics.analyzeLevers(engine,
             input(LegalStatus.EURL_IS, new BigDecimal("750"), 210, allLeversExp, allLeversOpt));
         assertThat(eurlOn.activeLeverDeltas()).extracting(a -> a.code())
-            .containsExactlyInAnyOrder("CESU", "ANCV", "FMD", "PER_INDIVIDUEL", "PER_MADELIN", "IK", "COMPANY_BIKE");
+            .containsExactlyInAnyOrder("CESU", "ANCV", "PER_INDIVIDUEL", "PER_MADELIN", "IK", "COMPANY_BIKE");
         assertThat(eurlOn.recommendedLevers()).isEmpty();
 
-        // MICRO_BNC skips company/real-expense levers; PORTAGE includes portage-like levers
+        // MICRO_BNC skips company/real-expense levers; PORTAGE includes portage-like levers including FMD
         LeversAnalysis micro = SimulatorAnalytics.analyzeLevers(engine,
             input(LegalStatus.MICRO_BNC, new BigDecimal("350"), 200, noLeversExp, OptimizationsInput.DEFAULT));
-        assertThat(micro.recommendedLevers()).extracting(r -> r.code()).doesNotContain("CESU", "ANCV", "IK", "COMPANY_BIKE");
+        assertThat(micro.recommendedLevers()).extracting(r -> r.code()).doesNotContain("CESU", "ANCV", "IK", "COMPANY_BIKE", "FMD");
 
         LeversAnalysis portage = SimulatorAnalytics.analyzeLevers(engine,
             input(LegalStatus.PORTAGE, new BigDecimal("650"), 200, noLeversExp, OptimizationsInput.DEFAULT));
-        assertThat(portage.recommendedLevers()).extracting(r -> r.code()).doesNotContain("COMPANY_BIKE", "PER_MADELIN");
+        assertThat(portage.recommendedLevers()).extracting(r -> r.code()).contains("FMD").doesNotContain("COMPANY_BIKE", "PER_MADELIN");
+
+        LeversAnalysis portageOn = SimulatorAnalytics.analyzeLevers(engine,
+            input(LegalStatus.PORTAGE, new BigDecimal("650"), 200, noLeversExp, allLeversOpt));
+        assertThat(portageOn.activeLeverDeltas()).extracting(a -> a.code()).contains("FMD", "CESU", "ANCV");
 
         // Tiny revenue (below IR / IS / deductible threshold) exercises gain <= 0 branches on recommendations
         LeversAnalysis tiny = SimulatorAnalytics.analyzeLevers(engine,

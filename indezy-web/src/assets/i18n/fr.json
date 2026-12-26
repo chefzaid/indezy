@@ -482,7 +482,9 @@
     "estimatedNetRate": "TJM net estimé",
     "ytdInvoiced": "Facturé HT ({{year}})",
     "ytdUnpaid": "Impayés TTC ({{year}})",
-    "ytdExpenses": "Frais ({{year}})"
+    "ytdExpenses": "Frais ({{year}})",
+    "list": "Opportunités",
+    "listTooltip": "Liste filtrable, recherche et actions groupées sur vos opportunités"
   },
   "projects": {
     "title": "Opportunités",
@@ -7592,7 +7594,7 @@
       "SASU_IR": "SASU (IR 5 ans)",
       "PORTAGE": "Portage salarial",
       "CAE": "Coopérative (CAE)",
-      "CUMUL_MICRO_SASU": "Cumul Micro + SASU",
+      "CUMUL_MICRO_SASU": "Cumul Micro + SASU (2 activités distinctes)",
       "CUMUL_PORTAGE_MICRO": "Cumul Portage + Micro",
       "HOLDING_SASU_IS": "Holding + SASU IS",
       "HOLDING_EURL_IS": "Holding + EURL IS",
@@ -7620,7 +7622,8 @@
       "totalWealth": "Richesse totale / an",
       "retention": "Rétention",
       "cdiEquiv": "Équiv. brut CDI",
-      "quarters": "Trimestres"
+      "quarters": "Trimestres",
+      "expenses": "Frais pro"
     },
     "compare": {
       "showAll": "Afficher les 20 statuts",
@@ -7703,7 +7706,8 @@
         "mobility": "Mobilité, repas & bureau à domicile",
         "benefits": "CESU, ANCV, May / CSE & famille",
         "savings": "Épargne salariale & retraite",
-        "expert": "Art, CIR/CII, PI & niches personnelles"
+        "expert": "Art, CIR/CII, PI & niches personnelles",
+        "may": "May.fr — Cagnotte avantages salariés / CSE"
       },
       "sweetSpots": {
         "zero": "0 € (ARE)",
@@ -7730,7 +7734,11 @@
       "sweepLoad": "Actualiser la courbe",
       "recommendedTitle": "Prochains leviers recommandés (gain exact)",
       "applyLever": "Appliquer",
-      "leverApplied": "Levier appliqué et recalculé."
+      "leverApplied": "Levier appliqué et recalculé.",
+      "mayBudget": "Budget dédié May.fr",
+      "maySaas": "Abonnement May.fr",
+      "mayEligible": "Éligible (Portage salarial ou ≥ 1 salarié) : 0 % charges, 0 % IR",
+      "mayRequiresStaff": "Requiert le Portage salarial ou ≥ 1 salarié hors dirigeant"
     },
     "holding": {
       "overhead": "Frais annuels de la Holding",
@@ -7864,12 +7872,19 @@
       "travel": "Transports, trains, hôtels (HT)",
       "training": "Formations pro (HT)",
       "subcontracting": "Sous-traitance (HT)",
-      "other": "Autres frais déductibles (HT)"
+      "other": "Autres frais déductibles (HT)",
+      "inlineTitle": "Simuler mes frais pro (déductibles du CA)",
+      "openFull": "Détail complet & véhicule",
+      "caConverted": "Frais pro déduits",
+      "netExtracted": "Remboursements nets 0 %",
+      "taxSaved": "Économie impôts/charges",
+      "realCost": "Coût réel net",
+      "inlineHint": "Ajustez vos frais pro directement ici : le comparateur, votre net en poche et ce que vous extrayez de votre CA se mettent à jour en direct."
     },
     "tooltips": {
       "infoAria": "Explication fiscale",
       "activityYear": "Impacte les exonérations liées à l'ancienneté : exonération de CFE en année 1, ACRE en année 1, et dégressivité des zones ZFRR / ZFU-TE / JEI.",
-      "taxZone": "Zones d'exonération fiscale : ZFRR (ex-ZRR, exonération IS/IR 100 % pendant 5 ans puis dégressive 75/50/25 %), ZFU-TE (exonération plafonnée 50 k€/an) et JEI (jeune entreprise innovante R&D, exonération charges patronales + IS).",
+      "taxZone": "Zones d'exonération fiscale : ZFRR (ex-ZRR, exonération IS/IR 100 % pendant 5 ans puis dégressive 75/50/25 %), ZFU-TE (exonération plafonnée 50 k€/an) et JEI (jeune entreprise innovante R&D, exonération charges patronales ≤ 4,5 SMIC ; exonération IS supprimée pour les créations ≥ 2024).",
       "vatOptIn": "En franchise en base de TVA (Micro), vous ne facturez pas la TVA mais vous perdez la TVA sur vos achats pro. L'option TVA réelle permet de récupérer 20 % sur vos frais professionnels (neutre pour les clients B2B).",
       "acre": "Aide à la Création ou Reprise d'Entreprise : réduction partielle des cotisations sociales la 1re année d'activité (taux réduit en Micro-entreprise, exonération dégressive jusqu'à 1 PASS en société).",
       "vfl": "Versement Libératoire de l'Impôt sur le Revenu (Micro uniquement) : IR payé au fil de l'eau à taux fixe (2,2 % BNC, 1,7 % BIC services) si le RFR N-2 par part reste sous le plafond légal (~29 315 €).",
@@ -7882,12 +7897,12 @@
       "businessMeals": "Repas d'affaires avec clients ou prospects : 100 % déductibles du résultat imposable et TVA récupérable, à condition d'inscrire le nom et la société des invités sur la note.",
       "kmPerYear": "Indemnités Kilométriques (barème fiscal DGFiP) : remboursement net de charges sociales et d'IR pour l'usage pro de votre véhicule personnel. Majoration de +20 % pour un véhicule 100 % électrique.",
       "companyVehicle": "Véhicule pris par la société (LLD ou achat) : amortissements non déductibles (AND) selon le taux de CO2, TVS, et avantage en nature (30 % du coût annuel). En 100 % électrique éco-score (2025–2027) : 0 € de TVS et abattement AEN de -70 % plafonné à 4 641,60 €/an.",
-      "companyBike": "Vélo de fonction en location longue durée (art. 220 undecies A CGI) : 0 % d'avantage en nature pour le dirigeant, 100 % déductible en charge + réduction d'IS égale à 25 % des loyers annuels.",
+      "companyBike": "Vélo de fonction en location longue durée (art. 220 undecies A CGI) : loyer pro déductible (0 % AEN). La réduction d'IS supplémentaire de 25 % est réservée aux sociétés employant au moins 1 salarié (exclue en dirigeant seul).",
       "hwUnder500": "Petit matériel informatique, périphériques et mobilier d'une valeur unitaire inférieure à 500 € HT : déduit intégralement en charge l'année d'achat sans amortissement.",
       "hwEquipment": "Équipements professionnels supérieurs à 500 € HT (ordinateur, écran, téléphone) : immobilisés au bilan et amortis linéairement (généralement sur 3 ans), générant une charge déductible chaque année.",
       "homeUtils": "Quote-part de charges du domicile (électricité, chauffage, internet, assurance habitation) au prorata de la surface dédiée au bureau : remboursée au dirigeant en net d'impôt et de charges.",
       "homeRent": "Loyer versé par la société au dirigeant propriétaire pour son bureau à domicile (convention d'occupation) : déductible de l'IS, puis imposé côté personnel en Micro-foncier (30 % d'abattement jusqu'à 15 000 €/an) + IR + prélèvements sociaux.",
-      "grandDeplacement": "Indemnités forfaitaires URSSAF de Grand Déplacement (mission à ≥ 50 km ET ≥ 1h30 en transport du domicile) : repas + logement 100 % exonérés de charges et d'IR (décote -15 % du mois 4 à 24, -30 % après 24 mois). Éligible Portage / assimilé-salarié.",
+      "grandDeplacement": "Indemnités forfaitaires URSSAF de Grand Déplacement (mission à ≥ 50 km ET ≥ 1h30 en transport du domicile) : repas + logement exonérés (-15 % mois 4–24, -30 % après 24 mois). Réservé aux salariés (Portage ou ≥ 1 salarié) : en mandataire social seul (SASU/EURL), remboursement uniquement aux frais réels sur justificatifs (BOSS).",
       "salaryShare": "Répartition entre rémunération (salaire ou gérance TNS) et bénéfice laissé en dividendes. Les raccourcis positionnent automatiquement 0 € (ARE), 4 trimestres retraite (~7 212 €), le seuil anti-PUMa (~9 612 €) ou le plafond ACRE.",
       "distributeDividends": "Lorsque coché, le bénéfice net après IS est distribué en dividendes. Sinon, il est capitalisé en trésorerie de société (0 % IR immédiat, utile en phase de maintien ARE ou projet d'investissement).",
       "dividendMode": "Choix d'imposition des dividendes : PFU (Flat Tax 31,4 % en 2026) ou barème progressif de l'IR (abattement de 40 % + 6,8 % de CSG déductible, souvent plus avantageux si votre TMI est à 0 % ou 11 %).",
@@ -7897,16 +7912,16 @@
       "accidentRate": "Taux de cotisation Accidents du Travail et Maladies Professionnelles (AT/MP) applicable au salaire brut en SASU ou Portage salarial (environ 0,8 % à 1,5 % en conseil informatique).",
       "portageFeeRate": "Commission de gestion prélevée par la société de portage salarial sur le CA HT (généralement entre 5 % et 10 %), déduite avant le calcul du salaire brut.",
       "hasEmployee": "Embaucher au moins un salarié (même à temps partiel, hors dirigeant) débloque légalement l'épargne salariale (PEE, PERCOL, Intéressement, PPV) et les avantages CSE/May pour le dirigeant en société.",
-      "cesu": "CESU Préfinancé (art. L7233-4 / 244 quater F CGI) : jusqu'à 2 591 €/an (2026) exonérés de charges sociales et d'IR pour ménage, garde d'enfants ou jardinage, + 25 % de Crédit d'Impôt Famille sur l'IS. Éligible même en dirigeant solo !",
-      "ancv": "Chèques-Vacances ANCV : déductibles du résultat de la société et exonérés de cotisations sociales (hors CSG/CRDS) ainsi que d'IR dans les plafonds annuels URSSAF 2026.",
-      "fmd": "Forfait Mobilités Durables : remboursement net de charges et d'IR pour trajets domicile-client à vélo, covoiturage ou mobilité douce (plafond 600 €/an seul, ou 900 €/an cumulé avec un abonnement de transport).",
-      "remoteDays": "Indemnité forfaitaire de télétravail URSSAF : remboursement exonéré de charges sociales et d'impôt sur le revenu en fonction du nombre de jours télétravaillés par semaine (jusqu'à ~55 €/mois).",
-      "transitPass": "Abonnement de transports en commun (Navigo, TER, etc.) : prise en charge employeur à hauteur de 50 % minimum, totalement exonérée de charges sociales et d'impôt sur le revenu.",
+      "cesu": "CESU Préfinancé (art. L7233-5 C. trav.) : jusqu'à 2 591 €/an (2026) exonérés de charges sociales et d'IR et déductibles, y compris en dirigeant seul. Le Crédit d'Impôt Famille supplémentaire de 25 % (art. 244 quater F CGI) exige toutefois au moins 1 salarié.",
+      "ancv": "Chèques-Vacances ANCV : déductibles et exonérés d'IR (hors CSG-CRDS 9,7 %). En dirigeant sans salarié, l'exonération est plafonnée à 30 % du SMIC mensuel brut (~560 €/an en 2026) ; jusqu'à 1 867 €/an en Portage ou société avec salarié.",
+      "fmd": "Forfait Mobilités Durables (BOSS / URSSAF) : exonéré jusqu'à 600 €/an (ou 900 €/an cumulé avec un abonnement transport). Réservé aux salariés (Portage salarial ou ≥ 1 salarié) : interdit en forfait pour un mandataire social seul (utilisez les IK ou frais réels).",
+      "remoteDays": "Indemnité forfaitaire de télétravail URSSAF (jusqu'à ~59 €/mois) : réservée aux salariés (Portage salarial ou ≥ 1 salarié). Un mandataire social seul (SASU/EURL) doit passer par la quote-part de charges réelles du domicile sur justificatifs.",
+      "transitPass": "Prise en charge employeur 50 % de l'abonnement transports en commun (Navigo, TER) : exonérée de charges et d'IR pour les salariés (Portage ou ≥ 1 salarié). En dirigeant seul sans contrat de travail, remboursez uniquement les trajets pro au réel.",
       "cultureVouchers": "Chèques Culture (livres, cinéma, musées, spectacles) : 100 % exonérés de cotisations sociales et d'IR sans plafond réglementaire via le CSE ou le Portage salarial.",
-      "mayCse": "Avantages CSE / cartes avantages type May (chèques cadeaux, chèques culture, titres-restaurant) : exonérés de charges et d'IR. Légalement accessibles en Portage salarial ou en société employant au moins un salarié.",
+      "mayCse": "Avantages CSE / cartes avantages type May (chèques cadeaux, chèques culture, titres-restaurant) : exonérés de charges et d'IR. Légalement réservés au Portage salarial ou aux sociétés employant au moins 1 salarié.",
       "giftEvents": "Chèques cadeaux CSE exonérés pour jusqu'à 11 événements URSSAF reconnus par an (Noël, rentrée scolaire, naissance, mariage, fête des mères/pères…), plafonnés à 5 % du PMSS (~196 €) par événement.",
       "trDays": "Titres-Restaurant : la contribution employeur (50 % à 60 % de la valeur faciale) est exonérée de charges et d'IR jusqu'à ~7,26 € par jour travaillé en 2026. Requiert le Portage ou un salarié.",
-      "creche": "Crèche d'entreprise (art. 244 quater F CGI) : le financement de berceaux est 100 % déductible de l'IS et ouvre droit à un Crédit d'Impôt Famille de 50 %, ramenant le coût réel net pour la société à une fraction du tarif.",
+      "creche": "Crèche d'entreprise (art. 244 quater F CGI) : déductible de l'IS + Crédit d'Impôt Famille de 50 %. Strictement réservée aux sociétés employant au moins 1 salarié (risque d'avantage en nature occulte / ABS en dirigeant seul).",
       "pee": "Plan d'Épargne Entreprise (PEE) : abondement employeur jusqu'à 8 % du PASS (~3 768 €/an), déductible IS, 0 % d'IR, 0 % de forfait social (< 50 salariés), hors CSG/CRDS 9,7 %. Bloqué 5 ans (déblocage anticipé possible : achat RP, mariage, création…).",
       "percol": "Plan d'Épargne Retraite Collectif (PERCOL) : abondement employeur jusqu'à 16 % du PASS (~7 536 €/an), déductible IS, 0 % d'IR, 0 % de forfait social (< 50 salariés), hors CSG/CRDS 9,7 %. Déblocable à la retraite ou pour l'achat de la résidence principale.",
       "interessement": "Prime d'Intéressement (jusqu'à 75 % du PASS) : exonérée de charges patronales, 0 % de forfait social (< 250 salariés), et 0 % d'IR si placée dans les 15 jours sur PEE/PERCOL. Nécessite un accord et au moins un salarié ou le Portage.",
@@ -7914,7 +7929,7 @@
       "perMadelin": "PER Madelin TNS (art. 154 bis CGI) : réservé aux travailleurs non salariés (EI, EURL, SELARL). Payé directement par la société, plafond majoré (10 % + 15 % entre 1 et 8 PASS jusqu'à 88 911 € en 2026), réintégré dans l'assiette sociale TNS.",
       "perCarryForward": "Plafonds de déduction PER non consommés au cours des 3 à 5 dernières années, consultables à la fin de votre avis d'imposition sur le revenu. S'ajoutent au plafond annuel.",
       "ppv": "Prime de Partage de la Valeur (ex-prime Macron) : exonérée de cotisations sociales jusqu'à 3 000 €/an (ou 6 000 €/an avec un accord d'intéressement). Requiert le statut salarié/Portage ou au moins un salarié.",
-      "madelin": "Mutuelle santé et prévoyance (Madelin TNS ou contrat collectif SASU) : cotisations payées et déduites par la société pour couvrir maladie, maintien de revenus et invalidité.",
+      "madelin": "Mutuelle santé et prévoyance : en TNS (EI/EURL/SELARL), contrats Madelin (art. 154 bis CGI) déductibles fiscalement mais réintégrés à l'assiette sociale TNS ; en SASU, contrat collectif formalisé par DUE (part patronale santé imposable à l'IR).",
       "vplrQuarters": "Rachat de trimestres retraite VPLR (art. 156 CGI) : rachat jusqu'à 12 trimestres (années d'études ou incomplètes), 100 % déductible du revenu imposable à l'IR sans aucun plafonnement des niches fiscales.",
       "art": "Achat d'œuvre d'art originale d'artiste vivant (art. 238 bis AB CGI) : déduction fiscale d'1/5e du prix par an pendant 5 ans, plafonnée à 20 000 € ou 0,5 % du CA, sous réserve d'exposition dans un lieu accessible au public ou aux salariés pendant 5 ans.",
       "mecenat": "Mécénat d'entreprise (art. 238 bis CGI) : réduction d'IS égale à 60 % du don aux organismes d'intérêt général, plafonnée à 20 000 € ou 0,5 % du CA HT (excédent reportable 5 ans).",
@@ -7932,7 +7947,8 @@
       "sci": "Acquisition immobilière par une SCI financée par la trésorerie remontée en Holding : à l'IS, l'amortissement du bien réduit l'impôt pendant la détention ; à l'IR, la plus-value bénéficie des abattements pour durée de détention.",
       "integrationFiscale": "Régime Mère-Fille (exonération de 95 % des dividendes remontés, QPFC 5 % soit ~1,25 % d'IS) ou Intégration Fiscale (détention ≥ 95 %, QPFC réduite à 1 % soit ~0,25 % d'IS).",
       "areArce": "Compare deux dispositifs France Travail : le Maintien mensuel de l'ARE (en SASU à 0 € de salaire pendant que les bénéfices restent en société) contre l'ARCE (capital immédiat de 60 % des droits en deux versements + 40 % de reliquat).",
-      "staffRoi": "Évalue si embaucher un salarié à temps partiel (charges patronales allégées Fillon) s'autofinance grâce aux dispositifs CSE/May, PEE, PERCOL et Intéressement alors légalement ouverts au dirigeant."
+      "staffRoi": "Évalue si embaucher un salarié à temps partiel (charges patronales allégées Fillon) s'autofinance grâce aux dispositifs CSE/May, PEE, PERCOL et Intéressement alors légalement ouverts au dirigeant.",
+      "mayBudget": "Montant annuel dédié à votre cagnotte May.fr (titres-restaurant jusqu'à 7,32 €/j, chèques cadeaux 200 €/événement URSSAF, culture sans plafond, sport & loisirs CSE). Convertit votre CA en pouvoir d'achat net à 0 % de charges et 0 % d'IR en Portage salarial ou société avec salarié(s)."
     }
   },
   "cashflow": {

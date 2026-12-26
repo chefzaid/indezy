@@ -284,7 +284,8 @@ public final class SimulatorDtos {
         Integer usufruitDurationYears,
         BigDecimal usufruitGrossYieldPercent,
         BigDecimal treasuryYieldPercent,
-        LegalStatus holdingOpCoStatus
+        LegalStatus holdingOpCoStatus,
+        BigDecimal mayBudgetAnnual
     ) {
         public static final OptimizationsInput DEFAULT = new OptimizationsInput(
             false, new BigDecimal("25"), 0, BigDecimal.ZERO, 0,
@@ -295,7 +296,7 @@ public final class SimulatorDtos {
             BigDecimal.ZERO, BigDecimal.ZERO, false, false, new BigDecimal("2500"),
             BigDecimal.ZERO, new BigDecimal("6.0"), true, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false,
-            10, new BigDecimal("5.5"), BigDecimal.ZERO, LegalStatus.SASU_IS);
+            10, new BigDecimal("5.5"), BigDecimal.ZERO, LegalStatus.SASU_IS, BigDecimal.ZERO);
 
         /** Returns a copy with personal-level IR levers zeroed (used on the first leg of a Cumul simulation). */
         public OptimizationsInput withoutPersonalLevers() {
@@ -308,7 +309,7 @@ public final class SimulatorDtos {
                 trademarkRoyaltyRate, ipBoxEligibleProfit, holdingEnabled, holdingIntegrationFiscale, holdingOverheadAnnual,
                 sciPurchasePrice, sciGrossYieldPercent, sciIsMode, usufruitAmount, BigDecimal.ZERO, BigDecimal.ZERO,
                 perMadelinContribution, BigDecimal.ZERO, BigDecimal.ZERO, false,
-                usufruitDurationYears, usufruitGrossYieldPercent, treasuryYieldPercent, holdingOpCoStatus);
+                usufruitDurationYears, usufruitGrossYieldPercent, treasuryYieldPercent, holdingOpCoStatus, mayBudgetAnnual);
         }
     }
 

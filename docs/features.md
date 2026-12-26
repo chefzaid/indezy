@@ -2167,8 +2167,11 @@ workspace, and the account export carries them.
 
 ## Dashboard And Analytics
 
-The dashboard is scoped by the [season](#job-hunting-seasons) picker and switches to the [Kanban](#kanban-and-pipeline-view)
-mode. **Customize** shows, hides and orders its six blocks, saved with the account; **Usual layout** resets them.
+The dashboard (`/dashboard`) unifies the **Overview**, **Opportunities** list (`?view=list`), and **Kanban** (`?view=kanban`)
+modes behind a single top-level navigation entry, scoped by the [season](#job-hunting-seasons) picker. Legacy `/projects`
+list links redirect to `/dashboard?view=list` while preserving all filter query parameters, and direct opportunity routes
+(`/projects/new`, `/projects/map`, `/projects/:id`, `/projects/:id/edit`) remain unchanged. **Customize** shows, hides
+and orders its six overview blocks, saved with the account; **Usual layout** resets them.
 
 - **Key figures**: opportunities, average rate, estimated revenue of accepted missions (218 working days a year when a
   mission states none, up to the day it ended), the part still to come, active opportunities, and the target rate
@@ -2346,28 +2349,38 @@ out forgets everything.
 `SimulatorEngine`, `SimulatorOptimizations`, `SimulatorAnalytics`, and versioned `TaxParametersRegistry` rules (2026
 LFSS/LFI statutory parameters and 2027 provisional projections).
 
-- **Shared Baseline & PAS Panel**: configure daily rate (TJM), work rhythm (billed days per year or days/month × months/year),
+- **Shared Baseline, PAS & Inline Expenses Panel**: configure daily rate (TJM), work rhythm (billed days per year or days/month × months/year),
   forfait revenue, activity year (CFE/ACRE/ZFRR/JEI phase-out), tax zone (`ZFRR`, `ZFU_TE`, `JEI`), VAT opt-in, ACRE,
   Micro Versement Libératoire, household tax shares, personal PAS withholding rate (comparing real IR vs withheld PAS
-  regularization), impatriate regime, CDHR minimum tax, and custom PFU rate. One-click **Prefill from workspace** pulls
+  regularization), impatriate regime, CDHR minimum tax, and custom PFU rate. An inline collapsible **Frais pro & May.fr**
+  strip directly on the first page lets you edit core business expenses (accountant, SaaS, home office, IK, hardware,
+  meals, travel) and a dedicated annual **May.fr** benefits budget while seeing live CA extraction badges (deducted
+  expenses, 0% net reimbursements, tax/social savings, and true net cost). One-click **Prefill from workspace** pulls
   active missions, billed days, expenses, vehicle, and billing settings.
-- **Status Comparator**: compares 20 French legal statuses side-by-side (`MICRO_BNC`, `MICRO_BNC_CIPAV`, `MICRO_BIC_SERVICES`,
-  `EI_IR`, `EI_IS`, `EURL_IS`, `EURL_IR`, `SARL_MINORITAIRE`, `SASU_IS`, `SASU_IR`, `PORTAGE`, `CAE`, `SELARL_IS`,
-  `SELAS_IS`, `HOLDING_SASU_IS`, `HOLDING_EURL_IS`, `CUMUL_MICRO_SASU`, `CUMUL_PORTAGE_MICRO`, `CUMUL_CDI_MICRO`,
-  `CUMUL_CDI_SASU`) with stacked net-cash/perks/retained/social/tax charts, crossover curves across 40k–260k € revenue,
+- **Status Comparator**: compares 6 core single-activity statuses by default (`MICRO_BNC`, `EI_IR`, `EURL_IS`, `SASU_IS`,
+  `PORTAGE`, `HOLDING_SASU_IS`) and up to 20 French legal statuses on demand (including `MICRO_BNC_CIPAV`,
+  `MICRO_BIC_SERVICES`, `EI_IS`, `EURL_IR`, `SARL_MINORITAIRE`, `SASU_IR`, `CAE`, `SELARL_IS`, `SELAS_IS`,
+  `HOLDING_EURL_IS`, and 4 multi-activity cumul statuses with strict distinct-activity compliance warnings — `CUMUL_MICRO_SASU`,
+  `CUMUL_PORTAGE_MICRO`, `CUMUL_CDI_MICRO`, `CUMUL_CDI_SASU`, excluded from default single-activity winner badges).
+  Displays stacked net-cash/perks/expenses/retained/social/tax charts, crossover curves across 40k–260k € revenue,
   social protection scorecard (retirement quarters, unemployment, IJ, PUMa), compliance alerts, and a full formula audit trail.
 - **Interactive Expenses Simulator**: itemizes solo & client meals, IK mileage allowances vs company vehicle comparator
-  (EV 70% AEN abatement, AND CO2 caps, TVS), company bike LLD, SaaS/telecoms, < 500 € vs amortized hardware, home-office
-  utilities and rent, travel, Grand Déplacement URSSAF, training, and subcontracting — showing recoverable VAT, lost VAT
+  (EV 70% AEN abatement, AND CO2 caps, TVS), company bike LLD (with 25% IS reduction strictly gated on ≥ 1 salaried employee),
+  SaaS/telecoms, < 500 € vs amortized hardware, home-office utilities and rent, travel, Grand Déplacement URSSAF (salaried /
+  Portage; actual receipts for solo directors), training, and subcontracting — showing recoverable VAT, lost VAT
   in Micro, tax savings, and true net personal cost.
 - **Optimization Lab (Essential / Optimized / Expert)**: models remuneration mix (0–100% salary/dividend sweep chart,
-  sweet-spot presets, auto-optimizer for 4 objectives, capital + CCA shield) and all statutory optimization levers
-  (IK, company bike, Grand Déplacement, CESU + 25% CIF, ANCV, FMD, remote allowance, transit pass, culture vouchers,
-  May/CSE gifts & meal vouchers, company crèche + 50% CIF, PEE, PERCOL, Intéressement, PER Individuel, PER Madelin TNS,
-  unused carry-forward, PPV, Madelin health/protection, VPLR retirement quarter buyback, living-artist artwork, Mécénat,
-  CIR, CII, trademark royalties, IP Box 10%, standard IR niches, Girardin Industriel, personal & Coluche donations),
-  ranked recommended levers with one-click apply, and an accessible **info tooltip** explaining rules, 2026 caps,
-  eligibility, and tax impact on every single fiscal optimization item (FR & EN).
+  sweet-spot presets, auto-optimizer for 4 objectives, capital + CCA shield) and all statutory optimization levers with
+  strict 2026 solo-director vs salaried eligibility enforcement: dedicated **May.fr** employee benefits / CSE wallet
+  (user-configurable annual budget for Portage salarial or companies with ≥ 1 salaried employee, converting into 0% social /
+  0% IR meal vouchers, URSSAF gift events, culture, and leisure perks), IK, company bike, Grand Déplacement, CESU
+  préfinancé (25% CIF strictly gated on ≥ 1 employee), ANCV (30% SMIC cap for solo directors vs 1 SMIC for Portage / employees),
+  FMD, remote allowance, 50% Navigo transit pass, company crèche + 50% CIF (salaried/employees only), PEE, PERCOL,
+  Intéressement, PER Individuel, PER Madelin TNS, unused carry-forward, PPV, Madelin health/protection (with TNS
+  reintegration), VPLR retirement quarter buyback, living-artist artwork, Mécénat, CIR, CII, trademark royalties,
+  IP Box 10%, standard IR niches, Girardin Industriel, personal & Coluche donations — with ranked recommended levers,
+  one-click apply, and an accessible **info tooltip** explaining rules, 2026 caps, eligibility, and tax impact on every
+  single fiscal optimization item (FR & EN).
 - **Holding, Mère-Fille & SCI**: models operating subsidiary → Holding dividend upstreaming (Mère-Fille 5% QPFC vs
   Intégration Fiscale 1% QPFC), treasury compounding, SCPI temporary usufruct amortization, and SCI (IS vs IR) equity.
 - **Reverse TJM, ARE/ARCE & Staff ROI**: computes required TJM per status for a target net monthly income, compares

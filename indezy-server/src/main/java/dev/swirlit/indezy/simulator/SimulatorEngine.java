@@ -61,7 +61,6 @@ public class SimulatorEngine {
         LegalStatus.EURL_IS,
         LegalStatus.SASU_IS,
         LegalStatus.PORTAGE,
-        LegalStatus.CUMUL_MICRO_SASU,
         LegalStatus.HOLDING_SASU_IS
     );
 
@@ -134,16 +133,23 @@ public class SimulatorEngine {
         return SimulatorAnalytics.computeCrossover(this, input, statuses);
     }
 
+    private static boolean isCumulStatus(LegalStatus status) {
+        return status == LegalStatus.CUMUL_MICRO_SASU || status == LegalStatus.CUMUL_PORTAGE_MICRO ||
+            status == LegalStatus.CUMUL_CDI_MICRO || status == LegalStatus.CUMUL_CDI_SASU;
+    }
+
     /** Compares multiple legal statuses side-by-side on the exact same revenue, expenses and household profile. */
     public ComparisonResponse compare(SimulationInput input, List<LegalStatus> requested) {
         List<LegalStatus> statuses = requested == null || requested.isEmpty() ? DEFAULT_COMPARISON : requested;
         List<SimulationResult> results = statuses.stream()
             .map(status -> simulate(withStatus(input, status)))
             .toList();
-        LegalStatus bestCash = results.stream()
+        List<SimulationResult> singleActivity = results.stream().filter(r -> !isCumulStatus(r.status())).toList();
+        List<SimulationResult> winnerPool = singleActivity.isEmpty() ? results : singleActivity;
+        LegalStatus bestCash = winnerPool.stream()
             .max(Comparator.comparing(SimulationResult::netImmediateCashAnnual))
             .map(SimulationResult::status).orElse(LegalStatus.SASU_IS);
-        LegalStatus bestWealth = results.stream()
+        LegalStatus bestWealth = winnerPool.stream()
             .max(Comparator.comparing(SimulationResult::totalNetWealthAnnual))
             .map(SimulationResult::status).orElse(LegalStatus.SASU_IS);
         return new ComparisonResponse(input.effectiveYear(), results, bestCash, bestWealth);
@@ -1004,8 +1010,12 @@ public class SimulatorEngine {
         if (sasuSlice.signum() <= 0) {
             SimulationResult microPart = simulateMicro(LegalStatus.MICRO_BNC, withRevenue(input, microSlice), rules);
             return withStatusTag(microPart, LegalStatus.CUMUL_MICRO_SASU,
-                new ComplianceAlert("INFO", "CUMUL_DISTINCT_ACTIVITY",
-                    "Le cumul Micro + SASU exige deux activités/clientèles réellement distinctes (codes NAF et facturation séparés).", "URSSAF / CGI"));
+                new ComplianceAlert("RISK", "CUMUL_DISTINCT_ACTIVITY",
+                    "Cumul Micro-BNC + SASU : légal uniquement pour 2 activités réellement distinctes " +
+                        "(codes NAF, clientèles et comptabilités séparés, sans facturation du mandat social). " +
+                        "Scinder une même activité = risque majeur d'abus de droit (art. L64 LPF). " +
+                        "Strictement interdit pour un gérant majoritaire d'EURL (TNS).",
+                    "art. L64 LPF / URSSAF"));
         }
         // First leg (Micro): real expenses & personal IR levers are borne once by the real-regime SASU leg
         SimulationInput microInput = new SimulationInput(input.taxYear(), BigDecimal.ZERO, 0, microSlice, input.vatOptIn(),
@@ -1019,9 +1029,12 @@ public class SimulatorEngine {
             input.safeRemuneration(), input.safeOptimizations(), input.activityYear(), input.taxZone());
         SimulationResult sasuPart = simulateSasuIs(LegalStatus.SASU_IS, sasuInput, rules, false);
         return mergeCumul(LegalStatus.CUMUL_MICRO_SASU, microPart, sasuPart,
-            new ComplianceAlert("WARNING", "CUMUL_DISTINCT_ACTIVITY",
-                "Cumul Micro-entreprise (" + microSlice + " €) + SASU (" + sasuSlice + " €) : légal uniquement pour des activités réellement distinctes (risque abus de droit).",
-                "art. L64 LPF"));
+            new ComplianceAlert("RISK", "CUMUL_DISTINCT_ACTIVITY",
+                "Cumul Micro-BNC (" + microSlice + " €) + SASU (" + sasuSlice + " €) : " +
+                    "légal uniquement pour 2 activités réellement distinctes (clientèles, codes NAF et comptabilités séparés, " +
+                    "sans facturation du mandat social). Scinder une même mission/activité = abus de droit " +
+                    "(art. L64 LPF, majoration jusqu'à 80 %). Strictement interdit en EURL (TNS).",
+                "art. L64 LPF / URSSAF"));
     }
 
     private SimulationResult simulateCumulPortageMicro(SimulationInput input, TaxYearRules rules) {

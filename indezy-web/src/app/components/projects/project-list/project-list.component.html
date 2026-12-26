@@ -1,35 +1,63 @@
 <div class="project-list-container">
-  <app-page-header icon="work" [title]="'projects.title' | translate" [subtitle]="'projects.subtitle' | translate">
-        @if (allProjectTags.length) {
-          <button mat-stroked-button type="button" (click)="openRenameTag()" data-rename-tag
-            [matTooltip]="'projects.skills.renameTooltip' | translate">
-            <mat-icon>label</mat-icon>
-            {{ 'projects.skills.renameTitle' | translate }}
-          </button>
-        }
-        <button mat-stroked-button type="button" [matMenuTriggerFor]="exportSummaryMenu" data-export-projects-csv>
-          <mat-icon>download</mat-icon>
-          {{ 'projects.exportSummary' | translate }}
-        </button>
-        <mat-menu #exportSummaryMenu="matMenu">
-          @for (year of exportYears; track year) {
-            <button mat-menu-item type="button" (click)="exportSummary(year)">{{ year }}</button>
+  @if (!embedded) {
+    <app-page-header icon="work" [title]="'projects.title' | translate" [subtitle]="'projects.subtitle' | translate">
+          @if (allProjectTags.length) {
+            <button mat-stroked-button type="button" (click)="openRenameTag()" data-rename-tag
+              [matTooltip]="'projects.skills.renameTooltip' | translate">
+              <mat-icon>label</mat-icon>
+              {{ 'projects.skills.renameTitle' | translate }}
+            </button>
           }
-          <button mat-menu-item type="button" (click)="exportSummary(null)">{{ 'projects.exportAllYears' | translate }}</button>
-        </mat-menu>
-        <a mat-stroked-button routerLink="/projects/map" data-open-map>
-          <mat-icon>map</mat-icon>
-          {{ 'projects.map.open' | translate }}
-        </a>
-        <a mat-stroked-button routerLink="/projects/new" [queryParams]="{ from: 'link' }" data-from-offer-link>
-          <mat-icon>link</mat-icon>
-          {{ 'projects.offerLink.fromLink' | translate }}
-        </a>
-        <button mat-flat-button color="primary" routerLink="/projects/new">
-          <mat-icon>add</mat-icon>
-          {{ 'projects.newProject' | translate }}
+          <button mat-stroked-button type="button" [matMenuTriggerFor]="exportSummaryMenu" data-export-projects-csv>
+            <mat-icon>download</mat-icon>
+            {{ 'projects.exportSummary' | translate }}
+          </button>
+          <a mat-stroked-button routerLink="/projects/map" data-open-map>
+            <mat-icon>map</mat-icon>
+            {{ 'projects.map.open' | translate }}
+          </a>
+          <a mat-stroked-button routerLink="/projects/new" [queryParams]="{ from: 'link' }" data-from-offer-link>
+            <mat-icon>link</mat-icon>
+            {{ 'projects.offerLink.fromLink' | translate }}
+          </a>
+          <button mat-flat-button color="primary" routerLink="/projects/new">
+            <mat-icon>add</mat-icon>
+            {{ 'projects.newProject' | translate }}
+          </button>
+    </app-page-header>
+  } @else {
+    <div class="embedded-actions-bar" data-embedded-projects-actions>
+      @if (allProjectTags.length) {
+        <button mat-stroked-button type="button" (click)="openRenameTag()" data-rename-tag
+          [matTooltip]="'projects.skills.renameTooltip' | translate">
+          <mat-icon>label</mat-icon>
+          {{ 'projects.skills.renameTitle' | translate }}
         </button>
-  </app-page-header>
+      }
+      <button mat-stroked-button type="button" [matMenuTriggerFor]="exportSummaryMenu" data-export-projects-csv>
+        <mat-icon>download</mat-icon>
+        {{ 'projects.exportSummary' | translate }}
+      </button>
+      <a mat-stroked-button routerLink="/projects/map" data-open-map>
+        <mat-icon>map</mat-icon>
+        {{ 'projects.map.open' | translate }}
+      </a>
+      <a mat-stroked-button routerLink="/projects/new" [queryParams]="{ from: 'link' }" data-from-offer-link>
+        <mat-icon>link</mat-icon>
+        {{ 'projects.offerLink.fromLink' | translate }}
+      </a>
+      <button mat-flat-button color="primary" routerLink="/projects/new">
+        <mat-icon>add</mat-icon>
+        {{ 'projects.newProject' | translate }}
+      </button>
+    </div>
+  }
+  <mat-menu #exportSummaryMenu="matMenu">
+    @for (year of exportYears; track year) {
+      <button mat-menu-item type="button" (click)="exportSummary(year)">{{ year }}</button>
+    }
+    <button mat-menu-item type="button" (click)="exportSummary(null)">{{ 'projects.exportAllYears' | translate }}</button>
+  </mat-menu>
 
   <!-- Filters -->
   <mat-card class="filters-card" [class.collapsed]="!filtersExpanded">
@@ -113,7 +141,7 @@
               </mat-select>
             </mat-form-field>
 
-            @if (seasons.length) {
+            @if (seasons.length && !embedded) {
               <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">
                 <mat-label>{{ 'seasons.label' | translate }}</mat-label>
                 <mat-select formControlName="season">

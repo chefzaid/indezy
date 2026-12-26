@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, ElementRef, Injector, OnInit, ViewChild, afterNextRender, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, Input, OnInit, ViewChild, afterNextRender, inject, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, debounce, forkJoin, of, timer } from 'rxjs';
 import { CommonModule } from '@angular/common';
@@ -95,6 +95,27 @@ import { countKey } from '../../../shared/utils/count-key';
 export class ProjectListComponent implements OnInit {
   /** The translation key for a count: its singular for one ({@link countKey}). */
   readonly countKey = countKey;
+
+  /** When true (embedded inside Dashboard), hides the page header and syncs with the Dashboard season picker. */
+  @Input() embedded = false;
+
+  private _externalSeasonId: number | null | undefined = undefined;
+
+  @Input()
+  set externalSeasonId(value: number | null | undefined) {
+    this._externalSeasonId = value;
+    if (this.embedded && this.filterForm) {
+      const next = value ?? '';
+      if (this.filterForm.get('season')?.value !== next) {
+        this.filterForm.get('season')?.setValue(next, { emitEvent: false });
+        this.applyFilters();
+      }
+    }
+  }
+
+  get externalSeasonId(): number | null | undefined {
+    return this._externalSeasonId;
+  }
 
   @ViewChild('projectSearch') private projectSearch?: ElementRef<HTMLInputElement>;
   private readonly injector = inject(Injector);
@@ -301,7 +322,11 @@ export class ProjectListComponent implements OnInit {
 
   /** Starts from the filters in the address, and keeps the address in step so the view can be bookmarked. */
   setupFilters(): void {
-    this.filterForm.patchValue(filtersFromParams(this.route.snapshot.queryParamMap), { emitEvent: false });
+    const initial = filtersFromParams(this.route.snapshot.queryParamMap);
+    if (this.embedded && this._externalSeasonId !== undefined && initial.season === undefined) {
+      initial.season = this._externalSeasonId ?? '';
+    }
+    this.filterForm.patchValue(initial, { emitEvent: false });
     let previousQuery = this.filterForm.value.searchQuery ?? '';
     this.filterForm.valueChanges
       .pipe(
@@ -315,7 +340,8 @@ export class ProjectListComponent implements OnInit {
       )
       .subscribe(filters => {
         this.applyFilters();
-        void this.router.navigate([], { relativeTo: this.route, queryParams: filtersToParams(filters), replaceUrl: true });
+        const params = this.embedded ? { view: 'list', ...filtersToParams(filters) } : filtersToParams(filters);
+        void this.router.navigate([], { relativeTo: this.route, queryParams: params, replaceUrl: true });
       });
   }
 
