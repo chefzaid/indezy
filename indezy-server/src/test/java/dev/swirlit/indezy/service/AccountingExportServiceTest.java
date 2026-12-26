@@ -248,4 +248,57 @@ class AccountingExportServiceTest {
         assertThat(regEn).contains("Deposit invoice", ",USD,", "0.9");
         assertThat(regFr).contains("Facture d'acompte", ";USD;", "0,9");
     }
+
+    @Test
+    void coversExportFileEqualsNegativesForeignPaidVariantsRegisterYearFilterAndExpenseLabelFallbacks() {
+        AccountingExportService.ExportFile f = new AccountingExportService.ExportFile("a.txt", "text/plain", new byte[]{1, 2});
+        assertThat(f.equals("other")).isFalse();
+        assertThat(f.equals(new AccountingExportService.ExportFile("b.txt", "text/plain", new byte[]{1, 2}))).isFalse();
+        assertThat(f.equals(new AccountingExportService.ExportFile("a.txt", "text/csv", new byte[]{1, 2}))).isFalse();
+        assertThat(f.equals(new AccountingExportService.ExportFile("a.txt", "text/plain", new byte[]{9}))).isFalse();
+
+        // Numbered invoice with null issueDate ignored; prior-year invoice skipped in register; foreign paid with & without rate; null buyer in FEC
+        Invoice noDate = invoice(30L, "F2026-0030", null, "100");
+        Invoice priorYear = invoice(31L, "F2025-0031", LocalDate.of(2025, 11, 1), "100");
+        Invoice usdPaidRated = invoice(32L, "F2026-0032", LocalDate.of(2026, 2, 1), "100");
+        usdPaidRated.setCurrency(dev.swirlit.indezy.model.enums.InvoiceCurrency.USD);
+        usdPaidRated.setExchangeRate(new BigDecimal("0.90"));
+        usdPaidRated.setStatus(InvoiceStatus.PAID);
+        usdPaidRated.setPaidOn(LocalDate.of(2026, 2, 10));
+        usdPaidRated.setBuyer(null);
+        Invoice usdPaidNoRate = invoice(33L, "F2026-0033", LocalDate.of(2026, 2, 2), "200");
+        usdPaidNoRate.setCurrency(dev.swirlit.indezy.model.enums.InvoiceCurrency.USD);
+        usdPaidNoRate.setExchangeRate(null);
+        usdPaidNoRate.setStatus(InvoiceStatus.PAID);
+        usdPaidNoRate.setPaidOn(LocalDate.of(2026, 2, 12));
+
+        when(invoices.findByFreelanceIdOrderByCreatedAtDesc(7L))
+            .thenReturn(List.of(noDate, priorYear, usdPaidRated, usdPaidNoRate));
+        when(freelances.findById(7L)).thenReturn(Optional.empty());
+
+        dev.swirlit.indezy.repository.ExpenseRepository expenseRepo = mock(dev.swirlit.indezy.repository.ExpenseRepository.class);
+        dev.swirlit.indezy.model.Expense nullAmt = new dev.swirlit.indezy.model.Expense();
+        nullAmt.setSpentOn(LocalDate.of(2026, 3, 1));
+        dev.swirlit.indezy.model.Expense negVatBlankLabelNotes = new dev.swirlit.indezy.model.Expense();
+        negVatBlankLabelNotes.setId(50L);
+        negVatBlankLabelNotes.setSpentOn(LocalDate.of(2026, 3, 2));
+        negVatBlankLabelNotes.setLabel("   ");
+        negVatBlankLabelNotes.setNotes("   ");
+        negVatBlankLabelNotes.setCategory(dev.swirlit.indezy.model.enums.ExpenseCategory.SOFTWARE);
+        negVatBlankLabelNotes.setAmount(new BigDecimal("80.00"));
+        negVatBlankLabelNotes.setVat(new BigDecimal("-5.00"));
+        when(expenseRepo.findByFreelanceIdAndSpentOnBetweenOrderBySpentOnDescIdDesc(
+            7L, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31))).thenReturn(List.of(nullAmt, negVatBlankLabelNotes));
+        service.setExpenses(expenseRepo);
+
+        String fec = new String(service.export(7L, 2026, AccountingExportService.Format.FEC, DocumentLanguage.FR).content(),
+            StandardCharsets.UTF_8);
+        assertThat(fec).contains("90,00\t0,00\t\t\t20260210\t100,00\tUSD");
+        assertThat(fec).contains("200,00\t0,00\t\t\t20260212\t200,00\tUSD");
+        assertThat(fec).contains("Logiciels et abonnements");
+
+        String reg = new String(service.export(7L, 2026, AccountingExportService.Format.REGISTER, DocumentLanguage.EN).content(),
+            StandardCharsets.UTF_8);
+        assertThat(reg).doesNotContain("F2025-0031").doesNotContain("F2026-0030").contains("F2026-0033");
+    }
 }

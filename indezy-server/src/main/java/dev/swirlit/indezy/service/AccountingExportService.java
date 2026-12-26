@@ -326,7 +326,7 @@ public class AccountingExportService {
 
     /** FEC fields are separated by tabs and end at a line break, so neither may appear inside one. */
     private static String fecText(String value) {
-        return value == null ? "" : value.replaceAll("[\\t\\r\\n]+", " ").strip();
+        return value.replaceAll("[\\t\\r\\n]+", " ").strip();
     }
 
     private record Entry(LocalDate date, String journal, String piece, LocalDate pieceDate, String label, List<Posting> postings) {
@@ -345,7 +345,7 @@ public class AccountingExportService {
             // FEC requires non-negative amounts on either Debit or Credit: a negative amount flips to the opposite side.
             boolean sideCredit = credit;
             BigDecimal positive = amount;
-            if (positive != null && positive.signum() < 0) {
+            if (positive.signum() < 0) {
                 positive = positive.abs();
                 sideCredit = !sideCredit;
             }
@@ -354,8 +354,7 @@ public class AccountingExportService {
 
         /** The same line with its amount in the invoice's currency, unless that is the euro (a null currency). */
         Posting in(String code, BigDecimal amount) {
-            return code == null ? this : new Posting(account, label, auxiliary, auxiliaryLabel, debit, credit, code,
-                amount == null ? null : amount.abs());
+            return code == null ? this : new Posting(account, label, auxiliary, auxiliaryLabel, debit, credit, code, amount.abs());
         }
     }
 }

@@ -242,4 +242,93 @@ class GlobalSearchServiceBranchTest {
         tpl.setBody("Body");
         when(templates.findByFreelanceIdOrderByNameAsc(1L)).thenReturn(List.of(tpl));
     }
+
+    @Test
+    void coversCombiningMarksQuerySourcesNullDocTitleNonMatchingHitsCrossFieldAndExcerptEdges() {
+        ProjectRepository projects = mock(ProjectRepository.class);
+        ClientRepository clients = mock(ClientRepository.class);
+        ContactRepository contacts = mock(ContactRepository.class);
+        ProjectNoteRepository notes = mock(ProjectNoteRepository.class);
+        NetworkSearchService network = mock(NetworkSearchService.class);
+        GlobalSearchService service = new GlobalSearchService(projects, clients, contacts, notes, network);
+
+        PurchaseOrderRepository orders = mock(PurchaseOrderRepository.class);
+        ComplianceDocumentRepository docs = mock(ComplianceDocumentRepository.class);
+        ContactInteractionRepository interactions = mock(ContactInteractionRepository.class);
+        service.setPurchaseOrders(orders);
+        service.setComplianceDocuments(docs);
+        service.setContactInteractions(interactions);
+
+        // Two combining marks: typed length >= 2 but words() is empty -> IllegalArgumentException
+        assertThatThrownBy(() -> service.search(1L, 1L, "\u0301\u0302")).isInstanceOf(IllegalArgumentException.class);
+
+        when(clients.findByFreelanceId(1L)).thenReturn(List.of());
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of());
+        when(notes.findByFreelanceId(1L)).thenReturn(List.of());
+        when(network.search(any(), any(), anyInt())).thenReturn(NetworkSearchService.Found.NOTHING);
+
+        Source src = new Source();
+        src.setName("JavaSrc");
+        Project pWithSrc = new Project();
+        pWithSrc.setId(1L);
+        pWithSrc.setRole("Architect");
+        pWithSrc.setSource(src);
+        Project pNoSrc = new Project();
+        pNoSrc.setId(2L);
+        pNoSrc.setRole("Java Dev");
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(pWithSrc, pNoSrc));
+
+        // Non-matching PO
+        PurchaseOrder poMiss = new PurchaseOrder();
+        poMiss.setId(9L);
+        poMiss.setNumber("PO-UNRELATED");
+        when(orders.findByProjectFreelanceIdOrderByIdAsc(1L)).thenReturn(List.of(poMiss));
+
+        // Document with null label & null fileName falling back to typeName ("OTHER"), matching "other"
+        ComplianceDocumentRepository.Summary docNullTitle = mock(ComplianceDocumentRepository.Summary.class);
+        when(docNullTitle.getId()).thenReturn(3L);
+        when(docNullTitle.getLabel()).thenReturn(null);
+        when(docNullTitle.getFileName()).thenReturn(null);
+        when(docNullTitle.getType()).thenReturn(ComplianceDocumentType.OTHER);
+        when(docs.findSummaries(1L)).thenReturn(List.of(docNullTitle));
+
+        // Interaction with no project, non-null occurredOn (matching), plus a non-matching interaction
+        Contact ct = new Contact();
+        ct.setId(5L);
+        ct.setFirstName("Bob");
+        ct.setLastName("Smith");
+        ContactInteraction iDated = new ContactInteraction();
+        iDated.setContact(ct);
+        iDated.setOccurredOn(LocalDate.of(2026, 10, 5));
+        iDated.setSummary("other topic");
+        ContactInteraction iMiss = new ContactInteraction();
+        iMiss.setContact(ct);
+        iMiss.setSummary("unrelated");
+        when(interactions.findByContactFreelanceIdOrderByContactIdAscOccurredOnDescIdDesc(1L))
+            .thenReturn(List.of(iDated, iMiss));
+
+        GlobalSearchResultDto res = service.search(1L, 1L, "other");
+        assertThat(res.documents()).singleElement().satisfies(h -> assertThat(h.title()).isEqualTo("OTHER"));
+        assertThat(res.interactions()).singleElement().satisfies(h -> assertThat(h.subtitle()).isEqualTo("2026-10-05"));
+        assertThat(res.purchaseOrders()).isEmpty();
+
+        GlobalSearchResultDto javaRes = service.search(1L, 1L, "java");
+        assertThat(javaRes.projects()).hasSize(2);
+
+        // Cross-field hit where TWO words match in fields >= 2 (second word sees excerptIndex >= 0)
+        var cross = GlobalSearchService.hit(GlobalSearchService.words("alpha beta"), 1L,
+            "Title", "Subtitle", "Title", "Subtitle", "alpha", "beta");
+        assertThat(cross).isNotNull();
+        assertThat(cross.excerpt()).isEqualTo("alpha");
+
+        // Excerpt edge cases:
+        // 1) Decomposed accent makes folded.length() != line.length() -> at = 0
+        assertThat(GlobalSearchService.excerpt("De\u0301veloppeur Java", "java")).contains("Java");
+        // 2) start > 0 with NO spaces anywhere in text (space < 0) AND end < line.length() with space <= at
+        String noSpaces = "a".repeat(60) + "kafka" + "b".repeat(160);
+        assertThat(GlobalSearchService.excerpt(noSpaces, "kafka")).startsWith("…").endsWith("…").contains("kafka");
+        // 3) start > 0 with first space AFTER `at` (space >= at)
+        String spaceOnlyAfterAt = "a".repeat(60) + "kafka " + "b".repeat(160);
+        assertThat(GlobalSearchService.excerpt(spaceOnlyAfterAt, "kafka")).startsWith("…").contains("kafka");
+    }
 }

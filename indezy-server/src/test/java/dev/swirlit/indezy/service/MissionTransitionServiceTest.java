@@ -241,4 +241,33 @@ class MissionTransitionServiceTest {
         assertThatThrownBy(() -> service.get(1L, 40L)).isInstanceOf(ResourceNotFoundException.class);
         assertThatThrownBy(() -> service.get(1L, 41L)).isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void coversNoOpUpdateNewPlanWithVersionMixedProjectsInActivePlansAndNonDismissedExport() {
+        Project endingSoon = wonProject(50L, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 25));
+        Project archivedWon = wonProject(51L, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 25));
+        archivedWon.setArchivedAt(java.time.LocalDateTime.of(2026, 5, 1, 8, 0));
+        Project lost = wonProject(52L, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 25));
+        lost.setStatus(ProjectStatus.LOST);
+        Project farWon = wonProject(53L, LocalDate.of(2025, 1, 1), LocalDate.of(2027, 6, 1));
+
+        when(projects.findById(50L)).thenReturn(Optional.of(endingSoon));
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(endingSoon, archivedWon, lost, farWon));
+
+        // activePlans filters out archived WON, LOST, and non-triggered WON
+        assertThat(service.activePlans(1L)).singleElement().satisfies(v -> assertThat(v.projectId()).isEqualTo(50L));
+
+        // update() with all optional fields null and req.version != null while new plan has plan.version == null
+        PlanView untouched = service.update(1L, 50L, new PlanUpdate(null, null, null, null, null, null, null, 7L));
+        assertThat(untouched.dismissed()).isFalse();
+        assertThat(untouched.stepRenewalDone()).isFalse();
+
+        // export() with a non-dismissed plan (dismissedAt == null)
+        MissionTransitionPlan nonDismissed = new MissionTransitionPlan();
+        nonDismissed.setId(9L);
+        nonDismissed.setProject(endingSoon);
+        nonDismissed.setFreelanceId(1L);
+        when(plans.findByFreelanceIdOrderByIdDesc(1L)).thenReturn(List.of(nonDismissed));
+        assertThat(service.export(1L)).singleElement().satisfies(v -> assertThat(v.dismissed()).isFalse());
+    }
 }

@@ -394,4 +394,109 @@ class ContactEmailScheduleServiceTest {
         org.mockito.Mockito.when(scheduledRepo.findByCampaignIdIn(List.of(88L))).thenReturn(List.of(w1, w2, w3));
         assertThat(svc.remind(3L, 9L, 88L, List.of(d), dev.swirlit.indezy.model.enums.DocumentLanguage.FR)).hasSize(1);
     }
+
+    @Test
+    void coversForeignWorkspaceNullClaimNullExceptionMessageAndCampaignReminderFilters() {
+        var scheduledRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ScheduledContactEmailRepository.class);
+        var contactRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ContactRepository.class);
+        var interactionRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ContactInteractionRepository.class);
+        var emailSvc = org.mockito.Mockito.mock(ContactEmailService.class);
+        var userRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.UserRepository.class);
+        var tx = new org.springframework.transaction.support.TransactionTemplate(
+            org.mockito.Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class));
+        ContactEmailScheduleService svc = new ContactEmailScheduleService(scheduledRepo, contactRepo, interactionRepo, emailSvc,
+            java.time.Clock.fixed(Instant.parse("2026-11-20T15:00:00Z"), java.time.ZoneOffset.UTC), tx);
+        svc.setUsers(userRepo);
+
+        // Foreign freelance on contact rejected in both schedule() and remind()
+        dev.swirlit.indezy.model.Freelance otherWs = new dev.swirlit.indezy.model.Freelance();
+        otherWs.setId(99L);
+        dev.swirlit.indezy.model.Contact foreign = new dev.swirlit.indezy.model.Contact();
+        foreign.setId(7L);
+        foreign.setFreelance(otherWs);
+        dev.swirlit.indezy.model.Contact noWs = new dev.swirlit.indezy.model.Contact();
+        noWs.setId(8L);
+        org.mockito.Mockito.when(contactRepo.findById(7L)).thenReturn(java.util.Optional.of(foreign));
+        org.mockito.Mockito.when(contactRepo.findById(8L)).thenReturn(java.util.Optional.of(noWs));
+
+        ContactEmailScheduleService.Draft d7 = new ContactEmailScheduleService.Draft(7L, "Hi", "Body");
+        ContactEmailScheduleService.Draft d8 = new ContactEmailScheduleService.Draft(8L, "Hi", "Body");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> svc.schedule(3L, 9L,
+            new ContactEmailScheduleService.Plan(List.of(d7), false, dev.swirlit.indezy.model.enums.DocumentLanguage.FR, 1, 10)))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+        org.mockito.Mockito.when(scheduledRepo.findByCampaignIdIn(List.of(88L))).thenReturn(List.of());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> svc.remind(3L, 9L, 88L, List.of(d7),
+            dev.swirlit.indezy.model.enums.DocumentLanguage.FR))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> svc.remind(3L, 9L, 88L, List.of(d8),
+            dev.swirlit.indezy.model.enums.DocumentLanguage.FR))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+
+        // remind() merge comparator: one.isBefore(other) == true (first wait is earlier than second)
+        dev.swirlit.indezy.model.Freelance ws = new dev.swirlit.indezy.model.Freelance();
+        ws.setId(9L);
+        foreign.setFreelance(ws);
+        dev.swirlit.indezy.model.ScheduledContactEmail earlier = new dev.swirlit.indezy.model.ScheduledContactEmail();
+        earlier.setContact(foreign);
+        earlier.setReminder(false);
+        earlier.setSendAt(Instant.parse("2026-11-23T10:00:00Z"));
+        dev.swirlit.indezy.model.ScheduledContactEmail later = new dev.swirlit.indezy.model.ScheduledContactEmail();
+        later.setContact(foreign);
+        later.setReminder(false);
+        later.setSendAt(Instant.parse("2026-11-25T10:00:00Z"));
+        org.mockito.Mockito.when(scheduledRepo.findByCampaignIdIn(List.of(88L))).thenReturn(List.of(earlier, later));
+        org.mockito.Mockito.when(scheduledRepo.save(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> inv.getArgument(0));
+        assertThat(svc.remind(3L, 9L, 88L, List.of(d7), dev.swirlit.indezy.model.enums.DocumentLanguage.FR)).hasSize(1);
+
+        // sendDue when TransactionTemplate returns null claim -> skipped
+        var nullTx = org.mockito.Mockito.mock(org.springframework.transaction.support.TransactionTemplate.class);
+        org.mockito.Mockito.when(nullTx.execute(org.mockito.ArgumentMatchers.any())).thenReturn(null);
+        ContactEmailScheduleService nullTxSvc = new ContactEmailScheduleService(scheduledRepo, contactRepo, interactionRepo, emailSvc,
+            java.time.Clock.fixed(Instant.parse("2026-11-20T15:00:00Z"), java.time.ZoneOffset.UTC), nullTx);
+        org.mockito.Mockito.when(scheduledRepo.findDue(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any())).thenReturn(List.of(10L));
+        nullTxSvc.sendDue();
+        org.mockito.Mockito.verifyNoInteractions(emailSvc);
+
+        // due() with users != null & email.userId == null, email.createdAt == null, prior interaction, and ofCampaign branches
+        dev.swirlit.indezy.model.ScheduledContactEmail e = new dev.swirlit.indezy.model.ScheduledContactEmail();
+        e.setId(10L);
+        e.setContact(foreign);
+        e.setUserId(null);
+        e.setFreelanceId(9L);
+        e.setSubject("Sub");
+        e.setBody("Body");
+        e.setReminder(true);
+        e.setCampaignId(null);
+        org.mockito.Mockito.when(scheduledRepo.claim(org.mockito.ArgumentMatchers.eq(10L), org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any())).thenReturn(1);
+        org.mockito.Mockito.when(scheduledRepo.findById(10L)).thenReturn(java.util.Optional.of(e));
+
+        dev.swirlit.indezy.model.ContactInteraction otherCamp = new dev.swirlit.indezy.model.ContactInteraction();
+        otherCamp.setCampaignId(77L);
+        otherCamp.setEmailSentAt(Instant.parse("2026-11-10T09:00:00Z"));
+        otherCamp.setCreatedAt(java.time.LocalDateTime.of(2026, 11, 10, 9, 0));
+        dev.swirlit.indezy.model.ContactInteraction unsentSameCamp = new dev.swirlit.indezy.model.ContactInteraction();
+        unsentSameCamp.setCampaignId(88L);
+        unsentSameCamp.setEmailSentAt(null);
+        unsentSameCamp.setCreatedAt(java.time.LocalDateTime.of(2026, 11, 11, 9, 0));
+        org.mockito.Mockito.when(interactionRepo.findByContactIdOrderByOccurredOnDescIdDesc(7L))
+            .thenReturn(List.of(otherCamp, unsentSameCamp));
+        // campaignId == null on reminder -> ofCampaign false -> skipped (!first)
+        svc.sendDue();
+
+        // campaignId == 88L with only otherCamp and unsentSameCamp + non-null email.createdAt after both -> ofCampaign false on both, not inTouch
+        e.setCampaignId(88L);
+        e.setCreatedAt(java.time.LocalDateTime.of(2026, 11, 15, 10, 0));
+        svc.sendDue();
+        org.mockito.Mockito.verifyNoInteractions(emailSvc);
+
+        // Non-reminder with prior interaction and null-message exception from emails.send()
+        e.setReminder(false);
+        org.mockito.Mockito.when(emailSvc.send(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+            .thenThrow(new IllegalStateException());
+        svc.sendDue();
+        assertThat(e.getLastError()).isEqualTo("IllegalStateException");
+    }
 }

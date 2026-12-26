@@ -292,7 +292,7 @@ public class ContactEmailScheduleService {
     /** Tries again later, or marks the email permanently failed after {@value #ATTEMPTS_MAX} tries instead of silently deleting it. */
     private void retry(Long id, boolean refused, String errorMessage) {
         scheduled.findById(id).ifPresent(email -> {
-            String clipped = errorMessage != null && errorMessage.length() > 500 ? errorMessage.substring(0, 500) : errorMessage;
+            String clipped = errorMessage.length() > 500 ? errorMessage.substring(0, 500) : errorMessage;
             Instant now = clock.instant();
             if (email.getAttempts() + 1 >= ATTEMPTS_MAX) {
                 email.setAttempts(ATTEMPTS_MAX);
