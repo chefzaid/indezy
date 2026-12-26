@@ -71,12 +71,19 @@ class DocumentTemplateServiceTest {
         DocumentTemplate former = new DocumentTemplate();
         former.setId(4L);
         former.setFileName("ancien.docx");
+        former.setContent(new byte[] {1, 2, 3});
         when(templates.findByFreelanceIdAndKind(7L, DocumentTemplateKind.INVOICE)).thenReturn(Optional.of(former));
 
         service.upload(7L, DocumentTemplateKind.INVOICE, "nouveau.docx", DocxTemplateTest.template());
 
         assertThat(saved()).isSameAs(former);
         assertThat(former.getFileName()).isEqualTo("nouveau.docx");
+
+        // Null fileName falls back to default; very long fileName (> 200 chars) is truncated from the right
+        service.upload(7L, DocumentTemplateKind.INVOICE, null, DocxTemplateTest.template());
+        assertThat(former.getFileName()).isEqualTo("modele.docx");
+        service.upload(7L, DocumentTemplateKind.INVOICE, "a".repeat(220) + ".docx", DocxTemplateTest.template());
+        assertThat(former.getFileName()).hasSize(200).endsWith(".docx");
     }
 
     @Test

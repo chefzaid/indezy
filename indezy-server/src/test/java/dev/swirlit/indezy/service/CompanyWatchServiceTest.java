@@ -62,13 +62,20 @@ class CompanyWatchServiceTest {
         CompanyWatch authorWatch = new CompanyWatch();
         authorWatch.setUserId(20L);
         authorWatch.setCompanyKey("siren:552100554");
-        when(watches.findByCompanyKeyIn(List.of("siren:552100554"))).thenReturn(List.of(saved, authorWatch));
+        CompanyWatch nullUserWatch = new CompanyWatch();
+        nullUserWatch.setUserId(null);
+        nullUserWatch.setCompanyKey("siren:552100554");
+        CompanyWatch dupWatcher = new CompanyWatch();
+        dupWatcher.setUserId(10L);
+        dupWatcher.setCompanyKey("name:acme");
+        when(watches.findByCompanyKeyIn(List.of("siren:552100554")))
+            .thenReturn(List.of(nullUserWatch, saved, dupWatcher, authorWatch));
 
         service.notifyWatchersOfNewReview(20L, List.of("siren:552100554"));
         verify(notices).watchedCompanyReview(10L);
         verify(notices, never()).watchedCompanyReview(20L);
 
-        // Edge cases: blank unwatch, null/empty keys notify, limit reached, key normalization fallback, default kind
+        // Edge cases: blank unwatch, null/empty keys notify, limit reached, key normalization fallback (null & blank), default kind
         service.unwatch(10L, null);
         service.unwatch(10L, "   ");
         service.notifyWatchersOfNewReview(20L, null);
@@ -77,6 +84,7 @@ class CompanyWatchServiceTest {
         when(watches.findByUserIdAndCompanyKey(10L, "name:beta")).thenReturn(Optional.empty());
         when(watches.findByUserIdOrderByCreatedAtDescIdDesc(10L)).thenReturn(List.of());
         service.watch(10L, 100L, new CompanyReputationDtos.WatchRequest(" ", "Beta", null, null));
+        service.watch(10L, 100L, new CompanyReputationDtos.WatchRequest(null, "Beta", null, null));
 
         List<CompanyWatch> full = java.util.Collections.nCopies(CompanyWatchService.MAX_WATCHES, saved);
         when(watches.findByUserIdAndCompanyKey(10L, "siren:111222333")).thenReturn(Optional.empty());

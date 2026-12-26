@@ -114,30 +114,43 @@ class NetworkLinkPreviewsTest {
         assertThat(NetworkLinkPreviews.view(null)).isNull();
         assertThat(NetworkLinkPreviews.view(new NetworkLinkPreview())).isNull();
 
-        // A message deleted before its link was read keeps no card.
+        // A message deleted before its link was read keeps no card; a non-deleted message whose text changed skips attaching.
         message.setPreview(null);
         message.setDeletedAt(Instant.now());
         previews.attachToMessage(9L, "https://blog.example.org/kafka");
         assertThat(message.getPreview()).isNull();
         message.setDeletedAt(null);
         message.setText("Plus de lien");
+        previews.attachToMessage(9L, "https://blog.example.org/kafka");
+        assertThat(message.getPreview()).isNull();
         previews.refresh(message);
         assertThat(message.getPreview()).isNull();
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void coversDismissForceRefreshAfterCommitSyncAndInterruptedBranches() throws Exception {
+        doAnswer(call -> {
+            ((Consumer<Object>) call.getArgument(0)).accept(null);
+            return null;
+        }).when(transactions).executeWithoutResult(any());
         NetworkPost post = post("Check https://blog.example.org/post");
-        post.setPreview(new NetworkLinkPreview());
+        NetworkLinkPreview oldPreview = new NetworkLinkPreview();
+        oldPreview.setUrl("https://blog.example.org/old");
+        post.setPreview(oldPreview);
+        when(posts.findById(7L)).thenReturn(Optional.of(post));
+        when(reader.read("https://blog.example.org/post")).thenReturn(Optional.of(
+            new LinkPreviewReader.Preview("https://blog.example.org/post", "Blog", "Title", "Desc")));
+        // Current preview has a different URL -> refreshed with the new URL
+        previews.refresh(post);
+        assertThat(post.getPreview().getUrl()).isEqualTo("https://blog.example.org/post");
+
         previews.dismiss(post);
         assertThat(post.isPreviewDismissed()).isTrue();
         assertThat(post.getPreview()).isNull();
 
         // Dismissed post ignores refresh() and attach()
         previews.refresh(post);
-        when(posts.findById(7L)).thenReturn(Optional.of(post));
-        when(reader.read("https://blog.example.org/post")).thenReturn(Optional.of(
-            new LinkPreviewReader.Preview("https://blog.example.org/post", "Blog", "Title", "Desc")));
         previews.attach(7L, "https://blog.example.org/post");
         assertThat(post.getPreview()).isNull();
 

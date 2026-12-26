@@ -136,5 +136,33 @@ class ProjectReferralServiceTest {
 
         when(projects.findById(99L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.get(99L)).isInstanceOf(ResourceNotFoundException.class);
+
+        // Blank note -> null; FORFAIT with null fixedBudget and REGIE with null dailyRate yield 0 earned
+        Project forfaitNullBudget = new Project();
+        forfaitNullBudget.setId(12L);
+        forfaitNullBudget.setRole("Forfait Null");
+        forfaitNullBudget.setPricingKind(OfferPricingKind.FORFAIT);
+        forfaitNullBudget.setFixedBudget(null);
+        when(projects.findById(12L)).thenReturn(Optional.of(forfaitNullBudget));
+        when(referrals.findByProjectId(12L)).thenReturn(Optional.empty());
+        when(reports.findByProjectIdOrderByReportYearDescReportMonthDesc(12L)).thenReturn(List.of());
+        ProjectReferralDtos.View savedForfait = service.save(12L, new ProjectReferralDtos.Referral(
+            "Bob", ReferralDirection.I_RECEIVE, ReferralBonusKind.PERCENT, new BigDecimal("10"),
+            ReferralStatus.DUE, null, "   ", null));
+        assertThat(savedForfait.earned()).isEqualByComparingTo("0");
+        assertThat(savedForfait.referral().note()).isNull();
+
+        Project regieNullRate = new Project();
+        regieNullRate.setId(13L);
+        regieNullRate.setRole("Regie Null");
+        regieNullRate.setPricingKind(OfferPricingKind.REGIE);
+        regieNullRate.setDailyRate(null);
+        when(projects.findById(13L)).thenReturn(Optional.of(regieNullRate));
+        when(referrals.findByProjectId(13L)).thenReturn(Optional.empty());
+        when(reports.findByProjectIdOrderByReportYearDescReportMonthDesc(13L)).thenReturn(List.of());
+        ProjectReferralDtos.View savedRegie = service.save(13L, new ProjectReferralDtos.Referral(
+            "Bob", ReferralDirection.I_RECEIVE, ReferralBonusKind.PERCENT, new BigDecimal("10"),
+            ReferralStatus.DUE, null, null, null));
+        assertThat(savedRegie.earned()).isEqualByComparingTo("0");
     }
 }

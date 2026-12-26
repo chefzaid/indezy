@@ -18,6 +18,7 @@ class WebAddressesTest {
             .isEqualTo("https://www.example.com/offre/data%20engineer?q=%7Bjava%7D%7C100%25");
         // Its escapes kept, a non-breaking space encoded in UTF-8.
         assertThat(WebAddresses.encoded("https://www.example.com/caf%C3%A9 \"x\"")).isEqualTo("https://www.example.com/caf%C3%A9%C2%A0%22x%22");
+        assertThat(WebAddresses.encoded("https://www.example.com/%ZZ/%AZ/a\tb")).isEqualTo("https://www.example.com/%25ZZ/%25AZ/a%09b");
         assertThat(WebAddresses.uri("https://www.example.com/a b").getRawPath()).isEqualTo("/a%20b");
     }
 

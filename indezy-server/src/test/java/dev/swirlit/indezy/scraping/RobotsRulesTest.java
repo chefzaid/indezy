@@ -48,8 +48,11 @@ class RobotsRulesTest {
     @Test
     void letsAllowWinATie() {
         RobotsRules rules = RobotsRules.parse("User-agent: *\nDisallow: /page\nAllow: /page\n", "IndezyBot");
-
         assertThat(rules.allows("/page")).isTrue();
+        assertThat(rules.allows(null)).isTrue();
+
+        RobotsRules allowFirst = RobotsRules.parse("User-agent: *\nAllow: /page\nDisallow: /page\n", "IndezyBot");
+        assertThat(allowFirst.allows("/page")).isTrue();
     }
 
     @Test

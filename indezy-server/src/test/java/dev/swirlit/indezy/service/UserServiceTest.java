@@ -373,6 +373,13 @@ class UserServiceTest {
         assertThat(updated.getReversionRate()).isEqualTo(55.0);
         assertThat(updated.getIncomeTaxRate()).isEqualTo(12.5);
 
+        // Null firstName and blank lastName also leave workspace names intact
+        testUser.setFirstName(null);
+        testUser.setLastName("   ");
+        userService.updateUserProfile(1L, testUserDto);
+        assertThat(workspace.getFirstName()).isEqualTo("KeepFirst");
+        assertThat(workspace.getLastName()).isEqualTo("KeepLast");
+
         // Avatar null, empty, and null content type
         assertThatThrownBy(() -> userService.uploadAvatar(1L, null)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> userService.uploadAvatar(1L, new MockMultipartFile("file", "a.png", "image/png", new byte[0])))

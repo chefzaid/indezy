@@ -63,4 +63,29 @@ class OfferWordSuggestionServiceTest {
         assertThat(OfferWordSuggestionService.SECTORS.values()).allSatisfy(words -> assertThat(words)
             .allSatisfy(word -> assertThat(word).matches("[a-z]{5,}")));
     }
+
+    @Test
+    void dismissesAndFiltersDeclinedSectorWordsAndGuardsNullDeps() {
+        // Null repos -> no-op
+        service.dismissSuggestion(3L, "defense");
+
+        var dismissalRepo = mock(dev.swirlit.indezy.repository.OfferSuggestionDismissalRepository.class);
+        var freelanceRepo = mock(dev.swirlit.indezy.repository.FreelanceRepository.class);
+        service.setDismissals(dismissalRepo);
+        service.dismissSuggestion(3L, "defense"); // freelances still null -> no-op
+
+        service.setFreelances(freelanceRepo);
+        service.dismissSuggestion(3L, null);
+        service.dismissSuggestion(3L, "   ");
+
+        when(dismissalRepo.existsByFreelanceIdAndSuggestionKey(3L, "wrd:defense")).thenReturn(false);
+        when(freelanceRepo.getReferenceById(3L)).thenReturn(new dev.swirlit.indezy.model.Freelance());
+        service.dismissSuggestion(3L, "defense");
+        verify(dismissalRepo).save(any());
+
+        when(dismissalRepo.findKeys(3L)).thenReturn(List.of("wrd:defense"));
+        hidden(Collections.nCopies(7, "devops secteur defense"));
+        when(states.findKeptSearchTexts(eq(3L), any())).thenReturn(List.of());
+        assertThat(service.suggestions(3L)).isEmpty();
+    }
 }

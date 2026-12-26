@@ -95,6 +95,7 @@ class ResendMailerTest {
         assertThat(ResendMailer.from("noreply@swirlit.dev", "Alice")).isEqualTo("\"Alice via Indezy\" <noreply@swirlit.dev>");
         assertThat(ResendMailer.from("Indezy <noreply@swirlit.dev>", " ")).isEqualTo("Indezy <noreply@swirlit.dev>");
         assertThat(ResendMailer.from("Indezy <noreply@swirlit.dev>", null)).isEqualTo("Indezy <noreply@swirlit.dev>");
+        assertThat(ResendMailer.from("Indezy <noreply@swirlit.dev", "Alice")).isEqualTo("\"Alice via Indezy\" <Indezy <noreply@swirlit.dev>");
     }
 
     @Test

@@ -67,6 +67,10 @@ class DocumentFontServiceTest {
         assertThat(freelance.getBilling().getFont()).isEqualTo(DocumentFont.CUSTOM);
         assertThat(freelance.getBilling().getFontFileId()).isEqualTo(12L);
         assertThat(freelance.getBilling().getFontFamily()).isEqualTo(saved.getValue().getFamily());
+
+        // Uploading regular face alone (bold == null) succeeds cleanly
+        service.upload(7L, regular, null);
+        assertThat(freelance.getBilling().getFont()).isEqualTo(DocumentFont.CUSTOM);
     }
 
     @Test

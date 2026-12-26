@@ -95,13 +95,16 @@ class ProspectionCampaignServiceTest {
     @Test
     void namesACampaignWithinBounds() {
         when(campaigns.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        assertThat(service.start(7L, null).name()).isEqualTo("Prospection");
         assertThat(service.start(7L, "  ").name()).isEqualTo("Prospection");
         assertThat(service.start(7L, " Banques ").name()).isEqualTo("Banques");
         ArgumentCaptor<ProspectionCampaign> saved = ArgumentCaptor.forClass(ProspectionCampaign.class);
         service.start(7L, "n".repeat(250));
-        verify(campaigns, times(3)).save(saved.capture());
+        verify(campaigns, times(4)).save(saved.capture());
         assertThat(saved.getValue().getName()).hasSize(ProspectionCampaign.NAME_MAX);
         assertThat(saved.getValue().getFreelanceId()).isEqualTo(7L);
+
+        assertThat(new ProspectionCampaignService.Campaign(1L, "A", STARTED, 0, 0, 0, 0, 0, 0, 0, null).contactIds()).isEmpty();
 
         when(campaigns.findByIdAndFreelanceId(4L, 8L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.require(8L, 4L)).isInstanceOf(ResourceNotFoundException.class);
@@ -159,5 +162,19 @@ class ProspectionCampaignServiceTest {
     void listsNothingWithoutACampaign() {
         when(campaigns.findByFreelanceIdOrderByCreatedAtDescIdDesc(7L)).thenReturn(List.of());
         assertThat(service.export(7L)).isEmpty();
+
+        // Campaign with null createdAt safely yields 0 opened opportunities
+        ProspectionCampaign undated = new ProspectionCampaign();
+        undated.setId(9L);
+        undated.setName("Undated");
+        undated.setCreatedAt(null);
+        Client bank = company(30L);
+        Contact lea = contact(1L, bank);
+        when(campaigns.findTop20ByFreelanceIdOrderByCreatedAtDescIdDesc(7L)).thenReturn(List.of(undated));
+        when(interactions.findByCampaignIdIn(List.of(9L))).thenReturn(List.of(email(9L, lea, LocalDate.of(2026, 11, 3))));
+        when(scheduled.findByCampaignIdIn(List.of(9L))).thenReturn(List.of());
+        when(interactions.exchangesOf(any())).thenReturn(Map.of());
+        when(projects.findByFreelanceId(7L)).thenReturn(List.of(project(bank, null, STARTED.plusDays(1), ProjectStatus.WON, 1)));
+        assertThat(service.list(7L)).singleElement().satisfies(c -> assertThat(c.opportunities()).isZero());
     }
 }
