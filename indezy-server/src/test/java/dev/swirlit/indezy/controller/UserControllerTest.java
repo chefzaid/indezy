@@ -142,6 +142,22 @@ class UserControllerTest {
         assertThat(controller.changePassword(pwd)).isTrue();
         verify(accountEvents).record(7L, AccountEventType.PASSWORD_CHANGED, null);
 
+        TwoFactorCodeRequest code = new TwoFactorCodeRequest();
+        code.setCode("123456");
+
+        // Before limiter & storage quota are wired: 2FA verify skips limiter and storage returns zero default
+        when(userService.verifyTwoFactor(7L, "123456")).thenReturn(false);
+        assertThat(controller.verifyTwoFactor(code)).isFalse();
+        when(accessGuard.currentFreelanceId()).thenReturn(Optional.of(10L));
+        assertThat(controller.getStorageUsage().usedBytes()).isZero();
+
+        dev.swirlit.indezy.service.UserStorageQuotaService quota = mock(dev.swirlit.indezy.service.UserStorageQuotaService.class);
+        dev.swirlit.indezy.dto.StorageUsageDto usage = new dev.swirlit.indezy.dto.StorageUsageDto(
+            100L, 1000L, 900L, 10.0, new dev.swirlit.indezy.dto.StorageUsageDto.Breakdown(100L, 0L, 0L, 0L, 0L, 0L, 0L));
+        when(quota.usage(10L, 7L)).thenReturn(usage);
+        controller.setStorageQuotaService(quota);
+        assertThat(controller.getStorageUsage()).isSameAs(usage);
+
         AccountRequestLimiter limiter = mock(AccountRequestLimiter.class);
         ApiTokenService apiTokens = mock(ApiTokenService.class);
         controller.setSecurityDependencies(limiter, apiTokens);
@@ -153,8 +169,6 @@ class UserControllerTest {
         assertThat(controller.getSecuritySettings()).isNotNull();
         assertThat(controller.enableTwoFactor()).isNotNull();
 
-        TwoFactorCodeRequest code = new TwoFactorCodeRequest();
-        code.setCode("123456");
         when(limiter.allow("2fa:7")).thenReturn(false);
         assertThatThrownBy(() -> controller.verifyTwoFactor(code)).isInstanceOf(TooManyRequestsException.class);
 

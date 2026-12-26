@@ -55,5 +55,10 @@ class FeatureAdoptionMetricsTest {
         now.set(now.get().plusSeconds(1800));
         registry.get("indezy.feature.workspaces").tag("feature", "seasons").gauge().value();
         verify(jdbc, times(2 * FeatureAdoptionMetrics.FEATURES.size())).queryForObject(anyString(), eq(Long.class));
+
+        // Null result from JDBC maps to NaN
+        when(jdbc.queryForObject(anyString(), eq(Long.class))).thenReturn(null);
+        now.set(now.get().plusSeconds(3600));
+        assertThat(registry.get("indezy.accounts").gauge().value()).isNaN();
     }
 }

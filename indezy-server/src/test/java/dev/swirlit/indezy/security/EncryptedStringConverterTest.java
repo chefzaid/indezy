@@ -49,5 +49,15 @@ class EncryptedStringConverterTest {
             .hasMessageContaining("decrypted");
         assertThatThrownBy(() -> jwtOnly.convertToEntityAttribute(corrupt))
             .isInstanceOf(IllegalStateException.class);
+
+        // Uninitialized static converter throws cleanly for both directions
+        Object previous = org.springframework.test.util.ReflectionTestUtils.getField(EncryptedStringConverter.class, "active");
+        try {
+            org.springframework.test.util.ReflectionTestUtils.setField(EncryptedStringConverter.class, "active", null);
+            assertThatThrownBy(() -> jpa.convertToDatabaseColumn("secret")).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> jpa.convertToEntityAttribute("enc:v1:abc")).isInstanceOf(IllegalStateException.class);
+        } finally {
+            org.springframework.test.util.ReflectionTestUtils.setField(EncryptedStringConverter.class, "active", previous);
+        }
     }
 }

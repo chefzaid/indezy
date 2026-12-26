@@ -22,5 +22,8 @@ class BillingTextTest {
         assertThat(BillingText.isIban("FR76")).isFalse();
         assertThat(BillingText.isIban(null)).isFalse();
         assertThat(BillingText.groupIban("FR7630006000011234567890189")).isEqualTo("FR76 3000 6000 0112 3456 7890 189");
+        assertThat(BillingText.groupIban(null)).isNull();
+        assertThat(BillingText.contrastOnWhite("#000000")).isEqualTo(21.0);
+        assertThat(BillingText.contrastOnWhite("#ffffff")).isEqualTo(1.0);
     }
 }

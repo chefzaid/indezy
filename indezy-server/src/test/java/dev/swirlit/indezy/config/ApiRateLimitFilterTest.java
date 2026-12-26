@@ -191,6 +191,9 @@ class ApiRateLimitFilterTest {
         MockHttpServletRequest otherCtx = new MockHttpServletRequest("GET", "/other/projects");
         otherCtx.setContextPath("/api");
         assertThat(ApiRateLimitFilter.relativePath(otherCtx)).isEqualTo("/other/projects");
+        MockHttpServletRequest nullCtx = new MockHttpServletRequest("GET", "/projects");
+        nullCtx.setContextPath(null);
+        assertThat(ApiRateLimitFilter.relativePath(nullCtx)).isEqualTo("/projects");
 
         // Exercise UPLOAD, HEAVY, PUBLIC, and unauthenticated GENERAL tiers plus bucket eviction & overflow clear
         ApiRateLimitFilter bounded = new ApiRateLimitFilter(clock, true, new ApiRateLimitFilter.Limits(5, 5, 5, 5, 5, 5), 2);

@@ -36,5 +36,10 @@ class NetworkInvitationEmailComposerTest {
         assertThat(email.text()).startsWith("Hello,\n\nAda invites you to join them")
             .contains("See the invitation: https://indezy.example/network-invitation#tok123\n")
             .endsWith("ask never to be invited to the network again.\n");
+
+        assertThat(composer.compose("lea@acme.fr", "   ", "Ada", DocumentLanguage.FR, "tok123", "k2").text())
+            .startsWith("Bonjour,\n\n");
+        assertThat(composer.compose("lea@acme.fr", "Léa", "Ada", DocumentLanguage.EN, "tok123", "k3").text())
+            .startsWith("Hello Léa,\n\n");
     }
 }

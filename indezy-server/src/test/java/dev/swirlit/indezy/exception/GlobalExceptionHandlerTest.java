@@ -412,6 +412,25 @@ class GlobalExceptionHandlerTest {
         assertThat(output).contains(ResponseStatusException.class.getName(), "at " + GlobalExceptionHandlerTest.class.getName());
     }
 
+    @Test
+    void dataIntegrityWithNullSqlStateAndBlankAcceptHeaderAreHandledCleanly() {
+        DataIntegrityViolationException nullState = new DataIntegrityViolationException("db error",
+            new SQLException("generic db failure", (String) null));
+        assertThat(handler.handleDataIntegrityViolation(nullState).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+
+        org.springframework.mock.web.MockHttpServletRequest req = new org.springframework.mock.web.MockHttpServletRequest();
+        req.addHeader(org.springframework.http.HttpHeaders.ACCEPT, "   ");
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+            new org.springframework.web.context.request.ServletRequestAttributes(req));
+        try {
+            ResponseEntity<ErrorResponse> resp = handler.handleResourceNotFoundException(new ResourceNotFoundException("Not found"));
+            assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+            assertThat(resp.getBody()).isNotNull();
+        } finally {
+            org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+        }
+    }
+
     private static FieldError fieldError(String field, String rejectedValue, String constraint, String message) {
         return new FieldError("contactDto", field, rejectedValue, false, new String[] {constraint}, null, message);
     }

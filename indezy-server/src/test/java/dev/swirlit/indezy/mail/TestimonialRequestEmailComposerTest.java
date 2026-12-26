@@ -44,5 +44,8 @@ class TestimonialRequestEmailComposerTest {
         Email fr = composer.received("camille@test.fr", "Marie", "  ", null, DocumentLanguage.FR, "k-3");
         assertThat(fr.subject()).isEqualTo("Nouvelle recommandation reçue de Marie");
         assertThat(fr.text()).contains("Marie vient d'écrire").doesNotContain("()");
+
+        Email shortNoTitle = composer.received("camille@test.fr", "Marie", null, "Super mission !", DocumentLanguage.FR, "k-4");
+        assertThat(shortNoTitle.text()).contains("Super mission !").doesNotContain("...");
     }
 }
