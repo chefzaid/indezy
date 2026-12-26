@@ -7,6 +7,7 @@ import dev.swirlit.indezy.dto.OfferMarketDto.RateBin;
 import dev.swirlit.indezy.dto.OfferMarketDto.Rates;
 import dev.swirlit.indezy.dto.OfferMarketDto.Remote;
 import dev.swirlit.indezy.dto.OfferSearchRequest;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.WorkMode;
 import dev.swirlit.indezy.repository.OfferMarketQueries;
 import dev.swirlit.indezy.repository.OfferMarketQueries.Figures;
@@ -143,6 +144,57 @@ class OfferMarketServiceTest {
         service.snapshot(3L, kafka);
         verify(queries, times(3)).figures(any());
         assertThat(javaByRate.getSort()).isEqualTo(OfferSearchRequest.Sort.RATE);
+
+        // invalidate(null) is a no-op; invalidate(3L) evicts only workspace 3
+        service.invalidate(null);
+        service.snapshot(3L, java);
+        verify(queries, times(3)).figures(any());
+        service.invalidate(3L);
+        service.snapshot(3L, java);
+        verify(queries, times(4)).figures(any());
+        service.snapshot(4L, java);
+        verify(queries, times(4)).figures(any());
+    }
+
+    @Test
+    void snapshotsForfaitBudgetsDeduplicatesCopyGroupsAndSkipsForfaitInDailyRates() {
+        Figures f1 = new Figures(600, 700, WorkMode.REMOTE, null, "Client A", NOW, 10L, OfferPricingKind.FORFAIT, 10_000, 20_000);
+        Figures f1Dup = new Figures(600, 700, WorkMode.REMOTE, null, "Client A", NOW, 10L, OfferPricingKind.FORFAIT, 10_000, 20_000);
+        Figures f2 = new Figures(null, null, WorkMode.HYBRID, 2, "Client B", NOW, 11L, OfferPricingKind.FORFAIT, 25_000, null);
+        Figures f3 = new Figures(null, null, WorkMode.ONSITE, null, "Client C", NOW, null, OfferPricingKind.FORFAIT, null, 30_000);
+        Figures f4 = new Figures(null, null, null, null, null, NOW, null, OfferPricingKind.FORFAIT, null, null);
+
+        assertThat(OfferMarketService.deduplicate(List.of(f1, f1Dup, f2, f3))).hasSize(3);
+        assertThat(OfferMarketService.dailyRate(f1)).isNull();
+        assertThat(OfferMarketService.budget(f1)).isEqualTo(15_000);
+        assertThat(OfferMarketService.budget(f2)).isEqualTo(25_000);
+        assertThat(OfferMarketService.budget(f3)).isEqualTo(30_000);
+        assertThat(OfferMarketService.budget(f4)).isNull();
+
+        // rates() skips FORFAIT offers when computing meetTarget
+        Figures daily = new Figures(650, 700, WorkMode.REMOTE, null, "ESN", NOW, null, OfferPricingKind.REGIE, null, null);
+        assertThat(OfferMarketService.rates(List.of(f1, daily), List.of(675), 650).meetTarget()).isEqualTo(100);
+
+        OfferSearchRequest forfaitReq = new OfferSearchRequest();
+        forfaitReq.setPricingKind(OfferPricingKind.FORFAIT);
+        when(search.profileFor(9L, forfaitReq)).thenReturn(new OfferMatch.Profile(List.of("Java"), 600, null));
+        when(queries.figures(any())).thenReturn(List.of(f1, f1Dup, f2, f3, f4));
+        when(queries.topSkills(any(), eq(OfferMarketService.TOP))).thenReturn(List.of());
+
+        OfferMarketDto snapshot = service.snapshot(9L, forfaitReq);
+        assertThat(snapshot.offers()).isEqualTo(4);
+        assertThat(snapshot.rates().stated()).isEqualTo(3);
+        assertThat(snapshot.rates().median()).isEqualTo(25_000);
+        assertThat(snapshot.rateBins()).isNotEmpty();
+
+        // Empty FORFAIT snapshot produces zeroed Rates
+        OfferSearchRequest emptyForfait = new OfferSearchRequest();
+        emptyForfait.setPricingKind(OfferPricingKind.FORFAIT);
+        emptyForfait.setQ("empty");
+        when(search.profileFor(9L, emptyForfait)).thenReturn(new OfferMatch.Profile(List.of(), null, null));
+        when(queries.figures(any())).thenReturn(List.of(f4));
+        OfferMarketDto emptySnap = service.snapshot(9L, emptyForfait);
+        assertThat(emptySnap.rates()).isEqualTo(new Rates(0, null, null, null, null, null));
     }
 
     private static Figures rated(Integer rateMin, Integer rateMax) {

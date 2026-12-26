@@ -85,6 +85,12 @@ class SiteHttpClientTest {
             exchange.close();
         });
         server.createContext("/missing", exchange -> respond(exchange, 404, "gone", "text/plain"));
+        server.createContext("/bad-charset", exchange -> respond(exchange, 200, "hello", "text/plain; charset=not-a-real-charset"));
+        server.createContext("/no-location-302", exchange -> {
+            exchange.sendResponseHeaders(302, -1);
+            exchange.close();
+        });
+        server.createContext("/other-port", exchange -> redirect(exchange, "http://127.0.0.1:1/page"));
         server.createContext("/big", exchange -> {
             exchange.sendResponseHeaders(200, 0);
             try (OutputStream out = exchange.getResponseBody()) {
@@ -283,6 +289,111 @@ class SiteHttpClientTest {
         assertThatThrownBy(() -> fetcher.get(base + "/page")).hasMessageContaining("robots.txt disallows");
         // An hour apart, the requests had no delay to wait.
         assertThat(waits).containsExactly(Duration.ofSeconds(2));
+    }
+
+    @Test
+    void coversInvalidCharsetNoLocationRedirectDeadlinesAndCacheEviction() throws Exception {
+        PageFetcher fetcher = client.fetcherFor(DOMAIN);
+        // Invalid/unsupported charset falls back to UTF-8; 302 without Location throws SiteResponseException
+        assertThat(fetcher.get(base + "/bad-charset")).isEqualTo("hello");
+        assertThatThrownBy(() -> fetcher.get(base + "/no-location-302"))
+            .isInstanceOf(SiteResponseException.class)
+            .extracting(e -> ((SiteResponseException) e).getStatus()).isEqualTo(302);
+        // Redirect to a different port on the same host is refused
+        assertThatThrownBy(() -> fetcher.get(base + "/other-port"))
+            .isInstanceOf(SiteResponseException.class).hasMessageContaining("Refused to leave");
+
+        // Clock that jumps past deadline during send() / fetchRobots() / exchange()
+        var tick = new java.util.concurrent.atomic.AtomicInteger(0);
+        Clock jumpingClock = new Clock() {
+            @Override
+            public ZoneId getZone() {
+                return ZoneOffset.UTC;
+            }
+
+            @Override
+            public Clock withZone(ZoneId zone) {
+                return this;
+            }
+
+            @Override
+            public Instant instant() {
+                // First call sets deadline (+45s), second call jumps +60s past deadline!
+                int n = tick.getAndIncrement();
+                return Instant.parse("2026-10-19T10:00:00Z").plusSeconds(n == 0 ? 0 : 60);
+            }
+        };
+        assertThatThrownBy(() -> clientAt(jumpingClock).fetcherFor(DOMAIN).get(base + "/page"))
+            .isInstanceOf(IOException.class).hasMessageContaining("Timed out fetching");
+
+        // Clock jumping past deadline right when fetchRobots checks deadline
+        var robotTick = new java.util.concurrent.atomic.AtomicInteger(0);
+        Clock robotDeadlineClock = new Clock() {
+            @Override
+            public ZoneId getZone() {
+                return ZoneOffset.UTC;
+            }
+
+            @Override
+            public Clock withZone(ZoneId zone) {
+                return this;
+            }
+
+            @Override
+            public Instant instant() {
+                // 0: send deadline, 1: send isBefore, 2: robotsFor now, 3: fetchRobots isBefore -> past deadline
+                int n = robotTick.getAndIncrement();
+                return Instant.parse("2026-10-19T10:00:00Z").plusSeconds(n >= 3 ? 60 : 0);
+            }
+        };
+        assertThatThrownBy(() -> clientAt(robotDeadlineClock).fetcherFor(DOMAIN).get(base + "/page"))
+            .isInstanceOf(SiteResponseException.class).hasMessageContaining("robots.txt disallows");
+
+        // Clock jumping past deadline inside exchange() right after waitForTurn
+        var exchangeTick = new java.util.concurrent.atomic.AtomicInteger(0);
+        Clock exchangeDeadlineClock = new Clock() {
+            @Override
+            public ZoneId getZone() {
+                return ZoneOffset.UTC;
+            }
+
+            @Override
+            public Clock withZone(ZoneId zone) {
+                return this;
+            }
+
+            @Override
+            public Instant instant() {
+                // 0: send deadline, 1: send isBefore, 2: robotsFor now, 3: fetchRobots isBefore, 4: exchange remaining -> 0
+                int n = exchangeTick.getAndIncrement();
+                return Instant.parse("2026-10-19T10:00:00Z").plusSeconds(n >= 4 ? 60 : 0);
+            }
+        };
+        assertThatThrownBy(() -> clientAt(exchangeDeadlineClock).fetcherFor(DOMAIN).get(base + "/page"))
+            .isInstanceOf(SiteResponseException.class).hasMessageContaining("robots.txt disallows");
+
+        // Pre-fill robots & lastRequests maps to MAX_TRACKED_HOSTS to verify bounded eviction & clear branches
+        MovingClock evictClock = new MovingClock();
+        SiteHttpClient bounded = clientAt(evictClock);
+        var robotsField = SiteHttpClient.class.getDeclaredField("robots");
+        robotsField.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> robotsMap = (Map<String, Object>) robotsField.get(bounded);
+        var cachedCtor = Class.forName("dev.swirlit.indezy.scraping.SiteHttpClient$CachedRobots")
+            .getDeclaredConstructor(RobotsRules.class, Instant.class);
+        cachedCtor.setAccessible(true);
+        var lastField = SiteHttpClient.class.getDeclaredField("lastRequests");
+        lastField.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        Map<String, Instant> lastMap = (Map<String, Instant>) lastField.get(bounded);
+        for (int i = 0; i < 2_000; i++) {
+            // Mix fresh entries so eviction doesn't drop below cap -> triggers clear()
+            robotsMap.put("http://host-" + i, cachedCtor.newInstance(RobotsRules.allowAll(), evictClock.instant()));
+            lastMap.put("host-" + i, evictClock.instant());
+        }
+        assertThat(bounded.fetcherFor(DOMAIN).get(base + "/page")).isEqualTo("Café");
+        assertThat(robotsMap.size()).isLessThan(10);
+        assertThat(lastMap.size()).isLessThan(10);
     }
 
     private SiteHttpClient clientAt(Clock clock) {

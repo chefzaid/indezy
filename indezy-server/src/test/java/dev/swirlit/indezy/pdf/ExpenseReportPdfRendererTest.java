@@ -37,7 +37,8 @@ class ExpenseReportPdfRendererTest {
         try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             doc.addPage(new PDPage());
             if (encrypted) {
-                doc.protect(new StandardProtectionPolicy("owner", "user", new AccessPermission()));
+                // Empty user password loads cleanly with source.isEncrypted() == true.
+                doc.protect(new StandardProtectionPolicy("owner", "", new AccessPermission()));
             }
             doc.save(out);
             return out.toByteArray();
@@ -114,11 +115,11 @@ class ExpenseReportPdfRendererTest {
         ImageIO.write(bigImg, "png", bigOut);
         byte[] bigPng = bigOut.toByteArray();
 
-        // BMP image triggers ImageIO fallback (LosslessFactory.createFromImage)
-        BufferedImage bmpImg = new BufferedImage(16, 16, BufferedImage.TYPE_INT_RGB);
-        ByteArrayOutputStream bmpOut = new ByteArrayOutputStream();
-        ImageIO.write(bmpImg, "bmp", bmpOut);
-        byte[] bmp = bmpOut.toByteArray();
+        // WBMP image is unsupported by PDFBox createFromByteArray, triggering the ImageIO + LosslessFactory fallback
+        BufferedImage wbmpImg = new BufferedImage(16, 16, BufferedImage.TYPE_BYTE_BINARY);
+        ByteArrayOutputStream wbmpOut = new ByteArrayOutputStream();
+        ImageIO.write(wbmpImg, "wbmp", wbmpOut);
+        byte[] wbmp = wbmpOut.toByteArray();
 
         // PNG header declaring 10000x10000 pixels (> MAX_PIXELS) so ImageDimensions.checkMaxPixels rejects it
         byte[] hugePngHeader = new byte[] {
@@ -128,7 +129,13 @@ class ExpenseReportPdfRendererTest {
             0x08, 0x02, 0x00, 0x00, 0x00
         };
         byte[] emptyBytes = new byte[0];
-        byte[] riffWave = "RIFF\0\0\0\0WAVEfmt ".getBytes(StandardCharsets.ISO_8859_1);
+        byte[] riffVariants1 = "RXFF\0\0\0\0WEBP".getBytes(StandardCharsets.ISO_8859_1);
+        byte[] riffVariants2 = "RIXF\0\0\0\0WEBP".getBytes(StandardCharsets.ISO_8859_1);
+        byte[] riffVariants3 = "RIFX\0\0\0\0WEBP".getBytes(StandardCharsets.ISO_8859_1);
+        byte[] riffVariants4 = "RIFF\0\0\0\0WAVE".getBytes(StandardCharsets.ISO_8859_1);
+        byte[] riffVariants5 = "RIFF\0\0\0\0WXBP".getBytes(StandardCharsets.ISO_8859_1);
+        byte[] riffVariants6 = "RIFF\0\0\0\0WEXP".getBytes(StandardCharsets.ISO_8859_1);
+        byte[] riffVariants7 = "RIFF\0\0\0\0WEBX".getBytes(StandardCharsets.ISO_8859_1);
 
         List<ExpenseReportDocument.Line> lines = List.of(
             new ExpenseReportDocument.Line(1, LocalDate.of(2026, 6, 1), "Travel", "Empty PDF",
@@ -137,18 +144,36 @@ class ExpenseReportPdfRendererTest {
             new ExpenseReportDocument.Line(2, LocalDate.of(2026, 6, 2), "Meals", "Big PNG",
                 new BigDecimal("20.00"), BigDecimal.ZERO, new BigDecimal("20.00"), false, false,
                 new ExpenseReportDocument.Receipt("image/png", bigPng)),
-            new ExpenseReportDocument.Line(3, LocalDate.of(2026, 6, 3), "Hardware", "BMP",
+            new ExpenseReportDocument.Line(3, LocalDate.of(2026, 6, 3), "Hardware", "WBMP",
                 new BigDecimal("30.00"), BigDecimal.ZERO, new BigDecimal("30.00"), false, false,
-                new ExpenseReportDocument.Receipt("image/bmp", bmp)),
+                new ExpenseReportDocument.Receipt("image/vnd.wap.wbmp", wbmp)),
             new ExpenseReportDocument.Line(4, LocalDate.of(2026, 6, 4), "Other", "Huge",
                 new BigDecimal("40.00"), BigDecimal.ZERO, new BigDecimal("40.00"), false, false,
                 new ExpenseReportDocument.Receipt("image/png", hugePngHeader)),
             new ExpenseReportDocument.Line(5, LocalDate.of(2026, 6, 5), "Other", "Empty",
                 new BigDecimal("5.00"), BigDecimal.ZERO, new BigDecimal("5.00"), false, false,
                 new ExpenseReportDocument.Receipt("image/png", emptyBytes)),
-            new ExpenseReportDocument.Line(6, LocalDate.of(2026, 6, 6), "Other", "RIFF WAVE",
+            new ExpenseReportDocument.Line(6, LocalDate.of(2026, 6, 6), "Other", "RXFF",
                 new BigDecimal("6.00"), BigDecimal.ZERO, new BigDecimal("6.00"), false, false,
-                new ExpenseReportDocument.Receipt("image/webp", riffWave))
+                new ExpenseReportDocument.Receipt("image/webp", riffVariants1)),
+            new ExpenseReportDocument.Line(7, LocalDate.of(2026, 6, 7), "Other", "RIXF",
+                new BigDecimal("6.00"), BigDecimal.ZERO, new BigDecimal("6.00"), false, false,
+                new ExpenseReportDocument.Receipt("image/webp", riffVariants2)),
+            new ExpenseReportDocument.Line(8, LocalDate.of(2026, 6, 8), "Other", "RIFX",
+                new BigDecimal("6.00"), BigDecimal.ZERO, new BigDecimal("6.00"), false, false,
+                new ExpenseReportDocument.Receipt("image/webp", riffVariants3)),
+            new ExpenseReportDocument.Line(9, LocalDate.of(2026, 6, 9), "Other", "WAVE",
+                new BigDecimal("6.00"), BigDecimal.ZERO, new BigDecimal("6.00"), false, false,
+                new ExpenseReportDocument.Receipt("image/webp", riffVariants4)),
+            new ExpenseReportDocument.Line(10, LocalDate.of(2026, 6, 10), "Other", "WXBP",
+                new BigDecimal("6.00"), BigDecimal.ZERO, new BigDecimal("6.00"), false, false,
+                new ExpenseReportDocument.Receipt("image/webp", riffVariants5)),
+            new ExpenseReportDocument.Line(11, LocalDate.of(2026, 6, 11), "Other", "WEXP",
+                new BigDecimal("6.00"), BigDecimal.ZERO, new BigDecimal("6.00"), false, false,
+                new ExpenseReportDocument.Receipt("image/webp", riffVariants6)),
+            new ExpenseReportDocument.Line(12, LocalDate.of(2026, 6, 12), "Other", "WEBX",
+                new BigDecimal("6.00"), BigDecimal.ZERO, new BigDecimal("6.00"), false, false,
+                new ExpenseReportDocument.Receipt("image/webp", riffVariants7))
         );
 
         // Without logos repository (null) and null company
@@ -156,7 +181,7 @@ class ExpenseReportPdfRendererTest {
         byte[] renderedNoLogo = noLogos.render(new ExpenseReportDocument(
             DocumentLanguage.EN, "Zaid Dev", YearMonth.of(2026, 6), null, lines, null));
         try (PDDocument out = Loader.loadPDF(renderedNoLogo)) {
-            assertThat(out.getNumberOfPages()).isEqualTo(7);
+            assertThat(out.getNumberOfPages()).isEqualTo(13);
         }
 
         // With logos repository set, company without logoId and company with missing logoId

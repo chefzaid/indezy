@@ -3,12 +3,19 @@ package dev.swirlit.indezy.ai;
 import com.anthropic.models.messages.OutputConfig;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.Client;
+import dev.swirlit.indezy.model.ContactInteraction;
+import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.InterviewStep;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.ProjectChatMessage;
 import dev.swirlit.indezy.model.ProjectNote;
 import dev.swirlit.indezy.model.User;
+import dev.swirlit.indezy.model.enums.InteractionChannel;
+import dev.swirlit.indezy.model.enums.InteractionDirection;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.StepStatus;
+import dev.swirlit.indezy.model.enums.WorkMode;
+import dev.swirlit.indezy.repository.ContactInteractionRepository;
 import dev.swirlit.indezy.repository.ProjectChatMessageRepository;
 import dev.swirlit.indezy.repository.ProjectNoteRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
@@ -17,6 +24,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -175,5 +183,75 @@ class ChatAiServiceTest {
         verify(ai).chat(eq(7L), eq(AiFeature.CHAT), system.capture(), anyList(), eq(4_000L), eq(OutputConfig.Effort.MEDIUM));
         assertThat(system.getValue()).contains("<freelancer>", "Position: Principal Java Architect",
             "Target daily rate: 750 EUR", "City: Lyon", "Skills: Java, Kafka", "</freelancer>");
+    }
+
+    @Test
+    void includesForfaitNegotiationRatesWorkModeAddressInteractionsAndFreelancerEdgeCases() {
+        project.setPricingKind(OfferPricingKind.FORFAIT);
+        project.setFixedBudget(45_000);
+        project.setAskedDailyRate(720);
+        project.setOfferedDailyRate(680);
+        project.setClientDailyRate(820);
+        project.setWorkMode(WorkMode.HYBRID);
+        project.setRemoteDaysPerMonth(12);
+        project.setWorkAddress("  10 rue de la Paix, Paris  ");
+        InterviewStep blankNoteStep = new InterviewStep();
+        blankNoteStep.setTitle("RH");
+        blankNoteStep.setStatus(StepStatus.PLANNED);
+        blankNoteStep.setNotes("   ");
+        project.setSteps(List.of(blankNoteStep));
+
+        Freelance freelance = new Freelance();
+        freelance.setAvailabilityDate(LocalDate.of(2026, 9, 1));
+        project.setFreelance(freelance);
+
+        ContactInteractionRepository interactionRepo = mock(ContactInteractionRepository.class);
+        ContactInteraction interaction = new ContactInteraction();
+        interaction.setOccurredOn(LocalDate.of(2026, 8, 15));
+        interaction.setDirection(InteractionDirection.INCOMING);
+        interaction.setChannel(InteractionChannel.PHONE);
+        interaction.setSummary("  Intéressé par le profil  ");
+        when(interactionRepo.findByProjectIdOrderByOccurredOnDescIdDesc(12L)).thenReturn(List.of(interaction));
+        service.setInteractions(interactionRepo);
+
+        UserRepository userRepo = mock(UserRepository.class);
+        User blankMember = new User();
+        blankMember.setPosition("   ");
+        blankMember.setCity("  ");
+        blankMember.setSkills(List.of());
+        when(userRepo.findById(7L)).thenReturn(Optional.of(blankMember));
+        service.setUsers(userRepo);
+
+        service.ask(7L, 12L, "Analyse ce forfait");
+
+        ArgumentCaptor<String> system = ArgumentCaptor.forClass(String.class);
+        verify(ai).chat(eq(7L), eq(AiFeature.CHAT), system.capture(), anyList(), eq(4_000L), eq(OutputConfig.Effort.MEDIUM));
+        assertThat(system.getValue()).contains(
+            "Pricing: fixed price (forfait), budget: 45000 EUR",
+            "Asked daily rate: 720 EUR",
+            "Offered daily rate: 680 EUR",
+            "Client daily rate (paid to ESN): 820 EUR",
+            "Work mode: HYBRID, 12 remote days/month",
+            "Work address: 10 rue de la Paix, Paris",
+            "Step: RH (PLANNED)\n",
+            "Exchange: 2026-08-15 (INCOMING PHONE) Intéressé par le profil",
+            "Available from: 2026-09-01"
+        ).doesNotContain("Position:", "City:", "Skills:");
+
+        // Forfait without budget, blank workAddress, missing user, null userId, and freelance without availabilityDate
+        project.setFixedBudget(null);
+        project.setWorkAddress("   ");
+        freelance.setAvailabilityDate(null);
+        when(userRepo.findById(7L)).thenReturn(Optional.empty());
+        service.ask(7L, 12L, "Sans budget ?");
+        verify(ai, times(2)).chat(eq(7L), eq(AiFeature.CHAT), system.capture(), anyList(), eq(4_000L), eq(OutputConfig.Effort.MEDIUM));
+        assertThat(system.getValue()).contains("budget: unknown").doesNotContain("Work address:", "<freelancer>");
+
+        // Null userId with userRepo set and null member fields
+        when(ai.chat(eq(null), eq(AiFeature.CHAT), anyString(), anyList(), eq(4_000L), eq(OutputConfig.Effort.MEDIUM))).thenReturn("Ok");
+        service.ask(null, 12L, "Anonyme ?");
+        User nullFieldsMember = new User();
+        when(userRepo.findById(7L)).thenReturn(Optional.of(nullFieldsMember));
+        service.ask(7L, 12L, "Vide ?");
     }
 }
