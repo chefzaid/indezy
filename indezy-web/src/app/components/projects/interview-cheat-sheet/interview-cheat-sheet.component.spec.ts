@@ -124,6 +124,12 @@ describe('InterviewCheatSheetComponent', () => {
     expect(attachments.content).toHaveBeenCalledWith(13);
     expect(downloads).toEqual(['lead-java-v1.pdf', 'cv.pdf', 'resume.pdf']);
 
+    // Null step notes defaults to empty string
+    service.getBrief.and.returnValue(of({ ...sample, step: { ...sample.step, notes: null } }));
+    const nullNotesFix = TestBed.createComponent(InterviewCheatSheetComponent);
+    nullNotesFix.detectChanges();
+    expect(nullNotesFix.componentInstance.notes()).toBe('');
+
     // Load error stops loading cleanly
     service.getBrief.and.returnValue(throwError(() => new Error('404')));
     const errFixture = TestBed.createComponent(InterviewCheatSheetComponent);

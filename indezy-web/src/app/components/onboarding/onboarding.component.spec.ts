@@ -274,7 +274,7 @@ describe('OnboardingComponent', () => {
     // Null auth user and sparse profile with missing optional fields fall back cleanly
     auth.getUser.and.returnValue(null);
     users.getUserProfile.and.returnValue(of({
-      firstName: '',
+      firstName: undefined,
       lastName: undefined,
       position: undefined,
       address: undefined,
@@ -285,6 +285,7 @@ describe('OnboardingComponent', () => {
     } as unknown as UserProfile));
     component.ngOnInit();
     expect(component.firstName).toBe('');
+    expect(component.aboutForm.controls.firstName.value).toBe('');
     expect(component.skills).toEqual([]);
   });
 });

@@ -106,6 +106,12 @@ describe('PushToggleComponent', () => {
     fixture.componentInstance.setEvent('NETWORK', checkbox);
     expect(checkbox.source.checked).toBeTrue();
     expect(notifications.error).toHaveBeenCalledWith('profile.push.error');
+
+    fixture.componentInstance.events = null;
+    push.setEvents.and.returnValue(of({ NETWORK: true, MESSAGES: false, INTERVIEWS: true, FOLLOW_UPS: true, OFFERS: true,
+      BOOKINGS: true, ACTIVITY_REPORTS: true, INVOICES: true }));
+    fixture.componentInstance.setEvent('MESSAGES', checkbox);
+    expect((fixture.componentInstance.events as Record<PushEvent, boolean> | null)?.MESSAGES).toBeFalse();
   });
 
   it('holds each event while it is saved, keeping it as saved when the answers come in another order', () => {

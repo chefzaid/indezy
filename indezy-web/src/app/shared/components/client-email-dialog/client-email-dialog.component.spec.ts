@@ -71,6 +71,9 @@ describe('ClientEmailDialogComponent', () => {
     // Sent: what the caller records, and the dialog closes with its answer.
     expect(sent).toHaveBeenCalled();
     expect(dialogRef.close).toHaveBeenCalledWith(jasmine.objectContaining({ id: 9, remindedOn: '2026-11-25' }));
+    sent.and.returnValue(of(undefined));
+    component.send();
+    expect(dialogRef.close).toHaveBeenCalledWith(true);
     sent.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
     component.send();
     expect(dialogRef.close).toHaveBeenCalledWith(true);

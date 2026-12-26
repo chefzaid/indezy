@@ -102,6 +102,11 @@ describe('AiMessageDialogComponent', () => {
       return fixture.componentInstance;
     };
 
+    // Without MatDialog, writeFromIndezy is a safe no-op
+    const noDialog = build({ projectId: 42 }, false, true, 'fr');
+    spyOn(noDialog as unknown as { optionalService(): unknown }, 'optionalService').and.returnValue(null);
+    expect(() => noDialog.writeFromIndezy()).not.toThrow();
+
     // Default FOLLOW_UP + EN language + direct project snapshot
     const snapshot = { id: 42, role: 'Staff Java' } as ProjectDto;
     const withSnap = build({ projectId: 42, project: snapshot }, true, true, 'en');

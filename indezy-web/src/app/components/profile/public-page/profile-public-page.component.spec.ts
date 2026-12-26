@@ -188,5 +188,10 @@ describe('ProfilePublicPageComponent', () => {
     component.save();
     expect(profiles.save).toHaveBeenCalledWith({ enabled: false, slug: null, cvProfileId: null });
     expect(component.form.controls.slug.value).toBe('');
+
+    profiles.save.and.returnValue(of({ enabled: false, slug: null, cvProfileId: null, useKeptCv: true }));
+    component.form.setValue({ enabled: false, slug: '', cvProfileId: component.keptCvSentinel });
+    component.save();
+    expect(profiles.save).toHaveBeenCalledWith({ enabled: false, slug: null, cvProfileId: null, useKeptCv: true });
   });
 });

@@ -564,13 +564,19 @@ describe('ProfileComponent', () => {
       component.passwordForm.updateValueAndValidity({ onlySelf: true });
       expect(confirm.errors).toBeNull();
 
-      // onUpdateProfile omits version when userProfile.version is undefined
+      // onUpdateProfile omits version when userProfile.version is undefined and includes it when defined
       component.userProfile = { ...component.userProfile!, version: undefined };
       bed.users.updateUserProfile.calls.reset();
       bed.users.updateUserProfile.and.returnValue(of(component.userProfile));
       component.onUpdateProfile();
       expect(bed.users.updateUserProfile).toHaveBeenCalled();
       expect('version' in bed.users.updateUserProfile.calls.mostRecent().args[0]).toBeFalse();
+
+      component.userProfile = { ...component.userProfile!, version: 4 };
+      bed.users.updateUserProfile.calls.reset();
+      bed.users.updateUserProfile.and.returnValue(of(component.userProfile));
+      component.onUpdateProfile();
+      expect(bed.users.updateUserProfile.calls.mostRecent().args[0].version).toBe(4);
 
       // tabIndex when PUBLIC_PROFILES and SOCIAL_NETWORK are false, and queryParam tab=network when PUBLIC_PROFILES is false
       const capSpy = spyOn(component.capabilities, 'snapshot').and.returnValue({

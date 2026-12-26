@@ -110,5 +110,14 @@ describe('PostKindFieldsComponent', () => {
     plain.componentRef.setInput('initial', { kind: 'QUESTION', details: null });
     plain.detectChanges();
     expect(plain.componentInstance.kind.value).toBe('QUESTION');
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ imports: [PostKindFieldsComponent, TranslateModule.forRoot()],
+      providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }] });
+    const nullRole = TestBed.createComponent(PostKindFieldsComponent);
+    nullRole.componentRef.setInput('initial', { kind: 'MISSION', details: { role: null as never, rateMin: null, rateMax: null, city: null,
+      remoteDays: null, start: null, client: null, stack: [] } });
+    nullRole.detectChanges();
+    expect(nullRole.componentInstance.details.getRawValue().role).toBe('');
   });
 });

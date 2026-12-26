@@ -73,7 +73,7 @@ export class PurchaseOrderDialogComponent {
     this.dialogRef.close({
       amendsId: this.data.amends?.id ?? null,
       number: value.number!.trim(),
-      periodStart: this.isAmendment ? null : value.periodStart || null,
+      periodStart: this.isAmendment ? null : value.periodStart,
       periodEnd: value.periodEnd || null,
       dayCeiling: value.dayCeiling ?? null,
       amountCeiling: value.amountCeiling ?? null,

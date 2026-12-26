@@ -3,7 +3,7 @@ import { registerLocaleData } from '@angular/common';
 import localeFr from '@angular/common/locales/fr';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Observable, of, throwError } from 'rxjs';
 import fr from '../../../../assets/i18n/fr.json';
@@ -212,6 +212,13 @@ describe('OfferSitesComponent', () => {
       // Health null fallback
       component.health = null;
       expect(component.failingCount).toBe(0);
+
+      // Route fragment triggers scrollToFragment branch
+      const route = TestBed.inject(ActivatedRoute);
+      Object.defineProperty(route.snapshot, 'fragment', { value: 'sites-to-visit', configurable: true });
+      service.siteHealth.and.returnValue(of(health()));
+      component.load();
+      jasmine.clock().tick(10);
     } finally {
       jasmine.clock().uninstall();
     }

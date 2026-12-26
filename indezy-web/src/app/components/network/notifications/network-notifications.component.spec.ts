@@ -211,6 +211,7 @@ describe('NetworkNotificationsComponent', () => {
     const orphan = { ...group('FOLLOW', 1, true), actors: [], postId: null };
     expect(comp.who(orphan)).toEqual({ key: 'network.notices.one', params: { name: '' } });
     expect(comp.link(orphan)).toBeNull();
+    expect(NetworkNotificationsComponent.matches(orphan, 'unknown' as never)).toBeFalse();
 
     // turnOff handles undefined emailed array and reports save errors
     network.notificationSettings.and.returnValue(of({ off: [] } as unknown as { off: []; emailed: [] }));

@@ -153,6 +153,28 @@ describe('AiNegotiationDialogComponent', () => {
     expect(() => comp.applyCounterOffer()).not.toThrow();
     expect(() => comp.draftCounterOffer()).not.toThrow();
     expect(() => comp.close()).not.toThrow();
+
+    // Without ProjectService, draftCounterOffer opens email composer directly with minimal project id
+    TestBed.resetTestingModule();
+    ai = jasmine.createSpyObj('AiService', ['negotiation']);
+    ai.negotiation.and.returnValue(of(samplePrep));
+    dialog = jasmine.createSpyObj('MatDialog', ['open']);
+    TestBed.configureTestingModule({
+      imports: [AiNegotiationDialogComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: AiService, useValue: ai },
+        { provide: MAT_DIALOG_DATA, useValue: { projectId: 9 } },
+        { provide: ProjectService, useValue: null }
+      ]
+    });
+    TestBed.overrideProvider(MatDialog, { useValue: dialog });
+    const noProjFix = TestBed.createComponent(AiNegotiationDialogComponent);
+    noProjFix.detectChanges();
+    noProjFix.componentInstance.draftCounterOffer();
+    expect(dialog.open).toHaveBeenCalledWith(jasmine.anything(), jasmine.objectContaining({
+      data: jasmine.objectContaining({ id: 9 })
+    }));
   });
 
   it('uses EN language, guards concurrent prepare/keep/apply, and formats minimal preparations', () => {

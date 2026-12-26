@@ -92,7 +92,7 @@ describe('CvHistoryDialogComponent', () => {
   it('covers all section toggles, missing fields, removed items, sources failure, and restore cancel', () => {
     // historyBlocks defaults & all show* === false branches + item with null text + removed/added items
     const minimal: CvProfile = {
-      id: 5, name: '', isDefault: false, language: undefined as unknown as 'FR', headline: null, summary: null, skills: null,
+      id: 5, name: undefined as unknown as string, isDefault: false, language: undefined as unknown as 'FR', headline: null, summary: null, skills: null,
       missions: [{ id: 1, text: null as unknown as string }], positions: [{ id: 2, text: 'Old role' }], updatedAt: null,
       style: undefined as unknown as 'CLASSIC', accent: null, photo: false, availability: null, dailyRate: null,
       showSummary: false, showEducation: false, showCertifications: false, showLanguages: false

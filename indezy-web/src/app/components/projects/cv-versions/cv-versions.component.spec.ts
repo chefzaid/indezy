@@ -244,9 +244,10 @@ describe('CvVersionsComponent', () => {
     expect(component.renaming).toBeNull();
     expect(component.versions).toEqual([]);
 
-    // Null-label restore, startRename, and unversioned rename (response without version)
+    // Null-label restore, startRename, and unversioned rename (response without version, keeping sibling versions untouched)
     const unlabeled: CvVersion = { ...VERSION, label: null, version: undefined };
-    component.versions = [unlabeled];
+    const sibling: CvVersion = { ...VERSION, id: 99, label: 'Sibling' };
+    component.versions = [unlabeled, sibling];
     service.review.and.returnValue(of({
       headline: { before: 'Dev', after: 'Lead Kafka' }, summary: { before: null, after: null },
       skillsBefore: [], skills: [], missions: [], positions: []
@@ -260,5 +261,6 @@ describe('CvVersionsComponent', () => {
     service.rename.and.returnValue(of({ ...unlabeled, label: 'Fresh', version: undefined }));
     component.saveLabel(unlabeled);
     expect(component.versions[0].label).toBe('Fresh');
+    expect(component.versions[1].label).toBe('Sibling');
   });
 });

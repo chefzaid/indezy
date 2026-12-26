@@ -115,5 +115,10 @@ describe('OfferBulkActions', () => {
     bulk.toggle(offer(2));
     bulk.act('add');
     expect(notifications.success).toHaveBeenCalledWith('offers.bulk.importedNone', 6000, { count: 0 });
+
+    host.page = null;
+    bulk.toggle(offer(2));
+    bulk.act('add');
+    expect(notifications.info).toHaveBeenCalledWith('offers.bulk.allInPipeline', 4000);
   });
 });

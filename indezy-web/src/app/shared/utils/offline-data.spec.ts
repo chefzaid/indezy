@@ -13,7 +13,8 @@ describe('clearOfflineData', () => {
       [`ngsw:/:db:1:data:${OFFLINE_DATA_GROUP}:lru`]]);
   });
 
-  it('does nothing without cache storage', async () => {
+  it('does nothing without cache storage and supports default global cache storage', async () => {
     await expectAsync(clearOfflineData(null)).toBeResolved();
+    await expectAsync(clearOfflineData()).toBeResolved();
   });
 });

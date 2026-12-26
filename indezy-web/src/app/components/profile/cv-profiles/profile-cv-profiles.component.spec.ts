@@ -218,6 +218,11 @@ describe('ProfileCvProfilesComponent', () => {
     expect(notifications.error).toHaveBeenCalledWith('cvProfiles.saveError');
 
     notifications.error.calls.reset();
+    service.translate.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409, error: {} })));
+    component.translate(BACKEND);
+    expect(notifications.error).toHaveBeenCalledWith('ai.errors.failed');
+
+    notifications.error.calls.reset();
     service.duplicate.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
     component.duplicate(BACKEND);
     expect(notifications.error).toHaveBeenCalledWith('cvProfiles.saveError');

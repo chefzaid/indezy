@@ -151,7 +151,10 @@ describe('NetworkSearchResultsComponent', () => {
   });
 
   it('asks for two characters, and says when the search fails', () => {
-    let fixture = create({ q: 'k' });
+    let fixture = create({});
+    expect(network.searchMembers).not.toHaveBeenCalled();
+    TestBed.resetTestingModule();
+    fixture = create({ q: 'k' });
     expect(network.searchMembers).not.toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector('[data-search-short]')).not.toBeNull();
     TestBed.resetTestingModule();

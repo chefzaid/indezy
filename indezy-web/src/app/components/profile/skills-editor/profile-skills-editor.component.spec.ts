@@ -242,6 +242,14 @@ describe('ProfileSkillsEditorComponent', () => {
     expect(form.value.skills).toEqual(['JavaScript', 'Java']);
     expect(form.value.skillDetails.JavaScript).toEqual({ level: 'EXPERT', years: 3 });
 
+    // Inline rename fills target years when target has no years yet
+    form.patchValue({ skills: ['Go', 'Golang'], skillDetails: { Go: { years: 4 }, Golang: { level: 'ADVANCED' } } });
+    component.startEdit('Go');
+    component.editValue = 'Golang';
+    component.commitEdit();
+    expect(form.value.skillDetails.Golang).toEqual({ level: 'ADVANCED', years: 4 });
+    form.patchValue({ skills: ['JavaScript', 'Java'], skillDetails: { JavaScript: { level: 'EXPERT', years: 3 } } });
+
     // Removing the skill currently being edited cancels edit state
     component.startEdit('Java');
     component.remove('Java');

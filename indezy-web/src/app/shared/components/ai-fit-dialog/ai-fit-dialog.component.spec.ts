@@ -149,6 +149,7 @@ describe('AiFitDialogComponent', () => {
   it('handles missing optional services safely', () => {
     const fixture = create(false);
     const comp = fixture.componentInstance;
+    expect(() => comp.applySuggestedRate()).not.toThrow();
     ai.weigh.and.returnValue(of({ ...fit, rateAdvice: '', suggestedRate: 0 }));
     comp.weigh();
     expect(() => comp.copy()).not.toThrow();
