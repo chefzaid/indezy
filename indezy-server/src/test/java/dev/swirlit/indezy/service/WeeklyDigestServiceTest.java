@@ -120,4 +120,154 @@ class WeeklyDigestServiceTest {
         user.setWeeklyReports(true);
         return user;
     }
+
+    @Test
+    void coversDescribeUnsubscribeUnsubscribeAllSendTestAndClaimEdgeBranches() throws Exception {
+        UserRepository users = mock(UserRepository.class);
+        FreelanceRepository freelances = mock(FreelanceRepository.class);
+        DashboardStatsService dashboard = mock(DashboardStatsService.class);
+        OfferSearchService offers = mock(OfferSearchService.class);
+        WeeklyDigestComposer composer = mock(WeeklyDigestComposer.class);
+        NetworkTagService tags = mock(NetworkTagService.class);
+        NetworkDigestService network = mock(NetworkDigestService.class);
+        FeatureFlagService flags = mock(FeatureFlagService.class);
+        ResendMailer mailer = mock(ResendMailer.class);
+        LocalDate monday = LocalDate.of(2026, 10, 26);
+        WeeklyDigestService digests = new WeeklyDigestService(users, freelances, dashboard, offers, composer, tags,
+            network, flags, mailer, new TransactionTemplate(mock(PlatformTransactionManager.class)),
+            Clock.fixed(Instant.parse("2026-10-26T08:00:00Z"), ZoneOffset.UTC));
+
+        // Invalid tokens
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> digests.describe(null))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> digests.describe("   "))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> digests.describe("x".repeat(65)))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+        when(users.findByWeeklyDigestToken("missing")).thenReturn(Optional.empty());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> digests.describe("missing"))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+
+        // describe / unsubscribe / unsubscribeAll in EN & FR, with and without unsubscribeAllService
+        User en = subscriber(10L, "en@example.com");
+        en.setLanguagePreference("en");
+        en.setWeeklyDigestToken("tok-en");
+        User fr = subscriber(11L, "fr@example.com");
+        fr.setLanguagePreference("fr");
+        fr.setWeeklyDigestToken("tok-fr");
+        when(users.findByWeeklyDigestToken("tok-en")).thenReturn(Optional.of(en));
+        when(users.findByWeeklyDigestToken("tok-fr")).thenReturn(Optional.of(fr));
+
+        assertThat(digests.describe(" tok-en "))
+            .isEqualTo(new WeeklyDigestService.UnsubscribeStatus(true, dev.swirlit.indezy.model.enums.DocumentLanguage.EN));
+        assertThat(digests.describe("tok-fr"))
+            .isEqualTo(new WeeklyDigestService.UnsubscribeStatus(true, dev.swirlit.indezy.model.enums.DocumentLanguage.FR));
+        assertThat(digests.unsubscribe("tok-en").language()).isEqualTo(dev.swirlit.indezy.model.enums.DocumentLanguage.EN);
+        assertThat(en.getWeeklyReports()).isFalse();
+        assertThat(digests.unsubscribe("tok-fr").language()).isEqualTo(dev.swirlit.indezy.model.enums.DocumentLanguage.FR);
+        assertThat(digests.unsubscribeAll("tok-en").language()).isEqualTo(dev.swirlit.indezy.model.enums.DocumentLanguage.EN);
+        EmailUnsubscribeService unsubAll = mock(EmailUnsubscribeService.class);
+        digests.setUnsubscribeAllService(unsubAll);
+        assertThat(digests.unsubscribeAll("tok-fr").language()).isEqualTo(dev.swirlit.indezy.model.enums.DocumentLanguage.FR);
+        verify(unsubAll).unsubscribeAll(11L);
+
+        // sendTest guards: unconfigured mailer, missing user, unverified user, missing workspace
+        when(mailer.configured()).thenReturn(false);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> digests.sendTest(10L))
+            .isInstanceOf(dev.swirlit.indezy.exception.InvalidStateException.class);
+        assertThat(digests.send(monday)).isZero();
+
+        when(mailer.configured()).thenReturn(true);
+        when(users.findById(99L)).thenReturn(Optional.empty());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> digests.sendTest(99L))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+        User unverified = subscriber(12L, "unv@example.com");
+        unverified.setEmailVerified(false);
+        when(users.findById(12L)).thenReturn(Optional.of(unverified));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> digests.sendTest(12L))
+            .isInstanceOf(dev.swirlit.indezy.exception.InvalidStateException.class);
+        en.setEmailVerified(true);
+        en.setWeeklyDigestToken(null);
+        when(users.findById(10L)).thenReturn(Optional.of(en));
+        when(freelances.findByEmail("en@example.com")).thenReturn(Optional.empty());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> digests.sendTest(10L))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+    }
+
+    @Test
+    void coversSendTestSuccessAndMailErrorPlusClaimSkipsAndNetworkSections() throws Exception {
+        UserRepository users = mock(UserRepository.class);
+        FreelanceRepository freelances = mock(FreelanceRepository.class);
+        DashboardStatsService dashboard = mock(DashboardStatsService.class);
+        OfferSearchService offers = mock(OfferSearchService.class);
+        WeeklyDigestComposer composer = mock(WeeklyDigestComposer.class);
+        NetworkTagService tags = mock(NetworkTagService.class);
+        NetworkDigestService network = mock(NetworkDigestService.class);
+        FeatureFlagService flags = mock(FeatureFlagService.class);
+        ResendMailer mailer = mock(ResendMailer.class);
+        LocalDate monday = LocalDate.of(2026, 10, 26);
+        WeeklyDigestService digests = new WeeklyDigestService(users, freelances, dashboard, offers, composer, tags,
+            network, flags, mailer, new TransactionTemplate(mock(PlatformTransactionManager.class)),
+            Clock.fixed(Instant.parse("2026-10-26T08:00:00Z"), ZoneOffset.UTC));
+
+        when(mailer.configured()).thenReturn(true);
+        when(flags.isEnabled(FeatureFlag.SOCIAL_NETWORK)).thenReturn(true);
+
+        User en = subscriber(10L, "en@example.com");
+        en.setLanguagePreference("en");
+        en.setEmailVerified(true);
+        Freelance fl = new Freelance();
+        fl.setId(50L);
+        when(users.findById(10L)).thenReturn(Optional.of(en));
+        when(freelances.findByEmail("en@example.com")).thenReturn(Optional.of(fl));
+        DashboardStatsDto stats = new DashboardStatsDto();
+        stats.setProjectsByStatus(Map.of("INTERVIEW", 1L));
+        when(dashboard.getDashboardStats(50L, null)).thenReturn(stats);
+        OfferMatch.Profile profile = mock(OfferMatch.Profile.class);
+        when(profile.skills()).thenReturn(List.of("Java"));
+        when(offers.profile(50L)).thenReturn(profile);
+        when(offers.foundBetween(any(), any(), any(), any(), anyInt()))
+            .thenReturn(new dev.swirlit.indezy.dto.OfferPageDto(List.of(), 0, 5, 0, 0, false, false));
+        when(tags.weekTop(any(), any(), anyInt())).thenReturn(List.of());
+        when(network.week(any(), any(), any(), anyInt())).thenReturn(dev.swirlit.indezy.dto.NetworkDtos.NetworkWeek.NONE);
+
+        Email testMail = new Email("en@example.com", "Test", "<p/>", "t", Map.of(), "k-test");
+        when(composer.composeTest(any(), any())).thenReturn(testMail, (Email) null, testMail);
+        digests.sendTest(10L);
+        verify(mailer).send(testMail);
+        // Null email from composer skips mailer.send; MailException wraps in InvalidStateException
+        digests.sendTest(10L);
+        org.mockito.Mockito.doThrow(new dev.swirlit.indezy.mail.MailException("500")).when(mailer).send(testMail);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> digests.sendTest(10L))
+            .isInstanceOf(dev.swirlit.indezy.exception.InvalidStateException.class);
+
+        // Claim skips: null user, opted out, disabled, unverified, already sent this week, empty digest; MailException rolls back sentOn
+        User optedOut = subscriber(21L, "o@e.com");
+        optedOut.setWeeklyReports(false);
+        User disabled = subscriber(22L, "d@e.com");
+        disabled.setDisabledAt(java.time.LocalDateTime.of(2026, 1, 1, 0, 0));
+        User unv = subscriber(23L, "u@e.com");
+        unv.setEmailVerified(false);
+        User alreadySent = subscriber(24L, "a@e.com");
+        alreadySent.setWeeklyDigestSentOn(monday);
+        User emptyWeek = subscriber(25L, "e@e.com");
+        emptyWeek.setWeeklyDigestSections(java.util.Set.of()); // no OFFERS or NETWORK_TAGS
+        Freelance flEmpty = new Freelance();
+        flEmpty.setId(51L);
+
+        when(users.findIdsDueForWeeklyDigest(monday)).thenReturn(List.of(20L, 21L, 22L, 23L, 24L, 25L, 10L));
+        when(users.findById(20L)).thenReturn(Optional.empty());
+        when(users.findById(21L)).thenReturn(Optional.of(optedOut));
+        when(users.findById(22L)).thenReturn(Optional.of(disabled));
+        when(users.findById(23L)).thenReturn(Optional.of(unv));
+        when(users.findById(24L)).thenReturn(Optional.of(alreadySent));
+        when(users.findById(25L)).thenReturn(Optional.of(emptyWeek));
+        when(freelances.findByEmail("e@e.com")).thenReturn(Optional.of(flEmpty));
+        when(dashboard.getDashboardStats(51L, null)).thenReturn(new DashboardStatsDto());
+        when(composer.compose(any())).thenReturn(testMail);
+
+        // user 10L fails mailer.send -> rolls back weeklyDigestSentOn to previous (null)
+        assertThat(digests.send(monday)).isZero();
+        assertThat(en.getWeeklyDigestSentOn()).isNull();
+    }
 }

@@ -156,4 +156,105 @@ class SavedSearchEmailServiceTest {
         assertThat(sStopped.getEmailFrequency()).isEqualTo(SavedSearchEmails.OFF);
         assertThat(sFail.getEmailedUntil()).isEqualTo(NOW.minus(Duration.ofHours(2)));
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void coversRemainingClaimGuardsEmptyOffersInactiveUsersAndUnsubscribeAllFallbacks() throws Exception {
+        dev.swirlit.indezy.repository.SavedOfferSearchRepository repo =
+            org.mockito.Mockito.mock(dev.swirlit.indezy.repository.SavedOfferSearchRepository.class);
+        SavedOfferSearchService savedSvc = org.mockito.Mockito.mock(SavedOfferSearchService.class);
+        OfferSearchService offerSvc = org.mockito.Mockito.mock(OfferSearchService.class);
+        dev.swirlit.indezy.mail.SavedSearchEmailComposer composer =
+            org.mockito.Mockito.mock(dev.swirlit.indezy.mail.SavedSearchEmailComposer.class);
+        dev.swirlit.indezy.mail.ResendMailer mailer = org.mockito.Mockito.mock(dev.swirlit.indezy.mail.ResendMailer.class);
+        org.springframework.transaction.support.TransactionTemplate tx =
+            org.mockito.Mockito.mock(org.springframework.transaction.support.TransactionTemplate.class);
+        dev.swirlit.indezy.repository.UserRepository userRepo =
+            org.mockito.Mockito.mock(dev.swirlit.indezy.repository.UserRepository.class);
+        java.time.Clock clock = java.time.Clock.fixed(NOW, java.time.ZoneOffset.UTC);
+
+        SavedSearchEmailService svc = new SavedSearchEmailService(repo, savedSvc, offerSvc, composer, mailer, tx, clock);
+        org.mockito.Mockito.when(tx.execute(org.mockito.ArgumentMatchers.any()))
+            .thenAnswer(call -> ((org.springframework.transaction.support.TransactionCallback<Object>) call.getArgument(0)).doInTransaction(null));
+        org.mockito.Mockito.doAnswer(call -> {
+            ((java.util.function.Consumer<org.springframework.transaction.TransactionStatus>) call.getArgument(0)).accept(null);
+            return null;
+        }).when(tx).executeWithoutResult(org.mockito.ArgumentMatchers.any());
+
+        // unsubscribeAll when service == null, then when service != null & freelance == null
+        SavedOfferSearch noFreelance = search(SavedSearchEmails.INSTANT, 8, null);
+        noFreelance.setName("Orphan");
+        org.mockito.Mockito.when(repo.findByEmailToken("orphan")).thenReturn(java.util.Optional.of(noFreelance));
+        assertThat(svc.unsubscribeAll("orphan").frequency()).isEqualTo(SavedSearchEmails.OFF);
+        EmailUnsubscribeService unsubSvc = org.mockito.Mockito.mock(EmailUnsubscribeService.class);
+        svc.setUnsubscribeAllService(unsubSvc);
+        assertThat(svc.unsubscribeAll("orphan").frequency()).isEqualTo(SavedSearchEmails.OFF);
+
+        // sendDue with: missing id (20), not due (21), inactive user (22), unverified user (23), zero offers (24),
+        // unopenedSince < 60d (25), stopped email failing MailException with previousUntil == null (26)
+        org.mockito.Mockito.when(mailer.configured()).thenReturn(true);
+        dev.swirlit.indezy.model.Freelance f22 = new dev.swirlit.indezy.model.Freelance();
+        f22.setId(22L);
+        f22.setEmail("disabled@indezy.test");
+        dev.swirlit.indezy.model.Freelance f23 = new dev.swirlit.indezy.model.Freelance();
+        f23.setId(23L);
+        f23.setEmail("unverified@indezy.test");
+        dev.swirlit.indezy.model.Freelance fOk = new dev.swirlit.indezy.model.Freelance();
+        fOk.setId(24L);
+        fOk.setEmail("ok@indezy.test");
+
+        SavedOfferSearch notDue = search(SavedSearchEmails.INSTANT, 8, NOW.minus(Duration.ofMinutes(5)));
+        SavedOfferSearch sDisabled = search(SavedSearchEmails.INSTANT, 8, NOW.minus(Duration.ofHours(2)));
+        sDisabled.setFreelance(f22);
+        SavedOfferSearch sUnverified = search(SavedSearchEmails.INSTANT, 8, NOW.minus(Duration.ofHours(2)));
+        sUnverified.setFreelance(f23);
+        SavedOfferSearch sZero = search(SavedSearchEmails.INSTANT, 8, NOW.minus(Duration.ofHours(2)));
+        sZero.setId(24L);
+        sZero.setFilters("{}");
+        sZero.setFreelance(fOk);
+        SavedOfferSearch sUnopenedYoung = search(SavedSearchEmails.INSTANT, 8, NOW.minus(Duration.ofHours(2)));
+        sUnopenedYoung.setId(25L);
+        sUnopenedYoung.setFilters("{}");
+        sUnopenedYoung.setUnopenedSince(NOW.minus(Duration.ofDays(10)));
+        sUnopenedYoung.setFreelance(fOk);
+        SavedOfferSearch sStopFail = search(SavedSearchEmails.INSTANT, 8, NOW.minus(Duration.ofHours(2)));
+        sStopFail.setId(26L);
+        sStopFail.setUnopenedSince(NOW.minus(Duration.ofDays(65)));
+        sStopFail.setFreelance(fOk);
+
+        dev.swirlit.indezy.model.User disabledUser = new dev.swirlit.indezy.model.User();
+        disabledUser.setDisabledAt(java.time.LocalDateTime.of(2026, 1, 1, 0, 0));
+        disabledUser.setEmailVerified(true);
+        dev.swirlit.indezy.model.User unverifiedUser = new dev.swirlit.indezy.model.User();
+        unverifiedUser.setEmailVerified(false);
+        svc.setUsers(userRepo);
+        org.mockito.Mockito.when(userRepo.findByEmail("disabled@indezy.test")).thenReturn(java.util.Optional.of(disabledUser));
+        org.mockito.Mockito.when(userRepo.findByEmail("unverified@indezy.test")).thenReturn(java.util.Optional.of(unverifiedUser));
+        org.mockito.Mockito.when(userRepo.findByEmail("ok@indezy.test")).thenReturn(java.util.Optional.empty());
+
+        org.mockito.Mockito.when(repo.findIdsByEmailFrequencyIn(org.mockito.ArgumentMatchers.any()))
+            .thenReturn(java.util.List.of(20L, 21L, 22L, 23L, 24L, 25L, 26L));
+        org.mockito.Mockito.when(repo.findById(20L)).thenReturn(java.util.Optional.empty());
+        org.mockito.Mockito.when(repo.findById(21L)).thenReturn(java.util.Optional.of(notDue));
+        org.mockito.Mockito.when(repo.findById(22L)).thenReturn(java.util.Optional.of(sDisabled));
+        org.mockito.Mockito.when(repo.findById(23L)).thenReturn(java.util.Optional.of(sUnverified));
+        org.mockito.Mockito.when(repo.findById(24L)).thenReturn(java.util.Optional.of(sZero));
+        org.mockito.Mockito.when(repo.findById(25L)).thenReturn(java.util.Optional.of(sUnopenedYoung));
+        org.mockito.Mockito.when(repo.findById(26L)).thenReturn(java.util.Optional.of(sStopFail));
+
+        org.mockito.Mockito.when(offerSvc.foundBetween(org.mockito.ArgumentMatchers.eq(24L), org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyInt()))
+            .thenReturn(new dev.swirlit.indezy.dto.OfferPageDto(java.util.List.of(), 0, 20, 0L, 0, false, false),
+                new dev.swirlit.indezy.dto.OfferPageDto(java.util.List.of(), 0, 20, 1L, 1, false, false));
+        dev.swirlit.indezy.mail.Email youngMail = org.mockito.Mockito.mock(dev.swirlit.indezy.mail.Email.class);
+        dev.swirlit.indezy.mail.Email stopFailMail = org.mockito.Mockito.mock(dev.swirlit.indezy.mail.Email.class);
+        org.mockito.Mockito.when(composer.digest(org.mockito.ArgumentMatchers.any())).thenReturn(youngMail);
+        org.mockito.Mockito.when(composer.stopped(org.mockito.ArgumentMatchers.eq(26L), org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any())).thenReturn(stopFailMail);
+        org.mockito.Mockito.doThrow(new dev.swirlit.indezy.mail.MailException("down")).when(mailer).send(stopFailMail);
+
+        assertThat(svc.sendDue()).isEqualTo(1);
+        assertThat(sUnopenedYoung.getUnopenedSince()).isEqualTo(NOW.minus(Duration.ofDays(10)));
+    }
 }

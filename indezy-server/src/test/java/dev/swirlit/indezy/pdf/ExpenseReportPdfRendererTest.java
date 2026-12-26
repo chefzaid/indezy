@@ -194,5 +194,11 @@ class ExpenseReportPdfRendererTest {
         ActivityReportDocument.Company missingLogo = new ActivityReportDocument.Company("Co", List.of(), List.of(), 99L, null);
         assertThat(noLogos.render(new ExpenseReportDocument(DocumentLanguage.EN, "Zaid", YearMonth.of(2026, 6), null, List.of(), missingLogo)))
             .isNotEmpty();
+
+        // runTranscoder: happy stdout pass-through, non-zero exit returns empty, missing binary returns empty
+        byte[] echoed = ExpenseReportPdfRenderer.runTranscoder(new String[] {"sh", "-c", "cat"}, "png-bytes-ok".getBytes(StandardCharsets.UTF_8));
+        assertThat(echoed).isEqualTo("png-bytes-ok".getBytes(StandardCharsets.UTF_8));
+        assertThat(ExpenseReportPdfRenderer.runTranscoder(new String[] {"sh", "-c", "exit 1"}, new byte[] {1})).isEmpty();
+        assertThat(ExpenseReportPdfRenderer.runTranscoder(new String[] {"/nonexistent-binary-indezy"}, new byte[] {1})).isEmpty();
     }
 }

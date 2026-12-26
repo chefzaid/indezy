@@ -179,7 +179,7 @@ public final class ExpenseReportPdfRenderer {
         return new byte[0];
     }
 
-    private static byte[] runTranscoder(String[] command, byte[] input) {
+    static byte[] runTranscoder(String[] command, byte[] input) {
         Process process = null;
         try {
             process = new ProcessBuilder(command).redirectErrorStream(false).start();
