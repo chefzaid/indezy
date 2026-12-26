@@ -221,5 +221,17 @@ class SimulatorAnalyticsTest {
             new SimulationInput(2026, new BigDecimal("750"), 210, BigDecimal.ZERO, true,
                 LegalStatus.SASU_IS, HouseholdInput.DEFAULT, noLeversExp, withEmployee, mayLegacyOpt, 1, null));
         assertThat(legacyMay.activeLeverDeltas()).extracting(a -> a.code()).contains("MAY_CSE");
+
+        // ZFRR 0% IS + 0% IR (6 parts) + 0 salary + employeeEligible=true -> PER_INDIVIDUEL, FMD, and MAY_CSE have gain <= 0
+        HouseholdInput zeroIr = new HouseholdInput(true, 6, BigDecimal.ZERO, BigDecimal.ZERO, false, null,
+            false, false, null, false, null, null);
+        RemunerationInput zeroSalaryWithEmp = new RemunerationInput(BigDecimal.ZERO, false, false,
+            null, null, null, null, null, null, null, false, null, null, null, null, true, null);
+        LeversAnalysis zeroGainEmp = SimulatorAnalytics.analyzeLevers(engine,
+            new SimulationInput(2026, new BigDecimal("500"), 200, BigDecimal.ZERO, true,
+                LegalStatus.EURL_IS, zeroIr, noLeversExp, zeroSalaryWithEmp, OptimizationsInput.DEFAULT, 1,
+                SimulatorDtos.TaxZoneRegime.ZFRR));
+        assertThat(zeroGainEmp.recommendedLevers()).extracting(r -> r.code())
+            .doesNotContain("FMD", "MAY_CSE");
     }
 }

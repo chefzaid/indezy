@@ -38,5 +38,18 @@ class AccountRequestLimiterTest {
         assertThat(limiter.allow("198.51.100.2")).isTrue();
         now.set(now.get().plus(Duration.ofMinutes(61)));
         assertThat(limiter.allow("203.0.113.7")).isTrue();
+
+        // Fill to TRIM_AT (10,000), advance past window -> expired entries pruned cleanly
+        for (int i = 0; i < 10_000; i++) {
+            limiter.allow("exp-" + i);
+        }
+        now.set(now.get().plus(Duration.ofMinutes(61)));
+        assertThat(limiter.allow("after-expire")).isTrue();
+
+        // Fill to TRIM_AT with active (unexpired) entries -> oldest 20% evicted
+        for (int i = 0; i < 10_005; i++) {
+            limiter.allow("act-" + i);
+        }
+        assertThat(limiter.allow("after-evict")).isTrue();
     }
 }

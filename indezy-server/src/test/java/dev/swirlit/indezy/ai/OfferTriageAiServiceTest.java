@@ -195,7 +195,17 @@ class OfferTriageAiServiceTest {
             assertThat(found.stale()).isTrue();
         });
 
-        // Empty changes -> not stale; null timestamp -> not stale; empty candidates -> empty
+        // Empty changes -> not stale; null changedAt -> not stale; earlier changedAt -> not stale; null timestamp -> not stale
+        dev.swirlit.indezy.model.OfferChange nullAt = new dev.swirlit.indezy.model.OfferChange();
+        nullAt.setChangedAt(null);
+        when(changeRepo.findByOfferIds(List.of(5L, 6L))).thenReturn(List.of(nullAt));
+        assertThat(service.stored(7L, 5L)).get().satisfies(found -> assertThat(found.stale()).isFalse());
+
+        dev.swirlit.indezy.model.OfferChange earlier = new dev.swirlit.indezy.model.OfferChange();
+        earlier.setChangedAt(Instant.parse("2026-11-05T10:00:00Z"));
+        when(changeRepo.findByOfferIds(List.of(5L, 6L))).thenReturn(List.of(earlier));
+        assertThat(service.stored(7L, 5L)).get().satisfies(found -> assertThat(found.stale()).isFalse());
+
         when(changeRepo.findByOfferIds(List.of(5L, 6L))).thenReturn(List.of());
         assertThat(service.stored(7L, 5L)).get().satisfies(found -> assertThat(found.stale()).isFalse());
         vNewer.setUpdatedAt(null);
@@ -204,5 +214,9 @@ class OfferTriageAiServiceTest {
         assertThat(service.stored(7L, 5L)).get().satisfies(found -> assertThat(found.stale()).isFalse());
         when(verdicts.findByFreelanceIdAndOfferIdIn(7L, List.of(5L, 6L))).thenReturn(List.of());
         assertThat(service.stored(7L, 5L)).isEmpty();
+
+        // Deal-breakers containing blank items are filtered cleanly
+        answers(new OfferTriageAiService.Triage(false, "Mixed", List.of("   ", "On-site only"), null));
+        assertThat(service.triage(1L, 7L, 5L, DocumentLanguage.FR).dealBreakers()).containsExactly("On-site only");
     }
 }

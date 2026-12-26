@@ -63,8 +63,10 @@ public class ActivityReportEmailComposer {
             how + "\n";
         String file = notice.pdf() != null && notice.pdf().fileName() != null && !notice.pdf().fileName().isBlank() ?
             notice.pdf().fileName() : "CRA-" + notice.month() + ".pdf";
+        List<Email.Attachment> attachments = notice.pdf() == null ? List.of() :
+            List.of(new Email.Attachment(file, "application/pdf", notice.pdf().content()));
         return new Email(notice.contactEmail(), subject, EmailHtml.document(html, language), text, Map.of(), key, notice.consultantName(),
-            notice.consultantEmail(), List.of(new Email.Attachment(file, "application/pdf", notice.pdf().content())));
+            notice.consultantEmail(), attachments);
     }
 
     /** To the freelancer: the month validated, or the corrections asked and the report reopened for them. */

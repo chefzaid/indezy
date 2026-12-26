@@ -49,5 +49,37 @@ class UserModelTest {
         assertThat(freelance.getClients()).isEmpty();
         assertThat(freelance.getContacts()).isEmpty();
         assertThat(freelance.getSources()).isEmpty();
+
+        Client client = new Client();
+        ReflectionTestUtils.setField(client, "projects", null);
+        ReflectionTestUtils.setField(client, "middlemanProjects", null);
+        ReflectionTestUtils.setField(client, "contacts", null);
+        assertThat(client.getProjects()).isEmpty();
+        assertThat(client.getMiddlemanProjects()).isEmpty();
+        assertThat(client.getContacts()).isEmpty();
+
+        JobOffer offer = new JobOffer();
+        ReflectionTestUtils.setField(offer, "skills", null);
+        assertThat(offer.getSkills()).isEmpty();
+        JobOffer incoming = new JobOffer();
+        incoming.setSkills(List.of("Java"));
+        offer.updateFrom(incoming);
+        assertThat(offer.getSkills()).containsExactly("Java");
+        offer.setSkills(null);
+        assertThat(offer.getSkills()).isEmpty();
+
+        NetworkFile f = new NetworkFile();
+        assertThat(f.isAttached()).isFalse();
+        f.setPostId(1L);
+        assertThat(f.isAttached()).isTrue();
+        f.setPostId(null);
+        f.setMessageId(2L);
+        assertThat(f.isAttached()).isTrue();
+        f.setMessageId(null);
+        f.setHeldId(3L);
+        assertThat(f.isAttached()).isTrue();
+        f.setHeldId(null);
+        f.setDraftId(4L);
+        assertThat(f.isAttached()).isTrue();
     }
 }

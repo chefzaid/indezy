@@ -22,6 +22,7 @@ class RequestDeviceTest {
         assertThat(RequestDevice.describe("Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0"))
             .isEqualTo("Firefox on Linux");
         assertThat(RequestDevice.describe("curl/8.10.1")).isEqualTo("curl");
+        assertThat(RequestDevice.describe("CustomClient/1.0 (Windows NT 10.0)")).isEqualTo("Windows");
         assertThat(RequestDevice.describe("Java-http-client/25")).isEqualTo("Other");
         assertThat(RequestDevice.describe(" ")).isNull();
         assertThat(RequestDevice.describe(null)).isNull();

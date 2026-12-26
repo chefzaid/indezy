@@ -92,5 +92,18 @@ class ActivityReportEmailComposerTest {
             .contains("Dev Java", "No further action");
         assertThat(composer.coValidatorDecision(rejected, "v2@acme.fr", DocumentLanguage.FR, "k6").text())
             .contains("corrections", "Aucune action supplémentaire");
+
+        // Null PDF, PDF with null fileName, and coValidatorDecision with null consultantName
+        LinkNotice nullPdf = new LinkNotice("Jean", null, "v@acme.fr", "Zoé", "zoe@acme.fr", "Dev", "Acme",
+            YearMonth.of(2026, 11), 20, null, DocumentLanguage.FR);
+        assertThat(composer.validationRequest(nullPdf, DocumentLanguage.FR, "t", until, "k7").attachments()).isEmpty();
+        LinkNotice nullNamePdf = new LinkNotice("Jean", null, "v@acme.fr", "Zoé", "zoe@acme.fr", "Dev", "Acme",
+            YearMonth.of(2026, 11), 20, new PdfFile(null, new byte[]{1}), DocumentLanguage.FR);
+        assertThat(composer.validationRequest(nullNamePdf, DocumentLanguage.FR, "t", until, "k8").attachments().getFirst().fileName())
+            .isEqualTo("CRA-2026-11.pdf");
+        DecisionNotice nullConsultant = new DecisionNotice(null, "zoe@acme.fr", null, "Dev Java", "Acme",
+            YearMonth.of(2026, 11), true, "Jean", null, DocumentLanguage.EN, java.util.List.of());
+        assertThat(composer.coValidatorDecision(nullConsultant, "v2@acme.fr", DocumentLanguage.EN, "k9").text())
+            .contains("Dev Java");
     }
 }

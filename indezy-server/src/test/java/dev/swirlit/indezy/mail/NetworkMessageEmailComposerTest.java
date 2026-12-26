@@ -30,5 +30,13 @@ class NetworkMessageEmailComposerTest {
         assertThat(one.text()).startsWith("Bonjour,");
         assertThat(composer.compose(new NetworkMessageEmailComposer.Unread(4L, " ", "x@example.com", DocumentLanguage.EN, "tok",
             List.of(new NetworkMessageEmailComposer.Waiting("Léo", 2)), "k")).text()).startsWith("Hello,");
+
+        // Former member (null waiting name) in both French and English
+        Email formerFr = composer.compose(new NetworkMessageEmailComposer.Unread(4L, "Camille", "c@example.com", DocumentLanguage.FR, "tok",
+            List.of(new NetworkMessageEmailComposer.Waiting(null, 1)), "k-fr"));
+        assertThat(formerFr.text()).contains("Un ancien membre");
+        Email formerEn = composer.compose(new NetworkMessageEmailComposer.Unread(4L, "Camille", "c@example.com", DocumentLanguage.EN, "tok",
+            List.of(new NetworkMessageEmailComposer.Waiting(null, 1)), "k-en"));
+        assertThat(formerEn.text()).contains("A former member");
     }
 }

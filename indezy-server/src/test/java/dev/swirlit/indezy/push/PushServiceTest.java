@@ -18,6 +18,7 @@ class PushServiceTest {
         assertThat(PushService.allowed("https://fcm.googleapis.com.evil.example/x")).isFalse();
         assertThat(PushService.allowed("https://user@fcm.googleapis.com/x")).isFalse();
         assertThat(PushService.allowed("https://169.254.169.254/latest")).isFalse();
+        assertThat(PushService.allowed("https:///no-host")).isFalse();
         assertThat(PushService.allowed("not a url at all")).isFalse();
     }
 
@@ -84,7 +85,12 @@ class PushServiceTest {
             org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
         org.mockito.Mockito.verify(subscriptions, org.mockito.Mockito.never()).findByUserId(4L);
 
-        // An event left on reaches the French account in French; nothing goes without the VAPID keys or recipients.
+        // An event left on reaches the French account in French; null language preference defaults to FR too.
+        dev.swirlit.indezy.model.PushSubscription nullLangDev = browser(2L, "https://fcm.googleapis.com/d");
+        org.mockito.Mockito.when(subscriptions.findByUserId(2L)).thenReturn(java.util.List.of(nullLangDev));
+        service.notify(PushEvent.MESSAGES, java.util.List.of(2L), texts, "/network");
+        org.mockito.Mockito.verify(service).send(nullLangDev, "Nouveau message", "Léa vous a écrit", "/network");
+
         service.notify(PushEvent.NETWORK, java.util.List.of(3L), texts, "/network");
         org.mockito.Mockito.verify(service).send(other, "Nouveau message", "Léa vous a écrit", "/network");
         service.notify(PushEvent.NETWORK, java.util.List.of(), texts, "/network");
@@ -224,7 +230,9 @@ class PushServiceTest {
             "Web push notifications are working on this browser.", "/profile?tab=notifications");
         org.mockito.Mockito.when(users.findById(1L)).thenReturn(java.util.Optional.of(account(1L, "fr", null)));
         service.sendTest(1L);
-        org.mockito.Mockito.verify(service).send(existing, "Indezy — Notification de test",
+        org.mockito.Mockito.when(users.findById(1L)).thenReturn(java.util.Optional.of(account(1L, null, null)));
+        service.sendTest(1L);
+        org.mockito.Mockito.verify(service, org.mockito.Mockito.times(2)).send(existing, "Indezy — Notification de test",
             "Les notifications push fonctionnent bien sur ce navigateur.", "/profile?tab=notifications");
 
         // events and setEvents

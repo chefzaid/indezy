@@ -66,6 +66,29 @@ class PdfRenderersBranchTest {
 
         byte[] frPdf = renderer.render("Scénario FR", noAlerts, cmp, DocumentLanguage.FR, LocalDate.of(2026, 10, 15));
         assertThat(frPdf).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
+
+        // French with complianceAlerts + null pasSummary + null expensesBreakdown
+        SimulationResult frNullPas = new SimulationResult(
+            base.status(), base.taxYear(), base.annualRevenueHt(), base.operatingExpenses(), base.socialContributions(),
+            base.corporateTax(), base.incomeTax(), base.flatTaxAndPs(), base.pumaTax(), base.netImmediateCashAnnual(),
+            base.netImmediateCashMonthly(), base.taxFreePerksAnnual(), base.retirementAndSavingsAnnual(),
+            base.retainedCompanyCashAnnual(), base.totalNetWealthAnnual(), base.effectiveRetentionPercent(),
+            base.cdiEquivalentGrossAnnual(), base.salaryGross(), base.salaryNetBeforeIr(), base.dividendsGross(),
+            base.dividendsNet(), base.socialProtection(), null, base.expensesBreakdown(),
+            List.of(), List.of(new ComplianceAlert("WARNING", "C1", "Vigilance FR", "URSSAF")), List.of());
+        assertThat(renderer.render("FR Null PAS", frNullPas, cmp, DocumentLanguage.FR, LocalDate.of(2026, 10, 15)))
+            .startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
+
+        SimulationResult nullExp = new SimulationResult(
+            base.status(), base.taxYear(), base.annualRevenueHt(), base.operatingExpenses(), base.socialContributions(),
+            base.corporateTax(), base.incomeTax(), base.flatTaxAndPs(), base.pumaTax(), base.netImmediateCashAnnual(),
+            base.netImmediateCashMonthly(), base.taxFreePerksAnnual(), base.retirementAndSavingsAnnual(),
+            base.retainedCompanyCashAnnual(), base.totalNetWealthAnnual(), base.effectiveRetentionPercent(),
+            base.cdiEquivalentGrossAnnual(), base.salaryGross(), base.salaryNetBeforeIr(), base.dividendsGross(),
+            base.dividendsNet(), base.socialProtection(), base.pasSummary(), null,
+            List.of(), List.of(), List.of());
+        assertThat(renderer.render("EN Null Exp", nullExp, cmp, DocumentLanguage.EN, LocalDate.of(2026, 10, 15)))
+            .startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
     }
 
     @Test

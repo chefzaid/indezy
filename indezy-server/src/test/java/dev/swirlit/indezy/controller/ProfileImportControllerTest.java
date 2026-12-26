@@ -65,8 +65,16 @@ class ProfileImportControllerTest {
         ProfileImportAiService.Reading reading = controller.linkedin(liZip);
         assertThat(reading.position()).isEqualTo("Architect");
 
-        // Short 3-byte non-PDF content routes to ZIP reader (exercises content.length > 4 false branch)
-        MockMultipartFile tiny = new MockMultipartFile("file", "x.bin", "application/octet-stream", new byte[] {'%', 'P', 'D'});
-        assertThatThrownBy(() -> controller.linkedin(tiny)).isInstanceOfAny(IllegalArgumentException.class, FieldRejectedException.class);
+        // Short 3-byte non-PDF content and partial %PDF prefixes route to ZIP reader
+        for (byte[] sample : new byte[][] {
+            {'%', 'P', 'D'},
+            {'%', 'X', 'X', 'X', 'X'},
+            {'%', 'P', 'X', 'X', 'X'},
+            {'%', 'P', 'D', 'X', 'X'}
+        }) {
+            MockMultipartFile nonPdf = new MockMultipartFile("file", "x.bin", "application/octet-stream", sample);
+            assertThatThrownBy(() -> controller.linkedin(nonPdf))
+                .isInstanceOfAny(IllegalArgumentException.class, FieldRejectedException.class);
+        }
     }
 }
