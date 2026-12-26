@@ -213,7 +213,7 @@ export class ContactFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
       const contactData: ContactDto = {
         ...(this.loadedContact ?? {}),
         firstName: formValue.firstName.trim(),
-        lastName: formValue.lastName?.trim() ?? '',
+        lastName: formValue.lastName.trim(),
         // Null, not undefined: a field emptied is sent, and cleared.
         jobTitle: formValue.jobTitle?.trim() || null,
         email: formValue.email?.trim() || null,

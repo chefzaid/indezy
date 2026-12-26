@@ -384,8 +384,13 @@ describe('ExpensesComponent', () => {
     expect(component.reportMissions).toEqual([{ id: 12, role: '' }]);
 
     // parseMonthParam rejects out-of-range month and future year/month
+    expect(component['parseMonthParam']('2025-00')).toBeNull();
     expect(component['parseMonthParam']('2025-13')).toBeNull();
     expect(component['parseMonthParam'](`${component.thisYear + 1}-01`)).toBeNull();
+    const origMonth = component.thisMonth;
+    (component as unknown as { thisMonth: number }).thisMonth = 5;
+    expect(component['parseMonthParam'](`${component.thisYear}-08`)).toBeNull();
+    (component as unknown as { thisMonth: number }).thisMonth = origMonth;
 
     // downloadReport with non-word mission role falls back to mission.id
     expenses.report.and.returnValue(of(new Blob(['%PDF'])));

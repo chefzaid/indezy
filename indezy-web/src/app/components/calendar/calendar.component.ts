@@ -275,7 +275,7 @@ export class CalendarComponent implements OnInit {
     this.upcomingItems = upcoming(this.steps, this.bookings);
     const days = this.weeks.flat();
     const kept = this.selected && days.find(day => day.key === this.selected!.key && day.inMonth);
-    this.selected = kept ?? days.find(day => day.key === this.todayKey && day.inMonth) ?? days.find(day => day.inMonth) ?? null;
+    this.selected = kept ?? days.find(day => day.key === this.todayKey && day.inMonth) ?? days.find(day => day.inMonth)!;
     this.changes.markForCheck();
   }
 }

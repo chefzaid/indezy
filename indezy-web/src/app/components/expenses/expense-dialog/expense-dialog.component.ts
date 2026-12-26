@@ -280,7 +280,7 @@ export class ExpenseDialogComponent implements OnInit {
         other.vehicleHorsepower === this.carHorsepower &&
         other.vehicleElectric === car.electric && other.spentOn.slice(0, 4) === spentOn.slice(0, 4) &&
         (other.spentOn < spentOn || (other.spentOn === spentOn && (id === undefined || other.id < id))))
-      .reduce((sum, other) => sum + (other.distanceKm ?? 0), 0);
+      .reduce((sum, other) => sum + other.distanceKm!, 0);
     return mileageAmount(car, before, Math.round(distance));
   }
 

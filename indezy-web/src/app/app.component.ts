@@ -132,7 +132,7 @@ export class AppComponent implements OnInit {
   readonly onHomePage = toSignal(this.router.events.pipe(
     filter(event => event instanceof NavigationEnd),
     map(event => HOME_PAGE_PATHS.includes((event as NavigationEnd).urlAfterRedirects.split(/[?#]/)[0]))
-  ), { initialValue: HOME_PAGE_PATHS.includes(globalThis.location?.pathname ?? '') });
+  ), { initialValue: HOME_PAGE_PATHS.includes(globalThis.location.pathname) });
   /** The Messages page, which the messenger corner leaves to itself: no room is kept for the corner there. */
   readonly onMessagesPage = toSignal(this.router.events.pipe(
     filter(event => event instanceof NavigationEnd),
@@ -364,7 +364,7 @@ export class AppComponent implements OnInit {
 
   /** Opens the help of the page in use in a panel at the side, loaded on first use to keep it out of the first page. */
   openHelp(): void {
-    void this.helpPanel.openForPage(globalThis.location?.pathname ?? this.router.url);
+    void this.helpPanel.openForPage(globalThis.location.pathname);
   }
 
   /** Toolbar shortcut: flips between light and dark and saves it as the account preference. */

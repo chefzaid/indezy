@@ -77,7 +77,7 @@ export class BookingSettingsDialogComponent {
     if (ranges.length >= this.maxRangesPerDay) {
       return;
     }
-    const lastEnd = String(ranges.at(ranges.length - 1)?.get('end')?.value ?? '12:00');
+    const lastEnd = String(ranges.at(ranges.length - 1).get('end')!.value);
     const nextStart = lastEnd <= '13:00' ? '14:00' : '18:00';
     const nextEnd = lastEnd <= '13:00' ? '18:00' : '20:00';
     ranges.push(this.rangeGroup(nextStart, nextEnd));

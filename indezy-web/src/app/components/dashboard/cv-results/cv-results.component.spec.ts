@@ -68,5 +68,7 @@ describe('CvResultsComponent', () => {
     expect(create(() => []).element().querySelector('[data-cv-results]')).toBeNull();
     TestBed.resetTestingModule();
     expect(create(() => null).component.results).toEqual([]);
+    TestBed.resetTestingModule();
+    expect(create(() => undefined as unknown as CvResult[]).component.results).toEqual([]);
   });
 });

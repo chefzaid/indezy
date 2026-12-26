@@ -101,7 +101,7 @@ export class ActivityHeatmapComponent implements OnChanges {
       this.selectedRange = 'rolling';
     }
     this.rebuild();
-    this.focusDate = this.cells.at(-1)?.date ?? '';
+    this.focusDate = this.cells.at(-1)!.date;
     this.close();
     // The latest weeks show first on a narrow screen.
     setTimeout(() => {
@@ -115,7 +115,7 @@ export class ActivityHeatmapComponent implements OnChanges {
   setRange(range: HeatmapRange): void {
     this.selectedRange = range;
     this.rebuild();
-    this.focusDate = this.cells.at(-1)?.date ?? '';
+    this.focusDate = this.cells.at(-1)!.date;
     this.close();
   }
 

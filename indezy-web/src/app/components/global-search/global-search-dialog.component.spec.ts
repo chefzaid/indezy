@@ -214,7 +214,7 @@ describe('GlobalSearchDialogComponent', () => {
       clients: [{ id: 1, title: 'Acme' }],
       invoices: [{ id: 2, title: '' }],
       quotes: [{ id: 3, title: '' }],
-      expenses: [{ id: 4, title: 'Lunch', subtitle: 'No date' }],
+      expenses: [{ id: 4, title: 'Lunch', subtitle: 'No date' }, { id: 40, title: 'Coffee' }],
       sources: [{ id: 5, title: '' }],
       purchaseOrders: [{ id: 6, title: 'PO-1', projectId: 10 }, { id: 7, title: 'PO-2' }],
       trainings: [{ id: 8, title: 'K8s' }],
@@ -228,7 +228,7 @@ describe('GlobalSearchDialogComponent', () => {
       ideas: [{ id: 17, title: 'Feature' }]
     }));
     type('all');
-    expect(component.options.length).toBe(17);
+    expect(component.options.length).toBe(18);
     for (const option of component.options) {
       component.open(option);
     }

@@ -354,9 +354,9 @@ export class ProjectEmailDialogComponent implements OnInit {
     const contact = this.recipient();
     const profile = this.profile;
     const publicProfile = profile?.publicProfileSlug
-      ? `${globalThis.location?.origin ?? ''}/p/${profile.publicProfileSlug}` : undefined;
+      ? `${globalThis.location.origin}/p/${profile.publicProfileSlug}` : undefined;
     const bookingLink = this.bookingPage?.settings.enabled && this.bookingPage.slug
-      ? `${globalThis.location?.origin ?? ''}/book/${this.bookingPage.slug}` : undefined;
+      ? `${globalThis.location.origin}/book/${this.bookingPage.slug}` : undefined;
     return {
       firstName: contact?.firstName,
       lastName: contact?.lastName,

@@ -838,9 +838,9 @@ export class AvailabilityEmailsComponent implements OnInit {
         { day: 'numeric', month: 'long', year: 'numeric' })
       : undefined;
     const publicProfile = profile?.publicProfileSlug
-      ? `${globalThis.location?.origin ?? ''}/p/${profile.publicProfileSlug}` : undefined;
+      ? `${globalThis.location.origin}/p/${profile.publicProfileSlug}` : undefined;
     const bookingLink = this.bookingPage?.settings.enabled && this.bookingPage.slug
-      ? `${globalThis.location?.origin ?? ''}/book/${this.bookingPage.slug}` : undefined;
+      ? `${globalThis.location.origin}/book/${this.bookingPage.slug}` : undefined;
     const values: EmailValues = {
       firstName,
       lastName,

@@ -645,6 +645,26 @@ describe('ProjectFormComponent', () => {
       });
       expect(comp.newClientName).toBe('Grand Compte');
       expect(comp.newMiddlemanName).toBe('Unmatched ESN');
+
+      // fillFromPosting with direct company (companyIsIntermediary=false) and with matched intermediary ESN
+      comp['fillFromPosting']({
+        posting: {
+          role: 'Staff', company: 'Direct Corp', companyIsIntermediary: false, endClient: null,
+          dailyRate: 700, techStack: ['Java'], place: 'Paris', workMode: 'HYBRID',
+          remoteDaysPerMonth: 8, startDate: null, durationInMonths: 6, summary: null
+        } as unknown as AiPosting,
+        text: 'Direct mission'
+      });
+      expect(comp.newClientName).toBe('Direct Corp');
+      comp['fillFromPosting']({
+        posting: {
+          role: 'Architect', company: 'ESN Match', companyIsIntermediary: true, endClient: 'Grand Compte',
+          dailyRate: 750, techStack: ['Java'], place: 'Paris', workMode: 'HYBRID',
+          remoteDaysPerMonth: 8, startDate: null, durationInMonths: 6, summary: null
+        } as unknown as AiPosting,
+        text: 'Matched ESN mission'
+      });
+      expect(comp.projectForm.value.middlemanId).toBe(88);
     });
   });
 });

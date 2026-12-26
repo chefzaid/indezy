@@ -299,5 +299,13 @@ describe('AutopilotQueueComponent', () => {
     (TestBed.inject(ConfirmDialogService) as jasmine.SpyObj<ConfirmDialogService>).confirm.and.returnValue(of(true));
     fixture.componentInstance.send(draft);
     expect(ai.sendDraft).toHaveBeenCalledWith(7, jasmine.objectContaining({ language: 'EN' }));
+
+    // editAndSend with null draft.subject maps write().subject to ''
+    const dialogSpy = spyOn(TestBed.inject(MatDialog), 'open').and.returnValue({
+      afterClosed: () => of(false)
+    } as MatDialogRef<unknown>);
+    fixture.componentInstance.editAndSend(draft);
+    const dlgData = dialogSpy.calls.mostRecent().args[1]?.data as { write: () => { subject: string; body: string } };
+    expect(dlgData.write()).toEqual({ subject: '', body: 'Hi' });
   });
 });

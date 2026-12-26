@@ -349,6 +349,16 @@ describe('DashboardRemindersComponent', () => {
     component.applySuggestion(component.getStatusSuggestions()[0]);
     expect(error).toHaveBeenCalledWith('dashboard.suggestions.error');
     expect(component.getStatusSuggestions().length).toBe(1);
+
+    // Non-array JSON in localStorage falls back cleanly to empty dismissed list
+    localStorage.setItem('indezy.dashboard.dismissedStatusSuggestions', '{"not":"an-array"}');
+    const fresh = TestBed.createComponent(DashboardRemindersComponent);
+    fresh.componentInstance.stats = {
+      statusSuggestions: [{ projectId: 4, interactionId: 42, role: 'Lead', status: ProjectStatus.CONTACT,
+        suggested: ProjectStatus.INTERVIEW, excerpt: 'x', occurredOn: '2026-11-20' }]
+    } as DashboardStatsDto;
+    expect(fresh.componentInstance.getStatusSuggestions().length).toBe(1);
+    localStorage.removeItem('indezy.dashboard.dismissedStatusSuggestions');
   });
 });
 
