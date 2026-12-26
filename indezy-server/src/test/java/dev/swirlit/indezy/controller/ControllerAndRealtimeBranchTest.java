@@ -234,4 +234,89 @@ class ControllerAndRealtimeBranchTest {
         userMapper.replaceLists(userDto, user);
         assertThat(user.getSkillDetails()).isEmpty();
     }
+
+    @Test
+    void coversBatch26bControllerEndpointsAndNetworkMessageDtoConstructors() {
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+            new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(99L, null, List.of()));
+        AccessGuard accessGuard = mock(AccessGuard.class);
+        when(accessGuard.requireWorkspace(null)).thenReturn(7L);
+        try {
+            // AdminController uncovered endpoints
+            dev.swirlit.indezy.admin.AdminService adminSvc = mock(dev.swirlit.indezy.admin.AdminService.class);
+            AdminController adminCtrl = new AdminController(adminSvc, mock(dev.swirlit.indezy.service.HelpFeedbackService.class));
+            adminCtrl.aiSpend("2026-11");
+            adminCtrl.offerSites();
+            adminCtrl.forceSignOut(5L);
+            adminCtrl.resetTwoFactor(5L);
+            adminCtrl.resendVerification(5L);
+            verify(adminSvc).resendVerification(99L, 5L);
+
+            // KeptCvController endpoints
+            KeptCvAiService keptSvc = mock(KeptCvAiService.class);
+            when(keptSvc.docx(7L, List.of())).thenReturn(new ActivityReportService.PdfFile("cv.docx", new byte[] {1, 2}));
+            KeptCvController keptCtrl = new KeptCvController(keptSvc, accessGuard);
+            keptCtrl.reviewProject(10L);
+            keptCtrl.reviewOffer(11L);
+            keptCtrl.reviewPosting(new dev.swirlit.indezy.ai.AiController.PostingRequest("Java mission"));
+            keptCtrl.reviewPositioning(new KeptCvController.PositioningRequest("Lead Java"));
+            keptCtrl.translate(DocumentLanguage.EN);
+            assertThat(keptCtrl.docx(new KeptCvController.KeptRequest(List.of())).getStatusCode().value()).isEqualTo(200);
+
+            // BookingController.ics
+            BookingService bookSvc = mock(BookingService.class);
+            when(bookSvc.ics(7L, 3L)).thenReturn("BEGIN:VCALENDAR");
+            assertThat(new BookingController(bookSvc, accessGuard).ics(3L).getBody()).isEqualTo("BEGIN:VCALENDAR");
+
+            // SourceController bulk-delete & merge
+            dev.swirlit.indezy.service.SourceService srcSvc = mock(dev.swirlit.indezy.service.SourceService.class);
+            SourceController srcCtrl = new SourceController(srcSvc, accessGuard);
+            srcCtrl.bulkDeleteSources(new SourceController.BulkDeleteRequest(List.of(1L, 2L)));
+            srcCtrl.mergeSource(1L, new SourceController.MergeRequest(2L));
+            verify(srcSvc).merge(1L, 2L);
+
+            // ForfaitTrackingController update/delete milestone & delete time entry
+            dev.swirlit.indezy.service.ForfaitTrackingService forfaitSvc = mock(dev.swirlit.indezy.service.ForfaitTrackingService.class);
+            ForfaitTrackingController forfaitCtrl = new ForfaitTrackingController(forfaitSvc, accessGuard);
+            forfaitCtrl.updateMilestone(10L, 1L, null);
+            forfaitCtrl.deleteMilestone(10L, 1L);
+            forfaitCtrl.deleteTimeEntry(10L, 2L);
+            verify(forfaitSvc).deleteTimeEntry(7L, 10L, 2L);
+
+            // RecurringExpenseController list/update/delete/rotate/dismiss
+            dev.swirlit.indezy.service.RecurringExpenseService recSvc = mock(dev.swirlit.indezy.service.RecurringExpenseService.class);
+            RecurringExpenseController recCtrl = new RecurringExpenseController(recSvc, accessGuard);
+            recCtrl.listRecurring();
+            recCtrl.updateRecurring(1L, null);
+            recCtrl.deleteRecurring(1L);
+            recCtrl.rotateForwardingAddress();
+            recCtrl.dismissForwarded(2L);
+            verify(recSvc).dismissForwarded(7L, 2L);
+
+            // SubcontractingController update/delete/deleteEntry
+            dev.swirlit.indezy.service.SubcontractingService subSvc = mock(dev.swirlit.indezy.service.SubcontractingService.class);
+            SubcontractingController subCtrl = new SubcontractingController(subSvc, accessGuard);
+            subCtrl.update(10L, 1L, null);
+            subCtrl.delete(10L, 1L);
+            subCtrl.deleteEntry(10L, 1L, 2L);
+            verify(subSvc).deleteEntry(7L, 10L, 1L, 2L);
+
+            // NetworkModerationController sanctioned & liftSanction
+            dev.swirlit.indezy.service.NetworkModerationService modSvc = mock(dev.swirlit.indezy.service.NetworkModerationService.class);
+            NetworkModerationController modCtrl = new NetworkModerationController(modSvc, adminSvc);
+            modCtrl.sanctioned();
+            modCtrl.liftSanction(5L);
+            verify(modSvc).liftSanction(99L, 5L);
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
+
+        // NetworkMessageDtos secondary constructors and privacy-safe toString()
+        assertThat(new dev.swirlit.indezy.dto.NetworkMessageDtos.Reply(1L, true, "hi", false).toString()).isEqualTo("Reply[id=1]");
+        assertThat(new dev.swirlit.indezy.dto.NetworkMessageDtos.NewMessage("hi", 1L, 2L, List.of()).offerId()).isNull();
+        assertThat(new dev.swirlit.indezy.dto.NetworkMessageDtos.Messaging(true, false).presence()).isNull();
+        assertThat(new dev.swirlit.indezy.dto.NetworkMessageDtos.Messaging(true, false, true).requests()).isNull();
+        assertThat(new dev.swirlit.indezy.dto.NetworkMessageDtos.Exported(4L, "bob", "hi", null, false).toString())
+            .isEqualTo("Exported[conversationId=4]");
+    }
 }
