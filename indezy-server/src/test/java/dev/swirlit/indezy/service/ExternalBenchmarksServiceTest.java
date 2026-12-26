@@ -105,6 +105,61 @@ class ExternalBenchmarksServiceTest {
         assertThatThrownBy(() -> service.getBenchmarks(10L, 999L)).isInstanceOf(ResourceNotFoundException.class);
     }
 
+    @Test
+    void coversExternalHigherAlignedUnderThresholdDeepLinksExportAndOwnershipGuards() {
+        // Without SIREN: single nameKey lookup, EXTERNAL_HIGHER & ALIGNED reality gaps, <3 reviews returns null
+        client.setSiren(null);
+        client.setSiret(null);
+        ExternalCompanySnapshot snap = new ExternalCompanySnapshot();
+        snap.setId(6L);
+        snap.setFreelanceId(10L);
+        snap.setClientId(20L);
+        snap.setSource("GLASSDOOR");
+        snap.setOverallRating(new BigDecimal("4.6"));
+        snap.setCapturedAt(LocalDateTime.now());
+        when(snapshots.findByFreelanceIdAndClientIdAndSource(10L, 20L, "GLASSDOOR")).thenReturn(Optional.of(snap));
+
+        // Only 2 mission reviews (+ 1 interview ignored) -> null reality gap
+        NetworkReview iv = missionReview(4L, 5, 5, 5);
+        iv.setTrack(NetworkReviewTrack.INTERVIEW);
+        when(reviews.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc("name:capgemini", NetworkReviewStatus.PUBLISHED))
+            .thenReturn(List.of(missionReview(1L, 3, 3, 3), missionReview(2L, 3, 3, 3), iv));
+        assertThat(service.getBenchmarks(10L, 20L).realityGap()).isNull();
+
+        // 3 mission reviews averaging 3.0 vs 4.6 Glassdoor -> EXTERNAL_HIGHER (includes null-rating review branch)
+        NetworkReview sparse = new NetworkReview();
+        sparse.setId(3L);
+        sparse.setTrack(null);
+        sparse.setStatus(NetworkReviewStatus.PUBLISHED);
+        when(reviews.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc("name:capgemini", NetworkReviewStatus.PUBLISHED))
+            .thenReturn(List.of(missionReview(1L, 3, 3, 3), missionReview(2L, 3, 3, 3), sparse));
+        assertThat(service.getBenchmarks(10L, 20L).realityGap().direction()).isEqualTo("EXTERNAL_HIGHER");
+
+        // ALIGNED when delta within +-0.6
+        snap.setOverallRating(new BigDecimal("4.0"));
+        when(reviews.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc("name:capgemini", NetworkReviewStatus.PUBLISHED))
+            .thenReturn(List.of(missionReview(1L, 4, 4, 4), missionReview(2L, 4, 4, 4), missionReview(3L, 4, 4, 4)));
+        assertThat(service.getBenchmarks(10L, 20L).realityGap().direction()).isEqualTo("ALIGNED");
+
+        // Deep links without name / without SIREN, export, custom source, http:// URL, blank URL/notes, wrong freelance
+        assertThat(ExternalBenchmarksService.buildDeepLinks(null, null)).isEmpty();
+        assertThat(ExternalBenchmarksService.buildDeepLinks("Acme", null)).hasSize(6);
+        assertThat(ExternalBenchmarksService.buildDeepLinks("", "330703844")).hasSize(2);
+
+        when(snapshots.findByFreelanceIdOrderByCapturedAtDescIdDesc(10L)).thenReturn(List.of(snap));
+        assertThat(service.exportForWorkspace(10L)).hasSize(1);
+
+        when(snapshots.findByFreelanceIdAndClientIdAndSource(10L, 20L, "WTTJ")).thenReturn(Optional.empty());
+        service.saveSnapshot(10L, 20L, new ExternalBenchmarksDtos.SnapshotRequest(
+            "wttj", new BigDecimal("4.0"), null, null, null, null, null, null, null, "http://example.com", "  "));
+        service.deleteSnapshot(10L, 20L, "wttj");
+        verify(snapshots).deleteByFreelanceIdAndClientIdAndSource(10L, 20L, "WTTJ");
+
+        assertThatThrownBy(() -> service.getBenchmarks(999L, 20L)).isInstanceOf(ResourceNotFoundException.class);
+        client.setFreelance(null);
+        assertThatThrownBy(() -> service.getBenchmarks(10L, 20L)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
     private static NetworkReview missionReview(Long id, int pay, int proc, int rate) {
         NetworkReview r = new NetworkReview();
         r.setId(id);

@@ -11,17 +11,23 @@ import dev.swirlit.indezy.model.CvProfile;
 import dev.swirlit.indezy.model.CvVersion;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.InterviewStep;
+import dev.swirlit.indezy.model.NetworkReview;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.StepChecklistItem;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.InteractionChannel;
+import dev.swirlit.indezy.model.enums.NetworkReviewKind;
+import dev.swirlit.indezy.model.enums.NetworkReviewStatus;
+import dev.swirlit.indezy.model.enums.NetworkReviewTrack;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
+import dev.swirlit.indezy.model.enums.ReviewProcessTag;
 import dev.swirlit.indezy.model.enums.StepStatus;
 import dev.swirlit.indezy.repository.ContactInteractionRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.CvProfileRepository;
 import dev.swirlit.indezy.repository.CvVersionRepository;
 import dev.swirlit.indezy.repository.InterviewStepRepository;
+import dev.swirlit.indezy.repository.NetworkReviewRepository;
 import dev.swirlit.indezy.repository.ProjectAttachmentRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -322,5 +328,80 @@ class InterviewBriefServiceTest {
         when(contacts.findByClientId(10L)).thenReturn(List.of());
         when(contacts.findByClientId(11L)).thenReturn(List.of());
         assertThat(noProfiles.getBrief(1L, 20L, 30L).cvs()).isEmpty();
+    }
+
+    @Test
+    void collectsPeerInterviewInsightsForClientAndEsnWithTagsAndFallbacks() {
+        NetworkReviewRepository reviewRepo = mock(NetworkReviewRepository.class);
+        service.setNetworkReviews(reviewRepo);
+
+        project.getClient().setSiren("552100554");
+        project.getClient().setIsFinal(true);
+        project.getMiddleman().setIsFinal(false);
+
+        NetworkReview iv1 = new NetworkReview();
+        iv1.setTrack(NetworkReviewTrack.INTERVIEW);
+        iv1.setProcessRating(4);
+        iv1.setRateRating(5);
+        iv1.setCommunicationRating(4);
+        iv1.setTechnicalRelevanceRating(5);
+        iv1.setProcessTags("FAST_AND_RESPECTFUL,UNKNOWN_TAG");
+        iv1.setText("Quick and constructive technical call.");
+        iv1.setAdvice("Ask about cloud stack.");
+
+        NetworkReview iv2 = new NetworkReview();
+        iv2.setTrack(NetworkReviewTrack.INTERVIEW);
+        iv2.setProcessRating(0);
+        iv2.setRateRating(0);
+        iv2.setProcessTags("  ");
+        iv2.setText("Unscored snippet");
+
+        NetworkReview iv3 = new NetworkReview();
+        iv3.setTrack(NetworkReviewTrack.INTERVIEW);
+        iv3.setProcessRating(3);
+        iv3.setRateRating(3);
+        iv3.setText("Third snippet");
+
+        NetworkReview iv4 = new NetworkReview();
+        iv4.setTrack(NetworkReviewTrack.INTERVIEW);
+        iv4.setProcessRating(2);
+        iv4.setRateRating(2);
+        iv4.setText("Fourth snippet capped at 3");
+
+        NetworkReview missionOnly = new NetworkReview();
+        missionOnly.setTrack(NetworkReviewTrack.MISSION);
+
+        when(projects.findById(20L)).thenReturn(Optional.of(project));
+        when(steps.findById(30L)).thenReturn(Optional.of(step));
+        when(contacts.findByClientId(10L)).thenReturn(List.of());
+        when(contacts.findByClientId(11L)).thenReturn(List.of());
+        when(interactions.findByProjectIdOrderByOccurredOnDescIdDesc(20L)).thenReturn(List.of());
+        when(cvVersions.findByProjectIdOrderByCreatedAtDescIdDesc(20L)).thenReturn(List.of());
+        when(attachments.findSummaries(20L)).thenReturn(List.of());
+        when(reviewRepo.findByCompanyKeyInAndStatusOrderByUpdatedAtDescIdDesc(
+            List.of("siren:552100554", "name:grand compte"), NetworkReviewStatus.PUBLISHED))
+            .thenReturn(List.of(iv1, iv2, iv3, iv4, missionOnly));
+        when(reviewRepo.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc("name:esn alpha", NetworkReviewStatus.PUBLISHED))
+            .thenReturn(List.of(missionOnly));
+
+        InterviewBrief brief = service.getBrief(1L, 20L, 30L);
+        assertThat(brief.peerInsights()).singleElement().satisfies(pi -> {
+            assertThat(pi.companyName()).isEqualTo("Grand Compte");
+            assertThat(pi.kind()).isEqualTo(NetworkReviewKind.CLIENT);
+            assertThat(pi.reviewCount()).isEqualTo(4);
+            assertThat(pi.snippets()).hasSize(3);
+            assertThat(pi.tagCounts()).containsEntry(ReviewProcessTag.FAST_AND_RESPECTFUL, 1L);
+            assertThat(pi.interviewOverall()).isNotNull();
+        });
+
+        // Also test ESN with unscored interview only (overall == null) and blank company name skipped
+        project.getClient().setCompanyName("   ");
+        when(reviewRepo.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc("name:esn alpha", NetworkReviewStatus.PUBLISHED))
+            .thenReturn(List.of(iv2));
+        InterviewBrief esnBrief = service.getBrief(1L, 20L, 30L);
+        assertThat(esnBrief.peerInsights()).singleElement().satisfies(pi -> {
+            assertThat(pi.kind()).isEqualTo(NetworkReviewKind.ESN);
+            assertThat(pi.interviewOverall()).isNull();
+        });
     }
 }

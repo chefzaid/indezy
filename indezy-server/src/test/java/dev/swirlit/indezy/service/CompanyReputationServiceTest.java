@@ -7,9 +7,11 @@ import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.NetworkReview;
+import dev.swirlit.indezy.model.NetworkReviewVote;
 import dev.swirlit.indezy.model.enums.NetworkReviewKind;
 import dev.swirlit.indezy.model.enums.NetworkReviewStatus;
 import dev.swirlit.indezy.model.enums.NetworkReviewTrack;
+import dev.swirlit.indezy.model.enums.ReviewTrend;
 import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.NetworkReviewRepository;
@@ -104,6 +106,86 @@ class CompanyReputationServiceTest {
             new CompanyReputationDtos.AddToCrmRequest("Acme Client", "552100554", NetworkReviewKind.CLIENT, "Paris", null));
         assertThat(added.created()).isTrue();
         assertThat(added.clientId()).isEqualTo(88L);
+    }
+
+    @Test
+    void coversTrendsTjmBracketsVotesProfileFallbacksExistingCrmAndFilters() {
+        // 5 mission reviews (3 recent high + 2 older low -> IMPROVING trend + >=5 TJM brackets) + interview with unknown tag
+        NetworkReview r1 = missionReview(1L, "siren:552100554", "Acme Client", NetworkReviewKind.CLIENT, 5, 5);
+        r1.setTjmBracket("650-750");
+        r1.setUpdatedAt(LocalDateTime.now().minusMonths(1));
+        NetworkReview r2 = missionReview(2L, "siren:552100554", "Acme Client", NetworkReviewKind.CLIENT, 5, 5);
+        r2.setTjmBracket("650-750");
+        r2.setUpdatedAt(null);
+        r2.setCreatedAt(LocalDateTime.now().minusMonths(2));
+        NetworkReview r3 = missionReview(3L, "siren:552100554", "Acme Client", NetworkReviewKind.CLIENT, 5, 5);
+        r3.setTjmBracket("750-850");
+        r3.setUpdatedAt(LocalDateTime.now().minusMonths(3));
+        NetworkReview r4 = missionReview(4L, "siren:552100554", "Acme Client", NetworkReviewKind.CLIENT, 2, 2);
+        r4.setProcessRating(2);
+        r4.setTjmBracket("550-650");
+        r4.setUpdatedAt(LocalDateTime.now().minusMonths(18));
+        NetworkReview r5 = missionReview(5L, "siren:552100554", "Acme Client", NetworkReviewKind.CLIENT, 2, 2);
+        r5.setProcessRating(2);
+        r5.setTjmBracket("550-650");
+        r5.setUpdatedAt(LocalDateTime.now().minusMonths(20));
+
+        NetworkReview ivOnly = interviewReview(6L, "name:onlyiv", "OnlyIv", "FAST_AND_RESPECTFUL,BOGUS_TAG");
+        ivOnly.setCommunicationRating(null);
+        ivOnly.setTechnicalRelevanceRating(null);
+        when(reviews.findByStatusOrderByUpdatedAtDescIdDesc(NetworkReviewStatus.PUBLISHED))
+            .thenReturn(List.of(r1, r2, r3, r4, r5, ivOnly));
+
+        NetworkReviewVote v1 = new NetworkReviewVote();
+        v1.setReviewId(1L);
+        v1.setUserId(7L);
+        NetworkReviewVote v2 = new NetworkReviewVote();
+        v2.setReviewId(1L);
+        v2.setUserId(99L);
+        when(votes.findByReviewIdIn(any())).thenReturn(List.of(v1, v2));
+
+        // Existing CRM clients matched by SIREN and by folded name
+        Client crmSiren = new Client();
+        crmSiren.setId(50L);
+        crmSiren.setCompanyName("Acme Client");
+        crmSiren.setSiren("552100554");
+        Client crmName = new Client();
+        crmName.setId(51L);
+        crmName.setCompanyName("OnlyIv");
+        when(clients.findByFreelanceId(10L)).thenReturn(List.of(crmSiren, crmName));
+
+        CompanyReputationDtos.CompanyProfile prof = service.profile(7L, 10L, "siren:552100554");
+        assertThat(prof.trend()).isNotNull();
+        assertThat(prof.trend().direction()).isEqualTo(ReviewTrend.IMPROVING);
+        assertThat(prof.tjmBrackets()).isNotEmpty();
+        assertThat(prof.reviews().getFirst().helpfulCount()).isEqualTo(2L);
+        assertThat(prof.reviews().getFirst().helpfulVotedByMe()).isTrue();
+        assertThat(prof.summary().inMyCrm()).isTrue();
+
+        // Profile fallback for unknown SIREN found in openData, unknown name:* key, and invalid key 404
+        when(directory.profileBySiren("111222333")).thenReturn(Optional.of(
+            new ExternalBenchmarksDtos.OpenDataProfile("111222333", null, null, null, null, null, null, List.of(), null, false, false, null, null)));
+        assertThat(service.profile(7L, 10L, "siren:111222333").summary().companyName()).isEqualTo("111222333");
+        assertThat(service.profile(7L, 10L, "name:unknownco").summary().companyName()).isEqualTo("unknownco");
+        assertThatThrownBy(() -> service.profile(7L, 10L, "badkey")).isInstanceOf(ResourceNotFoundException.class);
+
+        // Search by SIREN, interview-only minRating filter, and directory null-dto skip
+        when(directory.search("552100554")).thenReturn(List.of(
+            new CompanyDto(null, "Skip", null, null, null, null, null, null, false),
+            new CompanyDto("552100554", "Acme Client", null, null, null, null, null, null, false)));
+        assertThat(service.search(7L, 10L, "552100554", null, null, null, false)).hasSize(1);
+        assertThat(service.search(7L, 10L, "onlyiv", null, 1.0, null, true)).hasSize(1);
+
+        // Lookup by folded name fallback + existing CRM idempotency + ESN scorecard only
+        assertThat(service.lookup(7L, 10L, "Acme Client", null)).isNotNull();
+        assertThat(service.lookup(7L, 10L, "FastESN", null)).isNotNull();
+        assertThat(service.lookup(7L, 10L, "NonExistent", null)).isNull();
+
+        CompanyReputationDtos.AddToCrmResponse existingRes = service.addToCrm(7L, 10L,
+            new CompanyReputationDtos.AddToCrmRequest("Acme Client", "552100554", NetworkReviewKind.ESN, " ", " 1 rue "));
+        assertThat(existingRes.created()).isFalse();
+        assertThat(existingRes.clientId()).isEqualTo(50L);
+        assertThat(CompanyReputationService.normalizedOfferKey("Capgemini")).isNotBlank();
     }
 
     private static NetworkReview missionReview(Long id, String key, String name, NetworkReviewKind kind, int pay, int rate) {

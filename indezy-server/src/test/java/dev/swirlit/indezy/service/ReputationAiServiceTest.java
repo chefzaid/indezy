@@ -133,4 +133,102 @@ class ReputationAiServiceTest {
         assertThat(aiPolished.aiGenerated()).isTrue();
         assertThat(aiPolished.text()).contains("65 jours");
     }
+
+    @Test
+    void coversAiBriefFallbackErrorsNegativeThresholdsAllTagsAndClientQuestions() {
+        ReputationAiService service = new ReputationAiService(network, reputation, clients, contacts);
+        service.setAi(ai);
+        service.setSnapshots(snapshots);
+
+        // Client with low ratings, slow payments, low recommend %, all process tags, long pros/cons, and higher Glassdoor
+        CompanyReputationDtos.CompanySummary lowClient = new CompanyReputationDtos.CompanySummary(
+            "name:slowco", "SlowCo", null, NetworkReviewKind.CLIENT,
+            4, 3, 1, 2.6, 2.8, 2.9, 2.5, 30.0, 1, 65, null, null, null, 4,
+            List.of(ReviewProcessTag.GHOSTING, ReviewProcessTag.RATE_BAIT_AND_SWITCH,
+                ReviewProcessTag.PHANTOM_MISSION, ReviewProcessTag.EXCESSIVE_STEPS,
+                ReviewProcessTag.FAST_AND_RESPECTFUL, ReviewProcessTag.CLEAR_TECHNICAL_FIT),
+            true, 20L);
+        String longNote = "A".repeat(140);
+        NetworkReviewDtos.Review r1 = new NetworkReviewDtos.Review(
+            1L, NetworkReviewKind.CLIENT, NetworkReviewTrack.MISSION, 2, 2, 2, false,
+            null, null, null, null, null, null, null, null, null, null,
+            List.of(), "Retards récurrents sur facturation.", longNote, longNote, "Demander un acompte",
+            2026, 1, null, null, false, false, 0L, false, LocalDateTime.now(), false);
+        var profile = new CompanyReputationDtos.CompanyProfile(lowClient, null, null, null, List.of(), List.of(r1), null, null, List.of());
+        when(reputation.profile(1L, 10L, "name:slowco")).thenReturn(profile);
+
+        ExternalCompanySnapshot highGd = new ExternalCompanySnapshot();
+        highGd.setOverallRating(BigDecimal.valueOf(4.2));
+        when(snapshots.findByFreelanceIdAndClientIdAndSource(10L, 20L, "GLASSDOOR")).thenReturn(Optional.of(highGd));
+
+        // AI throws -> falls back deterministically
+        when(ai.status(1L)).thenReturn(new AiDtos.Status(true, "claude", false, null, Map.of(), 0.0, 10.0, Map.of()));
+        when(ai.structured(eq(1L), eq(AiFeature.COMPANY_REPUTATION_SUMMARY), any(), any(), eq(ReputationAiService.AiBrief.class), anyLong(), any()))
+            .thenThrow(new RuntimeException("rate limited"));
+
+        CompanyReputationDtos.ReputationBrief fallback = service.summarize(1L, 10L, "name:slowco");
+        assertThat(fallback.eligible()).isTrue();
+        assertThat(fallback.aiGenerated()).isFalse();
+        assertThat(fallback.cdiVsFreelanceTakeaway()).contains("4.2");
+        assertThat(fallback.watchOuts()).isNotEmpty();
+        assertThat(fallback.interviewQuestions()).hasSize(3);
+
+        // AI success path on another company key
+        CompanyReputationDtos.CompanySummary okClient = new CompanyReputationDtos.CompanySummary(
+            "name:goodco", "GoodCo", null, NetworkReviewKind.CLIENT,
+            3, 0, 3, null, null, null, 3.9, null, 0, null, null, null, null, 0, List.of(), false, null);
+        when(reputation.profile(1L, 10L, "name:goodco"))
+            .thenReturn(new CompanyReputationDtos.CompanyProfile(okClient, null, null, null, List.of(), List.of(r1), null, null, List.of()));
+        when(ai.structured(eq(1L), eq(AiFeature.COMPANY_REPUTATION_SUMMARY), any(), any(), eq(ReputationAiService.AiBrief.class), anyLong(), any()))
+            .thenReturn(new ReputationAiService.AiBrief(List.of("Bonne ambiance", " "), List.of("Process lent"), "Consensus positif.", List.of("Q1", "Q2", "Q3")));
+
+        CompanyReputationDtos.ReputationBrief aiBrief = service.summarize(1L, 10L, "name:goodco");
+        assertThat(aiBrief.aiGenerated()).isTrue();
+        assertThat(aiBrief.strengths()).containsExactly("Bonne ambiance");
+    }
+
+    @Test
+    void coversDeterministicEdgeCasesAndPolishFallbacks() {
+        // Aligned Glassdoor takeaway + null ratings fallback + null sanitize
+        CompanyReputationDtos.CompanySummary minimal = new CompanyReputationDtos.CompanySummary(
+            "name:min", "MinCo", null, NetworkReviewKind.CLIENT,
+            3, 0, 0, null, null, null, null, null, 0, null, null, null, null, 0, List.of(), false, null);
+        var minProfile = new CompanyReputationDtos.CompanyProfile(minimal, null, null, null, List.of(), List.of(), null, null, List.of());
+        CompanyReputationDtos.ReputationBrief minBrief = ReputationAiService.deterministicBrief(minProfile, null);
+        assertThat(minBrief.strengths()).hasSize(1);
+        assertThat(minBrief.cdiVsFreelanceTakeaway()).contains("MinCo");
+
+        CompanyReputationDtos.CompanySummary aligned = new CompanyReputationDtos.CompanySummary(
+            "name:al", "AlignedCo", null, NetworkReviewKind.CLIENT,
+            3, 3, 0, 3.8, 3.7, 3.8, null, 60.0, 0, 45, null, null, null, 0, List.of(), false, null);
+        ExternalCompanySnapshot alignedGd = new ExternalCompanySnapshot();
+        alignedGd.setOverallRating(BigDecimal.valueOf(3.7));
+        CompanyReputationDtos.ReputationBrief alignedBrief = ReputationAiService.deterministicBrief(
+            new CompanyReputationDtos.CompanyProfile(aligned, null, null, null, List.of(), List.of(), null, null, List.of()), alignedGd);
+        assertThat(alignedBrief.cdiVsFreelanceTakeaway()).contains("cohérent");
+
+        assertThat(ReputationAiService.sanitizeDeterministic(null, List.of())).isEmpty();
+        assertThat(ReputationAiService.sanitizeDeterministic("Normal text", List.of("ab", "   "))).isEqualTo("Normal text");
+
+        // AI polish throwing exception falls back deterministically
+        ReputationAiService service = new ReputationAiService(network, reputation, clients, contacts);
+        service.setAi(ai);
+        Freelance fl = new Freelance();
+        fl.setId(10L);
+        Client client = new Client();
+        client.setId(7L);
+        client.setFreelance(fl);
+        client.setCompanyName("FallCo");
+        when(clients.findById(7L)).thenReturn(Optional.of(client));
+        when(contacts.findByClientId(7L)).thenReturn(List.of());
+        when(ai.status(1L)).thenReturn(new AiDtos.Status(true, "claude", false, null, Map.of(), 0.0, 10.0, Map.of()));
+        when(ai.structured(eq(1L), eq(AiFeature.REVIEW_POLISH), any(), any(), eq(ReputationAiService.AiPolished.class), anyLong(), any()))
+            .thenThrow(new RuntimeException("timeout"));
+
+        NetworkReviewDtos.PolishResponse res = service.polish(1L, 10L, 7L,
+            new NetworkReviewDtos.PolishRequest("Voleur sur https://evil.fr", " ", "Arnaque", "Bon conseil"));
+        assertThat(res.aiGenerated()).isFalse();
+        assertThat(res.pros()).isNull();
+        assertThat(res.advice()).isEqualTo("Bon conseil");
+    }
 }

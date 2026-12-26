@@ -501,4 +501,103 @@ class NetworkReviewServiceTest {
         assertThat(nudges).extracting(NetworkReviewDtos.ReviewNudge::track)
             .containsExactly(NetworkReviewTrack.MISSION, NetworkReviewTrack.INTERVIEW);
     }
+
+    @Test
+    void coversNudgeEdgeCasesDecliningStableTrendValidatedCraAndWatchNotify() {
+        // toggleHelpful when reviewVotes is null returns 0 / false
+        NetworkReview pub = new NetworkReview();
+        pub.setId(88L);
+        pub.setAuthorId(99L);
+        pub.setStatus(NetworkReviewStatus.PUBLISHED);
+        when(reviews.findById(88L)).thenReturn(Optional.of(pub));
+        assertThat(service.toggleHelpful(7L, 88L).helpfulCount()).isZero();
+
+        // Declining & Stable trends + null updatedAt/createdAt + invalid TJM bracket + null sort
+        LocalDateTime now = LocalDateTime.now();
+        NetworkReview r1 = new NetworkReview();
+        r1.setId(1L);
+        r1.setAuthorId(1L);
+        r1.setTrack(NetworkReviewTrack.MISSION);
+        r1.setPaymentRating(2);
+        r1.setProcessRating(2);
+        r1.setRateRating(2);
+        r1.setTjmBracket("invalid-range");
+        r1.setUpdatedAt(null);
+        r1.setCreatedAt(now.minusMonths(1));
+        NetworkReview r2 = new NetworkReview();
+        r2.setId(2L);
+        r2.setAuthorId(2L);
+        r2.setTrack(NetworkReviewTrack.MISSION);
+        r2.setPaymentRating(2);
+        r2.setProcessRating(2);
+        r2.setRateRating(2);
+        r2.setUpdatedAt(null);
+        r2.setCreatedAt(null);
+        NetworkReview o1 = new NetworkReview();
+        o1.setId(3L);
+        o1.setAuthorId(3L);
+        o1.setTrack(NetworkReviewTrack.MISSION);
+        o1.setPaymentRating(5);
+        o1.setProcessRating(5);
+        o1.setRateRating(5);
+        o1.setUpdatedAt(now.minusMonths(18));
+        NetworkReview o2 = new NetworkReview();
+        o2.setId(4L);
+        o2.setAuthorId(4L);
+        o2.setTrack(NetworkReviewTrack.MISSION);
+        o2.setPaymentRating(5);
+        o2.setProcessRating(5);
+        o2.setRateRating(5);
+        o2.setUpdatedAt(now.minusMonths(20));
+        when(reviews.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc("name:acme corp", NetworkReviewStatus.PUBLISHED))
+            .thenReturn(List.of(r1, r2, o1, o2));
+        assertThat(service.company(7L, 10L, 20L, null, false, null).trend().direction()).isEqualTo(ReviewTrend.DECLINING);
+
+        r1.setPaymentRating(5);
+        r1.setProcessRating(5);
+        r1.setRateRating(5);
+        r2.setPaymentRating(5);
+        r2.setProcessRating(5);
+        r2.setRateRating(5);
+        assertThat(service.company(7L, 10L, 20L, null, false, "NEWEST").trend().direction()).isEqualTo(ReviewTrend.STABLE);
+    }
+
+    @Test
+    void coversNudgeCapThreeMonthsValidatedCraAndWatchNotify() {
+        // Nudge edge cases: THREE_MONTHS_ON_MISSION, alreadyReviewed skip, same client/middleman dedup, MAX_NUDGES cap
+        List<Project> many = new java.util.ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            Client c = new Client();
+            c.setId(200L + i);
+            c.setCompanyName("Client " + i);
+            Project p = new Project();
+            p.setId(400L + i);
+            p.setRole("Role " + i);
+            p.setStatus(ProjectStatus.WON);
+            p.setClient(c);
+            p.setMiddleman(c);
+            p.setStartDate(LocalDate.now().minusMonths(6));
+            many.add(p);
+        }
+        NetworkReview already = new NetworkReview();
+        already.setCompanyKey("name:client 0");
+        already.setTrack(NetworkReviewTrack.MISSION);
+        when(reviews.findByAuthorId(7L)).thenReturn(List.of(already));
+        when(projects.findByFreelanceId(10L)).thenReturn(many);
+        List<NetworkReviewDtos.ReviewNudge> capped = service.nudges(7L, 10L);
+        assertThat(capped).hasSize(NetworkReviewService.MAX_NUDGES);
+        assertThat(capped.getFirst().reasonCode()).isEqualTo("THREE_MONTHS_ON_MISSION");
+
+        // Validated CRA billing verification + watcher notification on write & release
+        ActivityReportRepository cra = mock(ActivityReportRepository.class);
+        CompanyWatchService watchService = mock(CompanyWatchService.class);
+        service.setActivityReports(cra);
+        service.setCompanyWatches(watchService);
+        when(projects.wonWith(10L, 20L)).thenReturn(true);
+        when(cra.existsValidatedWithClient(10L, 20L)).thenReturn(true);
+        when(reviews.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc("name:acme corp", NetworkReviewStatus.PUBLISHED))
+            .thenReturn(List.of());
+        service.write(7L, 10L, 20L, new NetworkReviewDtos.Draft(5, 5, 5, "Great validated CRA mission experience."));
+        verify(watchService).notifyWatchersOfNewReview(eq(7L), any());
+    }
 }

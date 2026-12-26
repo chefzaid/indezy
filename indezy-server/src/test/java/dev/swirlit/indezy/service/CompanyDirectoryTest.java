@@ -151,4 +151,52 @@ class CompanyDirectoryTest {
         assertThat(directory.profileBySiren("invalid")).isEmpty();
         assertThat(directory.profileBySiren(null)).isEmpty();
     }
+
+    @Test
+    void coversOpenDataAndEgaproFallbackAndErrorBranches() {
+        // Fallback single "note" + "annee", non-year keys in "notes", nom_complet fallback, and 503/mismatch paths
+        final String[] egaproBody = {"""
+            {"data": [{"siren": "111222333", "notes": {"meta": "x", "2024": "na"}, "note": 87, "annee": 2024}]}"""};
+        final int[] egaproStatus = {200};
+        server.createContext("/egapro2/search", exchange -> {
+            byte[] body = egaproBody[0].getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(egaproStatus[0], body.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(body);
+            }
+        });
+        ReflectionTestUtils.setField(directory, "egaproUrl", "http://127.0.0.1:" + server.getAddress().getPort() + "/egapro2");
+        answer = """
+            {"results": [{"siren": "111222333", "nom_complet": "FALLBACK NAME",
+              "complements": {"liste_idcc": ["", "9999"], "egapro_renseignee": true}}]}""";
+
+        var p1 = directory.profileBySiren("111222333");
+        assertThat(p1).isPresent();
+        assertThat(p1.get().companyName()).isEqualTo("FALLBACK NAME");
+        assertThat(p1.get().egaproScore()).isEqualTo(87);
+        assertThat(p1.get().egaproYear()).isEqualTo(2024);
+
+        // Egapro 503 -> profile still succeeds with null egaproScore
+        egaproStatus[0] = 503;
+        answer = """
+            {"results": [{"siren": "222333444", "nom_raison_sociale": "NO EGAPRO",
+              "complements": {"egapro_renseignee": true}}]}""";
+        var p2 = directory.profileBySiren("222333444");
+        assertThat(p2).isPresent();
+        assertThat(p2.get().egaproScore()).isNull();
+
+        // Blank egaproUrl -> skips HTTP call; SIREN mismatch in results -> empty; 503 search -> empty
+        ReflectionTestUtils.setField(directory, "egaproUrl", "  ");
+        answer = """
+            {"results": [{"siren": "333444555", "nom_raison_sociale": "SKIP EGAPRO",
+              "complements": {"egapro_renseignee": true}}]}""";
+        assertThat(directory.profileBySiren("333444555")).isPresent();
+
+        answer = """
+            {"results": [{"siren": "999999999", "nom_raison_sociale": "OTHER"}]}""";
+        assertThat(directory.profileBySiren("444555666")).isEmpty();
+
+        status = 503;
+        assertThat(directory.profileBySiren("555666777")).isEmpty();
+    }
 }

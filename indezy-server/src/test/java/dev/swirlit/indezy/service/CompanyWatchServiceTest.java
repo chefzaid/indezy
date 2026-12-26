@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -66,5 +67,22 @@ class CompanyWatchServiceTest {
         service.notifyWatchersOfNewReview(20L, List.of("siren:552100554"));
         verify(notices).watchedCompanyReview(10L);
         verify(notices, never()).watchedCompanyReview(20L);
+
+        // Edge cases: blank unwatch, null/empty keys notify, limit reached, key normalization fallback, default kind
+        service.unwatch(10L, null);
+        service.unwatch(10L, "   ");
+        service.notifyWatchersOfNewReview(20L, null);
+        service.notifyWatchersOfNewReview(20L, List.of());
+
+        when(watches.findByUserIdAndCompanyKey(10L, "name:beta")).thenReturn(Optional.empty());
+        when(watches.findByUserIdOrderByCreatedAtDescIdDesc(10L)).thenReturn(List.of());
+        service.watch(10L, 100L, new CompanyReputationDtos.WatchRequest(" ", "Beta", null, null));
+
+        List<CompanyWatch> full = java.util.Collections.nCopies(CompanyWatchService.MAX_WATCHES, saved);
+        when(watches.findByUserIdAndCompanyKey(10L, "siren:111222333")).thenReturn(Optional.empty());
+        when(watches.findByUserIdOrderByCreatedAtDescIdDesc(10L)).thenReturn(full);
+        assertThatThrownBy(() -> service.watch(10L, 100L,
+            new CompanyReputationDtos.WatchRequest("", "FullCo", "111222333", NetworkReviewKind.ESN)))
+            .isInstanceOf(IllegalArgumentException.class);
     }
 }
