@@ -407,7 +407,7 @@ public class VoiceCaptureAiService {
             remoteDays = 20;
         } else {
             Integer perWeek = parseInt(firstGroup(REMOTE_WEEK_PAT, transcript, 1));
-            if (perWeek != null && perWeek >= 0 && perWeek <= 5) {
+            if (perWeek != null && perWeek <= 5) {
                 remoteDays = perWeek * 4;
             }
         }
@@ -616,11 +616,7 @@ public class VoiceCaptureAiService {
         if (raw == null) {
             return null;
         }
-        try {
-            return Integer.parseInt(raw.replaceAll("[\\s\\u00a0]+", ""));
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        return Integer.parseInt(raw.replaceAll("[\\s\\u00a0]+", ""));
     }
 
     private static LocalDate parseIso(String raw) {

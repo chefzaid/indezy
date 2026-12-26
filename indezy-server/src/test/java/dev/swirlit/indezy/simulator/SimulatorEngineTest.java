@@ -1091,4 +1091,94 @@ class SimulatorEngineTest {
             LegalStatus.EI_IR, pasZeroBase, ExpensesInput.ZERO_ALL, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.NONE))
             .pasSummary().effectiveIrRatePercent()).isEqualByComparingTo("0");
     }
+
+    @Test
+    void coversRemainingSimulatorEngineEdgeBranches() {
+        // 1. autoOptimize(MAX_NET_SAFE_PROTECTION) where baseline has >=4 quarters (gross ~8k > 7212) AND pumaTriggered==true (<9612)
+        RemunerationInput pumaWith4Q = new RemunerationInput(new BigDecimal("0.08"), true, false, new BigDecimal("1000"),
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ONE, new BigDecimal("5.0"), null, new BigDecimal("0.08"),
+            false, null, BigDecimal.ZERO, null, AreMode.NONE, false, BigDecimal.ZERO);
+        SimulationInput pumaInput = new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, pumaWith4Q, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.NONE);
+        assertThat(engine.simulate(pumaInput).socialProtection().retirementQuarters()).isEqualTo(4);
+        assertThat(engine.simulate(pumaInput).socialProtection().pumaTriggered()).isTrue();
+        OptimizeResponse optSafe = engine.autoOptimize(pumaInput, OptimizationObjective.MAX_NET_SAFE_PROTECTION);
+        assertThat(optSafe.optimized().socialProtection().pumaTriggered()).isFalse();
+
+        // 2. compareAreArce with areRemainingDays == null (defaults to 540); projectMultiYear with empty List.of()
+        assertThat(engine.compareAreArce(pumaInput, 18).arceGrossCapital()).isPositive();
+        assertThat(engine.projectMultiYear(pumaInput, List.of()).years()).hasSize(5);
+
+        // 3. Micro VFL with 0 revenue -> effRate = 0; Micro in ZFRR year 3 (!isMicro(status) false in CFE zone check)
+        HouseholdInput vflOk = new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false,
+            null, false, true, BigDecimal.valueOf(10000), false, null, BigDecimal.ZERO);
+        assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.ZERO, 0, BigDecimal.ZERO, true,
+            LegalStatus.MICRO_BNC, vflOk, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.ZFRR))
+            .pasSummary().effectiveIrRatePercent()).isEqualByComparingTo("0.0");
+
+        // 4. SASU_IS JEI with 0 salary (grossSalary == 0); SELAS_IS with distributeDividends == false (dividendsGross == 0)
+        RemunerationInput zeroSalNoDiv = new RemunerationInput(BigDecimal.ZERO, false, false, new BigDecimal("1000"),
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ONE, new BigDecimal("5.0"), null, null,
+            false, null, BigDecimal.ZERO, 0, AreMode.NONE, false, BigDecimal.ZERO);
+        assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, zeroSalNoDiv, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.JEI))
+            .alerts()).extracting(SimulatorDtos.ComplianceAlert::code).doesNotContain("JEI_CONDITIONS");
+        assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
+            LegalStatus.SELAS_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, zeroSalNoDiv, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.NONE))
+            .dividendsGross()).isEqualByComparingTo("0.00");
+
+        // 5. SASU_IR with low revenue (puma == 0) AND SASU_IR with profit = 50% PASS + 0.01 (computePuma rounds to 0.00!)
+        assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(100), 100, BigDecimal.ZERO, true,
+            LegalStatus.SASU_IR, HouseholdInput.DEFAULT, ExpensesInput.ZERO_ALL, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.NONE))
+            .socialProtection().pumaTriggered()).isFalse();
+        assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.ZERO, 0, new BigDecimal("24030.01"), true,
+            LegalStatus.SASU_IR, HouseholdInput.DEFAULT, ExpensesInput.ZERO_ALL, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.NONE))
+            .pumaTax()).isEqualByComparingTo("0.00");
+
+        // 6. Portage with ZERO_ALL expenses and null / zero portageExpenseShare
+        assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(600), 200, BigDecimal.ZERO, true,
+            LegalStatus.PORTAGE, HouseholdInput.DEFAULT, ExpensesInput.ZERO_ALL, zeroSalNoDiv, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.NONE))
+            .formulaTrail()).noneMatch(f -> f.label().contains("Frais professionnels portage"));
+        RemunerationInput zeroShare = new RemunerationInput(new BigDecimal("0.40"), true, false, new BigDecimal("1000"),
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ONE, new BigDecimal("5.0"), null, BigDecimal.ZERO,
+            true, null, BigDecimal.ZERO, 0, AreMode.NONE, false, BigDecimal.ZERO);
+        assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(600), 200, BigDecimal.ZERO, true,
+            LegalStatus.PORTAGE, HouseholdInput.DEFAULT, ExpensesInput.ZERO_ALL, zeroShare, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.NONE))
+            .formulaTrail()).noneMatch(f -> f.label().contains("Frais professionnels portage"));
+
+        // 7. forceStatusOverhead == true with positive CFE; EURL_IS with ACRE at high revenue (alerts==null in convergence loop + acreRate==0)
+        ExpensesInput forcedOverhead = new ExpensesInput(
+            new BigDecimal("2400"), new BigDecimal("1200"), new BigDecimal("600"), BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, 5, false, BigDecimal.ZERO,
+            null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, true, 1, 0, true,
+            BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 3, BigDecimal.ZERO,
+            VehicleType.CAR, BigDecimal.ZERO, 0, true);
+        assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(1200), 210, BigDecimal.ZERO, true,
+            LegalStatus.EURL_IS, HouseholdInput.DEFAULT, forcedOverhead, zeroShare, OptimizationsInput.DEFAULT, 1, TaxZoneRegime.NONE))
+            .alerts()).extracting(SimulatorDtos.ComplianceAlert::code).contains("ACRE_PASS_CLIFF");
+
+        // 8. HOLDING_SASU_IS with holdingOverheadAnnual == 0 (defaults to 2500); PAS negative rate & PAS rate in [-1000, 2000] band
+        OptimizationsInput zeroHoldingOverhead = new OptimizationsInput(false, new BigDecimal("25"), 0, BigDecimal.ZERO, 0,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            true, false, BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("6.0"), true, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false, 10, new BigDecimal("5.5"), BigDecimal.ZERO, LegalStatus.SASU_IS);
+        assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
+            LegalStatus.HOLDING_SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, zeroHoldingOverhead, 3, TaxZoneRegime.NONE))
+            .retainedCompanyCashAnnual()).isPositive();
+
+        HouseholdInput negPas = new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false,
+            null, false, false, null, false, new BigDecimal("-5"), BigDecimal.ZERO);
+        assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(500), 200, BigDecimal.ZERO, true,
+            LegalStatus.EI_IR, negPas, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.NONE))
+            .pasSummary().estimatedPasRegularization()).isEqualByComparingTo("0.00");
+
+        SimulationResult refEi = engine.simulate(baseInput(LegalStatus.EI_IR, 500, 200));
+        HouseholdInput closePas = new HouseholdInput(false, 0, BigDecimal.ZERO, BigDecimal.ZERO, false,
+            null, false, false, null, false, refEi.pasSummary().effectiveIrRatePercent(), BigDecimal.ZERO);
+        assertThat(engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(500), 200, BigDecimal.ZERO, true,
+            LegalStatus.EI_IR, closePas, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.NONE))
+            .alerts()).extracting(SimulatorDtos.ComplianceAlert::code).doesNotContain("PAS_UNDER_WITHHELD", "PAS_OVER_WITHHELD");
+    }
 }

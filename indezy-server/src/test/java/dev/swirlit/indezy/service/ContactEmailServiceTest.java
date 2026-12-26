@@ -965,4 +965,131 @@ class ContactEmailServiceTest {
         c1.setEmail("   ");
         assertThatThrownBy(() -> svc.send(7L, 1L, 1L, message(false))).isInstanceOf(FieldRejectedException.class);
     }
+
+    @Test
+    void coversRemainingNullGuardsCampaignEarliestMergeAndOptionalServiceBranches() throws Exception {
+        ContactEmailService svc = service();
+        Client esn = company(10L, "Alpha ESN", false, false);
+        Freelance ws = new Freelance();
+        ws.setId(1L);
+        ws.setFirstName("Ada");
+        ws.setEmail("ada@example.com");
+        Contact c1 = person(1L, "Alice", "a@alpha.fr", esn);
+        c1.setFreelance(ws);
+        Contact cNoClient = person(2L, "Bob", "b@x.fr", null);
+        cNoClient.setFreelance(null);
+
+        // 1. campaignOpportunities earliest date merge when earlier date comes first (one.isBefore(other) == true)
+        dev.swirlit.indezy.model.ContactInteraction earlier = new dev.swirlit.indezy.model.ContactInteraction();
+        earlier.setContact(c1);
+        earlier.setCampaignId(1L);
+        earlier.setDirection(dev.swirlit.indezy.model.enums.InteractionDirection.OUTGOING);
+        earlier.setOccurredOn(LocalDate.of(2026, 1, 10));
+        dev.swirlit.indezy.model.ContactInteraction later = new dev.swirlit.indezy.model.ContactInteraction();
+        later.setContact(c1);
+        later.setCampaignId(2L);
+        later.setDirection(dev.swirlit.indezy.model.enums.InteractionDirection.OUTGOING);
+        later.setOccurredOn(LocalDate.of(2026, 3, 20));
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of());
+        when(interactions.findByContactFreelanceIdOrderByContactIdAscOccurredOnDescIdDesc(1L)).thenReturn(List.of(earlier, later));
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of(c1));
+        when(freelances.findProfileSkills(1L)).thenReturn(List.of());
+        assertThat(svc.availabilityRecipients(1L)).hasSize(1);
+
+        // 2. cvProfilesFor with offers==null, and with offers!=null + clientless contacts (keyOf.isEmpty())
+        var cvProfSvc = org.mockito.Mockito.mock(CvProfileService.class);
+        svc.setCvProfiles(cvProfSvc);
+        when(contacts.findWithClientByIdInAndFreelanceId(List.of(2L), 1L)).thenReturn(List.of(cNoClient));
+        when(cvProfSvc.closest(eq(7L), eq(1L), any(List.class))).thenReturn(List.of(Optional.empty()));
+        assertThat(svc.cvProfilesFor(7L, 1L, List.of(2L))).isEmpty();
+        var offerRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.JobOfferRepository.class);
+        svc.setOffers(offerRepo);
+        assertThat(svc.cvProfilesFor(7L, 1L, List.of(2L))).isEmpty();
+
+        // 3. cvProfileFor on contact with null freelance & null client + asked() with non-String skill row
+        when(contacts.findById(2L)).thenReturn(Optional.of(cNoClient));
+        when(cvProfSvc.closest(eq(7L), eq(1L), any(java.util.Set.class))).thenReturn(Optional.empty());
+        assertThat(svc.cvProfileFor(7L, 1L, 2L, null)).isEmpty();
+        when(contacts.findById(1L)).thenReturn(Optional.of(c1));
+        when(offerRepo.findPublishersSkills(any(), any())).thenReturn(List.<Object[]>of(new Object[] {1L, "alpha", 999, "T", NOW}));
+        assertThat(svc.cvProfileFor(7L, 1L, 1L, null)).isEmpty();
+
+        // 4. send(): users!=null with userId==null, missing workspace 404, project with null freelance,
+        //    bookingPages!=null with mailProperties==null, dossier=true with userId==null,
+        //    replyDomain null/blank when replies()=true, bookingPage null slug, null body in substituteBookingLink,
+        //    useKeptCv/cvVersionId/cvProfileId when optional services are null or projectId is null
+    }
+
+    @Test
+    void coversRemainingSendAndObjectNullGuardBranches() throws Exception {
+        ContactEmailService svc = service();
+        Client esn = company(10L, "Alpha ESN", false, false);
+        Freelance ws = new Freelance();
+        ws.setId(1L);
+        ws.setFirstName("Ada");
+        ws.setEmail("ada@example.com");
+        Contact c1 = person(1L, "Alice", "a@alpha.fr", esn);
+        c1.setFreelance(ws);
+        when(contacts.findById(1L)).thenReturn(Optional.of(c1));
+        when(mailer.configured()).thenReturn(true);
+        var userRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.UserRepository.class);
+        svc.setUsers(userRepo);
+        when(freelances.findById(1L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> svc.send(null, 1L, 1L, message(false)))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+
+        when(freelances.findById(1L)).thenReturn(Optional.of(ws));
+        when(composer.compose(any(), any(), any(), any(), any(), any(ContactEmailComposer.Delivery.class))).thenReturn(EMAIL);
+        var bookingRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.BookingPageRepository.class);
+        svc.setBookingPages(bookingRepo); // mailProperties still null
+        Project nullFlProj = new Project();
+        nullFlProj.setId(88L);
+        nullFlProj.setFreelance(null);
+        when(projects.findById(88L)).thenReturn(Optional.of(nullFlProj));
+
+        // dossier=true with userId==null (skips attached)
+        var dossierMsg = new ContactEmailService.Message(88L, "Sub", "Body", false, false, null, true, null, null, null, null, null, false);
+        assertThat(svc.send(null, 1L, 1L, dossierMsg)).isNotNull();
+
+        // MailProperties mock: replies()=true with null replyDomain, then blank replyDomain; BookingPage with null slug; null body
+        var mockProps = org.mockito.Mockito.mock(dev.swirlit.indezy.mail.MailProperties.class);
+        when(mockProps.replies()).thenReturn(true);
+        when(mockProps.replyDomain()).thenReturn(null);
+        when(mockProps.appUrl()).thenReturn("https://app.indezy.dev");
+        var nullSlugPage = new dev.swirlit.indezy.model.BookingPage();
+        nullSlugPage.setEnabled(true);
+        nullSlugPage.setSlug(null);
+        when(bookingRepo.findByFreelanceId(1L)).thenReturn(Optional.of(nullSlugPage));
+        svc.setMailProperties(mockProps);
+        svc.setUsers(null);
+        svc.setCvProfiles(null);
+        svc.setCvVersions(null);
+        svc.setProfileCvs(null);
+        dev.swirlit.indezy.dto.DossierDto sampleDossier = new dev.swirlit.indezy.dto.DossierDto(
+            "Ada", null, null, List.of(), null, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null, null);
+        when(dossiers.dossier(eq(7L), eq(1L), any())).thenReturn(sampleDossier);
+        when(dossiers.render(any(), any(), any())).thenReturn(new ActivityReportService.PdfFile("d.pdf", new byte[] {1}));
+
+        // useKeptCv=true (profileCvs==null), cvVersionId!=null & projectId!=null (cvVersions==null), cvProfileId!=null (cvProfiles==null), nullFlProj in askedFor
+        var fallbackAll = new ContactEmailService.Message(88L, "Sub", null, false, false, null, true, null, 40L, 30L, null, null, true);
+        assertThat(svc.send(7L, 1L, 1L, fallbackAll)).isNotNull();
+
+        // replyDomain blank + cvVersionId!=null with projectId==null + bookingPage enabled with valid slug + null body
+        when(mockProps.replyDomain()).thenReturn("   ");
+        nullSlugPage.setSlug("ada-call");
+        var verNoProj = new ContactEmailService.Message(null, "Sub", null, false, false, null, true, null, null, 30L, null, null, false);
+        assertThat(svc.send(7L, 1L, 1L, verNoProj)).isNotNull();
+
+        // 5. object() with sequences != null and contact.getId() == null
+        var seqSvc = org.mockito.Mockito.mock(ProspectionSequenceService.class);
+        svc.setProspectionSequences(seqSvc);
+        Contact idless = new Contact();
+        idless.setId(null);
+        idless.setDoNotContact(true);
+        dev.swirlit.indezy.model.ContactInteraction idlessObj = new dev.swirlit.indezy.model.ContactInteraction();
+        idlessObj.setContact(idless);
+        when(interactions.findByObjectionToken("idless")).thenReturn(Optional.of(idlessObj));
+        assertThat(svc.object("idless")).isTrue();
+        verify(seqSvc, never()).stopForContact(any(), any());
+    }
 }

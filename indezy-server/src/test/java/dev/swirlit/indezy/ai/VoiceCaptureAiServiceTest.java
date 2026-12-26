@@ -693,4 +693,124 @@ class VoiceCaptureAiServiceTest {
             false, null, null, null, null, null);
         assertThat(service.commit(1L, onsiteReq).projectId()).isEqualTo(305L);
     }
+
+    @Test
+    void coversNullFreelanceContextGuardsKeywordTriggersContactScoringAndAiBlankIsoDates() {
+        // 1. contextProject with null freelance ignored; ai wired with userId==null skips AI; contextContact without client;
+        //    contextProject without client or middleman; matched contact without client; email mismatch; short name <4; first+different last
+        Project noFlProj = new Project();
+        noFlProj.setId(80L);
+        noFlProj.setFreelance(null);
+        Project noClientProj = new Project();
+        noClientProj.setId(81L);
+        noClientProj.setFreelance(freelance);
+        Contact noClientCt = contact(82L, null, "Bob", "Martin", "bob@x.fr");
+        Contact shortNameCt = contact(83L, null, "Li", "", null);
+        when(clients.findByFreelanceId(1L)).thenReturn(List.of());
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of(noClientCt, shortNameCt));
+        when(projects.findById(80L)).thenReturn(Optional.of(noFlProj));
+        when(projects.findById(81L)).thenReturn(Optional.of(noClientProj));
+
+        service.setAi(ai);
+        ParseResponse r1 = service.parse(null, 1L, new ParseRequest("Appel avec Bob Dupont other@y.fr", 80L, 82L));
+        assertThat(r1.usedAi()).isFalse();
+        assertThat(r1.project().matchedProjectId()).isNull();
+        assertThat(r1.client().matchedClientId()).isNull();
+
+        ParseResponse r2 = service.parse(null, 1L, new ParseRequest("Appel avec Bob", 81L, null));
+        assertThat(r2.contact().matchedContactId()).isEqualTo(82L);
+        assertThat(r2.client().matchedClientId()).isNull();
+
+        // hasOpportunity keyword triggers individually: "mission", "tjm", "entretien" (without role/rate/remote)
+        assertThat(service.parse(null, 1L, new ParseRequest("Nouvelle mission.", null, null)).project().enabled()).isTrue();
+        assertThat(service.parse(null, 1L, new ParseRequest("Discussion sur le tjm", null, null)).project().enabled()).isTrue();
+        assertThat(service.parse(null, 1L, new ParseRequest("Premier entretien", null, null)).project().enabled()).isTrue();
+
+        // parseIso with null and blank dates from AI
+        when(ai.status(5L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
+        VoiceCaptureAiService.AiNote nullBlankDates = new VoiceCaptureAiService.AiNote(
+            null, null, false, null, null, null, null, null,
+            false, null, null, null, null, null, null, null, null, "ok", "   ", null);
+        when(ai.structured(eq(5L), eq(AiFeature.VOICE_CAPTURE), any(), any(), eq(VoiceCaptureAiService.AiNote.class),
+            anyLong(), any())).thenReturn(nullBlankDates);
+        ParseResponse aiNullDates = service.parse(5L, 1L, new ParseRequest("Note", null, null));
+        assertThat(aiNullDates.project().startDate()).isNull();
+        assertThat(aiNullDates.interaction().nextActionOn()).isNull();
+
+        // 2. commit() null freelance guards on client/contact/project, null summary without followUp,
+        //    existing project negative rate ignored, new project null dailyRate + null remoteDays, projectService missing created project
+        Client nullFlClient = new Client();
+        nullFlClient.setId(90L);
+        Contact nullFlContact = new Contact();
+        nullFlContact.setId(91L);
+        Project nullFlProject = new Project();
+        nullFlProject.setId(92L);
+        when(freelances.findById(1L)).thenReturn(Optional.of(freelance));
+        when(clients.findById(90L)).thenReturn(Optional.of(nullFlClient));
+        when(contacts.findById(91L)).thenReturn(Optional.of(nullFlContact));
+        when(projects.findById(92L)).thenReturn(Optional.of(nullFlProject));
+
+        assertThatThrownBy(() -> service.commit(1L, new CommitRequest(
+            false, 90L, null, null, false, false, null, null, null, null, null, null,
+            false, null, null, null, null, null, null, null, false, null, null, null, null, null)))
+            .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.commit(1L, new CommitRequest(
+            false, null, null, null, false, false, 91L, null, null, null, null, null,
+            false, null, null, null, null, null, null, null, false, null, null, null, null, null)))
+            .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.commit(1L, new CommitRequest(
+            false, null, null, null, false, false, null, null, null, null, null, null,
+            false, 92L, null, null, null, null, null, null, false, null, null, null, null, null)))
+            .isInstanceOf(ResourceNotFoundException.class);
+
+        Client okClient = client(10L, "OkCo", "Paris", true);
+        Contact okContact = contact(20L, okClient, "Ada", "Lovelace", "ada@ok.fr");
+        Project okProj = new Project();
+        okProj.setId(30L);
+        okProj.setFreelance(freelance);
+        okProj.setClient(okClient);
+        okProj.setRole("Lead");
+        okProj.setDailyRate(700);
+        when(clients.findById(10L)).thenReturn(Optional.of(okClient));
+        when(contacts.findById(20L)).thenReturn(Optional.of(okContact));
+        when(projects.findById(30L)).thenReturn(Optional.of(okProj));
+        when(projects.save(any())).thenAnswer(inv -> {
+            Project saved = inv.getArgument(0);
+            if (saved.getId() == null) {
+                saved.setId(310L);
+            }
+            return saved;
+        });
+        when(interactions.save(any())).thenAnswer(inv -> {
+            ContactInteraction i = inv.getArgument(0);
+            i.setId(420L);
+            return i;
+        });
+
+        // Update existing project with negative rate (ignored) + log interaction with null summary & null follow-up
+        service.commit(1L, new CommitRequest(
+            false, 10L, null, null, false, false, 20L, null, null, null, null, null,
+            true, 30L, null, -5, null, null, null, null,
+            true, null, null, null, null, null));
+        assertThat(okProj.getDailyRate()).isEqualTo(700);
+
+        // New project with null dailyRate & null remoteDaysPerMonth (deriveWorkMode(null) -> null)
+        CommitResponse newNullFields = service.commit(1L, new CommitRequest(
+            false, 10L, null, null, false, false, null, null, null, null, null, null,
+            true, null, "Advisor", null, null, null, null, null,
+            false, null, null, null, null, null));
+        assertThat(newNullFields.projectId()).isEqualTo(310L);
+
+        // projectService.create returning id not found in projects.findById -> ResourceNotFoundException
+        service.setProjectService(projectService);
+        ProjectDto missingDto = new ProjectDto();
+        missingDto.setId(999L);
+        when(projectService.create(any())).thenReturn(missingDto);
+        when(projects.findById(999L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.commit(1L, new CommitRequest(
+            false, 10L, null, null, false, false, null, null, null, null, null, null,
+            true, null, "Advisor", 600, 4, null, null, null,
+            false, null, null, null, null, null)))
+            .isInstanceOf(ResourceNotFoundException.class);
+    }
 }

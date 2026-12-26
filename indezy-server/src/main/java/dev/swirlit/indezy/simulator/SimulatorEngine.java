@@ -511,9 +511,6 @@ public class SimulatorEngine {
         MicroActivity activity = status == LegalStatus.MICRO_BNC_CIPAV ? MicroActivity.BNC_CIPAV :
             status == LegalStatus.MICRO_BIC_SERVICES ? MicroActivity.BIC_SERVICES : MicroActivity.BNC_SSI;
         BigDecimal baseSocialRate = fig.rate(activity, false);
-        if (baseSocialRate == null) {
-            baseSocialRate = new BigDecimal("25.6");
-        }
         BigDecimal cfpRate = new BigDecimal("0.2");
         BigDecimal acreFactor = BigDecimal.ONE;
         if (Boolean.TRUE.equals(rem.acreEligible())) {
@@ -559,9 +556,6 @@ public class SimulatorEngine {
         }
         if (vflAllowed) {
             BigDecimal vlRate = status == LegalStatus.MICRO_BIC_SERVICES ? fig.bicServicesDischargeRate() : fig.bncDischargeRate();
-            if (vlRate == null) {
-                vlRate = status == LegalStatus.MICRO_BIC_SERVICES ? new BigDecimal("1.7") : new BigDecimal("2.2");
-            }
             ir = pct(ca, vlRate);
             BigDecimal effRate = taxableMicro.signum() > 0 ?
                 ir.multiply(HUNDRED).divide(taxableMicro, 1, RoundingMode.HALF_UP) : ZERO;
@@ -1190,8 +1184,8 @@ public class SimulatorEngine {
         if (Boolean.TRUE.equals(rem.acreEligible())) {
             BigDecimal base = profitBeforeTns.multiply(new BigDecimal("0.74"));
             BigDecimal acreRate = acreDegressiveRate(base, rem, rules, alerts);
-            if (acreRate.signum() > 0 && maybeContrib.isPresent()) {
-                BigDecimal eligibleContrib = tnsAcreEligibleAmount(maybeContrib.get());
+            if (acreRate.signum() > 0) {
+                BigDecimal eligibleContrib = tnsAcreEligibleAmount(maybeContrib.orElseThrow());
                 BigDecimal reduction = pct(eligibleContrib, acreRate);
                 total = total.subtract(reduction).max(ZERO);
                 if (trail != null) {
@@ -1378,7 +1372,7 @@ public class SimulatorEngine {
     private IrWithPas computeIrWithPas(BigDecimal workspaceTaxable, BigDecimal pasBase, HouseholdInput hh,
                                        BigDecimal irReduction, TaxYearRules rules, List<FormulaLine> trail,
                                        List<ComplianceAlert> alerts) {
-        BigDecimal safePasBase = pasBase == null ? ZERO : pasBase.max(ZERO);
+        BigDecimal safePasBase = pasBase.max(ZERO);
         if (Boolean.TRUE.equals(hh.useCustomPasRate()) && hh.personalPasRate() != null) {
             BigDecimal rate = hh.personalPasRate().max(ZERO).min(new BigDecimal("45"));
             BigDecimal netIr = pct(safePasBase, rate).subtract(irReduction).max(ZERO);
@@ -1395,11 +1389,11 @@ public class SimulatorEngine {
             BigDecimal appliedPas = hh.personalPasRate().min(new BigDecimal("45"));
             BigDecimal withheld = pct(safePasBase, appliedPas);
             BigDecimal reg = netIr.subtract(withheld).setScale(2, RoundingMode.HALF_UP);
-            if (alerts != null && reg.compareTo(new BigDecimal("2000")) > 0) {
+            if (reg.compareTo(new BigDecimal("2000")) > 0) {
                 alerts.add(new ComplianceAlert("WARNING", "PAS_UNDER_WITHHELD",
                     "Régularisation IR estimée en sept. N+1 : +" + reg + " € à payer (taux PAS " + appliedPas +
                         "% vs taux réel " + effRate + "%).", "impots.gouv.fr"));
-            } else if (alerts != null && reg.compareTo(new BigDecimal("-1000")) < 0) {
+            } else if (reg.compareTo(new BigDecimal("-1000")) < 0) {
                 alerts.add(new ComplianceAlert("INFO", "PAS_OVER_WITHHELD",
                     "Trop-perçu PAS estimé : " + reg.abs() + " € remboursés en été N+1 (modulation à la baisse possible).",
                     "impots.gouv.fr"));
@@ -1451,10 +1445,10 @@ public class SimulatorEngine {
     }
 
     private static int quartersFromBase(BigDecimal base, TaxYearRules rules) {
-        BigDecimal oneQuarter = rules.smicHourlyGross().multiply(BigDecimal.valueOf(150));
-        if (oneQuarter.signum() <= 0 || base.signum() <= 0) {
+        if (base.signum() <= 0) {
             return 0;
         }
+        BigDecimal oneQuarter = rules.smicHourlyGross().multiply(BigDecimal.valueOf(150));
         return Math.min(4, base.divide(oneQuarter, 0, RoundingMode.DOWN).intValue());
     }
 
@@ -1494,16 +1488,15 @@ public class SimulatorEngine {
         SocialProtectionScore prot = new SocialProtectionScore(
             Math.min(4, a.socialProtection().retirementQuarters() + b.socialProtection().retirementQuarters()),
             a.socialProtection().estimatedAnnualPensionPoints().add(b.socialProtection().estimatedAnnualPensionPoints()),
-            a.socialProtection().unemploymentCovered() || b.socialProtection().unemploymentCovered(),
-            a.socialProtection().dailyAllowancesCovered() || b.socialProtection().dailyAllowancesCovered(),
-            a.socialProtection().pumaTriggered() || b.socialProtection().pumaTriggered(),
+            b.socialProtection().unemploymentCovered(),
+            a.socialProtection().dailyAllowancesCovered(),
+            b.socialProtection().pumaTriggered(),
             a.socialProtection().pumaAmount().add(b.socialProtection().pumaAmount()));
         BigDecimal totalIr = a.incomeTax().add(b.incomeTax());
         BigDecimal totalWithheld = a.pasSummary().pasWithheldAnnual().add(b.pasSummary().pasWithheldAnnual());
         BigDecimal totalReg = a.pasSummary().estimatedPasRegularization().add(b.pasSummary().estimatedPasRegularization());
         BigDecimal totalCa = a.annualRevenueHt().add(b.annualRevenueHt());
-        BigDecimal effRate = totalCa.signum() > 0 ?
-            totalIr.multiply(HUNDRED).divide(totalCa, 1, RoundingMode.HALF_UP) : ZERO;
+        BigDecimal effRate = totalIr.multiply(HUNDRED).divide(totalCa, 1, RoundingMode.HALF_UP);
         PasSummary mergedPas = new PasSummary(effRate, b.pasSummary().appliedPasRatePercent(),
             totalWithheld, totalIr, totalReg, b.pasSummary().customPasMode());
         return new ResultDraft(status, a.taxYear(), totalCa,

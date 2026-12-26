@@ -628,4 +628,51 @@ class ContactImportServiceTest {
         String overlong = "First Name,Email,Notes\n" + "A".repeat(300) + "," + "x".repeat(250) + "@example.com,ok\n";
         assertThat(contactImportService.importForClient(5L, overlong).getImported()).isEqualTo(1);
     }
+
+    @Test
+    void coversBomBlankCsvHeaderFiltersBareCrTrailingQuoteVcardEmptyPartsAndUnfolding() {
+        // 1. UTF-8 BOM followed by blank lines -> splitCsvRecords yields blank lines -> firstNonBlankIndex returns -1 -> headerIndex < 0
+        assertThat(contactImportService.parse("\uFEFF   \n   ")).isEmpty();
+        assertThat(contactImportService.parse("\uFEFF")).isEmpty();
+
+        // 2. Fallback nameCol skips company/organization/org non-exact columns, lastName-only header recognized,
+        //    phone header matches mobile/tel and rejects mobile label, tabs beat semicolons when tabs > semicolons > commas
+        String mixedSep = "Company Subname;Organization Subname;Org Subname\tMobile Label\tMobile\tContact Name\tEmail\n" +
+            "Co;Org;O\tWork\t0611111111\tAda Lovelace\tada@x.fr";
+        assertThat(contactImportService.parse(mixedSep)).singleElement().satisfies(c -> {
+            assertThat(c.firstName()).isEqualTo("Ada");
+            assertThat(c.lastName()).isEqualTo("Lovelace");
+            assertThat(c.phone()).isEqualTo("0611111111");
+        });
+
+        // Last-name-only header (no First Name, no Full Name, no Email) + Tel header + bare '\r' + trailing '\r' + closing quote at EOF
+        String bareCr = "Last Name,Tel\r\"Dupont\",\"0600000001\"\r";
+        assertThat(contactImportService.parse(bareCr)).isEmpty(); // no first name column -> empty but parses header & records
+        String trailingQuote = "First Name,Tel\r\"Alice\",\"0600000002\"";
+        assertThat(contactImportService.parse(trailingQuote)).singleElement().satisfies(c -> {
+            assertThat(c.firstName()).isEqualTo("Alice");
+            assertThat(c.phone()).isEqualTo("0600000002");
+        });
+
+        // 3. vCard: leading space on first line + blank line inside unfolded, N:; & ORG:; (empty split), property with ';' and no ':'
+        String vcardEdge = " BEGIN:VCARD\n\nN:;\nFN:Eva Roy\nORG:;\nTITLE;CHARSET=UTF-8\nEND:VCARD";
+        assertThat(contactImportService.parse(vcardEdge)).singleElement().satisfies(c -> {
+            assertThat(c.firstName()).isEqualTo("Eva");
+            assertThat(c.lastName()).isEqualTo("Roy");
+            assertThat(c.company()).isNull();
+            assertThat(c.jobTitle()).isNull();
+        });
+
+        // 4. normalizeKey with non-null blank lastName in existingNameKeys
+        Contact blankLast = new Contact();
+        blankLast.setFirstName("Nora");
+        blankLast.setLastName("   ");
+        blankLast.setEmail(null);
+        blankLast.setClient(client);
+        client.setCompanyName("Acme");
+        when(clientRepository.findById(5L)).thenReturn(Optional.of(client));
+        when(contactRepository.findByFreelanceId(1L)).thenReturn(List.of(blankLast));
+        ContactImportResultDto dupRes = contactImportService.importForClient(5L, "First Name\nNora\n");
+        assertThat(dupRes.getSkipped()).isEqualTo(1);
+    }
 }

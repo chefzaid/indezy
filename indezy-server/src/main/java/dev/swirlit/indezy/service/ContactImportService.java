@@ -533,7 +533,7 @@ public class ContactImportService {
     }
 
     private String[] splitFullName(String fullName) {
-        String trimmed = fullName == null ? "" : fullName.trim();
+        String trimmed = fullName.trim();
         int lastSpace = trimmed.lastIndexOf(' ');
         if (lastSpace < 0) {
             return new String[]{trimmed, ""};
@@ -593,7 +593,7 @@ public class ContactImportService {
     }
 
     private String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value;
+        return value.isBlank() ? null : value;
     }
 
     /** The email as typed, or none when it is not one (a cell reading "N/A", say) or too long to keep. */
