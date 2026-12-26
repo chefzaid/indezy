@@ -533,4 +533,73 @@ class ControllerAndRealtimeBranchTest {
         }
         assertThat((Boolean) org.springframework.test.util.ReflectionTestUtils.getField(relay, "running")).isFalse();
     }
+
+    @Test
+    void coversBatch30bLastControllersAndNetworkEventHubCallbacks() throws Exception {
+        AccessGuard accessGuard = mock(AccessGuard.class);
+        when(accessGuard.requireWorkspace(any())).thenReturn(7L);
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+            new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(99L, null, List.of()));
+        try {
+            // AccountDeletionController.Request 1-arg constructor
+            assertThat(new AccountDeletionController.Request("DELETE").currentPassword()).isNull();
+
+            // CompanyReputationController.lookup
+            var repSvc = mock(dev.swirlit.indezy.service.CompanyReputationService.class);
+            new CompanyReputationController(repSvc, null, null, accessGuard).lookup("Acme", null);
+            verify(repSvc).lookup(99L, 7L, "Acme", null);
+
+            // ComplianceController.replaceFile
+            var docSvc = mock(dev.swirlit.indezy.service.ComplianceDocumentService.class);
+            new ComplianceController(docSvc, null, accessGuard).replaceFile(1L, null, 0L, null, null);
+            verify(docSvc).replaceFile(7L, 1L, null, 0L, null, null);
+
+            // NetworkMessageController.accept (404) & removeMember
+            var convSvc = mock(dev.swirlit.indezy.service.NetworkConversationService.class);
+            var grpSvc = mock(dev.swirlit.indezy.service.NetworkGroupService.class);
+            when(convSvc.answer(99L, 5L, true)).thenReturn(java.util.Optional.empty());
+            var msgCtrl = new NetworkMessageController(convSvc, null, grpSvc);
+            assertThatThrownBy(() -> msgCtrl.accept(5L))
+                .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+            msgCtrl.removeMember(5L, "bob");
+            verify(grpSvc).removeMember(99L, 5L, "bob");
+
+            // OfferController.publisherByQuery
+            var pubSvc = mock(dev.swirlit.indezy.service.OfferPublisherInsightService.class);
+            new OfferController(null, null, null, null, null, null, null, null, null, pubSvc, null, accessGuard)
+                .publisherByQuery("Acme", null);
+            verify(pubSvc).insights(7L, "Acme");
+
+            // ProspectionSequenceController.list
+            var seqSvc = mock(dev.swirlit.indezy.service.ProspectionSequenceService.class);
+            new ProspectionSequenceController(seqSvc, accessGuard).list();
+            verify(seqSvc).list(7L);
+
+            // PublicSavedSearchEmailController.unsubscribeAll
+            var ssEmailSvc = mock(dev.swirlit.indezy.service.SavedSearchEmailService.class);
+            new PublicSavedSearchEmailController(ssEmailSvc).unsubscribeAll("tok");
+            verify(ssEmailSvc).unsubscribeAll("tok");
+
+            // SavedOfferSearchController.update
+            var ssSvc = mock(dev.swirlit.indezy.service.SavedOfferSearchService.class);
+            new SavedOfferSearchController(ssSvc, null, null, accessGuard).update(3L, null, null);
+            verify(ssSvc).update(7L, 3L, null);
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
+
+        // NetworkEventHub: members() & open() completion/timeout/error callbacks
+        var hub = new dev.swirlit.indezy.realtime.NetworkEventHub();
+        var emitter = hub.open(55L);
+        assertThat(hub.members()).containsExactly(55L);
+        Runnable onCompletion = (Runnable) org.springframework.test.util.ReflectionTestUtils.getField(emitter, "completionCallback");
+        Runnable onTimeout = (Runnable) org.springframework.test.util.ReflectionTestUtils.getField(emitter, "timeoutCallback");
+        @SuppressWarnings("unchecked")
+        java.util.function.Consumer<Throwable> onError = (java.util.function.Consumer<Throwable>)
+            org.springframework.test.util.ReflectionTestUtils.getField(emitter, "errorCallback");
+        onTimeout.run();
+        onError.accept(new RuntimeException("closed"));
+        onCompletion.run();
+        assertThat(hub.members()).isEmpty();
+    }
 }

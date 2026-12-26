@@ -302,5 +302,22 @@ class DtoBranchCoverageTest {
         assertThat(poAlert.getPeriodEnd()).isNull();
         var billed = new DashboardStatsDto.BilledDays(2026, 40.0, 200, 190);
         assertThat(billed.submitted()).isZero();
+
+        // Batch 30B: remaining DTO secondary constructors & privacy-safe toString()
+        var pubPage = new BookingDtos.PublicPage("Ada", "Call", 30, "Europe/Paris", List.of());
+        assertThat(pubPage.location()).isNull();
+        var pubDoc = new ComplianceDtos.PublicDocument(1L, null, "KBIS", "kbis.pdf", null, null);
+        assertThat(pubDoc.sizeBytes()).isZero();
+        var dossier = new DossierDto("Ada", "Lead", "Paris", List.of(), "Bio", List.of(), List.of(), List.of(), List.of(),
+            List.of(), List.of(), null, null);
+        assertThat(dossier.toString()).isEqualTo("DossierDto[missions=0, positions=0]");
+        var commPage = new NetworkCommunityDtos.Page(null, List.of(), true);
+        assertThat(commPage.pinnedPostId()).isNull();
+        var standing = new NetworkInvitationDtos.ContactStanding(null, null, "ada");
+        assertThat(standing.invitationId()).isNull();
+        var party = new NetworkModerationDtos.Party(5L, "Ada", "ada");
+        assertThat(party.toString()).isEqualTo("Party[accountId=5]");
+        var sanctioned = new NetworkModerationDtos.SanctionedMember(5L, "ada", "Ada", true, null, null);
+        assertThat(sanctioned.toString()).isEqualTo("SanctionedMember[accountId=5, banned=true]");
     }
 }
