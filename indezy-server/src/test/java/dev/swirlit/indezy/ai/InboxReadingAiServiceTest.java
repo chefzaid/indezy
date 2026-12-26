@@ -54,6 +54,18 @@ class InboxReadingAiServiceTest {
         assertThat(read(null).kind()).isEqualTo(InboxEmailKind.OTHER);
         assertThat(read(new InboxReadingAiService.Reading(InboxEmailKind.FORWARDING_CONFIRMATION, null, null, null)).kind())
             .isEqualTo(InboxEmailKind.OTHER);
+        assertThat(read(new InboxReadingAiService.Reading(null, null, null, null)).kind()).isEqualTo(InboxEmailKind.OTHER);
         assertThat(read(new InboxReadingAiService.Reading(InboxEmailKind.AVAILABILITY_ASK, null, null, "  ")).answer()).isNull();
+
+        // Profile with null busySlots/availableFrom/targetDailyRate and explicit now, plus non-empty busySlots
+        InboxReadingAiService.Profile minimal = new InboxReadingAiService.Profile(
+            "Alice", null, null, null, null, LocalDateTime.of(2026, 11, 24, 15, 30));
+        when(ai.structured(eq(3L), eq(AiFeature.MESSAGE), any(), any(), eq(InboxReadingAiService.Reading.class), anyLong(), any()))
+            .thenReturn(new InboxReadingAiService.Reading(InboxEmailKind.OTHER, null, null, null));
+        assertThat(reading.read(3L, "Sujet", "Texte", minimal, TODAY).kind()).isEqualTo(InboxEmailKind.OTHER);
+
+        InboxReadingAiService.Profile busy = new InboxReadingAiService.Profile(
+            "Alice", TODAY, 600, null, List.of("2026-11-25T10:00..11:00"), null);
+        assertThat(reading.read(3L, "Sujet", "Texte", busy, TODAY).kind()).isEqualTo(InboxEmailKind.OTHER);
     }
 }

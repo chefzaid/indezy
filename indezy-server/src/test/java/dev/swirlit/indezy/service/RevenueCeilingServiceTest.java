@@ -208,5 +208,12 @@ class RevenueCeilingServiceTest {
         htCreditNote.setCreditedInvoiceId(vatOnlyPaid.getId());
         htCreditNote.getLines().getFirst().setVatRate(BigDecimal.ZERO);
         assertThat(service.payments(7L)).anyMatch(p -> p.amount().signum() == 0 && p.vat().signum() > 0);
+
+        // Non-zero-net foreign currency partially paid invoice WITHOUT exchangeRate hits paidEur fallback
+        Invoice fxNoRatePartial = invoice("1000", InvoiceStatus.ISSUED, LocalDate.of(2026, 5, 6));
+        fxNoRatePartial.setCurrency(dev.swirlit.indezy.model.enums.InvoiceCurrency.USD);
+        fxNoRatePartial.setExchangeRate(null);
+        fxNoRatePartial.setPaidAmount(new BigDecimal("400"));
+        assertThat(service.payments(7L)).anyMatch(p -> p.on().equals(LocalDate.of(2026, 5, 6)) && p.amount().compareTo(new BigDecimal("400")) == 0);
     }
 }

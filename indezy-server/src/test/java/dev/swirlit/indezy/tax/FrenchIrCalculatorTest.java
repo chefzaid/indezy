@@ -40,8 +40,33 @@ class FrenchIrCalculatorTest {
 
         // Quotient system for ARCE exceptional income
         assertThat(FrenchIrCalculator.taxWithQuotientSystem(null, null, false, 0, scale)).isEqualByComparingTo("0");
+        assertThat(FrenchIrCalculator.taxWithQuotientSystem(null, new BigDecimal("-50"), false, 0, scale)).isEqualByComparingTo("0");
+        assertThat(FrenchIrCalculator.taxWithQuotientSystem(null, new BigDecimal("80000"), false, 0, scale)).isPositive();
         BigDecimal arceTax = FrenchIrCalculator.taxWithQuotientSystem(
             new BigDecimal("30000"), new BigDecimal("40000"), false, 0, scale);
         assertThat(arceTax).isPositive();
+
+        // Null taxableIncome -> zero; custom scale with empty brackets & non-positive décote branch
+        assertThat(FrenchIrCalculator.compute(null, false, 0, null, false, scale).incomeTax()).isEqualByComparingTo("0.00");
+        TaxYearRules.IrScale emptyBrackets = new TaxYearRules.IrScale(
+            java.util.List.of(), scale.qfCapPerHalfShare(),
+            scale.salaryDeductionPercent(), scale.salaryDeductionMin(), scale.salaryDeductionMax(),
+            new BigDecimal("5000"), scale.decoteCoupleThreshold(), new BigDecimal("100"), scale.decoteCoupleBase(),
+            scale.decoteRatePercent(), scale.cehrSingleBracket1(), scale.cehrSingleBracket2(),
+            scale.cehrCoupleBracket1(), scale.cehrCoupleBracket2(), scale.cdhrFloorPercent(),
+            scale.impatriateExemptPercent(), scale.microVflRfrPerPartCeiling());
+        assertThat(FrenchIrCalculator.compute(new BigDecimal("50000"), false, 0, null, false, emptyBrackets).marginalRatePercent())
+            .isEqualByComparingTo("0");
+
+        // Trigger decoteThreshold > tax > 0 while decoteBase - tax*rate <= 0
+        TaxYearRules.IrScale tinyDecoteBase = new TaxYearRules.IrScale(
+            scale.brackets(), scale.qfCapPerHalfShare(),
+            scale.salaryDeductionPercent(), scale.salaryDeductionMin(), scale.salaryDeductionMax(),
+            new BigDecimal("5000"), scale.decoteCoupleThreshold(), new BigDecimal("10"), scale.decoteCoupleBase(),
+            scale.decoteRatePercent(), scale.cehrSingleBracket1(), scale.cehrSingleBracket2(),
+            scale.cehrCoupleBracket1(), scale.cehrCoupleBracket2(), scale.cdhrFloorPercent(),
+            scale.impatriateExemptPercent(), scale.microVflRfrPerPartCeiling());
+        assertThat(FrenchIrCalculator.compute(new BigDecimal("25000"), false, 0, null, false, tinyDecoteBase).incomeTax())
+            .isPositive();
     }
 }

@@ -236,4 +236,45 @@ class PublicProfileServiceBranchTest {
         assertThat(a).isNotEqualTo(new PublicProfileService.PublicCvDownload("a.pdf", "text/plain", new byte[] {1}));
         assertThat(a).isNotEqualTo(new PublicProfileService.PublicCvDownload("a.pdf", "application/pdf", new byte[] {2}));
     }
+
+    @Test
+    void coversNullKeptCvsNullCvProfilesAndBlankSkillsFiltering() {
+        UserRepository users = mock(UserRepository.class);
+        FreelanceRepository freelances = mock(FreelanceRepository.class);
+        ProfileCvService keptCvs = mock(ProfileCvService.class);
+        Clock clock = Clock.fixed(Instant.parse("2026-10-15T10:00:00Z"), ZoneOffset.UTC);
+
+        PublicProfileService service = new PublicProfileService(users, freelances, clock);
+        User user = new User();
+        user.setId(1L);
+        user.setEmail("z@ex.com");
+        user.setPublicProfileEnabled(true);
+        user.setPublicProfileSlug("zaid");
+        user.setPublicUseKeptCv(true);
+        user.setSkills(java.util.Arrays.asList("Java", null, "   "));
+        Freelance f = new Freelance();
+        f.setId(10L);
+        when(users.findById(1L)).thenReturn(Optional.of(user));
+        when(users.findByPublicProfileSlug("zaid")).thenReturn(Optional.of(user));
+        when(users.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(freelances.findByEmail("z@ex.com")).thenReturn(Optional.of(f));
+
+        // update with useKeptCv=true when keptCvs is null succeeds without checking keptCvs
+        assertThat(service.update(1L, new PublicProfileSettingsDto(true, "zaid", null, true)).useKeptCv()).isTrue();
+        // view() & publicCvFile() when useKeptCv=true and keptCvs is null
+        PublicProfileDto dto = service.view("zaid");
+        assertThat(dto.hasPublicCv()).isFalse();
+        assertThat(dto.skills()).isNotEmpty();
+        assertThatThrownBy(() -> service.publicCvFile("zaid")).isInstanceOf(ResourceNotFoundException.class);
+
+        // view() with keptCvs wired and present -> hasPublicCv true
+        service.setKeptCvs(keptCvs);
+        when(keptCvs.info(10L)).thenReturn(Optional.of(new ProfileCvDto("cv.pdf", "application/pdf", 10, LocalDateTime.now())));
+        assertThat(service.view("zaid").hasPublicCv()).isTrue();
+
+        // view() with publicCvProfileId != null and cvProfiles == null -> hasPublicCv false
+        user.setPublicUseKeptCv(false);
+        user.setPublicCvProfileId(5L);
+        assertThat(service.view("zaid").hasPublicCv()).isFalse();
+    }
 }

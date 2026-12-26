@@ -62,4 +62,21 @@ class ExpiringCacheTest {
         cache.get("f", NOW.plusSeconds(62), this::read);
         assertThat(cache.size()).isEqualTo(1);
     }
+
+    @Test
+    void putPrunesExpiredEntriesFirstAndClearsWhenFullOfFreshEntries() {
+        cache.put("a", NOW, "A");
+        cache.put("b", NOW, "B");
+        cache.put("c", NOW.plusSeconds(30), "C");
+        // At capacity with two expired and one fresh: expired entries are pruned, fresh kept.
+        cache.put("d", NOW.plusSeconds(61), "D");
+        assertThat(cache.size()).isEqualTo(2);
+        assertThat(cache.peek("c", NOW.plusSeconds(61))).isEqualTo("C");
+        assertThat(cache.peek("d", NOW.plusSeconds(61))).isEqualTo("D");
+        // Fill to capacity with all fresh entries: next put clears all before inserting.
+        cache.put("e", NOW.plusSeconds(62), "E");
+        cache.put("f", NOW.plusSeconds(62), "F");
+        assertThat(cache.size()).isEqualTo(1);
+        assertThat(cache.peek("f", NOW.plusSeconds(62))).isEqualTo("F");
+    }
 }

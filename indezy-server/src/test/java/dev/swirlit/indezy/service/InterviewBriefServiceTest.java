@@ -403,5 +403,25 @@ class InterviewBriefServiceTest {
             assertThat(pi.kind()).isEqualTo(NetworkReviewKind.ESN);
             assertThat(pi.interviewOverall()).isNull();
         });
+
+        // Null client & middleman with networkReviews wired, plus null companyName and punctuation-only name with SIREN
+        project.setClient(null);
+        project.setMiddleman(null);
+        assertThat(service.getBrief(1L, 20L, 30L).peerInsights()).isEmpty();
+
+        Client nullNameClient = new Client();
+        nullNameClient.setId(15L);
+        nullNameClient.setCompanyName(null);
+        Client symbolWithSiren = new Client();
+        symbolWithSiren.setId(16L);
+        symbolWithSiren.setCompanyName("!!!");
+        symbolWithSiren.setSiren("552100554");
+        project.setClient(nullNameClient);
+        project.setMiddleman(symbolWithSiren);
+        when(contacts.findByClientId(15L)).thenReturn(List.of());
+        when(contacts.findByClientId(16L)).thenReturn(List.of());
+        when(reviewRepo.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc("siren:552100554", NetworkReviewStatus.PUBLISHED))
+            .thenReturn(List.of());
+        assertThat(service.getBrief(1L, 20L, 30L).peerInsights()).isEmpty();
     }
 }

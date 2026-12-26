@@ -50,6 +50,20 @@ class ReceiptReadingAiServiceTest {
         // A day not written as one, a VAT larger than the amount.
         assertThat(ReceiptReadingAiService.clean(new ReceiptReadingAiService.Reading("3 novembre", 10, 12, -1, null, null), TODAY))
             .isEqualTo(new ExpenseDtos.ReceiptReading(null, new java.math.BigDecimal("10.00"), null, null, null, null));
+
+        // Sub-cent amount rounds to 0.00 (dropped); valid French VAT rate with null amount; foreign VAT <= amount kept; null/blank date
+        assertThat(ReceiptReadingAiService.clean(new ReceiptReadingAiService.Reading(null, 0.001, 5, 20, "Cafe", ExpenseCategory.TRAIN), TODAY))
+            .satisfies(read -> {
+                assertThat(read.spentOn()).isNull();
+                assertThat(read.amount()).isNull();
+                assertThat(read.vat()).isEqualByComparingTo("5.00");
+            });
+        assertThat(ReceiptReadingAiService.clean(new ReceiptReadingAiService.Reading("   ", 50, 5, 19, "Cafe", ExpenseCategory.TRAIN), TODAY))
+            .satisfies(read -> {
+                assertThat(read.spentOn()).isNull();
+                assertThat(read.amount()).isEqualByComparingTo("50.00");
+                assertThat(read.vat()).isEqualByComparingTo("5.00");
+            });
     }
 
     @Test

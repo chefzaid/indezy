@@ -79,11 +79,12 @@ class DocumentTermsServiceTest {
         assertThat(freelance.getBilling().getQuoteTermsFileId()).isEqualTo(40L);
 
         service.upload(3L, null, pdf(1, null));
+        service.upload(3L, "   ", pdf(1, null));
         service.upload(3L, "dossier/", pdf(1, null));
         service.upload(3L, "x".repeat(300) + ".pdf", pdf(1, null));
-        verify(files, org.mockito.Mockito.times(4)).save(file.capture());
-        assertThat(file.getAllValues().subList(2, 5)).extracting(DocumentTermsFile::getFileName)
-            .containsExactly("cgv.pdf", "cgv.pdf", "x".repeat(196) + ".pdf");
+        verify(files, org.mockito.Mockito.times(5)).save(file.capture());
+        assertThat(file.getAllValues().subList(2, 6)).extracting(DocumentTermsFile::getFileName)
+            .containsExactly("cgv.pdf", "cgv.pdf", "cgv.pdf", "x".repeat(196) + ".pdf");
     }
 
     @Test
@@ -93,10 +94,45 @@ class DocumentTermsServiceTest {
             .hasMessage("Terms and conditions hold 5 MB at most");
         assertThatThrownBy(() -> service.upload(3L, "cgv.txt", "Conditions générales".getBytes(StandardCharsets.UTF_8)))
             .hasMessage("Send the terms and conditions as a PDF");
+        // Non-PDF allowed document (DOCX) rejected as not a PDF
+        ByteArrayOutputStream docx = new ByteArrayOutputStream();
+        try (java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(docx)) {
+            zip.putNextEntry(new java.util.zip.ZipEntry("[Content_Types].xml"));
+            zip.write("<Types/>".getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+            zip.putNextEntry(new java.util.zip.ZipEntry("word/document.xml"));
+            zip.write("<w:document/>".getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+        assertThatThrownBy(() -> service.upload(3L, "cgv.docx", docx.toByteArray()))
+            .hasMessage("Send the terms and conditions as a PDF");
         assertThatThrownBy(() -> service.upload(3L, "cgv.pdf", "%PDF-1.7 broken".getBytes(StandardCharsets.UTF_8)))
             .hasMessage("This PDF cannot be opened: send it without a password");
         assertThatThrownBy(() -> service.upload(3L, "cgv.pdf", pdf(1, "secret")))
             .hasMessage("This PDF cannot be opened: send it without a password");
+        // Owner-password-only encrypted PDF (empty user password opens, then document.isEncrypted() triggers)
+        ByteArrayOutputStream ownerEncrypted = new ByteArrayOutputStream();
+        try (PDDocument enc = new PDDocument()) {
+            enc.addPage(new PDPage());
+            StandardProtectionPolicy policy = new StandardProtectionPolicy("owner", "", new AccessPermission());
+            policy.setEncryptionKeyLength(128);
+            enc.protect(policy);
+            enc.save(ownerEncrypted);
+        }
+        assertThatThrownBy(() -> service.upload(3L, "cgv.pdf", ownerEncrypted.toByteArray()))
+            .hasMessage("This PDF is protected: save it without a password");
+        // Scripted PDF rejected
+        ByteArrayOutputStream scripted = new ByteArrayOutputStream();
+        try (PDDocument jsDoc = new PDDocument()) {
+            jsDoc.addPage(new PDPage());
+            jsDoc.getDocumentCatalog().setOpenAction(new org.apache.pdfbox.pdmodel.interactive.action.PDActionJavaScript("app.alert(1);"));
+            jsDoc.save(scripted);
+        }
+        assertThatThrownBy(() -> service.upload(3L, "cgv.pdf", scripted.toByteArray()))
+            .hasMessage("This PDF runs scripts or actions: save it without them");
+        // 0-page PDF rejected
+        assertThatThrownBy(() -> service.upload(3L, "cgv.pdf", pdf(0, null)))
+            .hasMessage("Terms and conditions run 20 pages at most");
         assertThatThrownBy(() -> service.upload(3L, "cgv.pdf", pdf(DocumentTermsFile.MAX_PAGES + 1, null)))
             .hasMessage("Terms and conditions run 20 pages at most");
 

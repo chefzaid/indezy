@@ -138,5 +138,23 @@ class ApplicationProfileControllerTest {
         when(cvs.info(10L)).thenReturn(Optional.of(new ProfileCvDto(null, null, 0, null)));
         when(dossiers.file(7L, 10L, DossierLayout.NAMED, DocumentLanguage.FR, DossierFormat.PDF)).thenReturn(doc("d-null.pdf"));
         assertThat(controller.cv(null, null, DossierLayout.NAMED, DossierFormat.PDF, false).getBody()).containsExactly(1, 2);
+
+        // Preferences with null language -> defaults to fr; kept=true when no kept CV -> falls back; content-type-only PDF/DOCX match
+        UserDto noLangPrefs = new UserDto();
+        noLangPrefs.setPreferences(new UserPreferencesDto());
+        when(users.getUserProfile(7L)).thenReturn(noLangPrefs);
+        assertThat(controller.applicationProfile().language()).isEqualTo("fr");
+
+        UserDto nullPrefs = new UserDto();
+        when(users.getUserProfile(7L)).thenReturn(nullPrefs);
+        when(cvs.info(10L)).thenReturn(Optional.empty());
+        assertThat(controller.cv(null, null, DossierLayout.NAMED, DossierFormat.PDF, true).getBody()).containsExactly(1, 2);
+
+        when(cvs.info(10L)).thenReturn(Optional.of(new ProfileCvDto("upload.bin", "application/pdf", 1, LocalDateTime.now())));
+        assertThat(controller.cv(null, null, DossierLayout.NAMED, DossierFormat.PDF, false).getBody()).containsExactly(9);
+
+        when(cvs.info(10L)).thenReturn(Optional.of(new ProfileCvDto(
+            "upload.bin", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", 1, LocalDateTime.now())));
+        assertThat(controller.cv(null, null, DossierLayout.NAMED, DossierFormat.DOCX, false).getBody()).containsExactly(9);
     }
 }

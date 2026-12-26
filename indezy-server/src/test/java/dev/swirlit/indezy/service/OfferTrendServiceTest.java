@@ -75,6 +75,29 @@ class OfferTrendServiceTest {
         assertThat(empty.changes()).isNull();
     }
 
+    @Test
+    void coversBlankAndPunctuationSkillsMaxSkillCapAndZeroBaselinePercent() {
+        List<String> manySkills = new java.util.ArrayList<>();
+        manySkills.add(null);
+        manySkills.add("!!!");
+        for (int i = 0; i < 25; i++) {
+            manySkills.add("Skill" + i);
+        }
+        when(freelances.findProfileSkills(3L)).thenReturn(manySkills);
+
+        // Blank skill falls back to first profile skill ("Skill0"), while punctuation-only skill yields blank folded key
+        OfferTrendDto punctuation = service.trends(3L, "!!!", null);
+        assertThat(punctuation.skill()).isNull();
+        assertThat(punctuation.skills()).hasSize(20);
+
+        when(history.findBySkillKeyAndRegionCodeAndDayGreaterThanEqualOrderByDay("skill0", "FR", TODAY.minusDays(372)))
+            .thenReturn(List.of(night(TODAY.minusDays(30), 0, 0), night(TODAY, 600, 15)));
+        OfferTrendDto zeroBase = service.trends(3L, "   ", null);
+        assertThat(zeroBase.skill()).isEqualTo("Java");
+        assertThat(zeroBase.changes().getFirst().medianPercent()).isNull();
+        assertThat(zeroBase.changes().getFirst().offersPercent()).isNull();
+    }
+
     private static OfferRateHistory night(LocalDate day, int median, int offers) {
         OfferRateHistory night = new OfferRateHistory();
         night.setDay(day);

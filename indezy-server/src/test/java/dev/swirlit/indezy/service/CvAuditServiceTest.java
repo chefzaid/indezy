@@ -88,4 +88,41 @@ class CvAuditServiceTest {
         CvAuditService.Audit audit = CvAuditService.audit(withProfileAvailability, DocumentLanguage.FR, List.of(), null, TODAY);
         assertThat(audit.findings()).extracting(CvAuditService.Finding::check).doesNotContain(CvAuditService.Check.MISSING_AVAILABILITY);
     }
+
+    @Test
+    void coversNonLeakFindingsBlankAvailabilityNullRoleMixedFrEnOverlappingPeriodsAndInstanceAudit() {
+        // Non-empty findings without any LEAK -> audit.leaks() false; blank availability triggers MISSING_AVAILABILITY;
+        // null mission role -> empty block label; mixed FR/EN text in FR dossier; null startsOn & nested overlapping mission
+        DossierDto complex = dossier("Le service of the bank and des 3 assureurs with la paie.", "Lyon", List.of(
+            mission(null, LocalDate.of(2024, 1, 1), LocalDate.of(2025, 12, 31), "Migration complète sans chiffres."),
+            mission("Side Mission", LocalDate.of(2024, 6, 1), LocalDate.of(2024, 12, 31), "Refonte de 5 API."),
+            mission("Undated", null, null, "Audit 10 services."))).withTerms("   ", 650);
+        CvAuditService.Audit res = CvAuditService.audit(complex, DocumentLanguage.FR, List.of(), null, TODAY);
+        assertThat(res.leaks()).isFalse();
+        assertThat(res.findings()).extracting(CvAuditService.Finding::check).contains(CvAuditService.Check.MISSING_AVAILABILITY);
+
+        // Instance service.leaks() exercises sensitive() with null & short (<3 chars) terms filtered out
+        CvProfileService profiles = org.mockito.Mockito.mock(CvProfileService.class);
+        DossierService dossiers = org.mockito.Mockito.mock(DossierService.class);
+        dev.swirlit.indezy.repository.ClientRepository clients = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ClientRepository.class);
+        dev.swirlit.indezy.repository.ContactRepository contacts = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ContactRepository.class);
+        dev.swirlit.indezy.repository.FreelanceRepository freelances =
+            org.mockito.Mockito.mock(dev.swirlit.indezy.repository.FreelanceRepository.class);
+        java.time.Clock clock = java.time.Clock.fixed(java.time.Instant.parse("2026-11-28T10:00:00Z"), java.time.ZoneOffset.UTC);
+        CvAuditService service = new CvAuditService(profiles, dossiers, clients, contacts, freelances, clock);
+
+        dev.swirlit.indezy.model.Client shortClient = new dev.swirlit.indezy.model.Client();
+        shortClient.setCompanyName("AB");
+        dev.swirlit.indezy.model.Client realClient = new dev.swirlit.indezy.model.Client();
+        realClient.setCompanyName("AcmeCorp");
+        dev.swirlit.indezy.model.Contact cNullLast = new dev.swirlit.indezy.model.Contact();
+        cNullLast.setFirstName("Bo");
+        cNullLast.setLastName(null);
+        org.mockito.Mockito.when(clients.findByFreelanceId(10L)).thenReturn(List.of(shortClient, realClient));
+        org.mockito.Mockito.when(contacts.findByFreelanceId(10L)).thenReturn(List.of(cNullLast));
+        org.mockito.Mockito.when(dossiers.dossier(1L, 10L, dev.swirlit.indezy.model.enums.DossierLayout.NAMED))
+            .thenReturn(dossier("Bio", "Lyon", List.of()));
+
+        assertThat(service.leaks(1L, 10L, dossier("Worked at AcmeCorp and AB.", "Lyon", List.of()))).containsExactly("AcmeCorp");
+    }
 }

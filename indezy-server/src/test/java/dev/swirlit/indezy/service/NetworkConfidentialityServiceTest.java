@@ -160,5 +160,14 @@ class NetworkConfidentialityServiceTest {
         List<NetworkDtos.ConfidentialMatch> found = service.check(1L, text);
         assertThat(found).extracting(NetworkDtos.ConfidentialMatch::found)
             .contains("Datadog", "55212022200012", "datadog.com");
+
+        // Start-of-string wholeWord match, multi-char fold fallback (ligature fi -> length 2), overlapping IBAN on client name, short 13-char IBAN
+        assertThat(NetworkConfidentialityService.foldKeepingLength("ﬁle")).isEqualTo("ﬁle");
+        Client ibanNamed = new Client();
+        ibanNamed.setCompanyName("FR76 3000 6000 0112 3456 7890 189");
+        when(clients.findByFreelanceId(10L)).thenReturn(List.of(c3, ibanNamed));
+        String edgeText = "Datadog and FR76 3000 6000 0112 3456 7890 189 plus FR12345678901";
+        assertThat(service.check(1L, edgeText)).extracting(NetworkDtos.ConfidentialMatch::found)
+            .contains("Datadog", "FR76 3000 6000 0112 3456 7890 189");
     }
 }
