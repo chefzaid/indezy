@@ -241,4 +241,86 @@ class InterviewBriefServiceTest {
         s.setProject(null);
         assertThatThrownBy(() -> bare.patchNotes(1L, 31L, new NotesPatch("x", null))).isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void coversRemainingOwnershipNullGuardAndCvProfileBranches() {
+        // Project with null freelance or wrong freelanceId -> 404
+        Project noOwner = new Project();
+        noOwner.setId(22L);
+        when(projects.findById(22L)).thenReturn(Optional.of(noOwner));
+        assertThatThrownBy(() -> service.getBrief(1L, 22L, 30L)).isInstanceOf(ResourceNotFoundException.class);
+        when(projects.findById(20L)).thenReturn(Optional.of(project));
+        assertThatThrownBy(() -> service.getBrief(999L, 20L, 30L)).isInstanceOf(ResourceNotFoundException.class);
+
+        // Step with null project or different projectId -> 404
+        InterviewStep orphanStep = new InterviewStep();
+        orphanStep.setId(32L);
+        when(steps.findById(32L)).thenReturn(Optional.of(orphanStep));
+        assertThatThrownBy(() -> service.getBrief(1L, 20L, 32L)).isInstanceOf(ResourceNotFoundException.class);
+        Project otherProject = new Project();
+        otherProject.setId(99L);
+        orphanStep.setProject(otherProject);
+        assertThatThrownBy(() -> service.getBrief(1L, 20L, 32L)).isInstanceOf(ResourceNotFoundException.class);
+
+        // patchNotes: project with null freelance -> 404; patch.version == null with non-null step version -> allowed
+        orphanStep.setProject(noOwner);
+        assertThatThrownBy(() -> service.patchNotes(1L, 32L, new NotesPatch("x", null)))
+            .isInstanceOf(ResourceNotFoundException.class);
+        when(steps.findById(30L)).thenReturn(Optional.of(step));
+        when(steps.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+        assertThat(service.patchNotes(1L, 30L, new NotesPatch("No version check", null)).notes())
+            .isEqualTo("No version check");
+
+        // Anonymized middleman contact skipped, contact with null client, interaction with null contact,
+        // CvVersion with null label + null language, dossier attachment without cvProfileId,
+        // CvProfile unmatched id + matched profile with null language
+        Contact noClientContact = new Contact();
+        noClientContact.setId(120L);
+        noClientContact.setFirstName("Sam");
+        Contact anonMiddleman = new Contact();
+        anonMiddleman.setId(121L);
+        anonMiddleman.setAnonymizedAt(LocalDateTime.now());
+        ContactInteraction noContactInt = new ContactInteraction();
+        noContactInt.setId(220L);
+        noContactInt.setCvProfileId(600L);
+
+        CvVersion nullLabelVer = new CvVersion();
+        nullLabelVer.setId(310L);
+        nullLabelVer.setLabel(null);
+        nullLabelVer.setLanguage(null);
+
+        ProjectAttachmentRepository.Summary dossierAtt = mock(ProjectAttachmentRepository.Summary.class);
+        when(dossierAtt.getId()).thenReturn(410L);
+        when(dossierAtt.getCvProfileId()).thenReturn(null);
+        when(dossierAtt.getFileName()).thenReturn("Mon_Dossier.pdf");
+
+        CvProfile matchedNullLang = new CvProfile();
+        matchedNullLang.setId(600L);
+        matchedNullLang.setName("Generalist");
+        matchedNullLang.setLanguage(null);
+        CvProfile unmatchedProfile = new CvProfile();
+        unmatchedProfile.setId(601L);
+        unmatchedProfile.setName("Other");
+
+        when(contacts.findByClientId(10L)).thenReturn(List.of(noClientContact));
+        when(contacts.findByClientId(11L)).thenReturn(List.of(anonMiddleman));
+        when(interactions.findByProjectIdOrderByOccurredOnDescIdDesc(20L)).thenReturn(List.of(noContactInt));
+        when(interactions.findByContactIdInOrderByOccurredOnDescIdDesc(Set.of(120L))).thenReturn(List.of());
+        when(cvVersions.findByProjectIdOrderByCreatedAtDescIdDesc(20L)).thenReturn(List.of(nullLabelVer));
+        when(attachments.findSummaries(20L)).thenReturn(List.of(dossierAtt));
+        when(cvProfiles.findByFreelanceIdOrdered(1L)).thenReturn(List.of(matchedNullLang, unmatchedProfile));
+
+        InterviewBrief brief = service.getBrief(1L, 20L, 30L);
+        assertThat(brief.contacts()).hasSize(1);
+        assertThat(brief.contacts().getFirst().companyName()).isNull();
+        assertThat(brief.recentInteractions().getFirst().contactName()).isNull();
+        assertThat(brief.cvs()).extracting(c -> c.kind() + ":" + c.name() + ":" + c.language())
+            .containsExactly("VERSION:CV #310:null", "ATTACHMENT:Mon_Dossier.pdf:null", "PROFILE:Generalist:null");
+
+        // < MAX_RECENT_INTERACTIONS with empty contacts skips contact-interaction lookup; cvProfiles == null with seenProfileIds
+        InterviewBriefService noProfiles = new InterviewBriefService(projects, steps, contacts, interactions);
+        when(contacts.findByClientId(10L)).thenReturn(List.of());
+        when(contacts.findByClientId(11L)).thenReturn(List.of());
+        assertThat(noProfiles.getBrief(1L, 20L, 30L).cvs()).isEmpty();
+    }
 }

@@ -194,6 +194,63 @@ class NetworkFeedServiceTest {
         verify(posts).feed(eq(List.of(-1L)), eq(List.of("java")), eq(List.of(-1L)), any(), any());
     }
 
+    @Test
+    void coversMissionFiltersNoneMatchingBranchesOpenCommunityAndTrendingClosed() {
+        // MissionFilters.none() every branch
+        assertThat(NetworkFeedService.MissionFilters.NONE.none()).isTrue();
+        assertThat(new NetworkFeedService.MissionFilters("Java", null, null, null, null, false, null).none()).isFalse();
+        assertThat(new NetworkFeedService.MissionFilters(null, "Lyon", null, null, null, false, null).none()).isFalse();
+        assertThat(new NetworkFeedService.MissionFilters(null, null, 2, null, null, false, null).none()).isFalse();
+        assertThat(new NetworkFeedService.MissionFilters(null, null, null, 600, null, false, null).none()).isFalse();
+        assertThat(new NetworkFeedService.MissionFilters(null, null, null, null, LocalDate.of(2026, 12, 1), false, null).none()).isFalse();
+        assertThat(new NetworkFeedService.MissionFilters(null, null, null, null, null, true, null).none()).isFalse();
+        assertThat(new NetworkFeedService.MissionFilters(null, null, null, null, null, false, 10L).none()).isFalse();
+
+        // Feed delegates to repository
+        when(posts.feed(any(), any(), any(), any(), any())).thenReturn(Page.empty());
+        when(postService.page(any(), eq(READER))).thenReturn(new NetworkDtos.Posts(List.of(), 0, false));
+        service.feed(READER, -1);
+        verify(posts).feed(any(), any(), any(), any(), eq(org.springframework.data.domain.PageRequest.of(0, NetworkPostService.PAGE_SIZE)));
+
+        // Missions with open community, null role, skill prefix, skill variant in role, null city/remote/rate/start mismatches
+        NetworkPostDetails nullRoleDetails = details("Tmp", "Lyon", 3, 600, 700, LocalDate.of(2026, 11, 20), List.of("Spring Boot"));
+        nullRoleDetails.setRole(null);
+        NetworkPost openComm = missionPost(10L, 2L, 60L, nullRoleDetails);
+        NetworkPost variantRole = missionPost(11L, 2L, null, details("Kubernetes SRE", "Lyon", 3, 700, null, LocalDate.of(2026, 11, 20), List.of()));
+        NetworkPost nullCity = missionPost(12L, 2L, null, details("Java", null, 3, 700, null, null, List.of("Java")));
+        NetworkPost nullRemote = missionPost(13L, 2L, null, details("Java", "Lyon", null, 700, null, null, List.of("Java")));
+        NetworkPost lowRateMax = missionPost(14L, 2L, null, details("Java", "Lyon", 3, 400, 500, null, List.of("Java")));
+        NetworkPost lowRateMin = missionPost(15L, 2L, null, details("Java", "Lyon", 3, 500, null, null, List.of("Java")));
+        NetworkPost nullRates = missionPost(16L, 2L, null, details("Java", "Lyon", 3, null, null, null, List.of("Java")));
+        NetworkPost lateStart = missionPost(17L, 2L, null, details("Java", "Lyon", 3, 700, null, LocalDate.of(2027, 5, 1), List.of("Java")));
+
+        when(postService.closedCommunities(READER)).thenReturn(Set.of(50L));
+        when(posts.findTop500ByKindAndAuthorIdNotInOrderByCreatedAtDescIdDesc(eq(NetworkPostKind.MISSION), any()))
+            .thenReturn(List.of(openComm, variantRole, nullCity, nullRemote, lowRateMax, lowRateMin, nullRates, lateStart));
+
+        // 1. skill prefix "spr" + open community + hideTaken=false + bestFor with null missionMatches
+        service.missions(READER, 0, new NetworkFeedService.MissionFilters("spr", null, null, null, null, false, 10L));
+        // 2. skill alias variant "k8s" matched in role + city + remote + rate + startBy filters
+        service.missions(READER, 0, new NetworkFeedService.MissionFilters("k8s", "Lyon", 2, 650, LocalDate.of(2026, 12, 1), false, null));
+        // 3. no skill filter (skill=null), city/remote/rate/startBy filtering hits nullCity, nullRemote, lowRateMax, lowRateMin, nullRates, lateStart
+        service.missions(READER, 0, new NetworkFeedService.MissionFilters("", "Lyon", 2, 650, LocalDate.of(2026, 12, 1), false, null));
+        // 4. missionMatches with open community post
+        NetworkMissionMatchService matcher = mock(NetworkMissionMatchService.class);
+        service.setMissionMatches(matcher);
+        when(posts.findAllById(any())).thenReturn(List.of(openComm));
+        when(matcher.scores(eq(10L), any())).thenReturn(Map.of(10L, new OfferMatchDto(80, List.of(), null, null, null)));
+        assertThat(service.missionMatches(READER, 10L, List.of(10L))).containsKey(10L);
+
+        // 5. trending filters closed community post and keeps open community post
+        NetworkPost openTrend = post(2L, "open");
+        openTrend.setCommunityId(60L);
+        NetworkPost closedTrend = post(2L, "secret");
+        closedTrend.setCommunityId(50L);
+        when(postService.authorCards(any())).thenReturn(Map.of(2L, Optional.of(CARD)));
+        when(posts.recentWithTags(any())).thenReturn(List.of(openTrend, closedTrend));
+        assertThat(service.trending(READER)).containsExactly(new NetworkDtos.TrendingTag("open", 1));
+    }
+
     private static NetworkPost missionPost(long id, long authorId, Long communityId, NetworkPostDetails details) {
         NetworkPost p = new NetworkPost();
         p.setId(id);
