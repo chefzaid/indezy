@@ -131,4 +131,30 @@ class OfferRelationServiceTest {
         OfferRelationService.withUnanswered(map, Map.of("   ", 2));
         assertThat(map).isEmpty();
     }
+
+    @Test
+    void handlesPrecomputedCompanyKeyNullClientsAndClauseOrderingEdgeCases() {
+        dev.swirlit.indezy.model.JobOffer offer = new dev.swirlit.indezy.model.JobOffer();
+        offer.setCompany("Airbus");
+        org.springframework.test.util.ReflectionTestUtils.setField(offer, "companyKey", null);
+        offer.setTitle("Mission Airbus et Thales");
+        // Null companyKey falls back to companyKeyOf(company), blank end-client ignored, Thales matches.
+        assertThat(OfferRelationService.guessEndClient(offer, List.of("   ", "Airbus", "Thales"))).isEqualTo("Thales");
+
+        // Null client with middleman, blank client name, open-ended clause not overwritten by dated,
+        // and longer dated clause not overwritten by shorter dated clause.
+        Map<String, OfferRelationDto> relations = OfferRelationService.of(List.of(
+            mission(ProjectStatus.WON, null, company("OnlyEsn"), 12, LocalDate.of(2026, 6, 1), 6),
+            mission(ProjectStatus.WON, company("   "), company("BlankClientEsn"), 12, LocalDate.of(2026, 6, 1), 6),
+            mission(ProjectStatus.WON, company("OpenCo"), company("OpenEsn"), 6, LocalDate.of(2026, 10, 1), null),
+            mission(ProjectStatus.WON, company("OpenCo"), company("DatedEsn"), 12, LocalDate.of(2026, 10, 1), 6),
+            mission(ProjectStatus.WON, company("DatedCo"), company("LongEsn"), 18, LocalDate.of(2026, 10, 1), 6),
+            mission(ProjectStatus.WON, company("DatedCo"), company("ShortEsn"), 3, LocalDate.of(2026, 10, 1), 2)
+        ), TODAY);
+
+        assertThat(relations).containsKeys("onlyesn", "blankclientesn");
+        assertThat(relations.get("openco").clauseEsn()).isEqualTo("OpenEsn");
+        assertThat(relations.get("openco").clauseUntil()).isNull();
+        assertThat(relations.get("datedco").clauseEsn()).isEqualTo("LongEsn");
+    }
 }

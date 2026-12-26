@@ -116,6 +116,71 @@ public class LetterheadTest {
     }
 
     @Test
+    void checksOwnerOnlyEncryptionA4HeightImageXObjectsAndNestedFormFonts() throws IOException {
+        // Empty user password -> Loader.loadPDF succeeds, document.isEncrypted() triggers directly.
+        try (PDDocument doc = Loader.loadPDF(letterhead(PDRectangle.A4, true, "OwnerOnly"));
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            doc.protect(new StandardProtectionPolicy("owner-secret", "", new AccessPermission()));
+            doc.save(out);
+            assertThatThrownBy(() -> Letterhead.check(out.toByteArray())).hasMessageContaining("protected");
+        }
+
+        // A4 width with non-A4 height fails height check.
+        assertThatThrownBy(() -> Letterhead.check(
+            letterhead(new PDRectangle(PDRectangle.A4.getWidth(), 500f), true, "ShortA4")))
+            .hasMessageContaining("upright A4");
+
+        // Page with an image XObject and deeply nested PDFormXObjects (> 5 levels) plus a null-resources form.
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            PDPage page = new PDPage(PDRectangle.A4);
+            doc.addPage(page);
+            org.apache.pdfbox.pdmodel.PDResources pageRes = new org.apache.pdfbox.pdmodel.PDResources();
+            java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(2, 2, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            pageRes.add(org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory.createFromImage(doc, img));
+
+            org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject leaf = new org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject(doc);
+            leaf.setBBox(PDRectangle.A4);
+            // Deeply nested form (> 5) with a non-embedded font that stops at depth > 5.
+            org.apache.pdfbox.pdmodel.PDResources leafRes = new org.apache.pdfbox.pdmodel.PDResources();
+            leafRes.add(new PDType1Font(Standard14Fonts.FontName.HELVETICA));
+            leaf.setResources(leafRes);
+            org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject current = leaf;
+            for (int depth = 0; depth < 7; depth++) {
+                org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject wrapper = new org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject(doc);
+                wrapper.setBBox(PDRectangle.A4);
+                org.apache.pdfbox.pdmodel.PDResources res = new org.apache.pdfbox.pdmodel.PDResources();
+                res.add(current);
+                wrapper.setResources(res);
+                current = wrapper;
+            }
+            pageRes.add(current);
+            // Also a form with no resources dictionary (resources == null).
+            org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject emptyForm = new org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject(doc);
+            emptyForm.setBBox(PDRectangle.A4);
+            pageRes.add(emptyForm);
+            page.setResources(pageRes);
+            doc.save(out);
+            assertThat(Letterhead.check(out.toByteArray())).isEqualTo(1);
+        }
+
+        // Shallow nested PDFormXObject with a non-embedded font IS caught and rejected.
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            PDPage page = new PDPage(PDRectangle.A4);
+            doc.addPage(page);
+            org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject form = new org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject(doc);
+            form.setBBox(PDRectangle.A4);
+            org.apache.pdfbox.pdmodel.PDResources formRes = new org.apache.pdfbox.pdmodel.PDResources();
+            formRes.add(new PDType1Font(Standard14Fonts.FontName.COURIER));
+            form.setResources(formRes);
+            org.apache.pdfbox.pdmodel.PDResources pageRes = new org.apache.pdfbox.pdmodel.PDResources();
+            pageRes.add(form);
+            page.setResources(pageRes);
+            doc.save(out);
+            assertThatThrownBy(() -> Letterhead.check(out.toByteArray())).hasMessageContaining("does not embed");
+        }
+    }
+
+    @Test
     void drawsTheInvoiceOverItsFirstPageThenItsSecond() throws IOException {
         DocumentLetterhead stored = new DocumentLetterhead();
         stored.setContent(letterhead(PDRectangle.A4, true, "Papier premiere page", "Papier pages suivantes"));

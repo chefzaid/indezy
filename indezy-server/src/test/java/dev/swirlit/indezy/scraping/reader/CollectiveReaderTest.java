@@ -73,6 +73,47 @@ class CollectiveReaderTest {
         assertThat(reader.domain()).isEqualTo("collective.work");
     }
 
+    @Test
+    void stopsWhenBatchRejectsAndHandlesLocationAndWorkModeEdgeCases() throws Exception {
+        String projects = """
+            {"id":"e1","name":"OnSite no slug","contractTypes":["FREELANCE"],
+             "workPreferences":["ON_SITE"],"location":{"fullNameFrench":"   "}},
+            {"id":"e2","name":"No pref trailing comma","slug":"s2","contractTypes":["FREELANCE"],
+             "workPreferences":[],"location":{"fullNameFrench":"Paris,"}},
+            {"id":"e3","name":"Leading comma","slug":"s3","contractTypes":["FREELANCE"],
+             "location":{"fullNameFrench":", France"}},
+            {"id":"e4","name":"Non-digit prefix","slug":"s4","contractTypes":["FREELANCE"],
+             "location":{"fullNameFrench":"Saint Denis, France"}},
+            {"id":"e5","name":"Long no space at 5","slug":"s5","contractTypes":["FREELANCE"],
+             "location":{"fullNameFrench":"Marseille, France"}},
+            {"id":"e6","name":"Short city","slug":"s6","contractTypes":["FREELANCE"],
+             "location":{"fullNameFrench":"Lyon"}}
+            """;
+        FakeFetcher fetcher = new FakeFetcher()
+            .page(CollectiveReader.LIST_URL + 1, page(projects));
+        List<ScrapedOffer> seen = new ArrayList<>();
+
+        // Returning false from batch stops pagination without requesting page 2.
+        reader.read(fetcher, batch -> {
+            seen.addAll(batch);
+            return false;
+        });
+
+        assertThat(seen).hasSize(6);
+        assertThat(seen.get(0).getUrl()).isNull();
+        assertThat(seen.get(0).getWorkMode()).isEqualTo(WorkMode.ONSITE);
+        assertThat(seen.get(0).getCity()).isNull();
+        assertThat(seen.get(1).getWorkMode()).isNull();
+        assertThat(seen.get(1).getCity()).isEqualTo("Paris,");
+        assertThat(seen.get(1).getCountryCode()).isNull();
+        assertThat(seen.get(2).getCity()).isEqualTo(", France");
+        assertThat(seen.get(3).getPostalCode()).isNull();
+        assertThat(seen.get(3).getCity()).isEqualTo("Saint Denis");
+        assertThat(seen.get(3).getCountryCode()).isEqualTo("FR");
+        assertThat(seen.get(4).getCity()).isEqualTo("Marseille");
+        assertThat(seen.get(5).getCity()).isEqualTo("Lyon");
+    }
+
     private static String page(String projects) {
         return "<script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\":{\"pageProps\":{\"dehydratedState\":" +
             "{\"queries\":[{\"state\":{\"data\":{\"results\":{\"projects\":[" + projects + "]}}}}]}}}}</script>";
