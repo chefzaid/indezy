@@ -255,6 +255,20 @@ class OfferStoreTest {
 
         assertThat(store.known(OfferSite.MINDQUEST, List.of("1", "2", "3"))).containsExactlyInAnyOrder("1", "2");
         assertThat(store.known(OfferSite.MINDQUEST, List.of())).isEmpty();
+        assertThat(store.stored(OfferSite.MINDQUEST, List.of())).isEmpty();
+
+        // Direct isCopy branch checks: null openingKey, null/same/different departmentCode, mismatching publisherKey
+        JobOffer a = keyed(offer("10", "Dev", OfferDatePrecision.EXACT, null), 10L, "75");
+        JobOffer b = keyed(offer("11", "Dev", OfferDatePrecision.EXACT, null), 11L, "75");
+        a.setOpeningKey(null);
+        assertThat(OfferStore.isCopy(a, b)).isTrue();
+        a.setDepartmentCode(null);
+        assertThat(OfferStore.isCopy(a, b)).isTrue();
+        a.setDepartmentCode("75");
+        b.setDepartmentCode("69");
+        assertThat(OfferStore.isCopy(a, b)).isFalse();
+        b.setPublisherKey("other");
+        assertThat(OfferStore.isCopy(a, b)).isFalse();
     }
 
     /** An offer as stored, with its id, keys and department. */

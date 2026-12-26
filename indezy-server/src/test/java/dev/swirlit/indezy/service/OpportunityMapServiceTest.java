@@ -103,4 +103,30 @@ class OpportunityMapServiceTest {
         verify(geoLocator, never()).locateAddress(any());
         assertThatThrownBy(() -> service.map(9L)).isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void coversMiddlemanSeasonNullPricingKindAndPlacedPinWithoutHomeOrigin() {
+        freelance.setAddress(null);
+        freelance.setCity(null);
+        Project p = project(10, "Lyon", null, ProjectStatus.INTERVIEW);
+        Client esn = new Client();
+        esn.setCompanyName("ESN Alpha");
+        p.setMiddleman(esn);
+        p.setPricingKind(null);
+        dev.swirlit.indezy.model.Season season = new dev.swirlit.indezy.model.Season();
+        season.setId(4L);
+        season.setName("Autumn 2026");
+        p.setSeason(season);
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(p));
+
+        OpportunityMapDto map = service.map(1L);
+        assertThat(map.home()).isNull();
+        assertThat(map.pins()).singleElement().satisfies(pin -> {
+            assertThat(pin.middlemanName()).isEqualTo("ESN Alpha");
+            assertThat(pin.pricingKind()).isEqualTo(dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE);
+            assertThat(pin.seasonId()).isEqualTo(4L);
+            assertThat(pin.seasonName()).isEqualTo("Autumn 2026");
+            assertThat(pin.driveMinutes()).isNull();
+        });
+    }
 }

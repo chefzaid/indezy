@@ -131,4 +131,34 @@ class AccountEmailServiceTest {
         when(users.findByEmailVerificationHash(AccountEmailService.hash("disabled"))).thenReturn(Optional.of(user));
         assertThatThrownBy(() -> service.verify("disabled")).isInstanceOf(FieldRejectedException.class);
     }
+
+    @Test
+    void coversVerificationExpiryDisabledResetNullResetExpiryResendAfterWindowAndEnglishLanguage() throws Exception {
+        // Expired verification link rejected; unexpired verification link succeeds
+        user.setEmailVerified(false);
+        user.setEmailVerificationExpiresAt(NOW.minusSeconds(1));
+        when(users.findByEmailVerificationHash(AccountEmailService.hash("exp"))).thenReturn(Optional.of(user));
+        assertThatThrownBy(() -> service.verify("exp")).isInstanceOf(FieldRejectedException.class);
+
+        user.setEmailVerificationExpiresAt(NOW.plusSeconds(3600));
+        when(sessions.open(any(), any())).thenReturn("sess2");
+        assertThat(service.verify("exp").session()).isEqualTo("sess2");
+
+        // Null passwordResetExpiresAt rejected
+        user.setPasswordResetExpiresAt(null);
+        when(users.findByPasswordResetHash(AccountEmailService.hash("noexp"))).thenReturn(Optional.of(user));
+        assertThatThrownBy(() -> service.reset("noexp", "N3w-password!")).isInstanceOf(FieldRejectedException.class);
+
+        // Resend allowed after RESEND_AFTER window elapsed + English language preference; disabled account ignored on requestReset
+        when(mailer.configured()).thenReturn(true);
+        user.setLanguagePreference("en");
+        user.setAccountEmailSentAt(NOW.minusSeconds(300));
+        service.requestReset("alice@example.com");
+        verify(composer).reset(any(), any(), any(), org.mockito.ArgumentMatchers.eq(dev.swirlit.indezy.model.enums.DocumentLanguage.EN));
+
+        user.setDisabledAt(java.time.LocalDateTime.now());
+        user.setAccountEmailSentAt(null);
+        service.requestReset("alice@example.com");
+        verify(mailer).send(any());
+    }
 }

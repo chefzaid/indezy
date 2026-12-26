@@ -146,6 +146,20 @@ class OfferSiteHealthServiceTest {
         assertThat(health.leftOut()).filteredOn(site -> site.site() == OfferLeftOutSite.INDEED).singleElement()
             .satisfies(indeed -> assertThat(indeed.freelanceSearchUrl())
                 .isEqualTo("https://fr.indeed.com/jobs?sc=0kf%3Ajt%28subcontract%29%3B&q=D%C3%A9veloppeur+Java"));
+
+        // Blank city, blank position, null skills list, and skills list containing null & blank entries
+        when(freelances.findProfileCity(3L)).thenReturn(Optional.of("   "));
+        when(freelances.findProfileSkills(3L)).thenReturn(null);
+        when(freelances.findProfilePosition(3L)).thenReturn(Optional.of("   "));
+        OfferSiteHealthDto blankProfile = service.health(3L);
+        assertThat(blankProfile.leftOut()).filteredOn(site -> site.site() == OfferLeftOutSite.INDEED).singleElement()
+            .satisfies(indeed -> assertThat(indeed.freelanceSearchUrl())
+                .isEqualTo("https://fr.indeed.com/jobs?sc=0kf%3Ajt%28subcontract%29%3B"));
+
+        when(freelances.findProfileSkills(3L)).thenReturn(java.util.Arrays.asList(null, "   ", "Kafka"));
+        OfferSiteHealthDto sparseSkills = service.health(3L);
+        assertThat(sparseSkills.leftOut()).filteredOn(site -> site.site() == OfferLeftOutSite.INDEED).singleElement()
+            .satisfies(indeed -> assertThat(indeed.freelanceSearchUrl()).contains("q=Kafka"));
     }
 
     @Test

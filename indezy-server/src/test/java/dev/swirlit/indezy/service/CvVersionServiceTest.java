@@ -200,5 +200,18 @@ class CvVersionServiceTest {
             new CvVersionService.Anchors(List.of(30L, 20L), List.of())
         );
         assertThat(out.missions()).containsExactly(new CvRewriteAiService.Text(2, "moved mission"));
+
+        // Rename with null label + version having facts != null and anchors == null
+        CvVersion factsNoAnchors = new CvVersion();
+        factsNoAnchors.setId(15L);
+        factsNoAnchors.setFreelanceId(1L);
+        factsNoAnchors.setProjectId(20L);
+        factsNoAnchors.setLanguage(DocumentLanguage.FR);
+        factsNoAnchors.setWording(JSON.writeValueAsString(sampleWording));
+        factsNoAnchors.setFacts(JSON.writeValueAsString(sampleFacts));
+        factsNoAnchors.setAnchors(null);
+        factsNoAnchors.setVersion(1L);
+        when(versions.findByIdAndProjectId(15L, 20L)).thenReturn(Optional.of(factsNoAnchors));
+        assertThat(service.rename(5L, 1L, 20L, 15L, new CvVersionService.LabelRequest(null, 1L)).changes()).isEmpty();
     }
 }

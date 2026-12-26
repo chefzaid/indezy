@@ -204,6 +204,35 @@ class HtmlSitesReaderTest {
         assertThat(reader.offer(null, Jsoup.parse("<p>Page introuvable</p>"))).isNull();
         assertThat(reader.site()).isEqualTo(OfferSite.KOINO);
         assertThat(reader.domain()).isEqualTo("koino.fr");
+
+        // Edge cases for KoinoReader & KatchMeReader
+        FakeFetcher koinoEdge = new FakeFetcher()
+            .page(KoinoReader.SITEMAP, "<urlset><url><loc>https://www.koino.fr/contact</loc></url></urlset>");
+        assertThat(reader.entries(koinoEdge)).isEmpty();
+        DetailPagesReader.Entry koinoEntry = new DetailPagesReader.Entry("https://www.koino.fr/missions/x", "x", null);
+        assertThat(reader.offer(koinoEntry, Jsoup.parse("<div>no main</div>"))).isNull();
+        assertThat(reader.offer(koinoEntry, Jsoup.parse("<main data-mission-etat=\"ouverte\"><p>no h1</p></main>"))).isNull();
+        ScrapedOffer koinoCdi = reader.offer(koinoEntry, Jsoup.parse(
+            "<main data-mission-etat=\"ouverte\"><h1>Lead</h1><span class=\"mi-sur\">CDI</span></main>"));
+        assertThat(koinoCdi.isFreelance()).isFalse();
+        assertThat(koinoCdi.getCity()).isNull();
+        ScrapedOffer koinoNoLabel = reader.offer(koinoEntry, Jsoup.parse(
+            "<main data-mission-etat=\"ouverte\"><h1>Lead</h1><div class=\"mi-tuile\"><dt>Lieu</dt><dd>Paris, , Télétravail</dd></div></main>"));
+        assertThat(koinoNoLabel.isFreelance()).isFalse();
+        assertThat(koinoNoLabel.getCity()).isEqualTo("Paris");
+
+        KatchMeReader katchMe = new KatchMeReader();
+        FakeFetcher katchEdge = new FakeFetcher().page(KatchMeReader.API,
+            "[{\"class_list\":[\"type-contrat-freelance\"]},{\"link\":\"https://www.katchme.fr/other\",\"class_list\":[\"type-contrat-freelance\"]}]");
+        assertThat(katchMe.entries(katchEdge)).isEmpty();
+        ScrapedOffer katchNoContract = katchMe.offer(
+            new DetailPagesReader.Entry("https://www.katchme.fr/offre/dev", "dev", null),
+            Jsoup.parse("<span class=\"elementor-post-info__terms-list-item\">Before</span>" +
+                "<div id=\"topbtn\"><h1 class=\"elementor-heading-title\">Dev</h1></div>" +
+                "<span class=\"elementor-post-info__terms-list-item\">!!!</span>" +
+                "<span class=\"elementor-post-info__terms-list-item\">Lyon</span>"));
+        assertThat(katchNoContract.getCity()).isEqualTo("Lyon");
+        assertThat(katchNoContract.isFreelance()).isFalse();
     }
 
     @Test

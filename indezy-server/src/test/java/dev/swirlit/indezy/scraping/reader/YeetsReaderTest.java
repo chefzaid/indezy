@@ -61,5 +61,25 @@ class YeetsReaderTest {
             "https://www.yeets.fr/page-mission/tech-lead-1x1", "https://www.yeets.fr/page-mission/mission-2x2");
         assertThat(reader.site()).isEqualTo(OfferSite.YEETS);
         assertThat(reader.domain()).isEqualTo("yeets.fr");
+
+        // Edge cases: non-array results, empty results, batch stops early, sitemap URLs without prefix/dash, null _id
+        String sitemapEdges = "<urlset><url><loc>https://www.yeets.fr/about</loc></url>" +
+            "<url><loc>https://www.yeets.fr/page-mission/nodash</loc></url></urlset>";
+        FakeFetcher nonArray = new FakeFetcher().page(YeetsReader.SITEMAP, sitemapEdges)
+            .page(YeetsReader.API + 0, "{\"response\":{\"results\":{}}}");
+        List<ScrapedOffer> empty = new ArrayList<>();
+        reader.read(nonArray, empty::addAll);
+        assertThat(empty).isEmpty();
+
+        FakeFetcher emptyArr = new FakeFetcher().page(YeetsReader.API + 0, "{\"response\":{\"results\":[]}}");
+        reader.read(emptyArr, empty::addAll);
+        assertThat(empty).isEmpty();
+
+        FakeFetcher stopEarly = new FakeFetcher()
+            .page(YeetsReader.API + 0, "{\"response\":{\"remaining\":1,\"results\":[{\"_id\":null,\"missionTitre\":\"NoId\"}]}}");
+        reader.read(stopEarly, page -> {
+            assertThat(page).singleElement().satisfies(o -> assertThat(o.getUrl()).isNull());
+            return false;
+        });
     }
 }
