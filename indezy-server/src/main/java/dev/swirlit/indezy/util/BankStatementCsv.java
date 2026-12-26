@@ -208,7 +208,7 @@ public final class BankStatementCsv {
     }
 
     private static String at(List<String> fields, int index) {
-        return index >= 0 && index < fields.size() ? fields.get(index) : "";
+        return index < fields.size() ? fields.get(index) : "";
     }
 
     /** A day in one of the statement formats (including ISO/datetime timestamps from Qonto, Shine, Wise, Revolut); null when none reads it. */

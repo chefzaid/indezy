@@ -42,4 +42,34 @@ class BankStatementCsvTest {
         assertThat(BankStatementCsv.amount("1.234,5")).isEqualTo(new BigDecimal("1234.5"));
         assertThat(BankStatementCsv.date("31/02/2026")).isNull();
     }
+
+    @Test
+    void coversCombinedLabelsEscapedQuotesLineEndingsDuplicateHeadersShortRowsAndMaxLines() {
+        // Duplicate counterparty/label deduped case-insensitively + empty reference skipped + escaped quotes + short row + CRLF/CR
+        String dated = "Date;Contrepartie;Libellé;Référence;Montant;Montant2\r\n" +
+            "20/11/2026;Acme;\"ACME\";;\"100,00\";999\r" +
+            "21/11/2026;Beta;\"Facture \"\"F1\"\"\";REF1;200,00\r\n" +
+            "22/11/2026;ShortRow\r\n" +
+            "23/11/2026;Gamma;\"QuotedEnd\";;\"50,00\"";
+        java.util.List<BankStatementCsv.Credit> parsed = BankStatementCsv.credits(dated);
+        assertThat(parsed).hasSize(3);
+        assertThat(parsed.get(0).label()).isEqualTo("Acme");
+        assertThat(parsed.get(1).label()).isEqualTo("Beta — Facture \"F1\" — REF1");
+
+        // Trailing lone CR & trailing quote at very end of input
+        assertThat(BankStatementCsv.splitRows("a;b\r")).containsExactly("a;b");
+        assertThat(BankStatementCsv.splitRows("\"a\"")).containsExactly("\"a\"");
+
+        // Duplicate Credit header, missing labels header, missing amount header
+        assertThat(BankStatementCsv.credits("Date,Label,Credit,Credit2\n2026-11-20,Pay,50.00,10.00\n")).hasSize(1);
+        assertThat(BankStatementCsv.credits("Date;Amount\n20/11/2026;100\n")).isEmpty();
+        assertThat(BankStatementCsv.credits("Date;Libellé\n20/11/2026;Test\n")).isEmpty();
+
+        // Exceeding MAX_LINES stops collecting rows cleanly
+        StringBuilder huge = new StringBuilder("Date;Libellé;Montant\n");
+        for (int i = 0; i < BankStatementCsv.MAX_LINES + 5; i++) {
+            huge.append("20/11/2026;Row ").append(i).append(";10,00\n");
+        }
+        assertThat(BankStatementCsv.credits(huge.toString())).hasSize(BankStatementCsv.MAX_LINES - 1);
+    }
 }

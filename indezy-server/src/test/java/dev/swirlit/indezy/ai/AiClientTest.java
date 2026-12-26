@@ -125,6 +125,53 @@ class AiClientTest {
             .hasSameHashCodeAs(new AiClient.File("image/png", new byte[]{1, 2, 3}))
             .isNotEqualTo(new AiClient.File("image/png", new byte[]{1, 2, 4}))
             .isNotEqualTo(new AiClient.File("application/pdf", new byte[]{1, 2, 3}))
+            .isNotEqualTo("not-a-file")
             .hasToString("File[image/png, 3 bytes]");
+    }
+
+    @Test
+    void coversStructured400ChatNetworkErrorInFlightRetireLruEvictionAndCloseAll() throws IOException {
+        // structured() with non-401/403 status throws ServiceUnavailableException
+        answer = "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"bad\"}}";
+        status = 400;
+        assertThatThrownBy(() -> client.structured("sk-ant-test", "claude-haiku-5-5", "Sort.", "Hi", Verdict.class, 100,
+            OutputConfig.Effort.LOW)).isInstanceOf(ServiceUnavailableException.class).hasMessageContaining("unavailable");
+
+        // In-flight forget() defers close until release(); LRU cache with max=1 evicts old key; closeAll() cleans up
+        AiClient small = new AiClient(new AiProperties("sk-1", null, "http://127.0.0.1:" + server.getAddress().getPort(), 10, 100), 1);
+        HttpServer retiringServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        AiClient inFlightClient = new AiClient(
+            new AiProperties("sk-1", null, "http://127.0.0.1:" + retiringServer.getAddress().getPort(), 10, 100), 1);
+        retiringServer.createContext("/v1/messages", exchange -> {
+            inFlightClient.forget("sk-inflight");
+            byte[] body = message(text("OK"), "end_turn").getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(body);
+            }
+        });
+        retiringServer.start();
+        try {
+            AiClient.Answer<String> r1 = inFlightClient.chat("sk-inflight", "claude-sonnet-5-5", "Help.",
+                List.of(new AiClient.Turn(true, "Hi")), 100, OutputConfig.Effort.LOW);
+            assertThat(r1.value()).isEqualTo("OK");
+
+            // Evict sk-a when sk-b arrives (maxCachedClients = 1)
+            status = 200;
+            answer = message(text("A"), "end_turn");
+            assertThat(small.chat("sk-a", "claude-sonnet-5-5", "Help.", List.of(new AiClient.Turn(true, "Hi")),
+                100, OutputConfig.Effort.LOW).value()).isEqualTo("A");
+            assertThat(small.chat("sk-b", "claude-sonnet-5-5", "Help.", List.of(new AiClient.Turn(true, "Hi")),
+                100, OutputConfig.Effort.LOW).value()).isEqualTo("A");
+            small.forget("sk-missing");
+            small.closeAll();
+        } finally {
+            retiringServer.stop(0);
+        }
+
+        // chat() when server cannot be reached throws ServiceUnavailableException (AnthropicException branch)
+        server.stop(0);
+        assertThatThrownBy(this::chat).isInstanceOf(ServiceUnavailableException.class).hasMessageContaining("unavailable");
     }
 }

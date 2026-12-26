@@ -115,4 +115,71 @@ class DossierAiServiceTest {
         assertThat(tailored.positions()).singleElement()
             .satisfies(pos -> assertThat(pos.description()).isEqualTo("Architecture backend Java."));
     }
+
+    @Test
+    void coversServiceMethodsFromFileOverlongHeadlineSpacelessSummaryCoverageAndMissionCap() {
+        // 4-arg Tailoring constructor + overlong requirement (>60 chars) ignored in coverage
+        DossierAiService.Tailoring fourArg = new DossierAiService.Tailoring("Sum", List.of("Java"), List.of(), List.of("Java", "x".repeat(65)));
+        assertThat(fourArg.requirements()).hasSize(2);
+        DossierDto base = new DossierDto("A. M.", "Dev", "Lyon", List.of(), "Sum",
+            List.of(new DossierDto.Skill("Java", dev.swirlit.indezy.model.enums.SkillLevel.EXPERT, 8)),
+            List.of(), List.of(),
+            List.of(new DossierDto.Mission("Lead", null, LocalDate.of(2025, 1, 1), null, null, "Desc")),
+            List.of(), List.of(), null, null);
+        assertThat(DossierAiService.coverage(base, new DossierAiService.Target("Dev", "Java", null), List.of("x".repeat(65))).covered())
+            .containsExactly("Java");
+        assertThat(DossierAiService.context(DossierAiService.Target.posting("Hi"), base, DocumentLanguage.FR))
+            .contains("- Java, expert, 8 years");
+
+        // apply(): headline > 120 chars truncated, spaceless summary > SUMMARY_MAX cut at SUMMARY_MAX,
+        // empty=false when only positions present, null dossier.position preserves null, >15 missions capped
+        List<DossierDto.Mission> sixteen = java.util.stream.IntStream.rangeClosed(1, 16)
+            .mapToObj(i -> mission("Role " + i, "Desc " + i)).toList();
+        DossierDto many = new DossierDto("A. M.", null, "Lyon", List.of(), null, List.of(), List.of(), List.of(),
+            List.of(), sixteen, List.of(), null, null);
+        DossierDto applied = DossierAiService.apply(many, new DossierAiService.Tailoring(
+            "H".repeat(130), "S".repeat(DossierAiService.SUMMARY_MAX + 30), List.of(), List.of(),
+            List.of(new DossierAiService.MissionText(16, "Beyond cap")), List.of()));
+        assertThat(applied.position()).isNull();
+        assertThat(applied.summary()).hasSize(DossierAiService.SUMMARY_MAX + 1).endsWith("…");
+        assertThat(applied.positions().get(15).description()).isEqualTo("Desc 16");
+        assertThat(DossierAiService.apply(base, new DossierAiService.Tailoring("H".repeat(130), null, List.of(), List.of(), List.of(), List.of())).position())
+            .hasSize(120);
+
+        // Service wiring: reviewProject / reviewOffer / reviewPosting (with & without fromFile) + pdf / offerPdf / postingPdf
+        AiService ai = org.mockito.Mockito.mock(AiService.class);
+        dev.swirlit.indezy.repository.ProjectRepository projects = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ProjectRepository.class);
+        dev.swirlit.indezy.repository.JobOfferRepository offers = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.JobOfferRepository.class);
+        dev.swirlit.indezy.service.DossierService dossiers = org.mockito.Mockito.mock(dev.swirlit.indezy.service.DossierService.class);
+        dev.swirlit.indezy.service.CareerService career = org.mockito.Mockito.mock(dev.swirlit.indezy.service.CareerService.class);
+        CvRewriteAiService cvRewrites = org.mockito.Mockito.mock(CvRewriteAiService.class);
+        DossierAiService svc = new DossierAiService(ai, dev.swirlit.indezy.service.Transactions.inline(), projects, offers, dossiers, career, cvRewrites);
+
+        Project proj = new Project();
+        proj.setRole("Lead Java");
+        JobOffer offer = new JobOffer();
+        offer.setTitle("Staff Java");
+        offer.setSkills(List.of("Java"));
+        org.mockito.Mockito.when(projects.findById(1L)).thenReturn(java.util.Optional.of(proj));
+        org.mockito.Mockito.when(offers.findById(2L)).thenReturn(java.util.Optional.of(offer));
+        org.mockito.Mockito.when(dossiers.dossier(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+            .thenReturn(base);
+        org.mockito.Mockito.when(career.experiences(9L)).thenReturn(List.of());
+        org.mockito.Mockito.when(dossiers.missionIds(9L)).thenReturn(List.of(10L));
+        org.mockito.Mockito.when(cvRewrites.fileText(1L, 9L)).thenReturn("Redacted CV");
+        org.mockito.Mockito.when(ai.structured(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(DossierAiService.Tailoring.class), org.mockito.ArgumentMatchers.anyLong(),
+                org.mockito.ArgumentMatchers.any()))
+            .thenReturn(new DossierAiService.Tailoring("Lead", "Sum", List.of("Java"),
+                List.of(new DossierAiService.MissionText(1, "New")), List.of(), List.of("Java")));
+        var pdfFile = new dev.swirlit.indezy.service.ActivityReportService.PdfFile("d.pdf", new byte[] {1});
+        org.mockito.Mockito.when(dossiers.render(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any())).thenReturn(pdfFile);
+
+        assertThat(svc.reviewProject(1L, 9L, 1L, DocumentLanguage.FR, true).fileText()).isEqualTo("Redacted CV");
+        assertThat(svc.reviewOffer(1L, 9L, 2L, DocumentLanguage.EN, false).fileText()).isNull();
+        assertThat(svc.reviewPosting(1L, 9L, "Java role", DocumentLanguage.FR, true).fileText()).isEqualTo("Redacted CV");
+        assertThat(svc.pdf(1L, 9L, 1L, dev.swirlit.indezy.model.enums.DossierLayout.NAMED, DocumentLanguage.FR)).isEqualTo(pdfFile);
+        assertThat(svc.offerPdf(1L, 9L, 2L, dev.swirlit.indezy.model.enums.DossierLayout.NAMED, DocumentLanguage.FR)).isEqualTo(pdfFile);
+        assertThat(svc.postingPdf(1L, 9L, "Java", dev.swirlit.indezy.model.enums.DossierLayout.NAMED, DocumentLanguage.FR)).isEqualTo(pdfFile);
+    }
 }

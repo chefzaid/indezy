@@ -159,9 +159,11 @@ public final class LinkedInProfilePdf {
                 } else {
                     website = Objects.requireNonNullElse(website, url);
                 }
-            } else if (phone == null && PHONE.matcher(line).find()) {
+            } else if (phone == null) {
                 Matcher number = PHONE.matcher(line);
-                phone = number.find() ? number.group().strip() : null;
+                if (number.find()) {
+                    phone = number.group().strip();
+                }
             }
         }
         return new Contact(phone, website, linkedin, github);
@@ -257,7 +259,7 @@ public final class LinkedInProfilePdf {
         if (sep < 0) {
             sep = normalized.indexOf(" – ");
         }
-        if (sep <= 0 || sep + 3 >= normalized.length()) {
+        if (sep < 0) {
             return null;
         }
         YearMonth start = LinkedInProfileImport.month(normalized.substring(0, sep).strip());

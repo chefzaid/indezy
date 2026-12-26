@@ -207,4 +207,71 @@ public class LinkedInProfilePdfTest {
         assertThat(reading.bio()).isEqualTo("Independent Architect");
         assertThat(reading.languages()).isEmpty();
     }
+
+    @Test
+    void coversCrossColumnHeadingsEmptyUserPasswordEncryptedPdfWordSeparatorsAndDurationEdges() throws IOException {
+        // Sidebar with a main heading ("Summary"), main with a sidebar heading ("Contact"), small line before larger name
+        byte[] crossCol = pdf(List.of(
+            side("Contact"), side("Summary"), side("+33 6 11 22 33 44"),
+            main(10, "Header note"), main(26, "Jane Doe"), main(12, "Contact"), main(12, "Architect"),
+            main(16, "Education"), main(12, "School One"), main(12, "School Two")
+        ));
+        ProfileImportAiService.Reading r = LinkedInProfilePdf.read(crossCol, LocalDate.of(2026, 6, 15));
+        assertThat(r.firstName()).isEqualTo("Jane");
+        assertThat(r.education()).hasSize(2);
+
+        // Sidebar-only PDF (name == null) rejected as not a LinkedIn profile
+        byte[] sidebarOnly = pdf(List.of(side("Contact"), side("alice@example.test")));
+        assertThatThrownBy(() -> LinkedInProfilePdf.read(sidebarOnly, LocalDate.of(2026, 6, 15)))
+            .isInstanceOf(FieldRejectedException.class).hasMessageContaining("not a LinkedIn profile");
+
+        // Duration line at index 0 (above hits -1) and adjacent positions without company line (above <= previous)
+        List<LinkedInProfileImport.Position> edgePos = LinkedInProfilePdf.positions(List.of(
+            text("2 years"), title("Role A"), text("2022 - 2024"),
+            title("Role B"), text("2020 - 2022")
+        ));
+        assertThat(edgePos).hasSize(2);
+
+        // Empty-user-password encrypted PDF loads without InvalidPasswordException and hits document.isEncrypted()
+        byte[] emptyPwdEncrypted;
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            doc.addPage(new PDPage());
+            doc.protect(new org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy("owner", "",
+                new org.apache.pdfbox.pdmodel.encryption.AccessPermission()));
+            doc.save(out);
+            emptyPwdEncrypted = out.toByteArray();
+        }
+        assertThatThrownBy(() -> LinkedInProfilePdf.read(emptyPwdEncrypted, LocalDate.of(2026, 6, 15)))
+            .isInstanceOf(FieldRejectedException.class).hasMessageContaining("protected");
+
+        // Two words drawn with an explicit horizontal gap on the same baseline exercise writeWordSeparator()
+        byte[] spaced;
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            PDPage page = new PDPage();
+            doc.addPage(page);
+            PDType1Font font = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+            try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+                cs.beginText();
+                cs.setFont(font, 24);
+                cs.newLineAtOffset(220, 740);
+                cs.showText("Alice");
+                cs.newLineAtOffset(90, 0);
+                cs.showText("Smith");
+                cs.endText();
+                cs.beginText();
+                cs.setFont(font, 16);
+                cs.newLineAtOffset(220, 700);
+                cs.showText("Education");
+                cs.endText();
+                cs.beginText();
+                cs.setFont(font, 12);
+                cs.newLineAtOffset(220, 675);
+                cs.showText("MIT");
+                cs.endText();
+            }
+            doc.save(out);
+            spaced = out.toByteArray();
+        }
+        assertThat(LinkedInProfilePdf.read(spaced, LocalDate.of(2026, 6, 15)).lastName()).isEqualTo("Smith");
+    }
 }

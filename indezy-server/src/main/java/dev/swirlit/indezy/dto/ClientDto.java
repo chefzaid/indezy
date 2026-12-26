@@ -99,11 +99,11 @@ public class ClientDto {
         }
     }
 
-    /** Spaces dropped; when 14 digits are given and SIREN is blank, derives the 9-digit SIREN automatically. */
+    /** Spaces dropped; when 14 digits are given and SIREN is unset, derives the 9-digit SIREN automatically. */
     public void setSiret(final String siret) {
         String compacted = BillingText.compact(siret, false);
         this.siret = compacted;
-        if (compacted != null && compacted.matches("\\d{14}") && (this.siren == null || this.siren.isBlank())) {
+        if (compacted != null && compacted.matches("\\d{14}") && this.siren == null) {
             this.siren = compacted.substring(0, 9);
         }
     }

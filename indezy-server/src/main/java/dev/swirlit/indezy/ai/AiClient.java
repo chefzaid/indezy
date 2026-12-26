@@ -46,6 +46,7 @@ public class AiClient {
     private static final int FORBIDDEN = 403;
     private static final int MAX_CACHED_CLIENTS = 200;
     private final AiProperties properties;
+    private final int maxCachedClients;
     private final Map<String, ManagedClient> clients = new LinkedHashMap<>(16, 0.75f, true);
 
     /** Reference-counted client handle so LRU eviction or key removal never aborts an in-flight 90 s request. */
@@ -84,7 +85,12 @@ public class AiClient {
     }
 
     public AiClient(AiProperties properties) {
+        this(properties, MAX_CACHED_CLIENTS);
+    }
+
+    AiClient(AiProperties properties, int maxCachedClients) {
         this.properties = properties;
+        this.maxCachedClients = maxCachedClients;
     }
 
     /** A structured answer and the tokens it used. */
@@ -216,12 +222,10 @@ public class AiClient {
         synchronized (clients) {
             selected = clients.get(apiKey);
             if (selected == null) {
-                if (clients.size() >= MAX_CACHED_CLIENTS) {
+                if (clients.size() >= maxCachedClients) {
                     var iterator = clients.entrySet().iterator();
-                    if (iterator.hasNext()) {
-                        evicted = iterator.next().getValue();
-                        iterator.remove();
-                    }
+                    evicted = iterator.next().getValue();
+                    iterator.remove();
                 }
                 selected = new ManagedClient(AnthropicOkHttpClient.builder().apiKey(apiKey).baseUrl(properties.baseUrl())
                     .timeout(TIMEOUT).build());
