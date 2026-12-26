@@ -274,8 +274,10 @@ describe('ClientListComponent', () => {
     const link = document.createElement('a');
     spyOn(document, 'createElement').and.returnValue(link);
     spyOn(link, 'click');
-    // Sort and export with missing optional fields (city / companyName undefined) and without ActivatedRoute
-    const sparse: ClientDto = { id: 99, companyName: undefined as unknown as string, city: undefined as unknown as string, isFinal: true };
+    // Sort and export with missing optional fields (city / companyName undefined) and blacklisted client, without ActivatedRoute
+    const sparse: ClientDto = {
+      id: 99, companyName: undefined as unknown as string, city: undefined as unknown as string, isFinal: true, isBlacklisted: true
+    };
     component.clients = [acme, sparse, capgemini];
     component.filterForm.patchValue({ sortBy: 'city', sortOrder: 'asc' });
     component.applyFilters(false);

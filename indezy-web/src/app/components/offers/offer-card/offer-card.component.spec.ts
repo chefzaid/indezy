@@ -332,6 +332,8 @@ describe('OfferCardComponent', () => {
     component.offer = offer();
     expect(component.marketLabel).toBe('');
     expect(component.marketHint).toBe('');
+    expect(component.marketLevel).toBe('close');
+    expect(component.matchLevel).toBe('low');
     // No rate, no chip.
     fixture.componentRef.setInput('offer', offer({ rateMin: undefined, rateMax: undefined,
       rateMarket: { percent: 0, median: 650, offers: 120, skill: 'Java' } }));

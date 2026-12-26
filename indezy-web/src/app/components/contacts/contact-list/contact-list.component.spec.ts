@@ -344,6 +344,10 @@ describe('ContactListComponent', () => {
   it('handles missing route, invalid query params, tie-break sorting, and minimal CSV/vCard export', () => {
     const bare: ContactDto = { id: 10, firstName: 'Clara', lastName: null, clientId: 1, clientName: undefined, lastContactedOn: undefined };
     const twin: ContactDto = { id: 11, firstName: 'Benoît', lastName: null, clientId: 1, clientName: undefined, lastContactedOn: undefined };
+    const nameless: ContactDto = {
+      id: 12, firstName: undefined as unknown as string, lastName: null, clientId: 1, clientName: undefined,
+      lastContactedOn: undefined, doNotContact: true
+    };
     const component = create(of([bare, twin]), undefined, {
       client: 'not-a-number', status: 'bogus', sort: 'client', page: '-1', size: '999'
     }).componentInstance;
@@ -360,6 +364,8 @@ describe('ContactListComponent', () => {
     component.sortBy = 'lastContact';
     component.onSortChange();
     expect(component.filteredContacts.map(c => c.id)).toEqual([11, 10]);
+
+    component.filteredContacts = [bare, twin, nameless];
 
     const link = document.createElement('a');
     const createEl = spyOn(document, 'createElement').and.returnValue(link);

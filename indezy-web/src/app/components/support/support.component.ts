@@ -115,7 +115,7 @@ export class SupportComponent implements OnInit, LeavesUnsaved {
   }
 
   private refreshContext(): void {
-    const page = this.pageParam ?? document.referrer.replace(location.origin, '') ?? '';
+    const page = this.pageParam ?? document.referrer.replace(location.origin, '');
     const lang = currentLanguage(this.translate);
     this.context = [
       `${this.translate.instant('support.context.page')}: ${page || '/support'}`,

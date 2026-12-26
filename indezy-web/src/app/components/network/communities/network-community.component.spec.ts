@@ -29,7 +29,7 @@ describe('NetworkCommunityComponent', () => {
     repostsOff: false, kind: 'POST', details: null, answerCommentId: null, poll: null, taken: null, reactions: [], myReaction: null,
     preview: null }) as NetworkPost;
 
-  function create(read: Observable<CommunityPage> = of(page())) {
+  function create(read: Observable<CommunityPage> = of(page()), slug: string | null = 'kafka') {
     communities = jasmine.createSpyObj('NetworkCommunitiesService', ['page', 'posts', 'post', 'join', 'leave', 'members', 'removePost',
       'removeMember', 'setModerator', 'update', 'remove', 'requests', 'answer', 'banned', 'unban', 'pinPost']);
     communities.page.and.returnValue(read);
@@ -40,7 +40,7 @@ describe('NetworkCommunityComponent', () => {
     TestBed.configureTestingModule({
       imports: [NetworkCommunityComponent, TranslateModule.forRoot()],
       providers: [provideRouter([]), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
-        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ slug: 'kafka' })) } },
+        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap(slug ? { slug } : {})) } },
         { provide: NetworkCommunitiesService, useValue: communities }, { provide: NotificationService, useValue: notifications },
         { provide: ConfirmDialogService, useValue: confirm },
         { provide: ConfidentialityGuardService, useValue: { review: (text: string) => of({ action: 'publish', text }) } }]
@@ -412,6 +412,14 @@ describe('NetworkCommunityComponent', () => {
     component.unban(card('bob_x'));
     expect(component.banned as MemberCard[] | null).toEqual([]);
 
+    // removeMember when members list has not been loaded yet (members === null) and missing route slug param
+    component.members = null;
+    component.page = page({ members: 3 }, true);
+    confirm.confirm.and.returnValue(of(true));
+    communities.removeMember.and.returnValue(of(undefined));
+    component.removeMember({ card: card('bob_x'), moderator: false });
+    expect(component.members as unknown as unknown[]).toEqual([]);
+
     const priv = component as unknown as { confidentiality: unknown };
     const origGuard = priv.confidentiality;
     priv.confidentiality = null;
@@ -420,6 +428,11 @@ describe('NetworkCommunityComponent', () => {
     component.publish();
     expect(communities.post).toHaveBeenCalled();
     priv.confidentiality = origGuard;
+
+    // Missing slug param defaults to ''
+    TestBed.resetTestingModule();
+    const emptySlug = create(of(page()), null).componentInstance;
+    expect(emptySlug.slug).toBe('');
   }));
 });
 

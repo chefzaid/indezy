@@ -34,7 +34,12 @@ describe('MemberPageComponent', () => {
   let postsAnswer = of({ posts: [] as NetworkPost[], page: 0, more: false });
   let aboutAnswer = of({ about: null as string | null, missions: [] as PastMission[] });
 
-  function create(read = of(page), tab: string | null = null, recommended = of([] as ShownTestimonial[])): ComponentFixture<MemberPageComponent> {
+  function create(
+    read = of(page),
+    tab: string | null = null,
+    recommended = of([] as ShownTestimonial[]),
+    handle: string | null = 'camille'
+  ): ComponentFixture<MemberPageComponent> {
     network = jasmine.createSpyObj('NetworkService', ['page', 'follow', 'unfollow', 'followers', 'following', 'removeFollower', 'mute',
       'block', 'memberPosts', 'deletePost', 'saved', 'drafts', 'recommendations', 'recordView', 'pageViews', 'activity', 'mutual', 'onePost', 'memberAbout', 'setOpenToWork']);
     network.memberAbout.and.returnValue(aboutAnswer);
@@ -55,7 +60,7 @@ describe('MemberPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [MemberPageComponent, TranslateModule.forRoot()],
       providers: [provideRouter([]), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
-        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ handle: 'camille' })), queryParamMap: query,
+        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap(handle ? { handle } : {})), queryParamMap: query,
           get snapshot() { return { queryParamMap: query.value }; } } },
         { provide: NetworkService, useValue: network }, { provide: NotificationService, useValue: notifications },
         { provide: ConfirmDialogService, useValue: confirm }, { provide: NetworkMessagesService, useValue: messages }]
@@ -266,13 +271,16 @@ describe('MemberPageComponent', () => {
     expect(network.setOpenToWork).toHaveBeenCalledWith(true);
     expect(toggle().getAttribute('aria-pressed')).toBe('true');
     expect(notifications.success).toHaveBeenCalledWith('network.openToWork.onDone');
+    network.setOpenToWork.and.returnValue(of({ card: null } as unknown as NetworkMembership));
+    toggle().click();
+    expect(notifications.success).toHaveBeenCalledWith('network.openToWork.offDone');
     network.setOpenToWork.and.returnValue(throwError(() => new Error('down')));
     toggle().click();
     expect(network.setOpenToWork).toHaveBeenCalledWith(false);
     expect(notifications.error).toHaveBeenCalledWith('network.page.followError');
-    // Another member's page has no such switch.
+    // Another member's page has no such switch; missing handle defaults to ''.
     TestBed.resetTestingModule();
-    expect(create().nativeElement.querySelector('[data-open-to-work-toggle]')).toBeNull();
+    expect(create(of(page), null, of([]), null).nativeElement.querySelector('[data-open-to-work-toggle]')).toBeNull();
   });
 
   it('keeps another member\'s page off the saved and drafts tabs', () => {

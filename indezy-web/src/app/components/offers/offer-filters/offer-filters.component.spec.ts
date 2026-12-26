@@ -115,7 +115,13 @@ describe('OfferFiltersComponent', () => {
     component.addSkill(chipEvent('java'));
     component.pickSkill({ option: { value: 'Kafka' } } as MatAutocompleteSelectedEvent);
     component.addSkill(chipEvent('  '));
+    component.addSkill(chipEvent(undefined as unknown as string));
     component.removeSkill('Java');
+    component.draft.exclude = 'ESN';
+    component.changed();
+    expect(emitted.at(-1)?.exclude).toBe('ESN');
+    component.draft.exclude = '';
+    emitted.pop();
 
     expect(emitted.map(filters => filters.skills)).toEqual([['Java'], ['Java', 'Kafka'], ['Kafka']]);
     component.draft.skills = Array.from({ length: 10 }, (_, i) => `s${i}`);

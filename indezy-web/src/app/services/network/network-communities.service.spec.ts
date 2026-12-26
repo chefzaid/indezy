@@ -58,6 +58,12 @@ describe('NetworkCommunitiesService', () => {
     service.post('kafka-lyon', { text: 'Mission', kind: 'MISSION', details: { city: 'Paris' } as never }).subscribe();
     expect(at('POST', '/network/communities/kafka-lyon/posts').request.body)
       .toEqual({ text: 'Mission', kind: 'MISSION', details: { city: 'Paris' }, poll: null });
+    service.post('kafka-lyon', { text: 'Poll only', kind: 'POST', poll: { choices: ['A', 'B'] } as never }).subscribe();
+    expect(at('POST', '/network/communities/kafka-lyon/posts').request.body)
+      .toEqual({ text: 'Poll only', kind: 'POST', details: null, poll: { choices: ['A', 'B'] } });
+    service.post('kafka-lyon', { text: 'Details only', details: { city: 'Lyon' } as never }).subscribe();
+    expect(at('POST', '/network/communities/kafka-lyon/posts').request.body)
+      .toEqual({ text: 'Details only', kind: 'POST', details: { city: 'Lyon' }, poll: null });
     service.post('kafka-lyon', { text: 'With files', files: [{ id: 1, name: 'a.pdf' } as never] }).subscribe();
     expect(at('POST', '/network/communities/kafka-lyon/posts').request.body)
       .toEqual({ text: 'With files', kind: 'POST', details: null, poll: null, files: [{ id: 1, name: 'a.pdf' }] });

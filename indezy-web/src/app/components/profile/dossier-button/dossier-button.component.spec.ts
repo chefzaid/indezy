@@ -149,11 +149,15 @@ describe('DossierButtonComponent', () => {
     ai.reviewOfferDossier.and.returnValue(of(REWRITE));
     offer.tailor('FR', true);
     expect(ai.reviewOfferDossier).toHaveBeenCalledWith(5, 'FR', true);
-    // Read again after an error; never for the profile's own dossier.
+    // Read again after an error; null CV info sets keptFile = null; never for the profile's own dossier.
+    cvFiles.info.and.returnValue(of(null));
+    offer.loadKeptFile();
+    expect(offer.keptFile).toBeNull();
+    (offer as unknown as { keptFileRead: boolean }).keptFileRead = false;
     cvFiles.info.and.returnValue(throwError(() => new Error('down')));
     offer.loadKeptFile();
     offer.loadKeptFile();
-    expect(cvFiles.info).toHaveBeenCalledTimes(2);
+    expect(cvFiles.info).toHaveBeenCalledTimes(3);
     TestBed.resetTestingModule();
     const own = create();
     own.loadKeptFile();
@@ -212,7 +216,8 @@ describe('DossierButtonComponent', () => {
     cvProfiles.list.and.returnValue(of([active, punctuationOnly, archived]));
 
     const component = create();
-    // Without CvProfileService provided, downloadProfile is a safe no-op
+    // Without CvProfileService provided (explicit null), downloadProfile is a safe no-op
+    (component as unknown as { cvProfiles?: CvProfileService }).cvProfiles = undefined;
     component.downloadProfile(active);
     expect(cvProfiles.dossier).not.toHaveBeenCalled();
 

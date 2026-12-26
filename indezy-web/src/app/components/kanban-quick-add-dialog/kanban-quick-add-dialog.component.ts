@@ -167,7 +167,7 @@ export class KanbanQuickAddDialogComponent implements OnInit {
       const isForfait = formValue.pricingKind === 'FORFAIT';
       const link = String(formValue.link ?? '').trim();
       const projectData: CreateProjectDto = {
-        role: String(formValue.role ?? '').trim(),
+        role: String(formValue.role).trim(),
         pricingKind: isForfait ? 'FORFAIT' : 'REGIE',
         dailyRate: isForfait ? 0 : Number(formValue.dailyRate),
         fixedBudget: isForfait ? Number(formValue.fixedBudget) : undefined,

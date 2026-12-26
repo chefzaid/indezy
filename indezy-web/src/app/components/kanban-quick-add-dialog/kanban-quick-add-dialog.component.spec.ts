@@ -210,10 +210,10 @@ describe('KanbanQuickAddDialogComponent', () => {
     expect(component.isForfait).toBeFalse();
     expect(component.quickAddForm.get('fixedBudget')?.value).toBe('');
 
-    // Submitting with middlemanId and seasonId includes both; duplicate submit ignored
+    // Submitting with middlemanId, null link, and seasonId includes middleman and seasonId; link trims cleanly
     component.data = { ...mockData, seasonId: 42 };
     mockProjectService.create.and.returnValue(of({ id: 105 } as ProjectDto));
-    component.quickAddForm.patchValue({ role: '  Architect  ', clientId: 1, middlemanId: 15, dailyRate: 700 });
+    component.quickAddForm.patchValue({ role: '  Architect  ', clientId: 1, middlemanId: 15, dailyRate: 700, link: null });
     component.onSubmit();
     expect(mockProjectService.create).toHaveBeenCalledWith(jasmine.objectContaining({
       role: 'Architect',

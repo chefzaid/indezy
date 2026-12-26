@@ -347,7 +347,7 @@ describe('ContactFormComponent', () => {
 
       // Unsaved-changes guard, beforeunload warning, and contact without jobTitle
       TestBed.resetTestingModule();
-      const dirtyComp = create({ params: { contactId: 3 }, contact: of({ ...loaded, jobTitle: undefined }) }).componentInstance;
+      const dirtyComp = create({ params: { contactId: 3 }, contact: of({ ...loaded, jobTitle: undefined, freelanceId: undefined }) }).componentInstance;
       expect(dirtyComp.contactForm.value.jobTitle).toBe('');
       expect(dirtyComp.hasUnsavedChanges()).toBeFalse();
       dirtyComp.contactForm.markAsDirty();
@@ -355,6 +355,12 @@ describe('ContactFormComponent', () => {
       const evt = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
       dirtyComp.warnBeforeUnload(evt);
       expect(evt.defaultPrevented).toBeTrue();
+      // Edit submit with loadedContact.freelanceId undefined falls back to current user id; loadContact without id is a no-op
+      contacts.update.and.returnValue(of({ id: 3 } as ContactDto));
+      dirtyComp.onSubmit();
+      expect(contacts.update).toHaveBeenCalledWith(3, jasmine.objectContaining({ freelanceId: 7 }));
+      dirtyComp.contactId = undefined;
+      (dirtyComp as unknown as { loadContact(): void }).loadContact();
     });
   });
 });

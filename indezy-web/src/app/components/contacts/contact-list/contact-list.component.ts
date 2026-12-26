@@ -259,8 +259,7 @@ export class ContactListComponent implements OnInit, OnDestroy {
 
   exportCsv(): void {
     const headers = ['First name', 'Last name', 'Job title', 'Email', 'Phone', 'Company', 'Last contact', 'Do not contact', 'Notes'];
-    const escape = (raw: string | boolean | null | undefined): string => {
-      const value = raw === null || raw === undefined ? '' : String(raw);
+    const escape = (value: string): string => {
       const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
       return `"${safe.replaceAll('"', '""')}"`;
     };

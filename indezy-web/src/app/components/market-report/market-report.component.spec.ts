@@ -92,15 +92,19 @@ describe('MarketReportComponent', () => {
     expect(component.change(600, 600)).toBe('0 %');
     expect(component.selectedRegionName()).toBe('');
 
+    const link = document.createElement('a');
+    spyOn(document, 'createElement').and.returnValue(link);
+    spyOn(link, 'click');
+    // Export without a selected region first, then with a selected region
+    component.exportCsv();
+    expect(link.download).toBe('indezy-market-report-2026-Q3.csv');
+
     component.toggleRegion('11');
     expect(component.selectedRegion).toBe('11');
     expect(component.selectedRegionName()).toBe('Île-de-France');
 
-    const link = document.createElement('a');
-    spyOn(document, 'createElement').and.returnValue(link);
-    spyOn(link, 'click');
     component.exportCsv();
-    expect(link.download).toBe('indezy-market-report-2026-Q3.csv');
+    expect(link.click).toHaveBeenCalledTimes(2);
 
     component.skillFilter = 'java';
     expect(component.filteredSkills().map(s => s.skill)).toEqual(['Java']);

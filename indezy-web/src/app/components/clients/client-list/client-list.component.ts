@@ -223,7 +223,7 @@ export class ClientListComponent implements OnInit, OnDestroy {
   exportCsv(): void {
     const headers = ['Company', 'Type', 'City', 'Address', 'Website', 'SIREN', 'VAT', 'Rating', 'Projects', 'Contacts', 'Blacklisted', 'Notes'];
     const escape = (raw: string | number | boolean | null | undefined): string => {
-      const value = raw === null || raw === undefined ? '' : String(raw);
+      const value = String(raw ?? '');
       const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
       return `"${safe.replaceAll('"', '""')}"`;
     };

@@ -182,6 +182,14 @@ describe('BillingTemplatesComponent', () => {
     component.upload('INVOICE', picked('ok.docx'));
     expect(notifications.error).toHaveBeenCalledWith('billingTemplates.refused');
 
+    billing.uploadTemplate.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400, error: null })));
+    component.upload('INVOICE', picked('ok.docx'));
+    expect(notifications.error).toHaveBeenCalledWith('billingTemplates.refused');
+
+    // Translated missing mention uses the translation value
+    TestBed.inject(TranslateService).setTranslation('en', { billingTemplates: { missingMentions: { siren: 'SIREN number' } } }, true);
+    expect(component.missingNames(['siren', 'unknown'])).toBe('SIREN number, unknown');
+
     // Init errors clear templates gracefully
     billing.templates.and.returnValue(throwError(() => new Error('down')));
     billing.placeholders.and.returnValue(throwError(() => new Error('down')));

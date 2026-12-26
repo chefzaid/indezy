@@ -212,12 +212,18 @@ describe('SupportComponent', () => {
         matchSpy.and.callThrough();
       }
 
-      // Edge guards: undefined query params, null files list, and resetAfterSubmit without FormGroupDirective
+      // Edge guards: undefined query params (empty pageParam falls back to /support), null files list, and resetAfterSubmit without FormGroupDirective
       const priv = component as unknown as {
+        pageParam: string | null;
         applyQueryParams(p: unknown): void;
         resetAfterSubmit(d: unknown, v?: unknown): void;
       };
+      priv.pageParam = '';
       priv.applyQueryParams(undefined);
+      expect(component.context).toContain('/support');
+      priv.pageParam = '/offers';
+      priv.applyQueryParams(undefined);
+      expect(component.context).toContain('/offers');
       component.choose({ target: { files: null, value: '' } } as unknown as Event);
       component.form.patchValue({ subject: 'Temp', description: 'Temp' });
       priv.resetAfterSubmit(undefined, { kind: 'PROBLEM', subject: '', description: '', sendContext: true });

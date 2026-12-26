@@ -162,9 +162,15 @@ describe('MessagesPageComponent', () => {
     api.createGroup.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
     component.newGroup();
     expect(notifications.error).toHaveBeenCalledWith('network.groups.refused');
+    api.createGroup.and.returnValue(throwError(() => new HttpErrorResponse({ status: 429 })));
+    component.newGroup();
+    expect(notifications.error).toHaveBeenCalledWith('network.messages.tooManyNew');
     api.createGroup.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
     component.newGroup();
     expect(notifications.error).toHaveBeenCalledWith('network.groups.error');
+    component.showArchived(true);
+    component.showArchived(false);
+    expect(component.box).toBe('inbox');
     component.left(5);
     expect(component.conversations.map(item => item.id)).not.toContain(5);
     expect(navigate).toHaveBeenCalledWith(['/network/messages']);
