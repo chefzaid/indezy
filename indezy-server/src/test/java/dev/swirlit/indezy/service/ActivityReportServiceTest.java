@@ -721,4 +721,90 @@ class ActivityReportServiceTest extends ActivityReportServiceTestSupport {
         when(logSvc.monthlyCraBullets(PROJECT_ID, NOVEMBER)).thenReturn(List.of());
         assertThat(service.renderPdf(PROJECT_ID, NOVEMBER, true).fileName()).isEqualTo("CRA-2026-11.pdf");
     }
+
+    @Test
+    void coversOtherValidatorDeduplicationPushRejectedInvoicesByReportAndPublicDtoEdgeBranches() {
+        // 1. otherValidatorEmails: duplicate email across primary & secondary, actor matches fullName, blank fullName/firstName
+        dev.swirlit.indezy.model.Contact v1 = new dev.swirlit.indezy.model.Contact();
+        v1.setId(50L);
+        v1.setFreelance(project.getFreelance());
+        v1.setFirstName("Alice");
+        v1.setLastName("Martin");
+        v1.setEmail("alice@client.fr");
+        dev.swirlit.indezy.model.Contact v2 = new dev.swirlit.indezy.model.Contact();
+        v2.setId(51L);
+        v2.setFreelance(project.getFreelance());
+        v2.setFirstName("Bob");
+        v2.setLastName("Dupont");
+        v2.setEmail("ALICE@client.fr");
+        project.setActivityValidator(v1);
+        project.setSecondaryActivityValidator(v2);
+
+        ActivityReport rep = submittedWithToken("tok-dup", NOW.plusSeconds(60));
+        rep.setStatus(ActivityReportStatus.VALIDATED);
+        rep.setValidatorName("Alice Martin");
+        assertThat(service.decisionNotice("tok-dup").orElseThrow().otherValidatorEmails()).containsExactly("ALICE@client.fr");
+
+        // Same email on both when neither is actor -> deduplicated to 1 recipient
+        rep.setValidatorName("Someone Else");
+        assertThat(service.decisionNotice("tok-dup").orElseThrow().otherValidatorEmails()).containsExactly("alice@client.fr");
+
+        // 2. pushReportDecision: rejected notification + null freelance email guard + null project guard
+        dev.swirlit.indezy.repository.UserRepository userRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.UserRepository.class);
+        dev.swirlit.indezy.push.PushService push = org.mockito.Mockito.mock(dev.swirlit.indezy.push.PushService.class);
+        service.setUsers(userRepo);
+        service.setPushService(push);
+        dev.swirlit.indezy.model.User owner = new dev.swirlit.indezy.model.User();
+        owner.setId(7L);
+        project.getFreelance().setEmail("dev@ex.com");
+        when(userRepo.findByEmail("dev@ex.com")).thenReturn(Optional.of(owner));
+
+        submittedWithToken("tok-rej", NOW.plusSeconds(60));
+        service.decide("tok-rej", decision(false, "Bob", "Wrong days"));
+        org.mockito.Mockito.verify(push).notify(
+            org.mockito.ArgumentMatchers.eq(dev.swirlit.indezy.push.PushEvent.ACTIVITY_REPORTS),
+            org.mockito.ArgumentMatchers.eq(List.of(7L)), any(),
+            org.mockito.ArgumentMatchers.eq("/projects/" + PROJECT_ID));
+
+        // 3. reopen() blocked when invoiceRepository reports an uncredited invoice
+        dev.swirlit.indezy.repository.InvoiceRepository invRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.InvoiceRepository.class);
+        service.setInvoiceRepository(invRepo);
+        ActivityReport invoiced = report(ActivityReportStatus.VALIDATED);
+        when(invRepo.existsByActivityReportIdAndStatusNot(invoiced.getId(), dev.swirlit.indezy.model.enums.InvoiceStatus.CREDITED))
+            .thenReturn(true);
+        assertThatThrownBy(() -> service.reopen(PROJECT_ID, NOVEMBER)).isInstanceOf(InvalidStateException.class);
+
+        // 4. findByFreelanceId with linked invoice + invoice with null activityReportId
+        dev.swirlit.indezy.model.Invoice linked = new dev.swirlit.indezy.model.Invoice();
+        linked.setId(88L);
+        linked.setNumber("FAC-2026-001");
+        linked.setActivityReportId(invoiced.getId());
+        dev.swirlit.indezy.model.Invoice orphanInv = new dev.swirlit.indezy.model.Invoice();
+        orphanInv.setId(89L);
+        orphanInv.setActivityReportId(null);
+        when(reportRepository.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(1L)).thenReturn(List.of(invoiced));
+        when(invRepo.findByActivityReportIdInAndStatusNot(List.of(invoiced.getId()), dev.swirlit.indezy.model.enums.InvoiceStatus.CREDITED))
+            .thenReturn(List.of(linked, orphanInv));
+        project.setDailyRate(null);
+        List<ActivityReportDto> exported = service.findByFreelanceId(1L);
+        assertThat(exported).singleElement().satisfies(dto -> {
+            assertThat(dto.getInvoiceNumber()).isEqualTo("FAC-2026-001");
+            assertThat(dto.getAmount()).isNull();
+        });
+
+        // 5. renderPdf with non-empty mission log bullets calls 2-arg renderer; toPublicDto with middleman & null client
+        MissionLogService logSvc = org.mockito.Mockito.mock(MissionLogService.class);
+        service.setMissionLogService(logSvc);
+        when(logSvc.monthlyCraBullets(PROJECT_ID, NOVEMBER)).thenReturn(List.of("Delivered API"));
+        when(pdfRenderer.render(any(), org.mockito.ArgumentMatchers.eq(List.of("Delivered API")))).thenReturn(new byte[] {9});
+        project.setClient(null);
+        dev.swirlit.indezy.model.Client esn = new dev.swirlit.indezy.model.Client();
+        esn.setCompanyName("ESN Corp");
+        project.setMiddleman(esn);
+        assertThat(service.renderPdf(PROJECT_ID, NOVEMBER, true).content()).containsExactly((byte) 9);
+        submittedWithToken("tok-pub", NOW.plusSeconds(60));
+        dev.swirlit.indezy.dto.PublicActivityReportDto pub = service.getPublicReport("tok-pub");
+        assertThat(pub.getMiddlemanName()).isEqualTo("ESN Corp");
+        assertThat(pub.getClientName()).isNull();
+    }
 }

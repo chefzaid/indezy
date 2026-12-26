@@ -664,4 +664,53 @@ class OfferClusteringServiceTest {
         assertThat(detail.alreadyInPipelineProjectId()).isEqualTo(95L);
         assertThat(detail.siblings().getFirst().scorecardMargin()).isNull();
     }
+
+    @Test
+    void coversSinglePublisherClusterNullTokensAndManualMatchFallbacks() {
+        // Two offers from SAME companyKey -> unioned or skipped, publisherCount < 2 -> no cluster created
+        String body = "Nous recherchons un Architecte Java Spring Boot Kubernetes pour la refonte de la plateforme bancaire " +
+            "d'un grand compte à La Défense. Vous interviendrez sur les microservices Kafka, PostgreSQL et OpenTelemetry.";
+        JobOffer same1 = offer(70L, "ESN Same", "Architecte Java", body, "75", WorkMode.HYBRID);
+        JobOffer same2 = offer(71L, "ESN Same", "Architecte Java", body, "75", WorkMode.HYBRID);
+        when(offers.findClusterCandidates(any(), any())).thenReturn(List.of(same1, same2));
+        when(offers.findSkillsOf(anyList())).thenReturn(List.of(
+            new Object[]{70L, "Java"}, new Object[]{70L, "  "}, new Object[]{70L, 42},
+            new Object[]{71L, "Java"}));
+        assertThat(service.refresh()).isZero();
+
+        // tokenSet & trigramSet null/short/empty edge branches + jaccard asymmetric sizes
+        assertThat(OfferClusteringService.tokenSet(null, null)).isEmpty();
+        assertThat(OfferClusteringService.tokenSet("a b", "")).isEmpty();
+        assertThat(OfferClusteringService.trigramSet("ab")).isEmpty();
+        assertThat(OfferClusteringService.jaccard(Set.of("a", "b", "c"), Set.of("b"))).isGreaterThan(0.0);
+        assertThat(OfferClusteringService.jaccard(Set.of(), Set.of("b"))).isEqualTo(0.0);
+
+        // Manual match edge cases: null offer URL, project with null client & null middleman, short description,
+        // and text-similarity mismatch vs match
+        JobOffer o1 = offer(80L, null, "!!!", null, "75", WorkMode.HYBRID);
+        o1.setClusterKey("ck-edge");
+        o1.setUrl(null);
+        OfferCluster c = new OfferCluster();
+        c.setClusterKey("ck-edge");
+        c.setOfferCount(2);
+        c.setPublisherCount(2);
+        when(clusters.findAllById(Set.of("ck-edge"))).thenReturn(List.of(c));
+        when(offers.findByClusterKeyIn(Set.of("ck-edge"))).thenReturn(List.of(o1));
+        when(states.findStates(eq(1L), anyCollection())).thenReturn(List.of());
+        Project bare = new Project();
+        bare.setId(98L);
+        bare.setStatus(ProjectStatus.CONTACT);
+        bare.setLink(null);
+        bare.setRole("Other");
+        bare.setDescription("Short");
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(bare));
+        assertThat(service.summariesFor(1L, List.of(o1)).get(80L).alreadyInPipelineProjectId()).isNull();
+
+        // detail() with null companyKey on all members skips scorecard lookup cleanly
+        when(offers.findById(80L)).thenReturn(Optional.of(o1));
+        when(offers.findByClusterKey("ck-edge")).thenReturn(List.of(o1));
+        OfferClusterDtos.Detail det = service.detail(1L, 80L);
+        assertThat(det.rateSpread()).isNull();
+        assertThat(det.alreadyInPipelineProjectId()).isNull();
+    }
 }

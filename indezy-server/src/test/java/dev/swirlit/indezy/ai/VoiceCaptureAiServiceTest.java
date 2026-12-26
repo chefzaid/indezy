@@ -616,4 +616,81 @@ class VoiceCaptureAiServiceTest {
         assertThat(updRes.projectId()).isEqualTo(30L);
         assertThat(updRes.interactionId()).isNull();
     }
+
+    @Test
+    void coversDeterministicRemoteDaysChannelsFollowUpDatesAndContextClientFallbacks() {
+        when(clients.findByFreelanceId(1L)).thenReturn(List.of());
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of());
+
+        // Remote per week out of bounds (>5) ignored; 2 jours/semaine -> 8; full remote variants
+        assertThat(service.parse(null, 1L, new ParseRequest("Mission 9 jours de télétravail", null, null))
+            .project().remoteDaysPerMonth()).isNull();
+        assertThat(service.parse(null, 1L, new ParseRequest("Mission 2 jours de télétravail", null, null))
+            .project().remoteDaysPerMonth()).isEqualTo(8);
+        assertThat(service.parse(null, 1L, new ParseRequest("Mission 100% télétravail", null, null))
+            .project().remoteDaysPerMonth()).isEqualTo(20);
+        assertThat(service.parse(null, 1L, new ParseRequest("Mission 100 % remote", null, null))
+            .project().remoteDaysPerMonth()).isEqualTo(20);
+        assertThat(service.parse(null, 1L, new ParseRequest("Mission télétravail complet", null, null))
+            .project().remoteDaysPerMonth()).isEqualTo(20);
+
+        // Channels & statuses: linkedin, mail, visio/meeting/café, interview; ESN/cabinet/intermédiaire isFinal=false
+        assertThat(service.parse(null, 1L, new ParseRequest("Message LinkedIn cabinet recrutement", null, null))
+            .interaction().channel()).isEqualTo(InteractionChannel.LINKEDIN);
+        assertThat(service.parse(null, 1L, new ParseRequest("Email reçu d'un intermédiaire", null, null))
+            .client().isFinal()).isFalse();
+        assertThat(service.parse(null, 1L, new ParseRequest("Visio pour un interview technique", null, null))
+            .interaction().channel()).isEqualTo(InteractionChannel.MEETING);
+        assertThat(service.parse(null, 1L, new ParseRequest("Café avec le client", null, null))
+            .interaction().channel()).isEqualTo(InteractionChannel.MEETING);
+
+        // Follow-up date edge cases: invalid ISO/FR dates fall through; >90 days ignored; tomorrow/weekdays/next week
+        assertThat(service.parse(null, 1L, new ParseRequest("Date 2026-99-99 et 32/13/2026 dans 120 jours", null, null))
+            .interaction().nextActionOn()).isNull();
+        assertThat(service.parse(null, 1L, new ParseRequest("Rappel tomorrow", null, null))
+            .interaction().nextActionOn()).isNotNull();
+        assertThat(service.parse(null, 1L, new ParseRequest("Call monday", null, null))
+            .interaction().nextActionOn()).isNotNull();
+        assertThat(service.parse(null, 1L, new ParseRequest("Call tuesday", null, null))
+            .interaction().nextActionOn()).isNotNull();
+        assertThat(service.parse(null, 1L, new ParseRequest("Call wednesday", null, null))
+            .interaction().nextActionOn()).isNotNull();
+        assertThat(service.parse(null, 1L, new ParseRequest("Call thursday", null, null))
+            .interaction().nextActionOn()).isNotNull();
+        assertThat(service.parse(null, 1L, new ParseRequest("Call friday", null, null))
+            .interaction().nextActionOn()).isNotNull();
+        assertThat(service.parse(null, 1L, new ParseRequest("Call next week", null, null))
+            .interaction().nextActionOn()).isNotNull();
+
+        // buildProposal: contextProject with middleman only (no client), contact with null client, scoreContact first+last / first-only / email
+        Client esn = client(11L, "MiddleESN", "Paris", false);
+        Project midOnlyProj = new Project();
+        midOnlyProj.setId(31L);
+        midOnlyProj.setFreelance(freelance);
+        midOnlyProj.setClient(null);
+        midOnlyProj.setMiddleman(esn);
+        midOnlyProj.setRole("Java Lead");
+        midOnlyProj.setDailyRate(700);
+        Contact noClientContact = contact(21L, null, "Paul", "Durand", "paul@x.fr");
+        when(clients.findByFreelanceId(1L)).thenReturn(List.of(esn));
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of(noClientContact));
+        when(projects.findById(31L)).thenReturn(Optional.of(midOnlyProj));
+        ParseResponse res = service.parse(null, 1L, new ParseRequest("Appel avec Paul", 31L, null));
+        assertThat(res.client().matchedClientId()).isEqualTo(11L);
+        assertThat(res.project().dailyRate()).isEqualTo(700);
+
+        // Direct repo commit with remoteDays == 0 (ONSITE)
+        when(freelances.findById(1L)).thenReturn(Optional.of(freelance));
+        when(clients.findById(11L)).thenReturn(Optional.of(esn));
+        when(projects.save(any())).thenAnswer(inv -> {
+            Project p = inv.getArgument(0);
+            p.setId(305L);
+            return p;
+        });
+        CommitRequest onsiteReq = new CommitRequest(
+            false, 11L, null, null, false, false, null, null, null, null, null, null,
+            true, null, "Onsite Dev", 600, 0, "Paris", null, ProjectStatus.CONTACT,
+            false, null, null, null, null, null);
+        assertThat(service.commit(1L, onsiteReq).projectId()).isEqualTo(305L);
+    }
 }

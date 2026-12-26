@@ -574,4 +574,58 @@ class ContactImportServiceTest {
         ContactImportResultDto r = contactImportService.importForFreelance(1L, "First Name\nBob\n", null, null, "   ");
         assertThat(r.getImported()).isEqualTo(1);
     }
+
+    @Test
+    void coversBlankCsvFallbackPreambleQuotesUnescapingAndOverlongEmailTruncation() {
+        // Blank-only CSV returns empty (headerIndex < 0)
+        assertThat(contactImportService.parse("   \n\n  ")).isEmpty();
+
+        // Preamble > 15 lines without contact header falls back to first non-blank line;
+        // RFC 4180 CRLF + escaped double quotes "" inside quoted field + multiline quoted field
+        String crlfQuoted = "First Name,Last Name,Email,Notes\r\n" +
+            "\"Alice\",\"O\"\"Connor\",alice@acme.fr,\"Line 1\r\nLine \"\"2\"\"\"\r\n" +
+            "   \r\n" +
+            "Bob,Smith," + "a".repeat(250) + "@acme.fr,Short\r\n";
+        List<ContactImportService.ParsedContact> parsed = contactImportService.parse(crlfQuoted);
+        assertThat(parsed).hasSize(2);
+        assertThat(parsed.getFirst().lastName()).isEqualTo("O\"Connor");
+        assertThat(parsed.getFirst().notes()).isEqualTo("Line 1\r\nLine \"2\"");
+
+        // Header variants: surname / mail / portable / tel + label exclusion on phone/email + company name skipped in nameCol
+        String variants = "Company Name;Phone Label;Portable;Mail;Surname;First Name\n" +
+            "Acme;Work;0611223344;s@acme.fr;Durand;Paul\n";
+        assertThat(contactImportService.parse(variants)).singleElement().satisfies(c -> {
+            assertThat(c.firstName()).isEqualTo("Paul");
+            assertThat(c.lastName()).isEqualTo("Durand");
+            assertThat(c.phone()).isEqualTo("0611223344");
+            assertThat(c.email()).isEqualTo("s@acme.fr");
+        });
+
+        // vCard: N with single component (no semicolon), NOTE with \N and \, \; \\, tab-folded line, duplicate TEL/TITLE/ORG/NOTE ignored
+        String vcardFull = "BEGIN:VCARD\n" +
+            "N:SinglePart\n" +
+            "FN:SinglePart\n" +
+            "TEL:0601020304\n" +
+            "TEL:0699999999\n" +
+            "TITLE:CTO\n" +
+            "TITLE:Ignored\n" +
+            "ORG:Acme\\;SAS\n" +
+            "ORG:Ignored\n" +
+            "NOTE:Line1\\NComma\\,Semi\\;Slash\\\\\n" +
+            "\tCont\n" +
+            "NOTE:Ignored\n" +
+            "END:VCARD\n";
+        assertThat(contactImportService.parse(vcardFull)).singleElement().satisfies(c -> {
+            assertThat(c.phone()).isEqualTo("0601020304");
+            assertThat(c.jobTitle()).isEqualTo("CTO");
+            assertThat(c.company()).isEqualTo("Acme;SAS");
+            assertThat(c.notes()).isEqualTo("Line1\nComma,Semi;Slash\\Cont");
+        });
+
+        // importForClient rejects overlong email cleanly (email() returns null) and truncates >255-char fields
+        when(clientRepository.findById(5L)).thenReturn(Optional.of(client));
+        when(contactRepository.save(any(Contact.class))).thenAnswer(inv -> inv.getArgument(0));
+        String overlong = "First Name,Email,Notes\n" + "A".repeat(300) + "," + "x".repeat(250) + "@example.com,ok\n";
+        assertThat(contactImportService.importForClient(5L, overlong).getImported()).isEqualTo(1);
+    }
 }
