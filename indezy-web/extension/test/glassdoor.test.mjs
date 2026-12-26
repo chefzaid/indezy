@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildGlassdoorImportUrl, isGlassdoorUrl, parseGlassdoorSnapshot } from '../glassdoor.js';
+
+test('recognizes Glassdoor URLs and rejects other domains', () => {
+  assert.equal(isGlassdoorUrl('https://www.glassdoor.fr/Avis/Capgemini-Avis-E3803.htm'), true);
+  assert.equal(isGlassdoorUrl('https://glassdoor.com/Overview/Working-at-Acme.htm'), true);
+  assert.equal(isGlassdoorUrl('https://example.com/glassdoor.fr'), false);
+  assert.equal(isGlassdoorUrl('chrome://extensions'), false);
+});
+
+test('extracts French and English Glassdoor summary metrics from visible text', () => {
+  const fr = parseGlassdoorSnapshot({
+    title: 'Capgemini Avis | Glassdoor',
+    text: 'Note globale 3,7 ★ · 4,2k avis · 71 % recommandent à un ami · 82 % approuvent le PDG',
+    url: 'https://www.glassdoor.fr/Avis/Capgemini-Avis-E3803.htm'
+  });
+  assert.deepEqual(fr, {
+    source: 'GLASSDOOR',
+    companyName: 'Capgemini',
+    overallRating: 3.7,
+    recommendPercent: 71,
+    ceoApprovalPercent: 82,
+    reviewCount: 4200,
+    sourceUrl: 'https://www.glassdoor.fr/Avis/Capgemini-Avis-E3803.htm'
+  });
+
+  const en = parseGlassdoorSnapshot({
+    title: 'Acme Corp Reviews | Glassdoor',
+    text: 'Overall rating 4.2 / 5 from 350 reviews. Recommend to a friend: 84%. Approve of CEO: 90%.',
+    url: 'https://www.glassdoor.com/Reviews/Acme-Reviews-E99.htm'
+  });
+  assert.equal(en.companyName, 'Acme Corp');
+  assert.equal(en.overallRating, 4.2);
+  assert.equal(en.reviewCount, 350);
+  assert.equal(en.recommendPercent, 84);
+  assert.equal(en.ceoApprovalPercent, 90);
+
+  assert.equal(parseGlassdoorSnapshot({ title: 'X', text: 'No rating here', url: 'https://www.glassdoor.fr/Avis/X' }), null);
+  assert.equal(parseGlassdoorSnapshot({ title: 'X', text: '4.0 / 5', url: 'https://other.example' }), null);
+});
+
+test('builds an Indezy import URL carrying the captured Glassdoor metrics', () => {
+  const url = buildGlassdoorImportUrl('https://indezy.swirlit.dev', {
+    companyName: 'Capgemini',
+    overallRating: 3.7,
+    recommendPercent: 71,
+    ceoApprovalPercent: 82,
+    reviewCount: 4200,
+    sourceUrl: 'https://www.glassdoor.fr/Avis/Capgemini'
+  });
+  assert.match(url, /^https:\/\/indezy\.swirlit\.dev\/clients\?/);
+  assert.match(url, /gdRating=3\.7/);
+  assert.match(url, /gdRecommend=71/);
+  assert.match(url, /gdCeo=82/);
+  assert.match(url, /gdCount=4200/);
+});

@@ -134,5 +134,11 @@
   },
   "popupTokenMissing": {
     "message": "Ajoutez un jeton d'API dans Options pour remplir les formulaires et choisir un CV."
+  },
+  "popupGlassdoor": {
+    "message": "Enregistrer l'aperçu Glassdoor dans Indezy"
+  },
+  "popupGlassdoorNotFound": {
+    "message": "Aucune note Glassdoor lisible sur cette page."
   }
 }

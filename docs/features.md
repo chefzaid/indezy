@@ -898,6 +898,15 @@ logged interview step or exchange) cleanly separated in both UI and averages.
   accents and punctuation aside). Each member may maintain up to one review per track (`PUT /api/network/reviews/client/{clientId}`
   and `DELETE /api/network/reviews/client/{clientId}?track=MISSION|INTERVIEW`), and every review + helpful vote is
   included in GDPR export and account purge.
+- **External Public Benchmarks (Dual-Lens, strictly separate from Indezy reviews)**: beside member reviews on a client's
+  page (`GET /api/clients/{id}/external-benchmarks`), Indezy displays a clearly separated **Salaried / market lens** card
+  combining keyless French public open data (INSEE Sirene headcount bracket, creation date, NAF, collective bargaining
+  IDCC such as Syntec 1486, ESS / *Société à mission* flags, and Egapro gender-equality index `/100`), pre-filled
+  external deep links (Glassdoor, Welcome to the Jungle, ChooseMyCompany, LinkedIn, Pappers, Annuaire des Entreprises),
+  and an optional private **Glassdoor snapshot** (`PUT`/`DELETE /api/clients/{id}/external-benchmarks/snapshot`) that
+  can be captured in 1 click from the browser extension (`indezy-web/extension/glassdoor.js`) or entered manually and is
+  included in GDPR export and account purge. When ≥ 3 Indezy Mission reviews and a Glassdoor snapshot both exist, a
+  **CDI vs. Freelance Reality Gap** banner highlights divergence without ever blending the two scores.
 
 A review is held for the administrators instead of shown when it looks like spam, an insult or personal data
 (`NetworkReviewFilter` applied across summary, Pros, Cons, and Advice): a link, an email address, a phone number, the

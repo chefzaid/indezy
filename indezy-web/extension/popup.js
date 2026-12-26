@@ -1,4 +1,5 @@
 import { DEFAULT_BASE, isWebPage, normalizeBase } from './links.js';
+import { buildGlassdoorImportUrl, isGlassdoorUrl, parseGlassdoorSnapshot } from './glassdoor.js';
 
 for (const element of document.querySelectorAll('[data-i18n]')) {
   element.textContent = chrome.i18n.getMessage(element.dataset.i18n);
@@ -7,6 +8,7 @@ document.documentElement.lang = chrome.i18n.getUILanguage();
 
 const addBtn = document.getElementById('add-btn');
 const fillBtn = document.getElementById('fill-btn');
+const glassdoorBtn = document.getElementById('glassdoor-btn');
 const optionsBtn = document.getElementById('options-btn');
 const cvSection = document.getElementById('cv-section');
 const cvSelect = document.getElementById('cv-profile');
@@ -105,3 +107,32 @@ fillBtn.addEventListener('click', async () => {
 optionsBtn.addEventListener('click', () => {
   chrome.runtime.openOptionsPage();
 });
+
+if (glassdoorBtn && isGlassdoorUrl(activeTab?.url)) {
+  glassdoorBtn.hidden = false;
+  glassdoorBtn.addEventListener('click', async () => {
+    if (pending) {
+      return;
+    }
+    pending = true;
+    glassdoorBtn.disabled = true;
+    try {
+      const [{ result }] = await chrome.scripting.executeScript({
+        target: { tabId: activeTab.id },
+        func: () => ({ title: document.title, text: document.body?.innerText?.slice(0, 15000) ?? '' })
+      });
+      const snapshot = parseGlassdoorSnapshot({ title: result?.title, text: result?.text, url: activeTab.url });
+      if (!snapshot) {
+        status.textContent = chrome.i18n.getMessage('popupGlassdoorNotFound');
+        return;
+      }
+      await chrome.tabs.create({ url: buildGlassdoorImportUrl(baseUrl, snapshot), index: activeTab.index + 1 });
+      window.close();
+    } catch {
+      status.textContent = chrome.i18n.getMessage('popupGlassdoorNotFound');
+    } finally {
+      pending = false;
+      glassdoorBtn.disabled = false;
+    }
+  });
+}

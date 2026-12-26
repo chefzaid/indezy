@@ -1,0 +1,188 @@
+@if (benchmarks; as data) {
+  <mat-card class="benchmarks" data-external-benchmarks>
+    <mat-card-content>
+      <div class="benchmarks-header">
+        <div>
+          <h3 class="card-title">
+            <mat-icon aria-hidden="true">public</mat-icon>
+            {{ 'clients.externalBenchmarks.title' | translate }}
+          </h3>
+          <p class="subtitle">{{ 'clients.externalBenchmarks.subtitle' | translate }}</p>
+        </div>
+        <span class="lens-pill">{{ 'clients.externalBenchmarks.lensBadge' | translate }}</span>
+      </div>
+
+      <!-- CDI vs. Freelance Reality Gap Banner (shown only when >= 3 Indezy reviews + Glassdoor snapshot exist) -->
+      @if (data.realityGap; as gap) {
+        <div class="gap-banner" [class]="'gap-' + gap.direction.toLowerCase()" data-reality-gap>
+          <mat-icon aria-hidden="true">compare_arrows</mat-icon>
+          <span>
+            {{ 'clients.externalBenchmarks.gap.' + gap.direction | translate: {
+              external: (gap.externalRating | number:'1.1-1'),
+              indezy: (gap.indezyRating | number:'1.1-1'),
+              count: gap.indezyReviewCount
+            } }}
+          </span>
+        </div>
+      }
+
+      <!-- Free French Public Open-Data Enrichment (INSEE Sirene + Egapro) -->
+      @if (data.openData; as od) {
+        <section class="section" data-open-data>
+          <h4 class="section-title">{{ 'clients.externalBenchmarks.openDataTitle' | translate }}</h4>
+          <div class="od-chips">
+            @if (od.headcountLabel) {
+              <span class="od-chip"><mat-icon aria-hidden="true">groups</mat-icon>{{ od.headcountLabel }}</span>
+            }
+            @if (od.creationDate) {
+              <span class="od-chip"><mat-icon aria-hidden="true">calendar_today</mat-icon>{{ 'clients.externalBenchmarks.founded' | translate: { date: od.creationDate } }}</span>
+            }
+            @if (od.conventionLabel) {
+              <span class="od-chip"><mat-icon aria-hidden="true">gavel</mat-icon>{{ od.conventionLabel }}</span>
+            } @else if (od.idccCodes.length) {
+              <span class="od-chip"><mat-icon aria-hidden="true">gavel</mat-icon>IDCC {{ od.idccCodes[0] }}</span>
+            }
+            @if (od.nafCode) {
+              <span class="od-chip">NAF {{ od.nafCode }}</span>
+            }
+            @if (od.egaproScore !== null) {
+              <span class="od-chip egapro" data-egapro-score>
+                <mat-icon aria-hidden="true">balance</mat-icon>
+                {{ 'clients.externalBenchmarks.egapro' | translate: { score: od.egaproScore } }}
+                @if (od.egaproYear) { ({{ od.egaproYear }}) }
+              </span>
+            }
+            @if (od.ess) {
+              <span class="od-chip accent">ESS</span>
+            }
+            @if (od.societeMission) {
+              <span class="od-chip accent">{{ 'clients.externalBenchmarks.missionCompany' | translate }}</span>
+            }
+          </div>
+        </section>
+      }
+
+      <!-- Private User-Captured Glassdoor Snapshot -->
+      <section class="section" data-glassdoor-section>
+        <div class="section-head">
+          <h4 class="section-title">{{ 'clients.externalBenchmarks.snapshotTitle' | translate }}</h4>
+          @if (!editing) {
+            <div class="section-actions">
+              <button mat-stroked-button type="button" (click)="openEditor()" data-edit-snapshot>
+                <mat-icon>{{ data.snapshot ? 'edit' : 'add' }}</mat-icon>
+                {{ (data.snapshot ? 'clients.externalBenchmarks.editSnapshot' : 'clients.externalBenchmarks.addSnapshot') | translate }}
+              </button>
+              @if (data.snapshot) {
+                <button mat-button color="warn" type="button" (click)="removeSnapshot()" data-delete-snapshot>
+                  {{ 'common.delete' | translate }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+
+        @if (editing) {
+          <form [formGroup]="form" (ngSubmit)="save()" class="snapshot-form" data-snapshot-form>
+            <div class="form-grid">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'clients.externalBenchmarks.overallRating' | translate }}</mat-label>
+                <input matInput type="number" step="0.1" min="1" max="5" formControlName="overallRating" data-snapshot-overall>
+                <span matTextSuffix>/ 5</span>
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'clients.externalBenchmarks.reviewCount' | translate }}</mat-label>
+                <input matInput type="number" min="0" formControlName="reviewCount">
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'clients.externalBenchmarks.recommendPct' | translate }}</mat-label>
+                <input matInput type="number" min="0" max="100" formControlName="recommendPercent">
+                <span matTextSuffix>%</span>
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'clients.externalBenchmarks.ceoApprovalPct' | translate }}</mat-label>
+                <input matInput type="number" min="0" max="100" formControlName="ceoApprovalPercent">
+                <span matTextSuffix>%</span>
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'clients.externalBenchmarks.cultureRating' | translate }}</mat-label>
+                <input matInput type="number" step="0.1" min="1" max="5" formControlName="cultureRating">
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'clients.externalBenchmarks.workLifeRating' | translate }}</mat-label>
+                <input matInput type="number" step="0.1" min="1" max="5" formControlName="workLifeRating">
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'clients.externalBenchmarks.managementRating' | translate }}</mat-label>
+                <input matInput type="number" step="0.1" min="1" max="5" formControlName="managementRating">
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'clients.externalBenchmarks.compensationRating' | translate }}</mat-label>
+                <input matInput type="number" step="0.1" min="1" max="5" formControlName="compensationRating">
+              </mat-form-field>
+            </div>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full">
+              <mat-label>{{ 'clients.externalBenchmarks.sourceUrl' | translate }}</mat-label>
+              <input matInput type="url" maxlength="500" formControlName="sourceUrl" placeholder="https://www.glassdoor.fr/...">
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full">
+              <mat-label>{{ 'clients.externalBenchmarks.notes' | translate }}</mat-label>
+              <textarea matInput rows="2" maxlength="500" formControlName="notes"></textarea>
+            </mat-form-field>
+            <div class="form-actions">
+              <button mat-button type="button" (click)="editing = false">{{ 'common.cancel' | translate }}</button>
+              <button mat-flat-button color="primary" type="submit" [disabled]="saving" data-save-snapshot>
+                {{ 'common.save' | translate }}
+              </button>
+            </div>
+          </form>
+        } @else if (data.snapshot; as snap) {
+          <div class="snapshot-card" data-snapshot-view>
+            <div class="snap-main">
+              <strong class="snap-score">{{ snap.overallRating | number:'1.1-1' }} / 5</strong>
+              <span class="snap-meta">
+                @if (snap.reviewCount !== null) {
+                  {{ 'clients.externalBenchmarks.reviewsMeta' | translate: { count: snap.reviewCount } }} ·
+                }
+                {{ 'clients.externalBenchmarks.updatedOn' | translate: { date: (snap.capturedAt | date:'mediumDate') } }}
+              </span>
+              @if (snap.sourceUrl) {
+                <a class="source-link" [href]="snap.sourceUrl" target="_blank" rel="noopener noreferrer">
+                  {{ 'clients.externalBenchmarks.openSource' | translate }}
+                  <mat-icon aria-hidden="true">open_in_new</mat-icon>
+                </a>
+              }
+            </div>
+            <dl class="snap-metrics">
+              @if (snap.recommendPercent !== null) { <div><dt>{{ 'clients.externalBenchmarks.recommendPct' | translate }}</dt><dd>{{ snap.recommendPercent }} %</dd></div> }
+              @if (snap.ceoApprovalPercent !== null) { <div><dt>{{ 'clients.externalBenchmarks.ceoApprovalPct' | translate }}</dt><dd>{{ snap.ceoApprovalPercent }} %</dd></div> }
+              @if (snap.cultureRating !== null) { <div><dt>{{ 'clients.externalBenchmarks.cultureRating' | translate }}</dt><dd>{{ snap.cultureRating | number:'1.1-1' }}/5</dd></div> }
+              @if (snap.workLifeRating !== null) { <div><dt>{{ 'clients.externalBenchmarks.workLifeRating' | translate }}</dt><dd>{{ snap.workLifeRating | number:'1.1-1' }}/5</dd></div> }
+              @if (snap.managementRating !== null) { <div><dt>{{ 'clients.externalBenchmarks.managementRating' | translate }}</dt><dd>{{ snap.managementRating | number:'1.1-1' }}/5</dd></div> }
+              @if (snap.compensationRating !== null) { <div><dt>{{ 'clients.externalBenchmarks.compensationRating' | translate }}</dt><dd>{{ snap.compensationRating | number:'1.1-1' }}/5</dd></div> }
+            </dl>
+            @if (snap.notes) {
+              <p class="snap-notes">{{ snap.notes }}</p>
+            }
+          </div>
+        } @else {
+          <p class="hint" data-no-snapshot>{{ 'clients.externalBenchmarks.noSnapshot' | translate }}</p>
+        }
+      </section>
+
+      <!-- Smart External Deep-Links -->
+      @if (data.links.length) {
+        <section class="section" data-external-links>
+          <h4 class="section-title">{{ 'clients.externalBenchmarks.linksTitle' | translate }}</h4>
+          <div class="links-row">
+            @for (link of data.links; track link.code) {
+              <a mat-stroked-button [href]="link.url" target="_blank" rel="noopener noreferrer" [attr.data-ext-link]="link.code">
+                <span>{{ link.label }}</span>
+                <mat-icon aria-hidden="true">open_in_new</mat-icon>
+              </a>
+            }
+          </div>
+        </section>
+      }
+    </mat-card-content>
+  </mat-card>
+}

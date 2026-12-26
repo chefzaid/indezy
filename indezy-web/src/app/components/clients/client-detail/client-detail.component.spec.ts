@@ -7,6 +7,7 @@ import { ClientDto, ContactDto, PROJECT_STATUS_COLORS, ProjectDto, ProjectStatus
 import { AuthService } from '../../../services/auth/auth.service';
 import { ClientService } from '../../../services/client/client.service';
 import { ContactService } from '../../../services/contact/contact.service';
+import { ExternalBenchmarksService } from '../../../services/external-benchmarks/external-benchmarks.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ProjectService } from '../../../services/project/project.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
@@ -62,6 +63,7 @@ describe('ClientDetailComponent', () => {
         } },
         { provide: ClientService, useValue: clients },
         { provide: ContactService, useValue: contacts },
+        { provide: ExternalBenchmarksService, useValue: { get: () => of({ clientId: 9, companyName: 'Capgemini', siren: null, openData: null, links: [], snapshot: null, realityGap: null }) } },
         { provide: ProjectService, useValue: projects },
         { provide: AuthService, useValue: { getUser: () => (userId ? { id: userId } : null) } },
         { provide: NotificationService, useValue: notifications },

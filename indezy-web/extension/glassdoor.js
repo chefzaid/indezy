@@ -1,0 +1,120 @@
+/**
+ * User-initiated Glassdoor page summary parser for the Indezy browser extension.
+ * Runs strictly on the page the user is currently viewing in their own browser — never scrapes or bypasses walls.
+ */
+
+export function isGlassdoorUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') {
+    return false;
+  }
+  try {
+    const parsed = new URL(rawUrl);
+    return (parsed.protocol === 'https:' || parsed.protocol === 'http:')
+      && /(^|\.)glassdoor\.[a-z.]+$/i.test(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
+function parseRating(raw) {
+  if (!raw) {
+    return null;
+  }
+  const normalized = String(raw).replace(',', '.').trim();
+  const num = Number.parseFloat(normalized);
+  if (!Number.isFinite(num) || num < 1 || num > 5) {
+    return null;
+  }
+  return Math.round(num * 10) / 10;
+}
+
+function parsePercent(raw) {
+  if (!raw) {
+    return null;
+  }
+  const num = Number.parseInt(String(raw), 10);
+  if (!Number.isFinite(num) || num < 0 || num > 100) {
+    return null;
+  }
+  return num;
+}
+
+function parseReviewCount(raw) {
+  if (!raw) {
+    return null;
+  }
+  const compact = String(raw).toLowerCase().replace(/\s+/g, '').replace(',', '.');
+  const kMatch = compact.match(/^(\d+(?:\.\d+)?)k$/);
+  if (kMatch) {
+    return Math.round(Number.parseFloat(kMatch[1]) * 1000);
+  }
+  const digits = compact.replace(/[^\d]/g, '');
+  if (!digits) {
+    return null;
+  }
+  const n = Number.parseInt(digits, 10);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+/**
+ * Extracts visible summary metrics (overall rating, review count, recommend %, CEO approval %, company name)
+ * from a Glassdoor overview/reviews page's visible text and title.
+ */
+export function parseGlassdoorSnapshot({ title = '', text = '', url = '' }) {
+  if (!isGlassdoorUrl(url)) {
+    return null;
+  }
+  const cleanText = String(text || '').replace(/\u00a0/g, ' ');
+  const companyMatch = String(title || '').match(/^([^|–—:-]+?)(?:\s+(?:Avis|Reviews|Working at|Travailler chez))/i);
+  const companyName = companyMatch ? companyMatch[1].trim() : null;
+
+  const overallMatch = cleanText.match(/(?:Note globale|Overall rating|\bRating\b)[^\d]{0,20}([1-5][.,]\d)/i)
+    ?? cleanText.match(/\b([1-5][.,]\d)\s*(?:\/\s*5|★)/);
+  const overallRating = parseRating(overallMatch?.[1]);
+
+  const recommendMatch = cleanText.match(/(\d{1,3})\s*%\s*(?:recommandent|recommend to a friend|would recommend)/i)
+    ?? cleanText.match(/(?:Recommanderait|Recommend to a friend)[^\d]{0,20}(\d{1,3})\s*%/i);
+  const recommendPercent = parsePercent(recommendMatch?.[1]);
+
+  const ceoMatch = cleanText.match(/(\d{1,3})\s*%\s*(?:approuvent|approve of CEO)/i)
+    ?? cleanText.match(/(?:Approbation du PDG|Approve of CEO)[^\d]{0,20}(\d{1,3})\s*%/i);
+  const ceoApprovalPercent = parsePercent(ceoMatch?.[1]);
+
+  const countMatch = cleanText.match(/(\d[\d\s.,]*k?)\s*(?:avis|reviews)\b/i);
+  const reviewCount = parseReviewCount(countMatch?.[1]);
+
+  if (overallRating === null) {
+    return null;
+  }
+  return {
+    source: 'GLASSDOOR',
+    companyName,
+    overallRating,
+    recommendPercent,
+    ceoApprovalPercent,
+    reviewCount,
+    sourceUrl: url
+  };
+}
+
+/** Builds an Indezy URL that opens the Clients directory with pre-filled Glassdoor snapshot parameters. */
+export function buildGlassdoorImportUrl(baseUrl, snapshot) {
+  const params = new URLSearchParams();
+  params.set('gdRating', String(snapshot.overallRating));
+  if (snapshot.companyName) {
+    params.set('q', snapshot.companyName);
+  }
+  if (snapshot.recommendPercent !== null && snapshot.recommendPercent !== undefined) {
+    params.set('gdRecommend', String(snapshot.recommendPercent));
+  }
+  if (snapshot.ceoApprovalPercent !== null && snapshot.ceoApprovalPercent !== undefined) {
+    params.set('gdCeo', String(snapshot.ceoApprovalPercent));
+  }
+  if (snapshot.reviewCount !== null && snapshot.reviewCount !== undefined) {
+    params.set('gdCount', String(snapshot.reviewCount));
+  }
+  if (snapshot.sourceUrl) {
+    params.set('gdUrl', snapshot.sourceUrl);
+  }
+  return `${baseUrl}/clients?${params.toString()}`;
+}

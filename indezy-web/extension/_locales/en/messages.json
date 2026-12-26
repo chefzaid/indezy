@@ -134,5 +134,11 @@
   },
   "popupTokenMissing": {
     "message": "Add an API token in Options to fill forms and pick a CV."
+  },
+  "popupGlassdoor": {
+    "message": "Save Glassdoor snapshot to Indezy"
+  },
+  "popupGlassdoorNotFound": {
+    "message": "Could not read a Glassdoor rating on this page."
   }
 }

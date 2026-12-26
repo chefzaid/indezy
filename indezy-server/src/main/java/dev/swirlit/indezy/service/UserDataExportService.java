@@ -86,6 +86,7 @@ public class UserDataExportService {
     private ProspectionSequenceService prospectionSequenceService;
     private MissionTransitionService missionTransitionService;
     private UnavailabilityService unavailabilityService;
+    private ExternalBenchmarksService externalBenchmarksService;
     private dev.swirlit.indezy.repository.PushSubscriptionRepository pushSubscriptions;
     private dev.swirlit.indezy.repository.AiUsageRepository aiUsage;
     private dev.swirlit.indezy.repository.DocumentTemplateRepository documentTemplates;
@@ -138,6 +139,11 @@ public class UserDataExportService {
     @Autowired(required = false)
     void setUnavailabilityService(UnavailabilityService service) {
         this.unavailabilityService = service;
+    }
+
+    @Autowired(required = false)
+    void setExternalBenchmarksService(ExternalBenchmarksService service) {
+        this.externalBenchmarksService = service;
     }
 
     @Autowired(required = false)
@@ -280,6 +286,10 @@ public class UserDataExportService {
         var unavailService = this.unavailabilityService;
         if (unavailService != null) {
             export.put("unavailabilityPeriods", unavailService.list(freelanceId));
+        }
+        var extBenchService = this.externalBenchmarksService;
+        if (extBenchService != null) {
+            export.put("externalCompanySnapshots", extBenchService.exportForWorkspace(freelanceId));
         }
         exportDocumentSummaries(freelanceId, export);
     }

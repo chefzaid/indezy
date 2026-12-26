@@ -120,4 +120,35 @@ class CompanyDirectoryTest {
         server.stop(0);
         assertThatThrownBy(() -> directory.registration("55210055400012")).isInstanceOf(CompanyDirectory.UnavailableException.class);
     }
+
+    @Test
+    void loadsOpenDataProfileWithHeadcountIdccAndEgaproScore() {
+        server.createContext("/egapro/search", exchange -> {
+            byte[] body = """
+                {"data": [{"siren": "542051180", "notes": {"2024": 89, "2025": 93}}]}"""
+                .getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, body.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(body);
+            }
+        });
+        ReflectionTestUtils.setField(directory, "egaproUrl", "http://127.0.0.1:" + server.getAddress().getPort() + "/egapro");
+        answer = """
+            {"results": [{"siren": "542051180", "nom_raison_sociale": "SYNTEC CORP", "nature_juridique": "5710",
+              "activite_principale": "62.01Z", "tranche_effectif_salarie": "32", "date_creation": "2012-03-15",
+              "complements": {"liste_idcc": ["1486"], "est_ess": true, "est_societe_mission": true, "egapro_renseignee": true}}]}""";
+
+        var profile = directory.profileBySiren("542051180");
+        assertThat(profile).isPresent();
+        assertThat(profile.get().headcountLabel()).isEqualTo("250–499 salariés");
+        assertThat(profile.get().creationDate()).isEqualTo("2012-03-15");
+        assertThat(profile.get().conventionLabel()).contains("Syntec");
+        assertThat(profile.get().ess()).isTrue();
+        assertThat(profile.get().societeMission()).isTrue();
+        assertThat(profile.get().egaproScore()).isEqualTo(93);
+        assertThat(profile.get().egaproYear()).isEqualTo(2025);
+
+        assertThat(directory.profileBySiren("invalid")).isEmpty();
+        assertThat(directory.profileBySiren(null)).isEmpty();
+    }
 }

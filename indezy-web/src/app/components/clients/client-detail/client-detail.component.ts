@@ -31,6 +31,7 @@ import { CompanyHealthComponent } from '../../../shared/components/company-healt
 import { CompanyScorecardComponent } from '../../../shared/components/company-scorecard/company-scorecard.component';
 import { MembersScorecardComponent } from '../../../shared/components/members-scorecard/members-scorecard.component';
 import { ClientReviewsComponent } from '../client-reviews/client-reviews.component';
+import { ExternalBenchmarksComponent } from '../external-benchmarks/external-benchmarks.component';
 import { TranslatedTitleStrategy } from '../../../shared/services/translated-title.strategy';
 import { BackNavigationService } from '../../../shared/services/back-navigation.service';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
@@ -38,7 +39,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 @Component({
     selector: 'app-client-detail',
-    imports: [ClientReviewsComponent, CompanyHealthComponent, CompanyScorecardComponent, MembersScorecardComponent, PaymentDelayComponent, LoadFailedComponent,
+    imports: [ClientReviewsComponent, ExternalBenchmarksComponent, CompanyHealthComponent, CompanyScorecardComponent, MembersScorecardComponent, PaymentDelayComponent, LoadFailedComponent,
     CommonModule,
     RouterModule,
     MatCardModule,
