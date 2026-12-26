@@ -182,5 +182,18 @@ class RevenueCeilingServiceTest {
         assertThat(c.received()).isEqualByComparingTo("31450.00");
         assertThat(new RevenueCeilingService.Payment(LocalDate.of(2026, 1, 1), BigDecimal.TEN).vat())
             .isEqualByComparingTo("0.00");
+
+        // Cover ISSUED invoice with paidAmount == null, partially paid WITH VAT (netVat > 0), and by-date credit-note filtering
+        Invoice nullPaidAmt = invoice("600", InvoiceStatus.ISSUED, LocalDate.of(2026, 5, 1));
+        nullPaidAmt.setPaidAmount(null);
+        Invoice vatPartial = invoice("1000", InvoiceStatus.ISSUED, LocalDate.of(2026, 5, 2));
+        vatPartial.getLines().getFirst().setVatRate(new BigDecimal("20.00"));
+        vatPartial.setPaidAmount(new BigDecimal("600"));
+        Invoice postNote = invoice("200", InvoiceStatus.ISSUED, null);
+        postNote.setKind(InvoiceKind.CREDIT_NOTE);
+        postNote.setCreditedInvoiceId(vatPartial.getId());
+        postNote.setIssueDate(LocalDate.of(2026, 6, 1));
+        RevenueCeilingService.Ceilings c2 = service.ceilings(7L, 2026);
+        assertThat(c2.received()).isGreaterThan(c.received());
     }
 }

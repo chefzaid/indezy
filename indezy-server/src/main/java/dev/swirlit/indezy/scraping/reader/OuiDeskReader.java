@@ -107,7 +107,11 @@ public class OuiDeskReader extends DetailPagesReader {
         if (holder == null) {
             return null;
         }
-        String text = HtmlText.toText(holder.html()).strip();
+        String raw = HtmlText.toText(holder.html());
+        if (raw == null) {
+            return null;
+        }
+        String text = raw.strip();
         return text.isEmpty() ? null : text;
     }
 }

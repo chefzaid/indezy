@@ -177,4 +177,49 @@ class SimulatorAnalyticsTest {
         LeversAnalysis zeroGain = SimulatorAnalytics.analyzeLevers(engine, taxFreeCompany);
         assertThat(zeroGain.activeLeverDeltas()).isEmpty();
     }
+
+    @Test
+    void analyzeLeversCoversCompanyWithSalariedEmployeesAndMayCseWallet() {
+        RemunerationInput withEmployee = new RemunerationInput(new BigDecimal("0.40"), true, false,
+            null, null, null, null, null, null, null, false, null, null, null, null, true, null);
+        ExpensesInput noLeversExp = new ExpensesInput(null, null, null, null, null, null, null, null,
+            0, 5, false, null, null, BigDecimal.ZERO, null, BigDecimal.ZERO,
+            null, null, null, null, null, null, null, null, null, null, null, null,
+            VehicleType.CAR, null, null, null);
+
+        // Company with >= 1 employee, all levers OFF -> recommends CESU (+25% CIF), ANCV (1 SMIC), FMD, MAY_CSE, COMPANY_BIKE (+25% IS)
+        SimulationInput empOff = new SimulationInput(2026, new BigDecimal("750"), 210, BigDecimal.ZERO, true,
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, noLeversExp, withEmployee, OptimizationsInput.DEFAULT, 1, null);
+        LeversAnalysis offAnalysis = SimulatorAnalytics.analyzeLevers(engine, empOff);
+        assertThat(offAnalysis.recommendedLevers()).extracting(r -> r.code())
+            .contains("CESU", "ANCV", "FMD", "MAY_CSE", "COMPANY_BIKE");
+
+        // Company with >= 1 employee, all levers ON including mayBudgetAnnual + mayCseEnabled + bike
+        ExpensesInput bikeExp = new ExpensesInput(null, null, null, null, null, null, null, null,
+            4000, 5, false, null, null, new BigDecimal("1800"), null, new BigDecimal("1200"),
+            null, null, null, null, null, null, null, null, null, null, null, null,
+            VehicleType.CAR, null, null, null);
+        OptimizationsInput empOpt = new OptimizationsInput(
+            true, new BigDecimal("8"), 2, new BigDecimal("300"), 180, new BigDecimal("2591"),
+            new BigDecimal("1823"), new BigDecimal("600"), null, null, null, null, null, null, null,
+            new BigDecimal("4806"), null, null, null, null, null, null, null, null, null,
+            false, false, null, null, null, false, null, null, null,
+            null, null, null, false, null, null, null, null, new BigDecimal("3000"));
+        SimulationInput empOn = new SimulationInput(2026, new BigDecimal("750"), 210, BigDecimal.ZERO, true,
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, bikeExp, withEmployee, empOpt, 1, null);
+        LeversAnalysis onAnalysis = SimulatorAnalytics.analyzeLevers(engine, empOn);
+        assertThat(onAnalysis.activeLeverDeltas()).extracting(a -> a.code())
+            .contains("CESU", "ANCV", "FMD", "MAY_CSE", "COMPANY_BIKE");
+
+        // Also cover mayCseEnabled=true with mayBudgetAnnual=0 (legacy toggle active)
+        OptimizationsInput mayLegacyOpt = new OptimizationsInput(
+            true, new BigDecimal("8"), 1, BigDecimal.ZERO, 100, null, null, null, null, null, null, null, null, null, null,
+            null, null, null, null, null, null, null, null, null, null,
+            false, false, null, null, null, false, null, null, null,
+            null, null, null, false, null, null, null, null, BigDecimal.ZERO);
+        LeversAnalysis legacyMay = SimulatorAnalytics.analyzeLevers(engine,
+            new SimulationInput(2026, new BigDecimal("750"), 210, BigDecimal.ZERO, true,
+                LegalStatus.SASU_IS, HouseholdInput.DEFAULT, noLeversExp, withEmployee, mayLegacyOpt, 1, null));
+        assertThat(legacyMay.activeLeverDeltas()).extracting(a -> a.code()).contains("MAY_CSE");
+    }
 }

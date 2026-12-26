@@ -159,6 +159,36 @@ class MarketDigestAndAlertsBranchTest {
         NetworkDtos.PostDetails remoteDetails = new NetworkDtos.PostDetails(null, null, null, "Lyon", 5, null, null,
             List.of("Java"));
         assertThat(NetworkMissionAlerts.matches(remoteDetails, matchCard)).isTrue();
+        // Cover null details, empty stack, non-remote card with null/non-matching/matching city, missing live card, and null privacy repos
+        NetworkPost nullDetailsPost = new NetworkPost();
+        nullDetailsPost.setId(3L);
+        nullDetailsPost.setAuthorId(1L);
+        alerts.published(nullDetailsPost);
+        assertThat(NetworkMissionAlerts.matches(new NetworkDtos.PostDetails(null, null, null, "Paris", 2, null, null, List.of()), matchCard)).isFalse();
+
+        NetworkDtos.MemberCard nonRemoteNullCity = new NetworkDtos.MemberCard("c", "C", "D", null, "Dev", List.of("Java"), null, false, null, null, List.of(), false);
+        NetworkDtos.MemberCard nonRemoteParis = new NetworkDtos.MemberCard("d", "D", "D", null, "Dev", List.of("Java"), "Paris 75", false, null, null, List.of(), false);
+        NetworkDtos.MemberCard nonRemoteLyon = new NetworkDtos.MemberCard("e", "E", "D", null, "Dev", List.of("Java"), "Lyon", false, null, null, List.of(), false);
+        NetworkDtos.PostDetails parisDetails = new NetworkDtos.PostDetails(null, null, null, "Paris", 2, null, null, List.of("Java"));
+        NetworkDtos.PostDetails noCityDetails = new NetworkDtos.PostDetails(null, null, null, null, 2, null, null, List.of("Java"));
+        assertThat(NetworkMissionAlerts.matches(parisDetails, nonRemoteNullCity)).isFalse();
+        assertThat(NetworkMissionAlerts.matches(parisDetails, nonRemoteParis)).isTrue();
+        assertThat(NetworkMissionAlerts.matches(parisDetails, nonRemoteLyon)).isFalse();
+        assertThat(NetworkMissionAlerts.matches(noCityDetails, nonRemoteNullCity)).isTrue();
+
+        // Full-remote post without privacy dependencies + missing live card in map
+        NetworkMissionAlerts bareAlerts = new NetworkMissionAlerts(network, members, notices);
+        NetworkPostDetails fullRemote = new NetworkPostDetails();
+        fullRemote.setStack("Java");
+        fullRemote.setCity("Lyon");
+        fullRemote.setRemoteDays(5);
+        NetworkPost publicPost = new NetworkPost();
+        publicPost.setId(4L);
+        publicPost.setAuthorId(1L);
+        publicPost.setDetails(fullRemote);
+        when(members.findByActiveTrue()).thenReturn(List.of(follower));
+        when(network.liveCards(List.of(follower))).thenReturn(Map.of());
+        bareAlerts.published(publicPost);
     }
 
     @Test

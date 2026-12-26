@@ -293,6 +293,22 @@ class HtmlSitesReaderTest {
         assertThat(reader.offer(new DetailPagesReader.Entry(mission, "x", null), Jsoup.parse(
             "<meta name=\"description\" content=\"Poste en CDI\"><h4 class=\"text-blue\">Comptable</h4>")).isFreelance()).isFalse();
         assertThat(reader.offer(new DetailPagesReader.Entry(mission, "x", null), Jsoup.parse("<p>Mission introuvable</p>"))).isNull();
+        // Cover missing meta, full-remote place, non-ASAP calendar, empty fact holder, and non-numeric / missing Rémunération sibling
+        ScrapedOffer edgeOffer = reader.offer(new DetailPagesReader.Entry(mission, "x", null), Jsoup.parse(
+            "<h4 class=\"text-blue\">Architecte</h4>" +
+            "<div><svg class=\"feather-map-pin\"></svg>Full remote, France</div>" +
+            "<div><svg class=\"feather-calendar\"></svg>Démarrage 01/11/2026 · 6 mois</div>" +
+            "<section><h5>Projet</h5><p>Mission cloud</p>" +
+            "<div><h5>Rémunération</h5><p>Selon profil</p></div>" +
+            "<div><h5>Rémunération</h5></div></section>"));
+        assertThat(edgeOffer.isFreelance()).isFalse();
+        assertThat(edgeOffer.getRemoteText()).isEqualTo("Full remote");
+        assertThat(edgeOffer.getStartAsap()).isNull();
+        assertThat(edgeOffer.getDurationMonths()).isEqualTo(6);
+        assertThat(edgeOffer.getRateText()).isNull();
+        ScrapedOffer blankFact = reader.offer(new DetailPagesReader.Entry(mission, "x", null), Jsoup.parse(
+            "<h4 class=\"text-blue\">Dev</h4><div><svg class=\"feather-map-pin\"></svg>   </div>"));
+        assertThat(blankFact.getCity()).isNull();
         assertThat(reader.site()).isEqualTo(OfferSite.OUIDESK);
         assertThat(reader.domain()).isEqualTo("ouidesk.com");
     }
