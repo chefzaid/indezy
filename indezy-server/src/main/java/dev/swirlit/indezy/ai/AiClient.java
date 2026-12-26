@@ -21,6 +21,7 @@ import com.anthropic.models.messages.TextBlockParam;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ServiceUnavailableException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -84,6 +85,7 @@ public class AiClient {
         }
     }
 
+    @Autowired
     public AiClient(AiProperties properties) {
         this(properties, MAX_CACHED_CLIENTS);
     }
