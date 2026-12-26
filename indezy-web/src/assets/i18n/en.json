@@ -1037,8 +1037,77 @@
       "ratings": {
         "paymentRating": "Payment",
         "processRating": "Process",
-        "rateRating": "Honesty on the rate"
+        "rateRating": "Honesty on the rate",
+        "communicationRating": "Communication & feedback",
+        "technicalRelevanceRating": "Technical relevance",
+        "engineeringCultureRating": "Engineering culture & team",
+        "techStackAutonomyRating": "Tech stack & autonomy",
+        "remoteRealityRating": "Remote-work reality",
+        "renewalFriendlinessRating": "Renewal friendliness",
+        "marginTransparencyRating": "Margin & client transparency",
+        "adminSmoothnessRating": "CRA & invoicing smoothness",
+        "accountManagerRating": "Account manager responsiveness",
+        "contractFairnessRating": "Contract & clause fairness"
       },
+      "interviewRatings": {
+        "processRating": "Process speed",
+        "rateRating": "Rate transparency"
+      },
+      "tracks": {
+        "ALL": "All",
+        "MISSION": "Mission reviews",
+        "INTERVIEW": "Interview reviews"
+      },
+      "filterTrack": "Filter by review track",
+      "verifiedOnly": "Verified billing only",
+      "sortLabel": "Sort by",
+      "sort": {
+        "NEWEST": "Newest",
+        "HELPFUL": "Most helpful",
+        "HIGHEST": "Highest rated",
+        "LOWEST": "Lowest rated"
+      },
+      "trend": {
+        "IMPROVING": "Improving (12m)",
+        "STABLE": "Stable (12m)",
+        "DECLINING": "Declining (12m)"
+      },
+      "trendTooltip": "Last 12 months average: {{recent}}/5 vs {{older}}/5 previously",
+      "recommendPct": "{{pct}}% recommend",
+      "wouldWorkAgainLabel": "Would you work with this company again?",
+      "wouldWorkAgainYes": "Recommends",
+      "wouldWorkAgainNo": "Does not recommend",
+      "verifiedBilling": "Verified Indezy Billing",
+      "verifiedBillingTip": "Author has at least one validated CRA or paid invoice with this company (identity hidden).",
+      "verifiedSiret": "Verified SIRET",
+      "verifiedSiretTip": "Freelancer with INSEE-verified SIRET.",
+      "tjmBracketsTitle": "Reported daily rate brackets (≥ 5 freelancers)",
+      "tags": {
+        "GHOSTING": "Ghosting",
+        "RATE_BAIT_AND_SWITCH": "Rate bait-and-switch",
+        "PHANTOM_MISSION": "Phantom mission / CV harvesting",
+        "EXCESSIVE_STEPS": "Excessive steps",
+        "FAST_AND_RESPECTFUL": "Fast & respectful",
+        "CLEAR_TECHNICAL_FIT": "Relevant technical interview"
+      },
+      "processTagsLabel": "Hiring process signals observed (optional)",
+      "pros": "Pros",
+      "cons": "Cons",
+      "advice": "Advice to freelancers",
+      "missionYear": "Year",
+      "missionQuarter": "Quarter",
+      "tjmBracket": "Daily rate bracket (anonymous)",
+      "helpful": "Helpful",
+      "voteError": "Could not save your vote",
+      "writeInterview": "Review interview process",
+      "editInterview": "Edit interview review",
+      "deleteInterview": "Delete interview review",
+      "extraAxesClient": "Detailed end-client ratings (optional)",
+      "extraAxesEsn": "Detailed ESN ratings (optional)",
+      "missionTrackHint": "Share anonymous feedback about working with this company, payments, and day-to-day reality.",
+      "interviewTrackHint": "Share anonymous feedback about the hiring process, communication, and rate transparency.",
+      "nudgeMission": "You worked with this company: help fellow freelancers with an anonymous mission review.",
+      "nudgeInterview": "You interviewed with this company: share an anonymous review of the hiring process.",
       "yours": "Your review",
       "byMember": "A member",
       "report": "Report",
@@ -8177,13 +8246,15 @@
       "missionLog": "Update Mission Log and Dossier de compétences",
       "outreach": "Re-engage top past ESN and client contacts",
       "availability": "Schedule Public Profile and Network availability status",
-      "alerts": "Review Saved Offer Searches and alerts"
+      "alerts": "Review Saved Offer Searches and alerts",
+      "reviewClient": "Leave an anonymous review for this client / ESN to help fellow freelancers"
     },
     "links": {
       "dossier": "Open Dossier",
       "contacts": "Open Contacts",
       "publicProfile": "Public Profile",
-      "offers": "Saved Searches"
+      "offers": "Saved Searches",
+      "reviewClient": "Leave a review"
     }
   },
   "interviewBrief": {

@@ -1,26 +1,64 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { CompanyReviewDraft, CompanyReviews } from '../../models';
+import {
+  CompanyReviewDraft,
+  CompanyReviews,
+  HelpfulVoteResult,
+  ReviewNudge,
+  ReviewSort,
+  ReviewTrack
+} from '../../models';
 
-/** What the network's members say of the workspace's clients and ESNs, and the member's own review. */
+export interface CompanyReviewQuery {
+  track?: ReviewTrack | null;
+  verifiedOnly?: boolean;
+  sort?: ReviewSort;
+}
+
+/** What the network's members say of the workspace's clients and ESNs, helpful votes, and contextual nudges. */
 @Injectable({
   providedIn: 'root'
 })
 export class NetworkReviewService {
   private readonly http = inject(HttpClient);
-  private readonly API_URL = `${environment.apiUrl}/network/reviews/client`;
+  private readonly BASE_URL = `${environment.apiUrl}/network/reviews`;
+  private readonly CLIENT_URL = `${this.BASE_URL}/client`;
 
-  company(clientId: number): Observable<CompanyReviews> {
-    return this.http.get<CompanyReviews>(`${this.API_URL}/${clientId}`);
+  company(clientId: number, query?: CompanyReviewQuery): Observable<CompanyReviews> {
+    let params = new HttpParams();
+    if (query?.track) {
+      params = params.set('track', query.track);
+    }
+    if (query?.verifiedOnly) {
+      params = params.set('verifiedOnly', 'true');
+    }
+    if (query?.sort && query.sort !== 'NEWEST') {
+      params = params.set('sort', query.sort);
+    }
+    const hasParams = params.keys().length > 0;
+    return this.http.get<CompanyReviews>(`${this.CLIENT_URL}/${clientId}`, hasParams ? { params } : {});
   }
 
   write(clientId: number, draft: CompanyReviewDraft): Observable<CompanyReviews> {
-    return this.http.put<CompanyReviews>(`${this.API_URL}/${clientId}`, draft);
+    return this.http.put<CompanyReviews>(`${this.CLIENT_URL}/${clientId}`, draft);
   }
 
-  delete(clientId: number): Observable<void> {
-    return this.http.delete<void>(`${this.API_URL}/${clientId}`);
+  delete(clientId: number, track?: ReviewTrack): Observable<void> {
+    if (track && track !== 'MISSION') {
+      return this.http.delete<void>(`${this.CLIENT_URL}/${clientId}`, {
+        params: new HttpParams().set('track', track)
+      });
+    }
+    return this.http.delete<void>(`${this.CLIENT_URL}/${clientId}`);
+  }
+
+  toggleHelpful(reviewId: number): Observable<HelpfulVoteResult> {
+    return this.http.post<HelpfulVoteResult>(`${this.BASE_URL}/${reviewId}/helpful`, {});
+  }
+
+  nudges(): Observable<ReviewNudge[]> {
+    return this.http.get<ReviewNudge[]>(`${this.BASE_URL}/nudges`);
   }
 }

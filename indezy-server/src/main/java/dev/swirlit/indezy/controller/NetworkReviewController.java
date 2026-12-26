@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.controller;
 
 import dev.swirlit.indezy.dto.NetworkReviewDtos;
+import dev.swirlit.indezy.model.enums.NetworkReviewTrack;
 import dev.swirlit.indezy.service.AccessGuard;
 import dev.swirlit.indezy.service.NetworkReviewService;
 import dev.swirlit.indezy.util.SecurityUtils;
@@ -12,39 +13,60 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Members' reviews of the clients and ESNs they worked with, read and written from one of the workspace's clients. */
+import java.util.List;
+
+/** Members' reviews of clients and ESNs (Mission & Interview tracks), helpful votes, and contextual nudges. */
 @RestController
-@RequestMapping("/network/reviews/client/{clientId}")
+@RequestMapping("/network/reviews")
 @RequiredArgsConstructor
-@Tag(name = "Network reviews", description = "Reviews of clients and ESNs by the members who worked with them")
+@Tag(name = "Network reviews", description = "Reviews of clients and ESNs across Mission and Interview tracks")
 public class NetworkReviewController {
 
     private final NetworkReviewService reviews;
     private final AccessGuard accessGuard;
 
     @Operation(summary = "What the network's members say of one of the workspace's clients")
-    @GetMapping
-    public NetworkReviewDtos.Company company(@PathVariable Long clientId) {
-        return reviews.company(SecurityUtils.getCurrentUserId(), workspace(), clientId);
+    @GetMapping("/client/{clientId}")
+    public NetworkReviewDtos.Company company(@PathVariable Long clientId,
+                                             @RequestParam(required = false) NetworkReviewTrack track,
+                                             @RequestParam(defaultValue = "false") boolean verifiedOnly,
+                                             @RequestParam(defaultValue = "NEWEST") String sort) {
+        return reviews.company(SecurityUtils.getCurrentUserId(), workspace(), clientId, track, verifiedOnly, sort);
     }
 
-    @Operation(summary = "Write or rewrite the member's review", description = "Needs a won mission with the client; may be held for the moderators")
-    @PutMapping
+    @Operation(summary = "Write or rewrite the member's review",
+        description = "Mission track needs a won mission; Interview track needs an interview, offer, or closed post-interview opportunity")
+    @PutMapping("/client/{clientId}")
     public NetworkReviewDtos.Company write(@PathVariable Long clientId, @Valid @RequestBody NetworkReviewDtos.Draft draft) {
         return reviews.write(SecurityUtils.getCurrentUserId(), workspace(), clientId, draft);
     }
 
-    @Operation(summary = "Delete the member's review")
-    @DeleteMapping
+    @Operation(summary = "Delete the member's review on the chosen track")
+    @DeleteMapping("/client/{clientId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long clientId) {
-        reviews.delete(SecurityUtils.getCurrentUserId(), workspace(), clientId);
+    public void delete(@PathVariable Long clientId,
+                       @RequestParam(defaultValue = "MISSION") NetworkReviewTrack track) {
+        reviews.delete(SecurityUtils.getCurrentUserId(), workspace(), clientId, track);
+    }
+
+    @Operation(summary = "Toggle the member's helpful vote on a published review")
+    @PostMapping("/{reviewId}/helpful")
+    public NetworkReviewDtos.HelpfulVoteResult toggleHelpful(@PathVariable Long reviewId) {
+        return reviews.toggleHelpful(SecurityUtils.getCurrentUserId(), reviewId);
+    }
+
+    @Operation(summary = "Contextual nudges for clients and ESNs ready for an anonymous review")
+    @GetMapping("/nudges")
+    public List<NetworkReviewDtos.ReviewNudge> nudges() {
+        return reviews.nudges(SecurityUtils.getCurrentUserId(), workspace());
     }
 
     private Long workspace() {

@@ -24,7 +24,9 @@ import dev.swirlit.indezy.repository.NetworkPostRepository;
 import dev.swirlit.indezy.repository.NetworkPostVersionRepository;
 import dev.swirlit.indezy.repository.NetworkReportRepository;
 import dev.swirlit.indezy.repository.NetworkRestrictionRepository;
+import dev.swirlit.indezy.repository.NetworkReviewVoteRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -63,6 +65,12 @@ public class NetworkDataExport {
     private final NetworkPostRepository posts;
     private final NetworkPostVersionRepository versions;
     private final NetworkFileRepository files;
+    private NetworkReviewVoteRepository reviewVotes;
+
+    @Autowired(required = false)
+    void setReviewVotes(NetworkReviewVoteRepository reviewVotes) {
+        this.reviewVotes = reviewVotes;
+    }
 
     public record Event(String title, String description, LocalDateTime startsAt, LocalDateTime endsAt, Boolean online, String place, String link,
                         String tags, Boolean cancelled) {
@@ -106,7 +114,8 @@ public class NetworkDataExport {
     public record Export(List<Event> eventsOrganized, List<Answer> eventsAnswered, List<Invitation> invitationsSent,
                          List<Restriction> blocksAndMutes, List<Report> reportsMade, List<String> followRequestsSent, List<Community> communities,
                          List<Long> ideasVotedFor, List<PollVote> pollVotes, List<MissionTaken> missionsTaken, List<Reaction> messageReactions,
-                         List<Long> postsSetAside, List<Held> heldForModeration, List<Version> earlierPostVersions, List<File> files) {
+                         List<Long> postsSetAside, List<Held> heldForModeration, List<Version> earlierPostVersions, List<File> files,
+                         List<Long> reviewHelpfulVotes) {
 
         public Export {
             eventsOrganized = List.copyOf(eventsOrganized);
@@ -124,6 +133,7 @@ public class NetworkDataExport {
             heldForModeration = List.copyOf(heldForModeration);
             earlierPostVersions = List.copyOf(earlierPostVersions);
             files = List.copyOf(files);
+            reviewHelpfulVotes = reviewHelpfulVotes == null ? List.of() : List.copyOf(reviewHelpfulVotes);
         }
     }
 
@@ -162,6 +172,7 @@ public class NetworkDataExport {
             ownPosts.isEmpty() ? List.of() : versions.findByPostIdInOrderByCreatedAtAsc(ownPosts).stream()
                 .map(version -> new Version(version.getPostId(), version.getText(), version.getCreatedAt())).toList(),
             files.findByOwnerIdOrderByCreatedAtAsc(userId).stream().map(file -> new File(file.getFileName(), file.getContentType(), file.getSizeBytes(),
-                file.getPostId(), file.getMessageId(), file.getCreatedAt())).toList());
+                file.getPostId(), file.getMessageId(), file.getCreatedAt())).toList(),
+            reviewVotes == null ? List.of() : reviewVotes.findByUserId(userId).stream().map(vote -> vote.getReviewId()).toList());
     }
 }

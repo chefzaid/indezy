@@ -2,6 +2,8 @@ package dev.swirlit.indezy.repository;
 
 import dev.swirlit.indezy.model.ActivityReport;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -20,4 +22,11 @@ public interface ActivityReportRepository extends JpaRepository<ActivityReport, 
 
     /** Removes a project's reports, with their days, before the project itself is deleted. */
     void deleteByProjectId(Long projectId);
+
+    /** Whether the workspace has at least one validated CRA on a mission linked to {@code clientId} (client or ESN). */
+    @Query("SELECT CASE WHEN COUNT(r) > 0 THEN true ELSE false END FROM ActivityReport r " +
+        "WHERE r.project.freelance.id = :freelanceId " +
+        "AND r.status = dev.swirlit.indezy.model.enums.ActivityReportStatus.VALIDATED " +
+        "AND (r.project.client.id = :clientId OR r.project.middleman.id = :clientId)")
+    boolean existsValidatedWithClient(@Param("freelanceId") Long freelanceId, @Param("clientId") Long clientId);
 }

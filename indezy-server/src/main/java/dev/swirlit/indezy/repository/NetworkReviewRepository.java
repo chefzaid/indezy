@@ -2,6 +2,7 @@ package dev.swirlit.indezy.repository;
 
 import dev.swirlit.indezy.model.NetworkReview;
 import dev.swirlit.indezy.model.enums.NetworkReviewStatus;
+import dev.swirlit.indezy.model.enums.NetworkReviewTrack;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -20,6 +21,10 @@ public interface NetworkReviewRepository extends JpaRepository<NetworkReview, Lo
     Optional<NetworkReview> findByAuthorIdAndCompanyKey(Long authorId, String companyKey);
 
     Optional<NetworkReview> findFirstByAuthorIdAndCompanyKeyIn(Long authorId, Collection<String> companyKeys);
+
+    Optional<NetworkReview> findByAuthorIdAndCompanyKeyAndTrack(Long authorId, String companyKey, NetworkReviewTrack track);
+
+    Optional<NetworkReview> findFirstByAuthorIdAndCompanyKeyInAndTrack(Long authorId, Collection<String> companyKeys, NetworkReviewTrack track);
 
     List<NetworkReview> findByAuthorId(Long authorId);
 

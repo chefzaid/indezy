@@ -8,20 +8,35 @@ import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Contact;
 import dev.swirlit.indezy.model.Freelance;
+import dev.swirlit.indezy.model.NetworkMember;
 import dev.swirlit.indezy.model.NetworkReview;
+import dev.swirlit.indezy.model.NetworkReviewVote;
+import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.AccountEventType;
 import dev.swirlit.indezy.model.enums.NetworkNotificationType;
 import dev.swirlit.indezy.model.enums.NetworkReviewKind;
 import dev.swirlit.indezy.model.enums.NetworkReviewStatus;
+import dev.swirlit.indezy.model.enums.NetworkReviewTrack;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
+import dev.swirlit.indezy.model.enums.ProjectStatus;
+import dev.swirlit.indezy.model.enums.ReviewProcessTag;
+import dev.swirlit.indezy.model.enums.ReviewTrend;
+import dev.swirlit.indezy.model.enums.WorkMode;
+import dev.swirlit.indezy.repository.ActivityReportRepository;
 import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
+import dev.swirlit.indezy.repository.InvoiceRepository;
+import dev.swirlit.indezy.repository.NetworkMemberRepository;
 import dev.swirlit.indezy.repository.NetworkReviewRepository;
+import dev.swirlit.indezy.repository.NetworkReviewVoteRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -305,5 +320,185 @@ class NetworkReviewServiceTest {
         when(reviews.findById(999L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.release(99L, 999L, new NetworkReviewDtos.Release(true, null)))
             .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void coversDualTracksVerificationHelpfulVotesTrendTjmKAnonymityAndNudges() {
+        NetworkReviewVoteRepository votes = mock(NetworkReviewVoteRepository.class);
+        NetworkMemberRepository members = mock(NetworkMemberRepository.class);
+        InvoiceRepository invoices = mock(InvoiceRepository.class);
+        ActivityReportRepository reports = mock(ActivityReportRepository.class);
+        service.setReviewVotes(votes);
+        service.setNetworkMembers(members);
+        service.setInvoices(invoices);
+        service.setActivityReports(reports);
+
+        // Missing payment rating on MISSION or missing comm/tech ratings on INTERVIEW rejected
+        when(projects.wonWith(10L, 20L)).thenReturn(true);
+        assertThatThrownBy(() -> service.write(7L, 10L, 20L, new NetworkReviewDtos.Draft(null, 4, 4,
+            "Clear mission overall with good engineering practices.")))
+            .isInstanceOf(InvalidStateException.class);
+        when(projects.interviewedWith(10L, 20L)).thenReturn(false);
+        NetworkReviewDtos.Draft interviewDraft = new NetworkReviewDtos.Draft(
+            NetworkReviewTrack.INTERVIEW, null, 4, 5,
+            "Three transparent interviews with timely technical feedback.",
+            null, null, null, null, null, null, null, null, null,
+            5, 4, List.of(ReviewProcessTag.FAST_AND_RESPECTFUL, ReviewProcessTag.CLEAR_TECHNICAL_FIT),
+            "Great tech panel", "Slightly long scheduling", "Prepare system design",
+            2026, 2, OfferPricingKind.REGIE, WorkMode.HYBRID, "650-750");
+        assertThatThrownBy(() -> service.write(7L, 10L, 20L, interviewDraft))
+            .isInstanceOf(InvalidStateException.class);
+
+        when(projects.interviewedWith(10L, 20L)).thenReturn(true);
+        NetworkReviewDtos.Draft incompleteInterview = new NetworkReviewDtos.Draft(
+            NetworkReviewTrack.INTERVIEW, null, 4, 5,
+            "Three transparent interviews with timely technical feedback.",
+            null, null, null, null, null, null, null, null, null,
+            null, 4, List.of(), null, null, null, null, null, null, null, null);
+        assertThatThrownBy(() -> service.write(7L, 10L, 20L, incompleteInterview))
+            .isInstanceOf(InvalidStateException.class);
+
+        // Screening catches accusations hidden in cons!
+        NetworkMember member = new NetworkMember();
+        member.setUserId(7L);
+        member.setVerifiedSiret("55210055400013");
+        when(members.findByUserId(7L)).thenReturn(Optional.of(member));
+        when(invoices.existsPaidWithClient(10L, 20L)).thenReturn(true);
+        NetworkReviewDtos.Draft heldInCons = new NetworkReviewDtos.Draft(
+            NetworkReviewTrack.MISSION, 4, 4, 4,
+            "Long mission with standard enterprise process and decent tooling.",
+            true, 4, 5, 4, 4, null, null, null, null, null, null, List.of(),
+            "Good team", "Total scam and fraud on expenses", "Keep written emails",
+            2026, 1, OfferPricingKind.REGIE, WorkMode.REMOTE, "650-750");
+        when(reviews.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc(any(), eq(NetworkReviewStatus.PUBLISHED)))
+            .thenReturn(List.of());
+        service.write(7L, 10L, 20L, heldInCons);
+        verify(notices).moderation(7L, NetworkNotificationType.REVIEW_HELD);
+    }
+
+    @Test
+    void coversTrendTjmKAnonymityHelpfulVotesAndNudges() {
+        NetworkReviewVoteRepository votes = mock(NetworkReviewVoteRepository.class);
+        InvoiceRepository invoices = mock(InvoiceRepository.class);
+        service.setReviewVotes(votes);
+        service.setInvoices(invoices);
+
+        // Trend (improving), k-anonymous TJM brackets (>= 5), helpful sorting & track filtering
+        LocalDateTime now = LocalDateTime.now();
+        List<NetworkReview> fiveMissions = new java.util.ArrayList<>();
+        for (int i = 1; i <= 5; i++) {
+            NetworkReview r = new NetworkReview();
+            r.setId((long) i);
+            r.setAuthorId(100L + i);
+            r.setKind(NetworkReviewKind.CLIENT);
+            r.setTrack(NetworkReviewTrack.MISSION);
+            boolean recent = i <= 3;
+            int score = recent ? 5 : 2;
+            r.setPaymentRating(score);
+            r.setProcessRating(score);
+            r.setRateRating(score);
+            r.setWouldWorkAgain(recent);
+            r.setEngineeringCultureRating(score);
+            r.setTjmBracket(i <= 3 ? "650-750" : "550-650");
+            r.setVerifiedBilling(i == 1);
+            r.setVerifiedSiret(true);
+            r.setText("Mission review number " + i + " with concrete details.");
+            r.setStatus(NetworkReviewStatus.PUBLISHED);
+            r.setUpdatedAt(recent ? now.minusMonths(2) : now.minusMonths(18));
+            fiveMissions.add(r);
+        }
+        NetworkReview iv = new NetworkReview();
+        iv.setId(99L);
+        iv.setAuthorId(200L);
+        iv.setKind(NetworkReviewKind.CLIENT);
+        iv.setTrack(NetworkReviewTrack.INTERVIEW);
+        iv.setProcessRating(4);
+        iv.setRateRating(5);
+        iv.setCommunicationRating(5);
+        iv.setTechnicalRelevanceRating(4);
+        iv.setProcessTags("FAST_AND_RESPECTFUL,UNKNOWN_TAG");
+        iv.setText("Crisp interview loop with transparent rate upfront.");
+        iv.setStatus(NetworkReviewStatus.PUBLISHED);
+        iv.setUpdatedAt(now.minusDays(5));
+        List<NetworkReview> all = new java.util.ArrayList<>(fiveMissions);
+        all.add(iv);
+
+        when(reviews.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc("name:acme corp", NetworkReviewStatus.PUBLISHED))
+            .thenReturn(all);
+        NetworkReviewVote vote = new NetworkReviewVote();
+        vote.setReviewId(4L);
+        vote.setUserId(7L);
+        when(votes.findByReviewIdIn(any())).thenReturn(List.of(vote));
+
+        NetworkReviewDtos.Company full = service.company(7L, 10L, 20L, null, false, "HELPFUL");
+        assertThat(full.missionCount()).isEqualTo(5);
+        assertThat(full.interviewCount()).isEqualTo(1);
+        assertThat(full.verifiedBillingCount()).isEqualTo(1);
+        assertThat(full.missionAverages().wouldWorkAgainPercent()).isEqualTo(60.0);
+        assertThat(full.interviewAverages().tagCounts()).containsEntry(ReviewProcessTag.FAST_AND_RESPECTFUL, 1L);
+        assertThat(full.trend()).isNotNull();
+        assertThat(full.trend().direction()).isEqualTo(ReviewTrend.IMPROVING);
+        assertThat(full.tjmBrackets()).hasSize(2);
+        assertThat(full.reviews().getFirst().id()).isEqualTo(4L);
+        assertThat(full.reviews().getFirst().helpfulVotedByMe()).isTrue();
+
+        // Filter verifiedOnly + track + HIGHEST/LOWEST sort
+        assertThat(service.company(7L, 10L, 20L, NetworkReviewTrack.MISSION, true, "HIGHEST").reviews()).hasSize(1);
+        assertThat(service.company(7L, 10L, 20L, NetworkReviewTrack.INTERVIEW, false, "LOWEST").reviews()).hasSize(1);
+    }
+
+    @Test
+    void coversHelpfulVotesToggleAndContextualNudges() {
+        NetworkReviewVoteRepository votes = mock(NetworkReviewVoteRepository.class);
+        InvoiceRepository invoices = mock(InvoiceRepository.class);
+        service.setReviewVotes(votes);
+        service.setInvoices(invoices);
+
+        NetworkReview target = new NetworkReview();
+        target.setId(1L);
+        target.setAuthorId(101L);
+        target.setStatus(NetworkReviewStatus.PUBLISHED);
+        NetworkReviewVote vote = new NetworkReviewVote();
+        vote.setReviewId(1L);
+        vote.setUserId(7L);
+
+        // Toggle helpful vote on & off + forbid voting on own review
+        when(reviews.findById(1L)).thenReturn(Optional.of(target));
+        when(votes.findByReviewIdAndUserId(1L, 7L)).thenReturn(Optional.empty());
+        when(votes.countByReviewId(1L)).thenReturn(1L);
+        assertThat(service.toggleHelpful(7L, 1L).votedByMe()).isTrue();
+        when(votes.findByReviewIdAndUserId(1L, 7L)).thenReturn(Optional.of(vote));
+        when(votes.countByReviewId(1L)).thenReturn(0L);
+        assertThat(service.toggleHelpful(7L, 1L).votedByMe()).isFalse();
+        assertThatThrownBy(() -> service.toggleHelpful(101L, 1L)).isInstanceOf(InvalidStateException.class);
+
+        // Contextual nudges (won with paid invoice + lost post-interview)
+        LocalDateTime now = LocalDateTime.now();
+        when(invoices.existsPaidWithClient(10L, 20L)).thenReturn(true);
+        Project wonProj = new Project();
+        wonProj.setId(301L);
+        wonProj.setRole("Lead Java");
+        wonProj.setStatus(ProjectStatus.WON);
+        wonProj.setClient(client);
+        wonProj.setStartDate(LocalDate.now().minusMonths(4));
+
+        Client esn = new Client();
+        esn.setId(21L);
+        esn.setCompanyName("Beta ESN");
+        esn.setIsFinal(false);
+        Project lostProj = new Project();
+        lostProj.setId(302L);
+        lostProj.setRole("Architect");
+        lostProj.setStatus(ProjectStatus.LOST);
+        lostProj.setMiddleman(esn);
+        lostProj.setUpdatedAt(now.minusDays(10));
+
+        when(reviews.findByAuthorId(7L)).thenReturn(List.of());
+        when(projects.findByFreelanceId(10L)).thenReturn(List.of(wonProj, lostProj));
+        when(projects.interviewedWith(10L, 21L)).thenReturn(true);
+        List<NetworkReviewDtos.ReviewNudge> nudges = service.nudges(7L, 10L);
+        assertThat(nudges).hasSize(2);
+        assertThat(nudges).extracting(NetworkReviewDtos.ReviewNudge::track)
+            .containsExactly(NetworkReviewTrack.MISSION, NetworkReviewTrack.INTERVIEW);
     }
 }

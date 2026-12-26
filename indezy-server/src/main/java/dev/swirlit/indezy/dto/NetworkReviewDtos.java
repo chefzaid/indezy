@@ -3,6 +3,11 @@ package dev.swirlit.indezy.dto;
 import dev.swirlit.indezy.model.NetworkReview;
 import dev.swirlit.indezy.model.enums.NetworkReviewKind;
 import dev.swirlit.indezy.model.enums.NetworkReviewStatus;
+import dev.swirlit.indezy.model.enums.NetworkReviewTrack;
+import dev.swirlit.indezy.model.enums.OfferPricingKind;
+import dev.swirlit.indezy.model.enums.ReviewProcessTag;
+import dev.swirlit.indezy.model.enums.ReviewTrend;
+import dev.swirlit.indezy.model.enums.WorkMode;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -11,64 +16,249 @@ import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
-/** Members' reviews of the clients and ESNs they worked with. */
+/** Members' anonymous reviews of clients and ESNs across Mission and Interview tracks. */
 public final class NetworkReviewDtos {
 
     private NetworkReviewDtos() {
     }
 
-    /** A review as its author writes it: three ratings out of five and a text that names no contact. */
+    /**
+     * A review draft as its author submits it. Defaults {@code track} to {@link NetworkReviewTrack#MISSION}
+     * when omitted for backward compatibility.
+     */
     public record Draft(
-        @NotNull @Min(1) @Max(5) Integer paymentRating,
+        NetworkReviewTrack track,
+        @Min(1) @Max(5) Integer paymentRating,
         @NotNull @Min(1) @Max(5) Integer processRating,
         @NotNull @Min(1) @Max(5) Integer rateRating,
-        @NotBlank @Size(min = 20, max = NetworkReview.TEXT_MAX) String text) {
+        @NotBlank @Size(min = 20, max = NetworkReview.TEXT_MAX) String text,
+        Boolean wouldWorkAgain,
+        @Min(1) @Max(5) Integer engineeringCultureRating,
+        @Min(1) @Max(5) Integer techStackAutonomyRating,
+        @Min(1) @Max(5) Integer remoteRealityRating,
+        @Min(1) @Max(5) Integer renewalFriendlinessRating,
+        @Min(1) @Max(5) Integer marginTransparencyRating,
+        @Min(1) @Max(5) Integer adminSmoothnessRating,
+        @Min(1) @Max(5) Integer accountManagerRating,
+        @Min(1) @Max(5) Integer contractFairnessRating,
+        @Min(1) @Max(5) Integer communicationRating,
+        @Min(1) @Max(5) Integer technicalRelevanceRating,
+        List<ReviewProcessTag> processTags,
+        @Size(max = NetworkReview.SECTION_MAX) String pros,
+        @Size(max = NetworkReview.SECTION_MAX) String cons,
+        @Size(max = NetworkReview.SECTION_MAX) String advice,
+        @Min(2000) @Max(2100) Integer missionYear,
+        @Min(1) @Max(4) Integer missionQuarter,
+        OfferPricingKind pricingKind,
+        WorkMode workMode,
+        @Size(max = 24) String tjmBracket) {
 
-        // Spring MVC logs bodies through toString at DEBUG: not what a member wrote.
+        public Draft {
+            processTags = processTags == null ? List.of() : List.copyOf(processTags);
+        }
+
+        /** Backward-compatible 4-argument constructor for Mission track reviews. */
+        public Draft(Integer paymentRating, Integer processRating, Integer rateRating, String text) {
+            this(NetworkReviewTrack.MISSION, paymentRating, processRating, rateRating, text,
+                null, null, null, null, null, null, null, null, null, null, null,
+                List.of(), null, null, null, null, null, null, null, null);
+        }
+
+        public NetworkReviewTrack resolvedTrack() {
+            return track == null ? NetworkReviewTrack.MISSION : track;
+        }
+
+        // Spring MVC logs bodies through toString at DEBUG: never leak review content.
         @Override
         public String toString() {
-            return "Draft[ratings=" + paymentRating + "/" + processRating + "/" + rateRating + "]";
+            return "Draft[track=" + resolvedTrack() + ", ratings=" + paymentRating + "/" + processRating + "/" + rateRating + "]";
         }
     }
 
     /** A published review, without its author; {@code mine} when the reader wrote it. */
-    public record Review(Long id, NetworkReviewKind kind, int paymentRating, int processRating, int rateRating, String text,
-                         LocalDateTime updatedAt, boolean mine) {
-    }
+    public record Review(
+        Long id,
+        NetworkReviewKind kind,
+        NetworkReviewTrack track,
+        Integer paymentRating,
+        int processRating,
+        int rateRating,
+        Boolean wouldWorkAgain,
+        Integer engineeringCultureRating,
+        Integer techStackAutonomyRating,
+        Integer remoteRealityRating,
+        Integer renewalFriendlinessRating,
+        Integer marginTransparencyRating,
+        Integer adminSmoothnessRating,
+        Integer accountManagerRating,
+        Integer contractFairnessRating,
+        Integer communicationRating,
+        Integer technicalRelevanceRating,
+        List<ReviewProcessTag> processTags,
+        String text,
+        String pros,
+        String cons,
+        String advice,
+        Integer missionYear,
+        Integer missionQuarter,
+        OfferPricingKind pricingKind,
+        WorkMode workMode,
+        boolean verifiedBilling,
+        boolean verifiedSiret,
+        long helpfulCount,
+        boolean helpfulVotedByMe,
+        LocalDateTime updatedAt,
+        boolean mine) {
 
-    /** The reader's own review of the company, whatever its status, with why it is held. */
-    public record Mine(Long id, NetworkReviewStatus status, int paymentRating, int processRating, int rateRating, String text,
-                       List<String> heldReasons, LocalDateTime updatedAt) {
-
-        public Mine {
-            heldReasons = List.copyOf(heldReasons);
+        public Review {
+            processTags = processTags == null ? List.of() : List.copyOf(processTags);
         }
     }
 
+    /** The reader's own review of the company on a track, whatever its status, with why it is held. */
+    public record Mine(
+        Long id,
+        NetworkReviewTrack track,
+        NetworkReviewStatus status,
+        Integer paymentRating,
+        int processRating,
+        int rateRating,
+        Boolean wouldWorkAgain,
+        Integer engineeringCultureRating,
+        Integer techStackAutonomyRating,
+        Integer remoteRealityRating,
+        Integer renewalFriendlinessRating,
+        Integer marginTransparencyRating,
+        Integer adminSmoothnessRating,
+        Integer accountManagerRating,
+        Integer contractFairnessRating,
+        Integer communicationRating,
+        Integer technicalRelevanceRating,
+        List<ReviewProcessTag> processTags,
+        String text,
+        String pros,
+        String cons,
+        String advice,
+        Integer missionYear,
+        Integer missionQuarter,
+        OfferPricingKind pricingKind,
+        WorkMode workMode,
+        String tjmBracket,
+        boolean verifiedBilling,
+        boolean verifiedSiret,
+        List<String> heldReasons,
+        LocalDateTime updatedAt) {
+
+        public Mine {
+            processTags = processTags == null ? List.of() : List.copyOf(processTags);
+            heldReasons = heldReasons == null ? List.of() : List.copyOf(heldReasons);
+        }
+    }
+
+    /** Aggregated averages across all Mission-track ratings (core + client-specific + ESN-specific). */
+    public record MissionAverages(
+        Double payment,
+        Double process,
+        Double rate,
+        Double overall,
+        Double wouldWorkAgainPercent,
+        Double engineeringCulture,
+        Double techStackAutonomy,
+        Double remoteReality,
+        Double renewalFriendliness,
+        Double marginTransparency,
+        Double adminSmoothness,
+        Double accountManager,
+        Double contractFairness) {
+    }
+
+    /** Aggregated averages and process signal counts across all Interview-track reviews. */
+    public record InterviewAverages(
+        Double processSpeed,
+        Double communication,
+        Double rateTransparency,
+        Double technicalRelevance,
+        Double overall,
+        Map<ReviewProcessTag, Long> tagCounts) {
+
+        public InterviewAverages {
+            tagCounts = tagCounts == null ? Map.of() : Map.copyOf(tagCounts);
+        }
+    }
+
+    /** 12-month reputation trajectory comparing recent Mission reviews against older ones. */
+    public record TrendSummary(
+        ReviewTrend direction,
+        Double recentAverage,
+        Double olderAverage,
+        int recentCount,
+        int olderCount) {
+    }
+
+    /** Anonymous TJM bracket distribution, populated only once >= 5 freelancers report a bracket. */
+    public record BracketCount(String bracket, int count) {
+    }
+
+    /** Helpful vote toggle response. */
+    public record HelpfulVoteResult(Long reviewId, long helpfulCount, boolean votedByMe) {
+    }
+
+    /** Contextual review nudge suggesting an anonymous Mission or Interview review. */
+    public record ReviewNudge(
+        Long clientId,
+        String companyName,
+        NetworkReviewKind kind,
+        NetworkReviewTrack track,
+        String reasonCode,
+        Long projectId,
+        String projectRole) {
+    }
+
     /**
-     * What the network says of one of the workspace's clients: its published reviews and their averages (null without
-     * any), the reader's own, and whether they may write one (a member with a won mission with it).
+     * What the network says of one of the workspace's clients: separate Mission and Interview track averages,
+     * 12-month trend, k-anonymous TJM brackets, filtered/sorted reviews, the reader's own reviews per track,
+     * and eligibility flags for each track.
      */
-    public record Company(String companyName, NetworkReviewKind kind, int count, Double paymentAverage, Double processAverage,
-                          Double rateAverage, List<Review> reviews, Mine mine, boolean canReview) {
+    public record Company(
+        String companyName,
+        NetworkReviewKind kind,
+        int count,
+        Double paymentAverage,
+        Double processAverage,
+        Double rateAverage,
+        List<Review> reviews,
+        Mine mine,
+        boolean canReview,
+        boolean canReviewInterview,
+        Mine mineInterview,
+        int missionCount,
+        int interviewCount,
+        int verifiedBillingCount,
+        MissionAverages missionAverages,
+        InterviewAverages interviewAverages,
+        TrendSummary trend,
+        List<BracketCount> tjmBrackets) {
 
         public Company {
-            reviews = List.copyOf(reviews);
+            reviews = reviews == null ? List.of() : List.copyOf(reviews);
+            tjmBrackets = tjmBrackets == null ? List.of() : List.copyOf(tjmBrackets);
         }
     }
 
     /** A review held for an administrator, with its author and why it was held. */
-    public record Held(Long id, NetworkModerationDtos.Party author, String companyName, NetworkReviewKind kind, int paymentRating,
-                       int processRating, int rateRating, String text, List<String> reasons, LocalDateTime createdAt) {
+    public record Held(Long id, NetworkModerationDtos.Party author, String companyName, NetworkReviewKind kind,
+                       NetworkReviewTrack track, Integer paymentRating, int processRating, int rateRating,
+                       String text, List<String> reasons, LocalDateTime createdAt) {
 
         public Held {
-            reasons = List.copyOf(reasons);
+            reasons = reasons == null ? List.of() : List.copyOf(reasons);
         }
 
         @Override
         public String toString() {
-            return "Held[id=" + id + ", reasons=" + reasons + "]";
+            return "Held[id=" + id + ", track=" + track + ", reasons=" + reasons + "]";
         }
     }
 

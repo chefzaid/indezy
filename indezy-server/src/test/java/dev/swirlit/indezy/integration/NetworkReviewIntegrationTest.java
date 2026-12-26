@@ -143,6 +143,64 @@ class NetworkReviewIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(call(alice, HttpMethod.DELETE, path, null, String.class).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void supportsInterviewTrackHelpfulVotesFilteringAndContextualNudges() {
+        join(alice);
+        join(bob);
+        long aliceTarget = client(alice, "TechStudio SAS", "881234567", true);
+        long bobTarget = client(bob, "TechStudio", "881234567", true);
+
+        // Alice creates an INTERVIEW opportunity -> unlocks INTERVIEW track without unlocking MISSION track
+        call(alice, HttpMethod.POST, "/projects", Map.of("role", "Staff Engineer", "dailyRate", 750, "status", "INTERVIEW",
+            "clientId", aliceTarget, "freelanceId", alice.freelanceId()), Map.class);
+        String alicePath = "/network/reviews/client/" + aliceTarget;
+        Map<String, Object> before = call(alice, HttpMethod.GET, alicePath, null, Map.class).getBody();
+        assertThat(before).containsEntry("canReview", false).containsEntry("canReviewInterview", true);
+
+        Map<String, Object> ivDraft = new HashMap<>();
+        ivDraft.put("track", "INTERVIEW");
+        ivDraft.put("processRating", 5);
+        ivDraft.put("rateRating", 4);
+        ivDraft.put("communicationRating", 5);
+        ivDraft.put("technicalRelevanceRating", 5);
+        ivDraft.put("processTags", List.of("FAST_AND_RESPECTFUL", "CLEAR_TECHNICAL_FIT"));
+        ivDraft.put("text", "Transparent two-round technical process with direct engineering feedback.");
+        ivDraft.put("pros", "Clear architecture discussion and honest TJM range.");
+        ivDraft.put("cons", "Slightly tight scheduling window.");
+        ivDraft.put("advice", "Review distributed tracing fundamentals beforehand.");
+        ivDraft.put("missionYear", 2026);
+        ivDraft.put("missionQuarter", 1);
+        ivDraft.put("workMode", "HYBRID");
+
+        Map<String, Object> afterWrite = call(alice, HttpMethod.PUT, alicePath, ivDraft, Map.class).getBody();
+        assertThat(afterWrite).containsEntry("interviewCount", 1).containsEntry("missionCount", 0);
+        assertThat((Map<String, Object>) afterWrite.get("mineInterview")).containsEntry("status", "PUBLISHED");
+        long ivId = ((Number) ((Map<String, Object>) afterWrite.get("mineInterview")).get("id")).longValue();
+
+        // Bob reads it filtered by track=INTERVIEW and toggles helpful vote; Alice cannot vote on her own review
+        assertThat(call(alice, HttpMethod.POST, "/network/reviews/" + ivId + "/helpful", null, String.class).getStatusCode())
+            .isEqualTo(HttpStatus.CONFLICT);
+        Map<String, Object> voted = call(bob, HttpMethod.POST, "/network/reviews/" + ivId + "/helpful", null, Map.class).getBody();
+        assertThat(voted).containsEntry("helpfulCount", 1).containsEntry("votedByMe", true);
+
+        Map<String, Object> bobFiltered = call(bob, HttpMethod.GET,
+            "/network/reviews/client/" + bobTarget + "?track=INTERVIEW&sort=HELPFUL", null, Map.class).getBody();
+        assertThat((List<Map<String, Object>>) bobFiltered.get("reviews")).singleElement().satisfies(r -> assertThat(r)
+            .containsEntry("track", "INTERVIEW")
+            .containsEntry("helpfulCount", 1)
+            .containsEntry("helpfulVotedByMe", true)
+            .containsEntry("pros", "Clear architecture discussion and honest TJM range."));
+
+        // Deleting INTERVIEW track removes Alice's interview review cleanly
+        assertThat(call(alice, HttpMethod.DELETE, alicePath + "?track=INTERVIEW", null, String.class).getStatusCode())
+            .isEqualTo(HttpStatus.NO_CONTENT);
+
+        // Contextual nudges endpoint responds cleanly
+        assertThat(call(alice, HttpMethod.GET, "/network/reviews/nudges", null, List.class).getStatusCode())
+            .isEqualTo(HttpStatus.OK);
+    }
+
     private Account chief() {
         LoginRequest request = new LoginRequest();
         request.setEmail(AdminIntegrationTest.CHIEF);

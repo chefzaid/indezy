@@ -1,33 +1,230 @@
 @if (enabled) {
   <mat-card class="reviews" data-client-reviews>
     <mat-card-content>
-      <h3 class="card-title"><mat-icon>rate_review</mat-icon>{{ 'clients.reviews.title' | translate }}</h3>
+      <div class="reviews-header">
+        <h3 class="card-title"><mat-icon>rate_review</mat-icon>{{ 'clients.reviews.title' | translate }}</h3>
+        @if (company?.trend; as trend) {
+          <span class="trend-badge" [class]="'trend-' + trend.direction.toLowerCase()" data-reviews-trend
+            [matTooltip]="'clients.reviews.trendTooltip' | translate: { recent: (trend.recentAverage | number:'1.1-1'), older: (trend.olderAverage | number:'1.1-1') }">
+            <mat-icon aria-hidden="true">{{ trend.direction === 'IMPROVING' ? 'trending_up' : (trend.direction === 'DECLINING' ? 'trending_down' : 'trending_flat') }}</mat-icon>
+            {{ 'clients.reviews.trend.' + trend.direction | translate }}
+          </span>
+        }
+      </div>
+
       @if (notMember) {
         <p class="hint" data-reviews-join>{{ 'clients.reviews.join' | translate }}</p>
         <a mat-stroked-button routerLink="/network">{{ 'clients.reviews.joinAction' | translate }}</a>
       } @else if (company; as company) {
+        <!-- Dismissible contextual review nudge -->
+        @if (activeNudgeTrack; as nudgeTrack) {
+          <div class="nudge-banner" data-review-nudge>
+            <mat-icon aria-hidden="true">tips_and_updates</mat-icon>
+            <span>{{ (nudgeTrack === 'MISSION' ? 'clients.reviews.nudgeMission' : 'clients.reviews.nudgeInterview') | translate }}</span>
+            <div class="nudge-actions">
+              <button mat-stroked-button color="primary" type="button" (click)="write(nudgeTrack)" data-nudge-write>
+                {{ (nudgeTrack === 'MISSION' ? 'clients.reviews.write' : 'clients.reviews.writeInterview') | translate }}
+              </button>
+              <button mat-icon-button type="button" (click)="dismissNudge(nudgeTrack)"
+                [attr.aria-label]="'common.close' | translate" data-nudge-dismiss>
+                <mat-icon>close</mat-icon>
+              </button>
+            </div>
+          </div>
+        }
+
         @if (company.count > 0) {
-          <dl class="averages" data-reviews-averages>
-            <div><dt>{{ 'clients.reviews.ratings.paymentRating' | translate }}</dt><dd>{{ average('paymentAverage') | number:'1.1-1' }} / 5</dd></div>
-            <div><dt>{{ 'clients.reviews.ratings.processRating' | translate }}</dt><dd>{{ average('processAverage') | number:'1.1-1' }} / 5</dd></div>
-            <div><dt>{{ 'clients.reviews.ratings.rateRating' | translate }}</dt><dd>{{ average('rateAverage') | number:'1.1-1' }} / 5</dd></div>
-          </dl>
+          <!-- Separate Mission & Interview Summary Blocks -->
+          <div class="track-summaries">
+            @if ((company.missionCount ?? company.count) > 0) {
+              <section class="summary-block" data-mission-summary>
+                <div class="summary-head">
+                  <h4>{{ 'clients.reviews.tracks.MISSION' | translate }}</h4>
+                  @if (company.missionAverages?.wouldWorkAgainPercent !== null && company.missionAverages?.wouldWorkAgainPercent !== undefined) {
+                    <span class="rec-pill" data-would-work-again>
+                      <mat-icon aria-hidden="true">thumb_up</mat-icon>
+                      {{ 'clients.reviews.recommendPct' | translate: { pct: (company.missionAverages!.wouldWorkAgainPercent | number:'1.0-0') } }}
+                    </span>
+                  }
+                </div>
+                <dl class="averages" data-reviews-averages>
+                  <div><dt>{{ 'clients.reviews.ratings.paymentRating' | translate }}</dt><dd>{{ average('paymentAverage') | number:'1.1-1' }} / 5</dd></div>
+                  <div><dt>{{ 'clients.reviews.ratings.processRating' | translate }}</dt><dd>{{ average('processAverage') | number:'1.1-1' }} / 5</dd></div>
+                  <div><dt>{{ 'clients.reviews.ratings.rateRating' | translate }}</dt><dd>{{ average('rateAverage') | number:'1.1-1' }} / 5</dd></div>
+                </dl>
+
+                @if (company.missionAverages; as mAvg) {
+                  @if (company.kind === 'CLIENT' && (mAvg.engineeringCulture || mAvg.techStackAutonomy || mAvg.remoteReality || mAvg.renewalFriendliness)) {
+                    <dl class="sub-averages">
+                      @if (mAvg.engineeringCulture) { <div><dt>{{ 'clients.reviews.ratings.engineeringCultureRating' | translate }}</dt><dd>{{ mAvg.engineeringCulture | number:'1.1-1' }}/5</dd></div> }
+                      @if (mAvg.techStackAutonomy) { <div><dt>{{ 'clients.reviews.ratings.techStackAutonomyRating' | translate }}</dt><dd>{{ mAvg.techStackAutonomy | number:'1.1-1' }}/5</dd></div> }
+                      @if (mAvg.remoteReality) { <div><dt>{{ 'clients.reviews.ratings.remoteRealityRating' | translate }}</dt><dd>{{ mAvg.remoteReality | number:'1.1-1' }}/5</dd></div> }
+                      @if (mAvg.renewalFriendliness) { <div><dt>{{ 'clients.reviews.ratings.renewalFriendlinessRating' | translate }}</dt><dd>{{ mAvg.renewalFriendliness | number:'1.1-1' }}/5</dd></div> }
+                    </dl>
+                  } @else if (company.kind === 'ESN' && (mAvg.marginTransparency || mAvg.adminSmoothness || mAvg.accountManager || mAvg.contractFairness)) {
+                    <dl class="sub-averages">
+                      @if (mAvg.marginTransparency) { <div><dt>{{ 'clients.reviews.ratings.marginTransparencyRating' | translate }}</dt><dd>{{ mAvg.marginTransparency | number:'1.1-1' }}/5</dd></div> }
+                      @if (mAvg.adminSmoothness) { <div><dt>{{ 'clients.reviews.ratings.adminSmoothnessRating' | translate }}</dt><dd>{{ mAvg.adminSmoothness | number:'1.1-1' }}/5</dd></div> }
+                      @if (mAvg.accountManager) { <div><dt>{{ 'clients.reviews.ratings.accountManagerRating' | translate }}</dt><dd>{{ mAvg.accountManager | number:'1.1-1' }}/5</dd></div> }
+                      @if (mAvg.contractFairness) { <div><dt>{{ 'clients.reviews.ratings.contractFairnessRating' | translate }}</dt><dd>{{ mAvg.contractFairness | number:'1.1-1' }}/5</dd></div> }
+                    </dl>
+                  }
+                }
+
+                @if (company.tjmBrackets?.length) {
+                  <div class="tjm-brackets" data-tjm-brackets>
+                    <span class="sub-label">{{ 'clients.reviews.tjmBracketsTitle' | translate }}</span>
+                    <div class="tag-chips">
+                      @for (b of company.tjmBrackets!; track b.bracket) {
+                        <span class="tag-chip neutral">{{ b.bracket }} € ({{ b.count }})</span>
+                      }
+                    </div>
+                  </div>
+                }
+              </section>
+            }
+
+            @if ((company.interviewCount ?? 0) > 0 && company.interviewAverages; as iAvg) {
+              <section class="summary-block" data-interview-summary>
+                <div class="summary-head">
+                  <h4>{{ 'clients.reviews.tracks.INTERVIEW' | translate }}</h4>
+                </div>
+                <dl class="averages">
+                  <div><dt>{{ 'clients.reviews.interviewRatings.processRating' | translate }}</dt><dd>{{ iAvg.processSpeed | number:'1.1-1' }} / 5</dd></div>
+                  <div><dt>{{ 'clients.reviews.ratings.communicationRating' | translate }}</dt><dd>{{ iAvg.communication | number:'1.1-1' }} / 5</dd></div>
+                  <div><dt>{{ 'clients.reviews.interviewRatings.rateRating' | translate }}</dt><dd>{{ iAvg.rateTransparency | number:'1.1-1' }} / 5</dd></div>
+                  <div><dt>{{ 'clients.reviews.ratings.technicalRelevanceRating' | translate }}</dt><dd>{{ iAvg.technicalRelevance | number:'1.1-1' }} / 5</dd></div>
+                </dl>
+                @if (interviewTagEntries.length) {
+                  <div class="tag-chips">
+                    @for (entry of interviewTagEntries; track entry.tag) {
+                      <span class="tag-chip" [class.negative]="isTagNegative(entry.tag)" [class.positive]="!isTagNegative(entry.tag)">
+                        {{ 'clients.reviews.tags.' + entry.tag | translate }} · {{ entry.count }}
+                      </span>
+                    }
+                  </div>
+                }
+              </section>
+            }
+          </div>
+
+          <!-- Filter & Sort toolbar -->
+          <div class="filter-bar" data-reviews-filters>
+            <mat-button-toggle-group [value]="trackFilter" (change)="setTrackFilter($event.value)"
+              [attr.aria-label]="'clients.reviews.filterTrack' | translate" data-track-filter>
+              <mat-button-toggle [value]="null">{{ 'clients.reviews.tracks.ALL' | translate }} ({{ company.count }})</mat-button-toggle>
+              <mat-button-toggle value="MISSION">{{ 'clients.reviews.tracks.MISSION' | translate }} ({{ company.missionCount ?? company.count }})</mat-button-toggle>
+              <mat-button-toggle value="INTERVIEW">{{ 'clients.reviews.tracks.INTERVIEW' | translate }} ({{ company.interviewCount ?? 0 }})</mat-button-toggle>
+            </mat-button-toggle-group>
+
+            <div class="filter-right">
+              @if ((company.verifiedBillingCount ?? 0) > 0) {
+                <mat-checkbox [checked]="verifiedOnly" (change)="toggleVerifiedOnly($event.checked)" data-verified-only>
+                  {{ 'clients.reviews.verifiedOnly' | translate }}
+                </mat-checkbox>
+              }
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="sort-select">
+                <mat-label>{{ 'clients.reviews.sortLabel' | translate }}</mat-label>
+                <mat-select [value]="sort" (selectionChange)="setSort($event.value)" data-reviews-sort>
+                  @for (opt of sortOptions; track opt) {
+                    <mat-option [value]="opt">{{ 'clients.reviews.sort.' + opt | translate }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            </div>
+          </div>
+
           <p class="hint">{{ countKey('clients.reviews.count', company.count) | translate: { count: company.count } }}</p>
+
           <ul class="list">
             @for (review of company.reviews; track review.id) {
               <li [attr.data-review]="review.id">
+                <div class="review-badges">
+                  <span class="track-pill" [class.interview]="review.track === 'INTERVIEW'">
+                    {{ 'clients.reviews.tracks.' + (review.track ?? 'MISSION') | translate }}
+                  </span>
+                  @if (review.verifiedBilling) {
+                    <span class="trust-badge billing" [matTooltip]="'clients.reviews.verifiedBillingTip' | translate" data-verified-billing>
+                      <mat-icon aria-hidden="true">verified</mat-icon>
+                      {{ 'clients.reviews.verifiedBilling' | translate }}
+                    </span>
+                  }
+                  @if (review.verifiedSiret) {
+                    <span class="trust-badge siret" [matTooltip]="'clients.reviews.verifiedSiretTip' | translate">
+                      <mat-icon aria-hidden="true">badge</mat-icon>
+                      {{ 'clients.reviews.verifiedSiret' | translate }}
+                    </span>
+                  }
+                  @if (review.wouldWorkAgain === true) {
+                    <span class="trust-badge recommend">{{ 'clients.reviews.wouldWorkAgainYes' | translate }}</span>
+                  } @else if (review.wouldWorkAgain === false) {
+                    <span class="trust-badge warn">{{ 'clients.reviews.wouldWorkAgainNo' | translate }}</span>
+                  }
+                  @if (review.missionYear) {
+                    <span class="context-pill">
+                      @if (review.missionQuarter) { T{{ review.missionQuarter }} }{{ review.missionYear }}
+                    </span>
+                  }
+                </div>
+
                 <p class="scores">
-                  @for (rating of ratings; track rating) {
-                    <span>{{ 'clients.reviews.ratings.' + rating | translate }} {{ review[rating] }}/5</span>
+                  @if ((review.track ?? 'MISSION') === 'MISSION') {
+                    @for (rating of ratings; track rating) {
+                      @if (review[rating] !== null && review[rating] !== undefined) {
+                        <span>{{ 'clients.reviews.ratings.' + rating | translate }} {{ review[rating] }}/5</span>
+                      }
+                    }
+                  } @else {
+                    <span>{{ 'clients.reviews.interviewRatings.processRating' | translate }} {{ review.processRating }}/5</span>
+                    @if (review.communicationRating) {
+                      <span>{{ 'clients.reviews.ratings.communicationRating' | translate }} {{ review.communicationRating }}/5</span>
+                    }
+                    <span>{{ 'clients.reviews.interviewRatings.rateRating' | translate }} {{ review.rateRating }}/5</span>
+                    @if (review.technicalRelevanceRating) {
+                      <span>{{ 'clients.reviews.ratings.technicalRelevanceRating' | translate }} {{ review.technicalRelevanceRating }}/5</span>
+                    }
                   }
                 </p>
+
+                @if (review.processTags?.length) {
+                  <div class="tag-chips inline-tags">
+                    @for (tag of review.processTags!; track tag) {
+                      <span class="tag-chip" [class.negative]="isTagNegative(tag)" [class.positive]="!isTagNegative(tag)">
+                        {{ 'clients.reviews.tags.' + tag | translate }}
+                      </span>
+                    }
+                  </div>
+                }
+
                 <p class="text">{{ review.text }}</p>
+
+                @if (review.pros || review.cons || review.advice) {
+                  <div class="structured-notes">
+                    @if (review.pros) {
+                      <p class="note-row pros"><strong>{{ 'clients.reviews.pros' | translate }} :</strong> {{ review.pros }}</p>
+                    }
+                    @if (review.cons) {
+                      <p class="note-row cons"><strong>{{ 'clients.reviews.cons' | translate }} :</strong> {{ review.cons }}</p>
+                    }
+                    @if (review.advice) {
+                      <p class="note-row advice"><strong>{{ 'clients.reviews.advice' | translate }} :</strong> {{ review.advice }}</p>
+                    }
+                  </div>
+                }
+
                 <p class="meta">
                   {{ (review.mine ? 'clients.reviews.yours' : 'clients.reviews.byMember') | translate }} · {{ review.updatedAt | date:'mediumDate' }}
                   @if (!review.mine) {
+                    <button mat-button type="button" (click)="toggleHelpful(review)" [disabled]="votingReviewId === review.id"
+                      [class.voted]="review.helpfulVotedByMe" data-helpful-review>
+                      <mat-icon>{{ review.helpfulVotedByMe ? 'thumb_up' : 'thumb_up_off_alt' }}</mat-icon>
+                      {{ 'clients.reviews.helpful' | translate }} ({{ review.helpfulCount ?? 0 }})
+                    </button>
                     <button mat-button type="button" (click)="report(review)" data-report-review>
                       <mat-icon>flag</mat-icon>{{ 'clients.reviews.report' | translate }}
                     </button>
+                  } @else if ((review.helpfulCount ?? 0) > 0) {
+                    <span class="helpful-readonly">{{ 'clients.reviews.helpful' | translate }} ({{ review.helpfulCount }})</span>
                   }
                 </p>
               </li>
@@ -48,46 +245,183 @@
             }
           }
         }
+        @if (company.mineInterview; as mineIv) {
+          @if (mineIv.status !== 'PUBLISHED') {
+            <p class="status" [attr.data-my-interview-review-status]="mineIv.status" role="status">
+              <mat-icon aria-hidden="true">{{ mineIv.status === 'HELD' ? 'hourglass_top' : 'block' }}</mat-icon>
+              {{ 'clients.reviews.tracks.INTERVIEW' | translate }} — {{ 'clients.reviews.status.' + mineIv.status | translate }}
+            </p>
+            @if (mineIv.status === 'HELD' && mineIv.heldReasons.length) {
+              <p class="hint">{{ 'clients.reviews.heldFor' | translate:{ reasons: heldFor(mineIv.heldReasons) } }}</p>
+            }
+          }
+        }
 
         @if (writing) {
           <form [formGroup]="form" (ngSubmit)="save()" class="form" data-review-form>
-            @for (rating of ratings; track rating) {
-              <div class="rating" role="group" [attr.aria-label]="'clients.reviews.ratings.' + rating | translate">
-                <span class="label">{{ 'clients.reviews.ratings.' + rating | translate }}</span>
-                <mat-button-toggle-group [value]="form.controls[rating].value" (change)="setRating(rating, $event.value)"
-                  [attr.data-rating]="rating" [attr.aria-label]="'clients.reviews.ratings.' + rating | translate">
-                  @for (value of scale; track value) {
-                    <mat-button-toggle [value]="value">{{ value }}</mat-button-toggle>
-                  }
+            <div class="form-track-banner">
+              <strong>{{ 'clients.reviews.tracks.' + writingTrack | translate }}</strong>
+              <span class="hint">{{ (writingTrack === 'MISSION' ? 'clients.reviews.missionTrackHint' : 'clients.reviews.interviewTrackHint') | translate }}</span>
+            </div>
+
+            @if (writingTrack === 'MISSION') {
+              @for (rating of ratings; track rating) {
+                <div class="rating" role="group" [attr.aria-label]="'clients.reviews.ratings.' + rating | translate">
+                  <span class="label">{{ 'clients.reviews.ratings.' + rating | translate }}</span>
+                  <mat-button-toggle-group [value]="form.controls[rating].value" (change)="setRating(rating, $event.value)"
+                    [attr.data-rating]="rating" [attr.aria-label]="'clients.reviews.ratings.' + rating | translate">
+                    @for (value of scale; track value) {
+                      <mat-button-toggle [value]="value">{{ value }}</mat-button-toggle>
+                    }
+                  </mat-button-toggle-group>
+                </div>
+              }
+
+              <div class="rating" role="group" [attr.aria-label]="'clients.reviews.wouldWorkAgainLabel' | translate">
+                <span class="label">{{ 'clients.reviews.wouldWorkAgainLabel' | translate }}</span>
+                <mat-button-toggle-group [value]="form.controls.wouldWorkAgain.value"
+                  (change)="form.controls.wouldWorkAgain.setValue($event.value)" data-would-work-again-toggle
+                  [attr.aria-label]="'clients.reviews.wouldWorkAgainLabel' | translate">
+                  <mat-button-toggle [value]="true">{{ 'common.yes' | translate }}</mat-button-toggle>
+                  <mat-button-toggle [value]="false">{{ 'common.no' | translate }}</mat-button-toggle>
                 </mat-button-toggle-group>
               </div>
+
+              <button mat-button type="button" class="extra-toggle" (click)="showExtraAxes = !showExtraAxes" data-toggle-extra-axes>
+                <mat-icon>{{ showExtraAxes ? 'expand_less' : 'expand_more' }}</mat-icon>
+                {{ (company.kind === 'ESN' ? 'clients.reviews.extraAxesEsn' : 'clients.reviews.extraAxesClient') | translate }}
+              </button>
+
+              @if (showExtraAxes) {
+                <div class="extra-axes">
+                  @for (rating of extraMissionRatings; track rating) {
+                    <div class="rating" role="group" [attr.aria-label]="'clients.reviews.ratings.' + rating | translate">
+                      <span class="label">{{ 'clients.reviews.ratings.' + rating | translate }}</span>
+                      <mat-button-toggle-group [value]="form.controls[rating].value" (change)="setRating(rating, $event.value)"
+                        [attr.data-rating]="rating" [attr.aria-label]="'clients.reviews.ratings.' + rating | translate">
+                        @for (value of scale; track value) {
+                          <mat-button-toggle [value]="value">{{ value }}</mat-button-toggle>
+                        }
+                      </mat-button-toggle-group>
+                    </div>
+                  }
+                </div>
+              }
+            } @else {
+              @for (rating of interviewRatings; track rating) {
+                <div class="rating" role="group" [attr.aria-label]="((rating === 'processRating' || rating === 'rateRating') ? 'clients.reviews.interviewRatings.' + rating : 'clients.reviews.ratings.' + rating) | translate">
+                  <span class="label">{{ ((rating === 'processRating' || rating === 'rateRating') ? 'clients.reviews.interviewRatings.' + rating : 'clients.reviews.ratings.' + rating) | translate }}</span>
+                  <mat-button-toggle-group [value]="form.controls[rating].value" (change)="setRating(rating, $event.value)"
+                    [attr.data-rating]="rating" [attr.aria-label]="'clients.reviews.ratings.' + rating | translate">
+                    @for (value of scale; track value) {
+                      <mat-button-toggle [value]="value">{{ value }}</mat-button-toggle>
+                    }
+                  </mat-button-toggle-group>
+                </div>
+              }
+
+              <div class="tags-picker">
+                <span class="sub-label">{{ 'clients.reviews.processTagsLabel' | translate }}</span>
+                <div class="tag-chips">
+                  @for (tag of processTags; track tag) {
+                    <button mat-stroked-button type="button" class="tag-btn"
+                      [class.selected]="selectedTags.has(tag)"
+                      [class.negative]="isTagNegative(tag)"
+                      (click)="toggleTag(tag)" [attr.data-process-tag]="tag">
+                      {{ 'clients.reviews.tags.' + tag | translate }}
+                    </button>
+                  }
+                </div>
+              </div>
             }
+
             <mat-form-field appearance="outline" class="full">
               <mat-label>{{ 'clients.reviews.text' | translate }}</mat-label>
               <textarea matInput formControlName="text" rows="4" maxlength="2000" data-review-text></textarea>
               <mat-hint>{{ 'clients.reviews.textHint' | translate }}</mat-hint>
               <mat-error>{{ 'clients.reviews.textError' | translate }}</mat-error>
             </mat-form-field>
+
+            <div class="structured-grid">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'clients.reviews.pros' | translate }}</mat-label>
+                <textarea matInput formControlName="pros" rows="2" maxlength="1000" data-review-pros></textarea>
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'clients.reviews.cons' | translate }}</mat-label>
+                <textarea matInput formControlName="cons" rows="2" maxlength="1000" data-review-cons></textarea>
+              </mat-form-field>
+            </div>
+
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full">
+              <mat-label>{{ 'clients.reviews.advice' | translate }}</mat-label>
+              <textarea matInput formControlName="advice" rows="2" maxlength="1000" data-review-advice></textarea>
+            </mat-form-field>
+
+            <div class="context-grid">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'clients.reviews.missionYear' | translate }}</mat-label>
+                <mat-select formControlName="missionYear">
+                  <mat-option [value]="null">—</mat-option>
+                  @for (yr of years; track yr) {
+                    <mat-option [value]="yr">{{ yr }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>{{ 'clients.reviews.missionQuarter' | translate }}</mat-label>
+                <mat-select formControlName="missionQuarter">
+                  <mat-option [value]="null">—</mat-option>
+                  @for (q of quarters; track q) {
+                    <mat-option [value]="q">T{{ q }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              @if (writingTrack === 'MISSION') {
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>{{ 'clients.reviews.tjmBracket' | translate }}</mat-label>
+                  <mat-select formControlName="tjmBracket">
+                    <mat-option value="">—</mat-option>
+                    @for (b of tjmBrackets; track b) {
+                      <mat-option [value]="b">{{ b }} €</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+              }
+            </div>
+
             <div class="actions">
               <button mat-button type="button" (click)="writing = false">{{ 'common.cancel' | translate }}</button>
               <button mat-flat-button color="primary" type="submit" [disabled]="saving" data-save-review>{{ 'clients.reviews.send' | translate }}</button>
             </div>
           </form>
-        } @else if (company.canReview && company.mine?.status !== 'REMOVED') {
-          <div class="actions">
-            <button mat-stroked-button type="button" (click)="write()" data-write-review>
-              <mat-icon>edit</mat-icon>{{ (company.mine ? 'clients.reviews.edit' : 'clients.reviews.write') | translate }}
-            </button>
-            @if (company.mine) {
-              <button mat-button color="warn" type="button" (click)="remove()" data-delete-review>{{ 'common.delete' | translate }}</button>
+        } @else {
+          <div class="actions track-actions">
+            @if (company.canReview && company.mine?.status !== 'REMOVED') {
+              <button mat-stroked-button type="button" (click)="write('MISSION')" data-write-review>
+                <mat-icon>edit</mat-icon>{{ (company.mine ? 'clients.reviews.edit' : 'clients.reviews.write') | translate }}
+              </button>
+              @if (company.mine) {
+                <button mat-button color="warn" type="button" (click)="remove('MISSION')" data-delete-review>{{ 'common.delete' | translate }}</button>
+              }
+            } @else if (company.mine && company.mine.status !== 'REMOVED') {
+              <button mat-button color="warn" type="button" (click)="remove('MISSION')" data-delete-review>{{ 'common.delete' | translate }}</button>
+            }
+
+            @if (company.canReviewInterview && company.mineInterview?.status !== 'REMOVED') {
+              <button mat-stroked-button type="button" (click)="write('INTERVIEW')" data-write-interview-review>
+                <mat-icon>forum</mat-icon>{{ (company.mineInterview ? 'clients.reviews.editInterview' : 'clients.reviews.writeInterview') | translate }}
+              </button>
+              @if (company.mineInterview) {
+                <button mat-button color="warn" type="button" (click)="remove('INTERVIEW')" data-delete-interview-review>{{ 'clients.reviews.deleteInterview' | translate }}</button>
+              }
+            } @else if (company.mineInterview && company.mineInterview.status !== 'REMOVED') {
+              <button mat-button color="warn" type="button" (click)="remove('INTERVIEW')" data-delete-interview-review>{{ 'clients.reviews.deleteInterview' | translate }}</button>
             }
           </div>
-        } @else if (!company.canReview) {
-          <p class="hint">{{ 'clients.reviews.cannotReview' | translate }}</p>
-          @if (company.mine && company.mine.status !== 'REMOVED') {
-            <div class="actions">
-              <button mat-button color="warn" type="button" (click)="remove()" data-delete-review>{{ 'common.delete' | translate }}</button>
-            </div>
+
+          @if (!company.canReview && !company.canReviewInterview) {
+            <p class="hint">{{ 'clients.reviews.cannotReview' | translate }}</p>
           }
         }
       }

@@ -1037,8 +1037,77 @@
       "ratings": {
         "paymentRating": "Paiement",
         "processRating": "Processus",
-        "rateRating": "Honnêteté sur le tarif"
+        "rateRating": "Honnêteté sur le tarif",
+        "communicationRating": "Communication & retours",
+        "technicalRelevanceRating": "Pertinence technique",
+        "engineeringCultureRating": "Culture tech & équipe",
+        "techStackAutonomyRating": "Stack & autonomie",
+        "remoteRealityRating": "Réalité du télétravail",
+        "renewalFriendlinessRating": "Renouvellement",
+        "marginTransparencyRating": "Transparence marge / client",
+        "adminSmoothnessRating": "Fluidité CRA & facturation",
+        "accountManagerRating": "Réactivité commercial",
+        "contractFairnessRating": "Équité contrat & clauses"
       },
+      "interviewRatings": {
+        "processRating": "Rapidité du processus",
+        "rateRating": "Transparence sur le TJM"
+      },
+      "tracks": {
+        "ALL": "Tous",
+        "MISSION": "Avis mission",
+        "INTERVIEW": "Avis entretiens"
+      },
+      "filterTrack": "Filtrer par type d'avis",
+      "verifiedOnly": "Facturation vérifiée uniquement",
+      "sortLabel": "Trier par",
+      "sort": {
+        "NEWEST": "Plus récents",
+        "HELPFUL": "Plus utiles",
+        "HIGHEST": "Mieux notés",
+        "LOWEST": "Moins bien notés"
+      },
+      "trend": {
+        "IMPROVING": "En hausse (12 mois)",
+        "STABLE": "Stable (12 mois)",
+        "DECLINING": "En baisse (12 mois)"
+      },
+      "trendTooltip": "Moyenne 12 derniers mois : {{recent}}/5 vs {{older}}/5 auparavant",
+      "recommendPct": "{{pct}} % recommandent",
+      "wouldWorkAgainLabel": "Travailleriez-vous de nouveau avec cette entreprise ?",
+      "wouldWorkAgainYes": "Recommande",
+      "wouldWorkAgainNo": "Ne recommande pas",
+      "verifiedBilling": "Facturation Indezy vérifiée",
+      "verifiedBillingTip": "L'auteur a validé au moins un CRA ou une facture payée avec cette entreprise (identité masquée).",
+      "verifiedSiret": "SIRET vérifié",
+      "verifiedSiretTip": "Freelance dont le SIRET est vérifié via l'INSEE.",
+      "tjmBracketsTitle": "Fourchettes de TJM déclarées (≥ 5 freelances)",
+      "tags": {
+        "GHOSTING": "Ghosting",
+        "RATE_BAIT_AND_SWITCH": "TJM revu à la baisse",
+        "PHANTOM_MISSION": "Mission fantôme / chasse aux CV",
+        "EXCESSIVE_STEPS": "Trop d'étapes",
+        "FAST_AND_RESPECTFUL": "Rapide et respectueux",
+        "CLEAR_TECHNICAL_FIT": "Échange technique pertinent"
+      },
+      "processTagsLabel": "Signaux observés pendant les entretiens (optionnel)",
+      "pros": "Points forts",
+      "cons": "Points d'attention",
+      "advice": "Conseil aux freelances",
+      "missionYear": "Année",
+      "missionQuarter": "Trimestre",
+      "tjmBracket": "Tranche TJM (anonyme)",
+      "helpful": "Utile",
+      "voteError": "Impossible d'enregistrer votre vote",
+      "writeInterview": "Noter les entretiens",
+      "editInterview": "Modifier mon avis entretiens",
+      "deleteInterview": "Supprimer l'avis entretiens",
+      "extraAxesClient": "Critères détaillés client final (optionnel)",
+      "extraAxesEsn": "Critères détaillés ESN (optionnel)",
+      "missionTrackHint": "Partagez votre retour anonyme sur la mission, les paiements et le quotidien.",
+      "interviewTrackHint": "Partagez votre retour anonyme sur le processus de recrutement et la transparence.",
+      "nudgeMission": "Vous avez travaillé avec cette entreprise : aidez les autres freelances avec un avis mission anonyme.",
+      "nudgeInterview": "Vous avez passé des entretiens avec cette entreprise : partagez un avis anonyme sur le processus.",
       "yours": "Votre avis",
       "byMember": "Un membre",
       "report": "Signaler",
@@ -8177,13 +8246,15 @@
       "missionLog": "Mettre à jour le Journal de mission et le Dossier de compétences",
       "outreach": "Relancer les meilleurs contacts ESN et clients passés",
       "availability": "Planifier la disponibilité sur le Profil Public et le Réseau",
-      "alerts": "Vérifier les recherches d'offres enregistrées et les alertes"
+      "alerts": "Vérifier les recherches d'offres enregistrées et les alertes",
+      "reviewClient": "Partager un avis anonyme sur le client / l'ESN pour aider la communauté"
     },
     "links": {
       "dossier": "Ouvrir le Dossier",
       "contacts": "Ouvrir les Contacts",
       "publicProfile": "Profil Public",
-      "offers": "Recherches d'offres"
+      "offers": "Recherches d'offres",
+      "reviewClient": "Donner mon avis"
     }
   },
   "interviewBrief": {

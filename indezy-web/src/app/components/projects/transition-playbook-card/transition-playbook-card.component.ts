@@ -68,6 +68,12 @@ import { MissionTransitionPlanUpdate, MissionTransitionPlanView } from '../../..
                 </mat-checkbox>
                 <a mat-button routerLink="/offers">{{ 'transitionPlaybook.links.offers' | translate }}</a>
               </li>
+              @if (clientId) {
+                <li class="review-nudge-row" data-transition-review-nudge>
+                  <span>{{ 'transitionPlaybook.steps.reviewClient' | translate }}</span>
+                  <a mat-button [routerLink]="['/clients', clientId]">{{ 'transitionPlaybook.links.reviewClient' | translate }}</a>
+                </li>
+              }
             </ul>
             <div class="footer-row">
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -92,6 +98,7 @@ import { MissionTransitionPlanUpdate, MissionTransitionPlanView } from '../../..
 })
 export class TransitionPlaybookCardComponent implements OnChanges {
   @Input({ required: true }) projectId!: number;
+  @Input() clientId?: number | null;
 
   private readonly service = inject(MissionTransitionService);
 

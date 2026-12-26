@@ -426,29 +426,140 @@ export interface HeldReview {
 
 export type ReviewKind = 'CLIENT' | 'ESN';
 export type ReviewStatus = 'PUBLISHED' | 'HELD' | 'REJECTED' | 'REMOVED';
+export type ReviewTrack = 'MISSION' | 'INTERVIEW';
+export type ReviewTrend = 'IMPROVING' | 'STABLE' | 'DECLINING';
+export type ReviewSort = 'NEWEST' | 'HELPFUL' | 'HIGHEST' | 'LOWEST';
+export type ReviewProcessTag =
+  | 'GHOSTING'
+  | 'RATE_BAIT_AND_SWITCH'
+  | 'PHANTOM_MISSION'
+  | 'EXCESSIVE_STEPS'
+  | 'FAST_AND_RESPECTFUL'
+  | 'CLEAR_TECHNICAL_FIT';
 
 /** A published review of a client or an ESN, without its author. */
 export interface CompanyReview {
   id: number;
   kind: ReviewKind;
-  paymentRating: number;
+  track?: ReviewTrack;
+  paymentRating: number | null;
   processRating: number;
   rateRating: number;
+  wouldWorkAgain?: boolean | null;
+  engineeringCultureRating?: number | null;
+  techStackAutonomyRating?: number | null;
+  remoteRealityRating?: number | null;
+  renewalFriendlinessRating?: number | null;
+  marginTransparencyRating?: number | null;
+  adminSmoothnessRating?: number | null;
+  accountManagerRating?: number | null;
+  contractFairnessRating?: number | null;
+  communicationRating?: number | null;
+  technicalRelevanceRating?: number | null;
+  processTags?: ReviewProcessTag[];
   text: string;
+  pros?: string | null;
+  cons?: string | null;
+  advice?: string | null;
+  missionYear?: number | null;
+  missionQuarter?: number | null;
+  pricingKind?: string | null;
+  workMode?: string | null;
+  verifiedBilling?: boolean;
+  verifiedSiret?: boolean;
+  helpfulCount?: number;
+  helpfulVotedByMe?: boolean;
   updatedAt: string;
   mine: boolean;
 }
 
-/** The reader's own review, whatever its status. */
+/** The reader's own review on a track, whatever its status. */
 export interface MyCompanyReview {
   id: number;
+  track?: ReviewTrack;
   status: ReviewStatus;
-  paymentRating: number;
+  paymentRating: number | null;
   processRating: number;
   rateRating: number;
+  wouldWorkAgain?: boolean | null;
+  engineeringCultureRating?: number | null;
+  techStackAutonomyRating?: number | null;
+  remoteRealityRating?: number | null;
+  renewalFriendlinessRating?: number | null;
+  marginTransparencyRating?: number | null;
+  adminSmoothnessRating?: number | null;
+  accountManagerRating?: number | null;
+  contractFairnessRating?: number | null;
+  communicationRating?: number | null;
+  technicalRelevanceRating?: number | null;
+  processTags?: ReviewProcessTag[];
   text: string;
+  pros?: string | null;
+  cons?: string | null;
+  advice?: string | null;
+  missionYear?: number | null;
+  missionQuarter?: number | null;
+  pricingKind?: string | null;
+  workMode?: string | null;
+  tjmBracket?: string | null;
+  verifiedBilling?: boolean;
+  verifiedSiret?: boolean;
   heldReasons: string[];
   updatedAt: string;
+}
+
+export interface MissionReviewAverages {
+  payment: number | null;
+  process: number | null;
+  rate: number | null;
+  overall: number | null;
+  wouldWorkAgainPercent: number | null;
+  engineeringCulture: number | null;
+  techStackAutonomy: number | null;
+  remoteReality: number | null;
+  renewalFriendliness: number | null;
+  marginTransparency: number | null;
+  adminSmoothness: number | null;
+  accountManager: number | null;
+  contractFairness: number | null;
+}
+
+export interface InterviewReviewAverages {
+  processSpeed: number | null;
+  communication: number | null;
+  rateTransparency: number | null;
+  technicalRelevance: number | null;
+  overall: number | null;
+  tagCounts: Partial<Record<ReviewProcessTag, number>>;
+}
+
+export interface ReviewTrendSummary {
+  direction: ReviewTrend;
+  recentAverage: number | null;
+  olderAverage: number | null;
+  recentCount: number;
+  olderCount: number;
+}
+
+export interface ReviewBracketCount {
+  bracket: string;
+  count: number;
+}
+
+export interface HelpfulVoteResult {
+  reviewId: number;
+  helpfulCount: number;
+  votedByMe: boolean;
+}
+
+export interface ReviewNudge {
+  clientId: number;
+  companyName: string;
+  kind: ReviewKind;
+  track: ReviewTrack;
+  reasonCode: string;
+  projectId: number;
+  projectRole: string;
 }
 
 /** What the network's members say of one of the workspace's clients. */
@@ -462,13 +573,43 @@ export interface CompanyReviews {
   reviews: CompanyReview[];
   mine: MyCompanyReview | null;
   canReview: boolean;
+  canReviewInterview?: boolean;
+  mineInterview?: MyCompanyReview | null;
+  missionCount?: number;
+  interviewCount?: number;
+  verifiedBillingCount?: number;
+  missionAverages?: MissionReviewAverages | null;
+  interviewAverages?: InterviewReviewAverages | null;
+  trend?: ReviewTrendSummary | null;
+  tjmBrackets?: ReviewBracketCount[];
 }
 
 export interface CompanyReviewDraft {
-  paymentRating: number;
+  track?: ReviewTrack;
+  paymentRating?: number | null;
   processRating: number;
   rateRating: number;
   text: string;
+  wouldWorkAgain?: boolean | null;
+  engineeringCultureRating?: number | null;
+  techStackAutonomyRating?: number | null;
+  remoteRealityRating?: number | null;
+  renewalFriendlinessRating?: number | null;
+  marginTransparencyRating?: number | null;
+  adminSmoothnessRating?: number | null;
+  accountManagerRating?: number | null;
+  contractFairnessRating?: number | null;
+  communicationRating?: number | null;
+  technicalRelevanceRating?: number | null;
+  processTags?: ReviewProcessTag[];
+  pros?: string | null;
+  cons?: string | null;
+  advice?: string | null;
+  missionYear?: number | null;
+  missionQuarter?: number | null;
+  pricingKind?: string | null;
+  workMode?: string | null;
+  tjmBracket?: string | null;
 }
 
 /** The answer to a post or a comment the spam score held for review instead of publishing it. */

@@ -4,7 +4,7 @@
 
 Expands Indezy's existing company/client review foundations (`NetworkReviewService`, `NetworkReviewFilter`, `ClientReviewsComponent`, `CompanyScorecardService`, `EsnScorecardService`, `CompanyHealthService`, `CompanyDirectory`, and `indezy-web/extension`) into a full **360° Freelancer Reputation & Company Intelligence** system — keeping **Indezy Freelancer Reviews**, **Objective Workspace Telemetry**, and **External Public Benchmarks (Glassdoor & French open data)** cleanly combined side-by-side yet **strictly separate** (never blended into a single opaque score).
 
-- [ ] **Phase 1 — Rich Freelancer Reviews v2: Mission vs. Interview Tracks, Differentiated Axes & Verification Tiers**
+- [x] **Phase 1 — Rich Freelancer Reviews v2: Mission vs. Interview Tracks, Differentiated Axes & Verification Tiers**
   - **Goal:** Evolve `NetworkReview` from a won-mission-only 3-rating box into a high-trust, high-signal freelance review system that covers both completed/active missions and hiring/interview experiences without muddling them.
   - **Two distinct review tracks (`ReviewTrack`: `MISSION` vs. `INTERVIEW`), kept separate in UI & averages:**
     - **Mission Review** (requires a `WON` mission with the client/ESN):

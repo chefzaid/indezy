@@ -874,21 +874,40 @@ counts once accepted (at once for a public card). A tile shows **Message** once 
 
 ### Client And ESN Reviews
 
-A client's page shows **Reviews by members** to the network's members (`GET /api/network/reviews/client/{clientId}`):
-the averages of three ratings out of five (payment, process, honesty on the rate) and the published reviews, without
-their authors, each with **Report** (`POST /api/network/reviews/{id}/report`, the reasons of posts). The reviews of
-members who each keep the company as their own client meet by its SIREN, else by its name folded (case, accents and
-punctuation aside). A member who won a mission with the client, as final client or as ESN, writes or rewrites their one
-review of it (`PUT`, 20 to 2,000 characters) or deletes it.
+A client's page shows **Reviews by members** to the network's members (`GET /api/network/reviews/client/{clientId}`),
+keeping **Mission reviews** (`MISSION`, requiring a won mission) and **Interview & Process reviews** (`INTERVIEW`,
+unlocked once an opportunity reaches `INTERVIEW`, `OFFER`, or `WON`, or closes as `LOST`/`WITHDRAWN` with at least one
+logged interview step or exchange) cleanly separated in both UI and averages.
+
+- **Differentiated rating axes**: Mission reviews score payment, hiring process, and rate honesty (1–5), plus
+  **Would work with again?** (recommendation %), optional End-Client axes (engineering culture, tech stack & autonomy,
+  remote reality, renewal friendliness), and optional ESN axes (margin transparency, CRA/invoicing smoothness, account
+  manager responsiveness, contract fairness). Interview reviews score process speed, communication & feedback, rate
+  transparency, and technical relevance (1–5) plus structured process signal tags (`GHOSTING`, `RATE_BAIT_AND_SWITCH`,
+  `PHANTOM_MISSION`, `EXCESSIVE_STEPS`, `FAST_AND_RESPECTFUL`, `CLEAR_TECHNICAL_FIT`).
+- **Structured content & verification badges**: optional Pros, Cons, Advice to freelancers, mission year/quarter,
+  pricing kind, work mode, and anonymous TJM bracket (aggregated and shown only once ≥ 5 freelancers report one).
+  Auto-derived **Verified Indezy Billing** (author has ≥ 1 validated CRA or paid invoice with that company) and
+  **Verified SIRET** badges establish trust without ever leaking the author's identity.
+- **Helpful votes, filtering, 12-month trend & contextual nudges**: members can upvote helpful reviews
+  (`POST /api/network/reviews/{reviewId}/helpful`), filter by track (`ALL`/`MISSION`/`INTERVIEW`) or verified billing
+  only, sort by `NEWEST`, `HELPFUL`, `HIGHEST`, or `LOWEST`, view a 12-month reputation trend (`IMPROVING`/`STABLE`/
+  `DECLINING`), and receive dismissible contextual review nudges (`GET /api/network/reviews/nudges`, inline on client
+  pages and inside the Intercontrat Countdown Playbook).
+- Reviews of members who each keep the company as their own client meet by its SIREN, else by its name folded (case,
+  accents and punctuation aside). Each member may maintain up to one review per track (`PUT /api/network/reviews/client/{clientId}`
+  and `DELETE /api/network/reviews/client/{clientId}?track=MISSION|INTERVIEW`), and every review + helpful vote is
+  included in GDPR export and account purge.
 
 A review is held for the administrators instead of shown when it looks like spam, an insult or personal data
-(`NetworkReviewFilter`): a link, an email address, a phone number, the name of one of the author's contacts at the
-company, an insult or slur, an accusation of an offence ("escroc", "arnaque", "scam": a fact for a court, a defamation
-risk for a review), the same text as another of the author's reviews, or mostly capitals. The author is told it waits
-(`REVIEW_HELD`), and their review's card says why ("It holds a phone number: rewritten without, it is shown once sent"), and so is each administrator (`REVIEW_PENDING`). **Admin → Moderation** lists the held reviews with
-their reasons: the administrator edits out what should not show and publishes, or rejects, the author told either way
-(`REVIEW_PUBLISHED`, `REVIEW_REJECTED`). A reported review is decided like a post; removed, it is no longer shown and
-cannot be written again for that company.
+(`NetworkReviewFilter` applied across summary, Pros, Cons, and Advice): a link, an email address, a phone number, the
+name of one of the author's contacts at the company, an insult or slur, an accusation of an offence ("escroc", "arnaque",
+"scam": a fact for a court, a defamation risk for a review), the same text as another of the author's reviews, or mostly
+capitals. The author is told it waits (`REVIEW_HELD`), and their review's card says why ("It holds a phone number:
+rewritten without, it is shown once sent"), and so is each administrator (`REVIEW_PENDING`). **Admin → Moderation**
+lists the held reviews with their reasons: the administrator edits out what should not show and publishes, or rejects,
+the author told either way (`REVIEW_PUBLISHED`, `REVIEW_REJECTED`). A reported review is decided like a post; removed,
+it is no longer shown and cannot be written again for that company.
 
 **Admin → Moderation** opens on the reports of the last 90 days at a glance (`GET /api/admin/network/reports/dashboard`,
 `days` from 1 to 365): how many, how many still open and since when (under a day, under a week, longer), by reason,

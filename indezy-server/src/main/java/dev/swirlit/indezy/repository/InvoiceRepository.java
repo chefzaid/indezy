@@ -56,4 +56,11 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     /** The date of the workspace's latest issued invoice. */
     @Query("SELECT MAX(i.issueDate) FROM Invoice i WHERE i.freelanceId = :freelanceId AND i.issueDate IS NOT NULL")
     Optional<LocalDate> findLatestIssueDate(@Param("freelanceId") Long freelanceId);
+
+    /** Whether the workspace has at least one paid invoice linked to {@code clientId} (direct or via a mission). */
+    @Query("SELECT CASE WHEN COUNT(i) > 0 THEN true ELSE false END FROM Invoice i " +
+        "WHERE i.freelanceId = :freelanceId AND i.status = dev.swirlit.indezy.model.enums.InvoiceStatus.PAID " +
+        "AND (i.clientId = :clientId OR i.projectId IN " +
+        "(SELECT p.id FROM Project p WHERE p.freelance.id = :freelanceId AND (p.client.id = :clientId OR p.middleman.id = :clientId)))")
+    boolean existsPaidWithClient(@Param("freelanceId") Long freelanceId, @Param("clientId") Long clientId);
 }
