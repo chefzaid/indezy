@@ -300,4 +300,93 @@ class NetworkInvitationServiceTest {
         contact.setFreelance(other);
         assertThatThrownBy(() -> service.standing(1L, 20L)).isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void coversMixedCaseMemberEmailListStatesBlankNamesMissingContactsAndResendNullEmail() {
+        // Mixed-case email fallback lookup & inactive member
+        contact.setEmail("Alice@Peer.FR");
+        User mixedUser = new User();
+        mixedUser.setId(3L);
+        NetworkMember inactive = new NetworkMember();
+        inactive.setActive(false);
+        when(users.findByEmail("alice@peer.fr")).thenReturn(Optional.empty());
+        when(users.findByEmail("Alice@Peer.FR")).thenReturn(Optional.of(mixedUser));
+        when(members.findByUserId(3L)).thenReturn(Optional.of(inactive));
+        assertThat(service.standing(1L, 20L).standing()).isEqualTo(NetworkInvitationDtos.Standing.INVITABLE);
+
+        // list: empty list, plus invitations with joined, declined, anonymized, null client, null/blank email
+        when(invitations.findByInviterIdOrderByCreatedAtDescIdDesc(1L)).thenReturn(List.of());
+        assertThat(service.list(1L)).isEmpty();
+
+        Contact anon = new Contact();
+        anon.setId(31L);
+        anon.setAnonymizedAt(LocalDateTime.of(2026, 5, 1, 0, 0));
+        Contact noEmail = new Contact();
+        noEmail.setId(32L);
+        noEmail.setEmail(null);
+        Contact blankEmail = new Contact();
+        blankEmail.setId(33L);
+        blankEmail.setEmail("  ");
+        Contact valid = new Contact();
+        valid.setId(34L);
+        valid.setEmail("ok@peer.fr");
+        valid.setFirstName("Bob");
+
+        NetworkInvitation iAnon = new NetworkInvitation();
+        iAnon.setId(201L);
+        iAnon.setContactId(31L);
+        iAnon.setEmailHash("h1");
+        NetworkInvitation iNoEmail = new NetworkInvitation();
+        iNoEmail.setId(202L);
+        iNoEmail.setContactId(32L);
+        iNoEmail.setEmailHash("h2");
+        NetworkInvitation iBlankEmail = new NetworkInvitation();
+        iBlankEmail.setId(203L);
+        iBlankEmail.setContactId(33L);
+        iBlankEmail.setEmailHash("h3");
+        NetworkInvitation iJoined = new NetworkInvitation();
+        iJoined.setId(204L);
+        iJoined.setContactId(34L);
+        iJoined.setEmailHash("h4");
+        iJoined.setJoinedAt(LocalDateTime.of(2026, 6, 1, 0, 0));
+        NetworkInvitation iDeclined = new NetworkInvitation();
+        iDeclined.setId(205L);
+        iDeclined.setContactId(34L);
+        iDeclined.setEmailHash("h5");
+
+        when(invitations.findByInviterIdOrderByCreatedAtDescIdDesc(1L))
+            .thenReturn(List.of(iAnon, iNoEmail, iBlankEmail, iJoined, iDeclined));
+        when(contacts.findAllById(any())).thenReturn(List.of(anon, noEmail, blankEmail, valid));
+        when(optOuts.existsByEmailHash(any())).thenAnswer(inv -> "h5".equals(inv.getArgument(0)));
+        List<NetworkInvitationDtos.SentInvitation> listed = service.list(1L);
+        assertThat(listed).hasSize(5).allSatisfy(s -> assertThat(s.canResend()).isFalse());
+        assertThat(listed.getFirst().contactName()).isNull();
+
+        // resend with null contact email throws; read with missing inviter returns ""
+        contact.setEmail(null);
+        NetworkInvitation resendNullEmail = new NetworkInvitation();
+        resendNullEmail.setId(206L);
+        resendNullEmail.setContactId(20L);
+        resendNullEmail.setEmailHash("h6");
+        when(invitations.findByIdAndInviterId(206L, 1L)).thenReturn(Optional.of(resendNullEmail));
+        assertThatThrownBy(() -> service.resend(1L, 206L)).isInstanceOf(InvalidStateException.class);
+
+        resendNullEmail.setInviterId(999L);
+        when(invitations.findByToken("t-ghost")).thenReturn(Optional.of(resendNullEmail));
+        when(users.findById(999L)).thenReturn(Optional.empty());
+        assertThat(service.read("t-ghost").inviter()).isEmpty();
+
+        // name() with null/blank parts; contact() with null freelance and missing contact
+        inviter.setFirstName("  ");
+        inviter.setLastName(null);
+        resendNullEmail.setInviterId(1L);
+        assertThat(service.read("t-ghost").inviter()).isEmpty();
+
+        contact.setFreelance(null);
+        assertThatThrownBy(() -> service.standing(1L, 20L)).isInstanceOf(ResourceNotFoundException.class);
+        when(contacts.findById(404L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.standing(1L, 404L)).isInstanceOf(ResourceNotFoundException.class);
+        when(users.findById(1L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.standing(1L, 20L)).isInstanceOf(ResourceNotFoundException.class);
+    }
 }

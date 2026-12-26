@@ -126,8 +126,8 @@ public class SkillRoiService {
             if (st.coOccurringCount < MIN_SAMPLE_THRESHOLD || st.rates.size() < MIN_SAMPLE_THRESHOLD) {
                 continue;
             }
-            Integer skillMedian = median(st.rates);
-            Integer delta = (skillMedian != null && baselineMedian != null) ? skillMedian - baselineMedian : null;
+            int skillMedian = median(st.rates);
+            int delta = skillMedian - baselineMedian;
             lifts.add(new SkillLift(
                 displayNames.getOrDefault(entry.getKey(), entry.getKey()),
                 st.coOccurringCount,
@@ -140,7 +140,7 @@ public class SkillRoiService {
         }
 
         lifts.sort(Comparator
-            .comparing((SkillLift l) -> l.medianDeltaEur() != null ? l.medianDeltaEur() : Integer.MIN_VALUE, Comparator.reverseOrder())
+            .comparing(SkillLift::medianDeltaEur, Comparator.reverseOrder())
             .thenComparing(SkillLift::sampleCount, Comparator.reverseOrder())
             .thenComparing(SkillLift::skill));
 

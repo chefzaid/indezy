@@ -70,5 +70,21 @@ class SkillRoiServiceTest {
         SkillRoiReport empty = service.analyze(2L, null, false);
         assertThat(empty.baselineMedianTjm()).isNull();
         assertThat(empty.topAdjacentSkills()).isEmpty();
+
+        // Blank regionCode, null skill row, null publishedAt, and >=15 co-occurring offers without rates
+        User javaUser = new User();
+        javaUser.setSkills(List.of("Java"));
+        when(users.findById(3L)).thenReturn(Optional.of(javaUser));
+        List<Object[]> edgeRows = new ArrayList<>();
+        edgeRows.add(new Object[]{1L, 600, 600, "IDF", WorkMode.ONSITE, null, null});
+        for (long i = 2; i <= 17; i++) {
+            edgeRows.add(new Object[]{i, null, null, "IDF", WorkMode.ONSITE, null, "Java"});
+            edgeRows.add(new Object[]{i, null, null, "IDF", WorkMode.ONSITE, null, "Docker"});
+        }
+        when(offers.findRecentRegieOfferSkills(any())).thenReturn(edgeRows);
+        SkillRoiReport noRates = service.analyze(3L, "   ", false);
+        assertThat(noRates.baselineOffers()).isEqualTo(16);
+        assertThat(noRates.baselineMedianTjm()).isNull();
+        assertThat(noRates.topAdjacentSkills()).isEmpty();
     }
 }

@@ -156,4 +156,74 @@ class ComplianceDocumentServiceTest {
         assertThat(pack.getDocumentIds()).containsExactly(13L);
         verify(documents).delete(stored);
     }
+
+    @Test
+    void coversImageUploadStorageQuotaOverloadsReplaceDateVariantsAndStoredFileEquals() throws Exception {
+        CompliancePackRepository packs = mock(CompliancePackRepository.class);
+        UserStorageQuotaService quota = mock(UserStorageQuotaService.class);
+        ComplianceDocumentService svc = new ComplianceDocumentService(documents, packs,
+            Clock.fixed(TODAY.atTime(10, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC), scanner, Transactions.inline());
+        svc.setStorageQuota(quota);
+        when(scanner.scan(any())).thenReturn(Optional.empty());
+
+        // Valid PNG upload checks image dimensions & storage quota
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.io.ByteArrayOutputStream pngOut = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(img, "png", pngOut);
+        byte[] png = pngOut.toByteArray();
+
+        when(documents.countByFreelanceId(7L)).thenReturn(0L);
+        when(documents.save(any())).thenAnswer(inv -> {
+            ComplianceDocument d = inv.getArgument(0);
+            d.setId(20L);
+            return d;
+        });
+        ComplianceDocumentRepository.Summary sum = mock(ComplianceDocumentRepository.Summary.class);
+        when(sum.getId()).thenReturn(20L);
+        when(sum.getType()).thenReturn(ComplianceDocumentType.OTHER);
+        when(sum.getCreatedAt()).thenReturn(TODAY.atStartOfDay());
+        when(documents.findSummaries(7L, List.of(20L))).thenReturn(List.of(sum));
+
+        // OTHER with null label rejected; valid OTHER with null issuedOn succeeds
+        assertThatThrownBy(() -> svc.upload(7L, new MockMultipartFile("file", "img.png", "image/png", png),
+            new ComplianceDtos.Details(ComplianceDocumentType.OTHER, null, null, null)))
+            .isInstanceOf(dev.swirlit.indezy.exception.FieldRejectedException.class);
+        svc.upload(7L, new MockMultipartFile("file", "img.png", "image/png", png),
+            new ComplianceDtos.Details(ComplianceDocumentType.OTHER, "RIB", null, TODAY.plusDays(10)));
+        verify(quota, org.mockito.Mockito.times(2)).checkWorkspaceQuota(7L, png.length, 0L);
+
+        // replaceFile 3-arg and 4-arg overloads + expiresOn only + null type + OTHER type (no validityMonths) + missing doc 404
+        ComplianceDocument stored = new ComplianceDocument();
+        stored.setId(20L);
+        stored.setFreelanceId(7L);
+        stored.setType(ComplianceDocumentType.OTHER);
+        stored.setSizeBytes(50L);
+        stored.setIssuedOn(null);
+        when(documents.findByIdAndFreelanceId(20L, 7L)).thenReturn(Optional.of(stored));
+        svc.replaceFile(7L, 20L, new MockMultipartFile("file", "img2.png", "image/png", png));
+        verify(quota).checkWorkspaceQuota(7L, png.length, 50L);
+        svc.replaceFile(7L, 20L, new MockMultipartFile("file", "img3.png", "image/png", png), null);
+        // expiresOn only (issuedOn null, stored.issuedOn null)
+        svc.replaceFile(7L, 20L, new MockMultipartFile("file", "img4.png", "image/png", png), null, null, TODAY.plusDays(5));
+        // issuedOn only with null type
+        stored.setType(null);
+        svc.replaceFile(7L, 20L, new MockMultipartFile("file", "img5.png", "image/png", png), null, TODAY, null);
+        // issuedOn only with OTHER type (validityMonths == null)
+        stored.setType(ComplianceDocumentType.OTHER);
+        svc.replaceFile(7L, 20L, new MockMultipartFile("file", "img6.png", "image/png", png), null, TODAY, null);
+
+        // Missing document & missing summary throw ResourceNotFoundException
+        when(documents.findByIdAndFreelanceId(99L, 7L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> svc.content(7L, 99L)).isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+        when(documents.findSummaries(7L, List.of(20L))).thenReturn(List.of());
+        assertThatThrownBy(() -> svc.update(7L, 20L, new ComplianceDtos.Details(ComplianceDocumentType.OTHER, "RIB", null, null)))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+
+        // StoredFile equals negative branches
+        ComplianceDocumentService.StoredFile a = new ComplianceDocumentService.StoredFile("a.png", "image/png", new byte[] {1, 2});
+        assertThat(a).isNotEqualTo("str")
+            .isNotEqualTo(new ComplianceDocumentService.StoredFile("b.png", "image/png", new byte[] {1, 2}))
+            .isNotEqualTo(new ComplianceDocumentService.StoredFile("a.png", "image/jpeg", new byte[] {1, 2}))
+            .isNotEqualTo(new ComplianceDocumentService.StoredFile("a.png", "image/png", new byte[] {9, 9}));
+    }
 }
