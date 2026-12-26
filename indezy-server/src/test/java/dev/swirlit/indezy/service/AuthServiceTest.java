@@ -430,4 +430,88 @@ class AuthServiceTest {
         }
         verify(deletion).restore(testUser);
     }
+
+    @Test
+    void coversRecoveryCodesVerifyEmailKeycloakClaimsMfaAssertionsAndRestorableKeycloak() {
+        // Recovery code login (both last recovery code -> null and remaining recovery codes kept)
+        testUser.setTwoFactorEnabled(true);
+        testUser.setTwoFactorSecret("SECRET");
+        testUser.setTwoFactorRecoveryCodes("HASH1\nHASH2");
+        loginRequest.setTotpCode("RECOV-1");
+        when(userRepository.findByEmail("test@example.com")).thenReturn(Optional.of(testUser));
+        when(passwordEncoder.matches("password123", "hashedPassword")).thenReturn(true);
+        when(totpService.matchingStep("SECRET", "RECOV-1", null)).thenReturn(java.util.OptionalLong.empty());
+        when(totpService.consumeRecoveryCode("HASH1\nHASH2", "RECOV-1")).thenReturn(Optional.of("HASH2"));
+        when(sessions.open(testUser, SignInMethod.PASSWORD)).thenReturn("jwt-recov");
+        assertThat(authService.login(loginRequest).getToken()).isEqualTo("jwt-recov");
+        assertThat(testUser.getTwoFactorRecoveryCodes()).isEqualTo("HASH2");
+
+        when(totpService.consumeRecoveryCode("HASH2", "RECOV-1")).thenReturn(Optional.of(""));
+        assertThat(authService.login(loginRequest).getToken()).isEqualTo("jwt-recov");
+        assertThat(testUser.getTwoFactorRecoveryCodes()).isNull();
+
+        // verifyEmail: missing user & happy path
+        when(accountEmails.verify("tok-missing")).thenReturn(new AccountEmailService.Verified(999L, "s"));
+        when(userRepository.findById(999L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> authService.verifyEmail("tok-missing")).isInstanceOf(ResourceNotFoundException.class);
+        when(accountEmails.verify("tok-ok")).thenReturn(new AccountEmailService.Verified(1L, "sess-ok"));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(testUser));
+        assertThat(authService.verifyEmail("tok-ok").getToken()).isEqualTo("sess-ok");
+
+        // Keycloak null token & incomplete claims (null/blank email, null/blank username)
+        assertThatThrownBy(() -> authService.loginWithKeycloak(null, false)).isInstanceOf(BadCredentialsException.class);
+        for (Jwt bad : java.util.List.of(
+                Jwt.withTokenValue("t").header("alg", "RS256").subject("s").claim("email_verified", true).claim("preferred_username", "u").build(),
+                Jwt.withTokenValue("t").header("alg", "RS256").subject("s").claim("email", "  ").claim("email_verified", true).claim("preferred_username", "u").build(),
+                Jwt.withTokenValue("t").header("alg", "RS256").subject("s").claim("email", "a@b.c").claim("email_verified", true).build(),
+                Jwt.withTokenValue("t").header("alg", "RS256").subject("s").claim("email", "a@b.c").claim("email_verified", true).claim("preferred_username", "  ").build())) {
+            when(keycloakJwtDecoder.decode("bad")).thenReturn(bad);
+            assertThatThrownBy(() -> authService.loginWithKeycloak("bad", false)).isInstanceOf(BadCredentialsException.class);
+        }
+
+        // Keycloak 2FA: refused without MFA or weak amr/acr; accepted with amr (mfa/otp/hwk/swk) or acr (mfa/2fa/aal2/loa-2)
+        Jwt noMfa = Jwt.withTokenValue("t").header("alg", "RS256").subject("s")
+            .claim("email", "test@example.com").claim("email_verified", true).claim("preferred_username", "u")
+            .claim("amr", java.util.List.of("pwd")).claim("acr", "loa-1").build();
+        when(keycloakJwtDecoder.decode("no-mfa")).thenReturn(noMfa);
+        assertThatThrownBy(() -> authService.loginWithKeycloak("no-mfa", false)).isInstanceOf(TwoFactorRequiredException.class);
+
+        when(sessions.resumeOrOpen(any(User.class), eq(SignInMethod.KEYCLOAK), isNull())).thenReturn("kc-tok");
+        for (String method : java.util.List.of("mfa", "otp", "hwk", "swk")) {
+            Jwt jwt = Jwt.withTokenValue("t").header("alg", "RS256").subject("s")
+                .claim("email", "test@example.com").claim("email_verified", true).claim("preferred_username", "u")
+                .claim("amr", java.util.List.of(method)).build();
+            when(keycloakJwtDecoder.decode("amr-" + method)).thenReturn(jwt);
+            assertThat(authService.loginWithKeycloak("amr-" + method, false).getToken()).isEqualTo("kc-tok");
+        }
+        for (String acr : java.util.List.of("urn:mfa", "urn:2fa", "aal2", "loa-2")) {
+            Jwt jwt = Jwt.withTokenValue("t").header("alg", "RS256").subject("s")
+                .claim("email", "test@example.com").claim("email_verified", true).claim("preferred_username", "u")
+                .claim("acr", acr).build();
+            when(keycloakJwtDecoder.decode("acr-" + acr)).thenReturn(jwt);
+            assertThat(authService.loginWithKeycloak("acr-" + acr, false).getToken()).isEqualTo("kc-tok");
+        }
+
+        // Keycloak restorable soft-deleted account + non-blank given_name/family_name provisioning
+        testUser.setTwoFactorEnabled(false);
+        testUser.setDeletedAt(java.time.LocalDateTime.of(2026, 11, 17, 9, 0));
+        when(deletion.restorable(testUser)).thenReturn(true);
+        assertThat(authService.loginWithKeycloak("no-mfa", true).getToken()).isEqualTo("kc-tok");
+        verify(deletion).restore(testUser);
+
+        Jwt named = Jwt.withTokenValue("t").header("alg", "RS256").subject("s")
+            .claim("email", "named@example.com").claim("email_verified", true).claim("preferred_username", "u")
+            .claim("given_name", "Marie").claim("family_name", "   ").build();
+        when(keycloakJwtDecoder.decode("named")).thenReturn(named);
+        when(userRepository.findByEmail("named@example.com")).thenReturn(Optional.empty());
+        when(passwordEncoder.encode(any())).thenReturn("h");
+        when(userRepository.save(any())).thenAnswer(inv -> {
+            User u = inv.getArgument(0);
+            u.setId(99L);
+            return u;
+        });
+        LoginResponse provisioned = authService.loginWithKeycloak("named", false);
+        assertThat(provisioned.getUser().getFirstName()).isEqualTo("Marie");
+        assertThat(provisioned.getUser().getLastName()).isEqualTo("User");
+    }
 }

@@ -335,4 +335,103 @@ class QuoteServiceTest {
         // Sent quote cannot be changed/deleted
         assertThatThrownBy(() -> service.delete(1L, 20L)).isInstanceOf(InvalidStateException.class);
     }
+
+    @Test
+    void coversBuyerSnapshotNonVatSendRenderVariantsAndFullyDepositedByTotal() {
+        // list() with frozen buyer name skips client lookup; null clientId also handled safely
+        Quote frozen = draftQuote(30L);
+        frozen.setStatus(QuoteStatus.SENT);
+        dev.swirlit.indezy.model.InvoiceBuyer buyer = new dev.swirlit.indezy.model.InvoiceBuyer();
+        buyer.setName("Frozen Corp");
+        frozen.setBuyer(buyer);
+        frozen.setValidUntil(null);
+
+        Quote noClient = draftQuote(31L);
+        noClient.setClientId(null);
+        dev.swirlit.indezy.model.InvoiceBuyer namelessBuyer = new dev.swirlit.indezy.model.InvoiceBuyer();
+        noClient.setBuyer(namelessBuyer);
+
+        // fullyDeposited triggered by depositedTotal >= quote total even when depositPercent != 100
+        frozen.setDepositPercent(50);
+        Invoice bigDep = new Invoice();
+        bigDep.setId(70L);
+        bigDep.setQuoteId(30L);
+        bigDep.setKind(InvoiceKind.DEPOSIT);
+        bigDep.setStatus(InvoiceStatus.ISSUED);
+        bigDep.setLines(List.of(new InvoiceLine("Dep", BigDecimal.ONE, new BigDecimal("1000"), BigDecimal.ZERO)));
+        Invoice finalInv = new Invoice();
+        finalInv.setId(71L);
+        finalInv.setQuoteId(30L);
+        finalInv.setKind(InvoiceKind.INVOICE);
+        finalInv.setStatus(InvoiceStatus.ISSUED);
+        finalInv.setLines(List.of(new InvoiceLine("Final", BigDecimal.ONE, new BigDecimal("1000"), BigDecimal.ZERO)));
+        when(invoiceRepository.findByFreelanceIdAndQuoteIdIsNotNull(1L)).thenReturn(List.of(bigDep, finalInv));
+        when(quotes.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(frozen, noClient));
+        when(clients.findAllById(any())).thenReturn(List.of());
+        List<QuoteDtos.Quote> listed = service.list(1L);
+        assertThat(listed.get(0).clientName()).isEqualTo("Frozen Corp");
+        assertThat(listed.get(0).expired()).isFalse();
+        assertThat(listed.get(0).fullyDeposited()).isTrue();
+        assertThat(listed.get(0).invoiceId()).isEqualTo(71L);
+
+        // send() with non-null Send(null), non-VAT-exempt seller with VAT > 0, missing client, null client address
+        Quote qSend = draftQuote(32L);
+        qSend.setLines(List.of(new InvoiceLine("Audit", BigDecimal.ONE, new BigDecimal("1000"), new BigDecimal("20"))));
+        when(quotes.findByIdAndFreelanceId(32L, 1L)).thenReturn(Optional.of(qSend));
+        when(clients.findById(2L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.send(1L, 32L, new QuoteDtos.Send(null))).isInstanceOf(InvalidStateException.class);
+        when(clients.findById(2L)).thenReturn(Optional.of(client));
+        client.setAddress(null);
+        assertThatThrownBy(() -> service.send(1L, 32L, new QuoteDtos.Send(null))).isInstanceOf(InvalidStateException.class);
+        client.setAddress("Paris");
+        freelance.getBilling().setVatExempt(false);
+        freelance.getBilling().setVatNumber("FR12552100554");
+        dev.swirlit.indezy.model.QuoteCounter ctr = new dev.swirlit.indezy.model.QuoteCounter();
+        ctr.setLastNumber(1);
+        when(counters.findByFreelanceIdAndYear(1L, 2026)).thenReturn(Optional.of(ctr));
+        assertThat(service.send(1L, 32L, new QuoteDtos.Send(null)).issueDate()).isEqualTo(TODAY);
+    }
+
+    @Test
+    void coversRenderVariantsAndWriteOwnershipRejections() {
+        // render EN draft & FR sent + missing client on draft + termsFileId present on identity
+        Quote enDraft = draftQuote(33L);
+        enDraft.setLanguage(DocumentLanguage.EN);
+        when(quotes.findByIdAndFreelanceId(33L, 1L)).thenReturn(Optional.of(enDraft));
+        when(clients.findById(2L)).thenReturn(Optional.empty());
+        freelance.getBilling().setQuoteTermsFileId(88L);
+        when(termsFiles.findById(88L)).thenReturn(Optional.empty());
+        when(pdf.render(any(), any(), any(), any(), any(), any())).thenReturn(new byte[] {1});
+        when(pdf.renderDocx(any(), any(), any(), any(), any(), anyBoolean(), any())).thenReturn(new byte[] {2});
+        when(templates.content(1L, DocumentTemplateKind.QUOTE)).thenReturn(Optional.of(new byte[] {9}));
+        assertThat(service.renderPdf(1L, 33L).fileName()).isEqualTo("quote-draft-33.pdf");
+        assertThat(service.renderDocx(1L, 33L).fileName()).isEqualTo("quote-draft-33.docx");
+
+        Quote frSent = draftQuote(34L);
+        frSent.setStatus(QuoteStatus.SENT);
+        frSent.setLanguage(DocumentLanguage.FR);
+        frSent.setNumber("D2026-0034");
+        when(quotes.findByIdAndFreelanceId(34L, 1L)).thenReturn(Optional.of(frSent));
+        assertThat(service.renderPdf(1L, 34L).fileName()).isEqualTo("devis-D2026-0034.pdf");
+
+        // write() rejects client/project with null freelance or wrong freelance
+        Client orphanClient = new Client();
+        orphanClient.setId(60L);
+        when(clients.findById(60L)).thenReturn(Optional.of(orphanClient));
+        List<dev.swirlit.indezy.dto.InvoiceDtos.Line> lines = List.of(
+            new dev.swirlit.indezy.dto.InvoiceDtos.Line("Work", BigDecimal.ONE, new BigDecimal("500"), BigDecimal.ZERO));
+        assertThatThrownBy(() -> service.create(1L, new QuoteDtos.Draft(60L, null, null, null, null, null, lines, null, null)))
+            .isInstanceOf(ResourceNotFoundException.class);
+        when(clients.findById(2L)).thenReturn(Optional.of(client));
+        dev.swirlit.indezy.model.Project orphanProj = new dev.swirlit.indezy.model.Project();
+        orphanProj.setId(61L);
+        when(projects.findById(61L)).thenReturn(Optional.of(orphanProj));
+        assertThatThrownBy(() -> service.create(1L, new QuoteDtos.Draft(2L, 61L, null, null, null, null, lines, null, null)))
+            .isInstanceOf(ResourceNotFoundException.class);
+        Freelance otherF = new Freelance();
+        otherF.setId(99L);
+        orphanProj.setFreelance(otherF);
+        assertThatThrownBy(() -> service.create(1L, new QuoteDtos.Draft(2L, 61L, null, null, null, null, lines, null, null)))
+            .isInstanceOf(ResourceNotFoundException.class);
+    }
 }

@@ -148,6 +148,71 @@ class ApiRateLimitFilterTest {
             .hasMessageContaining("200");
     }
 
+    @Test
+    void coversAllHeavyClassificationsZeroLimitRelativePathAndBucketEviction() throws Exception {
+        MutableClock clock = new MutableClock(Instant.parse("2026-06-01T10:00:00Z"));
+
+        // Zero limit bypasses rate limiting and writes no X-RateLimit headers
+        ApiRateLimitFilter unlimited = new ApiRateLimitFilter(clock, true, new ApiRateLimitFilter.Limits(0, 0, 0, 0, 0, 0));
+        MockHttpServletResponse pass = new MockHttpServletResponse();
+        unlimited.doFilter(request("GET", "/api/projects", "1.2.3.4"), pass, new MockFilterChain());
+        assertThat(pass.getStatus()).isEqualTo(200);
+        assertThat(pass.getHeader("X-RateLimit-Limit")).isNull();
+
+        // All public and heavy API classifications
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/public", "1.2.3.4"), "/public"))
+            .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/auth/login", "1.2.3.4"), "/auth/login"))
+            .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/public/help/guide/other", "1.2.3.4"), "/public/help/guide/other"))
+            .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC);
+        for (String heavyPub : List.of("/public/compliance-packs/1", "/public/calculators/tjm", "/public/facturx/check",
+                "/public/market-report", "/public/network-files/1", "/public/help/guide/feedback")) {
+            assertThat(ApiRateLimitFilter.classify(request("GET", "/api" + heavyPub, "1.2.3.4"), heavyPub))
+                .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC_HEAVY);
+        }
+        for (String heavyApi : List.of("/invoices/1/pdf", "/invoices/1/docx", "/invoices/1/zip", "/contacts/csv",
+                "/contacts/import", "/dossiers/me", "/simulators/optimize", "/simulators/sweep",
+                "/simulators/project", "/simulators/reverse")) {
+            assertThat(ApiRateLimitFilter.classify(request("POST", "/api" + heavyApi, "1.2.3.4"), heavyApi))
+                .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        }
+        MockHttpServletRequest nonMultipart = request("POST", "/api/projects", "1.2.3.4");
+        nonMultipart.setContentType("application/json");
+        assertThat(ApiRateLimitFilter.classify(nonMultipart, "/projects")).isEqualTo(ApiRateLimitFilter.Tier.GENERAL);
+
+        // relativePath null URI, empty contextPath, non-matching contextPath
+        MockHttpServletRequest nullUri = new MockHttpServletRequest();
+        nullUri.setRequestURI(null);
+        assertThat(ApiRateLimitFilter.relativePath(nullUri)).isEqualTo("/");
+        MockHttpServletRequest noCtx = new MockHttpServletRequest("GET", "/projects");
+        noCtx.setContextPath("");
+        assertThat(ApiRateLimitFilter.relativePath(noCtx)).isEqualTo("/projects");
+        MockHttpServletRequest otherCtx = new MockHttpServletRequest("GET", "/other/projects");
+        otherCtx.setContextPath("/api");
+        assertThat(ApiRateLimitFilter.relativePath(otherCtx)).isEqualTo("/other/projects");
+
+        // Exercise UPLOAD, HEAVY, PUBLIC, and unauthenticated GENERAL tiers plus bucket eviction & overflow clear
+        ApiRateLimitFilter bounded = new ApiRateLimitFilter(clock, true, new ApiRateLimitFilter.Limits(5, 5, 5, 5, 5, 5), 2);
+        MockHttpServletRequest up = request("POST", "/api/files", "10.0.0.1");
+        up.setContentType("multipart/form-data; boundary=x");
+        bounded.doFilter(up, new MockHttpServletResponse(), new MockFilterChain());
+        bounded.doFilter(request("GET", "/api/dossiers/me", "10.0.0.2"), new MockHttpServletResponse(), new MockFilterChain());
+        bounded.doFilter(request("GET", "/api/public/ping", "10.0.0.3"), new MockHttpServletResponse(), new MockFilterChain());
+        // 4th key triggers eviction (unexpired windows stay); 5th & 6th trigger overflow clear (> 2 * maxTrackedKeys)
+        bounded.doFilter(request("GET", "/api/projects", "10.0.0.4"), new MockHttpServletResponse(), new MockFilterChain());
+        bounded.doFilter(request("GET", "/api/projects", "10.0.0.5"), new MockHttpServletResponse(), new MockFilterChain());
+        bounded.doFilter(request("GET", "/api/projects", "10.0.0.6"), new MockHttpServletResponse(), new MockFilterChain());
+
+        // Advance past window and trigger expired-window eviction
+        bounded.doFilter(request("GET", "/api/projects", "10.0.0.7"), new MockHttpServletResponse(), new MockFilterChain());
+        bounded.doFilter(request("GET", "/api/projects", "10.0.0.8"), new MockHttpServletResponse(), new MockFilterChain());
+        clock.advance(Duration.ofSeconds(61));
+        MockHttpServletResponse afterEvict = new MockHttpServletResponse();
+        bounded.doFilter(request("GET", "/api/projects", "10.0.0.9"), afterEvict, new MockFilterChain());
+        assertThat(afterEvict.getStatus()).isEqualTo(200);
+    }
+
     private static MockHttpServletRequest request(String method, String uri, String remoteAddr) {
         MockHttpServletRequest req = new MockHttpServletRequest(method, uri);
         req.setContextPath("/api");

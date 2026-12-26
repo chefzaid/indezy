@@ -306,6 +306,110 @@ class NetworkNotificationServiceTest {
         assertThat(nullOff.emailed()).containsExactly(NetworkNotificationType.MENTION);
     }
 
+    @Test
+    void coversNullPrivacyDepsRemovedPrivateMemberSelfMentionAndLockedAuthorBranches() {
+        // system() with missing recipient -> no-op; mentions() with no handles -> no-op
+        when(members.findByUserId(999L)).thenReturn(Optional.empty());
+        service.idea(999L, 1L);
+        service.mentions("plain text without handles", 1L, 10L);
+
+        // Private community with null adminService and removed member; private author mentioning self
+        service.setPrivacyDependencies(communityMembers, followRepository, null);
+        NetworkCommunity priv = new NetworkCommunity();
+        priv.setId(90L);
+        priv.setPrivateCommunity(true);
+        when(communities.findById(90L)).thenReturn(Optional.of(priv));
+        NetworkMember author = activeMember(1L, "author", null, null, true);
+        NetworkMember removed = activeMember(2L, "rem_u", null, null, false);
+        when(members.findByUserId(1L)).thenReturn(Optional.of(author));
+        when(members.findByHandle("author")).thenReturn(Optional.of(author));
+        when(members.findByHandle("rem_u")).thenReturn(Optional.of(removed));
+        NetworkCommunityMember remMem = new NetworkCommunityMember();
+        remMem.setRemoved(true);
+        NetworkCommunityMember selfMem = new NetworkCommunityMember();
+        when(communityMembers.findByCommunityIdAndUserId(90L, 2L)).thenReturn(Optional.of(remMem));
+        when(communityMembers.findByCommunityIdAndUserId(90L, 1L)).thenReturn(Optional.of(selfMem));
+        service.mentions("Hello @rem_u @author", 1L, 77L, 90L);
+        verify(events, never()).notice(any());
+
+        // Null privacy dependencies (cmRepo == null, fRepo == null) skip checks cleanly in mentions() and list()
+        service.setPrivacyDependencies(null, null, null);
+        NetworkMember target = activeMember(5L, "tar_u", "LIKE, ,COMMENT", null, false);
+        when(members.findByHandle("tar_u")).thenReturn(Optional.of(target));
+        when(members.findByUserId(5L)).thenReturn(Optional.of(target));
+        service.mentions("Hi @tar_u", 1L, 77L, 90L);
+        verify(events).notice(5L);
+    }
+
+    @Test
+    void coversListBlockedAuthorFollowedPrivateAndClosedCommunityEdgeBranches() {
+        NetworkCommunity priv = new NetworkCommunity();
+        priv.setId(90L);
+        priv.setPrivateCommunity(true);
+        NetworkMember target = activeMember(5L, "tar_u", "LIKE, ,COMMENT", null, false);
+
+        // list() with empty posts, blocked post author, own post only, non-private author, followed private author, and admin viewer
+        when(notifications.findByRecipientIdOrderByCreatedAtDescIdDesc(any(), any())).thenReturn(List.of());
+        when(posts.findAllById(any())).thenReturn(List.of());
+        when(network.activeCards(any())).thenReturn(Map.of());
+        assertThat(service.list(1L)).isEmpty();
+
+        service.setPrivacyDependencies(communityMembers, followRepository, admin);
+        when(admin.isAdmin(1L)).thenReturn(true);
+        when(restrictions.blockedEitherWay(1L)).thenReturn(List.of(99L));
+        NetworkPost ownPost = new NetworkPost();
+        ownPost.setId(201L);
+        ownPost.setAuthorId(1L);
+        ownPost.setText("Own");
+        NetworkPost blockedPost = new NetworkPost();
+        blockedPost.setId(202L);
+        blockedPost.setAuthorId(99L);
+        blockedPost.setText("Blocked");
+        NetworkPost pubPost = new NetworkPost();
+        pubPost.setId(203L);
+        pubPost.setAuthorId(5L);
+        pubPost.setText("Public");
+        NetworkPost followedPrivPost = new NetworkPost();
+        followedPrivPost.setId(204L);
+        followedPrivPost.setAuthorId(6L);
+        followedPrivPost.setText("Followed private");
+
+        NetworkNotification n1 = notif(10L, NetworkNotificationType.LIKE, 201L, null, null, null);
+        NetworkNotification n2 = notif(10L, NetworkNotificationType.COMMENT, 202L, null, null, null);
+        NetworkNotification n3 = notif(10L, NetworkNotificationType.REPOST, 203L, null, null, null);
+        NetworkNotification n4 = notif(10L, NetworkNotificationType.MENTION, 204L, null, null, null);
+        when(notifications.findByRecipientIdOrderByCreatedAtDescIdDesc(any(), any())).thenReturn(List.of(n1, n2, n3, n4));
+        when(network.activeCards(any())).thenReturn(Map.of(10L, card("ten")));
+        when(posts.findAllById(any())).thenReturn(List.of(ownPost, blockedPost, pubPost, followedPrivPost));
+        NetworkMember privFollowed = activeMember(6L, "pf", null, null, true);
+        when(members.findByUserIdInAndActiveTrue(any())).thenReturn(List.of(target, privFollowed));
+        NetworkFollow follow = new NetworkFollow();
+        follow.setFollowedId(6L);
+        when(followRepository.findByFollowerIdAndFollowedIdIn(1L, List.of(6L))).thenReturn(List.of(follow));
+
+        List<NetworkDtos.NotificationGroup> groups = service.list(1L);
+        assertThat(groups).hasSize(4);
+        assertThat(groups.get(1).postExcerpt()).isNull(); // blocked author hidden
+        assertThat(groups.get(3).postExcerpt()).isEqualTo("Followed private");
+
+        // closedCommunities: non-admin with empty private list vs active & pending memberships; lockedAuthors with own-only & non-private-only
+        when(admin.isAdmin(1L)).thenReturn(false);
+        when(communities.findByPrivateCommunityTrue()).thenReturn(List.of());
+        when(posts.findAllById(any())).thenReturn(List.of(ownPost));
+        assertThat(service.list(1L)).hasSize(4);
+
+        NetworkCommunityMember activeM = new NetworkCommunityMember();
+        activeM.setCommunityId(90L);
+        NetworkCommunityMember pendingM = new NetworkCommunityMember();
+        pendingM.setCommunityId(91L);
+        pendingM.setPending(true);
+        when(communities.findByPrivateCommunityTrue()).thenReturn(List.of(priv));
+        when(communityMembers.findByUserIdAndRemovedFalse(1L)).thenReturn(List.of(activeM, pendingM));
+        when(posts.findAllById(any())).thenReturn(List.of(pubPost));
+        when(members.findByUserIdInAndActiveTrue(any())).thenReturn(List.of(target));
+        assertThat(service.list(1L)).hasSize(4);
+    }
+
     private static NetworkNotification notif(Long actorId, NetworkNotificationType type, Long postId,
                                              Long communityId, Long ideaId, Long meetupId) {
         NetworkNotification n = new NetworkNotification();

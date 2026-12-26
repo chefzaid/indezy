@@ -59,6 +59,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
     private final Clock clock;
     private final boolean enabled;
     private final Limits limits;
+    private final int maxTrackedKeys;
     private final Map<String, Window> buckets = new ConcurrentHashMap<>();
 
     @Autowired
@@ -75,9 +76,14 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
     }
 
     ApiRateLimitFilter(Clock clock, boolean enabled, Limits limits) {
+        this(clock, enabled, limits, MAX_TRACKED_KEYS);
+    }
+
+    ApiRateLimitFilter(Clock clock, boolean enabled, Limits limits, int maxTrackedKeys) {
         this.clock = clock;
         this.enabled = enabled;
         this.limits = limits;
+        this.maxTrackedKeys = maxTrackedKeys;
     }
 
     @Override
@@ -200,9 +206,9 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
     private Decision acquire(String key, int limit) {
         Instant now = clock.instant();
         Instant since = now.minus(WINDOW);
-        if (buckets.size() > MAX_TRACKED_KEYS) {
+        if (buckets.size() > maxTrackedKeys) {
             buckets.values().removeIf(window -> window.expired(since));
-            if (buckets.size() > MAX_TRACKED_KEYS * 2) {
+            if (buckets.size() > maxTrackedKeys * 2) {
                 buckets.clear();
             }
         }
