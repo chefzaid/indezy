@@ -1920,7 +1920,99 @@ class InvoiceOverdueTest {
         euNullFields.setIssueDate(TODAY);
         euNullFields.getBuyer().setName(null);
         euNullFields.getBuyer().setVatNumber(null);
-        when(invoiceRepository.findByFreelanceIdOrderByCreatedAtDesc(7L)).thenReturn(List.of(euNoDate, euNoBuyer, euNullFields));
+        Invoice standardIssued = invoice(990L, "F2026-990", InvoiceCurrency.EUR, null, "50.00");
+        standardIssued.setVatTreatment(VatTreatment.STANDARD_FR);
+        standardIssued.setIssueDate(TODAY);
+        when(invoiceRepository.findByFreelanceIdOrderByCreatedAtDesc(7L))
+            .thenReturn(List.of(euNoDate, euNoBuyer, euNullFields, standardIssued));
         assertThat(invoices.desSummary(7L, 2026, 12).totalEur()).isEqualByComparingTo("150.00");
+    }
+
+    @Test
+    void coversNullMilestonesOverdueZeroRemainingAndBlankSellerNotesWithPo() {
+        Freelance fl = new Freelance();
+        fl.setId(7L);
+        BillingIdentity b = new BillingIdentity();
+        b.setVatExempt(true);
+        fl.setBilling(b);
+        Client cl = new Client();
+        cl.setId(3L);
+        cl.setFreelance(fl);
+        cl.setCompanyName("Acme");
+        cl.setAddress("10 rue A\n75001 Paris");
+        when(clientRepository.findById(3L)).thenReturn(Optional.of(cl));
+
+        invoices.setProjectMilestones(null);
+        Invoice delDraft = invoice(991L, null, InvoiceCurrency.EUR, null, "100.00");
+        delDraft.setStatus(InvoiceStatus.DRAFT);
+        when(invoiceRepository.findByIdAndFreelanceId(991L, 7L)).thenReturn(Optional.of(delDraft));
+        invoices.delete(7L, 991L);
+        verify(expenseRepository).release(991L);
+
+        b.setLegalName("Swirl SASU");
+        b.setSiret("55210055400012");
+        b.setAddress("1 rue A\n75001 Paris");
+        b.setIban("FR7630006000011234567890189");
+        b.setBic("AGRIFRPP");
+        b.setInvoicePrefix("F");
+        b.setPaymentTermDays(30);
+        b.setInvoiceNotes("   ");
+        when(freelanceRepository.findById(7L)).thenReturn(Optional.of(fl));
+        InvoiceCounter ctr = new InvoiceCounter();
+        ctr.setLastNumber(10);
+        when(counterRepository.findByFreelanceIdAndYear(7L, 2026)).thenReturn(Optional.of(ctr));
+        when(invoiceRepository.findLatestIssueDate(7L)).thenReturn(Optional.empty());
+        Invoice origNoMs = invoice(992L, "F2026-0001", InvoiceCurrency.EUR, null, "100.00");
+        origNoMs.setIssueDate(TODAY.minusDays(5));
+        Invoice cnNoMs = invoice(993L, null, InvoiceCurrency.EUR, null, "100.00");
+        cnNoMs.setKind(InvoiceKind.CREDIT_NOTE);
+        cnNoMs.setStatus(InvoiceStatus.DRAFT);
+        cnNoMs.setClientId(3L);
+        cnNoMs.setCreditedInvoiceId(992L);
+        when(invoiceRepository.findByIdAndFreelanceId(993L, 7L)).thenReturn(Optional.of(cnNoMs));
+        when(invoiceRepository.lockByIdAndFreelanceId(992L, 7L)).thenReturn(Optional.of(origNoMs));
+        when(invoiceRepository.findByCreditedInvoiceIdAndNumberIsNotNull(992L)).thenReturn(List.of(), List.of(cnNoMs));
+        invoices.issue(7L, 993L, new InvoiceDtos.Issue(TODAY));
+        assertThat(origNoMs.getStatus()).isEqualTo(InvoiceStatus.CREDITED);
+
+        Invoice pastDueZeroRemaining = invoice(994L, "F2026-994", InvoiceCurrency.EUR, null, "100.00");
+        pastDueZeroRemaining.setDueDate(TODAY.minusDays(5));
+        pastDueZeroRemaining.setPaidAmount(new BigDecimal("100.00"));
+        when(invoiceRepository.findByIdAndFreelanceId(994L, 7L)).thenReturn(Optional.of(pastDueZeroRemaining));
+        when(invoiceRepository.findByCreditedInvoiceIdAndNumberIsNotNull(994L)).thenReturn(List.of());
+        assertThat(invoices.get(7L, 994L).overdue()).isFalse();
+
+        dev.swirlit.indezy.model.Project proj = new dev.swirlit.indezy.model.Project();
+        proj.setId(995L);
+        proj.setFreelance(fl);
+        proj.setClient(cl);
+        proj.setRole("Lead Java");
+        proj.setDailyRate(700);
+        dev.swirlit.indezy.dto.ActivityReportDto rep = new dev.swirlit.indezy.dto.ActivityReportDto();
+        rep.setId(996L);
+        rep.setProjectId(995L);
+        rep.setYear(2026);
+        rep.setMonth(11);
+        rep.setWorkedDays(1.0);
+        rep.setStatus(dev.swirlit.indezy.model.enums.ActivityReportStatus.VALIDATED);
+        when(activityReportService.getReport(995L, java.time.YearMonth.of(2026, 11))).thenReturn(rep);
+        when(invoiceRepository.findFirstByActivityReportIdAndStatusNot(996L, InvoiceStatus.CREDITED)).thenReturn(Optional.empty());
+        when(projectRepository.findById(995L)).thenReturn(Optional.of(proj));
+        when(expenseRepository.findToRebill(995L, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30))).thenReturn(List.of());
+        PurchaseOrderRepository poRepo = mock(PurchaseOrderRepository.class);
+        PurchaseOrder po = new PurchaseOrder();
+        po.setId(50L);
+        po.setNumber("PO-BLANK-NOTES");
+        po.setPeriodStart(LocalDate.of(2026, 1, 1));
+        po.setPeriodEnd(LocalDate.of(2026, 12, 31));
+        when(poRepo.findByProjectIdOrderByIdAsc(995L)).thenReturn(List.of(po));
+        invoices.setPurchaseOrders(poRepo);
+        when(invoiceRepository.save(any(Invoice.class))).thenAnswer(inv -> {
+            Invoice saved = inv.getArgument(0);
+            saved.setId(997L);
+            return saved;
+        });
+        assertThat(invoices.fromReport(7L, new InvoiceDtos.FromReport(995L, 2026, 11)).notes())
+            .isEqualTo("Bon de commande : PO-BLANK-NOTES");
     }
 }

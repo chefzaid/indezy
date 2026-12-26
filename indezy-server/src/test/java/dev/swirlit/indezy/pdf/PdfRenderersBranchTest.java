@@ -290,6 +290,15 @@ class PdfRenderersBranchTest {
         seller.setBlockStyles("{\"NOTES\":{\"color\":\"ACCENT\",\"align\":\"CENTER\",\"framed\":false,\"shaded\":false,\"size\":\"NORMAL\"}}");
         quote.setNotes("Centered accent paragraph. ".repeat(350));
         assertThat(quoteRenderer.render(quote, seller, buyer, null, null)).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
+
+        // Cover BillingPage TEXT color, LEFT align, shaded-only short & oversized, and framed-only oversized
+        seller.setBlockStyles("{\"NOTES\":{\"color\":\"TEXT\",\"align\":\"LEFT\",\"framed\":false,\"shaded\":true,\"size\":\"NORMAL\"}}");
+        quote.setNotes("Short shaded note.");
+        assertThat(quoteRenderer.render(quote, seller, buyer, null, null)).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
+        quote.setNotes("Oversized shaded note. ".repeat(350));
+        assertThat(quoteRenderer.render(quote, seller, buyer, null, null)).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
+        seller.setBlockStyles("{\"NOTES\":{\"color\":\"TEXT\",\"align\":\"LEFT\",\"framed\":true,\"shaded\":false,\"size\":\"NORMAL\"}}");
+        assertThat(quoteRenderer.render(quote, seller, buyer, null, null)).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
     }
 
     @Test

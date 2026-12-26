@@ -133,6 +133,7 @@ class ExpenseReportPdfRendererTest {
         byte[] riffVariants2 = "RIXF\0\0\0\0WEBP".getBytes(StandardCharsets.ISO_8859_1);
         byte[] riffVariants3 = "RIFX\0\0\0\0WEBP".getBytes(StandardCharsets.ISO_8859_1);
         byte[] riffVariants4 = "RIFF\0\0\0\0WAVE".getBytes(StandardCharsets.ISO_8859_1);
+        byte[] riffVariants4b = "RIFF\0\0\0\0XEBP".getBytes(StandardCharsets.ISO_8859_1);
         byte[] riffVariants5 = "RIFF\0\0\0\0WXBP".getBytes(StandardCharsets.ISO_8859_1);
         byte[] riffVariants6 = "RIFF\0\0\0\0WEXP".getBytes(StandardCharsets.ISO_8859_1);
         byte[] riffVariants7 = "RIFF\0\0\0\0WEBX".getBytes(StandardCharsets.ISO_8859_1);
@@ -165,13 +166,16 @@ class ExpenseReportPdfRendererTest {
             new ExpenseReportDocument.Line(9, LocalDate.of(2026, 6, 9), "Other", "WAVE",
                 new BigDecimal("6.00"), BigDecimal.ZERO, new BigDecimal("6.00"), false, false,
                 new ExpenseReportDocument.Receipt("image/webp", riffVariants4)),
-            new ExpenseReportDocument.Line(10, LocalDate.of(2026, 6, 10), "Other", "WXBP",
+            new ExpenseReportDocument.Line(10, LocalDate.of(2026, 6, 9), "Other", "XEBP",
+                new BigDecimal("6.00"), BigDecimal.ZERO, new BigDecimal("6.00"), false, false,
+                new ExpenseReportDocument.Receipt("image/webp", riffVariants4b)),
+            new ExpenseReportDocument.Line(11, LocalDate.of(2026, 6, 10), "Other", "WXBP",
                 new BigDecimal("6.00"), BigDecimal.ZERO, new BigDecimal("6.00"), false, false,
                 new ExpenseReportDocument.Receipt("image/webp", riffVariants5)),
-            new ExpenseReportDocument.Line(11, LocalDate.of(2026, 6, 11), "Other", "WEXP",
+            new ExpenseReportDocument.Line(12, LocalDate.of(2026, 6, 11), "Other", "WEXP",
                 new BigDecimal("6.00"), BigDecimal.ZERO, new BigDecimal("6.00"), false, false,
                 new ExpenseReportDocument.Receipt("image/webp", riffVariants6)),
-            new ExpenseReportDocument.Line(12, LocalDate.of(2026, 6, 12), "Other", "WEBX",
+            new ExpenseReportDocument.Line(13, LocalDate.of(2026, 6, 12), "Other", "WEBX",
                 new BigDecimal("6.00"), BigDecimal.ZERO, new BigDecimal("6.00"), false, false,
                 new ExpenseReportDocument.Receipt("image/webp", riffVariants7))
         );
@@ -181,7 +185,7 @@ class ExpenseReportPdfRendererTest {
         byte[] renderedNoLogo = noLogos.render(new ExpenseReportDocument(
             DocumentLanguage.EN, "Zaid Dev", YearMonth.of(2026, 6), null, lines, null));
         try (PDDocument out = Loader.loadPDF(renderedNoLogo)) {
-            assertThat(out.getNumberOfPages()).isEqualTo(13);
+            assertThat(out.getNumberOfPages()).isEqualTo(14);
         }
 
         // With logos repository set, company without logoId and company with missing logoId

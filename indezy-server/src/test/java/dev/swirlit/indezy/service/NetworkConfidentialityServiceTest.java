@@ -161,8 +161,9 @@ class NetworkConfidentialityServiceTest {
         assertThat(found).extracting(NetworkDtos.ConfidentialMatch::found)
             .contains("Datadog", "55212022200012", "datadog.com");
 
-        // Start-of-string wholeWord match, multi-char fold fallback (ligature fi -> length 2), overlapping IBAN on client name, short 13-char IBAN
+        // Start-of-string wholeWord match, combining-mark fold length 0 (!= 1), overlapping IBAN on client name, short 13-char IBAN
         assertThat(NetworkConfidentialityService.foldKeepingLength("ﬁle")).isEqualTo("ﬁle");
+        assertThat(NetworkConfidentialityService.foldKeepingLength("a\u0301")).isEqualTo("a\u0301");
         Client ibanNamed = new Client();
         ibanNamed.setCompanyName("FR76 3000 6000 0112 3456 7890 189");
         when(clients.findByFreelanceId(10L)).thenReturn(List.of(c3, ibanNamed));

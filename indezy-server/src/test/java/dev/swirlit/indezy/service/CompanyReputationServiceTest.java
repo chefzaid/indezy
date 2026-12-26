@@ -271,6 +271,24 @@ class CompanyReputationServiceTest {
         sparseMission.setTjmBracket("   ");
         sparseMission.setStatus(NetworkReviewStatus.PUBLISHED);
 
+        NetworkReview unrated1 = new NetworkReview();
+        unrated1.setId(60L);
+        unrated1.setAuthorId(8L);
+        unrated1.setCompanyKey("name:unratedclient");
+        unrated1.setCompanyName("UnratedClient");
+        unrated1.setKind(NetworkReviewKind.CLIENT);
+        unrated1.setTrack(NetworkReviewTrack.MISSION);
+        unrated1.setStatus(NetworkReviewStatus.PUBLISHED);
+
+        NetworkReview unrated2 = new NetworkReview();
+        unrated2.setId(601L);
+        unrated2.setAuthorId(9L);
+        unrated2.setCompanyKey("name:unratedclient");
+        unrated2.setCompanyName("UnratedClient");
+        unrated2.setKind(NetworkReviewKind.CLIENT);
+        unrated2.setTrack(NetworkReviewTrack.MISSION);
+        unrated2.setStatus(NetworkReviewStatus.PUBLISHED);
+
         NetworkReview blankNameRev = missionReview(61L, "name:blank", "   ", NetworkReviewKind.ESN, 4, 4);
         blankNameRev.setRateRating(null);
         NetworkReview blankNameRev2 = missionReview(62L, "name:blank", "   ", NetworkReviewKind.ESN, 4, 4);
@@ -291,7 +309,7 @@ class CompanyReputationServiceTest {
         sparseIv.setStatus(NetworkReviewStatus.PUBLISHED);
 
         when(reviews.findByStatusOrderByUpdatedAtDescIdDesc(NetworkReviewStatus.PUBLISHED))
-            .thenReturn(List.of(sparseMission, blankNameRev, blankNameRev2, sparseIv));
+            .thenReturn(List.of(sparseMission, unrated1, unrated2, blankNameRev, blankNameRev2, sparseIv));
 
         // ESN scorecard with blank name (skipped) + unmatched ESN (created as 0-review aggregate)
         when(esnScorecards.board(7L)).thenReturn(new EsnScorecardService.Board(List.of(
@@ -398,6 +416,9 @@ class CompanyReputationServiceTest {
         });
         assertThat(service.addToCrm(7L, 10L,
             new CompanyReputationDtos.AddToCrmRequest("CityOnlyCo", null, NetworkReviewKind.CLIENT, " Lyon ", "   ")).created())
+            .isTrue();
+        assertThat(service.addToCrm(7L, 10L,
+            new CompanyReputationDtos.AddToCrmRequest("BlankCityCo", null, NetworkReviewKind.CLIENT, "   ", null)).created())
             .isTrue();
     }
 

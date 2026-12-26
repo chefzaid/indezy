@@ -365,7 +365,8 @@ public class CompanyReputationService {
     }
 
     private static NetworkReviewDtos.MissionAverages missionAverages(List<NetworkReview> list) {
-        Double overall = list.isEmpty() ? null : roundTenth(list.stream().mapToDouble(CompanyReputationService::score).average().orElse(0));
+        var scores = list.stream().mapToDouble(CompanyReputationService::score).filter(v -> v > 0).average();
+        Double overall = scores.isPresent() ? roundTenth(scores.getAsDouble()) : null;
         List<Boolean> recs = list.stream().map(NetworkReview::getWouldWorkAgain).filter(Objects::nonNull).toList();
         Double recPct = recs.isEmpty() ? null : roundTenth(recs.stream().filter(Boolean::booleanValue).count() * 100.0 / recs.size());
         return new NetworkReviewDtos.MissionAverages(
@@ -384,7 +385,8 @@ public class CompanyReputationService {
                 tags.merge(tag, 1L, Long::sum);
             }
         }
-        Double overall = list.isEmpty() ? null : roundTenth(list.stream().mapToDouble(CompanyReputationService::score).average().orElse(0));
+        var scores = list.stream().mapToDouble(CompanyReputationService::score).filter(v -> v > 0).average();
+        Double overall = scores.isPresent() ? roundTenth(scores.getAsDouble()) : null;
         return new NetworkReviewDtos.InterviewAverages(
             avg(list, NetworkReview::getProcessRating), avg(list, NetworkReview::getCommunicationRating),
             avg(list, NetworkReview::getRateRating), avg(list, NetworkReview::getTechnicalRelevanceRating),

@@ -302,5 +302,13 @@ class DossierPdfRendererTest {
             List.of(), "Disponible immédiatement", 700);
         String xml = docxText(renderer.docx(docxEdge, DocumentLanguage.FR, TODAY, DossierLook.CLASSIC)).replaceAll("<[^>]+>", "");
         assertThat(xml).contains("Disponible immédiatement", "700", "Ligne 1", "Ligne 2");
+
+        // Same edge cases in MODERN (two-column) layout + classic summary with blank line
+        String modernXml = docxText(renderer.docx(docxEdge, DocumentLanguage.FR, TODAY, modern)).replaceAll("<[^>]+>", "");
+        assertThat(modernXml).contains("Disponible immédiatement", "700", "Ligne 1", "Ligne 2");
+        DossierDto blankLineSummary = new DossierDto(base.name(), base.position(), base.city(), base.contact(), "Para 1\n   \nPara 2",
+            base.skills(), base.languages(), base.certifications(), List.of(undatedMission), List.of(), List.of(), null, null);
+        assertThat(docxText(renderer.docx(blankLineSummary, DocumentLanguage.FR, TODAY, DossierLook.CLASSIC)).replaceAll("<[^>]+>", ""))
+            .contains("Para 1", "Para 2");
     }
 }
