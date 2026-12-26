@@ -29,4 +29,6 @@ public interface NetworkReviewRepository extends JpaRepository<NetworkReview, Lo
     List<NetworkReview> findByAuthorId(Long authorId);
 
     List<NetworkReview> findByStatusOrderByUpdatedAtAscIdAsc(NetworkReviewStatus status, Pageable page);
+
+    List<NetworkReview> findByStatusOrderByUpdatedAtDescIdDesc(NetworkReviewStatus status);
 }

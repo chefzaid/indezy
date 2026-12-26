@@ -907,6 +907,12 @@ logged interview step or exchange) cleanly separated in both UI and averages.
   can be captured in 1 click from the browser extension (`indezy-web/extension/glassdoor.js`) or entered manually and is
   included in GDPR export and account purge. When ≥ 3 Indezy Mission reviews and a Glassdoor snapshot both exist, a
   **CDI vs. Freelance Reality Gap** banner highlights divergence without ever blending the two scores.
+- **360° Company & ESN Reputation Hub (`/network/companies` & `/network/companies/:companyKey`)**: searchable directory
+  combining community reviews, ADR 0016 ESN scorecards (≥ 5 freelancers), and live INSEE Sirene search (even before
+  a company is in the user's CRM), with **Community Leaderboards & Red-Flag Radar** (fastest-paying ESNs, top-rated
+  end clients, most transparent ESNs, interview red-flag watchlist), dual-lens 360° profiles, 1-click **Add to my CRM**
+  (`POST /api/network/companies/add-to-crm`), and automatic surfacing of anonymous peer interview feedback and red-flag
+  tags inside the **Live Interview Cheat Sheet** (`/projects/:id/interview-prep/:stepId`).
 
 A review is held for the administrators instead of shown when it looks like spam, an insult or personal data
 (`NetworkReviewFilter` applied across summary, Pros, Cons, and Advice): a link, an email address, a phone number, the

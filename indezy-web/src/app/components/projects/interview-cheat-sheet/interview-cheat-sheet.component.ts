@@ -117,6 +117,41 @@ import { LeavesUnsaved } from '../../../shared/guards/unsaved-changes.guard';
               </mat-card>
             }
 
+            @if (b.peerInsights?.length) {
+              <mat-card class="info-card" data-brief-peer-insights>
+                <mat-card-header>
+                  <mat-card-title>{{ 'interviewBrief.peerInsights' | translate }}</mat-card-title>
+                </mat-card-header>
+                <mat-card-content>
+                  @for (pi of b.peerInsights!; track pi.companyName) {
+                    <div class="peer-insight-block">
+                      <div class="peer-head">
+                        <strong>{{ pi.companyName }}</strong>
+                        @if (pi.interviewOverall !== null) {
+                          <span class="peer-score">{{ pi.interviewOverall | number:'1.1-1' }} / 5 ({{ pi.reviewCount }})</span>
+                        }
+                      </div>
+                      @for (snip of pi.snippets; track $index) {
+                        <div class="peer-snippet">
+                          @if (snip.processTags.length) {
+                            <div class="peer-tags">
+                              @for (tag of snip.processTags; track tag) {
+                                <span class="peer-tag">{{ 'clients.reviews.tags.' + tag | translate }}</span>
+                              }
+                            </div>
+                          }
+                          <p class="pre-wrap">{{ snip.text }}</p>
+                          @if (snip.advice) {
+                            <p class="muted"><strong>{{ 'clients.reviews.advice' | translate }} :</strong> {{ snip.advice }}</p>
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+                </mat-card-content>
+              </mat-card>
+            }
+
             @if (b.contacts.length > 0) {
               <mat-card class="info-card">
                 <mat-card-header>

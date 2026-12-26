@@ -379,6 +379,19 @@ export const routes: Routes = [
     canActivate: [authGuard, featureGuard('SOCIAL_NETWORK'), ownNetworkTab('saved')]
   },
   {
+    // The 360° Company & ESN Reputation Hub.
+    path: 'network/companies',
+    title: 'network.companies.title',
+    loadComponent: () => import('./components/network/company-reputation/company-reputation-hub.component').then(m => m.CompanyReputationHubComponent),
+    canActivate: [authGuard, featureGuard('SOCIAL_NETWORK')]
+  },
+  {
+    path: 'network/companies/:companyKey',
+    title: 'network.companies.title',
+    loadComponent: () => import('./components/network/company-reputation/company-reputation-hub.component').then(m => m.CompanyReputationHubComponent),
+    canActivate: [authGuard, featureGuard('SOCIAL_NETWORK')]
+  },
+  {
     // The network's communities, and each community's page.
     path: 'network/communities',
     title: 'network.communities.title',

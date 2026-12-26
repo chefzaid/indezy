@@ -7,6 +7,8 @@ import dev.swirlit.indezy.dto.InterviewBriefDtos.CvBrief;
 import dev.swirlit.indezy.dto.InterviewBriefDtos.InteractionBrief;
 import dev.swirlit.indezy.dto.InterviewBriefDtos.InterviewBrief;
 import dev.swirlit.indezy.dto.InterviewBriefDtos.NotesPatch;
+import dev.swirlit.indezy.dto.InterviewBriefDtos.PeerInterviewInsight;
+import dev.swirlit.indezy.dto.InterviewBriefDtos.PeerReviewSnippet;
 import dev.swirlit.indezy.dto.InterviewBriefDtos.StepBrief;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.Client;
@@ -15,12 +17,18 @@ import dev.swirlit.indezy.model.ContactInteraction;
 import dev.swirlit.indezy.model.CvProfile;
 import dev.swirlit.indezy.model.CvVersion;
 import dev.swirlit.indezy.model.InterviewStep;
+import dev.swirlit.indezy.model.NetworkReview;
 import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.enums.NetworkReviewKind;
+import dev.swirlit.indezy.model.enums.NetworkReviewStatus;
+import dev.swirlit.indezy.model.enums.NetworkReviewTrack;
+import dev.swirlit.indezy.model.enums.ReviewProcessTag;
 import dev.swirlit.indezy.repository.ContactInteractionRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.CvProfileRepository;
 import dev.swirlit.indezy.repository.CvVersionRepository;
 import dev.swirlit.indezy.repository.InterviewStepRepository;
+import dev.swirlit.indezy.repository.NetworkReviewRepository;
 import dev.swirlit.indezy.repository.ProjectAttachmentRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import lombok.RequiredArgsConstructor;
@@ -52,12 +60,18 @@ public class InterviewBriefService {
     private CvVersionRepository cvVersions;
     private ProjectAttachmentRepository attachments;
     private CvProfileRepository cvProfiles;
+    private NetworkReviewRepository networkReviews;
 
     @Autowired(required = false)
     void setCvRepos(CvVersionRepository versionRepo, ProjectAttachmentRepository attachmentRepo, CvProfileRepository profileRepo) {
         this.cvVersions = versionRepo;
         this.attachments = attachmentRepo;
         this.cvProfiles = profileRepo;
+    }
+
+    @Autowired(required = false)
+    void setNetworkReviews(NetworkReviewRepository networkReviews) {
+        this.networkReviews = networkReviews;
     }
 
     @Transactional(readOnly = true)
@@ -115,6 +129,7 @@ public class InterviewBriefService {
             .toList();
 
         List<CvBrief> cvs = collectCvs(freelanceId, projectId, allInteractions);
+        List<PeerInterviewInsight> peerInsights = collectPeerInsights(project.getClient(), project.getMiddleman());
 
         return new InterviewBrief(
             project.getId(),
@@ -136,8 +151,84 @@ public class InterviewBriefService {
             contactBriefs,
             recent,
             toStep(step),
-            cvs
+            cvs,
+            peerInsights
         );
+    }
+
+    private List<PeerInterviewInsight> collectPeerInsights(Client client, Client middleman) {
+        if (networkReviews == null) {
+            return List.of();
+        }
+        List<PeerInterviewInsight> insights = new ArrayList<>();
+        for (Client target : List.of(client == null ? new Client() : client, middleman == null ? new Client() : middleman)) {
+            if (target.getId() == null || target.getCompanyName() == null || target.getCompanyName().isBlank()) {
+                continue;
+            }
+            String primary = NetworkReviewService.key(target);
+            String folded = NetworkReviewFilter.fold(target.getCompanyName());
+            String nameKey = folded == null || folded.isBlank() ? null : "name:" + folded;
+            List<String> keys = primary.startsWith("siren:") && nameKey != null && !nameKey.equals(primary) ?
+                List.of(primary, nameKey) : List.of(primary);
+            List<NetworkReview> published = keys.size() == 1 ?
+                networkReviews.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc(keys.getFirst(), NetworkReviewStatus.PUBLISHED) :
+                networkReviews.findByCompanyKeyInAndStatusOrderByUpdatedAtDescIdDesc(keys, NetworkReviewStatus.PUBLISHED);
+            List<NetworkReview> interviews = published.stream()
+                .filter(r -> r.getTrack() == NetworkReviewTrack.INTERVIEW)
+                .toList();
+            if (interviews.isEmpty()) {
+                continue;
+            }
+            Map<ReviewProcessTag, Long> tagCounts = new java.util.EnumMap<>(ReviewProcessTag.class);
+            List<PeerReviewSnippet> snippets = new ArrayList<>();
+            double sum = 0.0;
+            int scored = 0;
+            for (NetworkReview r : interviews) {
+                List<ReviewProcessTag> tags = parseTags(r.getProcessTags());
+                tags.forEach(t -> tagCounts.merge(t, 1L, Long::sum));
+                double s = interviewReviewScore(r);
+                if (s > 0) {
+                    sum += s;
+                    scored++;
+                }
+                if (snippets.size() < 3) {
+                    snippets.add(new PeerReviewSnippet(r.getProcessRating(), r.getRateRating(),
+                        r.getCommunicationRating(), r.getTechnicalRelevanceRating(), tags, r.getText(), r.getAdvice()));
+                }
+            }
+            Double overall = scored == 0 ? null : Math.round((sum / scored) * 10.0) / 10.0;
+            NetworkReviewKind kind = Boolean.FALSE.equals(target.getIsFinal()) ? NetworkReviewKind.ESN : NetworkReviewKind.CLIENT;
+            insights.add(new PeerInterviewInsight(target.getCompanyName(), kind, interviews.size(), overall, tagCounts, snippets));
+        }
+        return insights;
+    }
+
+    private static double interviewReviewScore(NetworkReview r) {
+        int sum = 0;
+        int cnt = 0;
+        for (Integer v : new Integer[] {r.getProcessRating(), r.getRateRating(),
+            r.getCommunicationRating(), r.getTechnicalRelevanceRating()}) {
+            if (v != null && v > 0) {
+                sum += v;
+                cnt++;
+            }
+        }
+        return cnt == 0 ? 0.0 : (double) sum / cnt;
+    }
+
+    private static List<ReviewProcessTag> parseTags(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        List<ReviewProcessTag> out = new ArrayList<>();
+        for (String part : raw.split(",")) {
+            try {
+                out.add(ReviewProcessTag.valueOf(part.strip()));
+            } catch (IllegalArgumentException ignored) {
+                // Skip unknown tags.
+            }
+        }
+        return out;
     }
 
     private List<CvBrief> collectCvs(Long freelanceId, Long projectId, List<ContactInteraction> projectInteractions) {

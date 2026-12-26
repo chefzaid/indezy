@@ -40,6 +40,25 @@ export interface CvBrief {
   language: string | null;
 }
 
+export interface PeerReviewSnippet {
+  processRating: number;
+  rateRating: number;
+  communicationRating: number | null;
+  technicalRelevanceRating: number | null;
+  processTags: string[];
+  text: string;
+  advice: string | null;
+}
+
+export interface PeerInterviewInsight {
+  companyName: string;
+  kind: 'CLIENT' | 'ESN';
+  reviewCount: number;
+  interviewOverall: number | null;
+  tagCounts: Record<string, number>;
+  snippets: PeerReviewSnippet[];
+}
+
 export interface StepBrief {
   id: number;
   title: string;
@@ -71,4 +90,5 @@ export interface InterviewBrief {
   recentInteractions: InteractionBrief[];
   step: StepBrief;
   cvs?: CvBrief[];
+  peerInsights?: PeerInterviewInsight[];
 }

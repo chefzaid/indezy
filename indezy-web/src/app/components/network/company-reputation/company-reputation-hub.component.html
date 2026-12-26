@@ -1,0 +1,306 @@
+<div class="hub-page" data-company-reputation-hub>
+  <app-network-nav [back]="!!selectedKey"></app-network-nav>
+
+  @if (notMember) {
+    <mat-card class="join-card" data-hub-not-member>
+      <mat-card-content>
+        <p>{{ 'clients.reviews.join' | translate }}</p>
+        <a mat-flat-button color="primary" routerLink="/network">{{ 'clients.reviews.joinAction' | translate }}</a>
+      </mat-card-content>
+    </mat-card>
+  } @else if (selectedKey) {
+    <!-- 360° Company Reputation Profile (/network/companies/:companyKey) -->
+    <div class="back-row">
+      <a mat-button routerLink="/network/companies" data-back-to-hub>
+        <mat-icon>arrow_back</mat-icon>
+        {{ 'network.companies.backToDirectory' | translate }}
+      </a>
+    </div>
+
+    @if (loading) {
+      <div class="center-state"><mat-spinner diameter="36"></mat-spinner></div>
+    } @else if (selectedProfile; as profile) {
+      <mat-card class="profile-hero" data-company-profile>
+        <mat-card-content>
+          <div class="hero-top">
+            <div>
+              <span class="kind-pill" [class.esn]="profile.summary.kind === 'ESN'">
+                {{ (profile.summary.kind === 'ESN' ? 'network.companies.kind.ESN' : 'network.companies.kind.CLIENT') | translate }}
+              </span>
+              <h1>{{ profile.summary.companyName }}</h1>
+              @if (profile.summary.siren) {
+                <span class="muted">SIREN {{ profile.summary.siren }}</span>
+              }
+            </div>
+            <div class="hero-actions">
+              @if (profile.summary.inMyCrm && profile.summary.myClientId) {
+                <a mat-stroked-button [routerLink]="['/clients', profile.summary.myClientId]" data-open-crm-client>
+                  <mat-icon>business</mat-icon>
+                  {{ 'network.companies.openInCrm' | translate }}
+                </a>
+              } @else {
+                <button mat-flat-button color="primary" type="button" (click)="addToCrm(profile.summary)"
+                  [disabled]="addingKey === profile.summary.companyKey" data-add-to-crm>
+                  <mat-icon>add_business</mat-icon>
+                  {{ 'network.companies.addToCrm' | translate }}
+                </button>
+              }
+            </div>
+          </div>
+        </mat-card-content>
+      </mat-card>
+
+      <!-- Dual-Lens Grid: Left = Indezy Freelancers (Primary), Right = External Public Benchmarks (Strictly Separate) -->
+      <div class="dual-lens-grid">
+        <mat-card class="lens-card primary-lens" data-indezy-lens>
+          <mat-card-header>
+            <mat-card-title>{{ 'network.companies.indezyLensTitle' | translate }}</mat-card-title>
+            <mat-card-subtitle>{{ 'network.companies.indezyLensSubtitle' | translate }}</mat-card-subtitle>
+          </mat-card-header>
+          <mat-card-content>
+            <div class="kpi-row">
+              @if (profile.summary.missionOverall !== null) {
+                <div class="kpi"><span class="kpi-label">{{ 'clients.reviews.tracks.MISSION' | translate }}</span><strong>{{ profile.summary.missionOverall | number:'1.1-1' }} / 5</strong></div>
+              }
+              @if (profile.summary.interviewOverall !== null) {
+                <div class="kpi"><span class="kpi-label">{{ 'clients.reviews.tracks.INTERVIEW' | translate }}</span><strong>{{ profile.summary.interviewOverall | number:'1.1-1' }} / 5</strong></div>
+              }
+              @if (profile.summary.wouldWorkAgainPercent !== null) {
+                <div class="kpi"><span class="kpi-label">{{ 'network.companies.recommendLabel' | translate }}</span><strong>{{ profile.summary.wouldWorkAgainPercent | number:'1.0-0' }} %</strong></div>
+              }
+              @if (profile.esnScorecard?.paymentDays !== null && profile.esnScorecard?.paymentDays !== undefined) {
+                <div class="kpi"><span class="kpi-label">{{ 'network.companies.verifiedPayDelay' | translate }}</span><strong>{{ profile.esnScorecard!.paymentDays }} j</strong></div>
+              }
+            </div>
+
+            @if (profile.reviews.length) {
+              <ul class="reviews-list">
+                @for (r of profile.reviews; track r.id) {
+                  <li [attr.data-profile-review]="r.id">
+                    <div class="review-meta-top">
+                      <span class="kind-pill" [class.esn]="r.track === 'INTERVIEW'">{{ 'clients.reviews.tracks.' + (r.track ?? 'MISSION') | translate }}</span>
+                      @if (r.verifiedBilling) {
+                        <span class="badge-verified">{{ 'clients.reviews.verifiedBilling' | translate }}</span>
+                      }
+                      <span class="muted">{{ r.updatedAt | date:'mediumDate' }}</span>
+                    </div>
+                    <p class="review-text">{{ r.text }}</p>
+                    @if (r.pros) { <p class="note-line"><strong>{{ 'clients.reviews.pros' | translate }} :</strong> {{ r.pros }}</p> }
+                    @if (r.cons) { <p class="note-line"><strong>{{ 'clients.reviews.cons' | translate }} :</strong> {{ r.cons }}</p> }
+                    @if (r.advice) { <p class="note-line"><strong>{{ 'clients.reviews.advice' | translate }} :</strong> {{ r.advice }}</p> }
+                    @if (!r.mine) {
+                      <button mat-button type="button" (click)="toggleHelpful(r)" [disabled]="votingReviewId === r.id" data-profile-helpful>
+                        <mat-icon>{{ r.helpfulVotedByMe ? 'thumb_up' : 'thumb_up_off_alt' }}</mat-icon>
+                        {{ 'clients.reviews.helpful' | translate }} ({{ r.helpfulCount ?? 0 }})
+                      </button>
+                    }
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="muted">{{ 'clients.reviews.none' | translate }}</p>
+            }
+          </mat-card-content>
+        </mat-card>
+
+        <mat-card class="lens-card external-lens" data-external-lens>
+          <mat-card-header>
+            <mat-card-title>{{ 'clients.externalBenchmarks.title' | translate }}</mat-card-title>
+            <mat-card-subtitle>{{ 'clients.externalBenchmarks.lensBadge' | translate }}</mat-card-subtitle>
+          </mat-card-header>
+          <mat-card-content>
+            @if (profile.openData; as od) {
+              <div class="od-chips">
+                @if (od.headcountLabel) { <span class="od-chip">{{ od.headcountLabel }}</span> }
+                @if (od.creationDate) { <span class="od-chip">{{ 'clients.externalBenchmarks.founded' | translate: { date: od.creationDate } }}</span> }
+                @if (od.conventionLabel) { <span class="od-chip">{{ od.conventionLabel }}</span> }
+                @if (od.egaproScore !== null) { <span class="od-chip egapro">{{ 'clients.externalBenchmarks.egapro' | translate: { score: od.egaproScore } }}</span> }
+              </div>
+            }
+            @if (profile.externalLinks.length) {
+              <div class="ext-links">
+                @for (link of profile.externalLinks; track link.code) {
+                  <a mat-stroked-button [href]="link.url" target="_blank" rel="noopener noreferrer">
+                    {{ link.label }} <mat-icon aria-hidden="true">open_in_new</mat-icon>
+                  </a>
+                }
+              </div>
+            }
+          </mat-card-content>
+        </mat-card>
+      </div>
+    }
+  } @else {
+    <!-- Searchable Company & ESN Directory + Leaderboards -->
+    <header class="hub-header">
+      <h1>{{ 'network.companies.title' | translate }}</h1>
+      <p class="muted">{{ 'network.companies.subtitle' | translate }}</p>
+    </header>
+
+    <mat-card class="search-card">
+      <mat-card-content>
+        <div class="search-row">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-input">
+            <mat-label>{{ 'network.companies.searchLabel' | translate }}</mat-label>
+            <input matInput type="search" [(ngModel)]="query" (keyup.enter)="runSearch()"
+              [placeholder]="'network.companies.searchPlaceholder' | translate" data-hub-search>
+            <mat-icon matPrefix>search</mat-icon>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'network.companies.kindLabel' | translate }}</mat-label>
+            <mat-select [(ngModel)]="kindFilter" (selectionChange)="runSearch()" data-hub-kind>
+              <mat-option [value]="null">{{ 'common.all' | translate }}</mat-option>
+              <mat-option value="CLIENT">{{ 'network.companies.kind.CLIENT' | translate }}</mat-option>
+              <mat-option value="ESN">{{ 'network.companies.kind.ESN' | translate }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'network.companies.minRatingLabel' | translate }}</mat-label>
+            <mat-select [(ngModel)]="minRating" (selectionChange)="runSearch()">
+              <mat-option [value]="null">—</mat-option>
+              <mat-option [value]="3">≥ 3.0 / 5</mat-option>
+              <mat-option [value]="3.5">≥ 3.5 / 5</mat-option>
+              <mat-option [value]="4">≥ 4.0 / 5</mat-option>
+              <mat-option [value]="4.5">≥ 4.5 / 5</mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ 'network.companies.payDelayLabel' | translate }}</mat-label>
+            <mat-select [(ngModel)]="maxPaymentDays" (selectionChange)="runSearch()">
+              <mat-option [value]="null">—</mat-option>
+              <mat-option [value]="35">&lt; 35 j</mat-option>
+              <mat-option [value]="60">≤ 60 j</mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          <mat-checkbox [(ngModel)]="withReviewsOnly" (change)="runSearch()">
+            {{ 'network.companies.withReviewsOnly' | translate }}
+          </mat-checkbox>
+
+          <button mat-flat-button color="primary" type="button" (click)="runSearch()" data-hub-search-btn>
+            {{ 'common.search' | translate }}
+          </button>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-tab-group animationDuration="0ms">
+      <mat-tab [label]="'network.companies.directoryTab' | translate">
+        @if (loading) {
+          <div class="center-state"><mat-spinner diameter="32"></mat-spinner></div>
+        } @else if (results.length) {
+          <div class="results-grid" data-hub-results>
+            @for (item of results; track item.companyKey) {
+              <mat-card class="company-card" [attr.data-company-card]="item.companyKey">
+                <mat-card-content>
+                  <div class="card-top">
+                    <span class="kind-pill" [class.esn]="item.kind === 'ESN'">
+                      {{ (item.kind === 'ESN' ? 'network.companies.kind.ESN' : 'network.companies.kind.CLIENT') | translate }}
+                    </span>
+                    @if (item.paymentDays !== null) {
+                      <span class="pay-pill">{{ item.paymentDays }} j</span>
+                    }
+                  </div>
+                  <h3>
+                    <a [routerLink]="['/network/companies', item.companyKey]">{{ item.companyName }}</a>
+                  </h3>
+                  <div class="card-metrics">
+                    @if (item.missionOverall !== null) {
+                      <span>★ {{ item.missionOverall | number:'1.1-1' }}/5</span>
+                    }
+                    <span>{{ item.reviewCount }} {{ 'network.companies.reviewsShort' | translate }}</span>
+                    @if (item.verifiedBillingCount > 0) {
+                      <span class="badge-verified">{{ item.verifiedBillingCount }} {{ 'network.companies.verifiedShort' | translate }}</span>
+                    }
+                  </div>
+                  @if (item.topRedFlags.length) {
+                    <div class="red-flags">
+                      @for (flag of item.topRedFlags; track flag) {
+                        <span class="flag-chip">{{ 'clients.reviews.tags.' + flag | translate }}</span>
+                      }
+                    </div>
+                  }
+                  <div class="card-actions">
+                    <button mat-button type="button" (click)="openCompany(item.companyKey)">
+                      {{ 'network.companies.viewProfile' | translate }}
+                    </button>
+                    @if (item.inMyCrm && item.myClientId) {
+                      <a mat-stroked-button [routerLink]="['/clients', item.myClientId]">{{ 'network.companies.inCrm' | translate }}</a>
+                    } @else {
+                      <button mat-stroked-button type="button" (click)="addToCrm(item)" [disabled]="addingKey === item.companyKey" data-card-add-crm>
+                        {{ 'network.companies.addToCrm' | translate }}
+                      </button>
+                    }
+                  </div>
+                </mat-card-content>
+              </mat-card>
+            }
+          </div>
+        } @else {
+          <p class="muted empty-msg" data-hub-empty>{{ 'network.companies.empty' | translate }}</p>
+        }
+      </mat-tab>
+
+      <mat-tab [label]="'network.companies.leaderboardsTab' | translate">
+        @if (leaderboards; as lb) {
+          <div class="leaderboards-grid" data-hub-leaderboards>
+            <mat-card>
+              <mat-card-header><mat-card-title>{{ 'network.companies.lbFastestPaying' | translate }}</mat-card-title></mat-card-header>
+              <mat-card-content>
+                @for (c of lb.fastestPaying; track c.companyKey) {
+                  <a class="lb-row" [routerLink]="['/network/companies', c.companyKey]">
+                    <span>{{ c.companyName }}</span><strong>{{ c.paymentDays }} j</strong>
+                  </a>
+                } @empty {
+                  <p class="muted">{{ 'network.companies.lbEmpty' | translate }}</p>
+                }
+              </mat-card-content>
+            </mat-card>
+
+            <mat-card>
+              <mat-card-header><mat-card-title>{{ 'network.companies.lbTopClients' | translate }}</mat-card-title></mat-card-header>
+              <mat-card-content>
+                @for (c of lb.topRatedClients; track c.companyKey) {
+                  <a class="lb-row" [routerLink]="['/network/companies', c.companyKey]">
+                    <span>{{ c.companyName }}</span><strong>{{ c.missionOverall | number:'1.1-1' }} / 5</strong>
+                  </a>
+                } @empty {
+                  <p class="muted">{{ 'network.companies.lbEmpty' | translate }}</p>
+                }
+              </mat-card-content>
+            </mat-card>
+
+            <mat-card>
+              <mat-card-header><mat-card-title>{{ 'network.companies.lbTransparentEsns' | translate }}</mat-card-title></mat-card-header>
+              <mat-card-content>
+                @for (c of lb.mostTransparentEsns; track c.companyKey) {
+                  <a class="lb-row" [routerLink]="['/network/companies', c.companyKey]">
+                    <span>{{ c.companyName }}</span><strong>{{ c.rateAverage | number:'1.1-1' }} / 5</strong>
+                  </a>
+                } @empty {
+                  <p class="muted">{{ 'network.companies.lbEmpty' | translate }}</p>
+                }
+              </mat-card-content>
+            </mat-card>
+
+            <mat-card>
+              <mat-card-header><mat-card-title>{{ 'network.companies.lbRedFlags' | translate }}</mat-card-title></mat-card-header>
+              <mat-card-content>
+                @for (c of lb.redFlagWatchlist; track c.companyKey) {
+                  <a class="lb-row warn" [routerLink]="['/network/companies', c.companyKey]">
+                    <span>{{ c.companyName }}</span><strong>{{ c.negativeSignalCount }}</strong>
+                  </a>
+                } @empty {
+                  <p class="muted">{{ 'network.companies.lbEmpty' | translate }}</p>
+                }
+              </mat-card-content>
+            </mat-card>
+          </div>
+        }
+      </mat-tab>
+    </mat-tab-group>
+  }
+</div>
