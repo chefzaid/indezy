@@ -148,5 +148,43 @@ describe('OpportunityCompareDialogComponent', () => {
     expect(comp.paymentDays(comp.items[0])).toBeNull();
     expect(comp.bestRating(comp.items[1])?.interviewOverall).toBe(4.1);
     expect(comp.paymentDays(comp.items[1])).toBe(28);
+
+    // ESN reputation with interviewOverall only and with both ratings null
+    expect(comp.bestRating({
+      ...comp.items[0],
+      esnReputation: {
+        ...comp.items[1].clientReputation!,
+        kind: 'ESN', missionOverall: null, interviewOverall: 4.0
+      }
+    })?.interviewOverall).toBe(4.0);
+    expect(comp.bestRating({
+      ...comp.items[0],
+      esnReputation: {
+        ...comp.items[1].clientReputation!,
+        kind: 'ESN', missionOverall: null, interviewOverall: null
+      }
+    })).toBeNull();
+
+    // Null projectIds + forfait-only comparison (bestEffectiveRate === null)
+    const undefFixture = setup(null as unknown as number[]);
+    expect(undefFixture.componentInstance.loading).toBeFalse();
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [OpportunityCompareDialogComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        { provide: MAT_DIALOG_DATA, useValue: { projectIds: [9] } },
+        { provide: MatDialogRef, useValue: ref },
+        { provide: ProjectService, useValue: projects },
+        { provide: CommuteService, useValue: commute },
+        { provide: ClientService, useValue: clients },
+        { provide: CompanyReputationService, useValue: reputation },
+        { provide: ExternalBenchmarksService, useValue: benchmarks }
+      ]
+    });
+    const forfaitOnly = TestBed.createComponent(OpportunityCompareDialogComponent);
+    forfaitOnly.detectChanges();
+    expect(forfaitOnly.componentInstance.bestEffectiveRate).toBeNull();
   });
 });

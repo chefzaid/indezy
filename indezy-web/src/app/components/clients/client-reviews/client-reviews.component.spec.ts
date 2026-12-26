@@ -267,6 +267,7 @@ describe('ClientReviewsComponent', () => {
       tjmBracket: '650-750',
       text: 'Excellent long-term mission with prompt 30-day payments.'
     });
+    component.form.controls.pros.setValue(null as unknown as string);
     reviews.write.and.returnValue(of(richCompany));
     component.save();
     expect(reviews.write).toHaveBeenCalledWith(3, jasmine.objectContaining({
@@ -302,7 +303,9 @@ describe('ClientReviewsComponent', () => {
     const fixture = create();
     const component = fixture.componentInstance;
     component.write('MISSION');
-    // Blank text guard
+    // Null and blank text guards
+    component.form.controls.text.setValue(null as unknown as string);
+    component.polishDraft();
     component.form.patchValue({ text: '   ' });
     component.polishDraft();
     expect(reviews.polish).not.toHaveBeenCalled();
@@ -320,6 +323,21 @@ describe('ClientReviewsComponent', () => {
     component.polishDraft();
     expect(component.form.controls.text.value).toBe('Des retards de règlement ont été constatés.');
     expect(notifications.success).toHaveBeenCalledWith('clients.reviews.polished');
+
+    // Blank optional fields in request + null optional fields in polish response
+    component.form.patchValue({ text: 'Texte à réécrire proprement.', pros: '  ', cons: '  ', advice: '  ' });
+    reviews.polish.and.returnValue(of({
+      aiGenerated: false,
+      detectedReasons: [],
+      text: 'Texte factuel.',
+      pros: null,
+      cons: null,
+      advice: null
+    }));
+    component.polishDraft();
+    expect(component.form.controls.pros.value).toBe('');
+    expect(component.form.controls.cons.value).toBe('');
+    expect(component.form.controls.advice.value).toBe('');
 
     reviews.polish.and.returnValue(throwError(() => new Error('down')));
     component.polishDraft();
