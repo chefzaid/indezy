@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { RevenueCeilings } from '../../../models';
 import { InvoiceService } from '../../../services/invoice/invoice.service';
@@ -49,5 +49,15 @@ describe('RevenueCeilingsComponent', () => {
     // selectYear passes the chosen year to InvoiceService.ceilings
     component.selectYear(2025);
     expect(component.selectedYear).toBe(2025);
+
+    // errors leave ceilings untouched
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [RevenueCeilingsComponent, TranslateModule.forRoot()],
+      providers: [{ provide: InvoiceService, useValue: { ceilings: () => throwError(() => new Error('down')) } }]
+    });
+    const failed = TestBed.createComponent(RevenueCeilingsComponent);
+    failed.detectChanges();
+    expect(failed.componentInstance.ceilings).toBeNull();
   });
 });

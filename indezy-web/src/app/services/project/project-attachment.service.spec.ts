@@ -34,6 +34,10 @@ describe('ProjectAttachmentService', () => {
     const content = http.expectOne({ method: 'GET', url: `${api}/attachments/1/content` });
     expect(content.request.responseType).toBe('blob');
     content.flush(new Blob(['%PDF']));
+    service.rename(1, 'Renamed.pdf').subscribe();
+    const renamed = http.expectOne({ method: 'PATCH', url: `${api}/attachments/1` });
+    expect(renamed.request.body).toEqual({ fileName: 'Renamed.pdf' });
+    renamed.flush({});
     http.expectOne({ method: 'DELETE', url: `${api}/attachments/1` }).flush(null);
   });
 });

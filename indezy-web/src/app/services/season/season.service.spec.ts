@@ -54,5 +54,14 @@ describe('SeasonService', () => {
       expect(SeasonService.pickInitialSelection([spring], null)).toBe(ALL_SEASONS);
       expect(SeasonService.pickInitialSelection([], null)).toBe(ALL_SEASONS);
     });
+
+    it('reads and saves selection while tolerating storage errors', () => {
+      SeasonService.saveSelection(2);
+      expect(SeasonService.readSavedSelection()).toBe('2');
+      spyOn(localStorage, 'getItem').and.throwError('blocked');
+      expect(SeasonService.readSavedSelection()).toBeNull();
+      spyOn(localStorage, 'setItem').and.throwError('blocked');
+      expect(() => SeasonService.saveSelection(ALL_SEASONS)).not.toThrow();
+    });
   });
 });

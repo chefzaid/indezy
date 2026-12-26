@@ -69,5 +69,9 @@ describe('NetworkSideComponent', () => {
     const fixture = create(null, throwError(() => new Error('down')));
     expect(fixture.nativeElement.querySelector('[data-side-suggestions]')).toBeNull();
     expect(fixture.nativeElement.querySelector('[data-side-trending]')).not.toBeNull();
+
+    network.trendingTags.and.returnValue(throwError(() => new Error('down')));
+    fixture.componentInstance.ngOnInit();
+    expect(fixture.componentInstance.trending).toEqual([]);
   });
 });

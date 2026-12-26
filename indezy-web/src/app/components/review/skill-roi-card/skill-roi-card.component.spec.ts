@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { SkillRoiCardComponent } from './skill-roi-card.component';
 import { SkillRoiService } from '../../../services/skill-roi/skill-roi.service';
 import { SkillRoiReport } from '../../../models/skill-roi.models';
@@ -37,5 +37,19 @@ describe('SkillRoiCardComponent', () => {
     expect(el.querySelector('[data-skill-roi-card]')).toBeTruthy();
     expect(el.textContent).toContain('Kubernetes');
     expect(el.textContent).toContain('+100 €/j');
+  });
+
+  it('stays hidden when the skill ROI request fails', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [SkillRoiCardComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        { provide: SkillRoiService, useValue: { analyze: () => throwError(() => new Error('down')) } }
+      ]
+    });
+    const failed = TestBed.createComponent(SkillRoiCardComponent);
+    failed.detectChanges();
+    expect(failed.componentInstance.report()).toBeNull();
   });
 });

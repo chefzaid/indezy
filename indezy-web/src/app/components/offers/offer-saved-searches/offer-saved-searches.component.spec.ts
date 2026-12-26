@@ -138,6 +138,13 @@ describe('OfferSavedSearchesComponent', () => {
     const fixture = create(undefined, []);
 
     expect(fixture.nativeElement.querySelector('.search-list')).toBeNull();
+
+    offers.savedSearches.and.returnValue(throwError(() => new Error('down')));
+    spyOn(localStorage, 'getItem').and.throwError('blocked');
+    spyOn(localStorage, 'setItem').and.throwError('blocked');
+    fixture.componentInstance.ngOnInit();
+    expect(fixture.componentInstance.searches).toEqual([]);
+    fixture.componentInstance.toggleSuggestions();
   });
 
   describe('suggested searches', () => {

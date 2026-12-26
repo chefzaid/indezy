@@ -51,6 +51,10 @@ describe('RateBenchmarkCardComponent', () => {
     expect(element.querySelector('[data-benchmark-share]')).toBeNull();
     fixture.componentInstance.choose({ skill: 'React' });
     expect(benchmark.figure).toHaveBeenCalledWith('React', 'SENIOR', 'REMOTE');
+
+    benchmark.figure.and.returnValue(throwError(() => new Error('down')));
+    fixture.componentInstance.choose({ skill: 'Go' });
+    expect(fixture.componentInstance.figure).toBeNull();
   });
 
   it('says when no skill has enough shared rates, and shows nothing outside the network', () => {

@@ -60,5 +60,10 @@ describe('OfferSelectionBarComponent', () => {
 
     expect(events).toEqual(['page', 'clear', 'clear']);
     expect((fixture.nativeElement as HTMLElement).innerText).toContain('3 sélectionnées');
+
+    const emitted: OfferBulkAction[] = [];
+    fixture.componentInstance.act.subscribe(action => emitted.push(action));
+    fixture.componentInstance.markUnseen();
+    expect(emitted).toEqual([{ update: { seen: false } }]);
   });
 });

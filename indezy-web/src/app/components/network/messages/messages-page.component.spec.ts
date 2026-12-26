@@ -237,5 +237,9 @@ describe('MessagesPageComponent', () => {
   it('names a conversation with a former member as such', () => {
     const element = create(of([conversation(1, { with: null })]));
     expect(element.querySelector('[data-conversation="1"]')?.textContent).toContain('Former member');
+
+    TestBed.resetTestingModule();
+    const withReqErr = create(of([conversation(1)]), null, throwError(() => new Error('down')));
+    expect(withReqErr.querySelectorAll('[data-conversation]').length).toBe(1);
   });
 });

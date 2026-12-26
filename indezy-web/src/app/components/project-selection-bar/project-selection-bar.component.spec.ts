@@ -68,14 +68,16 @@ describe('ProjectSelectionBarComponent', () => {
 
     component.moveTo(ProjectStatus.OFFER);
     component.assignSource(3);
+    component.assignSeason(5);
     component.archive();
 
     expect(projects.bulkUpdate.calls.allArgs()).toEqual([
       [{ action: 'STATUS', status: ProjectStatus.OFFER, projectIds: [4, 9] }],
       [{ action: 'SOURCE', sourceId: 3, projectIds: [4, 9] }],
+      [{ action: 'SEASON', seasonId: 5, projectIds: [4, 9] }],
       [{ action: 'ARCHIVE', projectIds: [4, 9] }]
     ]);
-    expect(done).toBe(3);
+    expect(done).toBe(4);
     expect(notifications.successText).toHaveBeenCalledWith('2 opportunities updated', 3000);
   });
 
@@ -120,8 +122,10 @@ describe('ProjectSelectionBarComponent', () => {
     projects = jasmine.createSpyObj('ProjectService', ['bulkUpdate']);
     const fixture = create();
     sources.getByFreelanceId.and.returnValue(throwError(() => new Error('down')));
+    spyOn(TestBed.inject(SeasonService), 'getByFreelanceId').and.returnValue(throwError(() => new Error('down')));
     fixture.componentInstance.ngOnInit();
     expect(fixture.componentInstance.sources).toEqual([]);
+    expect(fixture.componentInstance.seasons).toEqual([]);
   });
 
   it('asks the board to clear the selection', () => {

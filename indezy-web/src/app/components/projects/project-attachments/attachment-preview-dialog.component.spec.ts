@@ -26,5 +26,18 @@ describe('AttachmentPreviewDialogComponent', () => {
     const pdf = create({ fileName: 'Brief.pdf', contentType: 'application/pdf', blob: new Blob(['%PDF']) });
     expect(pdf.querySelector('iframe')!.getAttribute('src')).toMatch(/^blob:/);
     expect(pdf.querySelector('h2')!.textContent).toContain('Brief.pdf');
+
+    let downloaded = '';
+    spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (this: HTMLAnchorElement) {
+      downloaded = this.download;
+    });
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [AttachmentPreviewDialogComponent, TranslateModule.forRoot()],
+      providers: [{ provide: MAT_DIALOG_DATA, useValue: { fileName: 'Brief.pdf', contentType: 'application/pdf', blob: new Blob(['%PDF']) } }]
+    });
+    const fixture = TestBed.createComponent(AttachmentPreviewDialogComponent);
+    fixture.componentInstance.download();
+    expect(downloaded).toBe('Brief.pdf');
   });
 });

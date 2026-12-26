@@ -270,6 +270,7 @@ describe('ActivityHeatmapComponent', () => {
     component.preview(firstCell, fixture.nativeElement as HTMLElement);
     component.leave(lastCell);
     expect(component.shown).toBe(firstCell);
+    expect(component.label(firstCell)).toBe(firstCell.ariaLabel);
     tick();
   }));
 });
