@@ -62,4 +62,37 @@ class NetworkImagesTest {
         byte[] truncated = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0};
         assertThatThrownBy(() -> NetworkImages.process(truncated)).isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void coversImageRecordContractsAlphaUprightAndOversizedPixelLimit() throws Exception {
+        byte[] bytes = {1, 2, 3};
+        NetworkImages.Image a = new NetworkImages.Image(bytes, "image/png", 10, 20);
+        NetworkImages.Image same = new NetworkImages.Image(new byte[] {1, 2, 3}, "image/png", 10, 20);
+        assertThat(a).isEqualTo(same).hasSameHashCodeAs(same);
+        assertThat(a.toString()).contains("image/png", "10", "20", "3");
+        assertThat(a.equals("other")).isFalse();
+        assertThat(a.equals(new NetworkImages.Image(bytes, "image/png", 11, 20))).isFalse();
+        assertThat(a.equals(new NetworkImages.Image(bytes, "image/png", 10, 21))).isFalse();
+        assertThat(a.equals(new NetworkImages.Image(bytes, "image/jpeg", 10, 20))).isFalse();
+        assertThat(a.equals(new NetworkImages.Image(new byte[] {9}, "image/png", 10, 20))).isFalse();
+
+        // upright() on an alpha PNG (TYPE_INT_ARGB branch)
+        BufferedImage alpha = new BufferedImage(20, 10, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage rotated = NetworkImages.upright(alpha, 6);
+        assertThat(rotated.getWidth()).isEqualTo(10);
+        assertThat(rotated.getColorModel().hasAlpha()).isTrue();
+
+        // PNG header claiming 8000 x 8000 = 64,000,000 pixels > MAX_PIXELS (50M) rejected before decoding
+        byte[] hugePng = new byte[] {
+            (byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n',
+            0, 0, 0, 13, 'I', 'H', 'D', 'R',
+            0, 0, 0x1F, 0x40, // width = 8000
+            0, 0, 0x1F, 0x40, // height = 8000
+            8, 2, 0, 0, 0,
+            0, 0, 0, 0
+        };
+        assertThatThrownBy(() -> NetworkImages.process(hugePng))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("50 million pixels");
+    }
 }
