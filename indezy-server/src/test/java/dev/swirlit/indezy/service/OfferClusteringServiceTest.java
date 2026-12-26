@@ -787,6 +787,13 @@ class OfferClusteringServiceTest {
         when(projects.findByFreelanceId(1L)).thenReturn(List.of(pBlankLink, pOtherLink));
         assertThat(service.summariesFor(1L, List.of(o1, o3)).get(110L).alreadyInPipelineProjectId()).isNull();
 
+        // Empty states so o3 (empty folded title & empty tokens) and null-title offer reach matchPipeline directly
+        JobOffer oNullTitle = offer(114L, "ESN Alpha", null, "ab", "75", WorkMode.HYBRID);
+        oNullTitle.setClusterKey("ck-mix");
+        when(offers.findByClusterKeyIn(Set.of("ck-mix"))).thenReturn(List.of(o3, oNullTitle));
+        when(states.findStates(eq(1L), anyCollection())).thenReturn(List.of());
+        assertThat(service.summariesFor(1L, List.of(o3, oNullTitle)).get(112L).alreadyInPipelineProjectId()).isNull();
+
         // detail() with blank company sibling in pipeline falls back to site display name
         JobOffer blankSib = offer(113L, "   ", "Architecte Java", body, "75", WorkMode.HYBRID);
         blankSib.setClusterKey("ck-mix");

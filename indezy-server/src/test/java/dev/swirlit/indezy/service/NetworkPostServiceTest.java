@@ -331,13 +331,16 @@ class NetworkPostServiceTest {
         assertThatThrownBy(() -> service.repost(1L, 10L, new NetworkDtos.NewRepost("hi")))
             .isInstanceOf(InvalidStateException.class);
 
-        // Repost whose original is in a closed community or missing becomes unavailable
+        // Repost whose original is in a closed community becomes unavailable, while an open community stays available
         NetworkCommunity priv = new NetworkCommunity();
         priv.setId(50L);
         when(communities.findByPrivateCommunityTrue()).thenReturn(List.of(priv));
         orig.setCommunityId(50L);
         var pageWithInaccessibleOrig = service.page(new PageImpl<>(List.of(reposted), PageRequest.of(0, 20), 1), 1L);
         assertThat(pageWithInaccessibleOrig.posts().getFirst().repostOf().available()).isFalse();
+        orig.setCommunityId(51L);
+        var pageWithOpenCommOrig = service.page(new PageImpl<>(List.of(reposted), PageRequest.of(0, 20), 1), 1L);
+        assertThat(pageWithOpenCommOrig.posts().getFirst().repostOf().available()).isTrue();
         when(communities.findByPrivateCommunityTrue()).thenReturn(List.of());
         orig.setCommunityId(null);
 

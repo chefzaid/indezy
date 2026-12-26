@@ -162,11 +162,13 @@ class ExternalBenchmarksServiceTest {
 
     @Test
     void coversBlankSourceNullUrlNullSnapshotRatingAndBlankCompanyNameWithSiren() {
-        // Blank source defaults to GLASSDOOR on save & delete; null sourceUrl allowed
+        // Blank source defaults to GLASSDOOR on save & delete; null & blank sourceUrl allowed
         when(snapshots.findByFreelanceIdAndClientIdAndSource(10L, 20L, "GLASSDOOR")).thenReturn(Optional.empty());
         when(directory.profileBySiren("330703844")).thenReturn(Optional.empty());
         service.saveSnapshot(10L, 20L, new ExternalBenchmarksDtos.SnapshotRequest(
             "   ", null, null, null, null, null, null, null, null, null, null));
+        service.saveSnapshot(10L, 20L, new ExternalBenchmarksDtos.SnapshotRequest(
+            "   ", null, null, null, null, null, null, null, null, "   ", null));
         service.deleteSnapshot(10L, 20L, "   ");
         verify(snapshots).deleteByFreelanceIdAndClientIdAndSource(10L, 20L, "GLASSDOOR");
 

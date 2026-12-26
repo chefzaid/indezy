@@ -64,15 +64,22 @@ class ForfaitReadersBranchTest {
                 <p>Sans date ni budget</p>
               </div>
               <div><a href="https://www.progonline.com/projets/p5">Fallback Parent</a></div>
+              <article>
+                <a href="https://www.progonline.com/projets/p6">Max Rate Only</a>
+                <p>Jusqu'à 650 € / jour</p>
+              </article>
             </body></html>
             """;
         List<ScrapedOffer> offers = reader.offers(Jsoup.parse(html, "https://www.progonline.com"));
-        assertThat(offers).hasSize(4);
+        assertThat(offers).hasSize(5);
         assertThat(offers.get(0).getPricingKind()).isEqualTo(OfferPricingKind.REGIE);
         assertThat(offers.get(0).getSkills()).containsExactly("Java");
         assertThat(offers.get(0).getPublishedAt()).isNotNull();
         assertThat(offers.get(1).getPricingKind()).isEqualTo(OfferPricingKind.FORFAIT);
         assertThat(offers.get(2).getPublishedAt()).isNull();
+        assertThat(offers.get(4).getPricingKind()).isEqualTo(OfferPricingKind.REGIE);
+        assertThat(offers.get(4).getRateMin()).isNull();
+        assertThat(offers.get(4).getRateMax()).isEqualTo(650);
     }
 
     @Test
@@ -115,14 +122,21 @@ class ForfaitReadersBranchTest {
                 <span data-date="   ">   </span>
               </div>
               <div><a href="https://www.freelancermap.com/project/id6">Parent Fallback</a></div>
+              <article>
+                <a href="https://www.freelancermap.com/project/id7">Max Rate Only</a>
+                <p>Jusqu'à 700 € / jour</p>
+              </article>
             </body></html>
             """;
         List<ScrapedOffer> offers = reader.offers(Jsoup.parse(html, "https://www.freelancermap.com"));
-        assertThat(offers).hasSize(5);
+        assertThat(offers).hasSize(6);
         assertThat(offers.get(0).getPricingKind()).isEqualTo(OfferPricingKind.REGIE);
         assertThat(offers.get(0).getCompany()).isEqualTo("Acme GmbH");
         assertThat(offers.get(1).getPublishedAt()).isNotNull();
         assertThat(offers.get(2).getPublishedAt()).isNull();
+        assertThat(offers.get(5).getPricingKind()).isEqualTo(OfferPricingKind.REGIE);
+        assertThat(offers.get(5).getRateMin()).isNull();
+        assertThat(offers.get(5).getRateMax()).isEqualTo(700);
     }
 
     @Test
@@ -206,6 +220,7 @@ class ForfaitReadersBranchTest {
         assertThat(fl.site()).isEqualTo(OfferSite.FREELANCER_COM);
         assertThat(fl.domain()).isEqualTo("freelancer.com");
         assertThat(FreelancerComReader.offer(MAPPER.readTree("{\"id\":1}"))).isNull();
+        assertThat(FreelancerComReader.offer(MAPPER.readTree("{\"title\":\"NoId\"}"))).isNull();
         ScrapedOffer flOffer = FreelancerComReader.offer(MAPPER.readTree("""
             {"id":42,"title":"API","seo_url":"/java/api","preview_description":"Preview text",
              "budget":{"minimum":500,"maximum":1500},"currency":{"code":"USD"},"time_submitted":1700000000,
@@ -216,9 +231,35 @@ class ForfaitReadersBranchTest {
         ScrapedOffer flMin = FreelancerComReader.offer(MAPPER.readTree("{\"id\":43,\"title\":\"Minimal\",\"description\":\"Desc\"}"));
         assertThat(flMin.getBudgetCurrency()).isEqualTo("EUR");
         assertThat(flMin.getPublishedAt()).isNull();
+        fl.read(returning("{\"result\":{}}"), stopAfterOne);
         fl.read(returning("{\"result\":{\"projects\":[]}}"), stopAfterOne);
         fl.read(returning("{\"result\":{\"projects\":[{\"id\":1}]}}"), stopAfterOne);
         fl.read(returning("{\"result\":{\"projects\":[{\"id\":99,\"title\":\"Build\"}]}}"), stopAfterOne);
+        // Full page of 100 items advances to next offset
+        StringBuilder fullPage = new StringBuilder("{\"result\":{\"projects\":[");
+        for (int i = 0; i < 100; i++) {
+            if (i > 0) {
+                fullPage.append(',');
+            }
+            fullPage.append("{\"id\":").append(i + 1).append(",\"title\":\"P").append(i).append("\"}");
+        }
+        fullPage.append("]}}");
+        List<ScrapedOffer> paged = new ArrayList<>();
+        fl.read(new PageFetcher() {
+            @Override
+            public String get(String url) {
+                return url.endsWith("offset=0") ? fullPage.toString() : "{\"result\":{\"projects\":[]}}";
+            }
+
+            @Override
+            public String postJson(String url, String json) {
+                return "";
+            }
+        }, batch -> {
+            paged.addAll(batch);
+            return true;
+        });
+        assertThat(paged).hasSize(100);
 
         CodeurReader codeur = new CodeurReader();
         assertThat(codeur.site()).isEqualTo(OfferSite.CODEUR);
@@ -248,17 +289,23 @@ class ForfaitReadersBranchTest {
               <item>
                 <link>https://www.codeur.com/plain</link>
                 <title>Fallback ID</title>
-                <description>No budget line here</description>
+                <description>Refonte site vitrine</description>
+              </item>
+              <item>
+                <link>https://www.codeur.com/plain2</link>
+                <guid>custom-guid-2</guid>
+                <title>Fallback Guid</title>
               </item>
             </channel></rss>
             """;
         Set<String> seen = new LinkedHashSet<>();
         List<ScrapedOffer> rssOffers = CodeurReader.parseFeed(rss, "https://www.codeur.com", seen);
-        assertThat(rssOffers).hasSize(3);
+        assertThat(rssOffers).hasSize(4);
         assertThat(rssOffers.get(0).getBudgetMin()).isEqualTo(2000);
         assertThat(rssOffers.get(1).getExternalId()).isEqualTo("501");
         assertThat(rssOffers.get(1).getPublishedAt()).isNull();
         assertThat(rssOffers.get(2).getExternalId()).isEqualTo("https://www.codeur.com/plain");
+        assertThat(rssOffers.get(3).getExternalId()).isEqualTo("custom-guid-2");
         codeur.read(returning(rss), batch -> false);
     }
 }

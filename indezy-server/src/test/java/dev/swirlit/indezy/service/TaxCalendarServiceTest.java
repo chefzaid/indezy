@@ -152,7 +152,10 @@ class TaxCalendarServiceTest {
         laptop.setSpentOn(LocalDate.of(2026, 4, 10));
         laptop.setAmount(new BigDecimal("1200.00"));
         laptop.setVat(new BigDecimal("200.00"));
-        when(expenseRepo.findByFreelanceIdOrderBySpentOnDescIdDesc(7L)).thenReturn(List.of(laptop));
+        dev.swirlit.indezy.model.Expense undated = new dev.swirlit.indezy.model.Expense();
+        undated.setAmount(new BigDecimal("120.00"));
+        undated.setVat(new BigDecimal("20.00"));
+        when(expenseRepo.findByFreelanceIdOrderBySpentOnDescIdDesc(7L)).thenReturn(List.of(laptop, undated));
         when(revenue.payments(7L)).thenReturn(List.of(
             new RevenueCeilingService.Payment(LocalDate.of(2025, 6, 1), new BigDecimal("5000.00"), new BigDecimal("1000.00")),
             new RevenueCeilingService.Payment(LocalDate.of(2026, 3, 2), new BigDecimal("10000.00"), new BigDecimal("2000.00")),

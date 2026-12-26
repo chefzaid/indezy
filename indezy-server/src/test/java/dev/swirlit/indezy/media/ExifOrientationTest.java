@@ -87,5 +87,17 @@ class ExifOrientationTest {
             (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE1, 0x00, 0x14, 'E', 'x', 'i', 'f', 0, 0,
             'M', 'M', 0, 42, 0, 0, 0, 8, 0, 3, 0, 0
         })).isEqualTo(1);
+        // APP1 truncated before 6-byte Exif header finishes
+        assertThat(ExifOrientation.of(new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE1, 0x00, 0x08, 'E', 'x'})).isEqualTo(1);
+        // TIFF header starting with 'I' followed by non-'I' (falls back to big-endian)
+        assertThat(ExifOrientation.of(new byte[] {
+            (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE1, 0x00, 0x12, 'E', 'x', 'i', 'f', 0, 0,
+            'I', 'X', 0, 42, 0, 0, 0, 8, 0, 0
+        })).isEqualTo(1);
+        // TIFF negative IFD offset (directory < start)
+        assertThat(ExifOrientation.of(new byte[] {
+            (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE1, 0x00, 0x10, 'E', 'x', 'i', 'f', 0, 0,
+            'M', 'M', 0, 42, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF
+        })).isEqualTo(1);
     }
 }

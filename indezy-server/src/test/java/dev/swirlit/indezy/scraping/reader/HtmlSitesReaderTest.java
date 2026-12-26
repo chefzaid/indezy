@@ -156,7 +156,7 @@ class HtmlSitesReaderTest {
         org.jsoup.nodes.Document cdiDetail = Jsoup.parse(
             "<div class=\"offres_title\"><h1>Lead Java</h1></div>" +
                 "<div class=\"offres_category\"><a class=\"jobs_category-link\">CDI</a></div>" +
-                "<div class=\"offres_title-wrapper\"><div class=\"blogpost_details-wrapper\"><div>TJM</div><div>À négocier</div></div></div>");
+                "<div class=\"offres_title-wrapper\"><div class=\"blogpost_details-wrapper\">TJM : À négocier</div></div>");
         ScrapedOffer cdiOffer = reader.offer(new DetailPagesReader.Entry(golang, "cdi", null), cdiDetail);
         assertThat(cdiOffer.getRateText()).isNull();
         assertThat(cdiOffer.isFreelance()).isFalse();

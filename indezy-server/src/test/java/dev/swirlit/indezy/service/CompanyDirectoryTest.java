@@ -258,6 +258,13 @@ class CompanyDirectoryTest {
               "complements": {"egapro_renseignee": true}}]}""";
         assertThat(directory.profileBySiren("888999001").orElseThrow().egaproScore()).isNull();
 
+        // Non-1000 legal form in registration + egapro_renseignee == false in profileBySiren
+        answer = """
+            {"results": [{"siren": "888999002", "nom_complet": "SAS CORP", "nature_juridique": "5710",
+              "etat_administratif": "A", "complements": {"egapro_renseignee": false}}]}""";
+        assertThat(directory.registration("88899900200011")).hasValueSatisfying(reg -> assertThat(reg.people()).isEmpty());
+        assertThat(directory.profileBySiren("888999002").orElseThrow().egaproScore()).isNull();
+
         // InterruptedException handled cleanly across search, registration, profileBySiren
         HttpClient interrupting = org.mockito.Mockito.mock(HttpClient.class);
         org.mockito.Mockito.when(interrupting.send(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))

@@ -440,6 +440,29 @@ class ExpenseServiceBranchTest {
         wasPlain.setAmount(BigDecimal.TEN);
         when(expenses.findByIdAndFreelanceId(53L, 1L)).thenReturn(Optional.of(wasPlain));
         assertThat(service.update(1L, 53L, mileageSameYr).vehicleType()).isEqualTo(VehicleType.CAR);
+
+        // Update existing MILEAGE with null distanceKm and existing MILEAGE with null vehicleType & horsepower -> re-reads profile vehicle
+        Expense mileageNoKm = new Expense();
+        mileageNoKm.setId(54L);
+        mileageNoKm.setFreelanceId(1L);
+        mileageNoKm.setSpentOn(LocalDate.of(2026, 5, 2));
+        mileageNoKm.setCategory(ExpenseCategory.MILEAGE);
+        mileageNoKm.setDistanceKm(null);
+        mileageNoKm.setAmount(BigDecimal.TEN);
+        when(expenses.findByIdAndFreelanceId(54L, 1L)).thenReturn(Optional.of(mileageNoKm));
+        assertThat(service.update(1L, 54L, mileageSameYr).vehicleType()).isEqualTo(VehicleType.CAR);
+
+        Expense mileageNoVehicle = new Expense();
+        mileageNoVehicle.setId(55L);
+        mileageNoVehicle.setFreelanceId(1L);
+        mileageNoVehicle.setSpentOn(LocalDate.of(2026, 5, 3));
+        mileageNoVehicle.setCategory(ExpenseCategory.MILEAGE);
+        mileageNoVehicle.setDistanceKm(20);
+        mileageNoVehicle.setVehicleType(null);
+        mileageNoVehicle.setVehicleHorsepower(null);
+        mileageNoVehicle.setAmount(BigDecimal.TEN);
+        when(expenses.findByIdAndFreelanceId(55L, 1L)).thenReturn(Optional.of(mileageNoVehicle));
+        assertThat(service.update(1L, 55L, mileageSameYr).vehicleType()).isEqualTo(VehicleType.CAR);
     }
 
     @Test
