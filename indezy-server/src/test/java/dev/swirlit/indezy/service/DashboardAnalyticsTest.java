@@ -373,4 +373,71 @@ class DashboardAnalyticsTest extends DashboardStatsTestSupport {
         assertThat(busy.getItems().get(1).getClient()).isNull();
         assertThat(days.getFirst().getItems().getFirst().getProjectId()).isNull();
     }
+
+    @Test
+    void buildActivityHeatmapCoversInteractionsNotesBoundsTruncationAndSignatureMergeOrder() {
+        LocalDate today = LocalDate.of(2026, 11, 17);
+
+        Project nullDateProj = new Project();
+        Project futureProj = new Project();
+        futureProj.setCreatedAt(today.plusDays(1).atStartOfDay());
+
+        InterviewStep nullStep = new InterviewStep();
+        InterviewStep oldStep = new InterviewStep();
+        oldStep.setDate(today.minusDays(400).atStartOfDay());
+        InterviewStep futureStep = new InterviewStep();
+        futureStep.setDate(today.plusDays(2).atStartOfDay());
+
+        dev.swirlit.indezy.model.ContactInteraction nullCi = new dev.swirlit.indezy.model.ContactInteraction();
+        dev.swirlit.indezy.model.ContactInteraction oldCi = new dev.swirlit.indezy.model.ContactInteraction();
+        oldCi.setOccurredOn(today.minusDays(400));
+        dev.swirlit.indezy.model.ContactInteraction futureCi = new dev.swirlit.indezy.model.ContactInteraction();
+        futureCi.setOccurredOn(today.plusDays(1));
+        dev.swirlit.indezy.model.ContactInteraction longCi = new dev.swirlit.indezy.model.ContactInteraction();
+        longCi.setOccurredOn(today);
+        longCi.setSummary("S".repeat(70));
+        dev.swirlit.indezy.model.ContactInteraction blankCi = new dev.swirlit.indezy.model.ContactInteraction();
+        blankCi.setOccurredOn(today);
+        blankCi.setSummary("   ");
+        blankCi.setChannel(dev.swirlit.indezy.model.enums.InteractionChannel.PHONE);
+        dev.swirlit.indezy.model.ContactInteraction noChannelCi = new dev.swirlit.indezy.model.ContactInteraction();
+        noChannelCi.setOccurredOn(today);
+        noChannelCi.setSummary(null);
+
+        dev.swirlit.indezy.model.ProjectNote nullNote = new dev.swirlit.indezy.model.ProjectNote();
+        dev.swirlit.indezy.model.ProjectNote oldNote = new dev.swirlit.indezy.model.ProjectNote();
+        oldNote.setCreatedAt(today.minusDays(400).atStartOfDay());
+        dev.swirlit.indezy.model.ProjectNote futureNote = new dev.swirlit.indezy.model.ProjectNote();
+        futureNote.setCreatedAt(today.plusDays(1).atStartOfDay());
+        dev.swirlit.indezy.model.ProjectNote longNote = new dev.swirlit.indezy.model.ProjectNote();
+        longNote.setCreatedAt(today.minusDays(1).atTime(9, 0));
+        longNote.setContent("N".repeat(70));
+        dev.swirlit.indezy.model.ProjectNote nullContentNote = new dev.swirlit.indezy.model.ProjectNote();
+        nullContentNote.setCreatedAt(today.minusDays(1).atTime(10, 0));
+        nullContentNote.setContent(null);
+        dev.swirlit.indezy.model.ProjectNote shortNote = new dev.swirlit.indezy.model.ProjectNote();
+        shortNote.setCreatedAt(today.minusDays(1).atTime(11, 0));
+        shortNote.setContent("Short\nnote");
+
+        List<DashboardStatsDto.ActivityDay> days = DashboardAnalytics.buildActivityHeatmap(
+            List.of(nullDateProj, futureProj),
+            List.of(nullStep, oldStep, futureStep),
+            List.of(nullCi, oldCi, futureCi, longCi, blankCi, noChannelCi),
+            List.of(nullNote, oldNote, futureNote, longNote, nullContentNote, shortNote),
+            today);
+        assertThat(days).hasSize(2);
+        assertThat(days.get(0).getNotes()).isEqualTo(3);
+        assertThat(days.get(0).getItems().get(0).getLabel()).endsWith("...").hasSize(60);
+        assertThat(days.get(0).getItems().get(1).getLabel()).isNull();
+        assertThat(days.get(0).getItems().get(2).getLabel()).isEqualTo("Short note");
+        assertThat(days.get(1).getInteractions()).isEqualTo(3);
+        assertThat(days.get(1).getItems().get(0).getLabel()).endsWith("...").hasSize(60);
+        assertThat(days.get(1).getItems().get(1).getLabel()).isEqualTo("PHONE");
+        assertThat(days.get(1).getItems().get(2).getLabel()).isNull();
+
+        // signatureDates merge keeps earlier-seen later date when a later-listed step is older
+        Project p = wonOn(9L, null);
+        var sigs = DashboardAnalytics.signatureDates(List.of(step(p, 20), step(p, 5)));
+        assertThat(sigs.get(9L)).isEqualTo(p.getCreatedAt().plusDays(20));
+    }
 }

@@ -406,4 +406,87 @@ class NetworkPostServiceTest {
         assertThat(NetworkPostService.visible(orig, hidden, 3L, Set.of())).isFalse();
         assertThat(NetworkPostService.visible(orig, hidden, 1L, Set.of(2L))).isFalse();
     }
+
+    @Test
+    void coversPublishTwoArgRepostOriginalsEditAvailableSavedFiltersAndReadableErrors() {
+        // 2-arg publish(userId, text) & community removed member rejection
+        assertThat(service.publish(1L, "Released text").text()).isEqualTo("Released text");
+        NetworkCommunity comm = new NetworkCommunity();
+        comm.setId(9L);
+        when(communities.findById(9L)).thenReturn(Optional.of(comm));
+        NetworkCommunityMember removed = new NetworkCommunityMember();
+        removed.setRemoved(true);
+        when(communityMembers.findByCommunityIdAndUserId(9L, 1L)).thenReturn(Optional.of(removed));
+        assertThatThrownBy(() -> service.publish(1L, "hi", 9L)).isInstanceOf(InvalidStateException.class);
+
+        // originals(): repost of deleted original, repost of hidden author, and page() hiding closed-community post
+        NetworkPost repMissing = postEntity(201L, 1L, "rep1");
+        repMissing.setRepostOfId(901L);
+        NetworkPost repBlocked = postEntity(202L, 1L, "rep2");
+        repBlocked.setRepostOfId(902L);
+        NetworkPost blockedOrig = postEntity(902L, 2L, "secret");
+        NetworkPost inClosed = postEntity(203L, 1L, "closed");
+        inClosed.setCommunityId(50L);
+        NetworkCommunity priv = new NetworkCommunity();
+        priv.setId(50L);
+        when(communities.findByPrivateCommunityTrue()).thenReturn(List.of(priv));
+        NetworkCommunityMember pendM = new NetworkCommunityMember();
+        pendM.setCommunityId(50L);
+        pendM.setPending(true);
+        when(communityMembers.findByUserIdAndRemovedFalse(1L)).thenReturn(List.of(pendM));
+        when(restrictions.blockedEitherWay(1L)).thenReturn(List.of(2L));
+        when(posts.findAllById(Set.of(901L, 902L))).thenReturn(List.of(blockedOrig));
+        var paged = service.page(new PageImpl<>(List.of(repMissing, repBlocked, inClosed), PageRequest.of(0, 20), 3), 1L);
+        assertThat(paged.posts()).hasSize(2);
+        assertThat(paged.posts().get(0).repostOf().available()).isFalse();
+        assertThat(paged.posts().get(1).repostOf().available()).isFalse();
+
+        // saved() & savedDocuments() with non-empty hidden & closed filters and null tag
+        when(bookmarks.findReadableSavedTags(eq(1L), eq(Set.of(2L)), eq(Set.of(50L)))).thenReturn(List.of());
+        when(bookmarks.findReadableSavedPosts(eq(1L), eq(Set.of(2L)), eq(Set.of(50L)), any())).thenReturn(new PageImpl<>(List.of()));
+        assertThat(service.saved(1L, null, 0).page().posts()).isEmpty();
+        when(bookmarks.findReadableSavedDocuments(eq(1L), eq(Set.of(2L)), eq(Set.of(50L)), any())).thenReturn(new PageImpl<>(List.of()));
+        assertThat(service.savedDocuments(1L, 0).documents()).isEmpty();
+
+        // bookmark idempotent when already saved and when removing non-existent; edit AVAILABLE same link & POST with details ignored
+        when(restrictions.blockedEitherWay(1L)).thenReturn(List.of());
+        when(communities.findByPrivateCommunityTrue()).thenReturn(List.of());
+        NetworkPost avail = postEntity(300L, 1L, "Dispo https://a.test");
+        avail.setKind(NetworkPostKind.AVAILABLE);
+        avail.setPreviewDismissed(true);
+        when(posts.findById(300L)).thenReturn(Optional.of(avail));
+        when(posts.findByIdAndAuthorId(300L, 1L)).thenReturn(Optional.of(avail));
+        when(bookmarks.findByUserIdAndPostId(1L, 300L)).thenReturn(Optional.of(new NetworkBookmark()));
+        service.bookmark(1L, 300L, true);
+        when(bookmarks.findByUserIdAndPostId(1L, 300L)).thenReturn(Optional.empty());
+        service.bookmark(1L, 300L, false);
+
+        NetworkDtos.PostDetails availDet = new NetworkDtos.PostDetails("Dev", 600, null, "Paris", 2, java.time.LocalDate.of(2026, 11, 1), null, null);
+        service.edit(1L, 300L, new NetworkDtos.NewPost("Dispo vite https://a.test", null, availDet, null, null));
+        assertThat(avail.isPreviewDismissed()).isTrue();
+        // Same details & same text -> no-op
+        avail.setEditedAt(null);
+        service.edit(1L, 300L, new NetworkDtos.NewPost("Dispo vite https://a.test", null, availDet, null, null));
+        assertThat(avail.getEditedAt()).isNull();
+        // Plain POST ignores details
+        NetworkPost plain = postEntity(301L, 1L, "Plain");
+        when(posts.findByIdAndAuthorId(301L, 1L)).thenReturn(Optional.of(plain));
+        service.edit(1L, 301L, new NetworkDtos.NewPost("Plain", null, availDet, null, null));
+        assertThat(plain.getEditedAt()).isNull();
+
+        // likers skips member whose liveCard is absent; readable rejects inactive author, blocked author, locked author
+        NetworkLike lk = new NetworkLike();
+        lk.setPostId(300L);
+        NetworkMember ghost = new NetworkMember();
+        ghost.setUserId(99L);
+        when(likes.likerRows(300L)).thenReturn(List.<Object[]>of(new Object[] {lk, ghost}));
+        assertThat(service.likers(1L, 300L)).isEmpty();
+
+        NetworkPost byGhost = postEntity(302L, 99L, "Ghost");
+        when(posts.findById(302L)).thenReturn(Optional.of(byGhost));
+        when(members.findByUserId(99L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.one(1L, 302L)).isInstanceOf(ResourceNotFoundException.class);
+        when(follows.locked(1L)).thenReturn(Set.of(1L));
+        assertThatThrownBy(() -> service.one(1L, 300L)).isInstanceOf(ResourceNotFoundException.class);
+    }
 }

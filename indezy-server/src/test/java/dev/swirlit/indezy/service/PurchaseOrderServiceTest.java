@@ -300,6 +300,81 @@ class PurchaseOrderServiceTest {
         assertThat(service.list(7L, 2L).getFirst().usage().amount()).isEqualByComparingTo("0.00");
     }
 
+    @Test
+    void coversRemainingAlertTieBreakersAmendmentPathsZeroCeilingsAndNullFreelance() {
+        // activeWon false variants (endedOn != null, archivedAt != null) & null-share expiring alert + daysUntilEnd null tie-breaker
+        project.setStatus(dev.swirlit.indezy.model.enums.ProjectStatus.WON);
+        project.setEndedOn(LocalDate.of(2026, 10, 20));
+        PurchaseOrder expEnded = order(40L, LocalDate.of(2026, 10, 1), TODAY.plusDays(5), "50", null);
+        when(orders.findByProjectFreelanceIdOrderByIdAsc(7L)).thenReturn(List.of(expEnded));
+        assertThat(service.alerts(7L)).isEmpty();
+
+        project.setEndedOn(null);
+        project.setArchivedAt(java.time.LocalDateTime.of(2026, 10, 20, 10, 0));
+        assertThat(service.alerts(7L)).isEmpty();
+
+        // Expiring alert with null share (percent = 0) + alert tie-break between null periodEnd and non-null periodEnd
+        project.setArchivedAt(null);
+        project.setDailyRate(null);
+        PurchaseOrder noShareExp = order(41L, LocalDate.of(2026, 10, 1), TODAY.plusDays(5), null, "5000");
+        when(orders.findByProjectFreelanceIdOrderByIdAsc(7L)).thenReturn(List.of(noShareExp));
+        List<DashboardStatsDto.PurchaseOrderAlert> zeroPct = service.alerts(7L);
+        assertThat(zeroPct).singleElement().satisfies(a -> assertThat(a.getPercentUsed()).isZero());
+
+        project.setDailyRate(500);
+        PurchaseOrder openFull = order(42L, LocalDate.of(2026, 10, 1), null, "4", null);
+        PurchaseOrder timedFull = order(43L, LocalDate.of(2026, 10, 1), TODAY.plusDays(10), "4", null);
+        when(orders.findByProjectFreelanceIdOrderByIdAsc(7L)).thenReturn(List.of(openFull, timedFull));
+        assertThat(service.alerts(7L)).extracting(DashboardStatsDto.PurchaseOrderAlert::getOrderId).containsExactly(43L, 42L);
+
+        // Amendment with only periodEnd (dayCeiling & amountCeiling null) and missing parent order on update; order with amountCeiling only
+        PurchaseOrder amendOnlyEnd = order(44L, null, TODAY.plusDays(30), null, null);
+        amendOnlyEnd.setAmendsId(999L);
+        when(orders.findByIdAndProjectFreelanceId(44L, 7L)).thenReturn(Optional.of(amendOnlyEnd));
+        when(orders.findById(999L)).thenReturn(Optional.empty());
+        when(orders.saveAndFlush(any())).thenReturn(amendOnlyEnd);
+        when(orders.findByProjectIdOrderByIdAsc(2L)).thenReturn(List.of(order(999L, LocalDate.of(2026, 10, 1), null, "10", null), amendOnlyEnd));
+        assertThat(service.update(7L, 44L, new PurchaseOrderDtos.Write(null, "AV-END", null, TODAY.plusDays(30), null, null, null)).id())
+            .isEqualTo(999L);
+
+        // view() with activity days outside [start, end], dayCeiling tighter than amountCeiling, zero amountCeiling, forfait without amountCeiling, FX fallback without rate
+        ActivityReport rangeReport = new ActivityReport();
+        rangeReport.setDays(List.of(
+            new ActivityDay(LocalDate.of(2026, 9, 15), ActivityDayType.ONSITE, false),
+            new ActivityDay(LocalDate.of(2026, 10, 5), ActivityDayType.ONSITE, false),
+            new ActivityDay(LocalDate.of(2026, 11, 20), ActivityDayType.ONSITE, false)));
+        when(reports.findByProjectIdOrderByReportYearDescReportMonthDesc(2L)).thenReturn(List.of(rangeReport));
+        PurchaseOrder dayTighter = order(45L, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31), "2", "10000");
+        PurchaseOrder zeroAmt = order(46L, LocalDate.of(2026, 10, 1), null, "5", "0");
+        when(orders.findByProjectIdOrderByIdAsc(2L)).thenReturn(List.of(dayTighter, zeroAmt));
+        List<PurchaseOrderDtos.Order> views = service.list(7L, 2L);
+        assertThat(views.get(0).usage().workedDays()).isEqualByComparingTo("1.00");
+        assertThat(views.get(0).usage().daysLeft()).isEqualByComparingTo("1.00");
+        assertThat(views.get(1).usage().share()).isEqualByComparingTo("0.4000");
+
+        project.setDailyRate(0);
+        project.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        dev.swirlit.indezy.repository.InvoiceRepository invRepo = mock(dev.swirlit.indezy.repository.InvoiceRepository.class);
+        service.setInvoices(invRepo);
+        dev.swirlit.indezy.model.Invoice usdNoRate = new dev.swirlit.indezy.model.Invoice();
+        usdNoRate.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        usdNoRate.setIssueDate(LocalDate.of(2026, 10, 10));
+        usdNoRate.setCurrency(dev.swirlit.indezy.model.enums.InvoiceCurrency.USD);
+        usdNoRate.setLines(List.of(new dev.swirlit.indezy.model.InvoiceLine("Lot", BigDecimal.ONE, new BigDecimal("1000"), BigDecimal.ZERO)));
+        when(invRepo.findByProjectId(2L)).thenReturn(List.of(usdNoRate));
+        PurchaseOrder forfaitNoAmt = order(47L, LocalDate.of(2026, 10, 1), null, "5", null);
+        PurchaseOrder forfaitOpenEnd = order(48L, LocalDate.of(2026, 10, 1), null, null, "5000");
+        when(orders.findByProjectIdOrderByIdAsc(2L)).thenReturn(List.of(forfaitNoAmt, forfaitOpenEnd));
+        List<PurchaseOrderDtos.Order> forfaitViews = service.list(7L, 2L);
+        assertThat(forfaitViews.get(0).usage().amount()).isNull();
+        assertThat(forfaitViews.get(1).usage().amount()).isEqualByComparingTo("1000.00");
+
+        // Project with null freelance rejected
+        project.setFreelance(null);
+        assertThatThrownBy(() -> service.list(7L, 2L))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+    }
+
     private PurchaseOrder order(Long id, LocalDate start, LocalDate end, String days, String amount) {
         PurchaseOrder order = new PurchaseOrder();
         order.setId(id);

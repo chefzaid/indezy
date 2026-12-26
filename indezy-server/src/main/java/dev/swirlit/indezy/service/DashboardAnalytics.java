@@ -378,7 +378,7 @@ final class DashboardAnalytics {
             .map(entry -> {
                 long total = entry.getValue()[0];
                 long won = entry.getValue()[1];
-                double rate = total == 0 ? 0 : Math.round(won * 1000.0 / total) / 10.0;
+                double rate = Math.round(won * 1000.0 / total) / 10.0;
                 return DashboardStatsDto.SourceRoi.builder()
                     .sourceName(entry.getKey())
                     .totalProjects(total)

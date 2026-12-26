@@ -373,4 +373,111 @@ class ExpenseServiceBranchTest {
         assertThatThrownBy(() -> service.summary(999L, 2026))
             .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
     }
+
+    @Test
+    void coversRemainingImportMileageSameYearBilledCsvAndNullFreelanceProjectBranches() {
+        ExpenseRepository expenses = mock(ExpenseRepository.class);
+        ExpenseReceiptRepository receipts = mock(ExpenseReceiptRepository.class);
+        FreelanceRepository freelances = mock(FreelanceRepository.class);
+        ProjectRepository projects = mock(ProjectRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        Clock clock = Clock.fixed(Instant.parse("2026-10-15T10:00:00Z"), ZoneOffset.UTC);
+        ExpenseService service = new ExpenseService(expenses, receipts, freelances, projects, clock, users);
+
+        when(expenses.save(any())).thenAnswer(inv -> {
+            Expense s = inv.getArgument(0);
+            if (s.getId() == null) {
+                s.setId(50L);
+            }
+            return s;
+        });
+        when(expenses.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        // Non-driven importExpense skips priceMileage
+        ExpenseDtos.Draft plain = new ExpenseDtos.Draft(LocalDate.of(2026, 6, 1), "Hotel", ExpenseCategory.TRAVEL,
+            new BigDecimal("100.00"), BigDecimal.ZERO, null, null, null, null, false, null, null);
+        assertThat(service.importExpense(1L, plain).distanceKm()).isNull();
+
+        // Update driven expense in same year (keeps recorded vehicle via vehicleHorsepower when vehicleType is null)
+        Expense drivenSameYear = new Expense();
+        drivenSameYear.setId(51L);
+        drivenSameYear.setFreelanceId(1L);
+        drivenSameYear.setSpentOn(LocalDate.of(2026, 4, 10));
+        drivenSameYear.setCategory(ExpenseCategory.MILEAGE);
+        drivenSameYear.setDistanceKm(30);
+        drivenSameYear.setVehicleType(null);
+        drivenSameYear.setVehicleHorsepower(5);
+        drivenSameYear.setAmount(null);
+        Expense billedAllowance = new Expense();
+        billedAllowance.setId(52L);
+        billedAllowance.setCategory(ExpenseCategory.MILEAGE);
+        billedAllowance.setDistanceKm(100);
+        billedAllowance.setVehicleHorsepower(5);
+        billedAllowance.setInvoiceId(77L);
+        billedAllowance.setAmount(new BigDecimal("63.60"));
+        when(expenses.findByIdAndFreelanceId(51L, 1L)).thenReturn(Optional.of(drivenSameYear));
+        when(expenses.findDrivenBetween(eq(1L), any(), any())).thenReturn(List.of(billedAllowance, drivenSameYear));
+        ExpenseDtos.Draft mileageSameYr = new ExpenseDtos.Draft(LocalDate.of(2026, 4, 20), "  ", ExpenseCategory.MILEAGE,
+            null, null, null, null, null, null, false, 40, null);
+        assertThat(service.update(1L, 51L, mileageSameYr).distanceKm()).isEqualTo(40);
+        assertThat(billedAllowance.getAmount()).isEqualByComparingTo("63.60");
+
+        // Update non-driven expense INTO driven mileage using profile car with null vehicleType -> defaults to CAR
+        Freelance fl = new Freelance();
+        fl.setId(1L);
+        fl.setEmail("car@ex.com");
+        User carUser = new User();
+        carUser.setEmail("car@ex.com");
+        carUser.setVehicleType(null);
+        carUser.setVehicleHorsepower(5);
+        when(freelances.findById(1L)).thenReturn(Optional.of(fl));
+        when(users.findByEmail("car@ex.com")).thenReturn(Optional.of(carUser));
+        Expense wasPlain = new Expense();
+        wasPlain.setId(53L);
+        wasPlain.setFreelanceId(1L);
+        wasPlain.setSpentOn(LocalDate.of(2026, 5, 1));
+        wasPlain.setCategory(ExpenseCategory.TRAVEL);
+        wasPlain.setAmount(BigDecimal.TEN);
+        when(expenses.findByIdAndFreelanceId(53L, 1L)).thenReturn(Optional.of(wasPlain));
+        assertThat(service.update(1L, 53L, mileageSameYr).vehicleType()).isEqualTo(VehicleType.CAR);
+    }
+
+    @Test
+    void coversExportCsvNonRebillableQuotesAndNullFreelanceProjectGuard() {
+        ExpenseRepository expenses = mock(ExpenseRepository.class);
+        ExpenseReceiptRepository receipts = mock(ExpenseReceiptRepository.class);
+        FreelanceRepository freelances = mock(FreelanceRepository.class);
+        ProjectRepository projects = mock(ProjectRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        Clock clock = Clock.fixed(Instant.parse("2026-10-15T10:00:00Z"), ZoneOffset.UTC);
+        ExpenseService service = new ExpenseService(expenses, receipts, freelances, projects, clock, users);
+
+        // exportCsv: blank label + non-blank notes, non-rebillable + unbilled in FR & EN, csvCell with empty string & quotes-only
+        Expense csvExp = new Expense();
+        csvExp.setId(60L);
+        csvExp.setSpentOn(LocalDate.of(2026, 7, 1));
+        csvExp.setCategory(ExpenseCategory.SOFTWARE);
+        csvExp.setLabel("   ");
+        csvExp.setNotes("SaaS \"Pro\"");
+        csvExp.setProjectRole("");
+        csvExp.setAmount(new BigDecimal("60.00"));
+        csvExp.setVat(new BigDecimal("10.00"));
+        csvExp.setVatRate(new BigDecimal("20.0"));
+        csvExp.setRebillable(false);
+        when(expenses.findByFreelanceIdAndSpentOnBetweenOrderBySpentOnDescIdDesc(eq(1L), any(), any()))
+            .thenReturn(List.of(csvExp));
+        String fr = new String(service.exportCsv(1L, 2026, 7, DocumentLanguage.FR).content(), StandardCharsets.UTF_8);
+        String en = new String(service.exportCsv(1L, 2026, 7, DocumentLanguage.EN).content(), StandardCharsets.UTF_8);
+        assertThat(fr).contains("\"SaaS \"\"Pro\"\"\"").contains(";Non;Non;");
+        assertThat(en).contains("\"SaaS \"\"Pro\"\"\"").contains(",No,No,");
+
+        // Project with null freelance rejected in writeCommon
+        Project orphanProj = new Project();
+        orphanProj.setId(91L);
+        when(projects.findById(91L)).thenReturn(Optional.of(orphanProj));
+        ExpenseDtos.Draft orphanDraft = new ExpenseDtos.Draft(LocalDate.of(2026, 7, 1), "X", ExpenseCategory.TRAVEL,
+            BigDecimal.TEN, BigDecimal.ZERO, null, 91L, null, null, false, null, null);
+        assertThatThrownBy(() -> service.importExpense(1L, orphanDraft))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+    }
 }
