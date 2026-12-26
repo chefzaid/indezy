@@ -307,6 +307,19 @@ class ControllerAndRealtimeBranchTest {
             modCtrl.sanctioned();
             modCtrl.liftSanction(5L);
             verify(modSvc).liftSanction(99L, 5L);
+
+            // OfferWordSuggestionController.dismiss & ProjectAttachmentController.rename (Batch 28A)
+            dev.swirlit.indezy.service.OfferWordSuggestionService wordSvc =
+                mock(dev.swirlit.indezy.service.OfferWordSuggestionService.class);
+            OfferWordSuggestionController wordCtrl = new OfferWordSuggestionController(wordSvc, accessGuard);
+            wordCtrl.dismiss(new OfferWordSuggestionController.DismissWordRequest("bank"), null);
+            verify(wordSvc).dismissSuggestion(7L, "bank");
+
+            dev.swirlit.indezy.service.ProjectAttachmentService attSvc =
+                mock(dev.swirlit.indezy.service.ProjectAttachmentService.class);
+            ProjectAttachmentController attCtrl = new ProjectAttachmentController(attSvc, accessGuard);
+            attCtrl.rename(12L, new ProjectAttachmentController.RenameRequest("contract.pdf"));
+            verify(attSvc).rename(12L, "contract.pdf");
         } finally {
             org.springframework.security.core.context.SecurityContextHolder.clearContext();
         }

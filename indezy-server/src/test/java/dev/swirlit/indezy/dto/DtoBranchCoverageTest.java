@@ -292,5 +292,15 @@ class DtoBranchCoverageTest {
         var hit = new GlobalSearchResultDto.Hit(1L, "Lead", "Acme", "excerpt", 2L);
         assertThat(hit.handle()).isNull();
         assertThat(hit.toString()).isEqualTo("Hit[id=1]");
+
+        // Remaining missed classes & convenience constructors (Batch 28A)
+        assertThat(new dev.swirlit.indezy.config.SchedulingConfig()).isNotNull();
+        var twoFactor = new TwoFactorSetupDto("SECRET", "otpauth://totp/indezy");
+        assertThat(twoFactor.getRecoveryCodes()).isEmpty();
+        var poAlert = new DashboardStatsDto.PurchaseOrderAlert(
+            1L, 2L, "Lead", "PO-1", 80, java.math.BigDecimal.TEN, false);
+        assertThat(poAlert.getPeriodEnd()).isNull();
+        var billed = new DashboardStatsDto.BilledDays(2026, 40.0, 200, 190);
+        assertThat(billed.submitted()).isZero();
     }
 }
