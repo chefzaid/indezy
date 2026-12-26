@@ -179,5 +179,11 @@ describe('EmailTemplatesSettingsComponent', () => {
     component.activeField = 'body';
     expect(() => component.insert('rate')).not.toThrow();
     expect(component.form.value.body).toBe('{{rate}}');
+
+    // insert() when input ref is not mounted falls back to appending at current.length
+    (component as unknown as { subjectInput?: unknown }).subjectInput = undefined;
+    component.activeField = 'subject';
+    component.insert('firstName');
+    expect(component.form.value.subject).toBe('{{firstName}}');
   });
 });

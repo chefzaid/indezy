@@ -313,6 +313,12 @@ describe('AiCvRewriteDialogComponent', () => {
       skills: ['Kafka', 'Java'], missions: [{ id: 10, text: 'Migration du SI vers Kafka.' }, { id: 11, text: null }], positions: null });
     expect(notifications.success).toHaveBeenCalledWith('ai.cv.profileSaved', undefined, { name: 'Lead Java' });
     expect(changed).toHaveBeenCalled();
+
+    // Whitespace-only kept headline returns null in kept()
+    block(component, 'headline').text = '   ';
+    cvProfiles.create.calls.reset();
+    component.saveProfile();
+    expect(cvProfiles.create).toHaveBeenCalledWith(jasmine.objectContaining({ headline: null }));
   });
 
   it('says when the CV profile could not be saved', () => {

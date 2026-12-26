@@ -163,5 +163,16 @@ describe('TestimonialsSectionComponent', () => {
     confirm.confirm.and.returnValue(of(false));
     component.remove(received);
     expect(testimonials.delete).not.toHaveBeenCalled();
+
+    // Request response with missing recipientEmail defaults asked.email to null; resetAfterSubmit works without directive
+    testimonials.request.and.returnValue(of({
+      token: 'tok-no-mail',
+      emailed: false,
+      testimonial: { ...received, recipientEmail: undefined as unknown as string | null }
+    }));
+    component.form.patchValue({ contactId: 1 });
+    component.ask();
+    expect(component.asked?.email).toBeNull();
+    (component as unknown as { resetAfterSubmit(d: unknown): void }).resetAfterSubmit(undefined);
   });
 });

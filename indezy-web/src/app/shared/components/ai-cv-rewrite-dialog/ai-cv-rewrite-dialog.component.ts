@@ -191,11 +191,11 @@ export class AiCvRewriteDialogComponent {
   /** Each block the AI changed, kept, its wording ready to edit; the ones it left as they were are not shown. */
   private show(rewrite: AiCvRewrite): void {
     this.rewrite = rewrite;
-    const block = (key: string, label: string, before: string | null, after: string | null, options: Partial<ReviewBlock>): ReviewBlock => ({
-      key, label, before, text: after ?? '', keep: !!after && changed(before, after), locked: false, refining: false, refinable: true,
+    const block = (key: string, label: string, before: string | null, after: string, options: Partial<ReviewBlock>): ReviewBlock => ({
+      key, label, before, text: after, keep: changed(before, after), locked: false, refining: false, refinable: true,
       multiline: true, max: 600, ...options });
     const items = (list: AiCvItem[], kind: 'mission' | 'position'): ReviewBlock[] => list
-      .filter(item => !!item.after && changed(item.before, item.after))
+      .filter((item): item is AiCvItem & { after: string } => !!item.after && changed(item.before, item.after))
       .map(item => block(`${kind}-${item.number}`, `ai.cv.${kind}`, item.before, item.after, { params: { title: item.title ?? '' }, item }));
     this.blocks = [
       ...(changed(rewrite.headline.before, rewrite.headline.after) && rewrite.headline.after ?

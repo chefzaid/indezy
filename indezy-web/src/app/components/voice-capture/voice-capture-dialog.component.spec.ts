@@ -116,10 +116,15 @@ describe('VoiceCaptureDialogComponent', () => {
       stop = jasmine.createSpy('stop');
       constructor() { instance = this; }
     }
-    win.SpeechRecognition = undefined;
+    delete win.SpeechRecognition;
     win.webkitSpeechRecognition = FakeRecognition;
     try {
       const { comp } = setup();
+      expect(comp.speechSupported).toBeTrue();
+      TestBed.inject(TranslateService).use('fr');
+      comp.toggleDictation();
+      expect(instance!.lang).toBe('fr-FR');
+      comp.toggleDictation();
       TestBed.inject(TranslateService).use('en');
       comp.toggleDictation();
       expect(comp.listening()).toBeTrue();

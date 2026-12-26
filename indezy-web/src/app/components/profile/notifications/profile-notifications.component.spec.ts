@@ -231,9 +231,15 @@ describe('ProfileNotificationsComponent', () => {
     component.setChannel('FOLLOW', 'OFF');
     expect(networkService.saveNotificationSettings).toHaveBeenCalledWith(['LIKE', 'FOLLOW'], ['COMMENT']);
 
-    networkService.saveNotificationSettings.and.returnValue(of({ off: ['FOLLOW'], emailed: ['COMMENT'] }));
+    networkService.saveNotificationSettings.and.returnValue(of({ off: ['FOLLOW'], emailed: undefined as unknown as NoticeSettings['emailed'] }));
     component.setChannel('LIKE', 'APP');
     expect(networkService.saveNotificationSettings).toHaveBeenCalledWith(['FOLLOW'], ['COMMENT']);
+    expect(component.noticesEmailed).toEqual([]);
+
+    // Loading network settings with undefined emailed defaults noticesEmailed to []
+    networkService.notificationSettings.and.returnValue(of({ off: ['LIKE'], emailed: undefined as unknown as NoticeSettings['emailed'] }));
+    component.load();
+    expect(component.noticesEmailed).toEqual([]);
 
     networkService.saveNotificationSettings.and.returnValue(throwError(() => new Error('500')));
     component.setChannel('COMMENT', 'OFF');

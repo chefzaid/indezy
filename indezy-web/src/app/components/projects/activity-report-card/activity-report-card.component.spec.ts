@@ -651,10 +651,15 @@ describe('ActivityReportCardComponent', () => {
     const valData2 = open.calls.mostRecent().args[1]!.data as ActivityValidatorDialogData;
     expect(valData2.companies).toEqual([{ id: 8, name: '' }, { id: 3, name: '' }]);
 
-    // ngOnChanges with project lacking id is ignored
+    // ngOnChanges with project lacking id is ignored; emailLink handles missing project id and roleSlug handles null/undefined
     service.getReport.calls.reset();
-    fixture.componentRef.setInput('project', { role: 'No id' } as ProjectDto);
+    fixture.componentRef.setInput('project', { role: undefined as unknown as string, clientId: 3 } as ProjectDto);
     fixture.detectChanges();
     expect(service.getReport).not.toHaveBeenCalled();
+    component.link = 'https://example.com/activity-report#tok2';
+    component.emailLink();
+    const emailDataNoId = open.calls.mostRecent().args[1]!.data as ClientEmailDialogData;
+    expect(emailDataNoId.projectId).toBeNull();
+    expect((component as unknown as { roleSlug(r?: string | null): string }).roleSlug(null)).toBe('');
   });
 });
