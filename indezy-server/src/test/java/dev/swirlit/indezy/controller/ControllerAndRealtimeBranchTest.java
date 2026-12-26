@@ -124,4 +124,114 @@ class ControllerAndRealtimeBranchTest {
         verify(relay, org.mockito.Mockito.times(2)).send(any(), any());
         verify(push, org.mockito.Mockito.times(2)).notify(any(), any(), any(), any());
     }
+
+    @Test
+    void coversBatch25bSingleBranchControllersMailPropertiesAndUserMapper() {
+        // AccountSecurityController.signOut with no session id in security context
+        org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        AccountSecurityController securityController = new AccountSecurityController(
+            mock(dev.swirlit.indezy.service.AccountSessionService.class),
+            mock(dev.swirlit.indezy.service.AccountEventService.class),
+            mock(dev.swirlit.indezy.service.ApiTokenService.class));
+        assertThatThrownBy(securityController::signOut)
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+
+        // BookingController.convert with null request body
+        BookingService bookingService = mock(BookingService.class);
+        AccessGuard accessGuard = mock(AccessGuard.class);
+        when(accessGuard.requireWorkspace(null)).thenReturn(7L);
+        BookingController bookingController = new BookingController(bookingService, accessGuard);
+        bookingController.convert(42L, null);
+        verify(bookingService).convertToCrm(7L, 42L, new BookingDtos.ConvertRequest(false, null));
+
+        // ComplianceController.upload with label > 100 chars
+        ComplianceController complianceController = new ComplianceController(
+            mock(dev.swirlit.indezy.service.ComplianceDocumentService.class),
+            mock(dev.swirlit.indezy.service.CompliancePackService.class),
+            accessGuard);
+        assertThatThrownBy(() -> complianceController.upload(null, null, "x".repeat(101), null, null))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        // ContactEmailPages.escape(null)
+        assertThat(ContactEmailPages.escape(null)).isEmpty();
+
+        // GlobalSearchController.search(null, null)
+        dev.swirlit.indezy.service.GlobalSearchService globalSearch = mock(dev.swirlit.indezy.service.GlobalSearchService.class);
+        GlobalSearchController searchController = new GlobalSearchController(globalSearch, accessGuard);
+        searchController.search(null, null);
+        verify(globalSearch).search(7L, null, null);
+
+        // NetworkPostController.missionMatches when workspaceOrNull returns null
+        AccessGuard failingGuard = mock(AccessGuard.class);
+        when(failingGuard.requireWorkspace(null)).thenReturn(null);
+        NetworkPostController postController = new NetworkPostController(
+            mock(dev.swirlit.indezy.service.NetworkPostService.class),
+            mock(dev.swirlit.indezy.service.NetworkCommentService.class),
+            mock(dev.swirlit.indezy.service.NetworkTagService.class),
+            mock(dev.swirlit.indezy.service.NetworkDraftService.class),
+            mock(dev.swirlit.indezy.service.NetworkConfidentialityService.class),
+            mock(dev.swirlit.indezy.service.NetworkPollService.class),
+            mock(dev.swirlit.indezy.service.NetworkPipelineService.class),
+            mock(dev.swirlit.indezy.service.NetworkForYouService.class),
+            failingGuard,
+            mock(dev.swirlit.indezy.service.NetworkFeedService.class),
+            mock(dev.swirlit.indezy.service.NetworkAnalyticsService.class));
+        assertThat(postController.missionMatches(List.of(1L))).isEmpty();
+
+        // OfferController.cluster when optional clusteringService is null
+        OfferController offerController = new OfferController(
+            mock(dev.swirlit.indezy.service.OfferSearchService.class),
+            mock(dev.swirlit.indezy.service.OfferStateService.class),
+            mock(dev.swirlit.indezy.service.OfferImportService.class),
+            mock(dev.swirlit.indezy.service.OfferApplicationService.class),
+            mock(dev.swirlit.indezy.service.OfferBulkService.class),
+            mock(dev.swirlit.indezy.service.OfferLinkService.class),
+            mock(dev.swirlit.indezy.service.OfferTrendService.class),
+            mock(dev.swirlit.indezy.service.SkillsGapService.class),
+            mock(dev.swirlit.indezy.service.TrainingCatalog.class),
+            mock(dev.swirlit.indezy.service.OfferPublisherInsightService.class),
+            mock(dev.swirlit.indezy.service.OfferMarketService.class),
+            accessGuard);
+        assertThatThrownBy(() -> offerController.cluster(1L, null))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+
+        // ProfileCvController.keep with oversized file
+        ProfileCvController cvController = new ProfileCvController(mock(dev.swirlit.indezy.service.ProfileCvService.class), accessGuard);
+        org.springframework.web.multipart.MultipartFile bigFile = mock(org.springframework.web.multipart.MultipartFile.class);
+        when(bigFile.getSize()).thenReturn((long) dev.swirlit.indezy.model.ProfileCv.MAX_BYTES + 1);
+        assertThatThrownBy(() -> cvController.keep(bigFile)).isInstanceOf(IllegalArgumentException.class);
+
+        // PublicCalendarController.feed rate limit exceeded
+        dev.swirlit.indezy.service.CalendarIcsService calSvc = mock(dev.swirlit.indezy.service.CalendarIcsService.class);
+        when(calSvc.exportByFeedToken("tok")).thenReturn("BEGIN:VCALENDAR");
+        PublicCalendarController calController = new PublicCalendarController(calSvc);
+        MockHttpServletRequest calReq = new MockHttpServletRequest();
+        calReq.setRemoteAddr("198.51.100.88");
+        for (int i = 0; i < 60; i++) {
+            assertThat(calController.feed("tok", calReq).getStatusCode().value()).isEqualTo(200);
+        }
+        assertThatThrownBy(() -> calController.feed("tok", calReq)).isInstanceOf(TooManyRequestsException.class);
+
+        // PublicTestimonialController.answer with null optional emails sender
+        dev.swirlit.indezy.service.TestimonialService testSvc = mock(dev.swirlit.indezy.service.TestimonialService.class);
+        PublicTestimonialController testController = new PublicTestimonialController(testSvc);
+        testController.answer("tok", null);
+        verify(testSvc).answer("tok", null);
+
+        // MailProperties.replies with null inboundSecret
+        dev.swirlit.indezy.mail.MailProperties props = new dev.swirlit.indezy.mail.MailProperties(
+            "re_key", "from@indezy.test", "https://indezy.test", "https://api.resend.com", "replies.test", null, "");
+        assertThat(props.replies()).isFalse();
+
+        // UserMapper.replaceLists skipping null SkillDetail entries
+        dev.swirlit.indezy.mapper.UserMapper userMapper = new dev.swirlit.indezy.mapper.UserMapperImpl();
+        dev.swirlit.indezy.dto.UserDto userDto = new dev.swirlit.indezy.dto.UserDto();
+        userDto.setSkills(List.of("Java"));
+        java.util.Map<String, dev.swirlit.indezy.dto.SkillDetailDto> details = new java.util.HashMap<>();
+        details.put("Java", null);
+        userDto.setSkillDetails(details);
+        dev.swirlit.indezy.model.User user = new dev.swirlit.indezy.model.User();
+        userMapper.replaceLists(userDto, user);
+        assertThat(user.getSkillDetails()).isEmpty();
+    }
 }

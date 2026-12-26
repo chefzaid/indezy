@@ -160,4 +160,52 @@ class UserModelTest {
         assertThat(dev.swirlit.indezy.model.enums.OfferLeftOutSite.INDEED.freelanceSearchUrl("   ", "   "))
             .doesNotContain("&q=").doesNotContain("&l=");
     }
+
+    @Test
+    void coversBatch25bSingleBranchModelsAndEnums() {
+        ActivityDay fullDay = new ActivityDay(java.time.LocalDate.of(2026, 11, 2),
+            dev.swirlit.indezy.model.enums.ActivityDayType.ONSITE, false);
+        ActivityDay halfDay = new ActivityDay(java.time.LocalDate.of(2026, 11, 2),
+            dev.swirlit.indezy.model.enums.ActivityDayType.REMOTE, true,
+            dev.swirlit.indezy.model.enums.ActivityDayPeriod.MORNING);
+        assertThat(ActivityDay.IN_ORDER.compare(fullDay, halfDay)).isNegative();
+
+        Map<dev.swirlit.indezy.model.enums.BodyBlock, BlockStyle> withNullKey = new HashMap<>();
+        withNullKey.put(null, BlockStyle.USUAL);
+        assertThat(BlockStyle.normalize(withNullKey)).isEmpty();
+
+        Invoice invoice = new Invoice();
+        ReflectionTestUtils.setField(invoice, "lines", null);
+        assertThat(invoice.getLines()).isEmpty();
+
+        JobOfferState state = new JobOfferState();
+        state.setNote("   ");
+        assertThat(state.getNote()).isNull();
+
+        NetworkLike like = new NetworkLike();
+        like.setReaction(null);
+        assertThat(like.reactionOrLike()).isEqualTo(dev.swirlit.indezy.model.enums.NetworkReaction.LIKE);
+
+        Season season = new Season();
+        season.setStartDate(null);
+        assertThat(season.isActiveOn(java.time.LocalDate.of(2026, 6, 1))).isFalse();
+        season.setStartDate(java.time.LocalDate.of(2026, 6, 10));
+        assertThat(season.isActiveOn(java.time.LocalDate.of(2026, 6, 1))).isFalse();
+        season.setEndDate(java.time.LocalDate.of(2026, 6, 20));
+        assertThat(season.isActiveOn(java.time.LocalDate.of(2026, 6, 25))).isFalse();
+        season.setClosed(true);
+        assertThat(season.isActiveOn(java.time.LocalDate.of(2026, 6, 15))).isFalse();
+
+        TemplateStep step = new TemplateStep();
+        step.setChecklist("   ");
+        assertThat(step.checklistItems()).isEmpty();
+
+        assertThat(dev.swirlit.indezy.model.enums.ExpenseTreatment.of(dev.swirlit.indezy.model.enums.LegalForm.OTHER))
+            .isEqualTo(dev.swirlit.indezy.model.enums.ExpenseTreatment.RECORDED);
+
+        JobOffer untitled = new JobOffer();
+        untitled.setTitle(null);
+        untitled.setDescription("Mission Java");
+        assertThat(dev.swirlit.indezy.model.enums.OfferDealBreaker.of(untitled, null)).isEmpty();
+    }
 }

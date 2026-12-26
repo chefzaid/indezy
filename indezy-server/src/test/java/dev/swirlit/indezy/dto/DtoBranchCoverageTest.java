@@ -259,4 +259,31 @@ class DtoBranchCoverageTest {
         var subSummary = new SubcontractingDtos.SubcontractingSummary(null, null, null, null, null);
         assertThat(subSummary.subcontractors()).isEmpty();
     }
+
+    @Test
+    void coversBatch25bSingleBranchDtos() throws Exception {
+        assertThat(new BookingDtos.Settings(true, "Call", 30, 0, 1, 14, null).windows()).isNull();
+        assertThat(new BulkDeleteRequest(null).ids()).isNull();
+        assertThat(new ComplianceDtos.PackRequest("Acme", null, 14).documentIds()).isNull();
+        assertThat(new ContractChecksRequest(null).checks()).isNull();
+        assertThat(new NetworkMeetupDtos.NewMeetup("Meetup", null, null, null, true, null, null, null, null).tags()).isEmpty();
+        assertThat(new OfferBulkImportRequest(null).offerIds()).isNull();
+        assertThat(new OfferClusterDtos.Detail("k", 1, 1, null, null, null, null, null, null, null).siblings()).isEmpty();
+        var offer = new OfferDto(
+            1L, null, null, null, "Dev", null, null, null, null, null, null, null, null, null, null, null, null,
+            null, null, null, null, null, null, null, null, null, null, false, false, false, false, null,
+            null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        assertThat(offer.alsoOn()).isEmpty();
+        assertThat(new PipelineTemplateDto.Step("Intro", null).checklist()).isEmpty();
+        assertThat(new PipelineTemplateStepsRequest("T", null, null).steps()).isNull();
+        assertThat(new ProjectBulkUpdateRequest(null, ProjectBulkUpdateRequest.Action.ARCHIVE, null, null, null, null, null)
+            .projectIds()).isNull();
+        assertThat(new PublicProfileSettingsDto(true, "   ").slug()).isNull();
+        var support = new SupportDtos.Request(1L, null, "Subj", "Desc", null, null, null, null, null, null, null);
+        assertThat(support.attachments()).isEmpty();
+        assertThat(new VoiceCaptureDtos.ClientProposal(null, "Acme", null, true, null).candidates()).isEmpty();
+        assertThat(new WebhookDtos.Write("https://example.com/hook", null, true).events()).isNull();
+        WorkspaceImportFile allNullBilling = mapper.readValue("{\"billing\":{}}", WorkspaceImportFile.class);
+        assertThat(allNullBilling.hasBillingData()).isFalse();
+    }
 }
