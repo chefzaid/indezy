@@ -902,4 +902,76 @@ class BookingServiceTest {
         when(steps.findByFreelanceIdAndDateBetween(eq(1L), any(), any())).thenReturn(List.of());
         assertThat(service.publicPage("no-unavail").days()).isNotEmpty();
     }
+
+    @Test
+    void coversBlankBookingPhoneNullFreelanceNameBlankEmailEmptyNameAndNullMail() {
+        // Existing contact with blank phone + booking with blank phone; freelance with null firstName; null email from composer
+        Contact existingBlankPhone = new Contact();
+        existingBlankPhone.setId(301L);
+        existingBlankPhone.setEmail("blank@esn.fr");
+        existingBlankPhone.setPhone("   ");
+        Client client = new Client();
+        client.setId(302L);
+        existingBlankPhone.setClient(client);
+
+        Booking withBlankPhone = new Booking();
+        withBlankPhone.setId(300L);
+        withBlankPhone.setFreelanceId(1L);
+        withBlankPhone.setStartsAt(NOW.plusSeconds(3600));
+        withBlankPhone.setEndsAt(NOW.plusSeconds(5400));
+        withBlankPhone.setName("   ");
+        withBlankPhone.setEmail("blank@esn.fr");
+        withBlankPhone.setPhone("   ");
+        when(bookings.findByIdAndFreelanceId(300L, 1L)).thenReturn(Optional.of(withBlankPhone));
+        when(contacts.findByFreelanceId(1L)).thenReturn(List.of(existingBlankPhone));
+        service.convertToCrm(1L, 300L, new BookingDtos.ConvertRequest(false, null));
+        assertThat(existingBlankPhone.getPhone()).isEqualTo("   ");
+
+        // Blank/null booking email & empty booking name -> splitName falls back to "Contact"
+        Booking noEmail = new Booking();
+        noEmail.setId(305L);
+        noEmail.setFreelanceId(1L);
+        noEmail.setStartsAt(NOW.plusSeconds(3600));
+        noEmail.setEndsAt(NOW.plusSeconds(5400));
+        noEmail.setName("   ");
+        noEmail.setEmail("   ");
+        noEmail.setCompany("Anon Co");
+        when(bookings.findByIdAndFreelanceId(305L, 1L)).thenReturn(Optional.of(noEmail));
+        when(clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(1L, "Anon Co")).thenReturn(Optional.of(client));
+        org.mockito.ArgumentCaptor<Contact> savedContact = org.mockito.ArgumentCaptor.forClass(Contact.class);
+        when(contacts.save(savedContact.capture())).thenAnswer(inv -> {
+            Contact c = inv.getArgument(0);
+            c.setId(306L);
+            return c;
+        });
+        service.convertToCrm(1L, 305L, new BookingDtos.ConvertRequest(false, null));
+        assertThat(savedContact.getValue().getFirstName()).isEqualTo("Contact");
+
+        noEmail.setEmail(null);
+        noEmail.setName("Madonna");
+        noEmail.setContactId(null);
+        service.convertToCrm(1L, 305L, new BookingDtos.ConvertRequest(false, null));
+
+        // Null freelance firstName in name() + composer returning null email + null mailer in sendAfterCommit()
+        freelance.setFirstName(null);
+        freelance.setLastName("Solo");
+        Booking toCancel = new Booking();
+        toCancel.setId(307L);
+        toCancel.setFreelanceId(1L);
+        toCancel.setStartsAt(NOW.plusSeconds(3600));
+        toCancel.setEndsAt(NOW.plusSeconds(5400));
+        toCancel.setName("Rec");
+        toCancel.setEmail("rec@esn.fr");
+        when(bookings.findByIdAndFreelanceId(307L, 1L)).thenReturn(Optional.of(toCancel));
+        when(emailComposer.composeCancellation(any(), any(), any(), anyBoolean(), any())).thenReturn(null);
+        service.cancel(1L, 307L);
+        assertThat(toCancel.getCancelledAt()).isEqualTo(NOW);
+
+        toCancel.setCancelledAt(null);
+        service.setMailDependencies(null, emailComposer);
+        when(emailComposer.composeCancellation(any(), any(), any(), anyBoolean(), any()))
+            .thenReturn(new Email("rec@esn.fr", "Subj", "<p>x</p>", "x", Map.of(), "k"));
+        service.cancel(1L, 307L);
+        assertThat(toCancel.getCancelledAt()).isEqualTo(NOW);
+    }
 }

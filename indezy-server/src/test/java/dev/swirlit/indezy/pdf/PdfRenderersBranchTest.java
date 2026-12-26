@@ -78,17 +78,21 @@ class PdfRenderersBranchTest {
             "Alice", t.plusMinutes(5), "Hidden", true, true, null, null, "Card", "❤️ 1");
         ConversationPdfRenderer.Line blankText = new ConversationPdfRenderer.Line(
             "Bob", t.plusMinutes(10), "   ", false, false, null);
+        ConversationPdfRenderer.Line nullTextBlankExtras = new ConversationPdfRenderer.Line(
+            "Bob", t.plusMinutes(12), null, false, false, null, List.of(), "   ", "   ");
         assertThat(full.toString()).contains("Line[sentAt=");
 
         ConversationPdfRenderer.Conversation conv = new ConversationPdfRenderer.Conversation(
-            "Zaid", null, null, List.of(full, deleted, blankText));
-        assertThat(conv.toString()).contains("Conversation[lines=3]");
+            "Zaid", null, null, List.of(full, deleted, blankText, nullTextBlankExtras));
+        assertThat(conv.toString()).contains("Conversation[lines=4]");
 
         byte[] fr = renderer.render(conv, DocumentLanguage.FR, LocalDate.of(2026, 10, 15));
         assertThat(fr).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
+        byte[] enFormer = renderer.render(conv, DocumentLanguage.EN, LocalDate.of(2026, 10, 15));
+        assertThat(enFormer).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
 
         ConversationPdfRenderer.Conversation named = new ConversationPdfRenderer.Conversation(
-            "Zaid", "Alice Martin", "alice", List.of(full, deleted, blankText));
+            "Zaid", "Alice Martin", "alice", List.of(full, deleted, blankText, nullTextBlankExtras));
         byte[] en = renderer.render(named, DocumentLanguage.EN, LocalDate.of(2026, 10, 15));
         assertThat(en).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
     }

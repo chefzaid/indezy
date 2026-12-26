@@ -210,4 +210,31 @@ class ExpenseReportPdfRendererTest {
         assertThat(ExpenseReportPdfRenderer.runTranscoder(new String[] {"sh", "-c", "sleep 2"}, new byte[0])).isEmpty();
         assertThat(Thread.interrupted()).isTrue();
     }
+
+    @Test
+    void expenseReportPageCoversLongWrappedDetailBlankDetailMultiPageAndNullAmountCaption() throws Exception {
+        java.util.List<ExpenseReportDocument.Line> many = new java.util.ArrayList<>();
+        many.add(new ExpenseReportDocument.Line(1, LocalDate.of(2026, 6, 1), "Déplacement",
+            "Billet TGV Paris-Lyon aller-retour première classe pour atelier architecture et revue technique avec toute l'équipe client",
+            new BigDecimal("120.00"), BigDecimal.ZERO, new BigDecimal("120.00"), true, false, null));
+        many.add(new ExpenseReportDocument.Line(2, LocalDate.of(2026, 6, 2), "Repas", "   ",
+            new BigDecimal("15.00"), BigDecimal.ZERO, new BigDecimal("15.00"), false, false, null));
+        many.add(new ExpenseReportDocument.Line(3, LocalDate.of(2026, 6, 3), "Divers", null,
+            new BigDecimal("10.00"), BigDecimal.ZERO, new BigDecimal("10.00"), false, false, null));
+        for (int i = 4; i <= 60; i++) {
+            many.add(new ExpenseReportDocument.Line(i, LocalDate.of(2026, 6, ((i - 1) % 28) + 1), "Repas", "Déjeuner mission #" + i,
+                new BigDecimal("18.00"), new BigDecimal("2.00"), new BigDecimal("20.00"), false, false, null));
+        }
+
+        ExpenseReportPdfRenderer renderer = new ExpenseReportPdfRenderer();
+        byte[] rendered = renderer.render(new ExpenseReportDocument(
+            DocumentLanguage.FR, "Zaid Dev", YearMonth.of(2026, 6), "Lead Java", many, null));
+        try (PDDocument out = Loader.loadPDF(rendered)) {
+            assertThat(out.getNumberOfPages()).isGreaterThanOrEqualTo(2);
+        }
+
+        ExpenseReportDocument.Line nullAmount = new ExpenseReportDocument.Line(
+            1, LocalDate.of(2026, 6, 1), "Divers", null, null, null, null, false, false, null);
+        assertThat(ExpenseReportPage.caption(nullAmount, DocumentLanguage.FR)).contains("0,00");
+    }
 }

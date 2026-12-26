@@ -59,9 +59,10 @@ class MarketReportServiceTest {
         for (int i = 20; i < 30; i++) {
             currentRows.add(new Object[]{(long) i, null, i % 2 == 0 ? null : "   ", "ZZ", null, 550, null});
         }
-        // Invalid/zero rate row and below-threshold skill ("Rust") & null region
+        // Invalid/zero rate row and below-threshold skill ("Rust") & below-threshold region ("53") & null region
         currentRows.add(new Object[]{200L, null, "Java", null, Seniority.JUNIOR, 0, 0});
         currentRows.add(new Object[]{201L, null, "Rust", null, Seniority.JUNIOR, null, 650});
+        currentRows.add(new Object[]{202L, null, "Rust", "53", Seniority.JUNIOR, 620, 620});
 
         // Previous quarter: 10 Java missions + 1 skill-less + 2 Rust (below threshold)
         List<Object[]> previousRows = new ArrayList<>();

@@ -86,9 +86,20 @@ public class DocxParagraphsTest {
             throw new IllegalStateException(e);
         }
         assertThatThrownBy(() -> DocxParagraphs.read(bytes.toByteArray())).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> DocxParagraphs.rewrite(withDtd, Map.of(-1, "y"))).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> DocxParagraphs.rewrite(withDtd, Map.of(3, "y"))).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> DocxParagraphs.rewrite(docx("<w:p><w:pPr/></w:p>"), Map.of(0, "y")))
             .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> DocxParagraphs.read("not a zip".getBytes(StandardCharsets.UTF_8))).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void handlesCommentsTextWrappingBreaksAndEmptyReplacementText() {
+        String extra = "<w:p><!-- comment --><w:r><w:t>Line A</w:t><w:br w:type=\"textWrapping\"/><w:t>Line B</w:t></w:r></w:p>";
+        byte[] doc = docx(extra);
+        assertThat(DocxParagraphs.read(doc)).containsExactly("Line A\nLine B");
+
+        byte[] emptied = DocxParagraphs.rewrite(doc, Map.of(0, ""));
+        assertThat(DocxParagraphs.read(emptied)).containsExactly("");
     }
 }

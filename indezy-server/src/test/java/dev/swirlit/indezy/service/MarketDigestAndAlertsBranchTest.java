@@ -171,12 +171,28 @@ class MarketDigestAndAlertsBranchTest {
         NetworkDtos.MemberCard nonRemoteLyon = new NetworkDtos.MemberCard("e", "E", "D", null, "Dev", List.of("Java"), "Lyon", false, null, null, List.of(), false);
         NetworkDtos.PostDetails parisDetails = new NetworkDtos.PostDetails(null, null, null, "Paris", 2, null, null, List.of("Java"));
         NetworkDtos.PostDetails noCityDetails = new NetworkDtos.PostDetails(null, null, null, null, 2, null, null, List.of("Java"));
+        NetworkDtos.PostDetails blankCityDetails = new NetworkDtos.PostDetails(null, null, null, "   ", 2, null, null, List.of("Java"));
         assertThat(NetworkMissionAlerts.matches(parisDetails, nonRemoteNullCity)).isFalse();
         assertThat(NetworkMissionAlerts.matches(parisDetails, nonRemoteParis)).isTrue();
         assertThat(NetworkMissionAlerts.matches(parisDetails, nonRemoteLyon)).isFalse();
         assertThat(NetworkMissionAlerts.matches(noCityDetails, nonRemoteNullCity)).isTrue();
+        assertThat(NetworkMissionAlerts.matches(blankCityDetails, nonRemoteNullCity)).isTrue();
+    }
 
-        // Full-remote post without privacy dependencies + missing live card in map
+    @Test
+    void networkMissionAlertsCoversPublicCommunityAndMissingPrivacyRepositories() {
+        NetworkService network = mock(NetworkService.class);
+        NetworkMemberRepository members = mock(NetworkMemberRepository.class);
+        NetworkNotificationService notices = mock(NetworkNotificationService.class);
+        NetworkCommunityRepository communities = mock(NetworkCommunityRepository.class);
+        NetworkMember author = new NetworkMember();
+        author.setUserId(1L);
+        author.setPrivateCard(true);
+        NetworkMember follower = new NetworkMember();
+        follower.setUserId(2L);
+        when(members.findByUserId(1L)).thenReturn(Optional.of(author));
+
+        // Full-remote post without privacy dependencies + missing live card in map + private author & community with null privacy repos
         NetworkMissionAlerts bareAlerts = new NetworkMissionAlerts(network, members, notices);
         NetworkPostDetails fullRemote = new NetworkPostDetails();
         fullRemote.setStack("Java");
@@ -185,10 +201,25 @@ class MarketDigestAndAlertsBranchTest {
         NetworkPost publicPost = new NetworkPost();
         publicPost.setId(4L);
         publicPost.setAuthorId(1L);
+        publicPost.setCommunityId(10L);
         publicPost.setDetails(fullRemote);
         when(members.findByActiveTrue()).thenReturn(List.of(follower));
         when(network.liveCards(List.of(follower))).thenReturn(Map.of());
         bareAlerts.published(publicPost);
+
+        // Public community (isPrivate == false) and private community with null communityMembers repo
+        NetworkCommunity pubComm = new NetworkCommunity();
+        pubComm.setPrivateCommunity(false);
+        NetworkCommunity privComm = new NetworkCommunity();
+        privComm.setPrivateCommunity(true);
+        when(communities.findById(20L)).thenReturn(Optional.of(pubComm));
+        when(communities.findById(10L)).thenReturn(Optional.of(privComm));
+        NetworkMissionAlerts noCmAlerts = new NetworkMissionAlerts(network, members, notices);
+        noCmAlerts.setPrivacyDependencies(null, communities, null);
+        publicPost.setCommunityId(20L);
+        noCmAlerts.published(publicPost);
+        publicPost.setCommunityId(10L);
+        noCmAlerts.published(publicPost);
     }
 
     @Test

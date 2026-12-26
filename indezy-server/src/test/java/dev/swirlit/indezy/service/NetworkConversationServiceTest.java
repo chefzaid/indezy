@@ -390,7 +390,20 @@ class NetworkConversationServiceTest {
         roleOnlyCard.setCity("  ");
         roleOnlyCard.setTechStack("  ");
         replyToMissing.setCard(roleOnlyCard);
-        when(messages.findByConversationIdOrderByIdAsc(50L)).thenReturn(List.of(deleted, replyToDeleted, replyToMissing));
+        NetworkMessage nullRoleCardMsg = new NetworkMessage();
+        nullRoleCardMsg.setId(204L);
+        nullRoleCardMsg.setSenderId(1L);
+        nullRoleCardMsg.setText("null role card");
+        nullRoleCardMsg.setCard(new NetworkOpportunityCard());
+        NetworkMessage nullFieldsCardMsg = new NetworkMessage();
+        nullFieldsCardMsg.setId(205L);
+        nullFieldsCardMsg.setSenderId(1L);
+        nullFieldsCardMsg.setText("null fields card");
+        NetworkOpportunityCard minCard = new NetworkOpportunityCard();
+        minCard.setRole("Architect");
+        nullFieldsCardMsg.setCard(minCard);
+        when(messages.findByConversationIdOrderByIdAsc(50L))
+            .thenReturn(List.of(deleted, replyToDeleted, replyToMissing, nullRoleCardMsg, nullFieldsCardMsg));
         when(shared.card(2L)).thenReturn(Optional.empty());
         when(network.liveCard(alice)).thenReturn(Optional.empty());
         when(pdf.render(any(), any(), any())).thenReturn(new byte[]{9});
@@ -398,6 +411,11 @@ class NetworkConversationServiceTest {
         NetworkConversations.Seen formerSeen = new NetworkConversations.Seen(ownEmpty, 2L, null, null);
         when(shared.seen(1L, ownEmpty)).thenReturn(Optional.of(formerSeen));
         assertThat(service.pdf(1L, 50L, DocumentLanguage.EN).fileName()).startsWith("conversation-former-member-50-");
+
+        // Empty message list with non-null files & reactions exercises messageIds.isEmpty() == true
+        service.setPdfExtras(files, reactions);
+        when(messages.findByConversationIdOrderByIdAsc(50L)).thenReturn(List.of());
+        assertThat(service.pdf(1L, 50L, DocumentLanguage.FR).content()).hasSize(1);
 
         // 4. export with deleted conversation (null) and direct conversation handle
         NetworkMessage orphanMsg = new NetworkMessage();

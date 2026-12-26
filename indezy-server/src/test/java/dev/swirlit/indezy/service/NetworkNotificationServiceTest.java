@@ -408,6 +408,25 @@ class NetworkNotificationServiceTest {
         when(posts.findAllById(any())).thenReturn(List.of(pubPost));
         when(members.findByUserIdInAndActiveTrue(any())).thenReturn(List.of(target));
         assertThat(service.list(1L)).hasSize(4);
+
+        // Public community mention (communityId != null, isPrivate == false) + post with null authorId + null adminService in closedCommunities
+        NetworkCommunity publicComm = new NetworkCommunity();
+        publicComm.setId(95L);
+        publicComm.setPrivateCommunity(false);
+        when(communities.findById(95L)).thenReturn(Optional.of(publicComm));
+        when(members.findByUserId(1L)).thenReturn(Optional.empty());
+        when(members.findByHandle("tar_u")).thenReturn(Optional.of(target));
+        when(members.findByUserId(5L)).thenReturn(Optional.of(target));
+        service.mentions("Hello @tar_u", 1L, 77L, 95L);
+
+        service.setPrivacyDependencies(communityMembers, followRepository, null);
+        when(posts.findAllById(any())).thenReturn(List.of(pubPost));
+        assertThat(service.list(1L)).hasSize(4);
+
+        // cmRepo == null with adminService != null and non-empty posts with fRepo == null
+        service.setPrivacyDependencies(null, null, admin);
+        when(posts.findAllById(any())).thenReturn(List.of(pubPost));
+        assertThat(service.list(1L)).hasSize(4);
     }
 
     private static NetworkNotification notif(Long actorId, NetworkNotificationType type, Long postId,

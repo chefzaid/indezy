@@ -195,6 +195,8 @@ class AccountDeletionServiceTest {
         when(sessionRepo.findById(60L)).thenReturn(Optional.of(pwSession));
 
         // Blank password and wrong password rejected
+        assertThatThrownBy(() -> service.request(20L, 60L, "pw@example.test", null, "123456"))
+            .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> service.request(20L, 60L, "pw@example.test", "  ", "123456"))
             .isInstanceOf(IllegalArgumentException.class);
         when(encoder.matches("wrong", "$2a$hash")).thenReturn(false);
@@ -207,9 +209,32 @@ class AccountDeletionServiceTest {
         assertThatThrownBy(() -> service.request(20L, 60L, "pw@example.test", "good", null))
             .isInstanceOf(IllegalArgumentException.class);
 
-        // Blank passwordHash user bypasses password check; null secret bypasses TOTP check
+        // sessionId != null with null sessionRepository falls back to password check; null passwordEncoder skips password check
+        service.setSecurityDependencies(null, totp, null);
+        u.setTwoFactorEnabled(false);
+        assertThat(service.request(20L, 60L, "pw@example.test", null, null)).isEqualTo(LocalDate.of(2026, 12, 17));
+        u.setDeletedAt(null);
+
+        // Blank and null passwordHash users bypass password check; null secret bypasses TOTP check
+        service.setSecurityDependencies(encoder, totp, sessionRepo);
         u.setPasswordHash("  ");
+        u.setTwoFactorEnabled(true);
         u.setTwoFactorSecret(null);
         assertThat(service.request(20L, null, "pw@example.test", null, null)).isEqualTo(LocalDate.of(2026, 12, 17));
+        u.setDeletedAt(null);
+        u.setPasswordHash(null);
+        assertThat(service.request(20L, null, "pw@example.test", null, null)).isEqualTo(LocalDate.of(2026, 12, 17));
+
+        // purgeDue: still-restorable user skipped & null transaction result handled
+        User recent = user(21L);
+        recent.setDeletedAt(LocalDateTime.of(2026, 11, 15, 9, 0));
+        when(users.heldBefore(any())).thenReturn(List.of(21L, 22L));
+        when(users.findById(21L)).thenReturn(Optional.of(recent));
+        org.mockito.Mockito.doAnswer(call -> {
+            Object res = ((TransactionCallback<Integer>) call.getArgument(0)).doInTransaction(null);
+            return Integer.valueOf(0).equals(res) ? null : res;
+        }).when(transactions).execute(any());
+        when(users.findById(22L)).thenReturn(Optional.empty());
+        assertThat(service.purgeDue()).isZero();
     }
 }

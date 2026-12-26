@@ -195,5 +195,33 @@ class QuoteTermsPdfTest {
             () -> withLh.render(quote(), seller, new InvoiceBuyer(), 30, null, new byte[] {1, 2, 3}))
             .isInstanceOf(java.io.UncheckedIOException.class);
     }
+
+    @Test
+    void coversValidUntilFieldsPaymentOnReceiptAndAllSignatureBlockStyles() throws IOException {
+        Quote q = quote();
+        q.setNumber("D2026-042");
+        q.setIssueDate(java.time.LocalDate.of(2026, 10, 1));
+        q.setValidUntil(java.time.LocalDate.of(2026, 10, 31));
+        InvoiceSeller seller = seller();
+        seller.setFooter("Valable jusqu'au 31 octobre 2026");
+        seller.setBlockStyles("SIGNATURE=SMALL,LEFT");
+        assertThat(new QuotePage(null, q, seller, new InvoiceBuyer(), 0, null, false).fields()).containsKey("validUntil");
+        try (PDDocument doc = Loader.loadPDF(renderer.render(q, seller, new InvoiceBuyer(), 0, null))) {
+            String text = new PDFTextStripper().getText(doc);
+            assertThat(text).contains("31 octobre 2026");
+        }
+
+        seller.setBlockStyles("SIGNATURE=NORMAL,CENTER");
+        try (PDDocument doc = Loader.loadPDF(renderer.render(q, seller, new InvoiceBuyer(), null, null))) {
+            assertThat(doc.getNumberOfPages()).isEqualTo(1);
+        }
+
+        q.setValidUntil(null);
+        assertThat(new QuotePage(null, q, seller, new InvoiceBuyer(), 30, null, false).fields()).doesNotContainKey("validUntil");
+        seller.setBlockStyles("SIGNATURE=LARGE,RIGHT");
+        try (PDDocument doc = Loader.loadPDF(renderer.render(q, seller, new InvoiceBuyer(), 30, null))) {
+            assertThat(doc.getNumberOfPages()).isEqualTo(1);
+        }
+    }
 }
 
