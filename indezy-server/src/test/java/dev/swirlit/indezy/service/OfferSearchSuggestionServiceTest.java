@@ -214,10 +214,16 @@ class OfferSearchSuggestionServiceTest {
 
         cache.clear();
         for (long i = 100; i < 1100; i++) {
-            cache.put(i, foundCtor.newInstance(sampleInputs, NOW.minusSeconds(i - 99), List.of()));
+            cache.put(i, foundCtor.newInstance(sampleInputs, NOW.minusMillis(i), List.of()));
         }
         service.suggestions(3L);
         assertThat(cache.size()).isLessThan(900);
+
+        // Duplicate profile skill produces identical candidate key -> byKey.containsKey(key) skips duplicate
+        cache.clear();
+        when(offerSearch.profile(3L)).thenReturn(new OfferMatch.Profile(List.of("Java", "Java"), 600, null));
+        when(offers.count(any(Specification.class))).thenReturn(3L);
+        assertThat(service.suggestions(3L).getSuggestions()).isNotEmpty();
     }
 
     private static OfferSearchRequest search(List<String> skills) {

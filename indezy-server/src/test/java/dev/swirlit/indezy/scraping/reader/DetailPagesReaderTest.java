@@ -100,6 +100,7 @@ class DetailPagesReaderTest {
         assertThat(new KoinoReader().offerId("https://www.koino.fr/missions/architecte-ia")).contains("architecte-ia");
         assertThat(new KoinoReader().offerId("https://www.koino.fr/articles/recruter")).isEmpty();
         assertThat(new NextMondaysReader().offerId("https://nextmondays.com/jobs/technicien/03u712452")).contains("03u712452");
+        assertThat(new NextMondaysReader().offerId("https://nextmondays.com/jobs/")).isEmpty();
         assertThat(new NextMondaysReader().offerId("https://nextmondays.com/about")).isEmpty();
         assertThat(new SixiemeHommeReader().offerId("https://freelance.sixiemehomme.io/mission/5d62b7e4")).contains("5d62b7e4");
         assertThat(new SixiemeHommeReader().offerId("https://freelance.sixiemehomme.io/mission/")).isEmpty();

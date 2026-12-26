@@ -575,18 +575,21 @@ class YearlyReviewServiceTest {
         // - credit note having creditedInvoiceId == null; issued invoice with paidAmount == null; expense with non-null VAT
         // - mid-month start & end mission (2026-03-15 .. 2026-05-10) with report only for April -> hits segStart/segEnd & end inside year
         // - multi-year mission ending 2027-06-30 with report for January -> hits end.isAfter(last)
+        // - open-ended mission (durationMonths == null, endedOn == null) with report for February -> hits end == null
         // - in-year project with null status -> hits pipeline() status != null false
         svc.setExtendedRepositories(invoices, expenses, quotes, trainings, testimonials);
         Project midMonth = mission(60L, "MidMonth", LocalDate.of(2026, 3, 15), null, 600, 218);
         midMonth.setEndedOn(LocalDate.of(2026, 5, 10));
         Project multiYear = mission(61L, "MultiYear", LocalDate.of(2026, 1, 1), 18, 650, 218);
+        Project openEnded = mission(62L, "OpenEnded", LocalDate.of(2026, 2, 1), null, 620, 218);
         Project inYearNullStatus = new Project();
         inYearNullStatus.setStatus(null);
         inYearNullStatus.setCreatedAt(java.time.LocalDateTime.of(2026, 6, 1, 10, 0));
-        org.mockito.Mockito.when(projects.findByFreelanceId(1L)).thenReturn(List.of(midMonth, multiYear, inYearNullStatus));
+        org.mockito.Mockito.when(projects.findByFreelanceId(1L)).thenReturn(List.of(midMonth, multiYear, openEnded, inYearNullStatus));
         org.mockito.Mockito.when(reports.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(1L)).thenReturn(List.of(
             report(midMonth, 2026, 4, 20, ActivityReportStatus.VALIDATED),
-            report(multiYear, 2026, 1, 21, ActivityReportStatus.VALIDATED)));
+            report(multiYear, 2026, 1, 21, ActivityReportStatus.VALIDATED),
+            report(openEnded, 2026, 2, 18, ActivityReportStatus.VALIDATED)));
 
         var cnNoTarget = sampleInvoice(dev.swirlit.indezy.model.enums.InvoiceKind.CREDIT_NOTE,
             dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED, LocalDate.of(2026, 5, 1), 1, "50");
@@ -602,7 +605,7 @@ class YearlyReviewServiceTest {
 
         YearlyReviewDto res = svc.review(1L, 2026);
         assertThat(res.financials().expensesHt()).isEqualByComparingTo("100");
-        assertThat(res.missions()).hasSize(2);
+        assertThat(res.missions()).hasSize(3);
         assertThat(res.pipeline().lost()).isZero();
     }
 }

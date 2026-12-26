@@ -361,13 +361,21 @@ class FacturXTest {
         assertThat(FacturXml.unitCode(enReg, new InvoiceLine("Frais train", BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ZERO))).isEqualTo("C62");
         assertThat(FacturXml.unitCode(enReg, new InvoiceLine(null, BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ZERO))).isEqualTo("DAY");
 
-        // 3. countryOf edge cases (1-char VAT, digit 2nd char, space-separated country, LU-, BE-) & escape CR/LF
+        // 3. countryOf edge cases (1-char VAT, digit 2nd char, space-separated country, LU-, L-xxxx, BE-) & escape CR/LF
         assertThat(FacturXml.countryOf("F", null)).isEqualTo("FR");
         assertThat(FacturXml.countryOf("F1234", null)).isEqualTo("FR");
         assertThat(FacturXml.countryOf(null, "10 Main St Germany")).isEqualTo("DE");
         assertThat(FacturXml.countryOf(null, "LU-2000 City")).isEqualTo("LU");
+        assertThat(FacturXml.countryOf(null, "Rue du Lac\nL-1234 Esch")).isEqualTo("LU");
         assertThat(FacturXml.countryOf(null, "BE-1000 City")).isEqualTo("BE");
         assertThat(FacturXml.escape("a\r\nb\u0007")).isEqualTo("a\r\nb");
+
+        // UK postcode at index 0 alone (ukLast.start() == 0) leaves city as-is without extracting postcode
+        InvoiceBuyer ukAtStart = new InvoiceBuyer();
+        ukAtStart.setName("UK0");
+        ukAtStart.setAddress("SW1A 1AA");
+        Document xmlUk0 = parse(FacturXml.of(enReg, noIban, ukAtStart));
+        assertThat(value(xpath, xmlUk0, "//ram:BuyerTradeParty/ram:PostalTradeAddress/ram:CityName")).isEqualTo("SW1A 1AA");
 
         // 4. EU_REVERSE_CHARGE / NON_EU_EXPORT with positive VAT rate falls back to standard category S
         Invoice revPos = invoice();

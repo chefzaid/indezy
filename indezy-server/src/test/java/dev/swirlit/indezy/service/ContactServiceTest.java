@@ -343,6 +343,11 @@ class ContactServiceTest {
         assertThat(testContact.getLegalBasis()).isEqualTo(ContactLegalBasis.LEGITIMATE_INTEREST);
         verify(seq).stopForContact(1L, CampaignRecipientStatus.STOPPED_DNC);
 
+        // update with doNotContact=true while prospectionSequences is null (no-op on sequence stop)
+        contactService.setProspectionSequences(null);
+        contactService.update(1L, testContactDto);
+        contactService.setProspectionSequences(seq);
+
         // update: previousEmail null -> non-null, null firstName restored, explicit legalBasis kept
         testContact.setEmail(null);
         testContactDto.setLegalBasis(ContactLegalBasis.CONSENT);
@@ -393,6 +398,18 @@ class ContactServiceTest {
         when(contactMapper.toDto(testContact)).thenReturn(testContactDto);
         contactService.update(1L, testContactDto);
         assertThat(testContact.getManager()).isSameAs(boss);
+
+        // Pre-existing external manager cycle hits MAX_CHAIN guard without throwing or hanging
+        Contact cycA = new Contact();
+        cycA.setId(10L);
+        Contact cycB = new Contact();
+        cycB.setId(11L);
+        cycA.setManager(cycB);
+        cycB.setManager(cycA);
+        testContactDto.setManagerId(10L);
+        when(contactRepository.findById(10L)).thenReturn(Optional.of(cycA));
+        contactService.update(1L, testContactDto);
+        assertThat(testContact.getManager()).isSameAs(cycA);
 
         // deleteAll empty & non-empty with all cleanup repositories wired
         AutopilotDraftRepository drafts = org.mockito.Mockito.mock(AutopilotDraftRepository.class);

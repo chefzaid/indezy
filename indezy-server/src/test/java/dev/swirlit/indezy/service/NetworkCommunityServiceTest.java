@@ -418,9 +418,13 @@ class NetworkCommunityServiceTest {
         NetworkMember pendMember = new NetworkMember();
         pendMember.setUserId(4L);
         pendMember.setHandle("dan");
+        NetworkMember remMember = new NetworkMember();
+        remMember.setUserId(5L);
+        remMember.setHandle("eve");
         when(members.findByHandle("carol")).thenReturn(Optional.of(regMember));
         when(members.findByHandle("bob")).thenReturn(Optional.of(modMember));
         when(members.findByHandle("dan")).thenReturn(Optional.of(pendMember));
+        when(members.findByHandle("eve")).thenReturn(Optional.of(remMember));
         when(members.findByHandle("")).thenReturn(Optional.empty());
         when(memberships.findByCommunityIdAndRemovedTrueOrderByUpdatedAtDesc(6L)).thenReturn(List.of());
         service.unban(99L, "java", "carol");
@@ -429,6 +433,11 @@ class NetworkCommunityServiceTest {
         assertThatThrownBy(() -> service.removePost(99L, "java", 404L)).isInstanceOf(ResourceNotFoundException.class);
         assertThatThrownBy(() -> service.removeMember(99L, "java", null)).isInstanceOf(ResourceNotFoundException.class);
         assertThatThrownBy(() -> service.removeMember(99L, "java", "dan")).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.removeMember(99L, "java", "eve")).isInstanceOf(ResourceNotFoundException.class);
+
+        // Leading punctuation produces empty word before filtering in freeSlug()
+        when(communities.existsBySlug("java-lead")).thenReturn(false);
+        assertThat(service.create(1L, new NetworkCommunityDtos.NewCommunity("!Java Lead", null, false)).slug()).isEqualTo("java-lead");
         when(memberships.findByCommunityIdAndUserId(6L, 99L)).thenReturn(Optional.empty());
         when(memberships.findByCommunityIdAndUserId(6L, 2L)).thenReturn(Optional.of(coMod));
         service.removeMember(99L, "java", "bob");

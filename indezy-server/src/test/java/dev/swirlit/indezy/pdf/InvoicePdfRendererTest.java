@@ -128,4 +128,30 @@ class InvoicePdfRendererTest {
             assertThat(fonts).allMatch(name -> name.contains("LiberationSerif"));
         }
     }
+
+    @Test
+    void rendersDraftCreditNoteWithoutCreditedNumberNullSellerNameAndPdfFormTemplate() throws IOException {
+        Invoice draftCredit = invoice(InvoiceStatus.DRAFT);
+        draftCredit.setKind(dev.swirlit.indezy.model.enums.InvoiceKind.CREDIT_NOTE);
+        draftCredit.setCreditedNumber(null);
+        assertThat(text(renderer.render(draftCredit, company(), buyer()))).contains("BROUILLON");
+
+        // Issued invoice with null seller name exercises empty-author Factur-X fallback
+        InvoiceSeller nameless = company();
+        nameless.setName(null);
+        byte[] issuedPdf = renderer.render(invoice(InvoiceStatus.ISSUED), nameless, buyer());
+        assertThat(text(issuedPdf)).contains("N° F2026-0007");
+
+        // renderDocx with a PDF form template dispatches to PdfFormTemplate.fill
+        byte[] pdfTemplate;
+        try (PDDocument blank = new PDDocument()) {
+            blank.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            blank.save(out);
+            pdfTemplate = out.toByteArray();
+        }
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> renderer.renderDocx(invoice(InvoiceStatus.ISSUED), company(), buyer(), pdfTemplate))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("form field");
+    }
 }

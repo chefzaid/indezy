@@ -174,4 +174,65 @@ class AiClientTest {
         server.stop(0);
         assertThatThrownBy(this::chat).isInstanceOf(ServiceUnavailableException.class).hasMessageContaining("unavailable");
     }
+
+    @Test
+    void coversConcurrentInFlightReleaseAndIdempotentCloseOnce() throws Exception {
+        java.util.concurrent.CountDownLatch bothEntered = new java.util.concurrent.CountDownLatch(2);
+        java.util.concurrent.CountDownLatch firstCanFinish = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch secondCanFinish = new java.util.concurrent.CountDownLatch(1);
+        HttpServer concurrent = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        concurrent.setExecutor(java.util.concurrent.Executors.newFixedThreadPool(2));
+        concurrent.createContext("/v1/messages", exchange -> {
+            String req = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            bothEntered.countDown();
+            try {
+                bothEntered.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                if (req.contains("first-req")) {
+                    firstCanFinish.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                } else {
+                    secondCanFinish.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            byte[] body = message(text("OK"), "end_turn").getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(body);
+            }
+        });
+        concurrent.start();
+        AiClient shared = new AiClient(new AiProperties("sk-1", null,
+            "http://127.0.0.1:" + concurrent.getAddress().getPort(), 10, 100), 4);
+        try {
+            var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+            try {
+                var f1 = pool.submit(() -> shared.chat("sk-same", "claude-sonnet-5-5", "Help.",
+                    List.of(new AiClient.Turn(true, "first-req")), 100, OutputConfig.Effort.LOW));
+                var f2 = pool.submit(() -> shared.chat("sk-same", "claude-sonnet-5-5", "Help.",
+                    List.of(new AiClient.Turn(true, "second-req")), 100, OutputConfig.Effort.LOW));
+                assertThat(bothEntered.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+                firstCanFinish.countDown();
+                assertThat(f1.get(5, java.util.concurrent.TimeUnit.SECONDS).value()).isEqualTo("OK");
+                secondCanFinish.countDown();
+                assertThat(f2.get(5, java.util.concurrent.TimeUnit.SECONDS).value()).isEqualTo("OK");
+            } finally {
+                pool.shutdownNow();
+            }
+            // Idempotent closeOnce() when called twice on ManagedClient
+            var clientsField = AiClient.class.getDeclaredField("clients");
+            clientsField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            java.util.Map<String, Object> cache = (java.util.Map<String, Object>) clientsField.get(shared);
+            Object managed = cache.get("sk-same");
+            var closeOnce = managed.getClass().getDeclaredMethod("closeOnce");
+            closeOnce.setAccessible(true);
+            closeOnce.invoke(managed);
+            closeOnce.invoke(managed);
+            shared.closeAll();
+        } finally {
+            concurrent.stop(0);
+        }
+    }
 }

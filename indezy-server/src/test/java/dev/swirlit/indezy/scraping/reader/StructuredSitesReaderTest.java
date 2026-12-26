@@ -219,6 +219,15 @@ class StructuredSitesReaderTest {
         assertThat(offer.getDurationMonths()).isNull();
         assertThat(NextMondaysReader.summary(Jsoup.parse(page))).containsOnlyKeys("localisation", "duree du contrat", "tarif indicatif");
         assertThat(reader.offer(null, Jsoup.parse("<p>Offre pourvue</p>"))).isNull();
+
+        // Posting with maxValue only (rateMin == null, rateMax != null) skips summary rateText
+        String maxOnlyPage = "<script type=\"application/ld+json\">{\"@type\":\"JobPosting\",\"title\":\"Dev\",\"employmentType\":\"CONTRACTOR\"," +
+            "\"baseSalary\":{\"currency\":\"EUR\",\"value\":{\"unitText\":\"DAY\",\"maxValue\":550}}}</script>" +
+            summaryItem("Tarif indicatif", "300 €/ j");
+        ScrapedOffer maxOnly = reader.offer(null, Jsoup.parse(maxOnlyPage));
+        assertThat(maxOnly.getRateMin()).isNull();
+        assertThat(maxOnly.getRateMax()).isEqualTo(550);
+        assertThat(maxOnly.getRateText()).isNull();
     }
 
     @Test

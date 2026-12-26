@@ -53,13 +53,15 @@ class LeHibouReaderTest {
         String missions = "{\"missions\":[" +
             "{\"id\":\"a\",\"title\":\"A\",\"remoteWork\":\"0d\"},{\"id\":\"b\",\"title\":\"B\",\"remoteWork\":\"5d\"}," +
             "{\"id\":\"c\",\"title\":\"C\",\"remoteWork\":\"partial\"},{\"id\":\"d\",\"title\":\"D\",\"remoteWork\":\"other\"}," +
-            "{\"id\":\"e\",\"title\":\"E\",\"remoteWork\":\"full\"},{\"id\":\"f\",\"title\":\"F\"}]}";
+            "{\"id\":\"e\",\"title\":\"E\",\"remoteWork\":\"full\"},{\"id\":\"f\",\"title\":\"F\"}," +
+            "{\"title\":\"G\",\"remoteWork\":\"none\"}]}";
         FakeFetcher fetcher = new FakeFetcher().page(LeHibouReader.SEARCH_URL, missions);
         List<ScrapedOffer> offers = new ArrayList<>();
 
         reader.read(fetcher, page -> offers.addAll(page));
 
         assertThat(offers).extracting(ScrapedOffer::getWorkMode).containsExactly(
-            WorkMode.ONSITE, WorkMode.REMOTE, WorkMode.HYBRID, null, WorkMode.REMOTE, null);
+            WorkMode.ONSITE, WorkMode.REMOTE, WorkMode.HYBRID, null, WorkMode.REMOTE, null, WorkMode.ONSITE);
+        assertThat(offers.get(6).getUrl()).isNull();
     }
 }
