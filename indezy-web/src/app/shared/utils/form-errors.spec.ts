@@ -27,5 +27,9 @@ describe('fieldError', () => {
       .toBe('errors.maxLength {"length":3}');
     expect(fieldError(touched(new FormControl(0, Validators.min(1))), translate)).toBe('errors.minValue {"value":1}');
     expect(fieldError(touched(new FormControl(9, Validators.max(5))), translate)).toBe('errors.maxValue {"value":5}');
+    expect(fieldError(touched(new FormControl('abc', Validators.pattern(/^\d+$/))), translate)).toBe('errors.wholeNumber');
+    const custom = touched(new FormControl('x'));
+    custom.setErrors({ custom: true });
+    expect(fieldError(custom, translate)).toBe('');
   });
 });

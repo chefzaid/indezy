@@ -275,6 +275,10 @@ describe('AuthService', () => {
       expect(leave).toHaveBeenCalledOnceWith(
         `https://keycloak.swirlit.dev/oauth2/start?rd=${encodeURIComponent('https://indezy.swirlit.dev/projects?tab=2')}`);
       expect(sessionStorage.getItem('indezy.keycloak-sso-attempt')).toBe('pending');
+      leave.calls.reset();
+      service.startSsoLogin();
+      expect(leave).toHaveBeenCalledOnceWith(
+        `https://keycloak.swirlit.dev/oauth2/start?rd=${encodeURIComponent(window.location.href)}`);
       sessionStorage.removeItem('indezy.keycloak-sso-attempt');
     });
   });

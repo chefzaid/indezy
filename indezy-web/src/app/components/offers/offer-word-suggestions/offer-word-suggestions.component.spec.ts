@@ -41,7 +41,7 @@ describe('OfferWordSuggestionsComponent', () => {
     expect(component.shown.map(suggestion => suggestion.word)).toEqual(['banque', 'casino']);
   });
 
-  it('shows nothing when the suggestions cannot be read', () => {
+  it('shows nothing when the suggestions cannot be read or are not an array', () => {
     localStorage.setItem('indezy.offers.declinedWordSuggestions', 'not json');
     const offers = jasmine.createSpyObj('OfferService', ['wordSuggestions']);
     offers.wordSuggestions.and.returnValue(throwError(() => new Error('down')));
@@ -49,6 +49,10 @@ describe('OfferWordSuggestionsComponent', () => {
       providers: [{ provide: OfferService, useValue: offers }] });
     const fixture = TestBed.createComponent(OfferWordSuggestionsComponent);
     fixture.detectChanges();
+    expect(fixture.componentInstance.suggestions).toEqual([]);
+
+    offers.wordSuggestions.and.returnValue(of(null as never));
+    fixture.componentInstance.ngOnInit();
     expect(fixture.componentInstance.suggestions).toEqual([]);
   });
 });

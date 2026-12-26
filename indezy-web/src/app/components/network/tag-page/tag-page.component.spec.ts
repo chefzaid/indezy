@@ -143,5 +143,24 @@ describe('TagPageComponent', () => {
     (component as unknown as { currentTag: string }).currentTag = '';
     component.reload();
     expect(network.tagPage).not.toHaveBeenCalled();
+
+    // Missing 'tag' route param defaults to empty string
+    TestBed.resetTestingModule();
+    network = jasmine.createSpyObj('NetworkService', ['tagPage', 'followTag']);
+    network.tagPage.and.returnValue(of(page));
+    offers = jasmine.createSpyObj('OfferService', ['searchQuietly']);
+    offers.searchQuietly.and.returnValue(of(found([])));
+    TestBed.configureTestingModule({
+      imports: [TagPageComponent, TranslateModule.forRoot()],
+      providers: [provideRouter([]), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({})) } },
+        { provide: NetworkService, useValue: network }, { provide: NotificationService, useValue: notifications },
+        { provide: OfferService, useValue: offers }, { provide: CapabilitiesService, useValue: { snapshot: () => ({ admin: false,
+          features: { ...DEFAULT_CAPABILITIES.features, OFFER_FEED: false } }) } }]
+    });
+    stubNetworkNav(TagPageComponent);
+    const missingTagFixture = TestBed.createComponent(TagPageComponent);
+    missingTagFixture.detectChanges();
+    expect(network.tagPage).toHaveBeenCalledWith('');
   });
 });

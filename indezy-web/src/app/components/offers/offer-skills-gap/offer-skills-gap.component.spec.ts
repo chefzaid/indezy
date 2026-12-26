@@ -94,6 +94,7 @@ describe('OfferSkillsGapComponent', () => {
     offers.skillTrainings.and.returnValue(of([untitled]));
     const fixture2 = TestBed.createComponent(OfferSkillsGapComponent);
     fixture2.detectChanges();
+    expect(fixture2.componentInstance.found('UnknownSkill')).toEqual([]);
     fixture2.componentInstance.plan(untitled);
     expect(open.calls.mostRecent().args[1]!.data).toEqual(jasmine.objectContaining({ title: '' }));
     expect(notifications.error).toHaveBeenCalledWith('offers.skillsGap.planError');

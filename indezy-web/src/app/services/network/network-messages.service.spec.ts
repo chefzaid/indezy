@@ -47,6 +47,9 @@ describe('NetworkMessagesService', () => {
     http.expectOne(call => call.method === 'PUT' && call.url.endsWith('/network/conversations/4/read'));
     service.settings(4, { muted: true }).subscribe();
     expect(http.expectOne(call => call.url.endsWith('/network/conversations/4/settings')).request.body).toEqual({ muted: true });
+    service.send(4, 'Salut').subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/network/conversations/4/messages')).request.body)
+      .toEqual({ text: 'Salut', replyTo: null, opportunityId: null });
     service.send(4, 'Bonjour', 7).subscribe();
     expect(http.expectOne(call => call.url.endsWith('/network/conversations/4/messages')).request.body)
       .toEqual({ text: 'Bonjour', replyTo: 7, opportunityId: null });

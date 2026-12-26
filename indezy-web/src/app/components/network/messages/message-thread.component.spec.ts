@@ -13,6 +13,7 @@ import { NotificationService } from '../../../services/notification/notification
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { MessageDraftsService } from '../../../services/network/message-drafts.service';
 import { MessageThreadComponent, THREAD_REFRESH_MS, TYPING_EVERY_MS, TYPING_SHOWN_MS, withMessage } from './message-thread.component';
+import { seenMessageId } from './message-thread.utils';
 import { NetworkEvent, NetworkStreamService } from '../../../services/network/network-stream.service';
 import { ReportDialogComponent } from '../report-dialog/report-dialog.component';
 import { GroupDialogComponent } from './group-dialog.component';
@@ -80,6 +81,8 @@ describe('MessageThreadComponent', () => {
     const sent = { id: 2, text: 'Ça va ?' };
     expect(withMessage([one], sent)).toEqual([one, sent]);
     expect(withMessage([one, sent], { ...sent, text: 'Ça va ? (modifié)' })).toEqual([one, { id: 2, text: 'Ça va ? (modifié)' }]);
+    expect(seenMessageId([], '2026-11-16T09:05:00')).toBeNull();
+    expect(seenMessageId([], null)).toBeNull();
   });
 
   it('shows the messages by day, the reader\'s on the right, reads them, and loads earlier ones', fakeAsync(() => {

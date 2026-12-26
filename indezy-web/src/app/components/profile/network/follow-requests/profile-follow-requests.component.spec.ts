@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { MemberCard, NetworkMembership } from '../../../../models';
 import { NetworkService } from '../../../../services/network/network.service';
@@ -55,6 +55,15 @@ describe('ProfileFollowRequestsComponent', () => {
     network.answerFollowRequest.and.returnValue(throwError(() => new Error('down')));
     fixture.componentInstance.answer(card('ines_b', 'Inès'), true);
     expect(notifications.error).toHaveBeenCalledWith('profile.network.saveError');
+
+    const pending = new Subject<MemberCard[]>();
+    network.answerFollowRequest.calls.reset();
+    network.answerFollowRequest.and.returnValue(pending);
+    fixture.componentInstance.answer(card('ines_b', 'Inès'), true);
+    fixture.componentInstance.answer(card('ines_b', 'Inès'), true);
+    expect(network.answerFollowRequest).toHaveBeenCalledTimes(1);
+    pending.next([]);
+    pending.complete();
   });
 
   it('turns the card public, the requests then approved, or private again, telling the profile', () => {

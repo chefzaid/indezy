@@ -21,6 +21,7 @@ describe('trip time', () => {
     const measured = { durationInSeconds: 1080, rushDurationInSeconds: null, distanceInMeters: 23_400, distanceText: '23,4 km' } as CommuteInfoDto;
     expect(commuteRange(measured)).toBe('18 min');
     expect(commuteDistance(measured)).toBe('23,4 km');
+    expect(commuteDistance({ durationInSeconds: 1080, distanceInMeters: 23_400, estimated: false } as CommuteInfoDto)).toBe('23 km');
     expect(commuteRange({ unavailable: 'NOT_FOUND' } as CommuteInfoDto)).toBeNull();
     expect(commuteDistance(undefined)).toBeNull();
   });

@@ -60,5 +60,8 @@ describe('RateBenchmarkCardComponent', () => {
     TestBed.resetTestingModule();
     const outside = create(null);
     expect(outside.nativeElement.querySelector('[data-rate-benchmark]')).toBeNull();
+    TestBed.resetTestingModule();
+    const malformed = create({ skills: null as never, threshold: 5, sharing: false });
+    expect(malformed.componentInstance.skills).toBeNull();
   });
 });

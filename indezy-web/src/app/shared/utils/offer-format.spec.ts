@@ -1,14 +1,16 @@
-import { isMatchedSkill, offerDurationKey, offerPlace, offerRate, offerRemoteKey, offerSkillsMatchedFirst } from './offer-format';
+import { isMatchedSkill, offerBudget, offerDurationKey, offerPlace, offerRate, offerRemoteKey, offerSkillsMatchedFirst } from './offer-format';
 
 describe('offer format', () => {
   const plain = (value: string): string => value.replace(/\s/g, ' ');
 
-  it('writes the daily rate the offer states', () => {
+  it('writes the daily rate and project budget the offer states', () => {
     expect(plain(offerRate({ rateMin: 550, rateMax: 650 }, 'fr-FR'))).toBe('550 € – 650 €');
     expect(plain(offerRate({ rateMin: 600, rateMax: 600 }, 'fr-FR'))).toBe('600 €');
     expect(plain(offerRate({ rateMax: 600 }, 'fr-FR'))).toBe('≤ 600 €');
     expect(offerRate({ rateMin: 500 }, 'en-US')).toBe('≥ €500');
     expect(offerRate({}, 'fr-FR')).toBe('');
+    expect(plain(offerBudget({ budgetMin: 1000, budgetMax: 2000, budgetCurrency: 'USD' }, 'en-US'))).toBe('$1,000 – $2,000');
+    expect(plain(offerBudget({ budgetMin: 1000 }, 'fr-FR'))).toBe('≥ 1 000 €');
   });
 
   it('writes the place the offer names', () => {

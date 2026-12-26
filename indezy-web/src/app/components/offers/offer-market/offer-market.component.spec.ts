@@ -71,6 +71,7 @@ describe('OfferMarketComponent', () => {
     expect(text(fixture, '[data-market-remote]')).toContain('Offres hybrides : 2,5 jours de télétravail par semaine en moyenne');
     expect(text(fixture, '[data-market-intermediaries]')).toContain('Exemple Conseil 6');
     expect(component.barWidth({ value: 'Acme', offers: 3 }, market().intermediaries)).toBe(50);
+    expect(component.barWidth({ value: 'Acme', offers: 3 }, [])).toBe(0);
     expect(component.view?.days.labels).toEqual(['18 oct.', '19 oct.']);
   });
 

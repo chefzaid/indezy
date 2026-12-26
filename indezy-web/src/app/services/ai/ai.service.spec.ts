@@ -101,6 +101,7 @@ describe('AiService', () => {
   it('tells why a file request failed from the message in its blob body', async () => {
     const blob = (text: string) => new HttpErrorResponse({ status: 409, error: new Blob([text], { type: 'application/json' }) });
     expect(await aiBlobErrorKey(blob('{"message":"Your AI allowance for this month is used up"}'))).toBe('ai.errors.accountLimit');
+    expect(await aiBlobErrorKey(blob('{}'))).toBe('ai.errors.failed');
     expect(await aiBlobErrorKey(blob('not json'))).toBe('ai.errors.failed');
     expect(await aiBlobErrorKey(new HttpErrorResponse({ status: 409, error: { message: 'The AI declined this request' } })))
       .toBe('ai.errors.declined');

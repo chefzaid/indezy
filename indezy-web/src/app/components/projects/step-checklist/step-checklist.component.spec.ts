@@ -102,6 +102,7 @@ describe('StepChecklistComponent', () => {
     service.update.and.returnValue(of(interview));
 
     fixture.componentInstance.toggle(0);
+    (fixture.componentInstance as unknown as { flush(): void }).flush();
 
     expect(service.update).not.toHaveBeenCalled();
   });

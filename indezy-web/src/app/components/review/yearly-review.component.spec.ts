@@ -228,6 +228,7 @@ describe('YearlyReviewComponent', () => {
     component.review = undefined;
     expect(component.isEmpty).toBeFalse();
     expect(component.billedDaysShare).toBeUndefined();
+    expect(component.revenueChange).toBeUndefined();
 
     component.review = empty();
     expect(component.isEmpty).toBeTrue();

@@ -89,7 +89,7 @@ export class ReferralCardComponent implements OnChanges {
   /** Whether the amount is missing for the bonus chosen, or set without one, or a share above 100%. */
   get amountInvalid(): boolean {
     const { bonusKind, bonusAmount } = this.form.getRawValue();
-    return (bonusKind === null) !== (bonusAmount === null) || (bonusKind === 'PERCENT' && (bonusAmount ?? 0) > 100);
+    return (bonusKind === null) !== (bonusAmount === null) || (bonusKind === 'PERCENT' && bonusAmount! > 100);
   }
 
   edit(): void {

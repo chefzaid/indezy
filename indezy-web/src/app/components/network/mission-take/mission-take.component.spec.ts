@@ -51,6 +51,10 @@ describe('MissionTakeComponent', () => {
     expect(element.querySelector('[data-mission-taken]')).not.toBeNull();
     expect(element.querySelector('[data-mission-open]')?.getAttribute('href')).toBe('/projects/42');
 
+    network.take.and.returnValue(of({} as ProjectDto));
+    component.take(false);
+    expect(component.projectId).toBeNull();
+
     network.take.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
     component.take(false);
     expect(notifications.error).toHaveBeenCalledWith('network.pipeline.already');

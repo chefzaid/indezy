@@ -198,6 +198,10 @@ describe('OfferService', () => {
     const sites = http.expectOne(`${api}/sites`);
     expect(sites.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     sites.flush([]);
+    service.sites('FORFAIT').subscribe();
+    const forfaitSites = http.expectOne(req => req.url === `${api}/sites`);
+    expect(forfaitSites.request.params.get('pricingKind')).toBe('FORFAIT');
+    forfaitSites.flush([]);
     service.skills('ja').subscribe();
     const skills = http.expectOne(req => req.url === `${api}/skills`);
     expect(skills.request.params.get('q')).toBe('ja');

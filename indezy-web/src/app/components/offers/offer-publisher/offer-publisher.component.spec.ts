@@ -126,5 +126,23 @@ describe('OfferPublisherComponent', () => {
     comp.publisher = undefined;
     comp.toggleBlock();
     expect(offers.blockPublisher).not.toHaveBeenCalled();
+
+    // Route paramMap without 'name' defaults to empty string
+    TestBed.resetTestingModule();
+    offers = jasmine.createSpyObj('OfferService', ['publisher', 'blockPublisher', 'unblockPublisher']);
+    offers.publisher.and.returnValue(of(publisher));
+    TestBed.configureTestingModule({
+      imports: [OfferPublisherComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        { provide: LOCALE_ID, useValue: 'fr-FR' },
+        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({})) } },
+        { provide: OfferService, useValue: offers },
+        { provide: NotificationService, useValue: notifications }
+      ]
+    });
+    const emptyParamFixture = TestBed.createComponent(OfferPublisherComponent);
+    emptyParamFixture.detectChanges();
+    expect(offers.publisher).toHaveBeenCalledWith('');
   });
 });

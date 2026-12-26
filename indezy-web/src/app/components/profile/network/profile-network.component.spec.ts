@@ -270,13 +270,16 @@ describe('ProfileNetworkComponent', () => {
     expect(network.saveAbout).toHaveBeenCalledWith({ about: 'Architecte Java, 12 ans', showMissions: true });
     expect(notifications.success).toHaveBeenCalledWith('profile.network.aboutSaved');
     expect(component.aboutForm.pristine).toBeTrue();
+    network.saveAbout.and.returnValue(of({ about: null, showMissions: false }));
+    component.saveAbout();
+    expect(component.aboutForm.controls.about.value).toBe('');
     network.saveAbout.and.returnValue(throwError(() => new Error('down')));
     component.saveAbout();
     expect(notifications.error).toHaveBeenCalledWith('profile.network.saveError');
     expect(component.isSavingAbout).toBeFalse();
     component.aboutForm.controls.about.setValue('x'.repeat(1001));
     component.saveAbout();
-    expect(network.saveAbout).toHaveBeenCalledTimes(2);
+    expect(network.saveAbout).toHaveBeenCalledTimes(3);
   });
 
   it('leaves once confirmed, keeping the handle, and says when the membership cannot be read', () => {
