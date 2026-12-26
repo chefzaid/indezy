@@ -42,4 +42,40 @@ class RateAiServiceTest {
         assertThat(RateAiService.context(new RateAiService.Mission(null, null, null, null, null, null, null), null, null, DocumentLanguage.FR))
             .contains("Answer in French", "Work mode: unknown").doesNotContain("<profile>", "Market:");
     }
+
+    @Test
+    void suggestsRateWithMarketMedianBlankStackSkillDetailsAndCleanBounds() {
+        AiService ai = org.mockito.Mockito.mock(AiService.class);
+        dev.swirlit.indezy.repository.UserRepository users = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.UserRepository.class);
+        dev.swirlit.indezy.service.OfferRateBenchmarkService market =
+            org.mockito.Mockito.mock(dev.swirlit.indezy.service.OfferRateBenchmarkService.class);
+        RateAiService service = new RateAiService(ai, dev.swirlit.indezy.service.Transactions.inline(), users, market);
+
+        User user = new User();
+        user.setSkills(new ArrayList<>(List.of("Java", "Spring", "Kafka")));
+        user.setSkillDetails(java.util.Map.of(
+            "Java", new dev.swirlit.indezy.model.SkillDetail(dev.swirlit.indezy.model.enums.SkillLevel.EXPERT, 10),
+            "Spring", new dev.swirlit.indezy.model.SkillDetail(dev.swirlit.indezy.model.enums.SkillLevel.ADVANCED, null)));
+        user.setTargetDailyRate(null);
+        org.mockito.Mockito.when(users.findById(1L)).thenReturn(java.util.Optional.of(user));
+        org.mockito.Mockito.when(market.compare(1, 1, null, "Java"))
+            .thenReturn(new OfferRateMarketDto(0, 650, 20, "Java", null));
+        org.mockito.Mockito.when(ai.structured(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.eq(AiFeature.RATE),
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(RateAiService.Answer.class),
+            org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.any()))
+            .thenReturn(new RateAiService.Answer(680, 0, 720, List.of("10 years Java")));
+
+        RateAiService.Mission mission = new RateAiService.Mission("Lead", "Java, Spring", WorkMode.REMOTE, null, "Paris", 6, "Desc");
+        assertThat(mission.toString()).contains("REMOTE").doesNotContain("Desc");
+
+        RateAiService.Suggestion withMarket = service.suggest(1L, mission, DocumentLanguage.FR);
+        assertThat(withMarket.marketMedian()).isEqualTo(650);
+        assertThat(withMarket.low()).isEqualTo(680);
+        assertThat(withMarket.high()).isEqualTo(720);
+
+        // Blank techStack skips market lookup -> marketMedian == 0
+        RateAiService.Mission noStack = new RateAiService.Mission("Lead", "   ", WorkMode.HYBRID, 4, "Lyon", 3, null);
+        RateAiService.Suggestion withoutMarket = service.suggest(1L, noStack, DocumentLanguage.EN);
+        assertThat(withoutMarket.marketMedian()).isZero();
+    }
 }

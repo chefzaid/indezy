@@ -97,4 +97,34 @@ class UnavailabilityServiceTest {
         when(periods.findByIdAndFreelanceId(99L, 1L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.delete(1L, 99L)).isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void coversNullVersionNullLabelNullToAndUnclampedWeekendWorkingDays() {
+        // Create with null label
+        PeriodView noLabel = service.create(1L, new PeriodWrite(
+            LocalDate.of(2026, 7, 10), LocalDate.of(2026, 7, 13), UnavailabilityKind.VACATION, null, true, true, null));
+        assertThat(noLabel.label()).isNull();
+        // Fri Jul 10 + Mon Jul 13 (skips Sat 11 & Sun 12) = 2 working days
+        assertThat(noLabel.workingDays()).isEqualTo(2);
+
+        // Update with req.version() == null and entity.getVersion() == null
+        UnavailabilityPeriod stored = new UnavailabilityPeriod();
+        stored.setId(5L);
+        stored.setFreelanceId(1L);
+        stored.setStartDate(LocalDate.of(2026, 7, 10));
+        stored.setEndDate(LocalDate.of(2026, 7, 13));
+        stored.setKind(UnavailabilityKind.VACATION);
+        stored.setVersion(null);
+        when(periods.findByIdAndFreelanceId(5L, 1L)).thenReturn(Optional.of(stored));
+        service.update(1L, 5L, new PeriodWrite(
+            LocalDate.of(2026, 7, 10), LocalDate.of(2026, 7, 13), UnavailabilityKind.VACATION, "Ok", true, true, null));
+        service.update(1L, 5L, new PeriodWrite(
+            LocalDate.of(2026, 7, 10), LocalDate.of(2026, 7, 13), UnavailabilityKind.VACATION, "Ok", true, true, 1L));
+
+        // unavailableWorkingDays with to == null, and period strictly inside [from, to] spanning a weekend
+        assertThat(service.unavailableWorkingDays(1L, LocalDate.of(2026, 7, 1), null)).isZero();
+        when(periods.findByFreelanceIdAndEndDateGreaterThanEqualAndStartDateLessThanEqualOrderByStartDateAsc(
+            1L, LocalDate.of(2026, 7, 1), LocalDate.of(2026, 7, 31))).thenReturn(List.of(stored));
+        assertThat(service.unavailableWorkingDays(1L, LocalDate.of(2026, 7, 1), LocalDate.of(2026, 7, 31))).isEqualTo(2);
+    }
 }

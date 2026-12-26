@@ -147,4 +147,74 @@ class ApplicationPackAiServiceTest {
         assertThat(draft.rate()).isEqualTo(750);
         assertThat(context()).contains("Title: Architecte Cloud").contains("Company: Banque Directe").contains("Rate: 720 EUR");
     }
+
+    @Test
+    void coversProjectAndOfferContextVariantsForfaitNullRepoAndShortLinkedIn() {
+        // packProject without ProjectRepository set throws 404
+        assertThatThrownBy(() -> service.packProject(1L, 7L, 12L, Channel.MALT, DocumentLanguage.FR))
+            .isInstanceOf(ResourceNotFoundException.class);
+
+        dev.swirlit.indezy.repository.ProjectRepository projectRepo = mock(dev.swirlit.indezy.repository.ProjectRepository.class);
+        service.setProjects(projectRepo);
+
+        // FORFAIT project with middleman + client, remoteDaysPerMonth, fixedBudget, EN language, short LinkedIn + null question
+        dev.swirlit.indezy.model.Project forfaitProj = new dev.swirlit.indezy.model.Project();
+        forfaitProj.setId(20L);
+        forfaitProj.setRole("Audit");
+        forfaitProj.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        forfaitProj.setFixedBudget(15000);
+        forfaitProj.setRemoteDaysPerMonth(10);
+        dev.swirlit.indezy.model.Client esn = new dev.swirlit.indezy.model.Client();
+        esn.setCompanyName("ESN Alpha");
+        dev.swirlit.indezy.model.Client finalClient = new dev.swirlit.indezy.model.Client();
+        finalClient.setCompanyName("Banque Finale");
+        forfaitProj.setMiddleman(esn);
+        forfaitProj.setClient(finalClient);
+        when(projectRepo.findById(20L)).thenReturn(Optional.of(forfaitProj));
+        answers(new Draft("Sub", "Short LinkedIn message", List.of(new Answer(null, "ignored")), 500, List.of()));
+        Draft shortLi = service.packProject(1L, 7L, 20L, Channel.LINKEDIN, DocumentLanguage.EN);
+        assertThat(shortLi.message()).isEqualTo("Short LinkedIn message");
+        assertThat(shortLi.screening()).isEmpty();
+
+        // Direct static context tests covering remaining projectContext and offer context branches
+        User user = new User();
+        user.setFirstName("Ada");
+        user.setTargetDailyRate(700);
+        user.setSkills(List.of("Java"));
+        dev.swirlit.indezy.model.Project p2 = new dev.swirlit.indezy.model.Project();
+        p2.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        p2.setFixedBudget(0);
+        p2.setMiddleman(esn);
+        assertThat(ApplicationPackAiService.projectContext(p2, user, null, null, Channel.MALT, DocumentLanguage.EN, LocalDate.of(2026, 12, 1)))
+            .contains("Company: ESN Alpha\n", "Budget: not stated", "Target daily rate: 700 EUR", "Available from: not set");
+
+        p2.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE);
+        p2.setDailyRate(0);
+        p2.setMiddleman(new dev.swirlit.indezy.model.Client());
+        assertThat(ApplicationPackAiService.projectContext(p2, user, null, null, Channel.MALT, DocumentLanguage.FR, LocalDate.of(2026, 12, 1)))
+            .contains("Rate: not stated", "Company: \n");
+        p2.setDailyRate(null);
+        p2.setFixedBudget(null);
+        p2.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        assertThat(ApplicationPackAiService.projectContext(p2, user, null, null, Channel.MALT, DocumentLanguage.FR, LocalDate.of(2026, 12, 1)))
+            .contains("Budget: not stated");
+
+        // JobOffer context with FORFAIT (stated & not stated) and REGIE with rateMin only & remoteDaysPerWeek
+        JobOffer forfaitOffer = new JobOffer();
+        forfaitOffer.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        forfaitOffer.setRemoteDaysPerWeek(3);
+        assertThat(ApplicationPackAiService.context(forfaitOffer, user, null, null, Channel.MALT, DocumentLanguage.FR, LocalDate.of(2026, 12, 1)))
+            .contains("Budget: not stated", "3 remote days a week");
+        forfaitOffer.setBudgetMin(10000);
+        assertThat(ApplicationPackAiService.context(forfaitOffer, user, null, null, Channel.MALT, DocumentLanguage.FR, LocalDate.of(2026, 12, 1)))
+            .contains("Budget: 10000 to ? EUR");
+        forfaitOffer.setBudgetMin(null);
+        forfaitOffer.setBudgetMax(20000);
+        assertThat(ApplicationPackAiService.context(forfaitOffer, user, null, null, Channel.MALT, DocumentLanguage.FR, LocalDate.of(2026, 12, 1)))
+            .contains("Budget: ? to 20000 EUR");
+        JobOffer minRateOffer = new JobOffer();
+        minRateOffer.setRateMin(600);
+        assertThat(ApplicationPackAiService.context(minRateOffer, user, null, null, Channel.MALT, DocumentLanguage.FR, LocalDate.of(2026, 12, 1)))
+            .contains("Rate: 600 to ? EUR");
+    }
 }

@@ -29,5 +29,22 @@ class ImageDimensionsTest {
         assertThatThrownBy(() -> ImageDimensions.checkMaxPixels(png, 99))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("too large");
+
+        // Zero-width/zero-height GIF image descriptors and truncated PNG header handled cleanly
+        byte[] zeroWidthGif = new byte[] {
+            'G', 'I', 'F', '8', '9', 'a', 10, 0, 10, 0, 0, 0, 0,
+            0x2C, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0x3B
+        };
+        byte[] zeroHeightGif = new byte[] {
+            'G', 'I', 'F', '8', '9', 'a', 10, 0, 10, 0, 0, 0, 0,
+            0x2C, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0x3B
+        };
+        assertThatThrownBy(() -> ImageDimensions.checkMaxPixels(zeroWidthGif, 1000))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> ImageDimensions.checkMaxPixels(zeroHeightGif, 1000))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        byte[] truncatedPng = new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0};
+        assertThatCode(() -> ImageDimensions.checkMaxPixels(truncatedPng, 1000)).doesNotThrowAnyException();
     }
 }

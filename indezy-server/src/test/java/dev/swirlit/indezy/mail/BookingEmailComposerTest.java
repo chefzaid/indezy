@@ -82,5 +82,22 @@ class BookingEmailComposerTest {
         assertThat(cancelByFreeFr.text()).contains("a été annulé");
         Email cancelByFreeEn = composer.composeCancellation(b, "jean@esn.example", "Zaid", false, DocumentLanguage.EN);
         assertThat(cancelByFreeEn.text()).contains("was cancelled");
+
+        // Cover English Location & Phone labels, blank location/phone, http:// URL, blank recruiter location, and null ICS
+        Email enWithLocAndPhone = composer.compose(b, "alice@example.com", DocumentLanguage.EN, "  https://meet.example/en  ");
+        assertThat(enWithLocAndPhone.text()).contains("Location: https://meet.example/en", "Phone: 06 11 22 33 44");
+
+        b.setPhone("   ");
+        Email blankLocAndPhone = composer.compose(b, "alice@example.com", DocumentLanguage.FR, "   ");
+        assertThat(blankLocAndPhone.text()).doesNotContain("Lieu / lien").doesNotContain("Téléphone");
+
+        Email confirmHttp = composer.composeRecruiterConfirmation(
+            b, "Zaid Dev", "zaid@example.com", "raw-tok", null, DocumentLanguage.FR, "http://meet.example/room");
+        assertThat(confirmHttp.html()).contains("<a href=\"http://meet.example/room\"");
+        assertThat(confirmHttp.attachments()).isEmpty();
+
+        Email confirmBlankLoc = composer.composeRecruiterConfirmation(
+            b, "Zaid Dev", "zaid@example.com", "raw-tok", null, DocumentLanguage.EN, "   ");
+        assertThat(confirmBlankLoc.text()).doesNotContain("Location:");
     }
 }

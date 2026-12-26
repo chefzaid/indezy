@@ -166,4 +166,53 @@ class MapperBranchCoverageTest {
         ContractCheck check = new ContractCheck(ContractPoint.PAYMENT_TERMS, true, "30j");
         assertThat(mapper.contractCheckToContractCheckDto(check).note()).isEqualTo("30j");
     }
+
+    @Test
+    void coversContactMapperNullAndRelationBranches() {
+        ContactMapperImpl mapper = new ContactMapperImpl();
+        assertThat(mapper.toDto(null)).isNull();
+        assertThat(mapper.toEntity(null)).isNull();
+        mapper.updateEntity(null, new dev.swirlit.indezy.model.Contact());
+
+        // Contact without client, freelance, manager, or lastName
+        dev.swirlit.indezy.model.Contact minimal = new dev.swirlit.indezy.model.Contact();
+        minimal.setFirstName("Solo");
+        dev.swirlit.indezy.dto.ContactDto minDto = mapper.toDto(minimal);
+        assertThat(minDto.getClientId()).isNull();
+        assertThat(minDto.getClientName()).isNull();
+        assertThat(minDto.getFreelanceId()).isNull();
+        assertThat(minDto.getManagerId()).isNull();
+        assertThat(minDto.getManagerName()).isNull();
+        assertThat(minDto.getFullName()).isEqualTo("Solo");
+
+        // Contact with client, freelance, manager, and lastName + toEntity & updateEntity
+        dev.swirlit.indezy.model.Client client = new dev.swirlit.indezy.model.Client();
+        client.setId(2L);
+        client.setCompanyName("Acme");
+        dev.swirlit.indezy.model.Freelance freelance = new dev.swirlit.indezy.model.Freelance();
+        freelance.setId(3L);
+        dev.swirlit.indezy.model.Contact manager = new dev.swirlit.indezy.model.Contact();
+        manager.setId(4L);
+        manager.setFirstName("Boss");
+        manager.setLastName("Lead");
+        dev.swirlit.indezy.model.Contact full = new dev.swirlit.indezy.model.Contact();
+        full.setFirstName("Jane");
+        full.setLastName("Doe");
+        full.setClient(client);
+        full.setFreelance(freelance);
+        full.setManager(manager);
+
+        dev.swirlit.indezy.dto.ContactDto fullDto = mapper.toDto(full);
+        assertThat(fullDto.getClientId()).isEqualTo(2L);
+        assertThat(fullDto.getClientName()).isEqualTo("Acme");
+        assertThat(fullDto.getFreelanceId()).isEqualTo(3L);
+        assertThat(fullDto.getManagerId()).isEqualTo(4L);
+        assertThat(fullDto.getManagerName()).isEqualTo("Boss Lead");
+        assertThat(fullDto.getFullName()).isEqualTo("Jane Doe");
+
+        dev.swirlit.indezy.model.Contact entity = mapper.toEntity(fullDto);
+        assertThat(entity.getFirstName()).isEqualTo("Jane");
+        mapper.updateEntity(fullDto, minimal);
+        assertThat(minimal.getLastName()).isEqualTo("Doe");
+    }
 }

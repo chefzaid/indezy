@@ -195,5 +195,18 @@ class RevenueCeilingServiceTest {
         postNote.setIssueDate(LocalDate.of(2026, 6, 1));
         RevenueCeilingService.Ceilings c2 = service.ceilings(7L, 2026);
         assertThat(c2.received()).isGreaterThan(c.received());
+
+        // DRAFT invoice with paidOn != null ignored; ISSUED with negative paidAmount -> 0; PAID with 0 HT & positive VAT kept
+        Invoice draftWithPaidOn = invoice("500", InvoiceStatus.DRAFT, LocalDate.of(2026, 5, 3));
+        draftWithPaidOn.setPaidAmount(new BigDecimal("500"));
+        Invoice negPartial = invoice("500", InvoiceStatus.ISSUED, LocalDate.of(2026, 5, 4));
+        negPartial.setPaidAmount(new BigDecimal("-10"));
+        Invoice vatOnlyPaid = invoice("1000", InvoiceStatus.PAID, LocalDate.of(2026, 5, 5));
+        vatOnlyPaid.getLines().getFirst().setVatRate(new BigDecimal("20"));
+        Invoice htCreditNote = invoice("1000", InvoiceStatus.ISSUED, null);
+        htCreditNote.setKind(InvoiceKind.CREDIT_NOTE);
+        htCreditNote.setCreditedInvoiceId(vatOnlyPaid.getId());
+        htCreditNote.getLines().getFirst().setVatRate(BigDecimal.ZERO);
+        assertThat(service.payments(7L)).anyMatch(p -> p.amount().signum() == 0 && p.vat().signum() > 0);
     }
 }
