@@ -209,4 +209,43 @@ class PushRemindersTest {
         verify(subscriptions, org.mockito.Mockito.times(2)).findUserIds();
         verify(push, never()).notify(any(), any(), anyMap(), anyString());
     }
+
+    @Test
+    void coversNullSavedSearchesMissingUsersZeroClaimsPushFailureAndNullClientInterviewText() {
+        // newOffers without savedSearches returns 0
+        assertThat(reminders.newOffers()).isZero();
+
+        // Missing users, zero claims on newOffers/followUps, missing interview user, and push.notify RuntimeException
+        dev.swirlit.indezy.service.SavedOfferSearchService savedSearches = mock(dev.swirlit.indezy.service.SavedOfferSearchService.class);
+        reminders.setSavedSearches(savedSearches);
+        when(subscriptions.findUserIds()).thenReturn(List.of(10L, 11L));
+        when(users.findById(10L)).thenReturn(Optional.empty());
+        User u11 = user(11, "u11@ex.com");
+        when(users.findById(11L)).thenReturn(Optional.of(u11));
+        Freelance f11 = new Freelance();
+        f11.setId(110L);
+        when(freelances.findByEmail("u11@ex.com")).thenReturn(Optional.of(f11));
+        when(savedSearches.alerts(110L)).thenReturn(new dev.swirlit.indezy.dto.OfferAlertsDto(3));
+        when(users.claimOffersPush(11L, 0L, 3L)).thenReturn(0);
+        assertThat(reminders.newOffers()).isZero();
+
+        LocalDate today = LocalDate.of(2026, 11, 23);
+        when(interactions.followUpsDue(110L, 5, today)).thenReturn(List.of(new DashboardStatsDto.FollowUpDue()));
+        when(users.claimFollowUpsPush(11L, today)).thenReturn(0);
+        assertThat(reminders.followUps()).isZero();
+
+        // Interview with unknown user skipped; push.notify throwing RuntimeException caught and returns false
+        InterviewStep missingUserStep = step(20, "missing@ex.com");
+        InterviewStep failingPushStep = step(21, "u11@ex.com");
+        failingPushStep.getProject().setClient(null);
+        when(steps.findRemindersDue(eq(StepStatus.PLANNED), any(), any())).thenReturn(List.of(missingUserStep, failingPushStep));
+        when(users.findByEmail("missing@ex.com")).thenReturn(Optional.empty());
+        when(users.findByEmail("u11@ex.com")).thenReturn(Optional.of(u11));
+        when(subscriptions.findByUserId(11L)).thenReturn(List.of(new PushSubscription()));
+        when(steps.claimReminder(21L, NOW)).thenReturn(1);
+        org.mockito.Mockito.doThrow(new RuntimeException("webpush 503"))
+            .when(push).notify(eq(PushEvent.INTERVIEWS), eq(List.of(11L)), anyMap(), anyString());
+        assertThat(reminders.interviews()).isZero();
+        assertThat(PushReminders.interviewText(failingPushStep).get(DocumentLanguage.EN)[1]).doesNotContain("(");
+    }
 }

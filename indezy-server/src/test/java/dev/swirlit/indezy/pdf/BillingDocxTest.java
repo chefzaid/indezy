@@ -238,5 +238,39 @@ public class BillingDocxTest {
         inv.setLines(List.of(new InvoiceLine("Mission", BigDecimal.ONE, new BigDecimal("600.00"), BigDecimal.ZERO)));
         Map<String, byte[]> centerParts = parts(BillingDocx.render(new InvoicePage(null, inv, centerSeller, buyer()), logoBytes, "Brouillon"));
         assertThat(text(centerParts)).contains("Mission");
+
+        // 4) InvoicePage edge cases: USD without exchangeRate, USD credit note with exchangeRate, partial period, issueDate without dueDate, IBAN without BIC, due <= issue
+        Invoice usdNoRate = new Invoice();
+        usdNoRate.setStatus(InvoiceStatus.ISSUED);
+        usdNoRate.setLanguage(DocumentLanguage.EN);
+        usdNoRate.setCurrency(dev.swirlit.indezy.model.enums.InvoiceCurrency.USD);
+        usdNoRate.setIssueDate(java.time.LocalDate.of(2026, 6, 1));
+        usdNoRate.setPeriodStart(java.time.LocalDate.of(2026, 5, 1));
+        usdNoRate.setLines(List.of(new InvoiceLine("Work", BigDecimal.ONE, new BigDecimal("500.00"), BigDecimal.ZERO)));
+        InvoiceSeller noBicSeller = seller();
+        noBicSeller.setBic(null);
+        InvoicePage usdPage = new InvoicePage(null, usdNoRate, noBicSeller, buyer());
+        assertThat(usdPage.exchangeRateText()).isEmpty();
+        assertThat(usdPage.fields()).doesNotContainKey("period");
+        assertThat(usdPage.headingLines()).isNotEmpty();
+        assertThat(usdPage.documentMentions()).isNotEmpty();
+
+        Invoice usdCredit = new Invoice();
+        usdCredit.setStatus(InvoiceStatus.ISSUED);
+        usdCredit.setKind(dev.swirlit.indezy.model.enums.InvoiceKind.CREDIT_NOTE);
+        usdCredit.setLanguage(DocumentLanguage.FR);
+        usdCredit.setCurrency(dev.swirlit.indezy.model.enums.InvoiceCurrency.USD);
+        usdCredit.setExchangeRate(new BigDecimal("0.92"));
+        usdCredit.setIssueDate(java.time.LocalDate.of(2026, 6, 1));
+        usdCredit.setDueDate(java.time.LocalDate.of(2026, 6, 1));
+        usdCredit.setPeriodStart(java.time.LocalDate.of(2026, 5, 1));
+        usdCredit.setPeriodEnd(java.time.LocalDate.of(2026, 5, 31));
+        usdCredit.setLines(List.of(new InvoiceLine("Refund", BigDecimal.ONE, new BigDecimal("500.00"), BigDecimal.ZERO)));
+        InvoicePage creditPage = new InvoicePage(null, usdCredit, noBicSeller, buyer());
+        assertThat(creditPage.exchangeRateText()).isNotBlank();
+        assertThat(creditPage.fields()).containsKey("period");
+        assertThat(creditPage.documentMentions()).isNotEmpty();
+        usdCredit.setKind(dev.swirlit.indezy.model.enums.InvoiceKind.INVOICE);
+        assertThat(new InvoicePage(null, usdCredit, noBicSeller, buyer()).documentMentions()).isNotEmpty();
     }
 }

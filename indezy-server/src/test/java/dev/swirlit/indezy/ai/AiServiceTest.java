@@ -130,4 +130,55 @@ class AiServiceTest {
         when(usage.saveAndFlush(org.mockito.ArgumentMatchers.any())).thenThrow(new org.springframework.dao.DataIntegrityViolationException("uk_ai_usage"));
         assertThat(service.chat(7L, AiFeature.CHAT, "s", List.of(), 10, OutputConfig.Effort.LOW)).isEqualTo("Bonjour");
     }
+
+    @Test
+    void coversTaskModelsRemoveKeyTransactionGuardAccountLimitAndStructuredAbout() {
+        User user = new User();
+        user.setId(7L);
+        when(users.findById(7L)).thenReturn(Optional.of(user));
+        AiService service = new AiService(new AiProperties("sk-ant-indezy", "claude-opus-5-5", "https://api.anthropic.com", 2.0, 100.0),
+            client, new AiKeyCipher("secret"), usage, users, clock, new AiUsageRecorder(usage));
+
+        // setTaskModels requires own key
+        assertThatThrownBy(() -> service.setTaskModels(7L, new AiDtos.TaskModels(java.util.Map.of(AiFeature.CHAT, "claude-haiku-5-5"))))
+            .isInstanceOf(InvalidStateException.class);
+
+        // ACCOUNT_LIMIT unavailable message
+        when(usage.spentOnIndezyKey(7L, "2026-11")).thenReturn(5_000_000L);
+        assertThatThrownBy(() -> service.structuredAbout(7L, AiFeature.POSTING, "s",
+            new AiClient.File("application/pdf", new byte[] {1}), String.class, 10, OutputConfig.Effort.LOW))
+            .isInstanceOf(InvalidStateException.class).hasMessageContaining("Your AI allowance");
+
+        // Own key + setTaskModels (non-empty and empty) + structuredAbout + transaction warning & refusal + removeOwnKey with corrupt ciphertext
+        service.setOwnKey(7L, new AiDtos.OwnKey("sk-ant-own", null));
+        service.setTaskModels(7L, new AiDtos.TaskModels(java.util.Map.of(AiFeature.CHAT, "claude-haiku-5-5")));
+        assertThat(user.getAiTaskModels()).contains("CHAT=claude-haiku-5-5");
+        service.setTaskModels(7L, new AiDtos.TaskModels(java.util.Map.of()));
+        assertThat(user.getAiTaskModels()).isNull();
+
+        when(client.structuredAbout(anyString(), anyString(), anyString(), org.mockito.ArgumentMatchers.any(), eq(String.class),
+            org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.any()))
+            .thenReturn(new AiClient.Answer<>("ok", 10, 5));
+        try {
+            org.springframework.transaction.support.TransactionSynchronizationManager.setActualTransactionActive(true);
+            service.setRefuseInsideTransaction(false);
+            assertThat(service.structuredAbout(7L, AiFeature.POSTING, "s",
+                new AiClient.File("application/pdf", new byte[] {1}), String.class, 10, OutputConfig.Effort.LOW))
+                .isEqualTo("ok");
+            service.setRefuseInsideTransaction(true);
+            assertThatThrownBy(() -> service.structuredAbout(7L, AiFeature.POSTING, "s",
+                new AiClient.File("application/pdf", new byte[] {1}), String.class, 10, OutputConfig.Effort.LOW))
+                .isInstanceOf(IllegalStateException.class);
+        } finally {
+            org.springframework.transaction.support.TransactionSynchronizationManager.setActualTransactionActive(false);
+        }
+
+        user.setAiApiKey("corrupted-ciphertext");
+        service.removeOwnKey(7L);
+        assertThat(user.getAiApiKey()).isNull();
+        service.removeOwnKey(7L);
+
+        assertThat(AiService.taskModels("   ")).isEmpty();
+        assertThat(AiService.taskModels("MALFORMED_PAIR")).isEmpty();
+    }
 }

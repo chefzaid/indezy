@@ -243,5 +243,25 @@ class FitAiServiceTest {
         FitAiService.Fit nullLists = new FitAiService.Fit(50, "ok", null, null, null, null, "adv", 600);
         assertThat(nullLists.pros()).isEmpty();
         assertThat(nullLists.questions()).isEmpty();
+
+        // Remaining null guards: positive dailyRate + blank techStack, workAddress set, null projectId, null commute duration, null clientId, null health
+        project.setId(null);
+        project.setDailyRate(650);
+        project.setTechStack("   ");
+        project.setWorkAddress("10 rue de Lyon");
+        client.setId(null);
+        esn.setId(null);
+        doReturn(null).when(health).check("111222333");
+        doReturn(List.of(
+            new dev.swirlit.indezy.dto.NonSolicitationDto(4L, 2L, "M", "E", "C", 6, null)))
+            .when(nonSolicit).forFreelance(eq(1L), any());
+        service.weigh(1L, 4L, DocumentLanguage.FR, null);
+
+        project.setId(4L);
+        doReturn(List.of(
+            dev.swirlit.indezy.dto.CommuteInfoDto.builder().travelMode(dev.swirlit.indezy.model.enums.TravelMode.DRIVING)
+                .durationInSeconds(null).build()))
+            .when(commute).getProjectCommute(4L);
+        service.weigh(1L, 4L, DocumentLanguage.FR, null);
     }
 }

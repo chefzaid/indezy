@@ -72,6 +72,32 @@ class YearlyReviewPdfRendererTest {
         }
     }
 
+    @Test
+    void coversFinancialsVariantsZeroTargetAndNegativeEnglishPercent() throws IOException {
+        java.math.BigDecimal z = java.math.BigDecimal.ZERO;
+        var finAll = new YearlyReviewDto.Financials(java.math.BigDecimal.valueOf(50000), java.math.BigDecimal.valueOf(60000),
+            z, z, java.math.BigDecimal.valueOf(3000), java.math.BigDecimal.valueOf(3600), java.math.BigDecimal.valueOf(47000),
+            4, 3, 75, 2, 16, 1, 2, 1);
+        var finZero = new YearlyReviewDto.Financials(z, z, z, z, z, z, z, 0, 0, null, 0, 0, 0, 0, 0);
+        var finCertOnly = new YearlyReviewDto.Financials(z, z, z, z, z, z, z, 0, 0, null, 0, 0, 1, 0, 0);
+        var finTestOnly = new YearlyReviewDto.Financials(z, z, z, z, z, z, z, 0, 0, null, 0, 0, 0, 1, 1);
+
+        // Negative growth in EN (-20%) + billedDaysTarget == 0 + all financial rows
+        YearlyReviewDto enDecline = new YearlyReviewDto(2026, "Alice", List.of(),
+            new YearlyReviewDto.Totals(40_000, 80, 500, 1), new YearlyReviewDto.Totals(50_000, 100, 500, 1),
+            new YearlyReviewDto.Pipeline(0, 0, 0, null, List.of()), List.of(), new YearlyReviewDto.Network(0, 0, 0, 0),
+            0, finAll);
+        assertThat(text(renderer.render(enDecline, DocumentLanguage.EN, TODAY))).contains("-20%");
+
+        for (YearlyReviewDto.Financials fin : List.of(finZero, finCertOnly, finTestOnly)) {
+            YearlyReviewDto r = new YearlyReviewDto(2026, "Alice", List.of(),
+                new YearlyReviewDto.Totals(0, 0, null, 0), new YearlyReviewDto.Totals(0, 0, null, 0),
+                new YearlyReviewDto.Pipeline(0, 0, 0, null, List.of()), List.of(), new YearlyReviewDto.Network(0, 0, 0, 0),
+                null, fin);
+            assertThat(text(renderer.render(r, DocumentLanguage.FR, TODAY))).contains("Bilan 2026");
+        }
+    }
+
     private static String text(byte[] bytes) throws IOException {
         try (PDDocument pdf = Loader.loadPDF(bytes)) {
             return new PDFTextStripper().getText(pdf).replaceAll("[ \\t\\u00a0\\u202f]+", " ");

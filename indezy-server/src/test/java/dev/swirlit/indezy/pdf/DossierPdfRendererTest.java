@@ -268,5 +268,14 @@ class DossierPdfRendererTest {
         assertThat(images(renderer.render(dossier("Client", null), DocumentLanguage.FR, TODAY, broken))).isZero();
         assertThat(broken).isEqualTo(new DossierLook(dev.swirlit.indezy.model.enums.DossierStyle.MODERN, null, new byte[] {1, 2, 3}))
             .hasToString("DossierLook[MODERN, null, photo]");
+
+        DossierLook noPhoto = new DossierLook(null, "#112233", null);
+        assertThat(noPhoto.photo()).isNull();
+        assertThat(noPhoto.toString()).isEqualTo("DossierLook[CLASSIC, #112233]");
+        assertThat(noPhoto.equals(new DossierLook(dev.swirlit.indezy.model.enums.DossierStyle.COMPACT, "#112233"))).isFalse();
+        assertThat(noPhoto.equals(new DossierLook(dev.swirlit.indezy.model.enums.DossierStyle.CLASSIC, "#445566"))).isFalse();
+        assertThat(noPhoto.equals(new DossierLook(dev.swirlit.indezy.model.enums.DossierStyle.CLASSIC, "#112233", new byte[] {9}))).isFalse();
+        assertThat(noPhoto.equals("not-a-look")).isFalse();
+        assertThat(noPhoto.equals(null)).isFalse();
     }
 }

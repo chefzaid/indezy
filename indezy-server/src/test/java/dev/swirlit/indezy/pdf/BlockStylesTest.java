@@ -38,6 +38,13 @@ class BlockStylesTest {
             Map.entry(BodyBlock.NOTES, CENTRED), Map.entry(BodyBlock.MENTIONS, new BlockStyle(BlockStyle.Size.NORMAL, BlockStyle.Align.RIGHT, false, false, null, false, null)));
         assertThat(BlockStyle.store(null)).isNull();
         assertThat(BlockStyle.read(null)).isEmpty();
+        assertThat(BlockStyle.read("   ")).isEmpty();
+        assertThat(BlockStyle.read("NO_EQUALS;NOTES=LARGE")).containsOnly(
+            Map.entry(BodyBlock.NOTES, new BlockStyle(BlockStyle.Size.LARGE, BlockStyle.Align.LEFT, false, false, null, false, null)));
+        java.util.Map<BodyBlock, BlockStyle> withNulls = new java.util.HashMap<>();
+        withNulls.put(null, CENTRED);
+        withNulls.put(BodyBlock.NOTES, null);
+        assertThat(BlockStyle.normalize(withNulls)).isEmpty();
         assertThat(new BlockStyle(null, null, false, false, null, false, null)).isEqualTo(BlockStyle.USUAL);
     }
 
