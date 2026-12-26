@@ -91,6 +91,32 @@ export interface AddToCrmResponse {
   created: boolean;
 }
 
+export interface ReputationBrief {
+  eligible: boolean;
+  aiGenerated: boolean;
+  reviewCount: number;
+  strengths: string[];
+  watchOuts: string[];
+  cdiVsFreelanceTakeaway: string | null;
+  interviewQuestions: string[];
+}
+
+export interface WatchCompanyPayload {
+  companyKey: string;
+  companyName: string;
+  siren?: string | null;
+  kind?: ReviewKind;
+}
+
+export interface WatchedCompany {
+  companyKey: string;
+  companyName: string;
+  siren: string | null;
+  kind: ReviewKind;
+  watchedAt: string;
+  summary: CompanyReputationSummary | null;
+}
+
 /** 360° Company & ESN Reputation Hub API client. */
 @Injectable({
   providedIn: 'root'
@@ -174,5 +200,21 @@ export class CompanyReputationService {
 
   addToCrm(payload: AddToCrmPayload): Observable<AddToCrmResponse> {
     return this.http!.post<AddToCrmResponse>(`${this.API_URL}/add-to-crm`, payload);
+  }
+
+  aiSummary(companyKey: string): Observable<ReputationBrief> {
+    return this.http!.post<ReputationBrief>(`${this.API_URL}/${encodeURIComponent(companyKey)}/ai-summary`, {});
+  }
+
+  watchlist(): Observable<WatchedCompany[]> {
+    return this.http!.get<WatchedCompany[]>(`${this.API_URL}/watchlist`);
+  }
+
+  watch(payload: WatchCompanyPayload): Observable<WatchedCompany> {
+    return this.http!.post<WatchedCompany>(`${this.API_URL}/watchlist`, payload);
+  }
+
+  unwatch(companyKey: string): Observable<void> {
+    return this.http!.delete<void>(`${this.API_URL}/watchlist/${encodeURIComponent(companyKey)}`);
   }
 }

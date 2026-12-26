@@ -24,7 +24,7 @@ public class AccountPurge {
     static final List<String> PURGED = List.of(
         "network_post_tags", "network_post_versions", "network_post_impressions", "network_post_dismissals", "network_likes", "network_comment_likes",
         "network_mission_takes", "network_poll_votes", "network_bookmarks", "network_notifications", "network_comments",
-        "network_file_contents", "network_files", "network_held", "network_review_votes", "network_reviews", "push_subscriptions", "ai_usage", "network_posts", "network_follows",
+        "network_file_contents", "network_files", "network_held", "network_review_votes", "network_reviews", "company_watches", "push_subscriptions", "ai_usage", "network_posts", "network_follows",
         "network_follow_requests", "network_restrictions", "network_tag_follows", "network_drafts", "network_reports",
         "network_message_reactions", "network_conversation_members", "support_messages", "support_attachments",
         "support_requests", "network_page_views", "network_community_members", "network_idea_votes",
@@ -119,6 +119,7 @@ public class AccountPurge {
         rows += jdbc.update("DELETE FROM network_held WHERE author_id = ?", u);
         rows += jdbc.update("DELETE FROM network_review_votes WHERE user_id = ? OR review_id IN (SELECT id FROM network_reviews WHERE author_id = ?)", u, u);
         rows += jdbc.update("DELETE FROM network_reviews WHERE author_id = ?", u);
+        rows += jdbc.update("DELETE FROM company_watches WHERE user_id = ?", u);
         rows += jdbc.update("DELETE FROM push_subscriptions WHERE user_id = ?", u);
         rows += jdbc.update("DELETE FROM ai_usage WHERE user_id = ?", u);
         rows += jdbc.update("DELETE FROM support_messages WHERE request_id IN (SELECT id FROM support_requests WHERE user_id = ?)", u);

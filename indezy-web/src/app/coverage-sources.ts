@@ -225,6 +225,7 @@ export const COVERAGE_SOURCES: readonly string[] = [
   'components/projects/mission-end-action/mission-end-dialog.component',
   'components/projects/mission-log-card/mission-log-card.component',
   'components/projects/mission-portal-card/mission-portal-card.component',
+  'components/projects/opportunity-compare-dialog/opportunity-compare-dialog.component',
   'components/projects/opportunity-map/opportunity-map.component',
   'components/projects/project-archive-action/project-archive-action.component',
   'components/projects/project-attachments/attachment-preview-dialog.component',

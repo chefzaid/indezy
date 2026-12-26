@@ -888,7 +888,23 @@
       "directOnly": "Direct client only",
       "ofTotal": "of {{total}}"
     },
-    "prospect": "Prospect for the next mission"
+    "prospect": "Prospect for the next mission",
+    "compare": {
+      "action": "Compare",
+      "title": "Side-by-side opportunity comparator",
+      "empty": "Select 2 or 3 opportunities to compare them.",
+      "criteria": "Criterion",
+      "rate": "Daily rate / Budget",
+      "effectiveRate": "Effective net daily rate (after commute)",
+      "workMode": "Work mode & commute",
+      "indezyRating": "Indezy freelancer rating",
+      "paymentDelay": "Verified payment delay",
+      "esnMargin": "ESN margin range",
+      "bodaccHealth": "BODACC health",
+      "healthOk": "Verified clear",
+      "healthAlert": "Proceeding / Closed",
+      "glassdoor": "Glassdoor snapshot"
+    }
   },
   "clients": {
     "title": "Clients",
@@ -1138,7 +1154,11 @@
         "ACCUSATION": "an accusation",
         "REPEATED": "the text of another of your reviews",
         "SHOUTING": "many capitals"
-      }
+      },
+      "polish": "Rewrite factually",
+      "polishTip": "Removes contact names, PII, and defamation risk while preserving your honest experience.",
+      "polished": "Draft rewritten factually.",
+      "polishError": "Could not polish the draft right now."
     },
     "openWebsite": "Open the website of {{name}} (new tab)",
     "externalBenchmarks": {
@@ -5482,7 +5502,8 @@
         "IDEA_STATUS": "An idea you support moves on",
         "MEETUP_REMINDER": "Event reminder",
         "MEETUP_CANCELLED": "Event cancelled",
-        "INVITE_JOINED": "joined the network from your invitation"
+        "INVITE_JOINED": "joined the network from your invitation",
+        "WATCHED_COMPANY_REVIEW": "A new freelancer review was published for a company you are watching."
       },
       "typesMany": {
         "FOLLOW": "started following you",
@@ -6037,7 +6058,22 @@
       "badgeTooltipRecommend": "{{percent}}% recommend",
       "badgeTooltipPayment": "Verified payment: {{days}}d",
       "badgeTooltipMargin": "ESN margin: {{low}}–{{high}}%",
-      "badgeTooltipFlags": "{{count}} process red flags"
+      "badgeTooltipFlags": "{{count}} process red flags",
+      "watch": "Watch",
+      "watching": "Watching",
+      "unwatch": "Unwatch",
+      "watched": "Company added to your watchlist.",
+      "unwatched": "Company removed from your watchlist.",
+      "watchError": "Could not update company watchlist.",
+      "watchlistTab": "Watchlist",
+      "watchlistEmpty": "No watched companies yet. Click Watch on any company profile to get notified of new reviews.",
+      "briefTitle": "AI Consensus Brief",
+      "briefSubtitle": "Based on {{count}} Indezy freelancer reviews",
+      "generateBrief": "Generate brief",
+      "briefStrengths": "Top strengths",
+      "briefWatchOuts": "Recurring watch-outs",
+      "briefQuestions": "3 questions to ask in the interview",
+      "briefError": "Could not generate the consensus brief right now."
     },
     "communities": {
       "tab": "Communities",

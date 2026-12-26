@@ -140,6 +140,7 @@ export class ClientReviewsComponent implements OnChanges {
   /** The record the form was opened for. */
   private shownId?: number;
   saving = false;
+  polishing = false;
   votingReviewId: number | null = null;
   selectedTags = new Set<ReviewProcessTag>();
 
@@ -379,6 +380,35 @@ export class ClientReviewsComponent implements OnChanges {
 
   report(review: CompanyReview): void {
     ReportDialogComponent.open(this.dialog, { target: 'reviews', id: review.id }).subscribe();
+  }
+
+  polishDraft(): void {
+    const rawText = (this.form.controls.text.value ?? '').trim();
+    if (!rawText || this.polishing) {
+      return;
+    }
+    this.polishing = true;
+    this.reviewService.polish(this.clientId, {
+      text: rawText,
+      pros: this.form.controls.pros.value?.trim() || null,
+      cons: this.form.controls.cons.value?.trim() || null,
+      advice: this.form.controls.advice.value?.trim() || null
+    }).subscribe({
+      next: res => {
+        this.form.patchValue({
+          text: res.text,
+          pros: res.pros ?? '',
+          cons: res.cons ?? '',
+          advice: res.advice ?? ''
+        });
+        this.polishing = false;
+        this.notifications.success('clients.reviews.polished');
+      },
+      error: () => {
+        this.polishing = false;
+        this.notifications.error('clients.reviews.polishError');
+      }
+    });
   }
 
   private isNudgeDismissed(track: ReviewTrack): boolean {

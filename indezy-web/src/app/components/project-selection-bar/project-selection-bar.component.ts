@@ -20,6 +20,7 @@ import { SeasonService } from '../../services/season/season.service';
 import { SourceService } from '../../services/source/source.service';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { KanbanRefusalDialogComponent } from '../kanban-refusal-dialog/kanban-refusal-dialog.component';
+import { OpportunityCompareDialogComponent } from '../projects/opportunity-compare-dialog/opportunity-compare-dialog.component';
 import { countKey } from '../../shared/utils/count-key';
 
 /**
@@ -102,6 +103,17 @@ export class ProjectSelectionBarComponent implements OnInit {
 
   archive(): void {
     this.apply({ action: 'ARCHIVE' });
+  }
+
+  compare(): void {
+    if (this.projectIds.length < 2 || this.projectIds.length > 3) {
+      return;
+    }
+    this.dialog.open(OpportunityCompareDialogComponent, {
+      data: { projectIds: this.projectIds.slice(0, 3) },
+      width: '920px',
+      maxWidth: '96vw'
+    });
   }
 
   startTagging(): void {

@@ -19,7 +19,9 @@ import {
   CompanyReputationLeaderboards,
   CompanyReputationProfile,
   CompanyReputationService,
-  CompanyReputationSummary
+  CompanyReputationSummary,
+  ReputationBrief,
+  WatchedCompany
 } from '../../../services/company-reputation/company-reputation.service';
 import { NetworkReviewService } from '../../../services/network-review/network-review.service';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -71,16 +73,23 @@ export class CompanyReputationHubComponent implements OnInit {
   loading = false;
   addingKey: string | null = null;
   votingReviewId: number | null = null;
+  watchBusyKey: string | null = null;
+  loadingBrief = false;
 
   results: CompanyReputationSummary[] = [];
   leaderboards: CompanyReputationLeaderboards | null = null;
+  watchlist: WatchedCompany[] = [];
+  watchedKeys = new Set<string>();
   selectedProfile: CompanyReputationProfile | null = null;
+  selectedBrief: ReputationBrief | null = null;
   selectedKey: string | null = null;
 
   ngOnInit(): void {
     this.route.paramMap.subscribe(params => {
       const key = params.get('companyKey');
       this.selectedKey = key;
+      this.selectedBrief = null;
+      this.loadWatchlist();
       if (key) {
         this.loadProfile(key);
       } else {
@@ -116,6 +125,98 @@ export class CompanyReputationHubComponent implements OnInit {
     this.reputation.leaderboards().subscribe({
       next: lb => this.leaderboards = lb,
       error: () => this.leaderboards = null
+    });
+  }
+
+  loadWatchlist(): void {
+    this.reputation.watchlist().subscribe({
+      next: list => {
+        this.watchlist = list;
+        this.watchedKeys = new Set(list.map(w => w.companyKey));
+      },
+      error: () => {
+        this.watchlist = [];
+        this.watchedKeys = new Set<string>();
+      }
+    });
+  }
+
+  isWatched(companyKey: string): boolean {
+    return this.watchedKeys.has(companyKey);
+  }
+
+  toggleWatch(summary: CompanyReputationSummary): void {
+    if (this.watchBusyKey === summary.companyKey) {
+      return;
+    }
+    this.watchBusyKey = summary.companyKey;
+    if (this.watchedKeys.has(summary.companyKey)) {
+      this.reputation.unwatch(summary.companyKey).subscribe({
+        next: () => {
+          this.watchBusyKey = null;
+          this.watchedKeys.delete(summary.companyKey);
+          this.watchlist = this.watchlist.filter(w => w.companyKey !== summary.companyKey);
+          this.notifications.success('network.companies.unwatched');
+        },
+        error: () => {
+          this.watchBusyKey = null;
+          this.notifications.error('network.companies.watchError');
+        }
+      });
+    } else {
+      this.reputation.watch({
+        companyKey: summary.companyKey,
+        companyName: summary.companyName,
+        siren: summary.siren,
+        kind: summary.kind
+      }).subscribe({
+        next: item => {
+          this.watchBusyKey = null;
+          this.watchedKeys.add(item.companyKey);
+          this.watchlist = [item, ...this.watchlist.filter(w => w.companyKey !== item.companyKey)];
+          this.notifications.success('network.companies.watched');
+        },
+        error: () => {
+          this.watchBusyKey = null;
+          this.notifications.error('network.companies.watchError');
+        }
+      });
+    }
+  }
+
+  removeWatched(companyKey: string): void {
+    if (this.watchBusyKey === companyKey) {
+      return;
+    }
+    this.watchBusyKey = companyKey;
+    this.reputation.unwatch(companyKey).subscribe({
+      next: () => {
+        this.watchBusyKey = null;
+        this.watchedKeys.delete(companyKey);
+        this.watchlist = this.watchlist.filter(w => w.companyKey !== companyKey);
+        this.notifications.success('network.companies.unwatched');
+      },
+      error: () => {
+        this.watchBusyKey = null;
+        this.notifications.error('network.companies.watchError');
+      }
+    });
+  }
+
+  generateBrief(companyKey: string): void {
+    if (this.loadingBrief) {
+      return;
+    }
+    this.loadingBrief = true;
+    this.reputation.aiSummary(companyKey).subscribe({
+      next: brief => {
+        this.selectedBrief = brief;
+        this.loadingBrief = false;
+      },
+      error: () => {
+        this.loadingBrief = false;
+        this.notifications.error('network.companies.briefError');
+      }
     });
   }
 

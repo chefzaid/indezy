@@ -31,5 +31,9 @@ public enum AiFeature {
     /** A short dictated or pasted call note structured into CRM records. */
     VOICE_CAPTURE,
     /** Weekly mission log entries synthesized into impact bullets for renewal or CV updates. */
-    MISSION_LOG_SYNTHESIS
+    MISSION_LOG_SYNTHESIS,
+    /** Consensus brief over >= 3 community reviews of a company or ESN. */
+    COMPANY_REPUTATION_SUMMARY,
+    /** Defamation-safe, PII-free factual polish of a draft company review. */
+    REVIEW_POLISH
 }

@@ -270,4 +270,36 @@ public final class NetworkReviewDtos {
             return "Release[publish=" + publish + "]";
         }
     }
+
+    /** Draft text sent for defamation-safe, PII-free factual polish. */
+    public record PolishRequest(
+        @NotBlank @Size(max = NetworkReview.TEXT_MAX) String text,
+        @Size(max = NetworkReview.SECTION_MAX) String pros,
+        @Size(max = NetworkReview.SECTION_MAX) String cons,
+        @Size(max = NetworkReview.SECTION_MAX) String advice) {
+
+        @Override
+        public String toString() {
+            return "PolishRequest[len=" + (text == null ? 0 : text.length()) + "]";
+        }
+    }
+
+    /** Factually polished draft + reasons detected by the review filter before rewriting. */
+    public record PolishResponse(
+        boolean aiGenerated,
+        List<String> detectedReasons,
+        String text,
+        String pros,
+        String cons,
+        String advice) {
+
+        public PolishResponse {
+            detectedReasons = detectedReasons == null ? List.of() : List.copyOf(detectedReasons);
+        }
+
+        @Override
+        public String toString() {
+            return "PolishResponse[aiGenerated=" + aiGenerated + ", reasons=" + detectedReasons + "]";
+        }
+    }
 }

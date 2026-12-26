@@ -391,6 +391,11 @@
             </div>
 
             <div class="actions">
+              <button mat-stroked-button type="button" (click)="polishDraft()" [disabled]="polishing || !form.controls.text.value?.trim()"
+                [matTooltip]="'clients.reviews.polishTip' | translate" data-polish-review>
+                <mat-icon>auto_fix_high</mat-icon>
+                {{ (polishing ? 'common.loading' : 'clients.reviews.polish') | translate }}
+              </button>
               <button mat-button type="button" (click)="writing = false">{{ 'common.cancel' | translate }}</button>
               <button mat-flat-button color="primary" type="submit" [disabled]="saving" data-save-review>{{ 'clients.reviews.send' | translate }}</button>
             </div>

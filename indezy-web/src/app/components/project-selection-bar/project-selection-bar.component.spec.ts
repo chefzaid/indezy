@@ -180,4 +180,17 @@ describe('ProjectSelectionBarComponent', () => {
     expect(projects.bulkUpdate).toHaveBeenCalledWith({ action: 'DELETE', projectIds: [4, 9] });
     expect(notifications.successText).toHaveBeenCalledWith('2 opportunities deleted', 3000);
   });
+
+  it('opens the side-by-side opportunity comparator when 2 to 3 opportunities are selected', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    component.compare();
+    expect(dialog.open).toHaveBeenCalled();
+
+    fixture.componentRef.setInput('projectIds', [4]);
+    fixture.detectChanges();
+    dialog.open.calls.reset();
+    component.compare();
+    expect(dialog.open).not.toHaveBeenCalled();
+  });
 });

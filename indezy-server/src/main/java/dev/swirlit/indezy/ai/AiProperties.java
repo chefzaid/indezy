@@ -37,7 +37,8 @@ public record AiProperties(
         Map.entry(AiFeature.FIT, OPUS), Map.entry(AiFeature.CHAT, OPUS), Map.entry(AiFeature.NEGOTIATION, OPUS),
         Map.entry(AiFeature.INTERVIEW, OPUS), Map.entry(AiFeature.SEARCH, SONNET), Map.entry(AiFeature.RECEIPT, HAIKU),
         Map.entry(AiFeature.FISCAL_SIMULATION, SONNET), Map.entry(AiFeature.CONTRACT_ANALYSIS, SONNET),
-        Map.entry(AiFeature.VOICE_CAPTURE, HAIKU), Map.entry(AiFeature.MISSION_LOG_SYNTHESIS, HAIKU));
+        Map.entry(AiFeature.VOICE_CAPTURE, HAIKU), Map.entry(AiFeature.MISSION_LOG_SYNTHESIS, HAIKU),
+        Map.entry(AiFeature.COMPANY_REPUTATION_SUMMARY, HAIKU), Map.entry(AiFeature.REVIEW_POLISH, HAIKU));
 
     @ConstructorBinding
     public AiProperties {

@@ -125,6 +125,11 @@ public class NetworkNotificationService {
         system(recipientId, type, null, meetupId);
     }
 
+    /** Tells a member watching a company that a new community review was published for it. */
+    void watchedCompanyReview(Long recipientId) {
+        system(recipientId, NetworkNotificationType.WATCHED_COMPANY_REVIEW, null, null);
+    }
+
     private void system(Long recipientId, NetworkNotificationType type, Long ideaId, Long meetupId) {
         Optional<NetworkMember> recipient = members.findByUserId(recipientId).filter(NetworkMember::isActive);
         if (recipient.isEmpty() || off(recipient.get()).contains(type)) {

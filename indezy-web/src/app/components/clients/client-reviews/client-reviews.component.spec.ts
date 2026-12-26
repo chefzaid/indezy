@@ -25,7 +25,7 @@ describe('ClientReviewsComponent', () => {
       updatedAt: '2026-11-20T10:00:00', mine: false }], mine: null, canReview: true };
 
   function create(answer = of(company)): ComponentFixture<ClientReviewsComponent> {
-    reviews = jasmine.createSpyObj('NetworkReviewService', ['company', 'write', 'delete', 'toggleHelpful', 'nudges']);
+    reviews = jasmine.createSpyObj('NetworkReviewService', ['company', 'write', 'delete', 'toggleHelpful', 'nudges', 'polish']);
     reviews.company.and.returnValue(answer);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
@@ -296,5 +296,28 @@ describe('ClientReviewsComponent', () => {
 
     localStorage.removeItem('indezy.reviewNudge.dismissed.3.MISSION');
     localStorage.removeItem('indezy.reviewNudge.dismissed.3.INTERVIEW');
+  });
+
+  it('polishes review draft factually and handles polish errors', () => {
+    const fixture = create();
+    const component = fixture.componentInstance;
+    component.write('MISSION');
+    component.form.patchValue({ text: 'Jean Dupont est un escroc sur les délais.' });
+
+    reviews.polish.and.returnValue(of({
+      aiGenerated: false,
+      detectedReasons: ['CONTACT_NAME', 'ACCUSATION'],
+      text: 'Des retards de règlement ont été constatés.',
+      pros: null,
+      cons: null,
+      advice: null
+    }));
+    component.polishDraft();
+    expect(component.form.controls.text.value).toBe('Des retards de règlement ont été constatés.');
+    expect(notifications.success).toHaveBeenCalledWith('clients.reviews.polished');
+
+    reviews.polish.and.returnValue(throwError(() => new Error('down')));
+    component.polishDraft();
+    expect(notifications.error).toHaveBeenCalledWith('clients.reviews.polishError');
   });
 });

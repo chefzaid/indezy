@@ -85,10 +85,11 @@ describe('CompanyReputationHubComponent', () => {
   };
 
   function create(companyKey?: string): ComponentFixture<CompanyReputationHubComponent> {
-    reputation = jasmine.createSpyObj('CompanyReputationService', ['search', 'leaderboards', 'profile', 'addToCrm']);
+    reputation = jasmine.createSpyObj('CompanyReputationService', ['search', 'leaderboards', 'profile', 'addToCrm', 'watchlist', 'watch', 'unwatch', 'aiSummary']);
     reputation.search.and.returnValue(of([{ ...summary }]));
     reputation.leaderboards.and.returnValue(of(lb));
     reputation.profile.and.returnValue(of(profile));
+    reputation.watchlist.and.returnValue(of([]));
     reviewService = jasmine.createSpyObj('NetworkReviewService', ['toggleHelpful']);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     paramMap$ = new BehaviorSubject(convertToParamMap(companyKey ? { companyKey } : {}));
@@ -167,5 +168,38 @@ describe('CompanyReputationHubComponent', () => {
     component.loadLeaderboards();
     expect(component.notMember).toBeTrue();
     expect(component.leaderboards).toBeNull();
+  });
+
+  it('toggles watchlist and generates AI consensus brief', () => {
+    const fixture = create('siren:552100554');
+    const component = fixture.componentInstance;
+
+    reputation.watch.and.returnValue(of({
+      companyKey: 'siren:552100554', companyName: 'Acme Corp', siren: '552100554',
+      kind: 'CLIENT', watchedAt: '2026-12-26T10:00:00', summary
+    }));
+    component.toggleWatch(summary);
+    expect(component.isWatched('siren:552100554')).toBeTrue();
+    expect(notifications.success).toHaveBeenCalledWith('network.companies.watched');
+
+    reputation.unwatch.and.returnValue(of(undefined));
+    component.toggleWatch(summary);
+    expect(component.isWatched('siren:552100554')).toBeFalse();
+
+    component.watchedKeys.add('siren:552100554');
+    component.removeWatched('siren:552100554');
+    expect(component.isWatched('siren:552100554')).toBeFalse();
+
+    reputation.aiSummary.and.returnValue(of({
+      eligible: true, aiGenerated: false, reviewCount: 4,
+      strengths: ['Fast payment'], watchOuts: ['Long process'],
+      cdiVsFreelanceTakeaway: 'Consistent feedback.', interviewQuestions: ['Q1', 'Q2', 'Q3']
+    }));
+    component.generateBrief('siren:552100554');
+    expect(component.selectedBrief?.strengths).toEqual(['Fast payment']);
+
+    reputation.aiSummary.and.returnValue(throwError(() => new Error('down')));
+    component.generateBrief('siren:552100554');
+    expect(notifications.error).toHaveBeenCalledWith('network.companies.briefError');
   });
 });

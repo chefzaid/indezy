@@ -55,5 +55,7 @@ public enum NetworkNotificationType {
     /** The moderators rejected the recipient's held review. */
     REVIEW_REJECTED,
     /** A review waits for the recipient, an administrator, to publish or reject it. */
-    REVIEW_PENDING
+    REVIEW_PENDING,
+    /** A new community review was published for a company the recipient is watching. */
+    WATCHED_COMPANY_REVIEW
 }

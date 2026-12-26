@@ -6,6 +6,7 @@ import dev.swirlit.indezy.service.EsnScorecardService;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /** Payloads for the 360° Company & ESN Reputation Hub (/network/companies). */
@@ -88,5 +89,40 @@ public final class CompanyReputationDtos {
 
     /** Result of adding (or locating an existing) company in the user's private CRM. */
     public record AddToCrmResponse(Long clientId, String companyName, boolean created) {
+    }
+
+    /** AI (or deterministic fallback) consensus brief over >= 3 Indezy reviews of a company. */
+    public record ReputationBrief(
+        boolean eligible,
+        boolean aiGenerated,
+        int reviewCount,
+        List<String> strengths,
+        List<String> watchOuts,
+        String cdiVsFreelanceTakeaway,
+        List<String> interviewQuestions) {
+
+        public ReputationBrief {
+            strengths = strengths == null ? List.of() : List.copyOf(strengths);
+            watchOuts = watchOuts == null ? List.of() : List.copyOf(watchOuts);
+            interviewQuestions = interviewQuestions == null ? List.of() : List.copyOf(interviewQuestions);
+        }
+    }
+
+    /** Request to add a company/ESN to the member's watchlist. */
+    public record WatchRequest(
+        @NotBlank @Size(max = 160) String companyKey,
+        @NotBlank @Size(max = 255) String companyName,
+        @Size(max = 9) String siren,
+        NetworkReviewKind kind) {
+    }
+
+    /** A watched company enriched with live reputation signals. */
+    public record WatchedCompany(
+        String companyKey,
+        String companyName,
+        String siren,
+        NetworkReviewKind kind,
+        LocalDateTime watchedAt,
+        CompanySummary summary) {
     }
 }

@@ -31,6 +31,24 @@ describe('CompanyReputationService', () => {
     expect(post.request.method).toBe('POST');
     post.flush({ clientId: 10, companyName: 'Acme', created: true });
 
+    service.aiSummary('siren:552100554').subscribe();
+    const aiPost = http.expectOne(`${base}/siren%3A552100554/ai-summary`);
+    expect(aiPost.request.method).toBe('POST');
+    aiPost.flush({ eligible: true, aiGenerated: false, reviewCount: 3, strengths: [], watchOuts: [], cdiVsFreelanceTakeaway: null, interviewQuestions: [] });
+
+    service.watchlist().subscribe();
+    http.expectOne(`${base}/watchlist`).flush([]);
+
+    service.watch({ companyKey: 'siren:552100554', companyName: 'Acme', siren: '552100554', kind: 'CLIENT' }).subscribe();
+    const watchPost = http.expectOne(`${base}/watchlist`);
+    expect(watchPost.request.method).toBe('POST');
+    watchPost.flush({ companyKey: 'siren:552100554', companyName: 'Acme', siren: '552100554', kind: 'CLIENT', watchedAt: '', summary: null });
+
+    service.unwatch('siren:552100554').subscribe();
+    const unwatchDel = http.expectOne(`${base}/watchlist/siren%3A552100554`);
+    expect(unwatchDel.request.method).toBe('DELETE');
+    unwatchDel.flush(null);
+
     let emptyResult: unknown = 'unset';
     service.lookupCached('', '').subscribe(v => {
       emptyResult = v;

@@ -92,6 +92,12 @@ public class NetworkReviewService {
     private NetworkMemberRepository networkMembers;
     private InvoiceRepository invoices;
     private ActivityReportRepository activityReports;
+    private CompanyWatchService companyWatches;
+
+    @Autowired(required = false)
+    void setCompanyWatches(CompanyWatchService companyWatches) {
+        this.companyWatches = companyWatches;
+    }
 
     @Autowired(required = false)
     void setReviewVotes(NetworkReviewVoteRepository reviewVotes) {
@@ -197,6 +203,8 @@ public class NetworkReviewService {
             notices.moderation(userId, NetworkNotificationType.REVIEW_HELD);
             administrators().forEach(admin -> notices.moderation(admin, NetworkNotificationType.REVIEW_PENDING));
             log.info("Held {} review {} of member {}: {}", track, review.getId(), userId, review.getHeldReasons());
+        } else if (companyWatches != null) {
+            companyWatches.notifyWatchersOfNewReview(userId, keys);
         }
         return company(userId, freelanceId, clientId);
     }
@@ -330,6 +338,9 @@ public class NetworkReviewService {
             }
             review.setStatus(NetworkReviewStatus.PUBLISHED);
             notices.moderation(review.getAuthorId(), NetworkNotificationType.REVIEW_PUBLISHED);
+            if (companyWatches != null) {
+                companyWatches.notifyWatchersOfNewReview(review.getAuthorId(), List.of(review.getCompanyKey()));
+            }
         } else {
             review.setStatus(NetworkReviewStatus.REJECTED);
             notices.moderation(review.getAuthorId(), NetworkNotificationType.REVIEW_REJECTED);

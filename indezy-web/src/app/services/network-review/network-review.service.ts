@@ -17,6 +17,22 @@ export interface CompanyReviewQuery {
   sort?: ReviewSort;
 }
 
+export interface PolishReviewRequest {
+  text: string;
+  pros?: string | null;
+  cons?: string | null;
+  advice?: string | null;
+}
+
+export interface PolishReviewResponse {
+  aiGenerated: boolean;
+  detectedReasons: string[];
+  text: string;
+  pros: string | null;
+  cons: string | null;
+  advice: string | null;
+}
+
 /** What the network's members say of the workspace's clients and ESNs, helpful votes, and contextual nudges. */
 @Injectable({
   providedIn: 'root'
@@ -60,5 +76,9 @@ export class NetworkReviewService {
 
   nudges(): Observable<ReviewNudge[]> {
     return this.http.get<ReviewNudge[]>(`${this.BASE_URL}/nudges`);
+  }
+
+  polish(clientId: number, request: PolishReviewRequest): Observable<PolishReviewResponse> {
+    return this.http.post<PolishReviewResponse>(`${this.CLIENT_URL}/${clientId}/polish`, request);
   }
 }

@@ -911,8 +911,23 @@ logged interview step or exchange) cleanly separated in both UI and averages.
   combining community reviews, ADR 0016 ESN scorecards (≥ 5 freelancers), and live INSEE Sirene search (even before
   a company is in the user's CRM), with **Community Leaderboards & Red-Flag Radar** (fastest-paying ESNs, top-rated
   end clients, most transparent ESNs, interview red-flag watchlist), dual-lens 360° profiles, 1-click **Add to my CRM**
-  (`POST /api/network/companies/add-to-crm`), and automatic surfacing of anonymous peer interview feedback and red-flag
-  tags inside the **Live Interview Cheat Sheet** (`/projects/:id/interview-prep/:stepId`).
+  (`POST /api/network/companies/add-to-crm`), cached cross-app reputation chips (`CompanyReputationBadgeComponent`) on
+  offer cards, offer pages, publisher headers, ESN duplicate-offer comparison tables, and opportunity detail headers,
+  and automatic surfacing of anonymous peer interview feedback and red-flag tags inside the **Live Interview Cheat Sheet**
+  (`/projects/:id/interview-prep/:stepId`).
+- **AI Reputation Copilot, Watchlist Alerts & Side-by-Side Decision Comparator**:
+  - **AI Consensus Brief (`POST /api/network/companies/{companyKey}/ai-summary`, `AiFeature.COMPANY_REPUTATION_SUMMARY`)**:
+    when a company has ≥ 3 Indezy reviews, generates a cached structured brief (*Top Strengths*, *Recurring Watch-Outs*,
+    *CDI vs. Freelance Takeaway*, and *3 Targeted Interview Questions*) with a deterministic non-AI fallback.
+  - **Defamation-Safe Review Polish (`POST /api/network/reviews/client/{clientId}/polish`, `AiFeature.REVIEW_POLISH`)**:
+    1-click **Rewrite factually** action in the review editor that strips contact names, emails, phones, URLs, and
+    defamation-risk accusations (*loi du 29 juillet 1881*) while preserving the freelancer's honest experience.
+  - **Company Watchlist & Alerts (`GET`/`POST`/`DELETE /api/network/companies/watchlist`, `company_watches`)**: watch
+    target companies or ESNs to receive `WATCHED_COMPANY_REVIEW` in-app alerts when new community reviews are published
+    (included in GDPR export and account purge).
+  - **Side-by-Side Opportunity Decision Comparator (`OpportunityCompareDialogComponent`)**: select 2–3 opportunities in
+    the Pipeline or Kanban selection bar to compare TJM, Effective Net TJM (after commute), Indezy Freelancer Rating,
+    Verified Payment Delay, ESN Margin Range, BODACC Health, and private External Glassdoor Snapshot in one matrix.
 
 A review is held for the administrators instead of shown when it looks like spam, an insult or personal data
 (`NetworkReviewFilter` applied across summary, Pros, Cons, and Advice): a link, an email address, a phone number, the

@@ -4,6 +4,7 @@ import dev.swirlit.indezy.dto.NetworkReviewDtos;
 import dev.swirlit.indezy.model.enums.NetworkReviewTrack;
 import dev.swirlit.indezy.service.AccessGuard;
 import dev.swirlit.indezy.service.NetworkReviewService;
+import dev.swirlit.indezy.service.ReputationAiService;
 import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -31,6 +32,7 @@ import java.util.List;
 public class NetworkReviewController {
 
     private final NetworkReviewService reviews;
+    private final ReputationAiService reputationAi;
     private final AccessGuard accessGuard;
 
     @Operation(summary = "What the network's members say of one of the workspace's clients")
@@ -61,6 +63,13 @@ public class NetworkReviewController {
     @PostMapping("/{reviewId}/helpful")
     public NetworkReviewDtos.HelpfulVoteResult toggleHelpful(@PathVariable Long reviewId) {
         return reviews.toggleHelpful(SecurityUtils.getCurrentUserId(), reviewId);
+    }
+
+    @Operation(summary = "Rewrite a review draft factually, removing PII, contact names, and defamation risk")
+    @PostMapping("/client/{clientId}/polish")
+    public NetworkReviewDtos.PolishResponse polish(@PathVariable Long clientId,
+                                                   @Valid @RequestBody NetworkReviewDtos.PolishRequest request) {
+        return reputationAi.polish(SecurityUtils.getCurrentUserId(), workspace(), clientId, request);
     }
 
     @Operation(summary = "Contextual nudges for clients and ESNs ready for an anonymous review")

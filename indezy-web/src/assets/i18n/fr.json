@@ -888,7 +888,23 @@
       "directOnly": "Client direct uniquement",
       "ofTotal": "sur {{total}}"
     },
-    "prospect": "Prospecter pour la prochaine mission"
+    "prospect": "Prospecter pour la prochaine mission",
+    "compare": {
+      "action": "Comparer",
+      "title": "Comparateur d’opportunités côte à côte",
+      "empty": "Sélectionnez 2 ou 3 opportunités pour les comparer.",
+      "criteria": "Critère",
+      "rate": "TJM / Budget",
+      "effectiveRate": "TJM net effectif (trajet déduit)",
+      "workMode": "Mode de travail & trajet",
+      "indezyRating": "Note freelances Indezy",
+      "paymentDelay": "Délai de paiement vérifié",
+      "esnMargin": "Fourchette de marge ESN",
+      "bodaccHealth": "Santé BODACC",
+      "healthOk": "Vérifiée (RAS)",
+      "healthAlert": "Procédure / Fermée",
+      "glassdoor": "Snapshot Glassdoor"
+    }
   },
   "clients": {
     "title": "Clients",
@@ -1138,7 +1154,11 @@
         "ACCUSATION": "une accusation",
         "REPEATED": "le texte d'un autre de vos avis",
         "SHOUTING": "beaucoup de majuscules"
-      }
+      },
+      "polish": "Reformuler factuellement",
+      "polishTip": "Retire automatiquement noms de contacts, coordonnées et termes diffamatoires tout en gardant votre retour honnête.",
+      "polished": "Brouillon reformulé de manière factuelle.",
+      "polishError": "Impossible de reformuler le brouillon."
     },
     "openWebsite": "Ouvrir le site de {{name}} (nouvel onglet)",
     "externalBenchmarks": {
@@ -5482,7 +5502,8 @@
         "IDEA_STATUS": "Une idée que vous soutenez avance",
         "MEETUP_REMINDER": "Rappel d’un événement",
         "MEETUP_CANCELLED": "Événement annulé",
-        "INVITE_JOINED": "a rejoint le réseau grâce à votre invitation"
+        "INVITE_JOINED": "a rejoint le réseau grâce à votre invitation",
+        "WATCHED_COMPANY_REVIEW": "Un nouvel avis freelance a été publié pour une entreprise que vous suivez."
       },
       "typesMany": {
         "FOLLOW": "vous suivent désormais",
@@ -6037,7 +6058,22 @@
       "badgeTooltipRecommend": "{{percent}} % recommandent",
       "badgeTooltipPayment": "Paiement vérifié : {{days}} j",
       "badgeTooltipMargin": "Marge ESN : {{low}}–{{high}} %",
-      "badgeTooltipFlags": "{{count}} alertes process"
+      "badgeTooltipFlags": "{{count}} alertes process",
+      "watch": "Suivre",
+      "watching": "Suivie",
+      "unwatch": "Ne plus suivre",
+      "watched": "Entreprise ajoutée à votre liste de suivi.",
+      "unwatched": "Entreprise retirée de votre liste de suivi.",
+      "watchError": "Impossible de mettre à jour le suivi.",
+      "watchlistTab": "Suivi",
+      "watchlistEmpty": "Aucune entreprise suivie pour le moment. Cliquez sur Suivre depuis une fiche entreprise pour être alerté des nouveaux avis.",
+      "briefTitle": "Synthèse consensus IA",
+      "briefSubtitle": "Basée sur {{count}} avis freelances Indezy",
+      "generateBrief": "Générer la synthèse",
+      "briefStrengths": "Points forts récurrents",
+      "briefWatchOuts": "Points de vigilance",
+      "briefQuestions": "3 questions à poser en entretien",
+      "briefError": "Impossible de générer la synthèse pour le moment."
     },
     "communities": {
       "tab": "Communautés",

@@ -54,6 +54,12 @@
     <mat-icon>archive</mat-icon>
     {{ 'kanban.selection.archive' | translate }}
   </button>
+  @if (projectIds.length >= 2 && projectIds.length <= 3) {
+    <button mat-stroked-button color="primary" type="button" (click)="compare()" [disabled]="busy" data-compare-opportunities>
+      <mat-icon>compare_arrows</mat-icon>
+      {{ 'projects.compare.action' | translate }}
+    </button>
+  }
   <button mat-stroked-button type="button" color="warn" class="delete-selection" (click)="delete()" [disabled]="busy">
     <mat-icon>delete</mat-icon>
     {{ 'kanban.selection.delete' | translate }}

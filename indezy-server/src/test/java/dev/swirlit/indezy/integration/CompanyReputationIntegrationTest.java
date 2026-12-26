@@ -57,4 +57,44 @@ class CompanyReputationIntegrationTest extends TwoAccountsIntegrationTest {
             "companyName", "HubTech ESN", "siren", "777666555", "kind", "ESN"), Map.class).getBody();
         assertThat(secondAdd).containsEntry("created", false).containsEntry("clientId", firstAdd.get("clientId"));
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void watchesCompanyReceivesAlertOnNewReviewGeneratesBriefAndPolishesDraft() {
+        join(alice);
+        join(bob);
+        long aliceEsn = idOf(call(alice, HttpMethod.POST, "/clients", Map.of(
+            "companyName", "WatchTarget ESN", "city", "Paris", "isFinal", false, "siren", "888555444",
+            "freelanceId", alice.freelanceId()), Map.class));
+        call(alice, HttpMethod.POST, "/projects", Map.of(
+            "role", "Architect", "dailyRate", 750, "status", "WON", "clientId", aliceClientId,
+            "middlemanId", aliceEsn, "freelanceId", alice.freelanceId()), Map.class);
+
+        // Bob watches WatchTarget ESN before any review exists
+        Map<String, Object> watched = call(bob, HttpMethod.POST, "/network/companies/watchlist", Map.of(
+            "companyKey", "siren:888555444", "companyName", "WatchTarget ESN", "siren", "888555444", "kind", "ESN"), Map.class).getBody();
+        assertThat(watched).containsEntry("companyKey", "siren:888555444");
+        List<Map<String, Object>> watchlist = call(bob, HttpMethod.GET, "/network/companies/watchlist", null, List.class).getBody();
+        assertThat(watchlist).anySatisfy(item -> assertThat(item).containsEntry("companyKey", "siren:888555444"));
+
+        // Alice publishes a review -> Bob receives a WATCHED_COMPANY_REVIEW notification
+        call(alice, HttpMethod.PUT, "/network/reviews/client/" + aliceEsn, Map.of(
+            "paymentRating", 4, "processRating", 4, "rateRating", 4,
+            "text", "Smooth onboarding and reliable invoice settlement."), Map.class);
+        List<Map<String, Object>> notices = call(bob, HttpMethod.GET, "/network/notifications", null, List.class).getBody();
+        assertThat(notices).anySatisfy(n -> assertThat(n).containsEntry("type", "WATCHED_COMPANY_REVIEW"));
+
+        // AI consensus brief returns eligible=false with 1 review, and polish cleans risky draft
+        Map<String, Object> brief = call(bob, HttpMethod.POST, "/network/companies/siren:888555444/ai-summary", null, Map.class).getBody();
+        assertThat(brief).containsEntry("eligible", false).containsEntry("reviewCount", 1);
+
+        Map<String, Object> polished = call(alice, HttpMethod.POST, "/network/reviews/client/" + aliceEsn + "/polish", Map.of(
+            "text", "Escroc total, appelez le 06 12 34 56 78 ou bad@example.com"), Map.class).getBody();
+        assertThat((List<String>) polished.get("detectedReasons")).contains("EMAIL", "PHONE", "ACCUSATION");
+        assertThat((String) polished.get("text")).doesNotContain("bad@example.com").doesNotContain("06 12 34 56 78");
+
+        // Bob unwatches
+        assertThat(call(bob, HttpMethod.DELETE, "/network/companies/watchlist/siren:888555444", null, Void.class).getStatusCode())
+            .isEqualTo(HttpStatus.NO_CONTENT);
+    }
 }

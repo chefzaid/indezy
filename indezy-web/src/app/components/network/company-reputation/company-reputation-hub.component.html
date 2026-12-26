@@ -33,6 +33,11 @@
               }
             </div>
             <div class="hero-actions">
+              <button mat-stroked-button type="button" (click)="toggleWatch(profile.summary)"
+                [disabled]="watchBusyKey === profile.summary.companyKey" data-watch-company>
+                <mat-icon>{{ isWatched(profile.summary.companyKey) ? 'notifications_active' : 'notifications_none' }}</mat-icon>
+                {{ (isWatched(profile.summary.companyKey) ? 'network.companies.watching' : 'network.companies.watch') | translate }}
+              </button>
               @if (profile.summary.inMyCrm && profile.summary.myClientId) {
                 <a mat-stroked-button [routerLink]="['/clients', profile.summary.myClientId]" data-open-crm-client>
                   <mat-icon>business</mat-icon>
@@ -49,6 +54,51 @@
           </div>
         </mat-card-content>
       </mat-card>
+
+      @if (profile.summary.reviewCount >= 3) {
+        <mat-card class="brief-card" data-ai-reputation-brief>
+          <mat-card-header>
+            <mat-card-title>
+              <mat-icon aria-hidden="true">auto_awesome</mat-icon>
+              {{ 'network.companies.briefTitle' | translate }}
+            </mat-card-title>
+            <mat-card-subtitle>{{ 'network.companies.briefSubtitle' | translate: { count: profile.summary.reviewCount } }}</mat-card-subtitle>
+          </mat-card-header>
+          <mat-card-content>
+            @if (!selectedBrief) {
+              <button mat-stroked-button color="primary" type="button" (click)="generateBrief(profile.summary.companyKey)"
+                [disabled]="loadingBrief" data-generate-brief>
+                <mat-icon>insights</mat-icon>
+                {{ (loadingBrief ? 'common.loading' : 'network.companies.generateBrief') | translate }}
+              </button>
+            } @else {
+              @if (selectedBrief.cdiVsFreelanceTakeaway) {
+                <p class="brief-takeaway">{{ selectedBrief.cdiVsFreelanceTakeaway }}</p>
+              }
+              <div class="brief-grid">
+                @if (selectedBrief.strengths.length) {
+                  <div>
+                    <h4>{{ 'network.companies.briefStrengths' | translate }}</h4>
+                    <ul>@for (item of selectedBrief.strengths; track $index) { <li>{{ item }}</li> }</ul>
+                  </div>
+                }
+                @if (selectedBrief.watchOuts.length) {
+                  <div>
+                    <h4>{{ 'network.companies.briefWatchOuts' | translate }}</h4>
+                    <ul>@for (item of selectedBrief.watchOuts; track $index) { <li>{{ item }}</li> }</ul>
+                  </div>
+                }
+                @if (selectedBrief.interviewQuestions.length) {
+                  <div>
+                    <h4>{{ 'network.companies.briefQuestions' | translate }}</h4>
+                    <ol>@for (q of selectedBrief.interviewQuestions; track $index) { <li>{{ q }}</li> }</ol>
+                  </div>
+                }
+              </div>
+            }
+          </mat-card-content>
+        </mat-card>
+      }
 
       <!-- Dual-Lens Grid: Left = Indezy Freelancers (Primary), Right = External Public Benchmarks (Strictly Separate) -->
       <div class="dual-lens-grid">
@@ -299,6 +349,48 @@
               </mat-card-content>
             </mat-card>
           </div>
+        }
+      </mat-tab>
+
+      <mat-tab [label]="('network.companies.watchlistTab' | translate) + (watchlist.length ? ' (' + watchlist.length + ')' : '')">
+        @if (watchlist.length) {
+          <div class="results-grid" data-hub-watchlist>
+            @for (w of watchlist; track w.companyKey) {
+              <mat-card class="company-card" [attr.data-watched-card]="w.companyKey">
+                <mat-card-content>
+                  <div class="card-top">
+                    <span class="kind-pill" [class.esn]="w.kind === 'ESN'">
+                      {{ (w.kind === 'ESN' ? 'network.companies.kind.ESN' : 'network.companies.kind.CLIENT') | translate }}
+                    </span>
+                    @if (w.summary?.paymentDays !== null && w.summary?.paymentDays !== undefined) {
+                      <span class="pay-pill">{{ w.summary!.paymentDays }} j</span>
+                    }
+                  </div>
+                  <h3>
+                    <a [routerLink]="['/network/companies', w.companyKey]">{{ w.companyName }}</a>
+                  </h3>
+                  <div class="card-metrics">
+                    @if (w.summary?.missionOverall !== null && w.summary?.missionOverall !== undefined) {
+                      <span>★ {{ w.summary!.missionOverall | number:'1.1-1' }}/5</span>
+                    }
+                    <span>{{ w.summary?.reviewCount ?? 0 }} {{ 'network.companies.reviewsShort' | translate }}</span>
+                  </div>
+                  <div class="card-actions">
+                    <button mat-button type="button" (click)="openCompany(w.companyKey)">
+                      {{ 'network.companies.viewProfile' | translate }}
+                    </button>
+                    <button mat-stroked-button type="button" (click)="removeWatched(w.companyKey)"
+                      [disabled]="watchBusyKey === w.companyKey" data-unwatch-card>
+                      <mat-icon>notifications_off</mat-icon>
+                      {{ 'network.companies.unwatch' | translate }}
+                    </button>
+                  </div>
+                </mat-card-content>
+              </mat-card>
+            }
+          </div>
+        } @else {
+          <p class="muted empty-msg" data-watchlist-empty>{{ 'network.companies.watchlistEmpty' | translate }}</p>
         }
       </mat-tab>
     </mat-tab-group>
