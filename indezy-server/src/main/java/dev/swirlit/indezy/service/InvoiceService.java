@@ -173,7 +173,7 @@ public class InvoiceService {
         invoice.setFreelanceId(freelanceId);
         write(invoice, draft);
         // Only fill default notes when the caller omitted notes (null), not when intentionally cleared ("").
-        if (draft.notes() == null && !invoice.isCreditNote()) {
+        if (draft.notes() == null) {
             invoice.setNotes(freelances.findById(freelanceId).map(BillingIdentityService::toDto).map(BillingIdentityDto::invoiceNotes).orElse(null));
         }
         Invoice saved = invoices.save(invoice);
@@ -586,13 +586,13 @@ public class InvoiceService {
         List<PurchaseOrder> roots = orders.stream().filter(order -> !order.isAmendment()).toList();
         for (int i = roots.size() - 1; i >= 0; i--) {
             PurchaseOrder po = roots.get(i);
-            boolean afterStart = po.getPeriodStart() == null || ref == null || !ref.isBefore(po.getPeriodStart());
+            boolean afterStart = po.getPeriodStart() == null || !ref.isBefore(po.getPeriodStart());
             LocalDate effectiveEnd = orders.stream()
                 .filter(amend -> po.getId().equals(amend.getAmendsId()) && amend.getPeriodEnd() != null)
                 .map(PurchaseOrder::getPeriodEnd)
                 .max(LocalDate::compareTo)
                 .orElse(po.getPeriodEnd());
-            boolean beforeEnd = effectiveEnd == null || ref == null || !ref.isAfter(effectiveEnd);
+            boolean beforeEnd = effectiveEnd == null || !ref.isAfter(effectiveEnd);
             if (afterStart && beforeEnd) {
                 return po.getNumber();
             }

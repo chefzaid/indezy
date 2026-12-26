@@ -342,4 +342,26 @@ class CvTextReaderTest {
             YearMonth.of(2026, 11));
         assertThat(entries).extracting(ProfileImportAiService.Skill::name).contains("Rust", "PostgreSQL");
     }
+
+    @Test
+    void coversPreNameHeaderLineFiveWordSkillTopLevelDelimitersAndOutOfBoundsYears() {
+        // Non-name line before name exercises dropWhile(!line.equals(found));
+        // top-level ';', '•', '|', empty comma chunk ", , ", and 5-word <=40 char skill ("one two three four five")
+        String cv = """
+            curriculum vitae 2026
+            Alice Martin
+            Architecte Backend
+
+            Compétences
+            Java; Kotlin • Docker | Rust, , one two three four five
+            """;
+        ProfileImportAiService.Reading reading = CvTextReader.read(cv, LocalDate.of(2026, 11, 23));
+        assertThat(reading.position()).isEqualTo("Architecte Backend");
+        assertThat(reading.skills()).extracting(ProfileImportAiService.Skill::name)
+            .containsExactly("Java", "Kotlin", "Docker", "Rust");
+
+        // Out-of-bounds years (1900) match RANGE / SINCE regexes but LinkedInProfileImport.month returns null
+        assertThat(CvTextReader.period("1900 - 2020")).isNull();
+        assertThat(CvTextReader.period("depuis 1900")).isNull();
+    }
 }

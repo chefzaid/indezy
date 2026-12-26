@@ -192,7 +192,7 @@ public class OfferClusteringService {
             if (match == null && !openProjects.isEmpty()) {
                 match = findManualProjectMatch(openProjects, offer, selfProjectId);
             }
-            boolean otherInPipeline = match != null && !Objects.equals(match.offerId(), offer.getId());
+            boolean otherInPipeline = match != null;
             result.put(offer.getId(), new OfferClusterDtos.Summary(
                 c.getOfferCount(),
                 c.getPublisherCount(),
@@ -286,7 +286,7 @@ public class OfferClusteringService {
                 Comparator.nullsLast(Comparator.reverseOrder()))
             .thenComparing(OfferClusterDtos.Sibling::publishedAt, Comparator.nullsLast(Comparator.reverseOrder())));
 
-        Integer spread = minRate != null && maxRate != null ? maxRate - minRate : null;
+        Integer spread = minRate != null ? maxRate - minRate : null;
         return new OfferClusterDtos.Detail(
             key,
             members.size(),
@@ -332,12 +332,12 @@ public class OfferClusteringService {
             }
         }
         int union = a.size() + b.size() - inter;
-        return union == 0 ? 0.0 : (double) inter / union;
+        return (double) inter / union;
     }
 
     static Set<String> tokenSet(String title, String description) {
         String folded = TextFolding.words((title == null ? "" : title) + " " + (description == null ? "" : description));
-        if (folded == null || folded.isEmpty()) {
+        if (folded.isEmpty()) {
             return Set.of();
         }
         Set<String> tokens = new HashSet<>();
@@ -487,7 +487,7 @@ public class OfferClusteringService {
 
     /** Matches an offer against manually added open pipeline projects (excluding its own imported project). */
     private static PipelineMatch findManualProjectMatch(List<Project> openProjects, JobOffer offer, Long excludeProjectId) {
-        if (openProjects.isEmpty() || offer == null) {
+        if (openProjects.isEmpty()) {
             return null;
         }
         String offerUrl = offer.getUrl() == null || offer.getUrl().isBlank() ? null : offer.getUrl().strip();

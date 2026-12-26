@@ -807,4 +807,78 @@ class ActivityReportServiceTest extends ActivityReportServiceTestSupport {
         assertThat(pub.getMiddlemanName()).isEqualTo("ESN Corp");
         assertThat(pub.getClientName()).isNull();
     }
+
+    @Test
+    void coversValidatorNullBlankEmailFirstNameMatchNullOwnerEmailAndMissionLogNullBranches() {
+        // 1. linkNotices & otherValidatorEmails filter null & blank emails; actor matches firstName (different from fullName);
+        //    validator with null firstName/lastName hits null fullName/firstName & toPublicDto null/blank name filter
+        dev.swirlit.indezy.model.Contact nullEmail = new dev.swirlit.indezy.model.Contact();
+        nullEmail.setFirstName("   ");
+        nullEmail.setLastName(null);
+        nullEmail.setEmail(null);
+        dev.swirlit.indezy.model.Contact blankEmail = new dev.swirlit.indezy.model.Contact();
+        blankEmail.setFirstName(null);
+        blankEmail.setLastName(null);
+        blankEmail.setEmail("   ");
+        project.setActivityValidator(nullEmail);
+        project.setSecondaryActivityValidator(blankEmail);
+        assertThat(service.linkNotices(PROJECT_ID, NOVEMBER)).isEmpty();
+
+        ActivityReport pubRep = submittedWithToken("tok-blanknames", NOW.plusSeconds(60));
+        assertThat(service.getPublicReport("tok-blanknames").getValidatorNames()).isEmpty();
+        pubRep.setStatus(ActivityReportStatus.VALIDATED);
+        assertThat(service.decisionNotice("tok-blanknames").orElseThrow().otherValidatorEmails()).isEmpty();
+
+        // Two validators with valid emails: one has firstName="Jean", lastName="Dupont", actor="Jean" matches firstName only!
+        dev.swirlit.indezy.model.Contact jean = new dev.swirlit.indezy.model.Contact();
+        jean.setFirstName("Jean");
+        jean.setLastName("Dupont");
+        jean.setEmail("jean@client.fr");
+        dev.swirlit.indezy.model.Contact nameless = new dev.swirlit.indezy.model.Contact();
+        nameless.setFirstName(null);
+        nameless.setLastName(null);
+        nameless.setEmail("anon@client.fr");
+        project.setActivityValidator(jean);
+        project.setSecondaryActivityValidator(nameless);
+        pubRep.setValidatorName("Jean");
+        assertThat(service.decisionNotice("tok-blanknames").orElseThrow().otherValidatorEmails())
+            .containsExactly("anon@client.fr");
+
+        // 2. pushReportDecision with push!=null, users!=null, and freelance email == null returns cleanly (L440-441)
+        dev.swirlit.indezy.repository.UserRepository userRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.UserRepository.class);
+        dev.swirlit.indezy.push.PushService push = org.mockito.Mockito.mock(dev.swirlit.indezy.push.PushService.class);
+        service.setUsers(userRepo);
+        service.setPushService(push);
+        dev.swirlit.indezy.model.User owner = new dev.swirlit.indezy.model.User();
+        owner.setId(7L);
+        project.getFreelance().setEmail(null);
+        when(userRepo.findByEmail(null)).thenReturn(Optional.of(owner));
+        submittedWithToken("tok-nullemail", NOW.plusSeconds(60));
+        service.decide("tok-nullemail", decision(true, "Jean", null));
+
+        // 3. ownerActive returns false when report.getProject() == null
+        ActivityReport noProj = submittedWithToken("tok-noproj", NOW.plusSeconds(60));
+        noProj.setProject(null);
+        assertThatThrownBy(() -> service.getPublicReport("tok-noproj")).isInstanceOf(ResourceNotFoundException.class);
+
+        // 4. findByFreelanceId with unsaved (null id) report; renderPdf(includeMissionLog=true) with missionLogService==null;
+        //    fullName with null/blank parts; workspaceOf with null freelance on submit
+        ActivityReport unsaved = new ActivityReport();
+        unsaved.setId(null);
+        unsaved.setProject(project);
+        unsaved.setReportYear(2026);
+        unsaved.setReportMonth(11);
+        when(reportRepository.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(1L)).thenReturn(List.of(unsaved));
+        assertThat(service.findByFreelanceId(1L)).hasSize(1);
+
+        service.setMissionLogService(null);
+        project.getFreelance().setFirstName(null);
+        project.getFreelance().setLastName("   ");
+        when(pdfRenderer.render(any())).thenReturn(new byte[] {7});
+        report(ActivityReportStatus.DRAFT);
+        assertThat(service.renderPdf(PROJECT_ID, NOVEMBER, true).content()).containsExactly((byte) 7);
+
+        project.setFreelance(null);
+        service.submit(PROJECT_ID, NOVEMBER, null, null);
+    }
 }

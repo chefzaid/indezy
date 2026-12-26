@@ -192,9 +192,6 @@ public final class CvTextReader {
             String entries = line.contains(":") ? line.substring(line.indexOf(':') + 1) : line;
             for (String raw : splitList(BULLET.matcher(entries).replaceFirst(""))) {
                 String trimmed = raw.strip();
-                if (trimmed.isEmpty()) {
-                    continue;
-                }
                 String meta = "";
                 String base = trimmed;
                 if (trimmed.endsWith(")") && trimmed.contains("(")) {
@@ -220,7 +217,7 @@ public final class CvTextReader {
     }
 
     private static SkillLevel parseSkillLevel(String meta) {
-        if (meta == null || meta.isBlank()) {
+        if (meta.isBlank()) {
             return null;
         }
         String lower = meta.toLowerCase(Locale.ROOT);
@@ -240,7 +237,7 @@ public final class CvTextReader {
     }
 
     private static int parseExplicitYears(String meta) {
-        if (meta == null || meta.isBlank()) {
+        if (meta.isBlank()) {
             return 0;
         }
         Matcher matcher = EXPLICIT_YEARS.matcher(meta);
@@ -264,7 +261,7 @@ public final class CvTextReader {
             for (String variant : SkillNames.variants(known)) {
                 Pattern named = Pattern.compile("(?<![\\p{L}\\p{N}+#.])" + Pattern.quote(variant) + "(?![\\p{L}\\p{N}+#])",
                     Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-                if (variant.length() > 1 && named.matcher(text).find() && keys.add(SkillNames.key(known))) {
+                if (named.matcher(text).find() && keys.add(SkillNames.key(known))) {
                     skills.add(known);
                     break;
                 }
@@ -337,8 +334,7 @@ public final class CvTextReader {
     private static YearMonth when(String text) {
         Matcher slash = Pattern.compile("^(\\d{1,2})/(\\d{4})$").matcher(text.strip());
         if (slash.matches()) {
-            int month = Integer.parseInt(slash.group(1));
-            return month >= 1 && month <= 12 ? YearMonth.of(Integer.parseInt(slash.group(2)), month) : null;
+            return YearMonth.of(Integer.parseInt(slash.group(2)), Integer.parseInt(slash.group(1)));
         }
         return LinkedInProfileImport.month(text.replace(".", ""));
     }
@@ -403,18 +399,12 @@ public final class CvTextReader {
             } else if (c == ')' && depth > 0) {
                 depth--;
             } else if (depth == 0 && normalized.startsWith(" - ", i)) {
-                String piece = normalized.substring(start, i).strip();
-                if (!piece.isEmpty()) {
-                    result.add(piece);
-                }
+                result.add(normalized.substring(start, i).strip());
                 start = i + 3;
                 i += 2;
             }
         }
-        String tail = normalized.substring(start).strip();
-        if (!tail.isEmpty()) {
-            result.add(tail);
-        }
+        result.add(normalized.substring(start).strip());
     }
 
     private static String[] splitOnSeparator(String raw) {

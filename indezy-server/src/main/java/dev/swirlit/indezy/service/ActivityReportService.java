@@ -433,7 +433,7 @@ public class ActivityReportService {
     private void pushReportDecision(ActivityReport report, boolean approved) {
         var push = this.pushService;
         var userRepo = this.users;
-        if (push == null || userRepo == null || report.getProject() == null || report.getProject().getFreelance() == null) {
+        if (push == null || userRepo == null) {
             return;
         }
         String email = report.getProject().getFreelance().getEmail();

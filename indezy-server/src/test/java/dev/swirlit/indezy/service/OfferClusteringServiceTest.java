@@ -713,4 +713,92 @@ class OfferClusteringServiceTest {
         assertThat(det.rateSpread()).isNull();
         assertThat(det.alreadyInPipelineProjectId()).isNull();
     }
+
+    @Test
+    void coversShortDescBucketCapThreeWayUnionSingleNamedPublisherAndManualMatchGuards() {
+        String body = "Nous recherchons un Architecte Java Spring Boot Kubernetes pour la refonte de la plateforme bancaire " +
+            "d'un grand compte à La Défense. Vous interviendrez sur les microservices Kafka, PostgreSQL et OpenTelemetry.";
+
+        // 1. Short description filtered out + 3 mutually similar offers (union with ra == rb) + 2 matching where one has null company (publishers.size() < 2)
+        JobOffer shortDesc = offer(100L, "ESN Short", "Dev", "too short", "75", WorkMode.HYBRID);
+        JobOffer m1 = offer(101L, "ESN One", "Architecte Java", body, "75", WorkMode.HYBRID);
+        JobOffer m2 = offer(102L, "ESN Two", "Architecte Java", body, "75", WorkMode.HYBRID);
+        JobOffer m3 = offer(103L, "ESN Three", "Architecte Java", body, "75", WorkMode.HYBRID);
+        JobOffer nullPub = offer(104L, null, "Architecte Java", body, "69", WorkMode.HYBRID);
+        JobOffer onePub = offer(105L, "ESN Lyon", "Architecte Java", body, "69", WorkMode.HYBRID);
+        when(offers.findClusterCandidates(any(), any())).thenReturn(List.of(shortDesc, m1, m2, m3, nullPub, onePub));
+        when(offers.findSkillsOf(anyList())).thenReturn(List.of(
+            new Object[]{101L, "Java"}, new Object[]{101L, "Spring"},
+            new Object[]{102L, "Java"}, new Object[]{102L, "Spring"},
+            new Object[]{103L, "Java"}, new Object[]{103L, "Spring"},
+            new Object[]{104L, "Java"}, new Object[]{104L, "Spring"},
+            new Object[]{105L, "Java"}, new Object[]{105L, "Spring"}));
+        assertThat(service.refresh()).isEqualTo(1);
+
+        // 2. Bucket > MAX_BUCKET_SIZE (1001 offers same publisher -> fast O(n^2) exit on companyKey equality)
+        List<JobOffer> hugeBucket = new java.util.ArrayList<>(1001);
+        List<Object[]> hugeSkills = new java.util.ArrayList<>(2002);
+        for (int i = 0; i < 1001; i++) {
+            long id = 2000L + i;
+            hugeBucket.add(offer(id, "SamePub", "Role", body, "75", WorkMode.HYBRID));
+            hugeSkills.add(new Object[]{id, "Java"});
+            hugeSkills.add(new Object[]{id, "Spring"});
+        }
+        when(offers.findClusterCandidates(any(), any())).thenReturn(hugeBucket);
+        when(offers.findSkillsOf(anyList())).thenReturn(hugeSkills);
+        assertThat(service.refresh()).isZero();
+
+        // 3. summariesFor: self applied with null projectId, sibling with null company, excludeProjectId != p.id,
+        //    non-matching/blank project link, sameCompany with blank/different offerTitle, empty offerTokens, unwired projects
+        JobOffer o1 = offer(110L, "ESN Alpha", "Architecte Java", body, "75", WorkMode.HYBRID);
+        o1.setClusterKey("ck-mix");
+        JobOffer o2 = offer(111L, null, "Architecte Java", body, "75", WorkMode.HYBRID);
+        o2.setClusterKey("ck-mix");
+        JobOffer o3 = offer(112L, "ESN Alpha", "!!!", "ab", "75", WorkMode.HYBRID);
+        o3.setClusterKey("ck-mix");
+        OfferCluster cl = new OfferCluster();
+        cl.setClusterKey("ck-mix");
+        cl.setOfferCount(3);
+        cl.setPublisherCount(2);
+        when(clusters.findAllById(Set.of("ck-mix"))).thenReturn(List.of(cl));
+        when(offers.findByClusterKeyIn(Set.of("ck-mix"))).thenReturn(List.of(o1, o2, o3));
+        when(states.findStates(eq(1L), anyCollection())).thenReturn(List.of(
+            new OfferStateDto(110L, false, false, true, null, null, new OfferApplication(LocalDate.of(2026, 6, 1), null)),
+            new OfferStateDto(111L, false, false, true, 55L, null, null)));
+        Map<Long, OfferClusterDtos.Summary> sum = service.summariesFor(1L, List.of(o1, o2));
+        assertThat(sum.get(110L).alreadyInPipelineCompany()).isEqualTo("Free-Work");
+
+        // Manual project guards: excludeProjectId!=p.id, blank link, different link, sameCompany with mismatched/blank title, empty tokens
+        when(states.findStates(eq(1L), anyCollection())).thenReturn(List.of(
+            new OfferStateDto(110L, false, false, true, 500L, null, null)));
+        Client alpha = new Client();
+        alpha.setId(5L);
+        alpha.setCompanyName("ESN Alpha");
+        Project pBlankLink = new Project();
+        pBlankLink.setId(501L);
+        pBlankLink.setClient(alpha);
+        pBlankLink.setLink("   ");
+        pBlankLink.setRole("Other Role");
+        Project pOtherLink = new Project();
+        pOtherLink.setId(502L);
+        pOtherLink.setClient(alpha);
+        pOtherLink.setLink("https://different.example/job");
+        pOtherLink.setRole("Different");
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(pBlankLink, pOtherLink));
+        assertThat(service.summariesFor(1L, List.of(o1, o3)).get(110L).alreadyInPipelineProjectId()).isNull();
+
+        // detail() with blank company sibling in pipeline falls back to site display name
+        JobOffer blankSib = offer(113L, "   ", "Architecte Java", body, "75", WorkMode.HYBRID);
+        blankSib.setClusterKey("ck-mix");
+        when(offers.findById(110L)).thenReturn(Optional.of(o1));
+        when(offers.findByClusterKey("ck-mix")).thenReturn(List.of(o1, blankSib));
+        when(states.findStates(eq(1L), anyCollection())).thenReturn(List.of(
+            new OfferStateDto(113L, false, false, true, 66L, null, null)));
+        assertThat(service.detail(1L, 110L).alreadyInPipelineCompany()).isEqualTo("Free-Work");
+
+        // Unwired projects repo during active summariesFor
+        service.setProjects(null);
+        when(states.findStates(eq(1L), anyCollection())).thenReturn(List.of());
+        assertThat(service.summariesFor(1L, List.of(o1)).get(110L).alreadyInPipelineProjectId()).isNull();
+    }
 }
