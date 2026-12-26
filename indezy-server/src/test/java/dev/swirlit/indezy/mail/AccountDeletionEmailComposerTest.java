@@ -23,5 +23,10 @@ class AccountDeletionEmailComposerTest {
         assertThat(english.subject()).isEqualTo("Your Indezy account will be deleted on December 17, 2026");
         assertThat(english.text()).startsWith("Hello,").contains("Restore my account");
         assertThat(english.html()).contains("<a href=\"https://indezy.example/login\">");
+
+        Email frenchNoName = composer.compose(null, "camille@example.test", DocumentLanguage.FR, LocalDate.of(2026, 12, 17), "key-3");
+        assertThat(frenchNoName.text()).startsWith("Bonjour,");
+        Email englishNamed = composer.compose("Camille", "camille@example.test", DocumentLanguage.EN, LocalDate.of(2026, 12, 17), "key-4");
+        assertThat(englishNamed.text()).startsWith("Hello Camille,");
     }
 }

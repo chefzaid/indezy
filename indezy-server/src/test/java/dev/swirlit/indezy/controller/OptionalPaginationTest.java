@@ -36,6 +36,12 @@ class OptionalPaginationTest {
         assertThat(hugePage.getBody()).isEmpty();
         assertThat(hugePage.getHeaders().getFirst("X-Total-Count")).isEqualTo("5");
 
+        // Only page given -> default size; only size given -> page 0
+        ResponseEntity<List<String>> defaultSize = OptionalPagination.slice(items, 0, null);
+        assertThat(defaultSize.getBody()).hasSize(5);
+        ResponseEntity<List<String>> defaultPage = OptionalPagination.slice(items, null, 2);
+        assertThat(defaultPage.getBody()).containsExactly("a", "b");
+
         assertThatThrownBy(() -> OptionalPagination.slice(items, -1, 10)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> OptionalPagination.slice(items, 0, 0)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> OptionalPagination.slice(items, 0, 201)).isInstanceOf(IllegalArgumentException.class);

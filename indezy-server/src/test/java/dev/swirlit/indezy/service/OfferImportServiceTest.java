@@ -551,5 +551,33 @@ class OfferImportServiceTest {
         assertThat(p.getClientId()).isNull();
         assertThat(p.getMiddlemanId()).isEqualTo(22L);
         assertThat(p.getSourceId()).isEqualTo(33L);
+
+        // Blank workAddress, already-set clientId/sourceId with non-blank names, and blank middlemanName with null middlemanId
+        PostingImportRequest req2 = new PostingImportRequest();
+        ProjectDto p2 = new ProjectDto();
+        p2.setRole("Staff Dev");
+        p2.setWorkAddress("   ");
+        p2.setClientId(20L);
+        p2.setMiddlemanId(null);
+        p2.setSourceId(30L);
+        req2.setProject(p2);
+        req2.setClientName("Ignored Client");
+        req2.setMiddlemanName("   ");
+        req2.setSourceName("Ignored Source");
+        service.importPosting(3L, req2);
+        assertThat(p2.getClientId()).isEqualTo(20L);
+        assertThat(p2.getMiddlemanId()).isNull();
+        assertThat(p2.getSourceId()).isEqualTo(30L);
+
+        // Non-blank workAddress passed as city when creating new client
+        PostingImportRequest req3 = new PostingImportRequest();
+        ProjectDto p3 = new ProjectDto();
+        p3.setRole("Lead");
+        p3.setWorkAddress("Lyon");
+        req3.setProject(p3);
+        req3.setClientName("LyonCo");
+        when(clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(3L, "LyonCo")).thenReturn(Optional.empty());
+        service.importPosting(3L, req3);
+        assertThat(p3.getClientId()).isEqualTo(20L);
     }
 }

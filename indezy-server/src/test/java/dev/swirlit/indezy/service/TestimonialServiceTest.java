@@ -265,4 +265,38 @@ class TestimonialServiceTest {
         testimonial.setStatus(TestimonialStatus.APPROVED);
         assertThat(service.receivedNotice("t1")).isEmpty();
     }
+
+    @Test
+    void coversBlankExternalRequestImportTextMismatchAndEmailedRenewUnderLimit() {
+        // Request with null contactId and all external recipient fields null -> rejected
+        assertThatThrownBy(() -> service.request(1L, new TestimonialDtos.Request(null, null, null, null, null)))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        // Import check against existing rows with same author & null text, and same author & different text
+        Testimonial nullText = new Testimonial();
+        nullText.setId(40L);
+        nullText.setFreelanceId(1L);
+        nullText.setAuthorName("Jean");
+        nullText.setText(null);
+        Testimonial diffText = new Testimonial();
+        diffText.setId(41L);
+        diffText.setFreelanceId(1L);
+        diffText.setAuthorName("Jean");
+        diffText.setText("Different quote.");
+        when(repository.findByFreelanceIdOrderByIdDesc(1L)).thenReturn(List.of(nullText, diffText));
+        TestimonialDtos.Testimonial imported = service.importRecommendation(1L,
+            new TestimonialDtos.ImportRequest("Jean", "CTO", "Brand new recommendation text."));
+        assertThat(imported.authorName()).isEqualTo("Jean");
+
+        // Renew an emailed REQUESTED testimonial while under the daily email cap -> succeeds
+        Testimonial emailedReq = new Testimonial();
+        emailedReq.setId(42L);
+        emailedReq.setFreelanceId(1L);
+        emailedReq.setStatus(TestimonialStatus.REQUESTED);
+        emailedReq.setRecipientEmail("client@acme.fr");
+        when(repository.findByIdAndFreelanceId(42L, 1L)).thenReturn(Optional.of(emailedReq));
+        when(repository.countByFreelanceIdAndRecipientEmailIsNotNullAndCreatedAtAfter(eq(1L), any())).thenReturn(0L);
+        when(repository.saveAndFlush(any(Testimonial.class))).thenAnswer(inv -> inv.getArgument(0));
+        assertThat(service.renew(1L, 42L).token()).isNotBlank();
+    }
 }

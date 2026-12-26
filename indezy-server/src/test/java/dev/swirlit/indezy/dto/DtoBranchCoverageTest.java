@@ -189,5 +189,16 @@ class DtoBranchCoverageTest {
         var seqView = new ProspectionSequenceDtos.SequenceView(1L, "Camp", null, null);
         assertThat(seqView.steps()).isEmpty();
         assertThat(seqView.recipients()).isEmpty();
+
+        var emptyCors = new dev.swirlit.indezy.config.CorsProperties(null, null, null, false);
+        assertThat(emptyCors.allowedOrigins()).isEmpty();
+        assertThat(emptyCors.allowedMethods()).isEmpty();
+        assertThat(emptyCors.allowedHeaders()).isEmpty();
+
+        assertThat(new NetworkMessageDtos.NewGroup("Team", null).handles()).isNull();
+        assertThat(new NetworkMessageDtos.NewMembers(null).handles()).isNull();
+        var msg = new NetworkMessageDtos.Message(1L, true, null, "hi", null, false, false, false, null,
+            List.of(), null, null, null, null);
+        assertThat(msg.files()).isEmpty();
     }
 }

@@ -50,9 +50,10 @@ class OfferRateBenchmarkServiceTest {
         // whose middle two are 650 and 700.
         rows.add(new Object[] {60L, null, "84", 400, 600, "Java"});
         rows.add(new Object[] {61L, null, null, 300, null, "JAVA"});
-        // Too few Kafka missions, and a skill without words.
+        // Too few Kafka missions, a skill without words, and a null rate.
         rows.add(new Object[] {70L, null, "11", 700, null, "Kafka"});
         rows.add(new Object[] {71L, null, "11", 700, null, "  "});
+        rows.add(new Object[] {73L, null, "11", null, null, "Java"});
         when(offers.findRatedMainSkills(NOW)).thenReturn(rows);
 
         assertThat(service.refresh()).isEqualTo(2);
@@ -90,6 +91,7 @@ class OfferRateBenchmarkServiceTest {
         assertThat(service.compare(offer(null, null, "11"), List.of("Java"))).isNull();
         assertThat(service.compare(offer(600, null, "11"), List.of())).isNull();
         assertThat(service.compare(offer(600, null, "11"), null)).isNull();
+        assertThat(service.compare(offer(600, null, "11"), java.util.Arrays.asList(null, "   ", "Kafka"))).isNull();
         assertThat(service.compare(offer(600, null, "11"), List.of("Kafka"))).isNull();
         // Read once, kept ten minutes.
         verify(benchmarks).findAll();
@@ -103,6 +105,7 @@ class OfferRateBenchmarkServiceTest {
         assertThat(OfferRateBenchmarkService.middle(500, 651)).isEqualTo(576);
         assertThat(OfferRateBenchmarkService.middle(null, 600)).isEqualTo(600);
         assertThat(OfferRateBenchmarkService.middle(450, null)).isEqualTo(450);
+        assertThat(OfferRateBenchmarkService.middle(450, 0)).isEqualTo(450);
         assertThat(OfferRateBenchmarkService.middle(0, null)).isNull();
         assertThat(OfferRateBenchmarkService.middle(0, 0)).isNull();
         assertThat(OfferRateBenchmarkService.middle(-10, 0)).isNull();

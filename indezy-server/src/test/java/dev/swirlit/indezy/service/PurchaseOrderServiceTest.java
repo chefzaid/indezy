@@ -369,10 +369,55 @@ class PurchaseOrderServiceTest {
         assertThat(forfaitViews.get(0).usage().amount()).isNull();
         assertThat(forfaitViews.get(1).usage().amount()).isEqualByComparingTo("1000.00");
 
-        // Project with null freelance rejected
         project.setFreelance(null);
         assertThatThrownBy(() -> service.list(7L, 2L))
             .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+    }
+
+    @Test
+    void coversExpiredPoAmountOnlyAmendmentExchangeRateAndNullInvoicesRepo() {
+        project.setStatus(dev.swirlit.indezy.model.enums.ProjectStatus.WON);
+        project.setEndedOn(null);
+        project.setArchivedAt(null);
+        PurchaseOrder expiredPo = order(49L, LocalDate.of(2026, 9, 1), TODAY.minusDays(1), "50", null);
+        when(orders.findByProjectFreelanceIdOrderByIdAsc(7L)).thenReturn(List.of(expiredPo));
+        assertThat(service.alerts(7L)).isEmpty();
+
+        PurchaseOrder basePo = order(50L, LocalDate.of(2026, 10, 1), null, "10", null);
+        when(orders.findById(50L)).thenReturn(Optional.of(basePo));
+        when(orders.save(any())).thenAnswer(inv -> {
+            PurchaseOrder saved = inv.getArgument(0);
+            saved.setId(51L);
+            return saved;
+        });
+        when(orders.findByProjectIdOrderByIdAsc(2L)).thenReturn(List.of(basePo));
+        assertThat(service.create(7L, 2L,
+            new PurchaseOrderDtos.Write(50L, "AV-AMT", null, null, null, new BigDecimal("2000"), null)).id())
+            .isEqualTo(50L);
+
+        project.setDailyRate(0);
+        project.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
+        dev.swirlit.indezy.repository.InvoiceRepository invRepo = mock(dev.swirlit.indezy.repository.InvoiceRepository.class);
+        service.setInvoices(invRepo);
+        PurchaseOrder forfaitOpenEnd = order(48L, LocalDate.of(2026, 10, 1), null, null, "5000");
+        dev.swirlit.indezy.model.Invoice usdZeroRate = new dev.swirlit.indezy.model.Invoice();
+        usdZeroRate.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        usdZeroRate.setIssueDate(LocalDate.of(2026, 10, 10));
+        usdZeroRate.setCurrency(dev.swirlit.indezy.model.enums.InvoiceCurrency.USD);
+        usdZeroRate.setExchangeRate(BigDecimal.ZERO);
+        usdZeroRate.setLines(List.of(new dev.swirlit.indezy.model.InvoiceLine("Lot", BigDecimal.ONE, new BigDecimal("100"), BigDecimal.ZERO)));
+        dev.swirlit.indezy.model.Invoice usdPositiveRate = new dev.swirlit.indezy.model.Invoice();
+        usdPositiveRate.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        usdPositiveRate.setIssueDate(LocalDate.of(2026, 10, 12));
+        usdPositiveRate.setCurrency(dev.swirlit.indezy.model.enums.InvoiceCurrency.USD);
+        usdPositiveRate.setExchangeRate(new BigDecimal("0.90"));
+        usdPositiveRate.setLines(List.of(new dev.swirlit.indezy.model.InvoiceLine("Lot2", BigDecimal.ONE, new BigDecimal("100"), BigDecimal.ZERO)));
+        when(invRepo.findByProjectId(2L)).thenReturn(List.of(usdZeroRate, usdPositiveRate));
+        when(orders.findByProjectIdOrderByIdAsc(2L)).thenReturn(List.of(forfaitOpenEnd));
+        assertThat(service.list(7L, 2L).getFirst().usage().amount()).isEqualByComparingTo("90.00");
+
+        service.setInvoices(null);
+        assertThat(service.list(7L, 2L).getFirst().usage().amount()).isEqualByComparingTo("0.00");
     }
 
     private PurchaseOrder order(Long id, LocalDate start, LocalDate end, String days, String amount) {

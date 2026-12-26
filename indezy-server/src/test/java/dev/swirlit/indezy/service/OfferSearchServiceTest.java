@@ -543,9 +543,26 @@ class OfferSearchServiceTest {
         assertThat(page.content().get(1).verdict()).isNull();
         assertThat(page.content().get(1).distanceKm()).isNull();
 
-        // Also cover null history entry with a change-free verdict
+        // Also cover null history entry with a change-free verdict, null stamp with non-empty history change,
+        // and anonymous search (freelanceId == null) with verdicts wired & null origin
         when(history.of(anyList(), any(), eq(NOW))).thenReturn(java.util.Map.of());
         assertThat(service.search(3L, new OfferSearchRequest()).content().get(0).verdict().stale()).isFalse();
+
+        var freshChange = new dev.swirlit.indezy.dto.OfferHistoryDto.Change(
+            dev.swirlit.indezy.model.enums.OfferChangeField.RATE, "500", "600", NOW.minusSeconds(30));
+        when(history.of(anyList(), any(), eq(NOW)))
+            .thenReturn(java.util.Map.of(10L, new dev.swirlit.indezy.dto.OfferHistoryDto(2, List.of(freshChange))));
+        assertThat(service.search(3L, new OfferSearchRequest()).content().get(0).verdict().stale()).isFalse();
+
+        OfferPageDto anon = service.search(null, new OfferSearchRequest());
+        assertThat(anon.content().get(0).verdict()).isNull();
+        assertThat(anon.content().get(0).distanceKm()).isNull();
+
+        // matchProject with null place when profile city is set (origin != null)
+        dev.swirlit.indezy.model.Project nullPlaceWithOrigin = new dev.swirlit.indezy.model.Project();
+        nullPlaceWithOrigin.setRole("Java Dev");
+        nullPlaceWithOrigin.setWorkAddress(null);
+        assertThat(service.matchProject(3L, nullPlaceWithOrigin)).isNotNull();
     }
 
     private static JobOffer copy(Long id, OfferSite site, Instant publishedAt, Instant expiresAt) {
