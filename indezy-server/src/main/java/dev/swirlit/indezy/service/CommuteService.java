@@ -214,10 +214,7 @@ public class CommuteService {
         } else if (destination.isBlank()) {
             trip = Trip.none(CommuteUnavailable.NO_CLIENT_ADDRESS);
         } else {
-            trip = byDestination.get(destination);
-        }
-        if (trip == null) {
-            trip = Trip.none(CommuteUnavailable.LOOKUP_FAILED);
+            trip = byDestination.getOrDefault(destination, Trip.none(CommuteUnavailable.LOOKUP_FAILED));
         }
         return CommuteInfoDto.builder()
             .projectId(stop.projectId()).projectRole(dto.getRole()).clientName(dto.getClientName())

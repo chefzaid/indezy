@@ -147,4 +147,29 @@ class SimulatorAnalyticsTest {
             input(LegalStatus.EURL_IS, new BigDecimal("10"), 10, noLeversExp, OptimizationsInput.DEFAULT));
         assertThat(tiny.activeLeverDeltas()).isEmpty();
     }
+
+    @Test
+    void sweepImprovingSafeCashAndZeroTaxGainSkipUnprofitableRecommendations() {
+        // Without dividend distribution, higher salary shares strictly improve netImmediateCashAnnual after bestSafe is set
+        RemunerationInput noDivs = new RemunerationInput(new BigDecimal("0.30"), false, false,
+            null, null, null, null, null, null, null, false, null, null, null, null, false, null);
+        SimulationInput noDivInput = new SimulationInput(2026, new BigDecimal("700"), 200, BigDecimal.ZERO, true,
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, noDivs, OptimizationsInput.DEFAULT, 1, null);
+        SweepResponse sweep = SimulatorAnalytics.sweepSalaryDividend(engine, noDivInput);
+        assertThat(sweep.optimalSafeSharePercent()).isGreaterThan(BigDecimal.ZERO);
+
+        // Null kmPerYear + ZFRR/0% IS + 0 salary + no dividends + large household parts -> levers yield <= 0 wealth gain
+        HouseholdInput zeroIr = new HouseholdInput(true, 6, BigDecimal.ZERO, BigDecimal.ZERO, false, null,
+            false, false, null, false, null, null);
+        RemunerationInput zeroSalary = new RemunerationInput(BigDecimal.ZERO, false, false,
+            null, null, null, null, null, null, null, false, null, null, null, null, false, null);
+        ExpensesInput nullKm = new ExpensesInput(null, null, null, null, null, null, null, null,
+            null, null, null, null, null, BigDecimal.ZERO, null, BigDecimal.ZERO,
+            null, null, null, null, null, null, null, null, null, null, null, null,
+            null, null, null, null);
+        SimulationInput taxFreeCompany = new SimulationInput(2026, new BigDecimal("500"), 200, BigDecimal.ZERO, true,
+            LegalStatus.EURL_IS, zeroIr, nullKm, zeroSalary, OptimizationsInput.DEFAULT, 1, SimulatorDtos.TaxZoneRegime.ZFRR);
+        LeversAnalysis zeroGain = SimulatorAnalytics.analyzeLevers(engine, taxFreeCompany);
+        assertThat(zeroGain.activeLeverDeltas()).isEmpty();
+    }
 }

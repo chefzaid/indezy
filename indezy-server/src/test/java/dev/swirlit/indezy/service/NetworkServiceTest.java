@@ -337,4 +337,70 @@ class NetworkServiceTest {
         assertThatThrownBy(() -> service.membership(999L)).isInstanceOf(ResourceNotFoundException.class);
         verify(members, never()).delete(any());
     }
+
+    @Test
+    void coversHandleDigitsNullNamesOpenToWorkOffVerifyEdgeCasesAndProjectAvailabilityFilters() {
+        // Numeric firstName >= 3 chars falls back to "member" prefix; null names handled by plain()
+        User numUser = user(10L, "1234", null, "num@example.test", true);
+        when(users.findById(10L)).thenReturn(Optional.of(numUser));
+        when(members.findByUserId(10L)).thenReturn(Optional.empty());
+        when(members.findByHandle("member1234")).thenReturn(Optional.empty());
+        assertThat(service.membership(10L).handle()).isEqualTo("member1234");
+
+        // setOpenToWork(false) keeps showAvailability=false when already false
+        NetworkMember hiddenAvail = member(10L, 10L, "member1234", true);
+        hiddenAvail.setShowAvailability(false);
+        when(members.findActiveMember(10L)).thenReturn(Optional.of(hiddenAvail));
+        assertThat(service.setOpenToWork(10L, false).fields().availability()).isFalse();
+
+        // verify(): inactive legal unit, empty last name, matching last name with wrong first name, matching last name with null first name
+        Freelance ws = new Freelance();
+        ws.setId(30L);
+        ws.setEmail("num@example.test");
+        BillingIdentity b = new BillingIdentity();
+        b.setSiret("99999999900011");
+        ws.setBilling(b);
+        when(freelances.findByEmail("num@example.test")).thenReturn(Optional.of(ws));
+
+        when(directory.registration("99999999900011"))
+            .thenReturn(Optional.of(new CompanyDirectory.Registration("999999999", false, true, List.of("MOREAU"))));
+        assertThatThrownBy(() -> service.verify(10L)).isInstanceOf(InvalidStateException.class)
+            .hasMessageContaining("active establishment");
+
+        // Empty last name rejected
+        when(directory.registration("99999999900011"))
+            .thenReturn(Optional.of(new CompanyDirectory.Registration("999999999", true, true, List.of("MOREAU"))));
+        assertThatThrownBy(() -> service.verify(10L)).isInstanceOf(InvalidStateException.class)
+            .hasMessageContaining("someone else");
+
+        // Last name matches but first name does not
+        numUser.setFirstName("Claire");
+        numUser.setLastName("Moreau");
+        when(directory.registration("99999999900011"))
+            .thenReturn(Optional.of(new CompanyDirectory.Registration("999999999", true, true, List.of("PAUL MOREAU"))));
+        assertThatThrownBy(() -> service.verify(10L)).isInstanceOf(InvalidStateException.class)
+            .hasMessageContaining("someone else");
+
+        // Null first name with matching last name succeeds (covers upper(null) and first.isEmpty())
+        numUser.setFirstName(null);
+        assertThat(service.verify(10L).card().verified()).isTrue();
+
+        // shownAvailability AUTO skips non-WON, null startDate, future startDate, and ended missions
+        hiddenAvail.setShowAvailability(true);
+        hiddenAvail.setAvailabilityMode(NetworkAvailability.AUTO);
+        Project lost = new Project();
+        lost.setStatus(ProjectStatus.LOST);
+        lost.setStartDate(LocalDate.of(2026, 7, 1));
+        Project noStart = new Project();
+        noStart.setStatus(ProjectStatus.WON);
+        Project future = new Project();
+        future.setStatus(ProjectStatus.WON);
+        future.setStartDate(LocalDate.of(2026, 9, 1));
+        Project ended = new Project();
+        ended.setStatus(ProjectStatus.WON);
+        ended.setStartDate(LocalDate.of(2026, 1, 1));
+        ended.setDurationInMonths(1);
+        when(projects.findByFreelanceIdAndStatus(30L, ProjectStatus.WON)).thenReturn(List.of(lost, noStart, future, ended));
+        assertThat(service.card(hiddenAvail).availability()).isNull();
+    }
 }

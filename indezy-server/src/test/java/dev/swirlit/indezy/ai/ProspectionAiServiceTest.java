@@ -92,4 +92,48 @@ class ProspectionAiServiceTest {
         assertThat(service.consultant(7L, 5L)).contains("Daily rate from: 650 EUR", "Reference: Lead Java for Banque Exemple (Java, Kafka), 12 months")
             .doesNotContain("Architecte");
     }
+
+    @Test
+    void coversNullAnswerMessagesTruncationEnglishOutgoingExchangeAndReferenceVariants() {
+        assertThat(new ProspectionAiService.Answer(null).messages()).isEmpty();
+
+        // English context + OUTGOING exchange + overlong AI body truncated to BODY_MAX
+        when(emails.availabilityRecipients(5L)).thenReturn(List.of(recipient(1, "Léa", "Conseil X", null)));
+        ContactInteraction out = new ContactInteraction();
+        out.setContact(new Contact());
+        out.setOccurredOn(LocalDate.of(2026, 9, 2));
+        out.setDirection(InteractionDirection.OUTGOING);
+        out.setSummary("Following up");
+        when(interactions.exchangesOf(any())).thenReturn(java.util.Map.of(1L, List.of(out)));
+        String huge = "A".repeat(ProspectionAiService.BODY_MAX + 50);
+        when(ai.structured(eq(7L), eq(AiFeature.MESSAGE), any(), any(), eq(ProspectionAiService.Answer.class), anyLong(), eq(OutputConfig.Effort.LOW)))
+            .thenReturn(new ProspectionAiService.Answer(List.of(
+                new ProspectionAiService.Item(null, "ignored"),
+                new ProspectionAiService.Item(1L, huge))));
+
+        List<ProspectionAiService.Written> written = service.write(7L, 5L, "Available", "Hi", List.of(1L), DocumentLanguage.EN);
+        assertThat(written).singleElement().satisfies(w -> assertThat(w.body()).hasSize(ProspectionAiService.BODY_MAX));
+        ArgumentCaptor<String> ctx = ArgumentCaptor.forClass(String.class);
+        verify(ai).structured(eq(7L), eq(AiFeature.MESSAGE), any(), ctx.capture(), eq(ProspectionAiService.Answer.class), anyLong(),
+            eq(OutputConfig.Effort.LOW));
+        assertThat(ctx.getValue()).contains("Answer in English", "(from the consultant): Following up");
+
+        // Consultant references: null role skipped, null startDate sorted, null client, null/blank stack, null duration
+        when(users.findById(7L)).thenReturn(java.util.Optional.empty());
+        dev.swirlit.indezy.model.Project nullRole = new dev.swirlit.indezy.model.Project();
+        nullRole.setStatus(dev.swirlit.indezy.model.enums.ProjectStatus.WON);
+        dev.swirlit.indezy.model.Project bare1 = new dev.swirlit.indezy.model.Project();
+        bare1.setStatus(dev.swirlit.indezy.model.enums.ProjectStatus.WON);
+        bare1.setRole("Backend Dev");
+        bare1.setStartDate(null);
+        bare1.setTechStack(null);
+        dev.swirlit.indezy.model.Project bare2 = new dev.swirlit.indezy.model.Project();
+        bare2.setStatus(dev.swirlit.indezy.model.enums.ProjectStatus.WON);
+        bare2.setRole("Cloud Eng");
+        bare2.setStartDate(LocalDate.of(2025, 3, 1));
+        bare2.setTechStack("   ");
+        when(projects.findByFreelanceId(5L)).thenReturn(List.of(nullRole, bare1, bare2));
+        String refs = service.consultant(7L, 5L);
+        assertThat(refs).contains("Reference: Cloud Eng\n", "Reference: Backend Dev\n").doesNotContain("Daily rate from:");
+    }
 }

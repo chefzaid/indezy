@@ -383,11 +383,6 @@ public class NetworkService {
 
     /** Who the member says they are: their billing SIRET and their names as the registry writes them. */
     private record Claim(String siret, String first, String last) {
-
-        @Override
-        public String toString() {
-            return "Claim[" + siret + "]";
-        }
     }
 
     /** Upper-case letters and single spaces, accents dropped, to compare names as the registry writes them. */

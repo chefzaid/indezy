@@ -103,7 +103,7 @@ public class BankReconciliationService {
 
     private static boolean sameAmount(InvoiceDtos.Invoice invoice, BigDecimal amount, Reason reason) {
         BigDecimal expected = expectedEuros(invoice);
-        if (expected == null || amount == null) {
+        if (expected == null) {
             return false;
         }
         BigDecimal diff = expected.subtract(amount).abs();
@@ -143,7 +143,7 @@ public class BankReconciliationService {
     }
 
     private static String compact(String text) {
-        return text == null ? "" : text.replaceAll("[\\s\\-_/.]", "").toUpperCase(Locale.ROOT);
+        return text.replaceAll("[\\s\\-_/.]", "").toUpperCase(Locale.ROOT);
     }
 
     /** Whether the label holds the client's name, or each of its words of three letters or more. */

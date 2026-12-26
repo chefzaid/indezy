@@ -468,4 +468,45 @@ class CommuteServiceTest {
         assertThat(mondayRush.atZone(java.time.ZoneId.of("Europe/Paris")).getDayOfWeek())
             .isEqualTo(java.time.DayOfWeek.MONDAY);
     }
+
+    @Test
+    void coversArchivedBlankFieldsNonIdfOriginNotFoundStatusAndNullDurationCost() {
+        // Archived project skipped; blank workAddress falls back to client; blank city omitted; blank API key estimates
+        ReflectionTestUtils.setField(commuteService, "googleMapsApiKey", "   ");
+        when(geoLocator.canLocate()).thenReturn(true);
+        freelance.setAddress("1 place Bellecour");
+        freelance.setCity("   ");
+        when(geoLocator.locateAddress("1 place Bellecour"))
+            .thenReturn(Optional.of(new GeoLocator.Place("Lyon", "69", null, 45.7578, 4.8320)));
+        when(geoLocator.locateAddress("Paris"))
+            .thenReturn(Optional.of(new GeoLocator.Place("Paris", "75", null, 48.8566, 2.3522)));
+        when(geoLocator.locateAddress("Marseille"))
+            .thenReturn(Optional.of(new GeoLocator.Place("Marseille", "13", null, 43.2965, 5.3698)));
+
+        Project archived = project(10, "Paris", WorkMode.ONSITE);
+        archived.setArchivedAt(java.time.LocalDateTime.of(2026, 1, 1, 0, 0));
+        Project toParis = project(11, "Paris", WorkMode.ONSITE);
+        toParis.setWorkAddress("   ");
+        project(12, "Marseille", WorkMode.ONSITE);
+
+        List<ProjectCommuteDto> sorted = commuteService.getProjectsSortedByCommute(1L, TravelMode.DRIVING);
+        assertThat(sorted).extracting(r -> r.getProject().getId()).containsExactlyInAnyOrder(11L, 12L);
+
+        // getProjectCommute with non-blank origin and blank destination skips lookup
+        Project noClient = project(13, null, WorkMode.ONSITE);
+        noClient.setFreelance(freelance);
+        when(projectRepository.findById(13L)).thenReturn(Optional.of(noClient));
+        assertThat(commuteService.getProjectCommute(13L))
+            .allSatisfy(c -> assertThat(c.getUnavailable()).isEqualTo(CommuteUnavailable.NO_CLIENT_ADDRESS));
+
+        // dailyCost with null durationInSeconds returns null
+        assertThat(CommuteService.dailyCost(CommuteInfoDto.builder().travelMode(TravelMode.DRIVING)
+            .onsiteDaysPerMonth(10).build(), Optional.of(java.math.BigDecimal.ONE))).isNull();
+
+        // Google Matrix NOT_FOUND element status maps to CommuteUnavailable.NOT_FOUND
+        ReflectionTestUtils.setField(commuteService, "googleMapsApiKey", "secret-key");
+        when(matrixClient.get(any(URI.class)))
+            .thenReturn(json("{\"status\": \"OK\", \"rows\": [{\"elements\": [{\"status\": \"NOT_FOUND\"}]}]}"));
+        assertThat(commuteService.drivingMeters("1 place Bellecour", "Atlantis")).isEmpty();
+    }
 }

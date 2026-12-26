@@ -115,7 +115,7 @@ final class SimulatorAnalytics {
         if (firstNoPumaPct != null) {
             markers.add(new SweepMarker("PUMA_FLOOR", "Seuil hors Taxe PUMa (20% PASS)", firstNoPumaPct));
         }
-        BigDecimal optWealthPct = bestWealth == null ? ZERO : bestWealth.salarySharePercent();
+        BigDecimal optWealthPct = java.util.Objects.requireNonNull(bestWealth).salarySharePercent();
         BigDecimal optSafePct = bestSafe == null ? optWealthPct : bestSafe.salarySharePercent();
         markers.add(new SweepMarker("OPTIMAL_WEALTH", "Optimum patrimoine", optWealthPct));
         markers.add(new SweepMarker("OPTIMAL_SAFE", "Optimum protégé (4 trim. / 0 PUMa)", optSafePct));

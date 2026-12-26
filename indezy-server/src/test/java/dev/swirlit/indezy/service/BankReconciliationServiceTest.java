@@ -110,4 +110,56 @@ class BankReconciliationServiceTest {
         assertThat(matches.get(0).invoiceId()).isEqualTo(10L);
         assertThat(matches.get(1).invoiceId()).isNull();
     }
+
+    @Test
+    void coversNonIssuedNullNumberNullCurrencyCreditedPaidFallbacksNullClientAndDateAmbiguity() {
+        BankReconciliationService service = new BankReconciliationService(invoices);
+
+        InvoiceDtos.Invoice draft = new InvoiceDtos.Invoice(
+            20L, InvoiceKind.INVOICE, "F2026-0020", InvoiceStatus.DRAFT, false, null, null, null, null,
+            1L, "Draft Co", null, null, null, LocalDate.of(2026, 5, 1), null, null, null, DocumentLanguage.FR, null, List.of(),
+            new BigDecimal("100.00"), BigDecimal.ZERO, new BigDecimal("100.00"), null, null, null, InvoiceCurrency.EUR, null,
+            new BigDecimal("100.00"), new BigDecimal("100.00"), null, 0L, null, null, new BigDecimal("100.00"), VatTreatment.STANDARD_FR);
+        InvoiceDtos.Invoice nullNum = inv(21L, null, "NoNum", LocalDate.of(2026, 5, 1),
+            InvoiceCurrency.EUR, new BigDecimal("200.00"), new BigDecimal("200.00"));
+        InvoiceDtos.Invoice nullCur = new InvoiceDtos.Invoice(
+            22L, InvoiceKind.INVOICE, "F2026-0022", InvoiceStatus.ISSUED, false, null, null, null, null,
+            1L, null, null, null, null, LocalDate.of(2026, 5, 1), null, null, null, DocumentLanguage.FR, null, List.of(),
+            new BigDecimal("400.00"), BigDecimal.ZERO, new BigDecimal("400.00"), null, null, null, null, null,
+            null, null, null, 0L, new BigDecimal("50.00"), null, null, VatTreatment.STANDARD_FR);
+        // Foreign invoices without exchangeRate: null totalInEuros, positive creditedAmount, positive paidAmount
+        InvoiceDtos.Invoice fxNoEurTotal = new InvoiceDtos.Invoice(
+            23L, InvoiceKind.INVOICE, "F2026-0023", InvoiceStatus.ISSUED, false, null, null, null, null,
+            1L, "US A", null, null, null, LocalDate.of(2026, 5, 1), null, null, null, DocumentLanguage.EN, null, List.of(),
+            new BigDecimal("500.00"), BigDecimal.ZERO, new BigDecimal("500.00"), null, null, null, InvoiceCurrency.USD, null,
+            null, null, null, 0L, null, null, new BigDecimal("500.00"), VatTreatment.NON_EU_EXPORT);
+        InvoiceDtos.Invoice fxCredited = new InvoiceDtos.Invoice(
+            24L, InvoiceKind.INVOICE, "F2026-0024", InvoiceStatus.ISSUED, false, null, null, null, null,
+            1L, "US B", null, null, null, LocalDate.of(2026, 5, 1), null, null, null, DocumentLanguage.EN, null, List.of(),
+            new BigDecimal("500.00"), BigDecimal.ZERO, new BigDecimal("500.00"), null, null, null, InvoiceCurrency.USD, null,
+            new BigDecimal("450.00"), new BigDecimal("450.00"), null, 0L, new BigDecimal("100.00"), BigDecimal.ZERO, null, VatTreatment.NON_EU_EXPORT);
+        InvoiceDtos.Invoice fxPaid = new InvoiceDtos.Invoice(
+            25L, InvoiceKind.INVOICE, "F2026-0025", InvoiceStatus.ISSUED, false, null, null, null, null,
+            1L, "US C", null, null, null, LocalDate.of(2026, 5, 1), null, null, null, DocumentLanguage.EN, null, List.of(),
+            new BigDecimal("500.00"), BigDecimal.ZERO, new BigDecimal("500.00"), null, null, null, InvoiceCurrency.USD, null,
+            new BigDecimal("450.00"), new BigDecimal("450.00"), null, 0L, BigDecimal.ZERO, new BigDecimal("100.00"), new BigDecimal("400.00"), VatTreatment.NON_EU_EXPORT);
+        // Two 300 EUR invoices: one issued before credit, one issued after -> fitting.size()==1 but total awaiting sameAmount==2
+        InvoiceDtos.Invoice early300 = inv(26L, "F2026-0026", "Early", LocalDate.of(2026, 5, 1),
+            InvoiceCurrency.EUR, new BigDecimal("300.00"), new BigDecimal("300.00"));
+        InvoiceDtos.Invoice later300 = inv(27L, "F2026-0027", "Later", LocalDate.of(2026, 5, 25),
+            InvoiceCurrency.EUR, new BigDecimal("300.00"), new BigDecimal("300.00"));
+
+        when(invoices.list(1L)).thenReturn(List.of(draft, nullNum, nullCur, fxNoEurTotal, fxCredited, fxPaid, early300, later300));
+        String csv = String.join("\n",
+            "Date;Libellé;Montant",
+            "15/05/2026;VIR F2026-0022;350,00",     // matches nullCur (400 - 50 credited = 350) by NUMBER
+            "15/05/2026;VIREMENT ANONYME;300,00",   // ambiguous because later300 also awaits 300 EUR
+            "15/05/2026;OTHER WIRE;999,00"          // triggers CLIENT check against null clientName & FX fallbacks
+        );
+
+        List<BankReconciliationService.Match> matches = service.match(1L, csv);
+        assertThat(matches.get(0).invoiceId()).isEqualTo(22L);
+        assertThat(matches.get(1).invoiceId()).isNull();
+        assertThat(matches.get(2).invoiceId()).isNull();
+    }
 }
