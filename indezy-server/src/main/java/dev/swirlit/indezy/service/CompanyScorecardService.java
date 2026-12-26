@@ -87,11 +87,12 @@ public class CompanyScorecardService {
             }
         }
         Integer offerRate = pastInterviews == 0 ? null : (int) Math.round(100.0 * offers / pastInterviews);
-        Integer answerDays = interactions.usualAnswerDays(company.getFreelance().getId()).get(companyId);
+        Long freelanceId = company.getFreelance().getId();
+        Integer answerDays = interactions.usualAnswerDays(freelanceId).get(companyId);
         Integer paymentDays = null;
         int paidInvoices = 0;
-        if (paymentDelays != null && company.getFreelance() != null) {
-            for (dev.swirlit.indezy.dto.InvoiceDtos.PaymentDelay delay : paymentDelays.byClient(company.getFreelance().getId())) {
+        if (paymentDelays != null) {
+            for (dev.swirlit.indezy.dto.InvoiceDtos.PaymentDelay delay : paymentDelays.byClient(freelanceId)) {
                 if (companyId.equals(delay.clientId())) {
                     paymentDays = (int) delay.averageDays();
                     paidInvoices = delay.paidInvoices();

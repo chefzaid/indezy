@@ -171,4 +171,75 @@ class NetworkDraftServiceTest {
         assertThat(transientMax.getScheduledAt()).isNull();
         assertThat(transientMax.getPublishAttempts()).isZero();
     }
+
+    @Test
+    void coversNullFilesServiceEmptyListsPollFallbacksAndPublishDueSuccess() {
+        NetworkDraftService noFiles = new NetworkDraftService(network, posts, drafts, transaction, Clock.fixed(NOW, ZoneOffset.UTC));
+        when(drafts.countByAuthorId(2L)).thenReturn(0L);
+        when(drafts.findByAuthorIdOrderByCreatedAtDescIdDesc(2L)).thenReturn(List.of());
+        assertThat(noFiles.export(2L)).isEmpty();
+        assertThat(noFiles.list(2L)).isEmpty();
+
+        // create with null kind defaults to POST, files==null
+        NetworkDtos.Draft d1 = noFiles.create(2L, new NetworkDtos.DraftRequest("Hello", null, null, null, null, null));
+        assertThat(d1.kind()).isEqualTo(NetworkPostKind.POST);
+        assertThat(d1.files()).isEmpty();
+
+        // create with files service wired but empty / null files list, update with null files list
+        service.create(2L, new NetworkDtos.DraftRequest("No files", null, NetworkPostKind.POST, null, null, List.of()));
+        NetworkDraft existing = new NetworkDraft();
+        existing.setId(20L);
+        existing.setAuthorId(2L);
+        existing.setText("Existing");
+        existing.setKind(NetworkPostKind.POST);
+        when(drafts.findByIdAndAuthorId(20L, 2L)).thenReturn(Optional.of(existing));
+        service.update(2L, 20L, new NetworkDtos.DraftRequest("Changed", null, NetworkPostKind.POST, null, null, null));
+        noFiles.update(2L, 20L, new NetworkDtos.DraftRequest("Changed again", null, NetworkPostKind.POST, null, null, List.of()));
+        noFiles.delete(2L, 20L);
+
+        // list sorting: 2 scheduled + 2 unscheduled; pollOf with null/blank choices & null pollDays
+        NetworkDraft s1 = new NetworkDraft();
+        s1.setId(30L);
+        s1.setAuthorId(2L);
+        s1.setText("s1");
+        s1.setKind(NetworkPostKind.POLL);
+        s1.setPollChoices(null);
+        s1.setScheduledAt(NOW.plusSeconds(600));
+        NetworkDraft s2 = new NetworkDraft();
+        s2.setId(31L);
+        s2.setAuthorId(2L);
+        s2.setText("s2");
+        s2.setKind(NetworkPostKind.POLL);
+        s2.setPollChoices("   ");
+        s2.setScheduledAt(NOW.plusSeconds(300));
+        NetworkDraft u1 = new NetworkDraft();
+        u1.setId(32L);
+        u1.setAuthorId(2L);
+        u1.setText("u1");
+        u1.setKind(NetworkPostKind.POLL);
+        u1.setPollChoices("A\nB");
+        u1.setPollDays(null);
+        NetworkDraft u2 = new NetworkDraft();
+        u2.setId(33L);
+        u2.setAuthorId(2L);
+        u2.setText("u2");
+        u2.setKind(NetworkPostKind.POST);
+
+        when(drafts.findByAuthorIdOrderByCreatedAtDescIdDesc(2L)).thenReturn(List.of(u1, s1, u2, s2));
+        List<NetworkDtos.Draft> listed = noFiles.list(2L);
+        assertThat(listed).extracting(NetworkDtos.Draft::id).containsExactly(31L, 30L, 32L, 33L);
+        assertThat(listed.get(0).poll()).isNull();
+        assertThat(listed.get(1).poll()).isNull();
+        assertThat(listed.get(2).poll().days()).isEqualTo(3);
+
+        // publishDue happy path (noFiles) + transient failure with publishAttempts == null
+        when(drafts.findDue(eq(NOW), any())).thenReturn(List.of(s2, s1));
+        when(drafts.findByIdAndAuthorId(31L, 2L)).thenReturn(Optional.of(s2));
+        when(drafts.findByIdAndAuthorId(30L, 2L)).thenReturn(Optional.of(s1));
+        when(drafts.findById(30L)).thenReturn(Optional.of(s1));
+        s1.setPublishAttempts(null);
+        when(posts.post(eq(2L), any())).thenReturn(Optional.empty()).thenThrow(new RuntimeException("busy"));
+        noFiles.publishDue();
+        assertThat(s1.getPublishAttempts()).isEqualTo(1);
+    }
 }
