@@ -31,5 +31,17 @@ class ContactEmailComposerTest {
         assertThat(email.html()).doesNotContain("<img", "ouverture");
         assertThat(ContactEmailComposer.notice("Alice", DocumentLanguage.EN, false)).isEqualTo(
             "Alice sent you this email through Indezy. Replying answers Alice directly.");
+
+        // Cover English optOutLabel and copy() in both FR and EN
+        Email enOptOut = composer.compose("lea@acme.example", "Follow up", "Hello",
+            new ContactEmailComposer.Sender("Alice", "alice@example.com"), DocumentLanguage.EN,
+            new ContactEmailComposer.Delivery(null, "k-en", "opt-tok"));
+        assertThat(enOptOut.html()).contains("To not be contacted by Alice again:");
+
+        Email frCopy = composer.copy("alice@example.com", "Léa", "Relance", "Bonjour", DocumentLanguage.FR, "c-fr");
+        assertThat(frCopy.subject()).isEqualTo("Copie : Relance");
+        Email enCopy = composer.copy("alice@example.com", "Lea", "Follow up", "Hello", DocumentLanguage.EN, "c-en");
+        assertThat(enCopy.subject()).isEqualTo("Copy: Follow up");
+        assertThat(enCopy.text()).startsWith("Copy of your email to Lea");
     }
 }

@@ -52,6 +52,16 @@ class NetworkMissionMatchServiceTest {
 
         assertThat(service.scores(7L, List.of(mission(1L, "Courbevoie", 0)))).isEmpty();
         verify(geoLocator, never()).cachedCities(any());
+
+        // Blank city, null role, HYBRID remoteDays (2), and null remoteDays
+        when(offers.profile(7L)).thenReturn(new OfferMatch.Profile(List.of("Java"), 600, PARIS));
+        when(geoLocator.cachedCities(any())).thenReturn(Map.of());
+        NetworkPost hybridBlankCity = mission(10L, "   ", 2);
+        hybridBlankCity.getDetails().setRole(null);
+        NetworkPost nullRemote = mission(11L, null, 0);
+        nullRemote.getDetails().setRemoteDays(null);
+        Map<Long, OfferMatchDto> edgeScores = service.scores(7L, List.of(hybridBlankCity, nullRemote));
+        assertThat(edgeScores).containsKeys(10L, 11L);
     }
 
     private static NetworkPost mission(Long id, String city, int remoteDays) {

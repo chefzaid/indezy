@@ -84,6 +84,20 @@ class SavedSearchEmailComposerTest {
             OfferDatePrecision.EXACT, null, false, false, false, false, null, List.of(), null, null, null, null, null, null, null, null, null, null,
             dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE, null, null, null, null, null);
         assertThat(SavedSearchEmailComposer.facts(equalRates, DocumentLanguage.EN)).contains("€650 / day", "1 month");
+
+        // Offer with zero facts (no company, place, workMode, rate, duration, match, suspicion), HYBRID with 0 remote days, and rateMin-only
+        OfferDto emptyFacts = new OfferDto(13L, OfferSite.KICKLOX, "Kicklox", "https://app.kicklox.com/missions/13", "Dev", null, null, null,
+            null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, List.of(), CUTOFF,
+            OfferDatePrecision.EXACT, null, false, false, false, false, null, List.of(), null, null, null, null, null, null, null, null, null, null,
+            dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE, null, null, null, null, null);
+        assertThat(composer.digest(new SavedSearchEmailComposer.Digest(4L, "Java", "a@b.fr", DocumentLanguage.FR, TOKEN,
+            List.of(emptyFacts), 1, CUTOFF)).text()).contains("Dev");
+
+        OfferDto hybridZeroAndMinOnly = new OfferDto(14L, OfferSite.KICKLOX, "Kicklox", "https://app.kicklox.com/missions/14", "Dev", null, null, null,
+            600, null, null, null, null, null, null, null, null, WorkMode.HYBRID, 0, null, null, null, null, List.of(), CUTOFF,
+            OfferDatePrecision.EXACT, null, false, false, false, false, null, List.of(), null, null, null, null, null, null, null, null, null, null,
+            dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE, null, null, null, null, null);
+        assertThat(SavedSearchEmailComposer.facts(hybridZeroAndMinOnly, DocumentLanguage.EN)).containsExactly("Hybrid", "€600 / day");
     }
 
     @Test

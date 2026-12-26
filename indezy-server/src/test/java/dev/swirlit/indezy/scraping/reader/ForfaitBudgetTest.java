@@ -22,5 +22,34 @@ class ForfaitBudgetTest {
         assertThat(ForfaitBudget.parse("Budget: à discuter")).isEqualTo(ForfaitBudget.Range.NONE);
         assertThat(ForfaitBudget.parse("Budget 999999999 €")).isEqualTo(ForfaitBudget.Range.NONE);
         assertThat(ForfaitBudget.parse("No currency 5000")).isEqualTo(ForfaitBudget.Range.NONE);
+
+        // Range with low == null and high != null ("0 à 5000"), >2 decimal digits, >8 digits, and BoampItTendersReader pagination
+        assertThat(ForfaitBudget.parse("0 à 5000 €")).isEqualTo(new ForfaitBudget.Range(null, 5000));
+        assertThat(ForfaitBudget.parse("10.1234 EUR")).isEqualTo(new ForfaitBudget.Range(101234, 101234));
+        assertThat(ForfaitBudget.parse("123456789 EUR")).isEqualTo(ForfaitBudget.Range.NONE);
+
+        BoampItTendersReader boamp = new BoampItTendersReader();
+        dev.swirlit.indezy.scraping.FakeFetcher nonArr = new dev.swirlit.indezy.scraping.FakeFetcher()
+            .page(BoampItTendersReader.API + 0, "{\"results\":{}}");
+        java.util.List<dev.swirlit.indezy.scraping.ScrapedOffer> out = new java.util.ArrayList<>();
+        try {
+            boamp.read(nonArr, out::addAll);
+            assertThat(out).isEmpty();
+            StringBuilder fifty = new StringBuilder("{\"results\":[");
+            for (int i = 0; i < 50; i++) {
+                if (i > 0) {
+                    fifty.append(',');
+                }
+                fifty.append("{\"idweb\":\"id-").append(i).append("\",\"objet\":\"Mission ").append(i).append("\"}");
+            }
+            fifty.append("]}");
+            dev.swirlit.indezy.scraping.FakeFetcher paged = new dev.swirlit.indezy.scraping.FakeFetcher()
+                .page(BoampItTendersReader.API + 0, fifty.toString())
+                .page(BoampItTendersReader.API + 50, "{\"results\":[]}");
+            boamp.read(paged, out::addAll);
+            assertThat(out).hasSize(50);
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
     }
 }

@@ -39,5 +39,15 @@ class UserModelTest {
         user.setLanguages(null);
         assertThat(user.getSkills()).isEmpty();
         assertThat(user.getLanguages()).isEmpty();
+
+        Freelance freelance = new Freelance();
+        ReflectionTestUtils.setField(freelance, "projects", null);
+        ReflectionTestUtils.setField(freelance, "clients", null);
+        ReflectionTestUtils.setField(freelance, "contacts", null);
+        ReflectionTestUtils.setField(freelance, "sources", null);
+        assertThat(freelance.getProjects()).isEmpty();
+        assertThat(freelance.getClients()).isEmpty();
+        assertThat(freelance.getContacts()).isEmpty();
+        assertThat(freelance.getSources()).isEmpty();
     }
 }

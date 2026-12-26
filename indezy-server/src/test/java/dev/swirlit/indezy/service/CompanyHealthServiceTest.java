@@ -121,4 +121,17 @@ class CompanyHealthServiceTest {
         assertThat(CompanyHealthService.procedure("Jugement arrêtant le plan de cession")).isEqualTo(Procedure.OTHER);
         assertThat(CompanyHealthService.procedure(null)).isEqualTo(Procedure.OTHER);
     }
+
+    @Test
+    void coversMissingCompanyWithBodaccHitClosedCompanyOnBodaccErrorAndNullPublishedDate() {
+        // Directory returns empty but BODACC has an announcement -> checked=true, closed=false, procedure!=null
+        when(directory.search(SIREN)).thenReturn(List.of());
+        answer = "{\"results\": [{\"familleavis_lib\": \"Procédures collectives\"}]}";
+        assertThat(service.check(SIREN, true)).isEqualTo(new CompanyHealthDto(true, false, Procedure.OTHER, null));
+
+        // Directory says closed=true while BODACC returns 500 -> still reports closed=true
+        status = 500;
+        when(directory.search(SIREN)).thenReturn(List.of(company(true)));
+        assertThat(service.check(SIREN, true)).isEqualTo(new CompanyHealthDto(true, true, null, null));
+    }
 }

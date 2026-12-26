@@ -53,5 +53,13 @@ class WebPushCryptoTest {
         verifier.initVerify(WebPushCrypto.publicKey(Base64.getUrlDecoder().decode(keys[0])));
         verifier.update((parts[0] + "." + parts[1]).getBytes(StandardCharsets.US_ASCII));
         assertThat(verifier.verify(Base64.getUrlDecoder().decode(parts[2]))).isTrue();
+
+        // Invalid public key lengths and leading byte != 0x04
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> WebPushCrypto.publicKey(new byte[10]))
+            .isInstanceOf(java.security.GeneralSecurityException.class);
+        byte[] badPrefix = new byte[65];
+        badPrefix[0] = 2;
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> WebPushCrypto.publicKey(badPrefix))
+            .isInstanceOf(java.security.GeneralSecurityException.class);
     }
 }

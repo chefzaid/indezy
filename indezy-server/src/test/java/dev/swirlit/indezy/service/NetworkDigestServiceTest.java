@@ -153,4 +153,38 @@ class NetworkDigestServiceTest {
         verifyNoInteractions(likes, views);
         assertThat(service.week(1L, SINCE, EnumSet.noneOf(DigestSection.class), 5).followerNames()).isEmpty();
     }
+
+    @Test
+    void filtersMissionSectionByClosedCommunitiesAndFollowServiceWhenWired() {
+        NetworkFollowService followSvc = mock(NetworkFollowService.class);
+        when(followSvc.locked(1L)).thenReturn(Set.of(88L));
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "followService", followSvc);
+
+        NetworkMember me = members.findByUserId(1L).orElseThrow();
+        when(network.liveCard(me)).thenReturn(Optional.of(new NetworkDtos.MemberCard("m1", "Ada", "Martin", null, null,
+            List.of("Java"), null, false, null, null, List.of(), false)));
+        member(2L, "Léa");
+
+        dev.swirlit.indezy.model.NetworkPostDetails details = new dev.swirlit.indezy.model.NetworkPostDetails();
+        details.setRole("Java Lead");
+        details.setStack("Java");
+
+        NetworkPost openGlobal = post(21L, 2L, "Global mission", null, 2);
+        openGlobal.setKind(dev.swirlit.indezy.model.enums.NetworkPostKind.MISSION);
+        openGlobal.setDetails(details);
+        NetworkPost closedComm = post(22L, 2L, "Closed community", 50L, 2);
+        closedComm.setKind(dev.swirlit.indezy.model.enums.NetworkPostKind.MISSION);
+        closedComm.setDetails(details);
+        NetworkPost openComm = post(23L, 2L, "Open community", 51L, 2);
+        openComm.setKind(dev.swirlit.indezy.model.enums.NetworkPostKind.MISSION);
+        openComm.setDetails(details);
+
+        when(posts.findTop500ByKindAndAuthorIdNotInOrderByCreatedAtDescIdDesc(
+            org.mockito.ArgumentMatchers.eq(dev.swirlit.indezy.model.enums.NetworkPostKind.MISSION),
+            org.mockito.ArgumentMatchers.anyCollection()))
+            .thenReturn(List.of(openGlobal, closedComm, openComm));
+
+        NetworkDtos.NetworkWeek week = service.week(1L, SINCE, EnumSet.of(DigestSection.NETWORK_MISSIONS), 5);
+        assertThat(week.missions()).extracting(NetworkDtos.DigestLine::postId).containsExactly(21L, 23L);
+    }
 }

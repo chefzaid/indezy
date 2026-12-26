@@ -196,5 +196,18 @@ class CvResultsServiceTest {
             CvResultsService.Result::sent, CvResultsService.Result::answered, CvResultsService.Result::won, CvResultsService.Result::wonRate)
             .containsExactly(null, 5L, 70L, 1, 1, 1, 640);
         assertThat(results.get(2).answered()).isZero();
+
+        // Blank version label falls back to role; project with null id ignored; constructor with null attachments & versions
+        plain.setLabel("   ");
+        Project noIdProj = new Project();
+        noIdProj.setId(null);
+        noIdProj.setRole("Ignored");
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(noIdProj, mission));
+        assertThat(service.results(1L, 6)).extracting(CvResultsService.Result::name)
+            .containsExactly("Backend", "For Acme", "Java developer");
+
+        CvResultsService minimal = new CvResultsService(interactions, profiles, projects, null, null,
+            Clock.fixed(TODAY.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault()));
+        assertThat(minimal.results(1L, 6)).extracting(CvResultsService.Result::name).containsExactly("Backend");
     }
 }

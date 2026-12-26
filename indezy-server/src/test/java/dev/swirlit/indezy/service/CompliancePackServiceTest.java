@@ -174,6 +174,26 @@ class CompliancePackServiceTest {
 
         activeUser.setDeletedAt(java.time.LocalDateTime.now());
         assertThatThrownBy(() -> service.open("tok")).isInstanceOf(ResourceNotFoundException.class);
+
+        // Blank filename, expired/revoked pack in list(), and billing with null legalName
+        activeUser.setDeletedAt(null);
+        dev.swirlit.indezy.model.ComplianceDocument dBlank = new dev.swirlit.indezy.model.ComplianceDocument();
+        dBlank.setId(6L);
+        dBlank.setFileName("   ");
+        dBlank.setContent(new byte[] {6});
+        emptyPack.setDocumentIds(Set.of(6L));
+        when(documents.findByIdAndFreelanceId(6L, 7L)).thenReturn(Optional.of(dBlank));
+        assertThat(service.zip("tok").content()).isNotEmpty();
+
+        BillingIdentity nullNameBilling = new BillingIdentity();
+        nullNameBilling.setLegalName(null);
+        fl.setBilling(nullNameBilling);
+        fl.setFirstName("Ada");
+        assertThat(service.open("tok").sharedBy()).isEqualTo("Ada");
+
+        CompliancePack expired = pack(NOW.minusSeconds(60), null);
+        when(packs.findByFreelanceIdOrderByCreatedAtDesc(7L)).thenReturn(List.of(expired));
+        assertThat(service.list(7L)).singleElement().satisfies(p -> assertThat(p.active()).isFalse());
     }
 
     private static CompliancePack pack(Instant expiresAt, Instant revokedAt) {

@@ -215,4 +215,49 @@ class MapperBranchCoverageTest {
         mapper.updateEntity(fullDto, minimal);
         assertThat(minimal.getLastName()).isEqualTo("Doe");
     }
+
+    @Test
+    void coversClientSeasonAndSourceMapperNullAndFilteringBranches() {
+        ClientMapperImpl clientMapper = new ClientMapperImpl();
+        assertThat(clientMapper.toDto(null)).isNull();
+        assertThat(clientMapper.toEntity(null)).isNull();
+        clientMapper.updateEntity(null, new dev.swirlit.indezy.model.Client());
+        dev.swirlit.indezy.model.Client bareClient = new dev.swirlit.indezy.model.Client();
+        bareClient.setCompanyName("Acme");
+        assertThat(clientMapper.toDto(bareClient).getFreelanceId()).isNull();
+
+        SeasonMapperImpl seasonMapper = new SeasonMapperImpl();
+        assertThat(seasonMapper.toDto(null)).isNull();
+        assertThat(seasonMapper.toEntity(null)).isNull();
+        seasonMapper.updateEntity(null, new dev.swirlit.indezy.model.Season());
+        dev.swirlit.indezy.model.Season bareSeason = new dev.swirlit.indezy.model.Season();
+        bareSeason.setName("S1");
+        assertThat(seasonMapper.toDto(bareSeason).getFreelanceId()).isNull();
+
+        SourceMapperImpl sourceMapper = new SourceMapperImpl();
+        assertThat(sourceMapper.toDto(null)).isNull();
+        assertThat(sourceMapper.toEntity(null)).isNull();
+        sourceMapper.updateEntity(null, new dev.swirlit.indezy.model.Source());
+
+        dev.swirlit.indezy.model.Source source = new dev.swirlit.indezy.model.Source();
+        source.setName("Malt");
+        Project archived = new Project();
+        archived.setArchivedAt(java.time.LocalDateTime.now());
+        archived.setDailyRate(500);
+        Project forfait = new Project();
+        forfait.setPricingKind(OfferPricingKind.FORFAIT);
+        forfait.setDailyRate(600);
+        Project nullRate = new Project();
+        nullRate.setDailyRate(null);
+        Project zeroRate = new Project();
+        zeroRate.setDailyRate(0);
+        Project valid = new Project();
+        valid.setDailyRate(700);
+        source.setProjects(List.of(archived, forfait, nullRate, zeroRate, valid));
+
+        dev.swirlit.indezy.dto.SourceDto sourceDto = sourceMapper.toDto(source);
+        assertThat(sourceDto.getFreelanceId()).isNull();
+        assertThat(sourceDto.getTotalProjects()).isEqualTo(4);
+        assertThat(sourceDto.getAverageDailyRate()).isEqualTo(700.0);
+    }
 }

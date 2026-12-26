@@ -81,4 +81,23 @@ class FreeWorkReaderTest {
         assertThat(reader.domain()).isEqualTo("free-work.com");
         assertThat(reader.newestFirst()).isTrue();
     }
+
+    @Test
+    void handlesNonArrayResponseNullSlugAndFullOrUnknownRemoteModes() throws Exception {
+        FakeFetcher nonArray = new FakeFetcher().page(FreeWorkReader.API + 1, "{\"hydra:member\":{}}");
+        List<ScrapedOffer> none = new ArrayList<>();
+        reader.read(nonArray, none::addAll);
+        assertThat(none).isEmpty();
+
+        FakeFetcher modes = new FakeFetcher()
+            .page(FreeWorkReader.API + 1, "[{\"id\":1,\"title\":\"A\",\"contracts\":[\"contractor\"],\"remoteMode\":\"full\"}," +
+                "{\"id\":2,\"slug\":\"s2\",\"title\":\"B\",\"contracts\":[\"contractor\"],\"remoteMode\":\"other\"}]")
+            .page(FreeWorkReader.API + 2, "[]");
+        List<ScrapedOffer> found = new ArrayList<>();
+        reader.read(modes, found::addAll);
+        assertThat(found).hasSize(2);
+        assertThat(found.get(0).getUrl()).isNull();
+        assertThat(found.get(0).getWorkMode()).isEqualTo(WorkMode.REMOTE);
+        assertThat(found.get(1).getWorkMode()).isNull();
+    }
 }

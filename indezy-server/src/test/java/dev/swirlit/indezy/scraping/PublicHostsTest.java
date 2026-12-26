@@ -81,5 +81,6 @@ class PublicHostsTest {
             assertThat(PublicHosts.isPublicAddress(InetAddress.getByName(ip))).as(ip).isTrue();
         }
         assertThat(PublicHosts.isPublic("   ", host -> new InetAddress[0])).isFalse();
+        assertThat(PublicHosts.isPublic("2001:db8::1.example", host -> new InetAddress[0])).isFalse();
     }
 }

@@ -230,5 +230,13 @@ class MissionLogServiceTest {
         SynthesisResponse nullPitch = service.synthesize(5L, 1L, 10L);
         assertThat(nullPitch.usedAi()).isTrue();
         assertThat(nullPitch.renewalPitch()).isEmpty();
+
+        // AI bullets containing blank element + EntryWrite with null tag element & null tags list
+        when(ai.structured(eq(5L), eq(AiFeature.MISSION_LOG_SYNTHESIS), any(), any(), eq(MissionLogService.AiSynthesis.class),
+            anyLong(), any())).thenReturn(new MissionLogService.AiSynthesis(List.of("  ", "Solid"), "Pitch"));
+        assertThat(service.synthesize(5L, 1L, 10L).bullets()).containsExactly("Solid");
+        assertThat(service.create(1L, 10L, new EntryWrite(
+            LocalDate.of(2026, 6, 15), "Summary", List.of("   ", "Cloud"), true, null)).impactTags())
+            .containsExactly("Cloud");
     }
 }
