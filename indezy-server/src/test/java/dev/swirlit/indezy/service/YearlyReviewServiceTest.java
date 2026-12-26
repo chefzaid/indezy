@@ -531,4 +531,78 @@ class YearlyReviewServiceTest {
         assertThat(dto.pipeline().lost()).isEqualTo(1);
         assertThat(dto.pipeline().lostReasons()).isEmpty();
     }
+
+    @Test
+    void coversSingleExtendedSubReposNullCreditTargetNullPaidExpenseVatMidMonthSegmentsAndNullStatusInYear() {
+        var projects = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ProjectRepository.class);
+        var reports = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ActivityReportRepository.class);
+        var clients = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ClientRepository.class);
+        var contacts = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ContactRepository.class);
+        var interactions = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ContactInteractionRepository.class);
+        var freelances = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.FreelanceRepository.class);
+        var pdfRenderer = org.mockito.Mockito.mock(dev.swirlit.indezy.pdf.YearlyReviewPdfRenderer.class);
+        var invoices = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.InvoiceRepository.class);
+        var expenses = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ExpenseRepository.class);
+        var quotes = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.QuoteRepository.class);
+        var trainings = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.TrainingRepository.class);
+        var testimonials = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.TestimonialRepository.class);
+        var clock = java.time.Clock.fixed(java.time.Instant.parse("2026-12-20T10:00:00Z"), java.time.ZoneOffset.UTC);
+
+        org.mockito.Mockito.when(projects.findByFreelanceId(1L)).thenReturn(List.of());
+        org.mockito.Mockito.when(reports.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(1L)).thenReturn(List.of());
+        org.mockito.Mockito.when(clients.findByFreelanceId(1L)).thenReturn(List.of());
+        org.mockito.Mockito.when(contacts.findByFreelanceId(1L)).thenReturn(List.of());
+        org.mockito.Mockito.when(freelances.findById(1L)).thenReturn(java.util.Optional.empty());
+        org.mockito.Mockito.when(freelances.findBilledDaysTarget(1L)).thenReturn(java.util.Optional.empty());
+        org.mockito.Mockito.when(expenses.findByFreelanceIdOrderBySpentOnDescIdDesc(1L)).thenReturn(List.of());
+        org.mockito.Mockito.when(quotes.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of());
+        org.mockito.Mockito.when(trainings.findByFreelanceIdOrderByStartsOnDescIdDesc(1L)).thenReturn(List.of());
+        org.mockito.Mockito.when(testimonials.findByFreelanceIdOrderByIdDesc(1L)).thenReturn(List.of());
+
+        // Each individual extended repo wired alone with invoices==null covers all L117 & L127 branches
+        YearlyReviewService svc = new YearlyReviewService(projects, reports, clients, contacts, interactions,
+            freelances, pdfRenderer, clock, Transactions.inline());
+        svc.setExtendedRepositories(null, expenses, null, null, null);
+        assertThat(svc.review(1L, 2026).financials()).isNotNull();
+        svc.setExtendedRepositories(null, null, quotes, null, null);
+        assertThat(svc.review(1L, 2026).financials()).isNotNull();
+        svc.setExtendedRepositories(null, null, null, trainings, null);
+        assertThat(svc.review(1L, 2026).financials()).isNotNull();
+        svc.setExtendedRepositories(null, null, null, null, testimonials);
+        assertThat(svc.review(1L, 2026).financials()).isNotNull();
+
+        // Full review with:
+        // - credit note having creditedInvoiceId == null; issued invoice with paidAmount == null; expense with non-null VAT
+        // - mid-month start & end mission (2026-03-15 .. 2026-05-10) with report only for April -> hits segStart/segEnd & end inside year
+        // - multi-year mission ending 2027-06-30 with report for January -> hits end.isAfter(last)
+        // - in-year project with null status -> hits pipeline() status != null false
+        svc.setExtendedRepositories(invoices, expenses, quotes, trainings, testimonials);
+        Project midMonth = mission(60L, "MidMonth", LocalDate.of(2026, 3, 15), null, 600, 218);
+        midMonth.setEndedOn(LocalDate.of(2026, 5, 10));
+        Project multiYear = mission(61L, "MultiYear", LocalDate.of(2026, 1, 1), 18, 650, 218);
+        Project inYearNullStatus = new Project();
+        inYearNullStatus.setStatus(null);
+        inYearNullStatus.setCreatedAt(java.time.LocalDateTime.of(2026, 6, 1, 10, 0));
+        org.mockito.Mockito.when(projects.findByFreelanceId(1L)).thenReturn(List.of(midMonth, multiYear, inYearNullStatus));
+        org.mockito.Mockito.when(reports.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(1L)).thenReturn(List.of(
+            report(midMonth, 2026, 4, 20, ActivityReportStatus.VALIDATED),
+            report(multiYear, 2026, 1, 21, ActivityReportStatus.VALIDATED)));
+
+        var cnNoTarget = sampleInvoice(dev.swirlit.indezy.model.enums.InvoiceKind.CREDIT_NOTE,
+            dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED, LocalDate.of(2026, 5, 1), 1, "50");
+        cnNoTarget.setCreditedInvoiceId(null);
+        var issuedNullPaid = sampleInvoice(dev.swirlit.indezy.model.enums.InvoiceKind.INVOICE,
+            dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED, LocalDate.of(2026, 5, 2), 1, "300");
+        issuedNullPaid.setPaidAmount(null);
+        org.mockito.Mockito.when(invoices.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(cnNoTarget, issuedNullPaid));
+
+        var expWithVat = expense(LocalDate.of(2026, 4, 1), "120");
+        expWithVat.setVat(new java.math.BigDecimal("20"));
+        org.mockito.Mockito.when(expenses.findByFreelanceIdOrderBySpentOnDescIdDesc(1L)).thenReturn(List.of(expWithVat));
+
+        YearlyReviewDto res = svc.review(1L, 2026);
+        assertThat(res.financials().expensesHt()).isEqualByComparingTo("100");
+        assertThat(res.missions()).hasSize(2);
+        assertThat(res.pipeline().lost()).isZero();
+    }
 }

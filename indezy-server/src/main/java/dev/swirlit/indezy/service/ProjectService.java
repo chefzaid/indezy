@@ -281,7 +281,7 @@ public class ProjectService {
                 SkillDetail existing = details.get(targetKey);
                 if (existing == null) {
                     details.put(targetKey, moved);
-                } else if (moved != null) {
+                } else {
                     if (existing.getLevel() == null && moved.getLevel() != null) {
                         existing.setLevel(moved.getLevel());
                     }
@@ -433,11 +433,9 @@ public class ProjectService {
             project.setFreelance(freelance);
         }
         
-        if (projectDto.getClientId() != null) {
-            Client client = clientRepository.findById(projectDto.getClientId())
-                .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.CLIENT_NOT_FOUND, projectDto.getClientId())));
-            project.setClient(client);
-        }
+        Client client = clientRepository.findById(projectDto.getClientId())
+            .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.CLIENT_NOT_FOUND, projectDto.getClientId())));
+        project.setClient(client);
         
         if (projectDto.getMiddlemanId() != null) {
             Client middleman = clientRepository.findById(projectDto.getMiddlemanId())
@@ -617,10 +615,7 @@ public class ProjectService {
             ProjectStatus status = project.getStatus() != null ? project.getStatus() : ProjectStatus.CONTACT;
             KanbanBoardDto.ProjectCardDto card = createProjectCard(project);
             card.setIsPotentialDuplicate(duplicateIds.contains(project.getId()));
-            String statusKey = status.name();
-            if (columns.containsKey(statusKey)) {
-                columns.get(statusKey).add(card);
-            }
+            columns.get(status.name()).add(card);
         }
 
         // Pin favorites to the top, then honour the manual board position (cards without one last).
@@ -770,7 +765,7 @@ public class ProjectService {
                 continue;
             }
             String normalizedRole = TextFolding.words(project.getRole());
-            if (normalizedRole == null || normalizedRole.isEmpty()) {
+            if (normalizedRole.isEmpty()) {
                 continue;
             }
             if (project.getClient() != null && project.getClient().getId() != null) {

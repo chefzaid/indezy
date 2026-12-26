@@ -237,4 +237,83 @@ class NetworkFileServiceTest {
         assertThat(full.hashCode()).isEqualTo(new NetworkFileService.Served("doc.pdf", "application/pdf", new byte[] {1, 2}, true, 300).hashCode());
         assertThat(full.toString()).contains("doc.pdf");
     }
+
+    @Test
+    void coversServedEqualsDiscardAttachGuardsSyncDraftNullAndPngMagicEdgeCases() throws Exception {
+        NetworkFileContentRepository contents = mock(NetworkFileContentRepository.class);
+        NetworkFileLinks links = mock(NetworkFileLinks.class);
+        NetworkConfidentialityService conf = mock(NetworkConfidentialityService.class);
+        Instant now = Instant.parse("2026-12-01T10:00:00Z");
+        NetworkFileService svc = new NetworkFileService(mock(NetworkService.class), files, contents, links, conf,
+            scanner, Clock.fixed(now, ZoneOffset.UTC), Transactions.inline());
+        when(links.url(any(), any(), any())).thenReturn("/signed/url");
+
+        // 1. Served.equals every field mismatch
+        NetworkFileService.Served base = new NetworkFileService.Served("a.pdf", "application/pdf", new byte[] {1, 2}, true, 60);
+        assertThat(base).isNotEqualTo("other");
+        assertThat(base).isNotEqualTo(new NetworkFileService.Served("a.pdf", "application/pdf", new byte[] {1, 2}, false, 60));
+        assertThat(base).isNotEqualTo(new NetworkFileService.Served("a.pdf", "application/pdf", new byte[] {1, 2}, true, 99));
+        assertThat(base).isNotEqualTo(new NetworkFileService.Served("b.pdf", "application/pdf", new byte[] {1, 2}, true, 60));
+        assertThat(base).isNotEqualTo(new NetworkFileService.Served("a.pdf", "text/plain", new byte[] {1, 2}, true, 60));
+        assertThat(base).isNotEqualTo(new NetworkFileService.Served("a.pdf", "application/pdf", new byte[] {9, 9}, true, 60));
+
+        // 2. discard rejects foreign owner & already-attached; attach rejects already-attached owned file
+        NetworkFile foreign = file(80L, 99L, NetworkFileKind.DOCUMENT);
+        assertThatThrownBy(() -> svc.discard(7L, foreign.getId())).isInstanceOf(ResourceNotFoundException.class);
+        NetworkFile attached = file(81L, 7L, NetworkFileKind.DOCUMENT);
+        attached.setPostId(10L);
+        assertThatThrownBy(() -> svc.discard(7L, attached.getId())).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> svc.attachToPost(7L, List.of(new NetworkFileDtos.Ref(81L, null)), 20L))
+            .isInstanceOf(ResourceNotFoundException.class);
+
+        // 3. syncDraftFiles with null refs (drops all) and with all existing kept (toDrop empty)
+        NetworkFile fKeep = file(82L, 7L, NetworkFileKind.DOCUMENT);
+        fKeep.setDraftId(50L);
+        when(files.findByDraftIdOrderByPositionAscIdAsc(50L)).thenReturn(List.of(fKeep));
+        svc.syncDraftFiles(7L, List.of(new NetworkFileDtos.Ref(82L, null)), 50L);
+        assertThat(fKeep.getDraftId()).isEqualTo(50L);
+        svc.syncDraftFiles(7L, null, 50L);
+        verify(files).deleteByIdIn(List.of(82L));
+
+        // 4. upload with null filename & dot-only filename (".pdf" -> "file.pdf")
+        byte[] pdfBytes;
+        try (org.apache.pdfbox.pdmodel.PDDocument doc = new org.apache.pdfbox.pdmodel.PDDocument();
+             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+            doc.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+            doc.save(out);
+            pdfBytes = out.toByteArray();
+        }
+        when(files.save(any())).thenAnswer(inv -> {
+            NetworkFile saved = inv.getArgument(0);
+            saved.setId(85L);
+            return saved;
+        });
+        when(scanner.scan(pdfBytes)).thenReturn(Optional.empty());
+        MultipartFile nullNamePdf = mock(MultipartFile.class);
+        when(nullNamePdf.isEmpty()).thenReturn(false);
+        when(nullNamePdf.getSize()).thenReturn((long) pdfBytes.length);
+        when(nullNamePdf.getBytes()).thenReturn(pdfBytes);
+        when(nullNamePdf.getOriginalFilename()).thenReturn(null, ".pdf");
+        assertThat(svc.upload(7L, nullNamePdf).file().name()).isEqualTo("file.pdf");
+        assertThat(svc.upload(7L, nullNamePdf).file().name()).isEqualTo("file.pdf");
+
+        // 5. serve() with users==null and isPng() partial magic byte mismatches (short, bad byte 1/2/3)
+        NetworkFile fPrev = file(86L, 7L, NetworkFileKind.DOCUMENT);
+        fPrev.setFileName("doc.pdf");
+        fPrev.setContentType("application/pdf");
+        long exp = now.getEpochSecond() + 120;
+        when(links.valid(86L, NetworkFileLinks.PREVIEW, exp, "sig", now)).thenReturn(true);
+        dev.swirlit.indezy.model.NetworkFileContent fc = new dev.swirlit.indezy.model.NetworkFileContent();
+        fc.setContent(new byte[] {1});
+        when(contents.findById(86L)).thenReturn(Optional.of(fc));
+        for (byte[] nonPng : new byte[][] {
+            {1, 2},
+            {(byte) 0x89, 'X', 'N', 'G', 0},
+            {(byte) 0x89, 'P', 'X', 'G', 0},
+            {(byte) 0x89, 'P', 'N', 'X', 0}
+        }) {
+            fc.setPreview(nonPng);
+            assertThat(svc.serve(86L, NetworkFileLinks.PREVIEW, exp, "sig").contentType()).isEqualTo("image/jpeg");
+        }
+    }
 }

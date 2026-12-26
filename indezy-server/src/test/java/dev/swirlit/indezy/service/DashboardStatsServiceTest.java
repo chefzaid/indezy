@@ -736,6 +736,85 @@ class DashboardStatsServiceTest extends DashboardStatsTestSupport {
         assertThat(stats.getYtdFinancials().expensesTtc()).isEqualByComparingTo("0");
     }
 
+    @Test
+    void getDashboardStats_CoversSeasonFiltersOnHeatmapAndStepsAndPartialExtendedRepos() {
+        dashboardStatsService.setClock(java.time.Clock.fixed(java.time.Instant.parse("2026-06-15T10:00:00Z"), java.time.ZoneOffset.UTC));
+        var interactionRepo = mock(dev.swirlit.indezy.repository.ContactInteractionRepository.class);
+        var noteRepo = mock(dev.swirlit.indezy.repository.ProjectNoteRepository.class);
+        var quoteRepo = mock(dev.swirlit.indezy.repository.QuoteRepository.class);
+        var invoiceRepo = mock(dev.swirlit.indezy.repository.InvoiceRepository.class);
+        var expenseRepo = mock(dev.swirlit.indezy.repository.ExpenseRepository.class);
+        dashboardStatsService.setHeatmapRepositories(interactionRepo, noteRepo);
+
+        dev.swirlit.indezy.model.Season s1 = new dev.swirlit.indezy.model.Season();
+        s1.setId(5L);
+        dev.swirlit.indezy.model.Season s2 = new dev.swirlit.indezy.model.Season();
+        s2.setId(6L);
+        Project pMatch = new Project();
+        pMatch.setSeason(s1);
+        Project pOther = new Project();
+        pOther.setSeason(s2);
+        Project pNoSeason = new Project();
+
+        // Interactions, notes, and interview steps spanning null project, null season, matching season, and other season
+        dev.swirlit.indezy.model.ContactInteraction iNullP = new dev.swirlit.indezy.model.ContactInteraction();
+        iNullP.setOccurredOn(LocalDate.of(2026, 6, 10));
+        dev.swirlit.indezy.model.ContactInteraction iNoS = new dev.swirlit.indezy.model.ContactInteraction();
+        iNoS.setProject(pNoSeason);
+        iNoS.setOccurredOn(LocalDate.of(2026, 6, 10));
+        dev.swirlit.indezy.model.ContactInteraction iMatch = new dev.swirlit.indezy.model.ContactInteraction();
+        iMatch.setProject(pMatch);
+        iMatch.setOccurredOn(LocalDate.of(2026, 6, 10));
+        dev.swirlit.indezy.model.ContactInteraction iOther = new dev.swirlit.indezy.model.ContactInteraction();
+        iOther.setProject(pOther);
+        iOther.setOccurredOn(LocalDate.of(2026, 6, 10));
+        when(interactionRepo.findByContactFreelanceIdAndOccurredOnBetween(eq(1L), any(), any()))
+            .thenReturn(List.of(iNullP, iNoS, iMatch, iOther));
+
+        dev.swirlit.indezy.model.ProjectNote nNullP = new dev.swirlit.indezy.model.ProjectNote();
+        nNullP.setCreatedAt(LocalDateTime.of(2026, 6, 10, 9, 0));
+        dev.swirlit.indezy.model.ProjectNote nNoS = new dev.swirlit.indezy.model.ProjectNote();
+        nNoS.setProject(pNoSeason);
+        nNoS.setCreatedAt(LocalDateTime.of(2026, 6, 10, 9, 0));
+        dev.swirlit.indezy.model.ProjectNote nMatch = new dev.swirlit.indezy.model.ProjectNote();
+        nMatch.setProject(pMatch);
+        nMatch.setCreatedAt(LocalDateTime.of(2026, 6, 10, 9, 0));
+        dev.swirlit.indezy.model.ProjectNote nOther = new dev.swirlit.indezy.model.ProjectNote();
+        nOther.setProject(pOther);
+        nOther.setCreatedAt(LocalDateTime.of(2026, 6, 10, 9, 0));
+        when(noteRepo.findByFreelanceId(1L)).thenReturn(List.of(nNullP, nNoS, nMatch, nOther));
+
+        InterviewStep stNullP = new InterviewStep();
+        stNullP.setDate(LocalDateTime.of(2026, 6, 16, 10, 0));
+        InterviewStep stNoS = new InterviewStep();
+        stNoS.setProject(pNoSeason);
+        stNoS.setDate(LocalDateTime.of(2026, 6, 16, 10, 0));
+        InterviewStep stMatch = new InterviewStep();
+        stMatch.setProject(pMatch);
+        stMatch.setDate(LocalDateTime.of(2026, 6, 16, 10, 0));
+        InterviewStep stOther = new InterviewStep();
+        stOther.setProject(pOther);
+        stOther.setDate(LocalDateTime.of(2026, 6, 16, 10, 0));
+        when(interviewStepRepository.findByFreelanceIdAndStatus(1L, dev.swirlit.indezy.model.enums.StepStatus.VALIDATED))
+            .thenReturn(List.of(stNullP, stNoS, stMatch, stOther));
+        when(interviewStepRepository.findByFreelanceIdAndDateBetween(eq(1L), any(), any()))
+            .thenReturn(List.of(stNullP, stNoS, stMatch, stOther));
+        when(projectRepository.findByFreelanceIdAndSeasonId(1L, 5L)).thenReturn(List.of());
+
+        // Quote repo wired with null clientRepo + only expenseRepo wired (invoiceRepo null)
+        when(quoteRepo.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of());
+        when(expenseRepo.findByFreelanceIdOrderBySpentOnDescIdDesc(1L)).thenReturn(List.of());
+        dashboardStatsService.setExtendedDashboardRepositories(null, quoteRepo, null, null, null, expenseRepo, null);
+        DashboardStatsDto stats1 = dashboardStatsService.getDashboardStats(1L, 5L);
+        assertThat(stats1.getYtdFinancials()).isNotNull();
+
+        // Only invoiceRepo wired (expenseRepo null)
+        when(invoiceRepo.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of());
+        dashboardStatsService.setExtendedDashboardRepositories(null, null, null, null, invoiceRepo, null, null);
+        DashboardStatsDto stats2 = dashboardStatsService.getDashboardStats(1L, 5L);
+        assertThat(stats2.getYtdFinancials()).isNotNull();
+    }
+
     private static Project wonMission(Long id, String role, LocalDate start, LocalDate end) {
         Project p = new Project();
         p.setId(id);

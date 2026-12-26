@@ -1074,4 +1074,86 @@ class ProjectServiceTest extends ProjectServiceTestSupport {
         assertThat(dupBoard.getColumns().get("CONTACT"))
             .filteredOn(card -> Boolean.TRUE.equals(card.getIsPotentialDuplicate())).hasSize(2);
     }
+
+    @Test
+    void coversRemainingTagRenameNoOpsSkillDetailMergesSourceSeasonUpdatesAndNullEndReason() {
+        // 1. renameTag rejects null 'to'
+        assertThatThrownBy(() -> projectService.renameTag(1L, "Java", null))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        // 2. renameTechStack & renameSkillList no-op when renamed equals original ("Java" -> "Java"),
+        //    plus matchedKey.equals(toTag), null saved-search skills, and level/years merge branches
+        UserRepository userRepo = mock(UserRepository.class);
+        SavedOfferSearchRepository searchRepo = mock(SavedOfferSearchRepository.class);
+        projectService.setSkillRenameRepositories(userRepo, null, null, searchRepo);
+        testProject.setTechStack("Java");
+        when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of(testProject));
+        dev.swirlit.indezy.model.Freelance fl = new dev.swirlit.indezy.model.Freelance();
+        fl.setId(1L);
+        fl.setEmail("u@x.fr");
+        when(freelanceRepository.findById(1L)).thenReturn(Optional.of(fl));
+        SavedOfferSearch nullSkillsSearch = new SavedOfferSearch();
+        nullSkillsSearch.setFilters("{}");
+        when(searchRepo.findByFreelanceIdOrderByNameAsc(1L)).thenReturn(List.of(nullSkillsSearch));
+
+        User user = new User();
+        user.setSkills(List.of("Java"));
+        dev.swirlit.indezy.model.SkillDetail javaDetail = new dev.swirlit.indezy.model.SkillDetail();
+        javaDetail.setYears(5);
+        user.setSkillDetails(Map.of("Java", javaDetail));
+        when(userRepo.findByEmail("u@x.fr")).thenReturn(Optional.of(user));
+        assertThat(projectService.renameTag(1L, "Java", "Java")).isZero();
+
+        // Existing has level only (years==null) and moved has level only (years==null) -> L285 existing.level!=null, L288 moved.years==null
+        user.setSkills(List.of("JS", "JavaScript"));
+        dev.swirlit.indezy.model.SkillDetail existingLevel = new dev.swirlit.indezy.model.SkillDetail();
+        existingLevel.setLevel(dev.swirlit.indezy.model.enums.SkillLevel.ADVANCED);
+        dev.swirlit.indezy.model.SkillDetail movedLevel = new dev.swirlit.indezy.model.SkillDetail();
+        movedLevel.setLevel(dev.swirlit.indezy.model.enums.SkillLevel.EXPERT);
+        user.setSkillDetails(Map.of("JS", movedLevel, "JavaScript", existingLevel));
+        assertThat(projectService.renameTag(1L, "JS", "JavaScript")).isZero();
+        assertThat(user.getSkillDetails().get("JavaScript").getLevel())
+            .isEqualTo(dev.swirlit.indezy.model.enums.SkillLevel.ADVANCED);
+
+        // Existing has years only (level==null) and moved has years only (level==null) -> L285 moved.level==null, L288 existing.years!=null
+        user.setSkills(List.of("JS", "JavaScript"));
+        dev.swirlit.indezy.model.SkillDetail existingYears = new dev.swirlit.indezy.model.SkillDetail();
+        existingYears.setYears(4);
+        dev.swirlit.indezy.model.SkillDetail movedYears = new dev.swirlit.indezy.model.SkillDetail();
+        movedYears.setYears(9);
+        user.setSkillDetails(Map.of("JS", movedYears, "JavaScript", existingYears));
+        assertThat(projectService.renameTag(1L, "JS", "JavaScript")).isZero();
+        assertThat(user.getSkillDetails().get("JavaScript").getYears()).isEqualTo(4);
+
+        // 3. update() switching to a DIFFERENT non-null sourceId and seasonId
+        dev.swirlit.indezy.model.Source oldSrc = new dev.swirlit.indezy.model.Source();
+        oldSrc.setId(10L);
+        dev.swirlit.indezy.model.Source newSrc = new dev.swirlit.indezy.model.Source();
+        newSrc.setId(11L);
+        dev.swirlit.indezy.model.Season oldSeason = new dev.swirlit.indezy.model.Season();
+        oldSeason.setId(20L);
+        dev.swirlit.indezy.model.Season newSeason = new dev.swirlit.indezy.model.Season();
+        newSeason.setId(21L);
+        testProject.setSource(oldSrc);
+        testProject.setSeason(oldSeason);
+        testProject.setFreelance(testFreelance);
+        ProjectDto changeRefs = new ProjectDto();
+        changeRefs.setSourceId(11L);
+        changeRefs.setSeasonId(21L);
+        when(projectRepository.findById(1L)).thenReturn(Optional.of(testProject));
+        when(sourceRepository.findById(11L)).thenReturn(Optional.of(newSrc));
+        when(seasonService.getSeasonOfFreelance(21L, 1L)).thenReturn(newSeason);
+        when(projectRepository.saveAndFlush(testProject)).thenReturn(testProject);
+        when(projectMapper.toDto(testProject)).thenReturn(changeRefs);
+        projectService.update(1L, changeRefs);
+        assertThat(testProject.getSource()).isSameAs(newSrc);
+        assertThat(testProject.getSeason()).isSameAs(newSeason);
+
+        // 4. restoreImportLifecycle with null endReason
+        Project p = new Project();
+        p.setId(95L);
+        when(projectRepository.findById(95L)).thenReturn(Optional.of(p));
+        projectService.restoreImportLifecycle(95L, null, null, null);
+        assertThat(p.getEndReason()).isNull();
+    }
 }
