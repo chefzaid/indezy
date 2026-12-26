@@ -542,4 +542,69 @@ public class PdfFormTemplateTest {
         }
         assertThat(text(PdfFormTemplate.fill(noNumberForm, vals))).contains("F2026-11");
     }
+
+    @Test
+    void coversNullResourcesMissingLogoRectZeroPageFormCrStrippingSizeNullAndCorruptLogoIoError() throws IOException {
+        assertThat(PdfFormTemplate.size(null)).isEqualTo("0");
+        assertThat(PdfFormTemplate.size("/Helv Tf 0 g")).isEqualTo("0");
+        assertThat(PdfFormTemplate.size("/Helv 11.5 Tf 0 g")).isEqualTo("11.5");
+
+        // Form without default resources (null DR), a logo widget without a /Rect, and CRLF text inside a form field
+        byte[] noDrForm;
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            PDPage page = new PDPage(PDRectangle.A4);
+            doc.addPage(page);
+            PDAcroForm acro = new PDAcroForm(doc);
+            acro.getCOSObject().removeItem(COSName.DR);
+            doc.getDocumentCatalog().setAcroForm(acro);
+
+            PDTextField logoNoRect = new PDTextField(acro);
+            logoNoRect.setPartialName("logo");
+            PDAnnotationWidget w = logoNoRect.getWidgets().getFirst();
+            w.getCOSObject().removeItem(COSName.RECT);
+            w.setPage(page);
+            page.getAnnotations().add(w);
+            acro.getFields().add(logoNoRect);
+
+            PDTextField numField = new PDTextField(acro);
+            numField.setPartialName("invoice_number");
+            numField.setMultiline(true);
+            numField.getWidgets().getFirst().setRectangle(new PDRectangle(50, 700, 200, 40));
+            numField.getWidgets().getFirst().setPage(page);
+            page.getAnnotations().add(numField.getWidgets().getFirst());
+            acro.getFields().add(numField);
+
+            doc.save(out);
+            noDrForm = out.toByteArray();
+        }
+        DocxTemplate.Values crVals = new DocxTemplate.Values(
+            Map.of("document.number", "F2026-CR\r\nOK"), List.of(), null, null, Map.of());
+        assertThat(text(PdfFormTemplate.fill(noDrForm, crVals))).contains("F2026-CR", "OK");
+
+        // Zero-page PDF with a logo widget exercises document.getNumberOfPages() == 0 -> page == null
+        byte[] zeroPageForm;
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            PDAcroForm acro = new PDAcroForm(doc);
+            doc.getDocumentCatalog().setAcroForm(acro);
+            PDTextField logoField = new PDTextField(acro);
+            logoField.setPartialName("logo");
+            logoField.getWidgets().getFirst().setRectangle(new PDRectangle(10, 10, 40, 20));
+            acro.getFields().add(logoField);
+            doc.save(out);
+            zeroPageForm = out.toByteArray();
+        }
+        assertThat(PdfFormTemplate.fill(zeroPageForm, crVals)).isNotEmpty();
+
+        // Corrupt PNG bytes (>=16 bytes so PDFBox detects PNG header) trigger IOException wrapped in UncheckedIOException
+        byte[] logoForm = form(List.of("logo"));
+        byte[] corruptPng = new byte[] {
+            (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+            0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+            0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01
+        };
+        DocxTemplate.Values badLogo = new DocxTemplate.Values(Map.of(), List.of(), corruptPng, null, Map.of());
+        assertThatThrownBy(() -> PdfFormTemplate.fill(logoForm, badLogo))
+            .isInstanceOf(java.io.UncheckedIOException.class)
+            .hasMessageContaining("Could not fill the PDF form");
+    }
 }

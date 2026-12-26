@@ -25,7 +25,12 @@ class OfferTextTest {
         "Selon profil                                       | -   | -",
         "55k€ annuels                                       | -   | -",
         "58000 - 68000                                      | -   | -",
-        "Réf 2026-10-14 démarrage 12h30                     | -   | -"
+        "Réf 2026-10-14 démarrage 12h30                     | -   | -",
+        "TJM : 650                                          | 650 | 650",
+        "500 - 650                                          | 500 | 650",
+        "Mission 200 jours, TJM 600 €                       | 600 | 600",
+        "1.200 € HT                                         | 1200 | 1200",
+        "999999999999 €                                     | -   | -"
     })
     void readsDailyRates(String text, Integer min, Integer max) {
         OfferText.Rate rate = OfferText.dailyRate(text);
@@ -45,6 +50,8 @@ class OfferTextTest {
         "Full remote                              | REMOTE | 5",
         "100% télétravail                         | REMOTE | 5",
         "Télétravail                              | REMOTE | 5",
+        "Remote                                   | REMOTE | 5",
+        "Full                                     | REMOTE | 5",
         "Hybride                                  | HYBRID | -",
         "partial                                  | HYBRID | -",
         "Paris / 2 jours de télétravail / semaine | HYBRID | 2",
@@ -97,6 +104,7 @@ class OfferTextTest {
     @Test
     void readsNoRemotePolicyFromNothing() {
         assertThat(OfferText.remoteInText(null)).isEqualTo(OfferText.Remote.UNKNOWN);
+        assertThat(OfferText.remoteInText("   ")).isEqualTo(OfferText.Remote.UNKNOWN);
         assertThat(OfferText.remote(null)).isEqualTo(OfferText.Remote.UNKNOWN);
         assertThat(OfferText.remote("  ")).isEqualTo(OfferText.Remote.UNKNOWN);
     }
@@ -140,6 +148,7 @@ class OfferTextTest {
     @Test
     void readsSenioritiesFromYearsOfExperience() {
         assertThat(OfferText.seniority(null)).isNull();
+        assertThat(OfferText.seniority("   ")).isNull();
         assertThat(OfferText.seniorityOfYears(null)).isNull();
         assertThat(OfferText.seniorityOfYears(-1)).isNull();
         assertThat(OfferText.seniorityOfYears(2)).isEqualTo(Seniority.JUNIOR);
@@ -155,7 +164,10 @@ class OfferTextTest {
         assertThat(OfferText.durationMonths(1.0, "year")).isEqualTo(12);
         assertThat(OfferText.durationMonths(2.0, "ans")).isEqualTo(24);
         assertThat(OfferText.durationMonths(13.0, "week")).isEqualTo(3);
+        assertThat(OfferText.durationMonths(9.0, "semaines")).isEqualTo(2);
         assertThat(OfferText.durationMonths(42.0, "jours")).isEqualTo(2);
+        assertThat(OfferText.durationMonths(21.0, "d")).isEqualTo(1);
+        assertThat(OfferText.durationMonths(42.0, "j")).isEqualTo(2);
         assertThat(OfferText.durationMonths(5.0, "day")).isEqualTo(1);
         assertThat(OfferText.durationMonths(6.0, "fortnight")).isNull();
         assertThat(OfferText.durationMonths(null, "month")).isNull();

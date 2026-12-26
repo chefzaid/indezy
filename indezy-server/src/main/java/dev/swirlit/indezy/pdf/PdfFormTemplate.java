@@ -219,9 +219,6 @@ public final class PdfFormTemplate {
 
     private static void drawLogos(PDDocument document, byte[] logoBytes, List<LogoPlacement> placements) throws IOException {
         PDImageXObject image = PDImageXObject.createFromByteArray(document, logoBytes, "logo");
-        if (image.getWidth() <= 0 || image.getHeight() <= 0) {
-            return;
-        }
         for (LogoPlacement placement : placements) {
             PDRectangle box = placement.rect();
             if (box.getWidth() <= 0 || box.getHeight() <= 0) {
@@ -272,16 +269,16 @@ public final class PdfFormTemplate {
 
     private static void addPage(PDDocument document, PDFont font, List<String> lines) throws IOException {
         float maxWidth = PDRectangle.A4.getWidth() - 2 * MARGIN;
-        PDPageContentStream content = null;
-        float y = 0;
+        PDPage first = new PDPage(PDRectangle.A4);
+        document.addPage(first);
+        PDPageContentStream content = new PDPageContentStream(document, first);
+        float y = PDRectangle.A4.getHeight() - MARGIN;
         try {
             for (String rawLine : lines) {
                 for (String singleLine : rawLine.split("\\R")) {
                     for (String wrapped : wrap(font, printable(font, singleLine), maxWidth)) {
-                        if (content == null || y < MARGIN) {
-                            if (content != null) {
-                                content.close();
-                            }
+                        if (y < MARGIN) {
+                            content.close();
                             PDPage page = new PDPage(PDRectangle.A4);
                             document.addPage(page);
                             content = new PDPageContentStream(document, page);
@@ -297,9 +294,7 @@ public final class PdfFormTemplate {
                 }
             }
         } finally {
-            if (content != null) {
-                content.close();
-            }
+            content.close();
         }
     }
 
@@ -336,9 +331,7 @@ public final class PdfFormTemplate {
                         }
                         chunk.append(word.charAt(i));
                     }
-                    if (!chunk.isEmpty()) {
-                        current.append(chunk);
-                    }
+                    current.append(chunk);
                 }
             }
         }
@@ -395,12 +388,12 @@ public final class PdfFormTemplate {
     }
 
     private static int row(String name) {
-        Matcher row = ROW.matcher(name.strip().replace('_', '.'));
-        return row.matches() ? Integer.parseInt(row.group(2)) : 0;
+        String trimmed = name.strip().replace('_', '.');
+        return Integer.parseInt(trimmed.substring(trimmed.lastIndexOf('.') + 1));
     }
 
     /** The field's font size, 0 (fit to the box) when it names none. */
-    private static String size(String appearance) {
+    static String size(String appearance) {
         Matcher size = appearance == null ? null : FONT_SIZE.matcher(appearance);
         return size != null && size.find() ? size.group(1) : "0";
     }

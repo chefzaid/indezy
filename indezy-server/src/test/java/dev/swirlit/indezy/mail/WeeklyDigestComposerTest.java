@@ -130,4 +130,66 @@ class WeeklyDigestComposerTest {
             WeeklyDigestComposer.Week.of(stats), List.of(), 0, List.of(), null)).text())
             .contains("Votre mission se termine aujourd'hui : ajoutez 8 opportunités cette semaine (0 en cours).");
     }
+
+    @Test
+    void coversComposeTestDigestEmptyChecksOfferFactsAndSingularPluralNetworkActivity() {
+        WeeklyDigestComposer.Digest quietDigest = new WeeklyDigestComposer.Digest(7L, "Zaid", "z@example.com", DocumentLanguage.EN, "tok", WEEK,
+            WeeklyDigestComposer.Week.of(quiet()), List.of(), 0, List.of(), null);
+        assertThat(quietDigest.toString()).isEqualTo("Digest[7, 2026-10-26]");
+        Email testEmpty = composer.composeTest(quietDigest, "test-empty-key");
+        assertThat(testEmpty.idempotencyKey()).isEqualTo("test-empty-key");
+        assertThat(testEmpty.text()).contains("Nothing to report this week");
+
+        // Each individual non-empty section makes Digest.isEmpty() false
+        DashboardStatsDto onlyInterview = quiet();
+        onlyInterview.setUpcomingInterviews(List.of(DashboardStatsDto.UpcomingInterview.builder().title("Call").role("Dev")
+            .clientName("   ").date(LocalDateTime.of(2026, 10, 29, 10, 0)).build()));
+        assertThat(new WeeklyDigestComposer.Digest(7L, "Z", "z@e.com", DocumentLanguage.FR, "t", WEEK,
+            WeeklyDigestComposer.Week.of(onlyInterview), List.of(), 0, List.of(), null).isEmpty()).isFalse();
+
+        DashboardStatsDto onlyFollowUp = quiet();
+        onlyFollowUp.setFollowUpsDue(List.of(DashboardStatsDto.FollowUpDue.builder().name("Ana").clientName("   ").daysWaiting(3).build()));
+        assertThat(new WeeklyDigestComposer.Digest(7L, "Z", "z@e.com", DocumentLanguage.FR, "t", WEEK,
+            WeeklyDigestComposer.Week.of(onlyFollowUp), List.of(), 0, List.of(), null).isEmpty()).isFalse();
+
+        DashboardStatsDto onlyStale = quiet();
+        onlyStale.setStaleOpportunities(List.of(DashboardStatsDto.StaleOpportunity.builder().role("Dev").daysSinceActivity(15).build()));
+        assertThat(new WeeklyDigestComposer.Digest(7L, "Z", "z@e.com", DocumentLanguage.FR, "t", WEEK,
+            WeeklyDigestComposer.Week.of(onlyStale), List.of(), 0, List.of(), null).isEmpty()).isFalse();
+
+        DashboardStatsDto onlyEnding = quiet();
+        onlyEnding.setMissionsEndingSoon(List.of(DashboardStatsDto.MissionEndingSoon.builder().role("Dev").endDate(WEEK.plusDays(10)).build()));
+        assertThat(new WeeklyDigestComposer.Digest(7L, "Z", "z@e.com", DocumentLanguage.FR, "t", WEEK,
+            WeeklyDigestComposer.Week.of(onlyEnding), List.of(), 0, List.of(), null).isEmpty()).isFalse();
+
+        DashboardStatsDto onlyOverdue = quiet();
+        onlyOverdue.setOverdueInvoices(List.of(DashboardStatsDto.OverdueInvoice.builder().number("F2026-99").clientName("Acme")
+            .total(new BigDecimal("1000.00")).daysLate(5).remindedOn(null).build()));
+        assertThat(new WeeklyDigestComposer.Digest(7L, "Z", "z@e.com", DocumentLanguage.FR, "t", WEEK,
+            WeeklyDigestComposer.Week.of(onlyOverdue), List.of(), 0, List.of(), null).isEmpty()).isFalse();
+
+        DashboardStatsDto onlyOpen = quiet();
+        onlyOpen.setProjectsByStatus(Map.of("CONTACT", 1L));
+        assertThat(new WeeklyDigestComposer.Digest(7L, "Z", "z@e.com", DocumentLanguage.FR, "t", WEEK,
+            WeeklyDigestComposer.Week.of(onlyOpen), List.of(), 0, List.of(), null).isEmpty()).isFalse();
+
+        // composeTest on non-empty digest + overdue invoice with null remindedOn + blank clientName + offer with facts
+        // + singular follower (1) + plural viewers (4) + null handle
+        OfferDto richOffer = mock(OfferDto.class);
+        when(richOffer.id()).thenReturn(88L);
+        when(richOffer.title()).thenReturn("Staff Engineer");
+        when(richOffer.city()).thenReturn("Paris");
+        NetworkDtos.NetworkWeek oneFollowerManyViewers = new NetworkDtos.NetworkWeek(null, List.of(), List.of(),
+            1, List.of("Léa Durand"), 4);
+        DashboardStatsDto combined = quiet();
+        combined.setUpcomingInterviews(onlyInterview.getUpcomingInterviews());
+        combined.setOverdueInvoices(onlyOverdue.getOverdueInvoices());
+        WeeklyDigestComposer.Digest full = new WeeklyDigestComposer.Digest(7L, "Zaid", "z@example.com", DocumentLanguage.EN, "tok", WEEK,
+            WeeklyDigestComposer.Week.of(combined), List.of(richOffer), 1,
+            List.of(new NetworkDtos.DigestPost("java", "Léo", "Excerpt", 1)), oneFollowerManyViewers);
+        Email testNonEmpty = composer.composeTest(full, "test-full-key");
+        assertThat(testNonEmpty.text())
+            .contains("F2026-99", "Staff Engineer", "Paris", "Léa Durand", "4")
+            .doesNotContain("reminded on");
+    }
 }

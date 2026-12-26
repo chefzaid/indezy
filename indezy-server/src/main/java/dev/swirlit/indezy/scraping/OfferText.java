@@ -313,7 +313,7 @@ public final class OfferText {
             compact = compact.substring(0, compact.indexOf('.'));
         }
         try {
-            return compact.isEmpty() ? 0 : Integer.parseInt(compact);
+            return Integer.parseInt(compact);
         } catch (NumberFormatException e) {
             return 0;
         }

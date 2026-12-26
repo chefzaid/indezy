@@ -226,4 +226,22 @@ class ComplianceDocumentServiceTest {
             .isNotEqualTo(new ComplianceDocumentService.StoredFile("a.png", "image/jpeg", new byte[] {1, 2}))
             .isNotEqualTo(new ComplianceDocumentService.StoredFile("a.png", "image/png", new byte[] {9, 9}));
     }
+
+    @Test
+    void leavesExpiresOnNullWhenCertificateHasNoIssueDate() {
+        ComplianceDocument stored = new ComplianceDocument();
+        stored.setId(30L);
+        stored.setFreelanceId(7L);
+        stored.setType(ComplianceDocumentType.URSSAF_VIGILANCE);
+        when(documents.findByIdAndFreelanceId(30L, 7L)).thenReturn(Optional.of(stored));
+        ComplianceDocumentRepository.Summary sum = mock(ComplianceDocumentRepository.Summary.class);
+        when(sum.getId()).thenReturn(30L);
+        when(sum.getType()).thenReturn(ComplianceDocumentType.URSSAF_VIGILANCE);
+        when(sum.getCreatedAt()).thenReturn(TODAY.atStartOfDay());
+        when(documents.findSummaries(7L, List.of(30L))).thenReturn(List.of(sum));
+
+        service.update(7L, 30L, new ComplianceDtos.Details(ComplianceDocumentType.URSSAF_VIGILANCE, null, null, null));
+        assertThat(stored.getIssuedOn()).isNull();
+        assertThat(stored.getExpiresOn()).isNull();
+    }
 }

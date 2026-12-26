@@ -128,7 +128,7 @@ public class ComplianceDocumentService {
                 LocalDate effectiveIssued = issuedOn != null ? issuedOn : document.getIssuedOn();
                 LocalDate effectiveExpires = expiresOn;
                 Integer months = document.getType() == null ? null : document.getType().getValidityMonths();
-                if (effectiveExpires == null && issuedOn != null && months != null) {
+                if (effectiveExpires == null && months != null) {
                     effectiveExpires = issuedOn.plusMonths(months);
                 }
                 if (effectiveExpires != null && effectiveIssued != null && effectiveExpires.isBefore(effectiveIssued)) {
@@ -164,7 +164,7 @@ public class ComplianceDocumentService {
             .orElseThrow(() -> new IllegalArgumentException("A document is a PDF, PNG or JPEG file"));
         if (type.contentType().startsWith("image/")) {
             ImageDimensions.checkMaxPixels(content, ImageDimensions.MAX_PIXELS);
-        } else if ("application/pdf".equals(type.contentType())) {
+        } else {
             ProjectAttachmentService.rejectScriptedPdf(content);
         }
         scanner.scan(content).ifPresent(signature -> {
@@ -174,21 +174,27 @@ public class ComplianceDocumentService {
         return new ValidatedFile(name, type, content);
     }
 
-    private record ValidatedFile(String name, AttachmentTypes.Type type, byte[] content) {
-        @Override
-        public boolean equals(Object o) {
-            return o instanceof ValidatedFile other && java.util.Objects.equals(name, other.name) &&
-                java.util.Objects.equals(type, other.type) && java.util.Arrays.equals(content, other.content);
+    private static final class ValidatedFile {
+        private final String name;
+        private final AttachmentTypes.Type type;
+        private final byte[] content;
+
+        private ValidatedFile(String name, AttachmentTypes.Type type, byte[] content) {
+            this.name = name;
+            this.type = type;
+            this.content = content;
         }
 
-        @Override
-        public int hashCode() {
-            return 31 * java.util.Objects.hash(name, type) + java.util.Arrays.hashCode(content);
+        private String name() {
+            return name;
         }
 
-        @Override
-        public String toString() {
-            return "ValidatedFile[name=" + name + ", type=" + type + ", bytes=" + (content == null ? 0 : content.length) + "]";
+        private AttachmentTypes.Type type() {
+            return type;
+        }
+
+        private byte[] content() {
+            return content;
         }
     }
 
