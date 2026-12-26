@@ -326,4 +326,50 @@ class PdfRenderersBranchTest {
             assertThat(doc.getNumberOfPages()).isEqualTo(1);
         }
     }
+
+    @Test
+    void coversBatch26aCompanyHeaderOverflowReceiptEqualsPdfLanguageAndDocxTemplateDispatch() throws Exception {
+        // CompanyHeader: > COMPANY_LINES (3) triggers overflow joining on L103
+        try (org.apache.pdfbox.pdmodel.PDDocument doc = new org.apache.pdfbox.pdmodel.PDDocument()) {
+            var regular = org.apache.pdfbox.pdmodel.font.PDType0Font.load(doc, new java.io.ByteArrayInputStream(PdfFonts.read(PdfFonts.REGULAR)));
+            var bold = org.apache.pdfbox.pdmodel.font.PDType0Font.load(doc, new java.io.ByteArrayInputStream(PdfFonts.read(PdfFonts.BOLD)));
+            try (PdfPageWriter writer = new PdfPageWriter(doc, org.apache.pdfbox.pdmodel.common.PDRectangle.A4, regular, bold)) {
+                ActivityReportDocument.Company crowded = new ActivityReportDocument.Company(
+                    "Acme", List.of("100000000000000000000000000000000000000000000000000000000000",
+                        "200000000000000000000000000000000000000000000000000000000000",
+                        "300000000000000000000000000000000000000000000000000000000000",
+                        "400000000000000000000000000000000000000000000000000000000000"),
+                    List.of(), null, "contact@acme.test", null, null, null, null, null, null, null);
+                CompanyHeader.write(writer, crowded, null, List.of(new CompanyHeader.Right("CRA", true, 12f, 12f)), 40f);
+            }
+            // PdfLanguage with existing PDViewerPreferences
+            doc.getDocumentCatalog().setViewerPreferences(
+                new org.apache.pdfbox.pdmodel.interactive.viewerpreferences.PDViewerPreferences(new org.apache.pdfbox.cos.COSDictionary()));
+            PdfLanguage.declare(doc, DocumentLanguage.EN);
+            assertThat(doc.getDocumentCatalog().getLanguage()).isEqualTo("en");
+        }
+
+        // ExpenseReportDocument.Receipt.equals permutations
+        var r1 = new ExpenseReportDocument.Receipt("image/png", new byte[] {1, 2});
+        assertThat(r1.equals("not-a-receipt")).isFalse();
+        assertThat(r1.equals(new ExpenseReportDocument.Receipt("image/jpeg", new byte[] {1, 2}))).isFalse();
+        assertThat(r1.equals(new ExpenseReportDocument.Receipt("image/png", new byte[] {1, 3}))).isFalse();
+
+        // InvoicePdfRenderer.renderDocx with a non-PDF Word template exercises DocxTemplate.fill branch
+        DocxDocument tpl = new DocxDocument("Liberation Sans", (String) null);
+        tpl.paragraph("Facture {{document.number}}", false, DocxDocument.BODY, DocxDocument.Align.LEFT);
+        byte[] docxTemplate = tpl.save("Tpl", "Indezy", DocumentLanguage.FR);
+        dev.swirlit.indezy.model.Invoice inv = new dev.swirlit.indezy.model.Invoice();
+        inv.setNumber("F2026-0099");
+        inv.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        inv.setLanguage(DocumentLanguage.FR);
+        inv.setIssueDate(LocalDate.of(2026, 11, 1));
+        inv.setDueDate(LocalDate.of(2026, 12, 1));
+        inv.setLines(List.of(new dev.swirlit.indezy.model.InvoiceLine("Audit", BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ZERO)));
+        dev.swirlit.indezy.model.InvoiceSeller seller = new dev.swirlit.indezy.model.InvoiceSeller();
+        seller.setName("Acme");
+        dev.swirlit.indezy.model.InvoiceBuyer buyer = new dev.swirlit.indezy.model.InvoiceBuyer();
+        buyer.setName("Client");
+        assertThat(new InvoicePdfRenderer().renderDocx(inv, seller, buyer, docxTemplate)).isNotEmpty();
+    }
 }
