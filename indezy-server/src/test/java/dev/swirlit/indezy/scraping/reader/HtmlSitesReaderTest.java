@@ -143,6 +143,23 @@ class HtmlSitesReaderTest {
         assertThat(reader.offerId(architect)).contains("architecte-frontend-vuejs-freelance");
         assertThat(reader.site()).isEqualTo(OfferSite.BEYOND_SKILLS_IT);
         assertThat(reader.domain()).isEqualTo("beyondskillsit.com");
+
+        // Edge cases: card without id, duplicate URL, missing contract, non-numeric rate, non-freelance detail category
+        org.jsoup.nodes.Document edgeList = Jsoup.parse(
+            "<div class=\"job-item\"><a href=\"/offres-disponibles/\">Empty</a><span fs-cmsfilter-field=\"contrat\">Freelance</span></div>" +
+                "<div class=\"job-item\"><a href=\"/offres-disponibles/ok-1\">Ok</a><span fs-cmsfilter-field=\"contrat\">Freelance</span></div>" +
+                "<div class=\"job-item\"><a href=\"/offres-disponibles/ok-1\">Dup</a><span fs-cmsfilter-field=\"contrat\">Freelance</span></div>" +
+                "<div class=\"job-item\"><a href=\"/offres-disponibles/no-cat\">NoCat</a></div>",
+            BeyondSkillsItReader.LIST_URL);
+        assertThat(reader.freelance(edgeList, java.util.Map.of())).extracting(DetailPagesReader.Entry::externalId).containsExactly("ok-1");
+
+        org.jsoup.nodes.Document cdiDetail = Jsoup.parse(
+            "<div class=\"offres_title\"><h1>Lead Java</h1></div>" +
+                "<div class=\"offres_category\"><a class=\"jobs_category-link\">CDI</a></div>" +
+                "<div class=\"offres_title-wrapper\"><div class=\"blogpost_details-wrapper\"><div>TJM</div><div>À négocier</div></div></div>");
+        ScrapedOffer cdiOffer = reader.offer(new DetailPagesReader.Entry(golang, "cdi", null), cdiDetail);
+        assertThat(cdiOffer.getRateText()).isNull();
+        assertThat(cdiOffer.isFreelance()).isFalse();
     }
 
     @Test

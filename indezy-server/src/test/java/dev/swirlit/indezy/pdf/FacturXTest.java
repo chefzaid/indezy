@@ -232,6 +232,20 @@ class FacturXTest {
         Document uk2 = parse(FacturXml.of(regular, noBic, ukLast));
         assertThat(value(xpath, uk2, "//ram:BuyerTradeParty/ram:PostalTradeAddress/ram:PostcodeCode")).isEqualTo("EC1A 1BB");
         assertThat(value(xpath, uk2, "//ram:BuyerTradeParty/ram:PostalTradeAddress/ram:CityName")).isEqualTo("London");
+
+        // Credit note without creditedNumber, blank lines in address, UK postcode at index 0, LU- prefix, NON_EU_EXPORT with >0 VAT, exempt with >0 VAT
+        assertThat(FacturXml.countryOf(null, "10 rue A\n\nLU-1234 Luxembourg")).isEqualTo("LU");
+        Invoice unlinkedCredit = invoice();
+        unlinkedCredit.setKind(InvoiceKind.CREDIT_NOTE);
+        unlinkedCredit.setCreditedNumber(null);
+        unlinkedCredit.setVatTreatment(VatTreatment.NON_EU_EXPORT);
+        unlinkedCredit.setLines(List.of(new InvoiceLine("Service", BigDecimal.ONE, new BigDecimal("500"), new BigDecimal("20"))));
+        InvoiceBuyer edgeBuyer = new InvoiceBuyer();
+        edgeBuyer.setName("Edge");
+        edgeBuyer.setAddress("10 rue A\n\n, SW1A 1AA");
+        Document edgeXml = parse(FacturXml.of(unlinkedCredit, seller(true), edgeBuyer));
+        assertThat(value(xpath, edgeXml, "count(//ram:InvoiceReferencedDocument)")).isEqualTo("0");
+        assertThat(value(xpath, edgeXml, "//ram:ApplicableHeaderTradeSettlement/ram:ApplicableTradeTax/ram:CategoryCode")).isEqualTo("E");
     }
 
     @Test

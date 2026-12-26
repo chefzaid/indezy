@@ -335,4 +335,54 @@ class NetworkConversationsTest {
         assertThat(shared.connected(1L, 2L)).isTrue();
         assertThat(shared.requestTo(1L, direct)).isFalse();
     }
+
+    @Test
+    void coversBlockedGroupMemberReadReceiptsGuardsAndConnectedRequestTo() {
+        NetworkConversation group = new NetworkConversation();
+        group.setId(31L);
+        group.setTitle("Team");
+        group.setCreatedBy(99L);
+        NetworkConversation direct = new NetworkConversation();
+        direct.setId(32L);
+        direct.setPairKey("1:2");
+        direct.setCreatedBy(2L);
+        NetworkConversationMember m1 = part(32L, 1L, null);
+        NetworkConversationMember m2 = part(32L, 2L, LocalDateTime.of(2026, 10, 19, 12, 0));
+        NetworkConversations.Seen fakeSeen = new NetworkConversations.Seen(direct, 2L, bobCard, null);
+
+        NetworkConversations.Listing blockedGroupListing = new NetworkConversations.Listing(1L, Set.of(2L),
+            Map.of(31L, List.of(part(31L, 1L, null), part(31L, 2L, null))),
+            Map.of(1L, alice, 2L, bob), Map.of(1L, aliceCard, 2L, bobCard), Set.of(), Map.of());
+        assertThat(shared.seen(blockedGroupListing, group).orElseThrow().group().members()).isEmpty();
+
+        NetworkConversations.Listing noReaderListing = new NetworkConversations.Listing(1L, Set.of(), Map.of(32L, List.of(m1, m2)),
+            Map.of(2L, bob), Map.of(2L, bobCard), Set.of(), Map.of());
+        assertThat(shared.view(noReaderListing, fakeSeen, m1, null).seenAt()).isNull();
+
+        NetworkConversations.Listing noOtherListing = new NetworkConversations.Listing(1L, Set.of(), Map.of(32L, List.of(m1, m2)),
+            Map.of(1L, alice), Map.of(2L, bobCard), Set.of(), Map.of());
+        assertThat(shared.view(noOtherListing, fakeSeen, m1, null).seenAt()).isNull();
+
+        NetworkConversations.Listing openListing = new NetworkConversations.Listing(1L, Set.of(), Map.of(32L, List.of(m1, m2)),
+            Map.of(1L, alice, 2L, bob), Map.of(1L, aliceCard, 2L, bobCard), Set.of(), Map.of());
+        alice.setReadReceipts(false);
+        assertThat(shared.view(openListing, fakeSeen, m1, null).seenAt()).isNull();
+        alice.setReadReceipts(true);
+        bob.setReadReceipts(false);
+        assertThat(shared.view(openListing, fakeSeen, m1, null).seenAt()).isNull();
+        assertThat(shared.view(fakeSeen, m1, null).seenAt()).isNull();
+        NetworkConversations.Seen groupSeen = shared.seen(blockedGroupListing, group).orElseThrow();
+        assertThat(shared.view(groupSeen, part(31L, 1L, null), null).seenAt()).isNull();
+
+        NetworkFollow fIn = new NetworkFollow();
+        fIn.setFollowerId(2L);
+        fIn.setFollowedId(1L);
+        when(follows.findByFollowerIdAndFollowedId(1L, 2L)).thenReturn(Optional.empty());
+        when(follows.findByFollowerIdAndFollowedId(2L, 1L)).thenReturn(Optional.of(fIn));
+        NetworkConversation pendingFromBob = new NetworkConversation();
+        pendingFromBob.setId(33L);
+        pendingFromBob.setCreatedBy(2L);
+        pendingFromBob.setRequestStatus(NetworkMessageRequestStatus.PENDING);
+        assertThat(shared.requestTo(1L, pendingFromBob)).isFalse();
+    }
 }

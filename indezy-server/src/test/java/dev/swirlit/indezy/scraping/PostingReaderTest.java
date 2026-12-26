@@ -87,5 +87,22 @@ class PostingReaderTest {
         assertThat(reader.read(URI.create(LINK)).outcome()).isEqualTo(PostingReader.Outcome.UNAVAILABLE);
         fetcher.page(LINK, "<html><body><p>Erreur</p></body></html>");
         assertThat(reader.read(URI.create(LINK)).outcome()).isEqualTo(PostingReader.Outcome.NONE);
+        fetcher.status(LINK, 410);
+        assertThat(reader.read(URI.create(LINK)).outcome()).isEqualTo(PostingReader.Outcome.NONE);
+    }
+
+    @Test
+    void coversMissingHostApexAndBareWwwHostsNoEmploymentTypeAndSalariedTitle() throws Exception {
+        assertThat(reader.read(URI.create("https:///no-host")).outcome()).isEqualTo(PostingReader.Outcome.UNAVAILABLE);
+
+        String apex = "https://acme.fr/jobs/1";
+        when(http.fetcherFor(eq("acme.fr"), any())).thenReturn(fetcher);
+        fetcher.page(apex, "<html><head><title>Architecte Java</title></head></html>");
+        assertThat(reader.read(URI.create(apex)).outcome()).isEqualTo(PostingReader.Outcome.FOUND);
+
+        String bareWww = "https://www.fr/jobs/2";
+        when(http.fetcherFor(eq("www.fr"), any())).thenReturn(fetcher);
+        fetcher.page(bareWww, "<html><head><title>Développeur Java CDI (H/F)</title></head></html>");
+        assertThat(reader.read(URI.create(bareWww)).outcome()).isEqualTo(PostingReader.Outcome.NOT_FREELANCE);
     }
 }

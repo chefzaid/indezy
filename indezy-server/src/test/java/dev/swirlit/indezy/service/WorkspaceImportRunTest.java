@@ -245,4 +245,95 @@ class WorkspaceImportRunTest {
         verify(stepSvc).create(stepNullDate);
         verify(noteSvc).addNote(501L, "A".repeat(80));
     }
+
+    @Test
+    void coversRemainingSeasonSourceLifecycleAndNullNoteBranches() {
+        Validator validator = mock(Validator.class);
+        when(validator.validate(any())).thenReturn(Set.of());
+        SourceService sourceSvc = mock(SourceService.class);
+        ClientService clientSvc = mock(ClientService.class);
+        SeasonService seasonSvc = mock(SeasonService.class);
+        ProjectService projectSvc = mock(ProjectService.class);
+        ImportWriters writers = new ImportWriters(sourceSvc, clientSvc, mock(ContactService.class),
+            seasonSvc, projectSvc, mock(InterviewStepService.class),
+            mock(ContractCheckService.class), mock(ProjectNoteService.class));
+        when(seasonSvc.create(any())).thenAnswer(inv -> {
+            SeasonDto d = inv.getArgument(0);
+            d.setId(401L);
+            return d;
+        });
+        when(sourceSvc.create(any())).thenAnswer(inv -> {
+            SourceDto d = inv.getArgument(0);
+            d.setId(101L);
+            return d;
+        });
+        when(clientSvc.create(any())).thenAnswer(inv -> {
+            ClientDto d = inv.getArgument(0);
+            d.setId(201L);
+            return d;
+        });
+        when(projectSvc.create(any())).thenAnswer(inv -> {
+            ProjectDto d = inv.getArgument(0);
+            d.setId(501L);
+            return d;
+        });
+        SourceDto src = new SourceDto();
+        src.setId(1L);
+        src.setName("Malt");
+        ClientDto client = new ClientDto();
+        client.setId(10L);
+        client.setCompanyName("Acme");
+
+        SeasonDto noStartSeason = new SeasonDto();
+        noStartSeason.setId(32L);
+        noStartSeason.setName("NoStart");
+        noStartSeason.setEndDate(LocalDate.of(2026, 6, 1));
+        SeasonDto rangedSeason = new SeasonDto();
+        rangedSeason.setId(33L);
+        rangedSeason.setName("Ranged");
+        rangedSeason.setStartDate(LocalDate.of(2026, 1, 1));
+        rangedSeason.setEndDate(LocalDate.of(2026, 6, 1));
+
+        SourceDto invalidSrc = new SourceDto();
+        invalidSrc.setId(2L);
+        invalidSrc.setName("BadSrc");
+        ConstraintViolation<SourceDto> srcV = violation("name", "invalid");
+        when(validator.validate(eq(invalidSrc))).thenReturn(Set.of(srcV));
+
+        ProjectDto resolvedSourceEndedOnly = new ProjectDto();
+        resolvedSourceEndedOnly.setId(50L);
+        resolvedSourceEndedOnly.setRole("EndedOnly");
+        resolvedSourceEndedOnly.setClientId(10L);
+        resolvedSourceEndedOnly.setSourceId(1L);
+        resolvedSourceEndedOnly.setEndedOn(LocalDate.of(2026, 11, 1));
+
+        ProjectDto endReasonOnly = new ProjectDto();
+        endReasonOnly.setRole("ReasonOnly");
+        endReasonOnly.setClientId(10L);
+        endReasonOnly.setEndReason("CANCELLED");
+
+        ProjectDto invalidProj = new ProjectDto();
+        invalidProj.setId(52L);
+        invalidProj.setRole("InvalidProj");
+        invalidProj.setClientId(10L);
+        ConstraintViolation<ProjectDto> projV = violation("role", "bad role");
+        when(validator.validate(eq(invalidProj))).thenReturn(Set.of(projV));
+
+        ProjectDto plainProj = new ProjectDto();
+        plainProj.setId(53L);
+        plainProj.setRole("PlainProj");
+        plainProj.setClientId(10L);
+
+        ProjectNoteDto nullContentNote = new ProjectNoteDto();
+        nullContentNote.setProjectId(50L);
+        nullContentNote.setContent(null);
+
+        WorkspaceImportFile extraFile = importFile(
+            List.of(src, invalidSrc), List.of(client), List.of(),
+            List.of(noStartSeason, rangedSeason),
+            List.of(resolvedSourceEndedOnly, endReasonOnly, invalidProj, plainProj),
+            List.of(nullContentNote));
+        WorkspaceImportReport extra = new WorkspaceImportRun(7L, emptyKeys(), validator, writers).run(extraFile);
+        assertThat(extra.applied()).isTrue();
+    }
 }

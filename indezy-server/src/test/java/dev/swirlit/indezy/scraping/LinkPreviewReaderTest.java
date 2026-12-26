@@ -57,4 +57,23 @@ class LinkPreviewReaderTest {
         when(http.fetcherFor(eq("blog.example.org"), any())).thenReturn(fetcher.status(LINK, 503));
         assertThat(reader.read(LINK)).isEmpty();
     }
+
+    @Test
+    void coversHttpSchemeNoWwwBareWwwRelativeNoHostAndMissingDescription() throws Exception {
+        assertThat(reader.read("/relative/path")).isEmpty();
+        assertThat(reader.read("https:///no-host")).isEmpty();
+
+        String httpLink = "http://blog.example.org/post";
+        when(http.fetcherFor(eq("blog.example.org"), any())).thenReturn(fetcher);
+        fetcher.page(httpLink, "<html><head><title>Plain Title</title></head></html>");
+        assertThat(reader.read(httpLink)).hasValueSatisfying(preview -> {
+            assertThat(preview.title()).isEqualTo("Plain Title");
+            assertThat(preview.description()).isNull();
+        });
+
+        String bareWww = "https://www.fr/post";
+        when(http.fetcherFor(eq("www.fr"), any())).thenReturn(fetcher);
+        fetcher.page(bareWww, "<html><head><title>Bare WWW</title></head></html>");
+        assertThat(reader.read(bareWww)).hasValueSatisfying(preview -> assertThat(preview.title()).isEqualTo("Bare WWW"));
+    }
 }

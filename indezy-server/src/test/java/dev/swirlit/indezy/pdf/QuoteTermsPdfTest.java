@@ -160,5 +160,40 @@ class QuoteTermsPdfTest {
             assertThat(document.getPage(0).getResources().getFont(first).getName()).contains("LiberationSans");
         }
     }
+
+    @Test
+    void drawsOverLetterheadAndWrapsCorruptTermsPdfAsUncheckedIoException() throws IOException {
+        java.io.ByteArrayOutputStream lhBytes = new java.io.ByteArrayOutputStream();
+        try (PDDocument lhDoc = new PDDocument()) {
+            lhDoc.addPage(new org.apache.pdfbox.pdmodel.PDPage(org.apache.pdfbox.pdmodel.common.PDRectangle.A4));
+            lhDoc.save(lhBytes);
+        }
+        dev.swirlit.indezy.model.DocumentLetterhead lh = new dev.swirlit.indezy.model.DocumentLetterhead();
+        lh.setContent(lhBytes.toByteArray());
+        dev.swirlit.indezy.repository.DocumentLetterheadRepository repo =
+            org.mockito.Mockito.mock(dev.swirlit.indezy.repository.DocumentLetterheadRepository.class);
+        org.mockito.Mockito.when(repo.findById(9L)).thenReturn(java.util.Optional.of(lh));
+
+        QuotePdfRenderer withLh = new QuotePdfRenderer();
+        withLh.setLetterheads(repo);
+        InvoiceSeller seller = seller();
+        seller.setLetterheadId(9L);
+        seller.setLetterheadTopMm(25);
+        seller.setLetterheadBottomMm(20);
+        try (PDDocument rendered = Loader.loadPDF(withLh.render(quote(), seller, new InvoiceBuyer(), 30, null))) {
+            assertThat(rendered.getNumberOfPages()).isEqualTo(1);
+        }
+
+        // With letterhead repo wired but seller letterheadId null -> renders without letterhead
+        seller.setLetterheadId(null);
+        try (PDDocument rendered = Loader.loadPDF(withLh.render(quote(), seller, new InvoiceBuyer(), 30, null))) {
+            assertThat(rendered.getNumberOfPages()).isEqualTo(1);
+        }
+
+        // Corrupt terms PDF triggers IOException -> UncheckedIOException
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> withLh.render(quote(), seller, new InvoiceBuyer(), 30, null, new byte[] {1, 2, 3}))
+            .isInstanceOf(java.io.UncheckedIOException.class);
+    }
 }
 

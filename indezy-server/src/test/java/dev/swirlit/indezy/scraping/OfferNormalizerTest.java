@@ -468,5 +468,44 @@ class OfferNormalizerTest {
         assertThat(titleDur.getDurationMonths()).isEqualTo(12);
         assertThat(titleDur.getRateMin()).isEqualTo(600);
         assertThat(titleDur.getRateMax()).isEqualTo(800);
+
+        // Null pricingKind defaults to REGIE; rateMin <= rateMax keeps order; blank/non-alpha currencies fall back to EUR
+        JobOffer nullKind = normalizer.normalize(OfferSite.FREE_WORK,
+            base().pricingKind(null).rateMin(550).rateMax(700).build(), NOW).orElseThrow();
+        assertThat(nullKind.getPricingKind()).isEqualTo(dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE);
+        assertThat(nullKind.getRateMin()).isEqualTo(550);
+        assertThat(nullKind.getRateMax()).isEqualTo(700);
+
+        JobOffer blankCurr = normalizer.normalize(OfferSite.FREE_WORK,
+            base().pricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT)
+                .budgetMin(2000).budgetCurrency("   ").build(), NOW).orElseThrow();
+        assertThat(blankCurr.getBudgetCurrency()).isEqualTo("EUR");
+
+        JobOffer shortCurr = normalizer.normalize(OfferSite.FREE_WORK,
+            base().pricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT)
+                .budgetMin(2000).budgetCurrency("EU").build(), NOW).orElseThrow();
+        assertThat(shortCurr.getBudgetCurrency()).isEqualTo("EUR");
+
+        JobOffer highAsciiCurr = normalizer.normalize(OfferSite.FREE_WORK,
+            base().pricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT)
+                .budgetMin(2000).budgetCurrency("AA~").build(), NOW).orElseThrow();
+        assertThat(highAsciiCurr.getBudgetCurrency()).isEqualTo("EUR");
+
+        // Postal-code-only location (named == null) + half coordinate (lat valid, lon null) + blank part in searchText
+        when(geoLocator.locate(null, "75001"))
+            .thenReturn(Optional.of(new GeoLocator.Place("Paris", "75", "11", 48.86, 2.34)));
+        JobOffer postalOnly = normalizer.normalize(OfferSite.FREE_WORK,
+            base().city(null).postalCode("75001").build(), NOW).orElseThrow();
+        assertThat(postalOnly.getLatitude()).isEqualTo(48.86);
+
+        JobOffer latOnly = normalizer.normalize(OfferSite.FREE_WORK,
+            base().city("UnknownPlace").countryCode("XX").latitude(45.0).longitude(null).build(), NOW).orElseThrow();
+        assertThat(latOnly.getLatitude()).isNull();
+        assertThat(latOnly.getLongitude()).isNull();
+
+        JobOffer withBlankCompany = new JobOffer();
+        withBlankCompany.setTitle("Java");
+        withBlankCompany.setCompany("   ");
+        assertThat(OfferNormalizer.searchText(withBlankCompany)).isEqualTo("java");
     }
 }

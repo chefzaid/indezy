@@ -275,5 +275,31 @@ public class LinkedInProfileImportTest {
         assertThat(LinkedInProfileImport.month("jan 2200")).isNull();
         assertThat(LinkedInProfileImport.rows("Name,Proficiency\rEnglish\r")).hasSize(1);
         assertThat(LinkedInProfileImport.extractStack("Nothing here", "plain text")).isNull();
+
+        // Forward-slash directory entry, position with both company & title empty, EOF closing quote, trailing comma empty field
+        ByteArrayOutputStream dirZip = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(dirZip)) {
+            zip.putNextEntry(new ZipEntry("Export/"));
+            zip.closeEntry();
+            zip.putNextEntry(new ZipEntry("Export/Positions.csv"));
+            zip.write("Company Name,Title,Description,Location,Started On,Finished On\n,,Just desc,Paris,Jan 2020,Dec 2020\n"
+                .getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+        assertThat(LinkedInProfileImport.read(dirZip.toByteArray(), LocalDate.of(2026, 11, 22)).positions()).isEmpty();
+        assertThat(LinkedInProfileImport.rows("Name\n\"Java\"")).containsExactly(Map.of("name", "Java"));
+        assertThat(LinkedInProfileImport.rows("Name,Proficiency\nJava,")).containsExactly(Map.of("name", "Java", "proficiency", ""));
+
+        // Total unpacked bytes exceeding MAX_TOTAL_UNPACKED across multiple <= MAX_FILE entries
+        String bigCsv = "Name\n" + "Java\n".repeat(900_000); // ~4.5 MB each
+        byte[] hugeTotal = zip(Map.of(
+            "a/Skills.csv", bigCsv,
+            "b/Languages.csv", bigCsv,
+            "c/Positions.csv", bigCsv,
+            "d/Projects.csv", bigCsv,
+            "e/Education.csv", bigCsv,
+            "f/Certifications.csv", bigCsv));
+        assertThatThrownBy(() -> LinkedInProfileImport.read(hugeTotal, LocalDate.of(2026, 11, 22)))
+            .isInstanceOf(FieldRejectedException.class).hasMessageContaining("too large");
     }
 }

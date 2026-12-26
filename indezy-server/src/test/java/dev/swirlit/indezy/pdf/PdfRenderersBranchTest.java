@@ -258,4 +258,30 @@ class PdfRenderersBranchTest {
         quote.setNotes("Long legal note paragraph. ".repeat(350));
         assertThat(quoteRenderer.render(quote, seller, buyer, null, null)).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
     }
+
+    @Test
+    void companyHeaderCoversAccentColorBlankContactAndPackedLineOverflow() throws Exception {
+        try (org.apache.pdfbox.pdmodel.PDDocument doc = new org.apache.pdfbox.pdmodel.PDDocument()) {
+            var regular = org.apache.pdfbox.pdmodel.font.PDType0Font.load(doc, new java.io.ByteArrayInputStream(PdfFonts.read(PdfFonts.REGULAR)));
+            var bold = org.apache.pdfbox.pdmodel.font.PDType0Font.load(doc, new java.io.ByteArrayInputStream(PdfFonts.read(PdfFonts.BOLD)));
+            try (PdfPageWriter writer = new PdfPageWriter(doc, org.apache.pdfbox.pdmodel.common.PDRectangle.A4, regular, bold)) {
+                ActivityReportDocument.Company company = new ActivityReportDocument.Company(
+                    "Acme Conseil SAS",
+                    List.of(
+                        "123 Avenue des Champs-Élysées Bâtiment Principal",
+                        "Escalier B — 4ème étage — Porte Droite",
+                        "75008 Paris Cedex 08 France Métropolitaine",
+                        "RCS Paris B 552 100 554 — Capital 50 000 €",
+                        "TVA Intracommunautaire FR40552100554"),
+                    List.of("SIRET 55210055400012"),
+                    null,
+                    "   ",
+                    "#1F4E79", null, null, null, null, null, null);
+                CompanyHeader.write(writer, company, null, List.of(
+                    new CompanyHeader.Right("CRA OCTOBRE 2026", true, 12f, 12f),
+                    new CompanyHeader.Right("Mission Java", false, 9f, 24f)), 40f);
+            }
+            assertThat(doc.getNumberOfPages()).isEqualTo(1);
+        }
+    }
 }
