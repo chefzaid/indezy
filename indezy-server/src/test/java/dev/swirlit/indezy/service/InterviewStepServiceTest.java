@@ -224,15 +224,20 @@ class InterviewStepServiceTest {
         interviewStepService.update(1L, testInterviewStepDto);
         assertThat(testInterviewStep.getReminderPushedAt()).isNull();
 
+        // Matching version on updateStatus succeeds; reorder with null stepIds appends existing steps
+        when(interviewStepRepository.saveAndFlush(testInterviewStep)).thenReturn(testInterviewStep);
+        assertThat(interviewStepService.updateStatus(1L, StepStatus.VALIDATED, 2L)).isNotNull();
+
         // Reorder preserves requested sequence and appends unlisted steps
         InterviewStep second = new InterviewStep();
         second.setId(2L);
         when(interviewStepRepository.findByProjectIdOrderByDate(1L))
             .thenReturn(java.util.List.of(testInterviewStep, second));
         interviewStepService.reorder(1L, java.util.List.of(2L, 999L, 2L));
-        assertThat(second.getPosition()).isZero();
-        assertThat(testInterviewStep.getPosition()).isEqualTo(1);
-        verify(interviewStepRepository).saveAllAndFlush(any());
+        interviewStepService.reorder(1L, null);
+        assertThat(second.getPosition()).isEqualTo(1);
+        assertThat(testInterviewStep.getPosition()).isZero();
+        verify(interviewStepRepository, times(2)).saveAllAndFlush(any());
     }
 
 }

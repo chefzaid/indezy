@@ -52,6 +52,10 @@ class AccountSessionServiceTest {
         when(sessions.findOpen("key", 7L, NOW)).thenReturn(Optional.of(seen(NOW.minusMinutes(6))));
         assertThat(service.authenticate("key", 7L)).contains(4L);
         verify(sessions).touch(4L, NOW);
+
+        when(sessions.findOpen("key", 7L, NOW)).thenReturn(Optional.of(seen(null)));
+        assertThat(service.authenticate("key", 7L)).contains(4L);
+        verify(sessions, times(2)).touch(4L, NOW);
     }
 
     @Test
@@ -72,13 +76,16 @@ class AccountSessionServiceTest {
         verify(sessions, never()).save(any());
         verify(events, never()).record(anyLong(), any(), any());
 
-        // Another account's session, an ended one or none: a session of its own.
+        // Another account's session, an ended/expired one or none: a session of its own.
         open.setRevokedAt(NOW.minusMinutes(1));
         when(jwtUtil.generateToken(eq("alice@example.com"), eq(7L), any())).thenReturn("new-session");
         assertThat(service.resumeOrOpen(user, SignInMethod.KEYCLOAK, 4L)).isEqualTo("new-session");
+        open.setRevokedAt(null);
+        open.setExpiresAt(NOW.minusMinutes(1));
+        assertThat(service.resumeOrOpen(user, SignInMethod.KEYCLOAK, 4L)).isEqualTo("new-session");
         assertThat(service.resumeOrOpen(user, SignInMethod.KEYCLOAK, null)).isEqualTo("new-session");
-        verify(sessions, times(2)).save(any());
-        verify(events, times(2)).record(7L, AccountEventType.SIGNED_IN, "KEYCLOAK");
+        verify(sessions, times(3)).save(any());
+        verify(events, times(3)).record(7L, AccountEventType.SIGNED_IN, "KEYCLOAK");
     }
 
     @Test

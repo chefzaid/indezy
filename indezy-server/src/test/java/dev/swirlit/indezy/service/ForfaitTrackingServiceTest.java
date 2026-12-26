@@ -293,6 +293,11 @@ class ForfaitTrackingServiceTest {
         e1.setDays(new BigDecimal("25.00")); // 10000 / 25 = 400
         assertThat(service.listTimeEntries(1L, 10L).health()).isEqualTo("DANGER");
 
+        // Non-positive project dailyRate & user targetDailyRate -> neutral health with null target
+        project.setDailyRate(0);
+        u.setTargetDailyRate(0);
+        assertThat(service.listTimeEntries(1L, 10L).health()).isEqualTo("NEUTRAL");
+
         // NEUTRAL (no entries)
         when(timeEntries.findByProjectIdOrderByWorkedOnDescIdDesc(10L)).thenReturn(List.of());
         assertThat(service.listTimeEntries(1L, 10L).health()).isEqualTo("NEUTRAL");

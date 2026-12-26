@@ -100,6 +100,7 @@ class ProjectExportServiceTest {
     void buildYearlySummaryCsv_CoversForfaitNullFieldsMiddlemanSeasonLostReasonAndNullStartDateFilter() {
         Project forfait = new Project();
         forfait.setRole(null);
+        forfait.setStatus(null);
         forfait.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
         forfait.setFixedBudget(45000);
         forfait.setStartDate(LocalDate.of(2026, 2, 1));
@@ -113,18 +114,23 @@ class ProjectExportServiceTest {
         forfait.setSeason(season);
         forfait.setLostReason(dev.swirlit.indezy.model.enums.LostReason.RATE_TOO_LOW);
 
+        Project sameDayNamed = new Project();
+        sameDayNamed.setRole("Lead");
+        sameDayNamed.setStatus(ProjectStatus.WON);
+        sameDayNamed.setStartDate(LocalDate.of(2026, 2, 1));
+
         Project undated = new Project();
         undated.setRole(null);
         undated.setStatus(ProjectStatus.LOST);
-        when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of(forfait, undated));
+        when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of(forfait, sameDayNamed, undated));
 
         String enFiltered = projectExportService.buildYearlySummaryCsv(1L, 2026, DocumentLanguage.EN);
         assertThat(enFiltered).contains("Fixed-price", "45000", "ESN Partner", "2026-08-31", "2026 H1", "RATE_TOO_LOW");
-        assertThat(enFiltered.split("\r\n")).hasSize(3);
+        assertThat(enFiltered.split("\r\n")).hasSize(4);
 
         String frAll = projectExportService.buildYearlySummaryCsv(1L, null, DocumentLanguage.FR);
         assertThat(frAll).contains("Forfait", "45000", "Abandonné");
-        assertThat(frAll.split("\r\n")).hasSize(4);
+        assertThat(frAll.split("\r\n")).hasSize(5);
     }
 
     /** Schedule and pricing of a test mission, the inputs of its estimated revenue. */

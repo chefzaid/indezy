@@ -155,6 +155,30 @@ class WebhookServiceTest {
         assertThat(WebhookPayloads.report(report)).containsEntry("workedDays", 0.0).containsEntry("projectId", 1L);
     }
 
+    @Test
+    void retryDeliveryRequeuesFailedAndRejectsNonFailed() {
+        Webhook wh = webhook();
+        when(webhooks.findByIdAndFreelanceId(3L, 7L)).thenReturn(Optional.of(wh));
+        dev.swirlit.indezy.model.WebhookDelivery delivered = new dev.swirlit.indezy.model.WebhookDelivery();
+        delivered.setId(10L);
+        delivered.setWebhookId(3L);
+        delivered.setStatus(dev.swirlit.indezy.model.enums.WebhookDeliveryStatus.DELIVERED);
+        when(deliveries.findById(10L)).thenReturn(Optional.of(delivered));
+        assertThatThrownBy(() -> service.retryDelivery(7L, 3L, 10L)).isInstanceOf(InvalidStateException.class);
+
+        dev.swirlit.indezy.model.WebhookDelivery failed = new dev.swirlit.indezy.model.WebhookDelivery();
+        failed.setId(11L);
+        failed.setWebhookId(3L);
+        failed.setEvent(WebhookEvent.INVOICE_PAID);
+        failed.setStatus(dev.swirlit.indezy.model.enums.WebhookDeliveryStatus.FAILED);
+        failed.setAttempts(6);
+        when(deliveries.findById(11L)).thenReturn(Optional.of(failed));
+        when(deliveries.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        assertThat(service.retryDelivery(7L, 3L, 11L).status())
+            .isEqualTo(dev.swirlit.indezy.model.enums.WebhookDeliveryStatus.PENDING);
+        assertThat(failed.getAttempts()).isZero();
+    }
+
     private static Webhook webhook() {
         Webhook webhook = new Webhook();
         webhook.setId(3L);

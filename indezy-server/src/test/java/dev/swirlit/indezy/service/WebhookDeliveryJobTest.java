@@ -24,7 +24,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -109,9 +108,13 @@ class WebhookDeliveryJobTest {
 
     @Test
     void sendsNothingWhenTurnedOff_andSkipsWhatAnotherReplicaClaimed() {
+        job.setAccountRepositories(mock(dev.swirlit.indezy.repository.FreelanceRepository.class), null);
+        job.run();
+        verify(deliveries).findByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAsc(any(), any(), any());
+
         ReflectionTestUtils.setField(job, "enabled", false);
         job.run();
-        verify(deliveries, never()).findByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAsc(any(), any(), any());
+        verify(deliveries).findByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAsc(any(), any(), any());
 
         when(deliveries.findByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAsc(any(), any(), any()))
             .thenThrow(new IllegalStateException("version changed"));

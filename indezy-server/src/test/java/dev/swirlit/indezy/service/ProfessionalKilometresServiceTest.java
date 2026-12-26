@@ -93,6 +93,16 @@ class ProfessionalKilometresServiceTest {
 
     @Test
     void writesEnglishHeadersAndNumbers() {
+        service.setAccounts(mock(dev.swirlit.indezy.repository.FreelanceRepository.class), null);
+        Project blankClient = mission(3, "   ", "Advisory");
+        String[] toBlank = CommuteService.route(blankClient);
+        when(commutes.drivingMeters(toBlank[0], toBlank[1])).thenReturn(Optional.of(10_000));
+        when(reports.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(1L))
+            .thenReturn(List.of(report(blankClient, 2026, 5, ActivityReportStatus.VALIDATED, 2, 0, false)));
+        assertThat(service.csv(1L, 2026, DocumentLanguage.EN))
+            .startsWith("Month;Client;Mission;Days on site;Round trip (km);Kilometres\r\n")
+            .contains("2026-05;   ;Advisory;2;20;40\r\nTotal;;;;;40\r\n");
+
         when(reports.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(1L)).thenReturn(List.of());
         assertThat(service.csv(1L, 2026, DocumentLanguage.EN))
             .isEqualTo("Month;Client;Mission;Days on site;Round trip (km);Kilometres\r\nTotal;;;;;0\r\n");

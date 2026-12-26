@@ -198,7 +198,7 @@ class CvShareServiceTest {
         assertThat(service.file(token, DossierFormat.PDF)).isEqualTo(pdf);
         verify(shares).downloaded(2L);
 
-        // Preview=true on profile share uses publicFile; preview=false uses file; archived profile -> 404
+        // Preview=true on profile share uses publicFile; preview=false uses file; archived/non-matching profile -> 404
         CvShare profShare = new CvShare();
         profShare.setId(3L);
         profShare.setUserId(1L);
@@ -207,11 +207,19 @@ class CvShareServiceTest {
         profShare.setLayout(DossierLayout.NAMED);
         profShare.setExpiresAt(NOW.plusSeconds(3600));
         when(shares.findByTokenHash(hash)).thenReturn(Optional.of(profShare));
-        when(profiles.list(7L)).thenReturn(List.of(profile(10L, "Main", false)));
+        when(profiles.list(7L)).thenReturn(List.of(profile(999L, "Other", false), profile(10L, "Main", false)));
         when(profiles.publicFile(1L, 7L, 10L, DossierLayout.NAMED, null, DossierFormat.PDF)).thenReturn(pdf);
         when(profiles.file(1L, 7L, 10L, DossierLayout.NAMED, null, DossierFormat.DOCX)).thenReturn(pdf);
         assertThat(service.file(token, DossierFormat.PDF, true)).isEqualTo(pdf);
         assertThat(service.file(token, DossierFormat.DOCX, false)).isEqualTo(pdf);
+
+        // Revoked & expired shares rejected by valid()
+        profShare.setRevokedAt(NOW.minusSeconds(10));
+        assertThatThrownBy(() -> service.open(token)).isInstanceOf(ResourceNotFoundException.class);
+        profShare.setRevokedAt(null);
+        profShare.setExpiresAt(NOW.minusSeconds(10));
+        assertThatThrownBy(() -> service.open(token)).isInstanceOf(ResourceNotFoundException.class);
+        profShare.setExpiresAt(NOW.plusSeconds(3600));
 
         when(profiles.list(7L)).thenReturn(List.of(profile(10L, "Main", true)));
         assertThatThrownBy(() -> service.open(token)).isInstanceOf(ResourceNotFoundException.class);

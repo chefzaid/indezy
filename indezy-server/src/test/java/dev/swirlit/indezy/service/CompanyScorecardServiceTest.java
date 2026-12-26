@@ -111,20 +111,22 @@ class CompanyScorecardServiceTest {
         Project offerNoMargin = project(ProjectStatus.OFFER, esn, null, null, 800, base); // open + offer
         Project withdrawnNegativeDays = project(ProjectStatus.WITHDRAWN, esn, null, 0, 800, base,
             base.minusDays(2)); // negative days filtered, dailyRate==0 ignored
-        Project openNullCreated = project(ProjectStatus.INTERVIEW, esn, otherEsn, 800, 700, null); // other middleman + inverted rate
+        Project openNullCreated = project(ProjectStatus.INTERVIEW, esn, otherEsn, 800, 700, null); // other middleman
+        Project invertedRateEsn = project(ProjectStatus.CONTACT, finalClient, esn, 800, 700, null); // clientDailyRate < dailyRate
+        Project noClientNoMid = project(ProjectStatus.CONTACT, null, null, 600, 700, null); // both null
         Project wonNoCreated = project(ProjectStatus.WON, null, esn, 600, null, null); // null createdAt, null clientDailyRate
 
         when(clients.findById(10L)).thenReturn(Optional.of(esn));
         when(projects.findByCompany(10L)).thenReturn(List.of(
-            wonMid, lostEsnClient, offerNoMargin, withdrawnNegativeDays, openNullCreated, wonNoCreated));
+            wonMid, lostEsnClient, offerNoMargin, withdrawnNegativeDays, openNullCreated, invertedRateEsn, noClientNoMid, wonNoCreated));
         when(interactions.usualAnswerDays(1L)).thenReturn(Map.of(10L, 2));
         when(paymentDelays.byClient(1L)).thenReturn(List.of(
             new InvoiceDtos.PaymentDelay(99L, 5, 45L, 15L),
             new InvoiceDtos.PaymentDelay(10L, 4, 32L, 2L)));
 
         CompanyScorecardService.Scorecard sc = service.scorecard(10L);
-        assertThat(sc.opportunities()).isEqualTo(6);
-        assertThat(sc.open()).isEqualTo(2);
+        assertThat(sc.opportunities()).isEqualTo(8);
+        assertThat(sc.open()).isEqualTo(4);
         assertThat(sc.won()).isEqualTo(2);
         // pastInterviews = 5 (2 WON + 1 OFFER + 1 LOST + 1 WITHDRAWN), offers = 3 -> 60%
         assertThat(sc.offerRate()).isEqualTo(60);

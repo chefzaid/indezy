@@ -264,10 +264,19 @@ class CalendarIcsServiceTest {
         noClientProject.setRole("Lead");
         blankNotes.setProject(noClientProject);
 
-        when(steps.findDatedByFreelanceId(3L)).thenReturn(List.of(bareStep, blankNotes));
+        InterviewStep nullRoleStep = new InterviewStep();
+        nullRoleStep.setId(43L);
+        nullRoleStep.setTitle("Intro");
+        nullRoleStep.setDate(LocalDateTime.of(2026, 7, 4, 11, 0));
+        nullRoleStep.setStatus(StepStatus.PLANNED);
+        Project nullRoleProject = new Project();
+        nullRoleProject.setRole(null);
+        nullRoleStep.setProject(nullRoleProject);
+
+        when(steps.findDatedByFreelanceId(3L)).thenReturn(List.of(bareStep, blankNotes, nullRoleStep));
         when(bookings.findByFreelanceIdOrderByStartsAtAsc(3L)).thenReturn(List.of());
         String ws = service.exportWorkspace(3L);
-        assertThat(ws).contains("UID:indezy-step-40@indezy", "UID:indezy-step-42@indezy");
+        assertThat(ws).contains("UID:indezy-step-40@indezy", "UID:indezy-step-42@indezy", "UID:indezy-step-43@indezy");
 
         when(steps.findById(41L)).thenReturn(Optional.of(notesOnly));
         assertThat(service.exportStep(41L)).contains("STATUS:CANCELLED", "DESCRIPTION:Solo notes");
@@ -283,7 +292,7 @@ class CalendarIcsServiceTest {
         when(unavailability.findByFreelanceIdOrderByStartDateAscIdAsc(3L)).thenReturn(List.of(blankLabel));
         assertThat(service.exportWorkspace(3L)).contains("SUMMARY:VACATION");
 
-        // Booking with phone, blank message, blank freelancerName, blank location, and cancelledAt set
+        // Booking with phone, blank message, blank freelancerName, blank location, and cancelledAt set; plus blank phone
         Booking cancelled = new Booking();
         cancelled.setId(60L);
         cancelled.setName("Claire");
@@ -295,5 +304,7 @@ class CalendarIcsServiceTest {
         cancelled.setEndsAt(Instant.parse("2026-07-05T09:30:00Z"));
         String cancelledIcs = CalendarIcsService.bookingIcs(cancelled, "   ", "   ", NOW);
         assertThat(cancelledIcs).contains("STATUS:CANCELLED", "+33600000000").doesNotContain("LOCATION:");
+        cancelled.setPhone("   ");
+        assertThat(CalendarIcsService.bookingIcs(cancelled, "   ", "   ", NOW)).doesNotContain("Phone:");
     }
 }

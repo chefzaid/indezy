@@ -133,5 +133,11 @@ class CompanyHealthServiceTest {
         status = 500;
         when(directory.search(SIREN)).thenReturn(List.of(company(true)));
         assertThat(service.check(SIREN, true)).isEqualTo(new CompanyHealthDto(true, true, null, null));
+
+        // Directory empty AND BODACC empty -> UNCHECKED
+        status = 200;
+        answer = "{\"results\": []}";
+        when(directory.search(SIREN)).thenReturn(List.of());
+        assertThat(service.check(SIREN, true)).isEqualTo(CompanyHealthDto.UNCHECKED);
     }
 }

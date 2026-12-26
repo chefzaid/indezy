@@ -46,10 +46,13 @@ public class SkillRoiService {
         List<String> profileSkills = users.findById(userId)
             .map(User::getSkills)
             .orElse(List.of());
+        List<String> cleanProfileSkills = new ArrayList<>();
         Set<String> normalizedProfile = new LinkedHashSet<>();
         for (String s : profileSkills) {
             if (s != null && !s.isBlank()) {
-                normalizedProfile.add(s.strip().toLowerCase(Locale.ROOT));
+                String trimmed = s.strip();
+                cleanProfileSkills.add(trimmed);
+                normalizedProfile.add(trimmed.toLowerCase(Locale.ROOT));
             }
         }
 
@@ -145,7 +148,7 @@ public class SkillRoiService {
             .thenComparing(SkillLift::skill));
 
         return new SkillRoiReport(
-            profileSkills,
+            cleanProfileSkills,
             baselineOffers,
             baselineMedian,
             MIN_SAMPLE_THRESHOLD,

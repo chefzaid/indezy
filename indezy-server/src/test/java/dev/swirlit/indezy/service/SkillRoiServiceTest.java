@@ -35,7 +35,7 @@ class SkillRoiServiceTest {
     void analyzesAdjacentSkillLiftsFiltersByRegionAndRemoteAndEnforcesThreshold() {
         SkillRoiService service = new SkillRoiService(offers, users, Clock.fixed(NOW, ZoneOffset.UTC));
         User u = new User();
-        u.setSkills(List.of("Java", "  "));
+        u.setSkills(java.util.Arrays.asList("Java", null, "  "));
         when(users.findById(1L)).thenReturn(Optional.of(u));
 
         List<Object[]> rows = new ArrayList<>();
@@ -64,8 +64,9 @@ class SkillRoiServiceTest {
         assertThat(report.topAdjacentSkills().getFirst().medianDeltaEur()).isPositive();
         assertThat(report.topAdjacentSkills().getFirst().incrementalOffers()).isEqualTo(16);
 
-        // Empty profile & no offers
+        // Empty profile with offers hits normalizedProfile.isEmpty() in loop, and with no offers returns null baseline
         when(users.findById(2L)).thenReturn(Optional.empty());
+        assertThat(service.analyze(2L, null, false).baselineOffers()).isPositive();
         when(offers.findRecentRegieOfferSkills(any())).thenReturn(List.of());
         SkillRoiReport empty = service.analyze(2L, null, false);
         assertThat(empty.baselineMedianTjm()).isNull();

@@ -152,14 +152,16 @@ class BankReconciliationServiceTest {
         when(invoices.list(1L)).thenReturn(List.of(draft, nullNum, nullCur, fxNoEurTotal, fxCredited, fxPaid, early300, later300));
         String csv = String.join("\n",
             "Date;Libellé;Montant",
-            "15/05/2026;VIR F2026-0022;350,00",     // matches nullCur (400 - 50 credited = 350) by NUMBER
+            "15/05/2026;VIR F2026-0022;351,00",     // off by 1 EUR on nullCur -> exercises currency == null in amountMatches
+            "15/05/2026;VIREMENT ANONYME;350,00",   // matches nullCur by AMOUNT after checking null clientName in CLIENT step
             "15/05/2026;VIREMENT ANONYME;300,00",   // ambiguous because later300 also awaits 300 EUR
-            "15/05/2026;OTHER WIRE;999,00"          // triggers CLIENT check against null clientName & FX fallbacks
+            "15/05/2026;OTHER WIRE;999,00"
         );
 
         List<BankReconciliationService.Match> matches = service.match(1L, csv);
-        assertThat(matches.get(0).invoiceId()).isEqualTo(22L);
-        assertThat(matches.get(1).invoiceId()).isNull();
+        assertThat(matches.get(0).invoiceId()).isNull();
+        assertThat(matches.get(1).invoiceId()).isEqualTo(22L);
         assertThat(matches.get(2).invoiceId()).isNull();
+        assertThat(matches.get(3).invoiceId()).isNull();
     }
 }

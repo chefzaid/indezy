@@ -62,8 +62,8 @@ class TotpServiceTest {
         String encoded = totpService.encodeRecoveryCodes(codes);
         assertThat(encoded.split("\n")).hasSize(8);
 
-        // Consuming valid code (lowercase / without dash) removes only that code
-        var afterFirst = totpService.consumeRecoveryCode(encoded + "\n\n", codes.getFirst().toLowerCase(java.util.Locale.ROOT).replace("-", " "));
+        // Consuming valid code (lowercase / without dash) skips blank lines and removes only that code
+        var afterFirst = totpService.consumeRecoveryCode("\n\n" + encoded + "\n\n", codes.getFirst().toLowerCase(java.util.Locale.ROOT).replace("-", " "));
         assertThat(afterFirst).isPresent();
         assertThat(afterFirst.get().split("\n")).hasSize(7);
         // Replaying consumed code fails
