@@ -24,6 +24,11 @@ public final class ExternalBenchmarksDtos {
 
     /** A smart pre-filled deep link to an external public company site. */
     public record ExternalLink(String code, String label, String url) {
+
+        @Override
+        public String toString() {
+            return "ExternalLink[label=" + label + "]";
+        }
     }
 
     /** Free, keyless French public open-data profile (recherche-entreprises.api.gouv.fr + Egapro). */
