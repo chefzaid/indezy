@@ -240,6 +240,48 @@ class OfferMatchTest {
         farUnknown.setRemoteDaysPerMonth(4);
         assertThat(OfferMatch.score(farUnknown, 45.764, 4.8357, profile).place()).isEqualTo(PlaceFit.FAR);
         assertThat(OfferMatch.score(farUnknown, null, null, profile).place()).isEqualTo(PlaceFit.UNKNOWN);
+        assertThat(OfferMatch.score(farUnknown, 45.764, null, profile).place()).isEqualTo(PlaceFit.UNKNOWN);
+
+        // Profile/Weights null defaults, inIleDeFrance, terms, null skills list, unmatchable profile on project, rate/place/avail variants
+        OfferMatch.Profile custom = new OfferMatch.Profile(
+            java.util.Arrays.asList(null, "Java"), null, null, null, null, null, 30, 80, null, false)
+            .inIleDeFrance(true);
+        assertThat(custom.homeIleDeFrance()).isTrue();
+        assertThat(custom.terms()).contains("java");
+        assertThat(OfferMatch.Weights.of(2, 1, 2, null)).isEqualTo(new OfferMatch.Weights(2, 1, 2, 1));
+        assertThat(OfferMatch.score(offer(o -> o.setSearchText("java")), null, custom).score()).isEqualTo(100);
+        assertThat(OfferMatch.score(farUnknown, null, null, OfferMatch.Profile.NONE)).isNull();
+        assertThat(OfferMatch.score(farUnknown, null, null, custom)).satisfies(m -> {
+            assertThat(m.rate()).isNull();
+            assertThat(m.place()).isNull();
+            assertThat(m.availability()).isNull();
+        });
+
+        dev.swirlit.indezy.model.Project zeroRates = new dev.swirlit.indezy.model.Project();
+        zeroRates.setRole("Java");
+        zeroRates.setTechStack("Java, , ; ");
+        zeroRates.setDailyRate(0);
+        zeroRates.setOfferedDailyRate(0);
+        zeroRates.setWorkMode(WorkMode.HYBRID);
+        zeroRates.setRemoteDaysPerMonth(null);
+        zeroRates.setStartDate(LocalDate.of(2026, 6, 20));
+        OfferMatchDto mZero = OfferMatch.score(zeroRates, 45.764, 4.8357, profile);
+        assertThat(mZero.rate()).isEqualTo(RateFit.UNKNOWN);
+        assertThat(mZero.place()).isEqualTo(PlaceFit.FAR);
+        assertThat(mZero.availability()).isEqualTo(AvailabilityFit.SOON);
+
+        // Offer placeFit: latitude present with null longitude; HYBRID with null or <3 remoteDaysPerWeek
+        assertThat(OfferMatch.placeFit(offer(o -> o.setLatitude(48.85)), PARIS)).isEqualTo(PlaceFit.UNKNOWN);
+        assertThat(OfferMatch.placeFit(offer(o -> {
+            at(o, 45.764, 4.8357);
+            o.setWorkMode(WorkMode.HYBRID);
+            o.setRemoteDaysPerWeek(null);
+        }), PARIS)).isEqualTo(PlaceFit.FAR);
+        assertThat(OfferMatch.placeFit(offer(o -> {
+            at(o, 45.764, 4.8357);
+            o.setWorkMode(WorkMode.HYBRID);
+            o.setRemoteDaysPerWeek(2);
+        }), PARIS)).isEqualTo(PlaceFit.FAR);
     }
 
     private static JobOffer offer(Consumer<JobOffer> setup) {

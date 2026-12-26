@@ -28,5 +28,16 @@ class TextEmailsTest {
         assertThat(TextEmails.strip("No mail")).isEqualTo("No mail");
         assertThat(TextEmails.strip(null)).isNull();
         assertThat(TextEmails.strip("")).isEmpty();
+
+        // Trailing hyphens/dots, Unicode boundary after domain, uppercase/digit local/domain/TLD, leading dot domain, all-dash domain
+        assertThat(TextEmails.first("a@b.comé")).isEmpty();
+        assertThat(TextEmails.first("a@.b.com")).isEmpty();
+        assertThat(TextEmails.first("a@---")).isEmpty();
+        assertThat(TextEmails.first("a@b.c_d")).isEmpty();
+        assertThat(TextEmails.first("a@b.com-")).contains("a@b.com");
+        assertThat(TextEmails.first("USER_1%2+3-4.5'6@SUB1-2.EX1.COM")).contains("USER_1%2+3-4.5'6@SUB1-2.EX1.COM");
+        assertThat(TextEmails.first("x@y.a9")).contains("x@y.a9");
+        assertThat(TextEmails.first("a@b.com trailing text")).contains("a@b.com");
+        assertThat(TextEmails.first("bad@x and ok@example.org")).contains("ok@example.org");
     }
 }

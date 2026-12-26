@@ -71,11 +71,15 @@ class PublicHostsTest {
             assertThat(PublicHosts.isPublicAddress(InetAddress.getByName(ip))).as(ip).isFalse();
         }
         String[] allowed = {
-            "100.63.0.1", "100.128.0.1", "192.0.1.1", "198.20.0.1", "198.51.101.1", "203.0.114.1",
-            "1.1.1.1", "2001:4860:4860::8888", "2606:4700:4700::1111"
+            "100.63.0.1", "100.128.0.1", "192.0.1.1", "192.1.0.1", "198.20.0.1", "198.51.101.1",
+            "203.0.114.1", "203.1.113.1", "1.1.1.1",
+            "0001::1", "0064:0001::1", "0064:ff00::1",
+            "0101::1", "0100:0100::1", "0100:0001::1",
+            "2003::1", "2001:4860:4860::8888", "2001:0d00::1", "2001:0001::1", "2606:4700:4700::1111"
         };
         for (String ip : allowed) {
             assertThat(PublicHosts.isPublicAddress(InetAddress.getByName(ip))).as(ip).isTrue();
         }
+        assertThat(PublicHosts.isPublic("   ", host -> new InetAddress[0])).isFalse();
     }
 }

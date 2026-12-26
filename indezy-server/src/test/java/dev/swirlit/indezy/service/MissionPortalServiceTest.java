@@ -565,4 +565,94 @@ class MissionPortalServiceTest {
         when(freelances.findById(1L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.open(raw)).isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void coversHiddenSectionsNullUsageNullInvoiceLineFieldsMailerErrorsAndOwnershipGuards() throws Exception {
+        String raw = "tok-extra";
+        MissionPortalLink link = new MissionPortalLink();
+        link.setId(401L);
+        link.setProjectId(10L);
+        link.setFreelanceId(1L);
+        link.setTokenHash(Tokens.sha256Hex(raw));
+        link.setShowCras(false);
+        link.setShowInvoices(false);
+        link.setShowPurchaseOrders(false);
+        link.setShowCompliancePack(false);
+        when(links.findByTokenHash(Tokens.sha256Hex(raw))).thenReturn(Optional.of(link));
+
+        // open() with all sections disabled, null client, null billing, blank lastName
+        project.setClient(null);
+        freelance.setBilling(null);
+        freelance.setFirstName("Zaid");
+        freelance.setLastName("   ");
+        PublicPortal hidden = service.open(raw);
+        assertThat(hidden.clientName()).isNull();
+        assertThat(hidden.seller().name()).isEqualTo("Zaid");
+        assertThat(hidden.seller().siret()).isNull();
+        assertThat(hidden.cras()).isEmpty();
+        assertThat(hidden.invoices()).isEmpty();
+        assertThat(hidden.purchaseOrders()).isEmpty();
+        assertThat(hidden.complianceDocuments()).isEmpty();
+
+        // open() with null-usage PO, partial-usage PO, and invoice line with null quantity/unitPrice/vatRate
+        link.setShowPurchaseOrders(true);
+        link.setShowInvoices(true);
+        PurchaseOrderDtos.Order poNoUsage = new PurchaseOrderDtos.Order(
+            1L, 10L, "PO-A", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31),
+            BigDecimal.TEN, BigDecimal.valueOf(5000), null, List.of(), null, 0L);
+        PurchaseOrderDtos.Order poNullPeriodEnd = new PurchaseOrderDtos.Order(
+            2L, 10L, "PO-B", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31),
+            BigDecimal.TEN, BigDecimal.valueOf(5000), null, List.of(),
+            new PurchaseOrderDtos.Usage(BigDecimal.TEN, BigDecimal.valueOf(5000), null,
+                BigDecimal.ONE, BigDecimal.valueOf(500), null, null, PurchaseOrderDtos.Level.OK), 0L);
+        when(purchaseOrders.list(1L, 10L)).thenReturn(List.of(poNoUsage, poNullPeriodEnd));
+        Invoice nullFieldInv = new Invoice();
+        nullFieldInv.setId(50L);
+        nullFieldInv.setProjectId(10L);
+        nullFieldInv.setNumber("F2026-050");
+        nullFieldInv.setStatus(InvoiceStatus.ISSUED);
+        nullFieldInv.setCurrency(InvoiceCurrency.EUR);
+        InvoiceLine sparse = new InvoiceLine();
+        sparse.setQuantity(null);
+        sparse.setUnitPrice(null);
+        sparse.setVatRate(null);
+        nullFieldInv.setLines(List.of(sparse));
+        when(invoices.findByProjectId(10L)).thenReturn(List.of(nullFieldInv));
+        PublicPortal withPo = service.open(raw);
+        assertThat(withPo.purchaseOrders()).hasSize(2);
+        assertThat(withPo.invoices().getFirst().totalTtc()).isEqualByComparingTo("0.00");
+
+        // patch with blank label & expiresAt (clearExpiry=false); sendPortalEmail catches RuntimeException & InterruptedException & unconfigured
+        when(links.findByIdAndProjectIdAndFreelanceId(401L, 10L, 1L)).thenReturn(Optional.of(link));
+        LinkDto patched = service.patch(1L, 10L, 401L, new PatchRequest("   ", null, NOW.plusSeconds(60), false, null, null, null, null, null));
+        assertThat(patched.expiresAt()).isEqualTo(NOW.plusSeconds(60));
+
+        when(links.findByProjectIdAndFreelanceIdOrderByCreatedAtDescIdDesc(10L, 1L)).thenReturn(List.of());
+        CreateRequest emailReq = new CreateRequest("Portal", "c@corp.fr", null, false, true, false, false, false, true);
+        when(mailer.configured()).thenReturn(false);
+        service.create(1L, 10L, emailReq);
+        when(mailer.configured()).thenReturn(true);
+        when(mailer.send(any())).thenThrow(new RuntimeException("smtp down"));
+        service.create(1L, 10L, emailReq);
+        org.mockito.Mockito.doThrow(new InterruptedException("stop")).when(mailer).send(any());
+        service.create(1L, 10L, emailReq);
+        assertThat(Thread.interrupted()).isTrue();
+
+        // CRA belonging to another project rejected; project with null freelance rejected on open & create
+        link.setShowCras(true);
+        Project otherProject = new Project();
+        otherProject.setId(999L);
+        ActivityReport wrongProjCra = new ActivityReport();
+        wrongProjCra.setId(79L);
+        wrongProjCra.setProject(otherProject);
+        wrongProjCra.setStatus(ActivityReportStatus.SUBMITTED);
+        when(reports.findById(79L)).thenReturn(Optional.of(wrongProjCra));
+        assertThatThrownBy(() -> service.craPdf(raw, 79L)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.decideCra(raw, 79L, new CraDecisionRequest(true, "A", null)))
+            .isInstanceOf(ResourceNotFoundException.class);
+
+        project.setFreelance(null);
+        assertThatThrownBy(() -> service.open(raw)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.list(1L, 10L)).isInstanceOf(ResourceNotFoundException.class);
+    }
 }
