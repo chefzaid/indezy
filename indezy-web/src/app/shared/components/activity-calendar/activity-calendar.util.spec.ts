@@ -146,5 +146,11 @@ describe('activity calendar util', () => {
       { date: '2026-11-06', type: 'WORKED', halfDay: false }
     ], '2026-11-05');
     expect(parts.map(part => part.period)).toEqual(['MORNING', 'AFTERNOON']);
+
+    const ordered = dayParts([
+      { date: '2026-11-05', type: 'REMOTE', halfDay: true, period: 'MORNING' },
+      { date: '2026-11-05', type: 'ONSITE', halfDay: true, period: 'AFTERNOON' }
+    ], '2026-11-05');
+    expect(ordered.map(part => part.period)).toEqual(['MORNING', 'AFTERNOON']);
   });
 });

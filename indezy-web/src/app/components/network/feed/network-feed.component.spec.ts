@@ -726,5 +726,13 @@ describe('NetworkFeedComponent', () => {
     component.draft.setValue('Draft with file');
     component.keep();
     expect(network.createDraft).toHaveBeenCalledWith('Draft with file', null, 'POST', null, null, [{ id: 1 }] as never);
+
+    // publish() with undefined kindFields & filePicker falls back to 'POST', null, null, []
+    component.filePicker = undefined;
+    guard.review.and.returnValue(of({ action: 'publish', text: 'Plain post without pickers' }));
+    network.post.and.returnValue(of(post(89)));
+    component.draft.setValue('Plain post without pickers');
+    component.publish();
+    expect(network.post).toHaveBeenCalledWith('Plain post without pickers', 'POST', null, null, []);
   });
 });

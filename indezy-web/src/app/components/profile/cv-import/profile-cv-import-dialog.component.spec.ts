@@ -457,15 +457,21 @@ describe('ProfileCvImportDialogComponent', () => {
     pick(component);
     expect(ai.profileImport).not.toHaveBeenCalled();
 
-    // Skill backfill with years-only and level-only partial metadata + null authorTitle recommendation
+    // Skill backfill with years-only and level-only partial metadata + null authorTitle recommendation applied
     component.loading = false;
     component.saving = false;
+    const importRecSpy = spyOn(TestBed.inject(TestimonialService), 'importRecommendation')
+      .and.returnValue(of({ id: 1 } as Testimonial));
     component.show({
       ...reading,
       skills: [{ name: 'Java', years: 0, level: 'EXPERT' }],
       recommendations: [{ authorName: 'Eve', authorTitle: null, text: 'Long enough recommendation text over twenty chars.' }]
     });
     expect(component.newRecommendations).toBe(1);
+    component.apply();
+    expect(importRecSpy).toHaveBeenCalledWith(jasmine.objectContaining({
+      authorName: 'Eve', authorTitle: null
+    }));
     // Single-line optionalService failure returns null gracefully
     expect(component['optionalService'](class MissingToken {})).toBeNull();
   });
@@ -516,7 +522,8 @@ describe('ProfileCvImportDialogComponent', () => {
         { provide: TrainingService, useValue: trainings },
         { provide: CareerService, useValue: career },
         { provide: ProfileCvService, useValue: cvs },
-        { provide: SkillNamesService, useValue: { names$: of(SkillNames.NONE) } }
+        { provide: SkillNamesService, useValue: { names$: of(SkillNames.NONE) } },
+        { provide: TestimonialService, useValue: null }
       ]
     });
     const fixture = TestBed.createComponent(ProfileCvImportDialogComponent);

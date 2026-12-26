@@ -77,8 +77,8 @@ export interface CvImportSkillBackfill {
   chosen: boolean;
 }
 
-const same = (one: string | null | undefined, other: string | null | undefined): boolean =>
-  (one ?? '').trim().toLowerCase() === (other ?? '').trim().toLowerCase();
+const same = (one: string | null | undefined, other: string): boolean =>
+  (one ?? '').trim().toLowerCase() === other.trim().toLowerCase();
 
 const FIELDS: { field: TextField; label: string }[] = [
   { field: 'firstName', label: 'contacts.firstName' }, { field: 'lastName', label: 'common.name' },

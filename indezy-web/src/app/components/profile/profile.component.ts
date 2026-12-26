@@ -452,45 +452,43 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
     if (this.isUpdating || this.profileForm.invalid) {
       return;
     }
-    if (this.profileForm.valid) {
-      this.isUpdating = true;
-      const formValue = this.profileForm.value;
+    this.isUpdating = true;
+    const formValue = this.profileForm.value;
 
-      const updatedProfile: Partial<UserProfile> = {
-        ...formValue,
-        birthDate: toIsoDate(formValue.birthDate) ?? null,
-        availabilityDate: toIsoDate(formValue.availabilityDate) ?? null,
-        ...(this.userProfile?.version !== undefined ? { version: this.userProfile.version } : {})
-      };
+    const updatedProfile: Partial<UserProfile> = {
+      ...formValue,
+      birthDate: toIsoDate(formValue.birthDate) ?? null,
+      availabilityDate: toIsoDate(formValue.availabilityDate) ?? null,
+      ...(this.userProfile?.version !== undefined ? { version: this.userProfile.version } : {})
+    };
 
-      const before = this.userProfile;
-      this.userManagementService.updateUserProfile(updatedProfile).subscribe({
-        next: (profile: UserProfile) => {
-          this.userProfile = profile;
-          this.authService.updateCurrentUser?.({ firstName: profile.firstName, lastName: profile.lastName });
-          this.cvProfileService?.changed?.next?.();
-          this.isUpdating = false;
-          this.profileForm.markAsPristine();
-          if (suggestionInputsChanged(before, profile)) {
-            // What the offer feed's searches are suggested from changed: offer to see them.
-            this.notificationService.successWithAction('profile.updateSuccessSuggestions', 'profile.seeSuggestions', 8000)
-              .subscribe(() => this.router.navigate(['/offers'], { state: { openSuggestions: true } }));
-          } else {
-            this.notificationService.success('profile.updateSuccess');
-          }
-        },
-        error: (error: unknown) => {
-          console.error('Error updating profile:', error);
-          this.isUpdating = false;
-          if (error instanceof HttpErrorResponse && error.status === 409) {
-            this.notificationService.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
-              .subscribe(() => this.loadUserProfile());
-            return;
-          }
-          this.notificationService.error('profile.errors.updatingProfile');
+    const before = this.userProfile;
+    this.userManagementService.updateUserProfile(updatedProfile).subscribe({
+      next: (profile: UserProfile) => {
+        this.userProfile = profile;
+        this.authService.updateCurrentUser?.({ firstName: profile.firstName, lastName: profile.lastName });
+        this.cvProfileService?.changed?.next?.();
+        this.isUpdating = false;
+        this.profileForm.markAsPristine();
+        if (suggestionInputsChanged(before, profile)) {
+          // What the offer feed's searches are suggested from changed: offer to see them.
+          this.notificationService.successWithAction('profile.updateSuccessSuggestions', 'profile.seeSuggestions', 8000)
+            .subscribe(() => this.router.navigate(['/offers'], { state: { openSuggestions: true } }));
+        } else {
+          this.notificationService.success('profile.updateSuccess');
         }
-      });
-    }
+      },
+      error: (error: unknown) => {
+        console.error('Error updating profile:', error);
+        this.isUpdating = false;
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.notificationService.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .subscribe(() => this.loadUserProfile());
+          return;
+        }
+        this.notificationService.error('profile.errors.updatingProfile');
+      }
+    });
   }
 
   onChangePassword(): void {

@@ -554,12 +554,15 @@ describe('ProfileComponent', () => {
       component.copyRecoveryCodes();
       expect(copier.copy).toHaveBeenCalledWith('CODE-1\nCODE-2', 'profile.twoFactor.recoveryCopied');
 
-      // passwordMatchValidator preserves other errors on confirmPassword when mismatch clears
+      // passwordMatchValidator preserves other errors on confirmPassword when mismatch clears, and clears to null when none remain
       const confirm = component.passwordForm.get('confirmPassword')!;
       component.passwordForm.patchValue({ newPassword: 'Password1!', confirmPassword: 'Password1!' });
       confirm.setErrors({ customErr: true, passwordMismatch: true });
       component.passwordForm.updateValueAndValidity({ onlySelf: true });
       expect(confirm.errors).toEqual({ customErr: true });
+      confirm.setErrors({ passwordMismatch: true });
+      component.passwordForm.updateValueAndValidity({ onlySelf: true });
+      expect(confirm.errors).toBeNull();
 
       // onUpdateProfile omits version when userProfile.version is undefined
       component.userProfile = { ...component.userProfile!, version: undefined };
@@ -569,12 +572,18 @@ describe('ProfileComponent', () => {
       expect(bed.users.updateUserProfile).toHaveBeenCalled();
       expect('version' in bed.users.updateUserProfile.calls.mostRecent().args[0]).toBeFalse();
 
-      // tabIndex when PUBLIC_PROFILES and SOCIAL_NETWORK are false
-      spyOn(component.capabilities, 'snapshot').and.returnValue({
+      // tabIndex when PUBLIC_PROFILES and SOCIAL_NETWORK are false, and queryParam tab=network when PUBLIC_PROFILES is false
+      const capSpy = spyOn(component.capabilities, 'snapshot').and.returnValue({
         features: { PUBLIC_PROFILES: false, SOCIAL_NETWORK: false }
       } as unknown as ReturnType<typeof component.capabilities.snapshot>);
       component.openTab('account');
       expect(component.selectedTabIndex).toBe(8);
+      capSpy.and.returnValue({
+        features: { PUBLIC_PROFILES: false, SOCIAL_NETWORK: true }
+      } as unknown as ReturnType<typeof component.capabilities.snapshot>);
+      await TestBed.inject(Router).navigateByUrl('/?tab=network');
+      component.ngOnInit();
+      expect(component.selectedTabIndex).toBe(7);
 
       // downscaleImage: null 2d context rejects 'Unreadable image'
       const pngBytes = Uint8Array.from(atob(

@@ -92,4 +92,16 @@ describe('OfferListKeysDirective', () => {
     expect(fixture.componentInstance.actions).toEqual([{ action: 'hide', index: 1 }]);
     expect(document.activeElement?.getAttribute('data-id')).toBe('3');
   }));
+
+  it('ignores non-Element targets on keydown and focusin', () => {
+    const dir = fixture.debugElement.children[0].injector.get(OfferListKeysDirective);
+    const keyEvent = new KeyboardEvent('keydown', { key: 'j', cancelable: true });
+    Object.defineProperty(keyEvent, 'target', { value: window });
+    dir.onKeydown(keyEvent);
+    expect(keyEvent.defaultPrevented).toBeFalse();
+
+    const focusEvent = new FocusEvent('focusin');
+    Object.defineProperty(focusEvent, 'target', { value: window });
+    expect(() => dir.onFocusIn(focusEvent)).not.toThrow();
+  });
 });

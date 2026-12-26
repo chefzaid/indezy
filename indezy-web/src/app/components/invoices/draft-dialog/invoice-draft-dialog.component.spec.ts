@@ -371,8 +371,10 @@ describe('InvoiceDraftDialogComponent', () => {
     expect(realClose).toHaveBeenCalledTimes(1);
     realClose.calls.reset();
 
-    // Sort matching projectId first when non-matching comes before matching
+    // Sort matching projectId first in both original orderings
     component.form.patchValue({ clientId: 3, projectId: 9 });
+    expect(component.availableRebillableExpenses.map(e => e.id)).toEqual([42, 41]);
+    (component.data as { rebillableExpenses: Expense[] }).rebillableExpenses = [expMatch, expOther];
     expect(component.availableRebillableExpenses.map(e => e.id)).toEqual([42, 41]);
 
     // Attach expense with vat=null while vatRate=20

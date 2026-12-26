@@ -546,8 +546,18 @@ describe('PostCardComponent', () => {
     expect(component.handleOf({ text: 'Hi' })).toBeNull();
     expect(component.tagOf({ text: 'Hi' })).toBeNull();
     expect(component.share({ choices: [{ text: 'A', votes: null }], endsAt: '', closed: false, myChoice: null, total: 5 }, 0)).toBe(0);
-    component.post = { ...linkPost, text: undefined as unknown as string };
+    expect(component.reactionEmoji('UNKNOWN' as never)).toBe('❤️');
+    component.post = { ...linkPost, reactions: undefined as never, text: undefined as unknown as string };
+    expect(component.topReactions()).toEqual(['❤️']);
     expect(component.hasLink).toBeFalse();
+
+    // Empty anonymized choice text falls back to original edit text
+    component.post = linkPost;
+    component.startEditing();
+    component.editing!.setValue('Keep my edit text');
+    reviewSpy.and.returnValue(of({ action: 'edit', text: '' }));
+    component.saveEdit();
+    expect(component.editing?.value).toBe('Keep my edit text');
   });
 
 });

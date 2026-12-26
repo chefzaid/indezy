@@ -208,5 +208,25 @@ describe('ArchiveComponent', () => {
       expect(f.componentInstance.statusFilter).toBe(ProjectStatus.LOST);
       expect(f.componentInstance.lostReasonFilter).toBe('RATE_TOO_LOW');
     });
+
+    it('sorts closed projects without dates last and works when router/route are absent', () => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: ConfirmDialogService, useValue: confirm }
+        ]
+      });
+      const undated = project({ id: 9, status: ProjectStatus.LOST, role: 'Undated' });
+      authServiceSpy.getUser.and.returnValue({ id: 7 } as User);
+      projectServiceSpy.getByFreelanceId.and.returnValue(of([undated, projects[0]]));
+      const standalone = TestBed.runInInjectionContext(
+        () => new ArchiveComponent(projectServiceSpy, authServiceSpy, notifications)
+      );
+      standalone.ngOnInit();
+      expect(standalone.filteredProjects.map(p => p.id)).toEqual([1, 9]);
+      standalone.searchQuery = 'Undated';
+      standalone.onSearch();
+      expect(standalone.filteredProjects.map(p => p.id)).toEqual([9]);
+    });
   });
 });

@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
 import { InterviewStepDialogComponent } from './interview-step-dialog.component';
 import { FormBuilder } from '@angular/forms';
 import { MatDialogRef } from '@angular/material/dialog';
@@ -6,6 +7,7 @@ import { of, Subject, throwError } from 'rxjs';
 import { InterviewStepDto, StepStatus } from '../../../models';
 import { InterviewStepService } from '../../../services/interview-step/interview-step.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { TranslateService } from '@ngx-translate/core';
 
 describe('InterviewStepDialogComponent helpers', () => {
@@ -170,6 +172,46 @@ describe('InterviewStepDialogComponent submissions', () => {
 
       // toLocalDateTime handles midnight (00:00) cleanly and ngOnDestroy unsubscribes
       expect(InterviewStepDialogComponent.toLocalDateTime(new Date(2026, 6, 15), '00:00')).toBe('2026-07-15T00:00:00');
+      component.ngOnDestroy();
+    });
+
+    it('asks before closing on backdrop click when form is dirty or newItem has text', () => {
+      const backdrop = new Subject<MouseEvent>();
+      const keydowns = new Subject<KeyboardEvent>();
+      const closed = new Subject<void>();
+      const realRef = Object.create(MatDialogRef.prototype) as MatDialogRef<InterviewStepDialogComponent, InterviewStepDto>;
+      const closeSpy = jasmine.createSpy('close');
+      Object.assign(realRef, {
+        backdropClick: () => backdrop.asObservable(),
+        keydownEvents: () => keydowns.asObservable(),
+        afterClosed: () => closed.asObservable(),
+        close: closeSpy
+      });
+      const confirm = jasmine.createSpyObj<ConfirmDialogService>('ConfirmDialogService', ['confirm']);
+      confirm.confirm.and.returnValue(of(false));
+      TestBed.configureTestingModule({ providers: [{ provide: ConfirmDialogService, useValue: confirm }] });
+      const component = TestBed.runInInjectionContext(
+        () => new InterviewStepDialogComponent(new FormBuilder(), realRef, { projectId: 9 }, service, notification, translate)
+      );
+
+      // Clean form closes immediately without confirmation
+      backdrop.next(new MouseEvent('click'));
+      expect(closeSpy).toHaveBeenCalledTimes(1);
+      expect(confirm.confirm).not.toHaveBeenCalled();
+
+      // Non-empty newItem triggers confirmation
+      component.newItem.setValue('Pending item');
+      backdrop.next(new MouseEvent('click'));
+      expect(confirm.confirm).toHaveBeenCalledTimes(1);
+      expect(closeSpy).toHaveBeenCalledTimes(1);
+
+      // Dirty form triggers confirmation
+      component.newItem.setValue('');
+      component.stepForm.markAsDirty();
+      backdrop.next(new MouseEvent('click'));
+      expect(confirm.confirm).toHaveBeenCalledTimes(2);
+      closed.next();
+      closed.complete();
       component.ngOnDestroy();
     });
   });

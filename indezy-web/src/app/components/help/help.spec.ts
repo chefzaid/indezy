@@ -35,6 +35,10 @@ describe('excerptAround', () => {
     expect(snippet.startsWith('…')).toBeTrue();
     expect(snippet.endsWith('…')).toBeTrue();
     expect(snippet).toContain('epsilon');
+    // Handles matches inside unbroken strings (no spaces to snap to) and second term appearing earlier than first
+    const unbroken = 'aaaaaaaaaaTARGETbbbbbbbbbb';
+    expect(excerptAround(unbroken, 'target', 4)).toBe('…aaaaTARGETbbbb…');
+    expect(excerptAround('first word and second word', 'second first', 4)).toContain('first');
   });
 });
 
@@ -79,6 +83,11 @@ describe('HelpSearchService', () => {
     for (const article of HELP_ARTICLES) {
       http.expectOne(`assets/help/en/${article.slug}.md`).flush('All ok.');
     }
+    // Cached search handles missing slug entries safely via fallback ''
+    delete (service as unknown as { texts: Record<string, Record<string, string>> }).texts['en']['offers'];
+    let r3: unknown[] = [];
+    service.search('feed').subscribe(res => r3 = res);
+    expect(r3.length).toBeGreaterThan(0);
     http.verify();
   });
 });
