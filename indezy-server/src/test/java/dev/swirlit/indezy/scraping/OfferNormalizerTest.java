@@ -445,5 +445,28 @@ class OfferNormalizerTest {
         longDesc.setTitle("Java");
         longDesc.setDescription("alpha ".repeat(1000));
         assertThat(OfferNormalizer.searchText(longDesc).length()).isLessThan(4100);
+
+        // FORFAIT budget swap, null-budget currency, invalid/blank currency fallback, out-of-range budget, future publishedAt, dayOnly
+        JobOffer swappedForfait = normalizer.normalize(OfferSite.FREE_WORK,
+            base().pricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT)
+                .budgetMin(9000).budgetMax(3000).budgetCurrency("12A")
+                .publishedAt(NOW.plusSeconds(3600)).publishedDayOnly(true).build(), NOW).orElseThrow();
+        assertThat(swappedForfait.getBudgetMin()).isEqualTo(3000);
+        assertThat(swappedForfait.getBudgetMax()).isEqualTo(9000);
+        assertThat(swappedForfait.getBudgetCurrency()).isEqualTo("EUR");
+        assertThat(swappedForfait.getPublishedAt()).isEqualTo(NOW);
+
+        JobOffer emptyForfait = normalizer.normalize(OfferSite.FREE_WORK,
+            base().pricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT)
+                .budgetMin(-10).budgetMax(999_999_999).budgetCurrency("  ").build(), NOW).orElseThrow();
+        assertThat(emptyForfait.getBudgetMin()).isNull();
+        assertThat(emptyForfait.getBudgetCurrency()).isNull();
+
+        // Title duration extraction + rate swap
+        JobOffer titleDur = normalizer.normalize(OfferSite.FREE_WORK,
+            base().title("Architecte Cloud - 12 mois").rateMin(800).rateMax(600).build(), NOW).orElseThrow();
+        assertThat(titleDur.getDurationMonths()).isEqualTo(12);
+        assertThat(titleDur.getRateMin()).isEqualTo(600);
+        assertThat(titleDur.getRateMax()).isEqualTo(800);
     }
 }

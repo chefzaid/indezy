@@ -231,4 +231,77 @@ class ReputationAiServiceTest {
         assertThat(res.pros()).isNull();
         assertThat(res.advice()).isEqualTo("Bon conseil");
     }
+
+    @Test
+    void coversNullAiResponsesNullFieldsAndClientOwnershipGuards() {
+        ReputationAiService service = new ReputationAiService(network, reputation, clients, contacts);
+        service.setAi(ai);
+        service.setSnapshots(snapshots);
+
+        // AI brief returning null, empty strengths, null lists, blank takeaway, null glassdoor rating, null review fields
+        CompanyReputationDtos.CompanySummary s = new CompanyReputationDtos.CompanySummary(
+            "name:edge", "EdgeCo", null, NetworkReviewKind.CLIENT,
+            3, 3, 0, 4.1, 4.0, 4.0, null, 75.0, 0, 35, null, null, null, 0, List.of(), true, 30L);
+        NetworkReviewDtos.Review bareRev = new NetworkReviewDtos.Review(
+            1L, NetworkReviewKind.CLIENT, NetworkReviewTrack.MISSION, 4, 4, 4, true,
+            null, null, null, null, null, null, null, null, null, null,
+            List.of(), "Avis neutre et factuel.", null, null, null,
+            null, null, null, null, false, false, 0L, false, null, false);
+        var prof = new CompanyReputationDtos.CompanyProfile(s, null, null, null, List.of(), List.of(bareRev), null, null, List.of());
+        when(reputation.profile(1L, 10L, "name:edge")).thenReturn(prof);
+        ExternalCompanySnapshot nullRatingSnap = new ExternalCompanySnapshot();
+        nullRatingSnap.setOverallRating(null);
+        when(snapshots.findByFreelanceIdAndClientIdAndSource(10L, 30L, "GLASSDOOR")).thenReturn(Optional.of(nullRatingSnap));
+        when(ai.status(1L)).thenReturn(new AiDtos.Status(true, "claude", false, null, Map.of(), 0.0, 10.0, Map.of()));
+        when(ai.structured(eq(1L), eq(AiFeature.COMPANY_REPUTATION_SUMMARY), any(), any(), eq(ReputationAiService.AiBrief.class), anyLong(), any()))
+            .thenReturn(new ReputationAiService.AiBrief(List.of(), null, "  ", null));
+
+        CompanyReputationDtos.ReputationBrief fellBack = service.summarize(1L, 10L, "name:edge");
+        assertThat(fellBack.aiGenerated()).isFalse();
+
+        // AI returning valid strengths with null watchOuts/questions/blank takeaway -> cleanList/cleanText null branches
+        CompanyReputationDtos.CompanySummary s2 = new CompanyReputationDtos.CompanySummary(
+            "name:edge2", "EdgeCo2", null, NetworkReviewKind.CLIENT,
+            3, 3, 0, 4.1, 4.0, 4.0, null, 75.0, 0, 35, null, null, null, 0, List.of(), false, null);
+        when(reputation.profile(1L, 10L, "name:edge2"))
+            .thenReturn(new CompanyReputationDtos.CompanyProfile(s2, null, null, null, List.of(), List.of(bareRev), null, null, List.of()));
+        when(ai.structured(eq(1L), eq(AiFeature.COMPANY_REPUTATION_SUMMARY), any(), any(), eq(ReputationAiService.AiBrief.class), anyLong(), any()))
+            .thenReturn(new ReputationAiService.AiBrief(List.of("Point fort"), null, "   ", null));
+        CompanyReputationDtos.ReputationBrief partialAi = service.summarize(1L, 10L, "name:edge2");
+        assertThat(partialAi.aiGenerated()).isTrue();
+        assertThat(partialAi.cdiVsFreelanceTakeaway()).isNull();
+        assertThat(partialAi.watchOuts()).isEmpty();
+
+        // Polish: AI returns blank text -> falls back; contact with partial names; missing/wrong client -> 404
+        Freelance fl = new Freelance();
+        fl.setId(10L);
+        Client c = new Client();
+        c.setId(8L);
+        c.setFreelance(fl);
+        c.setCompanyName("EdgeCo");
+        Contact onlyFirst = new Contact();
+        onlyFirst.setFirstName("Claire");
+        Contact onlyLast = new Contact();
+        onlyLast.setLastName("Moreau");
+        Contact blankContact = new Contact();
+        blankContact.setFirstName(" ");
+        blankContact.setLastName(" ");
+        when(clients.findById(8L)).thenReturn(Optional.of(c));
+        when(contacts.findByClientId(8L)).thenReturn(List.of(onlyFirst, onlyLast, blankContact));
+        when(ai.structured(eq(1L), eq(AiFeature.REVIEW_POLISH), any(), any(), eq(ReputationAiService.AiPolished.class), anyLong(), any()))
+            .thenReturn(new ReputationAiService.AiPolished("  ", null, null, null));
+
+        NetworkReviewDtos.PolishResponse blankAiFallback = service.polish(1L, 10L, 8L,
+            new NetworkReviewDtos.PolishRequest("Claire Moreau ne répond jamais.", null, null, null));
+        assertThat(blankAiFallback.aiGenerated()).isFalse();
+        assertThat(blankAiFallback.text()).doesNotContain("Claire").doesNotContain("Moreau");
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.polish(1L, 999L, 8L,
+            new NetworkReviewDtos.PolishRequest("Text", null, null, null)))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+        c.setFreelance(null);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.polish(1L, 10L, 8L,
+            new NetworkReviewDtos.PolishRequest("Text", null, null, null)))
+            .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+    }
 }

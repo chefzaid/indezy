@@ -188,6 +188,74 @@ class CompanyReputationServiceTest {
         assertThat(CompanyReputationService.normalizedOfferKey("Capgemini")).isNotBlank();
     }
 
+    @Test
+    void coversDecliningStableTrendsSparseRatingsFiltersAndWorkspaceMissing() {
+        // Declining trend (2 recent low + 2 older high), plus null-track review, null ratings, and ESN without enough reviews
+        NetworkReview low1 = missionReview(11L, "name:decl", "DeclCo", NetworkReviewKind.CLIENT, 2, 2);
+        low1.setProcessRating(2);
+        low1.setUpdatedAt(LocalDateTime.now().minusMonths(1));
+        NetworkReview low2 = missionReview(12L, "name:decl", "DeclCo", NetworkReviewKind.CLIENT, 2, 2);
+        low2.setProcessRating(2);
+        low2.setTrack(null);
+        low2.setUpdatedAt(null);
+        low2.setCreatedAt(null);
+        NetworkReview hi1 = missionReview(13L, "name:decl", "DeclCo", NetworkReviewKind.CLIENT, 5, 5);
+        hi1.setUpdatedAt(LocalDateTime.now().minusMonths(16));
+        NetworkReview hi2 = missionReview(14L, "name:decl", "DeclCo", NetworkReviewKind.CLIENT, 5, 5);
+        hi2.setUpdatedAt(LocalDateTime.now().minusMonths(20));
+
+        // Stable trend on another company
+        NetworkReview st1 = missionReview(21L, "name:stab", "StabCo", NetworkReviewKind.ESN, 4, 4);
+        st1.setProcessRating(4);
+        st1.setUpdatedAt(LocalDateTime.now().minusMonths(1));
+        NetworkReview st2 = missionReview(22L, "name:stab", "StabCo", NetworkReviewKind.ESN, 4, 4);
+        st2.setProcessRating(4);
+        st2.setUpdatedAt(LocalDateTime.now().minusMonths(2));
+        NetworkReview st3 = missionReview(23L, "name:stab", "StabCo", NetworkReviewKind.ESN, 4, 4);
+        st3.setProcessRating(4);
+        st3.setUpdatedAt(LocalDateTime.now().minusMonths(18));
+        NetworkReview st4 = missionReview(24L, "name:stab", "StabCo", NetworkReviewKind.ESN, 4, 4);
+        st4.setProcessRating(4);
+        st4.setUpdatedAt(LocalDateTime.now().minusMonths(20));
+
+        // Sparse review with null ratings and blank kind
+        NetworkReview sparse = new NetworkReview();
+        sparse.setId(30L);
+        sparse.setAuthorId(300L);
+        sparse.setCompanyKey("name:sparse");
+        sparse.setCompanyName("SparseCo");
+        sparse.setKind(null);
+        sparse.setTrack(NetworkReviewTrack.MISSION);
+        sparse.setProcessRating(3);
+        sparse.setRateRating(3);
+        sparse.setText("Basic review.");
+        sparse.setStatus(NetworkReviewStatus.PUBLISHED);
+
+        when(reviews.findByStatusOrderByUpdatedAtDescIdDesc(NetworkReviewStatus.PUBLISHED))
+            .thenReturn(List.of(low1, low2, hi1, hi2, st1, st2, st3, st4, sparse));
+
+        assertThat(service.profile(7L, 10L, "name:decl").trend().direction()).isEqualTo(ReviewTrend.DECLINING);
+        assertThat(service.profile(7L, 10L, "name:stab").trend().direction()).isEqualTo(ReviewTrend.STABLE);
+
+        // Filters excluding by minRating, maxPaymentDays, kind, and query
+        assertThat(service.search(7L, 10L, "decl", NetworkReviewKind.CLIENT, 4.9, null, true)).isEmpty();
+        assertThat(service.search(7L, 10L, null, null, null, 10, false)).isEmpty();
+        assertThat(service.search(7L, 10L, "stab", NetworkReviewKind.CLIENT, null, null, true)).isEmpty();
+
+        // Add to CRM matched by folded name (without SIREN), and missing workspace throws 404
+        Client byName = new Client();
+        byName.setId(60L);
+        byName.setCompanyName("DeclCo");
+        when(clients.findByFreelanceId(10L)).thenReturn(List.of(byName));
+        assertThat(service.addToCrm(7L, 10L,
+            new CompanyReputationDtos.AddToCrmRequest("DeclCo", null, null, null, null)).created()).isFalse();
+
+        when(freelances.findById(999L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.addToCrm(7L, 999L,
+            new CompanyReputationDtos.AddToCrmRequest("FreshCo", null, NetworkReviewKind.CLIENT, null, null)))
+            .isInstanceOf(ResourceNotFoundException.class);
+    }
+
     private static NetworkReview missionReview(Long id, String key, String name, NetworkReviewKind kind, int pay, int rate) {
         NetworkReview r = new NetworkReview();
         r.setId(id);
