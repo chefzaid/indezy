@@ -224,8 +224,10 @@ class FitAiServiceTest {
         project.setDailyRate(0);
         User user = new User();
         user.setSkills(List.of("Java"));
-        user.setSkillDetails(Map.of("Java", new SkillDetail(null, null)));
+        user.setSkillDetails(Map.of("Java", new SkillDetail(dev.swirlit.indezy.model.enums.SkillLevel.EXPERT, null)));
         user.setTargetDailyRate(null);
+        assertThat(AvailabilityAiService.context(user, java.time.LocalDate.of(2026, 11, 1), DocumentLanguage.FR))
+            .contains("Skills: Java\n");
         when(users.findByEmail("u@ex.com")).thenReturn(Optional.of(user));
         when(nonSolicit.forFreelance(eq(1L), any())).thenReturn(List.of(
             new dev.swirlit.indezy.dto.NonSolicitationDto(999L, 2L, "Other", "E", "C", 6, null),
