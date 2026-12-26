@@ -252,4 +252,79 @@ class CvRewriteAiServiceTest {
         service.approve(3L, 9L, new CvRewriteAiService.Approved(null, "Updated summary", List.of()));
         assertThat(user.getBio()).isEqualTo("Updated summary");
     }
+
+    @Test
+    void coversRecordNullGuardsQuestionsRefineWeaveEmptyReviewAndApproveEdges() {
+        AiService ai = mock(AiService.class);
+        DossierService dossiers = mock(DossierService.class);
+        CareerService career = mock(CareerService.class);
+        UserRepository users = mock(UserRepository.class);
+        dev.swirlit.indezy.service.ProfileCvService cvFiles = mock(dev.swirlit.indezy.service.ProfileCvService.class);
+        CvRewriteAiService service = new CvRewriteAiService(ai, dossiers, career, users, cvFiles);
+
+        // Record compact constructor null defaults
+        CvRewriteAiService.Rewriting emptyRew = new CvRewriteAiService.Rewriting(null, null, null, null, null);
+        assertThat(emptyRew.skills()).isEmpty();
+        assertThat(emptyRew.missions()).isEmpty();
+        assertThat(emptyRew.positions()).isEmpty();
+        assertThat(new CvRewriteAiService.Questions(null).questions()).isEmpty();
+
+        // questions(): all invalid/null/blank filtered -> returns empty without AI call; valid blocks in EN with null/unknown/duplicate AI answers
+        assertThat(service.questions(3L, java.util.Arrays.asList(
+            null, new CvRewriteAiService.BlockText(null, "x"),
+            new CvRewriteAiService.BlockText("k", null), new CvRewriteAiService.BlockText("k", "  ")),
+            DocumentLanguage.FR)).isEmpty();
+        when(ai.structured(eq(3L), eq(AiFeature.DOSSIER), any(), any(), eq(CvRewriteAiService.Questions.class), anyLong(), any()))
+            .thenReturn(new CvRewriteAiService.Questions(List.of(
+                new CvRewriteAiService.Question(null, "ignored"),
+                new CvRewriteAiService.Question("unknown", "ignored"),
+                new CvRewriteAiService.Question("b1", "   "),
+                new CvRewriteAiService.Question("b1", "What latency drop?"),
+                new CvRewriteAiService.Question("b1", "Duplicate ignored"))));
+        List<CvRewriteAiService.Question> qs = service.questions(3L,
+            List.of(new CvRewriteAiService.BlockText(" b1 ", " Built API ")), DocumentLanguage.EN);
+        assertThat(qs).singleElement().satisfies(q -> assertThat(q.question()).isEqualTo("What latency drop?"));
+
+        // refine(): WEAVE with blank & overlong answer, locked phrases with null/blank/overlong/absent, null refined result throws
+        when(ai.structured(eq(3L), eq(AiFeature.DOSSIER), any(), any(), eq(CvRewriteAiService.Refined.class), anyLong(), any()))
+            .thenReturn(new CvRewriteAiService.Refined("Kept phrase and woven impact"));
+        String ok = service.refine(3L, "Kept phrase original", CvRewriteAiService.Refinement.WEAVE, "focus",
+            "x".repeat(600), java.util.Arrays.asList(null, " ", "x".repeat(150), "NotPresent", "Kept phrase"), DocumentLanguage.EN);
+        assertThat(ok).contains("Kept phrase");
+        assertThat(service.refine(3L, "Kept phrase original", CvRewriteAiService.Refinement.WEAVE, null, "  ", null, DocumentLanguage.FR))
+            .isNotBlank();
+        when(ai.structured(eq(3L), eq(AiFeature.DOSSIER), any(), any(), eq(CvRewriteAiService.Refined.class), anyLong(), any()))
+            .thenReturn(new CvRewriteAiService.Refined("  "));
+        assertThatThrownBy(() -> service.refine(3L, "Text", CvRewriteAiService.Refinement.SHORTER, null, null, DocumentLanguage.FR))
+            .isInstanceOf(dev.swirlit.indezy.exception.InvalidStateException.class);
+
+        // review(): completely empty dossier & experiences shorter than positions & null/short terms
+        DossierDto emptyDossier = new DossierDto(null, "Dev", null, List.of(), null, List.of(), List.of(), List.of(),
+            List.of(), List.of(), List.of(), null, null);
+        CvRewriteAiService.CvRewrite revEmpty = CvRewriteAiService.review(emptyDossier, List.of(),
+            new CvRewriteAiService.Rewriting("New Headline", "New Summary", List.of(), List.of(), List.of()));
+        assertThat(revEmpty.headline().after()).isEqualTo("Dev");
+        assertThat(revEmpty.summary().after()).isNull();
+        assertThat(CvRewriteAiService.terms(emptyDossier)).isEmpty();
+        assertThat(CvRewriteAiService.fileContext(null)).isEmpty();
+
+        // review() with position having null description and shorter experiences list
+        DossierDto withPos = new DossierDto("Ada", "Dev", null, List.of(), "Sum", List.of(), List.of(), List.of(), List.of(),
+            List.of(new DossierDto.Mission("Eng", "Co", null, null, null, null)), List.of(), null, null);
+        CvRewriteAiService.CvRewrite posRev = CvRewriteAiService.review(withPos, List.of(),
+            new CvRewriteAiService.Rewriting("H", "S", List.of(), List.of(), List.of(new CvRewriteAiService.Text(1, "New"))));
+        assertThat(posRev.positions().getFirst().id()).isNull();
+        assertThat(posRev.positions().getFirst().after()).isNull();
+
+        // approve() ignores unknown id and blank description, and handles null positions list
+        User user = new User();
+        when(users.findById(3L)).thenReturn(Optional.of(user));
+        when(career.experiences(9L)).thenReturn(List.of(new dev.swirlit.indezy.dto.CareerDtos.Experience(
+            10L, "Acme", "Dev", null, null, "Old", "Java", true)));
+        service.approve(3L, 9L, new CvRewriteAiService.Approved(null, null, null));
+        service.approve(3L, 9L, new CvRewriteAiService.Approved(null, null, List.of(
+            new CvRewriteAiService.PositionText(999L, "Valid"),
+            new CvRewriteAiService.PositionText(10L, "   "))));
+        org.mockito.Mockito.verify(career, org.mockito.Mockito.never()).updateExperience(any(), any(), any());
+    }
 }

@@ -275,4 +275,136 @@ class NetworkConversationServiceTest {
         assertThatThrownBy(() -> service.pdf(1L, 999L, DocumentLanguage.FR)).isInstanceOf(ResourceNotFoundException.class);
         lenient().when(shared.other(40L, 1L)).thenReturn(2L);
     }
+
+    @Test
+    void coversListUnreadRequestsSettingsNullsPdfDeletedEmptyAndExportFallbacks() {
+        NetworkMember alice = member(1L, "alice");
+        when(network.requireMember(1L)).thenReturn(alice);
+        when(network.isMember(1L)).thenReturn(true);
+
+        // 1. list(): filters out missing conversation, empty conversation created by someone else, and incoming request; keeps own empty & active
+        NetworkConversation ownEmpty = new NetworkConversation();
+        ownEmpty.setId(50L);
+        ownEmpty.setCreatedBy(1L);
+        NetworkConversation otherEmpty = new NetworkConversation();
+        otherEmpty.setId(51L);
+        otherEmpty.setCreatedBy(2L);
+        NetworkConversation pendingReq = new NetworkConversation();
+        pendingReq.setId(52L);
+        pendingReq.setCreatedBy(2L);
+        pendingReq.setRequestStatus(NetworkMessageRequestStatus.PENDING);
+        pendingReq.setLastMessageAt(LocalDateTime.of(2026, 12, 9, 10, 0));
+        NetworkConversation emptyPendingReq = new NetworkConversation();
+        emptyPendingReq.setId(53L);
+        emptyPendingReq.setCreatedBy(3L);
+        emptyPendingReq.setRequestStatus(NetworkMessageRequestStatus.PENDING);
+        NetworkConversation mutedConv = new NetworkConversation();
+        mutedConv.setId(54L);
+        mutedConv.setCreatedBy(1L);
+        mutedConv.setLastMessageAt(LocalDateTime.of(2026, 12, 8, 10, 0));
+
+        NetworkConversationMember m50 = new NetworkConversationMember();
+        m50.setConversationId(50L);
+        NetworkConversationMember m51 = new NetworkConversationMember();
+        m51.setConversationId(51L);
+        NetworkConversationMember m52 = new NetworkConversationMember();
+        m52.setConversationId(52L);
+        NetworkConversationMember m53 = new NetworkConversationMember();
+        m53.setConversationId(53L);
+        NetworkConversationMember m54 = new NetworkConversationMember();
+        m54.setConversationId(54L);
+        m54.setMuted(true);
+        NetworkConversationMember mMissing = new NetworkConversationMember();
+        mMissing.setConversationId(55L);
+        when(participants.findByUserId(1L)).thenReturn(List.of(m50, m51, m52, m53, m54, mMissing));
+        when(conversations.findAllById(any())).thenReturn(List.of(ownEmpty, otherEmpty, pendingReq, emptyPendingReq, mutedConv));
+        NetworkConversations.Listing listing = new NetworkConversations.Listing(
+            1L, java.util.Set.of(), Map.of(), Map.of(), Map.of(), java.util.Set.of(), Map.of(50L, 2L, 54L, 5L));
+        when(shared.listing(eq(1L), any())).thenReturn(listing);
+        when(shared.requestTo(listing, ownEmpty)).thenReturn(false);
+        when(shared.requestTo(listing, otherEmpty)).thenReturn(false);
+        when(shared.requestTo(listing, pendingReq)).thenReturn(true);
+        when(shared.requestTo(listing, emptyPendingReq)).thenReturn(true);
+        when(shared.requestTo(listing, mutedConv)).thenReturn(false);
+        NetworkConversations.Seen seen50 = new NetworkConversations.Seen(ownEmpty, 2L, card("bob", "Bob", "Roy"), null);
+        NetworkConversations.Seen seen52 = new NetworkConversations.Seen(pendingReq, 2L, card("bob", "Bob", "Roy"), null);
+        NetworkConversations.Seen seen54 = new NetworkConversations.Seen(mutedConv, 3L, card("c", "C", "D"), null);
+        when(shared.seen(listing, ownEmpty)).thenReturn(Optional.of(seen50));
+        when(shared.seen(listing, otherEmpty)).thenReturn(Optional.empty());
+        when(shared.seen(listing, pendingReq)).thenReturn(Optional.of(seen52));
+        when(shared.seen(listing, emptyPendingReq)).thenReturn(Optional.of(seen52));
+        when(shared.seen(listing, mutedConv)).thenReturn(Optional.of(seen54));
+        when(messages.latest(any())).thenReturn(List.of());
+        when(shared.view(eq(listing), eq(seen50), eq(m50), any())).thenReturn(dto(50L, null));
+        when(shared.view(eq(listing), eq(seen52), eq(m52), any())).thenReturn(dto(52L, pendingReq.getLastMessageAt()));
+        when(shared.view(eq(listing), eq(seen54), eq(m54), any())).thenReturn(dto(54L, mutedConv.getLastMessageAt()));
+
+        assertThat(service.list(1L, false)).hasSize(2);
+        assertThat(service.requests(1L)).hasSize(1);
+        NetworkMessageDtos.Unread unread = service.unread(1L);
+        assertThat(unread.conversations()).isEqualTo(1);
+        assertThat(unread.requests()).isEqualTo(1);
+
+        // 2. settings with null muted/archived leaves values untouched
+        when(shared.mine(1L, 50L)).thenReturn(m50);
+        when(conversations.findById(50L)).thenReturn(Optional.of(ownEmpty));
+        when(shared.seen(1L, ownEmpty)).thenReturn(Optional.of(seen50));
+        when(shared.view(eq(seen50), eq(m50), any())).thenReturn(dto(50L, null));
+        service.settings(1L, 50L, new NetworkMessageDtos.Settings(null, null));
+        assertThat(m50.isMuted()).isFalse();
+        assertThat(m50.isArchived()).isFalse();
+    }
+
+    @Test
+    void coversPdfDeletedReplyEmptyCardsFormerMemberAndOrphanExport() {
+        NetworkMember alice = member(1L, "alice");
+        when(network.requireMember(1L)).thenReturn(alice);
+        NetworkConversation ownEmpty = new NetworkConversation();
+        ownEmpty.setId(50L);
+        ownEmpty.setCreatedBy(1L);
+        when(conversations.findById(50L)).thenReturn(Optional.of(ownEmpty));
+
+        // pdf with null files/reactions, deleted message, reply to deleted/missing message, blank card fields, former-member filename
+        service.setPdfExtras(null, null);
+        NetworkMessage deleted = new NetworkMessage();
+        deleted.setId(201L);
+        deleted.setSenderId(2L);
+        deleted.setDeletedAt(Instant.parse("2026-12-10T08:00:00Z"));
+        deleted.setText("gone");
+        NetworkMessage replyToDeleted = new NetworkMessage();
+        replyToDeleted.setId(202L);
+        replyToDeleted.setSenderId(2L);
+        replyToDeleted.setReplyToId(201L);
+        replyToDeleted.setEditedAt(Instant.parse("2026-12-10T09:00:00Z"));
+        replyToDeleted.setText("edited");
+        NetworkOpportunityCard sparseCard = new NetworkOpportunityCard();
+        sparseCard.setRole("  ");
+        replyToDeleted.setCard(sparseCard);
+        NetworkMessage replyToMissing = new NetworkMessage();
+        replyToMissing.setId(203L);
+        replyToMissing.setSenderId(1L);
+        replyToMissing.setReplyToId(999L);
+        replyToMissing.setText("orphan reply");
+        NetworkOpportunityCard roleOnlyCard = new NetworkOpportunityCard();
+        roleOnlyCard.setRole("Dev");
+        roleOnlyCard.setCity("  ");
+        roleOnlyCard.setTechStack("  ");
+        replyToMissing.setCard(roleOnlyCard);
+        when(messages.findByConversationIdOrderByIdAsc(50L)).thenReturn(List.of(deleted, replyToDeleted, replyToMissing));
+        when(shared.card(2L)).thenReturn(Optional.empty());
+        when(network.liveCard(alice)).thenReturn(Optional.empty());
+        when(pdf.render(any(), any(), any())).thenReturn(new byte[]{9});
+        // Former member (handle == null, group == null) -> "conversation-former-member-50-..."
+        NetworkConversations.Seen formerSeen = new NetworkConversations.Seen(ownEmpty, 2L, null, null);
+        when(shared.seen(1L, ownEmpty)).thenReturn(Optional.of(formerSeen));
+        assertThat(service.pdf(1L, 50L, DocumentLanguage.EN).fileName()).startsWith("conversation-former-member-50-");
+
+        // 4. export with deleted conversation (null) and direct conversation handle
+        NetworkMessage orphanMsg = new NetworkMessage();
+        orphanMsg.setConversationId(999L);
+        orphanMsg.setText("orphan");
+        when(conversations.findById(999L)).thenReturn(Optional.empty());
+        when(messages.findBySenderIdOrderByCreatedAtAsc(1L)).thenReturn(List.of(orphanMsg));
+        assertThat(service.export(1L)).singleElement().satisfies(e -> assertThat(e.to()).isNull());
+    }
 }

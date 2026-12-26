@@ -522,4 +522,34 @@ class OfferImportServiceTest {
         assertThat(p.getPricingKind()).isEqualTo(dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT);
         verify(sources, never()).save(any());
     }
+
+    @Test
+    void coversEmptyPartialPatchNullTitleAndNullPostingOptionalNames() {
+        // Empty partial patch (role == null, all override fields null) covers all 9 false branches in importOffer + cut(null)
+        offer.setTitle(null);
+        ProjectDto emptyPatch = new ProjectDto();
+        service.importOffer(3L, 7L, emptyPatch);
+        ArgumentCaptor<ProjectDto> cap = ArgumentCaptor.forClass(ProjectDto.class);
+        verify(projectService).create(cap.capture());
+        assertThat(cap.getValue().getRole()).isNull();
+
+        // importPosting with null clientName/middlemanName/sourceName and already-set middlemanId/sourceId
+        Freelance freelance = new Freelance();
+        freelance.setId(3L);
+        when(freelances.getReferenceById(3L)).thenReturn(freelance);
+        PostingImportRequest req = new PostingImportRequest();
+        ProjectDto p = new ProjectDto();
+        p.setRole("Architect");
+        p.setClientId(null);
+        p.setMiddlemanId(22L);
+        p.setSourceId(33L);
+        req.setProject(p);
+        req.setClientName(null);
+        req.setMiddlemanName(null);
+        req.setSourceName(null);
+        service.importPosting(3L, req);
+        assertThat(p.getClientId()).isNull();
+        assertThat(p.getMiddlemanId()).isEqualTo(22L);
+        assertThat(p.getSourceId()).isEqualTo(33L);
+    }
 }

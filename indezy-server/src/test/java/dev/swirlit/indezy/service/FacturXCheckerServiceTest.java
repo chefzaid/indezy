@@ -456,4 +456,74 @@ class FacturXCheckerServiceTest {
             assertThat(report.checks()).anyMatch(c -> "MATH_CONSISTENCY".equals(c.code()) && "FAIL".equals(c.status()));
         }
     }
+
+    @Test
+    void coversCoreFieldCombinationsLegalKeywordsAndFileNameMatchingFallbacks() throws Exception {
+        // Legal keyword variants: vat, 283-2, 259-1, pénalité, indemnité (accented), and 40 without recovery keyword
+        assertThat(service.check(buildPdf(1, false, null, null, "VAT 20% - 40 EUR only"))
+            .checks()).anyMatch(c -> "FR_VAT_MENTION".equals(c.code()) && "PASS".equals(c.status()))
+            .anyMatch(c -> "FR_RECOVERY_40".equals(c.code()) && "WARN".equals(c.status()));
+        assertThat(service.check(buildPdf(1, false, null, null, "Art 283-2 - penalite"))
+            .checks()).anyMatch(c -> "FR_VAT_MENTION".equals(c.code()) && "PASS".equals(c.status()))
+            .anyMatch(c -> "FR_LATE_PENALTIES".equals(c.code()) && "PASS".equals(c.status()));
+        assertThat(service.check(buildPdf(1, false, null, null, "Art 259-1"))
+            .checks()).anyMatch(c -> "FR_VAT_MENTION".equals(c.code()) && "PASS".equals(c.status()));
+
+        // XML missing only buyerName (covers coreFields short-circuit on buyerName), plus attachment matched via spec.getFile() only
+        String missingBuyer = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <rsm:CrossIndustryInvoice
+              xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
+              xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
+              xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
+              <rsm:ExchangedDocument>
+                <ram:ID>F2</ram:ID>
+                <ram:IssueDateTime><udt:DateTimeString>20260615</udt:DateTimeString></ram:IssueDateTime>
+              </rsm:ExchangedDocument>
+              <rsm:SupplyChainTradeTransaction>
+                <ram:ApplicableHeaderTradeAgreement>
+                  <ram:SellerTradeParty><ram:Name>Seller</ram:Name></ram:SellerTradeParty>
+                </ram:ApplicableHeaderTradeAgreement>
+                <ram:ApplicableHeaderTradeSettlement>
+                  <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+                    <ram:TaxBasisTotalAmount>100.00</ram:TaxBasisTotalAmount>
+                    <ram:GrandTotalAmount>100.00</ram:GrandTotalAmount>
+                  </ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+                </ram:ApplicableHeaderTradeSettlement>
+              </rsm:SupplyChainTradeTransaction>
+            </rsm:CrossIndustryInvoice>
+            """;
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            doc.addPage(new PDPage());
+            PDComplexFileSpecification fs = new PDComplexFileSpecification();
+            fs.setFile("factur-x.xml");
+            fs.setEmbeddedFile(new PDEmbeddedFile(doc, new ByteArrayInputStream(missingBuyer.getBytes(StandardCharsets.UTF_8))));
+            PDEmbeddedFilesNameTreeNode tree = new PDEmbeddedFilesNameTreeNode();
+            tree.setNames(Map.of("   ", fs));
+            PDDocumentNameDictionary names = new PDDocumentNameDictionary(doc.getDocumentCatalog());
+            names.setEmbeddedFiles(tree);
+            doc.getDocumentCatalog().setNames(names);
+            doc.save(out);
+
+            FacturXCheckerService.CheckReport report = service.check(out.toByteArray());
+            assertThat(report.hasFacturXml()).isTrue();
+            assertThat(report.checks()).anyMatch(c -> "XML_CORE_FIELDS".equals(c.code()) && "WARN".equals(c.status()));
+        }
+
+        // Deeply nested embedded file tree > 16 levels returns empty gracefully (depth guard)
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            doc.addPage(new PDPage());
+            PDEmbeddedFilesNameTreeNode current = new PDEmbeddedFilesNameTreeNode();
+            for (int i = 0; i < 18; i++) {
+                PDEmbeddedFilesNameTreeNode parent = new PDEmbeddedFilesNameTreeNode();
+                parent.setKids(java.util.List.of(current));
+                current = parent;
+            }
+            PDDocumentNameDictionary names = new PDDocumentNameDictionary(doc.getDocumentCatalog());
+            names.setEmbeddedFiles(current);
+            doc.getDocumentCatalog().setNames(names);
+            doc.save(out);
+            assertThat(service.check(out.toByteArray()).hasFacturXml()).isFalse();
+        }
+    }
 }
