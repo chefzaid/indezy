@@ -257,6 +257,12 @@ class PdfRenderersBranchTest {
         seller.setBlockStyles("{\"NOTES\":{\"color\":\"GREY\",\"align\":\"RIGHT\",\"framed\":true,\"shaded\":true,\"size\":\"LARGE\"}}");
         quote.setNotes("Long legal note paragraph. ".repeat(350));
         assertThat(quoteRenderer.render(quote, seller, buyer, null, null)).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
+
+        // Cover BillingPage ACCENT color, CENTER align, and unboxed (framed=false, shaded=false) oversized block
+        seller.setAccentColor("#1F4E79");
+        seller.setBlockStyles("{\"NOTES\":{\"color\":\"ACCENT\",\"align\":\"CENTER\",\"framed\":false,\"shaded\":false,\"size\":\"NORMAL\"}}");
+        quote.setNotes("Centered accent paragraph. ".repeat(350));
+        assertThat(quoteRenderer.render(quote, seller, buyer, null, null)).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
     }
 
     @Test

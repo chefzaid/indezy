@@ -278,4 +278,29 @@ class DossierPdfRendererTest {
         assertThat(noPhoto.equals("not-a-look")).isFalse();
         assertThat(noPhoto.equals(null)).isFalse();
     }
+
+    @Test
+    void coversDossierPageNullLookSidebarOverflowCutAndDossierDocxTermsAndEmptyPeriods() throws IOException {
+        DossierDto base = dossier("Client", null);
+        // DossierPage: null look defaults to CLASSIC; cut() without space in second half
+        assertThat(text(renderer.render(base, DocumentLanguage.FR, TODAY, null))).contains("Alice Martin");
+        assertThat(DossierPage.cut("x".repeat(DossierPage.COMPACT_DESCRIPTION + 20))).endsWith("…");
+
+        // MODERN layout with huge contact list + education so both CONTACT (skipped) and EDUCATION (newline-joined) overflow sidebar
+        List<String> hugeContact = IntStream.range(0, 60).mapToObj(i -> "Contact line " + i + " — 75001 Paris").toList();
+        DossierDto overflowed = new DossierDto(base.name(), base.position(), base.city(), hugeContact, base.summary(),
+            base.skills(), base.languages(), base.certifications(), base.missions(), base.positions(),
+            List.of(new DossierDto.Education("INSA Lyon", "Ingénieure", 2010, 2015)), null, null);
+        DossierLook modern = new DossierLook(dev.swirlit.indezy.model.enums.DossierStyle.MODERN, "#1A73E8");
+        assertThat(text(renderer.render(overflowed, DocumentLanguage.FR, TODAY, modern))).contains("INSA Lyon");
+
+        // DossierDocx: terms != null, blank summary, mission & position with null startsOn (empty period), and blank paragraph line
+        DossierDto.Mission undatedMission = new DossierDto.Mission("Architecte", "Acme", null, null, "Java", "Ligne 1\n   \nLigne 2");
+        DossierDto.Mission undatedPos = new DossierDto.Mission("Lead", "OldCo", null, null, "Spring", "Desc");
+        DossierDto docxEdge = new DossierDto(base.name(), base.position(), base.city(), base.contact(), "   ",
+            base.skills(), base.languages(), base.certifications(), List.of(undatedMission), List.of(undatedPos),
+            List.of(), "Disponible immédiatement", 700);
+        String xml = docxText(renderer.docx(docxEdge, DocumentLanguage.FR, TODAY, DossierLook.CLASSIC)).replaceAll("<[^>]+>", "");
+        assertThat(xml).contains("Disponible immédiatement", "700", "Ligne 1", "Ligne 2");
+    }
 }

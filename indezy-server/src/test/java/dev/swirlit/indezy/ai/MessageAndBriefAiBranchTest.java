@@ -281,5 +281,68 @@ class MessageAndBriefAiBranchTest {
         PostingAiService.PdfText extracted = PostingAiService.pdfText(longPdf.toByteArray());
         assertThat(extracted.cut()).isTrue();
         assertThat(extracted.text()).hasSize(PostingAiService.TEXT_MAX);
+
+        // Owner-password-only encrypted PDF (empty user password -> opens, then document.isEncrypted() triggers)
+        ByteArrayOutputStream ownerEnc = new ByteArrayOutputStream();
+        try (PDDocument doc = new PDDocument()) {
+            doc.addPage(new PDPage());
+            doc.protect(new StandardProtectionPolicy("owner", "", new AccessPermission()));
+            doc.save(ownerEnc);
+        }
+        assertThatThrownBy(() -> PostingAiService.pdfText(ownerEnc.toByteArray())).isInstanceOf(FieldRejectedException.class);
+
+        // PostingAiService: both fixedBudget > 0 and dailyRate > 0 -> REGIE; null and blank startDate
+        when(ai.structured(any(), eq(AiFeature.POSTING), any(), any(), eq(PostingAiService.Reading.class), anyLong(), any()))
+            .thenReturn(new PostingAiService.Reading("Dev", "Co", false, null, 600, null, 10000, null, "Paris",
+                WorkMode.REMOTE, 0, null, 6, "Sum"))
+            .thenReturn(new PostingAiService.Reading("Dev", "Co", false, null, 600, null, 0, null, "Paris",
+                WorkMode.REMOTE, 0, "   ", 6, "Sum"));
+        assertThat(postingService.read(1L, "Both").pricingKind()).isEqualTo(OfferPricingKind.REGIE);
+        assertThat(postingService.read(1L, "BlankDate").startDate()).isNull();
+
+        // OfferBriefAiService: budgetMax-only, budget + rateMin > 0, budget + rateMax > 0, and blank startBefore
+        assertThat(OfferBriefAiService.brief(new OfferBriefAiService.Reading(
+            null, 0, 0, 0, null, null, "   ", 0, null, null, null, 0, 5000, false, false)).pricingKind())
+            .isEqualTo(OfferPricingKind.FORFAIT);
+        assertThat(OfferBriefAiService.brief(new OfferBriefAiService.Reading(
+            null, 600, 0, 0, null, null, null, 0, null, null, null, 5000, 0, false, false)).pricingKind())
+            .isNull();
+        assertThat(OfferBriefAiService.brief(new OfferBriefAiService.Reading(
+            null, 0, 700, 0, null, null, null, 0, null, null, null, 5000, 0, false, false)).pricingKind())
+            .isNull();
+    }
+
+    @Test
+    void messageAiCoversNoInteractionsNullFixedBudgetZeroDailyRateAndNullFreelanceEmail() {
+        AiService ai = mock(AiService.class);
+        ProjectRepository projects = mock(ProjectRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        ContactRepository contacts = mock(ContactRepository.class);
+        MessageAiService service = new MessageAiService(ai, immediateTx(), projects);
+        service.setContextRepositories(users, contacts, null);
+
+        Freelance noEmailFl = new Freelance();
+        noEmailFl.setFirstName("Sam");
+        noEmailFl.setEmail(null);
+
+        Project forfaitNullBudget = new Project();
+        forfaitNullBudget.setId(40L);
+        forfaitNullBudget.setRole("Site");
+        forfaitNullBudget.setPricingKind(OfferPricingKind.FORFAIT);
+        forfaitNullBudget.setFixedBudget(null);
+        forfaitNullBudget.setDailyRate(0);
+        forfaitNullBudget.setFreelance(noEmailFl);
+
+        when(projects.findById(40L)).thenReturn(Optional.of(forfaitNullBudget));
+        when(ai.structured(any(), eq(AiFeature.MESSAGE), any(), any(), eq(MessageAiService.Draft.class), anyLong(), any()))
+            .thenReturn(new MessageAiService.Draft("Hi", "Body"));
+        assertThat(service.draft(null, 40L, MessageAiService.Kind.APPLICATION, DocumentLanguage.FR, null).subject()).isEqualTo("Hi");
+
+        Contact contact = new Contact();
+        contact.setId(41L);
+        contact.setFirstName("Tom");
+        contact.setFreelance(noEmailFl);
+        when(contacts.findById(41L)).thenReturn(Optional.of(contact));
+        assertThat(service.draftContactFollowUp(null, 41L, DocumentLanguage.FR).subject()).isEqualTo("Hi");
     }
 }

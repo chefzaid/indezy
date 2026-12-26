@@ -187,5 +187,22 @@ class InterviewAiServiceTest {
         assertThat(nextRound.nextSteps()).containsExactly("Send CV");
         InterviewAiService.Debrief rejectedRate = service.debrief(1L, 5L, "Notes", dev.swirlit.indezy.model.enums.DocumentLanguage.EN);
         assertThat(rejectedRate.reason()).isEqualTo(dev.swirlit.indezy.model.enums.LostReason.RATE_TOO_LOW);
+
+        // Null toAsk compact constructor, null client in prepare() & debrief(), SkillDetail with null years, NEXT_ROUND with blank nextRound
+        assertThat(new InterviewAiService.Preparation(null, null, "p", null).toAsk()).isEmpty();
+        dev.swirlit.indezy.model.SkillDetail noYears = new dev.swirlit.indezy.model.SkillDetail();
+        noYears.setLevel(dev.swirlit.indezy.model.enums.SkillLevel.EXPERT);
+        user.setSkillDetails(java.util.Map.of("Java", noYears));
+        project.setClient(null);
+        project.setMiddleman(null);
+        assertThat(service.prepare(1L, 5L, dev.swirlit.indezy.model.enums.DocumentLanguage.FR).pitch()).isEqualTo("Pitch");
+
+        org.mockito.Mockito.when(ai.structured(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.eq(InterviewAiService.Debrief.class), org.mockito.ArgumentMatchers.anyLong(),
+            org.mockito.ArgumentMatchers.any()))
+            .thenReturn(new InterviewAiService.Debrief(InterviewAiService.Outcome.NEXT_ROUND, null, "   ",
+                java.util.List.of(), "Thanks", "Body"));
+        assertThat(service.debrief(1L, 5L, "Notes", dev.swirlit.indezy.model.enums.DocumentLanguage.FR).nextRound()).isNull();
     }
 }

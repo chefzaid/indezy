@@ -171,7 +171,7 @@ class SimulatorDtosAndOptimizationsTest {
 
         OptimizationsInput ppvWithInt = new OptimizationsInput(false, BigDecimal.ZERO, 0, BigDecimal.ZERO, 0,
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO,
-            BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("2000"), new BigDecimal("5000"),
+            BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("2000"), new BigDecimal("7000"),
             BigDecimal.ZERO, 0, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false, false, BigDecimal.ZERO,
             BigDecimal.ZERO, BigDecimal.ZERO, true, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
@@ -179,8 +179,52 @@ class SimulatorDtosAndOptimizationsTest {
             BigDecimal.ZERO, LegalStatus.SASU_IS, BigDecimal.ZERO);
         var ppvUnlocked = SimulatorOptimizations.evaluate(LegalStatus.PORTAGE, ca, new BigDecimal("50000"),
             ExpensesInput.ZERO_ALL, RemunerationInput.DEFAULT, ppvWithInt, rules);
-        assertThat(ppvUnlocked.deductibleCompanyExpenses()).isEqualByComparingTo("7000.00");
+        assertThat(ppvUnlocked.deductibleCompanyExpenses()).isEqualByComparingTo("8000.00");
         assertThat(ppvUnlocked.alerts()).extracting(SimulatorDtos.ComplianceAlert::code)
             .doesNotContain("PPV_CAP_3000_WITHOUT_INTERESSEMENT");
+    }
+
+    @Test
+    void coversGrandDeplacementMonthReductionZeroMayBudgetAndCrecheWithEmployee() {
+        TaxYearRules rules = TaxParametersRegistry.of(2026);
+        BigDecimal ca = new BigDecimal("120000");
+        RemunerationInput empZeroGross = new RemunerationInput(
+            new BigDecimal("0.5"), true, null, new BigDecimal("1000"), BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ONE, new BigDecimal("5"), null, BigDecimal.ZERO, false, null, BigDecimal.ZERO, 0,
+            AreMode.NONE, true, BigDecimal.ZERO);
+        ExpensesInput gdNullMonth = new ExpensesInput(
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            null, 5, false, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            20, false, null, 0, false,
+            BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 3, BigDecimal.ZERO, VehicleType.CAR,
+            BigDecimal.ZERO, null, false);
+        ExpensesInput gdMonth30 = new ExpensesInput(
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            null, 5, false, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            20, false, 30, 0, false,
+            BigDecimal.ZERO, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 3, BigDecimal.ZERO, VehicleType.CAR,
+            BigDecimal.ZERO, null, false);
+        assertThat(SimulatorOptimizations.evaluate(LegalStatus.PORTAGE, ca, new BigDecimal("50000"),
+            gdNullMonth, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, rules).grandDeplacementAmount()).isPositive();
+        assertThat(SimulatorOptimizations.evaluate(LegalStatus.PORTAGE, ca, new BigDecimal("50000"),
+            gdMonth30, RemunerationInput.DEFAULT, OptimizationsInput.DEFAULT, rules).grandDeplacementAmount()).isPositive();
+
+        OptimizationsInput mayZeroAndCreche = new OptimizationsInput(true, BigDecimal.ZERO, 0, BigDecimal.ZERO, 0,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, new BigDecimal("4000"),
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, 0, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false, false, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, false, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false, 10, new BigDecimal("5.5"),
+            BigDecimal.ZERO, LegalStatus.SASU_IS, BigDecimal.ZERO);
+        var zeroMayPortage = SimulatorOptimizations.evaluate(LegalStatus.PORTAGE, ca, new BigDecimal("50000"),
+            ExpensesInput.ZERO_ALL, RemunerationInput.DEFAULT, mayZeroAndCreche, rules);
+        assertThat(zeroMayPortage.alerts()).extracting(SimulatorDtos.ComplianceAlert::code).doesNotContain("MAY_REQUIRES_EMPLOYEE");
+
+        var crecheWithEmp = SimulatorOptimizations.evaluate(LegalStatus.SASU_IS, ca, new BigDecimal("50000"),
+            ExpensesInput.ZERO_ALL, empZeroGross, mayZeroAndCreche, rules);
+        assertThat(crecheWithEmp.corporateTaxCredits()).isEqualByComparingTo("2000.00");
     }
 }
