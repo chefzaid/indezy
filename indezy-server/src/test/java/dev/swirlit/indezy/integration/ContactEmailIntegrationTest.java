@@ -539,7 +539,7 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
         tools.jackson.databind.JsonNode export = tools.jackson.databind.json.JsonMapper.builder().build().readTree(
             call(alice, HttpMethod.GET, "/users/export", null, String.class).getBody());
         assertThat(export.get("prospectionCampaigns")).anySatisfy(item -> {
-            assertThat(item.get("name").asText()).isEqualTo("Disponible en janvier");
+            assertThat(item.get("name").asString()).isEqualTo("Disponible en janvier");
             assertThat(item.get("sent").asInt()).isEqualTo(1);
         });
         assertThat(export.has("scheduledEmails")).isTrue();

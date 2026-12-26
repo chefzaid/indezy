@@ -505,6 +505,41 @@ public class PdfFormTemplateTest {
         try (PDDocument doc = new PDDocument()) {
             org.apache.pdfbox.pdmodel.font.PDFont font = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
             assertThat(PdfFormTemplate.wrap(font, "  alpha   beta   gamma   delta  ", 40f)).isNotEmpty();
+            // Single character wider than maxWidth exercises chunk.isEmpty() guard
+            assertThat(PdfFormTemplate.wrap(font, "AB", 1f)).containsExactly("A", "B");
         }
+
+        // Names dictionary without JavaScript entry is safe
+        byte[] namesNoJs = changed(base, d ->
+            d.getDocumentCatalog().setNames(new org.apache.pdfbox.pdmodel.PDDocumentNameDictionary(d.getDocumentCatalog())));
+        assertThat(PdfFormTemplate.analyse(namesNoJs).found()).containsExactly("invoice.number");
+
+        // Missing number only (has issueDate) + zero-height logo widget + unknown line placeholder key
+        assertThat(PdfFormTemplate.key("line.unknown.1")).isNull();
+        byte[] noNumberForm;
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            PDPage page = new PDPage(PDRectangle.A4);
+            doc.addPage(page);
+            PDAcroForm acro = new PDAcroForm(doc);
+            doc.getDocumentCatalog().setAcroForm(acro);
+
+            PDTextField dateField = new PDTextField(acro);
+            dateField.setPartialName("document_issueDate");
+            dateField.getWidgets().getFirst().setRectangle(new PDRectangle(50, 700, 100, 20));
+            dateField.getWidgets().getFirst().setPage(page);
+            page.getAnnotations().add(dateField.getWidgets().getFirst());
+            acro.getFields().add(dateField);
+
+            PDTextField zeroHeightLogo = new PDTextField(acro);
+            zeroHeightLogo.setPartialName("logo");
+            zeroHeightLogo.getWidgets().getFirst().setRectangle(new PDRectangle(50, 650, 40, 0));
+            zeroHeightLogo.getWidgets().getFirst().setPage(page);
+            page.getAnnotations().add(zeroHeightLogo.getWidgets().getFirst());
+            acro.getFields().add(zeroHeightLogo);
+
+            doc.save(out);
+            noNumberForm = out.toByteArray();
+        }
+        assertThat(text(PdfFormTemplate.fill(noNumberForm, vals))).contains("F2026-11");
     }
 }

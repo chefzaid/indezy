@@ -164,8 +164,8 @@ public class ForfaitTrackingService {
         if (billTo == null) {
             throw new InvalidStateException("Project has no client to invoice");
         }
-        BillingIdentityDto seller = project.getFreelance() != null ? BillingIdentityService.toDto(project.getFreelance()) : null;
-        BigDecimal vatRate = seller == null || Boolean.TRUE.equals(seller.vatExempt()) ?
+        BillingIdentityDto seller = BillingIdentityService.toDto(project.getFreelance());
+        BigDecimal vatRate = Boolean.TRUE.equals(seller.vatExempt()) ?
             BigDecimal.ZERO : BigDecimal.valueOf(Objects.requireNonNullElse(seller.vatRate(), 20.0)).setScale(2, RoundingMode.HALF_UP);
         String desc = project.getRole() + " — " + m.getTitle() +
             (m.getPercentage() != null ? " (" + m.getPercentage().stripTrailingZeros().toPlainString() + "%)" : "");
@@ -251,7 +251,7 @@ public class ForfaitTrackingService {
         if (project.getDailyRate() != null && project.getDailyRate() > 0) {
             return project.getDailyRate();
         }
-        if (project.getFreelance() != null && project.getFreelance().getEmail() != null) {
+        if (project.getFreelance().getEmail() != null) {
             return users.findByEmail(project.getFreelance().getEmail())
                 .map(u -> u.getTargetDailyRate())
                 .filter(r -> r != null && r > 0)

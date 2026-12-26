@@ -126,7 +126,7 @@ class OfferTriageAiServiceTest {
 
         assertThat(verdict.verdict()).isEqualTo("ok");
         verify(verdicts, times(2)).saveAndFlush(any());
-        verify(ai, times(1)).structured(anyLong(), any(), any(), any(), any(), anyLong(), any());
+        verify(ai, times(1)).structured(anyLong(), any(), any(), any(), eq(OfferTriageAiService.Triage.class), anyLong(), any());
     }
 
     @Test

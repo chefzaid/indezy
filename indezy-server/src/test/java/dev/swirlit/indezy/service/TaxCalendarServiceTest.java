@@ -255,4 +255,85 @@ class TaxCalendarServiceTest {
             .filter(d -> d.kind() == TaxCalendarService.Kind.DES).toList();
         assertThat(des).singleElement().satisfies(d -> assertThat(d.amount()).isEqualByComparingTo("900.00"));
     }
+
+    @Test
+    void coversMissingFreelanceOverloadExpenseCapsInstalmentBefore15thAndDesEdgeCases() {
+        // Missing freelance uses empty default BillingIdentity (CFE only)
+        when(freelances.findById(99L)).thenReturn(Optional.empty());
+        assertThat(calendar.upcoming(99L)).extracting(TaxCalendarService.Deadline::kind).containsExactly(TaxCalendarService.Kind.CFE);
+
+        // Instalments when today is on or before the 15th
+        assertThat(TaxCalendarService.instalments(LocalDate.of(2026, 11, 10),
+            dev.swirlit.indezy.model.enums.DeclarationFrequency.MONTHLY).getFirst().dueOn())
+            .isEqualTo(LocalDate.of(2026, 11, 15));
+
+        // 4-arg periodReturns overload + expenses outside period, zero VAT, null amount cap, and payment outside period
+        List<TaxCalendarService.Deadline> noExp = TaxCalendarService.periodReturns(LocalDate.of(2026, 11, 5), false, 19,
+            List.of(new RevenueCeilingService.Payment(LocalDate.of(2026, 10, 10), new BigDecimal("1000"), new BigDecimal("200")),
+                new RevenueCeilingService.Payment(LocalDate.of(2026, 9, 10), new BigDecimal("1000"), new BigDecimal("200")),
+                new RevenueCeilingService.Payment(LocalDate.of(2026, 11, 1), new BigDecimal("1000"), new BigDecimal("200"))));
+        assertThat(noExp.getFirst().amount()).isEqualByComparingTo("200.00");
+
+        dev.swirlit.indezy.model.Expense zeroVat = new dev.swirlit.indezy.model.Expense();
+        zeroVat.setSpentOn(LocalDate.of(2026, 10, 5));
+        zeroVat.setVat(BigDecimal.ZERO);
+        dev.swirlit.indezy.model.Expense nullAmt = new dev.swirlit.indezy.model.Expense();
+        nullAmt.setSpentOn(LocalDate.of(2026, 10, 6));
+        nullAmt.setVat(new BigDecimal("30.00"));
+        dev.swirlit.indezy.model.Expense earlierExp = new dev.swirlit.indezy.model.Expense();
+        earlierExp.setSpentOn(LocalDate.of(2026, 9, 1));
+        earlierExp.setVat(new BigDecimal("10.00"));
+        dev.swirlit.indezy.model.Expense laterExp = new dev.swirlit.indezy.model.Expense();
+        laterExp.setSpentOn(LocalDate.of(2026, 11, 1));
+        laterExp.setVat(new BigDecimal("10.00"));
+        List<TaxCalendarService.Deadline> withExp = TaxCalendarService.periodReturns(LocalDate.of(2026, 11, 5), false, 19,
+            List.of(new RevenueCeilingService.Payment(LocalDate.of(2026, 10, 10), new BigDecimal("1000"), new BigDecimal("200"))),
+            List.of(zeroVat, nullAmt, earlierExp, laterExp));
+        assertThat(withExp.getFirst().amount()).isEqualByComparingTo("170.00");
+
+        // returnDay edge cases: no postcode, null lastName, char > 'Z', PORTAGE
+        BillingIdentity id = new BillingIdentity();
+        id.setLegalForm(dev.swirlit.indezy.model.enums.LegalForm.EI);
+        id.setAddress("No postcode here");
+        assertThat(TaxCalendarService.returnDay(id, "Martin")).isNull();
+        id.setAddress("75001 Paris");
+        assertThat(TaxCalendarService.returnDay(id, null)).isNull();
+        assertThat(TaxCalendarService.returnDay(id, "[Bracket")).isNull();
+        id.setLegalForm(dev.swirlit.indezy.model.enums.LegalForm.PORTAGE);
+        assertThat(TaxCalendarService.returnDay(id, "Martin")).isNull();
+
+        // DES: non-EU vat treatment, null issueDate, far-future issueDate (> until), USD with null exchangeRate, credit-only month (net <= 0)
+        dev.swirlit.indezy.repository.InvoiceRepository invoiceRepo = mock(dev.swirlit.indezy.repository.InvoiceRepository.class);
+        dev.swirlit.indezy.model.Invoice standardFr = new dev.swirlit.indezy.model.Invoice();
+        standardFr.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        standardFr.setVatTreatment(dev.swirlit.indezy.model.enums.VatTreatment.STANDARD_FR);
+        dev.swirlit.indezy.model.Invoice nullDate = new dev.swirlit.indezy.model.Invoice();
+        nullDate.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        nullDate.setVatTreatment(dev.swirlit.indezy.model.enums.VatTreatment.EU_REVERSE_CHARGE);
+        dev.swirlit.indezy.model.Invoice farFuture = new dev.swirlit.indezy.model.Invoice();
+        farFuture.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        farFuture.setVatTreatment(dev.swirlit.indezy.model.enums.VatTreatment.EU_REVERSE_CHARGE);
+        farFuture.setIssueDate(LocalDate.of(2028, 1, 10));
+        dev.swirlit.indezy.model.Invoice usdNoRate = new dev.swirlit.indezy.model.Invoice();
+        usdNoRate.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        usdNoRate.setVatTreatment(dev.swirlit.indezy.model.enums.VatTreatment.EU_REVERSE_CHARGE);
+        usdNoRate.setCurrency(dev.swirlit.indezy.model.enums.InvoiceCurrency.USD);
+        usdNoRate.setIssueDate(LocalDate.of(2026, 11, 15));
+        usdNoRate.setLines(List.of(new dev.swirlit.indezy.model.InvoiceLine("Advisory", BigDecimal.ONE, new BigDecimal("500"), BigDecimal.ZERO)));
+        dev.swirlit.indezy.model.Invoice creditOnly = new dev.swirlit.indezy.model.Invoice();
+        creditOnly.setKind(dev.swirlit.indezy.model.enums.InvoiceKind.CREDIT_NOTE);
+        creditOnly.setStatus(dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED);
+        creditOnly.setVatTreatment(dev.swirlit.indezy.model.enums.VatTreatment.EU_REVERSE_CHARGE);
+        creditOnly.setIssueDate(LocalDate.of(2026, 12, 5));
+        creditOnly.setLines(List.of(new dev.swirlit.indezy.model.InvoiceLine("Refund", BigDecimal.ONE, new BigDecimal("500"), BigDecimal.ZERO)));
+
+        when(invoiceRepo.findByFreelanceIdOrderByCreatedAtDesc(7L))
+            .thenReturn(List.of(standardFr, nullDate, farFuture, usdNoRate, creditOnly));
+        calendar.setInvoices(invoiceRepo);
+        List<TaxCalendarService.Deadline> des = calendar.upcoming(7L).stream()
+            .filter(d -> d.kind() == TaxCalendarService.Kind.DES).toList();
+        assertThat(des).singleElement().satisfies(d -> assertThat(d.amount()).isEqualByComparingTo("500.00"));
+        // tenthWorkingDay skips French public holidays (May 1 & May 8)
+        assertThat(TaxCalendarService.tenthWorkingDay(java.time.YearMonth.of(2026, 5))).isEqualTo(LocalDate.of(2026, 5, 19));
+    }
 }

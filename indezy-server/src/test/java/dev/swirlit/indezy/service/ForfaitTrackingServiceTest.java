@@ -512,4 +512,74 @@ class ForfaitTrackingServiceTest {
         when(timeEntries.findById(203L)).thenReturn(Optional.of(nullProjT));
         assertThatThrownBy(() -> service.deleteTimeEntry(1L, 10L, 203L)).isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void coversRemainingBudgetOverrunResolveAmountFallbackAndOwnershipBranches() {
+        // totalPct <= 100 but totalHt > fixedBudget -> exceedsBudget = true
+        ProjectMilestone pctBelowButOverBudget = new ProjectMilestone();
+        pctBelowButOverBudget.setId(21L);
+        pctBelowButOverBudget.setProject(project);
+        pctBelowButOverBudget.setFreelanceId(1L);
+        pctBelowButOverBudget.setTitle("Over");
+        pctBelowButOverBudget.setPercentage(new BigDecimal("50.00"));
+        pctBelowButOverBudget.setAmountHt(new BigDecimal("12000.00"));
+        pctBelowButOverBudget.setStatus(MilestoneStatus.PLANNED);
+        when(milestones.findByProjectIdOrderBySortOrderAscIdAsc(10L)).thenReturn(List.of(pctBelowButOverBudget));
+        assertThat(service.listMilestones(1L, 10L).exceedsBudget()).isTrue();
+
+        // amountHt == 0 with valid pct > 0 falls through to percentage calculation; pct > 0 with null/zero budget rejected
+        MilestoneView fromPct = service.createMilestone(1L, 10L, new MilestoneWrite(
+            "FallbackPct", new BigDecimal("20"), BigDecimal.ZERO, null, null, null, false, null));
+        assertThat(fromPct.amountHt()).isEqualByComparingTo("2000.00");
+
+        project.setFixedBudget(0);
+        assertThatThrownBy(() -> service.createMilestone(1L, 10L, new MilestoneWrite(
+            "NoBudgetPct", new BigDecimal("20"), null, null, null, null, false, null)))
+            .isInstanceOf(FieldRejectedException.class);
+        assertThat(service.createMilestone(1L, 10L, new MilestoneWrite(
+            "ZeroBudgetAmt", null, new BigDecimal("500"), null, null, null, false, null)).percentage()).isNull();
+        project.setFixedBudget(null);
+        assertThatThrownBy(() -> service.createMilestone(1L, 10L, new MilestoneWrite(
+            "NullBudgetPct", new BigDecimal("20"), null, null, null, null, false, null)))
+            .isInstanceOf(FieldRejectedException.class);
+
+        // Update excludes self from cap check
+        project.setFixedBudget(10_000);
+        when(milestones.findById(21L)).thenReturn(Optional.of(pctBelowButOverBudget));
+        MilestoneView selfUpdate = service.updateMilestone(1L, 10L, 21L, new MilestoneWrite(
+            "SelfCap", new BigDecimal("80"), null, null, null, null, false, null));
+        assertThat(selfUpdate.percentage()).isEqualByComparingTo("80.00");
+
+        // User with null targetDailyRate + time entry wrong freelanceId + milestone null project + project null freelance
+        User nullTargetUser = new User();
+        nullTargetUser.setTargetDailyRate(null);
+        when(users.findByEmail("dev@indezy.test")).thenReturn(Optional.of(nullTargetUser));
+        project.setDailyRate(null);
+        when(timeEntries.findByProjectIdOrderByWorkedOnDescIdDesc(10L)).thenReturn(List.of());
+        assertThat(service.listTimeEntries(1L, 10L).targetDailyRate()).isNull();
+
+        ProjectTimeEntry wrongOwnerT = new ProjectTimeEntry();
+        wrongOwnerT.setId(204L);
+        wrongOwnerT.setFreelanceId(99L);
+        wrongOwnerT.setProject(project);
+        when(timeEntries.findById(204L)).thenReturn(Optional.of(wrongOwnerT));
+        assertThatThrownBy(() -> service.deleteTimeEntry(1L, 10L, 204L)).isInstanceOf(ResourceNotFoundException.class);
+
+        ProjectMilestone nullProjM = new ProjectMilestone();
+        nullProjM.setId(22L);
+        nullProjM.setFreelanceId(1L);
+        nullProjM.setProject(null);
+        when(milestones.findById(22L)).thenReturn(Optional.of(nullProjM));
+        assertThatThrownBy(() -> service.deleteMilestone(1L, 10L, 22L)).isInstanceOf(ResourceNotFoundException.class);
+
+        when(milestones.findById(404L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.deleteMilestone(1L, 10L, 404L)).isInstanceOf(ResourceNotFoundException.class);
+
+        Project noOwner = new Project();
+        noOwner.setId(55L);
+        when(projects.findById(55L)).thenReturn(Optional.of(noOwner));
+        assertThatThrownBy(() -> service.listMilestones(1L, 55L)).isInstanceOf(ResourceNotFoundException.class);
+        when(projects.findById(56L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.listMilestones(1L, 56L)).isInstanceOf(ResourceNotFoundException.class);
+    }
 }
