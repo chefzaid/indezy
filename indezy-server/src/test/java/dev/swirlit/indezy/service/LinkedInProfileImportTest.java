@@ -290,8 +290,8 @@ public class LinkedInProfileImportTest {
         assertThat(LinkedInProfileImport.rows("Name\n\"Java\"")).containsExactly(Map.of("name", "Java"));
         assertThat(LinkedInProfileImport.rows("Name,Proficiency\nJava,")).containsExactly(Map.of("name", "Java", "proficiency", ""));
 
-        // Total unpacked bytes exceeding MAX_TOTAL_UNPACKED across multiple <= MAX_FILE entries
-        String bigCsv = "Name\n" + "Java\n".repeat(900_000); // ~4.5 MB each
+        // Total unpacked bytes exceeding MAX_TOTAL_UNPACKED across multiple <= MAX_FILE entries (1 row each to stay memory-light)
+        String bigCsv = "Name\n" + "A".repeat(4_500_000); // ~4.5 MB each
         byte[] hugeTotal = zip(Map.of(
             "a/Skills.csv", bigCsv,
             "b/Languages.csv", bigCsv,
