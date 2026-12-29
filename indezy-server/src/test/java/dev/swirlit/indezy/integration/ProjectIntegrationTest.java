@@ -2,10 +2,36 @@ package dev.swirlit.indezy.integration;
 
 import tools.jackson.databind.ObjectMapper;
 import dev.swirlit.indezy.dto.ProjectDto;
+import dev.swirlit.indezy.model.Freelance;
+import dev.swirlit.indezy.model.MissionLogEntry;
+import dev.swirlit.indezy.model.MissionPortalLink;
+import dev.swirlit.indezy.model.MissionTransitionPlan;
+import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.ProjectMilestone;
+import dev.swirlit.indezy.model.ProjectSubcontractor;
+import dev.swirlit.indezy.model.ProjectTimeEntry;
+import dev.swirlit.indezy.model.RecurringExpense;
+import dev.swirlit.indezy.model.SubcontractorEntry;
+import dev.swirlit.indezy.model.enums.ExpenseCategory;
+import dev.swirlit.indezy.model.enums.ExpenseFrequency;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
 import dev.swirlit.indezy.model.enums.WorkMode;
+import dev.swirlit.indezy.repository.FreelanceRepository;
+import dev.swirlit.indezy.repository.MissionLogEntryRepository;
+import dev.swirlit.indezy.repository.MissionPortalLinkRepository;
+import dev.swirlit.indezy.repository.MissionTransitionPlanRepository;
+import dev.swirlit.indezy.repository.ProjectMilestoneRepository;
+import dev.swirlit.indezy.repository.ProjectRepository;
+import dev.swirlit.indezy.repository.ProjectSubcontractorRepository;
+import dev.swirlit.indezy.repository.ProjectTimeEntryRepository;
+import dev.swirlit.indezy.repository.RecurringExpenseRepository;
+import dev.swirlit.indezy.repository.SubcontractorEntryRepository;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+
+import java.math.BigDecimal;
+import java.time.Instant;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureWebMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -51,6 +77,39 @@ class ProjectIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private ProjectRepository projectRepository;
+
+    @Autowired
+    private FreelanceRepository freelanceRepository;
+
+    @Autowired
+    private ProjectSubcontractorRepository subcontractorRepository;
+
+    @Autowired
+    private SubcontractorEntryRepository subcontractorEntryRepository;
+
+    @Autowired
+    private ProjectMilestoneRepository milestoneRepository;
+
+    @Autowired
+    private ProjectTimeEntryRepository timeEntryRepository;
+
+    @Autowired
+    private MissionLogEntryRepository missionLogEntryRepository;
+
+    @Autowired
+    private MissionTransitionPlanRepository transitionPlanRepository;
+
+    @Autowired
+    private MissionPortalLinkRepository portalLinkRepository;
+
+    @Autowired
+    private RecurringExpenseRepository recurringExpenseRepository;
+
+    @Autowired
+    private EntityManager entityManager;
 
     private MockMvc mockMvc;
 
@@ -311,6 +370,90 @@ class ProjectIntegrationTest {
         mockMvc.perform(patch("/projects/{id}/end", created.getId()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"endedOn\": \"" + LocalDate.now() + "\", \"reason\": \"Done\"}"))
             .andExpect(status().isConflict());
+    }
+
+    @Test
+    void deleteProject_WithMissionChildrenAndPortalLinks_ShouldCleanUpAllReferences() throws Exception {
+        ProjectDto created = objectMapper.readValue(mockMvc.perform(post("/projects")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(createValidProjectDto())))
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString(), ProjectDto.class);
+
+        Project project = projectRepository.findById(created.getId()).orElseThrow();
+        Freelance freelance = freelanceRepository.findById(100L).orElseThrow();
+
+        ProjectSubcontractor sub = new ProjectSubcontractor();
+        sub.setProject(project);
+        sub.setFreelanceId(100L);
+        sub.setPartnerName("Sub Co");
+        sub.setDailyCostHt(BigDecimal.valueOf(450));
+        sub = subcontractorRepository.save(sub);
+
+        SubcontractorEntry subEntry = new SubcontractorEntry();
+        subEntry.setSubcontractor(sub);
+        subEntry.setFreelanceId(100L);
+        subEntry.setEntryMonth("2026-06");
+        subEntry.setCostHt(BigDecimal.valueOf(2250));
+        subcontractorEntryRepository.save(subEntry);
+
+        ProjectMilestone milestone = new ProjectMilestone();
+        milestone.setProject(project);
+        milestone.setFreelanceId(100L);
+        milestone.setTitle("Phase 1");
+        milestone.setAmountHt(BigDecimal.valueOf(5000));
+        milestoneRepository.save(milestone);
+
+        ProjectTimeEntry timeEntry = new ProjectTimeEntry();
+        timeEntry.setProject(project);
+        timeEntry.setFreelanceId(100L);
+        timeEntry.setWorkedOn(LocalDate.of(2026, 6, 10));
+        timeEntry.setDays(BigDecimal.ONE);
+        timeEntryRepository.save(timeEntry);
+
+        MissionLogEntry logEntry = new MissionLogEntry();
+        logEntry.setProject(project);
+        logEntry.setFreelance(freelance);
+        logEntry.setWeekStart(LocalDate.of(2026, 6, 8));
+        logEntry.setSummary("Delivered payment gateway");
+        logEntry.setImpactTags(List.of("Architecture", "Backend"));
+        missionLogEntryRepository.save(logEntry);
+
+        MissionTransitionPlan plan = new MissionTransitionPlan();
+        plan.setProject(project);
+        plan.setFreelanceId(100L);
+        plan.setTargetEndDate(LocalDate.of(2026, 9, 30));
+        transitionPlanRepository.save(plan);
+
+        MissionPortalLink portalLink = new MissionPortalLink();
+        portalLink.setProjectId(project.getId());
+        portalLink.setFreelanceId(100L);
+        portalLink.setTokenHash("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
+        portalLink.setLabel("Client portal");
+        portalLink.setExpiresAt(Instant.now().plusSeconds(3600));
+        portalLinkRepository.save(portalLink);
+
+        RecurringExpense recurring = new RecurringExpense();
+        recurring.setFreelanceId(100L);
+        recurring.setProjectId(project.getId());
+        recurring.setLabel("Cloud hosting");
+        recurring.setCategory(ExpenseCategory.SOFTWARE);
+        recurring.setAmountTtc(BigDecimal.valueOf(120));
+        recurring.setFrequency(ExpenseFrequency.MONTHLY);
+        recurring = recurringExpenseRepository.save(recurring);
+
+        entityManager.flush();
+        entityManager.clear();
+
+        mockMvc.perform(delete("/projects/{id}", created.getId()))
+            .andExpect(status().isNoContent());
+
+        entityManager.flush();
+        entityManager.clear();
+
+        org.assertj.core.api.Assertions.assertThat(projectRepository.existsById(created.getId())).isFalse();
+        org.assertj.core.api.Assertions.assertThat(portalLinkRepository.findByProjectIdAndFreelanceIdOrderByCreatedAtDescIdDesc(created.getId(), 100L)).isEmpty();
+        org.assertj.core.api.Assertions.assertThat(recurringExpenseRepository.findById(recurring.getId()).orElseThrow().getProjectId()).isNull();
     }
 
     private ProjectDto createValidProjectDto() {

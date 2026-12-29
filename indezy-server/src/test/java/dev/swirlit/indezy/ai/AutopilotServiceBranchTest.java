@@ -26,7 +26,14 @@ import dev.swirlit.indezy.service.ContactEmailService;
 import dev.swirlit.indezy.service.ContactInteractionService;
 import dev.swirlit.indezy.service.OfferSearchService;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
+
+import java.sql.Connection;
+import java.sql.DatabaseMetaData;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -40,8 +47,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -78,13 +83,7 @@ class AutopilotServiceBranchTest {
             .isInstanceOf(InvalidStateException.class);
 
         service.setOptionalDependencies(contactEmails, jdbc, savedSearches);
-
-        // Advisory lock denied -> immediate return
-        when(jdbc.queryForObject(anyString(), eq(Boolean.class), anyLong())).thenReturn(false);
-        service.runNightly();
-
-        // Advisory lock throws (H2 fallback) -> proceeds
-        when(jdbc.queryForObject(anyString(), eq(Boolean.class), anyLong())).thenThrow(new RuntimeException("H2"));
+        stubPinnedPostgresLock(jdbc, true, false);
         User user = new User();
         user.setId(1L);
         user.setEmail("z@ex.com");
@@ -127,6 +126,71 @@ class AutopilotServiceBranchTest {
         service.runNightly();
         verify(drafts).save(any());
         assertPackAndSendDraft(service, packs, offers, drafts, contactEmails);
+    }
+
+    @Test
+    void coversPinnedPostgresAdvisoryLockDeniedUnlockFailureAndNonPostgresPath() throws SQLException {
+        UserRepository users = mock(UserRepository.class);
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        AutopilotService service = new AutopilotService(users, mock(FreelanceRepository.class), mock(OfferSearchService.class),
+            mock(OfferTriageAiService.class), mock(OfferVerdictRepository.class), mock(JobOfferRepository.class),
+            mock(AiService.class), mock(ContactInteractionService.class), mock(MessageAiService.class),
+            mock(AutopilotDraftRepository.class), mock(ContactRepository.class), mock(ApplicationPackAiService.class),
+            mock(AutopilotPackRepository.class), Clock.fixed(Instant.parse("2026-10-15T04:10:00Z"), ZoneOffset.UTC));
+        service.setOptionalDependencies(null, jdbc, null);
+
+        // Denied lock on PostgreSQL returns immediately without querying users
+        stubPinnedPostgresLock(jdbc, false, false);
+        service.runNightly();
+
+        // Acquired lock where unlock throws SQLException still completes cleanly
+        when(users.findByAutopilotTrue()).thenReturn(List.of());
+        Connection pgConn = stubPinnedPostgresLock(jdbc, true, true);
+        service.runNightly();
+        verify(pgConn).prepareStatement("SELECT pg_advisory_unlock(?)");
+
+        // Non-PostgreSQL (H2) path runs directly without PG advisory lock statements
+        Connection h2Conn = mock(Connection.class);
+        DatabaseMetaData h2Meta = mock(DatabaseMetaData.class);
+        when(h2Conn.getMetaData()).thenReturn(h2Meta);
+        when(h2Meta.getDatabaseProductName()).thenReturn("H2");
+        when(jdbc.execute(any(ConnectionCallback.class))).thenAnswer(inv -> {
+            @SuppressWarnings("unchecked")
+            ConnectionCallback<Void> cb = inv.getArgument(0);
+            return cb.doInConnection(h2Conn);
+        });
+        service.runNightly();
+    }
+
+    private static Connection stubPinnedPostgresLock(JdbcTemplate jdbc, boolean acquired, boolean failUnlock) {
+        Connection pgConn = mock(Connection.class);
+        DatabaseMetaData pgMeta = mock(DatabaseMetaData.class);
+        PreparedStatement lockPs = mock(PreparedStatement.class);
+        PreparedStatement unlockPs = mock(PreparedStatement.class);
+        ResultSet lockRs = mock(ResultSet.class);
+        ResultSet unlockRs = mock(ResultSet.class);
+        try {
+            when(pgConn.getMetaData()).thenReturn(pgMeta);
+            when(pgMeta.getDatabaseProductName()).thenReturn("PostgreSQL");
+            when(pgConn.prepareStatement("SELECT pg_try_advisory_lock(?)")).thenReturn(lockPs);
+            when(pgConn.prepareStatement("SELECT pg_advisory_unlock(?)")).thenReturn(unlockPs);
+            when(lockPs.executeQuery()).thenReturn(lockRs);
+            when(lockRs.next()).thenReturn(true);
+            when(lockRs.getBoolean(1)).thenReturn(acquired);
+            if (failUnlock) {
+                when(unlockPs.executeQuery()).thenThrow(new SQLException("closed"));
+            } else {
+                when(unlockPs.executeQuery()).thenReturn(unlockRs);
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+        when(jdbc.execute(any(ConnectionCallback.class))).thenAnswer(inv -> {
+            @SuppressWarnings("unchecked")
+            ConnectionCallback<Void> cb = inv.getArgument(0);
+            return cb.doInConnection(pgConn);
+        });
+        return pgConn;
     }
 
     private static void assertPackAndSendDraft(AutopilotService service, AutopilotPackRepository packs,

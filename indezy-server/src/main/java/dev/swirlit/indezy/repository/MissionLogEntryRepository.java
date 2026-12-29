@@ -19,4 +19,6 @@ public interface MissionLogEntryRepository extends JpaRepository<MissionLogEntry
     List<MissionLogEntry> findForCraMonth(@Param("projectId") Long projectId,
                                           @Param("from") LocalDate from,
                                           @Param("to") LocalDate to);
+
+    void deleteByProjectId(Long projectId);
 }

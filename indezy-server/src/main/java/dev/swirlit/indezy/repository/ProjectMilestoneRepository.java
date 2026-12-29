@@ -18,4 +18,6 @@ public interface ProjectMilestoneRepository extends JpaRepository<ProjectMilesto
     @Query("UPDATE ProjectMilestone m SET m.invoiceId = NULL, m.status = dev.swirlit.indezy.model.enums.MilestoneStatus.READY " +
         "WHERE m.invoiceId = :invoiceId")
     int releaseInvoice(@Param("invoiceId") Long invoiceId);
+
+    void deleteByProjectId(Long projectId);
 }

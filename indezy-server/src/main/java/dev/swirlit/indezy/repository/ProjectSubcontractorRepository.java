@@ -10,4 +10,6 @@ public interface ProjectSubcontractorRepository extends JpaRepository<ProjectSub
     List<ProjectSubcontractor> findByProjectIdOrderByIdAsc(Long projectId);
 
     List<ProjectSubcontractor> findByFreelanceIdOrderByProjectIdAscIdAsc(Long freelanceId);
+
+    void deleteByProjectId(Long projectId);
 }

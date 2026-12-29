@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.PostgresCatalog;
 import dev.swirlit.indezy.constants.ErrorMessages;
 import dev.swirlit.indezy.dto.OfferClusterDtos;
 import dev.swirlit.indezy.dto.OfferStateDto;
@@ -21,7 +22,9 @@ import dev.swirlit.indezy.util.Tokens;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.Session;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -70,10 +73,16 @@ public class OfferClusteringService {
     private final EntityManager entityManager;
     private final Clock clock;
     private ProjectRepository projects;
+    private JdbcTemplate jdbc;
 
     @Autowired(required = false)
     void setProjects(ProjectRepository projectRepo) {
         this.projects = projectRepo;
+    }
+
+    @Autowired(required = false)
+    void setJdbc(JdbcTemplate jdbcTemplate) {
+        this.jdbc = jdbcTemplate;
     }
 
     /**
@@ -543,9 +552,7 @@ public class OfferClusteringService {
 
     private boolean tryAdvisoryLock() {
         try {
-            Object dialect = entityManager.getEntityManagerFactory().getProperties().get("hibernate.dialect");
-            boolean postgres = dialect != null && dialect.toString().toLowerCase(Locale.ROOT).contains("postgres");
-            if (!postgres) {
+            if (!isPostgresDatabase()) {
                 return true;
             }
             Object locked = entityManager.createNativeQuery("SELECT pg_try_advisory_xact_lock(:key)")
@@ -556,6 +563,19 @@ public class OfferClusteringService {
             log.debug("Advisory lock unavailable on current database, continuing without lock: {}", ex.getMessage());
             return true;
         }
+    }
+
+    private boolean isPostgresDatabase() {
+        if (jdbc != null) {
+            return PostgresCatalog.isPostgres(jdbc);
+        }
+        Session session = entityManager.unwrap(Session.class);
+        if (session != null) {
+            String product = session.doReturningWork(conn -> conn.getMetaData().getDatabaseProductName());
+            return "PostgreSQL".equalsIgnoreCase(product);
+        }
+        Object dialect = entityManager.getEntityManagerFactory().getProperties().get("hibernate.dialect");
+        return dialect != null && dialect.toString().toLowerCase(Locale.ROOT).contains("postgres");
     }
 
     private static int find(int[] parent, int x) {

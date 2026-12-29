@@ -28,9 +28,14 @@ import dev.swirlit.indezy.service.ContactInteractionService;
 import dev.swirlit.indezy.service.OfferSearchService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -136,51 +141,61 @@ public class AutopilotService {
 
     @Scheduled(cron = "0 10 4 * * *", zone = "Europe/Paris")
     public void runNightly() {
-        boolean locked = tryAcquireNightlyLock();
-        if (!locked) {
-            log.debug("Autopilot nightly run already claimed by another replica");
+        org.springframework.jdbc.core.JdbcTemplate template = this.jdbc;
+        if (template == null) {
+            runNightlyLocked();
             return;
         }
-        try {
-            for (User user : users.findByAutopilotTrue()) {
-                try {
-                    int triaged = run(user);
-                    int drafted = draft(user);
-                    if (triaged + drafted > 0) {
-                        log.info("Autopilot triaged {} offer(s) and drafted {} follow-up(s) for account {}", triaged, drafted, user.getId());
-                    }
-                } catch (RuntimeException e) {
-                    log.warn("Autopilot run failed for account {}: {}", user.getId(), e.getMessage());
-                }
+        template.execute((ConnectionCallback<Void>) connection -> {
+            String product = connection.getMetaData().getDatabaseProductName();
+            if (!"PostgreSQL".equalsIgnoreCase(product)) {
+                runNightlyLocked();
+                return null;
             }
-        } finally {
-            releaseNightlyLock();
+            if (!tryAcquireOnConnection(connection)) {
+                log.debug("Autopilot nightly run already claimed by another replica");
+                return null;
+            }
+            try {
+                runNightlyLocked();
+            } finally {
+                releaseOnConnection(connection);
+            }
+            return null;
+        });
+    }
+
+    private void runNightlyLocked() {
+        for (User user : users.findByAutopilotTrue()) {
+            try {
+                int triaged = run(user);
+                int drafted = draft(user);
+                if (triaged + drafted > 0) {
+                    log.info("Autopilot triaged {} offer(s) and drafted {} follow-up(s) for account {}", triaged, drafted, user.getId());
+                }
+            } catch (RuntimeException e) {
+                log.warn("Autopilot run failed for account {}: {}", user.getId(), e.getMessage());
+            }
         }
     }
 
-    private boolean tryAcquireNightlyLock() {
-        org.springframework.jdbc.core.JdbcTemplate template = this.jdbc;
-        if (template == null) {
-            return true;
-        }
-        try {
-            Boolean acquired = template.queryForObject("SELECT pg_try_advisory_lock(?)", Boolean.class, NIGHTLY_ADVISORY_LOCK_KEY);
-            return Boolean.TRUE.equals(acquired);
-        } catch (RuntimeException e) {
-            // Non-PostgreSQL test databases (e.g. H2) do not have pg_try_advisory_lock; proceed single-node.
-            return true;
+    private static boolean tryAcquireOnConnection(java.sql.Connection connection) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement("SELECT pg_try_advisory_lock(?)")) {
+            ps.setLong(1, NIGHTLY_ADVISORY_LOCK_KEY);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getBoolean(1);
+            }
         }
     }
 
-    private void releaseNightlyLock() {
-        org.springframework.jdbc.core.JdbcTemplate template = this.jdbc;
-        if (template == null) {
-            return;
-        }
-        try {
-            template.queryForObject("SELECT pg_advisory_unlock(?)", Boolean.class, NIGHTLY_ADVISORY_LOCK_KEY);
-        } catch (RuntimeException ignored) {
-            // Non-PostgreSQL test databases or connection already closed.
+    private static void releaseOnConnection(java.sql.Connection connection) {
+        try (PreparedStatement ps = connection.prepareStatement("SELECT pg_advisory_unlock(?)")) {
+            ps.setLong(1, NIGHTLY_ADVISORY_LOCK_KEY);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+            }
+        } catch (SQLException ignored) {
+            // Connection already closed or lock released by session end.
         }
     }
 

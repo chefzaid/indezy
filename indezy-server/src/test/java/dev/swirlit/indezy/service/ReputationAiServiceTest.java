@@ -337,17 +337,10 @@ class ReputationAiServiceTest {
             new CompanyReputationDtos.CompanyProfile(tags2, null, null, null, List.of(), List.of(), null, null, List.of()), null)
             .watchOuts()).hasSize(2);
 
-        // Prefill briefCache to MAX_CACHE_ENTRIES to trigger clear; userId == null; ai returning null / null strengths
-        @SuppressWarnings("unchecked")
-        Map<String, CompanyReputationDtos.ReputationBrief> cache =
-            (Map<String, CompanyReputationDtos.ReputationBrief>) org.springframework.test.util.ReflectionTestUtils.getField(service, "briefCache");
-        for (int i = 0; i < 200; i++) {
-            cache.put("k-" + i, new CompanyReputationDtos.ReputationBrief(true, false, 3, List.of("x"), List.of(), null, List.of()));
-        }
-        var p1 = new CompanyReputationDtos.CompanyProfile(tags1, null, null, null, List.of(), List.of(), null, null, List.of());
-        when(reputation.profile(null, null, "name:t1")).thenReturn(p1);
+        // Deterministic fallback is NOT cached so transient failures or non-AI users never poison AI users
+        when(reputation.profile(null, null, "name:t1")).thenReturn(
+            new CompanyReputationDtos.CompanyProfile(tags1, null, null, null, List.of(), List.of(), null, null, List.of()));
         assertThat(service.summarize(null, null, "name:t1").aiGenerated()).isFalse();
-        assertThat(cache).hasSize(1);
 
         when(reputation.profile(1L, 10L, "name:t2"))
             .thenReturn(new CompanyReputationDtos.CompanyProfile(tags2, null, null, null, List.of(), List.of(), null, null, List.of()));
@@ -356,10 +349,14 @@ class ReputationAiServiceTest {
             .thenReturn(null, new ReputationAiService.AiBrief(null, null, null, null),
                 new ReputationAiService.AiBrief(java.util.Arrays.asList(null, "Ok"), null, null, null));
         assertThat(service.summarize(1L, 10L, "name:t2").aiGenerated()).isFalse();
-        cache.clear();
         assertThat(service.summarize(1L, 10L, "name:t2").aiGenerated()).isFalse();
-        cache.clear();
-        assertThat(service.summarize(1L, 10L, "name:t2").strengths()).containsExactly("Ok");
+        CompanyReputationDtos.ReputationBrief aiBrief = service.summarize(1L, 10L, "name:t2");
+        assertThat(aiBrief.aiGenerated()).isTrue();
+        assertThat(aiBrief.strengths()).containsExactly("Ok");
+        // Subsequent call serves cached AI brief
+        assertThat(service.summarize(1L, 10L, "name:t2")).isEqualTo(aiBrief);
+        service.setTransactions(null);
+        service.setClock(null);
 
         // polish with null userId, null AI response, null text in AI response, null contact name, and email-only optional field becoming blank
         Freelance fl = new Freelance();

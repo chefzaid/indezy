@@ -30,11 +30,13 @@ import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.InterviewStepRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
+import dev.swirlit.indezy.service.Transactions;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.text.Normalizer;
 import java.time.DayOfWeek;
@@ -97,6 +99,7 @@ public class VoiceCaptureAiService {
     private final FreelanceRepository freelances;
     private AiService ai;
     private dev.swirlit.indezy.service.ProjectService projectService;
+    private Transactions transactions = Transactions.inline();
 
     @Autowired(required = false)
     void setAi(AiService aiService) {
@@ -108,8 +111,12 @@ public class VoiceCaptureAiService {
         this.projectService = service;
     }
 
+    @Autowired(required = false)
+    void setTransactions(Transactions transactions) {
+        this.transactions = transactions != null ? transactions : Transactions.inline();
+    }
+
     /** Parses a raw transcript into matched workspace CRM proposals without mutating any data. */
-    @Transactional(readOnly = true)
     public ParseResponse parse(Long userId, Long freelanceId, ParseRequest req) {
         if (req == null || req.transcript() == null || req.transcript().isBlank()) {
             throw new FieldRejectedException("transcript", "Transcript must not be blank");
@@ -119,15 +126,19 @@ public class VoiceCaptureAiService {
             throw new FieldRejectedException("transcript", "Transcript exceeds 3000 characters");
         }
 
-        List<Client> workspaceClients = clients.findByFreelanceId(freelanceId);
-        List<Contact> workspaceContacts = contacts.findByFreelanceId(freelanceId);
-
-        Project contextProject = req.projectId() == null ? null : projects.findById(req.projectId())
-            .filter(p -> p.getFreelance() != null && Objects.equals(p.getFreelance().getId(), freelanceId))
-            .orElse(null);
-        Contact contextContact = req.contactId() == null ? null : workspaceContacts.stream()
-            .filter(c -> Objects.equals(c.getId(), req.contactId()))
-            .findFirst().orElse(null);
+        record ParseContext(List<Client> clients, List<Contact> contacts, Project project, Contact contact) {
+        }
+        ParseContext ctx = transactions.read(() -> {
+            List<Client> workspaceClients = clients.findByFreelanceId(freelanceId);
+            List<Contact> workspaceContacts = contacts.findByFreelanceId(freelanceId);
+            Project contextProject = req.projectId() == null ? null : projects.findById(req.projectId())
+                .filter(p -> p.getFreelance() != null && Objects.equals(p.getFreelance().getId(), freelanceId))
+                .orElse(null);
+            Contact contextContact = req.contactId() == null ? null : workspaceContacts.stream()
+                .filter(c -> Objects.equals(c.getId(), req.contactId()))
+                .findFirst().orElse(null);
+            return new ParseContext(workspaceClients, workspaceContacts, contextProject, contextContact);
+        });
 
         boolean usedAi = false;
         Extracted extracted = null;
@@ -139,6 +150,9 @@ public class VoiceCaptureAiService {
                 extracted = fromAi(aiNote, transcript);
                 usedAi = true;
             } catch (RuntimeException ex) {
+                if (ex instanceof IllegalStateException ise && TransactionSynchronizationManager.isActualTransactionActive()) {
+                    throw ise;
+                }
                 log.warn("Voice capture AI parse failed, falling back to deterministic parser: {}", ex.getMessage());
             }
         }
@@ -146,7 +160,7 @@ public class VoiceCaptureAiService {
             extracted = deterministicExtract(transcript, LocalDate.now(PARIS));
         }
 
-        return buildProposal(usedAi, extracted, workspaceClients, workspaceContacts, contextProject, contextContact);
+        return buildProposal(usedAi, extracted, ctx.clients(), ctx.contacts(), ctx.project(), ctx.contact());
     }
 
     /** Atomically persists the user-confirmed CRM entities in one transaction. */

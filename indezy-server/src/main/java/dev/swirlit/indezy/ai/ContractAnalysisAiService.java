@@ -20,6 +20,7 @@ import dev.swirlit.indezy.model.enums.ContractPoint;
 import dev.swirlit.indezy.pdf.DocxParagraphs;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.service.PurchaseOrderService;
+import dev.swirlit.indezy.service.Transactions;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.Loader;
@@ -30,6 +31,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -87,6 +89,7 @@ public class ContractAnalysisAiService {
     private final ProjectMapper projectMapper;
     private MalwareScanner malwareScanner;
     private AiService ai;
+    private Transactions transactions = Transactions.inline();
 
     @Autowired(required = false)
     void setMalwareScanner(MalwareScanner scanner) {
@@ -98,10 +101,14 @@ public class ContractAnalysisAiService {
         this.ai = aiService;
     }
 
+    @Autowired(required = false)
+    void setTransactions(Transactions transactions) {
+        this.transactions = transactions != null ? transactions : Transactions.inline();
+    }
+
     /** Analyzes an uploaded PDF or DOCX contract/PO without persisting the file. */
-    @Transactional(readOnly = true)
     public AnalysisResult analyze(Long userId, Long freelanceId, Long projectId, String fileName, byte[] content) {
-        requireProject(freelanceId, projectId);
+        transactions.read(() -> requireProject(freelanceId, projectId));
         if (content == null || content.length == 0 || content.length > MAX_BYTES) {
             throw new FieldRejectedException("file", "File must be between 1 byte and 10 MB");
         }
@@ -130,6 +137,9 @@ public class ContractAnalysisAiService {
                     MAX_AI_TOKENS, OutputConfig.Effort.MEDIUM);
                 return mapAiReading(safeName, reading);
             } catch (RuntimeException ex) {
+                if (ex instanceof IllegalStateException ise && TransactionSynchronizationManager.isActualTransactionActive()) {
+                    throw ise;
+                }
                 log.warn("AI contract analysis failed, using deterministic analyzer: {}", ex.getMessage());
             }
         }

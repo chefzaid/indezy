@@ -14,22 +14,23 @@ import dev.swirlit.indezy.model.enums.ReviewProcessTag;
 import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.ExternalCompanySnapshotRepository;
+import dev.swirlit.indezy.util.ExpiringCache;
 import dev.swirlit.indezy.util.TextEmails;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /**
@@ -48,6 +49,7 @@ public class ReputationAiService {
     static final int MIN_REVIEWS_FOR_BRIEF = 3;
     private static final int MAX_AI_TOKENS = 700;
     private static final int MAX_CACHE_ENTRIES = 200;
+    private static final Duration BRIEF_TTL = Duration.ofHours(6);
     private static final Pattern URL_PATTERN = Pattern.compile("(?i)\\b(?:https?://|www\\.)\\S+|\\b[\\w-]+\\.(?:com|fr|io|net|org)\\b");
     private static final Pattern PHONE_PATTERN = Pattern.compile("(?:\\+\\d{1,3}[\\s.-]?)?(?:\\(?0\\)?[\\s.-]?)?[1-9](?:[\\s.-]?\\d{2}){4}|\\d{9,}");
     private static final Pattern ACCUSATION_WORDS = Pattern.compile(
@@ -76,8 +78,11 @@ public class ReputationAiService {
     private final ContactRepository contacts;
     private ExternalCompanySnapshotRepository snapshots;
     private AiService ai;
+    private Transactions transactions = Transactions.inline();
+    private Clock clock = Clock.systemUTC();
 
-    private final Map<String, CompanyReputationDtos.ReputationBrief> briefCache = new ConcurrentHashMap<>();
+    private final ExpiringCache<String, CompanyReputationDtos.ReputationBrief> briefCache =
+        new ExpiringCache<>(BRIEF_TTL, MAX_CACHE_ENTRIES);
 
     @Autowired(required = false)
     void setAi(AiService ai) {
@@ -89,18 +94,34 @@ public class ReputationAiService {
         this.snapshots = snapshots;
     }
 
+    @Autowired(required = false)
+    void setTransactions(Transactions transactions) {
+        this.transactions = transactions != null ? transactions : Transactions.inline();
+    }
+
+    @Autowired(required = false)
+    void setClock(Clock clock) {
+        this.clock = clock != null ? clock : Clock.systemUTC();
+    }
+
     /** Generates (or serves cached) structured consensus brief for a company with >= 3 Indezy reviews. */
-    @Transactional(readOnly = true)
     public CompanyReputationDtos.ReputationBrief summarize(Long userId, Long freelanceId, String companyKey) {
-        CompanyReputationDtos.CompanyProfile profile = reputation.profile(userId, freelanceId, companyKey);
+        record BriefData(CompanyReputationDtos.CompanyProfile profile, Optional<ExternalCompanySnapshot> glassdoor) {
+        }
+        BriefData data = transactions.read(() -> {
+            CompanyReputationDtos.CompanyProfile profile = reputation.profile(userId, freelanceId, companyKey);
+            Optional<ExternalCompanySnapshot> glassdoor = loadPrivateSnapshot(freelanceId, profile.summary().myClientId());
+            return new BriefData(profile, glassdoor);
+        });
+        CompanyReputationDtos.CompanyProfile profile = data.profile();
         int reviewCount = profile.summary().reviewCount();
         if (reviewCount < MIN_REVIEWS_FOR_BRIEF) {
             return new CompanyReputationDtos.ReputationBrief(false, false, reviewCount, List.of(), List.of(), null, List.of());
         }
 
-        Optional<ExternalCompanySnapshot> glassdoor = loadPrivateSnapshot(freelanceId, profile.summary().myClientId());
+        Optional<ExternalCompanySnapshot> glassdoor = data.glassdoor();
         String cacheKey = buildCacheKey(profile, glassdoor.orElse(null));
-        CompanyReputationDtos.ReputationBrief cached = briefCache.get(cacheKey);
+        CompanyReputationDtos.ReputationBrief cached = briefCache.peek(cacheKey, clock.instant());
         if (cached != null) {
             return cached;
         }
@@ -121,30 +142,35 @@ public class ReputationAiService {
                         cleanList(raw.interviewQuestions(), 3));
                 }
             } catch (RuntimeException ex) {
+                if (ex instanceof IllegalStateException ise && TransactionSynchronizationManager.isActualTransactionActive()) {
+                    throw ise;
+                }
                 log.warn("Reputation AI brief failed for {}, falling back deterministically: {}", companyKey, ex.getMessage());
             }
         }
-        if (result == null) {
-            result = deterministicBrief(profile, glassdoor.orElse(null));
+        if (result != null) {
+            briefCache.put(cacheKey, clock.instant(), result);
+            return result;
         }
-        if (briefCache.size() >= MAX_CACHE_ENTRIES) {
-            briefCache.clear();
-        }
-        briefCache.put(cacheKey, result);
-        return result;
+        return deterministicBrief(profile, glassdoor.orElse(null));
     }
 
     /** Rewrites a draft company review factually so it avoids PII, contact names, insults, and defamation risk. */
-    @Transactional(readOnly = true)
     public NetworkReviewDtos.PolishResponse polish(Long userId, Long freelanceId, Long clientId,
                                                    NetworkReviewDtos.PolishRequest request) {
-        network.requireMember(userId);
-        Client client = clients.findById(clientId)
-            .filter(c -> c.getFreelance() != null && java.util.Objects.equals(c.getFreelance().getId(), freelanceId))
-            .orElseThrow(() -> new ResourceNotFoundException("Client not found"));
-        List<String> contactNames = contacts.findByClientId(clientId).stream()
-            .flatMap(c -> contactNameTokens(c).stream())
-            .toList();
+        record PolishContext(String companyName, List<String> contactNames) {
+        }
+        PolishContext ctx = transactions.read(() -> {
+            network.requireMember(userId);
+            Client client = clients.findById(clientId)
+                .filter(c -> c.getFreelance() != null && java.util.Objects.equals(c.getFreelance().getId(), freelanceId))
+                .orElseThrow(() -> new ResourceNotFoundException("Client not found"));
+            List<String> contactNames = contacts.findByClientId(clientId).stream()
+                .flatMap(c -> contactNameTokens(c).stream())
+                .toList();
+            return new PolishContext(client.getCompanyName(), contactNames);
+        });
+        List<String> contactNames = ctx.contactNames();
 
         String combined = joinNonBlank(request.text(), request.pros(), request.cons(), request.advice());
         Set<NetworkReviewFilter.Reason> reasons = NetworkReviewFilter.reasons(combined, contactNames, List.of());
@@ -153,7 +179,7 @@ public class ReputationAiService {
         if (ai != null && userId != null && ai.status(userId).available()) {
             try {
                 String payload = "<draft>\n" +
-                    "Company: " + client.getCompanyName() + "\n" +
+                    "Company: " + ctx.companyName() + "\n" +
                     "Detected filter reasons: " + String.join(", ", reasonNames) + "\n" +
                     "Summary: " + safe(request.text()) + "\n" +
                     "Pros: " + safe(request.pros()) + "\n" +
@@ -172,6 +198,9 @@ public class ReputationAiService {
                         sanitizeOptional(raw.advice(), contactNames));
                 }
             } catch (RuntimeException ex) {
+                if (ex instanceof IllegalStateException ise && TransactionSynchronizationManager.isActualTransactionActive()) {
+                    throw ise;
+                }
                 log.warn("AI review polish failed, applying deterministic factual polish: {}", ex.getMessage());
             }
         }

@@ -11,4 +11,6 @@ public interface MissionTransitionPlanRepository extends JpaRepository<MissionTr
     Optional<MissionTransitionPlan> findByProjectId(Long projectId);
 
     List<MissionTransitionPlan> findByFreelanceIdOrderByIdDesc(Long freelanceId);
+
+    void deleteByProjectId(Long projectId);
 }

@@ -30,12 +30,20 @@ import dev.swirlit.indezy.repository.CvProfileRepository;
 import dev.swirlit.indezy.repository.ExpenseRepository;
 import dev.swirlit.indezy.repository.InboxEmailRepository;
 import dev.swirlit.indezy.repository.InvoiceRepository;
+import dev.swirlit.indezy.repository.MissionLogEntryRepository;
+import dev.swirlit.indezy.repository.MissionPortalLinkRepository;
+import dev.swirlit.indezy.repository.MissionTransitionPlanRepository;
 import dev.swirlit.indezy.repository.NetworkMissionTakeRepository;
 import dev.swirlit.indezy.repository.ProfileExperienceRepository;
+import dev.swirlit.indezy.repository.ProjectMilestoneRepository;
 import dev.swirlit.indezy.repository.ProjectReferralRepository;
+import dev.swirlit.indezy.repository.ProjectSubcontractorRepository;
+import dev.swirlit.indezy.repository.ProjectTimeEntryRepository;
 import dev.swirlit.indezy.repository.PurchaseOrderRepository;
 import dev.swirlit.indezy.repository.QuoteRepository;
+import dev.swirlit.indezy.repository.RecurringExpenseRepository;
 import dev.swirlit.indezy.repository.SavedOfferSearchRepository;
+import dev.swirlit.indezy.repository.SubcontractorEntryRepository;
 import dev.swirlit.indezy.repository.UserRepository;
 import dev.swirlit.indezy.model.enums.WebhookEvent;
 import dev.swirlit.indezy.repository.ClientRepository;
@@ -122,6 +130,14 @@ public class ProjectService {
     private InboxEmailRepository inboxEmailRepository;
     private NetworkMissionTakeRepository networkMissionTakeRepository;
     private BookingRepository bookingRepository;
+    private SubcontractorEntryRepository subcontractorEntryRepository;
+    private ProjectSubcontractorRepository projectSubcontractorRepository;
+    private ProjectMilestoneRepository projectMilestoneRepository;
+    private ProjectTimeEntryRepository projectTimeEntryRepository;
+    private MissionLogEntryRepository missionLogEntryRepository;
+    private MissionTransitionPlanRepository missionTransitionPlanRepository;
+    private MissionPortalLinkRepository missionPortalLinkRepository;
+    private RecurringExpenseRepository recurringExpenseRepository;
     private UserRepository userRepository;
     private ProfileExperienceRepository profileExperienceRepository;
     private CvProfileRepository cvProfileRepository;
@@ -156,6 +172,28 @@ public class ProjectService {
         this.autopilotDraftRepository = drafts;
         this.inboxEmailRepository = inbox;
         this.networkMissionTakeRepository = takes;
+    }
+
+    @Autowired(required = false)
+    void setMissionCleanupRepositories(SubcontractorEntryRepository subcontractorEntries,
+                                       ProjectSubcontractorRepository subcontractors,
+                                       ProjectMilestoneRepository milestones,
+                                       ProjectTimeEntryRepository timeEntries) {
+        this.subcontractorEntryRepository = subcontractorEntries;
+        this.projectSubcontractorRepository = subcontractors;
+        this.projectMilestoneRepository = milestones;
+        this.projectTimeEntryRepository = timeEntries;
+    }
+
+    @Autowired(required = false)
+    void setMissionPortalCleanupRepositories(MissionLogEntryRepository missionLogs,
+                                             MissionTransitionPlanRepository transitionPlans,
+                                             MissionPortalLinkRepository portalLinks,
+                                             RecurringExpenseRepository recurringExpenses) {
+        this.missionLogEntryRepository = missionLogs;
+        this.missionTransitionPlanRepository = transitionPlans;
+        this.missionPortalLinkRepository = portalLinks;
+        this.recurringExpenseRepository = recurringExpenses;
     }
 
     @Autowired(required = false)
@@ -555,6 +593,30 @@ public class ProjectService {
         }
         if (bookingRepository != null) {
             bookingRepository.clearProject(id);
+        }
+        if (recurringExpenseRepository != null) {
+            recurringExpenseRepository.clearProject(id);
+        }
+        if (subcontractorEntryRepository != null) {
+            subcontractorEntryRepository.deleteBySubcontractorProjectId(id);
+        }
+        if (projectSubcontractorRepository != null) {
+            projectSubcontractorRepository.deleteByProjectId(id);
+        }
+        if (projectMilestoneRepository != null) {
+            projectMilestoneRepository.deleteByProjectId(id);
+        }
+        if (projectTimeEntryRepository != null) {
+            projectTimeEntryRepository.deleteByProjectId(id);
+        }
+        if (missionLogEntryRepository != null) {
+            missionLogEntryRepository.deleteByProjectId(id);
+        }
+        if (missionTransitionPlanRepository != null) {
+            missionTransitionPlanRepository.deleteByProjectId(id);
+        }
+        if (missionPortalLinkRepository != null) {
+            missionPortalLinkRepository.deleteByProjectId(id);
         }
         projectNoteRepository.deleteByProjectId(id);
         projectChatMessageRepository.deleteByProjectId(id);

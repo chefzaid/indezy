@@ -11,4 +11,6 @@ public interface SubcontractorEntryRepository extends JpaRepository<Subcontracto
     List<SubcontractorEntry> findBySubcontractorIdInOrderByEntryMonthDescIdDesc(Collection<Long> subcontractorIds);
 
     List<SubcontractorEntry> findByFreelanceIdOrderByEntryMonthDescIdDesc(Long freelanceId);
+
+    void deleteBySubcontractorProjectId(Long projectId);
 }

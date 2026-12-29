@@ -8,6 +8,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
@@ -23,6 +24,7 @@ import java.time.LocalDateTime;
  */
 @Entity
 @Table(name = "company_watches",
+    indexes = @Index(name = "idx_company_watch_key", columnList = "company_key"),
     uniqueConstraints = @UniqueConstraint(name = "uk_company_watch_user_key", columnNames = {"user_id", "company_key"}))
 @Getter
 @Setter

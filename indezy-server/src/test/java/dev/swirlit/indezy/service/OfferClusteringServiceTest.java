@@ -808,4 +808,26 @@ class OfferClusteringServiceTest {
         when(states.findStates(eq(1L), anyCollection())).thenReturn(List.of());
         assertThat(service.summariesFor(1L, List.of(o1)).get(110L).alreadyInPipelineProjectId()).isNull();
     }
+
+    @Test
+    void detectsPostgresViaJdbcAndHibernateSessionMetadataForAdvisoryLock() {
+        org.springframework.jdbc.core.JdbcTemplate jdbc = org.mockito.Mockito.mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        service.setJdbc(jdbc);
+        when(jdbc.execute(any(org.springframework.jdbc.core.ConnectionCallback.class))).thenReturn("PostgreSQL");
+        when(entityManager.createNativeQuery("SELECT pg_try_advisory_xact_lock(:key)")).thenReturn(query);
+        when(query.setParameter(eq("key"), any())).thenReturn(query);
+        when(query.getSingleResult()).thenReturn(Boolean.FALSE);
+        assertThat(service.refresh()).isZero();
+
+        when(jdbc.execute(any(org.springframework.jdbc.core.ConnectionCallback.class))).thenReturn("H2");
+        when(offers.findClusterCandidates(any(), any())).thenReturn(List.of());
+        assertThat(service.refresh()).isZero();
+
+        service.setJdbc(null);
+        org.hibernate.Session session = org.mockito.Mockito.mock(org.hibernate.Session.class);
+        when(entityManager.unwrap(org.hibernate.Session.class)).thenReturn(session);
+        when(session.doReturningWork(any())).thenReturn("PostgreSQL");
+        when(query.getSingleResult()).thenReturn(Boolean.FALSE);
+        assertThat(service.refresh()).isZero();
+    }
 }

@@ -10,4 +10,6 @@ public interface ProjectTimeEntryRepository extends JpaRepository<ProjectTimeEnt
     List<ProjectTimeEntry> findByProjectIdOrderByWorkedOnDescIdDesc(Long projectId);
 
     List<ProjectTimeEntry> findByFreelanceIdOrderByWorkedOnDescIdDesc(Long freelanceId);
+
+    void deleteByProjectId(Long projectId);
 }

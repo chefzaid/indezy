@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -48,10 +49,16 @@ public class MissionLogService {
     private final MissionLogEntryRepository entries;
     private final ProjectRepository projects;
     private AiService ai;
+    private Transactions transactions = Transactions.inline();
 
     @Autowired(required = false)
     void setAi(AiService aiService) {
         this.ai = aiService;
+    }
+
+    @Autowired(required = false)
+    void setTransactions(Transactions transactions) {
+        this.transactions = transactions != null ? transactions : Transactions.inline();
     }
 
     @Transactional(readOnly = true)
@@ -113,10 +120,18 @@ public class MissionLogService {
     }
 
     /** Distills logged weeks into 3-5 impact bullets for renewal review or Dossier/CV updates. */
-    @Transactional(readOnly = true)
     public SynthesisResponse synthesize(Long userId, Long freelanceId, Long projectId) {
-        Project project = requireProject(freelanceId, projectId);
-        List<MissionLogEntry> all = entries.findByProjectIdOrderByWeekStartDescIdDesc(projectId);
+        record SynthesisInput(Project project, List<MissionLogEntry> all) {
+        }
+        SynthesisInput input = transactions.read(() -> {
+            Project project = requireProject(freelanceId, projectId);
+            List<MissionLogEntry> list = entries.findByProjectIdOrderByWeekStartDescIdDesc(projectId);
+            // Eagerly materialize lazy ElementCollection tags inside the read transaction.
+            list.forEach(e -> e.setImpactTags(e.getImpactTags()));
+            return new SynthesisInput(project, list);
+        });
+        Project project = input.project();
+        List<MissionLogEntry> all = input.all();
         if (all.isEmpty()) {
             return new SynthesisResponse(false, 0, List.of(), "");
         }
@@ -141,6 +156,9 @@ public class MissionLogService {
                         res.renewalPitch() != null ? res.renewalPitch().strip() : "");
                 }
             } catch (RuntimeException ex) {
+                if (ex instanceof IllegalStateException ise && TransactionSynchronizationManager.isActualTransactionActive()) {
+                    throw ise;
+                }
                 log.warn("Mission log AI synthesis failed, using deterministic synthesis: {}", ex.getMessage());
             }
         }
