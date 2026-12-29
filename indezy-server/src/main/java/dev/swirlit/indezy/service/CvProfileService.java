@@ -223,6 +223,7 @@ public class CvProfileService {
         if (profile.getTwinId() != null) {
             profiles.findByIdAndFreelanceId(profile.getTwinId(), freelanceId).ifPresent(twin -> twin.setTwinId(null));
         }
+        users.unlinkPublicCvProfile(profile.getId());
         shares.deleteByProfileId(profile.getId());
         revisions.deleteByProfileId(profile.getId());
         profiles.delete(profile);
@@ -609,8 +610,11 @@ public class CvProfileService {
         List<DossierDto.Skill> skills = dossier.skills();
         if (profile.skills() != null) {
             Map<String, DossierDto.Skill> byName = new LinkedHashMap<>();
-            dossier.skills().forEach(skill -> byName.putIfAbsent(skill.name().toLowerCase(Locale.ROOT), skill));
-            skills = profile.skills().stream().map(name -> byName.remove(name.strip().toLowerCase(Locale.ROOT))).filter(Objects::nonNull).toList();
+            dossier.skills().forEach(skill -> byName.putIfAbsent(
+                dev.swirlit.indezy.util.SkillNames.key(dev.swirlit.indezy.util.SkillNames.canonical(skill.name())), skill));
+            skills = profile.skills().stream()
+                .map(name -> byName.remove(dev.swirlit.indezy.util.SkillNames.key(dev.swirlit.indezy.util.SkillNames.canonical(name))))
+                .filter(Objects::nonNull).toList();
         }
         String summary = Boolean.FALSE.equals(profile.showSummary()) ? null :
             (blank(profile.summary()) == null ? dossier.summary() : profile.summary().strip());

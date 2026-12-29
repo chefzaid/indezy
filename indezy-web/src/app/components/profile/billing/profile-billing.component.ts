@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject, forwardRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnDestroy, OnInit, inject, forwardRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 import { MatButtonModule } from '@angular/material/button';
@@ -56,6 +57,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   private readonly notifications = inject(NotificationService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly legalForms = LEGAL_FORMS;
   readonly microActivities = MICRO_ACTIVITIES;
@@ -188,7 +190,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
       return;
     }
     this.uploadingLogo = true;
-    this.billing.uploadLogo(file).subscribe({
+    this.billing.uploadLogo(file).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: identity => {
         this.uploadingLogo = false;
         this.showLogo(identity.logoId ?? null);
@@ -213,7 +215,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
       this.notifications.error('profile.billing.termsFileRefused');
       return;
     }
-    this.billing.uploadTermsFile(file).subscribe({
+    this.billing.uploadTermsFile(file).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: identity => {
         this.termsFileId = identity.quoteTermsFileId ?? null;
         this.version = identity.version;
@@ -234,7 +236,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
       this.notifications.error('profile.billing.letterheadRefused');
       return;
     }
-    this.billing.uploadLetterhead(file).subscribe({
+    this.billing.uploadLetterhead(file).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: identity => {
         this.letterheadId = identity.letterheadId ?? null;
         this.version = identity.version;
@@ -252,14 +254,14 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
     if (this.letterheadId === null) {
       return;
     }
-    this.billing.letterhead(this.letterheadId).subscribe({
+    this.billing.letterhead(this.letterheadId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blob => saveBlob(blob, 'papier-en-tete.pdf'),
       error: () => this.notifications.error('profile.billing.loadError')
     });
   }
 
   removeLetterhead(): void {
-    this.removeConfirmed(() => this.billing.removeLetterhead().subscribe({
+    this.removeConfirmed(() => this.billing.removeLetterhead().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: identity => {
         this.letterheadId = null;
         this.version = identity?.version;
@@ -269,7 +271,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   }
 
   removeTermsFile(): void {
-    this.removeConfirmed(() => this.billing.removeTermsFile().subscribe({
+    this.removeConfirmed(() => this.billing.removeTermsFile().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: identity => {
         this.termsFileId = null;
         this.version = identity?.version;
@@ -282,7 +284,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
     if (this.termsFileId === null) {
       return;
     }
-    this.billing.termsFile(this.termsFileId).subscribe({
+    this.billing.termsFile(this.termsFileId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blob => saveBlob(blob, 'cgv.pdf'),
       error: () => this.notifications.error('profile.billing.loadError')
     });
@@ -303,7 +305,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
     const bold = files.length === 2 ? files.find(file => /bold|gras/i.test(file.name)) ?? files[1] : null;
     const regular = files.find(file => file !== bold) ?? files[0];
     this.uploadingFont = true;
-    this.billing.uploadFont(regular, bold).subscribe({
+    this.billing.uploadFont(regular, bold).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: identity => {
         this.uploadingFont = false;
         this.fontFamily = identity.fontFamily ?? null;
@@ -322,7 +324,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   }
 
   removeFont(): void {
-    this.removeConfirmed(() => this.billing.removeFont().subscribe({
+    this.removeConfirmed(() => this.billing.removeFont().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: identity => {
         this.fontFamily = null;
         this.version = identity?.version;
@@ -335,6 +337,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   /** Removes an uploaded file once confirmed: it is deleted, to upload again to use it. */
   private removeConfirmed(remove: () => void): void {
     this.confirm.confirm({ messageKey: 'profile.billing.removeFileConfirm', confirmKey: 'profile.billing.logoRemove', danger: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(confirmed => {
         if (confirmed) {
           remove();
@@ -343,7 +346,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   }
 
   removeLogo(): void {
-    this.removeConfirmed(() => this.billing.removeLogo().subscribe({
+    this.removeConfirmed(() => this.billing.removeLogo().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: identity => {
         this.version = identity?.version;
         this.showLogo(null);
@@ -389,7 +392,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
     });
     // Kept from being changed until read: saved from the empty form, it would clear the identity.
     this.form.disable({ emitEvent: false });
-    this.billing.identity().subscribe({
+    this.billing.identity().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: identity => {
         this.show(identity);
         this.form.enable({ emitEvent: false });
@@ -542,7 +545,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
     }
     const identity = this.formIdentity();
     this.saving = true;
-    this.billing.saveIdentity(identity).subscribe({
+    this.billing.saveIdentity(identity).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: saved => {
         this.show(saved);
         this.saving = false;
@@ -551,9 +554,11 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
       error: (error: unknown) => {
         this.saving = false;
         if (error instanceof HttpErrorResponse && error.status === 409 && typeof this.notifications.errorWithAction === 'function') {
-          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000).subscribe(() => {
-            this.billing.identity().subscribe({ next: refreshed => this.show(refreshed), error: () => undefined });
-          });
+          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => {
+              this.billing.identity().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: refreshed => this.show(refreshed), error: () => undefined });
+            });
           return;
         }
         this.notifications.error('profile.billing.saveError');

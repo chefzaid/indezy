@@ -20,7 +20,7 @@ Codebase-verified bugs, data-integrity/migration gaps, financial math defects, N
   - Fix `WATCHED_COMPANY_REVIEW` notification rendering (`system()`, `systemIcon()`, `link()`, `typesMany` i18n, and `ProfileNetworkComponent.noticeTypes`).
   - Fix N+1 & reliability: `CompanyWatchService.list()` single-pass lookup, `CompanyDirectory` not caching transient HTTP failures, `CompanyScorecardService` batch/preload + `left join fetch p.steps` + rounding `paymentDays`, `@RetriedOnRace` + first-publish-only & fallback-key watcher notifications + `Clock` injection in `NetworkReviewService`, `CompanyReputationService.addToCrm()` routing through `ClientService.create()`, and `ExternalBenchmarksService` returning snapshots across sources.
 
-- [ ] **Batch AJ — PWA Offline Fix, Billing/Recurring/Kanban/CV/Frontend State & A11y Polish**
+- [x] **Batch AJ — PWA Offline Fix, Billing/Recurring/Kanban/CV/Frontend State & A11y Polish**
   - Fix the 8 dead API URLs in `indezy-web/ngsw-config.json`, add missing Wave 1–5 & Reputation JSON read endpoints, and exclude binary PDF/DOCX/receipt blobs from `workspace-reads`.
   - Fix Recurring Expenses UI (VAT rate selector defaulted by category/VAT-exempt status, `dayOfMonth`, inline edit, unparsed forwarded draft amount input) + backend `RecurringExpenseService` backfill duplicate guard & `receipt` DTO mapping.
   - Fix Invoicing & Quotes state bugs: refresh original invoice after issuing credit note in `InvoicesComponent`, preserve `unitCode` & `vatTreatment` on edit/duplicate in Invoices & Quotes, release detached rebillable expenses in `InvoiceService.update()`, fix multi-currency KPI summing in `QuotesComponent`, and tenant-scope `termsFiles` in `QuoteService.render()`.

@@ -11,6 +11,7 @@ import {
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -25,6 +26,7 @@ import {
   CashflowSimulationRequest,
   CashflowSimulationResponse
 } from '../../models';
+import { AuthService } from '../../services/auth/auth.service';
 import { CashflowService } from '../../services/cashflow/cashflow.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
@@ -53,9 +55,14 @@ const BALANCE_STORAGE_KEY = 'indezy.cashflow.startingBalance';
 })
 export class CashflowComponent implements OnInit {
   private readonly api = inject(CashflowService);
+  private readonly auth = inject(AuthService, { optional: true });
   private readonly notifications = inject(NotificationService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+
+  private resizeObserver: ResizeObserver | null = null;
+  private forecastSub?: Subscription;
+  private simulateSub?: Subscription;
 
   @ViewChild('cashflowCanvas') canvasRef?: ElementRef<HTMLCanvasElement>;
 
@@ -86,6 +93,11 @@ export class CashflowComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => {
+      this.disconnectResizeObserver();
+      this.forecastSub?.unsubscribe();
+      this.simulateSub?.unsubscribe();
+    });
     this.loadForecast();
   }
 
@@ -96,19 +108,22 @@ export class CashflowComponent implements OnInit {
     this.loading = true;
     this.simulation = null;
     this.cdr.markForCheck();
-    this.api.forecast(this.months, this.startingBalance).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: res => {
-        this.forecast = res;
-        this.loading = false;
-        this.cdr.markForCheck();
-        setTimeout(() => this.drawChart(), 0);
-      },
-      error: () => {
-        this.loading = false;
-        this.notifications.error('cashflow.loadError');
-        this.cdr.markForCheck();
-      }
-    });
+    this.forecastSub?.unsubscribe();
+    this.forecastSub = this.api.forecast(this.months, this.startingBalance)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: res => {
+          this.forecast = res;
+          this.loading = false;
+          this.cdr.markForCheck();
+          this.scheduleChartDraw();
+        },
+        error: () => {
+          this.loading = false;
+          this.notifications.error('cashflow.loadError');
+          this.cdr.markForCheck();
+        }
+      });
   }
 
   runSimulation(): void {
@@ -117,20 +132,23 @@ export class CashflowComponent implements OnInit {
     this.simRequest.months = this.months;
     this.simulating = true;
     this.cdr.markForCheck();
-    this.api.simulate(this.simRequest).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: res => {
-        this.simulation = res;
-        this.forecast = res.baseline;
-        this.simulating = false;
-        this.cdr.markForCheck();
-        setTimeout(() => this.drawChart(), 0);
-      },
-      error: () => {
-        this.simulating = false;
-        this.notifications.error('cashflow.simulateError');
-        this.cdr.markForCheck();
-      }
-    });
+    this.simulateSub?.unsubscribe();
+    this.simulateSub = this.api.simulate(this.simRequest)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: res => {
+          this.simulation = res;
+          this.forecast = res.baseline;
+          this.simulating = false;
+          this.cdr.markForCheck();
+          this.scheduleChartDraw();
+        },
+        error: () => {
+          this.simulating = false;
+          this.notifications.error('cashflow.simulateError');
+          this.cdr.markForCheck();
+        }
+      });
   }
 
   resetSimulation(): void {
@@ -147,7 +165,17 @@ export class CashflowComponent implements OnInit {
     };
     this.simulation = null;
     this.cdr.markForCheck();
-    setTimeout(() => this.drawChart(), 0);
+    this.scheduleChartDraw();
+  }
+
+  toggleTableView(): void {
+    this.showTableView = !this.showTableView;
+    this.cdr.markForCheck();
+    if (this.showTableView) {
+      this.disconnectResizeObserver();
+    } else {
+      this.scheduleChartDraw();
+    }
   }
 
   toggleMonth(month: CashflowMonth): void {
@@ -159,9 +187,15 @@ export class CashflowComponent implements OnInit {
     return m.taxOut + m.contributionsOut + m.expensesOut + m.remunerationOut;
   }
 
+  private storageKey(): string {
+    const userId = this.auth?.getUser?.()?.id;
+    return userId ? `${BALANCE_STORAGE_KEY}.${userId}` : BALANCE_STORAGE_KEY;
+  }
+
   private loadSavedBalance(): number {
     try {
-      const raw = globalThis.localStorage?.getItem(BALANCE_STORAGE_KEY);
+      const raw = globalThis.localStorage?.getItem(this.storageKey())
+        ?? globalThis.localStorage?.getItem(BALANCE_STORAGE_KEY);
       const parsed = raw ? Number(raw) : 15000;
       return Number.isFinite(parsed) && parsed >= 0 ? parsed : 15000;
     } catch {
@@ -171,10 +205,44 @@ export class CashflowComponent implements OnInit {
 
   private saveBalance(value: number): void {
     try {
-      globalThis.localStorage?.setItem(BALANCE_STORAGE_KEY, String(Math.max(0, value || 0)));
+      globalThis.localStorage?.setItem(this.storageKey(), String(Math.max(0, value || 0)));
     } catch {
       // ignore storage errors in restricted environments
     }
+  }
+
+  private scheduleChartDraw(): void {
+    if (this.showTableView) {
+      return;
+    }
+    setTimeout(() => {
+      this.drawChart();
+      this.observeCanvasResize();
+    }, 0);
+  }
+
+  private observeCanvasResize(): void {
+    const canvas = this.canvasRef?.nativeElement;
+    if (!canvas || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    this.disconnectResizeObserver();
+    this.resizeObserver = new ResizeObserver(() => this.drawChart());
+    this.resizeObserver.observe(canvas);
+  }
+
+  private disconnectResizeObserver(): void {
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
+  }
+
+  private formatTick(val: number): string {
+    const abs = Math.abs(val);
+    if (abs >= 1000) {
+      const k = val / 1000;
+      return `${Number.isInteger(k) ? k : k.toFixed(1)}k€`;
+    }
+    return `${Math.round(val)}€`;
   }
 
   private drawChart(): void {
@@ -212,13 +280,25 @@ export class CashflowComponent implements OnInit {
     const span = Math.max(1, maxBar - minVal);
     const yOf = (val: number): number => padTop + ((maxBar - val) / span) * chartH;
     const zeroY = yOf(0);
+    const labelColor = getComputedStyle(canvas).color || '#1f2937';
 
-    // Zero baseline
-    ctx.strokeStyle = 'rgba(128,128,128,0.35)';
-    ctx.beginPath();
-    ctx.moveTo(padLeft, zeroY);
-    ctx.lineTo(width - padRight, zeroY);
-    ctx.stroke();
+    // Y-axis ticks & faint gridlines
+    const ticks = minVal < 0 ? [maxBar, maxBar / 2, 0, minVal] : [maxBar, maxBar / 2, 0];
+    ctx.font = '11px system-ui, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ticks.forEach(t => {
+      const y = yOf(t);
+      ctx.strokeStyle = t === 0 ? 'rgba(128,128,128,0.45)' : 'rgba(128,128,128,0.16)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padLeft, y);
+      ctx.lineTo(width - padRight, y);
+      ctx.stroke();
+      ctx.fillStyle = labelColor;
+      ctx.fillText(this.formatTick(t), padLeft - 6, y);
+    });
+    ctx.textBaseline = 'alphabetic';
 
     const step = chartW / timeline.length;
     const barW = Math.max(6, Math.min(18, step * 0.28));
@@ -234,7 +314,7 @@ export class CashflowComponent implements OnInit {
       ctx.fillStyle = '#ef4444';
       ctx.fillRect(cx + 1, zeroY - outH, barW, outH);
 
-      ctx.fillStyle = getComputedStyle(canvas).color || '#1f2937';
+      ctx.fillStyle = labelColor;
       ctx.font = '11px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(m.month.slice(2), cx, height - 10);

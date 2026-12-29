@@ -105,6 +105,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByMessageEmailToken(String token);
 
+    /** Unlinks any public profile CV reference pointing to a CV profile that is being deleted. */
+    @Modifying
+    @Query("update User u set u.publicCvProfileId = null where u.publicCvProfileId = :profileId")
+    int unlinkPublicCvProfile(@Param("profileId") Long profileId);
+
     /** The accounts put on hold before the date, and not disabled: due to be deleted for good. */
     @Query("SELECT u.id FROM User u WHERE u.deletedAt IS NOT NULL AND u.deletedAt < :before AND u.disabledAt IS NULL ORDER BY u.id")
     List<Long> heldBefore(@Param("before") LocalDateTime before);

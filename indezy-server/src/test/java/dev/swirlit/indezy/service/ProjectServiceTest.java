@@ -557,7 +557,7 @@ class ProjectServiceTest extends ProjectServiceTestSupport {
         assertThat(user.getSkillDetails().get("JavaScript").getYears()).isEqualTo(4);
         assertThat(cvOk.getSkills()).contains("JavaScript").doesNotContain("\"JS\"");
         assertThat(searchOk.getFilters()).contains("JavaScript");
-        verify(expRepo).save(exp);
+        verify(expRepo).saveAll(List.of(exp));
         verify(userRepo).save(user);
         verify(cvRepo).save(cvOk);
         verify(searchRepo).save(searchOk);

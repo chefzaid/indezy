@@ -361,7 +361,7 @@
               <mat-icon>{{ showAllStatuses ? 'unfold_less' : 'unfold_more' }}</mat-icon>
               {{ (showAllStatuses ? 'simulators.compare.showCore' : 'simulators.compare.showAll') | translate }}
             </button>
-            <button mat-stroked-button type="button" (click)="showChartTable = !showChartTable">
+            <button mat-stroked-button type="button" (click)="toggleChartTable()">
               <mat-icon>{{ showChartTable ? 'bar_chart' : 'table_chart' }}</mat-icon>
               {{ (showChartTable ? 'simulators.compare.showChart' : 'simulators.compare.showChartTable') | translate }}
             </button>

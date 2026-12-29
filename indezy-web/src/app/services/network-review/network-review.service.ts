@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { CompanyReputationService } from '../company-reputation/company-reputation.service';
 import {
   CompanyReviewDraft,
   CompanyReviews,
@@ -39,6 +40,7 @@ export interface PolishReviewResponse {
 })
 export class NetworkReviewService {
   private readonly http = inject(HttpClient);
+  private readonly reputation = inject(CompanyReputationService, { optional: true });
   private readonly BASE_URL = `${environment.apiUrl}/network/reviews`;
   private readonly CLIENT_URL = `${this.BASE_URL}/client`;
 
@@ -58,16 +60,18 @@ export class NetworkReviewService {
   }
 
   write(clientId: number, draft: CompanyReviewDraft): Observable<CompanyReviews> {
-    return this.http.put<CompanyReviews>(`${this.CLIENT_URL}/${clientId}`, draft);
+    return this.http.put<CompanyReviews>(`${this.CLIENT_URL}/${clientId}`, draft).pipe(
+      tap(() => this.reputation?.clearCache())
+    );
   }
 
   delete(clientId: number, track?: ReviewTrack): Observable<void> {
-    if (track && track !== 'MISSION') {
-      return this.http.delete<void>(`${this.CLIENT_URL}/${clientId}`, {
-        params: new HttpParams().set('track', track)
-      });
-    }
-    return this.http.delete<void>(`${this.CLIENT_URL}/${clientId}`);
+    const req$ = track && track !== 'MISSION'
+      ? this.http.delete<void>(`${this.CLIENT_URL}/${clientId}`, {
+          params: new HttpParams().set('track', track)
+        })
+      : this.http.delete<void>(`${this.CLIENT_URL}/${clientId}`);
+    return req$.pipe(tap(() => this.reputation?.clearCache()));
   }
 
   toggleHelpful(reviewId: number): Observable<HelpfulVoteResult> {

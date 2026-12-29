@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
@@ -13,6 +15,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTabsModule } from '@angular/material/tabs';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
 import { NetworkNavComponent } from '../nav/network-nav.component';
 import {
@@ -25,7 +28,16 @@ import {
 } from '../../../services/company-reputation/company-reputation.service';
 import { NetworkReviewService } from '../../../services/network-review/network-review.service';
 import { NotificationService } from '../../../services/notification/notification.service';
-import { CompanyReview, ReviewKind } from '../../../models';
+import { CompanyReview, ReviewKind, ReviewProcessTag } from '../../../models';
+
+const PROCESS_TAGS: ReviewProcessTag[] = [
+  'FAST_AND_RESPECTFUL',
+  'CLEAR_TECHNICAL_FIT',
+  'GHOSTING',
+  'RATE_BAIT_AND_SWITCH',
+  'PHANTOM_MISSION',
+  'EXCESSIVE_STEPS'
+];
 
 /**
  * 360° Company & ESN Reputation Hub (/network/companies & /network/companies/:companyKey):
@@ -49,6 +61,7 @@ import { CompanyReview, ReviewKind } from '../../../models';
     MatProgressSpinnerModule,
     MatSelectModule,
     MatTabsModule,
+    MatTooltipModule,
     TranslateModule,
     NetworkNavComponent
   ],
@@ -62,6 +75,10 @@ export class CompanyReputationHubComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private searchSub?: Subscription;
+  private profileSub?: Subscription;
 
   query = '';
   kindFilter: ReviewKind | null = null;
@@ -70,6 +87,7 @@ export class CompanyReputationHubComponent implements OnInit {
   withReviewsOnly = false;
 
   notMember = false;
+  profileNotFound = false;
   loading = false;
   addingKey: string | null = null;
   votingReviewId: number | null = null;
@@ -84,11 +102,30 @@ export class CompanyReputationHubComponent implements OnInit {
   selectedBrief: ReputationBrief | null = null;
   selectedKey: string | null = null;
 
+  get profileInterviewTagEntries(): { tag: ReviewProcessTag; count: number }[] {
+    const counts = this.selectedProfile?.interviewAverages?.tagCounts;
+    if (!counts) {
+      return [];
+    }
+    return PROCESS_TAGS
+      .map(tag => ({ tag, count: counts[tag] ?? 0 }))
+      .filter(entry => entry.count > 0);
+  }
+
+  isTagNegative(tag: ReviewProcessTag): boolean {
+    return tag === 'GHOSTING' || tag === 'RATE_BAIT_AND_SWITCH' || tag === 'PHANTOM_MISSION' || tag === 'EXCESSIVE_STEPS';
+  }
+
   ngOnInit(): void {
-    this.route.paramMap.subscribe(params => {
+    this.destroyRef.onDestroy(() => {
+      this.searchSub?.unsubscribe();
+      this.profileSub?.unsubscribe();
+    });
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const key = params.get('companyKey');
       this.selectedKey = key;
       this.selectedBrief = null;
+      this.profileNotFound = false;
       this.loadWatchlist();
       if (key) {
         this.loadProfile(key);
@@ -102,13 +139,14 @@ export class CompanyReputationHubComponent implements OnInit {
 
   runSearch(): void {
     this.loading = true;
-    this.reputation.search({
+    this.searchSub?.unsubscribe();
+    this.searchSub = this.reputation.search({
       q: this.query,
       kind: this.kindFilter,
       minRating: this.minRating,
       maxPaymentDays: this.maxPaymentDays,
       withReviewsOnly: this.withReviewsOnly
-    }).subscribe({
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: list => {
         this.results = list;
         this.loading = false;
@@ -122,14 +160,14 @@ export class CompanyReputationHubComponent implements OnInit {
   }
 
   loadLeaderboards(): void {
-    this.reputation.leaderboards().subscribe({
+    this.reputation.leaderboards().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: lb => this.leaderboards = lb,
       error: () => this.leaderboards = null
     });
   }
 
   loadWatchlist(): void {
-    this.reputation.watchlist().subscribe({
+    this.reputation.watchlist().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: list => {
         this.watchlist = list;
         this.watchedKeys = new Set(list.map(w => w.companyKey));
@@ -151,7 +189,7 @@ export class CompanyReputationHubComponent implements OnInit {
     }
     this.watchBusyKey = summary.companyKey;
     if (this.watchedKeys.has(summary.companyKey)) {
-      this.reputation.unwatch(summary.companyKey).subscribe({
+      this.reputation.unwatch(summary.companyKey).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.watchBusyKey = null;
           this.watchedKeys.delete(summary.companyKey);
@@ -169,7 +207,7 @@ export class CompanyReputationHubComponent implements OnInit {
         companyName: summary.companyName,
         siren: summary.siren,
         kind: summary.kind
-      }).subscribe({
+      }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: item => {
           this.watchBusyKey = null;
           this.watchedKeys.add(item.companyKey);
@@ -189,7 +227,7 @@ export class CompanyReputationHubComponent implements OnInit {
       return;
     }
     this.watchBusyKey = companyKey;
-    this.reputation.unwatch(companyKey).subscribe({
+    this.reputation.unwatch(companyKey).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.watchBusyKey = null;
         this.watchedKeys.delete(companyKey);
@@ -208,7 +246,7 @@ export class CompanyReputationHubComponent implements OnInit {
       return;
     }
     this.loadingBrief = true;
-    this.reputation.aiSummary(companyKey).subscribe({
+    this.reputation.aiSummary(companyKey).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: brief => {
         this.selectedBrief = brief;
         this.loadingBrief = false;
@@ -222,16 +260,20 @@ export class CompanyReputationHubComponent implements OnInit {
 
   loadProfile(companyKey: string): void {
     this.loading = true;
-    this.reputation.profile(companyKey).subscribe({
+    this.profileNotFound = false;
+    this.profileSub?.unsubscribe();
+    this.profileSub = this.reputation.profile(companyKey).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: profile => {
         this.selectedProfile = profile;
         this.loading = false;
         this.notMember = false;
+        this.profileNotFound = false;
       },
       error: (err: HttpErrorResponse) => {
         this.loading = false;
         this.selectedProfile = null;
         this.notMember = err.status === 409;
+        this.profileNotFound = err.status !== 409;
       }
     });
   }
@@ -249,7 +291,7 @@ export class CompanyReputationHubComponent implements OnInit {
       companyName: summary.companyName,
       siren: summary.siren,
       kind: summary.kind
-    }).subscribe({
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
         this.addingKey = null;
         summary.inMyCrm = true;
@@ -268,7 +310,7 @@ export class CompanyReputationHubComponent implements OnInit {
       return;
     }
     this.votingReviewId = review.id;
-    this.reviewService.toggleHelpful(review.id).subscribe({
+    this.reviewService.toggleHelpful(review.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
         review.helpfulCount = res.helpfulCount;
         review.helpfulVotedByMe = res.votedByMe;

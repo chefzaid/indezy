@@ -291,7 +291,8 @@ public class QuoteService {
             return new ActivityReportService.PdfFile(fileName, pdf.renderDocx(quote, seller, buyer, paymentTermDays, terms, termsFile != null,
                 template));
         }
-        byte[] termsPdf = termsFile == null || termsFiles == null ? null : termsFiles.findById(termsFile).map(DocumentTermsFile::getContent).orElse(null);
+        byte[] termsPdf = termsFile == null || termsFiles == null ? null :
+            termsFiles.findByIdAndFreelanceId(termsFile, freelanceId).map(DocumentTermsFile::getContent).orElse(null);
         return new ActivityReportService.PdfFile(fileName, pdf.render(quote, seller, buyer, paymentTermDays, terms, termsPdf));
     }
 

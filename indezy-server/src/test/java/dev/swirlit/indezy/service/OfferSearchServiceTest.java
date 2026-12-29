@@ -444,12 +444,12 @@ class OfferSearchServiceTest {
         older.setOfferId(8L);
         older.setGoodFit(false);
         older.setVerdict("Old");
-        older.setCreatedAt(java.time.LocalDateTime.ofInstant(NOW.minusSeconds(7200), java.time.ZoneId.systemDefault()));
+        older.setCreatedAt(java.time.LocalDateTime.ofInstant(NOW.minusSeconds(7200), java.time.ZoneOffset.UTC));
         dev.swirlit.indezy.model.OfferVerdict newer = new dev.swirlit.indezy.model.OfferVerdict();
         newer.setOfferId(7L);
         newer.setGoodFit(true);
         newer.setVerdict("Great match");
-        newer.setUpdatedAt(java.time.LocalDateTime.ofInstant(NOW.minusSeconds(3600), java.time.ZoneId.systemDefault()));
+        newer.setUpdatedAt(java.time.LocalDateTime.ofInstant(NOW.minusSeconds(3600), java.time.ZoneOffset.UTC));
         when(verdictRepo.findByFreelanceIdAndOfferIdIn(eq(3L), any())).thenReturn(List.of(older, newer));
         service.setVerdicts(verdictRepo);
 

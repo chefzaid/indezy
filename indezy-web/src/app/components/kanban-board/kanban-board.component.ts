@@ -291,6 +291,13 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
         next: () => {
           card.status = newStatus;
           card.lostReason = refusal?.lostReason;
+          card.refusedBy = newStatus === ProjectStatus.LOST
+            ? 'RECRUITER'
+            : newStatus === ProjectStatus.WITHDRAWN
+              ? 'FREELANCE'
+              : undefined;
+          card.updatedAt = new Date().toISOString();
+          this.rebuildCardMeta();
           if (targetCards && targetCards.length > 0) {
             this.persistColumnOrder(targetCards);
           }
@@ -444,10 +451,14 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
       });
   }
 
-  /** Re-pin favorites to the top of a column after a toggle (mirrors the backend ordering). */
+  /** Re-pin favorites to the top of a column after a toggle while preserving manual boardPosition ordering. */
   private sortColumn(status: string): void {
-    this.getCardsForColumn(status).sort(
-      (a, b) => Number(b.isFavorite ?? false) - Number(a.isFavorite ?? false)
-    );
+    this.getCardsForColumn(status).sort((a, b) => {
+      const favDiff = Number(b.isFavorite ?? false) - Number(a.isFavorite ?? false);
+      if (favDiff !== 0) {
+        return favDiff;
+      }
+      return (a.boardPosition ?? Number.MAX_SAFE_INTEGER) - (b.boardPosition ?? Number.MAX_SAFE_INTEGER);
+    });
   }
 }

@@ -64,7 +64,7 @@ public class CompanyReputationService {
     private Clock clock = Clock.systemUTC();
 
     @Autowired(required = false)
-    void setReviewService(NetworkReviewService reviewService) {
+    void setReviewService(@org.springframework.context.annotation.Lazy NetworkReviewService reviewService) {
         this.reviewService = reviewService;
     }
 

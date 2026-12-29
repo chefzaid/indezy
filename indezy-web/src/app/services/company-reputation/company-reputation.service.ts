@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, catchError, of, shareReplay } from 'rxjs';
+import { Observable, catchError, distinctUntilChanged, map, of, shareReplay, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { AuthService } from '../auth/auth.service';
 import {
   CompanyReview,
   InterviewReviewAverages,
@@ -123,8 +124,15 @@ export interface WatchedCompany {
 })
 export class CompanyReputationService {
   private readonly http = inject(HttpClient, { optional: true });
+  private readonly auth = inject(AuthService, { optional: true });
   private readonly API_URL = `${environment.apiUrl}/network/companies`;
   private readonly lookupCache = new Map<string, Observable<CompanyReputationSummary | null>>();
+
+  constructor() {
+    this.auth?.currentUser$
+      ?.pipe(map(u => u?.id ?? null), distinctUntilChanged())
+      .subscribe(() => this.clearCache());
+  }
 
   search(filters?: CompanySearchFilters): Observable<CompanyReputationSummary[]> {
     let params = new HttpParams();
@@ -199,7 +207,9 @@ export class CompanyReputationService {
   }
 
   addToCrm(payload: AddToCrmPayload): Observable<AddToCrmResponse> {
-    return this.http!.post<AddToCrmResponse>(`${this.API_URL}/add-to-crm`, payload);
+    return this.http!.post<AddToCrmResponse>(`${this.API_URL}/add-to-crm`, payload).pipe(
+      tap(() => this.clearCache())
+    );
   }
 
   aiSummary(companyKey: string): Observable<ReputationBrief> {

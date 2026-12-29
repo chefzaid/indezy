@@ -101,6 +101,9 @@ import { CompanyReputationService, CompanyReputationSummary } from '../../../ser
     .rep-pay.fast { color: #059669; font-weight: 600; }
     .rep-pay.slow { color: #dc2626; font-weight: 600; }
     .rep-flag { color: #dc2626; }
+    :host-context(.dark-theme) .rep-pay.fast { color: #34d399; }
+    :host-context(.dark-theme) .rep-pay.slow,
+    :host-context(.dark-theme) .rep-flag { color: #f87171; }
   `]
 })
 export class CompanyReputationBadgeComponent implements OnChanges {

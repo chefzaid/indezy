@@ -130,7 +130,9 @@ public class RecurringExpenseService {
             target = YearMonth.now(clock.withZone(PARIS));
         }
         String monthKey = target.toString();
-        if (monthKey.equals(template.getLastGeneratedMonth())) {
+        String note = "Abonnement " + monthKey;
+        if (monthKey.equals(template.getLastGeneratedMonth()) ||
+                expenseRepo.existsByFreelanceIdAndLabelAndNotes(freelanceId, template.getLabel(), note)) {
             throw new InvalidStateException("This recurring expense has already been confirmed for " + monthKey);
         }
 
@@ -138,7 +140,7 @@ public class RecurringExpenseService {
         Expense expense = saveExpenseFromFields(new ExpenseSpec(freelanceId, target.atDay(day), template.getLabel(),
             template.getCategory(), template.getAmountTtc(), template.getVatRate(),
             template.getProjectId(), template.isRebillable(), req != null ? req.receiptId() : null,
-            "Abonnement " + monthKey));
+            note));
 
         // Keep lastGeneratedMonth monotonic so backfilling an earlier month never makes the current month due again.
         YearMonth previous = null;
@@ -248,7 +250,7 @@ public class RecurringExpenseService {
             projectId, rebillable, draft.getReceiptId(), "Forwarded receipt"));
         draft.setStatus(ForwardedExpenseDraft.Status.CONFIRMED);
         forwardedRepo.save(draft);
-        return toExpenseDto(saved);
+        return toExpenseDto(saved, draft.getReceiptId());
     }
 
     @Transactional
@@ -435,9 +437,17 @@ public class RecurringExpenseService {
             d.getLabel(), d.getCategory(), d.getAmountTtc(), d.getVatRate(), d.getReceiptId(), d.getStatus(), d.getVersion());
     }
 
-    private static ExpenseDtos.Expense toExpenseDto(Expense e) {
+    private ExpenseDtos.Expense toExpenseDto(Expense e) {
+        return toExpenseDto(e, null);
+    }
+
+    private ExpenseDtos.Expense toExpenseDto(Expense e, Long receiptId) {
+        ExpenseDtos.Receipt receipt = receiptId == null ? null :
+            receiptRepo.findSummary(receiptId, e.getFreelanceId())
+                .map(r -> new ExpenseDtos.Receipt(r.getId(), r.getFileName(), r.getContentType(), r.getSizeBytes()))
+                .orElse(null);
         return new ExpenseDtos.Expense(e.getId(), e.getSpentOn(), e.getLabel(), e.getCategory(), e.getAmount(),
-            e.getVat(), e.getVatRate(), e.getProjectId(), e.getProjectRole(), e.getNotes(), null,
+            e.getVat(), e.getVatRate(), e.getProjectId(), e.getProjectRole(), e.getNotes(), receipt,
             e.isRebillable(), e.getInvoiceId(), e.getDistanceKm(), e.getVehicleHorsepower(), e.isVehicleElectric(),
             e.getVehicleType(), e.getVersion());
     }

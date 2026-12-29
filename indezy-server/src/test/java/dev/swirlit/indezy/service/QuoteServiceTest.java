@@ -211,7 +211,7 @@ class QuoteServiceTest {
         when(quotes.findByIdAndFreelanceId(12L, 1L)).thenReturn(Optional.of(q));
         DocumentTermsFile termsFile = new DocumentTermsFile();
         termsFile.setContent(new byte[] {3, 4});
-        when(termsFiles.findById(77L)).thenReturn(Optional.of(termsFile));
+        when(termsFiles.findByIdAndFreelanceId(77L, 1L)).thenReturn(Optional.of(termsFile));
         when(pdf.render(any(), any(), any(), any(), any(), any())).thenReturn(new byte[] {1, 2});
         when(pdf.renderDocx(any(), any(), any(), any(), any(), anyBoolean(), any())).thenReturn(new byte[] {5, 6});
         when(templates.content(1L, DocumentTemplateKind.QUOTE))
@@ -400,7 +400,7 @@ class QuoteServiceTest {
         when(quotes.findByIdAndFreelanceId(33L, 1L)).thenReturn(Optional.of(enDraft));
         when(clients.findById(2L)).thenReturn(Optional.empty());
         freelance.getBilling().setQuoteTermsFileId(88L);
-        when(termsFiles.findById(88L)).thenReturn(Optional.empty());
+        when(termsFiles.findByIdAndFreelanceId(88L, 1L)).thenReturn(Optional.empty());
         when(pdf.render(any(), any(), any(), any(), any(), any())).thenReturn(new byte[] {1});
         when(pdf.renderDocx(any(), any(), any(), any(), any(), anyBoolean(), any())).thenReturn(new byte[] {2});
         when(templates.content(1L, DocumentTemplateKind.QUOTE)).thenReturn(Optional.of(new byte[] {9}));

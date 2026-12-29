@@ -397,7 +397,7 @@ public class InvoiceService {
         }
         Long previousProjectId = invoice.getProjectId();
         write(invoice, draft);
-        if (previousProjectId != null && !Objects.equals(previousProjectId, invoice.getProjectId())) {
+        if (draft.expenseIds() != null || (previousProjectId != null && !Objects.equals(previousProjectId, invoice.getProjectId()))) {
             expenses.release(invoice.getId());
         }
         Invoice saved = invoices.saveAndFlush(invoice);
@@ -405,15 +405,16 @@ public class InvoiceService {
         return toDto(saved);
     }
 
-    /** Links selected unbilled rebillable expenses from any month/project onto this draft invoice. */
+    /** Links selected unbilled rebillable expenses from any month/project onto this draft invoice in one batch read. */
     private void attachExpenses(Long freelanceId, Invoice saved, List<Long> expenseIds) {
         if (saved.isCreditNote() || expenseIds == null || expenseIds.isEmpty()) {
             return;
         }
-        for (Long expenseId : expenseIds) {
-            expenses.findByIdAndFreelanceId(expenseId, freelanceId)
-                .filter(e -> e.isRebillable() && (e.getInvoiceId() == null || saved.getId().equals(e.getInvoiceId())))
-                .ifPresent(e -> e.setInvoiceId(saved.getId()));
+        for (dev.swirlit.indezy.model.Expense expense : expenses.findAllById(expenseIds)) {
+            if (freelanceId.equals(expense.getFreelanceId()) && expense.isRebillable() &&
+                    (expense.getInvoiceId() == null || saved.getId().equals(expense.getInvoiceId()))) {
+                expense.setInvoiceId(saved.getId());
+            }
         }
     }
 

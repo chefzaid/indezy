@@ -1158,7 +1158,9 @@
       "polish": "Reformuler factuellement",
       "polishTip": "Retire automatiquement noms de contacts, coordonnées et termes diffamatoires tout en gardant votre retour honnête.",
       "polished": "Brouillon reformulé de manière factuelle.",
-      "polishError": "Impossible de reformuler le brouillon."
+      "polishError": "Impossible de reformuler le brouillon.",
+      "polishedWithReasons": "Brouillon reformulé factuellement (points détectés : {{ reasons }}).",
+      "quarterPrefix": "T"
     },
     "openWebsite": "Ouvrir le site de {{name}} (nouvel onglet)",
     "externalBenchmarks": {
@@ -6078,7 +6080,9 @@
       "briefStrengths": "Points forts récurrents",
       "briefWatchOuts": "Points de vigilance",
       "briefQuestions": "3 questions à poser en entretien",
-      "briefError": "Impossible de générer la synthèse pour le moment."
+      "briefError": "Impossible de générer la synthèse pour le moment.",
+      "trendLabel": "Tendance 12 mois",
+      "notFound": "Cette fiche entreprise est introuvable."
     },
     "communities": {
       "tab": "Communautés",
@@ -6570,6 +6574,7 @@
       "empty": "Aucun abonnement récurrent configuré.",
       "lastConfirmed": "dernier validé {{ month }}",
       "confirmMonth": "Valider ce mois",
+      "dayOfMonth": "Jour du mois",
       "saved": "Abonnement enregistré.",
       "saveError": "Impossible d'enregistrer l'abonnement.",
       "confirmed": "Note de frais créée pour ce mois.",
@@ -8156,7 +8161,8 @@
       "net90d": "À 90 jours",
       "runway": "Runway estimé",
       "minBalance": "Point bas",
-      "vatReserve": "TVA nette à reverser"
+      "vatReserve": "TVA nette à reverser",
+      "upcoming90d": "Impôts 90j"
     },
     "chart": {
       "title": "Flux mensuels et solde cumulé",
@@ -8175,6 +8181,8 @@
       "vacationWeeks": "Semaines de congés",
       "renewalShift": "Décalage fin mission (mois)",
       "largeExpense": "Dépense exceptionnelle",
+      "largeExpenseMonth": "Mois de la dépense",
+      "largeExpenseDefaultMonth": "Mois prochain",
       "run": "Simuler",
       "reset": "Réinitialiser",
       "deltaLabel": "Impact sur le solde final",

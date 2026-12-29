@@ -41,7 +41,7 @@
       <mat-card class="kpi">
         <span class="k-label">{{ 'cashflow.kpis.vatReserve' | translate }}</span>
         <strong class="k-val">{{ cf.taxReserve.netVatReserve | number:'1.0-0' }} €</strong>
-        <small>URSSAF: {{ cf.taxReserve.accruedContributions | number:'1.0-0' }} € · 90j: {{ cf.taxReserve.upcomingTaxes90d | number:'1.0-0' }} €</small>
+        <small>URSSAF: {{ cf.taxReserve.accruedContributions | number:'1.0-0' }} € · {{ 'cashflow.kpis.upcoming90d' | translate }}: {{ cf.taxReserve.upcomingTaxes90d | number:'1.0-0' }} €</small>
       </mat-card>
     </div>
 
@@ -53,7 +53,7 @@
             <span class="legend"><i class="dot in"></i>{{ 'cashflow.chart.inflows' | translate }}</span>
             <span class="legend"><i class="dot out"></i>{{ 'cashflow.chart.outflows' | translate }}</span>
             <span class="legend"><i class="dot bal"></i>{{ 'cashflow.chart.balance' | translate }}</span>
-            <button mat-stroked-button type="button" (click)="showTableView = !showTableView">
+            <button mat-stroked-button type="button" (click)="toggleTableView()">
               <mat-icon>{{ showTableView ? 'show_chart' : 'table_chart' }}</mat-icon>
               {{ (showTableView ? 'cashflow.chart.showChart' : 'cashflow.chart.showTable') | translate }}
             </button>
@@ -131,6 +131,17 @@
               <span matTextSuffix>€</span>
             </mat-form-field>
           </div>
+          @if ((simRequest.plannedLargeExpense ?? 0) > 0) {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>{{ 'cashflow.whatIf.largeExpenseMonth' | translate }}</mat-label>
+              <mat-select [(ngModel)]="simRequest.plannedExpenseMonth" data-cashflow-expense-month>
+                <mat-option [value]="null">{{ 'cashflow.whatIf.largeExpenseDefaultMonth' | translate }}</mat-option>
+                @for (m of cf.timeline; track m.month) {
+                  <mat-option [value]="m.month">{{ m.month }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          }
           <div class="sim-buttons">
             <button mat-flat-button color="primary" type="button" (click)="runSimulation()" [disabled]="simulating" data-cashflow-run-sim>
               <mat-icon>science</mat-icon>
@@ -170,7 +181,11 @@
           </thead>
           <tbody>
             @for (m of cf.timeline; track m.month) {
-              <tr class="clickable" [class.expanded]="expandedMonth === m.month" (click)="toggleMonth(m)">
+              <tr class="clickable" [class.expanded]="expandedMonth === m.month" tabindex="0" role="button"
+                [attr.aria-expanded]="expandedMonth === m.month"
+                (click)="toggleMonth(m)"
+                (keydown.enter)="toggleMonth(m)"
+                (keydown.space)="$event.preventDefault(); toggleMonth(m)">
                 <td>
                   <span class="month-cell">
                     <mat-icon aria-hidden="true">{{ expandedMonth === m.month ? 'expand_less' : 'expand_more' }}</mat-icon>

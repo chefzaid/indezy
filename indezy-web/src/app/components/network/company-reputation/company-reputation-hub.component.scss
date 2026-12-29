@@ -64,6 +64,7 @@
 .card-actions,
 .hero-top,
 .kpi-row,
+.sub-metrics,
 .od-chips,
 .ext-links,
 .red-flags,
@@ -112,12 +113,45 @@
   color: #047857;
 }
 
+.sub-metrics {
+  margin-top: 10px;
+}
+
 .flag-chip {
   padding: 2px 8px;
   border-radius: 999px;
   font-size: 0.72rem;
   background: rgba(239, 68, 68, 0.14);
   color: #b91c1c;
+
+  &.positive {
+    background: rgba(16, 185, 129, 0.14);
+    color: #047857;
+  }
+}
+
+:host-context(.dark-theme) {
+  .kind-pill {
+    background: rgba(129, 140, 248, 0.24);
+    color: #c7d2fe;
+
+    &.esn {
+      background: rgba(56, 189, 248, 0.24);
+      color: #bae6fd;
+    }
+  }
+
+  .pay-pill,
+  .badge-verified,
+  .flag-chip.positive {
+    background: rgba(52, 211, 153, 0.22);
+    color: #a7f3d0;
+  }
+
+  .flag-chip {
+    background: rgba(248, 113, 113, 0.24);
+    color: #fecaca;
+  }
 }
 
 .kpi {

@@ -11,7 +11,7 @@ import {
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subject, debounceTime } from 'rxjs';
+import { Subject, Subscription, debounceTime } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -329,6 +329,15 @@ export class SimulatorsComponent implements OnInit {
   ];
 
   private readonly recompute$ = new Subject<void>();
+  private resizeObserver: ResizeObserver | null = null;
+  private compareSub?: Subscription;
+  private labSub?: Subscription;
+  private leversSub?: Subscription;
+  private sweepSub?: Subscription;
+  private crossoverSub?: Subscription;
+  private expensesSub?: Subscription;
+  private holdingSub?: Subscription;
+  private reverseSub?: Subscription;
 
   view: SimulatorView = 'compare';
   disclosureTier: DisclosureTier = 'essential';
@@ -397,6 +406,7 @@ export class SimulatorsComponent implements OnInit {
   scenarioDescription = '';
   editingScenarioId: number | null = null;
   editingScenarioVersion: number | undefined;
+  editingScenarioFavorite = false;
   selectedDiffIds: number[] = [];
   diffResults: { scenario: SimulationScenario; result: SimulationResult }[] = [];
   exportingId: number | null = null;
@@ -545,7 +555,8 @@ export class SimulatorsComponent implements OnInit {
   runExpenses(): void {
     this.loadingExpenses = true;
     this.cdr.markForCheck();
-    this.api.expenses(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.expensesSub?.unsubscribe();
+    this.expensesSub = this.api.expenses(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
         this.expensesBreakdown = res;
         this.loadingExpenses = false;
@@ -577,6 +588,18 @@ export class SimulatorsComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => {
+      this.resizeObserver?.disconnect();
+      this.resizeObserver = null;
+      this.compareSub?.unsubscribe();
+      this.labSub?.unsubscribe();
+      this.leversSub?.unsubscribe();
+      this.sweepSub?.unsubscribe();
+      this.crossoverSub?.unsubscribe();
+      this.expensesSub?.unsubscribe();
+      this.holdingSub?.unsubscribe();
+      this.reverseSub?.unsubscribe();
+    });
     this.recompute$.pipe(debounceTime(250), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.runCompare();
       if (this.view === 'expenses' || this.showInlineExpenses) {
@@ -726,7 +749,8 @@ export class SimulatorsComponent implements OnInit {
     this.loadingCompare = true;
     const statuses = this.showAllStatuses ? ALL_LEGAL_STATUSES : CORE_COMPARE_STATUSES;
     this.cdr.markForCheck();
-    this.api.compare(this.input, statuses).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.compareSub?.unsubscribe();
+    this.compareSub = this.api.compare(this.input, statuses).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
         this.comparison = res;
         this.loadingCompare = false;
@@ -736,7 +760,7 @@ export class SimulatorsComponent implements OnInit {
           this.inspectedResult = res.results.find(r => r.status === this.input.status) ?? res.results[0] ?? null;
         }
         this.cdr.markForCheck();
-        setTimeout(() => this.drawCompareChart(), 0);
+        this.scheduleChartsRedraw();
       },
       error: () => {
         this.loadingCompare = false;
@@ -744,6 +768,57 @@ export class SimulatorsComponent implements OnInit {
         this.cdr.markForCheck();
       }
     });
+  }
+
+  toggleChartTable(): void {
+    this.showChartTable = !this.showChartTable;
+    this.cdr.markForCheck();
+    if (!this.showChartTable) {
+      this.scheduleChartsRedraw();
+    }
+  }
+
+  private scheduleChartsRedraw(): void {
+    setTimeout(() => {
+      if (!this.showChartTable) {
+        this.drawCompareChart();
+        if (this.crossoverResult) {
+          this.drawCrossoverChart();
+        }
+      }
+      if (this.sweepResult) {
+        this.drawSweepChart();
+      }
+      this.observeChartsResize();
+    }, 0);
+  }
+
+  private observeChartsResize(): void {
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    this.resizeObserver?.disconnect();
+    const targets = [
+      this.compareChartRef?.nativeElement,
+      this.crossoverChartRef?.nativeElement,
+      this.sweepChartRef?.nativeElement
+    ].filter((el): el is HTMLCanvasElement => Boolean(el));
+    if (!targets.length) {
+      this.resizeObserver = null;
+      return;
+    }
+    this.resizeObserver = new ResizeObserver(() => {
+      if (!this.showChartTable) {
+        this.drawCompareChart();
+        if (this.crossoverResult) {
+          this.drawCrossoverChart();
+        }
+      }
+      if (this.sweepResult) {
+        this.drawSweepChart();
+      }
+    });
+    targets.forEach(el => this.resizeObserver!.observe(el));
   }
 
   inspectRow(result: SimulationResult): void {
@@ -759,7 +834,8 @@ export class SimulatorsComponent implements OnInit {
   runLab(): void {
     this.loadingLab = true;
     this.cdr.markForCheck();
-    this.api.simulate(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.labSub?.unsubscribe();
+    this.labSub = this.api.simulate(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
         this.labResult = res;
         this.loadingLab = false;
@@ -776,7 +852,8 @@ export class SimulatorsComponent implements OnInit {
   }
 
   runLevers(): void {
-    this.api.levers(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.leversSub?.unsubscribe();
+    this.leversSub = this.api.levers(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
         this.leversAnalysis = res;
         this.cdr.markForCheck();
@@ -791,12 +868,13 @@ export class SimulatorsComponent implements OnInit {
   runSweep(): void {
     this.loadingSweep = true;
     this.cdr.markForCheck();
-    this.api.sweep(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.sweepSub?.unsubscribe();
+    this.sweepSub = this.api.sweep(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
         this.sweepResult = res;
         this.loadingSweep = false;
         this.cdr.markForCheck();
-        setTimeout(() => this.drawSweepChart(), 0);
+        this.scheduleChartsRedraw();
       },
       error: () => {
         this.loadingSweep = false;
@@ -816,12 +894,13 @@ export class SimulatorsComponent implements OnInit {
   runCrossover(): void {
     this.loadingCrossover = true;
     this.cdr.markForCheck();
-    this.api.crossover(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.crossoverSub?.unsubscribe();
+    this.crossoverSub = this.api.crossover(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
         this.crossoverResult = res;
         this.loadingCrossover = false;
         this.cdr.markForCheck();
-        setTimeout(() => this.drawCrossoverChart(), 0);
+        this.scheduleChartsRedraw();
       },
       error: () => {
         this.loadingCrossover = false;
@@ -835,8 +914,14 @@ export class SimulatorsComponent implements OnInit {
     const [section, field] = lever.fieldKey.split('.');
     if (section === 'optimizations' && field) {
       (this.input.optimizations as unknown as Record<string, number>)[field] = lever.suggestedAmount;
+      if (field === 'mayCseAmount') {
+        this.input.optimizations.mayCseEnabled = lever.suggestedAmount > 0;
+      }
     } else if (section === 'expenses' && field) {
       (this.input.expenses as unknown as Record<string, number>)[field] = lever.suggestedAmount;
+      if (this.expensesBreakdown || this.view === 'expenses' || this.showInlineExpenses) {
+        this.runExpenses();
+      }
     }
     this.notifications.success('simulators.lab.leverApplied');
     this.runLab();
@@ -874,7 +959,8 @@ export class SimulatorsComponent implements OnInit {
   runHolding(): void {
     this.loadingHolding = true;
     this.cdr.markForCheck();
-    this.api.holding(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.holdingSub?.unsubscribe();
+    this.holdingSub = this.api.holding(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
         this.holdingResult = res;
         this.loadingHolding = false;
@@ -891,7 +977,8 @@ export class SimulatorsComponent implements OnInit {
   runReverse(): void {
     this.loadingReverse = true;
     this.cdr.markForCheck();
-    this.api.reverse(this.input, this.targetNetMonthly).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.reverseSub?.unsubscribe();
+    this.reverseSub = this.api.reverse(this.input, this.targetNetMonthly).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
         this.reverseResult = res;
         this.loadingReverse = false;
@@ -1029,7 +1116,7 @@ export class SimulatorsComponent implements OnInit {
       name: trimmed,
       description: this.scenarioDescription.trim() || null,
       taxYear: this.input.taxYear,
-      favorite: false,
+      favorite: this.editingScenarioId ? this.editingScenarioFavorite : false,
       input: this.input,
       version: this.editingScenarioVersion
     };
@@ -1041,6 +1128,7 @@ export class SimulatorsComponent implements OnInit {
         this.savingScenario = false;
         this.editingScenarioId = saved.id;
         this.editingScenarioVersion = saved.version;
+        this.editingScenarioFavorite = Boolean(saved.favorite);
         this.notifications.success('simulators.scenarios.saved');
         this.loadScenarios();
       },
@@ -1058,6 +1146,7 @@ export class SimulatorsComponent implements OnInit {
     this.scenarioDescription = scenario.description ?? '';
     this.editingScenarioId = scenario.id;
     this.editingScenarioVersion = scenario.version;
+    this.editingScenarioFavorite = Boolean(scenario.favorite);
     this.notifications.success('simulators.scenarios.loaded');
     this.runCompare();
     this.runLab();
@@ -1073,7 +1162,12 @@ export class SimulatorsComponent implements OnInit {
       input: scenario.input,
       version: scenario.version
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => this.loadScenarios(),
+      next: () => {
+        if (this.editingScenarioId === scenario.id) {
+          this.editingScenarioFavorite = !scenario.favorite;
+        }
+        this.loadScenarios();
+      },
       error: () => this.notifications.error('simulators.scenarios.saveError')
     });
   }
@@ -1084,8 +1178,11 @@ export class SimulatorsComponent implements OnInit {
         if (this.editingScenarioId === scenario.id) {
           this.editingScenarioId = null;
           this.editingScenarioVersion = undefined;
+          this.editingScenarioFavorite = false;
         }
         this.selectedDiffIds = this.selectedDiffIds.filter(id => id !== scenario.id);
+        this.scenarios = this.scenarios.filter(s => s.id !== scenario.id);
+        this.refreshDiff();
         this.notifications.success('simulators.scenarios.deleted');
         this.loadScenarios();
       },

@@ -162,7 +162,7 @@
                   }
                   @if (review.missionYear) {
                     <span class="context-pill">
-                      @if (review.missionQuarter) { T{{ review.missionQuarter }} }{{ review.missionYear }}
+                      @if (review.missionQuarter) { {{ 'clients.reviews.quarterPrefix' | translate }}{{ review.missionQuarter }} }{{ review.missionYear }}
                     </span>
                   }
                 </div>
@@ -373,7 +373,7 @@
                 <mat-select formControlName="missionQuarter">
                   <mat-option [value]="null">—</mat-option>
                   @for (q of quarters; track q) {
-                    <mat-option [value]="q">T{{ q }}</mat-option>
+                    <mat-option [value]="q">{{ 'clients.reviews.quarterPrefix' | translate }}{{ q }}</mat-option>
                   }
                 </mat-select>
               </mat-form-field>

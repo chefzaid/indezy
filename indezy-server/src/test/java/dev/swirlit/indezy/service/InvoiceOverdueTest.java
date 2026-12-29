@@ -589,8 +589,10 @@ class InvoiceOverdueTest {
 
         // create() fills default notes when null, attaches rebillable expense
         dev.swirlit.indezy.model.Expense exp = new dev.swirlit.indezy.model.Expense();
+        exp.setId(11L);
+        exp.setFreelanceId(7L);
         exp.setRebillable(true);
-        when(expenseRepository.findByIdAndFreelanceId(11L, 7L)).thenReturn(Optional.of(exp));
+        when(expenseRepository.findAllById(List.of(11L))).thenReturn(List.of(exp));
         var line = new InvoiceDtos.Line("Dev", BigDecimal.ONE, new BigDecimal("500"), BigDecimal.ZERO);
         InvoiceDtos.Invoice created = invoices.create(7L, new InvoiceDtos.Draft(
             3L, 50L, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), DocumentLanguage.FR,
@@ -1153,17 +1155,18 @@ class InvoiceOverdueTest {
         });
         dev.swirlit.indezy.model.Expense reb = new dev.swirlit.indezy.model.Expense();
         reb.setId(91L);
+        reb.setFreelanceId(7L);
         reb.setRebillable(true);
         dev.swirlit.indezy.model.Expense alreadyOther = new dev.swirlit.indezy.model.Expense();
         alreadyOther.setId(92L);
+        alreadyOther.setFreelanceId(7L);
         alreadyOther.setRebillable(true);
         alreadyOther.setInvoiceId(999L);
         dev.swirlit.indezy.model.Expense notReb = new dev.swirlit.indezy.model.Expense();
         notReb.setId(93L);
+        notReb.setFreelanceId(7L);
         notReb.setRebillable(false);
-        when(expenseRepository.findByIdAndFreelanceId(91L, 7L)).thenReturn(Optional.of(reb));
-        when(expenseRepository.findByIdAndFreelanceId(92L, 7L)).thenReturn(Optional.of(alreadyOther));
-        when(expenseRepository.findByIdAndFreelanceId(93L, 7L)).thenReturn(Optional.of(notReb));
+        when(expenseRepository.findAllById(List.of(91L, 92L, 93L))).thenReturn(List.of(reb, alreadyOther, notReb));
 
         var validLine = new InvoiceDtos.Line("Dev", BigDecimal.ONE, new BigDecimal("500"), new BigDecimal("20"), "  ");
         var draftReq = new InvoiceDtos.Draft(3L, null, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30),
@@ -1725,16 +1728,20 @@ class InvoiceOverdueTest {
         assertThat(invoices.fromQuote(7L, q).lines()).hasSize(1);
 
         dev.swirlit.indezy.model.Expense nonReb = new dev.swirlit.indezy.model.Expense();
+        nonReb.setId(1L);
+        nonReb.setFreelanceId(7L);
         nonReb.setRebillable(false);
         dev.swirlit.indezy.model.Expense sameInvExp = new dev.swirlit.indezy.model.Expense();
+        sameInvExp.setId(2L);
+        sameInvExp.setFreelanceId(7L);
         sameInvExp.setRebillable(true);
         sameInvExp.setInvoiceId(944L);
         dev.swirlit.indezy.model.Expense otherInvExp = new dev.swirlit.indezy.model.Expense();
+        otherInvExp.setId(3L);
+        otherInvExp.setFreelanceId(7L);
         otherInvExp.setRebillable(true);
         otherInvExp.setInvoiceId(999L);
-        when(expenseRepository.findByIdAndFreelanceId(1L, 7L)).thenReturn(Optional.of(nonReb));
-        when(expenseRepository.findByIdAndFreelanceId(2L, 7L)).thenReturn(Optional.of(sameInvExp));
-        when(expenseRepository.findByIdAndFreelanceId(3L, 7L)).thenReturn(Optional.of(otherInvExp));
+        when(expenseRepository.findAllById(List.of(1L, 2L, 3L))).thenReturn(List.of(nonReb, sameInvExp, otherInvExp));
         when(invoiceRepository.save(any(Invoice.class))).thenAnswer(inv -> {
             Invoice s = inv.getArgument(0);
             s.setId(944L);

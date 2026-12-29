@@ -53,13 +53,13 @@ const HOURS_PER_DAY = 7;
       } @else if (items.length === 0) {
         <p class="muted">{{ 'projects.compare.empty' | translate }}</p>
       } @else {
-        <div class="table-wrap" tabindex="0">
+        <div class="table-wrap" tabindex="0" role="region" [attr.aria-label]="'projects.compare.title' | translate">
           <table class="compare-table">
             <thead>
               <tr>
-                <th>{{ 'projects.compare.criteria' | translate }}</th>
+                <th scope="col">{{ 'projects.compare.criteria' | translate }}</th>
                 @for (item of items; track item.project.id) {
-                  <th>
+                  <th scope="col">
                     <a [routerLink]="['/projects', item.project.id]" (click)="close()" class="role-link">{{ item.project.role }}</a>
                     <small class="sub">{{ item.project.clientName }}@if (item.project.middlemanName) { · {{ item.project.middlemanName }} }</small>
                   </th>
@@ -68,7 +68,7 @@ const HOURS_PER_DAY = 7;
             </thead>
             <tbody>
               <tr>
-                <td class="label">{{ 'projects.compare.rate' | translate }}</td>
+                <th scope="row" class="label">{{ 'projects.compare.rate' | translate }}</th>
                 @for (item of items; track item.project.id) {
                   <td class="num strong">
                     @if (item.project.pricingKind === 'FORFAIT' && item.project.fixedBudget) {
@@ -80,7 +80,7 @@ const HOURS_PER_DAY = 7;
                 }
               </tr>
               <tr>
-                <td class="label">{{ 'projects.compare.effectiveRate' | translate }}</td>
+                <th scope="row" class="label">{{ 'projects.compare.effectiveRate' | translate }}</th>
                 @for (item of items; track item.project.id) {
                   <td class="num" [class.best]="item.effectiveDailyRate !== null && item.effectiveDailyRate === bestEffectiveRate">
                     @if (item.effectiveDailyRate !== null) {
@@ -90,7 +90,7 @@ const HOURS_PER_DAY = 7;
                 }
               </tr>
               <tr>
-                <td class="label">{{ 'projects.compare.workMode' | translate }}</td>
+                <th scope="row" class="label">{{ 'projects.compare.workMode' | translate }}</th>
                 @for (item of items; track item.project.id) {
                   <td>
                     @if (item.project.workMode) {
@@ -103,7 +103,7 @@ const HOURS_PER_DAY = 7;
                 }
               </tr>
               <tr>
-                <td class="label">{{ 'projects.compare.indezyRating' | translate }}</td>
+                <th scope="row" class="label">{{ 'projects.compare.indezyRating' | translate }}</th>
                 @for (item of items; track item.project.id) {
                   <td>
                     @if (bestRating(item); as rep) {
@@ -116,7 +116,7 @@ const HOURS_PER_DAY = 7;
                 }
               </tr>
               <tr>
-                <td class="label">{{ 'projects.compare.paymentDelay' | translate }}</td>
+                <th scope="row" class="label">{{ 'projects.compare.paymentDelay' | translate }}</th>
                 @for (item of items; track item.project.id) {
                   <td class="num">
                     @if (paymentDays(item) !== null) {
@@ -126,7 +126,7 @@ const HOURS_PER_DAY = 7;
                 }
               </tr>
               <tr>
-                <td class="label">{{ 'projects.compare.esnMargin' | translate }}</td>
+                <th scope="row" class="label">{{ 'projects.compare.esnMargin' | translate }}</th>
                 @for (item of items; track item.project.id) {
                   <td class="num">
                     @if (item.esnReputation?.marginLow !== null && item.esnReputation?.marginLow !== undefined && item.esnReputation?.marginHigh !== null && item.esnReputation?.marginHigh !== undefined) {
@@ -136,7 +136,7 @@ const HOURS_PER_DAY = 7;
                 }
               </tr>
               <tr>
-                <td class="label">{{ 'projects.compare.bodaccHealth' | translate }}</td>
+                <th scope="row" class="label">{{ 'projects.compare.bodaccHealth' | translate }}</th>
                 @for (item of items; track item.project.id) {
                   <td>
                     @if (item.clientHealth?.closed || item.clientHealth?.procedure) {
@@ -148,10 +148,10 @@ const HOURS_PER_DAY = 7;
                 }
               </tr>
               <tr>
-                <td class="label">
+                <th scope="row" class="label">
                   {{ 'projects.compare.glassdoor' | translate }}
                   <small class="sub">{{ 'clients.externalBenchmarks.lensBadge' | translate }}</small>
-                </td>
+                </th>
                 @for (item of items; track item.project.id) {
                   <td>
                     @if (item.benchmarks?.snapshot; as snap) {
@@ -190,6 +190,9 @@ const HOURS_PER_DAY = 7;
     .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
     .pill.ok { background: rgba(16, 185, 129, 0.14); color: #047857; }
     .pill.warn { background: rgba(239, 68, 68, 0.16); color: #b91c1c; }
+    :host-context(.dark-theme) .compare-table .best { color: #34d399; }
+    :host-context(.dark-theme) .pill.ok { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; }
+    :host-context(.dark-theme) .pill.warn { background: rgba(239, 68, 68, 0.24); color: #fca5a5; }
   `]
 })
 export class OpportunityCompareDialogComponent implements OnInit {

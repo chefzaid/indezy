@@ -267,7 +267,11 @@ export class InvoiceDraftDialogComponent implements OnInit {
     }
     const value = this.form.getRawValue();
     const lines = (value.lines as InvoiceLine[]).map(line => ({
-      description: line.description.trim(), quantity: Number(line.quantity), unitPrice: Number(line.unitPrice), vatRate: Number(line.vatRate)
+      description: line.description.trim(),
+      quantity: Number(line.quantity),
+      unitPrice: Number(line.unitPrice),
+      vatRate: Number(line.vatRate),
+      ...(line.unitCode ? { unitCode: line.unitCode } : {})
     }));
     const trimmedNotes = value.notes?.trim() ?? '';
     const notes = trimmedNotes || (this.data.defaultNotes ? '' : null);

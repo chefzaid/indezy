@@ -322,7 +322,9 @@ describe('ClientReviewsComponent', () => {
     }));
     component.polishDraft();
     expect(component.form.controls.text.value).toBe('Des retards de règlement ont été constatés.');
-    expect(notifications.success).toHaveBeenCalledWith('clients.reviews.polished');
+    expect(notifications.success).toHaveBeenCalledWith('clients.reviews.polishedWithReasons', undefined, {
+      reasons: jasmine.any(String)
+    });
 
     // Blank optional fields in request + null optional fields in polish response
     component.form.patchValue({ text: 'Texte à réécrire proprement.', pros: '  ', cons: '  ', advice: '  ' });
@@ -335,6 +337,7 @@ describe('ClientReviewsComponent', () => {
       advice: null
     }));
     component.polishDraft();
+    expect(notifications.success).toHaveBeenCalledWith('clients.reviews.polished');
     expect(component.form.controls.pros.value).toBe('');
     expect(component.form.controls.cons.value).toBe('');
     expect(component.form.controls.advice.value).toBe('');

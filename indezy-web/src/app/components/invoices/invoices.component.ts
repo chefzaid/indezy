@@ -389,7 +389,8 @@ export class InvoicesComponent implements OnInit {
         description: line.description,
         quantity: line.quantity,
         unitPrice: line.unitPrice,
-        vatRate: line.vatRate
+        vatRate: line.vatRate,
+        ...(line.unitCode ? { unitCode: line.unitCode } : {})
       }));
     const draft: InvoiceDraft = {
       clientId: invoice.clientId,
@@ -399,9 +400,14 @@ export class InvoicesComponent implements OnInit {
       language: invoice.language,
       currency: invoice.currency,
       exchangeRate: invoice.exchangeRate ?? null,
+      vatTreatment: invoice.vatTreatment,
       notes: invoice.notes,
       lines: lines.length ? lines : invoice.lines.map(line => ({
-        description: line.description, quantity: line.quantity, unitPrice: line.unitPrice, vatRate: line.vatRate
+        description: line.description,
+        quantity: line.quantity,
+        unitPrice: line.unitPrice,
+        vatRate: line.vatRate,
+        ...(line.unitCode ? { unitCode: line.unitCode } : {})
       }))
     };
     this.write(undefined, draft);
@@ -555,6 +561,9 @@ export class InvoicesComponent implements OnInit {
       next: invoice => {
         const known = this.invoices.some(item => item.id === invoice.id);
         this.invoices = known ? this.invoices.map(item => item.id === invoice.id ? invoice : item) : [invoice, ...this.invoices];
+        if (invoice.kind === 'CREDIT_NOTE' && invoice.creditedInvoiceId && invoice.status !== 'DRAFT') {
+          this.reload();
+        }
         this.taxRefreshKey++;
         this.loadExpenseYears();
         this.notifications.success(successKey);

@@ -211,6 +211,12 @@ export class AuthService {
     for (const key of USER_STORAGE_KEYS) {
       localStorage.removeItem(key);
     }
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (k?.startsWith('indezy.cashflow.startingBalance.')) {
+        localStorage.removeItem(k);
+      }
+    }
   }
 
   startSsoLogin(returnUrl = window.location.href): void {

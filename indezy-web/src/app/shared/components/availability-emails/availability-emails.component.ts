@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Injector, Input, OnInit, ProviderToken, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Injector, Input, OnInit, ProviderToken, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -366,6 +367,7 @@ export class AvailabilityEmailsComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly availableVariablesHint = EMAIL_VARIABLES.map(v => `{{${v}}}`).join(' ');
   emailTemplates: EmailTemplate[] = [];
@@ -411,10 +413,10 @@ export class AvailabilityEmailsComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.optionalService(BookingService)?.page().pipe(catchError(() => of(null))).subscribe(page => {
+    this.optionalService(BookingService)?.page().pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef)).subscribe(page => {
       this.bookingPage = page;
     });
-    this.contacts.emailStatus?.()?.pipe(catchError(() => of(null))).subscribe(status => {
+    this.contacts.emailStatus?.()?.pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef)).subscribe(status => {
       this.emailStatus = status;
       this.changes.markForCheck();
     });
@@ -422,14 +424,14 @@ export class AvailabilityEmailsComponent implements OnInit {
       this.write();
     }
     // The members passing on missions that fit the profile best: to answer on the network rather than by email.
-    this.network.missions(0, { bestMatch: true, hideTaken: true }, true).subscribe({
+    this.network.missions(0, { bestMatch: true, hideTaken: true }, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: page => {
         this.memberMissions = (page.posts ?? []).slice(0, MEMBER_MISSIONS);
         this.changes.markForCheck();
       },
       error: () => this.memberMissions = []
     });
-    this.contacts.availabilityRecipients().subscribe({
+    this.contacts.availabilityRecipients().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: recipients => {
         this.recipients = recipients;
         this.loadClosestCvs();
@@ -440,7 +442,7 @@ export class AvailabilityEmailsComponent implements OnInit {
         this.changes.markForCheck();
       }
     });
-    this.profiles.list(true).subscribe({
+    this.profiles.list(true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: profiles => {
         this.cvProfiles = profiles.filter(profile => !profile.archived);
         this.loadClosestCvs();
@@ -448,14 +450,14 @@ export class AvailabilityEmailsComponent implements OnInit {
       },
       error: () => this.cvProfiles = []
     });
-    this.emailTemplateService?.list().subscribe({
+    this.emailTemplateService?.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: templates => {
         this.emailTemplates = Array.isArray(templates) ? [...templates].sort((a, b) => a.name.localeCompare(b.name)) : [];
         this.changes.markForCheck();
       },
       error: () => this.emailTemplates = []
     });
-    this.userService?.getUserProfile().subscribe({
+    this.userService?.getUserProfile().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: profile => {
         this.userProfile = profile;
         this.changes.markForCheck();
@@ -489,7 +491,7 @@ export class AvailabilityEmailsComponent implements OnInit {
       return;
     }
     for (let start = 0; start < ids.length; start += TARGETS_AT_ONCE) {
-      this.contacts.targetCvProfiles(ids.slice(start, start + TARGETS_AT_ONCE)).subscribe({
+      this.contacts.targetCvProfiles(ids.slice(start, start + TARGETS_AT_ONCE)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: targets => {
           (Array.isArray(targets) ? targets : []).forEach(target => this.closestCv.set(target.contactId, target.id));
           this.changes.markForCheck();
@@ -509,7 +511,7 @@ export class AvailabilityEmailsComponent implements OnInit {
   }
 
   private loadCampaigns(): void {
-    this.contacts.campaigns().subscribe({
+    this.contacts.campaigns().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: campaigns => {
         this.campaigns = Array.isArray(campaigns) ? campaigns : [];
         this.changes.markForCheck();
@@ -544,7 +546,7 @@ export class AvailabilityEmailsComponent implements OnInit {
   }
 
   private loadWaiting(): void {
-    this.contacts.scheduledEmails().subscribe({
+    this.contacts.scheduledEmails().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: waiting => {
         this.waiting = Array.isArray(waiting) ? waiting : [];
         this.changes.markForCheck();
@@ -555,7 +557,7 @@ export class AvailabilityEmailsComponent implements OnInit {
 
   /** Cancels a waiting email or dismisses a failed one. */
   cancel(email: ScheduledEmail): void {
-    this.contacts.cancelScheduledEmail(email.id).subscribe({
+    this.contacts.cancelScheduledEmail(email.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.waiting = this.waiting.filter(other => other !== email);
         this.changes.markForCheck();
@@ -566,7 +568,7 @@ export class AvailabilityEmailsComponent implements OnInit {
 
   /** Re-queues a failed scheduled email to be tried again shortly. */
   retryScheduled(email: ScheduledEmail): void {
-    this.contacts.retryScheduledEmail(email.id).subscribe({
+    this.contacts.retryScheduledEmail(email.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
         this.waiting = this.waiting.map(other => other.id === email.id ? updated : other);
         this.notifications.success('availabilityEmails.retried');
@@ -629,7 +631,7 @@ export class AvailabilityEmailsComponent implements OnInit {
   }
 
   cancelAllWaiting(): void {
-    this.contacts.cancelScheduledEmailsBulk().subscribe({
+    this.contacts.cancelScheduledEmailsBulk().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.waiting = [];
         this.notifications.success('availabilityEmails.cancelledAll');
@@ -641,7 +643,7 @@ export class AvailabilityEmailsComponent implements OnInit {
   }
 
   cancelCampaignWaiting(campaign: ProspectionCampaign): void {
-    this.contacts.cancelCampaignScheduledEmails(campaign.id).subscribe({
+    this.contacts.cancelCampaignScheduledEmails(campaign.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.notifications.success('availabilityEmails.cancelledAll');
         this.loadWaiting();
@@ -667,7 +669,7 @@ export class AvailabilityEmailsComponent implements OnInit {
     }
     this.sending = true;
     if (this.days) {
-      this.campaign().subscribe(campaignId => this.schedule(recipients, campaignId));
+      this.campaign().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(campaignId => this.schedule(recipients, campaignId));
       return;
     }
     let campaign: number | null = null;
@@ -680,7 +682,8 @@ export class AvailabilityEmailsComponent implements OnInit {
             cvProfileId: this.dossier ? this.targetCvs.get(recipient.id) ?? this.cvProfileId : null
           }).pipe(map(() => ({ recipient, sent: true })), catchError(() => of({ recipient, sent: false })))),
           toArray());
-      })
+      }),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe(results => {
       this.sending = false;
       const sent = results.filter(result => result.sent);
@@ -708,7 +711,7 @@ export class AvailabilityEmailsComponent implements OnInit {
       emails: recipients.map(recipient => ({ contactId: recipient.id, ...this.written(recipient),
         ...(this.dossier && this.targetCvs.has(recipient.id) ? { cvProfileId: this.targetCvs.get(recipient.id) } : {}) })),
       dossier: this.dossier, language: this.language, days: this.days, dailyMax, campaignId, cvProfileId: this.dossier ? this.cvProfileId : null
-    }).subscribe({
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: planned => {
         this.sending = false;
         recipients.forEach(recipient => {
@@ -744,7 +747,7 @@ export class AvailabilityEmailsComponent implements OnInit {
       contactId: recipient.id,
       subject: prefix + this.personalise(rawSubject, recipient),
       body: this.personalise(this.reminderBody, recipient)
-    })), this.language).subscribe({
+    })), this.language).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: planned => {
         this.notifications.info(countKey('availabilityEmails.remindersPlanned', planned.length), 6000, { count: planned.length });
         this.loadWaiting();
@@ -787,7 +790,7 @@ export class AvailabilityEmailsComponent implements OnInit {
       return;
     }
     this.writing = true;
-    this.ai.prospectionMessages(this.subject.trim(), this.body, ids, this.language).subscribe({
+    this.ai.prospectionMessages(this.subject.trim(), this.body, ids, this.language).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: messages => {
         this.writing = false;
         messages.forEach(message => this.own.set(message.contactId, message.body));
@@ -807,6 +810,10 @@ export class AvailabilityEmailsComponent implements OnInit {
   }
 
   setOwn(recipient: AvailabilityRecipient, body: string): void {
+    if (!body.trim()) {
+      this.own.delete(recipient.id);
+      return;
+    }
     this.own.set(recipient.id, body);
   }
 

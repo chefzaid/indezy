@@ -119,9 +119,53 @@
                 <div class="kpi"><span class="kpi-label">{{ 'network.companies.recommendLabel' | translate }}</span><strong>{{ profile.summary.wouldWorkAgainPercent | number:'1.0-0' }} %</strong></div>
               }
               @if (profile.esnScorecard?.paymentDays !== null && profile.esnScorecard?.paymentDays !== undefined) {
-                <div class="kpi"><span class="kpi-label">{{ 'network.companies.verifiedPayDelay' | translate }}</span><strong>{{ profile.esnScorecard!.paymentDays }} j</strong></div>
+                <div class="kpi"><span class="kpi-label">{{ 'network.companies.verifiedPayDelay' | translate }}</span><strong>{{ profile.esnScorecard!.paymentDays }} {{ 'network.companies.badgeDaysUnit' | translate }}</strong></div>
+              }
+              @if (profile.trend; as trend) {
+                <div class="kpi" data-profile-trend
+                  [matTooltip]="'clients.reviews.trendTooltip' | translate: { recent: (trend.recentAverage | number:'1.1-1'), older: (trend.olderAverage | number:'1.1-1') }">
+                  <span class="kpi-label">{{ 'network.companies.trendLabel' | translate }}</span>
+                  <strong>{{ 'clients.reviews.trend.' + trend.direction | translate }}</strong>
+                </div>
               }
             </div>
+
+            @if (profile.missionAverages; as mAvg) {
+              @if (profile.summary.kind === 'CLIENT' && (mAvg.engineeringCulture || mAvg.techStackAutonomy || mAvg.remoteReality || mAvg.renewalFriendliness)) {
+                <div class="sub-metrics" data-profile-mission-axes>
+                  @if (mAvg.engineeringCulture) { <span class="od-chip">{{ 'clients.reviews.ratings.engineeringCultureRating' | translate }}: {{ mAvg.engineeringCulture | number:'1.1-1' }}/5</span> }
+                  @if (mAvg.techStackAutonomy) { <span class="od-chip">{{ 'clients.reviews.ratings.techStackAutonomyRating' | translate }}: {{ mAvg.techStackAutonomy | number:'1.1-1' }}/5</span> }
+                  @if (mAvg.remoteReality) { <span class="od-chip">{{ 'clients.reviews.ratings.remoteRealityRating' | translate }}: {{ mAvg.remoteReality | number:'1.1-1' }}/5</span> }
+                  @if (mAvg.renewalFriendliness) { <span class="od-chip">{{ 'clients.reviews.ratings.renewalFriendlinessRating' | translate }}: {{ mAvg.renewalFriendliness | number:'1.1-1' }}/5</span> }
+                </div>
+              } @else if (profile.summary.kind === 'ESN' && (mAvg.marginTransparency || mAvg.adminSmoothness || mAvg.accountManager || mAvg.contractFairness)) {
+                <div class="sub-metrics" data-profile-mission-axes>
+                  @if (mAvg.marginTransparency) { <span class="od-chip">{{ 'clients.reviews.ratings.marginTransparencyRating' | translate }}: {{ mAvg.marginTransparency | number:'1.1-1' }}/5</span> }
+                  @if (mAvg.adminSmoothness) { <span class="od-chip">{{ 'clients.reviews.ratings.adminSmoothnessRating' | translate }}: {{ mAvg.adminSmoothness | number:'1.1-1' }}/5</span> }
+                  @if (mAvg.accountManager) { <span class="od-chip">{{ 'clients.reviews.ratings.accountManagerRating' | translate }}: {{ mAvg.accountManager | number:'1.1-1' }}/5</span> }
+                  @if (mAvg.contractFairness) { <span class="od-chip">{{ 'clients.reviews.ratings.contractFairnessRating' | translate }}: {{ mAvg.contractFairness | number:'1.1-1' }}/5</span> }
+                </div>
+              }
+            }
+
+            @if (profile.tjmBrackets?.length) {
+              <div class="sub-metrics" data-profile-tjm-brackets>
+                <span class="muted">{{ 'clients.reviews.tjmBracketsTitle' | translate }}:</span>
+                @for (b of profile.tjmBrackets; track b.bracket) {
+                  <span class="od-chip">{{ b.bracket }} € ({{ b.count }})</span>
+                }
+              </div>
+            }
+
+            @if (profileInterviewTagEntries.length) {
+              <div class="red-flags" data-profile-interview-tags>
+                @for (entry of profileInterviewTagEntries; track entry.tag) {
+                  <span class="flag-chip" [class.positive]="!isTagNegative(entry.tag)">
+                    {{ 'clients.reviews.tags.' + entry.tag | translate }} · {{ entry.count }}
+                  </span>
+                }
+              </div>
+            }
 
             @if (profile.reviews.length) {
               <ul class="reviews-list">
@@ -179,6 +223,13 @@
           </mat-card-content>
         </mat-card>
       </div>
+    } @else if (profileNotFound) {
+      <mat-card class="join-card" data-profile-not-found>
+        <mat-card-content>
+          <p class="muted">{{ 'network.companies.notFound' | translate }}</p>
+          <a mat-stroked-button routerLink="/network/companies">{{ 'network.companies.backToDirectory' | translate }}</a>
+        </mat-card-content>
+      </mat-card>
     }
   } @else {
     <!-- Searchable Company & ESN Directory + Leaderboards -->
@@ -221,8 +272,8 @@
             <mat-label>{{ 'network.companies.payDelayLabel' | translate }}</mat-label>
             <mat-select [(ngModel)]="maxPaymentDays" (selectionChange)="runSearch()">
               <mat-option [value]="null">—</mat-option>
-              <mat-option [value]="35">&lt; 35 j</mat-option>
-              <mat-option [value]="60">≤ 60 j</mat-option>
+              <mat-option [value]="35">&lt; 35 {{ 'network.companies.badgeDaysUnit' | translate }}</mat-option>
+              <mat-option [value]="60">≤ 60 {{ 'network.companies.badgeDaysUnit' | translate }}</mat-option>
             </mat-select>
           </mat-form-field>
 
@@ -251,7 +302,7 @@
                       {{ (item.kind === 'ESN' ? 'network.companies.kind.ESN' : 'network.companies.kind.CLIENT') | translate }}
                     </span>
                     @if (item.paymentDays !== null) {
-                      <span class="pay-pill">{{ item.paymentDays }} j</span>
+                      <span class="pay-pill">{{ item.paymentDays }} {{ 'network.companies.badgeDaysUnit' | translate }}</span>
                     }
                   </div>
                   <h3>
@@ -302,7 +353,7 @@
               <mat-card-content>
                 @for (c of lb.fastestPaying; track c.companyKey) {
                   <a class="lb-row" [routerLink]="['/network/companies', c.companyKey]">
-                    <span>{{ c.companyName }}</span><strong>{{ c.paymentDays }} j</strong>
+                    <span>{{ c.companyName }}</span><strong>{{ c.paymentDays }} {{ 'network.companies.badgeDaysUnit' | translate }}</strong>
                   </a>
                 } @empty {
                   <p class="muted">{{ 'network.companies.lbEmpty' | translate }}</p>
@@ -363,7 +414,7 @@
                       {{ (w.kind === 'ESN' ? 'network.companies.kind.ESN' : 'network.companies.kind.CLIENT') | translate }}
                     </span>
                     @if (w.summary?.paymentDays !== null && w.summary?.paymentDays !== undefined) {
-                      <span class="pay-pill">{{ w.summary!.paymentDays }} j</span>
+                      <span class="pay-pill">{{ w.summary!.paymentDays }} {{ 'network.companies.badgeDaysUnit' | translate }}</span>
                     }
                   </div>
                   <h3>

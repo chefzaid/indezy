@@ -278,14 +278,22 @@ public class ProjectService {
                 }
             }
         }
-        changes.forEach(change -> {
-            change.getKey().setTechStack(change.getValue());
-            projectRepository.save(change.getKey());
-        });
-        experienceChanges.forEach(change -> {
-            change.getKey().setStack(change.getValue());
-            profileExperienceRepository.save(change.getKey());
-        });
+        if (!changes.isEmpty()) {
+            List<Project> toSave = new ArrayList<>(changes.size());
+            for (Map.Entry<Project, String> change : changes) {
+                change.getKey().setTechStack(change.getValue());
+                toSave.add(change.getKey());
+            }
+            projectRepository.saveAll(toSave);
+        }
+        if (!experienceChanges.isEmpty()) {
+            List<ProfileExperience> toSave = new ArrayList<>(experienceChanges.size());
+            for (Map.Entry<ProfileExperience, String> change : experienceChanges) {
+                change.getKey().setStack(change.getValue());
+                toSave.add(change.getKey());
+            }
+            profileExperienceRepository.saveAll(toSave);
+        }
         propagateTagRenameToProfile(freelanceId, fromTag, toTag);
         propagateTagRenameToCvProfiles(freelanceId, fromTag, toTag);
         propagateTagRenameToSavedSearches(freelanceId, fromTag, toTag);
@@ -312,10 +320,18 @@ public class ProjectService {
         }
         Map<String, SkillDetail> details = user.getSkillDetails();
         if (!details.isEmpty()) {
-            String matchedKey = details.keySet().stream().filter(k -> k.equalsIgnoreCase(fromTag)).findFirst().orElse(null);
-            if (matchedKey != null && !matchedKey.equals(toTag)) {
+            String matchedKey = details.keySet().stream()
+                .filter(k -> k.equalsIgnoreCase(fromTag) && !k.equals(toTag))
+                .findFirst()
+                .orElseGet(() -> details.keySet().stream()
+                    .filter(k -> !k.equals(toTag) && SkillNames.same(k, fromTag))
+                    .findFirst().orElse(null));
+            if (matchedKey != null) {
                 SkillDetail moved = details.remove(matchedKey);
-                String targetKey = details.keySet().stream().filter(k -> SkillNames.same(k, toTag)).findFirst().orElse(toTag);
+                String targetKey = details.keySet().stream()
+                    .filter(k -> k.equalsIgnoreCase(toTag))
+                    .findFirst()
+                    .orElseGet(() -> details.keySet().stream().filter(k -> SkillNames.same(k, toTag)).findFirst().orElse(toTag));
                 SkillDetail existing = details.get(targetKey);
                 if (existing == null) {
                     details.put(targetKey, moved);

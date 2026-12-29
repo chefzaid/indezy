@@ -1158,7 +1158,9 @@
       "polish": "Rewrite factually",
       "polishTip": "Removes contact names, PII, and defamation risk while preserving your honest experience.",
       "polished": "Draft rewritten factually.",
-      "polishError": "Could not polish the draft right now."
+      "polishError": "Could not polish the draft right now.",
+      "polishedWithReasons": "Draft rewritten factually (flagged: {{ reasons }}).",
+      "quarterPrefix": "Q"
     },
     "openWebsite": "Open the website of {{name}} (new tab)",
     "externalBenchmarks": {
@@ -6078,7 +6080,9 @@
       "briefStrengths": "Top strengths",
       "briefWatchOuts": "Recurring watch-outs",
       "briefQuestions": "3 questions to ask in the interview",
-      "briefError": "Could not generate the consensus brief right now."
+      "briefError": "Could not generate the consensus brief right now.",
+      "trendLabel": "12-month trend",
+      "notFound": "This company profile could not be found."
     },
     "communities": {
       "tab": "Communities",
@@ -6570,6 +6574,7 @@
       "empty": "No recurring subscriptions configured yet.",
       "lastConfirmed": "last confirmed {{ month }}",
       "confirmMonth": "Confirm this month",
+      "dayOfMonth": "Day of month",
       "saved": "Recurring expense saved.",
       "saveError": "Could not save recurring expense.",
       "confirmed": "Recurring expense logged for this month.",
@@ -8156,7 +8161,8 @@
       "net90d": "Next 90d",
       "runway": "Projected runway",
       "minBalance": "Lowest point",
-      "vatReserve": "Net VAT reserve"
+      "vatReserve": "Net VAT reserve",
+      "upcoming90d": "90d taxes"
     },
     "chart": {
       "title": "Monthly cashflow and running balance",
@@ -8175,6 +8181,8 @@
       "vacationWeeks": "Vacation weeks",
       "renewalShift": "End date shift (mo)",
       "largeExpense": "Planned large expense",
+      "largeExpenseMonth": "Expense month",
+      "largeExpenseDefaultMonth": "Next month",
       "run": "Simulate",
       "reset": "Reset",
       "deltaLabel": "Ending balance impact",

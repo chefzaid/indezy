@@ -18,6 +18,8 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
 
     Optional<Expense> findByIdAndFreelanceId(Long id, Long freelanceId);
 
+    boolean existsByFreelanceIdAndLabelAndNotes(Long freelanceId, String label, String notes);
+
     /** A mission's expenses of a period to rebill to its client and not rebilled yet, the earliest first. */
     @Query("SELECT e FROM Expense e WHERE e.projectId = :projectId AND e.rebillable = true AND e.invoiceId IS NULL " +
         "AND e.spentOn BETWEEN :from AND :to ORDER BY e.spentOn, e.id")

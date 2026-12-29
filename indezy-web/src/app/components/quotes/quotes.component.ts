@@ -117,7 +117,8 @@ export class QuotesComponent implements OnInit {
       .filter(y => Number.isFinite(y) && y > 0))].sort((a, b) => b - a);
     this.clientNames = [...new Set(all.map(quote => quote.clientName).filter((name): name is string => !!name))]
       .sort((a, b) => a.localeCompare(b));
-    this.pending = all.filter(quote => quote.status === 'SENT' && !quote.expired)
+    this.pending = all
+      .filter(quote => quote.status === 'SENT' && !quote.expired && (!quote.currency || quote.currency === 'EUR'))
       .reduce((sum, quote) => sum + quote.totalExcludingVat, 0);
     const answered = all.filter(quote => quote.status === 'ACCEPTED' || quote.status === 'REFUSED');
     this.acceptanceRate = answered.length === 0 ? null :
@@ -191,7 +192,8 @@ export class QuotesComponent implements OnInit {
         description: line.description,
         quantity: line.quantity,
         unitPrice: line.unitPrice,
-        vatRate: line.vatRate
+        vatRate: line.vatRate,
+        ...(line.unitCode ? { unitCode: line.unitCode } : {})
       }))
     };
     this.write(undefined, draft);

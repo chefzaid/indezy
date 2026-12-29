@@ -22,6 +22,10 @@ export class RecurringExpenseService {
     return this.http.post<RecurringExpense>(`${this.api}/recurring`, payload);
   }
 
+  updateRecurring(id: number, payload: RecurringExpenseWrite): Observable<RecurringExpense> {
+    return this.http.put<RecurringExpense>(`${this.api}/recurring/${id}`, payload);
+  }
+
   deleteRecurring(id: number): Observable<void> {
     return this.http.delete<void>(`${this.api}/recurring/${id}`);
   }
