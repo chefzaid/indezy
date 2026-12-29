@@ -160,8 +160,9 @@ public class CashflowForecastService {
             }
             BigDecimal totalTtc = invoiceTtcEur(inv);
             BigDecimal creditedTtc = inv.isCreditNote() ? ZERO : creditedTtcByOriginal.getOrDefault(inv.getId(), ZERO);
+            BigDecimal netBeforePaid = totalTtc.subtract(creditedTtc).max(ZERO);
             BigDecimal paid = inv.getPaidAmount() == null ? ZERO : inv.getPaidAmount().multiply(fx(inv));
-            BigDecimal remaining = totalTtc.subtract(creditedTtc).subtract(paid).max(ZERO);
+            BigDecimal remaining = netBeforePaid.subtract(paid).max(ZERO);
             if (remaining.signum() <= 0) {
                 continue;
             }
@@ -169,7 +170,10 @@ public class CashflowForecastService {
                 remaining = remaining.negate();
             } else if (!ctx.vatExempt()) {
                 BigDecimal creditedVat = creditedVatByOriginal.getOrDefault(inv.getId(), ZERO);
-                pendingVatCollected = pendingVatCollected.add(invoiceVatEur(inv).subtract(creditedVat).max(ZERO));
+                BigDecimal netVat = invoiceVatEur(inv).subtract(creditedVat).max(ZERO);
+                BigDecimal unpaidVat = paid.signum() > 0 && netBeforePaid.signum() > 0 ?
+                    netVat.multiply(remaining).divide(netBeforePaid, 2, RoundingMode.HALF_UP) : netVat;
+                pendingVatCollected = pendingVatCollected.add(unpaidVat);
             }
             LocalDate expected = expectedPaymentDate(inv, ctx.delayByClient(), ctx.today());
             YearMonth ym = YearMonth.from(expected);
@@ -190,6 +194,7 @@ public class CashflowForecastService {
 
     private void applyMissions(Context ctx, List<Invoice> allInvoices, BillingIdentity billing, SimulationRequest req) {
         Map<Long, BigDecimal> poRemaining = computePoRemainingBudget(ctx.freelanceId(), allInvoices);
+        java.util.Set<String> invoicedPeriods = collectInvoicedMissionPeriods(allInvoices);
         List<Project> activeRegie = projects.findByFreelanceId(ctx.freelanceId()).stream()
             .filter(p -> p.getStatus() == ProjectStatus.WON && p.getArchivedAt() == null)
             .filter(p -> p.getPricingKind() != OfferPricingKind.FORFAIT && p.getDailyRate() != null && p.getDailyRate() > 0)
@@ -217,9 +222,32 @@ public class CashflowForecastService {
                 continue;
             }
             for (Project project : activeRegie) {
+                if (invoicedPeriods.contains(project.getId() + ":" + workYm)) {
+                    continue;
+                }
                 addMissionMonth(ctx, project, workYm, billableDays, req, contribRate, poRemaining);
             }
         }
+    }
+
+    private static java.util.Set<String> collectInvoicedMissionPeriods(List<Invoice> allInvoices) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (Invoice inv : allInvoices) {
+            if (inv.getProjectId() == null || inv.isCreditNote() ||
+                    inv.getStatus() == InvoiceStatus.DRAFT || inv.getStatus() == InvoiceStatus.CREDITED) {
+                continue;
+            }
+            if (inv.getPeriodStart() != null) {
+                YearMonth start = YearMonth.from(inv.getPeriodStart());
+                YearMonth end = inv.getPeriodEnd() != null ? YearMonth.from(inv.getPeriodEnd()) : start;
+                for (YearMonth ym = start; !ym.isAfter(end); ym = ym.plusMonths(1)) {
+                    out.add(inv.getProjectId() + ":" + ym);
+                }
+            } else if (inv.getIssueDate() != null && inv.getIssueDate().getDayOfMonth() >= 25) {
+                out.add(inv.getProjectId() + ":" + YearMonth.from(inv.getIssueDate()));
+            }
+        }
+        return out;
     }
 
     private void addMissionMonth(Context ctx, Project project, YearMonth workYm, int billableDays,
@@ -269,6 +297,18 @@ public class CashflowForecastService {
         receiptAcc.projectedBillingIn = receiptAcc.projectedBillingIn.add(ttc);
         receiptAcc.items.add(new CashflowItem("MISSION", project.getRole(), receiptDate,
             ttc.setScale(2, RoundingMode.HALF_UP), true, workYm.toString()));
+        if (!ctx.vatExempt()) {
+            BigDecimal projectedVat = ttc.subtract(ht).setScale(2, RoundingMode.HALF_UP);
+            if (projectedVat.signum() > 0) {
+                YearMonth vatYm = receiptYm.plusMonths(1);
+                MonthAcc vatAcc = ctx.buckets().get(vatYm);
+                if (vatAcc != null) {
+                    vatAcc.taxOut = vatAcc.taxOut.add(projectedVat);
+                    vatAcc.items.add(new CashflowItem("TAX_VAT_PROJECTED", "TVA collectée (" + workYm + ")",
+                        vatYm.atEndOfMonth(), projectedVat.negate(), false, workYm.toString()));
+                }
+            }
+        }
         if (contribRate.signum() > 0) {
             BigDecimal contrib = ht.multiply(contribRate).divide(HUNDRED, 2, RoundingMode.HALF_UP);
             YearMonth contribYm = receiptYm.plusMonths(1);
@@ -289,6 +329,10 @@ public class CashflowForecastService {
         LocalDate ninetyDays = ctx.today().plusDays(90);
         for (TaxCalendarService.Deadline d : taxCalendar.upcoming(ctx.freelanceId())) {
             if (d.dueOn() == null || d.dueOn().isBefore(ctx.today())) {
+                continue;
+            }
+            if (d.kind() == TaxCalendarService.Kind.DES) {
+                // DES is an informational EU reverse-charge customs declaration, not a cash tax payment.
                 continue;
             }
             if (ctx.vatExempt() && isVatDeadline(d.kind())) {
@@ -327,28 +371,37 @@ public class CashflowForecastService {
         List<dev.swirlit.indezy.model.RecurringExpense> activeRecurring = recurringExpenseService == null ? List.of() :
             recurringExpenseService.activeForCashflow(ctx.freelanceId());
 
+        BigDecimal recurringMonthlyEquiv = ZERO;
+        for (dev.swirlit.indezy.model.RecurringExpense rec : activeRecurring) {
+            if (rec.getAmountTtc() != null && rec.getAmountTtc().signum() > 0) {
+                int divisor = rec.getFrequency() == null ? 1 : switch (rec.getFrequency()) {
+                    case MONTHLY -> 1;
+                    case QUARTERLY -> 3;
+                    case ANNUAL -> 12;
+                };
+                recurringMonthlyEquiv = recurringMonthlyEquiv.add(
+                    rec.getAmountTtc().divide(BigDecimal.valueOf(divisor), 2, RoundingMode.HALF_UP));
+            }
+        }
+        BigDecimal variableMonthly = avgMonthly.subtract(recurringMonthlyEquiv).max(ZERO);
+
         int monthIdx = 0;
         for (Map.Entry<YearMonth, MonthAcc> entry : ctx.buckets().entrySet()) {
             YearMonth ym = entry.getKey();
             MonthAcc acc = entry.getValue();
-            if (!activeRecurring.isEmpty()) {
-                for (dev.swirlit.indezy.model.RecurringExpense rec : activeRecurring) {
-                    boolean hits = rec.getFrequency() == null || switch (rec.getFrequency()) {
-                        case MONTHLY -> true;
-                        case QUARTERLY -> monthIdx % 3 == 0;
-                        case ANNUAL -> monthIdx % 12 == 0;
-                    };
-                    if (hits && rec.getAmountTtc() != null && rec.getAmountTtc().signum() > 0) {
-                        acc.expensesOut = acc.expensesOut.add(rec.getAmountTtc());
-                        int day = Math.max(1, Math.min(rec.getDayOfMonth(), ym.lengthOfMonth()));
-                        acc.items.add(new CashflowItem("RECURRING_EXPENSE", rec.getLabel(), ym.atDay(day),
-                            rec.getAmountTtc().negate(), false, rec.getFrequency() != null ? rec.getFrequency().name() : "MONTHLY"));
-                    }
+            for (dev.swirlit.indezy.model.RecurringExpense rec : activeRecurring) {
+                boolean hits = recurringHitsMonth(rec, ym, monthIdx);
+                if (hits && rec.getAmountTtc() != null && rec.getAmountTtc().signum() > 0) {
+                    acc.expensesOut = acc.expensesOut.add(rec.getAmountTtc());
+                    int day = Math.max(1, Math.min(rec.getDayOfMonth(), ym.lengthOfMonth()));
+                    acc.items.add(new CashflowItem("RECURRING_EXPENSE", rec.getLabel(), ym.atDay(day),
+                        rec.getAmountTtc().negate(), false, rec.getFrequency() != null ? rec.getFrequency().name() : "MONTHLY"));
                 }
-            } else if (avgMonthly.signum() > 0) {
-                acc.expensesOut = acc.expensesOut.add(avgMonthly);
+            }
+            if (variableMonthly.signum() > 0) {
+                acc.expensesOut = acc.expensesOut.add(variableMonthly);
                 acc.items.add(new CashflowItem("EXPENSE_BASELINE", "Operating expenses avg", ym.atEndOfMonth(),
-                    avgMonthly.negate(), false, null));
+                    variableMonthly.negate(), false, null));
             }
             monthIdx++;
             if (largeExp.signum() > 0 && ym.equals(largeExpYm)) {
@@ -519,29 +572,47 @@ public class CashflowForecastService {
         return inv.getExchangeRate() != null && inv.getExchangeRate().signum() > 0 ? inv.getExchangeRate() : BigDecimal.ONE;
     }
 
-    private static BigDecimal invoiceHtEur(Invoice inv) {
-        BigDecimal sum = ZERO;
-        for (InvoiceLine line : inv.getLines()) {
-            BigDecimal q = line.getQuantity() == null ? BigDecimal.ONE : line.getQuantity();
-            BigDecimal p = line.getUnitPrice() == null ? ZERO : line.getUnitPrice();
-            sum = sum.add(q.multiply(p));
+    private static boolean recurringHitsMonth(dev.swirlit.indezy.model.RecurringExpense rec, YearMonth ym, int monthIdx) {
+        if (rec.getFrequency() == null || rec.getFrequency() == dev.swirlit.indezy.model.enums.ExpenseFrequency.MONTHLY) {
+            return true;
         }
-        return sum.multiply(fx(inv)).setScale(2, RoundingMode.HALF_UP);
+        int period = rec.getFrequency() == dev.swirlit.indezy.model.enums.ExpenseFrequency.QUARTERLY ? 3 : 12;
+        YearMonth anchor = parseYearMonth(rec.getLastGeneratedMonth(), null);
+        if (anchor != null) {
+            long diff = java.time.temporal.ChronoUnit.MONTHS.between(anchor, ym);
+            return diff > 0 && diff % period == 0;
+        }
+        return monthIdx % period == 0;
+    }
+
+    private static InvoiceTotals invoiceTotalsEur(Invoice inv) {
+        List<InvoiceLine> safeLines = inv.getLines().stream().map(line -> {
+            InvoiceLine copy = new InvoiceLine();
+            copy.setQuantity(line.getQuantity() == null ? BigDecimal.ONE : line.getQuantity());
+            copy.setUnitPrice(line.getUnitPrice() == null ? ZERO : line.getUnitPrice());
+            copy.setVatRate(line.getVatRate() == null ? ZERO : line.getVatRate());
+            return copy;
+        }).toList();
+        InvoiceTotals totals = InvoiceTotals.of(safeLines);
+        BigDecimal rate = fx(inv);
+        if (BigDecimal.ONE.compareTo(rate) == 0) {
+            return totals;
+        }
+        BigDecimal ht = InvoiceTotals.euros(totals.excludingVat(), rate);
+        BigDecimal ttc = InvoiceTotals.euros(totals.total(), rate);
+        return new InvoiceTotals(ht, ttc.subtract(ht), ttc);
+    }
+
+    private static BigDecimal invoiceHtEur(Invoice inv) {
+        return invoiceTotalsEur(inv).excludingVat();
     }
 
     private static BigDecimal invoiceVatEur(Invoice inv) {
-        BigDecimal sum = ZERO;
-        for (InvoiceLine line : inv.getLines()) {
-            BigDecimal q = line.getQuantity() == null ? BigDecimal.ONE : line.getQuantity();
-            BigDecimal p = line.getUnitPrice() == null ? ZERO : line.getUnitPrice();
-            BigDecimal r = line.getVatRate() == null ? ZERO : line.getVatRate();
-            sum = sum.add(q.multiply(p).multiply(r).divide(HUNDRED, 4, RoundingMode.HALF_UP));
-        }
-        return sum.multiply(fx(inv)).setScale(2, RoundingMode.HALF_UP);
+        return invoiceTotalsEur(inv).vat();
     }
 
     private static BigDecimal invoiceTtcEur(Invoice inv) {
-        return invoiceHtEur(inv).add(invoiceVatEur(inv));
+        return invoiceTotalsEur(inv).total();
     }
 
     private static int workableDaysBetween(LocalDate from, LocalDate to) {

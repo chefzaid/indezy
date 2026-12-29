@@ -196,7 +196,7 @@ public class TaxCalendarService {
         for (int month = 0; month < months; month++) {
             LocalDate due = day.plusMonths(month);
             if (!quarterly || due.getMonthValue() % 3 == 2) {
-                instalments.add(new Deadline(Kind.INCOME_TAX_INSTALMENT, due, false, null));
+                instalments.add(new Deadline(Kind.INCOME_TAX_INSTALMENT, workingDayFrom(due), false, null));
             }
         }
         return instalments;

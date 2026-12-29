@@ -662,6 +662,7 @@ export class SimulatorsComponent implements OnInit {
     this.api.prefill().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: p => {
         this.prefilling = false;
+        const hasWorkspaceExpenses = (p.annualExpenses || 0) > 0;
         this.input = {
           ...this.input,
           tjm: p.tjm || this.input.tjm,
@@ -670,6 +671,11 @@ export class SimulatorsComponent implements OnInit {
           status: this.mapLegalForm(p.legalForm) ?? this.input.status,
           expenses: {
             ...this.input.expenses,
+            accountant: hasWorkspaceExpenses ? 0 : this.input.expenses.accountant,
+            bankAndInsurance: hasWorkspaceExpenses ? 0 : this.input.expenses.bankAndInsurance,
+            cfe: hasWorkspaceExpenses ? 0 : this.input.expenses.cfe,
+            saasAndHardware: hasWorkspaceExpenses ? 0 : this.input.expenses.saasAndHardware,
+            travelAndMeals: hasWorkspaceExpenses ? 0 : this.input.expenses.travelAndMeals,
             otherDeductible: p.annualExpenses || this.input.expenses.otherDeductible,
             kmPerYear: p.kmPerYear || 0,
             vehicleHorsepower: p.vehicleHorsepower || 5,
@@ -680,6 +686,7 @@ export class SimulatorsComponent implements OnInit {
             accidentWorkRate: p.accidentWorkRate || 1.0
           }
         };
+        this.daysPerMonth = Math.max(0, Math.min(31, Math.round((this.input.billedDays || 0) / Math.max(1, this.monthsPerYear))));
         this.notifications.success('simulators.prefillSuccess');
         this.runCompare();
         if (this.view === 'lab') {

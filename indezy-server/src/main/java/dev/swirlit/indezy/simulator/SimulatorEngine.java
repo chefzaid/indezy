@@ -324,8 +324,8 @@ public class SimulatorEngine {
         if (empGross.signum() <= 0) {
             empGross = rules.smicAnnualGross().multiply(new BigDecimal("0.20")).setScale(2, RoundingMode.HALF_UP); // ~7h/week SMIC
         }
-        // Fillon reduction lowers employer charges at SMIC to ~10%
-        BigDecimal empEmployerCharges = pct(empGross, SimulatorOptimizations.EMPLOYEE_FILLON_EMPLOYER_RATE);
+        BigDecimal empEmployerRate = SimulatorOptimizations.employeeEmployerRate(empGross, rules.smicAnnualGross());
+        BigDecimal empEmployerCharges = pct(empGross, empEmployerRate);
         BigDecimal empTotalCost = empGross.add(empEmployerCharges);
 
         SimulationInput withoutStaff = withEmployee(input, false, BigDecimal.ZERO);
@@ -721,23 +721,30 @@ public class SimulatorEngine {
         BigDecimal ccaFlatTax = ccaInterest.subtract(ccaNet);
 
         DividendTax divTaxUnder10 = computeDividendTax(divUnder10, netRem, hh, rem.preferBaremeForDividends(), rules, trail);
+        DividendTax divTaxOver10 = computeOver10DividendTax(divOver10, netRem, hh, rem.preferBaremeForDividends(), rules, trail);
         BigDecimal nonDeductibleCsg = pct(netRem.add(tnsOnRem).add(bundle.madelinTnsReintegration())
             .multiply(new BigDecimal("0.74")), new BigDecimal("2.9"));
         BigDecimal taxableSalaryIr = FrenchIrCalculator.netSalaryAfter10Percent(netRem.add(nonDeductibleCsg), rules.irScale())
-            .add(divOver10.subtract(tnsOnDividends).max(ZERO))
+            .add(divTaxOver10.addedToBaremeIrBase())
             .add(divTaxUnder10.addedToBaremeIrBase())
             .add(bundle.companyVehicleAenTaxable())
             .add(bundle.homeRentTaxableIrBase())
             .add(bundle.trademarkRoyaltyExpense().multiply(new BigDecimal("0.66")))
             .subtract(bundle.personalIrBaseDeduction()).max(ZERO);
-        BigDecimal pasBase = netRem.add(divOver10.subtract(tnsOnDividends).max(ZERO)).add(divTaxUnder10.addedToBaremeIrBase())
+        BigDecimal pasBase = netRem.add(divTaxOver10.addedToBaremeIrBase()).add(divTaxUnder10.addedToBaremeIrBase())
             .add(bundle.companyVehicleAenTaxable()).add(bundle.homeRentTaxableIrBase());
-        IrWithPas irPas = computeIrWithPas(taxableSalaryIr, pasBase, hh, bundle.personalIrTaxReduction(), rules, trail, alerts);
+        BigDecimal extraRfr = divTaxUnder10.extraRfr().add(divTaxOver10.extraRfr()).add(ccaInterest);
+        BigDecimal pfuIrPaid = divTaxUnder10.pfuIrPaid().add(divTaxOver10.pfuIrPaid())
+            .add(pct(ccaInterest, rules.flatTax().irPercent()));
+        IrWithPas irPas = computeIrWithPas(
+            new IrInput(taxableSalaryIr, pasBase, extraRfr, pfuIrPaid, bundle.personalIrTaxReduction()),
+            hh, rules, trail, alerts);
         BigDecimal ir = irPas.incomeTax();
 
-        BigDecimal flatTaxAndPs = divTaxUnder10.flatTaxAndPs().add(ccaFlatTax).add(bundle.homeRentPs());
+        BigDecimal flatTaxAndPs = divTaxUnder10.flatTaxAndPs().add(divTaxOver10.flatTaxAndPs())
+            .add(ccaFlatTax).add(bundle.homeRentPs());
         BigDecimal dividendsNet = divUnder10.subtract(divTaxUnder10.flatTaxAndPs())
-            .add(divOver10.subtract(tnsOnDividends).max(ZERO)).max(ZERO);
+            .add(divOver10.subtract(tnsOnDividends).subtract(divTaxOver10.flatTaxAndPs()).max(ZERO)).max(ZERO);
         BigDecimal totalSocial = tnsOnRem.add(tnsOnDividends).add(bundle.companyVehicleAenSocial());
         BigDecimal homeRentNetBeforeIr = bundle.homeRentPersonalGross().subtract(bundle.homeRentPs());
         BigDecimal netCash = netRem.add(dividendsNet).add(ccaNet).add(homeRentNetBeforeIr)
@@ -826,6 +833,8 @@ public class SimulatorEngine {
         BigDecimal ccaFlatTax = ccaInterest.subtract(ccaNet);
 
         DividendTax divTax = computeDividendTax(selasSplit.divUnder10(), netSalaryBeforeIr, hh, rem.preferBaremeForDividends(), rules, trail);
+        DividendTax selasOver10Tax = computeOver10DividendTax(selasSplit.divOver10(), netSalaryBeforeIr, hh,
+            rem.preferBaremeForDividends(), rules, trail);
 
         // Taxe PUMa (CSM): triggered if salary (incl. any CDI salary) < 20% PASS and capital income > 50% PASS
         BigDecimal capitalIncome = selasSplit.divUnder10().add(ccaInterest);
@@ -844,20 +853,27 @@ public class SimulatorEngine {
         BigDecimal taxableSalaryNet = Boolean.TRUE.equals(hh.impatriateRegime()) ?
             netSalaryBeforeIr.multiply(BigDecimal.ONE.subtract(rules.irScale().impatriateExemptPercent().divide(HUNDRED, 4, RoundingMode.HALF_UP))) :
             netSalaryBeforeIr;
-        BigDecimal selasDivOver10Net = selasSplit.divOver10().subtract(selasSplit.tnsOnDividends()).max(ZERO);
+        BigDecimal selasDivOver10Net = selasSplit.divOver10().subtract(selasSplit.tnsOnDividends())
+            .subtract(selasOver10Tax.flatTaxAndPs()).max(ZERO);
         BigDecimal taxableIrBase = FrenchIrCalculator.netSalaryAfter10Percent(taxableSalaryNet, rules.irScale())
             .add(divTax.addedToBaremeIrBase())
-            .add(selasDivOver10Net)
+            .add(selasOver10Tax.addedToBaremeIrBase())
             .add(bundle.companyVehicleAenTaxable())
             .add(bundle.homeRentTaxableIrBase())
             .add(bundle.trademarkRoyaltyExpense().multiply(new BigDecimal("0.66")))
             .subtract(bundle.personalIrBaseDeduction()).max(ZERO);
-        BigDecimal pasBase = taxableSalaryNet.add(divTax.addedToBaremeIrBase()).add(selasDivOver10Net)
+        BigDecimal pasBase = taxableSalaryNet.add(divTax.addedToBaremeIrBase()).add(selasOver10Tax.addedToBaremeIrBase())
             .add(bundle.companyVehicleAenTaxable()).add(bundle.homeRentTaxableIrBase());
-        IrWithPas irPas = computeIrWithPas(taxableIrBase, pasBase, hh, bundle.personalIrTaxReduction(), rules, trail, alerts);
+        BigDecimal extraRfr = divTax.extraRfr().add(selasOver10Tax.extraRfr()).add(ccaInterest);
+        BigDecimal pfuIrPaid = divTax.pfuIrPaid().add(selasOver10Tax.pfuIrPaid())
+            .add(pct(ccaInterest, rules.flatTax().irPercent()));
+        IrWithPas irPas = computeIrWithPas(
+            new IrInput(taxableIrBase, pasBase, extraRfr, pfuIrPaid, bundle.personalIrTaxReduction()),
+            hh, rules, trail, alerts);
         BigDecimal ir = irPas.incomeTax();
 
-        BigDecimal flatTaxAndPs = divTax.flatTaxAndPs().add(ccaFlatTax).add(bundle.homeRentPs());
+        BigDecimal flatTaxAndPs = divTax.flatTaxAndPs().add(selasOver10Tax.flatTaxAndPs())
+            .add(ccaFlatTax).add(bundle.homeRentPs());
         BigDecimal dividendsNet = selasSplit.divUnder10().subtract(divTax.flatTaxAndPs()).add(selasDivOver10Net).max(ZERO);
         BigDecimal totalSocial = employerCharges.add(employeeCharges).add(selasSplit.tnsOnDividends())
             .add(bundle.companyVehicleAenSocial());
@@ -1328,20 +1344,22 @@ public class SimulatorEngine {
         return net;
     }
 
-    private record DividendTax(BigDecimal flatTaxAndPs, BigDecimal addedToBaremeIrBase, boolean usedBareme) {
+    private record DividendTax(BigDecimal flatTaxAndPs, BigDecimal pfuIrPaid, BigDecimal addedToBaremeIrBase,
+                               BigDecimal extraRfr, boolean usedBareme) {
+        static final DividendTax NONE = new DividendTax(ZERO, ZERO, ZERO, ZERO, false);
     }
 
     private DividendTax computeDividendTax(BigDecimal dividends, BigDecimal otherNetSalary, HouseholdInput hh,
                                            Boolean preferBareme, TaxYearRules rules, List<FormulaLine> trail) {
         if (dividends.signum() <= 0) {
-            return new DividendTax(ZERO, ZERO, false);
+            return DividendTax.NONE;
         }
         BigDecimal pfuPct = effectivePfuPercent(hh, rules);
         BigDecimal pfuTotal = pct(dividends, pfuPct);
         BigDecimal psOnly = pct(dividends, rules.flatTax().socialLeviesPercent());
+        BigDecimal pfuIrOnly = pfuTotal.subtract(psOnly).max(ZERO);
         BigDecimal baremeBase = dividends.multiply(BigDecimal.ONE.subtract(rules.flatTax().dividendBaremeAbatementPercent()
             .divide(HUNDRED, 4, RoundingMode.HALF_UP))).subtract(pct(dividends, rules.flatTax().csgDeductiblePercent())).max(ZERO);
-        // Estimate incremental IR on baremeBase
         BigDecimal salBase = FrenchIrCalculator.netSalaryAfter10Percent(otherNetSalary, rules.irScale())
             .add(hh.spouseIncome()).add(hh.otherIncome());
         BigDecimal baremeIr = FrenchIrCalculator.compute(salBase.add(baremeBase), hh.isMarried(), hh.childCount(),
@@ -1353,10 +1371,40 @@ public class SimulatorEngine {
         if (chooseBareme) {
             trail.add(new FormulaLine("DIVIDENDS", "Dividendes au Barème progressif (abatt. 40% + PS " + rules.flatTax().socialLeviesPercent() + "%)",
                 dividends, rules.flatTax().socialLeviesPercent(), psOnly.negate(), "art. 158 CGI"));
-            return new DividendTax(psOnly, baremeBase, true);
+            return new DividendTax(psOnly, ZERO, baremeBase, dividends.subtract(baremeBase).max(ZERO), true);
         }
         trail.add(new FormulaLine("DIVIDENDS", "PFU sur dividendes (" + pfuPct + "%)", dividends, pfuPct, pfuTotal.negate(), "LFSS " + rules.year()));
-        return new DividendTax(pfuTotal, ZERO, false);
+        return new DividendTax(pfuTotal, pfuIrOnly, ZERO, dividends, false);
+    }
+
+    /**
+     * Dividends above 10% (capital + CCA) for TNS / SELAS managers pay TNS social contributions instead of 18.6% PS,
+     * but remain RCM for Income Tax: taxed either at 12.8% PFU IR or at 60% Barème IR (40% abatement, art. 158-3-2° CGI).
+     */
+    private DividendTax computeOver10DividendTax(BigDecimal divOver10, BigDecimal otherNetSalary, HouseholdInput hh,
+                                                 Boolean preferBareme, TaxYearRules rules, List<FormulaLine> trail) {
+        if (divOver10.signum() <= 0) {
+            return DividendTax.NONE;
+        }
+        BigDecimal pfuIrPct = rules.flatTax().irPercent();
+        BigDecimal pfuIr = pct(divOver10, pfuIrPct);
+        BigDecimal baremeBase = divOver10.multiply(BigDecimal.ONE.subtract(rules.flatTax().dividendBaremeAbatementPercent()
+            .divide(HUNDRED, 4, RoundingMode.HALF_UP))).max(ZERO);
+        BigDecimal salBase = FrenchIrCalculator.netSalaryAfter10Percent(otherNetSalary, rules.irScale())
+            .add(hh.spouseIncome()).add(hh.otherIncome());
+        BigDecimal baremeIr = FrenchIrCalculator.compute(salBase.add(baremeBase), hh.isMarried(), hh.childCount(),
+            salBase.add(divOver10), false, rules.irScale()).total()
+            .subtract(FrenchIrCalculator.compute(salBase, hh.isMarried(), hh.childCount(), salBase, false, rules.irScale()).total()).max(ZERO);
+
+        boolean chooseBareme = Boolean.TRUE.equals(preferBareme) || (preferBareme == null && baremeIr.compareTo(pfuIr) < 0);
+        if (chooseBareme) {
+            trail.add(new FormulaLine("DIVIDENDS", "IR sur dividendes > 10% au Barème (abatt. 40%)",
+                divOver10, rules.flatTax().dividendBaremeAbatementPercent(), baremeIr.negate(), "art. 158-3-2° CGI"));
+            return new DividendTax(ZERO, ZERO, baremeBase, divOver10.subtract(baremeBase).max(ZERO), true);
+        }
+        trail.add(new FormulaLine("DIVIDENDS", "IR forfaitaire PFU sur dividendes > 10% (" + pfuIrPct + "%)",
+            divOver10, pfuIrPct, pfuIr.negate(), "art. 200 A CGI"));
+        return new DividendTax(pfuIr, pfuIr, ZERO, divOver10, false);
     }
 
     private BigDecimal computePuma(BigDecimal grossSalary, BigDecimal capitalIncome, TaxYearRules rules,
@@ -1382,20 +1430,29 @@ public class SimulatorEngine {
     private record IrWithPas(BigDecimal incomeTax, PasSummary pasSummary) {
     }
 
+    private record IrInput(BigDecimal workspaceTaxable, BigDecimal pasBase, BigDecimal extraRfr,
+                           BigDecimal pfuIrPaid, BigDecimal irReduction) {
+    }
+
     private IrWithPas computeIrWithPas(BigDecimal workspaceTaxable, BigDecimal pasBase, HouseholdInput hh,
                                        BigDecimal irReduction, TaxYearRules rules, List<FormulaLine> trail,
                                        List<ComplianceAlert> alerts) {
-        BigDecimal safePasBase = pasBase.max(ZERO);
+        return computeIrWithPas(new IrInput(workspaceTaxable, pasBase, ZERO, ZERO, irReduction), hh, rules, trail, alerts);
+    }
+
+    private IrWithPas computeIrWithPas(IrInput in, HouseholdInput hh, TaxYearRules rules,
+                                       List<FormulaLine> trail, List<ComplianceAlert> alerts) {
+        BigDecimal safePasBase = in.pasBase().max(ZERO);
         if (Boolean.TRUE.equals(hh.useCustomPasRate()) && hh.personalPasRate() != null) {
             BigDecimal rate = hh.personalPasRate().max(ZERO).min(new BigDecimal("45"));
-            BigDecimal netIr = pct(safePasBase, rate).subtract(irReduction).max(ZERO);
+            BigDecimal netIr = pct(safePasBase, rate).subtract(in.irReduction()).max(ZERO);
             BigDecimal effRate = safePasBase.signum() > 0 ?
                 netIr.multiply(HUNDRED).divide(safePasBase, 1, RoundingMode.HALF_UP) : ZERO;
             trail.add(new FormulaLine("IR", "Impôt sur le revenu au taux PAS direct (" + rate + "%)",
                 safePasBase, rate, netIr.negate(), "Taux PAS impots.gouv.fr"));
             return new IrWithPas(netIr, new PasSummary(effRate, rate, netIr, netIr, ZERO, true));
         }
-        BigDecimal netIr = incrementalIr(workspaceTaxable, hh, irReduction, rules, trail);
+        BigDecimal netIr = incrementalIr(in.workspaceTaxable(), in.extraRfr(), in.pfuIrPaid(), hh, in.irReduction(), rules, trail);
         BigDecimal effRate = safePasBase.signum() > 0 ?
             netIr.multiply(HUNDRED).divide(safePasBase, 1, RoundingMode.HALF_UP) : ZERO;
         if (hh.personalPasRate() != null && hh.personalPasRate().signum() >= 0) {
@@ -1440,11 +1497,12 @@ public class SimulatorEngine {
             recoverableVat, lostVat, estTaxSavings, realNetCost, fundedPct);
     }
 
-    private BigDecimal incrementalIr(BigDecimal workspaceTaxable, HouseholdInput hh, BigDecimal irReduction,
-                                     TaxYearRules rules, List<FormulaLine> trail) {
+    private BigDecimal incrementalIr(BigDecimal workspaceTaxable, BigDecimal extraRfr, BigDecimal pfuIrPaid,
+                                     HouseholdInput hh, BigDecimal irReduction, TaxYearRules rules, List<FormulaLine> trail) {
         BigDecimal baseOther = hh.spouseIncome().add(hh.otherIncome());
+        BigDecimal totalRfr = workspaceTaxable.add(baseOther).add(extraRfr == null ? ZERO : extraRfr.max(ZERO));
         FrenchIrCalculator.IrResult full = FrenchIrCalculator.compute(workspaceTaxable.add(baseOther), hh.isMarried(), hh.childCount(),
-            workspaceTaxable.add(baseOther), Boolean.TRUE.equals(hh.applyCdhr()), rules.irScale());
+            totalRfr, pfuIrPaid, Boolean.TRUE.equals(hh.applyCdhr()), rules.irScale());
         BigDecimal baseTax = baseOther.signum() > 0 ?
             FrenchIrCalculator.compute(baseOther, hh.isMarried(), hh.childCount(), baseOther, false, rules.irScale()).total() : ZERO;
         BigDecimal netIr = full.total().subtract(baseTax).subtract(irReduction).max(ZERO);

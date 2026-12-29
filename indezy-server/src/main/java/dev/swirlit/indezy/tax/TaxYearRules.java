@@ -179,7 +179,9 @@ public record TaxYearRules(
     public record RealEstateRules(
         BigDecimal sciBuildingSharePercent,
         int sciAmortizationYears,
+        BigDecimal usufruit5YrPercent,
         BigDecimal usufruit10YrPercent,
+        BigDecimal usufruit15YrPercent,
         BigDecimal microFoncierAbatementPercent,
         BigDecimal microFoncierCap
     ) {

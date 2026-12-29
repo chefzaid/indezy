@@ -47,14 +47,23 @@ public final class FrenchIrCalculator {
      * Computes household progressive IR on {@code taxableIncome}, applying quotient familial capping, décote, CEHR
      * and optional CDHR floor.
      */
+    /** Computes IR + CEHR + optional CDHR for the household with no PFU IR credit. */
     public static IrResult compute(BigDecimal taxableIncome, boolean married, int children,
                                    BigDecimal rfrForHighIncome, boolean applyCdhr, TaxYearRules.IrScale scale) {
+        return compute(taxableIncome, married, children, rfrForHighIncome, BigDecimal.ZERO, applyCdhr, scale);
+    }
+
+    /** Computes IR + CEHR + optional CDHR for the household, crediting PFU 12.8% IR already paid against CDHR. */
+    public static IrResult compute(BigDecimal taxableIncome, boolean married, int children,
+                                   BigDecimal rfrForHighIncome, BigDecimal pfuIrAlreadyPaid,
+                                   boolean applyCdhr, TaxYearRules.IrScale scale) {
         BigDecimal income = taxableIncome == null ? BigDecimal.ZERO : taxableIncome.max(BigDecimal.ZERO);
         BigDecimal parts = partsFiscales(married, children);
         BigDecimal baseParts = married ? TWO : BigDecimal.ONE;
 
         BigDecimal rawWithAllParts = rawProgressiveTax(income, parts, scale);
         BigDecimal tax = rawWithAllParts;
+        boolean qfCapped = false;
         if (parts.compareTo(baseParts) > 0) {
             BigDecimal rawBase = rawProgressiveTax(income, baseParts, scale);
             BigDecimal halfShares = parts.subtract(baseParts).multiply(TWO);
@@ -62,6 +71,7 @@ public final class FrenchIrCalculator {
             BigDecimal floored = rawBase.subtract(maxAdvantage).max(BigDecimal.ZERO);
             if (floored.compareTo(rawWithAllParts) > 0) {
                 tax = floored;
+                qfCapped = true;
             }
         }
 
@@ -80,12 +90,14 @@ public final class FrenchIrCalculator {
         BigDecimal cdhrTopUp = BigDecimal.ZERO;
         if (applyCdhr && rfr.compareTo(married ? scale.cehrCoupleBracket1() : scale.cehrSingleBracket1()) > 0) {
             BigDecimal floor = rfr.multiply(scale.cdhrFloorPercent()).divide(HUNDRED, 2, RoundingMode.HALF_UP);
-            BigDecimal paid = tax.add(cehr);
+            BigDecimal pfuCredit = pfuIrAlreadyPaid == null ? BigDecimal.ZERO : pfuIrAlreadyPaid.max(BigDecimal.ZERO);
+            BigDecimal paid = tax.add(cehr).add(pfuCredit);
             if (floor.compareTo(paid) > 0) {
                 cdhrTopUp = floor.subtract(paid);
             }
         }
-        BigDecimal marginal = marginalRate(income.divide(parts, 2, RoundingMode.HALF_UP), scale);
+        BigDecimal tmiParts = qfCapped ? baseParts : parts;
+        BigDecimal marginal = marginalRate(income.divide(tmiParts, 2, RoundingMode.HALF_UP), scale);
         return new IrResult(tax.setScale(2, RoundingMode.HALF_UP), cehr.setScale(2, RoundingMode.HALF_UP),
             cdhrTopUp.setScale(2, RoundingMode.HALF_UP), marginal);
     }

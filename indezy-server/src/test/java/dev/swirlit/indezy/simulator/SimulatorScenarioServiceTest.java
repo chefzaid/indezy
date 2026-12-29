@@ -185,11 +185,16 @@ class SimulatorScenarioServiceTest {
 
         Expense exp = new Expense();
         exp.setSpentOn(LocalDate.of(2026, 3, 10));
+        exp.setCategory(dev.swirlit.indezy.model.enums.ExpenseCategory.SOFTWARE);
         exp.setAmount(new BigDecimal("1200"));
-        exp.setDistanceKm(2500);
-        exp.setVehicleHorsepower(6);
-        exp.setVehicleElectric(true);
-        when(expenses.findByFreelanceIdOrderBySpentOnDescIdDesc(1L)).thenReturn(List.of(exp));
+        Expense mileage = new Expense();
+        mileage.setSpentOn(LocalDate.of(2026, 3, 12));
+        mileage.setCategory(dev.swirlit.indezy.model.enums.ExpenseCategory.MILEAGE);
+        mileage.setAmount(new BigDecimal("1500"));
+        mileage.setDistanceKm(2500);
+        mileage.setVehicleHorsepower(6);
+        mileage.setVehicleElectric(true);
+        when(expenses.findByFreelanceIdOrderBySpentOnDescIdDesc(1L)).thenReturn(List.of(exp, mileage));
 
         Freelance f = new Freelance();
         BillingIdentity b = new BillingIdentity();

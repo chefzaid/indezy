@@ -25,8 +25,32 @@ final class SimulatorOptimizations {
     private static final BigDecimal HUNDRED = new BigDecimal("100");
     private static final BigDecimal TWELVE = BigDecimal.valueOf(12);
     static final BigDecimal EMPLOYEE_FILLON_EMPLOYER_RATE = new BigDecimal("10.5");
+    static final BigDecimal EMPLOYEE_FULL_EMPLOYER_RATE = new BigDecimal("42.0");
+    private static final BigDecimal FILLON_EXIT_SMIC_MULTIPLE = new BigDecimal("1.6");
 
     private SimulatorOptimizations() {
+    }
+
+    /**
+     * Effective employer social contribution rate for an employee salary under French Réduction Générale (ex-Fillon):
+     * 10.5% at <= 1.0 SMIC, linearly phasing out to 42.0% at >= 1.6 SMIC (art. L241-13 CSS).
+     */
+    static BigDecimal employeeEmployerRate(BigDecimal empGross, BigDecimal smicAnnual) {
+        if (empGross == null || empGross.signum() <= 0 || smicAnnual == null || smicAnnual.signum() <= 0) {
+            return EMPLOYEE_FILLON_EMPLOYER_RATE;
+        }
+        if (empGross.compareTo(smicAnnual) <= 0) {
+            return EMPLOYEE_FILLON_EMPLOYER_RATE;
+        }
+        BigDecimal exit = smicAnnual.multiply(FILLON_EXIT_SMIC_MULTIPLE);
+        if (empGross.compareTo(exit) >= 0) {
+            return EMPLOYEE_FULL_EMPLOYER_RATE;
+        }
+        BigDecimal progress = empGross.subtract(smicAnnual)
+            .divide(exit.subtract(smicAnnual), 4, RoundingMode.HALF_UP);
+        return EMPLOYEE_FILLON_EMPLOYER_RATE.add(
+            EMPLOYEE_FULL_EMPLOYER_RATE.subtract(EMPLOYEE_FILLON_EMPLOYER_RATE).multiply(progress))
+            .setScale(2, RoundingMode.HALF_UP);
     }
 
     /** Aggregated effect of all enabled optimization levers for one simulation run. */
@@ -138,7 +162,7 @@ final class SimulatorOptimizations {
         boolean employeeEligible = hasEmployeeBenefitEligibility(status, rem);
 
         applyMobilityAndHome(acc, status, realExpensesAllowed, employeeEligible, exp, rules);
-        applyEmployeePayroll(acc, status, rem);
+        applyEmployeePayroll(acc, status, rem, rules);
         applyBenefitsAndMay(acc, status, realExpensesAllowed, employeeEligible, opt, rules);
         applySavingsAndRetirement(acc, status, realExpensesAllowed, employeeEligible, grossSalaryOrRem, opt, rules);
         applyInnovationIpAndNiches(acc, status, annualCaHt, opt, rules);
@@ -329,14 +353,15 @@ final class SimulatorOptimizations {
             netDelta, true, ecoScore ? "Abattement AEN 70% + 0 € TVS + recharge exonérée" : "AND + TVS + AEN 30%"));
     }
 
-    private static void applyEmployeePayroll(Acc acc, LegalStatus status, RemunerationInput rem) {
+    private static void applyEmployeePayroll(Acc acc, LegalStatus status, RemunerationInput rem, TaxYearRules rules) {
         BigDecimal empGross = nz(rem.employeeAnnualGross());
         if (isCompany(status) && Boolean.TRUE.equals(rem.hasEmployee()) && empGross.signum() > 0) {
-            BigDecimal empEmployerCharges = pct(empGross, EMPLOYEE_FILLON_EMPLOYER_RATE);
+            BigDecimal rate = employeeEmployerRate(empGross, rules.smicAnnualGross());
+            BigDecimal empEmployerCharges = pct(empGross, rate);
             BigDecimal empTotalCost = empGross.add(empEmployerCharges);
             acc.deductible = acc.deductible.add(empTotalCost);
-            acc.trail.add(new FormulaLine("STAFF", "Masse salariale salarié (brut + charges patronales Fillon)",
-                empGross, EMPLOYEE_FILLON_EMPLOYER_RATE, empTotalCost.negate(), "URSSAF"));
+            acc.trail.add(new FormulaLine("STAFF", "Masse salariale salarié (brut + charges patronales)",
+                empGross, rate, empTotalCost.negate(), "URSSAF / art. L241-13 CSS"));
         }
     }
 
@@ -640,8 +665,8 @@ final class SimulatorOptimizations {
             BigDecimal usufruit = isCorporateTaxCompany(status) ? nz(opt.usufruitAmount()) : BigDecimal.ZERO;
             if (usufruit.signum() > 0) {
                 int duration = opt.usufruitDurationYears() == null ? 10 : Math.max(3, Math.min(20, opt.usufruitDurationYears()));
-                BigDecimal keyPct = duration <= 5 ? rules.realEstate().usufruit10YrPercent() :
-                    duration <= 10 ? new BigDecimal("34") : new BigDecimal("46");
+                BigDecimal keyPct = duration <= 5 ? rules.realEstate().usufruit5YrPercent() :
+                    duration <= 10 ? rules.realEstate().usufruit10YrPercent() : rules.realEstate().usufruit15YrPercent();
                 BigDecimal yieldPct = opt.usufruitGrossYieldPercent() != null && opt.usufruitGrossYieldPercent().signum() > 0 ?
                     opt.usufruitGrossYieldPercent() : new BigDecimal("5.5");
                 BigDecimal fullValue = usufruit.multiply(HUNDRED).divide(keyPct, 2, RoundingMode.HALF_UP);
@@ -649,12 +674,13 @@ final class SimulatorOptimizations {
                 BigDecimal annualAmort = usufruit.divide(BigDecimal.valueOf(duration), 2, RoundingMode.HALF_UP);
                 BigDecimal taxableProfit = annualRent.subtract(annualAmort).max(BigDecimal.ZERO);
                 BigDecimal isOnUsufruit = pct(taxableProfit, rules.corporateTax().reducedRatePercent());
-                BigDecimal netAnnualCash = annualRent.subtract(isOnUsufruit).max(BigDecimal.ZERO);
-                acc.scpiUsufruitAnnualNet = acc.scpiUsufruitAnnualNet.add(netAnnualCash);
+                // Temporary usufruct expires at €0 value: net annual wealth gain is rent after IS minus capital amortization.
+                BigDecimal netAnnualWealth = annualRent.subtract(isOnUsufruit).subtract(annualAmort).max(BigDecimal.ZERO);
+                acc.scpiUsufruitAnnualNet = acc.scpiUsufruitAnnualNet.add(netAnnualWealth);
                 acc.trail.add(new FormulaLine("PATRIMOINE", "Usufruit temporaire SCPI (" + duration + " ans, amorti à 100%)",
-                    usufruit, yieldPct, netAnnualCash, "Démembrement trésorerie IS"));
+                    usufruit, yieldPct, netAnnualWealth, "Démembrement trésorerie IS"));
                 acc.deltas.add(new OptimizationDelta("SCPI_USUFRUIT", "Usufruit temporaire SCPI",
-                    netAnnualCash, true, "Amortissement " + annualAmort + " €/an déductible IS"));
+                    netAnnualWealth, true, "Loyers nets d'IS et d'amortissement (" + annualAmort + " €/an)"));
             }
         }
 

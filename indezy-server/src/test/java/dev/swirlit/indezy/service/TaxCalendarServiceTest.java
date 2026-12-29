@@ -71,9 +71,11 @@ class TaxCalendarServiceTest {
             .extracting(TaxCalendarService.Deadline::dueOn)
             .containsExactly(LocalDate.of(2026, 12, 15), LocalDate.of(2027, 1, 15), LocalDate.of(2027, 2, 15));
         billing.setIncomeTaxFrequency(dev.swirlit.indezy.model.enums.DeclarationFrequency.QUARTERLY);
+        // 2027-05-15 is a Saturday and 2027-05-17 is Pentecost Monday -> Tuesday 2027-05-18;
+        // 2027-08-15 is Sunday (Assumption Day) -> Monday 2027-08-16.
         assertThat(calendar.upcoming(7L)).filteredOn(deadline -> deadline.kind() == TaxCalendarService.Kind.INCOME_TAX_INSTALMENT)
             .extracting(TaxCalendarService.Deadline::dueOn)
-            .containsExactly(LocalDate.of(2027, 2, 15), LocalDate.of(2027, 5, 15), LocalDate.of(2027, 8, 15), LocalDate.of(2027, 11, 15));
+            .containsExactly(LocalDate.of(2027, 2, 15), LocalDate.of(2027, 5, 18), LocalDate.of(2027, 8, 16), LocalDate.of(2027, 11, 15));
         billing.setIncomeTaxDischarge(true);
         assertThat(calendar.upcoming(7L)).noneMatch(deadline -> deadline.kind() == TaxCalendarService.Kind.INCOME_TAX_INSTALMENT);
     }
@@ -265,10 +267,10 @@ class TaxCalendarServiceTest {
         when(freelances.findById(99L)).thenReturn(Optional.empty());
         assertThat(calendar.upcoming(99L)).extracting(TaxCalendarService.Deadline::kind).containsExactly(TaxCalendarService.Kind.CFE);
 
-        // Instalments when today is on or before the 15th
+        // Instalments when today is on or before the 15th (2026-11-15 is Sunday -> Monday 2026-11-16)
         assertThat(TaxCalendarService.instalments(LocalDate.of(2026, 11, 10),
             dev.swirlit.indezy.model.enums.DeclarationFrequency.MONTHLY).getFirst().dueOn())
-            .isEqualTo(LocalDate.of(2026, 11, 15));
+            .isEqualTo(LocalDate.of(2026, 11, 16));
 
         // 4-arg periodReturns overload + expenses outside period, zero VAT, null amount cap, and payment outside period
         List<TaxCalendarService.Deadline> noExp = TaxCalendarService.periodReturns(LocalDate.of(2026, 11, 5), false, 19,

@@ -1225,4 +1225,58 @@ class SimulatorEngineTest {
         assertThat(cumulOnly.results()).hasSize(4);
         assertThat(cumulOnly.bestByCash()).isNotNull();
     }
+
+    @Test
+    void taxesOver10DividendsAsRcmIncludesPfuInCehrAmortizesScpiUsufruitAndScalesFillonAboveSmic() {
+        // 1. EURL_IS & SELAS_IS dividends > 10% capital+CCA use 12.8% PFU IR (or 60% barème), never 100% barème
+        RemunerationInput lowSalDivsPfu = new RemunerationInput(new BigDecimal("0.30"), true, false,
+            new BigDecimal("1000"), BigDecimal.ZERO, new BigDecimal("4.5"), new BigDecimal("1.0"),
+            new BigDecimal("5.0"), BigDecimal.ZERO, new BigDecimal("0.10"),
+            false, null, BigDecimal.ZERO, 0, SimulatorDtos.AreMode.NONE, false, BigDecimal.ZERO);
+        RemunerationInput lowSalDivsBareme = new RemunerationInput(new BigDecimal("0.30"), true, true,
+            new BigDecimal("1000"), BigDecimal.ZERO, new BigDecimal("4.5"), new BigDecimal("1.0"),
+            new BigDecimal("5.0"), BigDecimal.ZERO, new BigDecimal("0.10"),
+            false, null, BigDecimal.ZERO, 0, SimulatorDtos.AreMode.NONE, false, BigDecimal.ZERO);
+        SimulationResult eurlPfu = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(900), 210, BigDecimal.ZERO, true,
+            LegalStatus.EURL_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, lowSalDivsPfu, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.NONE));
+        SimulationResult eurlBareme = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(900), 210, BigDecimal.ZERO, true,
+            LegalStatus.EURL_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, lowSalDivsBareme, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.NONE));
+        assertThat(eurlPfu.flatTaxAndPs()).isPositive();
+        assertThat(eurlPfu.incomeTax()).isLessThan(eurlBareme.incomeTax());
+        assertThat(eurlPfu.formulaTrail()).anyMatch(f -> f.label().contains("IR forfaitaire PFU sur dividendes > 10%"));
+
+        SimulationResult selasPfu = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(900), 210, BigDecimal.ZERO, true,
+            LegalStatus.SELAS_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, lowSalDivsPfu, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.NONE));
+        assertThat(selasPfu.formulaTrail()).anyMatch(f -> f.label().contains("IR forfaitaire PFU sur dividendes > 10%"));
+
+        // 2. High PFU dividends (0% salary, 450k CA) must trigger CEHR in RFR
+        RemunerationInput zeroSalPfu = new RemunerationInput(BigDecimal.ZERO, true, false,
+            new BigDecimal("1000"), BigDecimal.ZERO, new BigDecimal("4.5"), new BigDecimal("1.0"),
+            new BigDecimal("5.0"), BigDecimal.ZERO, new BigDecimal("0.10"),
+            false, null, BigDecimal.ZERO, 0, SimulatorDtos.AreMode.NONE, false, BigDecimal.ZERO);
+        SimulationResult highPfuSasu = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(2200), 210, BigDecimal.ZERO, true,
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, zeroSalPfu, OptimizationsInput.DEFAULT, 3, TaxZoneRegime.NONE));
+        assertThat(highPfuSasu.incomeTax()).isPositive(); // CEHR on RFR > 250k from PFU dividends
+
+        // 3. SCPI temporary usufruct (100k over 10 yrs at 5.5% yield, key 34%) nets rent - IS - 10k amortization (~5.2k, NOT ~15.2k)
+        OptimizationsInput scpiOpt = new OptimizationsInput(false, new BigDecimal("25"), 0, BigDecimal.ZERO, 0,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+            false, false, BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("6.0"), true, new BigDecimal("100000"), BigDecimal.ZERO, BigDecimal.ZERO,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false, 10, new BigDecimal("5.5"), BigDecimal.ZERO, LegalStatus.SASU_IS, BigDecimal.ZERO);
+        SimulationResult withScpi = engine.simulate(new SimulationInput(2026, BigDecimal.valueOf(700), 210, BigDecimal.ZERO, true,
+            LegalStatus.SASU_IS, HouseholdInput.DEFAULT, ExpensesInput.DEFAULT, RemunerationInput.DEFAULT, scpiOpt, 3, TaxZoneRegime.NONE));
+        BigDecimal scpiGain = withScpi.optimizationDeltas().stream()
+            .filter(d -> "SCPI_USUFRUIT".equals(d.code())).findFirst().orElseThrow().netGainAnnual();
+        assertThat(scpiGain).isPositive().isLessThan(new BigDecimal("6500"));
+
+        // 4. Fillon employer rate phases out linearly from 10.5% at <= 1.0 SMIC to 42.0% at >= 1.6 SMIC
+        BigDecimal smic = TaxParametersRegistry.of(2026).smicAnnualGross();
+        assertThat(SimulatorOptimizations.employeeEmployerRate(smic, smic)).isEqualByComparingTo("10.5");
+        assertThat(SimulatorOptimizations.employeeEmployerRate(smic.multiply(new BigDecimal("1.3")), smic))
+            .isGreaterThan(new BigDecimal("20")).isLessThan(new BigDecimal("35"));
+        assertThat(SimulatorOptimizations.employeeEmployerRate(smic.multiply(new BigDecimal("2.0")), smic))
+            .isEqualByComparingTo("42.0");
+    }
 }

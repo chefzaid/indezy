@@ -638,4 +638,72 @@ class CashflowForecastServiceTest {
         when(freelances.findById(1L)).thenReturn(Optional.of(micro));
         assertThat(service.forecast(1L, 4, BigDecimal.ZERO).legalForm()).isEqualTo("MICRO_ENTREPRISE");
     }
+
+    @Test
+    void skipsDesFromTaxOutflowsSchedulesProjectedVatProratesPartialVatSkipsInvoicedPeriodsAndCombinesRecurringWithVariableExpenses() {
+        when(freelances.findById(1L)).thenReturn(Optional.of(freelanceWith(LegalForm.SASU, false, 20.0, null)));
+
+        // 1. DES deadline must NOT be counted as a cash tax outflow or upcomingTaxes90d
+        when(taxCalendar.upcoming(1L)).thenReturn(List.of(
+            new TaxCalendarService.Deadline(TaxCalendarService.Kind.DES, LocalDate.of(2026, 5, 14), false,
+                new BigDecimal("18000"), YearMonth.of(2026, 4), 1),
+            new TaxCalendarService.Deadline(TaxCalendarService.Kind.VAT_PERIOD_RETURN, LocalDate.of(2026, 5, 20), false,
+                new BigDecimal("1000"), YearMonth.of(2026, 4), 1)
+        ));
+
+        // 2. Partially paid invoice (1000 HT + 200 VAT = 1200 TTC, 600 paid -> 50% remaining -> 100 EUR pending VAT)
+        //    covering April 2026 via periodStart/periodEnd so April is NOT double-projected by applyMissions()
+        Invoice halfPaid = invoice(80L, InvoiceStatus.ISSUED, InvoiceKind.INVOICE, 10L, 100L, BigDecimal.ONE, new BigDecimal("1000"));
+        halfPaid.setIssueDate(LocalDate.of(2026, 4, 28));
+        halfPaid.setDueDate(LocalDate.of(2026, 5, 15));
+        halfPaid.setPeriodStart(LocalDate.of(2026, 4, 1));
+        halfPaid.setPeriodEnd(LocalDate.of(2026, 4, 30));
+        halfPaid.setPaidAmount(new BigDecimal("600"));
+        when(invoices.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(halfPaid));
+
+        Project mission = wonMission(100L, 10L, 500, LocalDate.of(2026, 6, 30));
+        when(projects.findByFreelanceId(1L)).thenReturn(List.of(mission));
+
+        // 3. Trailing 3m expenses = 1500 EUR (500/mo avg) + 1 monthly recurring of 100 EUR => 100 recurring + 400 variable
+        //    plus a quarterly recurring last generated in 2026-03 => next hit in 2026-06 (not 2026-04)
+        Expense recentExp = new Expense();
+        recentExp.setSpentOn(LocalDate.of(2026, 3, 15));
+        recentExp.setAmount(new BigDecimal("1500"));
+        when(expenses.findByFreelanceIdOrderBySpentOnDescIdDesc(1L)).thenReturn(List.of(recentExp));
+        service.setRecurringExpenseService(recurringExpenseService);
+        RecurringExpense monthly = new RecurringExpense();
+        monthly.setLabel("Cloud");
+        monthly.setFrequency(ExpenseFrequency.MONTHLY);
+        monthly.setAmountTtc(new BigDecimal("100"));
+        monthly.setDayOfMonth(5);
+        RecurringExpense quarterly = new RecurringExpense();
+        quarterly.setLabel("Assurance");
+        quarterly.setFrequency(ExpenseFrequency.QUARTERLY);
+        quarterly.setAmountTtc(new BigDecimal("300"));
+        quarterly.setDayOfMonth(10);
+        quarterly.setLastGeneratedMonth("2026-03");
+        when(recurringExpenseService.activeForCashflow(1L)).thenReturn(List.of(monthly, quarterly));
+
+        CashflowForecast forecast = service.forecast(1L, 6, new BigDecimal("10000"));
+
+        // DES (18,000) excluded: upcomingTaxes90d == 1,000 (not 19,000)
+        assertThat(forecast.taxReserve().upcomingTaxes90d()).isEqualByComparingTo("1000.00");
+        assertThat(forecast.timeline()).flatExtracting(m -> m.items())
+            .extracting(item -> item.kind())
+            .doesNotContain("TAX_DES")
+            .contains("TAX_VAT_PROJECTED", "RECURRING_EXPENSE", "EXPENSE_BASELINE");
+        // Partial payment pro-rated pending VAT: 100.00 instead of 200.00
+        assertThat(forecast.taxReserve().vatCollectedPending()).isEqualByComparingTo("100.00");
+        // April was already invoiced, so no MISSION item has reference "2026-04"
+        assertThat(forecast.timeline()).flatExtracting(m -> m.items())
+            .filteredOn(i -> "MISSION".equals(i.kind()))
+            .extracting(i -> i.reference())
+            .doesNotContain("2026-04")
+            .contains("2026-05");
+        // Quarterly recurring anchored at 2026-03 fires in 2026-06 (index 2), NOT in 2026-04 (index 0)
+        assertThat(forecast.timeline().get(0).items())
+            .noneMatch(i -> "Assurance".equals(i.label()));
+        assertThat(forecast.timeline().get(2).items())
+            .anyMatch(i -> "Assurance".equals(i.label()));
+    }
 }

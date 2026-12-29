@@ -68,7 +68,8 @@ public final class TaxParametersRegistry {
         TaxYearRules.HoldingTaxRules holding = new TaxYearRules.HoldingTaxRules(
             new BigDecimal("5"), new BigDecimal("1"), new BigDecimal("4.55"), new BigDecimal("10"), new BigDecimal("34"));
         TaxYearRules.RealEstateRules realEstate = new TaxYearRules.RealEstateRules(
-            new BigDecimal("85"), 25, new BigDecimal("23"), new BigDecimal("30"), new BigDecimal("15000"));
+            new BigDecimal("85"), 25, new BigDecimal("23"), new BigDecimal("34"), new BigDecimal("46"),
+            new BigDecimal("30"), new BigDecimal("15000"));
         TaxYearRules.PersonalNichesRules personalNiches = new TaxYearRules.PersonalNichesRules(
             new BigDecimal("10000"), new BigDecimal("18000"), new BigDecimal("115"),
             new BigDecimal("66"), new BigDecimal("75"), new BigDecimal("1000"));

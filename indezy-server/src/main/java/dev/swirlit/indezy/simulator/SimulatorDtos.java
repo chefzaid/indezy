@@ -1,11 +1,13 @@
 package dev.swirlit.indezy.simulator;
 
 import dev.swirlit.indezy.model.enums.VehicleType;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
@@ -320,10 +322,10 @@ public final class SimulatorDtos {
         BigDecimal forfaitRevenue,
         Boolean vatOptIn,
         LegalStatus status,
-        HouseholdInput household,
-        ExpensesInput expenses,
-        RemunerationInput remuneration,
-        OptimizationsInput optimizations,
+        @Valid HouseholdInput household,
+        @Valid ExpensesInput expenses,
+        @Valid RemunerationInput remuneration,
+        @Valid OptimizationsInput optimizations,
         @Min(1) @Max(20) Integer activityYear,
         TaxZoneRegime taxZone
     ) {
@@ -454,7 +456,7 @@ public final class SimulatorDtos {
         }
     }
 
-    public record CrossoverRequest(SimulationInput input, @Size(max = 25) List<LegalStatus> statuses) {
+    public record CrossoverRequest(@Valid @NotNull SimulationInput input, @Size(max = 25) List<LegalStatus> statuses) {
         public CrossoverRequest {
             statuses = statuses == null ? null : List.copyOf(statuses);
         }
@@ -554,7 +556,7 @@ public final class SimulatorDtos {
         }
     }
 
-    public record CompareRequest(SimulationInput input, @Size(max = 25) List<LegalStatus> statuses) {
+    public record CompareRequest(@Valid @NotNull SimulationInput input, @Size(max = 25) List<LegalStatus> statuses) {
         public CompareRequest {
             statuses = statuses == null ? null : List.copyOf(statuses);
         }
@@ -571,7 +573,7 @@ public final class SimulatorDtos {
         }
     }
 
-    public record OptimizeRequest(SimulationInput input, OptimizationObjective objective) {
+    public record OptimizeRequest(@Valid @NotNull SimulationInput input, OptimizationObjective objective) {
     }
 
     public record OptimizeResponse(
@@ -584,7 +586,7 @@ public final class SimulatorDtos {
     ) {
     }
 
-    public record ReverseRequest(SimulationInput input, @DecimalMin("500") @DecimalMax("100000") BigDecimal targetNetMonthly) {
+    public record ReverseRequest(@Valid @NotNull SimulationInput input, @DecimalMin("500") @DecimalMax("100000") BigDecimal targetNetMonthly) {
     }
 
     public record StatusTjm(LegalStatus status, BigDecimal requiredTjm, BigDecimal requiredAnnualCaHt, BigDecimal effectiveRetentionPercent) {
@@ -596,7 +598,7 @@ public final class SimulatorDtos {
         }
     }
 
-    public record AreArceRequest(SimulationInput input, @Min(12) @Max(36) Integer horizonMonths) {
+    public record AreArceRequest(@Valid @NotNull SimulationInput input, @Min(12) @Max(36) Integer horizonMonths) {
     }
 
     public record AreArceComparison(
@@ -658,7 +660,7 @@ public final class SimulatorDtos {
     public record MultiYearStep(int yearOffset, LegalStatus status, BigDecimal tjm, Integer billedDays, Boolean acreEligible, AreMode areMode) {
     }
 
-    public record MultiYearRequest(SimulationInput baseInput, @Size(max = 10) List<MultiYearStep> steps) {
+    public record MultiYearRequest(@Valid @NotNull SimulationInput baseInput, @Size(max = 10) List<MultiYearStep> steps) {
         public MultiYearRequest {
             steps = steps == null ? List.of() : List.copyOf(steps);
         }
@@ -710,7 +712,7 @@ public final class SimulatorDtos {
         @Size(max = 500) String description,
         @Min(2025) @Max(2035) Integer taxYear,
         Boolean favorite,
-        SimulationInput input,
+        @Valid @NotNull SimulationInput input,
         Long version
     ) {
     }

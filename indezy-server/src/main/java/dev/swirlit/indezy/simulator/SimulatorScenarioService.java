@@ -129,6 +129,7 @@ public class SimulatorScenarioService {
             .filter(e -> e.getSpentOn() != null && e.getSpentOn().getYear() == currentYear)
             .toList();
         BigDecimal annualExpenses = yearExpenses.stream()
+            .filter(e -> e.getCategory() != dev.swirlit.indezy.model.enums.ExpenseCategory.MILEAGE)
             .map(Expense::getAmount).filter(Objects::nonNull)
             .reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
         int kmPerYear = yearExpenses.stream()

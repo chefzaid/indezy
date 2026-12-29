@@ -70,7 +70,7 @@ public class RecurringExpenseController {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Confirm a recurring expense for a month, creating a real Expense idempotently")
     public ExpenseDtos.Expense confirmRecurring(@PathVariable Long id,
-                                                @RequestBody(required = false) ConfirmRecurringRequest request) {
+                                                @Valid @RequestBody(required = false) ConfirmRecurringRequest request) {
         return service.confirmRecurring(accessGuard.requireWorkspace(null), id, request);
     }
 

@@ -68,5 +68,16 @@ class FrenchIrCalculatorTest {
             scale.impatriateExemptPercent(), scale.microVflRfrPerPartCeiling());
         assertThat(FrenchIrCalculator.compute(new BigDecimal("25000"), false, 0, null, false, tinyDecoteBase).incomeTax())
             .isPositive();
+
+        // QF-capped single parent with 2 children at 120k taxable income: marginal rate must reflect baseParts (41%), not uncapped 2 parts (30%)
+        var qfCapped = FrenchIrCalculator.compute(new BigDecimal("120000"), false, 2, new BigDecimal("120000"), false, scale);
+        assertThat(qfCapped.marginalRatePercent()).isEqualByComparingTo("41");
+
+        // CDHR credits PFU 12.8% IR already paid against the 20% floor
+        var cdhrNoPfu = FrenchIrCalculator.compute(
+            BigDecimal.ZERO, false, 0, new BigDecimal("300000"), BigDecimal.ZERO, true, scale);
+        var cdhrWithPfu = FrenchIrCalculator.compute(
+            BigDecimal.ZERO, false, 0, new BigDecimal("300000"), new BigDecimal("38400"), true, scale);
+        assertThat(cdhrWithPfu.cdhrTopUp()).isLessThan(cdhrNoPfu.cdhrTopUp());
     }
 }
