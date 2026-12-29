@@ -31,8 +31,8 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
     /** A company's opportunities: those it is the client of, and those it is the intermediary (ESN) of. */
     List<Project> findByClientIdOrMiddlemanId(Long clientId, Long middlemanId);
 
-    /** The opportunities with a company, as their client or their ESN. */
-    @Query("select p from Project p where p.client.id = :companyId or p.middleman.id = :companyId")
+    /** The opportunities with a company, as their client or their ESN, with steps fetched to avoid N+1 loads. */
+    @Query("select distinct p from Project p left join fetch p.steps where p.client.id = :companyId or p.middleman.id = :companyId")
     List<Project> findByCompany(@Param("companyId") Long companyId);
 
     /** Archives a workspace's pipeline opportunities (contact, interviews, offer) last updated at or before {@code idleSince}. */

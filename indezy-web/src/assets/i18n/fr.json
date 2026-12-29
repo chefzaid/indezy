@@ -2294,7 +2294,8 @@
         "IDEA_STATUS": "Une idée que je soutiens avance",
         "MEETUP_REMINDER": "Un événement auquel j’ai répondu commence demain",
         "MEETUP_CANCELLED": "Un événement auquel j’ai répondu est annulé",
-        "INVITE_JOINED": "Un contact que j’ai invité rejoint le réseau"
+        "INVITE_JOINED": "Un contact que j’ai invité rejoint le réseau",
+        "WATCHED_COMPANY_REVIEW": "Nouvel avis freelance sur une entreprise suivie"
       },
       "banned": "Les modérateurs ont mis fin à l’adhésion de ce compte : il ne peut plus rejoindre le réseau.",
       "privateTitle": "Carte privée",
@@ -4119,6 +4120,9 @@
       "reviewOf": "Avis sur {{company}}",
       "reviewRatings": "Paiement {{payment}}/5 · Processus {{process}}/5 · Honnêteté sur le tarif {{rate}}/5",
       "reviewText": "Texte publié",
+      "reviewPros": "Points positifs publiés",
+      "reviewCons": "Points négatifs publiés",
+      "reviewAdvice": "Conseil publié",
       "reviewReasons": {
         "LINKS": "Lien",
         "EMAIL": "Adresse e-mail",
@@ -5523,7 +5527,8 @@
         "IDEA_STATUS": "Une idée que vous soutenez avance",
         "MEETUP_REMINDER": "Rappel d’un événement",
         "MEETUP_CANCELLED": "Événement annulé",
-        "INVITE_JOINED": "ont rejoint le réseau grâce à votre invitation"
+        "INVITE_JOINED": "ont rejoint le réseau grâce à votre invitation",
+        "WATCHED_COMPANY_REVIEW": "De nouveaux avis freelances ont été publiés pour des entreprises que vous suivez."
       },
       "moderation": {
         "WARNED": "Les modérateurs vous ont adressé un avertissement au sujet d’une publication, d’un commentaire ou de votre conduite dans le réseau.",

@@ -15,6 +15,7 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -54,6 +55,42 @@ public class CompanyScorecardService {
     @Transactional(readOnly = true)
     public Scorecard scorecard(Long companyId) {
         Client company = clients.findById(companyId).orElseThrow(() -> new ResourceNotFoundException("Client not found with id: " + companyId));
+        Long freelanceId = company.getFreelance().getId();
+        java.util.Map<Long, Integer> answerDaysByCompany = interactions.usualAnswerDays(freelanceId);
+        java.util.Map<Long, dev.swirlit.indezy.dto.InvoiceDtos.PaymentDelay> delaysByClient = new java.util.HashMap<>();
+        if (paymentDelays != null) {
+            for (dev.swirlit.indezy.dto.InvoiceDtos.PaymentDelay delay : paymentDelays.byClient(freelanceId)) {
+                delaysByClient.putIfAbsent(delay.clientId(), delay);
+            }
+        }
+        return scorecard(company, answerDaysByCompany, delaysByClient);
+    }
+
+    /** Batch scorecard computation for a workspace's companies, loading answer days and payment delays once. */
+    @Transactional(readOnly = true)
+    Map<Long, Scorecard> scorecardsForCompanies(Long freelanceId, List<Client> companies) {
+        if (companies == null || companies.isEmpty()) {
+            return java.util.Map.of();
+        }
+        java.util.Map<Long, Integer> answerDaysByCompany = interactions.usualAnswerDays(freelanceId);
+        java.util.Map<Long, dev.swirlit.indezy.dto.InvoiceDtos.PaymentDelay> delaysByClient = new java.util.HashMap<>();
+        if (paymentDelays != null) {
+            for (dev.swirlit.indezy.dto.InvoiceDtos.PaymentDelay delay : paymentDelays.byClient(freelanceId)) {
+                delaysByClient.putIfAbsent(delay.clientId(), delay);
+            }
+        }
+        java.util.Map<Long, Scorecard> result = new java.util.HashMap<>();
+        for (Client company : companies) {
+            result.put(company.getId(), scorecard(company, answerDaysByCompany, delaysByClient));
+        }
+        return result;
+    }
+
+    /** Preloaded overload used by batch callers ({@link EsnScorecardService}) to avoid recomputing workspace-wide maps per ESN. */
+    Scorecard scorecard(Client company,
+                        java.util.Map<Long, Integer> answerDaysByCompany,
+                        java.util.Map<Long, dev.swirlit.indezy.dto.InvoiceDtos.PaymentDelay> delaysByClient) {
+        Long companyId = company.getId();
         List<Project> all = projects.findByCompany(companyId);
         int open = 0;
         int won = 0;
@@ -87,19 +124,10 @@ public class CompanyScorecardService {
             }
         }
         Integer offerRate = pastInterviews == 0 ? null : (int) Math.round(100.0 * offers / pastInterviews);
-        Long freelanceId = company.getFreelance().getId();
-        Integer answerDays = interactions.usualAnswerDays(freelanceId).get(companyId);
-        Integer paymentDays = null;
-        int paidInvoices = 0;
-        if (paymentDelays != null) {
-            for (dev.swirlit.indezy.dto.InvoiceDtos.PaymentDelay delay : paymentDelays.byClient(freelanceId)) {
-                if (companyId.equals(delay.clientId())) {
-                    paymentDays = (int) delay.averageDays();
-                    paidInvoices = delay.paidInvoices();
-                    break;
-                }
-            }
-        }
+        Integer answerDays = answerDaysByCompany == null ? null : answerDaysByCompany.get(companyId);
+        dev.swirlit.indezy.dto.InvoiceDtos.PaymentDelay delay = delaysByClient == null ? null : delaysByClient.get(companyId);
+        Integer paymentDays = delay == null ? null : (int) delay.averageDays();
+        int paidInvoices = delay == null ? 0 : delay.paidInvoices();
         return new Scorecard(all.size(), open, won, offerRate, median(processes), processes.size(),
             margins.stream().min(Integer::compare).orElse(null), margins.stream().max(Integer::compare).orElse(null), margins.size(),
             answerDays, paymentDays, paidInvoices);

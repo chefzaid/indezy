@@ -157,7 +157,7 @@ class DtoBranchCoverageTest {
         assertThat(company.reviews()).isEmpty();
         assertThat(company.tjmBrackets()).isEmpty();
 
-        var held = new NetworkReviewDtos.Held(1L, null, "Acme", null, null, null, 4, 4, "txt", null, null);
+        var held = new NetworkReviewDtos.Held(1L, null, "Acme", null, null, null, 4, 4, "txt", null, null, null, null, null);
         assertThat(held.reasons()).isEmpty();
         assertThat(held.toString()).contains("Held[id=1");
 

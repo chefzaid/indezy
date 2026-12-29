@@ -133,6 +133,27 @@
             <textarea matInput rows="4" maxlength="2000" [value]="reviewText(item)" (input)="editReview(item, $any($event.target).value)"
               data-held-review-text></textarea>
           </mat-form-field>
+          @if (item.pros) {
+            <mat-form-field appearance="outline" class="note">
+              <mat-label>{{ 'admin.moderation.reviewPros' | translate }}</mat-label>
+              <textarea matInput rows="2" maxlength="1000" [value]="reviewSection(item, 'pros')"
+                (input)="editReviewSection(item, 'pros', $any($event.target).value)" data-held-review-pros></textarea>
+            </mat-form-field>
+          }
+          @if (item.cons) {
+            <mat-form-field appearance="outline" class="note">
+              <mat-label>{{ 'admin.moderation.reviewCons' | translate }}</mat-label>
+              <textarea matInput rows="2" maxlength="1000" [value]="reviewSection(item, 'cons')"
+                (input)="editReviewSection(item, 'cons', $any($event.target).value)" data-held-review-cons></textarea>
+            </mat-form-field>
+          }
+          @if (item.advice) {
+            <mat-form-field appearance="outline" class="note">
+              <mat-label>{{ 'admin.moderation.reviewAdvice' | translate }}</mat-label>
+              <textarea matInput rows="2" maxlength="1000" [value]="reviewSection(item, 'advice')"
+                (input)="editReviewSection(item, 'advice', $any($event.target).value)" data-held-review-advice></textarea>
+            </mat-form-field>
+          }
           <p class="meta">{{ 'admin.moderation.heldBy' | translate: { who: who(item.author), date: (item.createdAt | date:'short') } }}</p>
           <div class="actions">
             <button mat-stroked-button type="button" [disabled]="releasingReview === item.id" (click)="releaseReview(item, true)"

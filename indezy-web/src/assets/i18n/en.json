@@ -2294,7 +2294,8 @@
         "IDEA_STATUS": "An idea I support moves on",
         "MEETUP_REMINDER": "An event I answered starts tomorrow",
         "MEETUP_CANCELLED": "An event I answered is cancelled",
-        "INVITE_JOINED": "A contact I invited joins the network"
+        "INVITE_JOINED": "A contact I invited joins the network",
+        "WATCHED_COMPANY_REVIEW": "New freelancer review on a watched company"
       },
       "banned": "The moderators ended this account’s membership: it cannot join again.",
       "privateTitle": "Private card",
@@ -4119,6 +4120,9 @@
       "reviewOf": "Review of {{company}}",
       "reviewRatings": "Payment {{payment}}/5 · Process {{process}}/5 · Honesty on the rate {{rate}}/5",
       "reviewText": "Text published",
+      "reviewPros": "Pros published",
+      "reviewCons": "Cons published",
+      "reviewAdvice": "Advice published",
       "reviewReasons": {
         "LINKS": "Link",
         "EMAIL": "Email address",
@@ -5523,7 +5527,8 @@
         "IDEA_STATUS": "An idea you support moves on",
         "MEETUP_REMINDER": "Event reminder",
         "MEETUP_CANCELLED": "Event cancelled",
-        "INVITE_JOINED": "joined the network from your invitation"
+        "INVITE_JOINED": "joined the network from your invitation",
+        "WATCHED_COMPANY_REVIEW": "New freelancer reviews were published for companies you are watching."
       },
       "moderation": {
         "WARNED": "The moderators warned you about a post, a comment or your conduct in the network.",

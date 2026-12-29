@@ -74,6 +74,8 @@
                   }
                   @if (moderation(group)) {
                     {{ 'network.notices.moderation.' + group.type | translate }}
+                  } @else if (group.type === 'WATCHED_COMPANY_REVIEW') {
+                    <span data-notice-watched>{{ (group.count > 1 ? 'network.notices.typesMany.WATCHED_COMPANY_REVIEW' : 'network.notices.types.WATCHED_COMPANY_REVIEW') | translate }}</span>
                   } @else if (group.meetup) {
                     <span data-notice-meetup>{{ 'network.notices.meetup.' + group.type | translate }}</span>
                   } @else if (group.idea; as idea) {

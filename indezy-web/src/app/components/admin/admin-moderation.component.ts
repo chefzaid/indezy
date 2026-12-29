@@ -185,6 +185,7 @@ export class AdminModerationComponent implements OnInit, OnDestroy {
 
   /** The text a held review is published with: the one the moderator edited out, else its own. */
   readonly reviewTexts: Record<number, string> = {};
+  readonly reviewSections: Record<number, { pros?: string; cons?: string; advice?: string }> = {};
   releasingReview: number | null = null;
 
   reviewText(item: HeldReview): string {
@@ -195,12 +196,29 @@ export class AdminModerationComponent implements OnInit, OnDestroy {
     this.reviewTexts[item.id] = text;
   }
 
+  reviewSection(item: HeldReview, field: 'pros' | 'cons' | 'advice'): string {
+    return this.reviewSections[item.id]?.[field] ?? item[field] ?? '';
+  }
+
+  editReviewSection(item: HeldReview, field: 'pros' | 'cons' | 'advice', value: string): void {
+    this.reviewSections[item.id] = { ...(this.reviewSections[item.id] ?? {}), [field]: value };
+  }
+
   /** Publishes a held review, edited out or not, or rejects it, telling the author. */
   releaseReview(item: HeldReview, publish: boolean): void {
     this.releasingReview = item.id;
     const edited = this.reviewTexts[item.id];
     const text = publish && edited !== undefined && edited.trim() !== item.text ? edited.trim() : null;
-    this.admin.releaseReview(item.id, publish, text).pipe(takeUntil(this.destroy$)).subscribe({
+    const sec = this.reviewSections[item.id];
+    const sections = publish && sec ? {
+      pros: sec.pros !== undefined ? sec.pros.trim() : null,
+      cons: sec.cons !== undefined ? sec.cons.trim() : null,
+      advice: sec.advice !== undefined ? sec.advice.trim() : null
+    } : undefined;
+    const req$ = sections
+      ? this.admin.releaseReview(item.id, publish, text, sections)
+      : this.admin.releaseReview(item.id, publish, text);
+    req$.pipe(takeUntil(this.destroy$)).subscribe({
       next: queue => {
         this.releasingReview = null;
         this.queue = queue;

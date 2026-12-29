@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.CompanyReputationDtos;
 import dev.swirlit.indezy.model.CompanyWatch;
 import dev.swirlit.indezy.model.enums.NetworkReviewKind;
@@ -31,17 +32,21 @@ public class CompanyWatchService {
     @Transactional(readOnly = true)
     public List<CompanyReputationDtos.WatchedCompany> list(Long userId, Long freelanceId) {
         network.requireMember(userId);
-        return watches.findByUserIdOrderByCreatedAtDescIdDesc(userId).stream()
+        List<CompanyWatch> list = watches.findByUserIdOrderByCreatedAtDescIdDesc(userId);
+        java.util.Map<String, CompanyReputationDtos.CompanySummary> summaries =
+            reputation.summariesForWatches(userId, freelanceId, list);
+        return list.stream()
             .map(w -> new CompanyReputationDtos.WatchedCompany(
                 w.getCompanyKey(),
                 w.getCompanyName(),
                 w.getSiren(),
                 w.getKind(),
                 w.getCreatedAt(),
-                reputation.lookup(userId, freelanceId, w.getCompanyName(), w.getSiren())))
+                summaries.get(w.getCompanyKey())))
             .toList();
     }
 
+    @RetriedOnRace
     @Transactional
     public CompanyReputationDtos.WatchedCompany watch(Long userId, Long freelanceId,
                                                       CompanyReputationDtos.WatchRequest request) {
@@ -56,7 +61,7 @@ public class CompanyWatchService {
             w.setUserId(userId);
             w.setCompanyKey(key);
             w.setCompanyName(request.companyName().strip());
-            w.setSiren(ClientService.resolveSiren(request.siren(), null));
+            w.setSiren(CompanyKeys.resolveSiren(request.siren(), null));
             w.setKind(request.kind() == null ? NetworkReviewKind.CLIENT : request.kind());
             return watches.save(w);
         });
@@ -75,7 +80,12 @@ public class CompanyWatchService {
         if (companyKey == null || companyKey.isBlank()) {
             return;
         }
-        watches.deleteByUserIdAndCompanyKey(userId, companyKey.strip());
+        String trimmed = companyKey.strip();
+        String canonical = CompanyKeys.canonicalize(trimmed, trimmed, null);
+        watches.deleteByUserIdAndCompanyKey(userId, trimmed);
+        if (!canonical.equals(trimmed)) {
+            watches.deleteByUserIdAndCompanyKey(userId, canonical);
+        }
     }
 
     /** Notifies every active member watching any of the company's keys (excluding the review author). */
@@ -93,10 +103,6 @@ public class CompanyWatchService {
     }
 
     private static String normalizeKey(String rawKey, String name, String siren) {
-        if (rawKey != null && !rawKey.isBlank()) {
-            return rawKey.strip();
-        }
-        String resolved = ClientService.resolveSiren(siren, null);
-        return resolved != null ? "siren:" + resolved : "name:" + NetworkReviewFilter.fold(name);
+        return CompanyKeys.canonicalize(rawKey, name, siren);
     }
 }

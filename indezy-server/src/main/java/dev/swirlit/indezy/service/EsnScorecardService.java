@@ -158,10 +158,14 @@ public class EsnScorecardService {
             }
             Map<Long, Long> paid = paymentDelays.byClient(freelance.getId()).stream()
                 .collect(Collectors.toMap(InvoiceDtos.PaymentDelay::clientId, InvoiceDtos.PaymentDelay::averageDays, (a, b) -> a));
+            Map<Long, CompanyScorecardService.Scorecard> batchCards = scorecards.scorecardsForCompanies(freelance.getId(), companies);
             Map<String, Point> byKey = new HashMap<>();
             for (Client company : companies) {
                 String key = JobOffer.companyKeyOf(company.getCompanyName());
-                CompanyScorecardService.Scorecard card = scorecards.scorecard(company.getId());
+                CompanyScorecardService.Scorecard card = batchCards != null ? batchCards.get(company.getId()) : null;
+                if (card == null) {
+                    card = scorecards.scorecard(company.getId());
+                }
                 if (card.opportunities() == 0) {
                     continue;
                 }

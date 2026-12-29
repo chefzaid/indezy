@@ -21,7 +21,6 @@ import dev.swirlit.indezy.model.enums.NetworkReviewTrack;
 import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
 import dev.swirlit.indezy.model.enums.ReviewProcessTag;
-import dev.swirlit.indezy.model.enums.ReviewTrend;
 import dev.swirlit.indezy.model.enums.WorkMode;
 import dev.swirlit.indezy.repository.ActivityReportRepository;
 import dev.swirlit.indezy.repository.ClientRepository;
@@ -43,10 +42,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -72,8 +69,6 @@ public class NetworkReviewService {
     static final int SHOWN = 100;
     static final int TJM_K_ANONYMITY = 5;
     static final int MAX_NUDGES = 5;
-    private static final double TENTHS = 10.0;
-    private static final double TREND_DELTA_THRESHOLD = 0.3;
     private static final Set<String> ALLOWED_TJM_BRACKETS = Set.of(
         "<450", "450-550", "550-650", "650-750", "750-850", "850-1000", "1000+"
     );
@@ -93,6 +88,12 @@ public class NetworkReviewService {
     private InvoiceRepository invoices;
     private ActivityReportRepository activityReports;
     private CompanyWatchService companyWatches;
+    private java.time.Clock clock = java.time.Clock.systemUTC();
+
+    @Autowired(required = false)
+    void setClock(java.time.Clock clock) {
+        this.clock = clock != null ? clock : java.time.Clock.systemUTC();
+    }
 
     @Autowired(required = false)
     void setCompanyWatches(CompanyWatchService companyWatches) {
@@ -195,6 +196,7 @@ public class NetworkReviewService {
         if (review.getStatus() == NetworkReviewStatus.REMOVED) {
             throw new InvalidStateException("The moderators removed your review of this company");
         }
+        boolean newlyPublished = review.getId() == null || review.getStatus() != NetworkReviewStatus.PUBLISHED;
 
         ScreenedContent screened = screenContent(userId, clientId, review.getId(), draft);
         populateReview(review, userId, freelanceId, client, draft, screened);
@@ -203,7 +205,7 @@ public class NetworkReviewService {
             notices.moderation(userId, NetworkNotificationType.REVIEW_HELD);
             administrators().forEach(admin -> notices.moderation(admin, NetworkNotificationType.REVIEW_PENDING));
             log.info("Held {} review {} of member {}: {}", track, review.getId(), userId, review.getHeldReasons());
-        } else if (companyWatches != null) {
+        } else if (newlyPublished && companyWatches != null) {
             companyWatches.notifyWatchersOfNewReview(userId, keys);
         }
         return company(userId, freelanceId, clientId);
@@ -235,6 +237,7 @@ public class NetworkReviewService {
     }
 
     /** Toggles the current member's "helpful" vote on a published review (cannot vote on own review). */
+    @RetriedOnRace
     @Transactional
     public NetworkReviewDtos.HelpfulVoteResult toggleHelpful(Long userId, Long reviewId) {
         network.requireMember(userId);
@@ -269,8 +272,8 @@ public class NetworkReviewService {
         Set<String> alreadyReviewed = reviews.findByAuthorId(userId).stream()
             .map(r -> r.getCompanyKey() + "|" + safeTrack(r).name())
             .collect(Collectors.toSet());
-        LocalDate threeMonthsAgo = LocalDate.now().minusMonths(3);
-        LocalDateTime sixtyDaysAgo = LocalDateTime.now().minusDays(60);
+        LocalDate threeMonthsAgo = LocalDate.now(clock).minusMonths(3);
+        LocalDateTime sixtyDaysAgo = LocalDateTime.now(clock).minusDays(60);
 
         List<NetworkReviewDtos.ReviewNudge> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();
@@ -322,12 +325,13 @@ public class NetworkReviewService {
         return reviews.findByStatusOrderByUpdatedAtAscIdAsc(NetworkReviewStatus.HELD, PageRequest.of(0, SHOWN)).stream()
             .map(review -> new NetworkReviewDtos.Held(review.getId(), party.apply(review.getAuthorId()), review.getCompanyName(),
                 review.getKind(), safeTrack(review), review.getPaymentRating(), review.getProcessRating(), review.getRateRating(),
-                review.getText(), review.getHeldReasons() == null ? List.of() : List.of(review.getHeldReasons().split(",")),
+                review.getText(), review.getPros(), review.getCons(), review.getAdvice(),
+                review.getHeldReasons() == null ? List.of() : List.of(review.getHeldReasons().split(",")),
                 review.getUpdatedAt()))
             .toList();
     }
 
-    /** Publishes a held review, with its text edited when the administrator gives one, or rejects it; the author is told. */
+    /** Publishes a held review, with its text/sections edited when given, or rejects it; the author is told. */
     @Transactional
     public void release(Long adminId, Long reviewId, NetworkReviewDtos.Release release) {
         NetworkReview review = reviews.findById(reviewId).filter(found -> found.getStatus() == NetworkReviewStatus.HELD)
@@ -336,10 +340,25 @@ public class NetworkReviewService {
             if (release.text() != null && !release.text().isBlank()) {
                 review.setText(release.text().strip());
             }
+            if (release.pros() != null) {
+                review.setPros(cleanOptional(release.pros()));
+            }
+            if (release.cons() != null) {
+                review.setCons(cleanOptional(release.cons()));
+            }
+            if (release.advice() != null) {
+                review.setAdvice(cleanOptional(release.advice()));
+            }
             review.setStatus(NetworkReviewStatus.PUBLISHED);
             notices.moderation(review.getAuthorId(), NetworkNotificationType.REVIEW_PUBLISHED);
             if (companyWatches != null) {
-                companyWatches.notifyWatchersOfNewReview(review.getAuthorId(), List.of(review.getCompanyKey()));
+                List<String> watchKeys = new ArrayList<>();
+                watchKeys.add(review.getCompanyKey());
+                String fallbackNameKey = CompanyKeys.nameKey(review.getCompanyName());
+                if (fallbackNameKey != null && !fallbackNameKey.equals(review.getCompanyKey())) {
+                    watchKeys.add(fallbackNameKey);
+                }
+                companyWatches.notifyWatchersOfNewReview(review.getAuthorId(), watchKeys);
             }
         } else {
             review.setStatus(NetworkReviewStatus.REJECTED);
@@ -365,8 +384,7 @@ public class NetworkReviewService {
 
     /** The company a client stands for across workspaces: its SIREN (or SIRET prefix), else its name folded. */
     static String key(Client client) {
-        String siren = ClientService.resolveSiren(client.getSiren(), client.getSiret());
-        return siren != null ? "siren:" + siren : "name:" + NetworkReviewFilter.fold(client.getCompanyName());
+        return CompanyKeys.key(client);
     }
 
     private void validateTrackEligibilityAndRatings(Long freelanceId, Long clientId, NetworkReviewTrack track,
@@ -459,7 +477,8 @@ public class NetworkReviewService {
             }
             String compKey = key(target);
             String dedup = compKey + "|MISSION";
-            if (alreadyReviewed.contains(dedup) || !seen.add(dedup)) {
+            boolean reviewed = lookupKeys(target).stream().anyMatch(k -> alreadyReviewed.contains(k + "|MISSION"));
+            if (reviewed || !seen.add(dedup)) {
                 continue;
             }
             boolean paid = invoices != null && invoices.existsPaidWithClient(freelanceId, target.getId());
@@ -480,7 +499,8 @@ public class NetworkReviewService {
             }
             String compKey = key(target);
             String dedup = compKey + "|INTERVIEW";
-            if (alreadyReviewed.contains(dedup) || !seen.add(dedup)) {
+            boolean reviewed = lookupKeys(target).stream().anyMatch(k -> alreadyReviewed.contains(k + "|INTERVIEW"));
+            if (reviewed || !seen.add(dedup)) {
                 continue;
             }
             if (interviewed(freelanceId, target.getId())) {
@@ -563,126 +583,31 @@ public class NetworkReviewService {
     }
 
     private static double overallScore(NetworkReview r) {
-        List<Integer> scores = new ArrayList<>(4);
-        if (safeTrack(r) == NetworkReviewTrack.MISSION) {
-            if (r.getPaymentRating() != null) {
-                scores.add(r.getPaymentRating());
-            }
-            if (r.getProcessRating() != null) {
-                scores.add(r.getProcessRating());
-            }
-            if (r.getRateRating() != null) {
-                scores.add(r.getRateRating());
-            }
-        } else {
-            if (r.getProcessRating() != null) {
-                scores.add(r.getProcessRating());
-            }
-            if (r.getCommunicationRating() != null) {
-                scores.add(r.getCommunicationRating());
-            }
-            if (r.getRateRating() != null) {
-                scores.add(r.getRateRating());
-            }
-            if (r.getTechnicalRelevanceRating() != null) {
-                scores.add(r.getTechnicalRelevanceRating());
-            }
-        }
-        return scores.stream().mapToInt(Integer::intValue).average().orElse(0.0);
+        return NetworkReviewStats.score(r);
     }
 
     private static NetworkReviewDtos.MissionAverages computeMissionAverages(List<NetworkReview> missionReviews) {
-        Double payment = averageNullable(missionReviews, NetworkReview::getPaymentRating);
-        Double process = averageNullable(missionReviews, NetworkReview::getProcessRating);
-        Double rate = averageNullable(missionReviews, NetworkReview::getRateRating);
-        Double overall = missionReviews.isEmpty() ? null :
-            roundTenth(missionReviews.stream().mapToDouble(NetworkReviewService::overallScore).average().orElse(0.0));
-        List<Boolean> recs = missionReviews.stream().map(NetworkReview::getWouldWorkAgain).filter(Objects::nonNull).toList();
-        Double recPct = recs.isEmpty() ? null :
-            roundTenth(recs.stream().filter(Boolean::booleanValue).count() * 100.0 / recs.size());
-        return new NetworkReviewDtos.MissionAverages(
-            payment, process, rate, overall, recPct,
-            averageNullable(missionReviews, NetworkReview::getEngineeringCultureRating),
-            averageNullable(missionReviews, NetworkReview::getTechStackAutonomyRating),
-            averageNullable(missionReviews, NetworkReview::getRemoteRealityRating),
-            averageNullable(missionReviews, NetworkReview::getRenewalFriendlinessRating),
-            averageNullable(missionReviews, NetworkReview::getMarginTransparencyRating),
-            averageNullable(missionReviews, NetworkReview::getAdminSmoothnessRating),
-            averageNullable(missionReviews, NetworkReview::getAccountManagerRating),
-            averageNullable(missionReviews, NetworkReview::getContractFairnessRating));
+        return NetworkReviewStats.missionAverages(missionReviews);
     }
 
     private static NetworkReviewDtos.InterviewAverages computeInterviewAverages(List<NetworkReview> interviewReviews) {
-        Map<ReviewProcessTag, Long> tags = new EnumMap<>(ReviewProcessTag.class);
-        for (NetworkReview r : interviewReviews) {
-            for (ReviewProcessTag tag : parseTags(r.getProcessTags())) {
-                tags.merge(tag, 1L, Long::sum);
-            }
-        }
-        Double overall = interviewReviews.isEmpty() ? null :
-            roundTenth(interviewReviews.stream().mapToDouble(NetworkReviewService::overallScore).average().orElse(0.0));
-        return new NetworkReviewDtos.InterviewAverages(
-            averageNullable(interviewReviews, NetworkReview::getProcessRating),
-            averageNullable(interviewReviews, NetworkReview::getCommunicationRating),
-            averageNullable(interviewReviews, NetworkReview::getRateRating),
-            averageNullable(interviewReviews, NetworkReview::getTechnicalRelevanceRating),
-            overall,
-            tags);
+        return NetworkReviewStats.interviewAverages(interviewReviews);
     }
 
-    private static NetworkReviewDtos.TrendSummary computeTrend(List<NetworkReview> missionReviews) {
-        LocalDateTime cutoff = LocalDateTime.now().minusMonths(12);
-        List<NetworkReview> recent = new ArrayList<>();
-        List<NetworkReview> older = new ArrayList<>();
-        for (NetworkReview r : missionReviews) {
-            LocalDateTime ts = r.getUpdatedAt() != null ? r.getUpdatedAt() : r.getCreatedAt();
-            if (ts == null || !ts.isBefore(cutoff)) {
-                recent.add(r);
-            } else {
-                older.add(r);
-            }
-        }
-        if (recent.size() < 2 || older.size() < 2) {
-            return null;
-        }
-        double recentAvg = roundTenth(recent.stream().mapToDouble(NetworkReviewService::overallScore).average().orElse(0.0));
-        double olderAvg = roundTenth(older.stream().mapToDouble(NetworkReviewService::overallScore).average().orElse(0.0));
-        double diff = recentAvg - olderAvg;
-        ReviewTrend direction = diff >= TREND_DELTA_THRESHOLD ? ReviewTrend.IMPROVING :
-            diff <= -TREND_DELTA_THRESHOLD ? ReviewTrend.DECLINING : ReviewTrend.STABLE;
-        return new NetworkReviewDtos.TrendSummary(direction, recentAvg, olderAvg, recent.size(), older.size());
+    private NetworkReviewDtos.TrendSummary computeTrend(List<NetworkReview> missionReviews) {
+        return NetworkReviewStats.trend(missionReviews, LocalDateTime.now(clock).minusMonths(12));
     }
 
     private static List<NetworkReviewDtos.BracketCount> computeTjmBrackets(List<NetworkReview> missionReviews) {
-        Map<String, Integer> counts = new LinkedHashMap<>();
-        int total = 0;
-        for (NetworkReview r : missionReviews) {
-            String bracket = sanitizeBracket(r.getTjmBracket());
-            if (bracket != null) {
-                counts.merge(bracket, 1, Integer::sum);
-                total++;
-            }
-        }
-        if (total < TJM_K_ANONYMITY) {
-            return List.of();
-        }
-        return counts.entrySet().stream()
-            .map(e -> new NetworkReviewDtos.BracketCount(e.getKey(), e.getValue()))
-            .toList();
+        return NetworkReviewStats.tjmBrackets(missionReviews, TJM_K_ANONYMITY);
     }
 
     private static String nameKey(Client client) {
-        String folded = NetworkReviewFilter.fold(client.getCompanyName());
-        return folded == null || folded.isBlank() ? null : "name:" + folded;
+        return CompanyKeys.nameKey(client.getCompanyName());
     }
 
     private static List<String> lookupKeys(Client client) {
-        String primary = key(client);
-        String fallback = nameKey(client);
-        if (primary.startsWith("siren:") && fallback != null && !fallback.equals(primary)) {
-            return List.of(primary, fallback);
-        }
-        return List.of(primary);
+        return CompanyKeys.lookupKeys(client);
     }
 
     private static List<NetworkReview> deduplicateByAuthorAndTrack(List<NetworkReview> listed) {
@@ -697,7 +622,7 @@ public class NetworkReviewService {
     }
 
     private static NetworkReviewTrack safeTrack(NetworkReview review) {
-        return review.getTrack() == null ? NetworkReviewTrack.MISSION : review.getTrack();
+        return NetworkReviewStats.safeTrack(review);
     }
 
     private static NetworkReviewKind kind(Client client) {
@@ -735,15 +660,6 @@ public class NetworkReviewService {
     private List<Long> administrators() {
         return admins.emails().isEmpty() ? List.of() :
             users.findByEmailsIgnoringCase(admins.emails()).stream().filter(user -> user.getDeletedAt() == null).map(User::getId).toList();
-    }
-
-    private static Double averageNullable(List<NetworkReview> shown, Function<NetworkReview, Integer> getter) {
-        List<Integer> values = shown.stream().map(getter).filter(Objects::nonNull).toList();
-        return values.isEmpty() ? null : roundTenth(values.stream().mapToInt(Integer::intValue).average().orElse(0.0));
-    }
-
-    private static double roundTenth(double value) {
-        return Math.round(value * TENTHS) / TENTHS;
     }
 
     private static String cleanOptional(String value) {

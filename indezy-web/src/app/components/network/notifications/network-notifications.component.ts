@@ -178,20 +178,29 @@ export class NetworkNotificationsComponent implements OnInit {
       { key: 'network.notices.many', params: { name, others: group.count - 1 } };
   }
 
-  /** Told by Indezy, not a member: the moderators' word, an idea that moved on. */
+  /** Told by Indezy, not a member: the moderators' word, an idea that moved on, a watched company review. */
   system(group: NotificationGroup): boolean {
-    return this.moderation(group) || group.type === 'IDEA_STATUS' || !!group.meetup;
+    return this.moderation(group) || group.type === 'IDEA_STATUS' || group.type === 'WATCHED_COMPANY_REVIEW' || !!group.meetup;
   }
 
   /** The icon standing for Indezy in a notification no member wrote. */
   systemIcon(group: NotificationGroup): string {
-    return this.moderation(group) ? 'shield' : group.meetup ? 'event' : 'lightbulb';
+    if (this.moderation(group)) {
+      return 'shield';
+    }
+    if (group.type === 'WATCHED_COMPANY_REVIEW') {
+      return 'notifications_active';
+    }
+    return group.meetup ? 'event' : 'lightbulb';
   }
 
-  /** Where the notification leads: the idea or post it is about, else the member who did it; nowhere for the moderators' word. */
+  /** Where the notification leads: the idea, company hub, or post it is about, else the member who did it; nowhere for the moderators' word. */
   link(group: NotificationGroup): (string | number)[] | null {
     if (this.moderation(group)) {
       return null;
+    }
+    if (group.type === 'WATCHED_COMPANY_REVIEW') {
+      return ['/network/companies'];
     }
     if (group.idea) {
       return ['/network/ideas', group.idea.id];

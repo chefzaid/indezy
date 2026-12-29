@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.ExternalBenchmarksDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
@@ -12,6 +13,7 @@ import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.ExternalCompanySnapshotRepository;
 import dev.swirlit.indezy.repository.NetworkReviewRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,23 +45,43 @@ public class ExternalBenchmarksService {
     private final ExternalCompanySnapshotRepository snapshots;
     private final NetworkReviewRepository reviews;
     private final CompanyDirectory directory;
+    private NetworkService network;
+
+    @Autowired(required = false)
+    void setNetwork(NetworkService network) {
+        this.network = network;
+    }
 
     @Transactional(readOnly = true)
     public ExternalBenchmarksDtos.Benchmarks getBenchmarks(Long freelanceId, Long clientId) {
+        return getBenchmarks(null, freelanceId, clientId);
+    }
+
+    @Transactional(readOnly = true)
+    public ExternalBenchmarksDtos.Benchmarks getBenchmarks(Long userId, Long freelanceId, Long clientId) {
         Client client = ownClient(freelanceId, clientId);
-        String siren = ClientService.resolveSiren(client.getSiren(), client.getSiret());
+        String siren = CompanyKeys.resolveSiren(client.getSiren(), client.getSiret());
         ExternalBenchmarksDtos.OpenDataProfile openData = siren != null ? directory.profileBySiren(siren).orElse(null) : null;
         List<ExternalBenchmarksDtos.ExternalLink> links = buildDeepLinks(client.getCompanyName(), siren);
         ExternalBenchmarksDtos.Snapshot snapshot = snapshots
             .findByFreelanceIdAndClientIdAndSource(freelanceId, clientId, DEFAULT_SOURCE)
+            .or(() -> snapshots.findFirstByFreelanceIdAndClientIdOrderByCapturedAtDescIdDesc(freelanceId, clientId))
             .map(ExternalBenchmarksService::toDto)
             .orElse(null);
-        ExternalBenchmarksDtos.RealityGap gap = computeRealityGap(client, snapshot);
+        ExternalBenchmarksDtos.RealityGap gap = computeRealityGap(userId, client, snapshot);
         return new ExternalBenchmarksDtos.Benchmarks(client.getId(), client.getCompanyName(), siren, openData, links, snapshot, gap);
     }
 
+    @RetriedOnRace
     @Transactional
     public ExternalBenchmarksDtos.Benchmarks saveSnapshot(Long freelanceId, Long clientId,
+                                                          ExternalBenchmarksDtos.SnapshotRequest req) {
+        return saveSnapshot(null, freelanceId, clientId, req);
+    }
+
+    @RetriedOnRace
+    @Transactional
+    public ExternalBenchmarksDtos.Benchmarks saveSnapshot(Long userId, Long freelanceId, Long clientId,
                                                           ExternalBenchmarksDtos.SnapshotRequest req) {
         ownClient(freelanceId, clientId);
         String source = req.source() == null || req.source().isBlank() ? DEFAULT_SOURCE : req.source().strip().toUpperCase(Locale.ROOT);
@@ -82,7 +104,7 @@ public class ExternalBenchmarksService {
         entity.setNotes(req.notes() == null || req.notes().isBlank() ? null : req.notes().strip());
         entity.setCapturedAt(LocalDateTime.now());
         snapshots.save(entity);
-        return getBenchmarks(freelanceId, clientId);
+        return getBenchmarks(userId, freelanceId, clientId);
     }
 
     @Transactional
@@ -124,41 +146,28 @@ public class ExternalBenchmarksService {
         return links;
     }
 
-    private ExternalBenchmarksDtos.RealityGap computeRealityGap(Client client, ExternalBenchmarksDtos.Snapshot snapshot) {
+    private ExternalBenchmarksDtos.RealityGap computeRealityGap(Long userId, Client client,
+                                                                ExternalBenchmarksDtos.Snapshot snapshot) {
         if (snapshot == null || snapshot.overallRating() == null) {
             return null;
         }
-        String primaryKey = NetworkReviewService.key(client);
-        String folded = NetworkReviewFilter.fold(client.getCompanyName());
-        String nameKey = folded == null || folded.isBlank() ? null : "name:" + folded;
-        List<String> keys = primaryKey.startsWith("siren:") && nameKey != null && !nameKey.equals(primaryKey) ?
-            List.of(primaryKey, nameKey) : List.of(primaryKey);
+        if (network != null && userId != null && !network.isMember(userId)) {
+            return null;
+        }
+        List<String> keys = CompanyKeys.lookupKeys(client);
         List<NetworkReview> published = keys.size() == 1 ?
             reviews.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc(keys.getFirst(), NetworkReviewStatus.PUBLISHED) :
             reviews.findByCompanyKeyInAndStatusOrderByUpdatedAtDescIdDesc(keys, NetworkReviewStatus.PUBLISHED);
         List<NetworkReview> missions = published.stream()
-            .filter(r -> r.getTrack() == null || r.getTrack() == NetworkReviewTrack.MISSION)
+            .filter(r -> NetworkReviewStats.safeTrack(r) == NetworkReviewTrack.MISSION)
             .toList();
         if (missions.size() < REALITY_GAP_MIN_REVIEWS) {
             return null;
         }
-        double indezyAvg = Math.round(missions.stream().mapToDouble(r -> {
-            int sum = 0;
-            int cnt = 0;
-            if (r.getPaymentRating() != null) {
-                sum += r.getPaymentRating();
-                cnt++;
-            }
-            if (r.getProcessRating() != null) {
-                sum += r.getProcessRating();
-                cnt++;
-            }
-            if (r.getRateRating() != null) {
-                sum += r.getRateRating();
-                cnt++;
-            }
-            return cnt == 0 ? 0.0 : (double) sum / cnt;
-        }).average().orElse(0.0) * TENTHS) / TENTHS;
+        Double indezyAvg = NetworkReviewStats.averageOverall(missions);
+        if (indezyAvg == null) {
+            return null;
+        }
         double extAvg = snapshot.overallRating().doubleValue();
         double delta = Math.round((indezyAvg - extAvg) * TENTHS) / TENTHS;
         String direction = delta >= GAP_THRESHOLD ? "FREELANCE_HIGHER" :

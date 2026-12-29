@@ -89,9 +89,15 @@ export class AdminService {
     return this.http.put<ModerationQueue>(`${this.API_URL}/network/held/${id}`, null, { params: new HttpParams().set('publish', publish) });
   }
 
-  /** Publishes a held review, with its text edited out when given, or rejects it. */
-  releaseReview(id: number, publish: boolean, text: string | null = null): Observable<ModerationQueue> {
-    return this.http.put<ModerationQueue>(`${this.API_URL}/network/held-reviews/${id}`, { publish, text });
+  /** Publishes a held review, with its text/sections edited out when given, or rejects it. */
+  releaseReview(
+    id: number,
+    publish: boolean,
+    text: string | null = null,
+    sections?: { pros?: string | null; cons?: string | null; advice?: string | null }
+  ): Observable<ModerationQueue> {
+    const body = sections ? { publish, text, ...sections } : { publish, text };
+    return this.http.put<ModerationQueue>(`${this.API_URL}/network/held-reviews/${id}`, body);
   }
 
   /** Currently banned or suspended network members. */

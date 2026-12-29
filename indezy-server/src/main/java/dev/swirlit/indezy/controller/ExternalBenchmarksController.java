@@ -3,6 +3,7 @@ package dev.swirlit.indezy.controller;
 import dev.swirlit.indezy.dto.ExternalBenchmarksDtos;
 import dev.swirlit.indezy.service.AccessGuard;
 import dev.swirlit.indezy.service.ExternalBenchmarksService;
+import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -34,14 +35,14 @@ public class ExternalBenchmarksController {
     @Operation(summary = "Read French open-data signals, deep links, private snapshot, and CDI vs. Freelance gap")
     @GetMapping
     public ExternalBenchmarksDtos.Benchmarks get(@PathVariable Long clientId) {
-        return service.getBenchmarks(accessGuard.requireWorkspace(null), clientId);
+        return service.getBenchmarks(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), clientId);
     }
 
     @Operation(summary = "Save or update the workspace's private Glassdoor/external benchmark snapshot for this client")
     @PutMapping("/snapshot")
     public ExternalBenchmarksDtos.Benchmarks saveSnapshot(@PathVariable Long clientId,
                                                           @Valid @RequestBody ExternalBenchmarksDtos.SnapshotRequest request) {
-        return service.saveSnapshot(accessGuard.requireWorkspace(null), clientId, request);
+        return service.saveSnapshot(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), clientId, request);
     }
 
     @Operation(summary = "Delete the workspace's private Glassdoor/external benchmark snapshot for this client")

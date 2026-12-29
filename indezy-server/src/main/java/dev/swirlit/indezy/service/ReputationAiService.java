@@ -50,11 +50,23 @@ public class ReputationAiService {
     private static final int MAX_AI_TOKENS = 700;
     private static final int MAX_CACHE_ENTRIES = 200;
     private static final Duration BRIEF_TTL = Duration.ofHours(6);
-    private static final Pattern URL_PATTERN = Pattern.compile("(?i)\\b(?:https?://|www\\.)\\S+|\\b[\\w-]+\\.(?:com|fr|io|net|org)\\b");
-    private static final Pattern PHONE_PATTERN = Pattern.compile("(?:\\+\\d{1,3}[\\s.-]?)?(?:\\(?0\\)?[\\s.-]?)?[1-9](?:[\\s.-]?\\d{2}){4}|\\d{9,}");
-    private static final Pattern ACCUSATION_WORDS = Pattern.compile(
-        "(?i)\\b(escrocs?|escroquerie|arnaques?|arnaqueurs?|voleurs?|voleuse|fraudes?|fraudeurs?|" +
-            "ill[eé]gale?s?|scammers?|scams?|thieves?|thief|crooks?|connards?|connasses?|abrutis?|idiots?|d[eé]biles?|salauds?|fdp|ntm)\\b");
+    private static final Pattern BLOCKED_WORDS = buildBlockedWordsPattern();
+
+    private static Pattern buildBlockedWordsPattern() {
+        List<String> terms = new ArrayList<>(NetworkReviewFilter.ACCUSATIONS.size() + NetworkReviewFilter.INSULTS.size());
+        terms.addAll(NetworkReviewFilter.ACCUSATIONS);
+        terms.addAll(NetworkReviewFilter.INSULTS);
+        StringBuilder regex = new StringBuilder("(?iu)\\b(?:");
+        for (int i = 0; i < terms.size(); i++) {
+            if (i > 0) {
+                regex.append('|');
+            }
+            // Match French accented variants of folded 'e' words (e.g. illégal, débile, enculé).
+            regex.append(terms.get(i).replace("e", "[eéèêë]"));
+        }
+        regex.append(")\\b");
+        return Pattern.compile(regex.toString());
+    }
 
     private static final String BRIEF_PROMPT = """
         You summarize anonymous B2B freelance reviews of a French company or ESN for fellow freelancers.
@@ -172,8 +184,12 @@ public class ReputationAiService {
         });
         List<String> contactNames = ctx.contactNames();
 
-        String combined = joinNonBlank(request.text(), request.pros(), request.cons(), request.advice());
-        Set<NetworkReviewFilter.Reason> reasons = NetworkReviewFilter.reasons(combined, contactNames, List.of());
+        Set<NetworkReviewFilter.Reason> reasons = new LinkedHashSet<>();
+        for (String section : List.of(safe(request.text()), safe(request.pros()), safe(request.cons()), safe(request.advice()))) {
+            if (!section.isBlank()) {
+                reasons.addAll(NetworkReviewFilter.reasons(section, contactNames, List.of()));
+            }
+        }
         List<String> reasonNames = reasons.stream().map(Enum::name).sorted().toList();
 
         if (ai != null && userId != null && ai.status(userId).available()) {
@@ -283,15 +299,15 @@ public class ReputationAiService {
             return "";
         }
         String out = TextEmails.strip(raw);
-        out = URL_PATTERN.matcher(out).replaceAll("[lien retiré]");
-        out = PHONE_PATTERN.matcher(out).replaceAll("[numéro retiré]");
+        out = NetworkReviewFilter.LINK.matcher(out).replaceAll("[lien retiré]");
+        out = NetworkReviewFilter.PHONE.matcher(out).replaceAll("[numéro retiré]");
         for (String name : contactNames) {
             if (name != null && name.strip().length() >= 3) {
                 out = Pattern.compile("(?iu)\\b" + Pattern.quote(name.strip()) + "\\b")
                     .matcher(out).replaceAll("un interlocuteur");
             }
         }
-        out = ACCUSATION_WORDS.matcher(out).replaceAll("pratique problématique");
+        out = BLOCKED_WORDS.matcher(out).replaceAll("pratique problématique");
         long letters = out.codePoints().filter(Character::isLetter).count();
         long capitals = out.codePoints().filter(Character::isUpperCase).count();
         if (letters >= NetworkReviewFilter.SHOUTING_LETTERS && capitals * 10 >= letters * 7) {
@@ -394,19 +410,6 @@ public class ReputationAiService {
             tokens.add((c.getFirstName().strip() + " " + c.getLastName().strip()).strip());
         }
         return tokens;
-    }
-
-    private static String joinNonBlank(String... parts) {
-        StringBuilder sb = new StringBuilder();
-        for (String p : parts) {
-            if (p != null && !p.isBlank()) {
-                if (!sb.isEmpty()) {
-                    sb.append('\n');
-                }
-                sb.append(p.strip());
-            }
-        }
-        return sb.toString();
     }
 
     private static List<String> cleanList(List<String> raw, int limit) {

@@ -6,27 +6,27 @@ import dev.swirlit.indezy.dto.ExternalBenchmarksDtos;
 import dev.swirlit.indezy.dto.NetworkReviewDtos;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.Client;
+import dev.swirlit.indezy.model.CompanyWatch;
 import dev.swirlit.indezy.model.Freelance;
-import dev.swirlit.indezy.model.JobOffer;
 import dev.swirlit.indezy.model.NetworkReview;
 import dev.swirlit.indezy.model.NetworkReviewVote;
 import dev.swirlit.indezy.model.enums.NetworkReviewKind;
 import dev.swirlit.indezy.model.enums.NetworkReviewStatus;
 import dev.swirlit.indezy.model.enums.NetworkReviewTrack;
 import dev.swirlit.indezy.model.enums.ReviewProcessTag;
-import dev.swirlit.indezy.model.enums.ReviewTrend;
 import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.NetworkReviewRepository;
 import dev.swirlit.indezy.repository.NetworkReviewVoteRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -36,7 +36,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Function;
 
 /**
  * 360° Company & ESN Reputation Hub service (Phase 2): searchable directory combining Indezy freelancer reviews,
@@ -49,8 +48,6 @@ public class CompanyReputationService {
 
     static final int MAX_RESULTS = 40;
     static final int LEADERBOARD_LIMIT = 10;
-    private static final double TENTHS = 10.0;
-    private static final double TREND_THRESHOLD = 0.3;
     private static final Set<ReviewProcessTag> NEGATIVE_TAGS = EnumSet.of(
         ReviewProcessTag.GHOSTING, ReviewProcessTag.RATE_BAIT_AND_SWITCH,
         ReviewProcessTag.PHANTOM_MISSION, ReviewProcessTag.EXCESSIVE_STEPS
@@ -63,6 +60,18 @@ public class CompanyReputationService {
     private final CompanyDirectory directory;
     private final ClientRepository clients;
     private final FreelanceRepository freelances;
+    private NetworkReviewService reviewService;
+    private Clock clock = Clock.systemUTC();
+
+    @Autowired(required = false)
+    void setReviewService(NetworkReviewService reviewService) {
+        this.reviewService = reviewService;
+    }
+
+    @Autowired(required = false)
+    void setClock(Clock clock) {
+        this.clock = clock != null ? clock : Clock.systemUTC();
+    }
 
     /** Searchable Company & ESN directory across reviews, ESN scorecards, and live INSEE lookup. */
     @Transactional(readOnly = true)
@@ -224,13 +233,63 @@ public class CompanyReputationService {
             links);
     }
 
+    /** Single-pass summary lookup for all companies on a member's watchlist (avoids N full scans). */
+    @Transactional(readOnly = true)
+    public Map<String, CompanyReputationDtos.CompanySummary> summariesForWatches(Long userId, Long freelanceId,
+                                                                                 List<CompanyWatch> watchList) {
+        if (watchList == null || watchList.isEmpty()) {
+            return Map.of();
+        }
+        network.requireMember(userId);
+        Map<String, CompanyAggregate> aggregates = buildAggregates(userId);
+        CrmIndex crm = loadCrmIndex(freelanceId);
+        Map<String, CompanyReputationDtos.CompanySummary> out = new LinkedHashMap<>();
+        for (CompanyWatch w : watchList) {
+            CompanyAggregate match = findMatchingAggregate(aggregates, w.getCompanyName(), w.getSiren(), w.getCompanyKey());
+            if (match != null) {
+                out.put(w.getCompanyKey(), toSummary(match, crm));
+            }
+        }
+        return out;
+    }
+
+    private static CompanyAggregate findMatchingAggregate(Map<String, CompanyAggregate> aggregates,
+                                                          String companyName, String siren, String rawKey) {
+        if (rawKey != null && aggregates.containsKey(rawKey)) {
+            return aggregates.get(rawKey);
+        }
+        String resolvedSiren = CompanyKeys.resolveSiren(siren, null);
+        if (resolvedSiren != null) {
+            CompanyAggregate bySiren = aggregates.get("siren:" + resolvedSiren);
+            if (bySiren != null) {
+                return bySiren;
+            }
+        }
+        String nameKey = CompanyKeys.nameKey(companyName);
+        if (nameKey != null) {
+            CompanyAggregate byName = aggregates.get(nameKey);
+            if (byName != null) {
+                return byName;
+            }
+        }
+        String folded = CompanyKeys.foldName(companyName);
+        if (!folded.isBlank()) {
+            for (CompanyAggregate a : aggregates.values()) {
+                if (folded.equals(CompanyKeys.foldName(a.companyName))) {
+                    return a;
+                }
+            }
+        }
+        return null;
+    }
+
     /** 1-click "Add to my CRM" from the Reputation Hub; idempotent if the company already exists in workspace. */
     @Transactional
     public CompanyReputationDtos.AddToCrmResponse addToCrm(Long userId, Long freelanceId,
                                                            CompanyReputationDtos.AddToCrmRequest req) {
         network.requireMember(userId);
         String name = req.companyName().strip();
-        String siren = ClientService.resolveSiren(req.siren(), null);
+        String siren = CompanyKeys.resolveSiren(req.siren(), null);
         CrmIndex crm = loadCrmIndex(freelanceId);
         Client existing = findExistingClient(crm, name, siren);
         if (existing != null) {
@@ -246,6 +305,9 @@ public class CompanyReputationService {
         created.setCity(req.city() == null || req.city().isBlank() ? null : req.city().strip());
         created.setAddress(req.address() == null || req.address().isBlank() ? null : req.address().strip());
         Client saved = clients.save(created);
+        if (reviewService != null && siren != null) {
+            reviewService.migrateNameKeyToSiren(saved);
+        }
         return new CompanyReputationDtos.AddToCrmResponse(saved.getId(), saved.getCompanyName(), true);
     }
 
@@ -365,149 +427,27 @@ public class CompanyReputationService {
     }
 
     private static NetworkReviewDtos.MissionAverages missionAverages(List<NetworkReview> list) {
-        var scores = list.stream().mapToDouble(CompanyReputationService::score).filter(v -> v > 0).average();
-        Double overall = scores.isPresent() ? roundTenth(scores.getAsDouble()) : null;
-        List<Boolean> recs = list.stream().map(NetworkReview::getWouldWorkAgain).filter(Objects::nonNull).toList();
-        Double recPct = recs.isEmpty() ? null : roundTenth(recs.stream().filter(Boolean::booleanValue).count() * 100.0 / recs.size());
-        return new NetworkReviewDtos.MissionAverages(
-            avg(list, NetworkReview::getPaymentRating), avg(list, NetworkReview::getProcessRating),
-            avg(list, NetworkReview::getRateRating), overall, recPct,
-            avg(list, NetworkReview::getEngineeringCultureRating), avg(list, NetworkReview::getTechStackAutonomyRating),
-            avg(list, NetworkReview::getRemoteRealityRating), avg(list, NetworkReview::getRenewalFriendlinessRating),
-            avg(list, NetworkReview::getMarginTransparencyRating), avg(list, NetworkReview::getAdminSmoothnessRating),
-            avg(list, NetworkReview::getAccountManagerRating), avg(list, NetworkReview::getContractFairnessRating));
+        return NetworkReviewStats.missionAverages(list);
     }
 
     private static NetworkReviewDtos.InterviewAverages interviewAverages(List<NetworkReview> list) {
-        Map<ReviewProcessTag, Long> tags = new EnumMap<>(ReviewProcessTag.class);
-        for (NetworkReview r : list) {
-            for (ReviewProcessTag tag : parseTags(r.getProcessTags())) {
-                tags.merge(tag, 1L, Long::sum);
-            }
-        }
-        var scores = list.stream().mapToDouble(CompanyReputationService::score).filter(v -> v > 0).average();
-        Double overall = scores.isPresent() ? roundTenth(scores.getAsDouble()) : null;
-        return new NetworkReviewDtos.InterviewAverages(
-            avg(list, NetworkReview::getProcessRating), avg(list, NetworkReview::getCommunicationRating),
-            avg(list, NetworkReview::getRateRating), avg(list, NetworkReview::getTechnicalRelevanceRating),
-            overall, tags);
+        return NetworkReviewStats.interviewAverages(list);
     }
 
-    private static NetworkReviewDtos.TrendSummary trend(List<NetworkReview> missions) {
-        LocalDateTime cutoff = LocalDateTime.now().minusMonths(12);
-        List<NetworkReview> recent = new ArrayList<>();
-        List<NetworkReview> older = new ArrayList<>();
-        for (NetworkReview r : missions) {
-            LocalDateTime ts = r.getUpdatedAt() != null ? r.getUpdatedAt() : r.getCreatedAt();
-            if (ts == null || !ts.isBefore(cutoff)) {
-                recent.add(r);
-            } else {
-                older.add(r);
-            }
-        }
-        if (recent.size() < 2 || older.size() < 2) {
-            return null;
-        }
-        double recentAvg = roundTenth(recent.stream().mapToDouble(CompanyReputationService::score).average().orElse(0));
-        double olderAvg = roundTenth(older.stream().mapToDouble(CompanyReputationService::score).average().orElse(0));
-        double diff = recentAvg - olderAvg;
-        ReviewTrend dir = diff >= TREND_THRESHOLD ? ReviewTrend.IMPROVING :
-            diff <= -TREND_THRESHOLD ? ReviewTrend.DECLINING : ReviewTrend.STABLE;
-        return new NetworkReviewDtos.TrendSummary(dir, recentAvg, olderAvg, recent.size(), older.size());
+    private NetworkReviewDtos.TrendSummary trend(List<NetworkReview> missions) {
+        return NetworkReviewStats.trend(missions, LocalDateTime.now(clock).minusMonths(12));
     }
 
     private static List<NetworkReviewDtos.BracketCount> tjmBrackets(List<NetworkReview> missions) {
-        Map<String, Integer> counts = new LinkedHashMap<>();
-        int total = 0;
-        for (NetworkReview r : missions) {
-            if (r.getTjmBracket() != null && !r.getTjmBracket().isBlank()) {
-                counts.merge(r.getTjmBracket(), 1, Integer::sum);
-                total++;
-            }
-        }
-        if (total < NetworkReviewService.TJM_K_ANONYMITY) {
-            return List.of();
-        }
-        return counts.entrySet().stream().map(e -> new NetworkReviewDtos.BracketCount(e.getKey(), e.getValue())).toList();
+        return NetworkReviewStats.tjmBrackets(missions, NetworkReviewService.TJM_K_ANONYMITY);
     }
 
     private static NetworkReviewDtos.Review toReviewDto(NetworkReview r, Long readerId,
                                                         Map<Long, Long> voteCounts, Set<Long> myVotes) {
-        return new NetworkReviewDtos.Review(
-            r.getId(), r.getKind(), safeTrack(r),
-            r.getPaymentRating(), r.getProcessRating(), r.getRateRating(), r.getWouldWorkAgain(),
-            r.getEngineeringCultureRating(), r.getTechStackAutonomyRating(),
-            r.getRemoteRealityRating(), r.getRenewalFriendlinessRating(),
-            r.getMarginTransparencyRating(), r.getAdminSmoothnessRating(),
-            r.getAccountManagerRating(), r.getContractFairnessRating(),
-            r.getCommunicationRating(), r.getTechnicalRelevanceRating(),
-            parseTags(r.getProcessTags()),
-            r.getText(), r.getPros(), r.getCons(), r.getAdvice(),
-            r.getMissionYear(), r.getMissionQuarter(), r.getPricingKind(), r.getWorkMode(),
-            r.isVerifiedBilling(), r.isVerifiedSiret(),
-            voteCounts.getOrDefault(r.getId(), 0L), r.getId() != null && myVotes.contains(r.getId()),
-            r.getUpdatedAt(), r.getAuthorId().equals(readerId));
+        return NetworkReviewStats.toReviewDto(r, readerId, voteCounts, myVotes);
     }
 
     private static NetworkReviewTrack safeTrack(NetworkReview r) {
-        return r.getTrack() == null ? NetworkReviewTrack.MISSION : r.getTrack();
-    }
-
-    private static double score(NetworkReview r) {
-        List<Integer> vals = new ArrayList<>(4);
-        if (safeTrack(r) == NetworkReviewTrack.MISSION) {
-            if (r.getPaymentRating() != null) {
-                vals.add(r.getPaymentRating());
-            }
-            if (r.getProcessRating() != null) {
-                vals.add(r.getProcessRating());
-            }
-            if (r.getRateRating() != null) {
-                vals.add(r.getRateRating());
-            }
-        } else {
-            if (r.getProcessRating() != null) {
-                vals.add(r.getProcessRating());
-            }
-            if (r.getCommunicationRating() != null) {
-                vals.add(r.getCommunicationRating());
-            }
-            if (r.getRateRating() != null) {
-                vals.add(r.getRateRating());
-            }
-            if (r.getTechnicalRelevanceRating() != null) {
-                vals.add(r.getTechnicalRelevanceRating());
-            }
-        }
-        return vals.stream().mapToInt(Integer::intValue).average().orElse(0);
-    }
-
-    private static Double avg(List<NetworkReview> list, Function<NetworkReview, Integer> getter) {
-        List<Integer> vals = list.stream().map(getter).filter(Objects::nonNull).toList();
-        return vals.isEmpty() ? null : roundTenth(vals.stream().mapToInt(Integer::intValue).average().orElse(0));
-    }
-
-    private static double roundTenth(double v) {
-        return Math.round(v * TENTHS) / TENTHS;
-    }
-
-    private static List<ReviewProcessTag> parseTags(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return List.of();
-        }
-        List<ReviewProcessTag> out = new ArrayList<>();
-        for (String token : raw.split(",")) {
-            try {
-                out.add(ReviewProcessTag.valueOf(token.strip()));
-            } catch (IllegalArgumentException ignored) {
-                // Skip unrecognized tokens.
-            }
-        }
-        return out;
-    }
-
-    /** Unused import guard helper kept clean via JobOffer normalization when needed. */
-    static String normalizedOfferKey(String name) {
-        return JobOffer.companyKeyOf(name);
+        return NetworkReviewStats.safeTrack(r);
     }
 }

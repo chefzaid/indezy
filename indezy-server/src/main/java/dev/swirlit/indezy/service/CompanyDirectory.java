@@ -87,16 +87,27 @@ public class CompanyDirectory {
         this.userAgent = userAgent;
     }
 
-    /** Up to {@value #RESULTS} companies matching a name or a SIREN; none for a query too short or when the directory fails. */
+    /** Up to {@value #RESULTS} companies matching a name or a SIREN; transient HTTP failures are never cached. */
     public List<CompanyDto> search(String query) {
         String words = query == null ? "" : query.strip().replaceAll("\\s+", " ");
         if (words.length() < MIN_QUERY || words.length() > MAX_QUERY) {
             return List.of();
         }
-        return answers.get(words.toLowerCase(Locale.ROOT), clock.instant(), key -> lookUp(words));
+        String cacheKey = words.toLowerCase(Locale.ROOT);
+        java.time.Instant now = clock.instant();
+        List<CompanyDto> cached = answers.peek(cacheKey, now);
+        if (cached != null) {
+            return cached;
+        }
+        Optional<List<CompanyDto>> fetched = lookUp(words);
+        if (fetched.isEmpty()) {
+            return List.of();
+        }
+        answers.put(cacheKey, now, fetched.get());
+        return fetched.get();
     }
 
-    private List<CompanyDto> lookUp(String words) {
+    private Optional<List<CompanyDto>> lookUp(String words) {
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create(url + "/search?per_page=" + RESULTS + "&q=" +
                     URLEncoder.encode(words, StandardCharsets.UTF_8)))
@@ -113,13 +124,13 @@ public class CompanyDirectory {
             for (JsonNode result : Json.parse(response.body()).path("results")) {
                 companies.add(company(result));
             }
-            return List.copyOf(companies);
+            return Optional.of(List.copyOf(companies));
         } catch (IOException e) {
             log.warn("Company lookup failed: {}", e.getClass().getSimpleName());
-            return List.of();
+            return Optional.empty();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return List.of();
+            return Optional.empty();
         }
     }
 
@@ -225,16 +236,27 @@ public class CompanyDirectory {
     /**
      * Free French open-data profile for a 9-digit SIREN (INSEE Sirene headcount bracket, creation date, NAF, IDCC
      * collective bargaining agreement, ESS / Société à mission flags, plus keyless Egapro Index score when available).
-     * Cached for 7 days; fails safe to {@link Optional#empty()} when external public APIs are unreachable.
+     * Cached for 7 days on success only; transient failures are not cached.
      */
-    public Optional<ExternalBenchmarksDtos.OpenDataProfile> profileBySiren(String siren) {
-        if (siren == null || !siren.matches("\\d{" + SIREN_LENGTH + "}")) {
+    public Optional<ExternalBenchmarksDtos.OpenDataProfile> profileBySiren(String rawSiren) {
+        String siren = CompanyKeys.resolveSiren(rawSiren, null);
+        if (siren == null) {
             return Optional.empty();
         }
-        return openDataCache.get(siren, clock.instant(), this::fetchOpenDataProfile);
+        java.time.Instant now = clock.instant();
+        Optional<ExternalBenchmarksDtos.OpenDataProfile> cached = openDataCache.peek(siren, now);
+        if (cached != null) {
+            return cached;
+        }
+        Optional<Optional<ExternalBenchmarksDtos.OpenDataProfile>> fetched = fetchOpenDataProfile(siren);
+        if (fetched.isEmpty()) {
+            return Optional.empty();
+        }
+        openDataCache.put(siren, now, fetched.get());
+        return fetched.get();
     }
 
-    private Optional<ExternalBenchmarksDtos.OpenDataProfile> fetchOpenDataProfile(String siren) {
+    private Optional<Optional<ExternalBenchmarksDtos.OpenDataProfile>> fetchOpenDataProfile(String siren) {
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create(url + "/search?per_page=1&q=" + siren))
                 .timeout(TIMEOUT).header("User-Agent", userAgent).header("Accept", "application/json").GET().build();
@@ -244,10 +266,10 @@ public class CompanyDirectory {
             }
             for (JsonNode result : Json.parse(response.body()).path("results")) {
                 if (siren.equals(Json.text(result.path("siren")))) {
-                    return Optional.of(parseOpenData(siren, result));
+                    return Optional.of(Optional.of(parseOpenData(siren, result)));
                 }
             }
-            return Optional.empty();
+            return Optional.of(Optional.empty());
         } catch (IOException e) {
             log.debug("Open-data lookup failed for SIREN {}: {}", siren, e.getClass().getSimpleName());
             return Optional.empty();

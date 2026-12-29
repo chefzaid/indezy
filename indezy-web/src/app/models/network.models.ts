@@ -416,10 +416,14 @@ export interface HeldReview {
   author: ReportParty;
   companyName: string;
   kind: ReviewKind;
-  paymentRating: number;
+  track?: 'MISSION' | 'INTERVIEW';
+  paymentRating: number | null;
   processRating: number;
   rateRating: number;
   text: string;
+  pros?: string | null;
+  cons?: string | null;
+  advice?: string | null;
   reasons: string[];
   createdAt: string;
 }

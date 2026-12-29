@@ -250,7 +250,8 @@ public final class NetworkReviewDtos {
     /** A review held for an administrator, with its author and why it was held. */
     public record Held(Long id, NetworkModerationDtos.Party author, String companyName, NetworkReviewKind kind,
                        NetworkReviewTrack track, Integer paymentRating, int processRating, int rateRating,
-                       String text, List<String> reasons, LocalDateTime createdAt) {
+                       String text, String pros, String cons, String advice,
+                       List<String> reasons, LocalDateTime createdAt) {
 
         public Held {
             reasons = reasons == null ? List.of() : List.copyOf(reasons);
@@ -262,8 +263,16 @@ public final class NetworkReviewDtos {
         }
     }
 
-    /** An administrator's decision on a held review: published (with its text edited, when given) or rejected. */
-    public record Release(boolean publish, @Size(max = NetworkReview.TEXT_MAX) String text) {
+    /** An administrator's decision on a held review: published (with text/sections edited, when given) or rejected. */
+    public record Release(boolean publish,
+                          @Size(max = NetworkReview.TEXT_MAX) String text,
+                          @Size(max = NetworkReview.SECTION_MAX) String pros,
+                          @Size(max = NetworkReview.SECTION_MAX) String cons,
+                          @Size(max = NetworkReview.SECTION_MAX) String advice) {
+
+        public Release(boolean publish, String text) {
+            this(publish, text, null, null, null);
+        }
 
         @Override
         public String toString() {

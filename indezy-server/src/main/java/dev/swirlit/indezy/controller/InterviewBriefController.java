@@ -5,6 +5,7 @@ import dev.swirlit.indezy.dto.InterviewBriefDtos.NotesPatch;
 import dev.swirlit.indezy.dto.InterviewBriefDtos.StepBrief;
 import dev.swirlit.indezy.service.AccessGuard;
 import dev.swirlit.indezy.service.InterviewBriefService;
+import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -27,7 +28,7 @@ public class InterviewBriefController {
     @GetMapping("/projects/{projectId}/interview-brief/{stepId}")
     @Operation(summary = "Load composite interview cheat sheet payload for an opportunity step")
     public InterviewBrief getBrief(@PathVariable Long projectId, @PathVariable Long stepId) {
-        return service.getBrief(accessGuard.requireWorkspace(null), projectId, stepId);
+        return service.getBrief(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), projectId, stepId);
     }
 
     @PatchMapping("/interview-steps/{stepId}/notes")

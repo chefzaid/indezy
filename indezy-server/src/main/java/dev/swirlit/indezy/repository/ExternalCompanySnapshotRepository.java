@@ -10,6 +10,8 @@ public interface ExternalCompanySnapshotRepository extends JpaRepository<Externa
 
     Optional<ExternalCompanySnapshot> findByFreelanceIdAndClientIdAndSource(Long freelanceId, Long clientId, String source);
 
+    Optional<ExternalCompanySnapshot> findFirstByFreelanceIdAndClientIdOrderByCapturedAtDescIdDesc(Long freelanceId, Long clientId);
+
     List<ExternalCompanySnapshot> findByFreelanceIdOrderByCapturedAtDescIdDesc(Long freelanceId);
 
     void deleteByFreelanceIdAndClientIdAndSource(Long freelanceId, Long clientId, String source);

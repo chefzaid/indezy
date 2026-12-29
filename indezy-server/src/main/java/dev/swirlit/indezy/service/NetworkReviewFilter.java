@@ -16,16 +16,16 @@ import java.util.regex.Pattern;
 final class NetworkReviewFilter {
 
     static final int SHOUTING_LETTERS = 30;
-    private static final Pattern LINK = Pattern.compile("(?i)\\b(?:https?://|www\\.)\\S+|\\b[\\w-]+\\.(?:com|fr|io|net|org)\\b");
+    static final Pattern LINK = Pattern.compile("(?i)\\b(?:https?://|www\\.)\\S+|\\b[\\w-]+\\.(?:com|fr|io|net|org)\\b");
     /** A French number (06 12 34 56 78, +33 6 12 34 56 78) or any run of nine digits or more. */
-    private static final Pattern PHONE = Pattern.compile("(?:\\+\\d{1,3}[\\s.-]?)?(?:\\(?0\\)?[\\s.-]?)?[1-9](?:[\\s.-]?\\d{2}){4}|\\d{9,}");
+    static final Pattern PHONE = Pattern.compile("(?:\\+\\d{1,3}[\\s.-]?)?(?:\\(?0\\)?[\\s.-]?)?[1-9](?:[\\s.-]?\\d{2}){4}|\\d{9,}");
     /** Insults and slurs, folded (no accents, lower case), matched as whole words. */
-    private static final List<String> INSULTS = List.of("connard", "connards", "connasse", "connasses", "conard", "conards", "encule",
+    static final List<String> INSULTS = List.of("connard", "connards", "connasse", "connasses", "conard", "conards", "encule",
         "encules", "enculee", "salope", "salopes", "salaud", "salauds", "pute", "putes", "batards", "bitches", "assholes", "bastards",
         "fdp", "ntm", "batard", "pd", "negre", "bougnoule", "youpin", "bitch", "asshole", "bastard", "fuck", "fucking", "cunt", "retard",
         "moron", "idiot", "idiots", "abruti", "abrutis", "debile", "debiles");
     /** Accusations of an offence: a fact for a court to establish, not a review to state. */
-    private static final List<String> ACCUSATIONS = List.of("escroc", "escrocs", "escroquerie", "arnaque", "arnaqueur", "arnaqueurs",
+    static final List<String> ACCUSATIONS = List.of("escroc", "escrocs", "escroquerie", "arnaque", "arnaqueur", "arnaqueurs",
         "voleur", "voleurs", "voleuse", "fraude", "fraudeur", "illegal", "illegale", "scam", "scammer", "scammers", "fraud", "thief",
         "thieves", "crook", "crooks");
 

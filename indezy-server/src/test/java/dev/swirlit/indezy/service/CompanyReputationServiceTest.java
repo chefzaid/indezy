@@ -185,7 +185,6 @@ class CompanyReputationServiceTest {
             new CompanyReputationDtos.AddToCrmRequest("Acme Client", "552100554", NetworkReviewKind.ESN, " ", " 1 rue "));
         assertThat(existingRes.created()).isFalse();
         assertThat(existingRes.clientId()).isEqualTo(50L);
-        assertThat(CompanyReputationService.normalizedOfferKey("Capgemini")).isNotBlank();
     }
 
     @Test
