@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import dev.swirlit.indezy.simulator.SimulatorDtos;
 
 import java.util.List;
 import java.util.Objects;
@@ -33,7 +34,14 @@ public record WorkspaceImportFile(
     List<TestimonialDtos.Testimonial> testimonials,
     List<EmailTemplateDto> emailTemplates,
     List<PipelineTemplateDto> pipelineTemplates,
-    List<SavedOfferSearchDto> offerSearches) {
+    List<SavedOfferSearchDto> offerSearches,
+    List<SimulatorDtos.ScenarioDto> simulationScenarios,
+    List<RecurringExpenseDtos.RecurringView> recurringExpenses,
+    List<UnavailabilityDtos.PeriodView> unavailabilityPeriods,
+    List<ProjectReferralDtos.View> projectReferrals,
+    List<ForfaitTrackingDtos.MilestoneView> projectMilestones,
+    List<ForfaitTrackingDtos.TimeEntryView> projectTimeEntries,
+    List<MissionLogDtos.EntryView> missionLogEntries) {
 
     public WorkspaceImportFile {
         sources = List.copyOf(present(sources));
@@ -57,6 +65,13 @@ public record WorkspaceImportFile(
         emailTemplates = List.copyOf(present(emailTemplates));
         pipelineTemplates = List.copyOf(present(pipelineTemplates));
         offerSearches = List.copyOf(present(offerSearches));
+        simulationScenarios = List.copyOf(present(simulationScenarios));
+        recurringExpenses = List.copyOf(present(recurringExpenses));
+        unavailabilityPeriods = List.copyOf(present(unavailabilityPeriods));
+        projectReferrals = List.copyOf(present(projectReferrals));
+        projectMilestones = List.copyOf(present(projectMilestones));
+        projectTimeEntries = List.copyOf(present(projectTimeEntries));
+        missionLogEntries = List.copyOf(present(missionLogEntries));
     }
 
     /** Whether the billing identity object in the file carries any non-blank settings to restore. */
@@ -76,7 +91,9 @@ public record WorkspaceImportFile(
             activityReports.isEmpty() && purchaseOrders.isEmpty() && contactInteractions.isEmpty() &&
             contactRelations.isEmpty() && experiences.isEmpty() && educations.isEmpty() && trainings.isEmpty() &&
             cvProfiles.isEmpty() && testimonials.isEmpty() && emailTemplates.isEmpty() && pipelineTemplates.isEmpty() &&
-            offerSearches.isEmpty();
+            offerSearches.isEmpty() && simulationScenarios.isEmpty() && recurringExpenses.isEmpty() &&
+            unavailabilityPeriods.isEmpty() && projectReferrals.isEmpty() && projectMilestones.isEmpty() &&
+            projectTimeEntries.isEmpty() && missionLogEntries.isEmpty();
     }
 
     /** The section's records, a missing section and null entries aside. */

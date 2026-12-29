@@ -55,9 +55,14 @@ public class NetworkLiveService {
             return;
         }
         Set<Long> blocked = Set.copyOf(restrictions.blockedEitherWay(userId));
-        List<Long> to = participants.findByConversationId(conversationId).stream().map(NetworkConversationMember::getUserId)
+        List<Long> candidateIds = participants.findByConversationId(conversationId).stream()
+            .map(NetworkConversationMember::getUserId)
             .filter(other -> !other.equals(userId) && !blocked.contains(other))
-            .filter(other -> members.findByUserId(other).filter(member -> member.isActive() && member.showsTyping()).isPresent())
+            .distinct()
+            .toList();
+        List<Long> to = candidateIds.isEmpty() ? List.of() : members.findByUserIdIn(candidateIds).stream()
+            .filter(member -> member.isActive() && member.showsTyping())
+            .map(NetworkMember::getUserId)
             .toList();
         String name = shared.card(userId).map(card -> card.firstName()).orElse("");
         events.typing(to, conversationId, name);

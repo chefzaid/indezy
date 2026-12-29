@@ -719,13 +719,16 @@ class WorkspaceExtendedImportRunTest {
                 {"id": 55, "employer": "NullCreatedIdCo", "title": "Lead", "startsOn": "2024-01-01"}
               ],
               "cvProfiles": [
-                {"name": "Incoming Archived", "archived": true}
+                {"name": "Incoming Archived", "archived": true},
+                {"name": "Incoming Active Over Cap", "archived": false}
               ]
             }
             """.formatted(longStr, longStr, longStr);
 
         when(career.createExperience(eq(1L), any()))
             .thenReturn(read("{\"id\":null,\"employer\":\"NullCreatedIdCo\",\"title\":\"Lead\"}", CareerDtos.Experience.class));
+        when(cvProfiles.createArchived(eq(99L), eq(1L), any()))
+            .thenReturn(read("{\"id\":501,\"name\":\"Incoming Archived\",\"archived\":true}", CvProfileDtos.Profile.class));
 
         var run = new WorkspaceExtendedImportRun(1L, writers, validator, true,
             Map.of(10L, 100L), Map.of(30L, 300L, 31L, 301L), Map.of(20L, 200L));
@@ -736,6 +739,7 @@ class WorkspaceExtendedImportRunTest {
         assertThat(res.get(Kind.CONTACT_RELATIONS).invalid()).isEqualTo(1);
         assertThat(res.get(Kind.EXPERIENCES).duplicates()).isEqualTo(1);
         assertThat(res.get(Kind.EXPERIENCES).added()).isEqualTo(1);
+        assertThat(res.get(Kind.CV_PROFILES).added()).isEqualTo(1);
         assertThat(res.get(Kind.CV_PROFILES).invalid()).isEqualTo(1);
     }
 }

@@ -72,10 +72,8 @@ class NetworkLiveServiceTest {
         when(restrictions.blockedEitherWay(1L)).thenReturn(List.of(2L));
         when(participants.findByConversationId(50L)).thenReturn(List.of(
             participant(1L), participant(2L), participant(3L), participant(4L), participant(5L), participant(6L)));
-        when(members.findByUserId(3L)).thenReturn(Optional.of(member(3L, true, true)));
-        when(members.findByUserId(4L)).thenReturn(Optional.of(member(4L, false, true)));
-        when(members.findByUserId(5L)).thenReturn(Optional.of(member(5L, true, false)));
-        when(members.findByUserId(6L)).thenReturn(Optional.empty());
+        when(members.findByUserIdIn(List.of(3L, 4L, 5L, 6L))).thenReturn(List.of(
+            member(3L, true, true), member(4L, false, true), member(5L, true, false)));
         NetworkDtos.MemberCard card = new NetworkDtos.MemberCard("alice", "Alice", "L", null, null, List.of(), null, false, null, null,
             List.of(), false);
         when(shared.card(1L)).thenReturn(Optional.of(card));

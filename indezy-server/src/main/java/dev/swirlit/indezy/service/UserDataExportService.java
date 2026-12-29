@@ -4,7 +4,7 @@ import dev.swirlit.indezy.ai.ChatAiService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
@@ -335,7 +335,7 @@ public class UserDataExportService {
         var notifRepo = this.networkNotifications;
         if (notifRepo != null) {
             List<Map<String, Object>> items = notifRepo
-                .findByRecipientIdOrderByCreatedAtDescIdDesc(userId, PageRequest.of(0, 200)).stream()
+                .findByRecipientIdOrderByCreatedAtDescIdDesc(userId, Pageable.unpaged()).stream()
                 .map(n -> orderedMap("id", n.getId(), "type", n.getType(), "postId", n.getPostId(),
                     "read", n.isRead(), "createdAt", n.getCreatedAt()))
                 .toList();

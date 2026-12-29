@@ -55,6 +55,8 @@ public final class ExternalBenchmarksDtos {
     /** Private user-captured external snapshot (e.g. Glassdoor summary saved from the browser extension). */
     public record Snapshot(
         Long id,
+        Long clientId,
+        String companyName,
         String source,
         BigDecimal overallRating,
         BigDecimal cultureRating,

@@ -63,20 +63,20 @@ class UserDataExportTablesTest {
         entry("network_poll_votes", "networkOtherActivity"), entry("network_mission_takes", "networkOtherActivity"),
         entry("network_message_reactions", "networkOtherActivity"), entry("network_post_dismissals", "networkOtherActivity"),
         entry("network_held", "networkOtherActivity"), entry("network_post_versions", "networkOtherActivity"),
-        entry("network_files", "networkOtherActivity"), entry("offer_ai_verdicts", "ai"), entry("autopilot_drafts", "ai"),
-        entry("autopilot_packs", "ai"), entry("inbox_emails", "ai"));
+        entry("network_files", "networkOtherActivity"), entry("network_notifications", "networkNotifications"),
+        entry("push_subscriptions", "pushSubscriptions"), entry("ai_usage", "aiUsage"),
+        entry("document_templates", "documentTemplates"), entry("document_logos", "brandingFiles"),
+        entry("document_font_files", "brandingFiles"), entry("document_letterheads", "brandingFiles"),
+        entry("document_terms_files", "brandingFiles"), entry("offer_ai_verdicts", "ai"),
+        entry("autopilot_drafts", "ai"), entry("autopilot_packs", "ai"), entry("inbox_emails", "ai"));
 
     /** The tables left out, each for its reason. */
     static final Map<String, String> LEFT_OUT = Map.ofEntries(
         entry("invoice_counters", "derived: the next numbers, read off the invoices"), entry("quote_counters", "derived: the next numbers"),
-        entry("ai_usage", "technical: the AI's counted cost"), entry("push_subscriptions", "technical: a browser's push address"),
         entry("network_post_impressions", "technical: which posts were shown, for For you"),
         entry("network_page_views", "about others: who viewed the member's page, read on the page"),
-        entry("network_notifications", "derived: what others did, told to the member"),
         entry("network_file_contents", "files: downloaded from their post"), entry("support_attachments", "files: downloaded from the request"),
-        entry("project_documents", "files: downloaded from their opportunity"), entry("document_logos", "files: downloaded from Billing"),
-        entry("document_terms_files", "files: downloaded from Billing"), entry("document_font_files", "files: kept in Billing"),
-        entry("document_letterheads", "files: downloaded from Billing"), entry("document_templates", "files: downloaded from Billing"),
+        entry("project_documents", "files: downloaded from their opportunity"),
         entry("webhook_deliveries", "technical: the deliveries' log"));
 
     /** The tables the export does not carry yet: to add, then to move to {@link #EXPORTED}. */

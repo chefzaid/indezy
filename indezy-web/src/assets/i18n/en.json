@@ -1723,7 +1723,14 @@
         "TESTIMONIALS": "Testimonials",
         "EMAIL_TEMPLATES": "Email templates",
         "PIPELINE_TEMPLATES": "Pipeline templates",
-        "OFFER_SEARCHES": "Saved offer searches"
+        "OFFER_SEARCHES": "Saved offer searches",
+        "SIMULATION_SCENARIOS": "Simulation scenarios",
+        "RECURRING_EXPENSES": "Recurring expenses",
+        "UNAVAILABILITY_PERIODS": "Unavailability periods",
+        "PROJECT_REFERRALS": "Mission referrals",
+        "PROJECT_MILESTONES": "Fixed-price milestones",
+        "PROJECT_TIME_ENTRIES": "Fixed-price time entries",
+        "MISSION_LOG_ENTRIES": "Mission log entries"
       }
     },
     "publicPage": {

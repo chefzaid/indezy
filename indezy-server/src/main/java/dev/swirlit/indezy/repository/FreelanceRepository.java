@@ -75,6 +75,12 @@ public interface FreelanceRepository extends JpaRepository<Freelance, Long> {
     @Query("SELECT s FROM User u JOIN u.skills s, Freelance f WHERE f.id = :freelanceId AND u.email = f.email")
     List<String> findProfileSkills(@Param("freelanceId") Long freelanceId);
 
+    /** Single-query scalar projection of profile matching preferences (replaces 6 separate scalar lookups). */
+    @Query("SELECT u.city, u.targetDailyRate, f.availabilityDate, u.maxDriveMinutes, u.maxTransitMinutes, " +
+        "u.matchWeightSkills, u.matchWeightRate, u.matchWeightPlace, u.matchWeightStart " +
+        "FROM User u, Freelance f WHERE f.id = :freelanceId AND u.email = f.email")
+    List<Object[]> findMatchProfileData(@Param("freelanceId") Long freelanceId);
+
 
     /** Claims the workspace's job board sources; 1 for the caller that gives them, 0 when it already has them. */
     @Modifying

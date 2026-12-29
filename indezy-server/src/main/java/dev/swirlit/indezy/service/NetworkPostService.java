@@ -259,6 +259,9 @@ public class NetworkPostService {
     }
 
     NetworkDtos.Posts page(Page<NetworkPost> found, Long readerId) {
+        if (found.getContent().isEmpty()) {
+            return new NetworkDtos.Posts(List.of(), found.getNumber(), found.hasNext());
+        }
         Map<Long, Optional<NetworkDtos.MemberCard>> cards = authorCards(found.getContent().stream().map(NetworkPost::getAuthorId).toList());
         List<Long> ids = found.getContent().stream().map(NetworkPost::getId).toList();
         Map<Long, List<NetworkLike>> liked = likes.findByPostIdIn(ids).stream().collect(Collectors.groupingBy(NetworkLike::getPostId));
@@ -274,7 +277,14 @@ public class NetworkPostService {
         Map<Long, NetworkDtos.Poll> pollViews = polls.views(found.getContent(), readerId);
         Map<Long, NetworkDtos.Taken> taken = missionTakes.views(found.getContent(), readerId);
         Map<Long, List<NetworkFileDtos.File>> carried = files.forPosts(ids);
+        Set<Long> communityIds = found.getContent().stream()
+            .map(NetworkPost::getCommunityId).filter(Objects::nonNull).filter(id -> !closed.contains(id))
+            .collect(Collectors.toSet());
         Map<Long, NetworkDtos.CommunityRef> places = new HashMap<>();
+        if (!communityIds.isEmpty()) {
+            communities.findAllById(communityIds).forEach(community ->
+                places.put(community.getId(), new NetworkDtos.CommunityRef(community.getSlug(), community.getName())));
+        }
         List<NetworkDtos.Post> shown = found.getContent().stream()
             .filter(post -> post.getCommunityId() == null || !closed.contains(post.getCommunityId()))
             .map(post -> cards.computeIfAbsent(post.getAuthorId(), this::authorCard)
@@ -282,7 +292,7 @@ public class NetworkPostService {
                     new Seen(seenComments(post, readerId, blocked, commented.getOrDefault(post.getId(), List.of())), saved.contains(post.getId()),
                         originals.get(post.getId()), reposts.getOrDefault(post.getId(), 0), pollViews.get(post.getId()),
                         taken.get(post.getId()), carried.getOrDefault(post.getId(), List.of()),
-                        post.getCommunityId() == null ? null : places.computeIfAbsent(post.getCommunityId(), this::communityRef)))))
+                        post.getCommunityId() == null ? null : places.get(post.getCommunityId())))))
             .flatMap(Optional::stream).toList();
         return new NetworkDtos.Posts(shown, found.getNumber(), found.hasNext());
     }

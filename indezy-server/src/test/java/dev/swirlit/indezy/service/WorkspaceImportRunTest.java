@@ -51,7 +51,8 @@ class WorkspaceImportRunTest {
                                                   List<ContactDto> contacts, List<SeasonDto> seasons,
                                                   List<ProjectDto> projects, List<ProjectNoteDto> notes) {
         return new WorkspaceImportFile(sources, clients, contacts, seasons, projects, notes,
-            null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+            null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+            null, null, null, null, null, null, null);
     }
 
     private static ProjectDto fullProject(List<InterviewStepDto> steps) {

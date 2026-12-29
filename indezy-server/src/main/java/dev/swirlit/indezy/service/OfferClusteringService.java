@@ -178,7 +178,7 @@ public class OfferClusteringService {
 
         Map<String, List<PipelineMatch>> pipelineByCluster = freelanceId == null ? Map.of() :
             findPipelineMatches(freelanceId, keys);
-        List<Project> openProjects = loadOpenProjects(freelanceId);
+        List<PreparedProject> openProjects = prepareOpenProjects(loadOpenProjects(freelanceId));
 
         Map<Long, OfferClusterDtos.Summary> result = new HashMap<>();
         for (JobOffer offer : pageOffers) {
@@ -199,7 +199,7 @@ public class OfferClusteringService {
                 .filter(m -> !Objects.equals(m.offerId(), offer.getId()))
                 .findFirst().orElse(null);
             if (match == null && !openProjects.isEmpty()) {
-                match = findManualProjectMatch(openProjects, offer, selfProjectId);
+                match = findManualProjectMatchPrepared(openProjects, offer, selfProjectId);
             }
             boolean otherInPipeline = match != null;
             result.put(offer.getId(), new OfferClusterDtos.Summary(
@@ -495,7 +495,34 @@ public class OfferClusteringService {
     }
 
     /** Matches an offer against manually added open pipeline projects (excluding its own imported project). */
+    private record PreparedProject(Long id, String company, String link, String clientKey, String middlemanKey,
+                                   String foldedRole, Set<String> tokens) {
+    }
+
+    private static List<PreparedProject> prepareOpenProjects(List<Project> openProjects) {
+        if (openProjects.isEmpty()) {
+            return List.of();
+        }
+        List<PreparedProject> prepared = new ArrayList<>(openProjects.size());
+        for (Project p : openProjects) {
+            String company = p.getMiddleman() != null && p.getMiddleman().getCompanyName() != null ?
+                p.getMiddleman().getCompanyName() : (p.getClient() == null ? null : p.getClient().getCompanyName());
+            String link = p.getLink() == null || p.getLink().isBlank() ? null : p.getLink().strip();
+            String clientKey = p.getClient() == null ? null : JobOffer.companyKeyOf(p.getClient().getCompanyName());
+            String middlemanKey = p.getMiddleman() == null ? null : JobOffer.companyKeyOf(p.getMiddleman().getCompanyName());
+            String foldedRole = TextFolding.words(p.getRole());
+            Set<String> tokens = p.getDescription() != null && p.getDescription().strip().length() >= MIN_DESCRIPTION_LENGTH ?
+                tokenSet(p.getRole(), p.getDescription()) : Set.of();
+            prepared.add(new PreparedProject(p.getId(), company, link, clientKey, middlemanKey, foldedRole, tokens));
+        }
+        return prepared;
+    }
+
     private static PipelineMatch findManualProjectMatch(List<Project> openProjects, JobOffer offer, Long excludeProjectId) {
+        return findManualProjectMatchPrepared(prepareOpenProjects(openProjects), offer, excludeProjectId);
+    }
+
+    private static PipelineMatch findManualProjectMatchPrepared(List<PreparedProject> openProjects, JobOffer offer, Long excludeProjectId) {
         if (openProjects.isEmpty()) {
             return null;
         }
@@ -503,27 +530,20 @@ public class OfferClusteringService {
         String offerCompanyKey = offer.getCompanyKey();
         String offerTitle = TextFolding.words(offer.getTitle());
         Set<String> offerTokens = tokenSet(offer.getTitle(), offer.getDescription());
-        for (Project p : openProjects) {
-            if (excludeProjectId != null && Objects.equals(excludeProjectId, p.getId())) {
+        for (PreparedProject p : openProjects) {
+            if (excludeProjectId != null && Objects.equals(excludeProjectId, p.id())) {
                 continue;
             }
-            String company = p.getMiddleman() != null && p.getMiddleman().getCompanyName() != null ?
-                p.getMiddleman().getCompanyName() : (p.getClient() == null ? null : p.getClient().getCompanyName());
-            if (offerUrl != null && p.getLink() != null && !p.getLink().isBlank() && offerUrl.equalsIgnoreCase(p.getLink().strip())) {
-                return new PipelineMatch(null, p.getId(), company);
+            if (offerUrl != null && p.link() != null && offerUrl.equalsIgnoreCase(p.link())) {
+                return new PipelineMatch(null, p.id(), p.company());
             }
-            boolean sameCompany = offerCompanyKey != null && (
-                (p.getClient() != null && offerCompanyKey.equals(JobOffer.companyKeyOf(p.getClient().getCompanyName()))) ||
-                (p.getMiddleman() != null && offerCompanyKey.equals(JobOffer.companyKeyOf(p.getMiddleman().getCompanyName()))));
-            String projectRole = TextFolding.words(p.getRole());
-            if (sameCompany && offerTitle != null && !offerTitle.isEmpty() && offerTitle.equals(projectRole)) {
-                return new PipelineMatch(null, p.getId(), company);
+            boolean sameCompany = offerCompanyKey != null &&
+                (offerCompanyKey.equals(p.clientKey()) || offerCompanyKey.equals(p.middlemanKey()));
+            if (sameCompany && offerTitle != null && !offerTitle.isEmpty() && offerTitle.equals(p.foldedRole())) {
+                return new PipelineMatch(null, p.id(), p.company());
             }
-            if (!offerTokens.isEmpty() && p.getDescription() != null && p.getDescription().strip().length() >= MIN_DESCRIPTION_LENGTH) {
-                Set<String> projectTokens = tokenSet(p.getRole(), p.getDescription());
-                if (jaccard(offerTokens, projectTokens) >= MIN_TEXT_SIMILARITY) {
-                    return new PipelineMatch(null, p.getId(), company);
-                }
+            if (!offerTokens.isEmpty() && !p.tokens().isEmpty() && jaccard(offerTokens, p.tokens()) >= MIN_TEXT_SIMILARITY) {
+                return new PipelineMatch(null, p.id(), p.company());
             }
         }
         return null;

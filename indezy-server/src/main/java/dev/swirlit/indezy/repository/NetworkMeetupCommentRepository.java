@@ -8,4 +8,6 @@ import java.util.List;
 public interface NetworkMeetupCommentRepository extends JpaRepository<NetworkMeetupComment, Long> {
 
     List<NetworkMeetupComment> findByMeetupIdOrderByCreatedAtAscIdAsc(Long meetupId);
+
+    List<NetworkMeetupComment> findByAuthorIdOrderByCreatedAtAsc(Long authorId);
 }

@@ -37,7 +37,14 @@ public record WorkspaceImportReport(boolean applied, List<Section> sections) {
         TESTIMONIALS,
         EMAIL_TEMPLATES,
         PIPELINE_TEMPLATES,
-        OFFER_SEARCHES
+        OFFER_SEARCHES,
+        SIMULATION_SCENARIOS,
+        RECURRING_EXPENSES,
+        UNAVAILABILITY_PERIODS,
+        PROJECT_REFERRALS,
+        PROJECT_MILESTONES,
+        PROJECT_TIME_ENTRIES,
+        MISSION_LOG_ENTRIES
     }
 
     public enum Status { NEW, DUPLICATE, INVALID }

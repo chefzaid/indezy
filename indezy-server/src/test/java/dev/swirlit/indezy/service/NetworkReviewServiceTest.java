@@ -744,9 +744,9 @@ class NetworkReviewServiceTest {
         when(reviews.findByAuthorIdAndCompanyKeyAndTrack(12L, "siren:552100554", NetworkReviewTrack.INTERVIEW))
             .thenReturn(Optional.of(new NetworkReview()));
         service.migrateNameKeyToSiren(client);
-        assertThat(new NetworkReviewService.Exported("Acme", NetworkReviewKind.CLIENT, NetworkReviewTrack.MISSION,
-            5, 5, 5, true, null, null, null, "t", null, null, null, null, null, null, null, null, false, false,
-            NetworkReviewStatus.PUBLISHED, null).processTags()).isEmpty();
+        assertThat(new NetworkReviewService.Exported("name:acme", "Acme", NetworkReviewKind.CLIENT, NetworkReviewTrack.MISSION,
+            5, 5, 5, true, null, null, null, null, null, null, null, null, null, null, null, "t", null, null, null,
+            null, null, null, null, null, false, false, NetworkReviewStatus.PUBLISHED, null, null).processTags()).isEmpty();
 
         // Nudge inner-loop MAX_NUDGES cap with distinct client & middleman and interview nudges cap
         List<Project> mix = new java.util.ArrayList<>();

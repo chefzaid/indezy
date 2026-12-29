@@ -43,10 +43,16 @@ public class ClientService {
     private QuoteRepository quoteRepository;
     private ContactService contactService;
     private NetworkReviewService networkReviewService;
+    private dev.swirlit.indezy.repository.ExternalCompanySnapshotRepository externalSnapshots;
 
     @Autowired(required = false)
     void setNetworkReviewService(NetworkReviewService service) {
         this.networkReviewService = service;
+    }
+
+    @Autowired(required = false)
+    void setExternalSnapshots(dev.swirlit.indezy.repository.ExternalCompanySnapshotRepository repo) {
+        this.externalSnapshots = repo;
     }
 
     /** Derives a clean 9-digit SIREN from {@code siren} or a 14-digit {@code siret}; null if neither yields 9 digits. */
@@ -198,6 +204,9 @@ public class ClientService {
                 contacts.cleanupContactReferences(contactIds);
             }
             contactRepository.clearManager(contactIds);
+        }
+        if (externalSnapshots != null) {
+            externalSnapshots.deleteByClientId(client.getId());
         }
         pipelineTemplateRepository.detachClient(client.getId());
         clientRepository.delete(client);

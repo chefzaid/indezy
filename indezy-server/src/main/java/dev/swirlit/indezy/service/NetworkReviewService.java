@@ -739,6 +739,7 @@ public class NetworkReviewService {
 
     /** A review the member wrote, for the account's GDPR data export. */
     public record Exported(
+        String companyKey,
         String companyName,
         NetworkReviewKind kind,
         NetworkReviewTrack track,
@@ -746,6 +747,14 @@ public class NetworkReviewService {
         Integer processRating,
         Integer rateRating,
         Boolean wouldWorkAgain,
+        Integer engineeringCultureRating,
+        Integer techStackAutonomyRating,
+        Integer remoteRealityRating,
+        Integer renewalFriendlinessRating,
+        Integer marginTransparencyRating,
+        Integer adminSmoothnessRating,
+        Integer accountManagerRating,
+        Integer contractFairnessRating,
         Integer communicationRating,
         Integer technicalRelevanceRating,
         List<ReviewProcessTag> processTags,
@@ -761,7 +770,8 @@ public class NetworkReviewService {
         boolean verifiedBilling,
         boolean verifiedSiret,
         NetworkReviewStatus status,
-        LocalDateTime createdAt) {
+        LocalDateTime createdAt,
+        LocalDateTime updatedAt) {
 
         public Exported {
             processTags = processTags == null ? List.of() : List.copyOf(processTags);
@@ -772,13 +782,18 @@ public class NetworkReviewService {
     @Transactional(readOnly = true)
     public List<Exported> export(Long userId) {
         return reviews.findByAuthorId(userId).stream().map(review -> new Exported(
-            review.getCompanyName(), review.getKind(), safeTrack(review),
+            review.getCompanyKey(), review.getCompanyName(), review.getKind(), safeTrack(review),
             review.getPaymentRating(), review.getProcessRating(), review.getRateRating(),
-            review.getWouldWorkAgain(), review.getCommunicationRating(), review.getTechnicalRelevanceRating(),
+            review.getWouldWorkAgain(),
+            review.getEngineeringCultureRating(), review.getTechStackAutonomyRating(),
+            review.getRemoteRealityRating(), review.getRenewalFriendlinessRating(),
+            review.getMarginTransparencyRating(), review.getAdminSmoothnessRating(),
+            review.getAccountManagerRating(), review.getContractFairnessRating(),
+            review.getCommunicationRating(), review.getTechnicalRelevanceRating(),
             parseTags(review.getProcessTags()),
             review.getText(), review.getPros(), review.getCons(), review.getAdvice(),
             review.getMissionYear(), review.getMissionQuarter(), review.getPricingKind(), review.getWorkMode(),
             review.getTjmBracket(), review.isVerifiedBilling(), review.isVerifiedSiret(),
-            review.getStatus(), review.getCreatedAt())).toList();
+            review.getStatus(), review.getCreatedAt(), review.getUpdatedAt())).toList();
     }
 }

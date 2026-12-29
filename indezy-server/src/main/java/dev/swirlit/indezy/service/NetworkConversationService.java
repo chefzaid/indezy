@@ -19,6 +19,7 @@ import dev.swirlit.indezy.scraping.FrenchDates;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -56,11 +57,17 @@ public class NetworkConversationService {
     private final NetworkEvents events;
     private NetworkFileService files;
     private dev.swirlit.indezy.repository.NetworkMessageReactionRepository messageReactions;
+    private Transactions transactions;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setPdfExtras(NetworkFileService fileService, dev.swirlit.indezy.repository.NetworkMessageReactionRepository reactionRepository) {
         this.files = fileService;
         this.messageReactions = reactionRepository;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setTransactions(Transactions transactions) {
+        this.transactions = transactions;
     }
 
     /**
@@ -244,9 +251,20 @@ public class NetworkConversationService {
         return view(conversation, userId);
     }
 
-    /** The whole conversation as a PDF for its reader, in the language asked. */
-    @Transactional(readOnly = true)
+    private record PreparedPdf(ConversationPdfRenderer.Conversation conversation, String fileName) {
+    }
+
+    /** The whole conversation as a PDF for its reader, in the language asked; renders PDF outside the DB transaction. */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile pdf(Long userId, Long conversationId, DocumentLanguage language) {
+        LocalDate today = LocalDate.now(clock.withZone(FrenchDates.PARIS));
+        PreparedPdf prepared = transactions == null ? preparePdf(userId, conversationId, language, today) :
+            transactions.read(() -> preparePdf(userId, conversationId, language, today));
+        byte[] content = pdf.render(prepared.conversation(), language, today);
+        return new ActivityReportService.PdfFile(prepared.fileName(), content);
+    }
+
+    private PreparedPdf preparePdf(Long userId, Long conversationId, DocumentLanguage language, LocalDate today) {
         NetworkMember reader = network.requireMember(userId);
         NetworkConversation conversation = conversations.findById(conversationId)
             .orElseThrow(() -> new ResourceNotFoundException(NetworkConversations.NOT_FOUND));
@@ -276,11 +294,9 @@ public class NetworkConversationService {
                 message.isDeleted(), reply, attachments, cardSummary, reactionSummary);
         }).toList();
         String readerName = network.liveCard(reader).map(card -> (card.firstName() + " " + card.lastName()).strip()).orElse(null);
-        // The day as members read it, in Paris, not the server's UTC.
-        LocalDate today = LocalDate.now(clock.withZone(FrenchDates.PARIS));
-        byte[] content = pdf.render(new ConversationPdfRenderer.Conversation(readerName, seen.label(), seen.handle(), lines), language, today);
         String name = seen.handle() != null ? seen.handle() : (seen.group() != null ? "group-" : "former-member-") + conversationId;
-        return new ActivityReportService.PdfFile("conversation-" + name + "-" + today + ".pdf", content);
+        return new PreparedPdf(new ConversationPdfRenderer.Conversation(readerName, seen.label(), seen.handle(), lines),
+            "conversation-" + name + "-" + today + ".pdf");
     }
 
     /** The messages the account sent, for its data export. */

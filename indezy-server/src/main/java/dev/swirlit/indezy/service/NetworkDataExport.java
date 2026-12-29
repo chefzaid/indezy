@@ -7,6 +7,7 @@ import dev.swirlit.indezy.model.enums.NetworkReportOutcome;
 import dev.swirlit.indezy.model.enums.NetworkReportReason;
 import dev.swirlit.indezy.model.enums.NetworkReportTarget;
 import dev.swirlit.indezy.model.enums.NetworkRestrictionKind;
+import dev.swirlit.indezy.model.enums.NetworkReviewKind;
 import dev.swirlit.indezy.repository.CompanyWatchRepository;
 import dev.swirlit.indezy.repository.NetworkCommunityMemberRepository;
 import dev.swirlit.indezy.repository.NetworkFileRepository;
@@ -15,6 +16,7 @@ import dev.swirlit.indezy.repository.NetworkHeldRepository;
 import dev.swirlit.indezy.repository.NetworkIdeaVoteRepository;
 import dev.swirlit.indezy.repository.NetworkInvitationRepository;
 import dev.swirlit.indezy.repository.NetworkMeetupAttendeeRepository;
+import dev.swirlit.indezy.repository.NetworkMeetupCommentRepository;
 import dev.swirlit.indezy.repository.NetworkMeetupRepository;
 import dev.swirlit.indezy.repository.NetworkMemberRepository;
 import dev.swirlit.indezy.repository.NetworkMessageReactionRepository;
@@ -68,6 +70,7 @@ public class NetworkDataExport {
     private final NetworkFileRepository files;
     private NetworkReviewVoteRepository reviewVotes;
     private CompanyWatchRepository companyWatches;
+    private NetworkMeetupCommentRepository meetupComments;
 
     @Autowired(required = false)
     void setReviewVotes(NetworkReviewVoteRepository reviewVotes) {
@@ -77,6 +80,11 @@ public class NetworkDataExport {
     @Autowired(required = false)
     void setCompanyWatches(CompanyWatchRepository companyWatches) {
         this.companyWatches = companyWatches;
+    }
+
+    @Autowired(required = false)
+    void setMeetupComments(NetworkMeetupCommentRepository meetupComments) {
+        this.meetupComments = meetupComments;
     }
 
     public record Event(String title, String description, LocalDateTime startsAt, LocalDateTime endsAt, Boolean online, String place, String link,
@@ -117,19 +125,24 @@ public class NetworkDataExport {
     public record File(String fileName, String contentType, long sizeBytes, Long postId, Long messageId, LocalDateTime createdAt) {
     }
 
-    public record WatchedCompany(String companyKey, String companyName, String siren, LocalDateTime createdAt) {
+    public record MeetupComment(Long meetupId, String text, LocalDateTime createdAt) {
+    }
+
+    public record WatchedCompany(String companyKey, String companyName, String siren, NetworkReviewKind kind, LocalDateTime createdAt) {
     }
 
     /** All of it, in one block of the export. */
-    public record Export(List<Event> eventsOrganized, List<Answer> eventsAnswered, List<Invitation> invitationsSent,
-                         List<Restriction> blocksAndMutes, List<Report> reportsMade, List<String> followRequestsSent, List<Community> communities,
-                         List<Long> ideasVotedFor, List<PollVote> pollVotes, List<MissionTaken> missionsTaken, List<Reaction> messageReactions,
+    public record Export(List<Event> eventsOrganized, List<Answer> eventsAnswered, List<MeetupComment> meetupComments,
+                         List<Invitation> invitationsSent, List<Restriction> blocksAndMutes, List<Report> reportsMade,
+                         List<String> followRequestsSent, List<Community> communities, List<Long> ideasVotedFor,
+                         List<PollVote> pollVotes, List<MissionTaken> missionsTaken, List<Reaction> messageReactions,
                          List<Long> postsSetAside, List<Held> heldForModeration, List<Version> earlierPostVersions, List<File> files,
                          List<Long> reviewHelpfulVotes, List<WatchedCompany> watchedCompanies) {
 
         public Export {
             eventsOrganized = List.copyOf(eventsOrganized);
             eventsAnswered = List.copyOf(eventsAnswered);
+            meetupComments = meetupComments == null ? List.of() : List.copyOf(meetupComments);
             invitationsSent = List.copyOf(invitationsSent);
             blocksAndMutes = List.copyOf(blocksAndMutes);
             reportsMade = List.copyOf(reportsMade);
@@ -166,6 +179,8 @@ public class NetworkDataExport {
                 meetup.getStartsAt(), meetup.getEndsAt(), meetup.getOnline(), meetup.getPlace(), meetup.getLink(), meetup.getTags(),
                 meetup.getCancelled())).toList(),
             attendees.findByUserId(userId).stream().map(answer -> new Answer(answer.getMeetupId(), answer.getStatus())).toList(),
+            meetupComments == null ? List.of() : meetupComments.findByAuthorIdOrderByCreatedAtAsc(userId).stream()
+                .map(c -> new MeetupComment(c.getMeetupId(), c.getText(), c.getCreatedAt())).toList(),
             invitations.findByInviterIdOrderByCreatedAtAsc(userId).stream().map(invitation -> new Invitation(invitation.getContactId(),
                 invitation.getCreatedAt(), invitation.getJoinedAt())).toList(),
             restricted.stream().map(restriction -> new Restriction(handles.get(restriction.getTargetId()), restriction.getKind())).toList(),
@@ -186,6 +201,6 @@ public class NetworkDataExport {
                 file.getPostId(), file.getMessageId(), file.getCreatedAt())).toList(),
             reviewVotes == null ? List.of() : reviewVotes.findByUserId(userId).stream().map(vote -> vote.getReviewId()).toList(),
             companyWatches == null ? List.of() : companyWatches.findByUserIdOrderByCreatedAtDescIdDesc(userId).stream()
-                .map(w -> new WatchedCompany(w.getCompanyKey(), w.getCompanyName(), w.getSiren(), w.getCreatedAt())).toList());
+                .map(w -> new WatchedCompany(w.getCompanyKey(), w.getCompanyName(), w.getSiren(), w.getKind(), w.getCreatedAt())).toList());
     }
 }

@@ -66,7 +66,7 @@ public class ExternalBenchmarksService {
         ExternalBenchmarksDtos.Snapshot snapshot = snapshots
             .findByFreelanceIdAndClientIdAndSource(freelanceId, clientId, DEFAULT_SOURCE)
             .or(() -> snapshots.findFirstByFreelanceIdAndClientIdOrderByCapturedAtDescIdDesc(freelanceId, clientId))
-            .map(ExternalBenchmarksService::toDto)
+            .map(s -> toDto(s, client.getCompanyName()))
             .orElse(null);
         ExternalBenchmarksDtos.RealityGap gap = computeRealityGap(userId, client, snapshot);
         return new ExternalBenchmarksDtos.Benchmarks(client.getId(), client.getCompanyName(), siren, openData, links, snapshot, gap);
@@ -116,8 +116,16 @@ public class ExternalBenchmarksService {
 
     @Transactional(readOnly = true)
     public List<ExternalBenchmarksDtos.Snapshot> exportForWorkspace(Long freelanceId) {
-        return snapshots.findByFreelanceIdOrderByCapturedAtDescIdDesc(freelanceId).stream()
-            .map(ExternalBenchmarksService::toDto)
+        List<ExternalCompanySnapshot> list = snapshots.findByFreelanceIdOrderByCapturedAtDescIdDesc(freelanceId);
+        if (list.isEmpty()) {
+            return List.of();
+        }
+        java.util.Map<Long, String> namesByClient = new java.util.HashMap<>();
+        for (Client c : clients.findByFreelanceId(freelanceId)) {
+            namesByClient.put(c.getId(), c.getCompanyName());
+        }
+        return list.stream()
+            .map(s -> toDto(s, namesByClient.get(s.getClientId())))
             .toList();
     }
 
@@ -197,10 +205,10 @@ public class ExternalBenchmarksService {
         return trimmed;
     }
 
-    private static ExternalBenchmarksDtos.Snapshot toDto(ExternalCompanySnapshot s) {
+    private static ExternalBenchmarksDtos.Snapshot toDto(ExternalCompanySnapshot s, String companyName) {
         return new ExternalBenchmarksDtos.Snapshot(
-            s.getId(), s.getSource(), s.getOverallRating(), s.getCultureRating(), s.getWorkLifeRating(),
-            s.getManagementRating(), s.getCompensationRating(), s.getRecommendPercent(), s.getCeoApprovalPercent(),
-            s.getReviewCount(), s.getSourceUrl(), s.getCapturedAt(), s.getNotes());
+            s.getId(), s.getClientId(), companyName, s.getSource(), s.getOverallRating(), s.getCultureRating(),
+            s.getWorkLifeRating(), s.getManagementRating(), s.getCompensationRating(), s.getRecommendPercent(),
+            s.getCeoApprovalPercent(), s.getReviewCount(), s.getSourceUrl(), s.getCapturedAt(), s.getNotes());
     }
 }

@@ -281,15 +281,42 @@ public class OfferSearchService {
 
     /** What the workspace's offers are measured against: the profile's skills, target daily rate, city and availability. */
     public OfferMatch.Profile profile(Long freelanceId) {
-        Optional<GeoLocator.Place> home = home(freelanceId);
+        List<Object[]> rows = freelances.findMatchProfileData(freelanceId);
+        Optional<GeoLocator.Place> home;
+        Integer targetDailyRate;
+        LocalDate availability;
+        Integer maxDrive;
+        Integer maxTransit;
+        OfferMatch.Weights weights;
+        if (rows != null && !rows.isEmpty()) {
+            Object[] row = rows.getFirst();
+            String city = (String) row[0];
+            home = city == null || city.isBlank() ? Optional.empty() : geoLocator.cachedCity(city);
+            targetDailyRate = (Integer) row[1];
+            availability = (LocalDate) row[2];
+            maxDrive = (Integer) row[3];
+            maxTransit = (Integer) row[4];
+            weights = OfferMatch.Weights.of((Integer) row[5], (Integer) row[6], (Integer) row[7], (Integer) row[8]);
+        } else {
+            home = home(freelanceId);
+            targetDailyRate = freelances.findTargetDailyRate(freelanceId).orElse(null);
+            availability = freelances.findAvailabilityDate(freelanceId).orElse(null);
+            maxDrive = freelances.findMaxDriveMinutes(freelanceId).orElse(null);
+            maxTransit = freelances.findMaxTransitMinutes(freelanceId).orElse(null);
+            weights = freelances.findMatchWeights(freelanceId).stream().findFirst()
+                .map(row -> OfferMatch.Weights.of((Integer) row[0], (Integer) row[1], (Integer) row[2], (Integer) row[3]))
+                .orElse(OfferMatch.Weights.USUAL);
+        }
         boolean homeIdf = home.map(CommuteService::ileDeFrance).orElse(false);
         OfferMatch.Profile profile = new OfferMatch.Profile(freelances.findProfileSkills(freelanceId),
-            freelances.findTargetDailyRate(freelanceId).orElse(null), home.map(OfferSearchService::origin).orElse(null),
-            freelances.findAvailabilityDate(freelanceId).orElse(null), LocalDate.now(clock.withZone(PARIS)))
+            targetDailyRate, home.map(OfferSearchService::origin).orElse(null),
+            availability, LocalDate.now(clock.withZone(PARIS)))
             .inIleDeFrance(homeIdf);
-        profile = withLongestCommute(profile, freelanceId, homeIdf);
-        profile = profile.weighing(freelances.findMatchWeights(freelanceId).stream().findFirst()
-            .map(row -> OfferMatch.Weights.of((Integer) row[0], (Integer) row[1], (Integer) row[2], (Integer) row[3])).orElse(OfferMatch.Weights.USUAL));
+        if (maxDrive != null || maxTransit != null) {
+            profile = profile.reaching(reach(maxDrive, maxTransit, 1, homeIdf),
+                reach(maxDrive, maxTransit, REACHABLE_COMMUTE_FACTOR, homeIdf));
+        }
+        profile = profile.weighing(weights);
         return profile.canMatch() && mentions != null ? profile.recording(mentions.indexed(profile.terms())) : profile;
     }
 
@@ -309,19 +336,6 @@ public class OfferSearchService {
             located == null ? null : located.latitude(),
             located == null ? null : located.longitude(),
             profile);
-    }
-
-    /**
-     * With a longest commute in the profile, an offer is near when its estimated trip at rush hour fits it by either mode,
-     * and reachable within one and a half times it.
-     */
-    private OfferMatch.Profile withLongestCommute(OfferMatch.Profile profile, Long freelanceId, boolean ileDeFrance) {
-        Integer drive = freelances.findMaxDriveMinutes(freelanceId).orElse(null);
-        Integer transit = freelances.findMaxTransitMinutes(freelanceId).orElse(null);
-        if (drive == null && transit == null) {
-            return profile;
-        }
-        return profile.reaching(reach(drive, transit, 1, ileDeFrance), reach(drive, transit, REACHABLE_COMMUTE_FACTOR, ileDeFrance));
     }
 
     private static double reach(Integer drive, Integer transit, double factor, boolean ileDeFrance) {

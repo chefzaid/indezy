@@ -1723,7 +1723,14 @@
         "TESTIMONIALS": "Témoignages",
         "EMAIL_TEMPLATES": "Modèles d’e-mails",
         "PIPELINE_TEMPLATES": "Modèles de processus",
-        "OFFER_SEARCHES": "Recherches d’offres enregistrées"
+        "OFFER_SEARCHES": "Recherches d’offres enregistrées",
+        "SIMULATION_SCENARIOS": "Scénarios de simulation",
+        "RECURRING_EXPENSES": "Frais récurrents",
+        "UNAVAILABILITY_PERIODS": "Périodes d’indisponibilité",
+        "PROJECT_REFERRALS": "Cooptations de mission",
+        "PROJECT_MILESTONES": "Jalons forfait",
+        "PROJECT_TIME_ENTRIES": "Saisies de temps forfait",
+        "MISSION_LOG_ENTRIES": "Journal de mission"
       }
     },
     "publicPage": {

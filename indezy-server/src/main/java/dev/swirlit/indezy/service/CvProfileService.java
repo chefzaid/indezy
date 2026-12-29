@@ -200,6 +200,18 @@ public class CvProfileService {
         return dto(profiles.save(profile));
     }
 
+    /** Creates an already-archived profile (for GDPR workspace import without counting against the active cap). */
+    @Transactional
+    CvProfileDtos.Profile createArchived(Long userId, Long freelanceId, CvProfileDtos.Details details) {
+        CvProfile profile = new CvProfile();
+        profile.setFreelanceId(freelanceId);
+        profile.setDefaultProfile(false);
+        profile.setArchived(true);
+        write(profile, details);
+        stamp(profile, facts(userId, freelanceId));
+        return dto(profiles.save(profile));
+    }
+
     @Transactional
     public CvProfileDtos.Profile update(Long userId, Long freelanceId, Long id, CvProfileDtos.Details details) {
         CvProfile profile = owned(freelanceId, id);
@@ -358,15 +370,17 @@ public class CvProfileService {
 
     /**
      * Read-only render of a CV profile for public visitors: does not write an EXPORT revision row so it is safe to call
-     * from a read-only public endpoint without mutating the database.
+     * from a read-only public endpoint without mutating the database, and renders PDF/DOCX outside the DB transaction.
      */
-    @Transactional(readOnly = true)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile publicFile(Long userId, Long freelanceId, Long id, DossierLayout layout,
                                                     DocumentLanguage language, DossierFormat format) {
-        CvProfile profile = inLanguage(freelanceId, owned(freelanceId, id), language);
-        DossierDto dossier = shaped(userId, freelanceId, profile, layout);
-        DocumentLanguage chosenLanguage = language == null ? profile.getLanguage() : language;
-        return dossiers.render(dossier, chosenLanguage, format, look(profile, userId, layout));
+        Drawing drawing = transactions.read(() -> {
+            CvProfile profile = inLanguage(freelanceId, owned(freelanceId, id), language);
+            return new Drawing(shaped(userId, freelanceId, profile, layout),
+                language == null ? profile.getLanguage() : language, look(profile, userId, layout));
+        });
+        return dossiers.render(drawing.dossier(), drawing.language(), format, drawing.look());
     }
 
     /**
@@ -381,11 +395,12 @@ public class CvProfileService {
         return dossiers.render(drawing.dossier(), drawing.language(), format, drawing.look());
     }
 
-    /** As {@link #file}, within the caller's transaction: the dossier an email attaches, drawn while the email is prepared. */
-    @Transactional
+    /** As {@link #file}: reads and records the export in a short transaction, then renders PDF/DOCX outside any DB transaction. */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile fileWithin(Long userId, Long freelanceId, Long id, DossierLayout layout, DocumentLanguage language,
                                                     DossierFormat format) {
-        Drawing drawing = drawing(userId, freelanceId, id, layout, language);
+        Drawing drawing = transactions == null ? drawing(userId, freelanceId, id, layout, language) :
+            transactions.write(() -> drawing(userId, freelanceId, id, layout, language));
         return dossiers.render(drawing.dossier(), drawing.language(), format, drawing.look());
     }
 
