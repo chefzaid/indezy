@@ -10,6 +10,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { ContractAnalysisResult, ContractFinding, ProjectDto } from '../../../../models';
 import { ContractAnalysisService } from '../../../../services/contract-analysis/contract-analysis.service';
 import { NotificationService } from '../../../../services/notification/notification.service';
+import { askBeforeClosing } from '../../../../shared/guards/ask-before-closing';
 
 export interface ContractAnalysisDialogData {
   project: ProjectDto;
@@ -127,6 +128,10 @@ export interface ContractAnalysisDialogData {
 export class ContractAnalysisDialogComponent {
   readonly data = inject<ContractAnalysisDialogData>(MAT_DIALOG_DATA);
   private readonly ref = inject(MatDialogRef<ContractAnalysisDialogComponent>);
+
+  constructor() {
+    askBeforeClosing(this.ref, () => !this.applying && this.result !== null);
+  }
   private readonly api = inject(ContractAnalysisService);
   private readonly notifications = inject(NotificationService);
   private readonly cdr = inject(ChangeDetectorRef);

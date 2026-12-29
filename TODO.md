@@ -32,7 +32,7 @@ Codebase-verified bugs, data-integrity/migration gaps, financial math defects, N
   - GDPR Workspace Import fixes: fix `WorkspaceExtendedImportRun` preview `experienceIds` mapping & archived CV profile limit check; add restore sections for `simulationScenarios`, `recurringExpenses`, `unavailabilityPeriods`, `projectReferrals`, `projectMilestones`, `projectTimeEntries`, and `missionLogEntries`.
   - Hot-path query optimizations: consolidate `OfferSearchService.profile()` queries into projection + skills query; batch `NetworkPostService.page()` community/comment/like projections; batch `NetworkLiveService.typing()` member lookup; precompute `Project` tokens in `OfferClusteringService.summariesFor()`; avoid holding DB tx during PDFBox render in `CvProfileService.fileWithin()` & `NetworkConversationService.pdf()`.
 
-- [ ] **Batch AL — Structural Refactoring (Shared Utilities & Monolith Decomposition)**
+- [x] **Batch AL — Structural Refactoring (Shared Utilities & Monolith Decomposition)**
   - Consolidate frontend utilities (`shared/utils/format.ts`, `shared/utils/french-holidays.ts`, shared `<app-inline-client-form>`, `parseTechTags()` reuse, `askBeforeClosing` dirty guards on input dialogs, clean up non-spec `.stub.ts` files).
   - Targeted backend decomposition of largest cohesive monoliths (`SimulatorEngine`, `InvoiceService`, `ProjectService`, `CvProfileService`) while preserving full test coverage and zero regressions.
 

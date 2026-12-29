@@ -14,7 +14,7 @@ function sources(directory) {
     if (entry.isDirectory()) {
       return sources(path);
     }
-    return entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts') && path !== target ? [path] : [];
+    return entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts') && !entry.name.endsWith('.stub.ts') && path !== target ? [path] : [];
   });
 }
 

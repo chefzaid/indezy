@@ -13,6 +13,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { AiCvRewrite, DocumentLanguage, KeptCvReview } from '../../../models';
 import { AiService, aiErrorKey, keptCvErrorKey, postingPdfErrorKey } from '../../../services/ai/ai.service';
 import { ProfileCvService } from '../../../services/profile-cv/profile-cv.service';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 import { PDF_MAX_BYTES, TEXT_MAX } from '../../projects/project-form/ai-posting-dialog/ai-posting-dialog.component';
 
 /** The posting's tailoring, to review, in the language asked. */
@@ -110,6 +111,7 @@ export class PostingDossierDialogComponent {
   fromFile = false;
 
   constructor() {
+    askBeforeClosing(this.dialogRef, () => !this.making && this.text.value.trim().length > 0);
     this.cvFiles.info().subscribe({
       next: cv => {
         this.keptFile = cv?.fileName ?? null;

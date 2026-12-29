@@ -47,6 +47,7 @@ import { TravelMode, CommuteInfoDto } from '../../../models/commute.models';
 import { KeyboardShortcutsService } from '../../../shared/shortcuts/keyboard-shortcuts.service';
 import { saveBlob } from '../../../shared/utils/download-file';
 import { IdSelection } from '../../../shared/utils/id-selection';
+import { parseTechTags } from '../../../shared/utils/skill-match';
 import { filtersFromParams, filtersToParams } from '../../../services/project/project-filter-url';
 import { ProjectSelectionBarComponent } from '../../project-selection-bar/project-selection-bar.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
@@ -635,12 +636,8 @@ export class ProjectListComponent implements OnInit {
   get allProjectTags(): string[] {
     const seen = new Map<string, string>();
     for (const project of this.projects) {
-      if (!project.techStack) {
-        continue;
-      }
-      for (const raw of project.techStack.split(',')) {
-        const tag = raw.trim();
-        if (tag && !seen.has(tag.toLowerCase())) {
+      for (const tag of parseTechTags(project.techStack)) {
+        if (!seen.has(tag.toLowerCase())) {
           seen.set(tag.toLowerCase(), tag);
         }
       }

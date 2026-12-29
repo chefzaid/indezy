@@ -256,7 +256,7 @@ public class ProjectService {
 
         List<Map.Entry<Project, String>> changes = new ArrayList<>();
         for (Project project : projectRepository.findByFreelanceId(freelanceId)) {
-            String renamed = renameTechStack(project.getTechStack(), fromTag, toTag);
+            String renamed = ProjectTagRenamer.renameTechStack(project.getTechStack(), fromTag, toTag);
             if (renamed != null) {
                 if (renamed.length() > Project.TECH_STACK_MAX) {
                     throw new IllegalArgumentException(String.format("Renamed, the skills of an opportunity would be longer than %d characters",
@@ -268,7 +268,7 @@ public class ProjectService {
         List<Map.Entry<ProfileExperience, String>> experienceChanges = new ArrayList<>();
         if (profileExperienceRepository != null) {
             for (ProfileExperience experience : profileExperienceRepository.findByFreelanceId(freelanceId)) {
-                String renamed = renameTechStack(experience.getStack(), fromTag, toTag);
+                String renamed = ProjectTagRenamer.renameTechStack(experience.getStack(), fromTag, toTag);
                 if (renamed != null) {
                     if (renamed.length() > EXPERIENCE_STACK_MAX) {
                         throw new IllegalArgumentException(String.format("Renamed, the skills of an experience would be longer than %d characters",
@@ -313,7 +313,7 @@ public class ProjectService {
             return;
         }
         boolean changed = false;
-        List<String> renamedSkills = renameSkillList(user.getSkills(), fromTag, toTag);
+        List<String> renamedSkills = ProjectTagRenamer.renameSkillList(user.getSkills(), fromTag, toTag);
         if (renamedSkills != null) {
             user.setSkills(renamedSkills);
             changed = true;
@@ -362,7 +362,7 @@ public class ProjectService {
             }
             try {
                 List<String> current = JSON.readValue(profile.getSkills(), new TypeReference<List<String>>() { });
-                List<String> renamed = renameSkillList(current, fromTag, toTag);
+                List<String> renamed = ProjectTagRenamer.renameSkillList(current, fromTag, toTag);
                 if (renamed != null) {
                     profile.setSkills(JSON.writeValueAsString(renamed));
                     cvProfileRepository.save(profile);
@@ -383,7 +383,7 @@ public class ProjectService {
             }
             try {
                 OfferSearchRequest filters = JSON.readValue(search.getFilters(), OfferSearchRequest.class);
-                List<String> renamed = renameSkillList(filters.getSkills(), fromTag, toTag);
+                List<String> renamed = ProjectTagRenamer.renameSkillList(filters.getSkills(), fromTag, toTag);
                 if (renamed != null) {
                     filters.setSkills(renamed);
                     search.setFilters(JSON.writeValueAsString(filters));
@@ -393,65 +393,6 @@ public class ProjectService {
                 log.debug("Skipping saved search {} filters during tag rename: {}", search.getId(), e.getMessage());
             }
         }
-    }
-
-    private List<String> renameSkillList(List<String> skills, String fromTag, String toTag) {
-        if (skills == null || skills.isEmpty()) {
-            return null;
-        }
-        boolean matched = skills.stream().anyMatch(s -> s != null && s.trim().equalsIgnoreCase(fromTag));
-        if (!matched) {
-            return null;
-        }
-        List<String> renamed = new ArrayList<>();
-        for (String raw : skills) {
-            if (raw == null) {
-                continue;
-            }
-            String tag = raw.trim();
-            if (tag.isEmpty()) {
-                continue;
-            }
-            boolean isMatch = tag.equalsIgnoreCase(fromTag);
-            String next = isMatch ? toTag : tag;
-            if ((isMatch || SkillNames.same(next, toTag)) && renamed.stream().anyMatch(existing -> SkillNames.same(existing, next))) {
-                continue;
-            }
-            renamed.add(next);
-        }
-        return renamed.equals(skills) ? null : renamed;
-    }
-
-    private String renameTechStack(String techStack, String fromTag, String toTag) {
-        if (techStack == null || techStack.isBlank()) {
-            return null;
-        }
-        boolean matched = false;
-        for (String rawTag : techStack.split(",")) {
-            if (rawTag.trim().equalsIgnoreCase(fromTag)) {
-                matched = true;
-                break;
-            }
-        }
-        if (!matched) {
-            return null;
-        }
-        List<String> renamed = new ArrayList<>();
-        for (String rawTag : techStack.split(",")) {
-            String tag = rawTag.trim();
-            if (tag.isEmpty()) {
-                continue;
-            }
-            boolean isMatch = tag.equalsIgnoreCase(fromTag);
-            String next = isMatch ? toTag : tag;
-            // Renaming "JS" to "JavaScript" also folds a "JavaScript" already there, without touching unrelated tags.
-            if ((isMatch || SkillNames.same(next, toTag)) && renamed.stream().anyMatch(existing -> SkillNames.same(existing, next))) {
-                continue;
-            }
-            renamed.add(next);
-        }
-        String joined = String.join(", ", renamed);
-        return joined.equals(techStack) ? null : joined;
     }
 
     @Transactional(readOnly = true)

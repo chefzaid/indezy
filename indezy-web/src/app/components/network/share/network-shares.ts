@@ -1,4 +1,5 @@
 import { Offer, PostDetails, ProjectDto } from '../../../models';
+import { parseTechTags } from '../../../shared/utils/skill-match';
 import { NetworkShare } from './share-to-network.component';
 
 const WEEKS_PER_MONTH = 52 / 12;
@@ -18,7 +19,7 @@ export function offerShare(offer: Offer, intro: string): NetworkShare {
 /** An opportunity declined passed on as a mission: its facts, its client left out. */
 export function projectShare(project: ProjectDto, intro: string): NetworkShare {
   const remote = project.remoteDaysPerMonth === undefined || project.remoteDaysPerMonth === null ? null : Math.min(5, Math.round(project.remoteDaysPerMonth / WEEKS_PER_MONTH));
-  const stack = (project.techStack ?? '').split(',').map(skill => skill.trim()).filter(skill => skill !== '');
+  const stack = parseTechTags(project.techStack);
   return { text: intro, kind: 'MISSION', details: facts(project.role.slice(0, 100), null, project.dailyRate || null,
     project.workAddress ?? null, remote, project.startDate ?? null, stack) };
 }

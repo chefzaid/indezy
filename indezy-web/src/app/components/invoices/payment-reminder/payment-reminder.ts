@@ -3,15 +3,16 @@ import { TranslateService } from '@ngx-translate/core';
 import { Invoice } from '../../../models';
 import { InvoiceService } from '../../../services/invoice/invoice.service';
 import { ClientEmailDialogData } from '../../../shared/components/client-email-dialog/client-email-dialog.component';
+import { formatCurrency, formatIsoDate } from '../../../shared/utils/format';
 
 /** What a payment reminder says, in the invoice's language; a later one recalls the day of the last. */
 export function reminderText(invoice: Invoice, firstName: string | null | undefined, signature: string): { subject: string; body: string } {
   const fees = invoice.lateFees;
   const en = invoice.language === 'EN';
   const locale = en ? 'en-GB' : 'fr-FR';
-  const money = (amount: number): string => new Intl.NumberFormat(locale, { style: 'currency', currency: invoice.currency ?? 'EUR' }).format(amount);
-  const euros = (amount: number): string => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(amount);
-  const day = (iso: string | null): string => iso ? new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(`${iso}T12:00:00`)) : '';
+  const money = (amount: number): string => formatCurrency(amount, invoice.currency ?? 'EUR', locale);
+  const euros = (amount: number): string => formatCurrency(amount, 'EUR', locale);
+  const day = (iso: string | null): string => formatIsoDate(iso, locale, 'long');
   const number = invoice.number ?? '';
   const due = money(fees?.amountDue ?? invoice.total);
   const days = fees?.daysLate ?? 0;

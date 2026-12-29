@@ -10,6 +10,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { currentLanguage } from '../../shared/locale/app-locale';
+import { askBeforeClosing } from '../../shared/guards/ask-before-closing';
 import { InteractionChannel, InteractionDirection, ProjectStatus, VoiceCommitRequest, VoiceParseResponse } from '../../models';
 import { NotificationService } from '../../services/notification/notification.service';
 import { VoiceCaptureService } from '../../services/voice-capture/voice-capture.service';
@@ -241,6 +242,10 @@ export class VoiceCaptureDialogComponent implements OnDestroy {
   private readonly notifications = inject(NotificationService);
   private readonly translate = inject(TranslateService);
   private readonly dialogRef = inject(MatDialogRef<VoiceCaptureDialogComponent>);
+
+  constructor() {
+    askBeforeClosing(this.dialogRef, () => !this.saving() && (this.transcript().trim().length > 0 || this.proposal() !== null));
+  }
 
   private recognition: SpeechRecognitionLike | null = null;
   readonly speechSupported = typeof window !== 'undefined'

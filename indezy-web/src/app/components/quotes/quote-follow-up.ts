@@ -2,13 +2,14 @@ import { TranslateService } from '@ngx-translate/core';
 
 import { Quote } from '../../models';
 import { ClientEmailDialogData } from '../../shared/components/client-email-dialog/client-email-dialog.component';
+import { formatCurrency, formatIsoDate } from '../../shared/utils/format';
 
 /** What a sent quote's follow-up says, in the quote's language: still open until its day, or past it and offered again. */
 export function followUpText(quote: Quote, firstName: string | null | undefined, signature: string): { subject: string; body: string } {
   const en = quote.language === 'EN';
   const locale = en ? 'en-GB' : 'fr-FR';
-  const money = (amount: number): string => new Intl.NumberFormat(locale, { style: 'currency', currency: quote.currency ?? 'EUR' }).format(amount);
-  const day = (iso: string | null): string => iso ? new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(`${iso}T12:00:00`)) : '';
+  const money = (amount: number): string => formatCurrency(amount, quote.currency ?? 'EUR', locale);
+  const day = (iso: string | null): string => formatIsoDate(iso, locale, 'long');
   const number = quote.number ?? '';
   const greeting = en ? `Hello${firstName ? ' ' + firstName : ''},` : `Bonjour${firstName ? ' ' + firstName : ''},`;
   if (en) {
