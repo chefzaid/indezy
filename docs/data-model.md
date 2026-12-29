@@ -157,7 +157,26 @@ optimistic-locking `version`. Use it for new entities. The offer collection's bo
 | `SupportRequest` | `support_requests` | account (by id) | with its account |
 | `AiUsage` | `ai_usage` | account (by id), one per month, feature and key | with the account |
 | `PushSubscription` | `push_subscriptions` | account (by id), one per browser (`endpoint` unique) | when the browser turns push off, its push service forgets it, or with the account |
-| `NetworkReview` | `network_reviews` | member (by id), one per company (`company_key`: `siren:` and the SIREN, else `name:` and the name folded) | by its author, or with its account; a rejected or removed one stays, so it is not written again unseen |
+| `NetworkReview` | `network_reviews` | member (by id), one per company and track (`company_key`, `track`: `MISSION` or `INTERVIEW`) | by its author, or with its account; a rejected or removed one stays, so it is not written again unseen |
+| `NetworkReviewVote` | `network_review_votes` | member and review (by id), one helpful vote per pair | on unvote, with its review, or with its account |
+| `CompanyWatch` | `company_watches` | member (by id), one per `company_key` | on unwatch, or with its account |
+| `ExternalCompanySnapshot` | `external_company_snapshots` | freelance and client (by id), one per source | by hand, with its client, or with its account |
+| `NetworkMeetupComment` | `network_meetup_comments` | member and event (by id) | by its author or moderators, with its event, or with its account |
+| `SupportMessage` | `support_messages` | support request (by id) | with its support request |
+| `OfferCluster` | `offer_clusters` | shared cluster aggregate across publishers | rebuilt on clustering runs |
+| `SimulationScenario` | `simulation_scenarios` | freelance (by id), up to 50 per workspace | by hand, or with its account |
+| `RecurringExpense` | `recurring_expenses` | freelance (by id), optionally a mission (cleared on project delete) | by hand, or with its account |
+| `ForwardedExpenseDraft` | `forwarded_expense_drafts` | freelance (by id) | confirmed/dismissed in place, or with its account |
+| `UnavailabilityPeriod` | `unavailability_periods` | freelance (by id) | by hand, or with its account |
+| `CampaignSequenceStep` | `campaign_sequence_steps` | prospection campaign (by id) | with its campaign, or with its account |
+| `CampaignRecipient` | `campaign_recipients` | prospection campaign and contact (by id) | with its campaign/contact, or with its account |
+| `ProjectMilestone` | `project_milestones` | project (by id) | by hand, or with its project |
+| `ProjectTimeEntry` | `project_time_entries` | project (by id) | by hand, or with its project |
+| `ProjectSubcontractor` | `project_subcontractors` | project (by id) | by hand, or with its project |
+| `SubcontractorEntry` | `subcontractor_entries` | project and subcontractor (by id) | by hand, or with its project/subcontractor |
+| `MissionPortalLink` | `mission_portal_links` | project (by id) | revoked/deleted by hand, or with its project |
+| `MissionLogEntry` | `mission_log_entries`, `mission_log_entry_tags` | project (by id) | by hand, or with its project |
+| `MissionTransitionPlan` | `mission_transition_plans` | project (by id), one per mission | by hand, or with its project |
 | `NetworkFile` | `network_files` | member (by id), and its post, message or held post | with what it is attached to; nightly, a day after upload if never attached; with its account, but those of messages sent |
 | `NetworkFileContent` | `network_file_contents` | file (by id), one each | with its file |
 | `NetworkFollow` | `network_follows` | two members (by id) | by hand (unfollow, remove a follower), on a block, or with either account |
@@ -203,11 +222,13 @@ auditing, search, permissions or relationships.
 
 Deletion rules:
 
-- Deleting a project deletes its interview steps, journal notes, files, activity reports and purchase orders, clears
-  the exchanges about it, and clears the import of the offer it came from, so the offer can be imported again.
+- Deleting a project deletes its interview steps, journal notes, files, activity reports, purchase orders, referrals,
+  forfait milestones, time entries, subcontractors and subcontractor entries, mission log entries, transition plan,
+  and portal links, clears `recurring_expenses.project_id` and the exchanges about it, and clears the import of the
+  offer it came from, so the offer can be imported again.
 - A client still referenced by a project, as final client or intermediary, cannot be deleted (`409`), although the JPA
-  mapping would cascade: the service refuses first. Deleting a client deletes its contacts and clears it from pipeline
-  templates.
+  mapping would cascade: the service refuses first. Deleting a client deletes its contacts and external company
+  snapshots, and clears it from pipeline templates.
 - Before deleting contacts, the application clears in bulk the manager of those reporting to them (the column is also
   `ON DELETE SET NULL`), so loaded entities stay consistent.
 - Deleting a source or a season keeps its projects, which lose that reference.
@@ -404,6 +425,9 @@ cannot, each doing nothing once the schema is current, in this order:
 7. `RetiredOfferSites`: deletes the rows of a job board the feed no longer reads (any value missing from `OfferSite`
    in a site column: its offers with what refers to them, runs, skips, copies and workspace exclusions), which
    Hibernate could not load.
+8. `NetworkReviewSchemaMigration`: drops the legacy single-track unique constraint `uk_network_reviews_author_company`,
+   relaxes `payment_rating` nullability for `INTERVIEW` reviews, backfills `track='MISSION'` and verification flags,
+   and ensures the dual-track unique constraint `uk_network_reviews_author_company_track` and `idx_company_watch_key`.
 
 `OfferSearchIndex` builds the trigram index and the index of the offers whose mentions are still to record, `JobBoardSourcesBackfill` gives workspaces that lack them the job
 boards as sources, and `NetworkSearchTextBackfill` populates missing search text on member network rows once the server is ready. The constraint, index and column runners act on PostgreSQL only.

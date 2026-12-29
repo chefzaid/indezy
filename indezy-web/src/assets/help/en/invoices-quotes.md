@@ -118,3 +118,10 @@ The page totals the sent quotes awaiting an answer and the share of answered quo
 - in a **micro-entreprise**, nothing: the flat allowance on your turnover already counts them, so they cost their full amount;
 - in an **EI au réel** or a **company** (EURL, SASU, SARL, SAS), they lower your taxable profit (less the VAT you recover if you charge VAT), so they cost you only the share you would have kept, at your reversion rate;
 - in **portage**, the portage company reimburses them out of your turnover before charges, which costs you the same share.
+
+## Recurring expenses & receipt forwarding
+
+Open the **Recurring expenses & receipt forwarding** panel at the top of **Expense reports** to automate routine bills.
+
+- **Recurring subscriptions**: record monthly, quarterly, or annual subscriptions with their VAT rate and billing day, edit them inline, and confirm each due month in one click. Active recurring items also feed your Cashflow Forecast.
+- **Email-to-expense forwarding**: copy your personal forwarding address (and rotate it anytime) to email vendor invoices directly to Indezy; they appear as reviewable drafts with the receipt already attached.

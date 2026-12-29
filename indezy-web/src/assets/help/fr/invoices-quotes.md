@@ -118,3 +118,10 @@ La page totalise les devis envoyés en attente de réponse et la part des devis 
 - en **micro-entreprise**, rien : l'abattement forfaitaire sur votre chiffre d'affaires les compte déjà, ils vous coûtent donc leur montant entier ;
 - en **EI au réel** ou en **société** (EURL, SASU, SARL, SAS), ils réduisent votre bénéfice imposable (hors la TVA récupérée si vous facturez la TVA) : ils ne vous coûtent que la part que vous auriez gardée, à votre taux de réversion ;
 - en **portage**, la société de portage vous les rembourse sur votre chiffre d'affaires avant charges, ce qui vous coûte la même part.
+
+## Frais récurrents et transfert de justificatifs
+
+Ouvrez le panneau **Frais récurrents et transfert de justificatifs** en haut de **Notes de frais** pour automatiser vos abonnements.
+
+- **Abonnements récurrents** : enregistrez vos frais mensuels, trimestriels ou annuels avec leur taux de TVA et jour du mois, modifiez-les en ligne et validez chaque échéance en un clic. Ils alimentent aussi votre prévisionnel de trésorerie.
+- **Transfert par e-mail** : copiez votre adresse dédiée (renouvelable à tout moment) pour transférer vos factures fournisseurs par e-mail ; elles arrivent en brouillons prêts à valider avec le justificatif déjà joint.

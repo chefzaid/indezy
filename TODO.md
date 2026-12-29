@@ -36,7 +36,7 @@ Codebase-verified bugs, data-integrity/migration gaps, financial math defects, N
   - Consolidate frontend utilities (`shared/utils/format.ts`, `shared/utils/french-holidays.ts`, shared `<app-inline-client-form>`, `parseTechTags()` reuse, `askBeforeClosing` dirty guards on input dialogs, clean up non-spec `.stub.ts` files).
   - Targeted backend decomposition of largest cohesive monoliths (`SimulatorEngine`, `InvoiceService`, `ProjectService`, `CvProfileService`) while preserving full test coverage and zero regressions.
 
-- [ ] **Batch AM — Documentation, Help Center & E2E/WCAG Coverage**
+- [x] **Batch AM — Documentation, Help Center & E2E/WCAG Coverage**
   - Update `docs/data-model.md` (19 missing entities), `docs/features.md` (stale multi-currency quote note + Wave 1–5 & Reputation sections), and `indezy-web/src/assets/help/{en,fr}/` + `help-topics.ts` contextual links.
   - Expand Playwright E2E and WCAG 2.2 AA `axe-core` coverage across Company Reputation Hub (`/network/companies`, `/network/companies/:key`, Watchlist, Comparator), Simulators Tabs 4–7 & Cashflow What-If/ledger, Recurring Expenses, and uncovered Network/public pages.
 

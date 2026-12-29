@@ -39,13 +39,109 @@ test.describe('Wave 1–5 end-to-end flows', () => {
     await page.locator('[data-sim-apply-lever="CESU"]').click();
   });
 
-  test('Cashflow page renders tax reserve and 12-month forecast', async ({ page }) => {
+  test('Cashflow page supports What-If simulation, table/chart toggle, and keyboard-accessible ledger rows', async ({ page }) => {
     await mockWorkspaceSession(page, 'en');
     await mockWorkspaceData(page, 'en');
+    const baseline = {
+      startingBalance: 15000,
+      months: 12,
+      netCashNext30d: 8000,
+      netCashNext90d: 22000,
+      minProjectedBalance: 14000,
+      minBalanceMonth: '2026-11',
+      runwayMonths: 12,
+      taxReserve: { safeToPayYourself: 10000, totalTaxReserve: 5000, netVatReserve: 2000, accruedContributions: 1500, upcomingTaxes90d: 1500 },
+      timeline: [
+        { month: '2026-11', invoicesIn: 12000, projectedBillingIn: 0, cashIn: 12000, taxOut: 1000, contributionsOut: 1500,
+          expensesOut: 500, remunerationOut: 0, netCashflow: 9000, endingBalance: 24000,
+          items: [{ expectedOn: '2026-11-15', label: 'Invoice F2026-0001', reference: 'F2026-0001', amount: 12000, inflow: true }] }
+      ]
+    };
+    await page.route('**/api/finance/cashflow/simulate', route => route.fulfill({ json: {
+      baseline,
+      simulated: { ...baseline, runwayMonths: 10, minProjectedBalance: 10000 },
+      endBalanceDelta: -4000,
+      runwayDeltaMonths: -2
+    } }));
     await page.goto('/cashflow');
     await page.waitForLoadState('networkidle');
     await expect(page.locator('[data-cashflow-safe]')).toBeVisible();
     await expect(page.locator('[data-cashflow-runway]')).toBeVisible();
+
+    // Run What-If simulation
+    await page.locator('[data-cashflow-bench]').fill('4');
+    await page.locator('[data-cashflow-run-sim]').click();
+    await expect(page.locator('[data-cashflow-sim-delta]')).toBeVisible();
+
+    // Expand first ledger row via keyboard
+    const firstRow = page.locator('[data-cashflow-ledger] tbody tr.clickable').first();
+    await firstRow.focus();
+    await page.keyboard.press('Enter');
+    await expect(firstRow).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  test('Company Reputation Hub searches directory, adds to CRM, watches company, and loads AI consensus brief', async ({ page }) => {
+    await mockWorkspaceSession(page, 'en');
+    await mockWorkspaceData(page, 'en');
+    await page.route('**/api/users/capabilities', route => route.fulfill({ json: { admin: false, features: { SOCIAL_NETWORK: true } } }));
+
+    const acme = {
+      companyKey: 'siren:552100554', companyName: 'Acme Tech', siren: '552100554', kind: 'CLIENT',
+      reviewCount: 4, missionCount: 4, interviewCount: 0, missionOverall: 4.6, paymentAverage: 4.8,
+      rateAverage: 4.5, interviewOverall: null, wouldWorkAgainPercent: 100, verifiedBillingCount: 3,
+      paymentDays: 28, marginLow: null, marginHigh: null, offerRate: null, negativeSignalCount: 0,
+      topRedFlags: [], inMyCrm: false, myClientId: null
+    };
+    let watched = false;
+    await page.route('**/api/network/companies', route => route.fulfill({ json: [acme] }));
+    await page.route('**/api/network/companies?*', route => route.fulfill({ json: [acme] }));
+    await page.route('**/api/network/companies/leaderboards', route => route.fulfill({ json: {
+      fastestPaying: [acme], topRatedClients: [acme], mostTransparentEsns: [], redFlagWatchlist: []
+    } }));
+    await page.route('**/api/network/companies/watchlist', async route => {
+      if (route.request().method() === 'POST') {
+        watched = true;
+        await route.fulfill({ json: { companyKey: acme.companyKey, companyName: acme.companyName, siren: acme.siren,
+          kind: acme.kind, watchedAt: '2026-12-29T10:00:00', summary: acme } });
+      } else {
+        await route.fulfill({ json: [] });
+      }
+    });
+    await page.route('**/api/network/companies/add-to-crm', route => route.fulfill({ json: {
+      clientId: 77, companyName: 'Acme Tech', created: true
+    } }));
+    await page.route('**/api/network/companies/siren%3A552100554', route => route.fulfill({ json: {
+      summary: { ...acme, inMyCrm: true, myClientId: 77 },
+      missionAverages: { payment: 4.8, process: 4.5, rate: 4.5, wouldWorkAgainPercent: 100, engineeringCulture: 4.7,
+        techStackAutonomy: 4.6, remoteReality: 4.5, renewalFriendliness: 4.5, marginTransparency: null,
+        adminSmoothness: null, accountManager: null, contractFairness: null },
+      interviewAverages: { processSpeed: null, communication: null, rateTransparency: null, technicalRelevance: null, tagCounts: {} },
+      trend: { direction: 'IMPROVING', recentAverage: 4.8, olderAverage: 4.2, recentCount: 2, olderCount: 2 },
+      tjmBrackets: [{ bracket: '650-750', count: 5 }],
+      reviews: [],
+      esnScorecard: null,
+      openData: null,
+      externalLinks: []
+    } }));
+    await page.route('**/api/network/companies/siren%3A552100554/ai-summary', route => route.fulfill({ json: {
+      eligible: true, aiGenerated: true, reviewCount: 4,
+      strengths: ['Fast 28-day payouts'], watchOuts: ['Long procurement'], cdiVsFreelanceTakeaway: null,
+      interviewQuestions: ['What is the remote policy?']
+    } }));
+
+    await page.goto('/network/companies');
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('[data-company-card="siren:552100554"]')).toBeVisible();
+    await page.locator('[data-card-add-crm]').first().click();
+
+    await page.goto('/network/companies/siren:552100554');
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('[data-profile-trend]')).toBeVisible();
+    await expect(page.locator('[data-profile-tjm-brackets]')).toBeVisible();
+    await page.locator('[data-watch-company]').click();
+    await expect.poll(() => watched).toBe(true);
+    await page.locator('[data-generate-brief]').click();
+    await expect(page.locator('[data-ai-reputation-brief]')).toContainText('Fast 28-day payouts');
   });
 
   test('Interview Cheat Sheet renders composite brief, linked CVs, and saves live notes', async ({ page }) => {

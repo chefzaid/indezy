@@ -155,11 +155,9 @@ class Batch28bServiceBranchTest {
 
     @Test
     void coversProjectServiceMissionPortalBookingSlugsAndCvVersionBranches() {
-        // ProjectService.renameSkillList: null and empty lists
-        ProjectService projSvc = new ProjectService(
-            null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
-        assertThat((Object) ReflectionTestUtils.invokeMethod(projSvc, "renameSkillList", null, "Java", "Kotlin")).isNull();
-        assertThat((Object) ReflectionTestUtils.invokeMethod(projSvc, "renameSkillList", List.of(), "Java", "Kotlin")).isNull();
+        // ProjectTagRenamer.renameSkillList: null and empty lists
+        assertThat(ProjectTagRenamer.renameSkillList(null, "Java", "Kotlin")).isNull();
+        assertThat(ProjectTagRenamer.renameSkillList(List.of(), "Java", "Kotlin")).isNull();
 
         // MissionPortalService.sendPortalEmail: non-null unconfigured mailer returns cleanly
         MissionPortalService portalSvc = new MissionPortalService(

@@ -1883,8 +1883,8 @@ shows the euros beside, and the totals awaiting payment, overdue and by client a
 and the amounts in euros, the VAT's included (art. 242 nonies A, annexe II du CGI); the Factur-X XML gives the
 currency and the VAT in euros as well (BT-6, BT-111). The FEC entries are in euros with each line's amount in the
 currency (`Montantdevise`, `Idevise`), a payment at the invoice's rate (an exchange gain or loss is the accountant's
-to record), and the register gives the currency and the total in it. A credit note keeps its invoice's currency and
-rate. Quotes stay in euros.
+to record), and the register gives the currency and the total in it. A credit note keeps its invoice's currency and rate. Quotes also support `EUR`,
+`USD`, `GBP`, and `CHF` (carried over when converted to a deposit or balance invoice).
 
 **Download as Word** gives an invoice, a credit note or a quote as a `.docx` laid out like its PDF from the same
 content (`GET /api/invoices/{id}/docx`, `GET /api/quotes/{id}/docx`): the logo where the style puts it, the seller beside
@@ -2438,6 +2438,46 @@ LFSS/LFI statutory parameters and 2027 provisional projections).
 - **Multi-Year Trajectory & Saved Scenarios**: projects 3–10 year status transitions (e.g. Micro → SASU/EURL), saves up
   to 50 scenarios per workspace with side-by-side diff, exports CPA briefing PDFs (FR/EN) and CSV tables, and runs an
   optional AI fiscal trap check.
+
+## Cashflow Forecast, Recurring Expenses & Unavailability
+
+- **Cashflow Forecast & What-If** (`/cashflow`, `GET /api/finance/cashflow`, `POST /api/finance/cashflow/simulate`): projects
+  6–18 months of cash inflows (unpaid invoices and active missions' uninvoiced billing) and outflows (statutory tax
+  deadlines excluding informational DES filings, projected VAT remittances, URSSAF contributions, recurring
+  subscriptions plus non-recurring variable expense baseline, and planned remuneration draws). Computes safe-to-pay
+  reserves, runway months, and interactive What-If deltas (TJM override, bench/vacation weeks, renewal shift, and
+  planned large expense with month selection).
+- **Recurring Expenses & Receipt Forwarding** (`/expenses`, `/api/expenses/recurring/**`, `/api/expenses/forwarded/**`):
+  manages monthly, quarterly, and annual subscriptions (with category/VAT-exempt default VAT rates, billing day, inline
+  editing, and one-click monthly confirmation) alongside a personal email-to-expense forwarding address that parses
+  forwarded receipts into reviewable drafts.
+- **Unavailability Planner** (`/calendar`, `/api/unavailability/**`): schedules vacations, training, and bench blocks
+  that automatically block booking slots and prefill CRA absences.
+
+## 360° Company & ESN Reputation Intelligence
+
+- **Dual-Track Freelancer Reviews**: splits reviews into **Mission Reviews** (won missions, with End-Client or ESN
+  differentiated sub-axes, recommendation %, k-anonymous TJM brackets, and Verified Indezy Billing / SIRET badges) and
+  **Interview Reviews** (process speed, communication, rate transparency, technical relevance, and structured process
+  signal tags), with helpful votes, 12-month trend, structured Pros/Cons/Advice, and optional AI factual polish.
+- **Reputation Hub & Watchlist** (`/network/companies`, `/network/companies/:companyKey`): searchable directory of
+  companies and ESNs, k-anonymous Community Leaderboards & Red-Flag Watchlist, Watchlist alerts on new reviews, 1-click
+  **Add to my CRM**, cached AI review consensus briefs, and cross-app reputation badges on Offer Feed cards, publishers,
+  clusters, opportunities, and the Live Interview Cheat Sheet.
+- **Dual-Lens External Benchmarks**: keeps **External Public Benchmarks** (INSEE open data, Egapro index, smart deep
+  links, and user-captured Glassdoor snapshots from the browser extension) strictly separate from Indezy freelancer
+  reviews, surfacing a CDI vs. Freelance Reality Gap insight when both lenses exist.
+
+## Mission Delivery Extensions
+
+- **Client Mission Portal** (`/mission-portal/:token`): shareable branded portal exposing a mission's CRAs (with
+  one-click validation), invoices, purchase order gauges, compliance pack, and testimonial request.
+- **Weekly Mission Log & Transition Plan**: records weekly accomplishments with impact tags (reusable in CRA comments
+  and AI synthesis) and tracks offboarding/handover checklists.
+- **Fixed-Price (Forfait) Tracking & Subcontracting**: manages forfait milestones (drafting milestone invoices),
+  private time entries computing effective TJM vs. target rate, and subcontractor cost/margin tracking per mission.
+- **Multi-Step Prospection Sequences & Voice Capture**: automates multi-step follow-up sequences per campaign and
+  dictates/parses recruiter calls into CRM client, contact, interaction, and opportunity drafts.
 
 ## Account Storage Quota
 

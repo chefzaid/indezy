@@ -32,7 +32,6 @@ import dev.swirlit.indezy.service.PurchaseOrderService;
 import dev.swirlit.indezy.service.Transactions;
 import dev.swirlit.indezy.service.WebhookDeliveryJob;
 import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.net.http.HttpClient;
@@ -120,12 +119,11 @@ class Batch29aAiAndServiceTest {
         when(draftRepo.findByIdAndFreelanceId(99L, 7L)).thenReturn(Optional.empty());
         AutopilotService autopilot = new AutopilotService(
             userRepo, null, null, null, verdictRepo, offerRepo, null, null, null, draftRepo, contactRepo, null, packRepo, FIXED_CLOCK);
-        JdbcTemplate failingJdbc = mock(JdbcTemplate.class);
-        when(failingJdbc.queryForObject(any(String.class), eq(Boolean.class), any(Object.class)))
-            .thenThrow(new RuntimeException("not postgres"));
-        ReflectionTestUtils.setField(autopilot, "jdbc", failingJdbc);
+        java.sql.Connection failingConn = mock(java.sql.Connection.class);
+        when(failingConn.prepareStatement(any(String.class)))
+            .thenThrow(new java.sql.SQLException("not postgres"));
         ReflectionTestUtils.setField(autopilot, "contactEmails", mock(dev.swirlit.indezy.service.ContactEmailService.class));
-        ReflectionTestUtils.invokeMethod(autopilot, "releaseNightlyLock");
+        ReflectionTestUtils.invokeMethod(AutopilotService.class, "releaseOnConnection", failingConn);
         assertThatThrownBy(() -> autopilot.sendDraft(1L, 7L, 99L, null)).isInstanceOf(ResourceNotFoundException.class);
 
         OfferVerdict v1 = new OfferVerdict();

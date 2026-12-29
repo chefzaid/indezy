@@ -89,6 +89,15 @@ To share yours, turn on **Share my rates with the benchmark** in **Profile → P
 
 **ESN scorecards**, beside the feed, names the ESNs that 5 freelancers or more dealt with. For each, it shows the median offer rate, process length, answer time and payment delay, and the usual margin, from the members' own records. Your records count unless you turn off **Count my records in the ESN scorecards** in **Profile → Privacy**. The ESN is named, never you, your clients or your contacts.
 
+## Company & ESN reputation hub
+
+Open **Companies** (`/network/companies`) from the network navigation to research any French company or ESN before replying to a recruiter.
+
+- **Search & filters**: search by name or SIREN, filter by End Client or ESN, minimum rating, and verified payment delay, and add any company to your CRM in one click.
+- **Dual-track reviews**: **Mission reviews** (from won missions, with verified Indezy billing badges) and **Interview reviews** (process speed, communication, and red-flag tags such as ghosting) stay strictly separate.
+- **Dual-lens external benchmarks**: French public open data (headcount, collective agreement, Egapro index), deep links, and your private Glassdoor snapshots are shown beside Indezy reviews without ever blending them into a single score.
+- **Watchlist & AI consensus**: watch target clients or ESNs to be alerted when a new review is published, and generate an AI summary brief once a company has 3 reviews or more.
+
 ## Ideas for Indezy
 
 ![The ideas board with the Suggest an idea button and ideas sorted by support](/assets/help/screens/ideas-en.jpg)

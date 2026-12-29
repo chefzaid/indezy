@@ -262,7 +262,7 @@ class ProjectBoardServiceTest extends ProjectServiceTestSupport {
         // "angular 18" -> "Angular", which already exists -> collapsed.
         assertThat(p2.getTechStack()).isEqualTo("Angular, Docker");
         assertThat(p3.getTechStack()).isEqualTo("Java, Kubernetes");
-        verify(projectRepository, times(2)).save(any(Project.class));
+        verify(projectRepository).saveAll(List.of(p1, p2));
     }
 
     @Test
@@ -279,7 +279,7 @@ class ProjectBoardServiceTest extends ProjectServiceTestSupport {
         assertThat(none.getTechStack()).isNull();
         assertThat(blank.getTechStack()).isEqualTo("  ");
         assertThat(gaps.getTechStack()).isEqualTo("Vue.js, Java");
-        verify(projectRepository).save(gaps);
+        verify(projectRepository).saveAll(List.of(gaps));
     }
 
     @Test
@@ -326,6 +326,6 @@ class ProjectBoardServiceTest extends ProjectServiceTestSupport {
         assertThat(updated).isEqualTo(1);
         assertThat(unrelated.getTechStack()).isEqualTo("JS, JavaScript, Docker");
         assertThat(target.getTechStack()).isEqualTo("JS, JavaScript, Vue.js");
-        verify(projectRepository, times(1)).save(target);
+        verify(projectRepository).saveAll(List.of(target));
     }
 }

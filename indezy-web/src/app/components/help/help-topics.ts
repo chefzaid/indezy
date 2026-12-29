@@ -14,7 +14,9 @@ export const HELP_TOPICS = {
   apiTokens: { article: 'account', section: { en: 'api-tokens', fr: 'jetons-d-api' } },
   webhooks: { article: 'account', section: { en: 'webhooks', fr: 'webhooks' } },
   bookingLink: { article: 'calendar', section: { en: 'set-up-your-booking-link', fr: 'creer-votre-lien-de-reservation' } },
-  offerFilters: { article: 'offers', section: { en: 'filter-and-sort', fr: 'filtrer-et-trier' } }
+  offerFilters: { article: 'offers', section: { en: 'filter-and-sort', fr: 'filtrer-et-trier' } },
+  companyReputation: { article: 'network', section: { en: 'company-esn-reputation-hub', fr: 'annuaire-reputation-clients-esn' } },
+  recurringExpenses: { article: 'invoices-quotes', section: { en: 'recurring-expenses-receipt-forwarding', fr: 'frais-recurrents-et-transfert-de-justificatifs' } }
 } satisfies Record<string, HelpTopic>;
 
 export type HelpTopicKey = keyof typeof HELP_TOPICS;

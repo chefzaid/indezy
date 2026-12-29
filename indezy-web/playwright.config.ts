@@ -20,6 +20,7 @@ export default defineConfig({
     baseURL: 'http://127.0.0.1:4200',
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
+    ...(process.env['CHROME_BIN'] ? { launchOptions: { executablePath: process.env['CHROME_BIN'] } } : {}),
   },
   webServer: {
     command: 'npm start',

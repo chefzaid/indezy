@@ -305,9 +305,9 @@
                       <span class="pay-pill">{{ item.paymentDays }} {{ 'network.companies.badgeDaysUnit' | translate }}</span>
                     }
                   </div>
-                  <h3>
+                  <h2>
                     <a [routerLink]="['/network/companies', item.companyKey]">{{ item.companyName }}</a>
-                  </h3>
+                  </h2>
                   <div class="card-metrics">
                     @if (item.missionOverall !== null) {
                       <span>★ {{ item.missionOverall | number:'1.1-1' }}/5</span>
@@ -417,9 +417,9 @@
                       <span class="pay-pill">{{ w.summary!.paymentDays }} {{ 'network.companies.badgeDaysUnit' | translate }}</span>
                     }
                   </div>
-                  <h3>
+                  <h2>
                     <a [routerLink]="['/network/companies', w.companyKey]">{{ w.companyName }}</a>
-                  </h3>
+                  </h2>
                   <div class="card-metrics">
                     @if (w.summary?.missionOverall !== null && w.summary?.missionOverall !== undefined) {
                       <span>★ {{ w.summary!.missionOverall | number:'1.1-1' }}/5</span>

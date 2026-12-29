@@ -89,6 +89,15 @@ Pour partager les vôtres, activez **Partager mes tarifs avec le baromètre** da
 
 **Fiches des ESN**, à côté du fil, nomme les ESN avec qui 5 freelances ou plus ont travaillé. Pour chacune, elle donne le taux d'offre, la durée du processus, le délai de réponse et le délai de paiement médians, et la marge habituelle, d'après l'historique des membres. Votre historique y compte, sauf si vous désactivez **Compter mon historique dans les fiches des ESN** dans **Profil → Confidentialité**. L'ESN est nommée ; jamais vous, vos clients ni vos contacts.
 
+## Annuaire réputation clients & ESN
+
+Ouvrez **Entreprises** (`/network/companies`) depuis le réseau pour vérifier la réputation d'un client final ou d'une ESN avant de répondre à un recruteur.
+
+- **Recherche et filtres** : cherchez par nom ou SIREN, filtrez par client final ou ESN, note minimale et délai de paiement vérifié, et ajoutez l'entreprise à votre CRM en un clic.
+- **Avis séparés Mission / Entretien** : les **avis Mission** (issus de missions gagnées, avec badge Facturation Indezy vérifiée) et les **avis Entretien** (rapidité, communication, signaux de ghosting) restent strictement séparés.
+- **Repères externes distincts** : les données publiques françaises (effectif, convention collective, index Egapro), les liens externes et vos captures Glassdoor privées apparaissent à côté des avis Indezy sans jamais être mélangés dans une note unique.
+- **Liste de suivi et synthèse IA** : suivez vos clients ou ESN cibles pour être alerté à chaque nouvel avis publié, et générez une synthèse IA dès 3 avis publiés.
+
 ## Idées pour Indezy
 
 ![Le tableau des idées avec le bouton Proposer une idée et les idées triées par soutien](/assets/help/screens/ideas-fr.jpg)
