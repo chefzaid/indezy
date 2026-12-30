@@ -308,9 +308,9 @@ test('meets WCAG 2.2 AA on public booking cancel, email unsubscribe variants, an
   }
 });
 
-test('meets WCAG 2.2 AA on lazy Profile tabs (Security, Preferences, Notifications, Billing, Privacy, Account)', async ({ page }) => {
-  test.setTimeout(120_000);
-  const PROFILE_TABS = ['security', 'preferences', 'notifications', 'billing', 'privacy', 'account'];
+test('meets WCAG 2.2 AA on all 11 Profile tabs (Personal, Security, Preferences, Notifications, Offers, Emails, Billing, Public, Network, Privacy, Account)', async ({ page }) => {
+  test.setTimeout(180_000);
+  const PROFILE_TABS = ['personal', 'security', 'preferences', 'notifications', 'offers', 'emails', 'billing', 'public', 'network', 'privacy', 'account'];
   for (const { language, theme, phone } of [
     { language: 'en', theme: 'light', phone: false },
     { language: 'fr', theme: 'dark', phone: true }
@@ -318,6 +318,10 @@ test('meets WCAG 2.2 AA on lazy Profile tabs (Security, Preferences, Notificatio
     await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1280, height: 900 });
     await mockWorkspaceSession(page, language);
     await mockWorkspaceData(page, language);
+    await page.route('**/api/users/capabilities', route => route.fulfill({ json: {
+      admin: false,
+      features: { OFFER_FEED: true, PUBLIC_PROFILES: true, DATA_IMPORT: true, YEARLY_REVIEW: true, SOCIAL_NETWORK: true, AI: true, WEBHOOKS: true, BOOKINGS: true }
+    } }));
     await page.route('**/api/users/preferences', route => route.fulfill({ json: {
       theme, language, inactivityDays: 14, followUpDays: 5
     } }));

@@ -413,4 +413,424 @@ test.describe('Wave 1–5 end-to-end flows', () => {
     await page.locator('[data-portal-create]').click();
     await expect(page.locator('[data-portal-revealed-url]')).toContainText('secret-portal-tok-42');
   });
+
+  test('Expenses page supports recurring subscriptions CRUD, monthly confirmation, and forwarded receipt drafts', async ({ page }) => {
+    await mockWorkspaceSession(page, 'en');
+    await mockWorkspaceData(page, 'en');
+    let confirmedRecurringId: number | null = null;
+    let confirmedForwardedId: number | null = null;
+    const recurringList: unknown[] = [];
+
+    await page.route('**/api/expenses/forwarding-address', route => route.fulfill({ json: {
+      address: 'receipts-abc123@inbound.indezy.test', active: true
+    } }));
+    await page.route('**/api/expenses/forwarded', route => route.fulfill({ json: [
+      { id: 501, label: 'Train Lyon-Paris', subject: 'SNCF Receipt', spentOn: '2026-12-15', amountTtc: 89.5, category: 'TRAVEL' }
+    ] }));
+    await page.route('**/api/expenses/forwarded/501/confirm', async route => {
+      confirmedForwardedId = 501;
+      await route.fulfill({ json: { id: 901, label: 'Train Lyon-Paris', amountTtc: 89.5, spentOn: '2026-12-15', category: 'TRAVEL' } });
+    });
+    await page.route('**/api/expenses/recurring', async route => {
+      if (route.request().method() === 'POST') {
+        const body = route.request().postDataJSON() as { label: string; amountTtc: number; category: string; vatRate: number; frequency: string; dayOfMonth: number };
+        const created = { id: 301, ...body, active: true, dueThisMonth: true, lastGeneratedMonth: null };
+        recurringList.push(created);
+        await route.fulfill({ status: 201, json: created });
+      } else {
+        await route.fulfill({ json: recurringList });
+      }
+    });
+    await page.route('**/api/expenses/recurring/301/confirm', async route => {
+      confirmedRecurringId = 301;
+      await route.fulfill({ json: { id: 902, label: 'JetBrains', amountTtc: 29.9, spentOn: '2026-12-01', category: 'SOFTWARE' } });
+    });
+
+    await page.goto('/expenses');
+    await page.waitForLoadState('networkidle');
+
+    // Confirm forwarded receipt draft
+    await expect(page.locator('[data-forwarded-receipts-banner]')).toContainText('Train Lyon-Paris');
+    await page.locator('[data-confirm-forwarded]').first().click();
+    await expect.poll(() => confirmedForwardedId).toBe(501);
+
+    // Open recurring expenses panel, create a subscription, and confirm this month
+    await page.locator('[data-toggle-recurring]').click();
+    await page.locator('[data-rec-label]').fill('JetBrains All Products');
+    await page.locator('[data-rec-amount]').fill('29.90');
+    await page.locator('[data-rec-add]').click();
+    await expect(page.locator('[data-recurring-expenses-panel]')).toContainText('JetBrains All Products');
+    await page.locator('[data-rec-confirm]').first().click();
+    await expect.poll(() => confirmedRecurringId).toBe(301);
+  });
+
+  test('Calendar page supports creating and deleting unavailability periods', async ({ page }) => {
+    await mockWorkspaceSession(page, 'en');
+    await mockWorkspaceData(page, 'en');
+    let deletedId: number | null = null;
+    await page.route('**/api/calendar/unavailability', async route => {
+      if (route.request().method() === 'POST') {
+        const body = route.request().postDataJSON() as { startDate: string; endDate: string; kind: string; label: string | null };
+        await route.fulfill({ status: 201, json: { id: 401, ...body, workingDays: 5, blockBooking: true, prefillCraAbsence: true } });
+      } else {
+        await route.fulfill({ json: [] });
+      }
+    });
+    await page.route('**/api/calendar/unavailability/401', async route => {
+      deletedId = 401;
+      await route.fulfill({ status: 204, body: '' });
+    });
+
+    await page.goto('/calendar');
+    await page.waitForLoadState('networkidle');
+    const panel = page.locator('[data-unavailability-panel]');
+    await expect(panel).toBeVisible();
+    await panel.locator('input[name="startDate"]').fill('2027-02-01');
+    await panel.locator('input[name="endDate"]').fill('2027-02-05');
+    await panel.locator('input[name="label"]').fill('Winter ski break');
+    await panel.locator('[data-add-unavailability]').click();
+    await expect(panel).toContainText('Winter ski break');
+
+    // Delete with confirmation dialog
+    await panel.locator('ul.periods-list button[mat-icon-button]').first().click();
+    await page.locator('mat-dialog-container mat-dialog-actions button').last().click();
+    await expect.poll(() => deletedId).toBe(401);
+  });
+
+  test('Prospection Drip Sequences create, enroll, pause, and resume recipients from availability dialog', async ({ page }) => {
+    await mockWorkspaceSession(page, 'en');
+    await mockWorkspaceData(page, 'en');
+    const lostProject = {
+      id: 42, role: 'Senior Java Architect', status: 'LOST', dailyRate: 700,
+      startDate: '2026-09-01', durationInMonths: 6, clientId: 3, clientName: 'Acme', freelanceId: 1,
+      steps: [], documents: [], contractChecks: [], version: 1
+    };
+    const esnClient = { id: 8, companyName: 'TopESN', city: 'Paris', isFinal: false, totalProjects: 1 };
+    const esnContact = { id: 22, firstName: 'Marc', lastName: 'Dupont', email: 'marc@topesn.test', clientId: 8, clientName: 'TopESN' };
+    let paused = false;
+    let resumed = false;
+    let currentSequence: {
+      campaignId: number;
+      campaignName: string;
+      steps: { stepOrder: number; delayBusinessDays: number; subjectTemplate: string; bodyTemplate: string; includeBookingLink: boolean }[];
+      recipients: { id: number; contactId: number; contactName: string; companyName: string; status: string; currentStepOrder: number }[];
+    } | null = null;
+    const createdSequence = {
+      campaignId: 701,
+      campaignName: 'Q1 ESN Drip',
+      steps: [{ stepOrder: 1, delayBusinessDays: 0, subjectTemplate: 'Available Jan', bodyTemplate: 'Hello Marc', includeBookingLink: false }],
+      recipients: [{ id: 801, contactId: 22, contactName: 'Marc Dupont', companyName: 'TopESN', status: 'ACTIVE', currentStepOrder: 1 }]
+    };
+
+    await page.route(/\/api\/projects\/42$/, route => route.fulfill({ json: lostProject }));
+    await page.route(/\/api\/clients\/by-freelance\/1$/, route => route.fulfill({ json: [esnClient] }));
+    await page.route(/\/api\/contacts\/by-freelance\/1$/, route => route.fulfill({ json: [esnContact] }));
+    await page.route('**/api/contacts/emails/availability-recipients', route => route.fulfill({ json: [
+      { id: 22, name: 'Marc Dupont', company: 'TopESN', email: 'marc@topesn.test', related: true }
+    ] }));
+    await page.route('**/api/prospection-sequences', async route => {
+      if (route.request().method() === 'POST') {
+        currentSequence = structuredClone(createdSequence);
+        await route.fulfill({ status: 201, json: currentSequence });
+      } else {
+        await route.fulfill({ json: currentSequence ? [currentSequence] : [] });
+      }
+    });
+    await page.route('**/api/prospection-sequences/701/recipients/801/pause', async route => {
+      paused = true;
+      if (currentSequence) { currentSequence.recipients[0].status = 'PAUSED'; }
+      await route.fulfill({ json: { ...createdSequence.recipients[0], status: 'PAUSED' } });
+    });
+    await page.route('**/api/prospection-sequences/701/recipients/801/resume', async route => {
+      resumed = true;
+      if (currentSequence) { currentSequence.recipients[0].status = 'ACTIVE'; }
+      await route.fulfill({ json: { ...createdSequence.recipients[0], status: 'ACTIVE' } });
+    });
+
+    await page.goto('/projects/42');
+    await page.waitForLoadState('networkidle');
+    await page.locator('[data-project-prospect]').click();
+    await expect(page.locator('[data-availability-select-all]')).toBeVisible();
+    await page.locator('[data-availability-select-all]').click();
+    const seqPanel = page.locator('[data-prospection-sequence-panel]');
+    await expect(seqPanel).toBeVisible();
+    await seqPanel.locator('summary').click();
+    await seqPanel.locator('[data-seq-name]').fill('Q1 ESN Drip');
+    await seqPanel.locator('.seq-step input[matInput]').first().fill('Available Jan');
+    await seqPanel.locator('.seq-step textarea[matInput]').first().fill('Hello Marc');
+    await seqPanel.locator('[data-seq-launch]').click();
+    await expect(seqPanel).toContainText('Q1 ESN Drip');
+
+    await seqPanel.locator('[data-seq-pause]').click();
+    await expect.poll(() => paused).toBe(true);
+    await seqPanel.locator('[data-seq-resume]').click();
+    await expect.poll(() => resumed).toBe(true);
+  });
+
+  test('Won FORFAIT mission renders Forfait Tracking, Subcontracting, and Transition Playbook panels', async ({ page }) => {
+    await mockWorkspaceSession(page, 'en');
+    await mockWorkspaceData(page, 'en');
+    let draftedInvoice = false;
+    let loggedTime = false;
+    let updatedTransition = false;
+    const forfaitProject = {
+      id: 42, role: 'Platform Migration Forfait', status: 'WON', pricingKind: 'FORFAIT', fixedBudget: 30000,
+      dailyRate: 750, startDate: '2026-09-01', durationInMonths: 3, clientId: 3, clientName: 'Acme', freelanceId: 1,
+      steps: [], documents: [], contractChecks: [], version: 1
+    };
+    const milestones: unknown[] = [];
+    const subcontractors: unknown[] = [];
+
+    await page.route(/\/api\/projects\/42$/, route => route.fulfill({ json: forfaitProject }));
+    await page.route('**/api/projects/42/milestones', async route => {
+      if (route.request().method() === 'POST') {
+        const ms = { id: 601, title: 'Kickoff Deposit', percentage: 30, amountHt: 9000, status: 'PENDING', invoiceId: null, version: 0 };
+        milestones.push(ms);
+        await route.fulfill({ status: 201, json: ms });
+      } else {
+        await route.fulfill({ json: { fixedBudget: 30000, invoicedHt: 0, remainingHt: 30000, milestones } });
+      }
+    });
+    await page.route('**/api/projects/42/milestones/601/invoice', async route => {
+      draftedInvoice = true;
+      await route.fulfill({ json: { milestone: { id: 601, title: 'Kickoff Deposit', percentage: 30, amountHt: 9000, status: 'INVOICED', invoiceId: 999, version: 1 }, invoice: { id: 999 } } });
+    });
+    await page.route('**/api/projects/42/time-entries', async route => {
+      if (route.request().method() === 'POST') {
+        loggedTime = true;
+        await route.fulfill({ status: 201, json: { id: 701, workedOn: '2026-12-30', days: 1, note: null } });
+      } else {
+        await route.fulfill({ json: { fixedBudget: 30000, targetDailyRate: 750, totalLoggedDays: loggedTime ? 1 : 0, effectiveDailyRate: loggedTime ? 30000 : null, health: 'HEALTHY', entries: [] } });
+      }
+    });
+    await page.route('**/api/projects/42/subcontractors', async route => {
+      if (route.request().method() === 'POST') {
+        const partner = { id: 801, partnerName: 'DevOps Partner SAS', role: 'SRE', dailyCostHt: 500, totalDays: 0, totalCostHt: 0, entries: [] };
+        subcontractors.push(partner);
+        await route.fulfill({ status: 201, json: partner });
+      } else {
+        await route.fulfill({ json: { grossRevenueHt: 30000, totalSubcontractedCostHt: subcontractors.length ? 2500 : 0, netMarginHt: 27500, netMarginPct: 91.7, subcontractors } });
+      }
+    });
+    await page.route('**/api/projects/42/transition-plan', async route => {
+      if (route.request().method() === 'PUT') {
+        updatedTransition = true;
+        await route.fulfill({ json: { projectId: 42, triggered: true, dismissed: false, daysRemaining: 25, poConsumptionPct: 85,
+          stepRenewalDone: true, stepMissionLogDone: false, stepOutreachDone: false, stepAvailabilityDone: false, stepAlertsDone: false,
+          scheduledAvailabilityFlipDate: null, version: 1 } });
+      } else {
+        await route.fulfill({ json: { projectId: 42, triggered: true, dismissed: false, daysRemaining: 25, poConsumptionPct: 85,
+          stepRenewalDone: false, stepMissionLogDone: false, stepOutreachDone: false, stepAvailabilityDone: false, stepAlertsDone: false,
+          scheduledAvailabilityFlipDate: null, version: 0 } });
+      }
+    });
+
+    await page.goto('/projects/42');
+    await page.waitForLoadState('networkidle');
+
+    // Forfait milestone + draft invoice + quick log time
+    const forfaitCard = page.locator('[data-forfait-tracking-card]');
+    await expect(forfaitCard).toBeVisible();
+    await forfaitCard.locator('[data-ft-ms-title]').fill('Kickoff Deposit');
+    await forfaitCard.locator('[data-ft-ms-add]').click();
+    await expect(forfaitCard).toContainText('Kickoff Deposit');
+    await forfaitCard.locator('[data-ft-draft-invoice]').click();
+    await expect.poll(() => draftedInvoice).toBe(true);
+    await forfaitCard.locator('[data-ft-log-full]').click();
+    await expect.poll(() => loggedTime).toBe(true);
+
+    // Subcontracting partner add
+    const subCard = page.locator('[data-subcontracting-card]');
+    await expect(subCard).toBeVisible();
+    await subCard.locator('[data-sub-partner]').fill('DevOps Partner SAS');
+    await subCard.locator('[data-sub-add]').click();
+    await expect(subCard).toContainText('DevOps Partner SAS');
+
+    // Transition playbook checklist toggle
+    const transCard = page.locator('[data-transition-playbook-card]');
+    await expect(transCard).toBeVisible();
+    await transCard.locator('mat-checkbox input[type="checkbox"]').first().click();
+    await expect.poll(() => updatedTransition).toBe(true);
+  });
+
+  test('Login handles 2FA challenge (TOTP/recovery code) and Account-on-Hold restore flow', async ({ page }) => {
+    await mockWorkspaceData(page, 'en');
+    await page.route('**/api/auth/sso', route => route.fulfill({ status: 401, json: { message: 'No SSO' } }));
+    const jwtPayload = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64');
+    const loginPayload = {
+      token: `header.${jwtPayload}.browser-test`,
+      user: { id: 1, accountId: 1, email: 'workspace@example.test', firstName: 'Workspace', lastName: 'Test' }
+    };
+
+    // 1) 2FA challenge flow
+    let loginAttempts = 0;
+    await page.route('**/api/auth/login', async route => {
+      loginAttempts++;
+      const body = route.request().postDataJSON() as { totpCode?: string; restore?: boolean };
+      if (!body.totpCode) {
+        await route.fulfill({ status: 401, json: { twoFactorRequired: true, message: 'Two-factor code required' } });
+      } else {
+        await route.fulfill({ json: loginPayload });
+      }
+    });
+
+    await page.goto('/login');
+    await page.waitForLoadState('networkidle');
+    await page.locator('input[formControlName="email"]').fill('workspace@example.test');
+    await page.locator('input[formControlName="password"]').fill('ValidPass123!');
+    await page.locator('button[type="submit"]').click();
+    await expect(page.locator('input[autocomplete="one-time-code"]')).toBeVisible();
+    await page.locator('input[autocomplete="one-time-code"]').fill('ABCD-1234');
+    await page.locator('button[type="submit"]').click();
+    await expect(page).toHaveURL(/\/dashboard/);
+    expect(loginAttempts).toBe(2);
+
+    // 2) Account-on-Hold restore flow
+    await page.evaluate(() => localStorage.clear());
+    let restoredFlag = false;
+    await page.unroute('**/api/auth/login');
+    await page.route('**/api/auth/login', async route => {
+      const body = route.request().postDataJSON() as { restore?: boolean };
+      if (!body.restore) {
+        await route.fulfill({ status: 409, json: { accountOnHold: true, purgeOn: '2027-01-29' } });
+      } else {
+        restoredFlag = true;
+        await route.fulfill({ json: loginPayload });
+      }
+    });
+
+    await page.goto('/login');
+    await page.waitForLoadState('networkidle');
+    await page.locator('input[formControlName="email"]').fill('workspace@example.test');
+    await page.locator('input[formControlName="password"]').fill('ValidPass123!');
+    await page.locator('button[type="submit"]').click();
+    await expect(page.locator('[data-account-on-hold]')).toBeVisible();
+    await page.locator('[data-restore-account]').click();
+    await expect.poll(() => restoredFlag).toBe(true);
+    await expect(page).toHaveURL(/\/dashboard/);
+  });
+
+  test('Storage quota 413 upload rejection surfaces clear user error toast', async ({ page }) => {
+    await mockWorkspaceSession(page, 'en');
+    await mockWorkspaceData(page, 'en');
+    await page.route('**/api/projects/42/attachments', async route => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({ status: 413, json: { status: 413, error: 'Content Too Large', message: 'Storage quota exceeded' } });
+      } else {
+        await route.fulfill({ json: [] });
+      }
+    });
+
+    await page.goto('/projects/42');
+    await page.waitForLoadState('networkidle');
+    await page.locator('input[type="file"]').first().setInputFiles({
+      name: 'huge-spec.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.7\n%%EOF')
+    });
+    await expect(page.locator('simple-snack-bar, .mat-mdc-snack-bar-label').first()).toBeVisible();
+  });
+
+  test('Simulators Tabs 4–7 support Holding/SCI, Reverse TJM / ARE-ARCE / Staff ROI, Multi-Year, and Saved Scenarios', async ({ page }) => {
+    await mockWorkspaceSession(page, 'en');
+    await mockWorkspaceData(page, 'en');
+    await page.route('**/api/simulators/holding', route => route.fulfill({ json: {
+      upstreamDividend: 45000, holdingQpfcTax: 338, netCashInHolding: 44662, holdingTaxDeferralGain: 13162, breakEvenSurplus: 15000, sci10YrEquity: 180000
+    } }));
+    await page.route('**/api/simulators/reverse', route => route.fulfill({ json: {
+      targetNetMonthly: 6000,
+      byStatus: [{ status: 'SASU_IS', requiredTjm: 620, requiredAnnualCaHt: 130200, effectiveRetentionPercent: 55.3 }]
+    } }));
+    await page.route('**/api/simulators/are-arce', route => route.fulfill({ json: {
+      recommended: 'MAINTIEN_ARE', maintienTotalWealth: 112000, maintienAreReceived: 32000, maintienCorporateRetained: 80000,
+      arceTotalWealth: 98000, arceGrossCapital: 19200, arceReliquatRights: 12800
+    } }));
+    await page.route('**/api/simulators/staff-roi', route => route.fulfill({ json: {
+      netPositive: true, netFinancialImpact: 2450, employeeTotalEmployerCost: 6500, unlockedPerksAndSavings: 6200, unlockedTaxSavings: 2750
+    } }));
+    await page.route('**/api/simulators/project', route => route.fulfill({ json: {
+      cumulativeCash: 240000, cumulativePerksAndSavings: 12000, cumulativeRetained: 18000, cumulativeTotalWealth: 270000,
+      totalRetirementQuarters: 12, alerts: [],
+      years: [{ calendarYear: 2026, status: 'MICRO_BNC', annualRevenueHt: 136500, netImmediateCash: 84000, perksAndSavings: 0, retainedCash: 0, totalWealthYear: 84000, cumulativeWealth: 84000, retirementQuarters: 4 }]
+    } }));
+    const scenarios: unknown[] = [];
+    await page.route('**/api/simulators/scenarios', async route => {
+      if (route.request().method() === 'POST') {
+        const body = route.request().postDataJSON() as { name: string };
+        const saved = {
+          id: 55, name: body.name, description: null, favorite: false, taxYear: 2026,
+          input: { status: 'SASU_IS', tjm: 650, billedDays: 210 },
+          updatedAt: '2026-12-30T10:00:00Z'
+        };
+        scenarios.push(saved);
+        await route.fulfill({ status: 201, json: saved });
+      } else {
+        await route.fulfill({ json: scenarios });
+      }
+    });
+
+    await page.goto('/simulators');
+    await page.waitForLoadState('networkidle');
+
+    // Tab 4: Holding & SCI
+    await page.locator('[role="tab"]').nth(3).click();
+    await expect(page.locator('[data-sim-tab-holding]')).toBeVisible();
+    await page.locator('[data-sim-run-holding]').click();
+    await expect(page.locator('[data-sim-tab-holding]')).toContainText('44');
+
+    // Tab 5: Reverse TJM, ARE/ARCE & Staff ROI
+    await page.locator('[role="tab"]').nth(4).click();
+    await expect(page.locator('[data-sim-tab-reverse]')).toBeVisible();
+    await page.locator('[data-sim-run-reverse]').click();
+    await expect(page.locator('[data-sim-tab-reverse]')).toContainText('620');
+    await page.locator('[data-sim-run-are]').click();
+    await expect(page.locator('[data-sim-are-result]')).toContainText('MAINTIEN_ARE');
+    await page.locator('[data-sim-run-staff]').click();
+    await expect(page.locator('[data-sim-staff-result]')).toBeVisible();
+
+    // Tab 6: Multi-Year Trajectory
+    await page.locator('[role="tab"]').nth(5).click();
+    await expect(page.locator('[data-sim-tab-projection]')).toBeVisible();
+    await page.locator('[data-sim-run-projection]').click();
+    await expect(page.locator('[data-sim-projection-table]')).toContainText('2026');
+
+    // Tab 7: Saved Scenarios
+    await page.locator('[role="tab"]').nth(6).click();
+    await expect(page.locator('[data-sim-tab-scenarios]')).toBeVisible();
+    await page.locator('[data-sim-scenario-name]').fill('2026 SASU Plan');
+    await page.locator('[data-sim-save-scenario]').click();
+    await expect(page.locator('[data-sim-scenarios-list]')).toContainText('2026 SASU Plan');
+  });
+
+  test('Admin Support tab lists requests and submits a reply-and-close decision', async ({ page }) => {
+    await mockWorkspaceSession(page, 'en');
+    await mockWorkspaceData(page, 'en');
+    let answeredPayload: { answer?: string; close?: boolean } | null = null;
+    const entry = {
+      email: 'alice@example.test',
+      userId: 5,
+      request: {
+        id: 11, kind: 'BUG', status: 'OPEN', subject: 'Invoice PDF margin issue',
+        description: 'Footer overlaps slightly on page 2.', context: null, attachments: [], messages: [],
+        answer: null, createdAt: '2026-12-29T11:00:00Z'
+      }
+    };
+
+    await page.route('**/api/users/capabilities', route => route.fulfill({ json: { admin: true, features: {} } }));
+    await page.route('**/api/admin/overview', route => route.fulfill({ json: { accounts: 10, disabledAccounts: 0, signupsLast30Days: 2, featureWorkspaces: {} } }));
+    await page.route('**/api/admin/support/requests', route => route.fulfill({ json: [entry] }));
+    await page.route('**/api/admin/support/requests/11', async route => {
+      answeredPayload = route.request().postDataJSON() as { answer?: string; close?: boolean };
+      await route.fulfill({ json: { ...entry.request, status: 'CLOSED', answer: answeredPayload.answer } });
+    });
+
+    await page.goto('/admin');
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('tab', { name: /Support/i }).click();
+    await expect(page.locator('[data-admin-support="11"]')).toBeVisible();
+    await page.locator('[data-admin-support-answer]').fill('Fixed in v1.44.0.');
+    await page.locator('[data-admin-support-close]').click();
+    await expect.poll(() => answeredPayload?.close).toBe(true);
+    expect(answeredPayload?.answer).toBe('Fixed in v1.44.0.');
+  });
 });

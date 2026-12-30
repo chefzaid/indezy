@@ -28,7 +28,7 @@ Fifth codebase-verified consolidation pass fixing the production UTC vs `Europe/
   - Fix all verified factual contradictions (8 recovery codes with no regeneration endpoint, `ApiRateLimitFilter` `/network/stream` & AI/heavy routes & redacted path logging, 20 MB import cap, `currentPassword` deletion confirmation, 8 `FeatureFlag`s, resolved mobile-app decision) across `docs/` and `help/{en,fr}/{account,faq}.md`.
   - Update `help/{en,fr}/{calendar,activity-reports,clients-contacts,pipeline}.md` with Wave 1–5 & Reputation v2 parity.
 
-- [ ] **Batch BL — Extended Playwright E2E Journeys, Remaining Profile Tabs WCAG 2.2 AA & Full Pass 5 Verification**
+- [x] **Batch BL — Extended Playwright E2E Journeys, Remaining Profile Tabs WCAG 2.2 AA & Full Pass 5 Verification**
   - Add Playwright E2E flows for Recurring Expenses, Calendar Unavailability, Prospection Drip Sequences, Mission Delivery panels (Forfait, Subcontracting, Transition), 2FA login challenge & Account-On-Hold restore, Storage Quota `413` upload UX, Simulators Tabs 4–7, and Admin Support tab; audit remaining 5 `/profile` tabs (`personal`, `offers`, `emails`, `public`, `network`) in `accessibility.spec.ts`.
   - Verify full authoritative backend `mvn verify`, frontend lint/tests/build, and solo Playwright E2E/WCAG.
 

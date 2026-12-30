@@ -94,12 +94,6 @@ public class NetworkPostService {
     private final NetworkPostImpressionRepository impressions;
     private final NetworkPostDismissalRepository dismissals;
     private Transactions tx = Transactions.inline();
-    private dev.swirlit.indezy.repository.NetworkHeldRepository heldRepository;
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    void setHeldRepository(dev.swirlit.indezy.repository.NetworkHeldRepository repo) {
-        this.heldRepository = repo;
-    }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setTransactions(Transactions transactions) {
@@ -218,9 +212,6 @@ public class NetworkPostService {
         versions.deleteByPostId(post.getId());
         bookmarks.deleteByPostId(post.getId());
         notificationRepository.deleteByPostId(post.getId());
-        if (heldRepository != null) {
-            heldRepository.deleteByPostId(post.getId());
-        }
         impressions.deleteByPostId(post.getId());
         dismissals.deleteByPostId(post.getId());
         files.deleteForPost(post.getId());

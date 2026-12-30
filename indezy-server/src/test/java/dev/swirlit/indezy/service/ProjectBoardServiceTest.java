@@ -222,7 +222,7 @@ class ProjectBoardServiceTest extends ProjectServiceTestSupport {
         // Given
         testProject.setIsFavorite(false);
         when(projectRepository.findById(1L)).thenReturn(Optional.of(testProject));
-        when(projectRepository.save(testProject)).thenReturn(testProject);
+        when(projectRepository.saveAndFlush(testProject)).thenReturn(testProject);
         when(projectMapper.toDto(testProject)).thenReturn(testProjectDto);
 
         // When
@@ -230,7 +230,7 @@ class ProjectBoardServiceTest extends ProjectServiceTestSupport {
 
         // Then
         assertThat(testProject.getIsFavorite()).isTrue();
-        verify(projectRepository).save(testProject);
+        verify(projectRepository).saveAndFlush(testProject);
     }
 
     @Test

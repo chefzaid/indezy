@@ -61,6 +61,14 @@ class InvoiceOverdueTest {
         pdfRenderer, Clock.fixed(Instant.parse("2026-12-01T10:00:00Z"), ZoneOffset.UTC),
         expenseRepository);
 
+    {
+        when(invoiceRepository.saveAndFlush(any(Invoice.class))).thenAnswer(inv -> {
+            Invoice arg = inv.getArgument(0);
+            Invoice saved = invoiceRepository.save(arg);
+            return saved != null ? saved : arg;
+        });
+    }
+
     private static Invoice invoice(long id, String number, InvoiceCurrency currency, String rate, String price) {
         Invoice invoice = new Invoice();
         invoice.setId(id);

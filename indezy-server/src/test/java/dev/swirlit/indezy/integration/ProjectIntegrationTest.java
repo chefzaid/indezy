@@ -340,13 +340,15 @@ class ProjectIntegrationTest {
         mockMvc.perform(patch("/projects/{id}/end", created.getId()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"endedOn\": \"" + LocalDate.now().minusDays(1) + "\", \"reason\": \"Too early\"}"))
             .andExpect(status().isBadRequest());
-        mockMvc.perform(patch("/projects/{id}/end", created.getId()).contentType(MediaType.APPLICATION_JSON)
+        ProjectDto ended = objectMapper.readValue(mockMvc.perform(patch("/projects/{id}/end", created.getId()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"endedOn\": \"" + today + "\", \"reason\": \" The client cut the budget \"}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.endedOn", is(today)))
-            .andExpect(jsonPath("$.endReason", is("The client cut the budget")));
+            .andExpect(jsonPath("$.endReason", is("The client cut the budget")))
+            .andReturn().getResponse().getContentAsString(), ProjectDto.class);
 
         // A save from the form, which does not send the end, keeps it.
+        created.setVersion(ended.getVersion());
         created.setRole("Lead Full Stack Developer");
         mockMvc.perform(put("/projects/{id}", created.getId()).contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(created)))
