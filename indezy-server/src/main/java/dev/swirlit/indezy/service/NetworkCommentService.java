@@ -168,6 +168,7 @@ public class NetworkCommentService {
     @Transactional
     public void hide(Long readerId, Long commentId, boolean hidden) {
         network.requireMember(readerId);
+        limits.notSuspended(readerId);
         NetworkComment comment = comments.findById(commentId)
             .filter(found -> postRepository.findByIdAndAuthorId(found.getPostId(), readerId).isPresent())
             .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
@@ -178,6 +179,7 @@ public class NetworkCommentService {
     @Transactional
     public void close(Long readerId, Long postId, boolean closed) {
         network.requireMember(readerId);
+        limits.notSuspended(readerId);
         own(readerId, postId).setCommentsClosed(closed);
     }
 
@@ -185,6 +187,7 @@ public class NetworkCommentService {
     @Transactional
     public void pin(Long readerId, Long postId, Long commentId) {
         network.requireMember(readerId);
+        limits.notSuspended(readerId);
         NetworkPost post = own(readerId, postId);
         if (commentId != null) {
             comments.findById(commentId).filter(comment -> comment.getPostId().equals(postId) && comment.getParentId() == null)
@@ -197,6 +200,7 @@ public class NetworkCommentService {
     @Transactional
     public void answer(Long readerId, Long postId, Long commentId) {
         network.requireMember(readerId);
+        limits.notSuspended(readerId);
         NetworkPost post = own(readerId, postId);
         if (post.getKind() != NetworkPostKind.QUESTION) {
             throw new InvalidStateException("Only a question has an answer");

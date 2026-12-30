@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -35,7 +36,9 @@ public class AccountDeletionController {
     }
 
     /** The account's email, plus current password (for password-signed-in accounts) and TOTP code (when 2FA is active). */
-    public record Request(@NotBlank String confirmation, String currentPassword, String totpCode) {
+    public record Request(@NotBlank @Size(max = 255) String confirmation,
+                          @Size(max = 200) String currentPassword,
+                          @Size(max = 32) String totpCode) {
 
         public Request(String confirmation) {
             this(confirmation, null, null);

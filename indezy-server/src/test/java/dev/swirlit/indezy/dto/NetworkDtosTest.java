@@ -38,7 +38,7 @@ class NetworkDtosTest {
 
         var draft4 = new NetworkDtos.Draft(5L, "text", Instant.EPOCH, now);
         assertThat(draft4.kind()).isEqualTo(NetworkPostKind.POST);
-        var draftNullFiles = new NetworkDtos.Draft(6L, "text", null, now, NetworkPostKind.POST, null, null, null);
+        var draftNullFiles = new NetworkDtos.Draft(6L, "text", null, now, NetworkPostKind.POST, null, null, null, null);
         assertThat(draftNullFiles.files()).isEmpty();
 
         assertThat(new NetworkDtos.DraftRequest(null, null).toString()).isEqualTo("DraftRequest[length=0]");

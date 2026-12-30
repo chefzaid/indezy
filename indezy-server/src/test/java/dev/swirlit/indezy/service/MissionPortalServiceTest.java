@@ -281,7 +281,7 @@ class MissionPortalServiceTest {
 
         // CRA PDF & decision
         when(reports.findById(2L)).thenReturn(Optional.of(submittedCra));
-        when(reports.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(reports.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         when(activityReportService.renderPdf(10L, YearMonth.of(2026, 5)))
             .thenReturn(new ActivityReportService.PdfFile("cra.pdf", new byte[]{1}));
         assertThat(service.craPdf(raw, 2L).fileName()).isEqualTo("cra.pdf");
@@ -463,7 +463,7 @@ class MissionPortalServiceTest {
         sub.setReportMonth(6);
         sub.setStatus(ActivityReportStatus.SUBMITTED);
         when(reports.findById(77L)).thenReturn(Optional.of(sub));
-        when(reports.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(reports.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         assertThat(service.decideCra(raw, 77L, new CraDecisionRequest(false, "Bob", "Missing day")).status())
             .isEqualTo(ActivityReportStatus.REJECTED);
 

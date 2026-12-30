@@ -55,10 +55,16 @@ public class CvProfileService {
     private final Transactions transactions;
     private final CvProfileTwinService twins = new CvProfileTwinService();
     private dev.swirlit.indezy.repository.ProjectRepository projectRepository;
+    private dev.swirlit.indezy.repository.ScheduledContactEmailRepository scheduledEmails;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setProjectRepository(dev.swirlit.indezy.repository.ProjectRepository repo) {
         this.projectRepository = repo;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setScheduledEmails(dev.swirlit.indezy.repository.ScheduledContactEmailRepository repo) {
+        this.scheduledEmails = repo;
     }
 
     @Transactional(readOnly = true)
@@ -183,6 +189,9 @@ public class CvProfileService {
             profiles.findByIdAndFreelanceId(profile.getTwinId(), freelanceId).ifPresent(twin -> twin.setTwinId(null));
         }
         users.unlinkPublicCvProfile(profile.getId());
+        if (scheduledEmails != null) {
+            scheduledEmails.clearCvProfile(profile.getId());
+        }
         shares.deleteByProfileId(profile.getId());
         revisions.deleteByProfileId(profile.getId());
         profiles.delete(profile);

@@ -9,7 +9,7 @@ Eighth codebase-verified consolidation pass fixing Chrome MV3 custom-port extens
   - Remove secret `/api/expenses/forwarding-address` and 5 dead wildcard patterns from `indezy-web/ngsw-config.json`; skip `01-build` on `$SONAR_SCAN_ONLY == "true"` and unify Kaniko cache key in `.gitlab-ci.yml`.
   - Fix factual drift across `docs/{features,security,operations,deployment}.md` and `indezy-web/src/assets/help/{en,fr}/{dashboard,pipeline,offers,getting-started,shortcuts}.md`.
 
-- [ ] **Batch BZ — Backend P1 TX-Across-BCrypt, Timezones, `@Version` Contracts, Orphan Cleanups, Moderation, Validation & Rate Limits**
+- [x] **Batch BZ — Backend P1 TX-Across-BCrypt, Timezones, `@Version` Contracts, Orphan Cleanups, Moderation, Validation & Rate Limits**
   - Move BCrypt outside DB transactions in `AuthService.resetPassword` and `AccountDeletionService.request`.
   - Align `User.lastPasswordChange`, `Project.archivedAt`, `NetworkInvitation.joinedAt`, and `NetworkIdea.statusChangedAt` timezones.
   - Switch `save()` → `saveAndFlush()` in `ContractCheckService.replace`, `ActivityReportService.decide`, `MissionPortalService.decideCra`; wire `Long version` + `OptimisticLocks.check`/`saveAndFlush` in `ProjectNote`, `PipelineTemplate`, `NetworkDraft`, `NetworkCommunity`, `NetworkIdea`, and `ProjectAttachment`.

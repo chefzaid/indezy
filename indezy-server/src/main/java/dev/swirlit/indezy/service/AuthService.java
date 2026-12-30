@@ -181,13 +181,15 @@ public class AuthService {
 
     /** Signs in with the new password set from the reset link, unless 2FA requires a full sign-in. */
     @RetriedOnRace
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public LoginResponse resetPassword(String token, String password) {
         User user = accountEmails.reset(token, password);
         if (user.getDeletedAt() != null || !user.isActive() ||
                 (Boolean.TRUE.equals(user.getTwoFactorEnabled()) && user.getTwoFactorSecret() != null)) {
             return new LoginResponse();
         }
-        return toLoginResponse(user, ensureFreelanceProfile(user).getId(), sessions.open(user, SignInMethod.EMAIL_LINK));
+        return transactions.write(() -> toLoginResponse(user, ensureFreelanceProfile(user).getId(),
+            sessions.open(user, SignInMethod.EMAIL_LINK)));
     }
 
     /** An account on hold is restored when asked, and otherwise told it is on hold, with the day it goes. */

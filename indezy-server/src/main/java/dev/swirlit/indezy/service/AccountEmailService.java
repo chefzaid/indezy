@@ -137,7 +137,7 @@ public class AccountEmailService {
                 .filter(found -> found.getPasswordResetExpiresAt() != null && found.getPasswordResetExpiresAt().isAfter(clock.instant()))
                 .orElseThrow(() -> new FieldRejectedException("token", "This link has expired or was already used: ask for a new one"));
             user.setPasswordHash(encoded);
-            user.setLastPasswordChange(java.time.LocalDateTime.now(clock));
+            user.setLastPasswordChange(java.time.LocalDateTime.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)));
             user.setPasswordResetHash(null);
             user.setPasswordResetExpiresAt(null);
             if (unverified(user)) {

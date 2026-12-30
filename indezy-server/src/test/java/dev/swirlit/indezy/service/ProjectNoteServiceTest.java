@@ -144,7 +144,7 @@ class ProjectNoteServiceTest {
         mine.setProject(project);
         mine.setContent("Old");
         when(projectNoteRepository.findById(13L)).thenReturn(Optional.of(mine));
-        when(projectNoteRepository.save(mine)).thenReturn(mine);
+        when(projectNoteRepository.saveAndFlush(mine)).thenReturn(mine);
         assertThat(projectNoteService.updateNote(1L, 13L, "Updated").getContent()).isEqualTo("Updated");
 
         // deleteNote: not found

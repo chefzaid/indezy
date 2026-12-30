@@ -67,6 +67,7 @@ class NetworkIdeaServiceTest {
             }
             return i;
         });
+        lenient().when(ideas.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
     private static NetworkIdea idea(Long id, Long authorId, String title, String desc, NetworkIdeaStatus status, LocalDateTime at) {

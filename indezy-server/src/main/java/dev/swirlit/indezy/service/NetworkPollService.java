@@ -73,6 +73,9 @@ public class NetworkPollService {
     /** Closes the author's own poll early so results become final immediately. */
     @Transactional
     public NetworkDtos.Post closeEarly(Long userId, Long postId) {
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         NetworkPost post = posts.ownPost(userId, postId);
         if (post.getKind() != NetworkPostKind.POLL) {
             throw new InvalidStateException("Only a poll can be closed");

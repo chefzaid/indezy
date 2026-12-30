@@ -37,6 +37,6 @@ public class ContractCheckService {
             .map(check -> new ContractCheck(check.point(), check.checked(),
                 check.note() == null || check.note().isBlank() ? null : check.note().strip()))
             .toList());
-        return mapper.toDto(projects.save(project));
+        return mapper.toDto(projects.saveAndFlush(project));
     }
 }

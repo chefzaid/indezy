@@ -128,7 +128,8 @@ public class CvRewriteAiService {
     /** A rewritten description, by its number in the CV. */
     public record Text(
         @JsonPropertyDescription("The item's number as given") int number,
-        @JsonPropertyDescription("Its description rewritten, at most 500 characters, from its own facts only") String description) {
+        @JsonPropertyDescription("Its description rewritten, at most 500 characters, from its own facts only")
+        @jakarta.validation.constraints.Size(max = 4000) String description) {
     }
 
     /** A block of the CV as it is and as rewritten; {@code after} equal to {@code before} when left as it was. */
@@ -190,7 +191,12 @@ public class CvRewriteAiService {
     }
 
     /** The wording the freelancer kept, to render: blocks left null stay as the profile says. */
-    public record Reviewed(String headline, String summary, List<String> skills, List<Text> missions, List<Text> positions) {
+    public record Reviewed(
+        @jakarta.validation.constraints.Size(max = 300) String headline,
+        @jakarta.validation.constraints.Size(max = 2000) String summary,
+        @jakarta.validation.constraints.Size(max = 50) List<@jakarta.validation.constraints.Size(max = 100) String> skills,
+        @jakarta.validation.constraints.Size(max = 100) List<@jakarta.validation.Valid Text> missions,
+        @jakarta.validation.constraints.Size(max = 100) List<@jakarta.validation.Valid Text> positions) {
 
         public Reviewed {
             skills = skills == null ? List.of() : List.copyOf(skills);
@@ -200,7 +206,10 @@ public class CvRewriteAiService {
     }
 
     /** The wording approved for the profile: a null block is left as it is. */
-    public record Approved(String headline, String summary, List<PositionText> positions) {
+    public record Approved(
+        @jakarta.validation.constraints.Size(max = 300) String headline,
+        @jakarta.validation.constraints.Size(max = 2000) String summary,
+        @jakarta.validation.constraints.Size(max = 100) List<@jakarta.validation.Valid PositionText> positions) {
 
         public Approved {
             positions = positions == null ? List.of() : List.copyOf(positions);
@@ -208,7 +217,7 @@ public class CvRewriteAiService {
     }
 
     /** A past position's approved description, by its id in the profile. */
-    public record PositionText(Long id, String description) {
+    public record PositionText(Long id, @jakarta.validation.constraints.Size(max = 4000) String description) {
     }
 
     /** A one-click refinement of a single block. */

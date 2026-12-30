@@ -25,11 +25,20 @@ public class ProjectArchivingService {
     /** Archives every opted-in workspace's idle opportunities as of {@code now}; how many it archived. */
     @Transactional
     public int archiveIdle(LocalDateTime now) {
+        return archiveIdle(now, now);
+    }
+
+    /**
+     * Archives every opted-in workspace's idle opportunities whose {@code updatedAt} is before
+     * {@code idleNow.minusDays(inactivityDays)}, recording {@code archivedAt} in Paris time to match manual archiving.
+     */
+    @Transactional
+    public int archiveIdle(LocalDateTime idleNow, LocalDateTime archivedAt) {
         int archived = 0;
         for (Object[] workspace : freelances.findAutoArchivingWorkspaces()) {
             Long freelanceId = (Long) workspace[0];
             int inactivityDays = workspace[1] != null ? (Integer) workspace[1] : UserPreferenceDefaults.INACTIVITY_DAYS;
-            archived += projects.archiveIdle(freelanceId, now.minusDays(inactivityDays), now);
+            archived += projects.archiveIdle(freelanceId, idleNow.minusDays(inactivityDays), archivedAt);
         }
         if (archived > 0) {
             log.info("Archived {} idle opportunities", archived);

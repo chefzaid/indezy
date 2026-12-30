@@ -133,10 +133,11 @@ public class NetworkIdeaService {
         if (idea.getStatus() != NetworkIdeaStatus.OPEN) {
             throw new InvalidStateException("An answered idea is not changed");
         }
+        OptimisticLocks.check(idea, request.version());
         idea.setTitle(request.title().strip());
         idea.setDescription(blankToNull(request.description()));
-        ideas.save(idea);
-        return view(userId, idea);
+        NetworkIdea saved = ideas.saveAndFlush(idea);
+        return view(userId, saved);
     }
 
     /** Deletes an idea: its author while it is open and no one else voted for it, or the administrators. */
@@ -187,17 +188,18 @@ public class NetworkIdeaService {
         if (idea.getStatus() == NetworkIdeaStatus.MERGED) {
             throw new InvalidStateException("A merged idea is answered through the idea it was merged into");
         }
+        OptimisticLocks.check(idea, change.version());
         boolean moved = idea.getStatus() != change.status();
         idea.setStatus(change.status());
         idea.setStatusNote(blankToNull(change.note()));
         if (moved) {
-            idea.setStatusChangedAt(LocalDateTime.now(clock));
+            idea.setStatusChangedAt(LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())));
         }
-        ideas.save(idea);
+        NetworkIdea saved = ideas.saveAndFlush(idea);
         if (moved) {
             votes.findByIdeaId(id).forEach(vote -> notices.idea(vote.getUserId(), id));
         }
-        return view(userId, idea);
+        return view(userId, saved);
     }
 
     /** Merges a duplicate into the idea it repeats, moving its votes there: the administrators; its voters are told. */
@@ -223,8 +225,8 @@ public class NetworkIdeaService {
         votes.deleteByIdeaId(id);
         duplicate.setStatus(NetworkIdeaStatus.MERGED);
         duplicate.setMergedIntoId(intoId);
-        duplicate.setStatusChangedAt(LocalDateTime.now(clock));
-        ideas.save(duplicate);
+        duplicate.setStatusChangedAt(LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())));
+        ideas.saveAndFlush(duplicate);
         log.info("Administrator {} merged idea {} into {}", userId, id, intoId);
         return view(userId, kept);
     }
@@ -274,7 +276,7 @@ public class NetworkIdeaService {
         NetworkDtos.IdeaRef into = idea.getMergedIntoId() == null ? null : ideas.findById(idea.getMergedIntoId())
             .map(found -> new NetworkDtos.IdeaRef(found.getId(), found.getTitle(), found.getStatus())).orElse(null);
         return new NetworkIdeaDtos.Idea(idea.getId(), idea.getTitle(), idea.getDescription(), idea.getStatus(), idea.getStatusNote(), count, voted,
-            userId.equals(idea.getAuthorId()), author, idea.getCreatedAt(), idea.getStatusChangedAt(), into);
+            userId.equals(idea.getAuthorId()), author, idea.getCreatedAt(), idea.getStatusChangedAt(), into, idea.getVersion());
     }
 
     private static String blankToNull(String text) {

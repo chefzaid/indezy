@@ -56,7 +56,7 @@ class NetworkDraftServiceTest {
         service = new NetworkDraftService(network, posts, drafts, transaction, Clock.fixed(NOW, ZoneOffset.UTC));
         service.setFiles(files);
         lenient().when(files.forDrafts(any())).thenReturn(Map.of());
-        lenient().when(drafts.save(any())).thenAnswer(inv -> {
+        lenient().when(drafts.saveAndFlush(any())).thenAnswer(inv -> {
             NetworkDraft d = inv.getArgument(0);
             if (d.getId() == null) {
                 d.setId(10L);

@@ -16,7 +16,7 @@ public final class NetworkCommunityDtos {
      * (joined on request, read by its members) and whether they asked to join it.
      */
     public record Community(String slug, String name, String description, int members, boolean joined, boolean moderator,
-                            boolean privateCommunity, boolean requested) {
+                            boolean privateCommunity, boolean requested, Long version) {
     }
 
     /** A community's page: the community, its moderators, whether the reader created it or administers the network, and optional pinned post ID. */
@@ -32,10 +32,14 @@ public final class NetworkCommunityDtos {
     }
 
     /** A community to create, or its name and description changed. */
-    public record NewCommunity(@NotBlank @Size(max = 60) String name, @Size(max = 500) String description, Boolean privateCommunity) {
+    public record NewCommunity(@NotBlank @Size(max = 60) String name, @Size(max = 500) String description, Boolean privateCommunity, Long version) {
 
         public NewCommunity(String name, String description) {
-            this(name, description, null);
+            this(name, description, null, null);
+        }
+
+        public NewCommunity(String name, String description, Boolean privateCommunity) {
+            this(name, description, privateCommunity, null);
         }
     }
 

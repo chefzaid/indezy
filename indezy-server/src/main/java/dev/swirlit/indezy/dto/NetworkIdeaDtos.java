@@ -19,7 +19,8 @@ public final class NetworkIdeaDtos {
      * member is gone), the administrators' status and word, and the idea it was merged into.
      */
     public record Idea(Long id, String title, String description, NetworkIdeaStatus status, String statusNote, long votes, boolean voted,
-                       boolean own, NetworkDtos.MemberCard author, LocalDateTime createdAt, LocalDateTime statusChangedAt, NetworkDtos.IdeaRef mergedInto) {
+                       boolean own, NetworkDtos.MemberCard author, LocalDateTime createdAt, LocalDateTime statusChangedAt, NetworkDtos.IdeaRef mergedInto,
+                       Long version) {
     }
 
     /** A page of the board, 20 ideas, and whether the reader administers it (sets statuses, merges duplicates). */
@@ -31,10 +32,18 @@ public final class NetworkIdeaDtos {
     }
 
     /** An idea to propose, or its title and description changed. */
-    public record NewIdea(@NotBlank @Size(min = 5, max = 120) String title, @Size(max = 2000) String description) {
+    public record NewIdea(@NotBlank @Size(min = 5, max = 120) String title, @Size(max = 2000) String description, Long version) {
+
+        public NewIdea(String title, String description) {
+            this(title, description, null);
+        }
     }
 
     /** The administrators' answer: a status (not merged, which merging sets) and an optional word. */
-    public record StatusChange(@NotNull NetworkIdeaStatus status, @Size(max = 500) String note) {
+    public record StatusChange(@NotNull NetworkIdeaStatus status, @Size(max = 500) String note, Long version) {
+
+        public StatusChange(NetworkIdeaStatus status, String note) {
+            this(status, note, null);
+        }
     }
 }

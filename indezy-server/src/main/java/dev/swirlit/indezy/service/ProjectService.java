@@ -429,6 +429,7 @@ public class ProjectService {
         projectChatMessageRepository.deleteByProjectId(id);
         projectAttachmentRepository.deleteByProjectId(id);
         cvShareRepository.deleteByVersionsOfProject(id);
+        contactInteractionRepository.clearCvVersionsOfProject(id);
         cvVersionRepository.deleteByProjectId(id);
         activityReportRepository.deleteByProjectId(id);
         purchaseOrderRepository.deleteByProjectId(id);

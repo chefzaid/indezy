@@ -75,16 +75,26 @@ public class NetworkDraftService {
         return toDtos(found);
     }
 
+    private NetworkLimits limits;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setLimits(NetworkLimits limits) {
+        this.limits = limits;
+    }
+
     @Transactional
     public NetworkDtos.Draft create(Long userId, NetworkDtos.DraftRequest request) {
         network.requireMember(userId);
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         if (drafts.countByAuthorId(userId) >= MAX_DRAFTS) {
             throw new InvalidStateException("A member keeps " + MAX_DRAFTS + " drafts at most");
         }
         NetworkDraft draft = new NetworkDraft();
         draft.setAuthorId(userId);
         write(draft, request);
-        NetworkDraft saved = drafts.save(draft);
+        NetworkDraft saved = drafts.saveAndFlush(draft);
         if (files != null && request.files() != null && !request.files().isEmpty()) {
             files.attachToDraft(userId, request.files(), saved.getId());
         }
@@ -94,12 +104,17 @@ public class NetworkDraftService {
     @Transactional
     public NetworkDtos.Draft update(Long userId, Long id, NetworkDtos.DraftRequest request) {
         network.requireMember(userId);
-        NetworkDraft draft = own(userId, id);
-        write(draft, request);
-        if (files != null && request.files() != null) {
-            files.syncDraftFiles(userId, request.files(), draft.getId());
+        if (limits != null) {
+            limits.notSuspended(userId);
         }
-        return toDto(draft, filesFor(draft.getId()));
+        NetworkDraft draft = own(userId, id);
+        OptimisticLocks.check(draft, request.version());
+        write(draft, request);
+        NetworkDraft saved = drafts.saveAndFlush(draft);
+        if (files != null && request.files() != null) {
+            files.syncDraftFiles(userId, request.files(), saved.getId());
+        }
+        return toDto(saved, filesFor(saved.getId()));
     }
 
     @Transactional
@@ -235,6 +250,6 @@ public class NetworkDraftService {
 
     private static NetworkDtos.Draft toDto(NetworkDraft draft, List<NetworkFileDtos.File> attached) {
         return new NetworkDtos.Draft(draft.getId(), draft.getText(), draft.getScheduledAt(), draft.getUpdatedAt(),
-            draft.getKind(), NetworkPostKinds.toDto(draft.getDetails()), pollOf(draft), attached);
+            draft.getKind(), NetworkPostKinds.toDto(draft.getDetails()), pollOf(draft), attached, draft.getVersion());
     }
 }

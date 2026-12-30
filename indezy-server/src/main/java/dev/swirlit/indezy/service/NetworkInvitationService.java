@@ -252,7 +252,7 @@ public class NetworkInvitationService {
     public void joined(NetworkMemberJoined joined) {
         users.findById(joined.userId()).map(User::getEmail).map(NetworkInvitationService::hash).ifPresent(hash ->
             invitations.findByEmailHashAndJoinedAtIsNull(hash).forEach(invitation -> {
-                invitation.setJoinedAt(LocalDateTime.now(clock));
+                invitation.setJoinedAt(LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())));
                 notices.notify(invitation.getInviterId(), joined.userId(), NetworkNotificationType.INVITE_JOINED, null);
             }));
     }

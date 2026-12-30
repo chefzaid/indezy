@@ -135,12 +135,18 @@ public class ProjectAttachmentService {
 
     @Transactional
     public ProjectAttachmentDto rename(Long id, String newName) {
+        return rename(id, newName, null);
+    }
+
+    @Transactional
+    public ProjectAttachmentDto rename(Long id, String newName, Long version) {
         ProjectAttachment attachment = get(id);
+        OptimisticLocks.check(attachment, version);
         if (newName == null || newName.isBlank()) {
             throw new IllegalArgumentException("File name is required");
         }
         attachment.setFileName(fileName(newName));
-        return toDto(attachments.save(attachment));
+        return toDto(attachments.saveAndFlush(attachment));
     }
 
     @Transactional
@@ -160,12 +166,12 @@ public class ProjectAttachmentService {
 
     private static ProjectAttachmentDto toDto(ProjectAttachmentRepository.Summary summary) {
         return new ProjectAttachmentDto(summary.getId(), summary.getFileName(), summary.getContentType(), summary.getSizeBytes(),
-            summary.getCreatedAt(), AttachmentTypes.isInline(summary.getContentType()), summary.getCvProfileId());
+            summary.getCreatedAt(), AttachmentTypes.isInline(summary.getContentType()), summary.getCvProfileId(), summary.getVersion());
     }
 
     private static ProjectAttachmentDto toDto(ProjectAttachment attachment) {
         return new ProjectAttachmentDto(attachment.getId(), attachment.getFileName(), attachment.getContentType(),
             attachment.getSizeBytes(), attachment.getCreatedAt(), AttachmentTypes.isInline(attachment.getContentType()),
-            attachment.getCvProfileId());
+            attachment.getCvProfileId(), attachment.getVersion());
     }
 }

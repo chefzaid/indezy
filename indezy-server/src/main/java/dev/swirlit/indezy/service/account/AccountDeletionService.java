@@ -90,20 +90,22 @@ public class AccountDeletionService {
      * when 2FA is enabled.
      */
     public LocalDate request(Long userId, Long sessionId, String confirmation, String currentPassword, String totpCode) {
+        // Read user & run BCrypt password verification outside any write transaction so no DB connection is held during hashing.
+        User snapshot = users.findById(userId).filter(User::isActive).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        if (confirmation == null || !confirmation.strip().equalsIgnoreCase(snapshot.getEmail())) {
+            throw new IllegalArgumentException("Type the account's email address to confirm");
+        }
+        boolean ssoSession = sessionId != null && sessionRepository != null && sessionRepository.findById(sessionId)
+            .map(session -> session.getMethod() == SignInMethod.KEYCLOAK).orElse(false);
+        if (!ssoSession && passwords != null && snapshot.getPasswordHash() != null && !snapshot.getPasswordHash().isBlank()) {
+            if (currentPassword == null || currentPassword.isBlank() || !passwords.matches(currentPassword, snapshot.getPasswordHash())) {
+                throw new IllegalArgumentException("Current password is invalid");
+            }
+        }
         record Held(User user, LocalDate purgeOn) {
         }
         Held held = transactions.execute(status -> {
             User user = users.findById(userId).filter(User::isActive).orElseThrow(() -> new ResourceNotFoundException("User not found"));
-            if (confirmation == null || !confirmation.strip().equalsIgnoreCase(user.getEmail())) {
-                throw new IllegalArgumentException("Type the account's email address to confirm");
-            }
-            boolean ssoSession = sessionId != null && sessionRepository != null && sessionRepository.findById(sessionId)
-                .map(session -> session.getMethod() == SignInMethod.KEYCLOAK).orElse(false);
-            if (!ssoSession && passwords != null && user.getPasswordHash() != null && !user.getPasswordHash().isBlank()) {
-                if (currentPassword == null || currentPassword.isBlank() || !passwords.matches(currentPassword, user.getPasswordHash())) {
-                    throw new IllegalArgumentException("Current password is invalid");
-                }
-            }
             if (totp != null && Boolean.TRUE.equals(user.getTwoFactorEnabled()) && user.getTwoFactorSecret() != null) {
                 String trimmedCode = totpCode == null ? null : totpCode.trim();
                 var matched = totp.matchingStep(user.getTwoFactorSecret(), trimmedCode, user.getLastTotpStep());

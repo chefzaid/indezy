@@ -298,7 +298,7 @@ public class MissionPortalService {
             report.setValidatorName(decision.validatorName().strip());
             report.setDecisionComment(comment);
             report.setDecidedAt(clock.instant());
-            ActivityReport saved = reports.save(report);
+            ActivityReport saved = reports.saveAndFlush(report);
             if (webhooks != null) {
                 webhooks.publish(link.getFreelanceId(),
                     decision.approved() ? dev.swirlit.indezy.model.enums.WebhookEvent.ACTIVITY_REPORT_APPROVED :

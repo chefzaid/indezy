@@ -2,6 +2,9 @@ package dev.swirlit.indezy.repository;
 
 import dev.swirlit.indezy.model.NetworkMessageReaction;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
@@ -15,4 +18,8 @@ public interface NetworkMessageReactionRepository extends JpaRepository<NetworkM
 
     /** For the account's data export. */
     List<NetworkMessageReaction> findByUserId(Long userId);
+
+    @Modifying
+    @Query("delete from NetworkMessageReaction r where r.messageId in :messageIds")
+    void deleteByMessageIdIn(@Param("messageIds") Collection<Long> messageIds);
 }

@@ -16,11 +16,16 @@ import java.util.List;
 public record PipelineTemplateStepsRequest(
     @NotBlank @Size(max = PipelineTemplate.NAME_MAX) String name,
     Long freelanceId,
-    @NotEmpty @Size(max = PipelineTemplate.STEPS_MAX) List<@NotNull @Valid Step> steps) {
+    @NotEmpty @Size(max = PipelineTemplate.STEPS_MAX) List<@NotNull @Valid Step> steps,
+    Long version) {
 
     // Copied without refusing nulls, so that validation, not the copy, answers a missing list or step.
     public PipelineTemplateStepsRequest {
         steps = steps == null ? null : Collections.unmodifiableList(new ArrayList<>(steps));
+    }
+
+    public PipelineTemplateStepsRequest(String name, Long freelanceId, List<Step> steps) {
+        this(name, freelanceId, steps, null);
     }
 
     public record Step(

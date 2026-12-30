@@ -46,6 +46,12 @@ public class CvVersionService {
     private final CvProfileService profiles;
     private final CareerService career;
     private final CvShareRepository shares;
+    private dev.swirlit.indezy.repository.ContactInteractionRepository interactions;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setInteractions(dev.swirlit.indezy.repository.ContactInteractionRepository repo) {
+        this.interactions = repo;
+    }
 
     /** A version to keep: its label (none for the date only), its language, the wording kept in the review. */
     public record VersionRequest(@Size(max = CvVersion.LABEL_MAX) String label, DocumentLanguage language,
@@ -218,6 +224,9 @@ public class CvVersionService {
     @Transactional
     public void delete(Long projectId, Long id) {
         CvVersion version = owned(projectId, id);
+        if (interactions != null) {
+            interactions.clearCvVersion(version.getId());
+        }
         // Its links go with it: they would only answer "invalid or expired".
         shares.deleteByVersionId(version.getId());
         versions.delete(version);

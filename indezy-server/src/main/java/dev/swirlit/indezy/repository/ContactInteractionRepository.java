@@ -66,6 +66,16 @@ public interface ContactInteractionRepository extends JpaRepository<ContactInter
     @Query("UPDATE ContactInteraction i SET i.project = null WHERE i.project.id = :projectId")
     int clearProject(@Param("projectId") Long projectId);
 
+    /** Unlinks a CV version from historical interactions before deleting the version. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE ContactInteraction i SET i.cvVersionId = null WHERE i.cvVersionId = :cvVersionId")
+    int clearCvVersion(@Param("cvVersionId") Long cvVersionId);
+
+    /** Unlinks all CV versions belonging to a project before deleting the project. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE ContactInteraction i SET i.cvVersionId = null WHERE i.cvVersionId IN (SELECT v.id FROM CvVersion v WHERE v.projectId = :projectId)")
+    int clearCvVersionsOfProject(@Param("projectId") Long projectId);
+
     long countByContactId(Long contactId);
 
     /** The emails Indezy sent for workspace {@code freelanceId} since {@code since}. */

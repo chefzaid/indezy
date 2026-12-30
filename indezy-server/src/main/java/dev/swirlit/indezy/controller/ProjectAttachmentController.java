@@ -67,14 +67,18 @@ public class ProjectAttachmentController {
             AttachmentTypes.isInline(attachment.getContentType()));
     }
 
-    public record RenameRequest(@NotBlank @Size(max = ProjectAttachment.NAME_MAX) String fileName) {
+    public record RenameRequest(@NotBlank @Size(max = ProjectAttachment.NAME_MAX) String fileName, Long version) {
+
+        public RenameRequest(String fileName) {
+            this(fileName, null);
+        }
     }
 
     @Operation(summary = "Rename a file of an opportunity")
     @PatchMapping("/attachments/{id}")
     public ProjectAttachmentDto rename(@PathVariable Long id, @Valid @RequestBody RenameRequest request) {
         accessGuard.requireProjectAttachment(id);
-        return attachmentService.rename(id, request.fileName());
+        return attachmentService.rename(id, request.fileName(), request.version());
     }
 
     @Operation(summary = "Delete a file of an opportunity")

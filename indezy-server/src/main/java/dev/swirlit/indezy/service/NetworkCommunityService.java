@@ -132,7 +132,7 @@ public class NetworkCommunityService {
         boolean administrator = admin.isAdmin(userId);
         // The administrators have the creator's hand in every community: the last word.
         return new NetworkCommunityDtos.Page(new NetworkCommunityDtos.Community(view.slug(), view.name(), view.description(), view.members(),
-            view.joined(), view.moderator() || administrator, view.privateCommunity(), view.requested()), moderators,
+            view.joined(), view.moderator() || administrator, view.privateCommunity(), view.requested(), view.version()), moderators,
             community.getCreatorId().equals(userId) || administrator, community.getPinnedPostId());
     }
 
@@ -143,6 +143,7 @@ public class NetworkCommunityService {
             limits.notSuspended(userId);
         }
         NetworkCommunity community = moderated(userId, slug);
+        OptimisticLocks.check(community, request.version());
         community.setName(request.name().strip());
         community.setDescription(blankToNull(request.description()));
         if (request.privateCommunity() != null) {
@@ -152,7 +153,7 @@ public class NetworkCommunityService {
                 pending(community.getId()).forEach(waiting -> accept(userId, community, waiting));
             }
         }
-        communities.save(community);
+        communities.saveAndFlush(community);
         return page(userId, slug);
     }
 
@@ -491,7 +492,7 @@ public class NetworkCommunityService {
     private static NetworkCommunityDtos.Community view(NetworkCommunity community, int size, NetworkCommunityMember mine) {
         boolean joined = mine != null && !mine.isRemoved() && !mine.isPending();
         return new NetworkCommunityDtos.Community(community.getSlug(), community.getName(), community.getDescription(), size, joined,
-            joined && mine.isModerator(), community.isPrivate(), mine != null && mine.isPending());
+            joined && mine.isModerator(), community.isPrivate(), mine != null && mine.isPending(), community.getVersion());
     }
 
     /** A slug from the name ("Kafka à Lyon" reads "kafka-a-lyon"), made unique with a number when taken. */

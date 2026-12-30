@@ -49,7 +49,9 @@ public final class RecurringExpenseDtos {
         Long version) {
     }
 
-    public record ConfirmRecurringRequest(String month, Long receiptId) {
+    public record ConfirmRecurringRequest(
+        @jakarta.validation.constraints.Pattern(regexp = "^\\d{4}-(0[1-9]|1[0-2])$") @Size(max = 7) String month,
+        Long receiptId) {
     }
 
     public record ForwardingAddress(boolean enabled, String address) {

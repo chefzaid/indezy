@@ -31,6 +31,7 @@ public class ProjectArchivingScheduler {
 
     @Scheduled(cron = "0 30 3 * * *", zone = "Europe/Paris")
     public void archiveIdle() {
-        archiving.archiveIdle(LocalDateTime.now(clock.withZone(ZoneId.systemDefault())));
+        archiving.archiveIdle(LocalDateTime.now(clock.withZone(ZoneId.systemDefault())),
+            LocalDateTime.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)));
     }
 }

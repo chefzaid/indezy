@@ -43,10 +43,22 @@ public class NetworkGroupService {
     private final NetworkRestrictionRepository restrictions;
     private final NetworkEvents events;
     private NetworkLimits networkLimits;
+    private dev.swirlit.indezy.repository.NetworkMessageRepository messageRepository;
+    private dev.swirlit.indezy.repository.NetworkMessageReactionRepository reactionRepository;
+    private NetworkFileService fileService;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setNetworkLimits(NetworkLimits nl) {
         this.networkLimits = nl;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setConversationCleanup(dev.swirlit.indezy.repository.NetworkMessageRepository msgs,
+                                dev.swirlit.indezy.repository.NetworkMessageReactionRepository reacts,
+                                NetworkFileService files) {
+        this.messageRepository = msgs;
+        this.reactionRepository = reacts;
+        this.fileService = files;
     }
 
     /** Creates a group with its name and members, each following the reader or followed by them. */
@@ -98,6 +110,9 @@ public class NetworkGroupService {
     @Transactional
     public NetworkMessageDtos.Conversation removeMember(Long userId, Long groupId, String handle) {
         NetworkMember creator = network.requireMember(userId);
+        if (networkLimits != null) {
+            networkLimits.notSuspended(userId);
+        }
         NetworkConversation group = ownGroup(userId, groupId);
         NetworkMember target = follows.visible(creator, handle.strip().toLowerCase(Locale.ROOT));
         if (target.getUserId().equals(userId)) {
@@ -121,19 +136,36 @@ public class NetworkGroupService {
         participants.delete(participants.findByConversationIdAndUserId(group.getId(), userId)
             .orElseThrow(() -> new ResourceNotFoundException(NetworkConversations.NOT_FOUND)));
         participants.flush();
-        if (userId.equals(group.getCreatedBy())) {
-            List<NetworkConversationMember> remaining = participants.findByConversationId(groupId).stream()
-                .sorted(java.util.Comparator.comparing(NetworkConversationMember::getCreatedAt,
-                    java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()))
-                    .thenComparing(NetworkConversationMember::getId, java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
-                .toList();
-            if (!remaining.isEmpty()) {
-                group.setCreatedBy(remaining.getFirst().getUserId());
-                conversations.save(group);
-            }
+        List<NetworkConversationMember> remaining = participants.findByConversationId(groupId).stream()
+            .sorted(java.util.Comparator.comparing(NetworkConversationMember::getCreatedAt,
+                java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()))
+                .thenComparing(NetworkConversationMember::getId, java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
+            .toList();
+        if (remaining.isEmpty()) {
+            purgeEmptyGroup(group);
+        } else if (userId.equals(group.getCreatedBy())) {
+            group.setCreatedBy(remaining.getFirst().getUserId());
+            conversations.save(group);
         }
         log.info("Member {} left group {}", userId, groupId);
         changed(groupId, List.of(userId));
+    }
+
+    private void purgeEmptyGroup(NetworkConversation group) {
+        if (messageRepository != null) {
+            List<Long> messageIds = messageRepository.findByConversationIdOrderByIdAsc(group.getId()).stream()
+                .map(dev.swirlit.indezy.model.NetworkMessage::getId).toList();
+            if (!messageIds.isEmpty()) {
+                if (reactionRepository != null) {
+                    reactionRepository.deleteByMessageIdIn(messageIds);
+                }
+                if (fileService != null) {
+                    fileService.deleteForMessages(messageIds);
+                }
+            }
+            messageRepository.deleteByConversationId(group.getId());
+        }
+        conversations.delete(group);
     }
 
     /** A group the reader created; not found for another's or a conversation between two, refused once they left it. */

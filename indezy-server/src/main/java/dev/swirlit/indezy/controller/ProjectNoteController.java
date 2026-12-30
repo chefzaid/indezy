@@ -52,7 +52,7 @@ public class ProjectNoteController {
             @Valid @RequestBody ProjectNoteDto request) {
         log.debug("PUT /projects/{}/notes/{} - Updating note", projectId, noteId);
         accessGuard.requireProject(projectId);
-        return ResponseEntity.ok(projectNoteService.updateNote(projectId, noteId, request.getContent()));
+        return ResponseEntity.ok(projectNoteService.updateNote(projectId, noteId, request.getContent(), request.getVersion()));
     }
 
     @Operation(summary = "Delete project note", description = "Remove a note from the project's journal")

@@ -236,16 +236,16 @@ public final class NetworkDtos {
         }
     }
 
-    /** A draft of the member's: its text, kind, structured facts, poll, files and schedule. */
+    /** A draft of the member's: its text, kind, structured facts, poll, files, schedule and optimistic-lock version. */
     public record Draft(Long id, String text, Instant scheduledAt, LocalDateTime updatedAt,
-                        NetworkPostKind kind, PostDetails details, NewPoll poll, List<NetworkFileDtos.File> files) {
+                        NetworkPostKind kind, PostDetails details, NewPoll poll, List<NetworkFileDtos.File> files, Long version) {
 
         public Draft {
             files = files == null ? List.of() : List.copyOf(files);
         }
 
         public Draft(Long id, String text, Instant scheduledAt, LocalDateTime updatedAt) {
-            this(id, text, scheduledAt, updatedAt, NetworkPostKind.POST, null, null, List.of());
+            this(id, text, scheduledAt, updatedAt, NetworkPostKind.POST, null, null, List.of(), null);
         }
 
         @Override
@@ -254,17 +254,22 @@ public final class NetworkDtos {
         }
     }
 
-    /** A draft to keep: its text, optional kind/details/poll/files, and when to publish it on its own, from a minute to 30 days ahead. */
+    /** A draft to keep: its text, optional kind/details/poll/files, schedule and optional optimistic-lock version. */
     public record DraftRequest(@NotBlank @Size(max = 3000) String text, Instant scheduledAt,
                                NetworkPostKind kind, @Valid PostDetails details, @Valid NewPoll poll,
-                               @Size(max = 7) List<NetworkFileDtos.@Valid Ref> files) {
+                               @Size(max = 7) List<NetworkFileDtos.@Valid Ref> files, Long version) {
 
         public DraftRequest {
             files = files == null ? null : List.copyOf(files);
         }
 
         public DraftRequest(String text, Instant scheduledAt) {
-            this(text, scheduledAt, null, null, null, null);
+            this(text, scheduledAt, null, null, null, null, null);
+        }
+
+        public DraftRequest(String text, Instant scheduledAt, NetworkPostKind kind, PostDetails details, NewPoll poll,
+                            List<NetworkFileDtos.Ref> files) {
+            this(text, scheduledAt, kind, details, poll, files, null);
         }
 
         @Override

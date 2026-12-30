@@ -193,6 +193,7 @@ public class NetworkPostService {
     @Transactional
     public void pin(Long userId, Long postId, boolean pinned) {
         NetworkMember member = network.requireMember(userId);
+        limits.notSuspended(userId);
         NetworkPost post = posts.findByIdAndAuthorId(postId, userId).orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
         if (pinned) {
             member.setPinnedPostId(post.getId());
@@ -423,6 +424,7 @@ public class NetworkPostService {
     @Transactional
     public NetworkDtos.Post repostsOff(Long userId, Long postId, boolean off) {
         network.requireMember(userId);
+        limits.notSuspended(userId);
         NetworkPost post = posts.findByIdAndAuthorId(postId, userId).orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
         post.setRepostsOff(off);
         return reread(post, userId);

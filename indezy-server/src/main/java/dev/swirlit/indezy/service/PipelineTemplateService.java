@@ -91,6 +91,7 @@ public class PipelineTemplateService {
     /** Updates a template's name and steps. */
     public PipelineTemplateDto update(Long id, PipelineTemplateStepsRequest request) {
         PipelineTemplate template = find(id);
+        OptimisticLocks.check(template, request.version());
         String name = request.name().strip();
         Long freelanceId = template.getFreelance().getId();
         templates.findFirstByFreelanceIdAndNameIgnoreCase(freelanceId, name)
@@ -171,6 +172,7 @@ public class PipelineTemplateService {
         return new PipelineTemplateDto(template.getId(), template.getName(),
             template.getClient() == null ? null : template.getClient().getId(),
             template.getClient() == null ? null : template.getClient().getCompanyName(),
-            template.getSteps().stream().map(step -> new PipelineTemplateDto.Step(step.getTitle(), step.checklistItems())).toList());
+            template.getSteps().stream().map(step -> new PipelineTemplateDto.Step(step.getTitle(), step.checklistItems())).toList(),
+            template.getVersion());
     }
 }

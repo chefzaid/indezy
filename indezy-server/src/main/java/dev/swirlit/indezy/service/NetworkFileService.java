@@ -358,6 +358,14 @@ public class NetworkFileService {
             Boolean.TRUE.equals(file.getHasPreview()) ? links.url(file.getId(), NetworkFileLinks.PREVIEW, now) : null);
     }
 
+    /** Deletes every file attached to the given message IDs (e.g. when an empty group conversation is purged). */
+    public void deleteForMessages(java.util.Collection<Long> messageIds) {
+        if (messageIds == null || messageIds.isEmpty()) {
+            return;
+        }
+        drop(files.findByMessageIdInOrderByPositionAscIdAsc(messageIds).stream().map(NetworkFile::getId).toList());
+    }
+
     private void drop(List<Long> ids) {
         if (!ids.isEmpty()) {
             contents.deleteByFileIdIn(ids);

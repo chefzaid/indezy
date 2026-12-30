@@ -366,7 +366,7 @@ public class ActivityReportService {
         report.setValidatorName(request.getValidatorName() == null ? "" : request.getValidatorName().trim());
         report.setDecidedAt(clock.instant());
         report.setDecisionComment(comment);
-        ActivityReport saved = activityReportRepository.save(report);
+        ActivityReport saved = activityReportRepository.saveAndFlush(report);
         webhooks.publish(workspaceOf(saved.getProject()), approved ? WebhookEvent.ACTIVITY_REPORT_APPROVED : WebhookEvent.ACTIVITY_REPORT_REJECTED,
             WebhookPayloads.report(saved));
         notices.pushReportDecision(saved, approved, pushService, users);

@@ -23,4 +23,10 @@ public class ProjectNoteDto {
     private String content;
 
     private LocalDateTime createdAt;
+
+    private Long version;
+
+    public ProjectNoteDto(Long id, Long projectId, String content, LocalDateTime createdAt) {
+        this(id, projectId, content, createdAt, null);
+    }
 }
