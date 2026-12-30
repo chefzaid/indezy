@@ -53,11 +53,32 @@ class NetworkFileServiceTest {
         verify(scanner, never()).scan(any());
     }
 
+    private final java.util.Map<Long, NetworkFile> storedFiles = new java.util.HashMap<>();
+
+    @org.junit.jupiter.api.BeforeEach
+    void stubBatchFindAllById() {
+        when(files.findAllById(any())).thenAnswer(inv -> {
+            Iterable<Long> ids = inv.getArgument(0);
+            if (ids == null) {
+                return List.of();
+            }
+            List<NetworkFile> found = new ArrayList<>();
+            for (Long reqId : ids) {
+                NetworkFile match = storedFiles.get(reqId);
+                if (match != null) {
+                    found.add(match);
+                }
+            }
+            return found;
+        });
+    }
+
     private NetworkFile file(long id, long owner, NetworkFileKind kind) {
         NetworkFile file = new NetworkFile();
         file.setId(id);
         file.setOwnerId(owner);
         file.setKind(kind);
+        storedFiles.put(id, file);
         when(files.findById(id)).thenReturn(Optional.of(file));
         return file;
     }

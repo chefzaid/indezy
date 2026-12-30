@@ -2,6 +2,7 @@ package dev.swirlit.indezy.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
@@ -14,7 +15,7 @@ import java.time.Instant;
  * a row whose window ended is dropped every night.
  */
 @Entity
-@Table(name = "login_failures")
+@Table(name = "login_failures", indexes = @Index(name = "idx_login_failures_window_ends", columnList = "window_ends_at"))
 @Getter
 @Setter
 public class LoginFailure extends BaseEntity {

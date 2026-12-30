@@ -1,6 +1,5 @@
 package dev.swirlit.indezy.push;
 
-import dev.swirlit.indezy.constants.UserPreferenceDefaults;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.InterviewStep;
 import dev.swirlit.indezy.model.Project;
@@ -23,9 +22,12 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -115,16 +117,23 @@ public class PushReminders {
         if (searches == null) {
             return 0;
         }
+        List<Long> userIds = subscriptions.findUserIds();
+        if (userIds.isEmpty()) {
+            return 0;
+        }
+        Map<Long, User> activeUsers = preloadActiveUsers(userIds);
+        Map<String, Freelance> workspaces = preloadWorkspaces(activeUsers);
         int pushed = 0;
-        for (Long userId : subscriptions.findUserIds()) {
+        for (Long userId : userIds) {
+            User user = activeUsers.get(userId);
+            Freelance workspace = user == null ? null : workspaces.get(user.getEmail());
+            if (workspace == null) {
+                continue;
+            }
+            Long freelanceId = workspace.getId();
+            long previous = Optional.ofNullable(user.getOffersPushedTotal()).orElse(0L);
             boolean told = claimAndPush("new offers", userId, () -> {
-                Optional<User> user = users.findById(userId).filter(User::isActive);
-                Optional<Long> freelanceId = user.flatMap(account -> freelances.findByEmail(account.getEmail())).map(Freelance::getId);
-                if (freelanceId.isEmpty()) {
-                    return null;
-                }
-                long total = searches.alerts(freelanceId.get()).newOffers();
-                long previous = Optional.ofNullable(user.get().getOffersPushedTotal()).orElse(0L);
+                long total = searches.alerts(freelanceId).newOffers();
                 if (total == previous || users.claimOffersPush(userId, previous, total) == 0 || total < previous) {
                     return null;
                 }
@@ -152,14 +161,34 @@ public class PushReminders {
     /** Pushes the interviews starting within the hour, each once; how many were pushed. */
     public int interviews() {
         LocalDateTime now = LocalDateTime.now(clock.withZone(PARIS));
+        List<InterviewStep> due = steps.findRemindersDue(StepStatus.PLANNED, now, now.plus(AHEAD));
+        if (due.isEmpty()) {
+            return 0;
+        }
+        List<String> emails = due.stream()
+            .map(step -> step.getProject().getFreelance().getEmail())
+            .filter(Objects::nonNull).distinct().toList();
+        Map<String, User> byEmail = new HashMap<>();
+        if (!emails.isEmpty()) {
+            users.findByEmailIn(emails).stream().filter(User::isActive)
+                .forEach(user -> byEmail.putIfAbsent(user.getEmail(), user));
+        }
+        if (byEmail.isEmpty()) {
+            return 0;
+        }
+        Set<Long> subscribed = Set.copyOf(subscriptions.findUserIds());
         int pushed = 0;
-        for (InterviewStep step : steps.findRemindersDue(StepStatus.PLANNED, now, now.plus(AHEAD))) {
+        for (InterviewStep step : due) {
+            User user = byEmail.get(step.getProject().getFreelance().getEmail());
+            if (user == null || !subscribed.contains(user.getId())) {
+                continue;
+            }
+            Long userId = user.getId();
             boolean told = claimAndPush("interview", step.getId(), () -> {
-                Optional<User> user = users.findByEmail(step.getProject().getFreelance().getEmail()).filter(User::isActive);
-                if (user.isEmpty() || subscriptions.findByUserId(user.get().getId()).isEmpty() || steps.claimReminder(step.getId(), clock.instant()) == 0) {
+                if (steps.claimReminder(step.getId(), clock.instant()) == 0) {
                     return null;
                 }
-                return new PendingPush(PushEvent.INTERVIEWS, user.get().getId(), interviewText(step), "/projects/" + step.getProject().getId());
+                return new PendingPush(PushEvent.INTERVIEWS, userId, interviewText(step), "/projects/" + step.getProject().getId());
             });
             pushed += told ? 1 : 0;
         }
@@ -171,17 +200,24 @@ public class PushReminders {
 
     /** Pushes each account with a browser to tell its follow-ups due, once a day; how many accounts were told. */
     public int followUps() {
+        List<Long> userIds = subscriptions.findUserIds();
+        if (userIds.isEmpty()) {
+            return 0;
+        }
+        Map<Long, User> activeUsers = preloadActiveUsers(userIds);
+        Map<String, Freelance> workspaces = preloadWorkspaces(activeUsers);
         LocalDate today = LocalDate.now(clock.withZone(PARIS));
         int pushed = 0;
-        for (Long userId : subscriptions.findUserIds()) {
+        for (Long userId : userIds) {
+            User user = activeUsers.get(userId);
+            Freelance workspace = user == null ? null : workspaces.get(user.getEmail());
+            if (workspace == null) {
+                continue;
+            }
+            Long freelanceId = workspace.getId();
+            int followUpDays = user.getFollowUpDays();
             boolean told = claimAndPush("follow-ups", userId, () -> {
-                Optional<Long> freelanceId = users.findById(userId).filter(User::isActive)
-                    .flatMap(user -> freelances.findByEmail(user.getEmail())).map(Freelance::getId);
-                if (freelanceId.isEmpty()) {
-                    return null;
-                }
-                int followUpDays = freelances.findFollowUpDays(freelanceId.get()).orElse(UserPreferenceDefaults.FOLLOW_UP_DAYS);
-                int due = interactions.followUpsDue(freelanceId.get(), followUpDays, today).size();
+                int due = interactions.followUpsDue(freelanceId, followUpDays, today).size();
                 if (due == 0 || users.claimFollowUpsPush(userId, today) == 0) {
                     return null;
                 }
@@ -190,6 +226,21 @@ public class PushReminders {
             pushed += told ? 1 : 0;
         }
         return pushed;
+    }
+
+    private Map<Long, User> preloadActiveUsers(List<Long> userIds) {
+        Map<Long, User> active = new HashMap<>();
+        users.findAllById(userIds).stream().filter(User::isActive).forEach(user -> active.put(user.getId(), user));
+        return active;
+    }
+
+    private Map<String, Freelance> preloadWorkspaces(Map<Long, User> activeUsers) {
+        List<String> emails = activeUsers.values().stream().map(User::getEmail).filter(Objects::nonNull).distinct().toList();
+        Map<String, Freelance> workspaces = new HashMap<>();
+        if (!emails.isEmpty()) {
+            freelances.findByEmailIn(emails).forEach(f -> workspaces.putIfAbsent(f.getEmail(), f));
+        }
+        return workspaces;
     }
 
     static Map<DocumentLanguage, String[]> interviewText(InterviewStep step) {

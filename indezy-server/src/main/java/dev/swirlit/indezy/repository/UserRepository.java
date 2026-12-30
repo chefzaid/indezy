@@ -42,6 +42,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
      */
     Optional<User> findByEmail(String email);
 
+    List<User> findByEmailIn(Collection<String> emails);
+
     /** An account by its address whatever its case: the first one, should two older accounts differ only by it. */
     Optional<User> findFirstByEmailIgnoreCaseOrderByIdAsc(String email);
 

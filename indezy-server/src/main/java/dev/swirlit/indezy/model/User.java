@@ -26,6 +26,7 @@ import java.util.stream.Collectors;
 @Table(name = "users", indexes = {
     @Index(name = "idx_users_public_cv_profile", columnList = "public_cv_profile_id"),
     @Index(name = "idx_users_deleted_at", columnList = "deleted_at"),
+    @Index(name = "idx_users_disabled_at", columnList = "disabled_at"),
     @Index(name = "idx_users_created_at", columnList = "created_at"),
     @Index(name = "idx_users_autopilot", columnList = "autopilot")
 })

@@ -12,7 +12,10 @@ import lombok.Setter;
 
 /** Something that happened to an account (a sign-in, a password change...), kept a year for its owner to read. */
 @Entity
-@Table(name = "account_events", indexes = @Index(name = "idx_account_events_user", columnList = "user_id, created_at"))
+@Table(name = "account_events", indexes = {
+    @Index(name = "idx_account_events_user", columnList = "user_id, created_at"),
+    @Index(name = "idx_account_events_created_at", columnList = "created_at")
+})
 @Getter
 @Setter
 public class AccountEvent extends BaseEntity {

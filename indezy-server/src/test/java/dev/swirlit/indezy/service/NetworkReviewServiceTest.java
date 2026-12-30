@@ -160,12 +160,13 @@ class NetworkReviewServiceTest {
         legacy1.setAuthorId(1L);
         NetworkReview legacy2 = new NetworkReview();
         legacy2.setAuthorId(2L);
+        NetworkReview existing2 = new NetworkReview();
+        existing2.setAuthorId(2L);
         when(reviews.findByCompanyKey("name:acme corp")).thenReturn(List.of(legacy1, legacy2));
-        when(reviews.findByAuthorIdAndCompanyKey(1L, "siren:552100554")).thenReturn(Optional.empty());
-        when(reviews.findByAuthorIdAndCompanyKey(2L, "siren:552100554")).thenReturn(Optional.of(new NetworkReview()));
+        when(reviews.findByCompanyKey("siren:552100554")).thenReturn(List.of(existing2));
         service.migrateNameKeyToSiren(client);
         assertThat(legacy1.getCompanyKey()).isEqualTo("siren:552100554");
-        verify(reviews).save(legacy1);
+        verify(reviews).saveAll(List.of(legacy1));
 
         // readable, held, release (publish with edited text & reject), companyName, remove, export
         NetworkReview held = new NetworkReview();
@@ -740,9 +741,11 @@ class NetworkReviewServiceTest {
         NetworkReview legacy = new NetworkReview();
         legacy.setAuthorId(12L);
         legacy.setTrack(NetworkReviewTrack.INTERVIEW);
+        NetworkReview alreadyMigrated = new NetworkReview();
+        alreadyMigrated.setAuthorId(12L);
+        alreadyMigrated.setTrack(NetworkReviewTrack.INTERVIEW);
         when(reviews.findByCompanyKey("name:acme corp")).thenReturn(List.of(legacy));
-        when(reviews.findByAuthorIdAndCompanyKeyAndTrack(12L, "siren:552100554", NetworkReviewTrack.INTERVIEW))
-            .thenReturn(Optional.of(new NetworkReview()));
+        when(reviews.findByCompanyKey("siren:552100554")).thenReturn(List.of(alreadyMigrated));
         service.migrateNameKeyToSiren(client);
         assertThat(new NetworkReviewService.Exported("name:acme", "Acme", NetworkReviewKind.CLIENT, NetworkReviewTrack.MISSION,
             5, 5, 5, true, null, null, null, null, null, null, null, null, null, null, null, "t", null, null, null,

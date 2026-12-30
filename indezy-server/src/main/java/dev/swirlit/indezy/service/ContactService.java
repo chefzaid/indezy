@@ -246,14 +246,12 @@ public class ContactService {
             projectRepository.clearActivityValidator(ids);
             projectRepository.clearSecondaryActivityValidator(ids);
         }
-        ProspectionSequenceService sequences = this.prospectionSequences;
-        if (sequences != null) {
-            for (Long contactId : ids) {
-                sequences.stopForContact(contactId, dev.swirlit.indezy.model.enums.CampaignRecipientStatus.STOPPED_DNC);
-            }
-        }
         if (campaignRecipientRepository != null) {
             campaignRecipientRepository.deleteByContactIdIn(ids);
+        } else if (prospectionSequences != null) {
+            for (Long contactId : ids) {
+                prospectionSequences.stopForContact(contactId, dev.swirlit.indezy.model.enums.CampaignRecipientStatus.STOPPED_DNC);
+            }
         }
     }
 

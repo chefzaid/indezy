@@ -20,11 +20,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -76,6 +78,7 @@ public class NetworkDigestService {
             List<NetworkFollow> recent = follows.findByFollowedIdAndCreatedAtAfterOrderByCreatedAtDesc(userId, since).stream()
                 .filter(follow -> !blocked.contains(follow.getFollowerId())).toList();
             newFollowers = recent.size();
+            preloadCards(recent.stream().map(NetworkFollow::getFollowerId).toList(), cards);
             names = recent.stream().map(follow -> card(follow.getFollowerId(), cards)).flatMap(Optional::stream).limit(NAMED)
                 .map(card -> (card.firstName() + " " + card.lastName()).strip()).toList();
             viewers = views.findByMemberIdAndViewedAtAfterOrderByViewedAtDesc(userId, since).stream().map(NetworkPageView::getViewerId)
@@ -92,8 +95,10 @@ public class NetworkDigestService {
             return List.of();
         }
         Set<Long> closed = postService.closedCommunities(userId);
-        List<NetworkPost> found = posts.findTop500ByAuthorIdInAndCreatedAtAfterOrderByCreatedAtDesc(authors, since).stream()
-            .filter(post -> post.getCommunityId() == null || !closed.contains(post.getCommunityId()))
+        List<NetworkPost> visible = posts.findTop500ByAuthorIdInAndCreatedAtAfterOrderByCreatedAtDesc(authors, since).stream()
+            .filter(post -> post.getCommunityId() == null || !closed.contains(post.getCommunityId())).toList();
+        preloadCards(visible.stream().map(NetworkPost::getAuthorId).toList(), cards);
+        List<NetworkPost> found = visible.stream()
             .filter(post -> card(post.getAuthorId(), cards).isPresent()).toList();
         Map<Long, Long> reactions = reactions(found, blocked);
         return found.stream().filter(post -> reactions.getOrDefault(post.getId(), 0L) > 0)
@@ -115,12 +120,26 @@ public class NetworkDigestService {
         }
         excluded.add(userId);
         Set<Long> closed = postService.closedCommunities(userId);
-        return posts.findTop500ByKindAndAuthorIdNotInOrderByCreatedAtDescIdDesc(NetworkPostKind.MISSION, excluded).stream()
+        List<NetworkPost> candidates = posts.findTop500ByKindAndAuthorIdNotInOrderByCreatedAtDescIdDesc(NetworkPostKind.MISSION, excluded).stream()
             .filter(post -> post.getCreatedAt().isAfter(since))
             .filter(post -> post.getCommunityId() == null || !closed.contains(post.getCommunityId()))
+            .filter(post -> NetworkMissionAlerts.matches(NetworkPostKinds.toDto(post.getDetails()), mine.get())).toList();
+        preloadCards(candidates.stream().map(NetworkPost::getAuthorId).toList(), cards);
+        return candidates.stream()
             .filter(post -> card(post.getAuthorId(), cards).isPresent())
-            .filter(post -> NetworkMissionAlerts.matches(NetworkPostKinds.toDto(post.getDetails()), mine.get()))
             .limit(max).map(post -> line(post, cards, 0)).toList();
+    }
+
+    private void preloadCards(Collection<Long> ids, Map<Long, Optional<NetworkDtos.MemberCard>> cards) {
+        List<Long> missing = ids.stream().filter(Objects::nonNull).filter(id -> !cards.containsKey(id)).distinct().toList();
+        if (missing.isEmpty()) {
+            return;
+        }
+        List<NetworkMember> active = members.findByUserIdInAndActiveTrue(missing);
+        Map<Long, NetworkDtos.MemberCard> live = active.isEmpty() ? Map.of() : network.liveCards(active);
+        for (Long id : missing) {
+            cards.put(id, Optional.ofNullable(live.get(id)));
+        }
     }
 
     private Map<Long, Long> reactions(List<NetworkPost> found, Set<Long> blocked) {

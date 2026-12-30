@@ -2,6 +2,7 @@ package dev.swirlit.indezy.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
@@ -14,7 +15,9 @@ import java.time.LocalDate;
  * (with an account or not).
  */
 @Entity
-@Table(name = "help_feedback_days", uniqueConstraints = @UniqueConstraint(name = "uk_help_feedback_day", columnNames = {"slug", "answered_on"}))
+@Table(name = "help_feedback_days",
+    uniqueConstraints = @UniqueConstraint(name = "uk_help_feedback_day", columnNames = {"slug", "answered_on"}),
+    indexes = @Index(name = "idx_help_feedback_days_day", columnList = "answered_on"))
 @Getter
 @Setter
 public class HelpFeedbackDay extends BaseEntity {

@@ -20,7 +20,10 @@ import java.time.Instant;
 @Entity
 @Table(name = "offer_appearances",
     uniqueConstraints = @UniqueConstraint(name = "uk_offer_appearances_site_external_id", columnNames = {"site", "external_id"}),
-    indexes = @Index(name = "idx_offer_appearances_publisher_key", columnList = "publisher_key"))
+    indexes = {
+        @Index(name = "idx_offer_appearances_publisher_key", columnList = "publisher_key"),
+        @Index(name = "idx_offer_appearances_first_seen", columnList = "first_seen_at")
+    })
 @Getter
 @Setter
 public class OfferAppearance extends BaseEntity {

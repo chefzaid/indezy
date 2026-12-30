@@ -323,13 +323,20 @@ public class NetworkFileService {
             return;
         }
         Set<Long> seen = new HashSet<>();
-        List<NetworkFile> attached = new ArrayList<>();
+        List<NetworkFileDtos.Ref> uniqueRefs = new ArrayList<>();
         for (NetworkFileDtos.Ref ref : refs) {
-            if (!seen.add(ref.id())) {
-                continue;
+            if (seen.add(ref.id())) {
+                uniqueRefs.add(ref);
             }
-            NetworkFile file = files.findById(ref.id()).filter(found -> found.getOwnerId().equals(userId) && !found.isAttached())
-                .orElseThrow(() -> new ResourceNotFoundException("No such file: upload it again"));
+        }
+        Map<Long, NetworkFile> byId = files.findAllById(uniqueRefs.stream().map(NetworkFileDtos.Ref::id).toList()).stream()
+            .collect(Collectors.toMap(NetworkFile::getId, Function.identity()));
+        List<NetworkFile> attached = new ArrayList<>();
+        for (NetworkFileDtos.Ref ref : uniqueRefs) {
+            NetworkFile file = byId.get(ref.id());
+            if (file == null || !file.getOwnerId().equals(userId) || file.isAttached()) {
+                throw new ResourceNotFoundException("No such file: upload it again");
+            }
             String alt = ref.alt() == null ? "" : ref.alt().strip();
             if (file.isImage() && alt.isEmpty()) {
                 throw new IllegalArgumentException("Each image needs a description, for those who cannot see it");

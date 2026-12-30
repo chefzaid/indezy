@@ -43,13 +43,19 @@ class NetworkDigestServiceTest {
     private final NetworkDigestService service = new NetworkDigestService(network, members, follows, posts, likes, views, restrictions,
         postService);
 
+    private final java.util.Map<Long, NetworkMember> registeredMembers = new java.util.HashMap<>();
+    private final java.util.Map<Long, NetworkDtos.MemberCard> registeredCards = new java.util.HashMap<>();
+
     private NetworkMember member(long userId, String first) {
         NetworkMember member = new NetworkMember();
         member.setUserId(userId);
         member.setHandle("m" + userId);
+        NetworkDtos.MemberCard card = new NetworkDtos.MemberCard("m" + userId, first, "Martin", null, null, List.of(),
+            null, false, null, null, List.of(), false);
+        registeredMembers.put(userId, member);
+        registeredCards.put(userId, card);
         when(members.findByUserId(userId)).thenReturn(Optional.of(member));
-        when(network.liveCard(member)).thenReturn(Optional.of(new NetworkDtos.MemberCard("m" + userId, first, "Martin", null, null, List.of(),
-            null, false, null, null, List.of(), false)));
+        when(network.liveCard(member)).thenReturn(Optional.of(card));
         return member;
     }
 
@@ -79,6 +85,21 @@ class NetworkDigestServiceTest {
 
     @BeforeEach
     void setUp() {
+        when(members.findByUserIdInAndActiveTrue(org.mockito.ArgumentMatchers.anyCollection())).thenAnswer(inv -> {
+            java.util.Collection<Long> ids = inv.getArgument(0);
+            return ids.stream().map(registeredMembers::get).filter(java.util.Objects::nonNull).toList();
+        });
+        when(network.liveCards(org.mockito.ArgumentMatchers.anyCollection())).thenAnswer(inv -> {
+            java.util.Collection<NetworkMember> list = inv.getArgument(0);
+            java.util.Map<Long, NetworkDtos.MemberCard> out = new java.util.HashMap<>();
+            for (NetworkMember m : list) {
+                NetworkDtos.MemberCard c = registeredCards.get(m.getUserId());
+                if (c != null) {
+                    out.put(m.getUserId(), c);
+                }
+            }
+            return out;
+        });
         member(1L, "Ada");
         when(restrictions.blockedEitherWay(1L)).thenReturn(List.of(9L));
         when(postService.closedCommunities(1L)).thenReturn(Set.of(50L));

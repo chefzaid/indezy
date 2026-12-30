@@ -5,7 +5,6 @@ import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.InterviewStep;
 import dev.swirlit.indezy.model.Project;
-import dev.swirlit.indezy.model.PushSubscription;
 import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.StepStatus;
@@ -22,7 +21,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -78,12 +76,9 @@ class PushRemindersTest {
     void pushesEachInterviewStartingWithinTheHourOnceAndInParisTime() {
         when(steps.findRemindersDue(StepStatus.PLANNED, LocalDateTime.of(2026, 11, 23, 13, 30), LocalDateTime.of(2026, 11, 23, 14, 30)))
             .thenReturn(List.of(step(1, "alice@example.com"), step(2, "bob@example.com"), step(3, "carol@example.com")));
-        when(users.findByEmail("alice@example.com")).thenReturn(Optional.of(user(7, "alice@example.com")));
-        when(users.findByEmail("bob@example.com")).thenReturn(Optional.of(user(8, "bob@example.com")));
-        when(users.findByEmail("carol@example.com")).thenReturn(Optional.of(user(9, "carol@example.com")));
-        when(subscriptions.findByUserId(7L)).thenReturn(List.of(new PushSubscription()));
-        when(subscriptions.findByUserId(8L)).thenReturn(List.of());
-        when(subscriptions.findByUserId(9L)).thenReturn(List.of(new PushSubscription()));
+        when(users.findByEmailIn(any())).thenReturn(List.of(
+            user(7, "alice@example.com"), user(8, "bob@example.com"), user(9, "carol@example.com")));
+        when(subscriptions.findUserIds()).thenReturn(List.of(7L, 9L));
         when(steps.claimReminder(1L, NOW)).thenReturn(1);
         // Another replica claimed Carol's.
         when(steps.claimReminder(3L, NOW)).thenReturn(0);
@@ -99,16 +94,18 @@ class PushRemindersTest {
     @Test
     void pushesTheFollowUpsDueOnceADay() {
         when(subscriptions.findUserIds()).thenReturn(List.of(7L, 8L));
-        when(users.findById(7L)).thenReturn(Optional.of(user(7, "alice@example.com")));
-        when(users.findById(8L)).thenReturn(Optional.of(user(8, "bob@example.com")));
+        User uAlice = user(7, "alice@example.com");
+        uAlice.setFollowUpDays(5);
+        User uBob = user(8, "bob@example.com");
+        uBob.setFollowUpDays(null);
+        when(users.findAllById(List.of(7L, 8L))).thenReturn(List.of(uAlice, uBob));
         Freelance alice = new Freelance();
         alice.setId(70L);
+        alice.setEmail("alice@example.com");
         Freelance bob = new Freelance();
         bob.setId(80L);
-        when(freelances.findByEmail("alice@example.com")).thenReturn(Optional.of(alice));
-        when(freelances.findByEmail("bob@example.com")).thenReturn(Optional.of(bob));
-        when(freelances.findFollowUpDays(70L)).thenReturn(Optional.of(5));
-        when(freelances.findFollowUpDays(80L)).thenReturn(Optional.empty());
+        bob.setEmail("bob@example.com");
+        when(freelances.findByEmailIn(any())).thenReturn(List.of(alice, bob));
         LocalDate today = LocalDate.of(2026, 11, 23);
         when(interactions.followUpsDue(70L, 5, today)).thenReturn(List.of(new DashboardStatsDto.FollowUpDue(), new DashboardStatsDto.FollowUpDue()));
         when(interactions.followUpsDue(80L, 5, today)).thenReturn(List.of());
@@ -127,14 +124,14 @@ class PushRemindersTest {
         when(transactions.getTransaction(any())).thenReturn(mock(org.springframework.transaction.TransactionStatus.class));
         reminders.setTransactions(transactions);
         when(subscriptions.findUserIds()).thenReturn(List.of(7L, 8L));
-        when(users.findById(7L)).thenReturn(Optional.of(user(7, "alice@example.com")));
-        when(users.findById(8L)).thenReturn(Optional.of(user(8, "bob@example.com")));
+        when(users.findAllById(List.of(7L, 8L))).thenReturn(List.of(user(7, "alice@example.com"), user(8, "bob@example.com")));
         Freelance alice = new Freelance();
         alice.setId(70L);
+        alice.setEmail("alice@example.com");
         Freelance bob = new Freelance();
         bob.setId(80L);
-        when(freelances.findByEmail("alice@example.com")).thenReturn(Optional.of(alice));
-        when(freelances.findByEmail("bob@example.com")).thenReturn(Optional.of(bob));
+        bob.setEmail("bob@example.com");
+        when(freelances.findByEmailIn(any())).thenReturn(List.of(alice, bob));
         LocalDate today = LocalDate.of(2026, 11, 23);
         when(interactions.followUpsDue(eq(70L), anyInt(), eq(today))).thenThrow(new IllegalStateException("broken workspace"));
         when(interactions.followUpsDue(eq(80L), anyInt(), eq(today))).thenReturn(List.of(new DashboardStatsDto.FollowUpDue()));
@@ -157,18 +154,17 @@ class PushRemindersTest {
         alice.setOffersPushedTotal(2L);
         dev.swirlit.indezy.model.User bob = user(8, "bob@example.com");
         bob.setOffersPushedTotal(5L);
-        when(users.findById(7L)).thenReturn(Optional.of(alice));
-        when(users.findById(8L)).thenReturn(Optional.of(bob));
-        when(users.findById(9L)).thenReturn(Optional.of(user(9, "carol@example.com")));
+        when(users.findAllById(List.of(7L, 8L, 9L))).thenReturn(List.of(alice, bob, user(9, "carol@example.com")));
         Freelance aliceWorkspace = new Freelance();
         aliceWorkspace.setId(70L);
+        aliceWorkspace.setEmail("alice@example.com");
         Freelance bobWorkspace = new Freelance();
         bobWorkspace.setId(80L);
+        bobWorkspace.setEmail("bob@example.com");
         Freelance carolWorkspace = new Freelance();
         carolWorkspace.setId(90L);
-        when(freelances.findByEmail("alice@example.com")).thenReturn(Optional.of(aliceWorkspace));
-        when(freelances.findByEmail("bob@example.com")).thenReturn(Optional.of(bobWorkspace));
-        when(freelances.findByEmail("carol@example.com")).thenReturn(Optional.of(carolWorkspace));
+        carolWorkspace.setEmail("carol@example.com");
+        when(freelances.findByEmailIn(any())).thenReturn(List.of(aliceWorkspace, bobWorkspace, carolWorkspace));
         // Alice has more than she was told of; Bob opened his searches since (fewer); Carol has none.
         when(savedSearches.alerts(70L)).thenReturn(new dev.swirlit.indezy.dto.OfferAlertsDto(6));
         when(savedSearches.alerts(80L)).thenReturn(new dev.swirlit.indezy.dto.OfferAlertsDto(1));
@@ -219,12 +215,12 @@ class PushRemindersTest {
         dev.swirlit.indezy.service.SavedOfferSearchService savedSearches = mock(dev.swirlit.indezy.service.SavedOfferSearchService.class);
         reminders.setSavedSearches(savedSearches);
         when(subscriptions.findUserIds()).thenReturn(List.of(10L, 11L));
-        when(users.findById(10L)).thenReturn(Optional.empty());
         User u11 = user(11, "u11@ex.com");
-        when(users.findById(11L)).thenReturn(Optional.of(u11));
+        when(users.findAllById(List.of(10L, 11L))).thenReturn(List.of(u11));
         Freelance f11 = new Freelance();
         f11.setId(110L);
-        when(freelances.findByEmail("u11@ex.com")).thenReturn(Optional.of(f11));
+        f11.setEmail("u11@ex.com");
+        when(freelances.findByEmailIn(any())).thenReturn(List.of(f11));
         when(savedSearches.alerts(110L)).thenReturn(new dev.swirlit.indezy.dto.OfferAlertsDto(3));
         when(users.claimOffersPush(11L, 0L, 3L)).thenReturn(0);
         assertThat(reminders.newOffers()).isZero();
@@ -239,9 +235,7 @@ class PushRemindersTest {
         InterviewStep failingPushStep = step(21, "u11@ex.com");
         failingPushStep.getProject().setClient(null);
         when(steps.findRemindersDue(eq(StepStatus.PLANNED), any(), any())).thenReturn(List.of(missingUserStep, failingPushStep));
-        when(users.findByEmail("missing@ex.com")).thenReturn(Optional.empty());
-        when(users.findByEmail("u11@ex.com")).thenReturn(Optional.of(u11));
-        when(subscriptions.findByUserId(11L)).thenReturn(List.of(new PushSubscription()));
+        when(users.findByEmailIn(any())).thenReturn(List.of(u11));
         when(steps.claimReminder(21L, NOW)).thenReturn(1);
         org.mockito.Mockito.doThrow(new RuntimeException("webpush 503"))
             .when(push).notify(eq(PushEvent.INTERVIEWS), eq(List.of(11L)), anyMap(), anyString());

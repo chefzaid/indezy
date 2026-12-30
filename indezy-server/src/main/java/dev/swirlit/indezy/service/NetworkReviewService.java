@@ -375,12 +375,24 @@ public class NetworkReviewService {
         if (nameKey == null) {
             return;
         }
-        for (NetworkReview legacy : reviews.findByCompanyKey(nameKey)) {
-            NetworkReviewTrack track = safeTrack(legacy);
-            if (reviews.findByAuthorIdAndCompanyKeyAndTrack(legacy.getAuthorId(), sirenKey, track).isEmpty()) {
+        List<NetworkReview> legacyReviews = reviews.findByCompanyKey(nameKey);
+        if (legacyReviews.isEmpty()) {
+            return;
+        }
+        Set<String> existing = new HashSet<>();
+        for (NetworkReview current : reviews.findByCompanyKey(sirenKey)) {
+            existing.add(current.getAuthorId() + ":" + safeTrack(current).name());
+        }
+        List<NetworkReview> toMigrate = new ArrayList<>();
+        for (NetworkReview legacy : legacyReviews) {
+            String marker = legacy.getAuthorId() + ":" + safeTrack(legacy).name();
+            if (existing.add(marker)) {
                 legacy.setCompanyKey(sirenKey);
-                reviews.save(legacy);
+                toMigrate.add(legacy);
             }
+        }
+        if (!toMigrate.isEmpty()) {
+            reviews.saveAll(toMigrate);
         }
     }
 

@@ -8,6 +8,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
@@ -22,7 +23,8 @@ import java.time.Instant;
  */
 @Entity
 @Table(name = "offer_skips",
-    uniqueConstraints = @UniqueConstraint(name = "uk_offer_skips_site_external_id", columnNames = {"site", "external_id"}))
+    uniqueConstraints = @UniqueConstraint(name = "uk_offer_skips_site_external_id", columnNames = {"site", "external_id"}),
+    indexes = @Index(name = "idx_offer_skips_skipped_at", columnList = "skipped_at"))
 @Getter
 @Setter
 @NoArgsConstructor
