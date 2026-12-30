@@ -219,6 +219,7 @@ public class Project extends BaseEntity {
     private Season season;
 
     @OneToMany(mappedBy = "project", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @org.hibernate.annotations.BatchSize(size = 50)
     private List<InterviewStep> steps = new ArrayList<>();
 
     /** Coerce null to false so the non-nullable column is always populated. */

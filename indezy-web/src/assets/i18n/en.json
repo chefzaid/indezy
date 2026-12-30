@@ -1730,7 +1730,10 @@
         "PROJECT_REFERRALS": "Mission referrals",
         "PROJECT_MILESTONES": "Fixed-price milestones",
         "PROJECT_TIME_ENTRIES": "Fixed-price time entries",
-        "MISSION_LOG_ENTRIES": "Mission log entries"
+        "MISSION_LOG_ENTRIES": "Mission log entries",
+        "PROJECT_SUBCONTRACTORS": "Subcontractors",
+        "SUBCONTRACTOR_ENTRIES": "Subcontractor entries",
+        "MISSION_TRANSITION_PLANS": "Transition playbooks"
       }
     },
     "publicPage": {

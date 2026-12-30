@@ -317,6 +317,7 @@ class ExpenseServiceBranchTest {
         when(freeRec.getContentType()).thenReturn("application/pdf");
         when(freeRec.getSizeBytes()).thenReturn(50L);
         when(receipts.findSummary(77L, 1L)).thenReturn(Optional.of(freeRec));
+        when(receipts.attach(77L, 5L)).thenReturn(1);
         when(expenses.save(any())).thenAnswer(inv -> {
             Expense saved = inv.getArgument(0);
             saved.setId(5L);
@@ -502,5 +503,46 @@ class ExpenseServiceBranchTest {
             BigDecimal.TEN, BigDecimal.ZERO, null, 91L, null, null, false, null, null);
         assertThatThrownBy(() -> service.importExpense(1L, orphanDraft))
             .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
+    }
+
+    @Test
+    void importExportedPreservesHistoricalMileageWithoutProfileVehicleAndClearsUnmappedRebillable() {
+        ExpenseRepository expenses = mock(ExpenseRepository.class);
+        ExpenseReceiptRepository receipts = mock(ExpenseReceiptRepository.class);
+        FreelanceRepository freelances = mock(FreelanceRepository.class);
+        ProjectRepository projects = mock(ProjectRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        Clock clock = Clock.fixed(Instant.parse("2026-10-15T10:00:00Z"), ZoneOffset.UTC);
+        ExpenseService service = new ExpenseService(expenses, receipts, freelances, projects, clock, users);
+
+        when(expenses.save(any())).thenAnswer(inv -> {
+            Expense saved = inv.getArgument(0);
+            saved.setId(88L);
+            return saved;
+        });
+        ExpenseDtos.Expense mileage = new ExpenseDtos.Expense(1L, LocalDate.of(2025, 3, 15), "Client trip",
+            ExpenseCategory.MILEAGE, new BigDecimal("63.40"), BigDecimal.ZERO, BigDecimal.ZERO,
+            999L, "Old Mission", "Historical trip", null, true, null,
+            100, 5, true, dev.swirlit.indezy.model.enums.VehicleType.CAR, 0L);
+
+        ExpenseDtos.Expense restored = service.importExported(1L, mileage, null);
+        assertThat(restored.amount()).isEqualByComparingTo("63.40");
+        assertThat(restored.distanceKm()).isEqualTo(100);
+        assertThat(restored.vehicleHorsepower()).isEqualTo(5);
+        assertThat(restored.rebillable()).isFalse();
+
+        // Concurrent receipt steal rejected when atomic attach updates 0 rows
+        ExpenseReceiptRepository.Summary freeRec = mock(ExpenseReceiptRepository.Summary.class);
+        when(freeRec.getId()).thenReturn(78L);
+        when(freeRec.getExpenseId()).thenReturn(null);
+        when(freeRec.getFileName()).thenReturn("r.pdf");
+        when(freeRec.getContentType()).thenReturn("application/pdf");
+        when(freeRec.getSizeBytes()).thenReturn(10L);
+        when(receipts.findSummary(78L, 1L)).thenReturn(Optional.of(freeRec));
+        when(receipts.attach(78L, 88L)).thenReturn(0);
+        ExpenseDtos.Draft draft = new ExpenseDtos.Draft(LocalDate.of(2026, 5, 1), "Tool", ExpenseCategory.SOFTWARE,
+            BigDecimal.TEN, BigDecimal.ZERO, BigDecimal.ZERO, null, null, 78L, false, null, null);
+        assertThatThrownBy(() -> service.create(1L, draft))
+            .isInstanceOf(dev.swirlit.indezy.exception.InvalidStateException.class);
     }
 }

@@ -132,7 +132,17 @@ public class MissionPortalService {
         MissionPortalLink saved = links.save(entity);
 
         if (Boolean.TRUE.equals(request.sendEmail()) && saved.getRecipientEmail() != null && mailer != null) {
-            sendPortalEmail(project, saved, rawToken);
+            if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+                org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            sendPortalEmail(project, saved, rawToken);
+                        }
+                    });
+            } else {
+                sendPortalEmail(project, saved, rawToken);
+            }
         }
         return new CreatedLink(toDto(saved), rawToken);
     }

@@ -208,8 +208,8 @@ public class SubcontractingService {
     }
 
     private BigDecimal computeGrossRevenueHt(Long freelanceId, Project project) {
-        List<Invoice> invs = invoices.findByFreelanceIdOrderByCreatedAtDesc(freelanceId).stream()
-            .filter(i -> Objects.equals(i.getProjectId(), project.getId()) && i.getStatus() != InvoiceStatus.DRAFT)
+        List<Invoice> invs = invoices.findByProjectId(project.getId()).stream()
+            .filter(i -> Objects.equals(i.getFreelanceId(), freelanceId) && i.getStatus() != InvoiceStatus.DRAFT)
             .toList();
         if (!invs.isEmpty()) {
             return invs.stream().map(i -> {

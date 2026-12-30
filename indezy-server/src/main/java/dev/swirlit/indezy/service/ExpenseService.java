@@ -129,6 +129,39 @@ public class ExpenseService {
         return toDto(saved, null);
     }
 
+    /**
+     * Restores an exported expense without requiring the destination profile to configure a vehicle or overwriting
+     * historical mileage amounts, and drops the rebillable flag if its mission was not mapped.
+     */
+    @Transactional
+    ExpenseDtos.Expense importExported(Long freelanceId, ExpenseDtos.Expense exported, Long mappedProject) {
+        boolean safeRebillable = Boolean.TRUE.equals(exported.rebillable()) && mappedProject != null;
+        if (exported.category() == ExpenseCategory.MILEAGE && exported.distanceKm() != null) {
+            Expense expense = new Expense();
+            expense.setFreelanceId(freelanceId);
+            expense.setSpentOn(exported.spentOn());
+            expense.setLabel(exported.label() == null || exported.label().isBlank() ? null : exported.label().strip());
+            expense.setCategory(ExpenseCategory.MILEAGE);
+            expense.setDistanceKm(exported.distanceKm());
+            expense.setVehicleType(exported.vehicleType());
+            expense.setVehicleHorsepower(exported.vehicleHorsepower());
+            expense.setVehicleElectric(Boolean.TRUE.equals(exported.vehicleElectric()));
+            expense.setAmount(exported.amount() != null ?
+                exported.amount().setScale(2, RoundingMode.HALF_UP) : BigDecimal.ZERO.setScale(2));
+            expense.setVat(BigDecimal.ZERO.setScale(2));
+            expense.setVatRate(BigDecimal.ZERO.setScale(1));
+            ExpenseDtos.Draft commonDraft = new ExpenseDtos.Draft(exported.spentOn(), exported.label(),
+                exported.category(), exported.amount(), BigDecimal.ZERO, BigDecimal.ZERO, mappedProject,
+                exported.notes(), null, safeRebillable, exported.distanceKm(), null);
+            writeCommon(expense, commonDraft);
+            return toDto(expenses.save(expense), null);
+        }
+        ExpenseDtos.Draft draft = new ExpenseDtos.Draft(exported.spentOn(), exported.label(), exported.category(),
+            exported.amount(), exported.vat(), exported.vatRate(), mappedProject, exported.notes(), null,
+            safeRebillable, exported.distanceKm(), null);
+        return importExpense(freelanceId, draft);
+    }
+
     @Transactional
     public ExpenseDtos.Expense update(Long freelanceId, Long id, ExpenseDtos.Draft draft) {
         Expense expense = unbilled(expense(freelanceId, id));
@@ -275,7 +308,9 @@ public class ExpenseService {
             return;
         }
         receipts.deleteOthersOf(expenseId, receipt.id());
-        receipts.attach(receipt.id(), expenseId);
+        if (receipts.attach(receipt.id(), expenseId) == 0) {
+            throw new InvalidStateException("Receipt is already attached to another expense");
+        }
     }
 
     /** The year's totals by month and category, and what they change in the net income under the workspace's status. */

@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.model.FeatureFlagState;
 import dev.swirlit.indezy.model.enums.FeatureFlag;
 import dev.swirlit.indezy.repository.FeatureFlagStateRepository;
@@ -49,6 +50,7 @@ public class FeatureFlagService {
         return Map.copyOf(snapshot);
     }
 
+    @RetriedOnRace
     @Transactional
     public Map<FeatureFlag, Boolean> set(FeatureFlag flag, boolean enabled) {
         FeatureFlagState state = states.findByFlag(flag).orElseGet(() -> {

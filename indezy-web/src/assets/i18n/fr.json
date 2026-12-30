@@ -1730,7 +1730,10 @@
         "PROJECT_REFERRALS": "Cooptations de mission",
         "PROJECT_MILESTONES": "Jalons forfait",
         "PROJECT_TIME_ENTRIES": "Saisies de temps forfait",
-        "MISSION_LOG_ENTRIES": "Journal de mission"
+        "MISSION_LOG_ENTRIES": "Journal de mission",
+        "PROJECT_SUBCONTRACTORS": "Sous-traitants",
+        "SUBCONTRACTOR_ENTRIES": "Saisies sous-traitance",
+        "MISSION_TRANSITION_PLANS": "Plans de transition"
       }
     },
     "publicPage": {

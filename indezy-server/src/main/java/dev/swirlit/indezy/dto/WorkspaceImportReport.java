@@ -44,7 +44,10 @@ public record WorkspaceImportReport(boolean applied, List<Section> sections) {
         PROJECT_REFERRALS,
         PROJECT_MILESTONES,
         PROJECT_TIME_ENTRIES,
-        MISSION_LOG_ENTRIES
+        MISSION_LOG_ENTRIES,
+        PROJECT_SUBCONTRACTORS,
+        SUBCONTRACTOR_ENTRIES,
+        MISSION_TRANSITION_PLANS
     }
 
     public enum Status { NEW, DUPLICATE, INVALID }

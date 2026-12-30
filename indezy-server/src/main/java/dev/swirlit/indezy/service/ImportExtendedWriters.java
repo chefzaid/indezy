@@ -39,6 +39,8 @@ class ImportExtendedWriters {
     private ProjectReferralService projectReferrals;
     private ForfaitTrackingService forfaitTracking;
     private MissionLogService missionLogs;
+    private SubcontractingService subcontracting;
+    private MissionTransitionService missionTransitions;
 
     @Autowired(required = false)
     void setSimulatorScenarios(SimulatorScenarioService simulatorScenarios) {
@@ -68,6 +70,16 @@ class ImportExtendedWriters {
     @Autowired(required = false)
     void setMissionLogs(MissionLogService missionLogs) {
         this.missionLogs = missionLogs;
+    }
+
+    @Autowired(required = false)
+    void setSubcontracting(SubcontractingService subcontracting) {
+        this.subcontracting = subcontracting;
+    }
+
+    @Autowired(required = false)
+    void setMissionTransitions(MissionTransitionService missionTransitions) {
+        this.missionTransitions = missionTransitions;
     }
 
     /** Resolves the authentication user ID owning workspace {@code freelanceId}, when present. */

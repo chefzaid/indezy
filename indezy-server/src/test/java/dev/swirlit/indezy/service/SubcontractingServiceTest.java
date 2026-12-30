@@ -70,7 +70,7 @@ class SubcontractingServiceTest {
         project.setDurationInMonths(2);
 
         lenient().when(projects.findById(10L)).thenReturn(Optional.of(project));
-        lenient().when(invoices.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of());
+        lenient().when(invoices.findByProjectId(10L)).thenReturn(List.of());
         lenient().when(subcontractors.save(any())).thenAnswer(inv -> {
             ProjectSubcontractor s = inv.getArgument(0);
             if (s.getId() == null) {
@@ -111,6 +111,7 @@ class SubcontractingServiceTest {
 
         // 1. From issued invoices (with partial credit note deducted and FX converted to EUR)
         Invoice inv = new Invoice();
+        inv.setFreelanceId(1L);
         inv.setProjectId(10L);
         inv.setStatus(InvoiceStatus.PAID);
         inv.setCurrency(dev.swirlit.indezy.model.enums.InvoiceCurrency.USD);
@@ -122,6 +123,7 @@ class SubcontractingServiceTest {
         inv.setLines(List.of(l));
 
         Invoice creditNote = new Invoice();
+        creditNote.setFreelanceId(1L);
         creditNote.setProjectId(10L);
         creditNote.setKind(dev.swirlit.indezy.model.enums.InvoiceKind.CREDIT_NOTE);
         creditNote.setStatus(InvoiceStatus.ISSUED);
@@ -131,14 +133,14 @@ class SubcontractingServiceTest {
         cnLine.setVatRate(BigDecimal.ZERO);
         creditNote.setLines(List.of(cnLine));
 
-        when(invoices.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(inv, creditNote));
+        when(invoices.findByProjectId(10L)).thenReturn(List.of(inv, creditNote));
 
         SubcontractingSummary s1 = service.summary(1L, 10L);
         assertThat(s1.grossRevenueHt()).isEqualByComparingTo("16000.00");
         assertThat(s1.netMarginHt()).isEqualByComparingTo("11000.00");
 
         // 2. FORFAIT fallback
-        when(invoices.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of());
+        when(invoices.findByProjectId(10L)).thenReturn(List.of());
         project.setPricingKind(OfferPricingKind.FORFAIT);
         project.setFixedBudget(20_000);
         assertThat(service.summary(1L, 10L).grossRevenueHt()).isEqualByComparingTo("20000.00");
@@ -227,12 +229,15 @@ class SubcontractingServiceTest {
     @Test
     void coversDraftOtherProjectEurInvoicesDefaultDurationExpenseDefaultsAndOwnershipErrors() {
         Invoice draft = new Invoice();
+        draft.setFreelanceId(1L);
         draft.setProjectId(10L);
         draft.setStatus(InvoiceStatus.DRAFT);
         Invoice otherProj = new Invoice();
-        otherProj.setProjectId(99L);
+        otherProj.setFreelanceId(2L);
+        otherProj.setProjectId(10L);
         otherProj.setStatus(InvoiceStatus.ISSUED);
         Invoice eurInv = new Invoice();
+        eurInv.setFreelanceId(1L);
         eurInv.setProjectId(10L);
         eurInv.setStatus(InvoiceStatus.ISSUED);
         InvoiceLine line = new InvoiceLine();
@@ -240,12 +245,12 @@ class SubcontractingServiceTest {
         line.setUnitPrice(new BigDecimal("500"));
         line.setVatRate(BigDecimal.ZERO);
         eurInv.setLines(List.of(line));
-        when(invoices.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(draft, otherProj, eurInv));
+        when(invoices.findByProjectId(10L)).thenReturn(List.of(draft, otherProj, eurInv));
         when(subcontractors.findByProjectIdOrderByIdAsc(10L)).thenReturn(List.of());
         assertThat(service.summary(1L, 10L).grossRevenueHt()).isEqualByComparingTo("5000.00");
 
         // FORFAIT without fixedBudget & REGIE without durationInMonths
-        when(invoices.findByFreelanceIdOrderByCreatedAtDesc(1L)).thenReturn(List.of());
+        when(invoices.findByProjectId(10L)).thenReturn(List.of());
         project.setPricingKind(OfferPricingKind.FORFAIT);
         project.setFixedBudget(null);
         project.setDurationInMonths(null);

@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.scraping;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.model.OfferSiteStatus;
 import dev.swirlit.indezy.model.enums.OfferSite;
 import dev.swirlit.indezy.repository.OfferSiteStatusRepository;
@@ -26,6 +27,7 @@ public class OfferSiteRuns {
     private final OfferMetrics metrics;
 
     /** Whether this caller may read {@code site} now: it is due and no other run holds it. */
+    @RetriedOnRace
     @Transactional
     public boolean claim(OfferSite site, Instant now) {
         if (!statuses.existsById(site)) {
@@ -38,6 +40,7 @@ public class OfferSiteRuns {
      * Makes {@code site} due now, unless it ran or was asked for in the last {@link #REFRESH_EVERY} or a run holds it: a
      * request does not read the site sooner than that, whoever makes it. Returns whether it was accepted.
      */
+    @RetriedOnRace
     @Transactional
     public boolean requestRefresh(OfferSite site, Instant now) {
         if (!statuses.existsById(site)) {
@@ -55,6 +58,7 @@ public class OfferSiteRuns {
         return last == null ? null : last.plus(REFRESH_EVERY);
     }
 
+    @RetriedOnRace
     @Transactional
     public void succeeded(OfferSite site, Instant now, int found, int created) {
         OfferSiteStatus status = statuses.findById(site).orElseGet(() -> new OfferSiteStatus(site, now));
@@ -70,6 +74,7 @@ public class OfferSiteRuns {
         statuses.save(status);
     }
 
+    @RetriedOnRace
     @Transactional
     public void failed(OfferSite site, Instant now, String error) {
         OfferSiteStatus status = statuses.findById(site).orElseGet(() -> new OfferSiteStatus(site, now));

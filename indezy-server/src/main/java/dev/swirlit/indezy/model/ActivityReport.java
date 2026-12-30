@@ -46,6 +46,7 @@ public class ActivityReport extends BaseEntity {
     @CollectionTable(name = "activity_report_days", joinColumns = @JoinColumn(name = "report_id"),
         indexes = @Index(name = "idx_activity_report_days_report", columnList = "report_id"))
     @OrderBy("date")
+    @org.hibernate.annotations.BatchSize(size = 50)
     private List<ActivityDay> days = new ArrayList<>();
 
     @Column(name = "submitted_at")

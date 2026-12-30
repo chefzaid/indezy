@@ -144,6 +144,7 @@ public class Invoice extends BaseEntity {
     @CollectionTable(name = "invoice_lines", joinColumns = @JoinColumn(name = "invoice_id"),
         indexes = @jakarta.persistence.Index(name = "idx_invoice_lines_invoice", columnList = "invoice_id"))
     @OrderColumn(name = "position")
+    @org.hibernate.annotations.BatchSize(size = 50)
     private List<InvoiceLine> lines = new ArrayList<>();
 
     @Embedded

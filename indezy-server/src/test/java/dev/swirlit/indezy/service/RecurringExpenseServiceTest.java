@@ -12,7 +12,6 @@ import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.mail.MailProperties;
 import dev.swirlit.indezy.mail.ResendMailer;
 import dev.swirlit.indezy.model.Expense;
-import dev.swirlit.indezy.model.ExpenseReceipt;
 import dev.swirlit.indezy.model.ForwardedExpenseDraft;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.Project;
@@ -140,15 +139,20 @@ class RecurringExpenseServiceTest {
         assertThat(service.updateRecurring(1L, 7L, validUpdate).label()).isEqualTo("Updated");
 
         // Confirm with receipt linking + duplicate month guard
-        ExpenseReceipt receipt = new ExpenseReceipt();
-        receipt.setId(88L);
-        receipt.setFreelanceId(1L);
-        when(receiptRepo.findById(88L)).thenReturn(Optional.of(receipt));
+        ExpenseReceiptRepository.Summary recSummary = org.mockito.Mockito.mock(ExpenseReceiptRepository.Summary.class);
+        when(recSummary.getId()).thenReturn(88L);
+        when(recSummary.getFileName()).thenReturn("rec.pdf");
+        when(recSummary.getContentType()).thenReturn("application/pdf");
+        when(recSummary.getSizeBytes()).thenReturn(128L);
+        when(receiptRepo.attachIfOwnedAndFree(88L, 1L, 50L)).thenReturn(1);
+        when(receiptRepo.findSummary(88L, 1L)).thenReturn(Optional.of(recSummary));
 
         ExpenseDtos.Expense confirmed = service.confirmRecurring(1L, 7L, new ConfirmRecurringRequest("2026-02", 88L));
         assertThat(confirmed.amount()).isEqualByComparingTo("120.00");
         assertThat(confirmed.vat()).isEqualByComparingTo("20.00");
-        assertThat(receipt.getExpenseId()).isEqualTo(50L);
+        assertThat(confirmed.receipt()).isNotNull();
+        assertThat(confirmed.receipt().id()).isEqualTo(88L);
+        verify(receiptRepo).attachIfOwnedAndFree(88L, 1L, 50L);
 
         assertThatThrownBy(() -> service.confirmRecurring(1L, 7L, new ConfirmRecurringRequest("2026-02", null)))
             .isInstanceOf(InvalidStateException.class);
@@ -371,16 +375,12 @@ class RecurringExpenseServiceTest {
         stored.setLastGeneratedMonth("not-a-month");
         stored.setActive(true);
         when(recurringRepo.findById(8L)).thenReturn(Optional.of(stored));
-        ExpenseReceipt alreadyLinked = new ExpenseReceipt();
-        alreadyLinked.setId(91L);
-        alreadyLinked.setFreelanceId(1L);
-        alreadyLinked.setExpenseId(123L);
-        when(receiptRepo.findById(91L)).thenReturn(Optional.of(alreadyLinked));
+        when(receiptRepo.attachIfOwnedAndFree(91L, 1L, 50L)).thenReturn(0);
 
         ExpenseDtos.Expense confirmed = service.confirmRecurring(1L, 8L, new ConfirmRecurringRequest("  ", 91L));
         assertThat(confirmed.vat()).isEqualByComparingTo("0.00");
         assertThat(stored.getLastGeneratedMonth()).isEqualTo("2026-06");
-        assertThat(alreadyLinked.getExpenseId()).isEqualTo(123L);
+        verify(receiptRepo).attachIfOwnedAndFree(91L, 1L, 50L);
 
         // confirmForwarded using all draft defaults (null request) + negative amount rejected + blank label keeps draft label
         ForwardedExpenseDraft draft = new ForwardedExpenseDraft();
@@ -599,12 +599,9 @@ class RecurringExpenseServiceTest {
             BigDecimal.TEN, BigDecimal.ZERO, ExpenseFrequency.MONTHLY, 10, null, null, null, null)).active()).isTrue();
 
         // Foreign receipt ignored during confirmRecurring; blank lastGeneratedMonth treated as due
-        ExpenseReceipt foreignRc = new ExpenseReceipt();
-        foreignRc.setId(95L);
-        foreignRc.setFreelanceId(99L);
-        when(receiptRepo.findById(95L)).thenReturn(Optional.of(foreignRc));
+        when(receiptRepo.attachIfOwnedAndFree(95L, 1L, 50L)).thenReturn(0);
         service.confirmRecurring(1L, 45L, new ConfirmRecurringRequest(null, 95L));
-        assertThat(foreignRc.getExpenseId()).isNull();
+        verify(receiptRepo).attachIfOwnedAndFree(95L, 1L, 50L);
     }
 
     @Test

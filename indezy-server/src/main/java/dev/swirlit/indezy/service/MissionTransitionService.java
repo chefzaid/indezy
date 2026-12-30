@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.service;
 
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.MissionTransitionDtos.PlanUpdate;
 import dev.swirlit.indezy.dto.MissionTransitionDtos.PlanView;
 import dev.swirlit.indezy.dto.PurchaseOrderDtos;
@@ -20,6 +21,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -53,12 +55,19 @@ public class MissionTransitionService {
         List<Project> wonProjects = projects.findByFreelanceId(freelanceId).stream()
             .filter(p -> p.getStatus() == ProjectStatus.WON && p.getArchivedAt() == null)
             .toList();
+        if (wonProjects.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, MissionTransitionPlan> plansByProject = plans.findByFreelanceIdOrderByIdDesc(freelanceId).stream()
+            .filter(p -> p.getProject() != null)
+            .collect(java.util.stream.Collectors.toMap(p -> p.getProject().getId(), p -> p, (a, b) -> a));
         return wonProjects.stream()
-            .map(p -> evaluate(freelanceId, p, wonProjects, plans.findByProjectId(p.getId()).orElse(null)))
+            .map(p -> evaluate(freelanceId, p, wonProjects, plansByProject.get(p.getId())))
             .filter(v -> v.triggered() && !v.dismissed())
             .toList();
     }
 
+    @RetriedOnRace
     @Transactional
     public PlanView update(Long freelanceId, Long projectId, PlanUpdate req) {
         Project project = requireProject(freelanceId, projectId);

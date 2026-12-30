@@ -137,9 +137,10 @@ public class RecurringExpenseService {
         }
 
         int day = Math.max(1, Math.min(template.getDayOfMonth(), target.lengthOfMonth()));
+        Long receiptId = req != null ? req.receiptId() : null;
         Expense expense = saveExpenseFromFields(new ExpenseSpec(freelanceId, target.atDay(day), template.getLabel(),
             template.getCategory(), template.getAmountTtc(), template.getVatRate(),
-            template.getProjectId(), template.isRebillable(), req != null ? req.receiptId() : null,
+            template.getProjectId(), template.isRebillable(), receiptId,
             note));
 
         // Keep lastGeneratedMonth monotonic so backfilling an earlier month never makes the current month due again.
@@ -155,7 +156,7 @@ public class RecurringExpenseService {
             template.setLastGeneratedMonth(monthKey);
         }
         recurringRepo.save(template);
-        return toExpenseDto(expense);
+        return toExpenseDto(expense, receiptId);
     }
 
     @Transactional
@@ -319,12 +320,7 @@ public class RecurringExpenseService {
         expense.setNotes(spec.notes());
         Expense saved = expenseRepo.save(expense);
         if (spec.receiptId() != null) {
-            receiptRepo.findById(spec.receiptId())
-                .filter(rc -> Objects.equals(rc.getFreelanceId(), spec.freelanceId()) && rc.getExpenseId() == null)
-                .ifPresent(rc -> {
-                    rc.setExpenseId(saved.getId());
-                    receiptRepo.save(rc);
-                });
+            receiptRepo.attachIfOwnedAndFree(spec.receiptId(), spec.freelanceId(), saved.getId());
         }
         return saved;
     }
@@ -435,10 +431,6 @@ public class RecurringExpenseService {
     private ForwardedDraftView toDraftView(ForwardedExpenseDraft d) {
         return new ForwardedDraftView(d.getId(), d.getSenderEmail(), d.getSubject(), d.getSpentOn(),
             d.getLabel(), d.getCategory(), d.getAmountTtc(), d.getVatRate(), d.getReceiptId(), d.getStatus(), d.getVersion());
-    }
-
-    private ExpenseDtos.Expense toExpenseDto(Expense e) {
-        return toExpenseDto(e, null);
     }
 
     private ExpenseDtos.Expense toExpenseDto(Expense e, Long receiptId) {

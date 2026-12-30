@@ -54,6 +54,7 @@ public class AuthService {
      * coming fast (a burst of attempts) would otherwise hold the pool's connections meanwhile; the session opens in a short
      * transaction once it is right.
      */
+    @RetriedOnRace
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public LoginResponse login(LoginRequest request) {
         log.debug("Attempting login");
@@ -161,6 +162,7 @@ public class AuthService {
     }
 
     /** Signs in through the email confirmation link. */
+    @RetriedOnRace
     public LoginResponse verifyEmail(String token) {
         AccountEmailService.Verified verified = accountEmails.verify(token);
         User user = userRepository.findById(verified.userId()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
@@ -168,6 +170,7 @@ public class AuthService {
     }
 
     /** Signs in with the new password set from the reset link, unless 2FA requires a full sign-in. */
+    @RetriedOnRace
     public LoginResponse resetPassword(String token, String password) {
         User user = accountEmails.reset(token, password);
         if (user.getDeletedAt() != null || !user.isActive() ||

@@ -144,7 +144,12 @@ public class InboundEmailService {
         AnswerFollowThroughService sorter = followThrough;
         Optional<AnswerFollowThroughService.Sorted> sorted = sorter == null ? Optional.empty() :
             sorter.sort(facts.freelancer(), subject, received.text(), today);
-        transactions.run(() -> record(facts.originalId(), emailId, subject, today, sorter, sorted));
+        try {
+            transactions.run(() -> record(facts.originalId(), emailId, subject, today, sorter, sorted));
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            // Concurrent Resend webhook delivery already recorded this inbound_email_id.
+            return Outcome.IGNORED;
+        }
         if (facts.freelancer() != null && !facts.freelancer().isBlank()) {
             String from = data.path("from").asString(facts.contactEmail());
             try {
@@ -258,8 +263,12 @@ public class InboundEmailService {
                 Optional<User> owner = users.findByExpenseForwardToken(expMatch.group(1)).filter(User::isActive);
                 if (owner.isPresent()) {
                     ResendMailer.Received received = mailer.received(emailId);
-                    return expenseService.ingestForwardedEmail(owner.get(), emailId, from, received) ?
-                        Outcome.RECORDED : Outcome.IGNORED;
+                    try {
+                        return expenseService.ingestForwardedEmail(owner.get(), emailId, from, received) ?
+                            Outcome.RECORDED : Outcome.IGNORED;
+                    } catch (org.springframework.dao.DataIntegrityViolationException e) {
+                        return Outcome.IGNORED;
+                    }
                 }
             }
             Matcher match = INBOX.matcher(addr);
@@ -269,8 +278,12 @@ public class InboundEmailService {
                     if (inbox.seen(emailId)) {
                         return Outcome.IGNORED;
                     }
-                    inbox.receive(owner.get(), emailId, from, mailer.received(emailId));
-                    return Outcome.RECORDED;
+                    try {
+                        inbox.receive(owner.get(), emailId, from, mailer.received(emailId));
+                        return Outcome.RECORDED;
+                    } catch (org.springframework.dao.DataIntegrityViolationException e) {
+                        return Outcome.IGNORED;
+                    }
                 }
             }
         }

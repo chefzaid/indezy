@@ -416,7 +416,7 @@ class WorkspaceExtendedImportRunTest {
         verify(billing).importIdentity(eq(1L), any());
         verify(invoices).create(eq(1L), any());
         verify(quotes).create(eq(1L), any());
-        verify(expenses).importExpense(eq(1L), any());
+        verify(expenses).importExported(eq(1L), any(), eq(200L));
         verify(activityReports).saveReport(eq(200L), eq(YearMonth.of(2026, 1)), any());
         verify(purchaseOrders, times(2)).create(eq(1L), eq(200L), any());
         verify(contactInteractions).create(eq(300L), any());

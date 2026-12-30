@@ -41,7 +41,10 @@ public record WorkspaceImportFile(
     List<ProjectReferralDtos.View> projectReferrals,
     List<ForfaitTrackingDtos.MilestoneView> projectMilestones,
     List<ForfaitTrackingDtos.TimeEntryView> projectTimeEntries,
-    List<MissionLogDtos.EntryView> missionLogEntries) {
+    List<MissionLogDtos.EntryView> missionLogEntries,
+    List<SubcontractingDtos.SubcontractorView> projectSubcontractors,
+    List<SubcontractingDtos.EntryView> subcontractorEntries,
+    List<MissionTransitionDtos.PlanView> missionTransitionPlans) {
 
     public WorkspaceImportFile {
         sources = List.copyOf(present(sources));
@@ -72,6 +75,9 @@ public record WorkspaceImportFile(
         projectMilestones = List.copyOf(present(projectMilestones));
         projectTimeEntries = List.copyOf(present(projectTimeEntries));
         missionLogEntries = List.copyOf(present(missionLogEntries));
+        projectSubcontractors = List.copyOf(present(projectSubcontractors));
+        subcontractorEntries = List.copyOf(present(subcontractorEntries));
+        missionTransitionPlans = List.copyOf(present(missionTransitionPlans));
     }
 
     /** Whether the billing identity object in the file carries any non-blank settings to restore. */
@@ -93,7 +99,8 @@ public record WorkspaceImportFile(
             cvProfiles.isEmpty() && testimonials.isEmpty() && emailTemplates.isEmpty() && pipelineTemplates.isEmpty() &&
             offerSearches.isEmpty() && simulationScenarios.isEmpty() && recurringExpenses.isEmpty() &&
             unavailabilityPeriods.isEmpty() && projectReferrals.isEmpty() && projectMilestones.isEmpty() &&
-            projectTimeEntries.isEmpty() && missionLogEntries.isEmpty();
+            projectTimeEntries.isEmpty() && missionLogEntries.isEmpty() && projectSubcontractors.isEmpty() &&
+            subcontractorEntries.isEmpty() && missionTransitionPlans.isEmpty();
     }
 
     /** The section's records, a missing section and null entries aside. */

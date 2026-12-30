@@ -50,8 +50,15 @@ public interface ExpenseReceiptRepository extends JpaRepository<ExpenseReceipt, 
     int deleteOfExpense(@Param("expenseId") Long expenseId);
 
     @Modifying
-    @Query("UPDATE ExpenseReceipt r SET r.expenseId = :expenseId WHERE r.id = :id")
+    @Query("UPDATE ExpenseReceipt r SET r.expenseId = :expenseId WHERE r.id = :id " +
+        "AND (r.expenseId IS NULL OR r.expenseId = :expenseId)")
     int attach(@Param("id") Long id, @Param("expenseId") Long expenseId);
+
+    @Modifying
+    @Query("UPDATE ExpenseReceipt r SET r.expenseId = :expenseId WHERE r.id = :id " +
+        "AND r.freelanceId = :freelanceId AND r.expenseId IS NULL")
+    int attachIfOwnedAndFree(@Param("id") Long id, @Param("freelanceId") Long freelanceId,
+                             @Param("expenseId") Long expenseId);
 
     @Modifying
     @Query("DELETE FROM ExpenseReceipt r WHERE r.expenseId IS NULL AND r.createdAt < :before")

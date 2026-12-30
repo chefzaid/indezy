@@ -13,7 +13,7 @@ Second deep codebase-verified consolidation pass targeting newly surfaced functi
   - Add per-user `AccountRequestLimiter` brute-force protection on `AccountDeletionController` (`POST /users/me/deletion`) and `UserController.changePassword()`.
   - Verify `contactId` belongs to `freelanceId` in `SubcontractingService.applySubWrite()` and cap `ForfaitTrackingService.draftInvoice()` line description to `<= 300` chars.
 
-- [ ] **Batch AO — Backend Concurrency, Transactions, Data Integrity & N+1 Optimizations**
+- [x] **Batch AO — Backend Concurrency, Transactions, Data Integrity & N+1 Optimizations**
   - Make `ExpenseService.attach()` receipt claim atomic (`WHERE r.id = :id AND (r.expenseId IS NULL OR r.expenseId = :expenseId)`) and update `RecurringExpenseService` to attach receipts without loading 10 MB BLOBs and return the attached `receipt` in `confirmRecurring()`.
   - Move external Resend HTTP email sends outside `@Transactional` in `MissionPortalService.create()` and `AdminService.resendVerification()`.
   - Add `@RetriedOnRace` / duplicate-key guards on `MissionTransitionService.update`, `FeatureFlagService.set`, `OfferSiteRuns`, `RecurringExpenseService.ingestForwardedEmail`, `InboundEmailService.record`, `InboxWatcherService.receive`, and `AuthService` (`login`/`verifyEmail`/`resetPassword`), with `RacedOnce` concurrency tests.

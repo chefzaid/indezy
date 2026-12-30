@@ -127,12 +127,18 @@ public class AccountingExportService {
             .collect(Collectors.groupingBy(Invoice::getCreditedInvoiceId));
         List<Entry> entries = new ArrayList<>();
         for (Invoice invoice : issued) {
+            boolean issuedInYear = invoice.getIssueDate().getYear() == year;
+            LocalDate paidOn = invoice.getPaidOn();
+            boolean paidInYear = !invoice.isCreditNote() && paidOn != null && paidOn.getYear() == year;
+            if (!issuedInYear && !paidInYear) {
+                continue;
+            }
             InvoiceTotals totals = InvoiceTotals.of(invoice.getLines());
             // The entries are in euros; an invoice in another currency also gives each line's amount in it.
             InvoiceTotals euros = Objects.requireNonNullElse(InvoiceTotals.inEuros(invoice), totals);
             String currency = invoice.getCurrency() == InvoiceCurrency.EUR ? null : invoice.getCurrency().name();
             String client = name(invoice.getBuyer());
-            if (invoice.getIssueDate().getYear() == year) {
+            if (issuedInYear) {
                 boolean note = invoice.isCreditNote();
                 List<Posting> postings = new ArrayList<>();
                 postings.add(Posting.of(CLIENTS, "Clients", invoice, euros.total(), note).in(currency, totals.total()));
@@ -143,8 +149,7 @@ public class AccountingExportService {
                 entries.add(new Entry(invoice.getIssueDate(), "VE", invoice.getNumber(), invoice.getIssueDate(),
                     (note ? "Avoir " : "Facture ") + invoice.getNumber() + " " + client, postings));
             }
-            LocalDate paidOn = invoice.getPaidOn();
-            if (!invoice.isCreditNote() && paidOn != null && paidOn.getYear() == year) {
+            if (paidInYear) {
                 // What was paid: partial paidAmount when still ISSUED, else invoice less credit notes issued by then.
                 BigDecimal netByThen = notesByInvoice.getOrDefault(invoice.getId(), List.of()).stream()
                     .filter(note -> !note.getIssueDate().isAfter(paidOn))

@@ -58,6 +58,7 @@ public class MissionLogEntry extends BaseEntity {
     @CollectionTable(name = "mission_log_entry_tags", joinColumns = @JoinColumn(name = "entry_id"),
         indexes = @Index(name = "idx_mission_log_entry_tags_entry", columnList = "entry_id"))
     @Column(name = "tag", length = 60)
+    @org.hibernate.annotations.BatchSize(size = 50)
     private List<String> impactTags = new ArrayList<>();
 
     @Column(name = "include_in_cra", nullable = false)

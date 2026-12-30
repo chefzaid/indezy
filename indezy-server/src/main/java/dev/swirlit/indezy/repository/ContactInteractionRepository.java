@@ -52,6 +52,7 @@ public interface ContactInteractionRepository extends JpaRepository<ContactInter
     List<ContactInteraction> findByContactIdInAndCreatedAtAfter(Collection<Long> contactIds, java.time.LocalDateTime since);
 
     /** The emails these campaigns sent. */
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"contact", "contact.client"})
     List<ContactInteraction> findByCampaignIdIn(java.util.Collection<Long> campaignIds);
 
     /** The workspace's emails that carried a CV profile, since the day given. */

@@ -164,7 +164,8 @@ public class AdminService {
         return toDto(account, lastLoginOf(accountId));
     }
 
-    /** Triggers a fresh email verification link for an unverified account. */
+    /** Triggers a fresh email verification link for an unverified account outside any open DB transaction. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public void resendVerification(Long adminId, Long accountId) {
         User account = requireAccount(accountId);
         if (!Boolean.FALSE.equals(account.getEmailVerified())) {

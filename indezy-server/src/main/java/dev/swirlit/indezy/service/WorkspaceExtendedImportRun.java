@@ -10,26 +10,20 @@ import dev.swirlit.indezy.dto.ContactRelationRequest;
 import dev.swirlit.indezy.dto.CvProfileDtos;
 import dev.swirlit.indezy.dto.EmailTemplateDto;
 import dev.swirlit.indezy.dto.ExpenseDtos;
-import dev.swirlit.indezy.dto.ForfaitTrackingDtos;
 import dev.swirlit.indezy.dto.InvoiceDtos;
-import dev.swirlit.indezy.dto.MissionLogDtos;
 import dev.swirlit.indezy.dto.PipelineTemplateDto;
 import dev.swirlit.indezy.dto.PipelineTemplateStepsRequest;
-import dev.swirlit.indezy.dto.ProjectReferralDtos;
 import dev.swirlit.indezy.dto.PurchaseOrderDtos;
 import dev.swirlit.indezy.dto.QuoteDtos;
-import dev.swirlit.indezy.dto.RecurringExpenseDtos;
 import dev.swirlit.indezy.dto.SavedOfferSearchDto;
 import dev.swirlit.indezy.dto.SavedOfferSearchRequest;
 import dev.swirlit.indezy.dto.TestimonialDtos;
 import dev.swirlit.indezy.dto.TrainingDtos;
-import dev.swirlit.indezy.dto.UnavailabilityDtos;
 import dev.swirlit.indezy.dto.WorkspaceImportFile;
 import dev.swirlit.indezy.dto.WorkspaceImportReport;
 import dev.swirlit.indezy.dto.WorkspaceImportReport.Kind;
 import dev.swirlit.indezy.model.enums.InvoiceKind;
 import dev.swirlit.indezy.model.enums.TestimonialStatus;
-import dev.swirlit.indezy.simulator.SimulatorDtos;
 import dev.swirlit.indezy.util.BillingText;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
@@ -92,30 +86,8 @@ final class WorkspaceExtendedImportRun {
         sections.add(emailTemplates(file.emailTemplates()));
         sections.add(pipelineTemplates(file.pipelineTemplates()));
         sections.add(offerSearches(file.offerSearches()));
-        addWaveSections(sections, file);
+        new WorkspaceWaveImportSections(freelanceId, extended, validator, apply, contactIds, projectIds).run(sections, file);
         return sections;
-    }
-
-    private void addWaveSections(List<WorkspaceImportReport.Section> sections, WorkspaceImportFile file) {
-        if (extended.getSimulatorScenarios() != null) {
-            sections.add(simulationScenarios(file.simulationScenarios()));
-        }
-        if (extended.getRecurringExpenses() != null) {
-            sections.add(recurringExpenses(file.recurringExpenses()));
-        }
-        if (extended.getUnavailability() != null) {
-            sections.add(unavailabilityPeriods(file.unavailabilityPeriods()));
-        }
-        if (extended.getProjectReferrals() != null) {
-            sections.add(projectReferrals(file.projectReferrals()));
-        }
-        if (extended.getForfaitTracking() != null) {
-            sections.add(projectMilestones(file.projectMilestones()));
-            sections.add(projectTimeEntries(file.projectTimeEntries()));
-        }
-        if (extended.getMissionLogs() != null) {
-            sections.add(missionLogEntries(file.missionLogEntries()));
-        }
     }
 
     private WorkspaceImportReport.Section billing(WorkspaceImportFile file) {
@@ -248,16 +220,20 @@ final class WorkspaceExtendedImportRun {
                 continue;
             }
             Long mappedProject = expense.projectId() == null ? null : projectIds.get(expense.projectId());
+            if (Objects.equals(mappedProject, WorkspaceImportRun.PENDING)) {
+                mappedProject = null;
+            }
+            boolean safeRebillable = Boolean.TRUE.equals(expense.rebillable()) && mappedProject != null;
             ExpenseDtos.Draft draft = new ExpenseDtos.Draft(expense.spentOn(), expense.label(), expense.category(),
                 expense.amount(), expense.vat(), expense.vatRate(), mappedProject, expense.notes(), null,
-                expense.rebillable(), expense.distanceKm(), null);
+                safeRebillable, expense.distanceKm(), null);
             String err = violations(draft);
             if (!err.isEmpty()) {
                 section.invalid(label, err);
                 continue;
             }
             if (apply) {
-                extended.getExpenses().importExpense(freelanceId, draft);
+                extended.getExpenses().importExported(freelanceId, expense, mappedProject);
             }
             existing.add(key);
             section.add(label);
@@ -725,237 +701,6 @@ final class WorkspaceExtendedImportRun {
             }
             if (apply) {
                 extended.getOfferSearches().create(freelanceId, req);
-            }
-            existing.add(key);
-            section.add(label);
-        }
-        return section.build();
-    }
-
-    private WorkspaceImportReport.Section simulationScenarios(List<SimulatorDtos.ScenarioDto> items) {
-        ImportSectionBuilder section = new ImportSectionBuilder(Kind.SIMULATION_SCENARIOS);
-        Set<String> existing = extended.getSimulatorScenarios().list(freelanceId).stream()
-            .map(s -> ImportWorkspaceIndex.name(s.name()) + "|" + s.taxYear())
-            .collect(Collectors.toCollection(HashSet::new));
-        for (SimulatorDtos.ScenarioDto item : items) {
-            String label = Objects.toString(item.name(), "Scenario");
-            String key = ImportWorkspaceIndex.name(item.name()) + "|" + item.taxYear();
-            if (existing.contains(key)) {
-                section.duplicate(label);
-                continue;
-            }
-            SimulatorDtos.ScenarioRequest req = new SimulatorDtos.ScenarioRequest(item.name(), item.description(),
-                item.taxYear(), item.favorite(), item.input(), null);
-            String err = violations(req);
-            if (!err.isEmpty()) {
-                section.invalid(label, err);
-                continue;
-            }
-            if (apply) {
-                extended.getSimulatorScenarios().create(freelanceId, req);
-            }
-            existing.add(key);
-            section.add(label);
-        }
-        return section.build();
-    }
-
-    private WorkspaceImportReport.Section recurringExpenses(List<RecurringExpenseDtos.RecurringView> items) {
-        ImportSectionBuilder section = new ImportSectionBuilder(Kind.RECURRING_EXPENSES);
-        Set<String> existing = extended.getRecurringExpenses().listRecurring(freelanceId).stream()
-            .map(r -> ImportWorkspaceIndex.name(r.label()) + "|" + r.category() + "|" + r.frequency() + "|" + r.amountTtc())
-            .collect(Collectors.toCollection(HashSet::new));
-        for (RecurringExpenseDtos.RecurringView item : items) {
-            String label = Objects.toString(item.label(), "Recurring expense");
-            String key = ImportWorkspaceIndex.name(item.label()) + "|" + item.category() + "|" + item.frequency() + "|" + item.amountTtc();
-            if (existing.contains(key)) {
-                section.duplicate(label);
-                continue;
-            }
-            Long mappedProject = item.projectId() == null ? null : projectIds.get(item.projectId());
-            if (Objects.equals(mappedProject, WorkspaceImportRun.PENDING)) {
-                mappedProject = null;
-            }
-            RecurringExpenseDtos.RecurringWrite req = new RecurringExpenseDtos.RecurringWrite(item.label(), item.category(),
-                item.amountTtc(), item.vatRate(), item.frequency(), item.dayOfMonth() > 0 ? item.dayOfMonth() : 1,
-                mappedProject, item.rebillable() && mappedProject != null, item.active(), null);
-            String err = violations(req);
-            if (!err.isEmpty()) {
-                section.invalid(label, err);
-                continue;
-            }
-            if (apply) {
-                extended.getRecurringExpenses().createRecurring(freelanceId, req);
-            }
-            existing.add(key);
-            section.add(label);
-        }
-        return section.build();
-    }
-
-    private WorkspaceImportReport.Section unavailabilityPeriods(List<UnavailabilityDtos.PeriodView> items) {
-        ImportSectionBuilder section = new ImportSectionBuilder(Kind.UNAVAILABILITY_PERIODS);
-        Set<String> existing = extended.getUnavailability().list(freelanceId).stream()
-            .map(p -> p.startDate() + "|" + p.endDate() + "|" + p.kind())
-            .collect(Collectors.toCollection(HashSet::new));
-        for (UnavailabilityDtos.PeriodView item : items) {
-            String label = blank(item.label()) != null ? item.label() : (item.startDate() + " – " + item.endDate());
-            String key = item.startDate() + "|" + item.endDate() + "|" + item.kind();
-            if (existing.contains(key)) {
-                section.duplicate(label);
-                continue;
-            }
-            UnavailabilityDtos.PeriodWrite req = new UnavailabilityDtos.PeriodWrite(item.startDate(), item.endDate(),
-                item.kind(), item.label(), item.blockBooking(), item.prefillCraAbsence(), null);
-            String err = violations(req);
-            if (!err.isEmpty()) {
-                section.invalid(label, err);
-                continue;
-            }
-            if (item.startDate() != null && item.endDate() != null && item.endDate().isBefore(item.startDate())) {
-                section.invalid(label, "End date is before start date");
-                continue;
-            }
-            if (apply) {
-                extended.getUnavailability().create(freelanceId, req);
-            }
-            existing.add(key);
-            section.add(label);
-        }
-        return section.build();
-    }
-
-    private WorkspaceImportReport.Section projectReferrals(List<ProjectReferralDtos.View> items) {
-        ImportSectionBuilder section = new ImportSectionBuilder(Kind.PROJECT_REFERRALS);
-        Set<Long> existingProjects = extended.getProjectReferrals().summary(freelanceId).referrals().stream()
-            .map(ProjectReferralDtos.View::projectId).filter(Objects::nonNull).collect(Collectors.toCollection(HashSet::new));
-        Set<String> seenKeys = new HashSet<>();
-        for (ProjectReferralDtos.View item : items) {
-            String label = item.referral() != null && blank(item.referral().referrer()) != null ?
-                item.referral().referrer() : Objects.toString(item.role(), "Referral");
-            Long mappedProject = item.projectId() == null ? null : projectIds.get(item.projectId());
-            if (mappedProject == null) {
-                section.invalid(label, "Its opportunity is not in the file");
-                continue;
-            }
-            if (item.referral() == null) {
-                section.invalid(label, "Missing referral details");
-                continue;
-            }
-            String key = keyId(item.projectId(), mappedProject);
-            if (existingProjects.contains(mappedProject) || seenKeys.contains(key)) {
-                section.duplicate(label);
-                continue;
-            }
-            ProjectReferralDtos.Referral req = new ProjectReferralDtos.Referral(item.referral().referrer(),
-                item.referral().direction(), item.referral().bonusKind(), item.referral().bonusAmount(),
-                item.referral().status(), item.referral().paidOn(), item.referral().note(), null);
-            String err = violations(req);
-            if (!err.isEmpty()) {
-                section.invalid(label, err);
-                continue;
-            }
-            if (apply) {
-                extended.getProjectReferrals().save(mappedProject, req);
-            }
-            seenKeys.add(key);
-            section.add(label);
-        }
-        return section.build();
-    }
-
-    private WorkspaceImportReport.Section projectMilestones(List<ForfaitTrackingDtos.MilestoneView> items) {
-        ImportSectionBuilder section = new ImportSectionBuilder(Kind.PROJECT_MILESTONES);
-        Set<String> existing = extended.getForfaitTracking().exportMilestones(freelanceId).stream()
-            .map(m -> m.projectId() + "|" + ImportWorkspaceIndex.name(m.title()) + "|" + m.amountHt())
-            .collect(Collectors.toCollection(HashSet::new));
-        for (ForfaitTrackingDtos.MilestoneView item : items) {
-            String label = Objects.toString(item.title(), "Milestone");
-            Long mappedProject = item.projectId() == null ? null : projectIds.get(item.projectId());
-            if (mappedProject == null) {
-                section.invalid(label, "Its opportunity is not in the file");
-                continue;
-            }
-            String key = keyId(item.projectId(), mappedProject) + "|" + ImportWorkspaceIndex.name(item.title()) + "|" + item.amountHt();
-            if (existing.contains(key)) {
-                section.duplicate(label);
-                continue;
-            }
-            ForfaitTrackingDtos.MilestoneWrite req = new ForfaitTrackingDtos.MilestoneWrite(item.title(),
-                item.percentage(), item.amountHt(), item.dueDate(), item.status(), item.sortOrder(), true, null);
-            String err = violations(req);
-            if (!err.isEmpty()) {
-                section.invalid(label, err);
-                continue;
-            }
-            if (apply) {
-                extended.getForfaitTracking().createMilestone(freelanceId, mappedProject, req);
-            }
-            existing.add(key);
-            section.add(label);
-        }
-        return section.build();
-    }
-
-    private WorkspaceImportReport.Section projectTimeEntries(List<ForfaitTrackingDtos.TimeEntryView> items) {
-        ImportSectionBuilder section = new ImportSectionBuilder(Kind.PROJECT_TIME_ENTRIES);
-        Set<String> existing = extended.getForfaitTracking().exportTimeEntries(freelanceId).stream()
-            .map(t -> t.projectId() + "|" + t.workedOn() + "|" + t.days() + "|" + ImportWorkspaceIndex.name(t.note()))
-            .collect(Collectors.toCollection(HashSet::new));
-        for (ForfaitTrackingDtos.TimeEntryView item : items) {
-            String label = Objects.toString(item.workedOn(), "") + " (" + item.days() + "j)";
-            Long mappedProject = item.projectId() == null ? null : projectIds.get(item.projectId());
-            if (mappedProject == null) {
-                section.invalid(label, "Its opportunity is not in the file");
-                continue;
-            }
-            String key = keyId(item.projectId(), mappedProject) + "|" + item.workedOn() + "|" + item.days() + "|" +
-                ImportWorkspaceIndex.name(item.note());
-            if (existing.contains(key)) {
-                section.duplicate(label);
-                continue;
-            }
-            ForfaitTrackingDtos.TimeEntryWrite req = new ForfaitTrackingDtos.TimeEntryWrite(item.workedOn(), item.days(), item.note());
-            String err = violations(req);
-            if (!err.isEmpty()) {
-                section.invalid(label, err);
-                continue;
-            }
-            if (apply) {
-                extended.getForfaitTracking().addTimeEntry(freelanceId, mappedProject, req);
-            }
-            existing.add(key);
-            section.add(label);
-        }
-        return section.build();
-    }
-
-    private WorkspaceImportReport.Section missionLogEntries(List<MissionLogDtos.EntryView> items) {
-        ImportSectionBuilder section = new ImportSectionBuilder(Kind.MISSION_LOG_ENTRIES);
-        Set<String> existing = extended.getMissionLogs().export(freelanceId).stream()
-            .map(e -> e.projectId() + "|" + e.weekStart() + "|" + ImportWorkspaceIndex.name(e.summary()))
-            .collect(Collectors.toCollection(HashSet::new));
-        for (MissionLogDtos.EntryView item : items) {
-            String label = Objects.toString(item.weekStart(), "Mission log");
-            Long mappedProject = item.projectId() == null ? null : projectIds.get(item.projectId());
-            if (mappedProject == null) {
-                section.invalid(label, "Its opportunity is not in the file");
-                continue;
-            }
-            String key = keyId(item.projectId(), mappedProject) + "|" + item.weekStart() + "|" + ImportWorkspaceIndex.name(item.summary());
-            if (existing.contains(key)) {
-                section.duplicate(label);
-                continue;
-            }
-            MissionLogDtos.EntryWrite req = new MissionLogDtos.EntryWrite(item.weekStart(), item.summary(),
-                item.impactTags(), item.includeInCra(), null);
-            String err = violations(req);
-            if (!err.isEmpty()) {
-                section.invalid(label, err);
-                continue;
-            }
-            if (apply) {
-                extended.getMissionLogs().create(freelanceId, mappedProject, req);
             }
             existing.add(key);
             section.add(label);

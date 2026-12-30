@@ -132,9 +132,8 @@ class MissionTransitionServiceTest {
 
         PlanView dismissed = service.update(1L, 10L, new PlanUpdate(null, true, false, false, false, false, false, 3L));
         assertThat(dismissed.dismissed()).isTrue();
-        assertThat(service.activePlans(1L)).isEmpty();
-
         when(plans.findByFreelanceIdOrderByIdDesc(1L)).thenReturn(List.of(existing));
+        assertThat(service.activePlans(1L)).isEmpty();
         assertThat(service.export(1L)).hasSize(1);
 
         when(projects.findById(99L)).thenReturn(Optional.empty());
