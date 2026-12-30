@@ -1483,7 +1483,9 @@
       "confirmDelete": "Delete these {{count}} opportunities, with their notes, files and activity reports? This cannot be undone.",
       "confirmDeleteOne": "Delete this opportunity, with its notes, files and activity reports? This cannot be undone.",
       "deleted": "{{count}} opportunities deleted",
-      "deletedOne": "1 opportunity deleted"
+      "deletedOne": "1 opportunity deleted",
+      "confirmArchive": "Archive {{count}} selected opportunities?",
+      "confirmArchiveOne": "Archive the selected opportunity?"
     },
     "commute": "By car, off-peak then at rush hour: {{time}}",
     "commuteBeyond": "By car, off-peak then at rush hour, longer than your longest commute: {{time}}",
@@ -2488,7 +2490,8 @@
       "testError": "Could not send a test push notification",
       "devicesTitle": "Registered browsers ({{count}}/10)",
       "revokeDevice": "Revoke",
-      "deviceRemoved": "Browser removed from push notifications"
+      "deviceRemoved": "Browser removed from push notifications",
+      "revokeDeviceConfirm": "Revoke push notifications for {{host}}?"
     },
     "cvImport": {
       "open": "Import my profile",
@@ -4184,7 +4187,8 @@
       "closeWithoutReply": "Close without reply",
       "reopen": "Reopen",
       "closed": "Ticket closed.",
-      "reopened": "Ticket reopened."
+      "reopened": "Ticket reopened.",
+      "closeConfirm": "Close this support request without replying?"
     },
     "helpFeedback": "Help articles",
     "helpFeedbackHint": "How the help articles' readers answered Was this helpful? over the last 90 days, anonymously, the most answered first.",
@@ -4398,7 +4402,8 @@
       "running": "In progress",
       "toDeclare": "To declare by {{date}}",
       "past": "Was due by {{date}}",
-      "basis": "Revenue received excluding VAT, on the day it was paid; the amounts are estimates, URSSAF's declaration is what counts. The activity, the frequency and the versement libératoire are set in Profile → Billing."
+      "basis": "Revenue received excluding VAT, on the day it was paid; the amounts are estimates, URSSAF's declaration is what counts. The activity, the frequency and the versement libératoire are set in Profile → Billing.",
+      "quarter": "Q{{number}}"
     },
     "taxCalendar": {
       "title": "Tax calendar",
@@ -6316,7 +6321,8 @@
       "cancelled": "Invitation cancelled.",
       "sentTitle": "Sent network invitations",
       "joinedBadge": "Joined",
-      "deletedContact": "Deleted contact"
+      "deletedContact": "Deleted contact",
+      "cancelConfirm": "Cancel this pending network invitation?"
     },
     "benchmark": {
       "title": "Daily rates in the network",
@@ -6597,7 +6603,8 @@
       "confirmed": "Recurring expense logged for this month.",
       "confirmError": "Already confirmed for this month or could not save.",
       "deleteError": "Could not delete recurring expense.",
-      "deleteConfirm": "Delete the recurring expense \"{{label}}\"?"
+      "deleteConfirm": "Delete the recurring expense \"{{label}}\"?",
+      "dayBadge": "Day {{day}}"
     },
     "forwarded": {
       "bannerTitle": "{{ count }} forwarded receipt drafts awaiting review",
@@ -6611,7 +6618,9 @@
       "confirmed": "Forwarded expense added.",
       "confirmError": "Could not confirm forwarded expense.",
       "dismissConfirm": "Dismiss this forwarded receipt draft?",
-      "rotateConfirm": "Rotate your receipt forwarding address? Emails sent to the previous address will no longer be accepted."
+      "rotateConfirm": "Rotate your receipt forwarding address? Emails sent to the previous address will no longer be accepted.",
+      "dismissError": "Could not dismiss forwarded receipt draft.",
+      "rotateError": "Could not rotate forwarding address."
     },
     "mission": "Mission",
     "notes": "Notes",
@@ -7285,7 +7294,9 @@
     "cancelAllWaiting": "Cancel all waiting",
     "cancelAllConfirm": "Cancel all waiting scheduled emails?",
     "cancelCampaignConfirm": "Cancel all waiting scheduled emails for this campaign?",
-    "cancelledAll": "Waiting emails cancelled"
+    "cancelledAll": "Waiting emails cancelled",
+    "cancelOneConfirm": "Cancel the scheduled email to {{name}}?",
+    "dismissOneConfirm": "Dismiss the failed email to {{name}}?"
   },
   "marketReport": {
     "title": "IT freelance market report",
@@ -8274,7 +8285,8 @@
       "requestCorrections": "Request corrections",
       "decisionSaved": "Your decision has been recorded.",
       "decisionError": "Could not record your decision.",
-      "validUntil": "Valid until"
+      "validUntil": "Valid until",
+      "switchLanguage": "Switch interface language to French"
     }
   },
   "contractAnalysis": {
@@ -8286,7 +8298,14 @@
     "applyEndDate": "Set mission end date to {{ date }}",
     "apply": "Apply selected items",
     "applied": "Selected contract fields and checklist notes applied.",
-    "applyError": "Could not apply contract analysis."
+    "applyError": "Could not apply contract analysis.",
+    "chooseFile": "Choose a contract or purchase order file (PDF or DOCX)",
+    "analyzeError": "Could not analyze this document.",
+    "severities": {
+      "OK": "OK",
+      "WATCH": "Watch",
+      "RISK": "Risk"
+    }
   },
   "voiceCapture": {
     "open": "Quick voice / note capture (Alt+Shift+V)",
@@ -8358,7 +8377,17 @@
     "timeLogged": "Private time logged.",
     "timeError": "Could not log time.",
     "deleteMilestoneConfirm": "Delete the milestone \"{{title}}\"?",
-    "deleteTimeConfirm": "Delete this time entry?"
+    "deleteTimeConfirm": "Delete this time entry?",
+    "amountHt": "€{{amount}} excl. VAT",
+    "dayShort": "d",
+    "quickLogHalf": "+0.5 d",
+    "quickLogFull": "+1 d",
+    "statuses": {
+      "PLANNED": "Planned",
+      "READY": "Ready to invoice",
+      "INVOICED": "Invoiced",
+      "PAID": "Paid"
+    }
   },
   "subcontracting": {
     "title": "Subcontracting & Co-contracting",
@@ -8376,7 +8405,8 @@
     "entryAdded": "Partner cost entry logged.",
     "saveError": "Could not save subcontracting entry.",
     "deletePartnerConfirm": "Remove partner \"{{name}}\" and all their logged entries?",
-    "deleteEntryConfirm": "Delete this monthly cost entry?"
+    "deleteEntryConfirm": "Delete this monthly cost entry?",
+    "dailyCostValue": "€{{amount}}/day excl. VAT"
   },
   "prospectionSequences": {
     "title": "Multi-step follow-up sequence (drip)",
@@ -8424,7 +8454,8 @@
       "publicProfile": "Public Profile",
       "offers": "Saved Searches",
       "reviewClient": "Leave a review"
-    }
+    },
+    "dismissConfirm": "Dismiss this end-of-mission playbook for this mission?"
   },
   "interviewBrief": {
     "pageTitle": "Interview Cheat Sheet",
@@ -8521,7 +8552,10 @@
       "fields": {
         "number": "Invoice #",
         "seller": "Seller",
-        "buyer": "Buyer"
+        "buyer": "Buyer",
+        "ht": "Excl. VAT",
+        "vat": "VAT",
+        "ttc": "Incl. VAT"
       },
       "ctaTitle": "Generate compliant Factur-X invoices automatically from your CRAs",
       "ctaText": "Indezy produces EN 16931 PDF/A-3 invoices, FEC exports, and URSSAF estimates for free.",

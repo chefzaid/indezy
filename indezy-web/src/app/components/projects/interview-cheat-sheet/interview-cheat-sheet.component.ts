@@ -56,7 +56,7 @@ import { LeavesUnsaved } from '../../../shared/guards/unsaved-changes.guard';
                 <div class="meta-row">
                   @if (b.dailyRate) { <span><strong>{{ 'common.dailyRateShort' | translate }}:</strong> {{ b.dailyRate }} {{ 'common.eurPerDay' | translate }}</span> }
                   @if (b.askedDailyRate) { <span><strong>{{ 'projects.form.askedDailyRate' | translate }}:</strong> {{ b.askedDailyRate }} €</span> }
-                  @if (b.workMode) { <span><strong>{{ 'projects.workMode' | translate }}:</strong> {{ b.workMode }}</span> }
+                  @if (b.workMode) { <span><strong>{{ 'projects.workMode' | translate }}:</strong> {{ 'projects.workModes.' + b.workMode | translate }}</span> }
                   @if (b.place) { <span><strong>{{ 'projects.detail.place' | translate }}:</strong> {{ b.place }}</span> }
                 </div>
                 @if (b.techStack) {
@@ -87,7 +87,7 @@ import { LeavesUnsaved } from '../../../shared/guards/unsaved-changes.guard';
                   }
                   @if (b.middleman) {
                     <div class="company-block">
-                      <strong>ESN: {{ b.middleman.name }}</strong>
+                      <strong>{{ 'projects.form.middleman' | translate }}: {{ b.middleman.name }}</strong>
                       @if (b.middleman.city) { <span> · {{ b.middleman.city }}</span> }
                       @if (b.middleman.notes) { <p class="pre-wrap">{{ b.middleman.notes }}</p> }
                     </div>
@@ -182,7 +182,7 @@ import { LeavesUnsaved } from '../../../shared/guards/unsaved-changes.guard';
                   <ul class="plain-list">
                     @for (ex of b.recentInteractions; track ex.id) {
                       <li>
-                        <span class="muted">{{ ex.occurredOn }} · {{ ex.channel }}</span>
+                        <span class="muted">{{ ex.occurredOn }} · {{ 'contacts.interactions.channels.' + ex.channel | translate }}</span>
                         @if (ex.contactName) { <strong> {{ ex.contactName }}:</strong> }
                         {{ ex.summary }}
                       </li>

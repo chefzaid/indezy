@@ -1,7 +1,7 @@
 import { SimpleChange } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 
 import { ContributionEstimate } from '../../../models';
@@ -99,6 +99,12 @@ describe('ContributionsComponent', () => {
     expect(component.quarter({ ...quarterly.periods[0], from: '2026-06-01' })).toBe('Q2');
     expect(component.quarter({ ...quarterly.periods[0], from: '2026-09-01' })).toBe('Q3');
     expect(component.quarter({ ...quarterly.periods[0], from: '2026-12-01' })).toBe('Q4');
+
+    // Localized quarter label uses French T1-T4 when French translation is loaded
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('fr', { invoices: { contributions: { quarter: 'T{{number}}' } } });
+    translate.use('fr');
+    expect(component.quarter({ ...quarterly.periods[0], from: '2026-09-01' })).toBe('T3');
 
     // Monthly frequency returns null for quarter()
     component.estimate = { ...quarterly, frequency: 'MONTHLY' };

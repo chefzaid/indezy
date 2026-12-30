@@ -165,7 +165,7 @@
                         <mat-icon aria-hidden="true">check_circle</mat-icon>{{ 'network.pipeline.inPipeline' | translate }}
                       </a>
                     } @else {
-                      <button mat-flat-button color="primary" type="button" class="opp-action" (click)="take(message)" data-card-take>
+                      <button mat-flat-button color="primary" type="button" class="opp-action" (click)="take(message)" [disabled]="takingIds.has(message.id)" data-card-take>
                         {{ 'network.pipeline.add' | translate }}
                       </button>
                     }

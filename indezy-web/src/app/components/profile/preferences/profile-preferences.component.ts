@@ -89,7 +89,7 @@ export class ProfilePreferencesComponent implements OnInit, LeavesUnsaved {
   }
 
   load(): void {
-    this.userManagementService.getUserPreferences().subscribe({
+    this.userManagementService.getUserPreferences().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (preferences: UserPreferences) => {
         this.preferencesUnread = false;
         this.preferencesForm.patchValue({ ...preferences, vehicleType: preferences.vehicleType ?? 'CAR' });

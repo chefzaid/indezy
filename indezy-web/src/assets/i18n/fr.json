@@ -1483,7 +1483,9 @@
       "confirmDelete": "Supprimer ces {{count}} opportunités, avec leurs notes, fichiers et comptes rendus d'activité ? C'est définitif.",
       "confirmDeleteOne": "Supprimer cette opportunité, avec ses notes, fichiers et comptes rendus d'activité ? C'est définitif.",
       "deleted": "{{count}} opportunités supprimées",
-      "deletedOne": "1 opportunité supprimée"
+      "deletedOne": "1 opportunité supprimée",
+      "confirmArchive": "Archiver les {{count}} opportunités sélectionnées ?",
+      "confirmArchiveOne": "Archiver l'opportunité sélectionnée ?"
     },
     "commute": "En voiture, aux heures creuses puis à l'heure de pointe : {{time}}",
     "commuteBeyond": "En voiture, aux heures creuses puis à l'heure de pointe, plus long que votre trajet maximal : {{time}}",
@@ -2488,7 +2490,8 @@
       "testError": "Impossible d’envoyer la notification de test",
       "devicesTitle": "Navigateurs enregistrés ({{count}}/10)",
       "revokeDevice": "Révoquer",
-      "deviceRemoved": "Navigateur retiré des notifications push"
+      "deviceRemoved": "Navigateur retiré des notifications push",
+      "revokeDeviceConfirm": "Révoquer les notifications push pour {{host}} ?"
     },
     "cvImport": {
       "open": "Importer mon profil",
@@ -4184,7 +4187,8 @@
       "closeWithoutReply": "Clore sans réponse",
       "reopen": "Rouvrir",
       "closed": "Ticket clos.",
-      "reopened": "Ticket rouvert."
+      "reopened": "Ticket rouvert.",
+      "closeConfirm": "Fermer cette demande d'assistance sans réponse ?"
     },
     "helpFeedback": "Articles d'aide",
     "helpFeedbackHint": "Ce qu'ont répondu les lecteurs des articles d'aide à « Cet article vous a-t-il aidé ? » ces 90 derniers jours, anonymement, les plus répondus d'abord.",
@@ -4398,7 +4402,8 @@
       "running": "En cours",
       "toDeclare": "À déclarer avant le {{date}}",
       "past": "Était à déclarer avant le {{date}}",
-      "basis": "Chiffre d'affaires encaissé hors TVA, au jour du paiement ; les montants sont des estimations, la déclaration à l'URSSAF fait foi. L'activité, la fréquence et le versement libératoire se règlent dans Profil → Facturation."
+      "basis": "Chiffre d'affaires encaissé hors TVA, au jour du paiement ; les montants sont des estimations, la déclaration à l'URSSAF fait foi. L'activité, la fréquence et le versement libératoire se règlent dans Profil → Facturation.",
+      "quarter": "T{{number}}"
     },
     "taxCalendar": {
       "title": "Calendrier fiscal",
@@ -6316,7 +6321,8 @@
       "cancelled": "Invitation annulée.",
       "sentTitle": "Invitations envoyées sur le réseau",
       "joinedBadge": "Inscrit",
-      "deletedContact": "Contact supprimé"
+      "deletedContact": "Contact supprimé",
+      "cancelConfirm": "Annuler cette invitation réseau en attente ?"
     },
     "benchmark": {
       "title": "Les TJM du réseau",
@@ -6597,7 +6603,8 @@
       "confirmed": "Note de frais créée pour ce mois.",
       "confirmError": "Déjà validé ce mois ou erreur lors de l'enregistrement.",
       "deleteError": "Impossible de supprimer l'abonnement.",
-      "deleteConfirm": "Supprimer la dépense récurrente « {{label}} » ?"
+      "deleteConfirm": "Supprimer la dépense récurrente « {{label}} » ?",
+      "dayBadge": "J{{day}}"
     },
     "forwarded": {
       "bannerTitle": "{{ count }} justificatifs transférés par e-mail à valider",
@@ -6611,7 +6618,9 @@
       "confirmed": "Dépense transférée ajoutée.",
       "confirmError": "Impossible de valider la dépense transférée.",
       "dismissConfirm": "Ignorer ce brouillon de reçu transféré ?",
-      "rotateConfirm": "Renouveler votre adresse de transfert de reçus ? Les e-mails envoyés à l’ancienne adresse ne seront plus acceptés."
+      "rotateConfirm": "Renouveler votre adresse de transfert de reçus ? Les e-mails envoyés à l’ancienne adresse ne seront plus acceptés.",
+      "dismissError": "Impossible d'ignorer ce reçu transféré.",
+      "rotateError": "Impossible de renouveler l'adresse de transfert."
     },
     "mission": "Mission",
     "notes": "Notes",
@@ -7285,7 +7294,9 @@
     "cancelAllWaiting": "Tout annuler en attente",
     "cancelAllConfirm": "Annuler tous les e-mails programmés en attente ?",
     "cancelCampaignConfirm": "Annuler tous les e-mails programmés en attente pour cette campagne ?",
-    "cancelledAll": "E-mails en attente annulés"
+    "cancelledAll": "E-mails en attente annulés",
+    "cancelOneConfirm": "Annuler l'email programmé à {{name}} ?",
+    "dismissOneConfirm": "Ignorer l'email en échec à {{name}} ?"
   },
   "marketReport": {
     "title": "Baromètre des TJM freelance IT",
@@ -8274,7 +8285,8 @@
       "requestCorrections": "Demander une correction",
       "decisionSaved": "Votre décision a bien été enregistrée.",
       "decisionError": "Impossible d'enregistrer votre décision.",
-      "validUntil": "Valide jusqu'au"
+      "validUntil": "Valide jusqu'au",
+      "switchLanguage": "Passer l'interface en anglais"
     }
   },
   "contractAnalysis": {
@@ -8286,7 +8298,14 @@
     "applyEndDate": "Renseigner la date de fin de mission ({{ date }})",
     "apply": "Appliquer la sélection",
     "applied": "Éléments du contrat et notes de checklist appliqués.",
-    "applyError": "Impossible d'appliquer l'analyse du contrat."
+    "applyError": "Impossible d'appliquer l'analyse du contrat.",
+    "chooseFile": "Choisir un contrat ou bon de commande (PDF ou DOCX)",
+    "analyzeError": "Impossible d'analyser ce document.",
+    "severities": {
+      "OK": "OK",
+      "WATCH": "À surveiller",
+      "RISK": "Risque"
+    }
   },
   "voiceCapture": {
     "open": "Capture rapide vocale / note (Alt+Maj+V)",
@@ -8358,7 +8377,17 @@
     "timeLogged": "Temps enregistré.",
     "timeError": "Impossible d'enregistrer le temps.",
     "deleteMilestoneConfirm": "Supprimer le jalon « {{title}} » ?",
-    "deleteTimeConfirm": "Supprimer cette saisie de temps ?"
+    "deleteTimeConfirm": "Supprimer cette saisie de temps ?",
+    "amountHt": "{{amount}} € HT",
+    "dayShort": "j",
+    "quickLogHalf": "+0,5 j",
+    "quickLogFull": "+1 j",
+    "statuses": {
+      "PLANNED": "Planifié",
+      "READY": "Prêt à facturer",
+      "INVOICED": "Facturé",
+      "PAID": "Payé"
+    }
   },
   "subcontracting": {
     "title": "Sous-traitance & Groupement",
@@ -8376,7 +8405,8 @@
     "entryAdded": "Coût partenaire enregistré.",
     "saveError": "Impossible d'enregistrer l'entrée de sous-traitance.",
     "deletePartnerConfirm": "Supprimer le partenaire « {{name}} » et toutes ses saisies ?",
-    "deleteEntryConfirm": "Supprimer cette saisie de coût mensuel ?"
+    "deleteEntryConfirm": "Supprimer cette saisie de coût mensuel ?",
+    "dailyCostValue": "{{amount}} € HT/j"
   },
   "prospectionSequences": {
     "title": "Séquence de relances multi-étapes",
@@ -8424,7 +8454,8 @@
       "publicProfile": "Profil Public",
       "offers": "Recherches d'offres",
       "reviewClient": "Donner mon avis"
-    }
+    },
+    "dismissConfirm": "Masquer ce plan de transition pour cette mission ?"
   },
   "interviewBrief": {
     "pageTitle": "Fiche d'entretien",
@@ -8521,7 +8552,10 @@
       "fields": {
         "number": "Numéro",
         "seller": "Émetteur",
-        "buyer": "Client"
+        "buyer": "Client",
+        "ht": "HT",
+        "vat": "TVA",
+        "ttc": "TTC"
       },
       "ctaTitle": "Générez des factures Factur-X conformes automatiquement depuis vos CRA",
       "ctaText": "Indezy génère vos factures PDF/A-3 EN 16931, exports FEC et estimations URSSAF gratuitement.",

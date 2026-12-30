@@ -13,6 +13,7 @@ import { MatInputModule } from '@angular/material/input';
 import { TranslateModule } from '@ngx-translate/core';
 import { MissionTransitionService } from '../../../services/mission-transition/mission-transition.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { MissionTransitionPlanUpdate, MissionTransitionPlanView } from '../../../models/mission-transition.models';
 
 @Component({
@@ -105,6 +106,7 @@ export class TransitionPlaybookCardComponent implements OnChanges {
 
   private readonly service = inject(MissionTransitionService);
   private readonly notifications = inject(NotificationService);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
   private loadSub: Subscription | null = null;
 
@@ -156,7 +158,14 @@ export class TransitionPlaybookCardComponent implements OnChanges {
   dismiss(): void {
     const current = this.plan();
     if (!current || this.saving()) { return; }
-    this.applyUpdate({ dismissed: true, version: current.version });
+    this.confirm.confirm({
+      messageKey: 'transitionPlaybook.dismissConfirm',
+      confirmKey: 'transitionPlaybook.dismiss'
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      const latest = this.plan();
+      if (!confirmed || !latest || this.saving()) { return; }
+      this.applyUpdate({ dismissed: true, version: latest.version });
+    });
   }
 
   private applyUpdate(body: MissionTransitionPlanUpdate): void {

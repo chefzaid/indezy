@@ -6,7 +6,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ContractAnalysisResult, ContractFinding, ProjectDto } from '../../../../models';
 import { ContractAnalysisService } from '../../../../services/contract-analysis/contract-analysis.service';
 import { NotificationService } from '../../../../services/notification/notification.service';
@@ -37,7 +37,7 @@ export interface ContractAnalysisDialogData {
       <p class="disclaimer" role="note">{{ 'contractAnalysis.disclaimer' | translate }}</p>
 
       <div class="upload-row">
-        <input type="file" accept=".pdf,.docx" (change)="onFileSelected($event)" data-contract-file-input>
+        <input type="file" accept=".pdf,.docx" (change)="onFileSelected($event)" [attr.aria-label]="'contractAnalysis.chooseFile' | translate" data-contract-file-input>
         @if (analyzing) {
           <mat-spinner diameter="24" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
         }
@@ -55,9 +55,9 @@ export interface ContractAnalysisDialogData {
             <mat-checkbox [(ngModel)]="applyPo">
               <strong>{{ 'contractAnalysis.createPo' | translate }}:</strong>
               {{ po.number || 'PO' }}
-              @if (po.dayCeiling) { · {{ po.dayCeiling }} j }
+              @if (po.dayCeiling) { · {{ po.dayCeiling }} {{ 'common.days' | translate }} }
               @if (po.amountCeiling) { · {{ po.amountCeiling }} € }
-              @if (po.paymentTermDays) { · {{ po.paymentTermDays }} j }
+              @if (po.paymentTermDays) { · {{ po.paymentTermDays }} {{ 'common.days' | translate }} }
             </mat-checkbox>
           </div>
         }
@@ -84,7 +84,7 @@ export interface ContractAnalysisDialogData {
               <div class="finding" [class]="'sev-' + f.severity.toLowerCase()">
                 <div class="f-head">
                   <mat-checkbox [checked]="selectedFindingIndexes.has($index)" (change)="toggleFinding($index, $event.checked)">
-                    <span class="sev-badge">{{ f.severity }}</span>
+                    <span class="sev-badge">{{ 'contractAnalysis.severities.' + f.severity | translate }}</span>
                     <strong>{{ f.title }}</strong>
                   </mat-checkbox>
                 </div>
@@ -135,6 +135,7 @@ export class ContractAnalysisDialogComponent {
   }
   private readonly api = inject(ContractAnalysisService);
   private readonly notifications = inject(NotificationService);
+  private readonly translate = inject(TranslateService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -171,7 +172,7 @@ export class ContractAnalysisDialogComponent {
       },
       error: err => {
         this.analyzing = false;
-        this.errorMessage = err?.error?.message ?? 'Could not analyze document.';
+        this.errorMessage = err?.error?.message ?? this.translate.instant('contractAnalysis.analyzeError');
         this.cdr.markForCheck();
       }
     });

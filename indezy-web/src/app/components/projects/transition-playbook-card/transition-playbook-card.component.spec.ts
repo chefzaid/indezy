@@ -4,11 +4,13 @@ import { TranslateModule } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 import { TransitionPlaybookCardComponent } from './transition-playbook-card.component';
 import { MissionTransitionService } from '../../../services/mission-transition/mission-transition.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { MissionTransitionPlanView } from '../../../models/mission-transition.models';
 
 describe('TransitionPlaybookCardComponent', () => {
   let fixture: ComponentFixture<TransitionPlaybookCardComponent>;
   let service: jasmine.SpyObj<MissionTransitionService>;
+  let confirm: jasmine.SpyObj<ConfirmDialogService>;
 
   const sample: MissionTransitionPlanView = {
     projectId: 12,
@@ -33,12 +35,15 @@ describe('TransitionPlaybookCardComponent', () => {
     service = jasmine.createSpyObj('MissionTransitionService', ['get', 'update', 'activePlans']);
     service.get.and.returnValue(of(sample));
     service.update.and.returnValue(of({ ...sample, stepRenewalDone: true, version: 1 }));
+    confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(true));
 
     await TestBed.configureTestingModule({
       imports: [TransitionPlaybookCardComponent, TranslateModule.forRoot()],
       providers: [
         provideRouter([]),
-        { provide: MissionTransitionService, useValue: service }
+        { provide: MissionTransitionService, useValue: service },
+        { provide: ConfirmDialogService, useValue: confirm }
       ]
     }).compileComponents();
 
@@ -68,7 +73,13 @@ describe('TransitionPlaybookCardComponent', () => {
     expect(service.update).toHaveBeenCalledWith(12, { scheduledAvailabilityFlipDate: '2027-01-15', version: 0 });
     expect(comp.plan()?.scheduledAvailabilityFlipDate).toBe('2027-01-15');
 
-    // Dismiss updates plan with dismissed: true
+    // Dismiss asks confirmation before updating plan with dismissed: true
+    service.update.calls.reset();
+    confirm.confirm.and.returnValue(of(false));
+    comp.dismiss();
+    expect(service.update).not.toHaveBeenCalled();
+
+    confirm.confirm.and.returnValue(of(true));
     service.update.and.returnValue(of({ ...sample, dismissed: true, version: 2 }));
     comp.dismiss();
     expect(service.update).toHaveBeenCalledWith(12, { dismissed: true, version: 1 });

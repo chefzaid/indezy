@@ -56,7 +56,7 @@ import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.se
               <mat-label>{{ 'forfaitTracking.dueDate' | translate }}</mat-label>
               <input matInput type="date" [ngModel]="msDue()" (ngModelChange)="msDue.set($event)">
             </mat-form-field>
-            <button mat-raised-button color="primary" type="button" [disabled]="!msTitle().trim() || !msPct()"
+            <button mat-raised-button color="primary" type="button" [disabled]="busy() || !msTitle().trim() || !msPct()"
               (click)="addMilestone()" data-ft-ms-add>
               <mat-icon>add</mat-icon>{{ 'forfaitTracking.addMilestone' | translate }}
             </button>
@@ -71,18 +71,18 @@ import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.se
                   <div>
                     <strong>{{ m.title }}</strong>
                     <span class="ft-meta">
-                      {{ m.amountHt | number:'1.2-2' }} € HT
+                      {{ 'forfaitTracking.amountHt' | translate:{ amount: (m.amountHt | number:'1.2-2') } }}
                       @if (m.percentage) { ({{ m.percentage | number:'1.0-1' }} %) }
                       @if (m.dueDate) { · {{ m.dueDate }} }
-                      · <span class="ft-status">{{ m.status }}</span>
+                      · <span class="ft-status">{{ 'forfaitTracking.statuses.' + m.status | translate }}</span>
                     </span>
                   </div>
                   <div class="ft-actions">
                     @if (!m.invoiceId) {
-                      <button mat-stroked-button color="primary" type="button" (click)="draftInvoice(m)" data-ft-draft-invoice>
+                      <button mat-stroked-button color="primary" type="button" [disabled]="busy()" (click)="draftInvoice(m)" data-ft-draft-invoice>
                         <mat-icon>receipt_long</mat-icon>{{ 'forfaitTracking.draftInvoice' | translate }}
                       </button>
-                      <button mat-icon-button type="button" (click)="deleteMilestone(m)" [attr.aria-label]="'common.delete' | translate">
+                      <button mat-icon-button type="button" [disabled]="busy()" (click)="deleteMilestone(m)" [attr.aria-label]="'common.delete' | translate">
                         <mat-icon>delete_outline</mat-icon>
                       </button>
                     } @else {
@@ -108,30 +108,34 @@ import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.se
             <div>
               <span class="ft-gauge-label">{{ 'forfaitTracking.effectiveTjm' | translate }}</span>
               <strong class="ft-gauge-val">
-                {{ t.effectiveDailyRate !== null ? (t.effectiveDailyRate | number:'1.0-0') + ' € / j' : '—' }}
+                @if (t.effectiveDailyRate !== null) {
+                  {{ t.effectiveDailyRate | number:'1.0-0' }} {{ 'common.eurPerDay' | translate }}
+                } @else {
+                  —
+                }
               </strong>
             </div>
             <div>
               <span class="ft-gauge-label">{{ 'forfaitTracking.loggedDays' | translate }}</span>
-              <strong>{{ t.totalLoggedDays | number:'1.0-2' }} j</strong>
+              <strong>{{ t.totalLoggedDays | number:'1.0-2' }} {{ 'forfaitTracking.dayShort' | translate }}</strong>
             </div>
             @if (t.targetDailyRate) {
               <div>
                 <span class="ft-gauge-label">{{ 'forfaitTracking.targetTjm' | translate }}</span>
-                <strong>{{ t.targetDailyRate | number:'1.0-0' }} € / j</strong>
+                <strong>{{ t.targetDailyRate | number:'1.0-0' }} {{ 'common.eurPerDay' | translate }}</strong>
               </div>
             }
           </div>
           <div class="ft-quick-log">
-            <button mat-stroked-button type="button" (click)="quickLog(0.5)" data-ft-log-half>+0.5 j</button>
-            <button mat-stroked-button color="primary" type="button" (click)="quickLog(1)" data-ft-log-full>+1 j</button>
+            <button mat-stroked-button type="button" [disabled]="busy()" (click)="quickLog(0.5)" data-ft-log-half>{{ 'forfaitTracking.quickLogHalf' | translate }}</button>
+            <button mat-stroked-button color="primary" type="button" [disabled]="busy()" (click)="quickLog(1)" data-ft-log-full>{{ 'forfaitTracking.quickLogFull' | translate }}</button>
           </div>
           @if (t.entries.length > 0) {
             <ul class="ft-time-list">
               @for (e of t.entries.slice(0, 8); track e.id) {
                 <li>
-                  <span>{{ e.workedOn }} · <strong>{{ e.days | number:'1.0-2' }} j</strong> {{ e.note ? '— ' + e.note : '' }}</span>
-                  <button mat-icon-button type="button" (click)="deleteTime(e.id)" [attr.aria-label]="'common.delete' | translate">
+                  <span>{{ e.workedOn }} · <strong>{{ e.days | number:'1.0-2' }} {{ 'forfaitTracking.dayShort' | translate }}</strong> {{ e.note ? '— ' + e.note : '' }}</span>
+                  <button mat-icon-button type="button" [disabled]="busy()" (click)="deleteTime(e.id)" [attr.aria-label]="'common.delete' | translate">
                     <mat-icon>delete_outline</mat-icon>
                   </button>
                 </li>

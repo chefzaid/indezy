@@ -393,7 +393,13 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (updated) => {
-          this.project = { ...this.project!, status: updated.status, refusedBy: updated.refusedBy, lostReason: updated.lostReason };
+          this.project = {
+            ...this.project!,
+            status: updated.status,
+            refusedBy: updated.refusedBy,
+            lostReason: updated.lostReason,
+            ...(updated.version !== undefined ? { version: updated.version } : {})
+          };
           this.isUpdatingStatus = false;
           this.notificationService.success('projects.detail.statusUpdated', 2500, {
             status: this.translate.instant('projects.statuses.' + updated.status)

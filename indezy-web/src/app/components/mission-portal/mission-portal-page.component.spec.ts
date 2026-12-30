@@ -91,13 +91,18 @@ describe('MissionPortalPageComponent', () => {
     component.downloadCompliance(4, 'urssaf.pdf');
     expect(notifications.error).toHaveBeenCalledTimes(3);
 
-    // Decision empty validator guard & error
+    // Decision empty validator guard, blank rejection comment guard & error
     api.decidePublicCra.calls.reset();
     component.validatorName = '   ';
     component.submitDecision(1, true);
     expect(api.decidePublicCra).not.toHaveBeenCalled();
 
     component.validatorName = 'Claire';
+    component.decisionComment = '   ';
+    component.submitDecision(1, false);
+    expect(api.decidePublicCra).not.toHaveBeenCalled();
+
+    component.decisionComment = 'Day 12 was off';
     api.decidePublicCra.and.returnValue(throwError(() => new Error('down')));
     component.submitDecision(1, false);
     expect(notifications.error).toHaveBeenCalledWith('missionPortal.public.decisionError');

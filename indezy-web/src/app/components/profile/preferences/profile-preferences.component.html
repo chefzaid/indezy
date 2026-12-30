@@ -80,7 +80,7 @@
         <button mat-flat-button
           color="primary"
           type="submit"
-          [disabled]="preferencesForm.invalid || isUpdating">
+          [disabled]="!preferencesForm.valid || isUpdating">
           @if (isUpdating) {
             <mat-spinner [attr.aria-label]="'common.loading' | translate" diameter="20"></mat-spinner>
           }

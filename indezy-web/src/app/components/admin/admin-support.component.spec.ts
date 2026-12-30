@@ -5,6 +5,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { ReceivedSupportRequest } from '../../models';
 import { NotificationService } from '../../services/notification/notification.service';
 import { SupportService } from '../../services/support/support.service';
+import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { AdminSupportComponent } from './admin-support.component';
 
 describe('AdminSupportComponent', () => {
@@ -17,14 +18,16 @@ describe('AdminSupportComponent', () => {
     const support = jasmine.createSpyObj('SupportService', ['received', 'answer', 'close', 'reopen', 'file']);
     support.received.and.returnValue(loaded);
     const notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    const confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(true));
     TestBed.configureTestingModule({
       imports: [AdminSupportComponent, TranslateModule.forRoot()],
       providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }, { provide: SupportService, useValue: support },
-        { provide: NotificationService, useValue: notifications }]
+        { provide: NotificationService, useValue: notifications }, { provide: ConfirmDialogService, useValue: confirm }]
     });
     const fixture = TestBed.createComponent(AdminSupportComponent);
     fixture.detectChanges();
-    return { fixture, support, notifications };
+    return { fixture, support, notifications, confirm };
   }
 
   it('lists the requests and answers one, closing it', () => {
@@ -144,8 +147,13 @@ describe('AdminSupportComponent', () => {
 
   it('closes without reply and reopens requests with busy guards and error handling', () => {
     const item: ReceivedSupportRequest = { request: { ...open.request }, userId: 7, email: 'alice@example.com' };
-    const { fixture, support, notifications } = create(of([item]));
+    const { fixture, support, notifications, confirm } = create(of([item]));
     const component = fixture.componentInstance;
+
+    confirm.confirm.and.returnValue(of(false));
+    component.closeOnly(component.requests[0]);
+    expect(support.close).not.toHaveBeenCalled();
+    confirm.confirm.and.returnValue(of(true));
 
     const closePending = new Subject<ReceivedSupportRequest['request']>();
     support.close.and.returnValue(closePending);

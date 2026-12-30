@@ -14,6 +14,7 @@ import { ReceivedSupportRequest, SUPPORT_KINDS, SupportAttachment, SupportKind }
 import { NotificationService } from '../../services/notification/notification.service';
 import { SupportService } from '../../services/support/support.service';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
+import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { saveBlob } from '../../shared/utils/download-file';
 
 /**
@@ -146,6 +147,7 @@ import { saveBlob } from '../../shared/utils/download-file';
 export class AdminSupportComponent implements OnInit {
   private readonly support = inject(SupportService);
   private readonly notifications = inject(NotificationService);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly changes = inject(ChangeDetectorRef);
 
   readonly kinds: SupportKind[] = SUPPORT_KINDS;
@@ -228,19 +230,29 @@ export class AdminSupportComponent implements OnInit {
     if (this.sending.has(id)) {
       return;
     }
-    this.sending.add(id);
-    this.support.close(id).subscribe({
-      next: request => {
-        this.sending.delete(id);
-        entry.request = request;
-        this.notifications.success('admin.support.closed');
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.sending.delete(id);
-        this.notifications.error('admin.support.answerError');
-        this.changes.markForCheck();
+    this.confirm.confirm({
+      messageKey: 'admin.support.closeConfirm',
+      confirmKey: 'admin.support.closeWithoutReply',
+      danger: true
+    }).subscribe(confirmed => {
+      if (!confirmed || this.sending.has(id)) {
+        return;
       }
+      this.sending.add(id);
+      this.changes.markForCheck();
+      this.support.close(id).subscribe({
+        next: request => {
+          this.sending.delete(id);
+          entry.request = request;
+          this.notifications.success('admin.support.closed');
+          this.changes.markForCheck();
+        },
+        error: () => {
+          this.sending.delete(id);
+          this.notifications.error('admin.support.answerError');
+          this.changes.markForCheck();
+        }
+      });
     });
   }
 

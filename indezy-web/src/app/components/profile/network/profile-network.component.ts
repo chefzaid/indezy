@@ -379,16 +379,26 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
     if (this.busyInvitations.has(inv.id)) {
       return;
     }
-    this.busyInvitations.add(inv.id);
-    this.invitationsApi.cancel(inv.id).pipe(finalize(() => {
-      this.busyInvitations.delete(inv.id);
+    this.confirm.confirm({
+      messageKey: 'network.invite.cancelConfirm',
+      confirmKey: 'common.cancel',
+      danger: true
+    }).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
+      if (!confirmed || this.busyInvitations.has(inv.id)) {
+        return;
+      }
+      this.busyInvitations.add(inv.id);
       this.changes.markForCheck();
-    })).subscribe({
-      next: () => {
-        this.sentInvitations = (this.sentInvitations ?? []).filter(item => item.id !== inv.id);
-        this.notifications.success('network.invite.cancelled');
-      },
-      error: () => this.notifications.error('network.invite.error')
+      this.invitationsApi.cancel(inv.id).pipe(finalize(() => {
+        this.busyInvitations.delete(inv.id);
+        this.changes.markForCheck();
+      })).subscribe({
+        next: () => {
+          this.sentInvitations = (this.sentInvitations ?? []).filter(item => item.id !== inv.id);
+          this.notifications.success('network.invite.cancelled');
+        },
+        error: () => this.notifications.error('network.invite.error')
+      });
     });
   }
 }

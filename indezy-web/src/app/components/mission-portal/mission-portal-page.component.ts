@@ -57,7 +57,7 @@ import { saveBlob } from '../../shared/utils/download-file';
             </p>
           </div>
           <div class="header-actions">
-            <button mat-stroked-button type="button" (click)="switchLang()">{{ currentLang === 'fr' ? 'EN' : 'FR' }}</button>
+            <button mat-stroked-button type="button" (click)="switchLang()" [attr.aria-label]="'missionPortal.public.switchLanguage' | translate">{{ currentLang === 'fr' ? 'EN' : 'FR' }}</button>
             <button mat-stroked-button type="button" (click)="printPage()">
               <mat-icon>print</mat-icon>{{ 'common.print' | translate }}
             </button>
@@ -77,7 +77,7 @@ import { saveBlob } from '../../shared/utils/download-file';
                         <mat-card-content class="row-card">
                           <div>
                             <strong>{{ cra.year }}-{{ cra.month < 10 ? '0' + cra.month : cra.month }}</strong>
-                            <span class="sub">{{ cra.workedDays | number:'1.1-2' }} {{ 'missionPortal.public.days' | translate }} · {{ cra.status }}</span>
+                            <span class="sub">{{ cra.workedDays | number:'1.1-2' }} {{ 'missionPortal.public.days' | translate }} · {{ 'activityReports.statuses.' + cra.status | translate }}</span>
                             @if (cra.validatorName) {
                               <small class="sub">{{ cra.validatorName }} @if (cra.decidedAt) { · {{ cra.decidedAt | date:'mediumDate' }} }</small>
                             }
@@ -107,7 +107,7 @@ import { saveBlob } from '../../shared/utils/download-file';
                               <button mat-flat-button color="primary" type="button" [disabled]="!validatorName.trim() || deciding" (click)="submitDecision(cra.id, true)">
                                 {{ 'missionPortal.public.approve' | translate }}
                               </button>
-                              <button mat-stroked-button color="warn" type="button" [disabled]="!validatorName.trim() || deciding" (click)="submitDecision(cra.id, false)">
+                              <button mat-stroked-button color="warn" type="button" [disabled]="!validatorName.trim() || !decisionComment.trim() || deciding" (click)="submitDecision(cra.id, false)">
                                 {{ 'missionPortal.public.requestCorrections' | translate }}
                               </button>
                             </div>
@@ -133,7 +133,7 @@ import { saveBlob } from '../../shared/utils/download-file';
                         <mat-card-content class="row-card">
                           <div>
                             <strong>{{ inv.number }}</strong>
-                            <span class="sub">{{ inv.totalTtc | number:'1.2-2' }} {{ inv.currency }} · {{ inv.status }}</span>
+                            <span class="sub">{{ inv.totalTtc | number:'1.2-2' }} {{ inv.currency }} · {{ 'invoices.statuses.' + inv.status | translate }}</span>
                             @if (inv.issueDate) { <small class="sub">{{ inv.issueDate | date:'mediumDate' }}</small> }
                           </div>
                           <button mat-stroked-button type="button" (click)="downloadInvoice(inv.id, inv.number)">
@@ -190,7 +190,7 @@ import { saveBlob } from '../../shared/utils/download-file';
                           <div>
                             <strong>{{ doc.label || doc.fileName }}</strong>
                             <span class="sub">
-                              {{ doc.type }}
+                              {{ 'compliance.types.' + doc.type | translate }}
                               @if (doc.expiresOn) { · {{ 'missionPortal.public.validUntil' | translate }} {{ doc.expiresOn | date:'mediumDate' }} }
                             </span>
                           </div>
@@ -307,7 +307,7 @@ export class MissionPortalPageComponent implements OnInit {
   }
 
   submitDecision(reportId: number, approved: boolean): void {
-    if (this.deciding || !this.validatorName.trim()) {
+    if (this.deciding || !this.validatorName.trim() || (!approved && !this.decisionComment.trim())) {
       return;
     }
     this.deciding = true;

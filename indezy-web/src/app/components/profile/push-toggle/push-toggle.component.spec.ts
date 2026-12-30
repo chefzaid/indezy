@@ -8,11 +8,13 @@ import { Subject, of, throwError } from 'rxjs';
 import en from '../../../../assets/i18n/en.json';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { PushEvent, WebPushService } from '../../../services/push/web-push.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { PushToggleComponent } from './push-toggle.component';
 
 describe('PushToggleComponent', () => {
   let push: jasmine.SpyObj<WebPushService> & { supported: boolean };
   let notifications: jasmine.SpyObj<NotificationService>;
+  let confirm: jasmine.SpyObj<ConfirmDialogService>;
 
   function create(supported = true, key: string | null | 'unreadable' = 'BKey', subscribed = false,
     eventsRead = true): ComponentFixture<PushToggleComponent> {
@@ -25,10 +27,12 @@ describe('PushToggleComponent', () => {
     push.enable.and.resolveTo();
     push.disable.and.resolveTo();
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(true));
     TestBed.configureTestingModule({
       imports: [PushToggleComponent, TranslateModule.forRoot()],
       providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }, { provide: WebPushService, useValue: push },
-        { provide: NotificationService, useValue: notifications }]
+        { provide: NotificationService, useValue: notifications }, { provide: ConfirmDialogService, useValue: confirm }]
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', en);
@@ -185,11 +189,16 @@ describe('PushToggleComponent', () => {
     component['loadDevices']();
     expect(component.devices).toEqual([device]);
 
-    // Concurrency guard on removeDevice & success / error paths
+    // Concurrency guard and cancel path on removeDevice & success / error paths
     component.removingDevices.add(10);
     component.removeDevice(device);
     expect(push.removeSubscription).not.toHaveBeenCalled();
     component.removingDevices.delete(10);
+
+    confirm.confirm.and.returnValue(of(false));
+    component.removeDevice(device);
+    expect(push.removeSubscription).not.toHaveBeenCalled();
+    confirm.confirm.and.returnValue(of(true));
 
     component.removeDevice(device);
     expect(component.devices).toEqual([]);

@@ -160,7 +160,7 @@ const VAT_RATES = [0, 5.5, 10, 20];
                   <div>
                     <strong>{{ r.label }}</strong>
                     <span class="rep-meta">
-                      {{ r.amountTtc | number:'1.2-2' }} € · {{ r.vatRate }} % · {{ 'expenses.recurring.frequencies.' + r.frequency | translate }} · J{{ r.dayOfMonth }}
+                      {{ r.amountTtc | number:'1.2-2' }} € · {{ r.vatRate }} % · {{ 'expenses.recurring.frequencies.' + r.frequency | translate }} · {{ 'expenses.recurring.dayBadge' | translate:{ day: r.dayOfMonth } }}
                       @if (r.lastGeneratedMonth) { · {{ 'expenses.recurring.lastConfirmed' | translate:{ month: r.lastGeneratedMonth } }} }
                     </span>
                   </div>
@@ -441,7 +441,10 @@ export class RecurringExpensesPanelComponent implements OnInit {
           this.busy.set(false);
           this.forwarded.set(this.forwarded().filter(d => d.id !== draft.id));
         },
-        error: () => this.busy.set(false)
+        error: () => {
+          this.busy.set(false);
+          this.notifications.error('expenses.forwarded.dismissError');
+        }
       });
     });
   }
@@ -465,7 +468,10 @@ export class RecurringExpensesPanelComponent implements OnInit {
           this.forwarding.set(addr);
           this.notifications.success('expenses.forwarded.rotated');
         },
-        error: () => this.busy.set(false)
+        error: () => {
+          this.busy.set(false);
+          this.notifications.error('expenses.forwarded.rotateError');
+        }
       });
     });
   }

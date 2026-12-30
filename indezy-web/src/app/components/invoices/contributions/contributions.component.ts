@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, OnInit, SimpleChanges, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input, OnChanges, OnInit, SimpleChanges, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { Subscription } from 'rxjs';
 
 import { ContributionEstimate, ContributionPeriod } from '../../../models';
 import { InvoiceService } from '../../../services/invoice/invoice.service';
@@ -24,6 +26,9 @@ import { InvoiceService } from '../../../services/invoice/invoice.service';
 export class ContributionsComponent implements OnInit, OnChanges {
   private readonly invoices = inject(InvoiceService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly translate = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub: Subscription | null = null;
 
   /** Incremented by the parent page when invoices change so figures refresh immediately. */
   @Input() refreshKey = 0;
@@ -50,8 +55,9 @@ export class ContributionsComponent implements OnInit, OnChanges {
   }
 
   private load(): void {
+    this.loadSub?.unsubscribe();
     const req = this.selectedYear !== undefined ? this.invoices.contributions(this.selectedYear) : this.invoices.contributions();
-    req.subscribe({
+    this.loadSub = req.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: estimate => {
         // A micro-entreprise always, another form with a rate, or an EI past the official table (asked for its own rate).
         this.estimate = estimate.legalForm === 'MICRO_ENTREPRISE' || estimate.rate !== null || (estimate.profit !== null && estimate.profit !== undefined) ? estimate : null;
@@ -66,8 +72,13 @@ export class ContributionsComponent implements OnInit, OnChanges {
     return [...(this.estimate?.periods ?? [])].reverse();
   }
 
-  /** "Q3" for a quarter, else null (a month is written by the date pipe). */
+  /** Localized quarter label ("Q3" in EN, "T3" in FR), else null (a month is written by the date pipe). */
   quarter(period: ContributionPeriod): string | null {
-    return this.estimate?.frequency === 'QUARTERLY' ? 'Q' + (Math.floor((Number(period.from.substring(5, 7)) - 1) / 3) + 1) : null;
+    if (this.estimate?.frequency !== 'QUARTERLY') {
+      return null;
+    }
+    const number = Math.floor((Number(period.from.substring(5, 7)) - 1) / 3) + 1;
+    const translated = this.translate.instant('invoices.contributions.quarter', { number });
+    return translated === 'invoices.contributions.quarter' ? `Q${number}` : translated;
   }
 }

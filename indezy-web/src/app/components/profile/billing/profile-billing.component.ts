@@ -628,7 +628,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
 
   /** Draws the pages of an invoice, or of a quote, as the form holds it, before it is saved; drawn again as the form changes. */
   preview(quote = false): void {
-    if (this.form.invalid) {
+    if (this.form.disabled || this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }

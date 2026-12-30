@@ -10,6 +10,7 @@ import { TranslateModule } from '@ngx-translate/core';
 
 import { NotificationService } from '../../../services/notification/notification.service';
 import { PUSH_EVENTS, PushDevice, PushEvent, WebPushService } from '../../../services/push/web-push.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { MatCheckboxChange, MatCheckboxModule } from '@angular/material/checkbox';
 
 /** Why web push cannot be turned on here: the browser, the server, or the browser's permission. */
@@ -29,6 +30,7 @@ export type PushUnavailable = 'browser' | 'server' | 'denied';
 export class PushToggleComponent implements OnInit {
   private readonly push = inject(WebPushService);
   private readonly notifications = inject(NotificationService);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -96,18 +98,29 @@ export class PushToggleComponent implements OnInit {
     if (this.removingDevices.has(device.id)) {
       return;
     }
-    this.removingDevices.add(device.id);
-    this.push.removeSubscription?.(device.id).pipe(
-      finalize(() => {
-        this.removingDevices.delete(device.id);
-        this.changes.markForCheck();
-      })
-    ).subscribe({
-      next: () => {
-        this.devices = this.devices.filter(d => d.id !== device.id);
-        this.notifications.success('profile.push.deviceRemoved');
-      },
-      error: () => this.notifications.error('profile.push.error')
+    this.confirm.confirm({
+      messageKey: 'profile.push.revokeDeviceConfirm',
+      messageParams: { host: device.host },
+      confirmKey: 'profile.push.revokeDevice',
+      danger: true
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.removingDevices.has(device.id)) {
+        return;
+      }
+      this.removingDevices.add(device.id);
+      this.changes.markForCheck();
+      this.push.removeSubscription?.(device.id).pipe(
+        finalize(() => {
+          this.removingDevices.delete(device.id);
+          this.changes.markForCheck();
+        })
+      ).subscribe({
+        next: () => {
+          this.devices = this.devices.filter(d => d.id !== device.id);
+          this.notifications.success('profile.push.deviceRemoved');
+        },
+        error: () => this.notifications.error('profile.push.error')
+      });
     });
   }
 

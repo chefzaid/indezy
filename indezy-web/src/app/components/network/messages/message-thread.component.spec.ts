@@ -734,4 +734,48 @@ describe('MessageThreadComponent', () => {
     expect(notifications.error).toHaveBeenCalledWith('network.groups.error');
     discardPeriodicTasks();
   }));
+
+  it('aborts sending, sharing a project, and sharing an offer if conversationId changes while confidentiality review is open', fakeAsync(() => {
+    const reviewSubject = new Subject<{ action: 'publish'; text: string } | null>();
+    create();
+    const component = fixture.componentInstance;
+    const guard = TestBed.inject(ConfidentialityGuardService);
+    (guard.review as jasmine.Spy).and.returnValue(reviewSubject.asObservable());
+    api.send.calls.reset();
+
+    // 1. Regular message submit switched mid-review
+    component.draft.setValue('Client Acme secret');
+    component.submit();
+    expect(component.sending).toBeTrue();
+    api.thread.and.returnValue(of(thread([], { conversation: { ...conversation, id: 12 } })));
+    fixture.componentRef.setInput('conversationId', 12);
+    fixture.detectChanges();
+    expect(component.sending).toBeFalse();
+    reviewSubject.next({ action: 'publish', text: 'Client Acme secret' });
+    expect(api.send).not.toHaveBeenCalled();
+
+    // 2. share() switched mid-review
+    const review2 = new Subject<{ action: 'publish'; text: string } | null>();
+    (guard.review as jasmine.Spy).and.returnValue(review2.asObservable());
+    component.draft.setValue('Check Acme');
+    component.share({ id: 7, role: 'Java' } as ProjectDto);
+    api.thread.and.returnValue(of(thread([], { conversation: { ...conversation, id: 13 } })));
+    fixture.componentRef.setInput('conversationId', 13);
+    fixture.detectChanges();
+    review2.next({ action: 'publish', text: 'Check Acme' });
+    expect(api.send).not.toHaveBeenCalled();
+
+    // 3. shareOffer() switched mid-review
+    const review3 = new Subject<{ action: 'publish'; text: string } | null>();
+    (guard.review as jasmine.Spy).and.returnValue(review3.asObservable());
+    component.draft.setValue('Check offer Acme');
+    component.shareOffer({ id: 88 } as Offer);
+    api.thread.and.returnValue(of(thread([], { conversation: { ...conversation, id: 14 } })));
+    fixture.componentRef.setInput('conversationId', 14);
+    fixture.detectChanges();
+    review3.next({ action: 'publish', text: 'Check offer Acme' });
+    expect(api.send).not.toHaveBeenCalled();
+
+    discardPeriodicTasks();
+  }));
 });

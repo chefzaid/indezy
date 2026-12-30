@@ -12,7 +12,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
-import { EMPTY, Observable, catchError, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
+import { EMPTY, Observable, Subscription, catchError, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 
 import { IDEA_STATUSES, IdeaStatus, NetworkIdea } from '../../../models';
 import { IdeaOrder, NetworkIdeasService } from '../../../services/network/network-ideas.service';
@@ -83,6 +83,8 @@ export class NetworkIdeasComponent implements OnInit {
   answering: number | null = null;
   merging: number | null = null;
   readonly pending = new Set<number>();
+  private loadSub: Subscription | null = null;
+  private loadMoreSub: Subscription | null = null;
 
   ngOnInit(): void {
     this.load();
@@ -103,19 +105,27 @@ export class NetworkIdeasComponent implements OnInit {
       this.mergeCandidates = found;
       this.changes.markForCheck();
     });
-    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
-      const id = Number(params.get('id'));
-      if (!id) {
-        this.focused = null;
-        return;
-      }
-      this.ideasService.get(id).subscribe({
-        next: idea => {
-          this.focused = idea;
+    this.route.paramMap.pipe(
+      switchMap(params => {
+        const id = Number(params.get('id'));
+        if (!id) {
+          this.focused = null;
           this.changes.markForCheck();
-        },
-        error: () => this.notifications.error('network.ideas.notFound')
-      });
+          return of(null);
+        }
+        return this.ideasService.get(id).pipe(
+          catchError(() => {
+            this.notifications.error('network.ideas.notFound');
+            return of(null);
+          })
+        );
+      }),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(idea => {
+      if (idea) {
+        this.focused = idea;
+        this.changes.markForCheck();
+      }
     });
   }
 
@@ -129,8 +139,11 @@ export class NetworkIdeasComponent implements OnInit {
 
   /** The board from its first page, as ordered and narrowed. */
   load(): void {
+    this.loadSub?.unsubscribe();
+    this.loadMoreSub?.unsubscribe();
+    this.loadingMore = false;
     this.loadFailed = false;
-    this.ideasService.list(this.sort, this.status, this.filter.value.trim()).subscribe({
+    this.loadSub = this.ideasService.list(this.sort, this.status, this.filter.value.trim()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: found => {
         this.ideas = found.ideas;
         this.loadFailed = false;
@@ -153,7 +166,8 @@ export class NetworkIdeasComponent implements OnInit {
       return;
     }
     this.loadingMore = true;
-    this.ideasService.list(this.sort, this.status, this.filter.value.trim(), this.page + 1).subscribe({
+    this.loadMoreSub?.unsubscribe();
+    this.loadMoreSub = this.ideasService.list(this.sort, this.status, this.filter.value.trim(), this.page + 1).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: found => {
         this.loadingMore = false;
         this.ideas = [...(this.ideas ?? []), ...found.ideas.filter(idea => !(this.ideas ?? []).some(known => known.id === idea.id))];

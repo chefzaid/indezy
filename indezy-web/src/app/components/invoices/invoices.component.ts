@@ -200,7 +200,9 @@ export class InvoicesComponent implements OnInit {
     this.loading = true;
     this.loadFailed = false;
     this.cdr.markForCheck();
-    forkJoin({ invoices: this.invoiceService.list(freelanceId), billing: this.billingService.identity() }).subscribe({
+    forkJoin({ invoices: this.invoiceService.list(freelanceId), billing: this.billingService.identity() })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: ({ invoices, billing }) => {
         this.billing = billing;
         this.loading = false;

@@ -16,6 +16,7 @@ import { BookingConfirmation, PublicBookingPage } from '../../models';
 import { BookingService } from '../../services/booking/booking.service';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
+import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { trimmedEmail } from '../../shared/utils/trimmed-email';
 
 /**
@@ -33,6 +34,7 @@ import { trimmedEmail } from '../../shared/utils/trimmed-email';
 export class BookComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly bookings = inject(BookingService);
+  private readonly confirm = inject(ConfirmDialogService);
 
   page: PublicBookingPage | null = null;
   loading = true;
@@ -83,6 +85,22 @@ export class BookComponent implements OnInit, OnDestroy {
   /** Public download URL for the booked call's .ics calendar invite. */
   icsUrl(token: string): string {
     return this.bookings.publicBookingIcsUrl(token);
+  }
+
+  /** Asks confirmation before cancelling a freshly booked call from the confirmation screen. */
+  confirmCancelCall(token: string): void {
+    if (this.cancelling) {
+      return;
+    }
+    this.confirm.confirm({
+      messageKey: 'booking.public.cancelPromptMessage',
+      confirmKey: 'booking.public.cancelAction',
+      danger: true
+    }).subscribe(confirmed => {
+      if (confirmed) {
+        this.cancelCall(token);
+      }
+    });
   }
 
   /** Cancels a booked call using its private token (from the confirmation screen or the cancel link). */

@@ -55,7 +55,7 @@ import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.se
             <input matInput type="number" min="0" [ngModel]="dailyCost()" (ngModelChange)="dailyCost.set($event)">
             <span matTextSuffix>€</span>
           </mat-form-field>
-          <button mat-raised-button color="primary" type="button" [disabled]="!partnerName().trim()"
+          <button mat-raised-button color="primary" type="button" [disabled]="busy() || !partnerName().trim()"
             (click)="addPartner()" data-sub-add>
             <mat-icon>person_add</mat-icon>{{ 'subcontracting.addPartner' | translate }}
           </button>
@@ -73,11 +73,11 @@ import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.se
                       <strong>{{ p.partnerName }}</strong>
                       <span class="sub-meta">
                         {{ p.role || '' }}
-                        @if (p.dailyCostHt) { · {{ p.dailyCostHt | number:'1.0-0' }} € HT/j }
-                        · {{ p.totalDays | number:'1.0-1' }} j ({{ p.totalCostHt | number:'1.0-0' }} € HT)
+                        @if (p.dailyCostHt) { · {{ 'subcontracting.dailyCostValue' | translate:{ amount: (p.dailyCostHt | number:'1.0-0') } }} }
+                        · {{ p.totalDays | number:'1.0-1' }} {{ 'forfaitTracking.dayShort' | translate }} ({{ 'forfaitTracking.amountHt' | translate:{ amount: (p.totalCostHt | number:'1.0-0') } }})
                       </span>
                     </div>
-                    <button mat-icon-button type="button" (click)="removePartner(p)" [attr.aria-label]="'common.delete' | translate">
+                    <button mat-icon-button type="button" [disabled]="busy()" (click)="removePartner(p)" [attr.aria-label]="'common.delete' | translate">
                       <mat-icon>delete_outline</mat-icon>
                     </button>
                   </div>
@@ -94,7 +94,7 @@ import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.se
                     <mat-checkbox [ngModel]="partnerDraft(p.id).linkExpense" (ngModelChange)="setPartnerDraft(p.id, 'linkExpense', $event)">
                       {{ 'subcontracting.linkExpense' | translate }}
                     </mat-checkbox>
-                    <button mat-stroked-button color="primary" type="button" [disabled]="!partnerDraft(p.id).month || !(partnerDraft(p.id).days && partnerDraft(p.id).days! > 0)"
+                    <button mat-stroked-button color="primary" type="button" [disabled]="busy() || !partnerDraft(p.id).month || !(partnerDraft(p.id).days && partnerDraft(p.id).days! > 0)"
                       (click)="addEntry(p)" data-sub-add-entry>
                       <mat-icon>add</mat-icon>{{ 'subcontracting.logCost' | translate }}
                     </button>
@@ -104,9 +104,9 @@ import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.se
                     <ul class="sub-entries">
                       @for (e of (p.entries ?? []); track e.id) {
                         <li>
-                          <span>{{ e.month }} · {{ e.days ?? '—' }} j · <strong>{{ e.costHt | number:'1.2-2' }} € HT</strong>
+                          <span>{{ e.month }} · {{ e.days ?? '—' }} {{ 'forfaitTracking.dayShort' | translate }} · <strong>{{ 'forfaitTracking.amountHt' | translate:{ amount: (e.costHt | number:'1.2-2') } }}</strong>
                             @if (e.expenseId) { · <em>{{ 'expenses.categories.FEES' | translate }}</em> }</span>
-                          <button mat-icon-button type="button" (click)="removeEntry(p, e.id)" [attr.aria-label]="'common.delete' | translate">
+                          <button mat-icon-button type="button" [disabled]="busy()" (click)="removeEntry(p, e.id)" [attr.aria-label]="'common.delete' | translate">
                             <mat-icon>close</mat-icon>
                           </button>
                         </li>

@@ -60,7 +60,7 @@ interface TemplateChoice {
   templateUrl: './project-email-dialog.component.html',
   styles: [`
     .email-form { display: flex; flex-direction: column; width: 100%; min-width: 0; padding-top: 4px; }
-    .missing { margin: 0 0 8px; color: var(--app-warning, #b26a00); font-size: .875rem; }
+    .missing { margin: 0 0 8px; color: var(--app-warning, #b45309); font-size: .875rem; }
     .polish { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: -4px 0 12px; }
     .polish-note { color: var(--app-text-muted); font-size: .8125rem; }
     .send-options { display: flex; flex-direction: column; gap: 2px; margin-bottom: 4px; }
@@ -68,9 +68,9 @@ interface TemplateChoice {
     .cv-options-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 4px 40px; max-width: calc(100% - 40px); }
     .cv-options-row mat-form-field { flex: 1 1 140px; }
     .send-hint { margin: 0 0 0 40px; color: var(--app-text-muted); font-size: .8125rem; }
-    .refused { display: flex; align-items: center; gap: 6px; margin: -8px 0 12px; color: var(--app-warning, #b26a00); font-size: .875rem; }
+    .refused { display: flex; align-items: center; gap: 6px; margin: -8px 0 12px; color: var(--app-warning, #b45309); font-size: .875rem; }
     .overwrite-warning { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px; margin-bottom: 12px;
-      border-radius: var(--app-radius, 6px); border: 1px solid var(--app-warning, #b26a00); font-size: .875rem; }
+      border-radius: var(--app-radius, 6px); border: 1px solid var(--app-warning, #b45309); font-size: .875rem; }
   `],
   changeDetection: ChangeDetectionStrategy.Eager
 })

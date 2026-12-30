@@ -66,6 +66,9 @@ export class NetworkInvitationComponent implements OnInit {
 
   /** Never to be invited to the network again. */
   decline(): void {
+    if (this.sending) {
+      return;
+    }
     this.sending = true;
     this.failed = false;
     this.invitations.decline(this.token).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

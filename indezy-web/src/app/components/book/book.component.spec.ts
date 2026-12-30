@@ -7,11 +7,13 @@ import { Observable, of, throwError } from 'rxjs';
 
 import { PublicBookingPage } from '../../models';
 import { BookingService } from '../../services/booking/booking.service';
+import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { BookComponent } from './book.component';
 import en from '../../../assets/i18n/en.json';
 
 describe('BookComponent', () => {
   let service: jasmine.SpyObj<BookingService>;
+  let confirm: jasmine.SpyObj<ConfirmDialogService>;
   const page: PublicBookingPage = {
     freelancer: 'Alice Martin', title: 'Call with Alice', durationMinutes: 30, timeZone: 'Europe/Paris',
     days: [{ date: '2026-11-02', starts: ['2026-11-02T09:00:00Z', '2026-11-02T09:45:00Z'] }]
@@ -22,9 +24,12 @@ describe('BookComponent', () => {
     service = jasmine.createSpyObj('BookingService', ['publicPage', 'book', 'publicBookingIcsUrl', 'cancelByToken']);
     service.publicPage.and.returnValue(answer);
     service.publicBookingIcsUrl.and.callFake(token => `/api/public/bookings/${token}/ics`);
+    confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(true));
     TestBed.configureTestingModule({
       imports: [BookComponent, TranslateModule.forRoot()],
       providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }, provideRouter([]), { provide: BookingService, useValue: service },
+        { provide: ConfirmDialogService, useValue: confirm },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(params) } } }]
     });
     const translate = TestBed.inject(TranslateService);
@@ -170,4 +175,17 @@ describe('BookComponent', () => {
       matchSpy.and.callThrough();
     }
   }));
+
+  it('asks confirmation before cancelling a call from the confirmation screen', () => {
+    const { component } = create();
+    confirm.confirm.and.returnValue(of(false));
+    component.confirmCancelCall('tok-1');
+    expect(service.cancelByToken).not.toHaveBeenCalled();
+
+    confirm.confirm.and.returnValue(of(true));
+    service.cancelByToken.and.returnValue(of({ startsAt: '2026-11-02T09:45:00Z', endsAt: '2026-11-02T10:15:00Z', freelancer: 'Alice Martin' }));
+    component.confirmCancelCall('tok-1');
+    expect(service.cancelByToken).toHaveBeenCalledWith('tok-1');
+    expect(component.cancelledConfirmation).not.toBeNull();
+  });
 });

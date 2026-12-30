@@ -190,6 +190,9 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
     this.renaming = null;
     this.loading = true;
     this.missing = false;
+    this.sending = false;
+    this.loadingOlder = false;
+    this.takingIds.clear();
     this.load(true);
     this.polling?.unsubscribe();
     this.polling = interval(THREAD_REFRESH_MS).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
@@ -267,6 +270,9 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
 
   loadingOlder = false;
   private savingTitle = false;
+  private loadingOpportunities = false;
+  private loadingFeedOffers = false;
+  readonly takingIds = new Set<number>();
 
   /** The messages before those shown. */
   loadOlder(): void {
@@ -322,15 +328,20 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
       (this.conversation.closed && !this.editing) || (!this.editing && this.picker && !this.picker.valid)) {
       return;
     }
+    const targetId = this.conversationId;
     this.sending = true;
     if (!text) {
-      this.deliver('');
+      this.deliver(targetId, '');
       return;
     }
     // The workspace's client, ESN and contact names are pointed out before the message goes, as before a post.
-    this.confidentiality.review(text).subscribe(choice => {
+    this.confidentiality.review(text).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(choice => {
+      if (targetId !== this.conversationId) {
+        this.sending = false;
+        return;
+      }
       if (choice?.action === 'publish') {
-        this.deliver(choice.text);
+        this.deliver(targetId, choice.text);
         return;
       }
       this.sending = false;
@@ -342,8 +353,7 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   }
 
   /** Sends the text checked, or saves the message being edited. */
-  private deliver(text: string): void {
-    const id = this.conversationId;
+  private deliver(id: number, text: string): void {
     const editing = this.editing;
     (editing ? this.api.edit(editing.id, text) : this.api.send(id, text, this.replyTo?.id ?? null, null,
       this.picker?.refs() ?? [])).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -429,18 +439,27 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
 
   /** The reader's opportunities (and recent feed offers) to share, loaded when the list opens. */
   loadOpportunities(): void {
-    if (this.opportunities === null) {
+    if (this.opportunities === null && !this.loadingOpportunities) {
+      this.loadingOpportunities = true;
       const user = this.auth.getUser();
-      this.projects.getByFreelanceId(user?.id ?? 0).subscribe({
-        next: found => this.opportunities = [...found].filter(project => !project.archivedAt).reverse().slice(0, OPPORTUNITIES_SHOWN),
+      this.projects.getByFreelanceId(user?.id ?? 0).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: found => {
+          this.loadingOpportunities = false;
+          this.opportunities = [...found].filter(project => !project.archivedAt).reverse().slice(0, OPPORTUNITIES_SHOWN);
+          this.changes.markForCheck();
+        },
         error: () => {
+          this.loadingOpportunities = false;
           this.opportunities = [];
           this.notifications.error('network.messages.loadError');
+          this.changes.markForCheck();
         }
       });
     }
-    if (this.feedOffers === null && this.offerService) {
-      this.offerService.search({ ...defaultOfferQuery(), page: 0, size: 10 }).pipe(catchError(() => of(null))).subscribe(found => {
+    if (this.feedOffers === null && this.offerService && !this.loadingFeedOffers) {
+      this.loadingFeedOffers = true;
+      this.offerService.search({ ...defaultOfferQuery(), page: 0, size: 10 }).pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef)).subscribe(found => {
+        this.loadingFeedOffers = false;
         this.feedOffers = found?.content ?? [];
         this.changes.markForCheck();
       });
@@ -452,15 +471,20 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
     if (this.sending || !this.conversation || this.conversation.closed) {
       return;
     }
+    const targetId = this.conversationId;
     const text = this.draft.value.trim();
     if (!text) {
-      this.sendSharedOffer(offer, '');
+      this.sendSharedOffer(targetId, offer, '');
       return;
     }
     this.sending = true;
-    this.confidentiality.review(text).subscribe(choice => {
+    this.confidentiality.review(text).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(choice => {
+      if (targetId !== this.conversationId) {
+        this.sending = false;
+        return;
+      }
       if (choice?.action === 'publish') {
-        this.sendSharedOffer(offer, choice.text);
+        this.sendSharedOffer(targetId, offer, choice.text);
         return;
       }
       this.sending = false;
@@ -472,8 +496,7 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
     });
   }
 
-  private sendSharedOffer(offer: Offer, text: string): void {
-    const id = this.conversationId;
+  private sendSharedOffer(id: number, offer: Offer, text: string): void {
     this.sending = true;
     this.api.send(id, text, this.replyTo?.id ?? null, null, [], offer.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: message => {
@@ -501,15 +524,20 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
     if (this.sending || !this.conversation || this.conversation.closed) {
       return;
     }
+    const targetId = this.conversationId;
     const text = this.draft.value.trim();
     if (!text) {
-      this.sendSharedOpportunity(project, '');
+      this.sendSharedOpportunity(targetId, project, '');
       return;
     }
     this.sending = true;
-    this.confidentiality.review(text).subscribe(choice => {
+    this.confidentiality.review(text).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(choice => {
+      if (targetId !== this.conversationId) {
+        this.sending = false;
+        return;
+      }
       if (choice?.action === 'publish') {
-        this.sendSharedOpportunity(project, choice.text);
+        this.sendSharedOpportunity(targetId, project, choice.text);
         return;
       }
       this.sending = false;
@@ -521,8 +549,7 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
     });
   }
 
-  private sendSharedOpportunity(project: ProjectDto, text: string): void {
-    const id = this.conversationId;
+  private sendSharedOpportunity(id: number, project: ProjectDto, text: string): void {
     this.sending = true;
     this.api.send(id, text, this.replyTo?.id ?? null, project.id ?? null).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: message => {
@@ -547,13 +574,23 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
 
   /** Adds the opportunity a message shares to the reader's pipeline, the card then linking to it. */
   take(message: Message): void {
-    this.api.take(message.id).subscribe({
+    if (this.takingIds.has(message.id)) {
+      return;
+    }
+    this.takingIds.add(message.id);
+    this.api.take(message.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: project => {
+        this.takingIds.delete(message.id);
         this.messages = this.messages.map(item => item.id === message.id && item.card ? { ...item, card: { ...item.card,
           takenProjectId: project.id ?? null } } : item);
         this.notifications.success('network.pipeline.added');
+        this.changes.markForCheck();
       },
-      error: (error: HttpErrorResponse) => this.notifications.error(error.status === 409 ? 'network.messages.cardAlready' : 'network.messages.cardError')
+      error: (error: HttpErrorResponse) => {
+        this.takingIds.delete(message.id);
+        this.notifications.error(error.status === 409 ? 'network.messages.cardAlready' : 'network.messages.cardError');
+        this.changes.markForCheck();
+      }
     });
   }
 

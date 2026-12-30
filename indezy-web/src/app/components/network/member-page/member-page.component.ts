@@ -106,20 +106,27 @@ export class MemberPageComponent implements OnInit {
   members: MemberCard[] = [];
   isFollowing = false;
   isOpening = false;
+  muting = false;
+  blocking = false;
   posts: NetworkPost[] = [];
   postsPage = 0;
   morePosts = false;
+  loadingMorePosts = false;
   private readonly pageChange$ = new Subject<void>();
   private membersListSub?: import('rxjs').Subscription;
+  private postsSub?: import('rxjs').Subscription;
 
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => {
       this.membersListSub?.unsubscribe();
+      this.postsSub?.unsubscribe();
       this.pageChange$.next();
       this.pageChange$.complete();
     });
     this.route.paramMap.pipe(map(params => params.get('handle') ?? ''), switchMap(handle => {
       this.pageChange$.next();
+      this.postsSub?.unsubscribe();
+      this.loadingMorePosts = false;
       this.loading = true;
       this.list = null;
       return this.network.page(handle).pipe(
@@ -302,27 +309,47 @@ export class MemberPageComponent implements OnInit {
 
   /** Mutes the member, or no longer. */
   toggleMute(): void {
-    const page = this.page!;
-    this.network.mute(page.card.handle, !page.muted).subscribe({
+    if (this.muting || !this.page) {
+      return;
+    }
+    const page = this.page;
+    this.muting = true;
+    this.network.mute(page.card.handle, !page.muted).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
+        this.muting = false;
         this.page = updated;
         this.notifications.success(updated.muted ? 'network.page.mutedDone' : 'network.page.unmutedDone');
+        this.changes.markForCheck();
       },
-      error: () => this.notifications.error('network.page.followError')
+      error: () => {
+        this.muting = false;
+        this.notifications.error('network.page.followError');
+        this.changes.markForCheck();
+      }
     });
   }
 
   /** Blocks the member once confirmed, or unblocks them. */
   toggleBlock(): void {
-    const page = this.page!;
+    if (this.blocking || !this.page) {
+      return;
+    }
+    const page = this.page;
     const block = (): void => {
-      this.network.block(page.card.handle, !page.blocked).subscribe({
+      this.blocking = true;
+      this.network.block(page.card.handle, !page.blocked).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: updated => {
+          this.blocking = false;
           this.page = updated;
           this.list = null;
           this.notifications.success(updated.blocked ? 'network.page.blockedDone' : 'network.page.unblockedDone');
+          this.changes.markForCheck();
         },
-        error: () => this.notifications.error('network.page.followError')
+        error: () => {
+          this.blocking = false;
+          this.notifications.error('network.page.followError');
+          this.changes.markForCheck();
+        }
       });
     };
     if (page.blocked) {
@@ -338,14 +365,31 @@ export class MemberPageComponent implements OnInit {
   }
 
   loadPosts(page: number): void {
-    this.network.memberPosts(this.page!.card.handle, page).pipe(takeUntil(this.pageChange$)).subscribe({
+    if (page > 0 && this.loadingMorePosts) {
+      return;
+    }
+    if (page === 0) {
+      this.postsSub?.unsubscribe();
+    }
+    this.loadingMorePosts = page > 0;
+    this.postsSub = this.network.memberPosts(this.page!.card.handle, page).pipe(takeUntil(this.pageChange$), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: found => {
-        this.posts = page === 0 ? found.posts : [...this.posts, ...found.posts];
+        this.loadingMorePosts = false;
+        if (page === 0) {
+          this.posts = found.posts;
+        } else {
+          const seen = new Set(this.posts.map(item => item.id));
+          this.posts = [...this.posts, ...found.posts.filter(item => !seen.has(item.id))];
+        }
         this.postsPage = found.page;
         this.morePosts = found.more;
         this.changes.markForCheck();
       },
-      error: () => this.notifications.error('network.feed.loadError')
+      error: () => {
+        this.loadingMorePosts = false;
+        this.notifications.error('network.feed.loadError');
+        this.changes.markForCheck();
+      }
     });
   }
 
@@ -388,8 +432,11 @@ export class MemberPageComponent implements OnInit {
 
   /** Opens the conversation with the member, once either follows the other (a follow accepted, not a request waiting). */
   message(): void {
+    if (this.isOpening || !this.page) {
+      return;
+    }
     this.isOpening = true;
-    this.messages.open(this.page!.card.handle).subscribe({
+    this.messages.open(this.page.card.handle).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: conversation => {
         this.isOpening = false;
         void this.router.navigate(['/network/messages', conversation.id]);

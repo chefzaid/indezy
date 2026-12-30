@@ -102,7 +102,18 @@ export class ProjectSelectionBarComponent implements OnInit {
   }
 
   archive(): void {
-    this.apply({ action: 'ARCHIVE' });
+    if (this.busy || this.projectIds.length === 0) {
+      return;
+    }
+    this.confirmDialog.confirm({
+      messageKey: countKey('kanban.selection.confirmArchive', this.projectIds.length),
+      messageParams: { count: this.projectIds.length },
+      confirmKey: 'kanban.selection.archive'
+    }).subscribe(confirmed => {
+      if (confirmed) {
+        this.apply({ action: 'ARCHIVE' });
+      }
+    });
   }
 
   compare(): void {

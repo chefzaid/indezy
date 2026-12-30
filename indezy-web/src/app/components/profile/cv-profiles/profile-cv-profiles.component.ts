@@ -102,10 +102,10 @@ import { dashedWords } from '../../../shared/utils/dashed-words';
             </button>
             <button mat-menu-item type="button" (click)="open(profile)" data-cv-profile-edit><mat-icon>edit</mat-icon><span>{{ 'common.edit' | translate }}</span></button>
             <button mat-menu-item type="button" (click)="history(profile)" data-cv-profile-history><mat-icon>history</mat-icon><span>{{ 'cvHistory.open' | translate }}</span></button>
-            <button mat-menu-item type="button" (click)="duplicate(profile)" [disabled]="active.length >= max" data-cv-profile-duplicate>
+            <button mat-menu-item type="button" (click)="duplicate(profile)" [disabled]="active.length >= max || busyProfileIds.has(profile.id)" data-cv-profile-duplicate>
               <mat-icon>content_copy</mat-icon><span>{{ 'cvProfiles.duplicate' | translate }}</span>
             </button>
-            <button mat-menu-item type="button" (click)="archive(profile, true)" data-cv-profile-archive>
+            <button mat-menu-item type="button" (click)="archive(profile, true)" [disabled]="busyProfileIds.has(profile.id)" data-cv-profile-archive>
               <mat-icon>archive</mat-icon><span>{{ 'cvProfiles.archive' | translate }}</span>
             </button>
             @if (!profile.isDefault) {
@@ -219,19 +219,45 @@ export class ProfileCvProfilesComponent implements OnInit {
     this.dialog.open(CvShareDialogComponent, { data, width: '600px', maxWidth: '95vw' });
   }
 
+  readonly busyProfileIds = new Set<number>();
+
   duplicate(profile: CvProfile): void {
-    this.service.duplicate(profile.id).subscribe({
-      next: () => this.load(),
-      error: (error: HttpErrorResponse) => this.notifications.error(error.status === 409 ? 'cvProfiles.limit' : 'cvProfiles.saveError')
+    if (this.busyProfileIds.has(profile.id)) {
+      return;
+    }
+    this.busyProfileIds.add(profile.id);
+    this.changes.markForCheck();
+    this.service.duplicate(profile.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.busyProfileIds.delete(profile.id);
+        this.load();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.busyProfileIds.delete(profile.id);
+        this.notifications.error(error.status === 409 ? 'cvProfiles.limit' : 'cvProfiles.saveError');
+        this.changes.markForCheck();
+      }
     });
   }
 
   /** Archives the profile (kept, out of the default and of the limit) or brings it back. */
   archive(profile: CvProfile, archived: boolean): void {
-    this.service.archive(profile.id, archived).subscribe({
-      next: () => this.load(),
+    if (this.busyProfileIds.has(profile.id)) {
+      return;
+    }
+    this.busyProfileIds.add(profile.id);
+    this.changes.markForCheck();
+    this.service.archive(profile.id, archived).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.busyProfileIds.delete(profile.id);
+        this.load();
+      },
       // Brought back while as many profiles are kept as the limit allows.
-      error: (error: HttpErrorResponse) => this.notifications.error(!archived && error.status === 409 ? 'cvProfiles.limit' : 'cvProfiles.archiveError')
+      error: (error: HttpErrorResponse) => {
+        this.busyProfileIds.delete(profile.id);
+        this.notifications.error(!archived && error.status === 409 ? 'cvProfiles.limit' : 'cvProfiles.archiveError');
+        this.changes.markForCheck();
+      }
     });
   }
 

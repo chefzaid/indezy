@@ -85,6 +85,11 @@ describe('ContactInviteComponent', () => {
     comp.resend(55);
     expect(notifications.error).toHaveBeenCalledWith('network.invite.error');
 
+    confirm.confirm.and.returnValue(of(false));
+    comp.cancel(55);
+    expect(invitations.cancel).not.toHaveBeenCalled();
+    confirm.confirm.and.returnValue(of(true));
+
     invitations.cancel.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
     comp.cancel(55);
     expect(notifications.error).toHaveBeenCalledWith('network.invite.error');

@@ -74,7 +74,7 @@ describe('ContractAnalysisDialogComponent', () => {
 
     api.analyze.and.returnValue(throwError(() => new Error('500')));
     component.onFileSelected({ target: { files: [file], value: 'x' } } as unknown as Event);
-    expect(component.errorMessage).toBe('Could not analyze document.');
+    expect(component.errorMessage).toBe('contractAnalysis.analyzeError');
 
     // Toggle findings off/on & handle apply error
     api.analyze.and.returnValue(of({

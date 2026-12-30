@@ -1126,6 +1126,9 @@ export class SimulatorsComponent implements OnInit {
   }
 
   runAiReview(scenario: SimulationScenario): void {
+    if (this.aiLoadingId !== null) {
+      return;
+    }
     this.aiLoadingId = scenario.id;
     this.aiReview = null;
     this.aiReviewScenarioName = scenario.name;

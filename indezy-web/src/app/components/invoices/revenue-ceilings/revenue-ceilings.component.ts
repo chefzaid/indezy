@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, OnInit, SimpleChanges, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input, OnChanges, OnInit, SimpleChanges, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe, DecimalPipe } from '@angular/common';
+import { Subscription } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
@@ -26,6 +28,8 @@ export type EndKind = 'past' | 'day' | 'next';
 export class RevenueCeilingsComponent implements OnInit, OnChanges {
   private readonly invoices = inject(InvoiceService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub: Subscription | null = null;
 
   /** Incremented by the parent page when invoices change so figures refresh immediately. */
   @Input() refreshKey = 0;
@@ -52,8 +56,9 @@ export class RevenueCeilingsComponent implements OnInit, OnChanges {
   }
 
   private load(): void {
+    this.loadSub?.unsubscribe();
     const req = this.selectedYear !== undefined ? this.invoices.ceilings(this.selectedYear) : this.invoices.ceilings();
-    req.subscribe({
+    this.loadSub = req.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ceilings => {
         this.ceilings = ceilings.micro || ceilings.vat ? ceilings : null;
         this.changes.markForCheck();

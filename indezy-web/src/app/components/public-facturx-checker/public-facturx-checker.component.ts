@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, RouterModule } from '@angular/router';
@@ -96,7 +97,7 @@ export interface FacturXCheckReport {
             <ul class="check-list">
               @for (item of r.checks; track item.code) {
                 <li>
-                  <mat-icon [class]="'icon-' + item.status.toLowerCase()">
+                  <mat-icon aria-hidden="true" [class]="'icon-' + item.status.toLowerCase()">
                     {{ item.status === 'PASS' ? 'check_circle' : item.status === 'WARN' ? 'warning' : 'error' }}
                   </mat-icon>
                   <div>
@@ -112,9 +113,9 @@ export interface FacturXCheckReport {
                 @if (ex.invoiceNumber) { <div><span>{{ 'publicCalc.facturx.fields.number' | translate }}</span><strong>{{ ex.invoiceNumber }}</strong></div> }
                 @if (ex.sellerName) { <div><span>{{ 'publicCalc.facturx.fields.seller' | translate }}</span><strong>{{ ex.sellerName }}</strong></div> }
                 @if (ex.buyerName) { <div><span>{{ 'publicCalc.facturx.fields.buyer' | translate }}</span><strong>{{ ex.buyerName }}</strong></div> }
-                @if (ex.totalHt) { <div><span>HT</span><strong>{{ ex.totalHt }} {{ ex.currency }}</strong></div> }
-                @if (ex.totalVat) { <div><span>TVA</span><strong>{{ ex.totalVat }} {{ ex.currency }}</strong></div> }
-                @if (ex.totalTtc) { <div><span>TTC</span><strong>{{ ex.totalTtc }} {{ ex.currency }}</strong></div> }
+                @if (ex.totalHt) { <div><span>{{ 'publicCalc.facturx.fields.ht' | translate }}</span><strong>{{ ex.totalHt }} {{ ex.currency }}</strong></div> }
+                @if (ex.totalVat) { <div><span>{{ 'publicCalc.facturx.fields.vat' | translate }}</span><strong>{{ ex.totalVat }} {{ ex.currency }}</strong></div> }
+                @if (ex.totalTtc) { <div><span>{{ 'publicCalc.facturx.fields.ttc' | translate }}</span><strong>{{ ex.totalTtc }} {{ ex.currency }}</strong></div> }
               </div>
             }
           </mat-card-content>
@@ -145,7 +146,7 @@ export interface FacturXCheckReport {
     .check-list li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--app-border); }
     .detail { margin: 2px 0 0; opacity: 0.8; font-size: 0.9rem; }
     .icon-pass { color: var(--app-success-text, #047857); }
-    .icon-warn { color: #d97706; }
+    .icon-warn { color: var(--app-warning-text, #b45309); }
     .icon-fail { color: var(--app-danger-text, #b91c1c); }
     :host-context(.dark-theme) .error-text, :host-context(.dark-theme) .icon-fail { color: #fca5a5; }
     :host-context(.dark-theme) .icon-pass { color: #6ee7b7; }
@@ -166,6 +167,7 @@ export class PublicFacturXCheckerComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   private readonly translate = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly checking = signal(false);
   readonly report = signal<FacturXCheckReport | null>(null);
@@ -213,7 +215,9 @@ export class PublicFacturXCheckerComponent implements OnInit {
     const form = new FormData();
     form.append('file', file, file.name);
     this.checking.set(true);
-    this.http.post<FacturXCheckReport>(`${environment.apiUrl}/public/tools/facturx-check`, form).subscribe({
+    this.http.post<FacturXCheckReport>(`${environment.apiUrl}/public/tools/facturx-check`, form)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: (res) => {
         this.report.set(res);
         this.checking.set(false);

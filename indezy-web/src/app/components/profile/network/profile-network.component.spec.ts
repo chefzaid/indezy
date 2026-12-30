@@ -376,7 +376,12 @@ describe('ProfileNetworkComponent', () => {
     expect(invitationsApi.resend).not.toHaveBeenCalled();
     component.busyInvitations.delete(inv1.id);
 
-    // Cancel invitation: error, success, and busy guard
+    // Cancel invitation: cancel dialog decline, error, success, and busy guard
+    confirm.confirm.and.returnValue(of(false));
+    component.cancelInvitation(inv2);
+    expect(invitationsApi.cancel).not.toHaveBeenCalled();
+    confirm.confirm.and.returnValue(of(true));
+
     invitationsApi.cancel.and.returnValue(throwError(() => new Error('down')));
     component.cancelInvitation(inv2);
     expect(notifications.error).toHaveBeenCalledWith('network.invite.error');

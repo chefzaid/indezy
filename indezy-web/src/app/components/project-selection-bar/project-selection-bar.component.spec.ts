@@ -30,6 +30,7 @@ describe('ProjectSelectionBarComponent', () => {
     notifications = jasmine.createSpyObj('NotificationService', ['successText', 'error']);
     dialog = jasmine.createSpyObj('MatDialog', ['open']);
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(true));
     TestBed.configureTestingModule({
       imports: [ProjectSelectionBarComponent, TranslateModule.forRoot()],
       providers: [
@@ -69,6 +70,10 @@ describe('ProjectSelectionBarComponent', () => {
     component.moveTo(ProjectStatus.OFFER);
     component.assignSource(3);
     component.assignSeason(5);
+    confirm.confirm.and.returnValue(of(false));
+    component.archive();
+    expect(projects.bulkUpdate).toHaveBeenCalledTimes(3);
+    confirm.confirm.and.returnValue(of(true));
     component.archive();
 
     expect(projects.bulkUpdate.calls.allArgs()).toEqual([

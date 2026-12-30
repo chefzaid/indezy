@@ -253,9 +253,9 @@
             }</span>
           <span class="waiting-actions">
             @if (email.failedAt) {
-              <button mat-button type="button" color="primary" (click)="retryScheduled(email)" data-scheduled-email-retry>{{ 'common.retry' | translate }}</button>
+              <button mat-button type="button" color="primary" (click)="retryScheduled(email)" [disabled]="busyEmails.has(email.id)" data-scheduled-email-retry>{{ 'common.retry' | translate }}</button>
             }
-            <button mat-button type="button" (click)="cancel(email)" data-scheduled-email-cancel>
+            <button mat-button type="button" (click)="cancel(email)" [disabled]="busyEmails.has(email.id)" data-scheduled-email-cancel>
               {{ (email.failedAt ? 'common.dismiss' : 'common.cancel') | translate }}
             </button>
           </span>

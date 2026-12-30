@@ -120,6 +120,9 @@ export class ContactInviteComponent implements OnChanges {
   }
 
   resend(invitationId: number): void {
+    if (this.sending) {
+      return;
+    }
     this.sending = true;
     this.invitations.resend(invitationId).subscribe({
       next: updated => {
@@ -139,19 +142,32 @@ export class ContactInviteComponent implements OnChanges {
   }
 
   cancel(invitationId: number): void {
-    this.sending = true;
-    this.invitations.cancel(invitationId).subscribe({
-      next: () => {
-        this.sending = false;
-        this.standing = { standing: 'INVITABLE', invitedAt: null, handle: null, invitationId: null };
-        this.notifications.success('network.invite.cancelled');
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.sending = false;
-        this.notifications.error('network.invite.error');
-        this.changes.markForCheck();
+    if (this.sending) {
+      return;
+    }
+    this.confirm.confirm({
+      messageKey: 'network.invite.cancelConfirm',
+      confirmKey: 'common.cancel',
+      danger: true
+    }).subscribe(confirmed => {
+      if (!confirmed || this.sending) {
+        return;
       }
+      this.sending = true;
+      this.changes.markForCheck();
+      this.invitations.cancel(invitationId).subscribe({
+        next: () => {
+          this.sending = false;
+          this.standing = { standing: 'INVITABLE', invitedAt: null, handle: null, invitationId: null };
+          this.notifications.success('network.invite.cancelled');
+          this.changes.markForCheck();
+        },
+        error: () => {
+          this.sending = false;
+          this.notifications.error('network.invite.error');
+          this.changes.markForCheck();
+        }
+      });
     });
   }
 }

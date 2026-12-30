@@ -110,6 +110,7 @@ export class AvailabilityEmailsComponent implements OnInit {
   dailyMax = 15;
   readonly spreads = [1, 2, 3, 5];
   waiting: ScheduledEmail[] = [];
+  readonly busyEmails = new Set<number>();
   /** The latest campaigns and what came of them. */
   campaigns: ProspectionCampaign[] = [];
   /** Messages written for one contact, by contact, in place of the shared one. */
@@ -270,24 +271,54 @@ export class AvailabilityEmailsComponent implements OnInit {
 
   /** Cancels a waiting email or dismisses a failed one. */
   cancel(email: ScheduledEmail): void {
-    this.contacts.cancelScheduledEmail(email.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.waiting = this.waiting.filter(other => other !== email);
-        this.changes.markForCheck();
-      },
-      error: () => this.notifications.error('availabilityEmails.cancelFailed')
+    if (this.busyEmails.has(email.id)) {
+      return;
+    }
+    this.confirm.confirm({
+      messageKey: email.failedAt ? 'availabilityEmails.dismissOneConfirm' : 'availabilityEmails.cancelOneConfirm',
+      messageParams: { name: email.name },
+      confirmKey: email.failedAt ? 'common.dismiss' : 'common.cancel',
+      danger: true
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.busyEmails.has(email.id)) {
+        return;
+      }
+      this.busyEmails.add(email.id);
+      this.changes.markForCheck();
+      this.contacts.cancelScheduledEmail(email.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.busyEmails.delete(email.id);
+          this.waiting = this.waiting.filter(other => other !== email);
+          this.changes.markForCheck();
+        },
+        error: () => {
+          this.busyEmails.delete(email.id);
+          this.notifications.error('availabilityEmails.cancelFailed');
+          this.changes.markForCheck();
+        }
+      });
     });
   }
 
   /** Re-queues a failed scheduled email to be tried again shortly. */
   retryScheduled(email: ScheduledEmail): void {
+    if (this.busyEmails.has(email.id)) {
+      return;
+    }
+    this.busyEmails.add(email.id);
+    this.changes.markForCheck();
     this.contacts.retryScheduledEmail(email.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
+        this.busyEmails.delete(email.id);
         this.waiting = this.waiting.map(other => other.id === email.id ? updated : other);
         this.notifications.success('availabilityEmails.retried');
         this.changes.markForCheck();
       },
-      error: () => this.notifications.error('availabilityEmails.retryFailed')
+      error: () => {
+        this.busyEmails.delete(email.id);
+        this.notifications.error('availabilityEmails.retryFailed');
+        this.changes.markForCheck();
+      }
     });
   }
 
