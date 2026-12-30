@@ -8,6 +8,7 @@ const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa',
 
 for (const language of ['en', 'fr']) {
   test(`keeps CV profiles, each drawn as its own dossier, one the default (${language})`, async ({ page }) => {
+    test.setTimeout(60_000);
     await mockWorkspaceSession(page, language);
     await mockWorkspaceData(page, language);
     const profiles: Record<string, unknown>[] = [];

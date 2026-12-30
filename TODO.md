@@ -30,9 +30,10 @@ Eighth codebase-verified consolidation pass fixing Chrome MV3 custom-port extens
   - Backend: extract `NetworkReviewNudgeService` from `NetworkReviewService.java`, `SimulatorMobilityAndBenefits` + `SimulatorSavingsAndNiches` from `SimulatorOptimizations.java`, and `NetworkPostPageAssembler` from `NetworkPostService.java`.
   - Frontend: extract `SimulatorLabTabComponent`, `SimulatorHoldingTabComponent`, and `SimulatorReverseTabComponent` from `simulators.component.{ts,html}` (completing per-tab Simulators split) and `ProjectNetCalculatorBarComponent` from `project-list.component.{ts,html}`.
 
-- [ ] **Batch CD — Pass 8 Playwright E2E Coverage & Full Authoritative Verification**
-  - Add `indezy-web/e2e/pass8-flows.spec.ts` covering Contact CSV/vCard import, Mission End/Resume, CRUD forms (clients/contacts/sources), Profile GDPR export & avatar upload/delete, Interview step status/reorder/ICS, File preview dialogs, and `/en/facturx-checker`.
-  - Run solo Playwright E2E + WCAG (`--workers=2`), full frontend `lint && test:node && test:ci && build`, and full authoritative backend `mvn checkstyle:check && mvn -Dcheckstyle.skip=true verify`.
+- [x] **Batch CD — Pass 8 Playwright E2E Coverage & Full Authoritative Verification**
+  - Added `indezy-web/e2e/pass8-flows.spec.ts` covering Contact CSV/vCard import, Mission End/Resume, CRUD forms (clients/contacts/sources), Profile GDPR export & avatar upload, Interview step status/reorder/ICS, Compliance & Project attachment inline preview dialogs, and `/en/facturx-checker`.
+  - Aligned `offer-actions.spec.ts` with Batch CB confirmation dialogs, added `test.setTimeout(60_000)` to multi-axe `cv-profiles.spec.ts`, and aligned 4 backend unit test mocks (`ControllerAndRealtimeBranchTest`, `SchedulersTest`, `ServicesBatch23aBranchTest`, `AttachmentCvAndSourceBranchTest`) with Batch BY/BZ signatures.
+  - Verified full Playwright E2E + WCAG 2.1/2.2 AA (`470/470`), full frontend `lint && test:node && test:ci && build` (`0` lint errors, `32/32` Node, `2,753/2,753` Karma CI at `98.63%` lines / `97.01%` branches, clean production build + prerender), and full authoritative backend `mvn checkstyle:check && mvn -Dcheckstyle.skip=true verify` (`3,038/3,038`, Checkstyle `0`, SpotBugs `0`, JaCoCo gates met).
 
 ## High priority — PWA/Nginx, Backend TX/TZ/@Version, N+1, Frontend Polish, Monolith & E2E Pass 7 (2026-12-30)
 

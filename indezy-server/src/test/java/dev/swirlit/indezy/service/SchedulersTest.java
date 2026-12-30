@@ -34,12 +34,14 @@ class SchedulersTest {
     @Test
     void anonymizesTheDormantContactsAndArchivesTheIdleOpportunitiesAsOfNow() {
         LocalDateTime before = LocalDateTime.now();
+        LocalDateTime beforeParis = LocalDateTime.now(dev.swirlit.indezy.scraping.FrenchDates.PARIS);
         ContactRetentionService retention = mock(ContactRetentionService.class);
         new ContactRetentionScheduler(retention).anonymizeDormant();
         verify(retention).anonymizeDormant(argThat(now -> !now.isBefore(before)));
 
         ProjectArchivingService archiving = mock(ProjectArchivingService.class);
         new ProjectArchivingScheduler(archiving).archiveIdle();
-        verify(archiving).archiveIdle(argThat(now -> !now.isBefore(before)));
+        verify(archiving).archiveIdle(argThat(now -> !now.isBefore(before)),
+            argThat(now -> !now.isBefore(beforeParis)));
     }
 }

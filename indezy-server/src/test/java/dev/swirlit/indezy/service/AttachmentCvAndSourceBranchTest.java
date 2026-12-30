@@ -102,6 +102,7 @@ class AttachmentCvAndSourceBranchTest {
         when(attachments.countByProjectId(1L)).thenReturn(0L);
         when(cvProfiles.findByIdAndFreelanceId(9L, 5L)).thenReturn(Optional.of(new CvProfile()));
         when(attachments.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(attachments.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
 
         assertThat(service.upload(1L, png, 9L).cvProfileId()).isEqualTo(9L);
 

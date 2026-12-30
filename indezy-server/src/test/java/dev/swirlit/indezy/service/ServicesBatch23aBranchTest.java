@@ -71,7 +71,7 @@ class ServicesBatch23aBranchTest {
         archScheduler.setClock(null);
         archScheduler.setClock(CLOCK);
         archScheduler.archiveIdle();
-        verify(archiving).archiveIdle(any());
+        verify(archiving).archiveIdle(any(), any());
 
         ContactRetentionService retention = mock(ContactRetentionService.class);
         ContactRetentionScheduler retScheduler = new ContactRetentionScheduler(retention);

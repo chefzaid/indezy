@@ -35,6 +35,7 @@ test('hides a publisher from an offer and shows it again from the profile (en)',
   await expect(cards).toHaveCount(2);
   await cards.first().getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('menuitem', { name: 'Hide every offer from Exemple Conseil' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click();
   await expect(page.getByText('Offers from Exemple Conseil are hidden from your feed. Bring them back from your profile.')).toBeVisible();
   await expect(cards).toHaveCount(1);
   await expect(cards.first()).toContainText('Data engineer Spark');
@@ -196,6 +197,7 @@ test('records an application from an offer and follows it in the applied view (e
   await expect(page).toHaveURL(/view=APPLIED/);
   await cards.first().getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('menuitem', { name: 'Undo the application' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click();
   await expect(page.getByText('Application undone; the opportunity stays in your pipeline.')).toBeVisible();
   expect(applications.map(call => call.method)).toEqual(['POST', 'DELETE']);
 });

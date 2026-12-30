@@ -319,7 +319,7 @@ class ControllerAndRealtimeBranchTest {
                 mock(dev.swirlit.indezy.service.ProjectAttachmentService.class);
             ProjectAttachmentController attCtrl = new ProjectAttachmentController(attSvc, accessGuard);
             attCtrl.rename(12L, new ProjectAttachmentController.RenameRequest("contract.pdf"));
-            verify(attSvc).rename(12L, "contract.pdf");
+            verify(attSvc).rename(12L, "contract.pdf", null);
         } finally {
             org.springframework.security.core.context.SecurityContextHolder.clearContext();
         }
