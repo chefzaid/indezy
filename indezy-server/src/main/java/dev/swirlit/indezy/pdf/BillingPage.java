@@ -13,12 +13,8 @@ import dev.swirlit.indezy.util.BillingText;
 
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.text.NumberFormat;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
-import java.time.format.FormatStyle;
 import java.util.ArrayList;
-import java.util.Currency;
 import java.util.List;
 import java.util.Locale;
 
@@ -117,7 +113,7 @@ abstract class BillingPage {
 
     /** A seller's name as invoices, quotes and activity reports print it, "EI" after it for an individual business. */
     static String sellerName(InvoiceSeller seller, DocumentLanguage language) {
-        return seller.getName() + (seller.getLegalForm() != null && seller.getLegalForm().isIndividual() ? InvoiceLabel.INDIVIDUAL.in(language) : "");
+        return BillingPageFormatting.sellerName(seller, language);
     }
 
     /** The column headings of the lines. */
@@ -200,24 +196,7 @@ abstract class BillingPage {
     }
 
     private String placed(String zone) {
-        if (zone == null || !zone.contains("{{")) {
-            return zone;
-        }
-        java.util.Map<String, String> fields = fields();
-        java.util.Map<String, String> values = new java.util.LinkedHashMap<>();
-        values.put("document.title", fields.get("title"));
-        values.put("document.number", fields.get("number"));
-        values.put("document.issueDate", fields.get("issueDate"));
-        values.put("document.dueDate", fields.get("dueDate"));
-        values.put("document.validUntil", fields.get("validUntil"));
-        values.put("seller.name", sellerName());
-        values.put("seller.siret", seller.getSiret());
-        values.put("seller.vatNumber", seller.getVatNumber());
-        String text = zone;
-        for (java.util.Map.Entry<String, String> value : values.entrySet()) {
-            text = text.replace("{{" + value.getKey() + "}}", value.getValue() == null ? "" : value.getValue());
-        }
-        return text;
+        return BillingPageFormatting.placed(zone, fields(), seller, language);
     }
 
     /** The body's blocks in the seller's order, a quote's signature box only when kept. */
@@ -255,39 +234,17 @@ abstract class BillingPage {
 
     /** A seller's lines under its name, as invoices and quotes print them: where it is, then its legal mentions. */
     static List<String> sellerLines(InvoiceSeller seller, DocumentLanguage language) {
-        List<String> lines = new ArrayList<>(sellerAddressLines(seller));
-        lines.addAll(sellerLegalLines(seller, language));
-        return lines;
+        return BillingPageFormatting.sellerLines(seller, language);
     }
 
     /** A seller's header line and address. */
     static List<String> sellerAddressLines(InvoiceSeller seller) {
-        List<String> lines = new ArrayList<>();
-        if (seller.getHeader() != null && !seller.getHeader().isBlank()) {
-            lines.add(seller.getHeader().strip());
-        }
-        lines.addAll(splitLines(seller.getAddress()));
-        return lines;
+        return BillingPageFormatting.sellerAddressLines(seller);
     }
 
     /** A seller's legal mentions: legal form and capital with the registration for a company, SIRET and VAT number. */
     static List<String> sellerLegalLines(InvoiceSeller seller, DocumentLanguage language) {
-        List<String> lines = new ArrayList<>();
-        if (seller.getLegalForm() != null && seller.getLegalForm().isCompany()) {
-            lines.add(seller.getShareCapital() == null ? seller.getLegalForm().name() :
-                InvoiceLabel.CAPITAL.format(language, seller.getLegalForm().name(), amount(BigDecimal.valueOf(seller.getShareCapital()),
-                    "EUR", language.locale())));
-            if (seller.getRegistration() != null) {
-                lines.add(seller.getRegistration());
-            }
-        }
-        if (seller.getSiret() != null) {
-            lines.add(InvoiceLabel.SIRET.format(language, seller.getSiret()));
-        }
-        if (seller.getVatNumber() != null && !Boolean.TRUE.equals(seller.getVatExempt())) {
-            lines.add(InvoiceLabel.VAT_NUMBER.format(language, seller.getVatNumber()));
-        }
-        return lines;
+        return BillingPageFormatting.sellerLegalLines(seller, language);
     }
 
     /** The document's title, right-aligned, then its lines below it; without a title (in a modern band), its lines only. */
@@ -318,14 +275,7 @@ abstract class BillingPage {
 
     /** The client's lines under its name: address, SIREN and VAT number. */
     List<String> buyerLines() {
-        List<String> lines = new ArrayList<>(splitLines(buyer.getAddress()));
-        if (buyer.getSiren() != null) {
-            lines.add(InvoiceLabel.SIREN.format(language, buyer.getSiren()));
-        }
-        if (buyer.getVatNumber() != null) {
-            lines.add(InvoiceLabel.VAT_NUMBER.format(language, buyer.getVatNumber()));
-        }
-        return lines;
+        return BillingPageFormatting.buyerLines(buyer, language);
     }
 
     /** The seller beside the document's heading, then the client below both. */
@@ -401,8 +351,7 @@ abstract class BillingPage {
 
     /** The seller's accent colour, when a valid one. */
     String accent() {
-        String color = seller.getAccentColor();
-        return color != null && color.matches("#[0-9A-Fa-f]{6}") ? color : null;
+        return BillingPageFormatting.accent(seller);
     }
 
     /** The totals before VAT, of VAT (unless exempt) and to pay, under the lines. */
@@ -434,11 +383,7 @@ abstract class BillingPage {
 
     /** The size a block's text is written in. */
     static float sizeOf(dev.swirlit.indezy.model.BlockStyle style) {
-        return switch (style.size()) {
-            case SMALL -> SMALL;
-            case NORMAL -> BODY;
-            case LARGE -> 11;
-        };
+        return BillingPageFormatting.sizeOf(style);
     }
 
     /**
@@ -574,16 +519,12 @@ abstract class BillingPage {
         writer.moveDown(writer.cursor() - cursor);
     }
 
-    private static List<String> splitLines(String text) {
-        return text == null ? List.of() : text.lines().map(String::strip).filter(line -> !line.isEmpty()).toList();
-    }
-
     String date(LocalDate date) {
-        return date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale));
+        return BillingPageFormatting.date(date, locale);
     }
 
     String euros(BigDecimal amount) {
-        return amount(amount, "EUR");
+        return BillingPageFormatting.amount(amount, "EUR", locale);
     }
 
     /** The currency of the lines and totals: the euro, unless the document is written in another. */
@@ -603,17 +544,7 @@ abstract class BillingPage {
 
     /** An amount of the document's currency. */
     String money(BigDecimal amount) {
-        return amount(amount, currencyCode());
-    }
-
-    private String amount(BigDecimal amount, String currency) {
-        return amount(amount, currency, locale);
-    }
-
-    private static String amount(BigDecimal amount, String currency, Locale locale) {
-        NumberFormat format = NumberFormat.getCurrencyInstance(locale);
-        format.setCurrency(Currency.getInstance(currency));
-        return plainSpaces(format.format(amount));
+        return BillingPageFormatting.amount(amount, currencyCode(), locale);
     }
 
     String signed(BigDecimal amount) {
@@ -621,15 +552,12 @@ abstract class BillingPage {
     }
 
     String number(BigDecimal value) {
-        NumberFormat format = NumberFormat.getNumberInstance(locale);
-        format.setMinimumFractionDigits(0);
-        format.setMaximumFractionDigits(2);
-        return plainSpaces(format.format(value));
+        return BillingPageFormatting.number(value, locale);
     }
 
     /** The fonts draw no narrow no-break space: French groups digits with a plain one. */
     static String plainSpaces(String text) {
-        return text.replace(' ', ' ').replace(' ', ' ');
+        return BillingPageFormatting.plainSpaces(text);
     }
 
     /** Writes the document's heading block, beside the seller. */

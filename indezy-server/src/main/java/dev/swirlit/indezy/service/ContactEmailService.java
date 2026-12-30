@@ -15,7 +15,6 @@ import dev.swirlit.indezy.mail.ResendMailer;
 import dev.swirlit.indezy.model.Contact;
 import dev.swirlit.indezy.model.ContactInteraction;
 import dev.swirlit.indezy.model.Freelance;
-import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.DossierLayout;
@@ -29,7 +28,6 @@ import dev.swirlit.indezy.repository.JobOfferRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.repository.UserRepository;
-import dev.swirlit.indezy.util.SkillNames;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -43,7 +41,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Base64;
-import java.util.HashSet;
 import java.util.Optional;
 import java.util.List;
 import java.util.Map;
@@ -240,12 +237,12 @@ public class ContactEmailService {
     public ContactInteractionDto sendWithAttachment(Long userId, Long freelanceId, Long contactId, Message message,
                                                     Email.Attachment attachment) {
         DocumentLanguage language = message.language() == null ? DocumentLanguage.FR : message.language();
-        Attached preRenderedDossier = null;
+        ContactEmailAttachmentResolver.Attached preRenderedDossier = null;
         if (message.dossier() && userId != null) {
             Contact validated = transactions.read(() -> validateContactCanSend(userId, freelanceId, contactId));
             preRenderedDossier = attached(userId, freelanceId, validated, message, language);
         }
-        Attached finalDossier = preRenderedDossier;
+        ContactEmailAttachmentResolver.Attached finalDossier = preRenderedDossier;
         Prepared prepared = transactions.write(() -> prepare(userId, freelanceId, contactId, message, attachment, finalDossier));
         try {
             mailer.send(prepared.email());
@@ -305,7 +302,7 @@ public class ContactEmailService {
     }
 
     private Prepared prepare(Long userId, Long freelanceId, Long contactId, Message message, Email.Attachment extraAttachment,
-                             Attached preRenderedDossier) {
+                             ContactEmailAttachmentResolver.Attached preRenderedDossier) {
         Contact contact = validateContactCanSend(userId, freelanceId, contactId);
         Freelance freelance = freelances.findById(freelanceId).orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
         Instant now = clock.instant();
@@ -361,85 +358,17 @@ public class ContactEmailService {
     }
 
     private String bookingLinkFor(Long freelanceId) {
-        var pages = this.bookingPages;
-        var mail = this.mailProperties;
-        if (pages == null || mail == null) {
-            return null;
-        }
-        String appUrl = mail.appUrl();
-        if (appUrl.isBlank()) {
-            return null;
-        }
-        return pages.findByFreelanceId(freelanceId)
-            .filter(dev.swirlit.indezy.model.BookingPage::isEnabled)
-            .map(dev.swirlit.indezy.model.BookingPage::getSlug)
-            .filter(slug -> slug != null && !slug.isBlank())
-            .map(slug -> appUrl + "/book/" + slug)
-            .orElse(null);
+        return ContactEmailAttachmentResolver.bookingLinkFor(bookingPages, mailProperties, freelanceId);
     }
 
     private static String substituteBookingLink(String text, String bookingLink) {
-        if (text == null || bookingLink == null || !text.contains("bookingLink")) {
-            return text;
-        }
-        return text.replaceAll("\\{\\{\\s*bookingLink\\s*\\}\\}", java.util.regex.Matcher.quoteReplacement(bookingLink));
+        return ContactEmailAttachmentResolver.substituteBookingLink(text, bookingLink);
     }
 
-    /** The dossier attached to an email, its MIME type, and the CV profile or CV version it was drawn from; neither for the profile's own dossier or kept CV. */
-    private record Attached(ActivityReportService.PdfFile file, String contentType, Long profileId, Long versionId) {
-    }
-
-    private static String mimeFor(DossierFormat format) {
-        return format == DossierFormat.DOCX ?
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : "application/pdf";
-    }
-
-    /**
-     * The CV attached to an email: the kept CV when asked, else the CV version of the opportunity chosen (in its own
-     * language), else the CV profile chosen, else the one closest to what the contact's company asked for in the missions
-     * it posted lately and the opportunity's stack (in the email's language, its twin when it has one), else the dossier
-     * focused on those skills — in the chosen layout (NAMED/ANONYMOUS) and format (PDF/DOCX).
-     */
-    private Attached attached(Long userId, Long freelanceId, Contact contact, Message message, DocumentLanguage language) {
-        DossierLayout layout = message.cvLayout() == null ? DossierLayout.NAMED : message.cvLayout();
-        DossierFormat format = message.cvFormat() == null ? DossierFormat.PDF : message.cvFormat();
-        String mime = mimeFor(format);
-        if (message.useKeptCv() && profileCvs != null && profileCvs.info(freelanceId).isPresent()) {
-            dev.swirlit.indezy.model.ProfileCv kept = profileCvs.file(freelanceId);
-            return new Attached(new ActivityReportService.PdfFile(kept.getFileName(), kept.getContent()),
-                kept.getContentType() != null ? kept.getContentType() : "application/pdf", null, null);
-        }
-        Long projectId = message.projectId();
-        Long cvProfileId = message.cvProfileId();
-        // A version deleted since it was chosen, or not the opportunity's, gives way to a profile; asked beforehand, as below.
-        if (message.cvVersionId() != null && projectId != null && cvVersions != null && cvVersions.exists(freelanceId, projectId, message.cvVersionId())) {
-            return new Attached(cvVersions.file(userId, freelanceId, projectId, message.cvVersionId(), layout, format), mime, null,
-                message.cvVersionId());
-        }
-        Set<String> asked = transactions.read(() -> askedFor(freelanceId, contact, projectId));
-        // A profile deleted since it was chosen, or not the workspace's, gives way to the closest one.
-        Long chosen = cvProfileId != null && cvProfiles != null && cvProfiles.exists(freelanceId, cvProfileId) ? cvProfileId : null;
-        if (chosen == null && cvProfiles != null) {
-            chosen = cvProfiles.closest(userId, freelanceId, asked).map(CvProfileDtos.Profile::id).orElse(null);
-        }
-        if (chosen != null) {
-            return new Attached(cvProfiles.fileWithin(userId, freelanceId, chosen, layout, language, format), mime, chosen, null);
-        }
-        return new Attached(dossiers.render(DossierService.focused(dossiers.dossier(userId, freelanceId, layout), asked), language, format), mime, null,
-            null);
-    }
-
-    /** The skills a contact's company asked for lately, and the opportunity's stack when the email is about one. */
-    private Set<String> askedFor(Long freelanceId, Contact contact, Long projectId) {
-        Set<String> asked = new HashSet<>(asked(contact));
-        if (projectId != null) {
-            projects.findById(projectId)
-                .filter(project -> project.getFreelance() != null && freelanceId.equals(project.getFreelance().getId()))
-                .map(Project::getTechStack).ifPresent(stack -> Stream.of(stack.split("[,;/|]")).map(String::strip)
-                    .filter(part -> !part.isEmpty()).map(part -> SkillNames.key(SkillNames.canonical(part))).forEach(asked::add));
-        }
-        asked.remove("");
-        return asked;
+    private ContactEmailAttachmentResolver.Attached attached(Long userId, Long freelanceId, Contact contact, Message message,
+                                                             DocumentLanguage language) {
+        var services = new ContactEmailAttachmentResolver.Services(projects, dossiers, transactions, profileCvs, cvProfiles, cvVersions);
+        return ContactEmailAttachmentResolver.attach(services, this::asked, userId, freelanceId, contact, message, language);
     }
 
     /** The CV profile an email to the contact would carry, about the opportunity or not; none without a profile. */
@@ -448,7 +377,8 @@ public class ContactEmailService {
         Contact contact = contacts.findById(contactId)
             .filter(found -> found.getFreelance() == null || freelanceId.equals(found.getFreelance().getId()))
             .orElseThrow(() -> new ResourceNotFoundException("Contact not found"));
-        return cvProfiles == null ? Optional.empty() : cvProfiles.closest(userId, freelanceId, askedFor(freelanceId, contact, projectId));
+        return cvProfiles == null ? Optional.empty() :
+            cvProfiles.closest(userId, freelanceId, ContactEmailAttachmentResolver.askedFor(projects, this::asked, freelanceId, contact, projectId));
     }
 
     /**
@@ -456,19 +386,8 @@ public class ContactEmailService {
      * a contact gets none without a profile, or when not the workspace's.
      */
     @Transactional(readOnly = true)
-    public java.util.Map<Long, CvProfileDtos.Profile> cvProfilesFor(Long userId, Long freelanceId, List<Long> contactIds) {
-        List<Contact> found = contacts.findWithClientByIdInAndFreelanceId(contactIds, freelanceId);
-        java.util.Map<Long, CvProfileDtos.Profile> byContact = new java.util.LinkedHashMap<>();
-        if (cvProfiles == null || found.isEmpty()) {
-            return byContact;
-        }
-        Map<Long, Set<String>> asked = askedEach(found);
-        List<Optional<CvProfileDtos.Profile>> closest = cvProfiles.closest(userId, freelanceId, found.stream().map(contact -> asked.get(contact.getId())).toList());
-        for (int index = 0; index < found.size(); index++) {
-            Long contactId = found.get(index).getId();
-            closest.get(index).ifPresent(profile -> byContact.put(contactId, profile));
-        }
-        return byContact;
+    public Map<Long, CvProfileDtos.Profile> cvProfilesFor(Long userId, Long freelanceId, List<Long> contactIds) {
+        return ContactEmailAttachmentResolver.cvProfilesFor(contacts, cvProfiles, this::askedEach, userId, freelanceId, contactIds);
     }
 
     /** Counts an open of the email whose tracking image holds {@code token}, unless too early or too late to mean one. */

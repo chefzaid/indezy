@@ -14,7 +14,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MentionsDirective } from '../mentions/mentions.directive';
 
-import { NetworkPost, NetworkPostVersion, POST_EDIT_WINDOW, Poll, PostDetails, PostLiker, PostStats, REACTIONS, Reaction } from '../../../models';
+import { NetworkPost, NetworkPostVersion, POST_EDIT_WINDOW, Poll, PostDetails, PostLiker, PostStats, Reaction } from '../../../models';
 import { PostImpressionsService } from '../../../services/network/post-impressions.service';
 import { SendPostDialogComponent } from '../send-post/send-post-dialog.component';
 import { ReactionButtonComponent } from './reaction-button.component';
@@ -31,48 +31,20 @@ import { TimeAgoPipe } from '../time-ago/time-ago.pipe';
 import { POST_KIND_ICONS, PostKindFieldsComponent } from '../post-kind/post-kind-fields.component';
 import { Subscription, finalize } from 'rxjs';
 import { countKey } from '../../../shared/utils/count-key';
+import {
+  POST_URL_CHECK,
+  PostSegment,
+  buildPostReviewPayload,
+  extractAnonymizedPostBody,
+  formatPostRate,
+  pollChoiceShare,
+  postReactionEmoji,
+  segments,
+  topPostReactions
+} from './post-card-actions.helper';
 
-/** A piece of a post's text: plain text, a clickable URL, a member mentioned, or a #tag. */
-export type PostSegment = { text: string } | { url: string } | { handle: string } | { tag: string };
-
-/** URLs, @handles and #tags of a post's text, the rest kept as written (URLs matched first). */
-const TOKEN = /(https?:\/\/[^\s<>"')\]\u200B]+)|(@[a-z][a-z0-9_]{2,29})|(#[\p{L}\p{N}][\p{L}\p{N}_-]{0,39})/gu;
-const URL_CHECK = /https?:\/\/[^\s<>"')\]\u200B]+/i;
-
-/** Splits a post's text into plain text, clickable URLs, mentions and #tags; nothing is read as HTML. */
-export function segments(text: string): PostSegment[] {
-  const parts: PostSegment[] = [];
-  let last = 0;
-  for (const match of text.matchAll(TOKEN)) {
-    const start = match.index!;
-    const before = start === 0 ? '' : text[start - 1];
-    if (match[1]) {
-      let end = match[1].length;
-      while (end > 0 && '.,;:!?'.includes(match[1][end - 1])) {
-        end--;
-      }
-      const cleaned = match[1].slice(0, end);
-      if (start > last) {
-        parts.push({ text: text.slice(last, start) });
-      }
-      parts.push({ url: cleaned });
-      last = start + cleaned.length;
-      continue;
-    }
-    if (/[\p{L}\p{N}_]/u.test(before)) {
-      continue;
-    }
-    if (start > last) {
-      parts.push({ text: text.slice(last, start) });
-    }
-    parts.push(match[2] ? { handle: match[2].slice(1) } : { tag: match[3].slice(1) });
-    last = start + match[0].length;
-  }
-  if (last < text.length) {
-    parts.push({ text: text.slice(last) });
-  }
-  return parts;
-}
+export { segments } from './post-card-actions.helper';
+export type { PostSegment } from './post-card-actions.helper';
 
 /** A post: its author (opening their page), when it was posted, its text with mentions and tags, and its own actions. */
 @Component({
@@ -146,7 +118,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
 
   /** Whether the post's text contains a URL eligible for link preview fetching. */
   get hasLink(): boolean {
-    return URL_CHECK.test(this.post.text ?? '');
+    return POST_URL_CHECK.test(this.post.text ?? '');
   }
 
   startEditing(): void {
@@ -169,8 +141,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
     }
     this.savingEdit = true;
     const details = this.hasEditableDetails && this.editKindFields ? this.editKindFields.facts() : undefined;
-    const reviewText = [text, details?.role, details?.client, details?.city]
-      .filter((part): part is string => !!part && part.trim().length > 0).join('\n');
+    const reviewText = buildPostReviewPayload(text, details ?? null);
     this.confidentiality.review(reviewText).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(choice => {
       if (!choice) {
         this.savingEdit = false;
@@ -178,9 +149,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
       }
       if (choice.action === 'edit') {
         this.savingEdit = false;
-        const lineCount = text.split('\n').length;
-        const anonymized = choice.text.split('\n').slice(0, lineCount).join('\n') || text;
-        this.editing?.setValue(anonymized);
+        this.editing?.setValue(extractAnonymizedPostBody(text, choice.text));
         this.notifications.success('network.confidentiality.anonymized');
         return;
       }
@@ -249,7 +218,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
   }
 
   reactionEmoji(reaction?: Reaction): string {
-    return REACTIONS.find(known => known.reaction === (reaction ?? 'LIKE'))?.emoji ?? '❤️';
+    return postReactionEmoji(reaction);
   }
 
   /** Shows the post's earlier texts, or hides them. */
@@ -318,9 +287,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
 
   /** The emoji of the most frequent reactions, three at most. */
   topReactions(): string[] {
-    const shown = (this.post.reactions ?? []).slice(0, 3)
-      .map(item => REACTIONS.find(known => known.reaction === item.reaction)?.emoji ?? '❤️');
-    return shown.length ? shown : ['❤️'];
+    return topPostReactions(this.post);
   }
 
   /** Shows who likes the post, or hides the list. */
@@ -437,11 +404,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
 
   /** The daily rate range as read: "600–700 €", "from 600 €", "up to 700 €". */
   rate(facts: PostDetails): string {
-    if (facts.rateMin !== null && facts.rateMax !== null) {
-      return facts.rateMin === facts.rateMax ? `${facts.rateMin} €` : `${facts.rateMin}–${facts.rateMax} €`;
-    }
-    return facts.rateMin !== null ? this.translate.instant('network.kinds.rateFrom', { rate: facts.rateMin }) :
-      this.translate.instant('network.kinds.rateUpTo', { rate: facts.rateMax });
+    return formatPostRate(facts, this.translate);
   }
 
   /** Votes for a choice of the poll, or changes the vote. */
@@ -509,7 +472,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
 
   /** The share of the votes a choice has, in whole percents. */
   share(poll: Poll, index: number): number {
-    return poll.total ? Math.round(100 * (poll.choices[index].votes ?? 0) / poll.total) : 0;
+    return pollChoiceShare(poll, index);
   }
 
   /** Counts the post shown to its reader once half of it is in view (an author's own posts aside), for its author's analytics. */

@@ -29,7 +29,7 @@ Twelfth codebase-verified consolidation pass fixing the unwired `INDEZY_PUBLIC_U
   - Fix `OfferFiltersComponent` (`ChangeDetectorRef` + inner `catchError`), `OnPush` `markForCheck()` across 6 more components (`Invoices`, `Quotes`, `Expenses`, `AvailabilityEmails`, `AvailabilityWaitingQueue`, `ProfileCvImportDialog`), `ngOnChanges` HTTP races across 9 widgets/components, and `takeUntilDestroyed` teardown.
   - Add `ConfirmDialogService` on `PostCardComponent.closePoll()`, fix 8 busy guards / `[disabled]` bindings, add `maxlength` on `TrainingDialog` & `ProjectAdvancedFilters`, add WCAG `[attr.aria-pressed]` / `[attr.aria-expanded]` on 7 toggle groups, add `activeLocale` on `mission-portal-page.component.ts:195` + 6 public pages, remove 3 French ` :` colons, and add Karma unit tests closing top Cobertura branch gaps.
 
-- [ ] **Batch DA — Backend & Frontend Monolith Decomposition**
+- [x] **Batch DA — Backend & Frontend Monolith Decomposition**
   - Backend: extract `CvProfileMatchingAndTwinHelper` (`CvProfileService`), `BillingPageFormatting` (`BillingPage`), `InvoiceMapperHelper` (`InvoiceService`), `ExpenseReportingHelper` (`ExpenseService`), and `ContactEmailAttachmentResolver` (`ContactEmailService`).
   - Frontend: extract `simulator-input-state.helper.ts` (`simulators.component.ts`), `message-composer.helper.ts` (`message-thread.component.ts`), `network-feed-mission-filter.helper.ts` (`network-feed.component.ts`), and `post-card-actions.helper.ts` (`post-card.component.ts`).
 

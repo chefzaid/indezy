@@ -64,6 +64,21 @@ import {
   resolveLeverTooltipKey
 } from './simulator-presets';
 import { pureOperatingExpenses, simulatorAlertCssClass, simulatorAlertIcon } from './simulator-alerts.util';
+import {
+  appendProjectionYear,
+  applyRecommendedLeverToInput,
+  computeAnnualRevenuePreview,
+  computeEstimatedDaysPerMonth,
+  computeEstimatedWeeksOff,
+  computeHardwareAmortPreview,
+  computeHouseholdParts,
+  computeSweetSpotSalaryShare,
+  defaultMultiYearSteps,
+  isStatusMayEligible,
+  readExpensePeriodValue,
+  removeProjectionYearAt,
+  writeExpensePeriodValue
+} from './simulator-input-state.helper';
 import { SimulatorEngineRunner } from './simulator-engine.runner';
 import { SimulatorScenariosCoordinator } from './simulator-scenarios.coordinator';
 import { SimulatorChartsController } from './simulator-charts.controller';
@@ -223,12 +238,7 @@ export class SimulatorsComponent implements OnInit {
 
   // Multi-Year Trajectory state
   loadingProjection = false;
-  multiYearSteps: MultiYearStep[] = [
-    { yearOffset: 0, status: 'MICRO_BNC', tjm: 550, billedDays: 180, acreEligible: true, areMode: 'NONE' },
-    { yearOffset: 1, status: 'SASU_IS', tjm: 620, billedDays: 205, acreEligible: false, areMode: 'MAINTIEN' },
-    { yearOffset: 2, status: 'EURL_IS', tjm: 680, billedDays: 210, acreEligible: false, areMode: 'NONE' },
-    { yearOffset: 3, status: 'HOLDING_SASU_IS', tjm: 750, billedDays: 210, acreEligible: false, areMode: 'NONE' }
-  ];
+  multiYearSteps: MultiYearStep[] = defaultMultiYearSteps();
   multiYearResult: MultiYearProjection | null = null;
 
   // Saved Scenarios, Diff & AI Review state
@@ -253,22 +263,19 @@ export class SimulatorsComponent implements OnInit {
   }
 
   get annualRevenuePreview(): number {
-    return (this.input.tjm || 0) * (this.input.billedDays || 0) + (this.input.forfaitRevenue || 0);
+    return computeAnnualRevenuePreview(this.input);
   }
 
   get estimatedDaysPerMonth(): number {
-    return Math.round(((this.input.billedDays || 0) / 12) * 10) / 10;
+    return computeEstimatedDaysPerMonth(this.input.billedDays);
   }
 
   get estimatedWeeksOff(): number {
-    const offDays = Math.max(0, 253 - (this.input.billedDays || 0));
-    return Math.round((offDays / 5) * 10) / 10;
+    return computeEstimatedWeeksOff(this.input.billedDays);
   }
 
   get householdParts(): number {
-    const base = this.input.household.married ? 2 : 1;
-    const kids = Math.max(0, this.input.household.children || 0);
-    return base + (kids <= 2 ? kids * 0.5 : 1 + (kids - 2));
+    return computeHouseholdParts(this.input);
   }
 
   get activePasSummary(): PasSummary | null {
@@ -284,12 +291,7 @@ export class SimulatorsComponent implements OnInit {
   }
 
   get isMayEligible(): boolean {
-    const st = this.input.status;
-    if (st === 'PORTAGE' || st === 'CAE' || st === 'CUMUL_PORTAGE_MICRO') {
-      return true;
-    }
-    const isMicro = st === 'MICRO_BNC' || st === 'MICRO_BNC_CIPAV' || st === 'MICRO_BIC_SERVICES';
-    return !isMicro && this.input.remuneration.hasEmployee;
+    return isStatusMayEligible(this.input.status, this.input.remuneration.hasEmployee);
   }
 
   setMayBudget(amount: number): void {
@@ -342,20 +344,15 @@ export class SimulatorsComponent implements OnInit {
   }
 
   get hardwareAmortPreview(): number {
-    const purchase = Math.max(0, this.input.expenses.hardwareEquipmentPurchaseHt || 0);
-    const years = Math.max(1, Math.min(10, this.input.expenses.hardwareAmortizationYears || 3));
-    return Math.round(purchase / years);
+    return computeHardwareAmortPreview(this.input);
   }
 
   expVal(key: NumericExpenseKey): number {
-    const annual = Number(this.input.expenses[key] || 0);
-    return this.expensePeriodMode === 'monthly' ? Math.round((annual / 12) * 100) / 100 : annual;
+    return readExpensePeriodValue(this.input, key, this.expensePeriodMode);
   }
 
   setExpVal(key: NumericExpenseKey, raw: number): void {
-    const v = Math.max(0, Number(raw) || 0);
-    (this.input.expenses as unknown as Record<string, number>)[key] =
-      this.expensePeriodMode === 'monthly' ? Math.round(v * 12) : v;
+    writeExpensePeriodValue(this.input, key, raw, this.expensePeriodMode);
     this.scheduleRecompute();
   }
 
@@ -366,9 +363,7 @@ export class SimulatorsComponent implements OnInit {
 
   applySweetSpot(targetGross: number): void {
     const expEst = this.inspectedResult?.operatingExpenses ?? this.labResult?.operatingExpenses ?? 7800;
-    const avail = Math.max(1, this.annualRevenuePreview - expEst);
-    const budget = targetGross === 0 ? 0 : targetGross * 1.45;
-    this.input.remuneration.salaryShare = Math.min(1, Math.max(0, Math.round((budget / avail) * 1000) / 1000));
+    this.input.remuneration.salaryShare = computeSweetSpotSalaryShare(this.annualRevenuePreview, expEst, targetGross);
     this.runLab();
     this.cdr.markForCheck();
   }
@@ -520,17 +515,9 @@ export class SimulatorsComponent implements OnInit {
   }
 
   applyRecommendedLever(lever: RecommendedLever): void {
-    const [section, field] = lever.fieldKey.split('.');
-    if (section === 'optimizations' && field) {
-      (this.input.optimizations as unknown as Record<string, number>)[field] = lever.suggestedAmount;
-      if (field === 'mayBudgetAnnual' || field === 'mayCseAmount') {
-        this.input.optimizations.mayCseEnabled = lever.suggestedAmount > 0;
-      }
-    } else if (section === 'expenses' && field) {
-      (this.input.expenses as unknown as Record<string, number>)[field] = lever.suggestedAmount;
-      if (this.expensesBreakdown || this.view === 'expenses' || this.showInlineExpenses) {
-        this.runExpenses();
-      }
+    const expenseChanged = applyRecommendedLeverToInput(this.input, lever);
+    if (expenseChanged && (this.expensesBreakdown || this.view === 'expenses' || this.showInlineExpenses)) {
+      this.runExpenses();
     }
     this.notifications.success('simulators.lab.leverApplied');
     this.runLab();
@@ -559,32 +546,19 @@ export class SimulatorsComponent implements OnInit {
   }
 
   addProjectionYear(): void {
-    if (this.multiYearSteps.length >= 10) {
-      return;
+    const next = appendProjectionYear(this.multiYearSteps, this.input);
+    if (next !== this.multiYearSteps) {
+      this.multiYearSteps = next;
+      this.cdr.markForCheck();
     }
-    const last = this.multiYearSteps[this.multiYearSteps.length - 1];
-    this.multiYearSteps = [
-      ...this.multiYearSteps,
-      {
-        yearOffset: this.multiYearSteps.length,
-        status: last?.status ?? 'SASU_IS',
-        tjm: last?.tjm ?? this.input.tjm,
-        billedDays: last?.billedDays ?? this.input.billedDays,
-        acreEligible: false,
-        areMode: 'NONE'
-      }
-    ];
-    this.cdr.markForCheck();
   }
 
   removeProjectionYear(index: number): void {
-    if (this.multiYearSteps.length <= 2) {
-      return;
+    const next = removeProjectionYearAt(this.multiYearSteps, index);
+    if (next !== this.multiYearSteps) {
+      this.multiYearSteps = next;
+      this.cdr.markForCheck();
     }
-    this.multiYearSteps = this.multiYearSteps
-      .filter((_, i) => i !== index)
-      .map((step, i) => ({ ...step, yearOffset: i }));
-    this.cdr.markForCheck();
   }
 
   runMultiYear(): void {

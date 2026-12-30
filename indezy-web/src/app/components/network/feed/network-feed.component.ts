@@ -4,7 +4,7 @@ import { A11yModule } from '@angular/cdk/a11y';
 import { interval } from 'rxjs';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -19,7 +19,13 @@ import { InViewDirective } from '../../../shared/directives/in-view.directive';
 import { NetworkNoticesService } from '../../../services/network/network-notices.service';
 import { MemberAvatarComponent } from '../avatar/member-avatar.component';
 import { OfferService } from '../../../services/offer/offer.service';
-import { defaultOfferQuery, offerQueryToParams } from '../../../services/offer/offer-query';
+import {
+  buildBoardOffersQuery,
+  buildFeedUrlParams,
+  formatBoardOfferRate,
+  hasActiveMissionFilters,
+  parseFeedUrlState
+} from './network-feed-mission-filter.helper';
 import { CapabilitiesService } from '../../../services/admin/capabilities.service';
 import { NetworkService } from '../../../services/network/network.service';
 import { ConfidentialityGuardService } from '../confidentiality/confidentiality-guard.service';
@@ -127,41 +133,15 @@ export class NetworkFeedComponent implements OnInit {
   }
 
   private restoreFromUrl(): void {
-    const params = this.route.snapshot.queryParamMap;
-    const rawTab = params.get('tab');
-    if (rawTab === 'following' || rawTab === 'forYou' || rawTab === 'missions') {
-      this.tab = rawTab;
+    const parsed = parseFeedUrlState(this.route.snapshot.queryParamMap);
+    if (parsed.tab) {
+      this.tab = parsed.tab;
     }
-    const remoteRaw = params.get('remote');
-    const rateRaw = params.get('rate');
-    const remote = remoteRaw !== null && Number.isFinite(Number(remoteRaw)) ? Number(remoteRaw) : null;
-    const rate = rateRaw !== null && Number.isFinite(Number(rateRaw)) ? Number(rateRaw) : null;
-    this.missionFilters.patchValue({
-      skill: params.get('skill') ?? '',
-      city: params.get('city') ?? '',
-      remote,
-      rate,
-      before: params.get('before') ?? '',
-      hideTaken: params.get('hideTaken') === 'true',
-      bestMatch: params.get('bestMatch') === 'true'
-    }, { emitEvent: false });
+    this.missionFilters.patchValue(parsed.filters, { emitEvent: false });
   }
 
   private syncUrl(): void {
-    const queryParams: Params = {
-      tab: this.tab === 'following' ? null : this.tab,
-      skill: null, city: null, remote: null, rate: null, before: null, hideTaken: null, bestMatch: null
-    };
-    if (this.tab === 'missions') {
-      const value = this.missionFilters.getRawValue();
-      queryParams['skill'] = value.skill.trim() || null;
-      queryParams['city'] = value.city.trim() || null;
-      queryParams['remote'] = value.remote ?? null;
-      queryParams['rate'] = value.rate ?? null;
-      queryParams['before'] = value.before || null;
-      queryParams['hideTaken'] = value.hideTaken ? 'true' : null;
-      queryParams['bestMatch'] = value.bestMatch ? 'true' : null;
-    }
+    const queryParams = buildFeedUrlParams(this.tab, this.missionFilters.getRawValue());
     void this.router.navigate([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
@@ -338,8 +318,7 @@ export class NetworkFeedComponent implements OnInit {
   }
 
   get filteringMissions(): boolean {
-    const value = this.missionFilters.getRawValue();
-    return !!(value.skill || value.city || value.remote || value.rate || value.before || value.hideTaken);
+    return hasActiveMissionFilters(this.missionFilters.getRawValue());
   }
 
   /** Which tab of the feed is shown: the members and tags followed, For you, or the missions members pass on. */
@@ -361,23 +340,8 @@ export class NetworkFeedComponent implements OnInit {
       this.boardOffers = null;
       return;
     }
-    const filters = this.missionFilters.getRawValue();
-    const skill = filters.skill.trim();
-    const city = filters.city.trim();
-    const remote = filters.remote;
-    const rate = filters.rate;
-    const query = {
-      ...defaultOfferQuery(),
-      matchesProfile: true,
-      sort: 'MATCH' as const,
-      size: BOARD_OFFERS,
-      skills: skill ? [skill] : [],
-      q: city || '',
-      rateMin: rate ?? undefined,
-      minRemoteDays: remote !== null && remote < 5 ? remote : undefined,
-      workModes: remote === 5 ? ['REMOTE' as const] : []
-    };
-    this.boardAll = offerQueryToParams({ ...query, size: defaultOfferQuery().size });
+    const { query, allParams } = buildBoardOffersQuery(this.missionFilters.getRawValue(), BOARD_OFFERS);
+    this.boardAll = allParams;
     this.boardOffersSub = this.offers.searchQuietly(query).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: found => {
         this.boardOffers = found.content;
@@ -389,9 +353,7 @@ export class NetworkFeedComponent implements OnInit {
 
   /** The rate range of an offer, in euros a day. */
   rate(offer: Offer): string {
-    const low = offer.rateMin ?? offer.rateMax;
-    const high = offer.rateMax ?? offer.rateMin;
-    return low === high ? `${low} €` : `${low}–${high} €`;
+    return formatBoardOfferRate(offer);
   }
 
   /** Shows another tab, from its first page, syncing the active tab to the URL. */

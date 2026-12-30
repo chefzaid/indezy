@@ -10,7 +10,6 @@ import dev.swirlit.indezy.model.CvProfileRevision;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.DossierFormat;
 import dev.swirlit.indezy.model.enums.DossierLayout;
-import dev.swirlit.indezy.model.enums.DossierStyle;
 import dev.swirlit.indezy.pdf.DossierLook;
 import dev.swirlit.indezy.repository.CvProfileRepository;
 import dev.swirlit.indezy.repository.CvProfileRevisionRepository;
@@ -18,15 +17,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.json.JsonMapper;
 
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -41,7 +35,6 @@ public class CvProfileService {
     /** At most this many profiles per workspace. */
     public static final int PROFILES_MAX = 20;
     static final String LIMIT_REACHED = "You already keep " + PROFILES_MAX + " CV profiles: delete or archive one first";
-    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final CvProfileRepository profiles;
     private final CvProfileRevisionRepository revisions;
@@ -82,7 +75,8 @@ public class CvProfileService {
         CvProfileDtos.Facts now = facts(userId, freelanceId);
         return kept.stream().map(profile -> {
             CvProfileDtos.Profile dto = dto(profile);
-            return profile.getFacts() == null ? dto : dto.with(changes(JSON.readValue(profile.getFacts(), CvProfileDtos.Facts.class), now, dto));
+            return profile.getFacts() == null ? dto :
+                dto.with(changes(CvProfileMatchingAndTwinHelper.readFacts(profile.getFacts()), now, dto));
         }).toList();
     }
 
@@ -103,26 +97,11 @@ public class CvProfileService {
 
     /** The profile's facts now: its skills and certifications, its won missions' and past positions' title, dates and stack by key. */
     CvProfileDtos.Facts facts(Long userId, Long freelanceId) {
-        DossierDto dossier = dossiers.dossier(userId, freelanceId, DossierLayout.NAMED);
-        Map<String, CvProfileDtos.ItemFacts> items = new LinkedHashMap<>();
-        List<Long> missionIds = dossiers.missionIds(freelanceId);
-        for (int index = 0; index < Math.min(missionIds.size(), dossier.missions().size()); index++) {
-            items.put("mission-" + missionIds.get(index), itemFacts(dossier.missions().get(index)));
-        }
-        List<CareerDtos.Experience> experiences = career.experiences(freelanceId);
-        for (int index = 0; index < Math.min(experiences.size(), dossier.positions().size()); index++) {
-            items.put("position-" + experiences.get(index).id(), itemFacts(dossier.positions().get(index)));
-        }
-        return new CvProfileDtos.Facts(dossier.skills().stream().map(DossierDto.Skill::name).toList(), dossier.certifications(), items);
-    }
-
-    private static CvProfileDtos.ItemFacts itemFacts(DossierDto.Mission mission) {
-        return new CvProfileDtos.ItemFacts(mission.role(), Objects.toString(mission.startsOn(), null), Objects.toString(mission.endsOn(), null),
-            mission.stack());
+        return CvProfileMatchingAndTwinHelper.facts(dossiers, career, userId, freelanceId);
     }
 
     private static void stamp(CvProfile profile, CvProfileDtos.Facts facts) {
-        profile.setFacts(JSON.writeValueAsString(facts));
+        CvProfileMatchingAndTwinHelper.stamp(profile, facts);
     }
 
     /**
@@ -318,17 +297,7 @@ public class CvProfileService {
     /** The profile's headline, summary, skills, won missions and past positions, to pick from and word. */
     @Transactional(readOnly = true)
     public CvProfileDtos.Sources sources(Long userId, Long freelanceId) {
-        DossierDto dossier = dossiers.dossier(userId, freelanceId, DossierLayout.NAMED);
-        List<Long> missionIds = dossiers.missionIds(freelanceId);
-        List<CareerDtos.Experience> experiences = career.experiences(freelanceId);
-        List<CvProfileDtos.Source> missions = new ArrayList<>();
-        for (int index = 0; index < Math.min(missionIds.size(), dossier.missions().size()); index++) {
-            DossierDto.Mission mission = dossier.missions().get(index);
-            missions.add(new CvProfileDtos.Source(missionIds.get(index), mission.role(), mission.description()));
-        }
-        return new CvProfileDtos.Sources(dossier.position(), dossier.summary(), dossier.skills().stream().map(DossierDto.Skill::name).toList(),
-            missions, experiences.stream().map(experience -> new CvProfileDtos.Source(experience.id(), experience.title(), experience.description()))
-                .toList());
+        return CvProfileMatchingAndTwinHelper.sources(dossiers, career, userId, freelanceId);
     }
 
     /** Whether the workspace has this profile: asked before drawing one chosen earlier, which may have been deleted since. */
@@ -420,28 +389,13 @@ public class CvProfileService {
     /** As above for each set of skills asked, in their order: the profiles and the dossier read once for them all. */
     @Transactional(readOnly = true)
     public List<Optional<CvProfileDtos.Profile>> closest(Long userId, Long freelanceId, List<java.util.Set<String>> askedEach) {
-        List<CvProfileDtos.Profile> active = list(freelanceId).stream().filter(profile -> !profile.archived()).toList();
-        if (active.isEmpty()) {
-            return askedEach.stream().map(asked -> Optional.<CvProfileDtos.Profile>empty()).toList();
-        }
-        List<String> all = askedEach.stream().allMatch(java.util.Set::isEmpty) ? List.of() : dossiers.dossier(userId, freelanceId, DossierLayout.NAMED)
-            .skills().stream().map(DossierDto.Skill::name).toList();
-        return askedEach.stream().map(asked -> {
-            java.util.function.ToLongFunction<CvProfileDtos.Profile> matches = profile -> (profile.skills() == null ? all : profile.skills()).stream()
-                .map(skill -> dev.swirlit.indezy.util.SkillNames.key(dev.swirlit.indezy.util.SkillNames.canonical(skill))).filter(asked::contains)
-                .distinct().count();
-            return active.stream().max(java.util.Comparator.comparingLong(matches)
-                .thenComparing(profile -> profile.isDefault()).thenComparing(java.util.Comparator.comparing(CvProfileDtos.Profile::id).reversed()));
-        }).toList();
+        return CvProfileMatchingAndTwinHelper.closest(list(freelanceId), dossiers, userId, freelanceId, askedEach);
     }
 
     /** The active CV profile closest to a feed offer's skills; none without a profile. */
     @Transactional(readOnly = true)
     public Optional<CvProfileDtos.Profile> closestToOffer(Long userId, Long freelanceId, Long offerId) {
-        java.util.Set<String> asked = offers.findById(offerId).orElseThrow(() -> new ResourceNotFoundException("Offer not found")).getSkills().stream()
-            .map(skill -> dev.swirlit.indezy.util.SkillNames.key(dev.swirlit.indezy.util.SkillNames.canonical(skill)))
-            .collect(java.util.stream.Collectors.toSet());
-        return closest(userId, freelanceId, asked);
+        return closest(userId, freelanceId, CvProfileMatchingAndTwinHelper.offerSkillKeys(offers, offerId));
     }
 
     /** The active CV profile closest to a pipeline opportunity's tech stack; none without a profile. */
@@ -450,26 +404,12 @@ public class CvProfileService {
         if (projectRepository == null) {
             return Optional.empty();
         }
-        dev.swirlit.indezy.model.Project project = projectRepository.findById(projectId)
-            .filter(found -> found.getFreelance() == null || freelanceId.equals(found.getFreelance().getId()))
-            .orElseThrow(() -> new ResourceNotFoundException("Project not found"));
-        String stack = Objects.toString(project.getTechStack(), "");
-        java.util.Set<String> asked = java.util.Arrays.stream(stack.split("[,;/|]"))
-            .map(String::strip)
-            .filter(s -> !s.isEmpty())
-            .map(skill -> dev.swirlit.indezy.util.SkillNames.key(dev.swirlit.indezy.util.SkillNames.canonical(skill)))
-            .filter(k -> !k.isEmpty())
-            .collect(java.util.stream.Collectors.toSet());
-        return closest(userId, freelanceId, asked);
+        return closest(userId, freelanceId, CvProfileMatchingAndTwinHelper.projectSkillKeys(projectRepository, freelanceId, projectId));
     }
 
     /** The profile, or its active twin when one is written in the language asked and it is not. */
     private CvProfile inLanguage(Long freelanceId, CvProfile profile, DocumentLanguage language) {
-        if (language == null || language == profile.getLanguage() || profile.getTwinId() == null) {
-            return profile;
-        }
-        return profiles.findByIdAndFreelanceId(profile.getTwinId(), freelanceId)
-            .filter(twin -> !twin.isArchived() && twin.getLanguage() == language).orElse(profile);
+        return CvProfileMatchingAndTwinHelper.inLanguage(profiles, freelanceId, profile, language);
     }
 
     /**
@@ -541,10 +481,7 @@ public class CvProfileService {
 
     /** The profile's settings as {@link CvProfileDtos.Details}. */
     static CvProfileDtos.Details details(CvProfile profile) {
-        CvProfileDtos.Profile dto = dto(profile);
-        return new CvProfileDtos.Details(dto.name(), dto.language(), dto.headline(), dto.summary(), dto.skills(), dto.missions(), dto.positions(),
-            dto.style(), dto.accent(), dto.photo(), dto.availability(), dto.dailyRate(), null,
-            dto.showEducation(), dto.showCertifications(), dto.showLanguages(), dto.showSummary());
+        return CvProfileMatchingAndTwinHelper.details(profile);
     }
 
     private void keep(CvProfile profile, CvProfileRevision.Kind kind, CvProfileDtos.Details next) {
@@ -591,23 +528,7 @@ public class CvProfileService {
     }
 
     static void write(CvProfile profile, CvProfileDtos.Details details) {
-        profile.setName(details.name().strip());
-        profile.setLanguage(details.language() == null ? DocumentLanguage.FR : details.language());
-        profile.setHeadline(blank(details.headline()));
-        profile.setSummary(blank(details.summary()));
-        profile.setSkills(details.skills() == null ? null : JSON.writeValueAsString(
-            details.skills().stream().filter(Objects::nonNull).map(String::strip).filter(s -> !s.isEmpty()).distinct().toList()));
-        profile.setMissions(json(details.missions()));
-        profile.setPositions(json(details.positions()));
-        profile.setStyle(details.style() == null ? DossierStyle.CLASSIC : details.style());
-        profile.setAccent(blank(details.accent()) == null ? null : details.accent().strip().toUpperCase(Locale.ROOT));
-        profile.setPhoto(Boolean.TRUE.equals(details.photo()) ? Boolean.TRUE : null);
-        profile.setAvailability(blank(details.availability()));
-        profile.setDailyRate(details.dailyRate());
-        profile.setShowEducation(Boolean.FALSE.equals(details.showEducation()) ? Boolean.FALSE : null);
-        profile.setShowCertifications(Boolean.FALSE.equals(details.showCertifications()) ? Boolean.FALSE : null);
-        profile.setShowLanguages(Boolean.FALSE.equals(details.showLanguages()) ? Boolean.FALSE : null);
-        profile.setShowSummary(Boolean.FALSE.equals(details.showSummary()) ? Boolean.FALSE : null);
+        CvProfileMatchingAndTwinHelper.write(profile, details);
     }
 
     /** How the profile's dossier looks for the account: its layout, colour and, named and when the profile shows it, the account's photo. */
@@ -632,29 +553,10 @@ public class CvProfileService {
     }
 
     static String json(List<CvProfileDtos.Item> items) {
-        if (items == null) {
-            return null;
-        }
-        Map<Long, CvProfileDtos.Item> byId = new LinkedHashMap<>();
-        items.forEach(item -> byId.putIfAbsent(item.id(), new CvProfileDtos.Item(item.id(), blank(item.text()))));
-        return JSON.writeValueAsString(List.copyOf(byId.values()));
+        return CvProfileMatchingAndTwinHelper.json(items);
     }
 
     static CvProfileDtos.Profile dto(CvProfile profile) {
-        return new CvProfileDtos.Profile(profile.getId(), profile.getName(), profile.isDefaultProfile(), profile.getLanguage(), profile.getHeadline(),
-            profile.getSummary(), profile.getSkills() == null ? null : Arrays.asList(JSON.readValue(profile.getSkills(), String[].class)),
-            read(profile.getMissions()), read(profile.getPositions()), profile.getUpdatedAt(), profile.getTwinId(), profile.isArchived(),
-            profile.getStyle() == null ? DossierStyle.CLASSIC : profile.getStyle(), profile.getAccent(), Boolean.TRUE.equals(profile.getPhoto()), List.of(),
-            profile.getAvailability(), profile.getDailyRate(), profile.getVersion(),
-            !Boolean.FALSE.equals(profile.getShowEducation()), !Boolean.FALSE.equals(profile.getShowCertifications()),
-            !Boolean.FALSE.equals(profile.getShowLanguages()), !Boolean.FALSE.equals(profile.getShowSummary()), profile.getDisplayOrder());
-    }
-
-    private static List<CvProfileDtos.Item> read(String json) {
-        return json == null ? null : Arrays.asList(JSON.readValue(json, CvProfileDtos.Item[].class));
-    }
-
-    private static String blank(String text) {
-        return text == null || text.isBlank() ? null : text.strip();
+        return CvProfileMatchingAndTwinHelper.dto(profile);
     }
 }

@@ -12,7 +12,6 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { documentLanguage } from '../../../shared/locale/app-locale';
 import { Subscription, catchError, filter, interval, of, throttleTime } from 'rxjs';
 
 import { Conversation, MESSAGE_MAX, MemberCard, Message, Offer, ProjectDto, REACTIONS, Reaction } from '../../../models';
@@ -27,7 +26,6 @@ import { NotificationService } from '../../../services/notification/notification
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { SharedPostComponent } from '../shared-post/shared-post.component';
 import { ReportDialogComponent } from '../report-dialog/report-dialog.component';
-import { saveBlob } from '../../../shared/utils/download-file';
 import { SwipeReplyDirective } from '../../../shared/directives/swipe-reply.directive';
 import { ThreadDay, byDay, memberNames, reactionEmoji, seenMessageId, sharedPostId } from './message-thread.utils';
 import { FilePickerComponent } from '../files/file-picker.component';
@@ -36,6 +34,7 @@ import { MessageGroupHeaderComponent } from './message-group-header.component';
 import { MessageDraftsService } from '../../../services/network/message-drafts.service';
 import { MessageShareHelper } from './message-share.helper';
 import { MessageGroupActionsHelper } from './message-group-actions.helper';
+import { MessageComposerHelper } from './message-composer.helper';
 
 /** How often an open conversation asks for new messages, while the stream is closed. */
 export const THREAD_REFRESH_MS = 10_000;
@@ -67,7 +66,7 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   readonly changes = inject(ChangeDetectorRef);
   readonly destroyRef = inject(DestroyRef);
   readonly dialog = inject(MatDialog);
-  private readonly translate = inject(TranslateService);
+  readonly translate = inject(TranslateService);
   readonly projects = inject(ProjectService);
   readonly offerService = inject(OfferService, { optional: true });
   readonly auth = inject(AuthService);
@@ -75,6 +74,7 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   private readonly stream = inject(NetworkStreamService);
   private readonly shareHelper = new MessageShareHelper(this);
   private readonly groupHelper = new MessageGroupActionsHelper(this);
+  private readonly composerHelper = new MessageComposerHelper(this);
   private polling: Subscription | null = null;
   private loadSub: Subscription | null = null;
   private typingTimer: ReturnType<typeof setTimeout> | null = null;
@@ -312,85 +312,12 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
 
   /** Sends the message, or saves the one being edited. */
   submit(): void {
-    const text = this.draft.value.trim();
-    const files = this.editing ? [] : this.picker?.refs() ?? [];
-    if ((!text && !files.length) || this.draft.hasError('maxlength') || this.sending || !this.conversation ||
-      (this.conversation.closed && !this.editing) || (!this.editing && this.picker && !this.picker.valid)) {
-      return;
-    }
-    const targetId = this.conversationId;
-    this.sending = true;
-    if (!text) {
-      this.deliver(targetId, '');
-      return;
-    }
-    // The workspace's client, ESN and contact names are pointed out before the message goes, as before a post.
-    this.confidentiality.review(text).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(choice => {
-      if (targetId !== this.conversationId) {
-        this.sending = false;
-        return;
-      }
-      if (choice?.action === 'publish') {
-        this.deliver(targetId, choice.text);
-        return;
-      }
-      this.sending = false;
-      if (choice) {
-        this.draft.setValue(choice.text);
-        this.notifications.success('network.confidentiality.anonymized');
-      }
-    });
+    this.composerHelper.submit();
   }
 
-  /** Sends the text checked, or saves the message being edited. */
-  private deliver(id: number, text: string): void {
-    const editing = this.editing;
-    const req$ = editing
-      ? (editing.version !== undefined ? this.api.edit(editing.id, text, editing.version) : this.api.edit(editing.id, text))
-      : this.api.send(id, text, this.replyTo?.id ?? null, null, this.picker?.refs() ?? []);
-    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: message => {
-        this.sending = false;
-        if (id !== this.conversationId) {
-          return;
-        }
-        this.draft.reset('');
-        if (!editing) {
-          this.picker?.clear();
-        }
-        this.replyTo = null;
-        this.editing = null;
-        this.messages = withMessage(this.messages, message);
-        if (!editing) {
-          this.scrollDown = true;
-          const updated: Conversation = {
-            ...this.conversation!,
-            last: { mine: true, text: message.text, deleted: false, sentAt: message.sentAt },
-            lastMessageAt: message.sentAt,
-            unread: 0,
-            ...(this.conversation?.version !== undefined ? { version: this.conversation.version + 1 } : {})
-          };
-          this.conversation = updated;
-          this.changed.emit(updated);
-        }
-        this.changes.markForCheck();
-      },
-      error: (error: HttpErrorResponse) => {
-        this.sending = false;
-        const late = editing && pastEditWindow(error);
-        const stale = Boolean(editing && error.status === 409 && !late);
-        if (late || stale) {
-          // Its 15 minutes over or another tab edited it: leave the message untouched and reload.
-          this.editing = null;
-        }
-        this.notifications.error(late ? 'network.messages.editWindow' : stale ? 'errors.recordChangedMeanwhile' :
-          error.status === 409 ? 'network.messages.closedError' :
-          error.status === 429 ? 'network.messages.tooMany' : 'network.messages.sendError');
-        if (error.status === 409) {
-          this.load(false);
-        }
-      }
-    });
+  /** Merges an edited message into the displayed list. */
+  mergeMessage(message: Message): void {
+    this.messages = withMessage(this.messages, message);
   }
 
   reply(message: Message): void {
@@ -415,41 +342,12 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   }
 
   remove(message: Message): void {
-    const id = this.conversationId;
-    this.confirm.confirm({ messageKey: 'network.messages.deleteConfirm', confirmKey: 'common.delete', danger: true })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(confirmed => {
-        if (confirmed) {
-          this.api.remove(message.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-            next: deleted => {
-              if (id === this.conversationId) {
-                this.messages = this.messages.map(item => item.id === deleted.id ? deleted : item);
-              }
-            },
-            error: (error: HttpErrorResponse) => {
-              this.notifications.error(pastEditWindow(error) ? 'network.messages.editWindow' : 'network.messages.changeError');
-              if (pastEditWindow(error) && id === this.conversationId) {
-                this.load(false);
-              }
-            }
-          });
-        }
-      });
+    this.composerHelper.remove(message);
   }
 
   /** Reacts to a message, or takes the reaction back when it is the same. */
   react(message: Message, reaction: Reaction): void {
-    const id = this.conversationId;
-    this.api.react(message.id, message.myReaction === reaction ? null : reaction)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: updated => {
-          if (id === this.conversationId) {
-            this.messages = this.messages.map(item => item.id === updated.id ? updated : item);
-          }
-        },
-        error: () => this.notifications.error('network.messages.changeError')
-      });
+    this.composerHelper.react(message, reaction);
   }
 
   /** Updates local thread state and emits conversation metadata after a new message is sent. */
@@ -497,13 +395,7 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
 
   /** Downloads the whole conversation as a PDF, in the page's language. */
   downloadPdf(): void {
-    const language = documentLanguage(this.translate);
-    const id = this.conversationId;
-    const handle = this.conversation?.with?.handle ?? id;
-    this.api.pdf(id, language).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: pdf => saveBlob(pdf, `conversation-${handle}.pdf`),
-      error: () => this.notifications.error('network.messages.pdfError')
-    });
+    this.composerHelper.downloadPdf();
   }
 
   /** Who the reader writes to: the other member's first name, or the group's name. */
@@ -551,17 +443,7 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
 
   /** Mutes or archives the conversation, for the reader alone. */
   set(settings: { muted?: boolean; archived?: boolean }): void {
-    const id = this.conversationId;
-    this.api.settings(id, settings).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: conversation => {
-        if (id === this.conversationId) {
-          this.conversation = conversation;
-        }
-        this.changed.emit(conversation);
-        this.notices.refreshMessages();
-      },
-      error: () => this.notifications.error('network.messages.changeError')
-    });
+    this.composerHelper.setSettings(settings);
   }
 
   private markRead(id = this.conversationId): void {
@@ -587,9 +469,4 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
 export function withMessage<T extends { id: number }>(messages: T[], message: T): T[] {
   return messages.some(item => item.id === message.id) ? messages.map(item => item.id === message.id ? message : item)
     : [...messages, message];
-}
-
-/** Whether the server refused to edit or delete a message past the 15 minutes after it was sent. */
-function pastEditWindow(error: HttpErrorResponse): boolean {
-  return error.status === 409 && String(error.error?.message ?? '').startsWith('A message can only be');
 }
