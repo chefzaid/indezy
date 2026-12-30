@@ -32,13 +32,14 @@ La page l'indique alors avec la date de l'annonce. Seul le SIREN est envoyé. Un
 
 Dès qu'un client a des factures payées, sa page dit comment il paie vraiment, par exemple « Paie en 52 jours en moyenne, avec 12 jours de retard (factures payées : 4) ». La même phrase apparaît sur les opportunités qu'il paie. Voir [Devis et factures](/help/invoices-quotes).
 
-## Les avis des membres
+## Avis des membres et réputation 360°
 
-Si vous êtes membre du réseau, la page d'un client affiche les **Avis des membres** : ce qu'en disent les freelances qui ont travaillé avec cette entreprise, sans leur nom, avec trois notes sur cinq (paiement, processus, honnêteté sur le tarif). Les membres qui ont la même entreprise comme client voient les mêmes avis, reconnus par son SIREN.
+Si vous êtes membre du réseau, la page d'un client — ainsi que le **Hub Réputation** (`/network/companies`) — affiche les **Avis des membres** sur deux volets distincts, rapprochés par SIREN et publiés sans nom d'auteur :
 
-- Une fois une mission gagnée avec le client, comme client final ou comme ESN, cliquez sur **Donner mon avis**, notez-le et écrivez quelques lignes. Vous pourrez modifier ou supprimer votre avis.
-- Ne nommez personne, et ne donnez ni numéro, ni e-mail, ni lien : un tel avis, comme un avis avec une insulte ou une accusation, attend les modérateurs avant d'être affiché, et votre avis dit ce qu'il contient : renvoyé sans, il est affiché aussitôt. Vous êtes prévenu quand ils le publient ou le rejettent.
-- **Signaler** sous un avis l'envoie aux modérateurs.
+- **Avis de mission** (après une mission gagnée, comme client final ou ESN) : critères différenciés Client final / ESN, taux de recommandation, points forts/faibles/conseils structurés, fourchettes de TJM k-anonymes et badges Facturation Indezy / SIRET vérifiés.
+- **Avis d'entretien** (après un processus de recrutement) : rapidité du processus, communication, transparence du TJM, pertinence technique et signaux structurés.
+- Une option **Reformulation factuelle (IA)** aide à garder un ton objectif avant envoi ; citer une personne ou inclure un téléphone, e-mail, lien, insulte ou accusation place l'avis en attente de modération. Votes utiles, tendance sur 12 mois, alertes de liste de suivi et **Signaler** sont disponibles sur chaque fiche entreprise.
+- **Repères publics externes** (données ouvertes INSEE, index Egapro, liens directs et captures Glassdoor via l'extension navigateur) s'affichent dans un onglet séparé des avis freelances Indezy pour mettre en évidence l'écart éventuel entre salariat et freelance.
 
 ## Ajouter et importer des contacts
 
@@ -66,6 +67,8 @@ La page en déduit le **Dernier contact**, le **Taux de réponse** et le **Canal
 Dans **Écrire un e-mail** sur une opportunité, **Envoyer depuis Indezy** envoie le message au contact choisi, en votre nom (« Votre nom via Indezy ») : sa réponse arrive directement à votre adresse, et l'e-mail est noté dans les **Échanges** du contact comme un e-mail de votre part en attente de réponse, il apparaît donc dans les relances à faire. **M'envoyer une copie** vous envoie le même message. **Joindre mon CV (PDF)** ajoute votre CV : la dernière version du CV de l'opportunité si elle en garde une (vous pouvez en choisir une autre, ou le profil de CV le plus proche de l'opportunité), sinon ce profil le plus proche. Les **Échanges** du contact et le journal de l'opportunité indiquent ensuite quel CV l'e-mail portait.
 
 Cochez **Me prévenir à son ouverture** pour savoir quand il le lit : l'e-mail l'indique en pied de message, et l'échange affiche **Ouvert 2 fois, la première le…** ou **Pas encore ouvert**. Certaines messageries chargent les images d'elles-mêmes et d'autres jamais : prenez-le comme une indication. Les ouvertures sont comptées pendant 30 jours. Jusqu'à 50 e-mails par jour partent d'Indezy ; au-delà, utilisez votre messagerie.
+
+Pour structurer vos relances sur une campagne de prospection, les **Séquences de prospection** permettent de définir plusieurs étapes d'e-mails espacées de quelques jours et d'y inscrire vos contacts ; la séquence d'un contact s'arrête automatiquement dès qu'il répond ou demande à ne plus être contacté, et peut être mise en pause ou reprise à tout moment.
 
 ## Transférez les e-mails de vos recruteurs (IA)
 

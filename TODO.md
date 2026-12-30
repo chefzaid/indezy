@@ -24,7 +24,7 @@ Fifth codebase-verified consolidation pass fixing the production UTC vs `Europe/
   - Backend: extract `SimulatorCompanyRegimes` + `SimulatorCumulRegimes` from `SimulatorEngine.java`, `TagRenameService` from `ProjectService.java`, and `NetworkReviewModerationService` from `NetworkReviewService.java`.
   - Frontend: extract `ProfileSecurityComponent` & `ProfilePreferencesComponent` from `profile.component.ts`, and `ProjectStepsCardComponent` from `project-detail.component.ts`.
 
-- [ ] **Batch BK — Documentation & EN/FR Help Center Drift Repair**
+- [x] **Batch BK — Documentation & EN/FR Help Center Drift Repair**
   - Fix all verified factual contradictions (8 recovery codes with no regeneration endpoint, `ApiRateLimitFilter` `/network/stream` & AI/heavy routes & redacted path logging, 20 MB import cap, `currentPassword` deletion confirmation, 8 `FeatureFlag`s, resolved mobile-app decision) across `docs/` and `help/{en,fr}/{account,faq}.md`.
   - Update `help/{en,fr}/{calendar,activity-reports,clients-contacts,pipeline}.md` with Wave 1–5 & Reputation v2 parity.
 

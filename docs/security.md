@@ -335,20 +335,22 @@ Production manifests contain no secret values: External Secrets projects them fr
 
 ## Two-Factor Authentication
 
-Local accounts can enable TOTP two-factor authentication from the profile page: the API returns
-a secret and its `otpauth` URI, `POST /api/users/security/2fa/verify` activates it once a code
-from the authenticator app is valid, and `POST /api/users/security/2fa/disable` removes it.
-Both read `{"code": "..."}` into `TwoFactorCodeRequest`: a missing or blank code is a `400`
-validation error, and any other wrong code, malformed or not, answers `false` on verify and
-`400` on disable.
+Local accounts can enable TOTP two-factor authentication from the profile page: `POST /api/users/security/2fa/enable`
+(rate-limited per account via `AccountRequestLimiter`) returns a secret, its `otpauth` URI, and **8 one-time recovery
+codes** (`XXXX-XXXX`, stored only as SHA-256 hashes and shown once during setup; there is no separate regeneration
+endpoint—disabling and re-enabling 2FA generates a new set). `POST /api/users/security/2fa/verify` activates 2FA once a
+code from the authenticator app is valid, and `POST /api/users/security/2fa/disable` removes it (accepting either a TOTP
+code or one of the unused recovery codes). Both read `{"code": "..."}` into `TwoFactorCodeRequest`: a missing or blank
+code is a `400` validation error, and any other wrong code, malformed or not, answers `false` on verify and `400` on
+disable.
 
-When it is enabled, `POST /api/auth/login` needs the password and a `totpCode`. A correct
-password without a code answers `401` with `twoFactorRequired: true` (not counted as a failed
-attempt) so the login page asks for the code; a wrong code is a failed login. `TotpService`
-compares candidate codes in constant time (`MessageDigest.isEqual`) and records the last
-accepted 30-second step (`User.lastTotpStep`, claimed atomically) so a used code cannot be
-replayed within the same window; the secret itself is encrypted at rest (`EncryptedStringConverter`). Keycloak SSO
-sign-ins rely on the realm's own authentication policy instead. There is no recovery code yet.
+When 2FA is enabled, `POST /api/auth/login` requires the password and a `totpCode` (either a 6-digit TOTP code or an
+unused one-time recovery code). A correct password without a code answers `401` with `twoFactorRequired: true` (not
+counted as a failed attempt) so the login page asks for the code; a wrong code is a failed login. `TotpService` compares
+candidate TOTP codes and recovery-code digests in constant time (`MessageDigest.isEqual`), records the last accepted
+30-second step (`User.lastTotpStep`, claimed atomically) so a used TOTP code cannot be replayed within the same window,
+and consumes each recovery code atomically upon use; the TOTP secret itself is encrypted at rest
+(`EncryptedStringConverter`). Keycloak SSO sign-ins rely on the realm's own authentication policy instead.
 
 The current `TotpService` keeps HMAC-SHA1 compatibility with its existing
 `otpauth` enrollment URIs. Its tests verify the SHA1 vectors from
@@ -372,7 +374,7 @@ Indezy stores personal and commercially sensitive information:
 
 Account deletion and data portability:
 
-- an account deletes itself (`POST /api/users/me/deletion`, its email typed to confirm; `AccountDeletionService`): `User.deletedAt` is set, every session ends at once (its tokens stop working) and the account is on hold for 30 days, hidden from the network and its public profile, an email telling the day it goes; signing in during the hold answers `409` (`accountOnHold`, `purgeOn`) only once the password (and two-factor code) or the Keycloak identity is checked, so it tells nothing to someone without the credentials, and signing in with `restore` takes it off hold; after 30 days `AccountPurge` deletes every row the account and its workspace hold, table by table in one transaction (a test fails when a table of the schema is neither purged nor named as shared), except the messages it sent and their files, kept for the members it wrote to; a disabled account is never purged; the identity in Keycloak is not removed by Indezy
+- an account deletes itself (`POST /api/users/me/deletion`, confirming with its typed email address, `currentPassword` for local non-SSO sessions, and a TOTP or one-time recovery code when 2FA is enabled; `AccountDeletionService`): `User.deletedAt` is set, every session and personal API token ends at once (its tokens stop working) and the account is on hold for 30 days, hidden from the network and its public profile, an email telling the day it goes; signing in during the hold answers `409` (`accountOnHold`, `purgeOn`) only once the password (and two-factor code) or the Keycloak identity is checked, so it tells nothing to someone without the credentials, and signing in with `restore` takes it off hold; after 30 days `AccountPurge` deletes every row the account and its workspace hold, table by table in one transaction (a test fails when a table of the schema is neither purged nor named as shared), except the messages it sent and their files, kept for the members it wrote to; a disabled account is never purged; the identity in Keycloak is not removed by Indezy
 - `GET /api/users/export` returns a GDPR data-portability export (`UserDataExportService`): a JSON document with the user's profile plus every project, client, contact, source and activity report they own, downloaded as an attachment, with dates in ISO-8601. It holds every other table of the account's data as well (from the opportunities' journal notes and files to the invoices, the CV profiles and the network's posts and messages sent), listed in [Features](./features.md#authentication-and-account-access); `UserDataExportTablesTest` fails on a table of an account's data left out.
 - `GET /api/public/profiles/{slug}` is read without a token, like every `/api/public` path (the ingress lets it past the SSO): it answers only profiles their owner turned on, the same `404` for a hidden profile and an unknown address, no email, phone, address or workspace record, and only `http(s)` links, so a `javascript:` link saved on the profile is never served. Its `toString` prints nothing about the person.
 - `POST /api/users/import/preview` and `POST /api/users/import` bring an export into the signed-in account's own workspace only, whatever ids or workspace the file names: every record is created afresh under the caller's workspace through the same services and validation as the API, references are remapped to the records just created or matched, and the upload is capped at 20 MB (`WorkspaceImportService.MAX_BYTES`). The report lists records by name, and its `toString` (logged at DEBUG) prints statuses only. The profile comes from the signed-in account and every other section from its workspace, found through the account's email like every other resource (`AccessGuard`), never from the account id: account and workspace ids are numbered separately.
@@ -698,15 +700,15 @@ Indezy defends against volumetric floods, CPU/memory exhaustion, Slowloris conne
    - `indezy-upload-limit`: caps request bodies at `54,525,952` bytes (~52 MiB, matching Spring's `51MB` multipart limit).
 2. **Application HTTP Rate Limiter (`ApiRateLimitFilter`)**:
    - Runs immediately after `JwtAuthenticationFilter` so public/auth routes are keyed by proxy-safe client IP (`ClientAddress`) while authenticated routes are keyed per user ID (preventing NAT neighbors from starving each other).
-   - Bounded in-memory sliding windows (evicting stale buckets past `20,000` keys) partitioned into six configurable tiers (`indezy.rate-limit.*`, defaults per minute):
-     - `PUBLIC_HEAVY` (`20/min/IP`): unauthenticated PDF/CV downloads, compliance packs, calculators, Factur-X checker, market report, network files, help feedback.
+   - Bounded in-memory sliding windows (evicting excess oldest buckets past `20,000` keys without wiping active windows globally) partitioned into six configurable tiers (`indezy.rate-limit.*`, defaults per minute):
+     - `PUBLIC_HEAVY` (`20/min/IP`): unauthenticated PDF/CV downloads, compliance packs (including mission-portal compliance files), calculators, Factur-X checker (`/public/tools/facturx-check`, `/public/facturx`), market report, network files, help feedback, and public write endpoints (`POST`/`PUT`/`PATCH` to `/public/testimonials`, `/public/activity-reports/decision`, `/public/mission-portal/.../decision`, and `/public/booking/...`).
      - `PUBLIC` (`120/min/IP`): all other `/public/**` and `/auth/**` routes (alongside `AccountRequestLimiter` and `FailedLoginLimiter`).
-     - `AI` (`15/min/user`): `/ai/**` and `/simulators/scenarios/*/ai-review` (preventing rapid bursts from exhausting monthly USD caps).
+     - `AI` (`15/min/user`): `/ai/**`, `*/ai-review`, `*/ai-summary`, `*/contract-analysis`, `*/mission-log/synthesize`, `/network/reviews/client/*/polish`, `/users/cv-profiles/*/translate`, and `/expenses/receipts/*/reading` (preventing rapid bursts from exhausting monthly USD caps).
      - `UPLOAD` (`20/min/user`): all `multipart/form-data` uploads.
-     - `HEAVY` (`30/min/user`): PDF/DOCX/ZIP/CSV exports, GDPR `/users/export`, `/users/import*`, `/dossiers/**`, and multi-run simulator endpoints (`crossover`, `optimize`, `sweep`, `project`, `reverse`).
-     - `GENERAL` (`300/min/user`): all remaining authenticated API routes.
-   - Skips `OPTIONS` preflights, `/actuator/**` probes, and `/network/stream` SSE connections (independently capped at 5 concurrent streams per member).
-   - Emits `X-RateLimit-Limit` and `X-RateLimit-Remaining` on every checked response and answers `429 Too Many Requests` with `Retry-After: 60` and a JSON error body when exceeded; logs only the tier, method, and path at `WARN` (never IPs or PII).
+     - `HEAVY` (`30/min/user`): PDF/DOCX/ZIP/CSV exports, GDPR `/users/export`, `/users/import*`, `/dossiers/**`, `*/dossier`, `*/style-preview`, `*/template-preview`, `/expenses/report/*`, `/invoices/*/email`, `/quotes/*/email`, `/users/billing/templates/*/{starter,example}`, `/application-profile/cv`, `/users/cv-profiles/preview`, `/network/stream` SSE stream opens (in addition to the 5-concurrent-stream cap per member), and multi-run simulator endpoints (`crossover`, `optimize`, `sweep`, `project`, `reverse`).
+     - `GENERAL` (`300/min/user`): all remaining authenticated API routes (alongside `AccountRequestLimiter` on `POST /api/users/security/2fa/enable` and `POST /api/users/security/api-tokens`).
+   - Skips `OPTIONS` preflights and `/actuator/**` probes.
+   - Emits `X-RateLimit-Limit` and `X-RateLimit-Remaining` on every checked response and answers `429 Too Many Requests` with `Retry-After: 60` and a JSON error body when exceeded; logs only the tier, method, and a redacted coarse path prefix (`redactPath`, at most two static segments so capability tokens and IDs never reach logs) at `WARN` (never IPs or PII).
 3. **Per-User Storage Quota (`UserStorageQuotaService`)**:
    - Enforces a configurable total byte ceiling per account + linked workspace (`indezy.storage.quota-bytes` / `INDEZY_STORAGE_QUOTA_BYTES`, default **500 MB**).
    - Aggregates live usage via lightweight SQL/JPQL `SUM` queries (never loading BLOBs into JVM memory) across all 11 database-backed file surfaces: opportunity attachments, compliance vault documents, expense receipts, profile CV, billing templates, logos, custom fonts, letterheads, quote terms PDFs, member network files, and support attachments.

@@ -139,15 +139,16 @@ account's data as JSON, the prospection campaigns with their results and contact
 
 ### Account Deletion
 
-**Profile → Account → Delete my account** asks for the account's email, typed to confirm, then puts the account on
-hold at once: every session ends, nobody can sign in, and its member card, posts and public page no longer show (its
-conversations read as with a former member, closed to new messages). An email says the day it goes. Signing in within
-30 days, with the password or through Keycloak, says the account is on hold and offers **Restore my account**, which
-brings it back as it was. After 30 days, every night at 04:20 Paris time, everything the account held is deleted for
-good: its workspace (opportunities, clients, contacts, documents, invoices, quotes, activity reports and settings),
-its network presence (card, posts with their comments and reactions, its comments, reactions, follows and files) and
-the account. The messages it sent stay with the members it wrote to, from a **Former member**. An administrator's
-disabling of an account is separate: a disabled account is never purged.
+**Profile → Account → Delete my account** asks for the account's email typed to confirm, plus the current password (for
+local password sessions) and a TOTP or one-time recovery code when two-factor authentication is enabled, then puts the
+account on hold at once: every session and API token ends, nobody can sign in, and its member card, posts and public
+page no longer show (its conversations read as with a former member, closed to new messages). An email says the day it
+goes. Signing in within 30 days, with the password (and 2FA code if enabled) or through Keycloak, says the account is on
+hold and offers **Restore my account**, which brings it back as it was. After 30 days, every night at 04:20 Paris time,
+everything the account held is deleted for good: its workspace (opportunities, clients, contacts, documents, invoices,
+quotes, activity reports and settings), its network presence (card, posts with their comments and reactions, its
+comments, reactions, follows and files) and the account. The messages it sent stay with the members it wrote to, from a
+**Former member**. An administrator's disabling of an account is separate: a disabled account is never purged.
 
 ### Sessions And Account Activity
 
@@ -2501,9 +2502,8 @@ the user to delete unused files.
 - **Accounts**: search by email or name; **Disable** signs an account out and refuses its sign-ins until **Enable**,
   keeping its data. An administrator cannot be disabled.
 - **Moderation**: the member network's reports, decided as [Member Network](#member-network) tells.
-- **Features**: turns the **Offer feed**, **Public profiles**, **Data import**, **Yearly review** or **Member network**
-  off or on for every account without a redeploy, within 30 seconds; a feature off leaves the menu and its API refuses
-  requests. Each is on until turned off.
+- **Support**: lists every member and visitor support request, open ones first, with replies and status management (`GET`/`PUT /api/admin/support/requests`).
+- **Features**: turns any of the 8 runtime feature flags — **Offer feed** (`OFFER_FEED`), **Public profiles** (`PUBLIC_PROFILES`), **Data import** (`DATA_IMPORT`), **Yearly review** (`YEARLY_REVIEW`), **Member network** (`SOCIAL_NETWORK`), **AI** (`AI`), **Webhooks** (`WEBHOOKS`), or **Bookings** (`BOOKINGS`) — off or on for every account without a redeploy, within 30 seconds; a feature off leaves the menu and its API refuses requests with `403`. Each is on until turned off.
 
 ## Internationalization
 
@@ -2513,7 +2513,7 @@ The interface is in French and English, chosen in **Profile → Preferences** an
 
 Not implemented, even where a field or a dependency hints at it:
 
-- two-factor recovery codes and non-Keycloak social login;
+- non-Keycloak social login;
 - a native mobile app (PWA + Web Push are implemented; see TODO.md);
 - direct OAuth sync with Gmail, Outlook, LinkedIn, or two-way calendar sync (`.ics` export/subscription feeds and forwarded Inbox Watcher are implemented);
 - sending invoices through a registered PDP e-invoicing platform, and pushing entries into accounting tool APIs (Factur-X PDF/A-3B and FEC exports are implemented);

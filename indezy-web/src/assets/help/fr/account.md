@@ -17,7 +17,7 @@ Un nouveau mot de passe déconnecte toutes vos autres sessions. Oublié ? **Mot 
 2. Ajoutez le secret affiché à votre application d'authentification.
 3. Saisissez le **Code de vérification** à 6 chiffres, puis **Vérifier et activer**.
 
-À chaque connexion, votre application vous donnera le code demandé. Indezy génère également **10 codes de secours à usage unique** (affichés une seule fois à l'activation, ou régénérables à tout moment après confirmation de votre mot de passe) : conservez-les en lieu sûr en cas de perte de votre appareil.
+À chaque connexion, votre application vous donnera le code demandé. Indezy génère également **8 codes de secours à usage unique** (affichés une seule fois lors de la configuration) : conservez-les en lieu sûr en cas de perte de votre appareil — chaque code inutilisé fonctionne à la connexion, pour désactiver la 2FA ou pour supprimer votre compte. Pour obtenir une nouvelle série, désactivez puis réactivez l'authentification à deux facteurs.
 
 ## Sessions et activité du compte
 
@@ -113,9 +113,9 @@ L'import reprend les sources, clients et ESN, contacts, saisons, opportunités a
 
 1. Ouvrez **Profil → Compte**.
 2. Cliquez sur **Supprimer mon compte**.
-3. Saisissez votre e-mail pour confirmer.
+3. Saisissez votre e-mail pour confirmer, votre **Mot de passe actuel** (pour un compte local) et un code d'authentification à 6 chiffres ou un code de secours si la double authentification est activée.
 
-Aussitôt, vous êtes déconnecté partout, personne ne peut se connecter, et votre carte, vos publications et votre page publique sont masquées. Un e-mail vous donne la date de suppression. Pendant 30 jours, vous connecter propose **Restaurer mon compte**, qui le rend tel qu'il était. Ensuite, tout est supprimé définitivement. Les messages que vous avez envoyés restent chez leurs destinataires, signés d'un **Ancien membre**.
+Aussitôt, vous êtes déconnecté partout, vos jetons d'API sont révoqués, personne ne peut se connecter, et votre carte, vos publications et votre page publique sont masquées. Un e-mail vous donne la date de suppression. Pendant 30 jours, vous connecter propose **Restaurer mon compte**, qui le rend tel qu'il était. Ensuite, tout est supprimé définitivement. Les messages que vous avez envoyés restent chez leurs destinataires, signés d'un **Ancien membre**.
 
 > **Astuce :** exportez vos données avant de supprimer votre compte si vous voulez les garder.
 

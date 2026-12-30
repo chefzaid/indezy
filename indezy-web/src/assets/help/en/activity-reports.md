@@ -22,7 +22,7 @@ Weekends and French public holidays are shaded. Totals update as you type: **Day
 ## Send for approval
 
 1. Once the month is complete, click **Send for approval**.
-2. The first time, Indezy asks who approves the assignment's reports: pick a contact of the ESN (or of the client) with an email address, or add one. They are kept for the months to come; **Change**, next to **Approval:** on the card, picks someone else. **Send without email** sends the month without one.
+2. The first time, Indezy asks who approves the assignment's reports: pick a contact of the ESN (or of the client) with an email address, or add one. You can optionally set a **second-level approver** (for instance your client manager first, then your ESN contact): once the first approver validates the report, Indezy automatically notifies the second approver to complete sign-off. They are kept for the months to come; **Change**, next to **Approval:** on the card, picks someone else. **Send without email** sends the month without one.
 3. The month is locked and becomes **Awaiting approval**. Indezy emails the approver the month with its PDF and two links, **Validate** and **Request corrections**; you are emailed their answer.
 4. The **Approval link** is also shown once, should you need it. Click **Copy link**, or **Send by email**: the message, greeting your contact by name, opens in your mail app or goes from Indezy.
 
@@ -51,7 +51,11 @@ Click **Download PDF**. The document follows the template set on the mission's E
 - the split between on site and remote;
 - a footer note.
 
-The PDF prints who answered and when. Your company heads it as on your invoices, from your billing identity: your logo, name, tagline, address, email and phone beside the title, and your legal mentions (legal form and capital, registration, SIRET, VAT number) at the foot of the page; see [Quotes and invoices](/help/invoices-quotes). The template is set in the client's form: see [Clients, ESNs and contacts](/help/clients-contacts).
+The PDF prints who answered and when (including both levels when two-level approval is used), and can include your month's **Weekly mission log** accomplishments when you tick that option. Your company heads it as on your invoices, from your billing identity: your logo, name, tagline, address, email and phone beside the title, and your legal mentions (legal form and capital, registration, SIRET, VAT number) at the foot of the page; see [Quotes and invoices](/help/invoices-quotes). The template is set in the client's form: see [Clients, ESNs and contacts](/help/clients-contacts).
+
+## Client Mission Portal
+
+On any won mission, the **Client Mission Portal** card creates a shareable, read-only portal link (`/mission-portal/<token>`) for your client or ESN—no account required. You choose which sections are visible (monthly activity reports with one-click validation, issued invoices, purchase order gauges, compliance pack, and testimonial request) and can set an expiry date or revoke/regenerate the link at any time.
 
 ## Invoice the month
 

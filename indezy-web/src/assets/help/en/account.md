@@ -17,7 +17,7 @@ A new password signs out every other session. Forgot it? **Forgot your password?
 2. Add the secret shown to your authenticator app.
 3. Enter the 6-digit **Verification code**, then **Verify & activate**.
 
-Each time you sign in, your app gives you the code asked for. Indezy also generates **10 one-time recovery codes** (shown once upon activation, or regenerated any time after confirming your password): save them somewhere safe in case you lose your device.
+Each time you sign in, your app gives you the code asked for. Indezy also generates **8 one-time recovery codes** (shown once during setup): save them somewhere safe in case you lose your device—each unused code works at sign-in, when disabling 2FA, or when deleting your account. To obtain a fresh set, disable and re-enable two-factor authentication.
 
 ## Sessions and account activity
 
@@ -113,9 +113,9 @@ The import brings sources, clients and ESNs, contacts, seasons, opportunities wi
 
 1. Open **Profile → Account**.
 2. Click **Delete my account**.
-3. Type your email to confirm.
+3. Type your email to confirm, enter your **Current password** (for local password accounts), and provide a 6-digit authenticator code or unused recovery code if two-factor authentication is enabled.
 
-At once, you are signed out everywhere, nobody can sign in, and your card, posts and public page are hidden. An email tells you the deletion date. For 30 days, signing in offers **Restore my account**, which brings it back as it was. After that, everything is deleted for good. Messages you sent stay with the members you wrote to, from a **Former member**.
+At once, you are signed out everywhere, your API tokens are revoked, nobody can sign in, and your card, posts and public page are hidden. An email tells you the deletion date. For 30 days, signing in offers **Restore my account**, which brings it back as it was. After that, everything is deleted for good. Messages you sent stay with the members you wrote to, from a **Former member**.
 
 > **Tip:** export your data before deleting your account if you want to keep it.
 

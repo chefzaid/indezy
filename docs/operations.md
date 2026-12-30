@@ -114,7 +114,7 @@ kubectl logs job/indezy-db-setup -n apps
 
 ### Rate limit (`429`) or storage quota (`413`) triggered
 
-- **HTTP `429 Too Many Requests`**: check `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `Retry-After` headers. Application logs emit `Rate limit exceeded on tier <TIER> for <METHOD> <PATH>` at `WARN` without PII. Adjust per-minute limits via `INDEZY_RATE_LIMIT_*` (`PUBLIC`, `PUBLIC_HEAVY`, `API`, `HEAVY`, `UPLOAD`, `AI`) or Traefik `indezy-rate-limit` / `indezy-public-rate-limit` / `indezy-inflight-limit` middlewares in `infra/k8s/ingress.yaml`.
+- **HTTP `429 Too Many Requests`**: check `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `Retry-After` headers. Application logs emit `Rate limit exceeded on tier <TIER> for <METHOD> <REDACTED_PATH>` at `WARN` (redacted to at most two static segments via `ApiRateLimitFilter.redactPath`, never logging capability tokens, IDs, IPs, or PII). Adjust per-minute limits via `INDEZY_RATE_LIMIT_*` (`PUBLIC`, `PUBLIC_HEAVY`, `API`, `HEAVY`, `UPLOAD`, `AI`) or Traefik `indezy-rate-limit` / `indezy-public-rate-limit` / `indezy-inflight-limit` middlewares in `infra/k8s/ingress.yaml`.
 - **HTTP `413 Storage Quota Exceeded`**: application logs emit `Storage quota exceeded: used=<bytes> incoming=<bytes> quota=<bytes>` at `WARN`. The user can inspect their breakdown in **Profile → Account** (`GET /api/users/storage`) and remove unused attachments, receipts, compliance files, or network files; operators can adjust the per-user ceiling via `INDEZY_STORAGE_QUOTA_BYTES` (default `524288000`, 500 MB).
 
 ### Keycloak SSO exchange fails

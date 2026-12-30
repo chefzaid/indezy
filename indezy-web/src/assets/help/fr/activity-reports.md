@@ -22,7 +22,7 @@ Les week-ends et les jours fériés français sont grisés. Les totaux se metten
 ## Envoyer pour validation
 
 1. Une fois le mois complet, cliquez sur **Envoyer pour validation**.
-2. La première fois, Indezy demande qui valide les CRA de la mission : choisissez un contact de l'ESN (ou du client) ayant une adresse e-mail, ou ajoutez-en un. Il est gardé pour les mois suivants ; **Changer**, à côté de **Validation :** sur la carte, en choisit un autre. **Envoyer sans e-mail** envoie le mois sans e-mail.
+2. La première fois, Indezy demande qui valide les CRA de la mission : choisissez un contact de l'ESN (ou du client) ayant une adresse e-mail, ou ajoutez-en un. Vous pouvez aussi désigner un **second valideur** (par exemple votre manager client puis votre contact ESN) : dès que le premier valide le CRA, Indezy notifie automatiquement le second pour finaliser la validation. Ils sont gardés pour les mois suivants ; **Changer**, à côté de **Validation :** sur la carte, en choisit d'autres. **Envoyer sans e-mail** envoie le mois sans e-mail.
 3. Le mois est verrouillé et passe **En attente de validation**. Indezy envoie au valideur le mois avec son PDF et deux liens, **Valider** et **Demander des corrections** ; sa réponse vous est envoyée par e-mail.
 4. Le **Lien de validation** s'affiche aussi une seule fois, au besoin. Cliquez sur **Copier le lien**, ou sur **Envoyer par e-mail** : le message, qui salue votre contact par son nom, s'ouvre dans votre messagerie ou part depuis Indezy.
 
@@ -51,7 +51,11 @@ Cliquez sur **Télécharger le PDF**. Le document suit le modèle défini sur la
 - la distinction entre sur site et télétravail ;
 - une note de bas de page.
 
-Le PDF indique qui a répondu et quand. Votre société figure en tête, comme sur vos factures, depuis votre identité de facturation : votre logo, votre nom, votre accroche, votre adresse, votre e-mail et votre téléphone à côté du titre, et vos mentions légales (forme juridique et capital, immatriculation, SIRET, numéro de TVA) au pied de la page ; voir [Devis et factures](/help/invoices-quotes). Le modèle se règle dans le formulaire du client : voir [Clients, ESN et contacts](/help/clients-contacts).
+Le PDF indique qui a répondu et quand (y compris les deux niveaux en cas de double validation), et peut inclure les réalisations du mois issues de votre **Journal hebdomadaire de mission** si vous cochez l'option. Votre société figure en tête, comme sur vos factures, depuis votre identité de facturation : votre logo, votre nom, votre accroche, votre adresse, votre e-mail et votre téléphone à côté du titre, et vos mentions légales (forme juridique et capital, immatriculation, SIRET, numéro de TVA) au pied de la page ; voir [Devis et factures](/help/invoices-quotes). Le modèle se règle dans le formulaire du client : voir [Clients, ESN et contacts](/help/clients-contacts).
+
+## Portail client de mission
+
+Sur toute mission gagnée, la carte **Portail client** crée un lien de portail partageable (`/mission-portal/<jeton>`) pour votre client ou ESN, sans compte requis. Vous choisissez les sections visibles (CRA mensuels avec validation en un clic, factures émises, suivi des bons de commande, dossier de conformité et demande de recommandation) et pouvez fixer une date d'expiration, révoquer ou régénérer le lien à tout moment.
 
 ## Facturer le mois
 

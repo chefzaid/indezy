@@ -36,7 +36,7 @@ Oui, un export Indezy. Dans **Profil → Compte → Importer des données**, cho
 
 ## Comment supprimer mon compte ?
 
-Ouvrez **Profil → Compte**, cliquez sur **Supprimer mon compte** et saisissez votre e-mail pour confirmer. Le compte est suspendu aussitôt et masqué du réseau. Pendant 30 jours, vous connecter propose **Restaurer mon compte**. Ensuite, tout est supprimé définitivement. Exportez vos données avant si vous voulez les garder.
+Ouvrez **Profil → Compte**, cliquez sur **Supprimer mon compte** puis confirmez avec votre adresse e-mail, votre mot de passe actuel (pour un compte local) et un code 2FA ou de secours si la double authentification est activée. Le compte est suspendu aussitôt, toutes les sessions et jetons d'API prennent fin et votre profil est masqué du réseau. Pendant 30 jours, vous connecter propose **Restaurer mon compte**. Ensuite, tout est supprimé définitivement. Exportez vos données avant si vous voulez les garder.
 
 ## Indezy écrit-il à mes clients ou à mes recruteurs à ma place ?
 

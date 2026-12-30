@@ -57,3 +57,12 @@ Un créneau est libre s'il ne chevauche ni un appel déjà réservé, ni une ét
 - **Nouveau lien** donne une nouvelle adresse à votre page : l'ancienne cesse de fonctionner aussitôt.
 
 > **Astuce :** si un lien a circulé plus largement que prévu, utilisez **Nouveau lien** et ne donnez la nouvelle adresse qu'aux recruteurs choisis.
+
+## Périodes d'indisponibilité
+
+Le panneau **Indisponibilités** de la page Calendrier vous permet de bloquer vos congés, formations, arrêts maladie, périodes d'intercontrat ou autres absences à l'avance.
+
+1. Cliquez sur **Ajouter une indisponibilité**, choisissez les dates de début et de fin, le type (**Congés**, **Formation**, **Maladie**, **Intercontrat**, **Autre**) et une note facultative.
+2. Enregistrez pour afficher la période dans votre liste et votre calendrier.
+
+Les périodes d'indisponibilité masquent automatiquement les créneaux correspondants sur votre page publique de **Lien de réservation** et pré-remplissent les jours d'absence dans vos [CRA mensuels](/help/activity-reports).

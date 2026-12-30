@@ -48,7 +48,7 @@ The backend is a Spring Boot modular monolith organized by technical layer:
 - `realtime`: Server-Sent Events and PostgreSQL `NOTIFY` bridge for the member network
 - `scraping`: the freelance offer collection (readers of the job boards in `scraping.reader`, the polite HTTP client, normalization, scheduler and retention), see [ADR 0009](./adr/0009-collecting-job-offers.md)
 - `security`: application-level AES-256-GCM JPA attribute encryption (`EncryptedStringConverter`)
-- `simulator`: French freelance fiscal, legal-status, optimization lever, Holding/SCI, ARE/ARCE, and multi-year trajectory modeling (`SimulatorEngine`, `SimulatorOptimizations`, `SimulatorAnalytics`, `SimulatorScenarioService`)
+- `simulator`: French freelance fiscal, legal-status, optimization lever, Holding/SCI, ARE/ARCE, and multi-year trajectory modeling (`SimulatorEngine`, `SimulatorCompanyRegimes`, `SimulatorCumulRegimes`, `SimulatorOptimizations`, `SimulatorAnalytics`, `SimulatorScenarioService`)
 - `tax`: French freelance tax and social contribution calculators (`TaxParametersRegistry`, `KilometreScale`)
 - `config`: CORS, security, multi-tier HTTP rate limiting (`ApiRateLimitFilter`), OpenAPI, data initialization
 - `exception`: error responses and exception mapping
@@ -176,7 +176,6 @@ These will need an ADR once decided:
 - versioned database migrations
 - the `User`/`Freelance` account boundary
 - email and calendar integration model
-- mobile app technology
 - plans and subscription entitlements
 
 ## ADR Template

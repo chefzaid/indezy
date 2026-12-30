@@ -79,6 +79,7 @@ La page d'une opportunité réunit tout ce qui la concerne. **Changer l'étape d
 - Après l'entretien, **Débriefer l'entretien (IA)** lit comment vous dites qu'il s'est passé, tapé ou dicté avec **Dicter** : l'issue qu'il annonce, le prochain tour quand il a été annoncé (**L'ajouter comme étape à planifier** l'ajoute aux étapes), les prochaines actions, et un message de remerciement à copier ou à envoyer avec **Écrire l'e-mail** (l'e-mail de l'opportunité, sur ce message) ; il propose de passer l'opportunité à l'étape qu'il annonce (Tests & Entretiens, Offre, ou Abandonné quand vous avez été refusé, avec la raison qu'il donne). **Garder en note** met le tout dans le journal, les prochaines actions en liste à cocher.
 - Sur la page d'une opportunité, **Préparer la négociation (IA)** propose une contre-proposition, le TJM en dessous duquel refuser et les arguments pour l'échange, avec la marge de l'ESN quand vous avez saisi le TJM client.
 - Sur la page d'une opportunité, **Rédiger un message (IA)** écrit une candidature, une relance, un remerciement après un entretien ou un refus poli, en français ou en anglais, à partir de l'opportunité et de quelques mots sur ce que vous voulez dire. Modifiez-le à votre guise, puis **Copiez**-le dans votre e-mail.
+- **Capture vocale (IA)** permet de dicter ou coller vos notes juste après un appel recruteur pour générer des brouillons prêts à valider de Client, Contact, Échange et Opportunité.
 
 Chaque compte a un forfait IA mensuel ; **Profil → Préférences → IA** l'affiche, et accepte votre propre clé Anthropic pour aller au-delà ; avec votre clé, choisissez le modèle de chaque tâche dans la liste des tâches. L'IA ne voit que ce que vous avez saisi et l'opportunité concernée.
 
@@ -100,7 +101,11 @@ Le menu **Modèles** propose **Enregistrer ces étapes comme modèle** pour une 
 ## Une fois la mission acceptée
 
 - **Points du contrat** liste ce qu'il faut vérifier avant de signer : délais de paiement, préavis, non-sollicitation, propriété intellectuelle, responsabilité et assurance, révision du TJM, lieu de travail. Cochez chaque point et notez ce que prévoit le contrat.
-- La page affiche aussi les CRA et les bons de commande : voir [CRA et bons de commande](/help/activity-reports).
+- La page affiche aussi les **CRA**, les **bons de commande** et le **Portail client** : voir [CRA et bons de commande](/help/activity-reports).
+- **Journal hebdomadaire de mission** : consignez vos réalisations chaque semaine avec des tags d'impact, synthétisez-les avec l'IA pour vos bilans ou votre CV et incluez-les au PDF du CRA mensuel.
+- **Suivi forfait** : pour les missions au forfait, gérez les jalons facturables (création de facture brouillon en un clic) et les temps passés privés pour calculer votre TJM effectif réel par rapport à votre cible.
+- **Sous-traitance** : suivez les prestations de vos sous-traitants et les frais liés pour connaître la marge nette de la mission.
+- **Plan de transition / fin de mission** : suivez votre check-list de passation, documentation et restitution d'accès en fin de mission.
 
 ## Non-sollicitation et cooptation
 

@@ -57,3 +57,12 @@ A time is free when it overlaps neither a call already booked nor a planned inte
 - **New link** gives your page a new address: the old one stops working at once.
 
 > **Tip:** if a link spread further than you meant, use **New link** and give the new address only to the recruiters you choose.
+
+## Unavailability periods
+
+The **Unavailability** panel on the Calendar page lets you block off vacations, training days, sick leave, bench periods or other dates in advance.
+
+1. Click **Add unavailability**, pick a start and end date, a category (**Vacation**, **Training**, **Sick leave**, **Bench**, **Other**) and an optional note.
+2. Save to add the block to your list and calendar.
+
+Scheduled unavailability periods automatically hide overlapping slots on your public **Booking link** page and prefill matching absence days when you fill in your monthly [activity reports](/help/activity-reports).

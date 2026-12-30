@@ -32,13 +32,14 @@ The page then says so, with the announcement's date. Only the SIREN is sent. A c
 
 Once a client has paid invoices, its page says how it really pays, for example "Pays in 52 days on average, 12 days late (paid invoices: 4)". The same line shows on the opportunities it pays for. See [Quotes and invoices](/help/invoices-quotes).
 
-## Reviews by members
+## Reviews by members & 360° reputation
 
-If you are a member of the network, a client's page shows **Reviews by members**: what freelancers who worked with this company say of it, without their names, with three ratings out of five (payment, process, honesty on the rate). Members who keep the same company as a client see the same reviews, matched by its SIREN.
+If you are a member of the network, a client's page—and the **Reputation Hub** (`/network/companies`)—shows **Reviews by members** across two separate tracks, matched by SIREN and shown without author names:
 
-- Once you won a mission with the client, as final client or as ESN, click **Review this company**, rate it and write a few lines. You can change or delete your review later.
-- Name no one, and give no phone number, email or link: such a review, like one with an insult or an accusation, waits for the moderators before it is shown, and your review says what it holds: sent again without, it is shown at once. You are told when they publish or reject it.
-- **Report** under a review sends it to the moderators.
+- **Mission reviews** (after a won mission, as end client or ESN): differentiated sub-ratings for End-Client vs ESN, recommendation rate, structured pros/cons/advice, k-anonymous TJM brackets, and Verified Indezy Billing / SIRET badges.
+- **Interview reviews** (after any recruitment process): process speed, communication, rate transparency, technical relevance, and structured process signals.
+- Optional **AI factual polish** helps keep reviews objective before submission; naming individuals or giving phone numbers, emails, links, insults or accusations holds the review for moderator approval. Helpful votes, 12-month trends, Watchlist alerts, and **Report** are available on each company sheet.
+- **External public benchmarks** (INSEE open data, Egapro equality index, smart deep links, and user-captured Glassdoor snapshots from the browser extension) are displayed in a separate tab alongside Indezy freelancer reviews to highlight any CDI vs. Freelance gap.
 
 ## Add and import contacts
 
@@ -66,6 +67,8 @@ The page works out the **Last contact**, the **Response rate** and the **Preferr
 In **Write an email** on an opportunity, **Send from Indezy** sends the message to the contact chosen, in your name ("Your name via Indezy"): their answer comes straight to your own address, and the email is recorded in the contact's **Exchanges** as an email from you waiting for an answer, so it shows in the follow-ups due. **Send me a copy** sends you the same message. **Attach my CV (PDF)** adds your CV: the opportunity's latest CV version when it keeps one (you can pick another, or the CV profile closest to the opportunity), else that closest profile. The contact's **Exchanges** and the opportunity's journal then say which CV the email carried.
 
 Tick **Tell me when it is opened** to know when they read it: the email says so at its foot, and the exchange shows **Opened 2×, first on…** or **Not opened yet**. Some mail apps load images on their own and others never, so take it as a hint. Opens are counted for 30 days. Up to 50 emails a day go from Indezy; beyond, use your mail app.
+
+For structured follow-ups on a prospection campaign, **Prospection sequences** let you configure multi-step follow-up emails (with configurable day delays) and enroll contacts; a contact's sequence stops automatically as soon as they reply or ask not to be contacted, and can be paused or resumed at any time.
 
 ## Forward your recruiters' emails (AI)
 

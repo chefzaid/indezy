@@ -79,6 +79,7 @@ An opportunity's page holds everything about it. **Change pipeline stage** moves
 - After the interview, **Debrief the interview (AI)** reads how you say it went, typed or dictated with **Dictate**: the outcome it points to, the next round when one was announced (**Add it as a step to plan** adds it to the steps), the next steps, and a thank-you message to copy or to send with **Write the email** (the opportunity's email, on that message); it offers to move the opportunity to the stage it points to (Tests & Interviews, Offer, or Abandoned when you were turned down, with the reason it gives). **Keep as a note** puts it all in the journal, the next steps as a checklist.
 - On an opportunity's page, **Prepare the negotiation (AI)** proposes a counter-offer, the rate to walk away below and the arguments for the call, with the ESN's margin when you entered the client's rate.
 - On an opportunity's page, **Draft a message (AI)** writes an application, a follow-up, a thank-you after an interview or a polite decline, in French or English, from the opportunity and a few words on what to say. Change it as you like, then **Copy** it into your email.
+- **Voice capture (AI)** lets you dictate or paste notes right after a recruiter call and parses them into ready-to-review Client, Contact, Interaction and Opportunity drafts.
 
 Each account has a monthly AI allowance; **Profile → Preferences → AI** shows it, and takes your own Anthropic key to go beyond it; with your key, choose each task's model in the list of tasks. The AI only sees what you typed and the opportunity concerned.
 
@@ -100,7 +101,11 @@ The **Templates** menu offers **Save these steps as a template** for an ESN, a c
 ## Once the mission is accepted
 
 - The **Contract checklist** lists what to check before signing: payment terms, notice period, non-solicitation, intellectual property, liability and insurance, rate revision, place of work. Tick each point and note what the contract says.
-- The page also shows the activity reports and purchase orders: see [Timesheets and purchase orders](/help/activity-reports).
+- The page also shows the **activity reports**, **purchase orders** and **Client Mission Portal**: see [Timesheets and purchase orders](/help/activity-reports).
+- **Weekly mission log**: record weekly accomplishments with impact tags, synthesize them with AI for performance reviews or your CV, and include them on your monthly CRA PDF.
+- **Fixed-price (Forfait) tracking**: for fixed-price missions, manage billable milestones (drafting milestone invoices in one click) and private time entries to track your real effective daily rate against your target.
+- **Subcontracting**: record partner subcontractor entries and linked expenses to monitor your net mission margin.
+- **Transition / offboarding playbook**: track handover tasks, documentation and access revocations cleanly when wrapping up a mission.
 
 ## Non-solicitation and co-optation
 

@@ -36,7 +36,7 @@ Yes, from an Indezy export. In **Profile → Account → Import data**, choose t
 
 ## How do I delete my account?
 
-Open **Profile → Account**, click **Delete my account** and type your email to confirm. The account goes on hold at once and is hidden from the network. For 30 days, signing in offers **Restore my account**. After that, everything is deleted for good. Export your data first if you want to keep it.
+Open **Profile → Account**, click **Delete my account** and confirm with your email address, your current password (for local password accounts), and a 2FA or recovery code if two-factor authentication is enabled. The account goes on hold at once, all sessions and API tokens end, and your profile is hidden from the network. For 30 days, signing in offers **Restore my account**. After that, everything is deleted for good. Export your data first if you want to keep it.
 
 ## Does Indezy write to my clients or recruiters for me?
 
