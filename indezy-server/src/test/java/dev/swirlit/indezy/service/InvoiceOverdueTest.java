@@ -646,7 +646,7 @@ class InvoiceOverdueTest {
         verify(push, org.mockito.Mockito.never()).notify(any(), any(), any(), any());
 
         // renderPdf / renderDocx file names for deposit, credit note & drafts
-        when(pdfRenderer.render(any(), any(), any())).thenReturn(new byte[] {1});
+        when(pdfRenderer.render(any(), any(), any(), any())).thenReturn(new byte[] {1});
         Invoice dep = invoice(311L, "F2026-311", InvoiceCurrency.EUR, null, "200.00");
         dep.setKind(InvoiceKind.DEPOSIT);
         dep.setLanguage(DocumentLanguage.FR);
@@ -933,7 +933,7 @@ class InvoiceOverdueTest {
             .isInstanceOf(InvalidStateException.class).hasMessageContaining("what is left");
 
         // 3. renderPdf handles FR draft filename & overdue() tolerates null buyer safely
-        when(pdfRenderer.render(any(), any(), any())).thenReturn(new byte[] {1});
+        when(pdfRenderer.render(any(), any(), any(), any())).thenReturn(new byte[] {1});
         cnDraft.setLanguage(DocumentLanguage.FR);
         assertThat(invoices.renderPdf(7L, 63L).fileName()).isEqualTo("avoir-brouillon-63.pdf");
         Invoice nullBuyer = invoice(65L, "F2026-65", InvoiceCurrency.EUR, null, "100.00");
@@ -1403,7 +1403,7 @@ class InvoiceOverdueTest {
         assertThat(invoices.fromQuote(7L, withCreditedDep).lines().getFirst().unitCode()).isEqualTo("DAY");
 
         // 5. renderPdf / renderDocx filenames: EN invoice draft, FR invoice draft, FR deposit draft, issued EN credit-note
-        when(pdfRenderer.render(any(), any(), any())).thenReturn(new byte[] {1});
+        when(pdfRenderer.render(any(), any(), any(), any())).thenReturn(new byte[] {1});
         Freelance fl = new Freelance();
         fl.setId(7L);
         BillingIdentity b = new BillingIdentity();

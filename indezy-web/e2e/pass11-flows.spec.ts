@@ -295,6 +295,7 @@ test.describe('Pass 11 extended end-to-end flows', () => {
     await expect(page.locator('[data-post-preview]')).toHaveCount(0);
 
     await page.locator('[data-poll-close]').click();
+    await page.locator('mat-dialog-container button[mat-flat-button]').click();
     await expect.poll(() => pollClosed).toBe(true);
     await expect(page.locator('[data-poll-closed]')).toBeVisible();
 

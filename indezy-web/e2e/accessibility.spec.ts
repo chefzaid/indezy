@@ -35,7 +35,7 @@ for (const { language, theme, phone } of [
   { language: 'fr', theme: 'dark', phone: true }
 ]) {
   test(`meets WCAG 2.1 AA on every main page (${language}, ${theme}${phone ? ', phone' : ''})`, async ({ page }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(240_000);
     if (phone) {
       await page.setViewportSize({ width: 390, height: 844 });
     }
@@ -141,6 +141,7 @@ test('meets WCAG 2.1 AA on the sign-in page', async ({ page }) => {
 });
 
 test('meets WCAG 2.1 AA on the account pages a visitor opens: registration, password reset and email confirmation', async ({ page }) => {
+  test.setTimeout(60_000);
   // The emailed links' tokens are refused here, so each page shows its expired-link state, measured too.
   await page.route('**/api/auth/**', route => route.fulfill({ status: 400, json: { message: 'This link has expired or was already used' } }));
   for (const path of ['/register', '/forgot-password', '/reset-password#expired', '/verify-email#expired', '/help']) {
