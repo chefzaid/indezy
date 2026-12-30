@@ -173,7 +173,7 @@ class NetworkNoticeEmailServiceTest {
             notif(10L, 90L, NetworkNotificationType.LIKE, 100L, null, null), // blocked actor
             notif(11L, 91L, NetworkNotificationType.COMMENT, 100L, null, null), // type not emailed
             notif(12L, 92L, NetworkNotificationType.LIKE, 100L, null, null))); // actor left network
-        when(members.findByUserId(92L)).thenReturn(Optional.empty());
+        when(network.activeCards(any())).thenReturn(Map.of());
         // 8: OptimisticLockingFailureException caught cleanly
         when(users.findById(8L)).thenThrow(new OptimisticLockingFailureException("race"));
 
@@ -198,22 +198,23 @@ class NetworkNoticeEmailServiceTest {
         when(members.findByUserId(11L)).thenReturn(Optional.of(m11));
         when(restrictions.blockedEitherWay(any())).thenReturn(List.of());
 
-        NetworkMember actor1 = member(20L, true, null, null);
-        when(members.findByUserId(20L)).thenReturn(Optional.of(actor1));
-        when(network.liveCard(actor1)).thenReturn(Optional.of(card("a1", "Alice", "Dupont")));
+        when(network.activeCards(any())).thenReturn(Map.of(20L, card("a1", "Alice", "Dupont")));
 
         NetworkPost longPost = new NetworkPost();
+        longPost.setId(300L);
         longPost.setText("A very long post body that easily exceeds sixty characters   with spaces inside it");
         NetworkPost shortPost = new NetworkPost();
+        shortPost.setId(301L);
         shortPost.setText("Short post");
-        when(posts.findById(300L)).thenReturn(Optional.of(longPost));
-        when(posts.findById(301L)).thenReturn(Optional.of(shortPost));
+        when(posts.findAllById(any())).thenReturn(List.of(longPost, shortPost));
         NetworkIdea idea = new NetworkIdea();
+        idea.setId(400L);
         idea.setTitle("Dark mode");
-        when(ideas.findById(400L)).thenReturn(Optional.of(idea));
+        when(ideas.findAllById(any())).thenReturn(List.of(idea));
         NetworkMeetup meetup = new NetworkMeetup();
+        meetup.setId(500L);
         meetup.setTitle("Paris Java");
-        when(meetups.findById(500L)).thenReturn(Optional.of(meetup));
+        when(meetups.findAllById(any())).thenReturn(List.of(meetup));
 
         NetworkNotification nLong = notif(1L, 20L, NetworkNotificationType.LIKE, 300L, null, null);
         NetworkNotification nLong2 = notif(2L, 21L, NetworkNotificationType.LIKE, 300L, null, null);

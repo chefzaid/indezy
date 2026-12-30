@@ -12,7 +12,11 @@ import lombok.Setter;
  * docs/features.md#daily-autopilot): the email to the ESN, the screening answers and the rate to propose, kept a week.
  */
 @Entity
-@Table(name = "autopilot_packs", indexes = @Index(name = "idx_autopilot_packs_freelance", columnList = "freelance_id"))
+@Table(name = "autopilot_packs", indexes = {
+    @Index(name = "idx_autopilot_packs_freelance", columnList = "freelance_id"),
+    @Index(name = "idx_autopilot_packs_freelance_offer", columnList = "freelance_id, offer_id"),
+    @Index(name = "idx_autopilot_packs_created_at", columnList = "created_at")
+})
 @Getter
 @Setter
 public class AutopilotPack extends BaseEntity {

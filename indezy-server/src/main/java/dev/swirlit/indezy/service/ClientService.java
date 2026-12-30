@@ -44,10 +44,16 @@ public class ClientService {
     private ContactService contactService;
     private NetworkReviewService networkReviewService;
     private dev.swirlit.indezy.repository.ExternalCompanySnapshotRepository externalSnapshots;
+    private dev.swirlit.indezy.repository.NetworkReviewRepository networkReviews;
 
     @Autowired(required = false)
     void setNetworkReviewService(NetworkReviewService service) {
         this.networkReviewService = service;
+    }
+
+    @Autowired(required = false)
+    void setNetworkReviewRepository(dev.swirlit.indezy.repository.NetworkReviewRepository repo) {
+        this.networkReviews = repo;
     }
 
     @Autowired(required = false)
@@ -207,6 +213,9 @@ public class ClientService {
         }
         if (externalSnapshots != null) {
             externalSnapshots.deleteByClientId(client.getId());
+        }
+        if (networkReviews != null) {
+            networkReviews.clearClient(client.getId());
         }
         pipelineTemplateRepository.detachClient(client.getId());
         clientRepository.delete(client);

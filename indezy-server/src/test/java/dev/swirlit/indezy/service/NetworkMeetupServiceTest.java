@@ -219,7 +219,7 @@ class NetworkMeetupServiceTest {
         going.setUserId(1L);
         going.setStatus(NetworkMeetupAttendance.GOING);
         when(attendees.findByUserId(1L)).thenReturn(List.of(going));
-        when(attendees.counts()).thenReturn(List.of(
+        when(attendees.countsIn(any())).thenReturn(List.of(
             new Object[] {10L, NetworkMeetupAttendance.GOING, 3L},
             new Object[] {10L, NetworkMeetupAttendance.INTERESTED, 2L}));
 
@@ -282,7 +282,7 @@ class NetworkMeetupServiceTest {
         List<NetworkMeetup> twentyOne = java.util.stream.LongStream.rangeClosed(1, 21).mapToObj(this::futureMeetup).toList();
         when(meetups.findTop1000ByStartsAtAfterOrderByStartsAtAscIdAsc(any())).thenReturn(twentyOne);
         when(attendees.findByUserId(1L)).thenReturn(List.of());
-        when(attendees.counts()).thenReturn(List.of());
+        when(attendees.countsIn(any())).thenReturn(List.of());
         NetworkMeetupDtos.Meetups firstPage = service.list(1L, NetworkMeetupService.Scope.UPCOMING, "   ", "", -1);
         assertThat(firstPage.page()).isZero();
         assertThat(firstPage.meetups()).hasSize(NetworkMeetupService.PAGE_SIZE);
@@ -356,7 +356,6 @@ class NetworkMeetupServiceTest {
         NetworkMeetup ongoing = futureMeetup(40L);
         when(meetups.findTop200ByStartsAtBeforeOrderByStartsAtDescIdDesc(any())).thenReturn(List.of(ongoing));
         when(attendees.findByUserId(1L)).thenReturn(List.of());
-        when(attendees.counts()).thenReturn(List.of());
         assertThat(service.list(1L, NetworkMeetupService.Scope.PAST, null, null, 0).meetups()).isEmpty();
 
         when(restrictions.blockedEitherWay(2L)).thenReturn(List.of(1L));

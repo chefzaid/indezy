@@ -238,7 +238,7 @@ class NetworkConversationServiceTest {
         reply.setReplyToId(101L);
         reply.setText("Interested!");
         reply.setCreatedAt(LocalDateTime.of(2026, 12, 10, 9, 5));
-        when(messages.findByConversationIdOrderByIdAsc(40L)).thenReturn(List.of(first, reply));
+        when(messages.findByConversationIdOrderByIdAsc(eq(40L), any())).thenReturn(List.of(first, reply));
         when(shared.card(2L)).thenReturn(Optional.of(card("bob", "Bob", "Roy")));
 
         when(files.forMessages(List.of(101L, 102L))).thenReturn(Map.of(
@@ -402,7 +402,7 @@ class NetworkConversationServiceTest {
         NetworkOpportunityCard minCard = new NetworkOpportunityCard();
         minCard.setRole("Architect");
         nullFieldsCardMsg.setCard(minCard);
-        when(messages.findByConversationIdOrderByIdAsc(50L))
+        when(messages.findByConversationIdOrderByIdAsc(eq(50L), any()))
             .thenReturn(List.of(deleted, replyToDeleted, replyToMissing, nullRoleCardMsg, nullFieldsCardMsg));
         when(shared.card(2L)).thenReturn(Optional.empty());
         when(network.liveCard(alice)).thenReturn(Optional.empty());
@@ -414,7 +414,7 @@ class NetworkConversationServiceTest {
 
         // Empty message list with non-null files & reactions exercises messageIds.isEmpty() == true
         service.setPdfExtras(files, reactions);
-        when(messages.findByConversationIdOrderByIdAsc(50L)).thenReturn(List.of());
+        when(messages.findByConversationIdOrderByIdAsc(eq(50L), any())).thenReturn(List.of());
         assertThat(service.pdf(1L, 50L, DocumentLanguage.FR).content()).hasSize(1);
 
         // 4. export with deleted conversation (null) and direct conversation handle

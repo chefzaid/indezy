@@ -5,6 +5,9 @@ import dev.swirlit.indezy.model.enums.NetworkReviewStatus;
 import dev.swirlit.indezy.model.enums.NetworkReviewTrack;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
@@ -31,4 +34,8 @@ public interface NetworkReviewRepository extends JpaRepository<NetworkReview, Lo
     List<NetworkReview> findByStatusOrderByUpdatedAtAscIdAsc(NetworkReviewStatus status, Pageable page);
 
     List<NetworkReview> findByStatusOrderByUpdatedAtDescIdDesc(NetworkReviewStatus status);
+
+    @Modifying
+    @Query("UPDATE NetworkReview r SET r.clientId = NULL WHERE r.clientId = :clientId")
+    int clearClient(@Param("clientId") Long clientId);
 }

@@ -1,6 +1,5 @@
 package dev.swirlit.indezy.service;
 
-import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.DocumentTemplateDto;
 import dev.swirlit.indezy.exception.FieldRejectedException;
 import dev.swirlit.indezy.media.MalwareScanner;
@@ -37,8 +36,7 @@ public class DocumentTemplateService {
         this.storageQuota = quota;
     }
 
-    /** Reads and scans the template outside any transaction, then keeps it in place of the kind's former one. */
-    @RetriedOnRace
+    /** Reads and scans the template once outside any transaction, retrying only the DB upsert on unique-key race. */
     public DocumentTemplateDto upload(Long freelanceId, DocumentTemplateKind kind, String originalName, byte[] bytes) {
         if (bytes.length == 0 || bytes.length > DocumentTemplate.MAX_BYTES) {
             throw new FieldRejectedException("file", "A template holds 5 MB at most");
@@ -53,22 +51,30 @@ public class DocumentTemplateService {
             log.warn("Workspace {} uploaded a template holding {}: refused", freelanceId, signature);
             throw new FieldRejectedException("file", MalwareScanner.refusal(signature));
         });
-        return transactions.write(() -> {
-            DocumentTemplate template = templates.findByFreelanceIdAndKind(freelanceId, kind).orElseGet(DocumentTemplate::new);
-            UserStorageQuotaService quota = this.storageQuota;
-            if (quota != null) {
-                long replaced = template.getContent() == null ? 0L : template.getContent().length;
-                quota.checkWorkspaceQuota(freelanceId, bytes.length, replaced);
+        for (int attempt = 0; ; attempt++) {
+            try {
+                return transactions.write(() -> {
+                    DocumentTemplate template = templates.findByFreelanceIdAndKind(freelanceId, kind).orElseGet(DocumentTemplate::new);
+                    UserStorageQuotaService quota = this.storageQuota;
+                    if (quota != null) {
+                        long replaced = template.getContent() == null ? 0L : template.getContent().length;
+                        quota.checkWorkspaceQuota(freelanceId, bytes.length, replaced);
+                    }
+                    template.setFreelanceId(freelanceId);
+                    template.setKind(kind);
+                    template.setFileName(fileName(originalName, PdfFormTemplate.isPdf(bytes)));
+                    template.setContent(bytes);
+                    DocumentTemplate saved = templates.saveAndFlush(template);
+                    log.info("Workspace {} set its {} template ({} placeholders, {} unknown)", freelanceId, kind, analysis.found().size(),
+                        analysis.unknown().size());
+                    return dto(saved, analysis);
+                });
+            } catch (org.springframework.dao.DataIntegrityViolationException race) {
+                if (attempt >= 1) {
+                    throw race;
+                }
             }
-            template.setFreelanceId(freelanceId);
-            template.setKind(kind);
-            template.setFileName(fileName(originalName, PdfFormTemplate.isPdf(bytes)));
-            template.setContent(bytes);
-            DocumentTemplate saved = templates.saveAndFlush(template);
-            log.info("Workspace {} set its {} template ({} placeholders, {} unknown)", freelanceId, kind, analysis.found().size(),
-                analysis.unknown().size());
-            return dto(saved, analysis);
-        });
+        }
     }
 
     @Transactional(readOnly = true)

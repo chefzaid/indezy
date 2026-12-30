@@ -4,6 +4,9 @@ import dev.swirlit.indezy.model.CampaignRecipient;
 import dev.swirlit.indezy.model.enums.CampaignRecipientStatus;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.Collection;
@@ -22,4 +25,8 @@ public interface CampaignRecipientRepository extends JpaRepository<CampaignRecip
 
     List<CampaignRecipient> findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(
         CampaignRecipientStatus status, Instant cutoff, Pageable pageable);
+
+    @Modifying
+    @Query("DELETE FROM CampaignRecipient r WHERE r.contactId IN :contactIds")
+    int deleteByContactIdIn(@Param("contactIds") Collection<Long> contactIds);
 }

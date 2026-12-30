@@ -179,7 +179,33 @@ public class NetworkNoticeEmailService {
                 marked.add(notification.getId());
             }
         }
-        List<NetworkNoticeEmailComposer.Line> lines = groups.values().stream().limit(GROUPS_SHOWN).map(this::line).flatMap(Optional::stream)
+        List<List<NetworkNotification>> topGroups = groups.values().stream().limit(GROUPS_SHOWN).toList();
+        Map<Long, NetworkDtos.MemberCard> actorCards = network.activeCards(
+            topGroups.stream().flatMap(List::stream).map(NetworkNotification::getActorId).distinct().toList());
+        List<Long> meetupIds = topGroups.stream().map(List::getFirst).map(NetworkNotification::getMeetupId)
+            .filter(java.util.Objects::nonNull).distinct().toList();
+        Map<Long, String> meetupTitles = new java.util.HashMap<>();
+        if (!meetupIds.isEmpty()) {
+            meetups.findAllById(meetupIds).forEach(m -> meetupTitles.put(m.getId(), m.getTitle()));
+        }
+        List<Long> ideaIds = topGroups.stream().map(List::getFirst).map(NetworkNotification::getIdeaId)
+            .filter(java.util.Objects::nonNull).distinct().toList();
+        Map<Long, String> ideaTitles = new java.util.HashMap<>();
+        if (!ideaIds.isEmpty()) {
+            ideas.findAllById(ideaIds).forEach(i -> ideaTitles.put(i.getId(), i.getTitle()));
+        }
+        List<Long> postIds = topGroups.stream().map(List::getFirst).map(NetworkNotification::getPostId)
+            .filter(java.util.Objects::nonNull).distinct().toList();
+        Map<Long, String> postExcerpts = new java.util.HashMap<>();
+        if (!postIds.isEmpty()) {
+            posts.findAllById(postIds).forEach(post -> {
+                String clean = post.getText().replaceAll("\\s+", " ").strip();
+                postExcerpts.put(post.getId(), clean.length() > EXCERPT ? clean.substring(0, EXCERPT - 1) + "…" : clean);
+            });
+        }
+        List<NetworkNoticeEmailComposer.Line> lines = topGroups.stream()
+            .map(group -> line(group, actorCards, meetupTitles, ideaTitles, postExcerpts))
+            .flatMap(Optional::stream)
             .toList();
         if (lines.isEmpty()) {
             return null;
@@ -196,24 +222,28 @@ public class NetworkNoticeEmailService {
     }
 
     /** A group as one line: its first member still in reach, how many others, and its post's first words. */
-    private Optional<NetworkNoticeEmailComposer.Line> line(List<NetworkNotification> group) {
+    private Optional<NetworkNoticeEmailComposer.Line> line(List<NetworkNotification> group,
+                                                           Map<Long, NetworkDtos.MemberCard> actorCards,
+                                                           Map<Long, String> meetupTitles,
+                                                           Map<Long, String> ideaTitles,
+                                                           Map<Long, String> postExcerpts) {
         List<Long> actors = group.stream().map(NetworkNotification::getActorId).distinct().toList();
-        Optional<NetworkDtos.MemberCard> first = actors.stream().map(actor -> members.findByUserId(actor).filter(NetworkMember::isActive)
-            .flatMap(network::liveCard)).flatMap(Optional::stream).findFirst();
-        Long postId = group.getFirst().getPostId();
+        Optional<NetworkDtos.MemberCard> first = actors.stream().map(actorCards::get)
+            .filter(java.util.Objects::nonNull).findFirst();
         Long meetupId = group.getFirst().getMeetupId();
         if (meetupId != null) {
-            return meetups.findById(meetupId).flatMap(meetup -> first.map(card -> new NetworkNoticeEmailComposer.Line(group.getFirst().getType(),
-                card.firstName(), 0, meetup.getTitle())));
+            String title = meetupTitles.get(meetupId);
+            return title == null ? Optional.empty() : first.map(card -> new NetworkNoticeEmailComposer.Line(
+                group.getFirst().getType(), card.firstName(), 0, title));
         }
         Long ideaId = group.getFirst().getIdeaId();
         if (ideaId != null) {
-            // An idea moved on: its title, the reader's own name standing for no member.
-            return ideas.findById(ideaId).flatMap(idea -> first.map(card -> new NetworkNoticeEmailComposer.Line(NetworkNotificationType.IDEA_STATUS,
-                card.firstName(), 0, idea.getTitle())));
+            String title = ideaTitles.get(ideaId);
+            return title == null ? Optional.empty() : first.map(card -> new NetworkNoticeEmailComposer.Line(
+                NetworkNotificationType.IDEA_STATUS, card.firstName(), 0, title));
         }
-        String excerpt = postId == null ? null : posts.findById(postId).map(post -> post.getText().replaceAll("\\s+", " ").strip())
-            .map(text -> text.length() > EXCERPT ? text.substring(0, EXCERPT - 1) + "…" : text).orElse(null);
+        Long postId = group.getFirst().getPostId();
+        String excerpt = postId == null ? null : postExcerpts.get(postId);
         return first.map(card -> new NetworkNoticeEmailComposer.Line(group.getFirst().getType(), (card.firstName() + " " + card.lastName()).strip(),
             actors.size() - 1, excerpt));
     }

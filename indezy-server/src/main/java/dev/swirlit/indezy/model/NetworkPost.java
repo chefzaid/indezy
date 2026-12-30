@@ -28,7 +28,10 @@ import java.util.Set;
 @Table(name = "network_posts", indexes = {
     @Index(name = "idx_network_posts_author", columnList = "author_id"),
     @Index(name = "idx_network_posts_community", columnList = "community_id"),
-    @Index(name = "idx_network_posts_repost_of", columnList = "repost_of_id")
+    @Index(name = "idx_network_posts_repost_of", columnList = "repost_of_id"),
+    @Index(name = "idx_network_posts_created_at", columnList = "created_at"),
+    @Index(name = "idx_network_posts_community_created", columnList = "community_id, created_at"),
+    @Index(name = "idx_network_posts_author_created", columnList = "author_id, created_at")
 })
 @Getter
 @Setter
@@ -105,7 +108,10 @@ public class NetworkPost extends BaseEntity {
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "network_post_tags", joinColumns = @JoinColumn(name = "post_id"),
-        indexes = @jakarta.persistence.Index(name = "idx_network_post_tags_post", columnList = "post_id"))
+        indexes = {
+            @jakarta.persistence.Index(name = "idx_network_post_tags_post", columnList = "post_id"),
+            @jakarta.persistence.Index(name = "idx_network_post_tags_tag", columnList = "tag")
+        })
     @Column(name = "tag", length = 40)
     private Set<String> tags = new LinkedHashSet<>();
 

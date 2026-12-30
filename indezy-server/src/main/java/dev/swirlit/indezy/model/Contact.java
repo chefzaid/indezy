@@ -15,7 +15,8 @@ import java.time.LocalDateTime;
 @Table(name = "contacts", indexes = {
     @Index(name = "idx_contacts_freelance", columnList = "freelance_id"),
     @Index(name = "idx_contacts_client", columnList = "client_id"),
-    @Index(name = "idx_contacts_manager", columnList = "manager_id")
+    @Index(name = "idx_contacts_manager", columnList = "manager_id"),
+    @Index(name = "idx_contacts_email", columnList = "email")
 })
 @Getter
 @Setter

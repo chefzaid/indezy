@@ -18,7 +18,7 @@ Third deep codebase-verified consolidation pass targeting newly surfaced securit
   - Harden multi-replica scheduled jobs (`ProspectionSequenceJob` per-item `OptimisticLockingFailureException` catch + bounded page query; `OfferRateBenchmarkService.refresh()` & `OfferScheduler.keyStoredOffers()` HA locks; `NetworkMeetupService.remindDue()` atomic claim; `NetworkDraftService.publishDue()` optimistic-lock handling).
   - Defer Web Push async execution to `TransactionSynchronization.afterCommit()` centrally in `PushService.notify()` and guard `InvoiceService.fromReport()` / `QuoteService.invoice()` / `deposit()` against concurrent duplicate draft invoices.
 
-- [ ] **Batch AV — Backend DB Indexes, Orphan Cleanup, N+1 Fixes & `RacedOnce` Concurrency Tests**
+- [x] **Batch AV — Backend DB Indexes, Orphan Cleanup, N+1 Fixes & `RacedOnce` Concurrency Tests**
   - Add missing JPA `@Index` annotations on hot queries & scheduled scans (`AiUsage`, `NetworkPost`, `network_post_tags`, `NetworkNotification`, `Contact`, `Invoice`, `Project`, `AutopilotPack`, `AccountSession`).
   - Fix orphan reference cleanup on entity deletion (`NetworkOpportunityCard.takenProjectId` in `ProjectService.delete()`, `ProjectSubcontractor.contactId` & `CampaignRecipient` rows in `ContactService.cleanupContactReferences()`, `NetworkReview.clientId` in `ClientService.remove()`).
   - Fix remaining N+1 / unbounded queries (`NetworkMeetupService.list()` scoped attendee counts, `NetworkNotificationService.list()` / `NetworkNoticeEmailService.line()` batched lookups, `NetworkConversationService.pdf()` row cap, `DocumentTemplateService.upload()` parse/AV scan outside `@RetriedOnRace`).

@@ -5,6 +5,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
@@ -12,7 +13,9 @@ import lombok.Setter;
 
 /** What an account's AI requests used in a month, by feature and by whose key paid: tokens, requests and the cost. */
 @Entity
-@Table(name = "ai_usage", uniqueConstraints = @UniqueConstraint(name = "uk_ai_usage", columnNames = {"user_id", "usage_month", "feature", "own_key"}))
+@Table(name = "ai_usage",
+    indexes = @Index(name = "idx_ai_usage_month_own", columnList = "usage_month, own_key"),
+    uniqueConstraints = @UniqueConstraint(name = "uk_ai_usage", columnNames = {"user_id", "usage_month", "feature", "own_key"}))
 @Getter
 @Setter
 public class AiUsage extends BaseEntity {

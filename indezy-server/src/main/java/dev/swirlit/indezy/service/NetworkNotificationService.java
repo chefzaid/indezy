@@ -242,18 +242,38 @@ public class NetworkNotificationService {
                 excerpts.put(post.getId(), excerpt(post.getText()));
             }
         });
-        Map<Long, Optional<NetworkDtos.CommunityRef>> places = new LinkedHashMap<>();
+        // Preload referenced ideas, meetups, and communities in single batched IN queries instead of per-group N+1 lookups.
+        List<Long> ideaIds = groups.values().stream().map(List::getFirst)
+            .filter(n -> n.getType() == NetworkNotificationType.IDEA_STATUS && n.getIdeaId() != null)
+            .map(NetworkNotification::getIdeaId).distinct().toList();
+        Map<Long, NetworkDtos.IdeaRef> ideaRefs = new LinkedHashMap<>();
+        if (!ideaIds.isEmpty()) {
+            ideas.findAllById(ideaIds).forEach(found ->
+                ideaRefs.put(found.getId(), new NetworkDtos.IdeaRef(found.getId(), found.getTitle(), found.getStatus())));
+        }
+        List<Long> meetupIds = groups.values().stream().map(List::getFirst)
+            .map(NetworkNotification::getMeetupId).filter(Objects::nonNull).distinct().toList();
+        Map<Long, NetworkDtos.MeetupRef> meetupRefs = new LinkedHashMap<>();
+        if (!meetupIds.isEmpty()) {
+            meetups.findAllById(meetupIds).forEach(found ->
+                meetupRefs.put(found.getId(), new NetworkDtos.MeetupRef(found.getId(), found.getTitle(), found.getStartsAt())));
+        }
+        List<Long> communityIds = groups.values().stream().map(List::getFirst)
+            .map(NetworkNotification::getCommunityId).filter(Objects::nonNull).distinct().toList();
+        Map<Long, NetworkDtos.CommunityRef> places = new LinkedHashMap<>();
+        if (!communityIds.isEmpty()) {
+            communities.findAllById(communityIds).forEach(found ->
+                places.put(found.getId(), new NetworkDtos.CommunityRef(found.getSlug(), found.getName())));
+        }
         return groups.values().stream().map(group -> {
             NetworkNotification latest = group.getFirst();
             if (latest.getType() == NetworkNotificationType.IDEA_STATUS) {
-                NetworkDtos.IdeaRef idea = latest.getIdeaId() == null ? null : ideas.findById(latest.getIdeaId())
-                    .map(found -> new NetworkDtos.IdeaRef(found.getId(), found.getTitle(), found.getStatus())).orElse(null);
+                NetworkDtos.IdeaRef idea = latest.getIdeaId() == null ? null : ideaRefs.get(latest.getIdeaId());
                 return idea == null ? null : new NetworkDtos.NotificationGroup(latest.getType(), null, null, List.of(), group.size(),
                     latest.getCreatedAt(), latest.isRead(), null, idea, null);
             }
             if (latest.getMeetupId() != null) {
-                NetworkDtos.MeetupRef meetup = meetups.findById(latest.getMeetupId())
-                    .map(found -> new NetworkDtos.MeetupRef(found.getId(), found.getTitle(), found.getStartsAt())).orElse(null);
+                NetworkDtos.MeetupRef meetup = meetupRefs.get(latest.getMeetupId());
                 return meetup == null ? null : new NetworkDtos.NotificationGroup(latest.getType(), null, null, List.of(), group.size(),
                     latest.getCreatedAt(), latest.isRead(), null, null, meetup);
             }
@@ -264,8 +284,7 @@ public class NetworkNotificationService {
             List<NetworkDtos.MemberCard> actors = group.stream().map(NetworkNotification::getActorId).distinct()
                 .map(cards::get).filter(Objects::nonNull).toList();
             String excerpt = latest.getPostId() == null ? null : excerpts.get(latest.getPostId());
-            NetworkDtos.CommunityRef place = latest.getCommunityId() == null ? null : places.computeIfAbsent(latest.getCommunityId(),
-                id -> communities.findById(id).map(found -> new NetworkDtos.CommunityRef(found.getSlug(), found.getName()))).orElse(null);
+            NetworkDtos.CommunityRef place = latest.getCommunityId() == null ? null : places.get(latest.getCommunityId());
             return actors.isEmpty() ? null : new NetworkDtos.NotificationGroup(latest.getType(), latest.getPostId(), excerpt,
                 actors.stream().limit(ACTORS_SHOWN).toList(), actors.size(), latest.getCreatedAt(), latest.isRead(), place, null, null);
         }).filter(Objects::nonNull).limit(GROUPS_SHOWN).toList();

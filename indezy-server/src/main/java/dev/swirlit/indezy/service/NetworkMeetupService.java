@@ -110,9 +110,10 @@ public class NetworkMeetupService {
         List<NetworkMeetup> live = found.stream().filter(meetup -> organizers.containsKey(meetup.getOrganizerId())).toList();
         int from = (int) Math.min((long) Math.max(page, 0) * PAGE_SIZE, live.size());
         int to = Math.min(from + PAGE_SIZE, live.size());
-        Map<Long, long[]> counts = counts();
+        List<NetworkMeetup> slice = live.subList(from, to);
+        Map<Long, long[]> counts = countsFor(slice.stream().map(NetworkMeetup::getId).toList());
         boolean administrator = admin.isAdmin(userId);
-        List<NetworkMeetupDtos.Meetup> shown = live.subList(from, to).stream().map(meetup -> view(meetup, organizers.get(meetup.getOrganizerId()),
+        List<NetworkMeetupDtos.Meetup> shown = slice.stream().map(meetup -> view(meetup, organizers.get(meetup.getOrganizerId()),
             counts.getOrDefault(meetup.getId(), new long[2]), Optional.ofNullable(mine.get(meetup.getId())).map(NetworkMeetupAttendee::getStatus).orElse(null),
             userId, administrator)).toList();
         return new NetworkMeetupDtos.Meetups(shown, Math.max(page, 0), to < live.size());
@@ -390,10 +391,13 @@ public class NetworkMeetupService {
         return answered.stream().map(cards::get).filter(java.util.Objects::nonNull).toList();
     }
 
-    /** Each event's answers: those going, then those interested. */
-    private Map<Long, long[]> counts() {
+    /** Answers for the given page of events: those going, then those interested. */
+    private Map<Long, long[]> countsFor(List<Long> meetupIds) {
+        if (meetupIds.isEmpty()) {
+            return Map.of();
+        }
         Map<Long, long[]> counts = new HashMap<>();
-        for (Object[] row : attendees.counts()) {
+        for (Object[] row : attendees.countsIn(meetupIds)) {
             long[] pair = counts.computeIfAbsent((Long) row[0], key -> new long[2]);
             pair[row[1] == NetworkMeetupAttendance.GOING ? 0 : 1] = ((Number) row[2]).longValue();
         }

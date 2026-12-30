@@ -102,10 +102,16 @@ public class ProjectService {
     private final ProjectMapper projectMapper;
     private final SeasonService seasonService;
     private OfferSearchService offerSearchService;
+    private dev.swirlit.indezy.repository.NetworkMessageRepository networkMessageRepository;
 
     @Autowired(required = false)
     void setOfferSearchService(OfferSearchService offerSearch) {
         this.offerSearchService = offerSearch;
+    }
+
+    @Autowired(required = false)
+    void setNetworkMessageRepository(dev.swirlit.indezy.repository.NetworkMessageRepository repo) {
+        this.networkMessageRepository = repo;
     }
 
     /** 4-axis weighted profile match for an opportunity, or {@code null} when the profile has no skills. */
@@ -574,6 +580,9 @@ public class ProjectService {
         }
         if (missionPortalLinkRepository != null) {
             missionPortalLinkRepository.deleteByProjectId(id);
+        }
+        if (networkMessageRepository != null) {
+            networkMessageRepository.clearCardTakenProject(id);
         }
         projectNoteRepository.deleteByProjectId(id);
         projectChatMessageRepository.deleteByProjectId(id);

@@ -208,7 +208,7 @@ class NetworkNotificationServiceTest {
         closedComm.setPrivateCommunity(true);
         when(communities.findByPrivateCommunityTrue()).thenReturn(List.of(closedComm));
         when(communityMembers.findByUserIdAndRemovedFalse(viewer)).thenReturn(List.of());
-        when(communities.findById(20L)).thenReturn(Optional.of(closedComm));
+        when(communities.findAllById(any())).thenReturn(List.of(closedComm));
 
         // Posts referenced: 100 (long text), 101 (locked private author), 102 (closed community), 103 (null text)
         NetworkPost p100 = new NetworkPost();
@@ -255,13 +255,12 @@ class NetworkNotificationServiceTest {
         idea.setId(50L);
         idea.setTitle("Dark mode");
         idea.setStatus(NetworkIdeaStatus.PLANNED);
-        when(ideas.findById(50L)).thenReturn(Optional.of(idea));
-        when(meetups.findById(60L)).thenReturn(Optional.empty());
+        when(ideas.findAllById(any())).thenReturn(List.of(idea));
         NetworkMeetup meetup = new NetworkMeetup();
         meetup.setId(61L);
         meetup.setTitle("Paris Java");
         meetup.setStartsAt(LocalDateTime.of(2026, 12, 20, 18, 0));
-        when(meetups.findById(61L)).thenReturn(Optional.of(meetup));
+        when(meetups.findAllById(any())).thenReturn(List.of(meetup));
 
         List<NetworkDtos.NotificationGroup> result = service.list(viewer);
         // Excluded: nBlocked, nIdeaNull, nMeetupMissing, nGoneActor => 7 groups kept

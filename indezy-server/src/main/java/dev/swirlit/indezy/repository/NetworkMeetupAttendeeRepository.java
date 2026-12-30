@@ -25,4 +25,8 @@ public interface NetworkMeetupAttendeeRepository extends JpaRepository<NetworkMe
     /** Each event's answers, as (event id, status, count) rows. */
     @Query("select a.meetupId, a.status, count(a) from NetworkMeetupAttendee a group by a.meetupId, a.status")
     List<Object[]> counts();
+
+    /** Answers for the given page of events, as (event id, status, count) rows. */
+    @Query("select a.meetupId, a.status, count(a) from NetworkMeetupAttendee a where a.meetupId in :ids group by a.meetupId, a.status")
+    List<Object[]> countsIn(@Param("ids") java.util.Collection<Long> ids);
 }

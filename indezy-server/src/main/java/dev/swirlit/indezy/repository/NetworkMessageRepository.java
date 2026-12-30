@@ -3,6 +3,7 @@ package dev.swirlit.indezy.repository;
 import dev.swirlit.indezy.model.NetworkMessage;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -50,6 +51,13 @@ public interface NetworkMessageRepository extends JpaRepository<NetworkMessage, 
     List<NetworkMessage> search(@Param("ids") Collection<Long> conversationIds, @Param("pattern") String pattern, Pageable page);
 
     List<NetworkMessage> findByConversationIdOrderByIdAsc(Long conversationId);
+
+    List<NetworkMessage> findByConversationIdOrderByIdAsc(Long conversationId, Pageable pageable);
+
+    /** Clears broken taken-project links on opportunity cards when the imported opportunity is deleted. */
+    @Modifying
+    @Query("update NetworkMessage m set m.card.takenProjectId = null where m.card.takenProjectId = :projectId")
+    int clearCardTakenProject(@Param("projectId") Long projectId);
 
     /** How many messages others sent in a conversation between the two times (from the start with none), the deleted aside. */
     default long between(Long conversationId, Long readerId, LocalDateTime after, LocalDateTime before) {

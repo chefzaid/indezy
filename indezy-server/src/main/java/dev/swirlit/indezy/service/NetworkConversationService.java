@@ -269,7 +269,8 @@ public class NetworkConversationService {
         NetworkConversation conversation = conversations.findById(conversationId)
             .orElseThrow(() -> new ResourceNotFoundException(NetworkConversations.NOT_FOUND));
         NetworkConversations.Seen seen = seen(conversation, userId);
-        List<NetworkMessage> all = messages.findByConversationIdOrderByIdAsc(conversationId);
+        List<NetworkMessage> all = messages.findByConversationIdOrderByIdAsc(
+            conversationId, org.springframework.data.domain.PageRequest.of(0, 5_000));
         List<Long> messageIds = all.stream().map(NetworkMessage::getId).toList();
         Map<Long, List<dev.swirlit.indezy.dto.NetworkFileDtos.File>> attachedByMessage = files == null || messageIds.isEmpty() ?
             Map.of() : files.forMessages(messageIds);

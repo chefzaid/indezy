@@ -17,7 +17,10 @@ import java.time.LocalDateTime;
  * The device is a browser and system name read from the User-Agent; no address is kept.
  */
 @Entity
-@Table(name = "account_sessions", indexes = @Index(name = "idx_account_sessions_user", columnList = "user_id"))
+@Table(name = "account_sessions", indexes = {
+    @Index(name = "idx_account_sessions_user", columnList = "user_id"),
+    @Index(name = "idx_account_sessions_expires_at", columnList = "expires_at")
+})
 @Getter
 @Setter
 public class AccountSession extends BaseEntity {

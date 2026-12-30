@@ -54,6 +54,16 @@ public class ContactService {
     private NetworkInvitationRepository networkInvitationRepository;
     private ScheduledContactEmailRepository scheduledContactEmailRepository;
     private BookingRepository bookingRepository;
+    private dev.swirlit.indezy.repository.ProjectSubcontractorRepository projectSubcontractorRepository;
+    private dev.swirlit.indezy.repository.CampaignRecipientRepository campaignRecipientRepository;
+
+    @Autowired(required = false)
+    void setSubcontractingAndSequenceCleanup(
+        dev.swirlit.indezy.repository.ProjectSubcontractorRepository subcontractors,
+        dev.swirlit.indezy.repository.CampaignRecipientRepository recipients) {
+        this.projectSubcontractorRepository = subcontractors;
+        this.campaignRecipientRepository = recipients;
+    }
 
     @Autowired(required = false)
     void setCleanupRepositories(AutopilotDraftRepository drafts, InboxEmailRepository inbox,
@@ -226,11 +236,17 @@ public class ContactService {
         if (bookingRepository != null) {
             bookingRepository.clearContact(ids);
         }
+        if (projectSubcontractorRepository != null) {
+            projectSubcontractorRepository.clearContact(ids);
+        }
         ProspectionSequenceService sequences = this.prospectionSequences;
         if (sequences != null) {
             for (Long contactId : ids) {
                 sequences.stopForContact(contactId, dev.swirlit.indezy.model.enums.CampaignRecipientStatus.STOPPED_DNC);
             }
+        }
+        if (campaignRecipientRepository != null) {
+            campaignRecipientRepository.deleteByContactIdIn(ids);
         }
     }
 
