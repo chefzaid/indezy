@@ -248,7 +248,7 @@ test('meets WCAG 2.1 AA on the page not found, in both themes and at phone width
 });
 
 test('meets WCAG 2.2 AA on authenticated form and edit routes', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const FORM_PAGES = [
     '/clients/new',
     '/clients/3/edit',

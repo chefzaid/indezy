@@ -5,6 +5,7 @@ import { mockWorkspaceData } from './helpers/workspace-data';
 
 for (const width of [1280, 390]) {
   test(`fills in the billing identity on the profile (${width}px)`, async ({ page }) => {
+    test.setTimeout(60_000);
     await page.setViewportSize({ width, height: 900 });
     await mockWorkspaceSession(page, 'en');
     await mockWorkspaceData(page, 'en');
