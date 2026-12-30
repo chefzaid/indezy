@@ -15,4 +15,14 @@ A dedicated tab (with **monthly / annual** toggle) covers all 7 real-world categ
 ## 3. 20-Status Comparator & Optimization Lab
 Compare up to **20 legal statuses** (Micro BNC/CIPAV/BIC, EI IR/IS, EURL IR/IS, SARL, SASU IR/IS, **SELARL**, **SELAS**, Portage, CAE, Micro/SASU/Portage/**CDI** combos, Holding), inspect the **Revenue Crossover Curve** and **Salary/Dividend Sweep Curve** with statutory markers (4 quarters, PUMa floor, optimum), and 1-click apply **Recommended Next Levers** ranked by exact marginal net gain.
 
+## 4. Holding / SCI, Reverse TJM, ARE/ARCE & Staff ROI
+- **Holding / SCI:** model parent-subsidiary dividend upstreams under the *régime mère-fille* (95% exemption) and treasury reinvestment.
+- **Reverse TJM:** solve the exact daily rate needed to hit a target monthly or annual net personal income for any status.
+- **ARE vs ARCE:** compare France Travail monthly unemployment maintenance (ARE) against the 60% capital lump sum (ARCE) over your launch horizon.
+- **Staff ROI:** evaluate the net margin and breakeven days of hiring an employee or subcontracting part of a mission.
+
+## 5. Multi-Year Projection, Saved Scenarios & AI Fiscal Review
+- **Multi-Year Projection:** chain up to 10 years of status transitions (e.g., Micro → EURL IS → SASU) with evolving daily rates, ACRE decay, and cumulative wealth.
+- **Saved Scenarios & AI Fiscal Review:** save up to 50 named scenarios, export CPA-ready PDF/CSV briefs, and run an **AI Fiscal Review** highlighting traps, accountant questions, and concrete next actions.
+
 > **Disclaimer:** Indicative tool to prepare meetings with a licensed French accountant (*expert-comptable*); not formal tax or legal advice.

@@ -1,3 +1,5 @@
+import { DEFAULT_BASE, normalizeBase } from './links.js';
+
 /**
  * User-initiated Glassdoor page summary parser for the Indezy browser extension.
  * Runs strictly on the page the user is currently viewing in their own browser — never scrapes or bypasses walls.
@@ -122,5 +124,6 @@ export function buildGlassdoorImportUrl(baseUrl, snapshot) {
   if (snapshot.sourceUrl) {
     params.set('gdUrl', snapshot.sourceUrl);
   }
-  return `${baseUrl}/clients?${params.toString()}`;
+  const normalizedBase = normalizeBase(baseUrl) ?? DEFAULT_BASE;
+  return `${normalizedBase}/clients?${params.toString()}`;
 }

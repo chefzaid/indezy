@@ -37,36 +37,6 @@ const syncCvOptions = () => {
   cvFormatSelect.disabled = kept;
 };
 
-if (token) {
-  try {
-    const response = await fetch(`${baseUrl}/api/application-profile/cv-profiles`, {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }
-    });
-    if (response.ok) {
-      for (const profile of await response.json()) {
-        cvSelect.add(new Option(chrome.i18n.getMessage('optionsCvLanguage', [profile.name, profile.language]), String(profile.id)));
-      }
-      const savedChoice = cvProfileId === 'kept' ? 'kept' : String(cvProfileId ?? '');
-      cvSelect.value = [...cvSelect.options].some(option => option.value === savedChoice) ? savedChoice : '';
-      syncCvOptions();
-      cvSection.hidden = false;
-    } else if (response.status === 401 || response.status === 403) {
-      tokenValid = false;
-      fillBtn.disabled = true;
-      if (webPage) {
-        status.textContent = chrome.i18n.getMessage('optionsTestInvalidToken');
-      }
-    }
-  } catch {
-    // Popup stays usable for "Add to pipeline" even when the API is unreachable.
-  }
-} else {
-  fillBtn.disabled = true;
-  if (webPage) {
-    status.textContent = chrome.i18n.getMessage('popupTokenMissing');
-  }
-}
-
 cvSelect.addEventListener('change', async () => {
   syncCvOptions();
   if (cvSelect.value === 'kept') {
@@ -103,13 +73,13 @@ addBtn.addEventListener('click', async () => {
   setBusy(true);
   try {
     const res = await chrome.runtime.sendMessage({ type: 'add-to-pipeline', tabId: activeTab.id, url: activeTab.url, index: activeTab.index });
-    if (res?.ok === false) {
-      status.textContent = chrome.i18n.getMessage('fillFailed');
+    if (!res?.ok) {
+      status.textContent = chrome.i18n.getMessage('addFailed');
       return;
     }
     window.close();
   } catch {
-    status.textContent = chrome.i18n.getMessage('fillFailed');
+    status.textContent = chrome.i18n.getMessage('addFailed');
   } finally {
     setBusy(false);
   }
@@ -122,7 +92,7 @@ fillBtn.addEventListener('click', async () => {
   setBusy(true);
   try {
     const res = await chrome.runtime.sendMessage({ type: 'fill-form', tabId: activeTab.id, url: activeTab.url, index: activeTab.index });
-    if (res?.ok === false) {
+    if (!res?.ok) {
       status.textContent = chrome.i18n.getMessage('fillFailed');
       return;
     }
@@ -163,4 +133,35 @@ if (glassdoorBtn && isGlassdoorUrl(activeTab?.url)) {
       setBusy(false);
     }
   });
+}
+
+if (token) {
+  try {
+    const response = await fetch(`${baseUrl}/api/application-profile/cv-profiles`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      signal: AbortSignal.timeout(8000)
+    });
+    if (response.ok) {
+      for (const profile of await response.json()) {
+        cvSelect.add(new Option(chrome.i18n.getMessage('optionsCvLanguage', [profile.name, profile.language]), String(profile.id)));
+      }
+      const savedChoice = cvProfileId === 'kept' ? 'kept' : String(cvProfileId ?? '');
+      cvSelect.value = [...cvSelect.options].some(option => option.value === savedChoice) ? savedChoice : '';
+      syncCvOptions();
+      cvSection.hidden = false;
+    } else if (response.status === 401 || response.status === 403) {
+      tokenValid = false;
+      fillBtn.disabled = true;
+      if (webPage) {
+        status.textContent = chrome.i18n.getMessage('optionsTestInvalidToken');
+      }
+    }
+  } catch {
+    // Popup stays usable for "Add to pipeline" even when the API is unreachable.
+  }
+} else {
+  fillBtn.disabled = true;
+  if (webPage) {
+    status.textContent = chrome.i18n.getMessage('popupTokenMissing');
+  }
 }

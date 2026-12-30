@@ -15,6 +15,7 @@ import dev.swirlit.indezy.dto.PurchaseOrderDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.mail.Email;
+import dev.swirlit.indezy.mail.MailProperties;
 import dev.swirlit.indezy.mail.ResendMailer;
 import dev.swirlit.indezy.model.ActivityDay;
 import dev.swirlit.indezy.model.ActivityReport;
@@ -38,7 +39,6 @@ import dev.swirlit.indezy.util.Tokens;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.util.HtmlUtils;
@@ -79,12 +79,15 @@ public class MissionPortalService {
     private final Clock clock;
     private UserRepository users;
     private ResendMailer mailer;
+    private MailProperties mailProperties;
     private WebhookService webhooks;
     private ActivityReportEmails activityReportEmails;
     private Transactions tx = Transactions.inline();
 
-    @Value("${indezy.public-url:https://indezy.swirlit.dev}")
-    private String publicUrl;
+    @Autowired(required = false)
+    void setMailProperties(MailProperties props) {
+        this.mailProperties = props;
+    }
 
     @Autowired(required = false)
     void setUsers(UserRepository userRepo) {
@@ -423,8 +426,8 @@ public class MissionPortalService {
             return;
         }
         try {
-            String rawBase = publicUrl == null || publicUrl.isBlank() ? "https://indezy.swirlit.dev" : publicUrl.strip();
-            String base = rawBase.endsWith("/") ? rawBase.substring(0, rawBase.length() - 1) : rawBase;
+            String configuredUrl = mailProperties != null ? mailProperties.appUrl().strip() : "";
+            String base = configuredUrl.isBlank() ? "https://indezy.swirlit.dev" : configuredUrl;
             String url = base + "/mission-portal/" + rawToken;
             String subject = "Portail mission — " + project.getRole();
             String body = "Bonjour,\n\nVous pouvez consulter les documents de la mission \"" + project.getRole() +

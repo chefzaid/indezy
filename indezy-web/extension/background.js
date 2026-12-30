@@ -65,7 +65,10 @@ async function fillForm(tab) {
   }
   let profile;
   try {
-    const response = await fetch(`${await base()}/api/application-profile`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
+    const response = await fetch(`${await base()}/api/application-profile`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      signal: AbortSignal.timeout(8000)
+    });
     if (!response.ok) {
       throw new Error(String(response.status));
     }
@@ -95,17 +98,19 @@ async function readCv(token, posting) {
   try {
     const { cvProfileId, cvLayout, cvFormat } = await chrome.storage.local.get(['cvProfileId', 'cvLayout', 'cvFormat']);
     const response = await fetch(`${await base()}/api/application-profile/cv${cvQuery(posting, cvProfileId, cvLayout, cvFormat)}`,
-      { headers: { Authorization: `Bearer ${token}` } });
+      { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000) });
     if (!response.ok) {
       return null;
     }
     const name = parseContentDispositionFilename(response.headers.get('Content-Disposition'));
+    const contentType = response.headers.get('Content-Type') ?? 'application/pdf';
+    const fallbackName = /wordprocessingml|msword/i.test(contentType) ? 'cv.docx' : 'cv.pdf';
     const bytes = new Uint8Array(await response.arrayBuffer());
     let binary = '';
     for (let index = 0; index < bytes.length; index += 0x8000) {
       binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
     }
-    return { name: name ?? 'cv.pdf', type: response.headers.get('Content-Type') ?? 'application/pdf', base64: btoa(binary) };
+    return { name: name ?? fallbackName, type: contentType, base64: btoa(binary) };
   } catch {
     return null;
   }

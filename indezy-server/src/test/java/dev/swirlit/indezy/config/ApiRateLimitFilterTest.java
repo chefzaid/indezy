@@ -222,7 +222,7 @@ class ApiRateLimitFilterTest {
                 .isEqualTo(ApiRateLimitFilter.Tier.AI);
         }
         for (String heavyApi : List.of("/invoices/1/pdf", "/invoices/1/docx", "/invoices/1/zip", "/invoices/1/email",
-                "/quotes/1/email", "/contacts/csv",
+                "/quotes/1/email", "/contacts/csv", "/projects/10/portal-links",
                 "/contacts/import", "/dossiers/me", "/users/cv-profiles/preview", "/network/stream",
                 "/simulators/optimize", "/simulators/sweep", "/simulators/project", "/simulators/reverse")) {
             assertThat(ApiRateLimitFilter.classify(request("POST", "/api" + heavyApi, "1.2.3.4"), heavyApi))

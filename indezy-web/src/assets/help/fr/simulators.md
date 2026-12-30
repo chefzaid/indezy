@@ -15,4 +15,14 @@ Un onglet dédié (saisie **mensuelle ou annuelle**) couvre les 7 postes clés :
 ## 3. Comparateur 20 statuts & Optimisation
 Comparez jusqu'à **20 statuts** (Micro BNC/CIPAV/BIC, EI IR/IS, EURL IR/IS, SARL, SASU IR/IS, **SELARL**, **SELAS**, Portage, CAE, Cumuls Micro/SASU/Portage/**CDI**, Holding), explorez la **courbe de bascule CA**, la **courbe Salaire / Dividendes** avec repères légaux (4 trimestres, seuil PUMa, optimum), et appliquez en 1 clic les **prochains leviers recommandés** à gain marginal exact.
 
+## 4. Holding / SCI, TJM inverse, ARE/ARCE & ROI Recrutement
+- **Holding / SCI :** modélisez la remontée de dividendes sous le régime mère-fille (quote-part 5 %) et le réinvestissement de trésorerie.
+- **TJM inverse :** calculez le TJM exact nécessaire pour atteindre votre objectif de revenu net mensuel ou annuel selon chaque statut.
+- **ARE vs ARCE :** comparez le maintien mensuel France Travail (ARE) au versement en capital de 60 % (ARCE) sur votre horizon de lancement.
+- **ROI Recrutement :** estimez la marge nette et le point mort d'un salarié ou d'un sous-traitant sur une mission.
+
+## 5. Projection pluriannuelle, Scénarios enregistrés & Revue fiscale IA
+- **Projection pluriannuelle :** enchaînez jusqu'à 10 ans de trajectoire (ex. Micro → EURL IS → SASU) avec évolution du TJM, fin d'ACRE et patrimoine cumulé.
+- **Scénarios enregistrés & Revue fiscale IA :** sauvegardez jusqu'à 50 scénarios, exportez des synthèses PDF/CSV pour votre expert-comptable et lancez une **Revue fiscale IA** signalant les pièges, questions à poser et actions prioritaires.
+
 > **Avertissement :** Outil indicatif d'aide à la préparation avec votre expert-comptable ; ne constitue pas un conseil fiscal ou juridique personnalisé.

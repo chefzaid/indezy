@@ -89,19 +89,32 @@ export function fillFields(values, cv) {
     return isoDate;
   };
   let filled = 0;
-  // The CV goes to the first empty file field asking for a CV or accepting PDF/DOCX dropzone uploads.
+  // The CV goes to the first empty file field asking for a CV or accepting matching PDF/DOCX dropzone uploads.
   if (cv?.base64) {
+    const isWord = /word|docx/i.test(String(cv.type || cv.name || ''));
+    const acceptsCv = accept => {
+      if (!accept) {
+        return false;
+      }
+      return isWord
+        ? /\.docx?\b|application\/(msword|vnd\.openxmlformats-officedocument\.wordprocessingml\.document)/i.test(accept)
+        : /\.pdf\b|application\/pdf/i.test(accept);
+    };
     const fileInputs = [...document.querySelectorAll('input[type=file]')].filter(field => !field.disabled && !field.files?.length);
     const cvField = fileInputs.find(field => /\b(cv|resume|curriculum)\b/.test(describe(field))) ??
-      fileInputs.find(field => /\.(pdf|docx?)\b|application\/(pdf|msword|vnd\.openxmlformats-officedocument\.wordprocessingml\.document)/i.test(field.getAttribute('accept') || ''));
+      fileInputs.find(field => acceptsCv(field.getAttribute('accept') || ''));
     if (cvField) {
-      const bytes = Uint8Array.from(atob(cv.base64), character => character.charCodeAt(0));
-      const transfer = new DataTransfer();
-      transfer.items.add(new File([bytes], cv.name, { type: cv.type }));
-      cvField.files = transfer.files;
-      cvField.dispatchEvent(new Event('input', { bubbles: true }));
-      cvField.dispatchEvent(new Event('change', { bubbles: true }));
-      filled++;
+      try {
+        const bytes = Uint8Array.from(atob(cv.base64), character => character.charCodeAt(0));
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([bytes], cv.name, { type: cv.type }));
+        cvField.files = transfer.files;
+        cvField.dispatchEvent(new Event('input', { bubbles: true }));
+        cvField.dispatchEvent(new Event('change', { bubbles: true }));
+        filled++;
+      } catch {
+        // Malformed CV payload or restricted DataTransfer must not block filling the rest of the form.
+      }
     }
   }
   const elements = [
@@ -116,9 +129,16 @@ export function fillFields(values, cv) {
     seen.add(field);
     const isTextarea = field.tagName === 'TEXTAREA';
     const type = isTextarea ? 'textarea' : (field.getAttribute('type') || 'text').toLowerCase();
+    const isHidden = field.offsetParent === null && (() => {
+      if (typeof getComputedStyle !== 'function') {
+        return true;
+      }
+      const style = getComputedStyle(field);
+      return style.position !== 'fixed' || style.display === 'none' || style.visibility === 'hidden';
+    })();
     if (field.disabled || field.readOnly || field.value ||
         (!isTextarea && ['password', 'file', 'hidden', 'checkbox', 'radio', 'submit', 'button', 'search', 'reset', 'image', 'range', 'color'].includes(type)) ||
-        (field.offsetParent === null && (typeof getComputedStyle !== 'function' || getComputedStyle(field).position !== 'fixed'))) {
+        isHidden) {
       continue;
     }
     const text = describe(field);

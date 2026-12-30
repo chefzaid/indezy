@@ -4,7 +4,7 @@ metadata:
   name: indezy-ingress
   namespace: apps
   annotations:
-    argocd.argoproj.io/sync-wave: "0"
+    argocd.argoproj.io/sync-wave: "1"
     gethomepage.dev/description: Freelance job hunting management platform
     gethomepage.dev/enabled: "true"
     gethomepage.dev/group: Applications - PROD

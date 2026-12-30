@@ -40,7 +40,7 @@ A page open when its session ends (signed out from another device, or expired) t
 - **Booked calls**: **Email me each call booked** (see [Calendar](/help/calendar)).
 - **Network messages**: **Email me the messages unread for an hour**. One email, at most every three hours, without the messages' text.
 - **New offers**: **Count new offers next to Offers in the menu**.
-- **Notifications on this device**: turn on **Web Push** browser notifications (up to 10 devices per account) for instant network activity, message and event alerts.
+- **Notifications on this device**: turn on **Web Push** browser notifications (up to 10 devices per account) for instant alerts across all 8 categories: network activity, messages, interviews, follow-ups, matching offers, booked calls, activity reports, and invoices.
 
 Reminders of interviews, follow-ups and opportunities gone quiet always show on the dashboard. Each saved search sets its own emails (see [Offers](/help/offers)). Network notifications are set kind by kind in **Profile → Network** (see [Network](/help/network)). Every email has a one-click unsubscribe link.
 

@@ -33,8 +33,9 @@ To change them, set `INDEZY_AI_ACCOUNT_MONTHLY_CAP_USD` and `INDEZY_AI_MONTHLY_C
 
 ## 2. Turn on web push (VAPID keys)
 
-**Unblocks:** Profile → Notifications → **Notifications on this device**, the network's notifications and new messages
-pushed to members' browsers. Until then the switch says push is not available yet.
+**Unblocks:** Profile → Notifications → **Notifications on this device**, pushing all 8 Web Push event categories
+(network activity, messages, interviews, follow-ups, matching offers, bookings, activity reports, and invoice alerts)
+to members' browsers. Until then the switch says push is not available yet.
 
 1. On any machine with OpenSSL, generate the key pair and print both keys:
    ```bash

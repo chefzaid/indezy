@@ -11,6 +11,7 @@ import dev.swirlit.indezy.dto.PurchaseOrderDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.mail.Email;
+import dev.swirlit.indezy.mail.MailProperties;
 import dev.swirlit.indezy.mail.ResendMailer;
 import dev.swirlit.indezy.model.ActivityReport;
 import dev.swirlit.indezy.model.BillingIdentity;
@@ -40,7 +41,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -100,7 +100,7 @@ class MissionPortalServiceTest {
             complianceDocs, purchaseOrders, activityReportService, invoiceService, FIXED_CLOCK);
         service.setUsers(users);
         service.setMailer(mailer);
-        ReflectionTestUtils.setField(service, "publicUrl", "https://indezy.swirlit.dev/");
+        service.setMailProperties(new MailProperties("re_test", "Indezy <noreply@swirlit.dev>", "https://indezy.swirlit.dev/", "https://api.resend.com"));
 
         freelance = new Freelance();
         freelance.setId(1L);
@@ -429,7 +429,7 @@ class MissionPortalServiceTest {
     @Test
     void coversNullPublicUrlUnconfiguredMailerRejectCraReviveRotateAndNoExpiryDocs() throws Exception {
         // Null publicUrl falls back cleanly; unconfigured mailer skips sending
-        ReflectionTestUtils.setField(service, "publicUrl", null);
+        service.setMailProperties(new MailProperties("re_test", "Indezy <noreply@swirlit.dev>", null, "https://api.resend.com"));
         when(links.findByProjectIdAndFreelanceIdOrderByCreatedAtDescIdDesc(10L, 1L)).thenReturn(List.of());
         CreateRequest req = new CreateRequest("Portal", "c@corp.fr", null, true, true, true, true, true, true);
         service.create(1L, 10L, req);
@@ -555,10 +555,11 @@ class MissionPortalServiceTest {
         CreateRequest req = new CreateRequest("Portal", "c@corp.fr", null, true, true, true, true, true, true);
         when(mailer.configured()).thenReturn(true);
         project.setRole(null);
-        ReflectionTestUtils.setField(service, "publicUrl", "   ");
+        service.setMailProperties(new MailProperties("re_test", "Indezy <noreply@swirlit.dev>", "   ", "https://api.resend.com"));
         service.create(1L, 10L, req);
-        ReflectionTestUtils.setField(service, "publicUrl", "https://indezy.swirlit.dev");
+        service.setMailProperties(new MailProperties("re_test", "Indezy <noreply@swirlit.dev>", "https://indezy.swirlit.dev", "https://api.resend.com"));
         service.create(1L, 10L, req);
+        service.setMailProperties(null);
         service.setMailer(null);
         assertThat(service.create(1L, 10L, req).token()).isNotBlank();
 

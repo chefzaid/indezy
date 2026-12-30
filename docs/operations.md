@@ -68,7 +68,8 @@ their runbooks are under [Alerts](#alerts).
 Request durations (`http_server_requests_seconds`) carry buckets at 100 ms, 250 ms, 500 ms, 1 s, 2 s and 5 s
 (`management.metrics.distribution.slo`), enough for a 95th percentile without a full histogram per route. The dashboard's
 **Response Time** shows the average and the 95th percentile, **Slowest Routes** the five slowest routes (excluding
-actuator and long-lived `/network/stream` SSE connections) and **Server Errors by Route** the routes answering 5xx.
+actuator, `/attachments`, and long-lived `/network/stream` SSE connections) and **Server Errors by Route** the routes
+answering 5xx (excluding actuator).
 Seven more rules in [`infra/alerts.yaml`](../infra/alerts.yaml) (10 rules total) watch API availability, latency,
 connection-pool health, JVM memory, and malware scanning: `IndezyApiErrors` (> 5 % 5xx over 10 min with ≥ 20 requests),
 `IndezyApiSevereErrors` (> 15 % 5xx over 5 min, critical), `IndezyApiSlow` (P95 > 1 s for 15 min, excluding actuator,

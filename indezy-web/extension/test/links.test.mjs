@@ -88,7 +88,11 @@ test('resolves CV profile persistence across token/base changes and test-connect
 
 test('extracts safe filenames from RFC 5987 and quoted Content-Disposition headers', () => {
   assert.equal(parseContentDispositionFilename("attachment; filename=\"fallback.pdf\"; filename*=UTF-8''Dossier%20L%C3%A9a.pdf"), 'Dossier Léa.pdf');
+  assert.equal(parseContentDispositionFilename("attachment; filename*=UTF-8'fr'CV%20Fran%C3%A7ais.docx"), 'CV Français.docx');
   assert.equal(parseContentDispositionFilename('attachment; filename="cv-lead-java.docx"'), 'cv-lead-java.docx');
+  assert.equal(parseContentDispositionFilename('attachment; filename=plain-cv.pdf'), 'plain-cv.pdf');
+  assert.equal(parseContentDispositionFilename('attachment; filename="../../.hidden/evil.pdf"'), 'evil.pdf');
+  assert.equal(parseContentDispositionFilename('attachment; filename="..cv\r\n.pdf"'), 'cv.pdf');
   assert.equal(parseContentDispositionFilename('attachment; filename="=?UTF-8?B?Y3YucGRm?="'), null);
   assert.equal(parseContentDispositionFilename("attachment; filename*=UTF-8''%E0%A4%A; filename=\"safe.pdf\""), 'safe.pdf');
   assert.equal(parseContentDispositionFilename(''), null);

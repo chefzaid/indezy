@@ -98,6 +98,11 @@ test('builds an Indezy import URL carrying the captured Glassdoor metrics', () =
   });
   assert.match(url, /^https:\/\/indezy\.swirlit\.dev\/clients\?/);
   assert.match(url, /gdRating=3\.7/);
+
+  const normalized = buildGlassdoorImportUrl('https://indezy.swirlit.dev/', { overallRating: 4.1 });
+  assert.equal(normalized, 'https://indezy.swirlit.dev/clients?gdRating=4.1');
+  const fallback = buildGlassdoorImportUrl('javascript:alert(1)', { overallRating: 4.1 });
+  assert.equal(fallback, 'https://indezy.swirlit.dev/clients?gdRating=4.1');
   assert.match(url, /gdRecommend=71/);
   assert.match(url, /gdCeo=82/);
   assert.match(url, /gdCount=4200/);

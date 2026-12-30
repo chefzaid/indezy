@@ -53,6 +53,12 @@
   "fillFailed": {
     "message": "Indezy n'a pas répondu avec ce jeton : vérifiez-le dans les options."
   },
+  "addFailed": {
+    "message": "Impossible d'ouvrir Indezy pour cette page. Réessayez."
+  },
+  "optionsPermissionDenied": {
+    "message": "L'autorisation d'accéder à cette adresse Indezy a été refusée."
+  },
   "fillDone": {
     "message": "$COUNT$ champs remplis : vérifiez-les, envoyez le formulaire, puis enregistrez l'opportunité dans Indezy.",
     "placeholders": {

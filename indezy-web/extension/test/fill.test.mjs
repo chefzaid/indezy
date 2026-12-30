@@ -296,3 +296,74 @@ test('matches MIME-only DOCX dropzones, guards date/number/hidden/readOnly input
     globalThis.getComputedStyle = OriginalGetComputedStyle;
   }
 });
+
+test('skips hidden fixed inputs, respects PDF vs DOCX accept, and tolerates malformed CV base64', () => {
+  const makeField = (attrs = {}) => ({
+    tagName: 'INPUT',
+    name: attrs.name ?? '',
+    id: attrs.id ?? '',
+    placeholder: attrs.placeholder ?? '',
+    value: '',
+    disabled: false,
+    readOnly: false,
+    offsetParent: attrs.hidden ? null : {},
+    files: [],
+    labels: [],
+    getAttribute: key => attrs[key] ?? null,
+    dispatchEvent: () => true
+  });
+  const pdfOnlyDropzone = makeField({ type: 'file', accept: '.pdf' });
+  const hiddenFixedDisplay = makeField({ name: 'city', hidden: true });
+  const hiddenFixedVis = makeField({ name: 'phone', hidden: true });
+  const visibleEmail = makeField({ name: 'email', type: 'email' });
+
+  const OriginalDataTransfer = globalThis.DataTransfer;
+  const OriginalFile = globalThis.File;
+  const OriginalGetComputedStyle = globalThis.getComputedStyle;
+  globalThis.DataTransfer = class {
+    constructor() { this._items = []; }
+    get items() { return { add: f => this._items.push(f) }; }
+    get files() { return this._items; }
+  };
+  globalThis.File = class {
+    constructor(parts, name, opts) { this.parts = parts; this.name = name; this.type = opts?.type; }
+  };
+  globalThis.getComputedStyle = el => {
+    if (el === hiddenFixedDisplay) return { position: 'fixed', display: 'none', visibility: 'visible' };
+    if (el === hiddenFixedVis) return { position: 'fixed', display: 'block', visibility: 'hidden' };
+    return { position: 'static', display: 'block', visibility: 'visible' };
+  };
+  globalThis.document = {
+    querySelectorAll: selector => {
+      if (selector === 'input[type=file]') return [pdfOnlyDropzone];
+      if (selector === 'input') return [hiddenFixedDisplay, hiddenFixedVis, visibleEmail];
+      return [];
+    }
+  };
+  try {
+    // DOCX CV should NOT be pushed into PDF-only dropzone; hidden fixed fields stay untouched; email still fills
+    const filled = fillFields(
+      valuesOf({ city: 'Paris', phone: '0600000000', email: 'a@b.test' }),
+      { name: 'cv.docx', type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', base64: btoa('DOCX') }
+    );
+    assert.equal(filled, 1);
+    assert.equal(pdfOnlyDropzone.files.length, 0);
+    assert.equal(hiddenFixedDisplay.value, '');
+    assert.equal(hiddenFixedVis.value, '');
+    assert.equal(visibleEmail.value, 'a@b.test');
+
+    // Malformed base64 on matching PDF dropzone does not abort text filling
+    visibleEmail.value = '';
+    const filledAfterBadCv = fillFields(
+      valuesOf({ email: 'ok@b.test' }),
+      { name: 'cv.pdf', type: 'application/pdf', base64: '!!!not-valid-base64!!!' }
+    );
+    assert.equal(filledAfterBadCv, 1);
+    assert.equal(visibleEmail.value, 'ok@b.test');
+  } finally {
+    delete globalThis.document;
+    globalThis.DataTransfer = OriginalDataTransfer;
+    globalThis.File = OriginalFile;
+    globalThis.getComputedStyle = OriginalGetComputedStyle;
+  }
+});

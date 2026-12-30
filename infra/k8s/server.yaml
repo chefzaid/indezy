@@ -16,6 +16,8 @@ data:
   INDEZY_ADMIN_EMAILS: "zaid@swirlit.dev"
   # Accounts registered with a password confirm their email first (a link from noreply@swirlit.dev).
   INDEZY_AUTH_EMAIL_VERIFICATION: "true"
+  INDEZY_PUBLIC_URL: "https://indezy.swirlit.dev"
+  INDEZY_MAIL_FROM: "Indezy <noreply@swirlit.dev>"
 
 ---
 apiVersion: apps/v1

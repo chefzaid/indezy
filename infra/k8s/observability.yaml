@@ -86,7 +86,7 @@ data:
           "title": "JVM Heap Used",
           "gridPos": {"x": 0, "y": 12, "w": 12, "h": 8},
           "datasource": {"type": "prometheus", "uid": "prometheus"},
-          "targets": [{"refId": "A", "expr": "sum by (id) (jvm_memory_used_bytes{namespace=\"apps\",app=\"indezy-server\",area=\"heap\"})", "legendFormat": "{{id}}"}],
+          "targets": [{"refId": "A", "expr": "sum by (pod, id) (jvm_memory_used_bytes{namespace=\"apps\",app=\"indezy-server\",area=\"heap\"})", "legendFormat": "{{pod}} {{id}}"}],
           "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []},
           "options": {"legend": {"displayMode": "table", "placement": "bottom"}}
         },
@@ -159,7 +159,7 @@ data:
           "title": "Server Errors by Route",
           "gridPos": {"x": 12, "y": 36, "w": 12, "h": 8},
           "datasource": {"type": "prometheus", "uid": "prometheus"},
-          "targets": [{"refId": "A", "expr": "sum by (method, uri) (increase(http_server_requests_seconds_count{namespace=\"apps\",app=\"indezy-server\",status=~\"5..\"}[15m])) > 0", "legendFormat": "{{method}} {{uri}}"}],
+          "targets": [{"refId": "A", "expr": "sum by (method, uri) (increase(http_server_requests_seconds_count{namespace=\"apps\",app=\"indezy-server\",uri!~\".*actuator.*\",status=~\"5..\"}[15m])) > 0", "legendFormat": "{{method}} {{uri}}"}],
           "fieldConfig": {"defaults": {"unit": "short", "min": 0, "noValue": "No server errors"}, "overrides": []},
           "options": {"legend": {"displayMode": "table", "placement": "right"}}
         },

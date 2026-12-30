@@ -53,6 +53,12 @@
   "fillFailed": {
     "message": "Indezy could not be reached with this token: check it in the options."
   },
+  "addFailed": {
+    "message": "Could not open Indezy for this page. Try again."
+  },
+  "optionsPermissionDenied": {
+    "message": "Permission to access this Indezy address was denied."
+  },
   "fillDone": {
     "message": "$COUNT$ fields filled: check them, send the form, then save the opportunity in Indezy.",
     "placeholders": {

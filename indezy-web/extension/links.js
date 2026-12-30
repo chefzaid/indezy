@@ -114,13 +114,16 @@ export function resolveCvProfileSaveAction({
 
 /**
  * Extracts a safe download filename from an HTTP {@code Content-Disposition} header, preferring RFC 5987
- * {@code filename*=UTF-8''...}, falling back to a quoted ASCII {@code filename="..."} (ignoring RFC 2047
- * encoded-words), and returning {@code null} when absent or malformed.
+ * {@code filename*=UTF-8'<lang>'...}, falling back to quoted or unquoted ASCII {@code filename=...} (ignoring RFC 2047
+ * encoded-words), stripping path separators/leading dots/control characters, and returning {@code null} when absent or
+ * malformed.
  */
 export function parseContentDispositionFilename(disposition) {
   const header = String(disposition ?? '');
-  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header)?.[1];
-  const plain = /filename="([^"]+)"/i.exec(header)?.[1];
+  const encoded = /filename\*=UTF-8'[^']*'([^;]+)/i.exec(header)?.[1];
+  const quoted = /filename="([^"]+)"/i.exec(header)?.[1];
+  const unquoted = /filename=([^;\s"]+)/i.exec(header)?.[1];
+  const plain = quoted ?? unquoted;
   let decoded = null;
   if (encoded) {
     try {
@@ -129,5 +132,15 @@ export function parseContentDispositionFilename(disposition) {
       decoded = null;
     }
   }
-  return decoded || (plain && !plain.startsWith('=?') ? plain : null);
+  const candidate = decoded || (plain && !plain.startsWith('=?') ? plain : null);
+  if (!candidate) {
+    return null;
+  }
+  const sanitized = candidate
+    .replace(/[\x00-\x1f\x7f]/g, '')
+    .split(/[\\/]/)
+    .pop()
+    .replace(/^\.+/, '')
+    .trim();
+  return sanitized || null;
 }

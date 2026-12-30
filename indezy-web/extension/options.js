@@ -45,7 +45,10 @@ async function listProfiles(address, secret, preserveSelection = false) {
   }
   let profiles;
   try {
-    const response = await fetch(`${address}/api/application-profile/cv-profiles`, { headers: { Authorization: `Bearer ${secret}`, Accept: 'application/json' } });
+    const response = await fetch(`${address}/api/application-profile/cv-profiles`, {
+      headers: { Authorization: `Bearer ${secret}`, Accept: 'application/json' },
+      signal: AbortSignal.timeout(8000)
+    });
     if (seq !== listSeq) {
       return 'stale';
     }
@@ -87,8 +90,6 @@ async function listProfiles(address, secret, preserveSelection = false) {
   return 'ok';
 }
 
-await listProfiles(input.value, token.value);
-
 const testBtn = document.getElementById('test-btn');
 const submitBtn = document.querySelector('#form button[type="submit"]');
 let busy = false;
@@ -119,7 +120,12 @@ testBtn.addEventListener('click', async () => {
   try {
     const pattern = hostPermissionPattern(normalized);
     if (pattern && !normalized.startsWith('http://localhost') && !normalized.startsWith('http://127.0.0.1') && normalized !== DEFAULT_BASE) {
-      await chrome.permissions.request({ origins: [pattern] }).catch(() => false);
+      const granted = await chrome.permissions.request({ origins: [pattern] }).catch(() => false);
+      if (!granted) {
+        status.classList.add('error');
+        status.textContent = chrome.i18n.getMessage('optionsPermissionDenied');
+        return;
+      }
     }
     const verification = await listProfiles(normalized, typed, true);
     if (verification === 'ok') {
@@ -165,7 +171,12 @@ document.getElementById('form').addEventListener('submit', async event => {
     // Request host permission synchronously before any storage awaits so browsers preserve the user gesture.
     const pattern = hostPermissionPattern(normalized);
     if (pattern && !normalized.startsWith('http://localhost') && !normalized.startsWith('http://127.0.0.1') && normalized !== DEFAULT_BASE && typed) {
-      await chrome.permissions.request({ origins: [pattern] }).catch(() => false);
+      const granted = await chrome.permissions.request({ origins: [pattern] }).catch(() => false);
+      if (!granted) {
+        status.classList.add('error');
+        status.textContent = chrome.i18n.getMessage('optionsPermissionDenied');
+        return;
+      }
     }
     const cvAction = resolveCvProfileSaveAction({
       typed,
@@ -214,3 +225,5 @@ document.getElementById('form').addEventListener('submit', async event => {
     }
   }
 });
+
+void listProfiles(input.value, token.value);
