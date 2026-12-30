@@ -221,6 +221,7 @@ class ContactInteractionServiceTest {
         ContactInteraction incoming = interaction(5, EMAIL, INCOMING, null);
         incoming.setId(99L);
         when(repository.findByIdAndContactId(99L, 1L)).thenReturn(java.util.Optional.of(incoming));
+        when(repository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         ContactInteractionService service = new ContactInteractionService(repository, mock(ContactRepository.class),
             mock(ProjectRepository.class), Clock.systemUTC());
         service.setProspectionSequences(sequences);

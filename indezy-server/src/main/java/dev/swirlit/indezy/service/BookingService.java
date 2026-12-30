@@ -182,7 +182,7 @@ public class BookingService {
     public BookingDtos.Page renewLink(Long freelanceId) {
         BookingPage page = pages.findByFreelanceId(freelanceId).orElseThrow(() -> new ResourceNotFoundException("Booking link not found"));
         page.setSlug(newSlug());
-        return toDto(page);
+        return toDto(pages.saveAndFlush(page));
     }
 
     /** The calls of the last 30 days and to come, the soonest first. */

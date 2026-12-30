@@ -171,7 +171,7 @@ public class QuoteService {
         if (webhooks != null) {
             webhooks.publish(freelanceId, WebhookEvent.QUOTE_SENT, WebhookPayloads.quote(quote));
         }
-        return toDto(quote);
+        return toDto(quotes.saveAndFlush(quote));
     }
 
     /** Extends the validity of a sent quote from today by {@code validityDays} (defaulting to the quote's own validityDays). */
@@ -203,7 +203,7 @@ public class QuoteService {
         if (webhooks != null) {
             webhooks.publish(freelanceId, accepted ? WebhookEvent.QUOTE_ACCEPTED : WebhookEvent.QUOTE_DECLINED, WebhookPayloads.quote(quote));
         }
-        return toDto(quote);
+        return toDto(quotes.saveAndFlush(quote));
     }
 
     /**

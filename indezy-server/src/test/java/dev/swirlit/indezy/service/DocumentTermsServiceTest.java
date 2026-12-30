@@ -44,6 +44,7 @@ class DocumentTermsServiceTest {
     void setUp() {
         freelance.setId(3L);
         when(freelances.findById(3L)).thenReturn(Optional.of(freelance));
+        when(freelances.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(scanner.scan(any())).thenReturn(Optional.empty());
         when(files.save(any())).thenAnswer(invocation -> {
             DocumentTermsFile file = invocation.getArgument(0);

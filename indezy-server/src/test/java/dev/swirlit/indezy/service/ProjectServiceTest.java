@@ -397,7 +397,7 @@ class ProjectServiceTest extends ProjectServiceTestSupport {
     void updateStatus_WhenProjectExists_ShouldUpdateStatus() {
         // Given
         when(projectRepository.findById(1L)).thenReturn(Optional.of(testProject));
-        when(projectRepository.save(testProject)).thenReturn(testProject);
+        when(projectRepository.saveAndFlush(testProject)).thenReturn(testProject);
         when(projectMapper.toDto(testProject)).thenReturn(testProjectDto);
 
         // When
@@ -407,14 +407,14 @@ class ProjectServiceTest extends ProjectServiceTestSupport {
         assertThat(result).isNotNull();
         assertThat(testProject.getStatus()).isEqualTo(ProjectStatus.WON);
         assertThat(testProject.getLostReason()).isNull();
-        verify(projectRepository).save(testProject);
+        verify(projectRepository).saveAndFlush(testProject);
     }
 
     @Test
     void updateStatus_WhenLost_ShouldStoreWhoRefusedAndWhy() {
         // Given
         when(projectRepository.findById(1L)).thenReturn(Optional.of(testProject));
-        when(projectRepository.save(testProject)).thenReturn(testProject);
+        when(projectRepository.saveAndFlush(testProject)).thenReturn(testProject);
         when(projectMapper.toDto(testProject)).thenReturn(testProjectDto);
 
         // When
@@ -439,7 +439,7 @@ class ProjectServiceTest extends ProjectServiceTestSupport {
     void updateStatus_WhenLostWithoutReason_ShouldStoreWhoRefusedOnly() {
         // Given
         when(projectRepository.findById(1L)).thenReturn(Optional.of(testProject));
-        when(projectRepository.save(testProject)).thenReturn(testProject);
+        when(projectRepository.saveAndFlush(testProject)).thenReturn(testProject);
         when(projectMapper.toDto(testProject)).thenReturn(testProjectDto);
 
         // When the reason is left out, as it is optional
@@ -457,7 +457,7 @@ class ProjectServiceTest extends ProjectServiceTestSupport {
         testProject.setRefusedBy(RefusedBy.RECRUITER);
         testProject.setLostReason(LostReason.NO_RESPONSE);
         when(projectRepository.findById(1L)).thenReturn(Optional.of(testProject));
-        when(projectRepository.save(testProject)).thenReturn(testProject);
+        when(projectRepository.saveAndFlush(testProject)).thenReturn(testProject);
         when(projectMapper.toDto(testProject)).thenReturn(testProjectDto);
 
         // When it moves back into the pipeline
@@ -664,7 +664,7 @@ class ProjectServiceTest extends ProjectServiceTestSupport {
         assertThatThrownBy(() -> projectService.endMission(1L, LocalDate.of(2026, 4, 1), "early"))
             .isInstanceOf(IllegalArgumentException.class);
 
-        when(projectRepository.save(testProject)).thenReturn(testProject);
+        when(projectRepository.saveAndFlush(testProject)).thenReturn(testProject);
         when(projectMapper.toDto(testProject)).thenReturn(testProjectDto);
         projectService.endMission(1L, LocalDate.of(2026, 6, 30), "  Ended  ");
         assertThat(testProject.getEndReason()).isEqualTo("Ended");
@@ -804,7 +804,6 @@ class ProjectServiceTest extends ProjectServiceTestSupport {
         projectService.update(77L, dto);
         assertThat(esnOnly.getClient()).isSameAs(assigned);
 
-        when(projectRepository.save(esnOnly)).thenReturn(esnOnly);
         projectService.endMission(77L, java.time.LocalDate.of(2026, 12, 15), null);
         assertThat(esnOnly.getEndedOn()).isEqualTo(java.time.LocalDate.of(2026, 12, 15));
         assertThat(esnOnly.getEndReason()).isNull();

@@ -425,4 +425,33 @@ class NetworkConversationServiceTest {
         when(messages.findBySenderIdOrderByCreatedAtAsc(1L)).thenReturn(List.of(orphanMsg));
         assertThat(service.export(1L)).singleElement().satisfies(e -> assertThat(e.to()).isNull());
     }
+
+    @Test
+    void editableAndNowStayConsistentInBothUtcAndParisJvms() {
+        java.util.TimeZone previous = java.util.TimeZone.getDefault();
+        try {
+            for (String zoneId : List.of("UTC", "Europe/Paris")) {
+                java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(zoneId));
+                Instant instant = Instant.parse("2026-07-15T12:00:00Z");
+                NetworkConversations convs = new NetworkConversations(
+                    network,
+                    org.mockito.Mockito.mock(dev.swirlit.indezy.repository.NetworkMemberRepository.class),
+                    org.mockito.Mockito.mock(dev.swirlit.indezy.repository.NetworkFollowRepository.class),
+                    org.mockito.Mockito.mock(dev.swirlit.indezy.repository.NetworkRestrictionRepository.class),
+                    participants, messages,
+                    Clock.fixed(instant, java.time.ZoneOffset.UTC),
+                    org.mockito.Mockito.mock(dev.swirlit.indezy.realtime.NetworkPresence.class));
+                NetworkMessage recent = new NetworkMessage();
+                recent.setCreatedAt(LocalDateTime.ofInstant(instant.minusSeconds(60), java.time.ZoneId.of(zoneId)));
+                NetworkMessage expired = new NetworkMessage();
+                expired.setCreatedAt(LocalDateTime.ofInstant(instant.minusSeconds(20 * 60), java.time.ZoneId.of(zoneId)));
+
+                assertThat(convs.editable(recent)).as("recent message in %s", zoneId).isTrue();
+                assertThat(convs.editable(expired)).as("expired message in %s", zoneId).isFalse();
+                assertThat(convs.now()).isEqualTo(LocalDateTime.ofInstant(instant, java.time.ZoneId.of(zoneId)));
+            }
+        } finally {
+            java.util.TimeZone.setDefault(previous);
+        }
+    }
 }

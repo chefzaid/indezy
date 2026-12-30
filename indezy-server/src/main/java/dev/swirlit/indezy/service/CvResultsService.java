@@ -122,7 +122,7 @@ public class CvResultsService {
     /** Whether the opportunity was opened once the email had gone: after its sending, else on or after its day. */
     private static boolean openedAfter(Project project, ContactInteraction email) {
         return email.getEmailSentAt() != null ?
-            !project.getCreatedAt().atZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS).toInstant().isBefore(email.getEmailSentAt()) :
+            !project.getCreatedAt().atZone(java.time.ZoneId.systemDefault()).toInstant().isBefore(email.getEmailSentAt()) :
             !project.getCreatedAt().toLocalDate().isBefore(email.getOccurredOn());
     }
 

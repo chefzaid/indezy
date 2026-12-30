@@ -21,11 +21,20 @@ public class NetworkPollService {
     private final NetworkPostService posts;
     private final NetworkPollVoteRepository votes;
     private final Clock clock;
+    private NetworkLimits limits;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setLimits(NetworkLimits networkLimits) {
+        this.limits = networkLimits;
+    }
 
     /** Votes for a choice of a poll the reader can read, or changes their vote, while it is open. */
     @RetriedOnRace
     @Transactional
     public NetworkDtos.Post vote(Long userId, Long postId, int choice) {
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         NetworkPost post = posts.readable(userId, postId);
         if (post.getKind() != NetworkPostKind.POLL) {
             throw new InvalidStateException("Only a poll takes votes");
@@ -47,6 +56,9 @@ public class NetworkPollService {
     /** Retracts the reader's vote in a poll while it is still open. */
     @Transactional
     public NetworkDtos.Post retractVote(Long userId, Long postId) {
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         NetworkPost post = posts.readable(userId, postId);
         if (post.getKind() != NetworkPostKind.POLL) {
             throw new InvalidStateException("Only a poll takes votes");

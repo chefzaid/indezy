@@ -246,39 +246,52 @@ public class ActivityReportService {
                              String missionRole, String companyName, YearMonth month, double workedDays, PdfFile pdf, DocumentLanguage language) {
     }
 
-    @Transactional(readOnly = true)
+    private record PreparedLinkNotice(List<LinkNotice> shells, RenderInput pdfData) {
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public Optional<LinkNotice> linkNotice(Long projectId, YearMonth month) {
         return linkNotices(projectId, month).stream().findFirst();
     }
 
-    /** Validation link email notices for the mission's 0, 1 or 2 designated validators with distinct email addresses. */
-    @Transactional(readOnly = true)
+    /** Validation link email notices for the mission's 0, 1 or 2 designated validators; renders PDF outside the DB transaction. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public List<LinkNotice> linkNotices(Long projectId, YearMonth month) {
-        Project project = findProject(projectId);
-        List<Contact> recipients = Stream.of(project.getActivityValidator(), project.getSecondaryActivityValidator())
-            .filter(contact -> contact != null && contact.getEmail() != null && !contact.getEmail().isBlank())
-            .toList();
-        if (recipients.isEmpty()) {
+        PreparedLinkNotice prepared = tx.read(() -> {
+            Project project = findProject(projectId);
+            List<Contact> recipients = Stream.of(project.getActivityValidator(), project.getSecondaryActivityValidator())
+                .filter(contact -> contact != null && contact.getEmail() != null && !contact.getEmail().isBlank())
+                .toList();
+            if (recipients.isEmpty()) {
+                return null;
+            }
+            ActivityReport report = requireReport(projectId, month);
+            RenderInput pdfData = prepareRender(report, false);
+            DocumentLanguage templateLanguage = templateOf(project).language();
+            String consultantName = fullName(project.getFreelance());
+            String consultantEmail = project.getFreelance().getEmail();
+            Client approver = approverOf(project);
+            String companyName = approver != null ? approver.getCompanyName() : null;
+            double workedDays = report.getWorkedDays();
+            List<LinkNotice> shells = new ArrayList<>();
+            java.util.Set<String> seenEmails = new java.util.HashSet<>();
+            for (Contact contact : recipients) {
+                String email = contact.getEmail().strip();
+                if (seenEmails.add(email.toLowerCase(Locale.ROOT))) {
+                    shells.add(new LinkNotice(contact.getFirstName(), contact.getFullName(), email, consultantName, consultantEmail,
+                        project.getRole(), companyName, month, workedDays, null, templateLanguage));
+                }
+            }
+            return new PreparedLinkNotice(shells, pdfData);
+        });
+        if (prepared == null) {
             return List.of();
         }
-        ActivityReport report = requireReport(projectId, month);
-        PdfFile pdf = renderPdf(report);
-        DocumentLanguage templateLanguage = templateOf(project).language();
-        String consultantName = fullName(project.getFreelance());
-        String consultantEmail = project.getFreelance().getEmail();
-        Client approver = approverOf(project);
-        String companyName = approver != null ? approver.getCompanyName() : null;
-        double workedDays = report.getWorkedDays();
-        List<LinkNotice> notices = new ArrayList<>();
-        java.util.Set<String> seenEmails = new java.util.HashSet<>();
-        for (Contact contact : recipients) {
-            String email = contact.getEmail().strip();
-            if (seenEmails.add(email.toLowerCase(Locale.ROOT))) {
-                notices.add(new LinkNotice(contact.getFirstName(), contact.getFullName(), email, consultantName, consultantEmail,
-                    project.getRole(), companyName, month, workedDays, pdf, templateLanguage));
-            }
-        }
-        return notices;
+        PdfFile pdf = renderPrepared(prepared.pdfData());
+        return prepared.shells().stream()
+            .map(s -> new LinkNotice(s.contactFirstName(), s.contactFullName(), s.contactEmail(), s.consultantName(),
+                s.consultantEmail(), s.missionRole(), s.companyName(), s.month(), s.workedDays(), pdf, s.language()))
+            .toList();
     }
 
     /** What the freelancer (and any other designated validator) is told of the validator's answer; empty when the link leads nowhere. */
@@ -381,7 +394,7 @@ public class ActivityReportService {
         report.clearValidation();
         report.setSubmittedAt(null);
         report.setStatus(ActivityReportStatus.DRAFT);
-        ActivityReport saved = activityReportRepository.save(report);
+        ActivityReport saved = activityReportRepository.saveAndFlush(report);
         log.info("Reopened activity report {} of project {}", saved.getId(), projectId);
         return toDto(project, saved, true);
     }
@@ -507,7 +520,7 @@ public class ActivityReportService {
         Instant expiresAt = clock.instant().plus(LINK_VALIDITY);
         report.setValidationTokenHash(Tokens.sha256Hex(token));
         report.setValidationExpiresAt(expiresAt);
-        ActivityReport saved = activityReportRepository.save(report);
+        ActivityReport saved = activityReportRepository.saveAndFlush(report);
         log.info("Issued a validation link for activity report {} of project {}", saved.getId(), project.getId());
         return new ActivityReportLinkDto(token, expiresAt, toDto(project, saved, true));
     }
@@ -716,10 +729,6 @@ public class ActivityReportService {
         byte[] content = input.logBullets().isEmpty() ? pdfRenderer.render(input.document()) :
             pdfRenderer.render(input.document(), input.logBullets());
         return new PdfFile(input.fileName(), content);
-    }
-
-    private PdfFile renderPdf(ActivityReport report) {
-        return renderPrepared(prepareRender(report, false));
     }
 
     /** The freelancer's company as the invoices print it, from the same company settings, and their email and phone. */

@@ -319,15 +319,15 @@ class NetworkConversations {
         return members.findByUserId(userId).map(NetworkMember::showsReadReceipts).orElse(false);
     }
 
-    /** Whether a message is still in its edit window. */
+    /** Whether a message is still in its edit window (comparing against BaseEntity's JVM-local @CreatedDate). */
     boolean editable(NetworkMessage message) {
-        return !message.isDeleted() && message.getCreatedAt().atZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS).toInstant().plus(EDIT_WINDOW)
+        return !message.isDeleted() && message.getCreatedAt().atZone(java.time.ZoneId.systemDefault()).toInstant().plus(EDIT_WINDOW)
             .isAfter(clock.instant());
     }
 
-    /** Now, in the Paris zone. */
+    /** Now in the JVM default zone, matching BaseEntity's @CreatedDate timestamps. */
     LocalDateTime now() {
-        return LocalDateTime.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS));
+        return LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault()));
     }
 
     static String excerpt(String text) {

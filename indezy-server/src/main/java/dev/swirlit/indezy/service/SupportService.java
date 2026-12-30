@@ -241,7 +241,7 @@ public class SupportService {
         SupportRequest request = requests.findById(requestId).filter(found -> Objects.equals(found.getUserId(), userId))
             .orElseThrow(() -> new ResourceNotFoundException("Support request not found"));
         if (request.getStatus() != SupportRequest.Status.OPEN ||
-            (request.getCreatedAt() != null && request.getCreatedAt().isBefore(LocalDateTime.now(clock).minus(ATTACH_WITHIN)))) {
+            (request.getCreatedAt() != null && request.getCreatedAt().isBefore(LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())).minus(ATTACH_WITHIN)))) {
             throw new InvalidStateException("Files go with a request when it is sent: send a new request to add more");
         }
         if (attachments.countByRequestId(requestId) >= SupportAttachment.PER_REQUEST) {

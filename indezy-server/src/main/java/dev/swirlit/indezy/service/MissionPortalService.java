@@ -163,6 +163,7 @@ public class MissionPortalService {
     public LinkDto patch(Long freelanceId, Long projectId, Long id, PatchRequest request) {
         MissionPortalLink entity = links.findByIdAndProjectIdAndFreelanceId(id, projectId, freelanceId)
             .orElseThrow(() -> new ResourceNotFoundException("Mission portal link not found"));
+        OptimisticLocks.check(MissionPortalLink.class, id, request.version(), entity.getVersion());
         if (request.label() != null && !request.label().isBlank()) {
             entity.setLabel(request.label().strip());
         }
@@ -206,7 +207,7 @@ public class MissionPortalService {
         String rawToken = Tokens.random();
         entity.setTokenHash(Tokens.sha256Hex(rawToken));
         entity.setRevokedAt(null);
-        return new CreatedLink(toDto(links.save(entity)), rawToken);
+        return new CreatedLink(toDto(links.saveAndFlush(entity)), rawToken);
     }
 
     @Transactional

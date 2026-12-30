@@ -60,6 +60,12 @@ public class NetworkIdeaService {
     private final NetworkNotificationService notices;
     private final AdminService admin;
     private final Clock clock;
+    private NetworkLimits limits;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setLimits(NetworkLimits networkLimits) {
+        this.limits = networkLimits;
+    }
 
     /** A page of the board: the ideas of a status (all but the merged when none), those whose words hold what was typed. */
     @Transactional(readOnly = true)
@@ -96,7 +102,10 @@ public class NetworkIdeaService {
     @Transactional
     public NetworkIdeaDtos.Idea create(Long userId, NetworkIdeaDtos.NewIdea request) {
         network.requireMember(userId);
-        if (ideas.countByAuthorIdAndCreatedAtAfter(userId, LocalDateTime.now(clock).minusDays(1)) >= DAILY_MAX) {
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
+        if (ideas.countByAuthorIdAndCreatedAtAfter(userId, LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())).minusDays(1)) >= DAILY_MAX) {
             throw new InvalidStateException("A member proposes " + DAILY_MAX + " ideas a day at most");
         }
         NetworkIdea idea = new NetworkIdea();
@@ -114,6 +123,9 @@ public class NetworkIdeaService {
     @Transactional
     public NetworkIdeaDtos.Idea update(Long userId, Long id, NetworkIdeaDtos.NewIdea request) {
         network.requireMember(userId);
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         NetworkIdea idea = idea(id);
         if (!userId.equals(idea.getAuthorId())) {
             throw new AccessDeniedException("Only its author changes an idea");
@@ -147,6 +159,9 @@ public class NetworkIdeaService {
     @Transactional
     public NetworkIdeaDtos.Idea vote(Long userId, Long id, boolean on) {
         network.requireMember(userId);
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         NetworkIdea idea = idea(id);
         Optional<NetworkIdeaVote> known = votes.findByIdeaIdAndUserId(id, userId);
         if (on && known.isEmpty()) {

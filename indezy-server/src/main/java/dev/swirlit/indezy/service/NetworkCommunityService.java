@@ -127,6 +127,9 @@ public class NetworkCommunityService {
     /** Changes a community's name and description: its moderators. */
     @Transactional
     public NetworkCommunityDtos.Page update(Long userId, String slug, NetworkCommunityDtos.NewCommunity request) {
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         NetworkCommunity community = moderated(userId, slug);
         community.setName(request.name().strip());
         community.setDescription(blankToNull(request.description()));
@@ -149,6 +152,9 @@ public class NetworkCommunityService {
     @Transactional
     public NetworkCommunityDtos.Page join(Long userId, String slug) {
         network.requireMember(userId);
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         NetworkCommunity community = community(slug);
         Optional<NetworkCommunityMember> known = memberships.findByCommunityIdAndUserId(community.getId(), userId);
         if (known.filter(NetworkCommunityMember::isRemoved).isPresent()) {

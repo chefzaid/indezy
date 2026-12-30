@@ -126,6 +126,7 @@ class CvProfileServiceTest {
     @Test
     void closestToProjectParsesPipeStacksAndEnforcesWorkspaceOwnership() {
         var profileRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRepository.class);
+        org.mockito.Mockito.lenient().when(profileRepo.saveAndFlush(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> inv.getArgument(0));
         var revRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRevisionRepository.class);
         var intRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ContactInteractionRepository.class);
         var attRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ProjectAttachmentRepository.class);
@@ -177,6 +178,7 @@ class CvProfileServiceTest {
     @Test
     void coversArchiveMakeDefaultReorderDefaultLookDuplicateAndTwinLifecycleGuards() {
         var profileRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRepository.class);
+        org.mockito.Mockito.lenient().when(profileRepo.saveAndFlush(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> inv.getArgument(0));
         var revRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRevisionRepository.class);
         var intRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ContactInteractionRepository.class);
         var attRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ProjectAttachmentRepository.class);
@@ -232,6 +234,7 @@ class CvProfileServiceTest {
     @Test
     void coversCreateUpdateDeleteArchiveTwinHistoryRestoreFilesAndPreview() {
         var profileRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRepository.class);
+        org.mockito.Mockito.lenient().when(profileRepo.saveAndFlush(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> inv.getArgument(0));
         var revRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRevisionRepository.class);
         var intRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ContactInteractionRepository.class);
         var attRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ProjectAttachmentRepository.class);
@@ -333,6 +336,7 @@ class CvProfileServiceTest {
     @Test
     void coversDefaultFileNullLanguageBlankAccentTwinSwitchHistoryRestoreAndRevisionsCap() {
         var profileRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRepository.class);
+        org.mockito.Mockito.lenient().when(profileRepo.saveAndFlush(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> inv.getArgument(0));
         var revRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRevisionRepository.class);
         var intRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ContactInteractionRepository.class);
         var attRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ProjectAttachmentRepository.class);
@@ -349,6 +353,7 @@ class CvProfileServiceTest {
         org.mockito.Mockito.when(dossierSvc.missionIds(1L)).thenReturn(List.of(10L, 11L));
         org.mockito.Mockito.when(careerSvc.experiences(1L)).thenReturn(List.of());
         org.mockito.Mockito.when(profileRepo.save(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> inv.getArgument(0));
+        org.mockito.Mockito.when(profileRepo.saveAndFlush(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> inv.getArgument(0));
 
         // Blank accent normalized to null on create
         CvProfileDtos.Details blankAccent = new CvProfileDtos.Details("EN Lead", DocumentLanguage.EN, null, null,
@@ -420,6 +425,7 @@ class CvProfileServiceTest {
     @Test
     void coversArchivedTwinRestoreDuplicateShortNameUnarchiveDefaultPromoteExportDedupAndRevisionPruning() {
         var profileRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRepository.class);
+        org.mockito.Mockito.lenient().when(profileRepo.saveAndFlush(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> inv.getArgument(0));
         var revRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRevisionRepository.class);
         var intRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ContactInteractionRepository.class);
         var attRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ProjectAttachmentRepository.class);
@@ -436,6 +442,13 @@ class CvProfileServiceTest {
         org.mockito.Mockito.when(dossierSvc.missionIds(1L)).thenReturn(List.of(10L));
         org.mockito.Mockito.when(careerSvc.experiences(1L)).thenReturn(List.of());
         org.mockito.Mockito.when(profileRepo.save(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> {
+            dev.swirlit.indezy.model.CvProfile p = inv.getArgument(0);
+            if (p.getId() == null) {
+                p.setId(50L);
+            }
+            return p;
+        });
+        org.mockito.Mockito.when(profileRepo.saveAndFlush(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> {
             dev.swirlit.indezy.model.CvProfile p = inv.getArgument(0);
             if (p.getId() == null) {
                 p.setId(50L);
@@ -502,6 +515,7 @@ class CvProfileServiceTest {
     @Test
     void coversChangesMatrixClosestToProjectVisibilityTogglesAndTwinEdgeBranches() {
         var profileRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRepository.class);
+        org.mockito.Mockito.lenient().when(profileRepo.saveAndFlush(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> inv.getArgument(0));
         var revRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRevisionRepository.class);
         var intRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ContactInteractionRepository.class);
         var attRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ProjectAttachmentRepository.class);
@@ -586,6 +600,7 @@ class CvProfileServiceTest {
 
         org.mockito.Mockito.when(profileRepo.countByFreelanceIdAndArchivedFalse(1L)).thenReturn(1L);
         org.mockito.Mockito.when(profileRepo.save(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> inv.getArgument(0));
+        org.mockito.Mockito.when(profileRepo.saveAndFlush(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> inv.getArgument(0));
         activeProf.setName("N".repeat(dev.swirlit.indezy.model.CvProfile.NAME_MAX));
         assertThat(svc.duplicate(1L, 1L, 3L).name()).hasSize(dev.swirlit.indezy.model.CvProfile.NAME_MAX);
         assertThat(svc.reorder(1L, List.of(999L, 3L))).hasSize(1);
@@ -612,6 +627,7 @@ class CvProfileServiceTest {
     @Test
     void coversDefaultFileLanguageTwinFallbackWriteNullsAndClosestToProjectEdges() {
         var profileRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRepository.class);
+        org.mockito.Mockito.lenient().when(profileRepo.saveAndFlush(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> inv.getArgument(0));
         var revRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRevisionRepository.class);
         var intRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ContactInteractionRepository.class);
         var attRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ProjectAttachmentRepository.class);
@@ -685,6 +701,13 @@ class CvProfileServiceTest {
             p.setId(30L);
             return p;
         });
+        org.mockito.Mockito.when(profileRepo.saveAndFlush(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> {
+            dev.swirlit.indezy.model.CvProfile p = inv.getArgument(0);
+            if (p.getId() == null) {
+                p.setId(30L);
+            }
+            return p;
+        });
         CvProfileDtos.Details custom = new CvProfileDtos.Details("Custom", null, " ", " ",
             java.util.Arrays.asList(null, "  ", "Java", "Java"), List.of(), List.of(),
             null, " #1a2b3c ", true, "  ", 700, null, false, false, false, false);
@@ -711,6 +734,7 @@ class CvProfileServiceTest {
     @Test
     void coversRemainingChangesArchiveDeleteMakeDefaultExportAndAvatarPhotoBranches() {
         var profileRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRepository.class);
+        org.mockito.Mockito.lenient().when(profileRepo.saveAndFlush(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> inv.getArgument(0));
         var revRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRevisionRepository.class);
         var intRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ContactInteractionRepository.class);
         var attRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ProjectAttachmentRepository.class);
@@ -794,6 +818,7 @@ class CvProfileServiceTest {
     @Test
     void coversArchivedFilterNullTwinDifferentLanguageAndTruncatedFields() {
         var profileRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRepository.class);
+        org.mockito.Mockito.lenient().when(profileRepo.saveAndFlush(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> inv.getArgument(0));
         var revRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.CvProfileRevisionRepository.class);
         var intRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ContactInteractionRepository.class);
         var attRepo = org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ProjectAttachmentRepository.class);
@@ -851,6 +876,13 @@ class CvProfileServiceTest {
             dev.swirlit.indezy.model.enums.DossierFormat.PDF);
 
         org.mockito.Mockito.when(profileRepo.save(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> {
+            dev.swirlit.indezy.model.CvProfile p = inv.getArgument(0);
+            if (p.getId() == null) {
+                p.setId(4L);
+            }
+            return p;
+        });
+        org.mockito.Mockito.when(profileRepo.saveAndFlush(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> {
             dev.swirlit.indezy.model.CvProfile p = inv.getArgument(0);
             if (p.getId() == null) {
                 p.setId(4L);

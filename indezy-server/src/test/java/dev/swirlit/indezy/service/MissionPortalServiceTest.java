@@ -175,7 +175,7 @@ class MissionPortalServiceTest {
         when(links.findByIdAndProjectIdAndFreelanceId(100L, 10L, 1L)).thenReturn(Optional.of(stored));
 
         LinkDto patched = service.patch(1L, 10L, 100L, new PatchRequest(
-            "New Label", "new@corp.fr", null, true, false, true, false, true, false));
+            "New Label", "new@corp.fr", null, true, false, true, false, true, false, null));
         assertThat(patched.label()).isEqualTo("New Label");
         assertThat(patched.expiresAt()).isNull();
         assertThat(patched.showCras()).isFalse();
@@ -373,7 +373,7 @@ class MissionPortalServiceTest {
 
         Instant later = NOW.plusSeconds(7200);
         LinkDto updated = service.patch(1L, 10L, 200L, new PatchRequest(
-            "   ", "  ", later, false, null, null, null, null, null));
+            "   ", "  ", later, false, null, null, null, null, null, null));
         assertThat(updated.label()).isEqualTo("Portal");
         assertThat(updated.recipientEmail()).isNull();
         assertThat(updated.expiresAt()).isEqualTo(later);
@@ -546,7 +546,7 @@ class MissionPortalServiceTest {
 
         assertThatThrownBy(() -> service.open(null)).isInstanceOf(ResourceNotFoundException.class);
         when(links.findByIdAndProjectIdAndFreelanceId(999L, 10L, 1L)).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.patch(1L, 10L, 999L, new PatchRequest(null, null, null, null, null, null, null, null, null)))
+        assertThatThrownBy(() -> service.patch(1L, 10L, 999L, new PatchRequest(null, null, null, null, null, null, null, null, null, null)))
             .isInstanceOf(ResourceNotFoundException.class);
         assertThatThrownBy(() -> service.rotate(1L, 10L, 999L)).isInstanceOf(ResourceNotFoundException.class);
         assertThatThrownBy(() -> service.revoke(1L, 10L, 999L)).isInstanceOf(ResourceNotFoundException.class);
@@ -625,7 +625,7 @@ class MissionPortalServiceTest {
 
         // patch with blank label & expiresAt (clearExpiry=false); sendPortalEmail catches RuntimeException & InterruptedException & unconfigured
         when(links.findByIdAndProjectIdAndFreelanceId(401L, 10L, 1L)).thenReturn(Optional.of(link));
-        LinkDto patched = service.patch(1L, 10L, 401L, new PatchRequest("   ", null, NOW.plusSeconds(60), false, null, null, null, null, null));
+        LinkDto patched = service.patch(1L, 10L, 401L, new PatchRequest("   ", null, NOW.plusSeconds(60), false, null, null, null, null, null, null));
         assertThat(patched.expiresAt()).isEqualTo(NOW.plusSeconds(60));
 
         when(links.findByProjectIdAndFreelanceIdOrderByCreatedAtDescIdDesc(10L, 1L)).thenReturn(List.of());
@@ -675,7 +675,7 @@ class MissionPortalServiceTest {
         link.setTokenHash(Tokens.sha256Hex(raw));
         when(links.findByIdAndProjectIdAndFreelanceId(500L, 10L, 1L)).thenReturn(Optional.of(link));
         LinkDto unchanged = service.patch(1L, 10L, 500L,
-            new PatchRequest(null, null, null, false, null, null, null, null, null));
+            new PatchRequest(null, null, null, false, null, null, null, null, null, null));
         assertThat(unchanged.label()).isEqualTo("Kept");
 
         // decideCra rejects DRAFT report

@@ -172,7 +172,7 @@ class SupportServiceTest {
         req.setId(10L);
         req.setUserId(1L);
         req.setStatus(SupportRequest.Status.OPEN);
-        req.setCreatedAt(LocalDateTime.ofInstant(NOW, ZoneOffset.UTC));
+        req.setCreatedAt(LocalDateTime.ofInstant(NOW, java.time.ZoneId.systemDefault()));
         when(requests.findById(10L)).thenReturn(Optional.of(req));
         when(attachments.countByRequestId(10L)).thenReturn(0L);
         when(attachments.save(any())).thenAnswer(inv -> {
@@ -286,7 +286,7 @@ class SupportServiceTest {
         req.setId(20L);
         req.setUserId(1L);
         req.setStatus(SupportRequest.Status.OPEN);
-        req.setCreatedAt(LocalDateTime.ofInstant(NOW, ZoneOffset.UTC));
+        req.setCreatedAt(LocalDateTime.ofInstant(NOW, java.time.ZoneId.systemDefault()));
         when(requests.findById(20L)).thenReturn(Optional.of(req));
         when(attachments.countByRequestId(20L)).thenReturn(0L);
         when(attachments.save(any())).thenAnswer(inv -> {

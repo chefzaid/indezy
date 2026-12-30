@@ -519,8 +519,11 @@ public class NetworkPostService {
      */
     @Transactional
     public NetworkDtos.Post edit(Long userId, Long postId, NetworkDtos.NewPost request) {
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         NetworkPost post = ownPost(userId, postId);
-        if (post.getCreatedAt().atZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS).toInstant().plus(EDIT_WINDOW).isBefore(clock.instant())) {
+        if (post.getCreatedAt().atZone(java.time.ZoneId.systemDefault()).toInstant().plus(EDIT_WINDOW).isBefore(clock.instant())) {
             throw new InvalidStateException("A post can only be edited in the 15 minutes after it is posted");
         }
         String previousText = post.getText();
@@ -592,6 +595,9 @@ public class NetworkPostService {
     @RetriedOnRace
     @Transactional
     public NetworkDtos.Post like(Long userId, Long postId, NetworkReaction reaction) {
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         NetworkPost post = readable(userId, postId);
         Optional<NetworkLike> existing = likes.findByPostIdAndUserId(postId, userId);
         if (reaction != null && existing.isEmpty()) {

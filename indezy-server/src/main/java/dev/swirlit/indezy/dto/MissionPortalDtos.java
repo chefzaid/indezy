@@ -42,7 +42,8 @@ public final class MissionPortalDtos {
         Boolean showInvoices,
         Boolean showCompliancePack,
         Boolean showPurchaseOrders,
-        Boolean allowTestimonial
+        Boolean allowTestimonial,
+        Long version
     ) {
     }
 

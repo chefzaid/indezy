@@ -522,7 +522,7 @@ public class InvoiceService {
         if (invoice.isCreditNote()) {
             webhooks.publish(freelanceId, WebhookEvent.INVOICE_ISSUED, WebhookPayloads.invoice(invoice));
         }
-        return toDto(invoice);
+        return toDto(invoices.saveAndFlush(invoice));
     }
 
     /** Records a full or partial payment of an issued invoice, or clears payments when {@code paidOn} is null. */
@@ -540,7 +540,7 @@ public class InvoiceService {
             invoice.setPaidOn(null);
             invoice.setPaidAmount(null);
             invoice.setStatus(InvoiceStatus.ISSUED);
-            return toDto(invoice);
+            return toDto(invoices.saveAndFlush(invoice));
         }
         if (invoice.getIssueDate() != null && paidOn.isBefore(invoice.getIssueDate())) {
             throw new IllegalArgumentException("The payment date cannot be before the invoice issue date");
@@ -559,7 +559,7 @@ public class InvoiceService {
                 webhooks.publish(freelanceId, WebhookEvent.INVOICE_PAID, WebhookPayloads.invoice(invoice));
                 pushInvoice(freelanceId, invoice, true);
             }
-            return toDto(invoice);
+            return toDto(invoices.saveAndFlush(invoice));
         }
         if (amount.signum() <= 0) {
             throw new IllegalArgumentException("Payment amount must be positive");
@@ -581,7 +581,7 @@ public class InvoiceService {
         } else {
             invoice.setStatus(InvoiceStatus.ISSUED);
         }
-        return toDto(invoice);
+        return toDto(invoices.saveAndFlush(invoice));
     }
 
     /** Finds the active purchase order number for the invoice's mission and period/issue date, for Factur-X BT-13. */
@@ -653,7 +653,7 @@ public class InvoiceService {
         invoice.setRemindedOn(today);
         webhooks.publish(freelanceId, WebhookEvent.INVOICE_OVERDUE, WebhookPayloads.invoice(invoice));
         pushInvoice(freelanceId, invoice, false);
-        return toDto(invoice);
+        return toDto(invoices.saveAndFlush(invoice));
     }
 
     private Transactions tx = Transactions.inline();

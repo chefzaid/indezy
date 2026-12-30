@@ -114,6 +114,9 @@ public class NetworkCommentService {
     @RetriedOnRace
     @Transactional
     public NetworkDtos.Comment like(Long readerId, Long commentId, boolean liked) {
+        if (limits != null) {
+            limits.notSuspended(readerId);
+        }
         NetworkComment comment = comments.findById(commentId).orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
         NetworkPost post = posts.readable(readerId, comment.getPostId());
         Set<Long> blocked = Set.copyOf(restrictions.blockedEitherWay(readerId));

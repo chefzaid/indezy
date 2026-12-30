@@ -1,5 +1,37 @@
 # TODO
 
+## High priority — Production Timezone, Moderation, N+1, Frontend Polish, Monolith & E2E Pass 5 (2026-12-30)
+
+Fifth codebase-verified consolidation pass fixing the production UTC vs `Europe/Paris` `@CreatedDate` timezone mismatch (post edit, message edit/delete, unread tracking), remaining stale `@Version` updates & `notSuspended` moderation gaps, TX-across-PDF rendering, N+1 queries & hot `@Index`es, orphan deletion cleanups, security/integration test gaps, frontend HTTP races / ObjectURL leak / unconfirmed destructive actions / WCAG contrast / i18n, backend & frontend monolith decomposition, documentation/help-center contradictions, and remaining Playwright E2E + Profile WCAG tab coverage (**Batches BG–BL**).
+
+- [x] **Batch BG — Backend P0 Production Timezone Alignment, Stale `@Version` Flushes, Suspension & TX-Across-PDF Fixes**
+  - Align `BaseEntity.createdAt`/`updatedAt` comparisons with `ZoneId.systemDefault()` across `NetworkPostService.edit()`, `NetworkConversations.editable()`/`now()`, `NetworkConversationService.read()`, `CvResultsService`, `DashboardReminders`, `SupportService`, `AccountSessionService`, `NetworkIdeaService`, and `AccountDeletionService` (with unit tests verifying both UTC and `Europe/Paris` JVMs).
+  - Switch `save()` → `saveAndFlush()` before DTO mapping across 9 services (`DocumentTermsService`, `ActivityReportService`, `ProjectService`, `CvProfileService`, `InvoiceService`, `QuoteService`, `BookingService`, `ContactInteractionService`, `MissionPortalService`) and enforce `OptimisticLocks.check` in `MissionPortalService.patch`.
+  - Enforce `NetworkLimits.notSuspended(userId)` across `NetworkReviewService`, `NetworkIdeaService`, `NetworkPostService` (`edit`/`like`), `NetworkMessageService` (`edit`/`react`), `NetworkPollService`, `NetworkCommentService.like`, and `NetworkCommunityService` (`update`/`join`).
+  - Move `renderPdf(report)` outside the DB transaction in `ActivityReportService.linkNotices()`.
+
+- [ ] **Batch BH — Backend N+1 Queries, Hot `@Index`es, Orphan Cleanup, Rate-Limit Tiers & Security Integration Tests**
+  - Eliminate N+1 queries in `PurchaseOrderService.alerts()`, `ContactEmailScheduleService.schedule()`/`remind()`, `NetworkMeetupService.remindDue()`, and `QuoteController.sendByEmail()`; add 6 hot JPA `@Index`es (`NetworkConversation`, `NetworkPost`, `NetworkReport` x2, `NetworkReview`, `NetworkMember`).
+  - Clean up orphans on delete (`subcontractor_entries.expense_id` in `ExpenseService.delete()`, `network_notifications.community_id` in `NetworkCommunityService.delete()`, `network_held.post_id` in `NetworkPostService.remove()`); align rate-limit tiers (`PUBLIC_HEAVY` for public decision/testimonial/booking writes, `HEAVY` for invoice/quote email renders, `AccountRequestLimiter` on `2fa/enable` & `api-tokens`).
+  - Add HTTP integration tests for 2FA login + TOTP replay + recovery codes + 2FA restore, Public Mission Portal expiry/disabled/visibility/IDOR/400/409 edges, Contact CRA-validator FK deletion, `ProspectionSequenceJob.dispatchDue()` E2E execution, and Forfait/Subcontracting/MissionLog CRUD + 409 conflicts.
+
+- [ ] **Batch BI — Frontend P1 Races, ObjectURL Leak, Confirmation/Busy Guards & WCAG/Contrast/i18n Fixes**
+  - Fix 7 concurrent HTTP races (`network-search-results`, `member-directory`, `simulators` `runAreArce`/`runStaffRoi`/`runMultiYear`, `saved-posts`, `tag-page`, `company-health`, `cv-results`) and `cv-profile-dialog.component.ts` ObjectURL leak.
+  - Add confirmation dialogs & double-submit busy guards across `mission-portal-card`, `forfait-tracking-card`, `subcontracting-card`, `recurring-expenses-panel`, `mission-log-card`, `unavailability-panel`, `mission-portal-page`, `simulators`, `member-page`, `network-event`, `profile-follow-requests`, and `prospection-sequence-panel`.
+  - Fix WCAG 2.2 AA contrast failures (`#059669` → `#047857`, `#f59e0b` → `#b45309` light mode), unlabeled determinate `<mat-progress-bar>`s & checkbox, presets group `role="group"` + translated `aria-label`, and hardcoded `€/m`/`€/an`/`€/j`/`€/km` units in `simulators.component.html` & `profile-personal-info.component.html`.
+
+- [ ] **Batch BJ — Cohesive Backend & Frontend Monolith Decomposition**
+  - Backend: extract `SimulatorCompanyRegimes` + `SimulatorCumulRegimes` from `SimulatorEngine.java`, `TagRenameService` from `ProjectService.java`, and `NetworkReviewModerationService` from `NetworkReviewService.java`.
+  - Frontend: extract `ProfileSecurityComponent` & `ProfilePreferencesComponent` from `profile.component.ts`, and `ProjectStepsCardComponent` from `project-detail.component.ts`.
+
+- [ ] **Batch BK — Documentation & EN/FR Help Center Drift Repair**
+  - Fix all verified factual contradictions (8 recovery codes with no regeneration endpoint, `ApiRateLimitFilter` `/network/stream` & AI/heavy routes & redacted path logging, 20 MB import cap, `currentPassword` deletion confirmation, 8 `FeatureFlag`s, resolved mobile-app decision) across `docs/` and `help/{en,fr}/{account,faq}.md`.
+  - Update `help/{en,fr}/{calendar,activity-reports,clients-contacts,pipeline}.md` with Wave 1–5 & Reputation v2 parity.
+
+- [ ] **Batch BL — Extended Playwright E2E Journeys, Remaining Profile Tabs WCAG 2.2 AA & Full Pass 5 Verification**
+  - Add Playwright E2E flows for Recurring Expenses, Calendar Unavailability, Prospection Drip Sequences, Mission Delivery panels (Forfait, Subcontracting, Transition), 2FA login challenge & Account-On-Hold restore, Storage Quota `413` upload UX, Simulators Tabs 4–7, and Admin Support tab; audit remaining 5 `/profile` tabs (`personal`, `offers`, `emails`, `public`, `network`) in `accessibility.spec.ts`.
+  - Verify full authoritative backend `mvn verify`, frontend lint/tests/build, and solo Playwright E2E/WCAG.
+
 ## High priority — Deep Stability, Resilience, Security, Monolith & E2E Pass 4 (2026-12-30)
 
 Fourth codebase-verified consolidation pass addressing contact-deletion FK crashes, WebP transcoder deadlock/pixel-bomb hardening, stale optimistic-lock `@Version` updates across 7 services, GDPR `bookings.phone` retention, remaining TX-across-I/O & rate-limit gaps, backend integration coverage (all 10 API token scopes, multi-surface 413/429, extended GDPR import round-trip, webhook SSRF/3xx), frontend P0/P1 races & WCAG/i18n/extension bugs, monolith decomposition, K8s/CI/observability hardening, and Playwright E2E coverage (**Batches AZ–BF**).

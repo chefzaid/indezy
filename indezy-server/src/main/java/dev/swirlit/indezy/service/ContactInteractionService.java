@@ -136,7 +136,7 @@ public class ContactInteractionService {
         } else if (before == ReplyKind.DO_NOT_CONTACT) {
             answer.getContact().setDoNotContact(false);
         }
-        return toDto(answer);
+        return toDto(interactions.saveAndFlush(answer));
     }
 
     public void delete(Long contactId, Long id) {

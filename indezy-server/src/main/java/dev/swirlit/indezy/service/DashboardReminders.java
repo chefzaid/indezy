@@ -45,8 +45,8 @@ final class DashboardReminders {
                 project.getUpdatedAt() == null || project.getArchivedAt() != null) {
                 continue;
             }
-            long daysSinceActivity = ChronoUnit.DAYS.between(project.getUpdatedAt().atZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS),
-                now.atZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS));
+            long daysSinceActivity = ChronoUnit.DAYS.between(project.getUpdatedAt().atZone(java.time.ZoneId.systemDefault()),
+                now.atZone(java.time.ZoneId.systemDefault()));
             if (daysSinceActivity >= inactivityDays) {
                 stale.add(DashboardStatsDto.StaleOpportunity.builder()
                     .projectId(project.getId())

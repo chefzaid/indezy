@@ -21,7 +21,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
-import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -43,8 +42,7 @@ class AuthServiceBranchTest {
         JobBoardSources sources = mock(JobBoardSources.class);
         AccountDeletionService deletion = mock(AccountDeletionService.class);
         AccountEmailService emails = mock(AccountEmailService.class);
-        Transactions tx = mock(Transactions.class);
-        when(tx.write(any())).thenAnswer(inv -> ((Supplier<?>) inv.getArgument(0)).get());
+        Transactions tx = Transactions.inline();
 
         AuthService service = new AuthService(users, freelances, encoder, sessions, events, decoder, totp, sources, deletion, emails, tx);
 

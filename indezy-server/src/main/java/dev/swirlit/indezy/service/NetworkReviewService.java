@@ -88,7 +88,13 @@ public class NetworkReviewService {
     private InvoiceRepository invoices;
     private ActivityReportRepository activityReports;
     private CompanyWatchService companyWatches;
+    private NetworkLimits networkLimits;
     private java.time.Clock clock = java.time.Clock.systemUTC();
+
+    @Autowired(required = false)
+    void setNetworkLimits(NetworkLimits limits) {
+        this.networkLimits = limits;
+    }
 
     @Autowired(required = false)
     void setClock(java.time.Clock clock) {
@@ -187,6 +193,9 @@ public class NetworkReviewService {
     @Transactional
     public NetworkReviewDtos.Company write(Long userId, Long freelanceId, Long clientId, NetworkReviewDtos.Draft draft) {
         network.requireMember(userId);
+        if (networkLimits != null) {
+            networkLimits.notSuspended(userId);
+        }
         Client client = client(freelanceId, clientId);
         NetworkReviewTrack track = draft.resolvedTrack();
         validateTrackEligibilityAndRatings(freelanceId, clientId, track, draft);
@@ -241,6 +250,9 @@ public class NetworkReviewService {
     @Transactional
     public NetworkReviewDtos.HelpfulVoteResult toggleHelpful(Long userId, Long reviewId) {
         network.requireMember(userId);
+        if (networkLimits != null) {
+            networkLimits.notSuspended(userId);
+        }
         NetworkReview review = reviews.findById(reviewId)
             .filter(r -> r.getStatus() == NetworkReviewStatus.PUBLISHED)
             .orElseThrow(() -> new ResourceNotFoundException("Review not found"));

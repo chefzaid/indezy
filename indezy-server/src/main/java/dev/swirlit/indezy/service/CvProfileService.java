@@ -84,7 +84,7 @@ public class CvProfileService {
     public CvProfileDtos.Profile review(Long userId, Long freelanceId, Long id) {
         CvProfile profile = owned(freelanceId, id);
         stamp(profile, facts(userId, freelanceId));
-        return dto(profile);
+        return dto(profiles.saveAndFlush(profile));
     }
 
     /** The profile's facts now: its skills and certifications, its won missions' and past positions' title, dates and stack by key. */
@@ -273,7 +273,7 @@ public class CvProfileService {
         } else if (!archived && profiles.findFirstByFreelanceIdAndDefaultProfileTrue(freelanceId).isEmpty()) {
             profile.setDefaultProfile(true);
         }
-        return dto(profile);
+        return dto(profiles.saveAndFlush(profile));
     }
 
     @Transactional
@@ -283,7 +283,7 @@ public class CvProfileService {
             throw new InvalidStateException("Bring the CV profile back from the archive first");
         }
         profiles.findByFreelanceIdOrderByCreatedAtAscIdAsc(freelanceId).forEach(profile -> profile.setDefaultProfile(profile == chosen));
-        return dto(chosen);
+        return dto(profiles.saveAndFlush(chosen));
     }
 
     /** The profile's headline, summary, skills, won missions and past positions, to pick from and word. */
@@ -531,10 +531,10 @@ public class CvProfileService {
         twin.setPositions(json(twinItems("position", from.positions(), career.experiences(freelanceId).stream().map(CareerDtos.Experience::id).toList(),
             translated)));
         stamp(twin, facts(userId, freelanceId));
-        twin = profiles.save(twin);
+        twin = profiles.saveAndFlush(twin);
         twin.setTwinId(source.getId());
         source.setTwinId(twin.getId());
-        return dto(twin);
+        return dto(profiles.saveAndFlush(twin));
     }
 
     /**
@@ -683,7 +683,7 @@ public class CvProfileService {
         keep(profile, CvProfileRevision.Kind.RESTORE, details);
         write(profile, details);
         stamp(profile, facts(userId, freelanceId));
-        return dto(profile);
+        return dto(profiles.saveAndFlush(profile));
     }
 
     private static CvProfileDtos.Revision revision(CvProfileRevision revision) {

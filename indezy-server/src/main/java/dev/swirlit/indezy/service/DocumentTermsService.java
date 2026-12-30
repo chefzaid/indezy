@@ -92,6 +92,7 @@ public class DocumentTermsService {
             BillingIdentity billing = Objects.requireNonNullElseGet(freelance.getBilling(), BillingIdentity::new);
             billing.setQuoteTermsFileId(saved.getId());
             freelance.setBilling(billing);
+            freelance = freelances.saveAndFlush(freelance);
             log.info("Workspace {} set terms file {} ({} pages)", freelanceId, saved.getId(), counted);
             return BillingIdentityService.toDto(freelance);
         });
@@ -103,6 +104,7 @@ public class DocumentTermsService {
         Freelance freelance = freelance(freelanceId);
         if (freelance.getBilling() != null) {
             freelance.getBilling().setQuoteTermsFileId(null);
+            freelance = freelances.saveAndFlush(freelance);
         }
         return BillingIdentityService.toDto(freelance);
     }

@@ -608,7 +608,7 @@ public class ProjectService {
         project.setLostReason(lostReason);
         // Who refused and why only apply to refused opportunities, the end of a mission to won ones.
         project.clearOtherOutcomes();
-        Project updatedProject = projectRepository.save(project);
+        Project updatedProject = projectRepository.saveAndFlush(project);
         publishStatusChange(updatedProject, previousStatus);
         log.info("Updated project status with id: {} to status: {}", id, status);
         return projectMapper.toDto(updatedProject);
@@ -677,7 +677,7 @@ public class ProjectService {
         }
         project.setEndedOn(endedOn);
         project.setEndReason(reason == null ? null : reason.strip());
-        Project saved = projectRepository.save(project);
+        Project saved = projectRepository.saveAndFlush(project);
         log.info("Ended mission with id: {} on {}", id, endedOn);
         return projectMapper.toDto(saved);
     }
@@ -689,7 +689,7 @@ public class ProjectService {
         if (project.getEndedOn() != null) {
             project.setEndedOn(null);
             project.setEndReason(null);
-            project = projectRepository.save(project);
+            project = projectRepository.saveAndFlush(project);
             log.info("Resumed mission with id: {}", id);
         }
         return projectMapper.toDto(project);
@@ -704,7 +704,7 @@ public class ProjectService {
             .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.PROJECT_NOT_FOUND, id)));
         if (archived != (project.getArchivedAt() != null)) {
             project.setArchivedAt(archived ? LocalDateTime.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)) : null);
-            project = projectRepository.save(project);
+            project = projectRepository.saveAndFlush(project);
             log.info("{} project with id: {}", archived ? "Archived" : "Restored", id);
         }
         return projectMapper.toDto(project);
@@ -715,7 +715,7 @@ public class ProjectService {
         Project project = projectRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.PROJECT_NOT_FOUND, id)));
         project.setIsFavorite(!Boolean.TRUE.equals(project.getIsFavorite()));
-        Project updatedProject = projectRepository.save(project);
+        Project updatedProject = projectRepository.saveAndFlush(project);
         log.info("Toggled favorite flag for project with id: {} to: {}", id, updatedProject.getIsFavorite());
         return projectMapper.toDto(updatedProject);
     }

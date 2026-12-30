@@ -53,6 +53,12 @@ public class NetworkMessageService {
     private final NetworkConversations shared;
     private final NetworkConversationService conversationService;
     private final NetworkMessageLimits limits;
+    private NetworkLimits networkLimits;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setNetworkLimits(NetworkLimits netLimits) {
+        this.networkLimits = netLimits;
+    }
     private final NetworkConversationRepository conversations;
     private final NetworkConversationMemberRepository participants;
     private final NetworkMessageRepository messages;
@@ -133,6 +139,9 @@ public class NetworkMessageService {
     /** Changes the text of the reader's own message within 15 minutes of sending it. */
     @Transactional
     public NetworkMessageDtos.Message edit(Long userId, Long messageId, NetworkMessageDtos.EditedMessage request) {
+        if (networkLimits != null) {
+            networkLimits.notSuspended(userId);
+        }
         NetworkMessage message = ownInWindow(userId, messageId, "edited");
         message.setText(request.text().strip());
         message.setEditedAt(clock.instant());
@@ -160,6 +169,9 @@ public class NetworkMessageService {
     @Transactional
     public NetworkMessageDtos.Message react(Long userId, Long messageId, NetworkReaction reaction) {
         network.requireMember(userId);
+        if (networkLimits != null) {
+            networkLimits.notSuspended(userId);
+        }
         NetworkMessage message = readable(userId, messageId);
         if (message.isDeleted()) {
             throw new InvalidStateException("A deleted message takes no reaction");

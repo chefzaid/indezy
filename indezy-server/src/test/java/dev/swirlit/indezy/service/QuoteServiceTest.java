@@ -108,6 +108,7 @@ class QuoteServiceTest {
 
         lenient().when(freelances.findById(1L)).thenReturn(Optional.of(freelance));
         lenient().when(clients.findById(2L)).thenReturn(Optional.of(client));
+        lenient().when(quotes.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(invoiceRepository.findByQuoteId(any())).thenReturn(List.of());
     }
 
