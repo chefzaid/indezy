@@ -47,11 +47,18 @@ import { TravelMode, CommuteInfoDto } from '../../../models/commute.models';
 import { KeyboardShortcutsService } from '../../../shared/shortcuts/keyboard-shortcuts.service';
 import { saveBlob } from '../../../shared/utils/download-file';
 import { IdSelection } from '../../../shared/utils/id-selection';
-import { parseTechTags } from '../../../shared/utils/skill-match';
 import { filtersFromParams, filtersToParams } from '../../../services/project/project-filter-url';
 import { ProjectSelectionBarComponent } from '../../project-selection-bar/project-selection-bar.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { CardCommute, byProject, cardCommutes } from './project-list-commutes';
+import {
+  collectProjectTags,
+  computeNetDailyRate,
+  computeNetForfait,
+  computeNetMonthly,
+  computeNetYearly,
+  parsePercent
+} from './project-reversion';
 import { ProjectAdvancedFiltersComponent } from './advanced-filters/project-advanced-filters.component';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { SkillNamesService } from '../../../services/skill/skill-names.service';
@@ -553,7 +560,7 @@ export class ProjectListComponent implements OnInit {
   }
 
   onReversionRateChange(value: string | number): void {
-    const rate = ProjectListComponent.toPercent(value, 100);
+    const rate = parsePercent(value, 100);
     if (rate === null) {
       return;
     }
@@ -562,7 +569,7 @@ export class ProjectListComponent implements OnInit {
   }
 
   onIncomeTaxRateChange(value: string | number): void {
-    const tax = ProjectListComponent.toPercent(value, 50);
+    const tax = parsePercent(value, 50);
     if (tax === null) {
       return;
     }
@@ -571,15 +578,6 @@ export class ProjectListComponent implements OnInit {
     if (!this.useCustomRate) {
       this.reversionRate = Math.max(0, 100 - this.socialChargesRate - tax);
     }
-  }
-
-  /** Parses a percentage typed in a number input, rejecting values outside [0, max]. */
-  private static toPercent(value: string | number, max: number): number | null {
-    const parsed = typeof value === 'number' ? value : Number.parseFloat(String(value).replace(',', '.'));
-    if (!Number.isFinite(parsed) || parsed < 0 || parsed > max) {
-      return null;
-    }
-    return parsed;
   }
 
   saveReversionRate(): void {
@@ -606,44 +604,31 @@ export class ProjectListComponent implements OnInit {
   }
 
   getNetDailyRate(project: ProjectDto): number {
-    if (!project.dailyRate) {
-      return 0;
-    }
-    return Math.round(project.dailyRate * this.reversionRate / 100);
+    return computeNetDailyRate(project, this.reversionRate);
   }
 
   getNetForfait(project: ProjectDto): number {
-    if (!project.fixedBudget) {
-      return 0;
-    }
-    return Math.round(project.fixedBudget * this.reversionRate / 100);
-  }
-
-  private effectiveDaysPerYear(project: ProjectDto): number {
-    return project.daysPerYear || this.freelanceProfile?.billedDaysTarget || this.DEFAULT_DAYS_PER_YEAR;
+    return computeNetForfait(project, this.reversionRate);
   }
 
   getNetMonthly(project: ProjectDto): number {
-    const daysPerYear = this.effectiveDaysPerYear(project);
-    return Math.round(this.getNetDailyRate(project) * daysPerYear / 12);
+    return computeNetMonthly(project, this.reversionRate, this.freelanceProfile?.billedDaysTarget, this.DEFAULT_DAYS_PER_YEAR);
   }
 
   getNetYearly(project: ProjectDto): number {
-    const daysPerYear = this.effectiveDaysPerYear(project);
-    return Math.round(this.getNetDailyRate(project) * daysPerYear);
+    return computeNetYearly(project, this.reversionRate, this.freelanceProfile?.billedDaysTarget, this.DEFAULT_DAYS_PER_YEAR);
   }
 
-  /** Distinct skill tags used across all loaded opportunities, sorted alphabetically. */
+  private cachedTagsSource: ProjectDto[] | null = null;
+  private cachedTags: string[] = [];
+
+  /** Distinct skill tags used across all loaded opportunities, sorted alphabetically (memoized by projects reference). */
   get allProjectTags(): string[] {
-    const seen = new Map<string, string>();
-    for (const project of this.projects) {
-      for (const tag of parseTechTags(project.techStack)) {
-        if (!seen.has(tag.toLowerCase())) {
-          seen.set(tag.toLowerCase(), tag);
-        }
-      }
+    if (this.cachedTagsSource !== this.projects) {
+      this.cachedTagsSource = this.projects;
+      this.cachedTags = collectProjectTags(this.projects);
     }
-    return [...seen.values()].sort((a, b) => a.localeCompare(b));
+    return this.cachedTags;
   }
 
   /** Renames a skill tag across opportunities, profile skills, experiences, CV profiles, and saved searches. */

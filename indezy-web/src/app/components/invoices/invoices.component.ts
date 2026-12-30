@@ -30,6 +30,16 @@ import { ProjectService } from '../../services/project/project.service';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { copyExtension, saveBlob } from '../../shared/utils/download-file';
 import { changedMeanwhile, invoiceErrorKey } from './invoice-errors';
+import {
+  InvoiceFilter,
+  buildInvoiceEmailData,
+  collectInvoiceFacets,
+  computeInvoicesDue,
+  duplicateInvoiceDraft,
+  filterInvoices,
+  invoiceFileName,
+  isForeignInvoice
+} from './invoice-list.util';
 import { ClientSharesComponent } from './client-shares/client-shares.component';
 import { RevenueCeilingsComponent } from './revenue-ceilings/revenue-ceilings.component';
 import { ContributionsComponent } from './contributions/contributions.component';
@@ -44,7 +54,7 @@ import { PageHeaderComponent } from '../../shared/components/page-header/page-he
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { countKey } from '../../shared/utils/count-key';
 
-export type InvoiceFilter = 'ALL' | 'DRAFT' | 'ISSUED' | 'OVERDUE' | 'PAID' | 'CREDITED' | 'CREDIT_NOTE';
+export type { InvoiceFilter } from './invoice-list.util';
 
 /** The workspace's invoices: drafts to write and issue, issued ones to settle, and what is still owed. */
 @Component({
@@ -124,56 +134,19 @@ export class InvoicesComponent implements OnInit {
 
   private recompute(): void {
     const all = this._invoices;
-    this.clientNames = [...new Set(all.map(invoice => invoice.clientName).filter((name): name is string => !!name))]
-      .sort((a, b) => a.localeCompare(b));
-    this.filterYears = [...new Set(all
-      .map(invoice => Number((invoice.issueDate ?? invoice.periodStart ?? invoice.createdAt ?? '').slice(0, 4)))
-      .filter(year => year > 0))].sort((a, b) => b - a);
-    const years = new Set<number>(this.expenseYears);
-    for (const invoice of all) {
-      if (invoice.number && invoice.issueDate) {
-        const issueYear = Number(invoice.issueDate.slice(0, 4));
-        if (issueYear > 0) {
-          years.add(issueYear);
-        }
-      }
-      if (invoice.number && invoice.paidOn) {
-        const paidYear = Number(invoice.paidOn.slice(0, 4));
-        if (paidYear > 0) {
-          years.add(paidYear);
-        }
-      }
-    }
-    this.exportYears = [...years].sort((a, b) => b - a);
-    this.outstanding = this.due(all.filter(invoice => invoice.kind !== 'CREDIT_NOTE' && invoice.status === 'ISSUED'));
-    this.overdue = this.due(all.filter(invoice => invoice.overdue));
+    const facets = collectInvoiceFacets(all, this.expenseYears);
+    this.clientNames = facets.clientNames;
+    this.filterYears = facets.filterYears;
+    this.exportYears = facets.exportYears;
+    this.outstanding = computeInvoicesDue(all, all.filter(invoice => invoice.kind !== 'CREDIT_NOTE' && invoice.status === 'ISSUED'));
+    this.overdue = computeInvoicesDue(all, all.filter(invoice => invoice.overdue));
     this.recomputeView();
   }
 
   recomputeView(): void {
     const q = this.searchQuery.trim().toLowerCase();
     this.hasActiveFilters = this.filter !== 'ALL' || !!q || this.selectedYear !== '' || !!this.selectedClient;
-    this.shown = this._invoices.filter(invoice => {
-      const statusOk = this.filter === 'ALL'
-        || (this.filter === 'CREDIT_NOTE' ? invoice.kind === 'CREDIT_NOTE'
-          : this.filter === 'OVERDUE' ? invoice.overdue
-            : this.filter === 'ISSUED' ? invoice.status === 'ISSUED' && invoice.kind !== 'CREDIT_NOTE' && !invoice.overdue
-              : invoice.status === this.filter);
-      if (!statusOk) {
-        return false;
-      }
-      if (this.selectedYear !== '' && Number((invoice.issueDate ?? invoice.periodStart ?? invoice.createdAt ?? '').slice(0, 4)) !== this.selectedYear) {
-        return false;
-      }
-      if (this.selectedClient && invoice.clientName !== this.selectedClient) {
-        return false;
-      }
-      if (!q) {
-        return true;
-      }
-      return [invoice.number, invoice.clientName, invoice.projectRole, invoice.notes, invoice.quoteNumber, invoice.creditedNumber]
-        .filter(Boolean).join(' ').toLowerCase().includes(q);
-    });
+    this.shown = filterInvoices(this._invoices, this.filter, this.searchQuery, this.selectedYear, this.selectedClient);
     const maxPage = Math.max(0, Math.ceil(this.shown.length / this.pageSize) - 1);
     this.safePageIndex = Math.min(this.pageIndex, maxPage);
     this.pagedShown = this.shown.slice(this.safePageIndex * this.pageSize, (this.safePageIndex + 1) * this.pageSize);
@@ -345,91 +318,14 @@ export class InvoicesComponent implements OnInit {
 
   /** Opens a prefilled email dialog to send an issued invoice, deposit invoice, or credit note to one of its client's contacts. */
   sendByEmail(invoice: Invoice): void {
-    const number = invoice.number ?? '';
-    const en = invoice.language === 'EN';
-    const locale = en ? 'en-GB' : 'fr-FR';
-    const amount = new Intl.NumberFormat(locale, { style: 'currency', currency: invoice.currency ?? 'EUR' }).format(invoice.total);
-    const due = invoice.dueDate ? new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(`${invoice.dueDate}T12:00:00`)) : '';
-    const roleSuffix = invoice.projectRole ? ` — ${invoice.projectRole}` : '';
-    const isCredit = invoice.kind === 'CREDIT_NOTE';
-    const isDeposit = invoice.kind === 'DEPOSIT';
-    const titleKey = isCredit ? 'invoices.sendCreditNoteTitle' : isDeposit ? 'invoices.sendDepositTitle' : 'invoices.sendEmailTitle';
-    const data: ClientEmailDialogData = {
-      title: this.translate.instant(titleKey, { number }),
-      clientId: invoice.clientId,
-      projectId: invoice.projectId ?? null,
-      language: en ? 'EN' : 'FR',
-      prefer: /compt|factur|billing|finance|admin/i,
-      attachmentHintKey: 'invoices.pdfAttachedHint',
-      deliver: (contactId, { subject, body }) => this.invoiceService.sendByEmail(invoice.id, { contactId, subject, body, copy: true }),
-      write: (firstName, signature) => {
-        const greeting = en ? `Hello${firstName ? ' ' + firstName : ''},` : `Bonjour${firstName ? ' ' + firstName : ''},`;
-        const duePart = !isCredit && due ? (en ? ` (due on ${due})` : ` (échéance le ${due})`) : '';
-        const subject = isCredit
-          ? (en ? `Credit note ${number}${roleSuffix}` : `Avoir ${number}${roleSuffix}`)
-          : isDeposit
-            ? (en ? `Deposit invoice ${number}${roleSuffix}` : `Facture d'acompte ${number}${roleSuffix}`)
-            : (en ? `Invoice ${number}${roleSuffix}` : `Facture ${number}${roleSuffix}`);
-        const labelEn = isCredit ? `credit note ${number}` : isDeposit ? `deposit invoice ${number}` : `invoice ${number}`;
-        const labelFr = isCredit ? `l'avoir ${number}` : isDeposit ? `la facture d'acompte ${number}` : `la facture ${number}`;
-        const body = en
-          ? `${greeting}\n\nPlease find attached ${labelEn} for ${amount}${duePart}.\n\nPlease do not hesitate to reach out if you have any questions.\n\nKind regards,\n${signature}`.trimEnd()
-          : `${greeting}\n\nVeuillez trouver ci-joint ${labelFr} d'un montant de ${amount}${duePart}.\n\nN'hésitez pas à revenir vers moi pour toute question.\n\nBien cordialement,\n${signature}`.trimEnd();
-        return { subject, body };
-      }
-    };
+    const data = buildInvoiceEmailData(invoice, this.translate, this.invoiceService);
     this.dialog.open<ClientEmailDialogComponent, ClientEmailDialogData, unknown>(ClientEmailDialogComponent,
       { data, width: '640px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
   }
 
   /** Opens a new invoice draft prefilled from an existing invoice (preserving exchange rate, shifting period +1 month, stripping deposit deductions). */
   duplicate(invoice: Invoice): void {
-    const shifted = this.shiftPeriodOneMonth(invoice.periodStart, invoice.periodEnd);
-    const lines = invoice.lines
-      .filter(line => !(invoice.quoteId && line.quantity < 0))
-      .map(line => ({
-        description: line.description,
-        quantity: line.quantity,
-        unitPrice: line.unitPrice,
-        vatRate: line.vatRate,
-        ...(line.unitCode ? { unitCode: line.unitCode } : {})
-      }));
-    const draft: InvoiceDraft = {
-      clientId: invoice.clientId,
-      projectId: invoice.projectId,
-      periodStart: shifted.start,
-      periodEnd: shifted.end,
-      language: invoice.language,
-      currency: invoice.currency,
-      exchangeRate: invoice.exchangeRate ?? null,
-      vatTreatment: invoice.vatTreatment,
-      notes: invoice.notes,
-      lines: lines.length ? lines : invoice.lines.map(line => ({
-        description: line.description,
-        quantity: line.quantity,
-        unitPrice: line.unitPrice,
-        vatRate: line.vatRate,
-        ...(line.unitCode ? { unitCode: line.unitCode } : {})
-      }))
-    };
-    this.write(undefined, draft);
-  }
-
-  private shiftPeriodOneMonth(start?: string | null, end?: string | null): { start: string | null; end: string | null } {
-    if (!start || !end) {
-      return { start: null, end: null };
-    }
-    const [sy, sm] = start.split('-').map(Number);
-    const [ey, em] = end.split('-').map(Number);
-    if (!sy || !sm || !ey || !em) {
-      return { start: null, end: null };
-    }
-    const nextStart = new Date(Date.UTC(sy, sm, 1));
-    const nextEnd = new Date(Date.UTC(ey, em + 1, 0));
-    return {
-      start: nextStart.toISOString().slice(0, 10),
-      end: nextEnd.toISOString().slice(0, 10)
-    };
+    this.write(undefined, duplicateInvoiceDraft(invoice));
   }
 
   markPaid(invoice: Invoice): void {
@@ -500,7 +396,7 @@ export class InvoicesComponent implements OnInit {
 
   download(invoice: Invoice, word = false): void {
     (word ? this.invoiceService.downloadDocx(invoice.id) : this.invoiceService.downloadPdf(invoice.id)).subscribe({
-      next: blob => saveBlob(blob, `${this.fileName(invoice)}-${invoice.number ?? 'draft-' + invoice.id}.${word ? copyExtension(blob) : 'pdf'}`),
+      next: blob => saveBlob(blob, `${invoiceFileName(invoice)}-${invoice.number ?? 'draft-' + invoice.id}.${word ? copyExtension(blob) : 'pdf'}`),
       error: () => this.notifications.error(word ? 'invoices.wordError' : 'invoices.pdfError')
     });
   }
@@ -513,17 +409,6 @@ export class InvoicesComponent implements OnInit {
         `${english ? 'invoices' : 'factures'}-${year}.csv`),
       error: () => this.notifications.error('invoices.exportError')
     });
-  }
-
-  private fileName(invoice: Invoice): string {
-    const english = invoice.language === 'EN';
-    if (invoice.kind === 'CREDIT_NOTE') {
-      return english ? 'credit-note' : 'avoir';
-    }
-    if (invoice.kind === 'DEPOSIT') {
-      return english ? 'deposit-invoice' : 'facture-acompte';
-    }
-    return english ? 'invoice' : 'facture';
   }
 
   private saveDraft(invoice: Invoice | undefined, draft: InvoiceDraft): void {
@@ -597,32 +482,12 @@ export class InvoicesComponent implements OnInit {
     return [...clients].sort((a, b) => a.companyName.localeCompare(b.companyName));
   }
 
-  /** What the invoices total, less their issued credit notes and partial payments. */
-  private due(owed: Invoice[]): number {
-    const owedIds = new Set(owed.map(invoice => invoice.id));
-    const credited = this.invoices.filter(note => note.kind === 'CREDIT_NOTE' && note.status === 'ISSUED' &&
-      owedIds.has(note.creditedInvoiceId!)).reduce((sum, note) => sum + euros(note), 0);
-    const partialPaid = owed.reduce((sum, invoice) => {
-      if (!invoice.paidAmount) {
-        return sum;
-      }
-      const rate = this.foreign(invoice) && invoice.exchangeRate ? invoice.exchangeRate : 1;
-      return sum + invoice.paidAmount * rate;
-    }, 0);
-    return Math.max(0, owed.reduce((sum, invoice) => sum + euros(invoice), 0) - credited - partialPaid);
-  }
-
   /** The symbol of the invoice's currency. */
   symbol(invoice: Invoice): string {
     return CURRENCY_SYMBOLS[invoice.currency ?? 'EUR'];
   }
 
   foreign(invoice: Invoice): boolean {
-    return (invoice.currency ?? 'EUR') !== 'EUR';
+    return isForeignInvoice(invoice);
   }
-}
-
-/** An invoice's total in euros: its own in euros, or at its rate (the total itself while it has none). */
-function euros(invoice: Invoice): number {
-  return invoice.totalInEuros ?? invoice.total;
 }

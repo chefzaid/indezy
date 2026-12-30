@@ -28,7 +28,7 @@ Third deep codebase-verified consolidation pass targeting newly surfaced securit
   - Fix all 5 P0 frontend bugs (`ActivityReportCardComponent.loadMonth()` cancellation & busy disable, `NetworkCommunityComponent` multiline anonymize truncation, `ExpenseDialogComponent` `effectiveCar` template mismatch, `KanbanBoardComponent` `.move-card-btn` header styling, null-safe `InvoicesComponent.write()` & `PostCardComponent.topReactions()`).
   - Fix P1 concurrent HTTP races, timer/subscription leaks, stale state, in-flight guards, dead code, and a11y/contrast defects across `NetworkFeedComponent`, `KanbanBoardComponent`, `ExpensesComponent`, `NetworkCommunityComponent`, `MemberPageComponent`, `OfferPageComponent`, `CalendarComponent`, `DashboardComponent`, `NetworkEventsComponent`, `ProjectListComponent`, `QuotesComponent`, `ContactFormComponent`, `ProfileCvImportDialogComponent`, `ComplianceComponent`, `YearlyReviewComponent`, `ActivityReportCardComponent`, and `ContactListComponent`.
 
-- [ ] **Batch AX — Frontend Monolith Decomposition (`project-list`, `invoices`, `profile-cv-import-dialog`)**
+- [x] **Batch AX — Frontend Monolith Decomposition (`project-list`, `invoices`, `profile-cv-import-dialog`)**
   - Extract cohesive pure utilities/helpers from `project-list.component.ts`, `invoices.component.ts` (`invoice-list.util.ts`), and `profile-cv-import-dialog.component.ts` (external `.html`/`.scss` + `cv-import-diff.ts`), updating `coverage-sources.ts` and preserving 99%+ coverage.
 
 - [ ] **Batch AY — Documentation, Help Center & SEO Sitemap Consolidation**
