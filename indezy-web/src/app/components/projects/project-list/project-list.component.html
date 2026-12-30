@@ -238,41 +238,16 @@
 
   <!-- Reversion Rate Settings -->
   @if (!isLoading && filteredProjects.length > 0) {
-    <mat-card class="reversion-card">
-      <mat-card-content>
-        <div class="reversion-header">
-          <mat-icon>account_balance</mat-icon>
-          <span class="reversion-title">{{ 'projects.reversion.title' | translate }}</span>
-        </div>
-        <div class="reversion-controls">
-          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="reversion-field">
-            <mat-label>{{ 'projects.reversion.rate' | translate }}</mat-label>
-            <input aria-label="{{ 'projects.reversion.rate' | translate }}" matInput type="number" [value]="reversionRate" min="0" max="100" step="0.5"
-              (change)="onReversionRateChange($any($event.target).valueAsNumber)">
-            <span matTextSuffix>%</span>
-          </mat-form-field>
-          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="reversion-field">
-            <mat-label>{{ 'projects.reversion.incomeTax' | translate }}</mat-label>
-            <input aria-label="{{ 'projects.reversion.incomeTax' | translate }}" matInput type="number" [value]="incomeTaxRate" min="0" max="50" step="0.5"
-              (change)="onIncomeTaxRateChange($any($event.target).valueAsNumber)">
-            <span matTextSuffix>%</span>
-          </mat-form-field>
-          <button mat-icon-button color="primary" (click)="saveReversionRate()"
-            [matTooltip]="'projects.reversion.saveTooltip' | translate" [attr.aria-label]="'projects.reversion.saveTooltip' | translate">
-            <mat-icon>save</mat-icon>
-          </button>
-          @if (reversionDirty) {
-            <span class="reversion-unsaved" data-reversion-dirty>{{ 'projects.reversion.unsaved' | translate }}</span>
-          }
-        </div>
-        <div class="reversion-info">
-          {{ 'projects.reversion.formula' | translate:{ rate: reversionRate, charges: socialChargesRate } }}
-          @if (knownChargesRate) {
-            <span data-reversion-known-charges>{{ 'projects.reversion.knownCharges' | translate }}</span>
-          }
-        </div>
-      </mat-card-content>
-    </mat-card>
+    <app-project-net-calculator-bar
+      [reversionRate]="reversionRate"
+      [incomeTaxRate]="incomeTaxRate"
+      [socialChargesRate]="socialChargesRate"
+      [knownChargesRate]="knownChargesRate"
+      [dirty]="reversionDirty"
+      (reversionRateChange)="onReversionRateChange($event)"
+      (incomeTaxRateChange)="onIncomeTaxRateChange($event)"
+      (save)="saveReversionRate()">
+    </app-project-net-calculator-bar>
   }
 
   @if (!isLoading && loadFailed) {

@@ -60,6 +60,7 @@ import {
   parsePercent
 } from './project-reversion';
 import { ProjectAdvancedFiltersComponent } from './advanced-filters/project-advanced-filters.component';
+import { ProjectNetCalculatorBarComponent } from './net-calculator-bar/project-net-calculator-bar.component';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { SkillNamesService } from '../../../services/skill/skill-names.service';
 import { SkillNames } from '../../../shared/utils/skill-names';
@@ -94,6 +95,7 @@ import { countKey } from '../../../shared/utils/count-key';
         TranslateModule,
         ProjectSelectionBarComponent,
         ProjectAdvancedFiltersComponent,
+        ProjectNetCalculatorBarComponent,
         LoadFailedComponent
     ],
     templateUrl: './project-list.component.html',

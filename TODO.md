@@ -26,7 +26,7 @@ Eighth codebase-verified consolidation pass fixing Chrome MV3 custom-port extens
   - Fix self-inflicted `409` in `SimulatorsComponent.toggleFavorite()`, add `409` recovery in `SimulatorsComponent` & `InterviewCheatSheetComponent`, and forward `version` + handle `409` in `OfferSavedSearches`, `NetworkEvent`, `ContactInteractions`, and `ProjectJournal`.
   - Add `ConfirmDialogService` (`AutopilotQueue.dismiss`, `OfferActions.{withdrawApplication,blockPublisher}`), double-submit busy guards across 14 components, `askBeforeClosing` (`KeptCvReviewDialog`, `AiCvRewriteDialog`, `RenameTagDialog`), missing `maxlength` caps, and replace all undefined `--app-*` CSS variables + light-only pills in `PublicFacturXChecker`.
 
-- [ ] **Batch CC — Backend & Frontend Monolith Decomposition**
+- [x] **Batch CC — Backend & Frontend Monolith Decomposition**
   - Backend: extract `NetworkReviewNudgeService` from `NetworkReviewService.java`, `SimulatorMobilityAndBenefits` + `SimulatorSavingsAndNiches` from `SimulatorOptimizations.java`, and `NetworkPostPageAssembler` from `NetworkPostService.java`.
   - Frontend: extract `SimulatorLabTabComponent`, `SimulatorHoldingTabComponent`, and `SimulatorReverseTabComponent` from `simulators.component.{ts,html}` (completing per-tab Simulators split) and `ProjectNetCalculatorBarComponent` from `project-list.component.{ts,html}`.
 

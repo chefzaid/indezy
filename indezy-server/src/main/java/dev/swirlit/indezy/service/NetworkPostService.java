@@ -48,7 +48,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Collection;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -115,6 +114,47 @@ public class NetworkPostService {
     private final NetworkNotificationRepository notificationRepository;
     private final NetworkLinkPreviews previews;
     private final NetworkFileService files;
+    private final NetworkPostPageAssembler assembler = new NetworkPostPageAssembler(this);
+
+    NetworkFollowService followsService() {
+        return follows;
+    }
+
+    NetworkPostRepository postsRepo() {
+        return posts;
+    }
+
+    NetworkRestrictionRepository restrictionsRepo() {
+        return restrictions;
+    }
+
+    NetworkLikeRepository likesRepo() {
+        return likes;
+    }
+
+    NetworkCommentRepository commentsRepo() {
+        return comments;
+    }
+
+    NetworkBookmarkRepository bookmarksRepo() {
+        return bookmarks;
+    }
+
+    NetworkCommunityRepository communitiesRepo() {
+        return communities;
+    }
+
+    NetworkPolls pollsHelper() {
+        return polls;
+    }
+
+    NetworkMissionTakes missionTakesHelper() {
+        return missionTakes;
+    }
+
+    NetworkFileService filesService() {
+        return files;
+    }
 
     /** Posts the text, unless the spam score holds it for review: then nothing is published yet. */
     @Transactional
@@ -177,9 +217,11 @@ public class NetworkPostService {
             missionAlerts.published(post);
         }
         log.info("Member {} posted {}", userId, post.getId());
-        return toDto(post, network.card(author), userId, List.of(), new Seen(0, false, null, 0, polls.views(List.of(post), userId)
-            .get(post.getId()), missionTakes.views(List.of(post), userId).get(post.getId()),
-            files.forPosts(List.of(post.getId())).getOrDefault(post.getId(), List.of()), communityRef(post.getCommunityId())));
+        return NetworkPostPageAssembler.toDto(post, network.card(author), userId, List.of(),
+            new NetworkPostPageAssembler.Seen(0, false, null, 0, polls.views(List.of(post), userId).get(post.getId()),
+                missionTakes.views(List.of(post), userId).get(post.getId()),
+                files.forPosts(List.of(post.getId())).getOrDefault(post.getId(), List.of()),
+                assembler.communityRef(post.getCommunityId())));
     }
 
     /** Deletes the reader's own post; another member's, like an unknown one, is not found. */
@@ -250,7 +292,7 @@ public class NetworkPostService {
     @Transactional(readOnly = true)
     public List<NetworkDtos.Post> export(Long userId) {
         return posts.findByAuthorIdInOrderByCreatedAtDescIdDesc(List.of(userId), Pageable.unpaged()).stream()
-            .map(post -> toDto(post, null, userId, List.of(), Seen.NOTHING)).toList();
+            .map(post -> NetworkPostPageAssembler.toDto(post, null, userId, List.of(), NetworkPostPageAssembler.Seen.NOTHING)).toList();
     }
 
     /** What the account did on the network beyond its posts, for its data export. */
@@ -268,42 +310,7 @@ public class NetworkPostService {
     }
 
     NetworkDtos.Posts page(Page<NetworkPost> found, Long readerId) {
-        if (found.getContent().isEmpty()) {
-            return new NetworkDtos.Posts(List.of(), found.getNumber(), found.hasNext());
-        }
-        Map<Long, Optional<NetworkDtos.MemberCard>> cards = authorCards(found.getContent().stream().map(NetworkPost::getAuthorId).toList());
-        List<Long> ids = found.getContent().stream().map(NetworkPost::getId).toList();
-        Map<Long, List<NetworkLike>> liked = likes.findByPostIdIn(ids).stream().collect(Collectors.groupingBy(NetworkLike::getPostId));
-        Map<Long, List<NetworkComment>> commented = comments.findByPostIdIn(ids).stream()
-            .collect(Collectors.groupingBy(NetworkComment::getPostId));
-        Set<Long> blocked = Set.copyOf(restrictions.blockedEitherWay(readerId));
-        Set<Long> saved = bookmarks.findByUserIdAndPostIdIn(readerId, ids).stream().map(NetworkBookmark::getPostId).collect(Collectors.toSet());
-        Set<Long> unseen = new HashSet<>(blocked);
-        unseen.addAll(follows.locked(readerId));
-        Set<Long> closed = closedCommunities(readerId);
-        Map<Long, NetworkDtos.Original> originals = originals(found.getContent(), unseen, closed);
-        Map<Long, Integer> reposts = repostCounts(ids);
-        Map<Long, NetworkDtos.Poll> pollViews = polls.views(found.getContent(), readerId);
-        Map<Long, NetworkDtos.Taken> taken = missionTakes.views(found.getContent(), readerId);
-        Map<Long, List<NetworkFileDtos.File>> carried = files.forPosts(ids);
-        Set<Long> communityIds = found.getContent().stream()
-            .map(NetworkPost::getCommunityId).filter(Objects::nonNull).filter(id -> !closed.contains(id))
-            .collect(Collectors.toSet());
-        Map<Long, NetworkDtos.CommunityRef> places = new HashMap<>();
-        if (!communityIds.isEmpty()) {
-            communities.findAllById(communityIds).forEach(community ->
-                places.put(community.getId(), new NetworkDtos.CommunityRef(community.getSlug(), community.getName())));
-        }
-        List<NetworkDtos.Post> shown = found.getContent().stream()
-            .filter(post -> post.getCommunityId() == null || !closed.contains(post.getCommunityId()))
-            .map(post -> cards.computeIfAbsent(post.getAuthorId(), this::authorCard)
-                .map(card -> toDto(post, card, readerId, liked.getOrDefault(post.getId(), List.of()),
-                    new Seen(seenComments(post, readerId, blocked, commented.getOrDefault(post.getId(), List.of())), saved.contains(post.getId()),
-                        originals.get(post.getId()), reposts.getOrDefault(post.getId(), 0), pollViews.get(post.getId()),
-                        taken.get(post.getId()), carried.getOrDefault(post.getId(), List.of()),
-                        post.getCommunityId() == null ? null : places.get(post.getCommunityId())))))
-            .flatMap(Optional::stream).toList();
-        return new NetworkDtos.Posts(shown, found.getNumber(), found.hasNext());
+        return assembler.page(found, readerId);
     }
 
     /** How many of the comments the reader sees: not hidden (but to the post's author), nor written by a member blocked either way. */
@@ -328,73 +335,6 @@ public class NetworkPostService {
         Map<Long, Optional<NetworkDtos.MemberCard>> cards = new HashMap<>();
         distinct.forEach(authorId -> cards.put(authorId, Optional.ofNullable(live.get(authorId))));
         return cards;
-    }
-
-    /** What a post shows its reader beyond itself: the comments they see, whether they saved it, its original and reposts. */
-    private record Seen(int comments, boolean bookmarked, NetworkDtos.Original original, int reposts, NetworkDtos.Poll poll,
-                        NetworkDtos.Taken taken, List<NetworkFileDtos.File> files, NetworkDtos.CommunityRef community) {
-
-        static final Seen NOTHING = new Seen(0, false, null, 0, null, null, List.of(), null);
-    }
-
-    private static NetworkDtos.Post toDto(NetworkPost post, NetworkDtos.MemberCard author, Long readerId, List<NetworkLike> postLikes,
-                                          Seen seen) {
-        return new NetworkDtos.Post(post.getId(), author, post.getText(), List.copyOf(post.getTags()), post.getCreatedAt(),
-            post.getAuthorId().equals(readerId), postLikes.size(), postLikes.stream().anyMatch(like -> like.getUserId().equals(readerId)),
-            seen.comments(), post.isCommentsClosed(), post.getEditedAt() != null, seen.bookmarked(), seen.original(), seen.reposts(),
-            post.isRepostsOff(), post.getKind(), NetworkPostKinds.toDto(post.getDetails()), post.getAnswerCommentId(), seen.poll(),
-            seen.taken(), reactions(postLikes), postLikes.stream().filter(like -> like.getUserId().equals(readerId))
-            .map(NetworkLike::reactionOrLike).findFirst().orElse(null), NetworkLinkPreviews.view(post.getPreview()), seen.files(),
-            seen.community());
-    }
-
-
-    /** How many members reacted each way, the most frequent first. */
-    private static List<NetworkDtos.ReactionCount> reactions(List<NetworkLike> postLikes) {
-        Map<NetworkReaction, Long> counted = postLikes.stream()
-            .collect(Collectors.groupingBy(NetworkLike::reactionOrLike, () -> new EnumMap<>(NetworkReaction.class), Collectors.counting()));
-        return counted.entrySet().stream().sorted(Map.Entry.<NetworkReaction, Long>comparingByValue().reversed())
-            .map(entry -> new NetworkDtos.ReactionCount(entry.getKey(), entry.getValue().intValue())).toList();
-    }
-
-    /** The originals of the reposts among these posts, as the reader can read them, by the reposts' ids. */
-    private Map<Long, NetworkDtos.Original> originals(List<NetworkPost> shown, Set<Long> hiddenAuthors, Set<Long> closedCommunities) {
-        Set<Long> ids = shown.stream().map(NetworkPost::getRepostOfId).filter(Objects::nonNull).collect(Collectors.toSet());
-        if (ids.isEmpty()) {
-            return Map.of();
-        }
-        Map<Long, NetworkPost> found = posts.findAllById(ids).stream().collect(Collectors.toMap(NetworkPost::getId, post -> post));
-        List<Long> readableOriginalIds = found.values().stream()
-            .filter(post -> !hiddenAuthors.contains(post.getAuthorId()) &&
-                (post.getCommunityId() == null || !closedCommunities.contains(post.getCommunityId())))
-            .map(NetworkPost::getId).toList();
-        Map<Long, List<NetworkFileDtos.File>> originalFiles = readableOriginalIds.isEmpty() ? Map.of() : files.forPosts(readableOriginalIds);
-        Map<Long, Optional<NetworkDtos.MemberCard>> authors = authorCards(found.values().stream()
-            .filter(post -> post.getCommunityId() == null || !closedCommunities.contains(post.getCommunityId()))
-            .map(NetworkPost::getAuthorId)
-            .filter(authorId -> !hiddenAuthors.contains(authorId)).toList());
-        Map<Long, NetworkDtos.Original> originals = new HashMap<>();
-        for (NetworkPost post : shown) {
-            if (post.getRepostOfId() != null) {
-                NetworkPost original = found.get(post.getRepostOfId());
-                boolean inaccessible = original == null ||
-                    hiddenAuthors.contains(original.getAuthorId()) ||
-                    (original.getCommunityId() != null && closedCommunities.contains(original.getCommunityId()));
-                Optional<NetworkDtos.MemberCard> author = inaccessible ? Optional.empty() :
-                    authors.getOrDefault(original.getAuthorId(), Optional.empty());
-                List<NetworkFileDtos.File> attached = original == null ? List.of() : originalFiles.getOrDefault(original.getId(), List.of());
-                List<String> fileNames = attached.stream().map(NetworkFileDtos.File::name).toList();
-                originals.put(post.getId(), author.map(card -> new NetworkDtos.Original(original.getId(), card, original.getText(),
-                    original.getCreatedAt(), true, original.getKind(), attached.size(), fileNames))
-                    .orElseGet(() -> new NetworkDtos.Original(post.getRepostOfId(), null, null, null, false)));
-            }
-        }
-        return originals;
-    }
-
-    /** How many reposts each of these posts has. */
-    private Map<Long, Integer> repostCounts(Collection<Long> ids) {
-        return posts.findByRepostOfIdIn(ids).stream().collect(Collectors.groupingBy(NetworkPost::getRepostOfId, Collectors.summingInt(post -> 1)));
     }
 
     /**
@@ -432,23 +372,7 @@ public class NetworkPostService {
 
     /** A single post as the reader now reads it. */
     NetworkDtos.Post reread(NetworkPost post, Long readerId) {
-        Set<Long> blocked = Set.copyOf(restrictions.blockedEitherWay(readerId));
-        Set<Long> unseen = new HashSet<>(blocked);
-        unseen.addAll(follows.locked(readerId));
-        Set<Long> closed = closedCommunities(readerId);
-        return toDto(post, authorCard(post.getAuthorId()).orElseThrow(), readerId, likes.findByPostIdIn(List.of(post.getId())),
-            new Seen(seenComments(post, readerId, blocked, comments.findByPostIdIn(List.of(post.getId()))),
-                bookmarks.findByUserIdAndPostId(readerId, post.getId()).isPresent(),
-                originals(List.of(post), unseen, closed).get(post.getId()),
-                repostCounts(List.of(post.getId())).getOrDefault(post.getId(), 0), polls.views(List.of(post), readerId).get(post.getId()),
-                missionTakes.views(List.of(post), readerId).get(post.getId()), files.forPosts(List.of(post.getId())).getOrDefault(post.getId(), List.of()),
-                communityRef(post.getCommunityId())));
-    }
-
-    /** The community a post was posted in, as its card names it; none outside one. */
-    private NetworkDtos.CommunityRef communityRef(Long communityId) {
-        return communityId == null ? null : communities.findById(communityId)
-            .map(community -> new NetworkDtos.CommunityRef(community.getSlug(), community.getName())).orElse(null);
+        return assembler.reread(post, readerId);
     }
 
     /** The private communities the reader is not in (an administrator is in every one): their posts are not theirs to read. */

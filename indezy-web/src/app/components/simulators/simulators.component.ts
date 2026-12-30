@@ -18,14 +18,11 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { MatSliderModule } from '@angular/material/slider';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -77,6 +74,9 @@ import {
 } from './simulator-charts';
 import { SimulatorCompareTabComponent } from './simulator-compare-tab.component';
 import { ExpensePeriodMode, NumericExpenseKey, SimulatorExpensesTabComponent } from './simulator-expenses-tab.component';
+import { SimulatorLabTabComponent } from './simulator-lab-tab.component';
+import { SimulatorHoldingTabComponent } from './simulator-holding-tab.component';
+import { SimulatorReverseTabComponent } from './simulator-reverse-tab.component';
 import { SimulatorProjectionTabComponent } from './simulator-projection-tab.component';
 import { SimulatorScenariosTabComponent } from './simulator-scenarios-tab.component';
 
@@ -96,20 +96,20 @@ const VIEWS: readonly SimulatorView[] = ['compare', 'expenses', 'lab', 'holding'
     MatButtonToggleModule,
     MatCardModule,
     MatCheckboxModule,
-    MatChipsModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
     MatProgressSpinnerModule,
     MatSelectModule,
-    MatSlideToggleModule,
-    MatSliderModule,
     MatTabsModule,
     MatTooltipModule,
     TranslateModule,
     PageHeaderComponent,
     SimulatorCompareTabComponent,
     SimulatorExpensesTabComponent,
+    SimulatorLabTabComponent,
+    SimulatorHoldingTabComponent,
+    SimulatorReverseTabComponent,
     SimulatorProjectionTabComponent,
     SimulatorScenariosTabComponent
   ],
@@ -135,9 +135,10 @@ export class SimulatorsComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   @ViewChild(SimulatorCompareTabComponent) private compareTab?: SimulatorCompareTabComponent;
+  @ViewChild(SimulatorLabTabComponent) private labTab?: SimulatorLabTabComponent;
   private compareChartOverride?: ElementRef<HTMLCanvasElement>;
   private crossoverChartOverride?: ElementRef<HTMLCanvasElement>;
-  @ViewChild('sweepChart') sweepChartRef?: ElementRef<HTMLCanvasElement>;
+  private sweepChartOverride?: ElementRef<HTMLCanvasElement>;
 
   get compareChartRef(): ElementRef<HTMLCanvasElement> | undefined {
     return this.compareChartOverride ?? this.compareTab?.compareChartRef;
@@ -153,6 +154,14 @@ export class SimulatorsComponent implements OnInit {
 
   set crossoverChartRef(ref: ElementRef<HTMLCanvasElement> | undefined) {
     this.crossoverChartOverride = ref;
+  }
+
+  get sweepChartRef(): ElementRef<HTMLCanvasElement> | undefined {
+    return this.sweepChartOverride ?? this.labTab?.sweepChartRef;
+  }
+
+  set sweepChartRef(ref: ElementRef<HTMLCanvasElement> | undefined) {
+    this.sweepChartOverride = ref;
   }
 
   readonly allStatuses = ALL_LEGAL_STATUSES;
