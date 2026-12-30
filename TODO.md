@@ -20,7 +20,7 @@ Sixth codebase-verified consolidation pass fixing `ContactEmailService` TX-acros
   - Add `ConfirmDialogService` confirmations & busy guards across `PushToggle`, `ProfileNetwork`, `ContactInvite`, `NetworkInvitation`, `ProjectSelectionBar`, `AvailabilityEmails`, `AdminSupport`, `BookComponent`, `TransitionPlaybookCard`, `MemberPage`, `MessageThread.take`, `ProfileCvProfiles`, `Simulators.runAiReview`, `MissionPortalPage`, `RecurringExpensesPanel`, `ForfaitTrackingCard`, and `SubcontractingCard`.
   - Fix WCAG 2.2 AA & i18n gaps (`ContractAnalysisDialog` file input label, `MissionPortalPage` language switch `aria-label`, `PublicFacturxChecker` icon `aria-hidden` & contrast `#d97706` → `#b45309`, `--app-warning` fallbacks `#b26a00` → `#b45309`, and localized units/enums across 8 components).
 
-- [ ] **Batch BP — Infra, Container, PWA, Browser Extension & Docs/Help Drift Repair**
+- [x] **Batch BP — Infra, Container, PWA, Browser Extension & Docs/Help Drift Repair**
   - Add `libwebp-tools` (`dwebp`) to `indezy-server/Dockerfile.runtime`; fix `indezy-web/ngsw-config.json` (2 dead URLs, 6 missing root collections, 4 binary/ICS exclusions); pin `wait-for-db` digest in `infra/overlays/ha/kustomization.yaml`.
   - Harden browser extension (`glassdoor.js` newline-safe review count, strict Glassdoor TLD allowlist, hyphen title trim; `options.js` `'kept'` CV persistence; `fill.js` multi-token `autocomplete` + `<input type="url">`) with Node unit tests.
   - Fix factual contradictions in `help/{en,fr}/{offers,getting-started}.md` and `docs/{deployment,owner-actions,data-model}.md`.

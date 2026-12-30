@@ -63,7 +63,7 @@ Le bouton **Dossier de compétences** de la page Profil génère un PDF A4 de vo
 1. Cliquez sur **Dossier de compétences**.
 2. Choisissez **En français, nominatif**, **En anglais, nominatif**, **En français, anonymisé** ou **En anglais, anonymisé**.
 
-La version anonymisée retire vos coordonnées et remplace le nom des clients par leurs initiales.
+La version anonymisée remplace votre nom par vos initiales, retire vos coordonnées et remplace le nom des clients par **Client communiqué sur demande**.
 
 ## Importer des données
 

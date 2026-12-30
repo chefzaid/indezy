@@ -312,7 +312,8 @@ Deletion rules:
 - `contact_relations` stores each pair once, lower contact id first, unique on (`first_contact_id`,
   `second_contact_id`).
 - `contact_interactions.project_id` is `ON DELETE SET NULL`, and the application clears it in bulk before deleting a
-  project.
+  project; deleting a contact likewise clears `projects.activity_validator_id` and `projects.activity_validator_2_id`,
+  and deleting an expense clears `subcontractor_entries.expense_id`.
 - An anonymized contact keeps its row and its exchanges' dates and channels, with `anonymized_at` set.
 
 ### Seasons

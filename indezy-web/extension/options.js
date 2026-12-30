@@ -148,10 +148,13 @@ document.getElementById('form').addEventListener('submit', async event => {
     } else {
       await chrome.storage.local.remove('token');
     }
-    if (listed && cvProfile.value) {
-      const val = cvProfile.value === 'kept' ? 'kept' : Number(cvProfile.value);
-      await chrome.storage.local.set({ cvProfileId: val });
-    } else if (listed || !typed) {
+    if (!typed) {
+      await chrome.storage.local.remove('cvProfileId');
+    } else if (cvProfile.value === 'kept') {
+      await chrome.storage.local.set({ cvProfileId: 'kept' });
+    } else if (listed && cvProfile.value) {
+      await chrome.storage.local.set({ cvProfileId: Number(cvProfile.value) });
+    } else if (listed) {
       await chrome.storage.local.remove('cvProfileId');
     }
     const verification = await listProfiles(normalized, typed);

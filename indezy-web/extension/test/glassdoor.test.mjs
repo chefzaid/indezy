@@ -5,6 +5,8 @@ import { buildGlassdoorImportUrl, isGlassdoorUrl, parseGlassdoorSnapshot } from 
 test('recognizes Glassdoor URLs and rejects other domains', () => {
   assert.equal(isGlassdoorUrl('https://www.glassdoor.fr/Avis/Capgemini-Avis-E3803.htm'), true);
   assert.equal(isGlassdoorUrl('https://glassdoor.com/Overview/Working-at-Acme.htm'), true);
+  assert.equal(isGlassdoorUrl('https://www.glassdoor.co.uk/Reviews/Acme.htm'), true);
+  assert.equal(isGlassdoorUrl('https://glassdoor.evil.com/Reviews/Acme.htm'), false);
   assert.equal(isGlassdoorUrl('https://example.com/glassdoor.fr'), false);
   assert.equal(isGlassdoorUrl('chrome://extensions'), false);
 });
@@ -59,6 +61,14 @@ test('extracts French and English Glassdoor summary metrics from visible text', 
     url: 'https://www.glassdoor.fr/Pr%C3%A9sentation/Travailler-chez-Capgemini.htm'
   });
   assert.equal(prefixFr.companyName, 'Capgemini');
+
+  const multiline = parseGlassdoorSnapshot({
+    title: 'Working at Capgemini - Paris | Glassdoor',
+    text: 'Overall rating 4.2 / 5\n120 reviews',
+    url: 'https://www.glassdoor.com/Overview/Working-at-Capgemini.htm'
+  });
+  assert.equal(multiline.companyName, 'Capgemini');
+  assert.equal(multiline.reviewCount, 120);
 });
 
 test('builds an Indezy import URL carrying the captured Glassdoor metrics', () => {

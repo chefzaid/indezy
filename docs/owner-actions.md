@@ -84,8 +84,9 @@ Europe/Paris:
 
 ## 6. Decisions still open
 
-- **Activity report validation inside Indezy** (see `TODO.md` → **Needs Input**): whether an in-app administrator role
-  is needed beyond the email validation link.
+- **Glassdoor sourcing & Final-Client cross-member scorecards** (see `TODO.md` → **Needs Input**, ADR 0016): whether to
+  enable paid Glassdoor API enrichment beyond the manual/browser-extension capture, and whether to publish cross-member
+  final-client scorecards alongside ESN scorecards.
 - **Direct client career pages radar** (see `TODO.md` → **Needs Input**): whether to amend ADR 0009 to read public
   Lever and Greenhouse boards, and whether watched-company roles enter the shared feed or stay private per workspace.
 - Deferred items (external OAuth connectors, pricing/plans, paid compliance providers, extension store publishing,

@@ -3,6 +3,9 @@
  * Runs strictly on the page the user is currently viewing in their own browser — never scrapes or bypasses walls.
  */
 
+const GLASSDOOR_TLDS = '(?:com|fr|co\\.uk|de|ca|nl|ch|be|es|it|ie|co\\.in|com\\.au|com\\.br|com\\.mx|sg|at|pl|co\\.nz|com\\.hk|co\\.jp)';
+const GLASSDOOR_HOST_RE = new RegExp(`^(?:[a-z0-9-]+\\.)*glassdoor\\.${GLASSDOOR_TLDS}$`, 'i');
+
 export function isGlassdoorUrl(rawUrl) {
   if (!rawUrl || typeof rawUrl !== 'string') {
     return false;
@@ -10,7 +13,7 @@ export function isGlassdoorUrl(rawUrl) {
   try {
     const parsed = new URL(rawUrl);
     return (parsed.protocol === 'https:' || parsed.protocol === 'http:')
-      && /(^|\.)glassdoor\.[a-z.]+$/i.test(parsed.hostname);
+      && GLASSDOOR_HOST_RE.test(parsed.hostname);
   } catch {
     return false;
   }
@@ -68,7 +71,8 @@ export function parseGlassdoorSnapshot({ title = '', text = '', url = '' }) {
   const cleanTitle = String(title || '').trim();
   const prefixMatch = cleanTitle.match(/^(?:Working at|Travailler chez|Avis sur)\s+([^|–—:]+)/i);
   const suffixMatch = cleanTitle.match(/^([^|–—:]+?)\s+(?:Avis|Reviews)\b/i);
-  const companyName = (prefixMatch?.[1] ?? suffixMatch?.[1] ?? '').trim() || null;
+  const rawCompany = (prefixMatch?.[1] ?? suffixMatch?.[1] ?? '').trim();
+  const companyName = rawCompany.replace(/\s+-\s+.*$/, '').trim() || null;
 
   const overallMatch = cleanText.match(/(?:Note globale|Overall rating|\bRating\b)[^\d]{0,20}([1-5][.,]\d)/i)
     ?? cleanText.match(/\b([1-5][.,]\d)\s*(?:\/\s*5|★)/);
@@ -82,7 +86,7 @@ export function parseGlassdoorSnapshot({ title = '', text = '', url = '' }) {
     ?? cleanText.match(/(?:Approbation du PDG|Approve of CEO)[^\d]{0,20}(\d{1,3})\s*%/i);
   const ceoApprovalPercent = parsePercent(ceoMatch?.[1]);
 
-  const countMatch = cleanText.match(/(\d[\d\s.,]*k?)\s*(?:avis|reviews)\b/i);
+  const countMatch = cleanText.match(/(\d[\d \t\u202f.,]*k?)[ \t\u202f]*(?:avis|reviews)\b/i);
   const reviewCount = parseReviewCount(countMatch?.[1]);
 
   if (overallRating === null) {

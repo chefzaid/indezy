@@ -124,9 +124,11 @@ export function fillFields(values, cv) {
     if (isTextarea) {
       kind = TEXTAREA_RULES.find(([, pattern]) => pattern.test(text))?.[0];
     } else {
-      const autoAttr = (field.getAttribute('autocomplete') || '').toLowerCase();
+      const autoTokens = (field.getAttribute('autocomplete') || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const autoAttr = autoTokens.at(-1) || '';
       const auto = AUTOCOMPLETE[autoAttr];
-      kind = auto ?? (type === 'email' ? 'email' : type === 'tel' ? 'phone' : RULES.find(([, pattern]) => pattern.test(text))?.[0]);
+      kind = auto ?? (type === 'email' ? 'email' : type === 'tel' ? 'phone'
+        : RULES.find(([, pattern]) => pattern.test(text))?.[0] ?? (type === 'url' ? 'website' : undefined));
       if ((kind === 'fullName' || kind === 'lastName') && !auto && NON_PERSON_NAME.test(text)) {
         kind = undefined;
       }

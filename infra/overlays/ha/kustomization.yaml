@@ -18,3 +18,13 @@ replacements:
       name: indezy-schema-migration
     fieldPaths:
     - spec.template.spec.containers.[name=schema-migration].image
+- source:
+    kind: Deployment
+    name: indezy-server
+    fieldPath: spec.template.spec.initContainers.[name=wait-for-db].image
+  targets:
+  - select:
+      kind: Job
+      name: indezy-schema-migration
+    fieldPaths:
+    - spec.template.spec.initContainers.[name=wait-for-db].image

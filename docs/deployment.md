@@ -70,13 +70,13 @@ Onboarding generates missing `apps/indezy/runtime` fields (24 random bytes for t
 
 ## Malware scanning
 
-The server scans each document members share with the platform's ClamAV, which swirl-cloud runs in `infra`
-(`k8s/platform/clamav.yaml` there). The `kubernetes` profile calls `clamav.infra.svc.cluster.local:3310`
-(`INDEZY_CLAMAV_HOST`, `INDEZY_CLAMAV_PORT` to change it), and the server's NetworkPolicy allows it. ClamAV runs two
-replicas, restarted one at a time and loading new signatures without pausing; only when neither answers within 90
-seconds (`indezy.clamav.timeout`) do uploads of documents answer `503`, and members are asked to try again; images are
-not affected. ClamAV takes files up to 52 MiB, above the server's 50 MB limit. Locally, leave `INDEZY_CLAMAV_HOST`
-empty and documents are not scanned.
+The server scans uploaded documents as well as receipt and project-attachment images with the platform's ClamAV, which
+swirl-cloud runs in `infra` (`k8s/platform/clamav.yaml` there). The `kubernetes` profile calls
+`clamav.infra.svc.cluster.local:3310` (`INDEZY_CLAMAV_HOST`, `INDEZY_CLAMAV_PORT` to change it), and the server's
+NetworkPolicy allows it. ClamAV runs two replicas, restarted one at a time and loading new signatures without pausing;
+only when neither answers within 90 seconds (`indezy.clamav.timeout`) do scanned uploads answer `503`, and members are
+asked to try again (network and support images are re-encoded instead of scanned). ClamAV takes files up to 52 MiB,
+above the server's 50 MB limit. Locally, leave `INDEZY_CLAMAV_HOST` empty and uploads are not scanned.
 
 ## Administrators
 

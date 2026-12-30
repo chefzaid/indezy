@@ -120,3 +120,41 @@ test('fills bio/skills textareas, company, address, locale availability, and PDF
     globalThis.File = OriginalFile;
   }
 });
+
+test('parses multi-token autocomplete attributes and falls back to website on generic url inputs', () => {
+  const makeField = (attrs = {}) => ({
+    tagName: 'INPUT',
+    name: attrs.name ?? '',
+    id: attrs.id ?? '',
+    placeholder: attrs.placeholder ?? '',
+    value: '',
+    disabled: false,
+    readOnly: false,
+    offsetParent: {},
+    labels: attrs.label ? [{ textContent: attrs.label }] : [],
+    getAttribute: key => attrs[key] ?? null,
+    dispatchEvent: () => true
+  });
+  const firstName = makeField({ name: 'f1', autocomplete: 'section-contact billing given-name' });
+  const email = makeField({ name: 'f2', autocomplete: 'section-contact work email' });
+  const genericUrl = makeField({ name: 'homepage', type: 'url' });
+  const linkedinUrl = makeField({ name: 'linkedin_profile', type: 'url' });
+  globalThis.document = {
+    querySelectorAll: selector => selector === 'input' ? [firstName, email, genericUrl, linkedinUrl] : []
+  };
+  try {
+    const filled = fillFields(valuesOf({
+      firstName: 'Léa',
+      email: 'lea@example.test',
+      website: 'https://lea.dev',
+      linkedin: 'https://linkedin.com/in/lea'
+    }), null);
+    assert.equal(filled, 4);
+    assert.equal(firstName.value, 'Léa');
+    assert.equal(email.value, 'lea@example.test');
+    assert.equal(genericUrl.value, 'https://lea.dev');
+    assert.equal(linkedinUrl.value, 'https://linkedin.com/in/lea');
+  } finally {
+    delete globalThis.document;
+  }
+});

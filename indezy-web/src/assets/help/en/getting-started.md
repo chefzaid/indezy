@@ -63,7 +63,7 @@ The **Dossier de compétences** button on the Profile page builds an A4 PDF of y
 1. Click **Dossier de compétences**.
 2. Choose **In French, named**, **In English, named**, **In French, anonymized** or **In English, anonymized**.
 
-The anonymized version leaves out your contact details and shows clients by their initials.
+The anonymized version replaces your name with your initials, leaves out your contact details, and replaces client names with **Client disclosed on request**.
 
 ## Import data
 
