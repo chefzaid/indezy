@@ -2,18 +2,16 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Subject, of, throwError } from 'rxjs';
 import { UserPreferences, UserProfile } from '../../models/user-management.models';
 import { ProfileComponent } from './profile.component';
-import { TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { profileTestBed, profile } from './profile-test-bed.spec';
-import { LANGUAGE_STORAGE_KEY } from '../../shared/locale/app-locale';
-import { CopyService } from '../../shared/services/copy.service';
 import { BIO_MAX } from '../../shared/utils/text-limits';
 
 describe('ProfileComponent', () => {
   const bed = profileTestBed();
 
   describe('loading', () => {
-    it('fills every form from the profile and its preferences', () => {
+    it('fills the profile form from the loaded user profile', () => {
       const component = bed.create().componentInstance;
 
       expect(component.userProfile).toEqual(profile);
@@ -23,21 +21,16 @@ describe('ProfileComponent', () => {
       }));
       expect(component.profileForm.value.birthDate).toEqual(new Date(1990, 4, 12));
       expect(component.profileForm.value.availabilityDate).toEqual(new Date(2026, 10, 2));
-      expect(component.preferencesForm.value).toEqual(jasmine.objectContaining({
-        theme: 'dark', language: 'fr', inactivityDays: 30
-      }));
       expect(component.isLoading).toBeFalse();
     });
 
-    it('defaults missing preferences and profile lists', () => {
+    it('defaults missing profile lists and dates', () => {
       const component = bed.create(of({ id: 1, firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com' }),
         { theme: 'light', language: 'fr' } as UserPreferences).componentInstance;
 
       expect(component.profileForm.value).toEqual(jasmine.objectContaining({
         birthDate: null, availabilityDate: null, targetDailyRate: null, skills: [], languages: []
       }));
-      expect(component.preferencesForm.value).toEqual(jasmine.objectContaining({ followUpDays: 5, autoArchive: false,
-        contactRetentionYears: 0 }));
     });
 
     it('shows a spinner until the profile arrives, then the personal information tab', () => {
@@ -61,20 +54,6 @@ describe('ProfileComponent', () => {
       expect(bed.consoleError).toHaveBeenCalled();
       expect(fixture.componentInstance.isLoading).toBeFalse();
       expect(fixture.nativeElement.querySelector('.profile-content')).toBeNull();
-    });
-
-    it('reads whether two-factor authentication is on, and keeps it off when that fails', () => {
-      const component = bed.create().componentInstance;
-      expect(component.twoFactorEnabled).toBeFalse();
-
-      bed.users.getSecuritySettings.and.returnValue(of({ twoFactorEnabled: true, lastPasswordChange: new Date() }));
-      component.ngOnInit();
-      expect(component.twoFactorEnabled).toBeTrue();
-
-      component.twoFactorEnabled = false;
-      bed.users.getSecuritySettings.and.returnValue(throwError(() => new Error('offline')));
-      component.ngOnInit();
-      expect(component.twoFactorEnabled).toBeFalse();
     });
   });
 
@@ -123,22 +102,18 @@ describe('ProfileComponent', () => {
     const component = bed.create().componentInstance;
     expect(component.hasUnsavedChanges()).toBeFalse();
     const tab = (unsaved: boolean) => ({ hasUnsavedChanges: () => unsaved });
-    // The billing, public page and network tabs, found by the token they provide as they load with their tab.
     const parts = [tab(false), tab(false), tab(false)];
     component['unsavedParts'] = parts as never;
     component['emailTemplates'] = tab(false) as unknown as typeof component['emailTemplates'];
-    component['aiSettings'] = tab(false) as unknown as typeof component['aiSettings'];
     expect(component.hasUnsavedChanges()).toBeFalse();
     for (const index of [0, 1, 2]) {
       parts[index] = tab(true);
       expect(component.hasUnsavedChanges()).withContext(`part ${index}`).toBeTrue();
       parts[index] = tab(false);
     }
-    for (const name of ['emailTemplates', 'aiSettings'] as const) {
-      component[name] = tab(true) as never;
-      expect(component.hasUnsavedChanges()).withContext(name).toBeTrue();
-      component[name] = tab(false) as never;
-    }
+    component['emailTemplates'] = tab(true) as never;
+    expect(component.hasUnsavedChanges()).toBeTrue();
+    component['emailTemplates'] = tab(false) as never;
   });
 
   describe('personal information', () => {
@@ -378,18 +353,8 @@ describe('ProfileComponent', () => {
       expect(bed.users.getUserProfile).toHaveBeenCalledTimes(1);
     });
 
-    it('reloads the page when preferred language changes and guards avatar/export actions', fakeAsync(() => {
-      localStorage.setItem(LANGUAGE_STORAGE_KEY, 'fr');
+    it('guards avatar/export/update actions and handles null before-profile suggestion diff', () => {
       const component = bed.create().componentInstance;
-      const reloadSpy = spyOn(component, 'reloadPage');
-      bed.users.updateUserPreferences.and.returnValue(of({ language: 'en' } as UserPreferences));
-      component.preferencesForm.patchValue({ language: 'en' });
-
-      component.onUpdatePreferences();
-      tick(850);
-      expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('en');
-      expect(reloadSpy).toHaveBeenCalled();
-      localStorage.removeItem(LANGUAGE_STORAGE_KEY);
 
       // Avatar upload guards: no file, non-image, oversized, already updating
       const makeEvt = (file?: File): Event => {
@@ -415,60 +380,15 @@ describe('ProfileComponent', () => {
 
       component.isUpdating = true;
       component.onAvatarUpload(makeEvt(new File(['x'], 'ok.png', { type: 'image/png' })));
+      component.onUpdateProfile();
       expect(bed.users.uploadAvatar).not.toHaveBeenCalled();
+      expect(bed.users.updateUserProfile).not.toHaveBeenCalled();
+      component.isUpdating = false;
 
       component.isExporting = true;
       component.onExportData();
       expect(bed.users.exportUserData).not.toHaveBeenCalled();
-    }));
-
-    it('handles 2FA guards, empty copy calls, update/password/preferences busy guards, and null vehicleType fallback', () => {
-      const component = bed.create().componentInstance;
-
-      // 2FA busy/empty guards
-      component.isProcessingTwoFactor = true;
-      component.startTwoFactorSetup();
-      component.verifyTwoFactorSetup();
-      expect(bed.users.enableTwoFactor).not.toHaveBeenCalled();
-      expect(bed.users.verifyTwoFactor).not.toHaveBeenCalled();
-      component.isProcessingTwoFactor = false;
-
-      // copyTwoFactorSecret / copyRecoveryCodes no-op when setup is null
-      component.twoFactorSetup = null;
-      component.copyTwoFactorSecret();
-      component.copyRecoveryCodes();
-
-      // verifyTwoFactorSetup no-op when code is blank
-      component.twoFactorCode = '   ';
-      component.verifyTwoFactorSetup();
-      expect(bed.users.verifyTwoFactor).not.toHaveBeenCalled();
-
-      // vehicleType defaults to CAR when control value is null
-      component.preferencesForm.patchValue({ vehicleType: null, vehicleHorsepower: 99 });
-      expect(component.vehicleType).toBe('CAR');
-      component.applyVehicleType();
-      expect(component.preferencesForm.get('vehicleHorsepower')?.value).toBeNull();
-
-      // Busy/invalid guards on updateProfile, changePassword, updatePreferences
-      component.isUpdating = true;
-      component.onUpdateProfile();
-      component.onChangePassword();
-      component.onUpdatePreferences();
-      expect(bed.users.updateUserProfile).not.toHaveBeenCalled();
-      expect(bed.users.changePassword).not.toHaveBeenCalled();
-      expect(bed.users.updateUserPreferences).not.toHaveBeenCalled();
-      component.isUpdating = false;
-
-      // Password form reset fallback when passwordFormDirective is absent
-      component.passwordForm.setValue({
-        currentPassword: 'OldPassword1!',
-        newPassword: 'NewPassword1!',
-        confirmPassword: 'NewPassword1!'
-      });
-      component['passwordFormDirective'] = undefined;
-      bed.users.changePassword.and.returnValue(of(true));
-      component.onChangePassword();
-      expect(bed.notifications.success).toHaveBeenCalledWith('profile.passwordChanged');
+      component.isExporting = false;
 
       // suggestionInputsChanged with null before profile
       component.userProfile = null;
@@ -481,7 +401,7 @@ describe('ProfileComponent', () => {
       expect(bed.notifications.successWithAction).toHaveBeenCalled();
     });
 
-    it('opens tabs via openTab, handles 2FA disable/cancel/invalid paths, and tracks unsaved changes', () => {
+    it('opens tabs via openTab and tracks unsaved changes and cvRewritten', () => {
       const component = bed.create().componentInstance;
       component.openTab('preferences');
       expect(component.selectedTabIndex).toBe(2);
@@ -494,35 +414,6 @@ describe('ProfileComponent', () => {
       component.openTab('account');
       expect(component.selectedTabIndex).toBeGreaterThanOrEqual(7);
 
-      // 2FA verify returning false + error + disableTwoFactor guards/success/error + cancelTwoFactorSetup
-      component.twoFactorCode = '123456';
-      bed.users.verifyTwoFactor.and.returnValue(of(false));
-      component.verifyTwoFactorSetup();
-      expect(bed.notifications.error).toHaveBeenCalledWith('profile.twoFactor.invalidCode');
-
-      bed.users.verifyTwoFactor.and.returnValue(throwError(() => new Error('500')));
-      component.verifyTwoFactorSetup();
-      expect(bed.notifications.error).toHaveBeenCalledWith('profile.twoFactor.error');
-
-      component.twoFactorCode = '   ';
-      component.disableTwoFactor();
-      expect(bed.users.disableTwoFactor).not.toHaveBeenCalled();
-
-      component.twoFactorCode = '654321';
-      bed.users.disableTwoFactor.and.returnValue(throwError(() => new Error('bad')));
-      component.disableTwoFactor();
-      expect(bed.notifications.error).toHaveBeenCalledWith('profile.twoFactor.invalidCode');
-
-      bed.users.disableTwoFactor.and.returnValue(of(true));
-      component.disableTwoFactor();
-      expect(component.twoFactorEnabled).toBeFalse();
-      expect(bed.notifications.success).toHaveBeenCalledWith('profile.twoFactor.disabled');
-
-      component.twoFactorSetup = { secret: 'ABC', otpauthUri: 'otpauth://totp/x', recoveryCodes: ['111'] };
-      component.cancelTwoFactorSetup();
-      expect(component.twoFactorSetup).toBeNull();
-
-      // hasUnsavedChanges & cvRewritten
       expect(component.hasUnsavedChanges()).toBeFalse();
       component.profileForm.markAsDirty();
       expect(component.hasUnsavedChanges()).toBeTrue();
@@ -531,7 +422,7 @@ describe('ProfileComponent', () => {
       expect(bed.users.getUserProfile).toHaveBeenCalledTimes(1);
     });
 
-    it('covers beforeunload warning, 2FA copy actions, password error preservation, feature-off tab indices, and downscaleImage failure branches', async () => {
+    it('covers beforeunload warning, version field, feature-off tab indices, and downscaleImage failure branches', async () => {
       const component = bed.create().componentInstance;
 
       // warnBeforeUnload when dirty vs clean
@@ -544,25 +435,6 @@ describe('ProfileComponent', () => {
       (component as unknown as { unsavedParts?: unknown }).unsavedParts = undefined;
       component.profileForm.markAsPristine();
       expect(component.hasUnsavedChanges()).toBeFalse();
-
-      // copyTwoFactorSecret and copyRecoveryCodes when populated
-      const copier = TestBed.inject(CopyService);
-      spyOn(copier, 'copy');
-      component.twoFactorSetup = { secret: 'SECRET123', otpauthUri: 'otpauth://totp/x', recoveryCodes: ['CODE-1', 'CODE-2'] };
-      component.copyTwoFactorSecret();
-      expect(copier.copy).toHaveBeenCalledWith('SECRET123', 'profile.twoFactor.secretCopied');
-      component.copyRecoveryCodes();
-      expect(copier.copy).toHaveBeenCalledWith('CODE-1\nCODE-2', 'profile.twoFactor.recoveryCopied');
-
-      // passwordMatchValidator preserves other errors on confirmPassword when mismatch clears, and clears to null when none remain
-      const confirm = component.passwordForm.get('confirmPassword')!;
-      component.passwordForm.patchValue({ newPassword: 'Password1!', confirmPassword: 'Password1!' });
-      confirm.setErrors({ customErr: true, passwordMismatch: true });
-      component.passwordForm.updateValueAndValidity({ onlySelf: true });
-      expect(confirm.errors).toEqual({ customErr: true });
-      confirm.setErrors({ passwordMismatch: true });
-      component.passwordForm.updateValueAndValidity({ onlySelf: true });
-      expect(confirm.errors).toBeNull();
 
       // onUpdateProfile omits version when userProfile.version is undefined and includes it when defined
       component.userProfile = { ...component.userProfile!, version: undefined };

@@ -1,0 +1,98 @@
+<mat-card class="info-card steps-card">
+  <mat-card-header>
+    <mat-card-title>
+      <mat-icon>checklist</mat-icon>
+      {{ 'steps.sectionTitle' | translate }}
+      @if (project.totalSteps) {
+        <span class="steps-summary">
+          {{ countKey('steps.summary', project.completedSteps || 0) | translate:{ done: project.completedSteps || 0, total: project.totalSteps } }}
+        </span>
+      }
+    </mat-card-title>
+    <app-step-templates [project]="project" [hasSteps]="steps.length > 0" (applied)="notifyStepChange()"></app-step-templates>
+    <button mat-stroked-button color="primary" class="add-step-btn" (click)="openStepDialog()">
+      <mat-icon>add</mat-icon>
+      {{ 'steps.add' | translate }}
+    </button>
+  </mat-card-header>
+  <mat-card-content>
+    @if (steps.length > 0) {
+      <ol class="steps-timeline">
+        @for (step of steps; track step.id; let i = $index) {
+          <li class="step-item" [class.done]="isStepDone(step)" [style.--status-color]="stepStatusColors[step.status]">
+            <span class="step-marker" aria-hidden="true"></span>
+            <div class="step-body">
+              <div class="step-heading">
+                <span class="step-title">{{ step.title }}</span>
+                <button type="button" class="status-pill status-trigger"
+                  [style.--status-color]="stepStatusColors[step.status]"
+                  [matMenuTriggerFor]="stepStatusMenu"
+                  [matTooltip]="'steps.changeStatus' | translate">
+                  {{ 'steps.statuses.' + step.status | translate }}
+                  <mat-icon>arrow_drop_down</mat-icon>
+                </button>
+                <mat-menu #stepStatusMenu="matMenu">
+                  @for (status of stepStatusOptions; track status) {
+                    <button mat-menu-item (click)="setStepStatus(step, status)" [disabled]="status === step.status">
+                      <span class="status-dot" [style.background-color]="stepStatusColors[status]"></span>
+                      {{ 'steps.statuses.' + status | translate }}
+                    </button>
+                  }
+                </mat-menu>
+                <span class="step-actions">
+                  @if (steps.length > 1) {
+                    <button mat-icon-button type="button" (click)="moveStep(i, -1)" [disabled]="i === 0"
+                      [matTooltip]="'steps.moveUp' | translate" [attr.aria-label]="'steps.moveUp' | translate" data-step-move-up>
+                      <mat-icon>arrow_upward</mat-icon>
+                    </button>
+                    <button mat-icon-button type="button" (click)="moveStep(i, 1)" [disabled]="i === steps.length - 1"
+                      [matTooltip]="'steps.moveDown' | translate" [attr.aria-label]="'steps.moveDown' | translate" data-step-move-down>
+                      <mat-icon>arrow_downward</mat-icon>
+                    </button>
+                  }
+                  @if (step.date) {
+                    <button mat-icon-button (click)="downloadStepIcs(step)"
+                      [matTooltip]="'calendar.downloadIcs' | translate" [attr.aria-label]="'calendar.downloadIcs' | translate">
+                      <mat-icon>event</mat-icon>
+                    </button>
+                  }
+                  @if (step.id) {
+                    <a mat-icon-button [routerLink]="['/projects', project.id, 'interview-prep', step.id]"
+                      [matTooltip]="'interviewBrief.openAction' | translate" [attr.aria-label]="'interviewBrief.openAction' | translate" data-open-cheat-sheet>
+                      <mat-icon>fact_check</mat-icon>
+                    </a>
+                  }
+                  <button mat-icon-button (click)="openStepDialog(step)"
+                    [matTooltip]="'common.edit' | translate" [attr.aria-label]="'common.edit' | translate">
+                    <mat-icon>edit</mat-icon>
+                  </button>
+                  <button mat-icon-button (click)="deleteStep(step)"
+                    [matTooltip]="'common.delete' | translate" [attr.aria-label]="'common.delete' | translate">
+                    <mat-icon>delete_outline</mat-icon>
+                  </button>
+                </span>
+              </div>
+              <div class="step-date">
+                <mat-icon>event</mat-icon>
+                @if (step.date) {
+                  {{ step.date | date:'EEEE d MMMM y, HH:mm' }}
+                } @else {
+                  {{ 'steps.noDate' | translate }}
+                }
+              </div>
+              @if (step.notes) {
+                <p class="step-notes">{{ step.notes }}</p>
+              }
+              <app-step-checklist [step]="step" (saved)="replaceStep($event)"></app-step-checklist>
+            </div>
+          </li>
+        }
+      </ol>
+    } @else {
+      <div class="steps-empty">
+        <mat-icon>event_note</mat-icon>
+        <p>{{ 'steps.empty' | translate }}</p>
+      </div>
+    }
+  </mat-card-content>
+</mat-card>

@@ -1,0 +1,138 @@
+:host {
+  display: block;
+  grid-column: 1 / -1;
+}
+
+.steps-card {
+  mat-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    mat-card-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+
+    .steps-summary {
+      margin-left: 8px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--app-text-muted);
+    }
+  }
+
+  .steps-timeline {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+  }
+
+  .step-item {
+    position: relative;
+    display: flex;
+    gap: 14px;
+    padding-bottom: 16px;
+
+    &:not(:last-child)::before {
+      content: '';
+      position: absolute;
+      left: 7px;
+      top: 18px;
+      bottom: 0;
+      width: 2px;
+      background: var(--app-border);
+    }
+
+    .step-marker {
+      flex: 0 0 16px;
+      height: 16px;
+      margin-top: 4px;
+      border-radius: 50%;
+      border: 3px solid var(--status-color, #9e9e9e);
+      background: var(--app-surface);
+      box-sizing: border-box;
+    }
+
+    &.done .step-marker {
+      background: var(--status-color, #43a047);
+    }
+
+    .step-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .step-heading {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+
+      .step-title {
+        font-weight: 600;
+        color: var(--app-text);
+        overflow-wrap: anywhere;
+      }
+
+      .step-actions {
+        margin-left: auto;
+        display: flex;
+        color: var(--app-text-muted);
+      }
+    }
+
+    .step-date {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+      font-size: 0.85rem;
+      color: var(--app-text-muted);
+
+      &::first-letter {
+        text-transform: uppercase;
+      }
+
+      mat-icon {
+        font-size: 16px;
+        width: 16px;
+        height: 16px;
+      }
+    }
+
+    .step-notes {
+      margin: 6px 0 0;
+      font-size: 0.85rem;
+      color: var(--app-text-muted);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .steps-empty {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--app-text-muted);
+
+    p {
+      margin: 0;
+    }
+  }
+}
+
+:host-context(html.dark-theme) .steps-card .step-item {
+  .step-marker {
+    border-color: color-mix(in srgb, var(--status-color, #9e9e9e) 60%, white);
+  }
+
+  &.done .step-marker {
+    background: color-mix(in srgb, var(--status-color, #43a047) 60%, white);
+  }
+}

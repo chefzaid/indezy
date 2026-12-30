@@ -10,7 +10,7 @@ import { AiAvailabilityDialogComponent } from '../../../shared/components/ai-ava
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { BehaviorSubject, EMPTY, Subject, of, throwError } from 'rxjs';
-import { InterviewStepDto, OfferMatch, PROJECT_STATUS_COLORS, ProjectDto, ProjectStatus, StepStatus } from '../../../models';
+import { OfferMatch, PROJECT_STATUS_COLORS, ProjectDto, ProjectStatus } from '../../../models';
 import { UserProfile } from '../../../models/user-management.models';
 import { ActivityReportService } from '../../../services/activity-report/activity-report.service';
 import { AuthService } from '../../../services/auth/auth.service';
@@ -226,7 +226,6 @@ describe('ProjectDetailComponent', () => {
 
     expect(projectService.getById).not.toHaveBeenCalled();
     expect(fixture.componentInstance.project).toBeUndefined();
-    fixture.componentInstance.openStepDialog();
     fixture.componentInstance.onEdit();
     fixture.componentInstance.onDelete();
     expect(dialog.open).not.toHaveBeenCalled();
@@ -535,13 +534,11 @@ describe('ProjectDetailComponent', () => {
         projectId: number | null;
         loadProject(): void;
         loadProjectMatch(): void;
-        loadSteps(): void;
       };
       priv.projectId = null;
       projectService.getById.calls.reset();
       priv.loadProject();
       priv.loadProjectMatch();
-      priv.loadSteps();
       component.refreshAfterStepChange();
       expect(projectService.getById).not.toHaveBeenCalled();
     });
@@ -560,86 +557,6 @@ describe('ProjectDetailComponent', () => {
 
       expect(projectService.getById).toHaveBeenCalledTimes(2);
       expect(steps.getByProjectIdOrderByDate).toHaveBeenCalled();
-    });
-
-    it('creates, updates, reorders, downloads ICS, replaces and deletes interview steps', () => {
-      const fixture = create();
-      const component = fixture.componentInstance;
-      const steps = TestBed.inject(InterviewStepService) as jasmine.SpyObj<InterviewStepService>;
-      const step1: InterviewStepDto = { id: 1, projectId: 12, title: 'Intro', status: StepStatus.PLANNED, date: '2026-11-10T10:00:00', version: 2 };
-      const step2: InterviewStepDto = { id: 2, projectId: 12, title: 'Tech', status: StepStatus.VALIDATED, version: 1 };
-      component.steps = [step1, step2];
-
-      expect(component.isStepDone(step1)).toBeFalse();
-      expect(component.isStepDone(step2)).toBeTrue();
-
-      // openStepDialog saved vs cancelled
-      dialog.open.and.returnValue(closingWith(true));
-      projectService.getById.calls.reset();
-      component.openStepDialog(step1);
-      expect(projectService.getById).toHaveBeenCalledWith(12);
-
-      // setStepStatus: no-op, success, 409 conflict, generic error
-      component.setStepStatus(step1, StepStatus.PLANNED);
-      expect(steps.updateStatus).not.toHaveBeenCalled();
-
-      steps.updateStatus.and.returnValue(of({ ...step1, status: StepStatus.VALIDATED }));
-      component.setStepStatus(step1, StepStatus.VALIDATED);
-      expect(notifications.success).toHaveBeenCalledWith('steps.statusUpdated', 2000);
-
-      steps.updateStatus.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
-      component.setStepStatus(step1, StepStatus.WAITING_FEEDBACK);
-      expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 8000);
-
-      steps.updateStatus.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
-      component.setStepStatus(step1, StepStatus.FAILED);
-      expect(notifications.error).toHaveBeenCalledWith('errors.updatingStep');
-
-      // moveStep: out of bounds, success, error
-      component.steps = [step1, step2];
-      component.moveStep(0, -1);
-      expect(steps.reorder).not.toHaveBeenCalled();
-      steps.reorder.and.returnValue(of([step2, step1]));
-      component.moveStep(0, 1);
-      expect(steps.reorder).toHaveBeenCalledWith(12, [2, 1]);
-      expect(component.steps[0].id).toBe(2);
-
-      steps.reorder.and.returnValue(throwError(() => new Error('down')));
-      component.steps = [step1, step2];
-      component.moveStep(0, 1);
-      expect(notifications.error).toHaveBeenCalledWith('errors.updatingStep');
-
-      // downloadStepIcs: no date no-op, success, error
-      component.steps = [step1, step2];
-      component.downloadStepIcs(step2);
-      expect(steps.downloadIcs).not.toHaveBeenCalled();
-      steps.downloadIcs.and.returnValue(of(new Blob(['BEGIN:VCALENDAR'], { type: 'text/calendar' })));
-      component.downloadStepIcs(step1);
-      expect(steps.downloadIcs).toHaveBeenCalledWith(1);
-      steps.downloadIcs.and.returnValue(throwError(() => new Error('down')));
-      component.downloadStepIcs(step1);
-      expect(notifications.error).toHaveBeenCalledWith('calendar.exportError');
-
-      // replaceStep
-      component.replaceStep({ ...step1, title: 'Intro Updated' });
-      expect(component.steps.find(s => s.id === 1)?.title).toBe('Intro Updated');
-
-      // deleteStep: no id, cancelled, confirmed success, confirmed error
-      component.deleteStep({ projectId: 12, title: 'NoId', status: StepStatus.PLANNED });
-      confirmDialog.confirm.and.returnValue(of(false));
-      component.deleteStep(step1);
-      expect(steps.delete).not.toHaveBeenCalled();
-
-      confirmDialog.confirm.and.returnValue(of(true));
-      steps.delete.and.returnValue(of(undefined));
-      projectService.getById.and.returnValue(throwError(() => new Error('stale')));
-      component.deleteStep(step1);
-      expect(notifications.success).toHaveBeenCalledWith('steps.deletedSuccess', 2000);
-      expect(notifications.error).toHaveBeenCalledWith('errors.loadingProject');
-
-      steps.delete.and.returnValue(throwError(() => new Error('down')));
-      component.deleteStep(step1);
-      expect(notifications.error).toHaveBeenCalledWith('errors.updatingStep');
     });
   });
 });

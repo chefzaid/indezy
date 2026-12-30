@@ -1,18 +1,45 @@
-import { fakeAsync, tick } from '@angular/core/testing';
-import { Subject, of, throwError } from 'rxjs';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { TranslateModule } from '@ngx-translate/core';
+import { NEVER, Observable, Subject, isObservable, of, throwError } from 'rxjs';
+import { AiService } from '../../services/ai/ai.service';
+import { NotificationService } from '../../services/notification/notification.service';
+import { UserManagementService } from '../../services/user-management/user-management.service';
 import { LANGUAGE_STORAGE_KEY } from '../../shared/locale/app-locale';
+import { ThemeService } from '../../shared/theme/theme.service';
+import { ProfilePreferencesComponent } from './preferences/profile-preferences.component';
 import { profileTestBed, preferences } from './profile-test-bed.spec';
+import { UserPreferences } from '../../models/user-management.models';
 
 describe('ProfileComponent settings', () => {
   const bed = profileTestBed();
+
+  function createPreferences(prefs: UserPreferences | Observable<UserPreferences> = preferences): ComponentFixture<ProfilePreferencesComponent> {
+    bed.users = jasmine.createSpyObj('UserManagementService', ['getUserPreferences', 'updateUserPreferences']);
+    bed.users.getUserPreferences.and.returnValue(isObservable(prefs) ? prefs : of(prefs));
+    bed.notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    bed.theme = jasmine.createSpyObj('ThemeService', ['apply']);
+    TestBed.configureTestingModule({
+      imports: [ProfilePreferencesComponent, TranslateModule.forRoot()],
+      providers: [
+        { provide: UserManagementService, useValue: bed.users },
+        { provide: NotificationService, useValue: bed.notifications },
+        { provide: ThemeService, useValue: bed.theme },
+        { provide: AiService, useValue: { status: () => NEVER, inboxWatcher: () => of({ available: false, address: null, recent: [] }) } }
+      ]
+    });
+    const fixture = TestBed.createComponent(ProfilePreferencesComponent);
+    fixture.detectChanges();
+    return fixture;
+  }
 
   describe('preferences', () => {
     beforeEach(() => localStorage.setItem(LANGUAGE_STORAGE_KEY, 'fr'));
     afterEach(() => localStorage.removeItem(LANGUAGE_STORAGE_KEY));
 
     it('keeps the preferences from being changed until they are read, saying when they cannot be', () => {
-      const read = new Subject<typeof preferences>();
-      const fixture = bed.create(undefined, read);
+      const read = new Subject<UserPreferences>();
+      const fixture = createPreferences(read);
       const component = fixture.componentInstance;
       expect(component.preferencesForm.disabled).toBeTrue();
       component.onUpdatePreferences();
@@ -26,24 +53,24 @@ describe('ProfileComponent settings', () => {
       expect(component.preferencesUnread).toBeTrue();
     });
 
-    it('keeps the preferences locked when the profile, read before them, cannot be read', () => {
-      const component = bed.create(throwError(() => new Error('down'))).componentInstance;
+    it('does not render the preferences tab when the profile cannot be read', () => {
+      const fixture = bed.create(throwError(() => new Error('down')));
       expect(bed.users.getUserPreferences).not.toHaveBeenCalled();
-      expect(component.preferencesForm.disabled).toBeTrue();
-      expect(component.preferencesUnread).toBeTrue();
-      component.onUpdatePreferences();
-      expect(bed.users.updateUserPreferences).not.toHaveBeenCalled();
+      expect(fixture.debugElement.query(By.directive(ProfilePreferencesComponent))).toBeNull();
     });
 
     it('lets the preferences be changed once read', () => {
-      const component = bed.create().componentInstance;
+      const component = createPreferences().componentInstance;
       expect(component.preferencesForm.enabled).toBeTrue();
       expect(component.preferencesUnread).toBeFalse();
+      expect(component.hasUnsavedChanges()).toBeFalse();
+      component.preferencesForm.markAsDirty();
+      expect(component.hasUnsavedChanges()).toBeTrue();
     });
 
     it('saves the preferences and applies the theme', () => {
       localStorage.setItem(LANGUAGE_STORAGE_KEY, 'fr');
-      const component = bed.create().componentInstance;
+      const component = createPreferences().componentInstance;
       const reload = spyOn(component, 'reloadPage');
       bed.users.updateUserPreferences.and.returnValue(of(preferences));
 
@@ -61,7 +88,7 @@ describe('ProfileComponent settings', () => {
 
     it('switches to a newly preferred language with a page reload', fakeAsync(() => {
       localStorage.setItem(LANGUAGE_STORAGE_KEY, 'fr');
-      const component = bed.create().componentInstance;
+      const component = createPreferences().componentInstance;
       const reload = spyOn(component, 'reloadPage');
       bed.users.updateUserPreferences.and.returnValue(of(preferences));
       component.preferencesForm.patchValue({ language: 'en' });
@@ -77,7 +104,7 @@ describe('ProfileComponent settings', () => {
 
     it('ignores a language the application does not offer', () => {
       localStorage.setItem(LANGUAGE_STORAGE_KEY, 'fr');
-      const component = bed.create().componentInstance;
+      const component = createPreferences().componentInstance;
       bed.users.updateUserPreferences.and.returnValue(of(preferences));
       component.preferencesForm.patchValue({ language: 'de' });
 
@@ -87,7 +114,7 @@ describe('ProfileComponent settings', () => {
     });
 
     it('does not save without a valid inactivity delay', () => {
-      const component = bed.create().componentInstance;
+      const component = createPreferences().componentInstance;
       component.preferencesForm.patchValue({ inactivityDays: 0 });
 
       component.onUpdatePreferences();
@@ -96,7 +123,7 @@ describe('ProfileComponent settings', () => {
     });
 
     it('keeps the follow-up delay read, and does not save one out of range', () => {
-      const component = bed.create().componentInstance;
+      const component = createPreferences().componentInstance;
       expect(component.preferencesForm.value.followUpDays).toBe(5);
 
       for (const days of [0, 61, 2.5]) {
@@ -108,7 +135,7 @@ describe('ProfileComponent settings', () => {
     });
 
     it('saves the car driven to missions, for the kilometre scale', () => {
-      const component = bed.create().componentInstance;
+      const component = createPreferences().componentInstance;
       bed.users.updateUserPreferences.and.returnValue(of({ theme: 'light', language: 'fr', inactivityDays: 14, vehicleHorsepower: 5, vehicleElectric: true }));
       component.preferencesForm.patchValue({ inactivityDays: 14, vehicleHorsepower: 5, vehicleElectric: true });
 
@@ -118,12 +145,17 @@ describe('ProfileComponent settings', () => {
     });
 
     it('offers a motorcycle\'s horsepower bands, none for a moped, and asks for a motorcycle\'s band', () => {
-      const component = bed.create().componentInstance;
+      const component = createPreferences().componentInstance;
       component.preferencesForm.enable();
       component.preferencesForm.patchValue({ inactivityDays: 14, vehicleHorsepower: 4 });
       expect(component.vehicleHorsepowers).toEqual([3, 4, 5, 6, 7]);
+      // Null vehicleType defaults to CAR and drops unsupported horsepower
+      component.preferencesForm.patchValue({ vehicleType: null, vehicleHorsepower: 99 });
+      expect(component.vehicleType).toBe('CAR');
+      component.applyVehicleType();
+      expect(component.preferencesForm.get('vehicleHorsepower')?.value).toBeNull();
       // A car's 4 CV is no motorcycle band: picked again, and asked for before saving.
-      component.preferencesForm.patchValue({ vehicleType: 'MOTORCYCLE' });
+      component.preferencesForm.patchValue({ vehicleType: 'MOTORCYCLE', vehicleHorsepower: 4 });
       component.applyVehicleType();
       expect(component.vehicleHorsepowers).toEqual([2, 5, 6]);
       expect(component.preferencesForm.value.vehicleHorsepower).toBeNull();
@@ -138,10 +170,16 @@ describe('ProfileComponent settings', () => {
       bed.users.updateUserPreferences.and.returnValue(of({ theme: 'light', language: 'fr', inactivityDays: 14, vehicleType: 'MOPED' }));
       component.onUpdatePreferences();
       expect(bed.users.updateUserPreferences).toHaveBeenCalledWith(jasmine.objectContaining({ vehicleType: 'MOPED', vehicleHorsepower: null }));
+
+      // Busy guard skips duplicate submission
+      bed.users.updateUserPreferences.calls.reset();
+      component.isUpdating = true;
+      component.onUpdatePreferences();
+      expect(bed.users.updateUserPreferences).not.toHaveBeenCalled();
     });
 
     it('reports preferences that cannot be saved', () => {
-      const component = bed.create().componentInstance;
+      const component = createPreferences().componentInstance;
       bed.users.updateUserPreferences.and.returnValue(throwError(() => new Error('offline')));
 
       component.onUpdatePreferences();

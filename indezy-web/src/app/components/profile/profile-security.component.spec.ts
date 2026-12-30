@@ -1,3 +1,4 @@
+import { By } from '@angular/platform-browser';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestimonialService } from '../../services/testimonial/testimonial.service';
 import { ContactService } from '../../services/contact/contact.service';
@@ -16,8 +17,10 @@ import { PublicProfileService } from '../../services/public-profile/public-profi
 import { WebhookService } from '../../services/webhook/webhook.service';
 import { AccountSecurityService } from '../../services/account-security/account-security.service';
 import { TwoFactorSetup, UserManagementService } from '../../services/user-management/user-management.service';
+import { CopyService } from '../../shared/services/copy.service';
 import { ThemeService } from '../../shared/theme/theme.service';
 import { ProfileComponent } from './profile.component';
+import { ProfileSecurityComponent } from './security/profile-security.component';
 
 /** Opens a tab of the profile page and waits until its content is attached. */
 async function selectTab(fixture: ComponentFixture<ProfileComponent>, index: number, marker: string): Promise<void> {
@@ -37,7 +40,7 @@ describe('ProfileComponent security', () => {
   let users: jasmine.SpyObj<UserManagementService>;
   let notifications: jasmine.SpyObj<NotificationService>;
   let fixture: ComponentFixture<ProfileComponent>;
-  let component: ProfileComponent;
+  let component: ProfileSecurityComponent;
 
   const setup: TwoFactorSetup = { secret: 'JBSWY3DPEHPK3PXP', otpauthUri: 'otpauth://totp/Indezy?secret=JBSWY3DPEHPK3PXP' };
 
@@ -74,9 +77,9 @@ describe('ProfileComponent security', () => {
       ]
     });
     fixture = TestBed.createComponent(ProfileComponent);
-    component = fixture.componentInstance;
     fixture.detectChanges();
     await selectTab(fixture, 1, 'profile.currentPassword');
+    component = fixture.debugElement.query(By.directive(ProfileSecurityComponent)).componentInstance;
   }
 
   function element(): HTMLElement {
@@ -341,6 +344,57 @@ describe('ProfileComponent security', () => {
       expect(notifications.error).toHaveBeenCalledWith('profile.twoFactor.invalidCode');
       expect(component.twoFactorEnabled).toBeTrue();
       expect(component.isProcessingTwoFactor).toBeFalse();
+    });
+
+    it('guards concurrent 2FA/password actions, copies secret & recovery codes, and tracks unsaved state', async () => {
+      await create();
+      expect(component.hasUnsavedChanges()).toBeFalse();
+
+      // Settings load error leaves 2FA disabled
+      users.getSecuritySettings.and.returnValue(throwError(() => new Error('offline')));
+      component.loadSecuritySettings();
+      expect(component.twoFactorEnabled).toBeFalse();
+
+      // Busy guards
+      component.isProcessingTwoFactor = true;
+      component.startTwoFactorSetup();
+      component.verifyTwoFactorSetup();
+      component.disableTwoFactor();
+      expect(users.enableTwoFactor).not.toHaveBeenCalled();
+      expect(users.verifyTwoFactor).not.toHaveBeenCalled();
+      expect(users.disableTwoFactor).not.toHaveBeenCalled();
+      component.isProcessingTwoFactor = false;
+
+      // Copy no-ops when setup is null, copies when populated
+      const copier = TestBed.inject(CopyService);
+      spyOn(copier, 'copy');
+      component.twoFactorSetup = null;
+      component.copyTwoFactorSecret();
+      component.copyRecoveryCodes();
+      expect(copier.copy).not.toHaveBeenCalled();
+
+      component.twoFactorSetup = { secret: 'SECRET123', otpauthUri: 'otpauth://totp/x', recoveryCodes: ['CODE-1', 'CODE-2'] };
+      expect(component.hasUnsavedChanges()).toBeTrue();
+      component.copyTwoFactorSecret();
+      expect(copier.copy).toHaveBeenCalledWith('SECRET123', 'profile.twoFactor.secretCopied');
+      component.copyRecoveryCodes();
+      expect(copier.copy).toHaveBeenCalledWith('CODE-1\nCODE-2', 'profile.twoFactor.recoveryCopied');
+      component.cancelTwoFactorSetup();
+      expect(component.hasUnsavedChanges()).toBeFalse();
+
+      // Password busy guard & reset fallback without FormGroupDirective
+      component.isUpdating = true;
+      component.onChangePassword();
+      expect(users.changePassword).not.toHaveBeenCalled();
+      component.isUpdating = false;
+
+      fillPassword('OldPassword1!', 'NewPassword1!', 'NewPassword1!');
+      component.passwordForm.markAsDirty();
+      expect(component.hasUnsavedChanges()).toBeTrue();
+      component['passwordFormDirective'] = undefined;
+      users.changePassword.and.returnValue(of(true));
+      component.onChangePassword();
+      expect(notifications.success).toHaveBeenCalledWith('profile.passwordChanged');
     });
   });
 });

@@ -1,0 +1,83 @@
+.form-section {
+  margin-bottom: 24px;
+
+  mat-card-header {
+    margin-bottom: 16px;
+  }
+}
+
+.form-row {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 16px;
+
+  mat-form-field {
+    flex: 1;
+  }
+
+  &.vehicle-row {
+    align-items: center;
+  }
+}
+
+.toggle-section {
+  margin-top: 16px;
+
+  mat-slide-toggle {
+    margin-bottom: 16px;
+  }
+
+  .toggle-hint {
+    margin: -12px 0 16px;
+    font-size: 0.8125rem;
+    color: var(--app-text-muted);
+  }
+
+  .retention-field {
+    display: block;
+    max-width: 420px;
+    margin-bottom: 24px;
+  }
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--app-border);
+
+  button {
+    min-width: 120px;
+
+    mat-spinner {
+      margin-right: 8px;
+    }
+  }
+}
+
+.preferences-unread {
+  margin: 0 0 16px;
+  color: var(--app-danger);
+}
+
+@media (max-width: 768px) {
+  .form-row {
+    flex-direction: column;
+    gap: 0;
+
+    &.vehicle-row {
+      align-items: stretch;
+      gap: 8px;
+    }
+  }
+
+  .form-actions {
+    flex-direction: column;
+
+    button {
+      width: 100%;
+    }
+  }
+}

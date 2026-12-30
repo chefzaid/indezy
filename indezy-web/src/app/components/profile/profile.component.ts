@@ -3,20 +3,15 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, QueryList, View
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
-import { AbstractControlOptions, FormBuilder, FormGroup, FormGroupDirective, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTabsModule } from '@angular/material/tabs';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { UserManagementService, TwoFactorSetup } from '../../services/user-management/user-management.service';
+import { UserManagementService } from '../../services/user-management/user-management.service';
 import { AuthService } from '../../services/auth/auth.service';
-import { UserProfile, UserPreferences, PasswordChangeRequest } from '../../models/user-management.models';
-import { VEHICLE_HORSEPOWERS, VEHICLE_TYPES, VehicleType } from '../../models/expense.models';
+import { UserProfile } from '../../models/user-management.models';
 import { TranslateModule } from '@ngx-translate/core';
 import { NotificationService } from '../../services/notification/notification.service';
 import { ProfilePersonalInfoComponent } from './personal-info/profile-personal-info.component';
@@ -27,12 +22,9 @@ import { ProfileCvProfilesComponent } from './cv-profiles/profile-cv-profiles.co
 import { BlockedPublishersComponent } from './blocked-publishers/blocked-publishers.component';
 import { EmailTemplatesSettingsComponent } from './email-templates-settings/email-templates-settings.component';
 import { PipelineTemplatesSettingsComponent } from './pipeline-templates-settings/pipeline-templates-settings.component';
-import { LANGUAGE_STORAGE_KEY, fromIsoDate, getSavedLanguage, toIsoDate } from '../../shared/locale/app-locale';
-import { ThemeService } from '../../shared/theme/theme.service';
-import { passwordMaxBytes } from '../../shared/utils/password-max-bytes';
+import { fromIsoDate, toIsoDate } from '../../shared/locale/app-locale';
 import { trimmed, trimmedEmail } from '../../shared/utils/trimmed-email';
 import { saveBlob } from '../../shared/utils/download-file';
-import { rejectedPasswordField } from './password-rejection';
 import { ProfileAccountDeletionComponent } from './account-deletion/profile-account-deletion.component';
 import { ProfileDataImportComponent } from './data-import/profile-data-import.component';
 import { ProfileStorageCardComponent } from './storage/profile-storage-card.component';
@@ -40,13 +32,10 @@ import { ProfilePublicPageComponent } from './public-page/profile-public-page.co
 import { ProfileNetworkComponent } from './network/profile-network.component';
 import { ProfilePrivacyComponent, type ProfileTab } from './privacy/profile-privacy.component';
 import { CapabilitiesService } from '../../services/admin/capabilities.service';
-import { ProfileSessionsComponent } from './sessions/profile-sessions.component';
-import { ProfileApiTokensComponent } from './api-tokens/profile-api-tokens.component';
-import { ProfileWebhooksComponent } from './webhooks/profile-webhooks.component';
+import { ProfileSecurityComponent } from './security/profile-security.component';
+import { ProfilePreferencesComponent } from './preferences/profile-preferences.component';
 import { ProfileNotificationsComponent } from './notifications/profile-notifications.component';
 import { ProfileBillingComponent } from './billing/profile-billing.component';
-import { InboxWatcherComponent } from './inbox-watcher/inbox-watcher.component';
-import { AiSettingsComponent } from './ai-settings/ai-settings.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { DossierButtonComponent } from './dossier-button/dossier-button.component';
@@ -54,43 +43,34 @@ import { CvRewriteButtonComponent } from './cv-rewrite-button/cv-rewrite-button.
 import { CvProfileService } from '../../services/cv-profile/cv-profile.service';
 import { LeavesUnsaved, UNSAVED_PART, warnIfUnsaved } from '../../shared/guards/unsaved-changes.guard';
 import { BIO_MAX } from '../../shared/utils/text-limits';
-import { countKey } from '../../shared/utils/count-key';
-import { buildQrCodeSvg, QrCodeSvg } from '../../shared/utils/qr-code';
-import { CopyService } from '../../shared/services/copy.service';
 
 /** The tabs before **Network** (personal information to billing), the public page aside when it shows. */
 const PROFILE_TABS_BEFORE_NETWORK = 7;
 
 @Component({
     selector: 'app-profile',
-    imports: [AiSettingsComponent, InboxWatcherComponent, DossierButtonComponent, CvRewriteButtonComponent, LoadFailedComponent, PageHeaderComponent,
-    ProfileDataImportComponent, ProfileStorageCardComponent, ProfilePublicPageComponent, ProfileNetworkComponent, ProfilePrivacyComponent, ProfileSessionsComponent, ProfileApiTokensComponent,
-    ProfileWebhooksComponent, ProfileAccountDeletionComponent,
+    imports: [DossierButtonComponent, CvRewriteButtonComponent, LoadFailedComponent, PageHeaderComponent,
+    ProfileDataImportComponent, ProfileStorageCardComponent, ProfilePublicPageComponent, ProfileNetworkComponent, ProfilePrivacyComponent,
+    ProfileSecurityComponent, ProfilePreferencesComponent, ProfileAccountDeletionComponent,
     ProfileNotificationsComponent, ProfileBillingComponent, ProfilePersonalInfoComponent, ProfileCareerComponent, ProfileCvCardComponent, ProfileCvProfilesComponent, BillingTemplatesComponent,
-    BlockedPublishersComponent, EmailTemplatesSettingsComponent, PipelineTemplatesSettingsComponent, ReactiveFormsModule, FormsModule, RouterLink, TranslateModule,
-    MatCardModule, MatButtonModule, MatIconModule, MatTabsModule, MatFormFieldModule, MatInputModule, MatSelectModule,
-    MatSlideToggleModule, MatProgressSpinnerModule
+    BlockedPublishersComponent, EmailTemplatesSettingsComponent, PipelineTemplatesSettingsComponent, RouterLink, TranslateModule,
+    MatCardModule, MatButtonModule, MatIconModule, MatTabsModule, MatProgressSpinnerModule
 ],
     templateUrl: './profile.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./profile.component.scss']
 })
 export class ProfileComponent implements OnInit, LeavesUnsaved {
-  /** The translation key for a count: its singular for one ({@link countKey}). */
-  readonly countKey = countKey;
   private readonly authService = inject(AuthService);
   private readonly cvProfileService = inject(CvProfileService, { optional: true });
 
   /**
-   * Whether leaving would lose what was typed and not saved, each saved by its button: the profile and the preferences,
-   * and in the tabs opened, the billing identity, the public page's settings, a template being written, the network's
-   * About section and an AI key.
+   * Whether leaving would lose what was typed and not saved: personal info and any opened tab
+   * providing {@link UNSAVED_PART} (security, preferences, billing, public page, network) or email templates.
    */
-  private reloadTimer: ReturnType<typeof setTimeout> | null = null;
-
   hasUnsavedChanges(): boolean {
-    return !!this.profileForm?.dirty || !!this.preferencesForm?.dirty || !!this.passwordForm?.dirty || this.twoFactorSetup !== null
-      || [...(this.unsavedParts ?? []), this.emailTemplates, this.aiSettings].some(tab => tab?.hasUnsavedChanges());
+    return !!this.profileForm?.dirty
+      || [...(this.unsavedParts ?? []), this.emailTemplates].some(tab => tab?.hasUnsavedChanges());
   }
 
   @HostListener('window:beforeunload', ['$event'])
@@ -98,20 +78,12 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
     warnIfUnsaved(this, event);
   }
 
-  @ViewChild('passwordFormDirective') private passwordFormDirective?: FormGroupDirective;
   @ViewChild('career') private career?: ProfileCareerComponent;
-  /** The tabs opened that may hold what was typed (billing, public page, network): queried by token, their code loaded as they open. */
   @ViewChildren(UNSAVED_PART) private unsavedParts?: QueryList<LeavesUnsaved>;
   @ViewChild(EmailTemplatesSettingsComponent) private emailTemplates?: EmailTemplatesSettingsComponent;
-  @ViewChild(AiSettingsComponent) private aiSettings?: AiSettingsComponent;
-  /** The retention periods offered for contacts, in years; 0 for never. */
-  readonly retentionYears = [0, 1, 2, 3, 5];
-  readonly vehicleTypes = VEHICLE_TYPES;
   /** Avatars are stored inline, so photos are cropped to a small square before upload. */
   static readonly AVATAR_SIZE = 256;
 
-  private readonly themeService = inject(ThemeService);
-  private readonly copier = inject(CopyService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
@@ -119,25 +91,12 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
 
   userProfile: UserProfile | null = null;
   profileForm!: FormGroup;
-  passwordForm!: FormGroup;
-  preferencesForm!: FormGroup;
-  /** Whether the preferences could not be read: their form stays locked. */
-  preferencesUnread = false;
 
   isLoading = false;
   loadFailed = false;
   isUpdating = false;
   isExporting = false;
   selectedTabIndex = 0;
-  hideCurrentPassword = true;
-  hideNewPassword = true;
-  hideConfirmPassword = true;
-
-  twoFactorEnabled = false;
-  twoFactorSetup: TwoFactorSetup | null = null;
-  twoFactorQr: QrCodeSvg | null = null;
-  twoFactorCode = '';
-  isProcessingTwoFactor = false;
 
   constructor(
     private readonly fb: FormBuilder,
@@ -179,14 +138,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
         this.selectedTabIndex = this.tabIndex('account');
       }
     });
-    this.destroyRef.onDestroy(() => {
-      if (this.reloadTimer !== null) {
-        clearTimeout(this.reloadTimer);
-        this.reloadTimer = null;
-      }
-    });
     this.loadUserProfile();
-    this.loadSecuritySettings();
   }
 
   /** Opens another tab, from the privacy tab's links. */
@@ -214,98 +166,6 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
         // The account's tab comes last, after the privacy tab.
         return PROFILE_TABS_BEFORE_NETWORK + publicPage + network + 1;
     }
-  }
-
-  private loadSecuritySettings(): void {
-    this.userManagementService.getSecuritySettings().subscribe({
-      next: settings => this.twoFactorEnabled = settings.twoFactorEnabled,
-      error: () => { /* leave 2FA state at its default when settings can't be loaded */ }
-    });
-  }
-
-  /** Begins 2FA setup: fetches a secret, renders its QR code, and shows the one-time recovery codes. */
-  startTwoFactorSetup(): void {
-    if (this.isProcessingTwoFactor) {
-      return;
-    }
-    this.isProcessingTwoFactor = true;
-    this.userManagementService.enableTwoFactor().subscribe({
-      next: setup => {
-        this.twoFactorSetup = setup;
-        this.twoFactorQr = buildQrCodeSvg(setup.otpauthUri);
-        this.twoFactorCode = '';
-        this.isProcessingTwoFactor = false;
-      },
-      error: () => {
-        this.isProcessingTwoFactor = false;
-        this.notificationService.error('profile.twoFactor.error');
-      }
-    });
-  }
-
-  copyTwoFactorSecret(): void {
-    if (this.twoFactorSetup?.secret) {
-      this.copier.copy(this.twoFactorSetup.secret, 'profile.twoFactor.secretCopied');
-    }
-  }
-
-  copyRecoveryCodes(): void {
-    const codes = this.twoFactorSetup?.recoveryCodes;
-    if (codes?.length) {
-      this.copier.copy(codes.join('\n'), 'profile.twoFactor.recoveryCopied');
-    }
-  }
-
-  /** Confirms setup by verifying the entered code; activates 2FA on success. */
-  verifyTwoFactorSetup(): void {
-    if (this.isProcessingTwoFactor || !this.twoFactorCode.trim()) {
-      return;
-    }
-    this.isProcessingTwoFactor = true;
-    this.userManagementService.verifyTwoFactor(this.twoFactorCode.trim()).subscribe({
-      next: success => {
-        this.isProcessingTwoFactor = false;
-        if (success) {
-          this.twoFactorEnabled = true;
-          this.twoFactorSetup = null;
-          this.twoFactorQr = null;
-          this.twoFactorCode = '';
-          this.notificationService.success('profile.twoFactor.enabled');
-        } else {
-          this.notificationService.error('profile.twoFactor.invalidCode');
-        }
-      },
-      error: () => {
-        this.isProcessingTwoFactor = false;
-        this.notificationService.error('profile.twoFactor.error');
-      }
-    });
-  }
-
-  /** Disables 2FA after validating a current code. */
-  disableTwoFactor(): void {
-    if (this.isProcessingTwoFactor || !this.twoFactorCode.trim()) {
-      return;
-    }
-    this.isProcessingTwoFactor = true;
-    this.userManagementService.disableTwoFactor(this.twoFactorCode.trim()).subscribe({
-      next: () => {
-        this.isProcessingTwoFactor = false;
-        this.twoFactorEnabled = false;
-        this.twoFactorCode = '';
-        this.notificationService.success('profile.twoFactor.disabled');
-      },
-      error: () => {
-        this.isProcessingTwoFactor = false;
-        this.notificationService.error('profile.twoFactor.invalidCode');
-      }
-    });
-  }
-
-  cancelTwoFactorSetup(): void {
-    this.twoFactorSetup = null;
-    this.twoFactorQr = null;
-    this.twoFactorCode = '';
   }
 
   private initializeForms(): void {
@@ -340,45 +200,6 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
       skillDetails: [{}],
       languages: [[]]
     });
-
-    this.passwordForm = this.fb.group({
-      currentPassword: ['', [Validators.required]],
-      newPassword: ['', [Validators.required, Validators.minLength(8), passwordMaxBytes]],
-      confirmPassword: ['', [Validators.required]]
-    }, { validators: this.passwordMatchValidator } as AbstractControlOptions);
-
-    this.preferencesForm = this.fb.group({
-      theme: ['light'],
-      language: ['fr'],
-      autoArchive: [false],
-      contactRetentionYears: [0],
-      inactivityDays: [null, [Validators.required, Validators.min(1), Validators.max(365), Validators.pattern('^[0-9]+$')]],
-      followUpDays: [5, [Validators.required, Validators.min(1), Validators.max(60), Validators.pattern('^[0-9]+$')]],
-      // The vehicle driven to missions, for the kilometre scale of the professional kilometres and the mileage allowances.
-      vehicleType: ['CAR' as VehicleType],
-      vehicleHorsepower: [null as number | null],
-      vehicleElectric: [false]
-    });
-    // Locked until the account's preferences are read (after the profile): saved from these defaults, they would replace them.
-    this.preferencesForm.disable();
-  }
-
-  private passwordMatchValidator(group: FormGroup): { passwordMismatch: boolean } | null {
-    const newPassword = group.get('newPassword');
-    const confirmPassword = group.get('confirmPassword');
-
-    if (newPassword && confirmPassword && newPassword.value !== confirmPassword.value) {
-      // Added to the field's own errors (such as required), not in their place.
-      confirmPassword.setErrors({ ...confirmPassword.errors, passwordMismatch: true });
-      return { passwordMismatch: true };
-    }
-
-    if (confirmPassword?.hasError('passwordMismatch')) {
-      const others = Object.entries(confirmPassword.errors!).filter(([key]) => key !== 'passwordMismatch');
-      confirmPassword.setErrors(others.length > 0 ? Object.fromEntries(others) : null);
-    }
-
-    return null;
   }
 
   /** The headline, summary and positions the AI rewrote were written to the profile: shown again as saved. */
@@ -401,8 +222,6 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
       error: (error: unknown) => {
         console.error('Error loading profile:', error);
         this.notificationService.error('profile.errors.loadingProfile');
-        // The preferences are read after the profile: not read either, their form stays locked.
-        this.preferencesUnread = true;
         this.loadFailed = true;
         this.isLoading = false;
       }
@@ -440,19 +259,6 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
       skills: profile.skills || [],
       skillDetails: profile.skillDetails ?? {},
       languages: profile.languages || []
-    });
-
-    this.userManagementService.getUserPreferences().subscribe({
-      next: (preferences: UserPreferences) => {
-        this.preferencesUnread = false;
-        this.preferencesForm.patchValue({ ...preferences, vehicleType: preferences.vehicleType ?? 'CAR' });
-        this.applyVehicleType();
-        this.preferencesForm.enable();
-      },
-      error: () => {
-        this.preferencesUnread = true;
-        this.notificationService.error('profile.errors.loadingPreferences');
-      }
     });
   }
 
@@ -497,106 +303,6 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
         this.notificationService.error('profile.errors.updatingProfile');
       }
     });
-  }
-
-  onChangePassword(): void {
-    if (this.isUpdating || this.passwordForm.invalid) {
-      return;
-    }
-    if (this.passwordForm.valid) {
-      this.isUpdating = true;
-      const passwordData: PasswordChangeRequest = this.passwordForm.value;
-
-      this.userManagementService.changePassword(passwordData).subscribe({
-        next: () => {
-          this.isUpdating = false;
-          // Its submitted state reset too, or the emptied required fields show an error at once.
-          if (this.passwordFormDirective) {
-            this.passwordFormDirective.resetForm();
-          } else {
-            this.passwordForm.reset();
-          }
-          this.notificationService.success('profile.passwordChanged');
-        },
-        error: (error: unknown) => {
-          console.error('Error changing password:', error);
-          this.isUpdating = false;
-          const rejected = rejectedPasswordField(error);
-          if (rejected) {
-            // The server checked what the form cannot: the current password, or the confirmation once more.
-            const control = this.passwordForm.get(rejected.field)!;
-            control.setErrors({ ...control.errors, [rejected.error]: true });
-            control.markAsTouched();
-          } else {
-            this.notificationService.error('profile.errors.changingPassword');
-          }
-        }
-      });
-    }
-  }
-
-  /** The horsepowers offered for the vehicle picked: a car's, a motorcycle's bands, none for a moped. */
-  get vehicleHorsepowers(): number[] {
-    return VEHICLE_HORSEPOWERS[this.vehicleType];
-  }
-
-  get vehicleType(): VehicleType {
-    return (this.preferencesForm.get('vehicleType')?.value as VehicleType | null) ?? 'CAR';
-  }
-
-  /** Another vehicle picked: a horsepower it does not offer is dropped, and a motorcycle needs its band. */
-  applyVehicleType(): void {
-    const horsepower = this.preferencesForm.get('vehicleHorsepower')!;
-    if (horsepower.value !== null && !this.vehicleHorsepowers.includes(horsepower.value)) {
-      horsepower.setValue(null);
-    }
-    horsepower.setValidators(this.vehicleType === 'MOTORCYCLE' ? Validators.required : null);
-    horsepower.updateValueAndValidity();
-  }
-
-  onUpdatePreferences(): void {
-    if (this.isUpdating || this.preferencesForm.invalid) {
-      return;
-    }
-    if (this.preferencesForm.valid) {
-      this.isUpdating = true;
-      const preferences: Partial<UserPreferences> = this.preferencesForm.value;
-
-      this.userManagementService.updateUserPreferences(preferences).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: () => {
-          this.isUpdating = false;
-          this.preferencesForm.markAsPristine();
-          this.notificationService.success('profile.preferencesUpdated');
-          this.themeService.apply(preferences.theme);
-          const language = preferences.language;
-          if ((language === 'fr' || language === 'en') && language !== getSavedLanguage()) {
-            // Apply the preferred language like the toolbar switch does (formats need a reload).
-            try {
-              localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
-            } catch {
-              // Storage blocked: the preference is still saved on the server.
-            }
-            if (this.reloadTimer !== null) {
-              clearTimeout(this.reloadTimer);
-            }
-            this.reloadTimer = setTimeout(() => {
-              this.reloadTimer = null;
-              this.reloadPage();
-            }, 800);
-          }
-        },
-        error: (error: unknown) => {
-          console.error('Error updating preferences:', error);
-          this.isUpdating = false;
-          this.notificationService.error('profile.errors.updatingPreferences');
-        }
-      });
-    }
-  }
-
-  /** Separated so tests can stub the full page reload. */
-  reloadPage(): void {
-    window.location.reload();
   }
 
   onAvatarUpload(event: Event): void {

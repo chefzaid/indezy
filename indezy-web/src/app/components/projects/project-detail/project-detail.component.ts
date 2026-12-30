@@ -28,7 +28,6 @@ import { milestoneShare, projectShare } from '../../network/share/network-shares
 import { ProjectService } from '../../../services/project/project.service';
 import { missionLastDay } from '../../../services/project/project-filter.util';
 import {
-  InterviewStepDto,
   DEFAULT_DAYS_PER_YEAR,
   OfferMatch,
   PROJECT_STATUS_COLORS,
@@ -37,16 +36,9 @@ import {
   ProjectStatus,
   AiMessageKind,
   isRefusedStatus,
-  Refusal,
-  STEP_STATUS_COLORS,
-  StepStatus
+  Refusal
 } from '../../../models';
-import { InterviewStepService } from '../../../services/interview-step/interview-step.service';
 import { fromIsoDate } from '../../../shared/locale/app-locale';
-import {
-  InterviewStepDialogComponent,
-  InterviewStepDialogData
-} from '../interview-step-dialog/interview-step-dialog.component';
 import {
   KanbanRefusalDialogComponent,
   KanbanRefusalDialogData
@@ -61,11 +53,10 @@ import { UserManagementService } from '../../../services/user-management/user-ma
 import { AuthService } from '../../../services/auth/auth.service';
 import { RenameTagDialogComponent, RenameTagResult } from '../rename-tag-dialog/rename-tag-dialog.component';
 import { ProjectJournalComponent } from '../project-journal/project-journal.component';
-import { StepChecklistComponent } from '../step-checklist/step-checklist.component';
 import { ProjectArchiveActionComponent } from '../project-archive-action/project-archive-action.component';
-import { StepTemplatesComponent } from '../step-templates/step-templates.component';
 import { ProjectEmailButtonComponent } from '../project-email/project-email-button.component';
 import { ProjectEmailDialogComponent } from '../project-email/project-email-dialog.component';
+import { ProjectStepsCardComponent } from './project-steps-card/project-steps-card.component';
 
 import { PaymentDelayComponent } from '../../../shared/components/payment-delay/payment-delay.component';
 import { ProjectCommuteComponent } from './project-commute/project-commute.component';
@@ -84,7 +75,6 @@ import { CvVersionsComponent } from '../cv-versions/cv-versions.component';
 import { AiChatComponent } from './ai-chat/ai-chat.component';
 import { TranslatedTitleStrategy } from '../../../shared/services/translated-title.strategy';
 import { BackNavigationService } from '../../../shared/services/back-navigation.service';
-import { saveBlob } from '../../../shared/utils/download-file';
 import { countKey } from '../../../shared/utils/count-key';
 import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-changes.guard';
 
@@ -93,11 +83,10 @@ import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-cha
     imports: [AiChatComponent, DossierButtonComponent, OfferPackComponent, CvVersionsComponent, CompanyHealthComponent, CompanyReputationBadgeComponent, ProjectCommuteComponent, ContractChecklistComponent, NonSolicitationNoticeComponent, PaymentDelayComponent,
         ProjectLinkComponent, ShareToNetworkComponent,
         ProjectResourcesComponent,
+        ProjectStepsCardComponent,
         ActivityReportCardComponent,
         PurchaseOrdersCardComponent, MissionPortalCardComponent, MissionLogCardComponent, ForfaitTrackingCardComponent, SubcontractingCardComponent, TransitionPlaybookCardComponent, ReferralCardComponent,
-        StepChecklistComponent,
         ProjectArchiveActionComponent,
-        StepTemplatesComponent,
         ProjectEmailButtonComponent,
         MissionEndActionComponent,
         CommonModule,
@@ -126,6 +115,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
   private readonly backNavigation = inject(BackNavigationService);
   @ViewChild('statusTrigger') private statusTrigger?: MatMenuTrigger;
   @ViewChild(ActivityReportCardComponent) private activityReportCard?: ActivityReportCardComponent;
+  @ViewChild(ProjectStepsCardComponent) private stepsCard?: ProjectStepsCardComponent;
 
   hasUnsavedChanges(): boolean {
     return this.activityReportCard?.dirty ?? false;
@@ -143,22 +133,16 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
   readonly signedShare = (): NetworkShare => milestoneShare(this.translate.instant('network.share.signed', { role: this.project!.role }));
   isLoading = false;
   projectId?: number;
-
-  steps: InterviewStepDto[] = [];
   isUpdatingStatus = false;
 
   readonly statusOptions = Object.values(ProjectStatus);
   readonly statusColors = PROJECT_STATUS_COLORS;
   readonly statusIcons = PROJECT_STATUS_ICONS;
-  readonly stepStatusOptions = Object.values(StepStatus);
-  readonly stepStatusColors = STEP_STATUS_COLORS;
   private readonly locale = inject(LOCALE_ID);
-  private readonly interviewStepService = inject(InterviewStepService);
 
   private readonly destroy$ = new Subject<void>();
   /** The record being read, dropped when another one is asked: its answer coming later never shows it in the other's place. */
   private reading?: Subscription;
-  private steps$?: Subscription;
 
   constructor(
     private readonly projectService: ProjectService,
@@ -256,7 +240,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
       this.dialog.open<AiInterviewDialogComponent, AiInterviewDialogData, boolean>(AiInterviewDialogComponent,
         { data, width: '720px', maxWidth: '95vw', autoFocus: false })?.afterClosed()?.subscribe(changed => {
         if (changed) {
-          this.loadSteps();
+          this.stepsCard?.loadSteps();
         }
       });
     }
@@ -270,7 +254,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
         { data, width: '720px', maxWidth: '95vw', autoFocus: 'first-tabbable' }).afterClosed().subscribe(added => {
         if (added) {
           this.loadProject();
-          this.loadSteps();
+          this.stepsCard?.loadSteps();
         }
       });
     }
@@ -323,7 +307,6 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
     this.projectMatch = null;
     this.showApplicationPack = false;
     this.reading?.unsubscribe();
-    this.steps$?.unsubscribe();
     this.matchSub?.unsubscribe();
     this.reading = this.projectService.getById(this.projectId)
       .pipe(takeUntil(this.destroy$))
@@ -332,7 +315,6 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
           if (project) {
             this.project = project;
             this.pageTitle.nameCurrentPage(project.role, project.clientName);
-            this.loadSteps();
             this.loadProjectMatch();
             if (this.route.snapshot.queryParamMap.get('focus') === 'status') {
               afterNextRender(() => this.statusTrigger?.openMenu(), { injector: this.injector });
@@ -386,17 +368,6 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
       });
   }
 
-  private loadSteps(): void {
-    if (!this.projectId) { return; }
-    this.steps$?.unsubscribe();
-    this.steps$ = this.interviewStepService.getByProjectIdOrderByDate(this.projectId)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (steps) => this.steps = steps,
-        error: () => this.notificationService.error('steps.loadError')
-      });
-  }
-
   /** Moves the opportunity to another pipeline stage, asking why when it is abandoned or withdrawn. */
   changeStatus(status: ProjectStatus): void {
     if (!this.project?.id || status === this.project.status || this.isUpdatingStatus) { return; }
@@ -435,98 +406,8 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
       });
   }
 
-  openStepDialog(step?: InterviewStepDto): void {
-    if (!this.projectId) { return; }
-    const data: InterviewStepDialogData = { projectId: this.projectId, step };
-    this.dialog.open(InterviewStepDialogComponent, { data, width: '520px', maxWidth: '95vw', autoFocus: 'first-tabbable' })
-      .afterClosed()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(saved => {
-        if (saved) {
-          this.refreshAfterStepChange();
-        }
-      });
-  }
-
-  setStepStatus(step: InterviewStepDto, status: StepStatus): void {
-    if (!step.id || step.status === status) { return; }
-    this.interviewStepService.updateStatus(step.id, status, step.version)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: () => {
-          this.notificationService.success('steps.statusUpdated', 2000);
-          this.refreshAfterStepChange();
-        },
-        error: (error: unknown) => {
-          if (error instanceof HttpErrorResponse && error.status === 409) {
-            this.notificationService.error('errors.recordChangedMeanwhile', 8000);
-            this.refreshAfterStepChange();
-            return;
-          }
-          this.notificationService.error('errors.updatingStep');
-        }
-      });
-  }
-
-  /** Reorders steps in place (useful for undated steps) and persists their positions. */
-  moveStep(index: number, delta: -1 | 1): void {
-    const target = index + delta;
-    if (!this.projectId || target < 0 || target >= this.steps.length) {
-      return;
-    }
-    const next = [...this.steps];
-    const [moved] = next.splice(index, 1);
-    next.splice(target, 0, moved);
-    const ids = next.map(step => step.id).filter((id): id is number => id !== undefined);
-    this.steps = next;
-    this.interviewStepService.reorder(this.projectId, ids)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: ordered => this.steps = ordered,
-        error: () => {
-          this.notificationService.error('errors.updatingStep');
-          this.loadSteps();
-        }
-      });
-  }
-
-  /** Downloads a dated interview step as a standalone .ics calendar file. */
-  downloadStepIcs(step: InterviewStepDto): void {
-    if (!step.id || !step.date) {
-      return;
-    }
-    this.interviewStepService.downloadIcs(step.id)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: blob => saveBlob(blob, `interview-step-${step.id}.ics`),
-        error: () => this.notificationService.error('calendar.exportError')
-      });
-  }
-
-  deleteStep(step: InterviewStepDto): void {
-    if (!step.id) { return; }
-    const stepId = step.id;
-    this.confirmDialog.confirm({
-      messageKey: 'steps.deleteConfirm',
-      messageParams: { title: step.title },
-      danger: true
-    }).subscribe(confirmed => {
-      if (!confirmed) { return; }
-      this.interviewStepService.delete(stepId)
-        .pipe(takeUntil(this.destroy$))
-        .subscribe({
-          next: () => {
-            this.notificationService.success('steps.deletedSuccess', 2000);
-            this.refreshAfterStepChange();
-          },
-          error: () => this.notificationService.error('errors.updatingStep')
-        });
-    });
-  }
-
-  /** Step counters on the project come from the server; reload both after a change. */
+  /** Step counters on the project come from the server; reload project after a step change. */
   refreshAfterStepChange(): void {
-    this.loadSteps();
     if (!this.projectId) { return; }
     this.projectService.getById(this.projectId)
       .pipe(takeUntil(this.destroy$))
@@ -535,15 +416,6 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
         next: project => this.project = project ?? this.project,
         error: () => this.notificationService.error('errors.loadingProject')
       });
-  }
-
-  /** Keeps a step saved from its checklist, so its dialog opens with it. */
-  replaceStep(saved: InterviewStepDto): void {
-    this.steps = this.steps.map(step => step.id === saved.id ? saved : step);
-  }
-
-  isStepDone(step: InterviewStepDto): boolean {
-    return step.status === StepStatus.VALIDATED;
   }
 
   onBack(): void {

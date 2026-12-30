@@ -1,3 +1,5 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
@@ -15,6 +17,7 @@ import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.se
 import { ContactService } from '../../../services/contact/contact.service';
 import { InterviewStepDialogComponent } from '../interview-step-dialog/interview-step-dialog.component';
 import { ProjectDetailComponent } from './project-detail.component';
+import { ProjectStepsCardComponent } from './project-steps-card/project-steps-card.component';
 
 describe('ProjectDetailComponent steps', () => {
   const mission = { id: 12, role: 'Développeur Java', status: ProjectStatus.INTERVIEW, dailyRate: 650, clientName: 'Acme',
@@ -34,7 +37,7 @@ describe('ProjectDetailComponent steps', () => {
     projectService.getNonSolicitations.and.returnValue(of([]));
     projectService.getById.and.returnValue(of(mission));
     projectService.getProjectNotes.and.returnValue(of([]));
-    stepService = jasmine.createSpyObj('InterviewStepService', ['getByProjectIdOrderByDate', 'updateStatus', 'delete']);
+    stepService = jasmine.createSpyObj('InterviewStepService', ['getByProjectIdOrderByDate', 'updateStatus', 'delete', 'reorder', 'downloadIcs']);
     stepService.getByProjectIdOrderByDate.and.returnValue(of([call, interview]));
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
     confirmDialog = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
@@ -66,6 +69,10 @@ describe('ProjectDetailComponent steps', () => {
     return { afterClosed: () => of(result) } as ReturnType<MatDialog['open']>;
   }
 
+  function stepsCard(fixture: ComponentFixture<ProjectDetailComponent>): ProjectStepsCardComponent {
+    return fixture.debugElement.query(By.directive(ProjectStepsCardComponent)).componentInstance;
+  }
+
   describe('interview steps', () => {
     it('lists the steps in a timeline, the validated ones done', () => {
       const fixture = create();
@@ -79,7 +86,7 @@ describe('ProjectDetailComponent steps', () => {
       expect(items[0].textContent).toContain('Très positif');
       expect(items[0].textContent).toContain('20 October 2026, 10:00');
       expect(items[1].textContent).toContain('steps.noDate');
-      expect(fixture.componentInstance.isStepDone(interview)).toBeFalse();
+      expect(stepsCard(fixture).isStepDone(interview)).toBeFalse();
     });
 
     it('reports steps that could not be loaded', () => {
@@ -105,7 +112,7 @@ describe('ProjectDetailComponent steps', () => {
       const fixture = create();
       dialog.open.and.returnValue(closingWith(undefined));
 
-      fixture.componentInstance.openStepDialog(call);
+      stepsCard(fixture).openStepDialog(call);
 
       expect(dialog.open).toHaveBeenCalledWith(InterviewStepDialogComponent, jasmine.objectContaining({
         data: { projectId: 12, step: call }
@@ -118,7 +125,7 @@ describe('ProjectDetailComponent steps', () => {
       stepService.updateStatus.and.returnValue(of({ ...interview, status: StepStatus.PLANNED }));
       projectService.getById.and.returnValue(of({ ...mission, totalSteps: 3 }));
 
-      fixture.componentInstance.setStepStatus(interview, StepStatus.PLANNED);
+      stepsCard(fixture).setStepStatus(interview, StepStatus.PLANNED);
 
       expect(stepService.updateStatus).toHaveBeenCalledWith(2, StepStatus.PLANNED, undefined);
       expect(notifications.success).toHaveBeenCalledWith('steps.statusUpdated', 2000);
@@ -130,7 +137,7 @@ describe('ProjectDetailComponent steps', () => {
       stepService.updateStatus.and.returnValue(of({ ...interview, status: StepStatus.PLANNED }));
       projectService.getById.and.returnValue(throwError(() => new Error('down')));
 
-      fixture.componentInstance.setStepStatus(interview, StepStatus.PLANNED);
+      stepsCard(fixture).setStepStatus(interview, StepStatus.PLANNED);
 
       expect(fixture.componentInstance.project).toEqual(mission);
       expect(notifications.error).toHaveBeenCalledWith('errors.loadingProject');
@@ -141,13 +148,13 @@ describe('ProjectDetailComponent steps', () => {
       stepService.updateStatus.and.returnValue(of({ ...interview, status: StepStatus.PLANNED }));
       projectService.getById.and.returnValue(of(null as unknown as ProjectDto));
 
-      fixture.componentInstance.setStepStatus(interview, StepStatus.PLANNED);
+      stepsCard(fixture).setStepStatus(interview, StepStatus.PLANNED);
 
       expect(fixture.componentInstance.project).toEqual(mission);
     });
 
     it('keeps a step saved from its checklist for its next edit', () => {
-      const component = create().componentInstance;
+      const component = stepsCard(create());
       const ticked = { ...interview, checklist: [{ label: 'Test the call', done: true }] };
 
       component.replaceStep(ticked);
@@ -157,7 +164,7 @@ describe('ProjectDetailComponent steps', () => {
     });
 
     it('keeps a step without id or already in that status', () => {
-      const component = create().componentInstance;
+      const component = stepsCard(create());
 
       component.setStepStatus(call, StepStatus.VALIDATED);
       component.setStepStatus({ ...interview, id: undefined }, StepStatus.PLANNED);
@@ -167,13 +174,40 @@ describe('ProjectDetailComponent steps', () => {
       expect(confirmDialog.confirm).not.toHaveBeenCalled();
     });
 
-    it('reports a step status that could not be saved', () => {
-      const component = create().componentInstance;
+    it('reports a step status that could not be saved and handles 409 optimistic lock conflict', () => {
+      const component = stepsCard(create());
       stepService.updateStatus.and.returnValue(throwError(() => new Error('down')));
 
       component.setStepStatus(interview, StepStatus.CANCELED);
-
       expect(notifications.error).toHaveBeenCalledWith('errors.updatingStep');
+
+      stepService.updateStatus.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+      component.setStepStatus(interview, StepStatus.WAITING_FEEDBACK);
+      expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 8000);
+    });
+
+    it('reorders steps and downloads step ICS with error handling', () => {
+      const component = stepsCard(create());
+
+      component.moveStep(0, -1);
+      expect(stepService.reorder).not.toHaveBeenCalled();
+      stepService.reorder.and.returnValue(of([interview, call]));
+      component.moveStep(0, 1);
+      expect(stepService.reorder).toHaveBeenCalledWith(12, [2, 1]);
+      expect(component.steps[0].id).toBe(2);
+
+      stepService.reorder.and.returnValue(throwError(() => new Error('down')));
+      component.moveStep(0, 1);
+      expect(notifications.error).toHaveBeenCalledWith('errors.updatingStep');
+
+      component.downloadStepIcs(interview);
+      expect(stepService.downloadIcs).not.toHaveBeenCalled();
+      stepService.downloadIcs.and.returnValue(of(new Blob(['BEGIN:VCALENDAR'], { type: 'text/calendar' })));
+      component.downloadStepIcs(call);
+      expect(stepService.downloadIcs).toHaveBeenCalledWith(1);
+      stepService.downloadIcs.and.returnValue(throwError(() => new Error('down')));
+      component.downloadStepIcs(call);
+      expect(notifications.error).toHaveBeenCalledWith('calendar.exportError');
     });
 
     it('deletes a step once confirmed', () => {
@@ -195,7 +229,7 @@ describe('ProjectDetailComponent steps', () => {
     });
 
     it('keeps a step when its deletion is not confirmed, and reports a failed one', () => {
-      const component = create().componentInstance;
+      const component = stepsCard(create());
       confirmDialog.confirm.and.returnValue(of(false));
       component.deleteStep(call);
       expect(stepService.delete).not.toHaveBeenCalled();

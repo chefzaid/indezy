@@ -20,7 +20,7 @@ Fifth codebase-verified consolidation pass fixing the production UTC vs `Europe/
   - Add confirmation dialogs & double-submit busy guards across `mission-portal-card`, `forfait-tracking-card`, `subcontracting-card`, `recurring-expenses-panel`, `mission-log-card`, `unavailability-panel`, `mission-portal-page`, `simulators`, `member-page`, `network-event`, `profile-follow-requests`, and `prospection-sequence-panel`.
   - Fix WCAG 2.2 AA contrast failures (`#059669` → `#047857`, `#f59e0b` → `#b45309` light mode), unlabeled determinate `<mat-progress-bar>`s & checkbox, presets group `role="group"` + translated `aria-label`, and hardcoded `€/m`/`€/an`/`€/j`/`€/km` units in `simulators.component.html` & `profile-personal-info.component.html`.
 
-- [ ] **Batch BJ — Cohesive Backend & Frontend Monolith Decomposition**
+- [x] **Batch BJ — Cohesive Backend & Frontend Monolith Decomposition**
   - Backend: extract `SimulatorCompanyRegimes` + `SimulatorCumulRegimes` from `SimulatorEngine.java`, `TagRenameService` from `ProjectService.java`, and `NetworkReviewModerationService` from `NetworkReviewService.java`.
   - Frontend: extract `ProfileSecurityComponent` & `ProfilePreferencesComponent` from `profile.component.ts`, and `ProjectStepsCardComponent` from `project-detail.component.ts`.
 

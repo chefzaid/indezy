@@ -12,9 +12,7 @@ import dev.swirlit.indezy.model.NetworkReview;
 import dev.swirlit.indezy.model.NetworkReviewVote;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.User;
-import dev.swirlit.indezy.model.enums.AccountEventType;
 import dev.swirlit.indezy.model.enums.NetworkNotificationType;
-import dev.swirlit.indezy.model.enums.NetworkReportOutcome;
 import dev.swirlit.indezy.model.enums.NetworkReviewKind;
 import dev.swirlit.indezy.model.enums.NetworkReviewStatus;
 import dev.swirlit.indezy.model.enums.NetworkReviewTrack;
@@ -34,7 +32,6 @@ import dev.swirlit.indezy.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -89,7 +86,22 @@ public class NetworkReviewService {
     private ActivityReportRepository activityReports;
     private CompanyWatchService companyWatches;
     private NetworkLimits networkLimits;
+    private NetworkReviewModerationService moderation;
     private java.time.Clock clock = java.time.Clock.systemUTC();
+
+    @Autowired(required = false)
+    void setModeration(NetworkReviewModerationService moderationService) {
+        this.moderation = moderationService;
+    }
+
+    private NetworkReviewModerationService moderationService() {
+        if (moderation != null) {
+            return moderation;
+        }
+        NetworkReviewModerationService fallback = new NetworkReviewModerationService(reviews, notices, events);
+        fallback.setCompanyWatches(companyWatches);
+        return fallback;
+    }
 
     @Autowired(required = false)
     void setNetworkLimits(NetworkLimits limits) {
@@ -334,64 +346,25 @@ public class NetworkReviewService {
     /** The reviews held, the oldest first, for an administrator. */
     @Transactional(readOnly = true)
     public List<NetworkReviewDtos.Held> held(Function<Long, NetworkModerationDtos.Party> party) {
-        return reviews.findByStatusOrderByUpdatedAtAscIdAsc(NetworkReviewStatus.HELD, PageRequest.of(0, SHOWN)).stream()
-            .map(review -> new NetworkReviewDtos.Held(review.getId(), party.apply(review.getAuthorId()), review.getCompanyName(),
-                review.getKind(), safeTrack(review), review.getPaymentRating(), review.getProcessRating(), review.getRateRating(),
-                review.getText(), review.getPros(), review.getCons(), review.getAdvice(),
-                review.getHeldReasons() == null ? List.of() : List.of(review.getHeldReasons().split(",")),
-                review.getUpdatedAt()))
-            .toList();
+        return moderationService().held(party);
     }
 
     /** Publishes a held review, with its text/sections edited when given, or rejects it; the author is told. */
     @Transactional
     public void release(Long adminId, Long reviewId, NetworkReviewDtos.Release release) {
-        NetworkReview review = reviews.findById(reviewId).filter(found -> found.getStatus() == NetworkReviewStatus.HELD)
-            .orElseThrow(() -> new ResourceNotFoundException("No held review with this id"));
-        if (release.publish()) {
-            if (release.text() != null && !release.text().isBlank()) {
-                review.setText(release.text().strip());
-            }
-            if (release.pros() != null) {
-                review.setPros(cleanOptional(release.pros()));
-            }
-            if (release.cons() != null) {
-                review.setCons(cleanOptional(release.cons()));
-            }
-            if (release.advice() != null) {
-                review.setAdvice(cleanOptional(release.advice()));
-            }
-            review.setStatus(NetworkReviewStatus.PUBLISHED);
-            notices.moderation(review.getAuthorId(), NetworkNotificationType.REVIEW_PUBLISHED);
-            if (companyWatches != null) {
-                List<String> watchKeys = new ArrayList<>();
-                watchKeys.add(review.getCompanyKey());
-                String fallbackNameKey = CompanyKeys.nameKey(review.getCompanyName());
-                if (fallbackNameKey != null && !fallbackNameKey.equals(review.getCompanyKey())) {
-                    watchKeys.add(fallbackNameKey);
-                }
-                companyWatches.notifyWatchersOfNewReview(review.getAuthorId(), watchKeys);
-            }
-        } else {
-            review.setStatus(NetworkReviewStatus.REJECTED);
-            notices.moderation(review.getAuthorId(), NetworkNotificationType.REVIEW_REJECTED);
-            events.record(review.getAuthorId(), AccountEventType.NETWORK_SANCTIONED, NetworkReportOutcome.REMOVED.name());
-        }
-        review.setHeldReasons(null);
-        log.info("Administrator {} {} review {} of member {}", adminId, release.publish() ? "published" : "rejected", reviewId,
-            review.getAuthorId());
+        moderationService().release(adminId, reviewId, release);
     }
 
     /** The name of the company a review is about, for the reports dashboard. */
     @Transactional(readOnly = true)
     public Optional<String> companyName(Long reviewId) {
-        return reviews.findById(reviewId).map(NetworkReview::getCompanyName);
+        return moderationService().companyName(reviewId);
     }
 
     /** Removes a published review after a report. */
     @Transactional
     public void remove(Long reviewId) {
-        reviews.findById(reviewId).ifPresent(review -> review.setStatus(NetworkReviewStatus.REMOVED));
+        moderationService().remove(reviewId);
     }
 
     /** The company a client stands for across workspaces: its SIREN (or SIRET prefix), else its name folded. */
@@ -633,7 +606,7 @@ public class NetworkReviewService {
         return unique;
     }
 
-    private static NetworkReviewTrack safeTrack(NetworkReview review) {
+    static NetworkReviewTrack safeTrack(NetworkReview review) {
         return NetworkReviewStats.safeTrack(review);
     }
 
@@ -674,7 +647,7 @@ public class NetworkReviewService {
             users.findByEmailsIgnoringCase(admins.emails()).stream().filter(user -> user.getDeletedAt() == null).map(User::getId).toList();
     }
 
-    private static String cleanOptional(String value) {
+    static String cleanOptional(String value) {
         if (value == null) {
             return null;
         }

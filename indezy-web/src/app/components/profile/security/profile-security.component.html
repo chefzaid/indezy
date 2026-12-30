@@ -1,0 +1,174 @@
+<!-- Password Change -->
+<mat-card class="form-section">
+  <mat-card-header>
+    <mat-card-title>{{ 'profile.changePassword' | translate }}</mat-card-title>
+  </mat-card-header>
+  <mat-card-content>
+    <form #passwordFormDirective="ngForm" [formGroup]="passwordForm" (ngSubmit)="onChangePassword()">
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>{{ 'profile.currentPassword' | translate }}</mat-label>
+        <input aria-label="{{ 'profile.currentPassword' | translate }}" matInput formControlName="currentPassword" [type]="hideCurrentPassword ? 'password' : 'text'" required autocomplete="current-password">
+        <button mat-icon-button matSuffix type="button" (click)="hideCurrentPassword = !hideCurrentPassword"
+          [attr.aria-label]="'auth.hidePassword' | translate" [attr.aria-pressed]="hideCurrentPassword">
+          <mat-icon>{{ hideCurrentPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
+        </button>
+        @if (passwordForm.get('currentPassword')?.hasError('required')) {
+          <mat-error>
+            {{ 'profile.errors.currentPasswordRequired' | translate }}
+          </mat-error>
+        }
+        @if (passwordForm.get('currentPassword')?.hasError('incorrect')) {
+          <mat-error>
+            {{ 'profile.errors.currentPasswordIncorrect' | translate }}
+          </mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>{{ 'profile.newPassword' | translate }}</mat-label>
+        <input aria-label="{{ 'profile.newPassword' | translate }}" matInput formControlName="newPassword" [type]="hideNewPassword ? 'password' : 'text'" required autocomplete="new-password">
+        <button mat-icon-button matSuffix type="button" (click)="hideNewPassword = !hideNewPassword"
+          [attr.aria-label]="'auth.hidePassword' | translate" [attr.aria-pressed]="hideNewPassword">
+          <mat-icon>{{ hideNewPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
+        </button>
+        <mat-hint>{{ 'auth.reset.passwordHint' | translate }}</mat-hint>
+        @if (passwordForm.get('newPassword')?.hasError('required')) {
+          <mat-error>
+            {{ 'profile.errors.newPasswordRequired' | translate }}
+          </mat-error>
+        }
+        @if (passwordForm.get('newPassword')?.hasError('minlength')) {
+          <mat-error>
+            {{ 'profile.errors.passwordMinLength' | translate }}
+          </mat-error>
+        }
+        @if (passwordForm.get('newPassword')?.errors?.['maxBytes']; as maxBytes) {
+          <mat-error>
+            {{ 'common.passwordMaxBytes' | translate: { max: maxBytes.max } }}
+          </mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>{{ 'profile.confirmPassword' | translate }}</mat-label>
+        <input aria-label="{{ 'profile.confirmPassword' | translate }}" matInput formControlName="confirmPassword" [type]="hideConfirmPassword ? 'password' : 'text'" required autocomplete="new-password">
+        <button mat-icon-button matSuffix type="button" (click)="hideConfirmPassword = !hideConfirmPassword"
+          [attr.aria-label]="'auth.hideConfirmPassword' | translate" [attr.aria-pressed]="hideConfirmPassword">
+          <mat-icon>{{ hideConfirmPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
+        </button>
+        @if (passwordForm.get('confirmPassword')?.hasError('required')) {
+          <mat-error>
+            {{ 'profile.errors.confirmRequired' | translate }}
+          </mat-error>
+        }
+        @if (passwordForm.get('confirmPassword')?.hasError('passwordMismatch')) {
+          <mat-error>
+            {{ 'profile.errors.passwordMismatch' | translate }}
+          </mat-error>
+        }
+      </mat-form-field>
+      <div class="form-actions">
+        <button mat-flat-button
+          color="primary"
+          type="submit"
+          [disabled]="passwordForm.invalid || isUpdating">
+          @if (isUpdating) {
+            <mat-spinner [attr.aria-label]="'common.loading' | translate" diameter="20"></mat-spinner>
+          }
+          @if (!isUpdating) {
+            <span>{{ 'profile.changePassword' | translate }}</span>
+          }
+          @if (isUpdating) {
+            <span>{{ 'profile.changing' | translate }}</span>
+          }
+        </button>
+      </div>
+    </form>
+  </mat-card-content>
+</mat-card>
+
+<!-- Two-Factor Authentication -->
+<mat-card class="form-section">
+  <mat-card-header>
+    <mat-card-title>{{ 'profile.twoFactor.title' | translate }}</mat-card-title>
+  </mat-card-header>
+  <mat-card-content>
+    <p class="two-factor-status">
+      <mat-icon>{{ twoFactorEnabled ? 'verified_user' : 'gpp_maybe' }}</mat-icon>
+      {{ (twoFactorEnabled ? 'profile.twoFactor.statusEnabled' : 'profile.twoFactor.statusDisabled') | translate }}
+    </p>
+
+    @if (!twoFactorEnabled && !twoFactorSetup) {
+      <button mat-flat-button color="primary" [disabled]="isProcessingTwoFactor"
+              (click)="startTwoFactorSetup()">
+        {{ 'profile.twoFactor.enable' | translate }}
+      </button>
+    }
+
+    @if (twoFactorSetup) {
+      <p>{{ 'profile.twoFactor.setupInstructions' | translate }}</p>
+      @if (twoFactorQr) {
+        <div class="two-factor-qr" data-two-factor-qr>
+          <svg [attr.viewBox]="'0 0 ' + twoFactorQr.size + ' ' + twoFactorQr.size"
+            width="184" height="184" role="img" [attr.aria-label]="'profile.twoFactor.qrAlt' | translate"
+            shape-rendering="crispEdges">
+            <rect width="100%" height="100%" fill="#ffffff"></rect>
+            <path [attr.d]="twoFactorQr.path" fill="#000000"></path>
+          </svg>
+        </div>
+      }
+      <div class="two-factor-secret">
+        <code>{{ twoFactorSetup.secret }}</code>
+        <button mat-stroked-button type="button" (click)="copyTwoFactorSecret()" data-two-factor-copy-secret>
+          <mat-icon>content_copy</mat-icon>{{ 'common.copy' | translate }}
+        </button>
+      </div>
+      @if (twoFactorSetup.recoveryCodes?.length) {
+        <div class="two-factor-recovery" data-two-factor-recovery>
+          <div class="two-factor-recovery-header">
+            <div>
+              <strong>{{ 'profile.twoFactor.recoveryTitle' | translate }}</strong>
+              <p class="two-factor-recovery-hint">{{ 'profile.twoFactor.recoveryHint' | translate }}</p>
+            </div>
+            <button mat-stroked-button type="button" (click)="copyRecoveryCodes()" data-two-factor-copy-recovery>
+              <mat-icon>content_copy</mat-icon>{{ 'profile.twoFactor.copyRecovery' | translate }}
+            </button>
+          </div>
+          <ul class="recovery-codes-grid">
+            @for (code of twoFactorSetup.recoveryCodes; track code) {
+              <li><code>{{ code }}</code></li>
+            }
+          </ul>
+        </div>
+      }
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>{{ 'profile.twoFactor.code' | translate }}</mat-label>
+        <input aria-label="{{ 'profile.twoFactor.code' | translate }}" matInput [(ngModel)]="twoFactorCode" maxlength="6" inputmode="numeric" autocomplete="one-time-code">
+      </mat-form-field>
+      <div class="form-actions">
+        <button mat-button [disabled]="isProcessingTwoFactor" (click)="cancelTwoFactorSetup()">
+          {{ 'common.cancel' | translate }}
+        </button>
+        <button mat-flat-button color="primary"
+                [disabled]="isProcessingTwoFactor || !twoFactorCode.trim()"
+                (click)="verifyTwoFactorSetup()">
+          {{ 'profile.twoFactor.verify' | translate }}
+        </button>
+      </div>
+    }
+
+    @if (twoFactorEnabled) {
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>{{ 'profile.twoFactor.code' | translate }}</mat-label>
+        <input aria-label="{{ 'profile.twoFactor.code' | translate }}" matInput [(ngModel)]="twoFactorCode" maxlength="16" autocomplete="one-time-code">
+      </mat-form-field>
+      <button mat-stroked-button color="warn"
+              [disabled]="isProcessingTwoFactor || !twoFactorCode.trim()"
+              (click)="disableTwoFactor()">
+        {{ 'profile.twoFactor.disable' | translate }}
+      </button>
+    }
+  </mat-card-content>
+</mat-card>
+
+<app-profile-sessions></app-profile-sessions>
+<app-profile-api-tokens></app-profile-api-tokens>
+<app-profile-webhooks></app-profile-webhooks>
