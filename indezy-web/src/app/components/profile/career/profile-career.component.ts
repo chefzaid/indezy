@@ -120,6 +120,8 @@ export class ProfileCareerComponent implements OnInit {
 
   experiences: Experience[] = [];
   educations: Education[] = [];
+  private readonly busyExperienceIds = new Set<number>();
+  private readonly busyEducationIds = new Set<number>();
 
   ngOnInit(): void {
     this.reload();
@@ -128,11 +130,11 @@ export class ProfileCareerComponent implements OnInit {
 
   /** Reads both lists again, e.g. once the profile import added to them. */
   reload(): void {
-    this.career.experiences().subscribe({
+    this.career.experiences().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: experiences => this.show(() => this.experiences = experiences),
       error: () => this.notifications.error('career.loadError')
     });
-    this.career.educations().subscribe({
+    this.career.educations().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: educations => this.show(() => this.educations = educations),
       error: () => this.notifications.error('career.loadError')
     });
@@ -143,7 +145,10 @@ export class ProfileCareerComponent implements OnInit {
   }
 
   addExperience(): void {
-    this.openExperience(null).pipe(switchMap(details => this.career.createExperience(details))).subscribe({
+    this.openExperience(null).pipe(
+      switchMap(details => this.career.createExperience(details)),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
       next: () => {
         this.reload();
         this.cvProfiles?.changed?.next?.();
@@ -175,17 +180,33 @@ export class ProfileCareerComponent implements OnInit {
   }
 
   removeExperience(experience: Experience): void {
-    this.confirmDelete(experience.title).pipe(switchMap(() => this.career.deleteExperience(experience.id))).subscribe({
-      next: () => {
-        this.show(() => this.experiences = this.experiences.filter(each => each.id !== experience.id));
-        this.cvProfiles?.changed?.next?.();
-      },
-      error: () => this.notifications.error('career.deleteError')
+    if (this.busyExperienceIds.has(experience.id)) {
+      return;
+    }
+    this.confirmDelete(experience.title).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.busyExperienceIds.has(experience.id)) {
+        return;
+      }
+      this.busyExperienceIds.add(experience.id);
+      this.career.deleteExperience(experience.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.busyExperienceIds.delete(experience.id);
+          this.show(() => this.experiences = this.experiences.filter(each => each.id !== experience.id));
+          this.cvProfiles?.changed?.next?.();
+        },
+        error: () => {
+          this.busyExperienceIds.delete(experience.id);
+          this.notifications.error('career.deleteError');
+        }
+      });
     });
   }
 
   addEducation(): void {
-    this.openEducation(null).pipe(switchMap(details => this.career.createEducation(details))).subscribe({
+    this.openEducation(null).pipe(
+      switchMap(details => this.career.createEducation(details)),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
       next: () => {
         this.reload();
         this.cvProfiles?.changed?.next?.();
@@ -217,12 +238,25 @@ export class ProfileCareerComponent implements OnInit {
   }
 
   removeEducation(education: Education): void {
-    this.confirmDelete(education.school).pipe(switchMap(() => this.career.deleteEducation(education.id))).subscribe({
-      next: () => {
-        this.show(() => this.educations = this.educations.filter(each => each.id !== education.id));
-        this.cvProfiles?.changed?.next?.();
-      },
-      error: () => this.notifications.error('career.deleteError')
+    if (this.busyEducationIds.has(education.id)) {
+      return;
+    }
+    this.confirmDelete(education.school).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.busyEducationIds.has(education.id)) {
+        return;
+      }
+      this.busyEducationIds.add(education.id);
+      this.career.deleteEducation(education.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.busyEducationIds.delete(education.id);
+          this.show(() => this.educations = this.educations.filter(each => each.id !== education.id));
+          this.cvProfiles?.changed?.next?.();
+        },
+        error: () => {
+          this.busyEducationIds.delete(education.id);
+          this.notifications.error('career.deleteError');
+        }
+      });
     });
   }
 

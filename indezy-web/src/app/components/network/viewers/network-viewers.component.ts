@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -29,6 +30,7 @@ export class NetworkViewersComponent implements OnInit {
   private readonly network = inject(NetworkService);
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   views: PageViews | null = null;
   loading = true;
@@ -36,7 +38,7 @@ export class NetworkViewersComponent implements OnInit {
   saving = false;
 
   ngOnInit(): void {
-    this.network.pageViews().subscribe({
+    this.network.pageViews().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: views => {
         this.views = views;
         this.loading = false;
@@ -56,7 +58,7 @@ export class NetworkViewersComponent implements OnInit {
     }
     const nextPage = (this.views.page ?? 0) + 1;
     this.loadingMore = true;
-    this.network.pageViews(false, nextPage).subscribe({
+    this.network.pageViews(false, nextPage).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: page => {
         this.views = {
           ...page,
@@ -78,7 +80,7 @@ export class NetworkViewersComponent implements OnInit {
       return;
     }
     this.saving = true;
-    this.network.setPrivateViewing(change.checked).subscribe({
+    this.network.setPrivateViewing(change.checked).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: views => {
         this.views = views;
         this.saving = false;

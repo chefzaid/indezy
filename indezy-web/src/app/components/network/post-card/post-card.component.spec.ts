@@ -30,7 +30,7 @@ describe('PostCardComponent', () => {
   let impressions: jasmine.SpyObj<PostImpressionsService>;
 
   function configure(): void {
-    network = jasmine.createSpyObj('NetworkService', ['react', 'likers', 'closeComments', 'comments', 'editPost', 'postVersions', 'bookmark',
+    network = jasmine.createSpyObj('NetworkService', ['react', 'likers', 'closeComments', 'comments', 'editPost', 'onePost', 'postVersions', 'bookmark',
       'repost', 'repostsOff', 'vote', 'retractVote', 'closePoll', 'dismissPreview', 'refreshPreview', 'postStats', 'pinPost']);
     network.comments.and.returnValue(of([]));
     impressions = jasmine.createSpyObj('PostImpressionsService', ['seen']);
@@ -558,6 +558,21 @@ describe('PostCardComponent', () => {
     reviewSpy.and.returnValue(of({ action: 'edit', text: '' }));
     component.saveEdit();
     expect(component.editing?.value).toBe('Keep my edit text');
+
+    // @Version forwarding and stale-version 409 conflict reload vs edit-window 409
+    component.post = { ...linkPost, version: 2 };
+    component.startEditing();
+    component.editing!.setValue('Versioned edit');
+    reviewSpy.and.returnValue(of({ action: 'publish', text: 'Versioned edit' }));
+    network.editPost.and.returnValue(throwError(() => new HttpErrorResponse({
+      status: 409, error: { message: 'This record was modified elsewhere' }
+    })));
+    network.onePost.and.returnValue(of({ ...linkPost, text: 'Server copy', version: 3 }));
+    component.saveEdit();
+    expect(network.editPost).toHaveBeenCalledWith(4, 'Versioned edit', facts, 2);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+    expect(component.post.version).toBe(3);
+    expect(component.editing).toBeNull();
   });
 
 });

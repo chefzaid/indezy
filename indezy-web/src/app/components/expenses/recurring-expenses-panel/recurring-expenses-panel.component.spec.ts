@@ -35,14 +35,15 @@ describe('RecurringExpensesPanelComponent', () => {
 
   function setup() {
     service = jasmine.createSpyObj<RecurringExpenseService>('RecurringExpenseService', [
-      'listRecurring', 'listForwarded', 'forwardingAddress', 'createRecurring',
+      'listRecurring', 'listForwarded', 'forwardingAddress', 'createRecurring', 'updateRecurring',
       'confirmRecurring', 'deleteRecurring', 'confirmForwarded', 'dismissForwarded', 'rotateForwardingAddress'
     ]);
     service.listRecurring.and.returnValue(of([sampleRecurring]));
     service.listForwarded.and.returnValue(of([sampleDraft]));
     service.forwardingAddress.and.returnValue(of({ enabled: true, address: 'expenses+abc@replies.swirlit.dev' }));
 
-    notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error']);
+    notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error', 'errorWithAction']);
+    notifications.errorWithAction.and.returnValue(of(undefined));
     confirm = jasmine.createSpyObj<ConfirmDialogService>('ConfirmDialogService', ['confirm']);
     confirm.confirm.and.returnValue(of(true));
     copier = jasmine.createSpyObj<CopyService>('CopyService', ['copy']);
@@ -167,5 +168,59 @@ describe('RecurringExpensesPanelComponent', () => {
     service.listForwarded.and.returnValue(throwError(() => new Error('err')));
     service.forwardingAddress.and.returnValue(throwError(() => new Error('err')));
     expect(() => comp.load()).not.toThrow();
+  });
+
+  it('edits recurring expenses with @Version, handles 409 conflict reload, clamps dayOfMonth, and tracks category VAT defaults', () => {
+    const fixture = setup();
+    const comp = fixture.componentInstance;
+
+    // Category changes update default VAT only when not editing
+    comp.onCategoryChange('INSURANCE');
+    expect(comp.vatRate()).toBe(0);
+    comp.onCategoryChange('PUBLIC_TRANSPORT');
+    expect(comp.vatRate()).toBe(10);
+    comp.onCategoryChange('SOFTWARE');
+    expect(comp.vatRate()).toBe(20);
+
+    // Start edit populates form and keeps VAT when changing category during edit
+    const versioned: RecurringExpense = { ...sampleRecurring, version: 3 };
+    comp.recurring.set([versioned]);
+    comp.startEdit(versioned);
+    expect(comp.editingId()).toBe(1);
+    comp.onCategoryChange('INSURANCE');
+    expect(comp.vatRate()).toBe(20);
+
+    // Day-of-month clamping (>28 -> 28, NaN -> 1) and successful update
+    comp.label.set('JetBrains All');
+    comp.amountTtc.set(35);
+    comp.dayOfMonth.set(31);
+    const updated: RecurringExpense = { ...versioned, label: 'JetBrains All', amountTtc: 35, dayOfMonth: 28, version: 4 };
+    service.updateRecurring.and.returnValue(of(updated));
+    comp.saveEdit();
+    expect(service.updateRecurring).toHaveBeenCalledWith(1, jasmine.objectContaining({ dayOfMonth: 28, version: 3 }));
+    expect(comp.editingId()).toBeNull();
+    expect(comp.recurring()[0].label).toBe('JetBrains All');
+
+    // 409 Conflict shows reload action and reloads recurring list
+    comp.startEdit(updated);
+    comp.dayOfMonth.set(Number.NaN);
+    service.listRecurring.calls.reset();
+    service.updateRecurring.and.returnValue(throwError(() => ({ status: 409 })));
+    comp.saveEdit();
+    expect(service.updateRecurring).toHaveBeenCalledWith(1, jasmine.objectContaining({ dayOfMonth: 1, version: 4 }));
+    expect(notifications.errorWithAction).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 'common.reload', 8000);
+    expect(service.listRecurring).toHaveBeenCalled();
+
+    // Non-409 error shows saveError; cancelEdit resets form; delete while editing resets form
+    service.updateRecurring.and.returnValue(throwError(() => ({ status: 500 })));
+    comp.saveEdit();
+    expect(notifications.error).toHaveBeenCalledWith('expenses.recurring.saveError');
+    comp.cancelEdit();
+    expect(comp.editingId()).toBeNull();
+
+    comp.startEdit(updated);
+    service.deleteRecurring.and.returnValue(of(undefined));
+    comp.deleteRecurring(updated);
+    expect(comp.editingId()).toBeNull();
   });
 });

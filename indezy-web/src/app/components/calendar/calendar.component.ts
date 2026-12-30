@@ -12,6 +12,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
+import { Subscription } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { CopyService } from '../../shared/services/copy.service';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
@@ -93,17 +94,22 @@ export class CalendarComponent implements OnInit {
 
   private stepsFailed = false;
   private bookingsFailed = false;
+  private stepsSub?: Subscription;
+  private bookingsSub?: Subscription;
+  private readonly cancellingBookings = new Set<number>();
+  private copyingFeed = false;
 
   load(): void {
     const freelanceId = this.authService.getUser()?.id;
     if (!freelanceId) {
       return;
     }
+    this.stepsSub?.unsubscribe();
     this.stepsFailed = false;
     this.bookingsFailed = false;
     this.loadFailed = false;
     this.loading = true;
-    this.stepService.getByFreelanceIdAndStatus(freelanceId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.stepsSub = this.stepService.getByFreelanceIdAndStatus(freelanceId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: steps => {
         this.steps = steps;
         this.stepsFailed = false;
@@ -124,7 +130,8 @@ export class CalendarComponent implements OnInit {
 
   /** The calls booked through the link, shown with the steps; read again when one is cancelled or converted. */
   loadBookings(): void {
-    this.bookingService.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.bookingsSub?.unsubscribe();
+    this.bookingsSub = this.bookingService.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: bookings => {
         this.bookings = bookings;
         this.bookingsFailed = false;
@@ -168,7 +175,7 @@ export class CalendarComponent implements OnInit {
 
   /** Downloads the workspace's dated interview steps and booked calls as an .ics file. */
   exportIcs(): void {
-    this.bookingService.exportCalendarIcs().subscribe({
+    this.bookingService.exportCalendarIcs().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blob => saveBlob(blob, 'indezy-calendar.ics'),
       error: () => this.notificationService.error('calendar.exportError')
     });
@@ -179,7 +186,7 @@ export class CalendarComponent implements OnInit {
     if (!step.id) {
       return;
     }
-    this.stepService.downloadIcs(step.id).subscribe({
+    this.stepService.downloadIcs(step.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blob => saveBlob(blob, `interview-step-${step.id}.ics`),
       error: () => this.notificationService.error('calendar.exportError')
     });
@@ -187,7 +194,7 @@ export class CalendarComponent implements OnInit {
 
   /** Downloads a single booked call as an authenticated .ics calendar file. */
   downloadBookingIcs(booking: Booking): void {
-    this.bookingService.downloadBookingIcs(booking.id).subscribe({
+    this.bookingService.downloadBookingIcs(booking.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blob => saveBlob(blob, `booking-${booking.id}.ics`),
       error: () => this.notificationService.error('calendar.exportError')
     });
@@ -203,7 +210,7 @@ export class CalendarComponent implements OnInit {
       this.dialog.open<BookingConvertRoleDialogComponent, { name: string; placeholder: string }, string | undefined>(
         BookingConvertRoleDialogComponent,
         { width: '440px', maxWidth: '95vw', data: { name: booking.name, placeholder } }
-      ).afterClosed().subscribe(role => {
+      ).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(role => {
         if (role === undefined) {
           return;
         }
@@ -216,7 +223,7 @@ export class CalendarComponent implements OnInit {
 
   private runConvertBooking(booking: Booking, createProject: boolean, projectRole: string | null): void {
     this.converting.add(booking.id);
-    this.bookingService.convert(booking.id, createProject, projectRole).subscribe({
+    this.bookingService.convert(booking.id, createProject, projectRole).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: result => {
         this.converting.delete(booking.id);
         this.bookings = this.bookings.map(item => item.id === booking.id
@@ -237,39 +244,74 @@ export class CalendarComponent implements OnInit {
 
   /** Cancels a booked call directly from the calendar. */
   cancelBooking(booking: Booking): void {
+    if (this.cancellingBookings.has(booking.id)) {
+      return;
+    }
     this.confirm.confirm({
       titleKey: 'booking.cancelTitle',
       messageKey: 'booking.cancelMessage',
       messageParams: { name: booking.name },
       confirmKey: 'booking.cancelCall',
       danger: true
-    }).subscribe(confirmed => {
-      if (!confirmed) {
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.cancellingBookings.has(booking.id)) {
         return;
       }
-      this.bookingService.cancel(booking.id).subscribe({
+      this.cancellingBookings.add(booking.id);
+      this.bookingService.cancel(booking.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: cancelled => {
+          this.cancellingBookings.delete(booking.id);
           this.bookings = this.bookings.map(item => item.id === cancelled.id ? cancelled : item);
           this.notificationService.success('booking.cancelled');
           this.layout();
           this.bookingLink?.reload();
         },
-        error: () => this.notificationService.error('booking.saveError')
+        error: () => {
+          this.cancellingBookings.delete(booking.id);
+          this.notificationService.error('booking.saveError');
+        }
       });
     });
   }
 
-  /** Copies the private subscribable .ics feed URL for external calendar apps. */
+  /** Copies the private subscribable .ics feed URL for external calendar apps (confirming before token rotation). */
   copyFeedUrl(renew = false): void {
-    const request = renew ? this.bookingService.renewCalendarFeedToken() : this.bookingService.calendarFeedToken();
-    request.subscribe({
-      next: ({ token }) => {
-        const base = environment.apiUrl.startsWith('http') ? environment.apiUrl : `${globalThis.location.origin}${environment.apiUrl}`;
-        this.copier.copy(`${base}/public/calendar/${encodeURIComponent(token)}.ics`,
-          renew ? 'calendar.feedRenewed' : 'calendar.feedCopied');
-      },
-      error: () => this.notificationService.error('calendar.exportError')
-    });
+    if (this.copyingFeed) {
+      return;
+    }
+    const run = (): void => {
+      if (this.copyingFeed) {
+        return;
+      }
+      this.copyingFeed = true;
+      const request = renew ? this.bookingService.renewCalendarFeedToken() : this.bookingService.calendarFeedToken();
+      request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: ({ token }) => {
+          this.copyingFeed = false;
+          const base = environment.apiUrl.startsWith('http') ? environment.apiUrl : `${globalThis.location.origin}${environment.apiUrl}`;
+          this.copier.copy(`${base}/public/calendar/${encodeURIComponent(token)}.ics`,
+            renew ? 'calendar.feedRenewed' : 'calendar.feedCopied');
+        },
+        error: () => {
+          this.copyingFeed = false;
+          this.notificationService.error('calendar.exportError');
+        }
+      });
+    };
+    if (renew) {
+      this.confirm.confirm({
+        titleKey: 'calendar.renewFeed',
+        messageKey: 'calendar.feedRenewConfirm',
+        confirmKey: 'calendar.renewFeed',
+        danger: true
+      }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+        if (confirmed) {
+          run();
+        }
+      });
+      return;
+    }
+    run();
   }
 
   private layout(): void {

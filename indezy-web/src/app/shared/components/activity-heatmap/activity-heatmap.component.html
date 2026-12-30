@@ -12,16 +12,16 @@
     </p>
     @if (availableYears.length > 1 || season) {
       <div class="heatmap-range" role="group" [attr.aria-label]="'dashboard.heatmap.rangeLabel' | translate" data-heatmap-range>
-        <button type="button" class="range-pill" [class.selected]="selectedRange === 'rolling'" (click)="setRange('rolling')">
+        <button type="button" class="range-pill" [class.selected]="selectedRange === 'rolling'" [attr.aria-pressed]="selectedRange === 'rolling'" (click)="setRange('rolling')">
           {{ 'dashboard.heatmap.last12Months' | translate }}
         </button>
         @if (season) {
-          <button type="button" class="range-pill" [class.selected]="selectedRange === 'season'" (click)="setRange('season')">
+          <button type="button" class="range-pill" [class.selected]="selectedRange === 'season'" [attr.aria-pressed]="selectedRange === 'season'" (click)="setRange('season')">
             {{ season.name }}
           </button>
         }
         @for (year of availableYears; track year) {
-          <button type="button" class="range-pill" [class.selected]="selectedRange === year" (click)="setRange(year)">
+          <button type="button" class="range-pill" [class.selected]="selectedRange === year" [attr.aria-pressed]="selectedRange === year" (click)="setRange(year)">
             {{ year }}
           </button>
         }

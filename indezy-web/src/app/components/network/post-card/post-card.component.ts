@@ -1,4 +1,5 @@
-import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, EventEmitter, Input, OnDestroy, Output, ViewChild, inject } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, EventEmitter, Input, OnDestroy, Output, ViewChild, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -27,7 +28,7 @@ import { MissionTakeComponent } from '../mission-take/mission-take.component';
 import { MemberAvatarComponent } from '../avatar/member-avatar.component';
 import { TimeAgoPipe } from '../time-ago/time-ago.pipe';
 import { POST_KIND_ICONS, PostKindFieldsComponent } from '../post-kind/post-kind-fields.component';
-import { finalize } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 import { countKey } from '../../../shared/utils/count-key';
 
 /** A piece of a post's text: plain text, a clickable URL, a member mentioned, or a #tag. */
@@ -93,7 +94,10 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
   private readonly impressions = inject(PostImpressionsService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly cardChanges = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
   private observer?: IntersectionObserver;
+  private likersSub?: Subscription;
+  private versionsSub?: Subscription;
   @ViewChild('editKindFields') editKindFields?: PostKindFieldsComponent;
   /** The post's analytics, for its author, once asked for. */
   insights: PostStats | null = null;
@@ -149,6 +153,9 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
 
   private savingEdit = false;
   private bookmarking = false;
+  private togglingClosed = false;
+  private togglingRepostsOff = false;
+  private togglingPin = false;
 
   saveEdit(): void {
     const text = this.editing?.value.trim();
@@ -162,7 +169,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
     const details = this.hasEditableDetails && this.editKindFields ? this.editKindFields.facts() : undefined;
     const reviewText = [text, details?.role, details?.client, details?.city]
       .filter((part): part is string => !!part && part.trim().length > 0).join('\n');
-    this.confidentiality.review(reviewText).subscribe(choice => {
+    this.confidentiality.review(reviewText).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(choice => {
       if (!choice) {
         this.savingEdit = false;
         return;
@@ -175,14 +182,45 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
         this.notifications.success('network.confidentiality.anonymized');
         return;
       }
-      this.network.editPost(this.post.id, text, details).pipe(finalize(() => this.savingEdit = false)).subscribe({
+      const req$ = this.post.version !== undefined
+        ? this.network.editPost(this.post.id, text, details, this.post.version)
+        : this.network.editPost(this.post.id, text, details);
+      req$.pipe(finalize(() => this.savingEdit = false), takeUntilDestroyed(this.destroyRef)).subscribe({
         next: post => {
           this.post = post;
           this.editing = null;
           this.versions = null;
         },
-        error: (error: HttpErrorResponse) => this.notifications.error(error.status === 409 ? 'network.post.editTooLate' : 'network.post.editError')
+        error: (error: HttpErrorResponse) => {
+          if (error.status === 409) {
+            const msg = String(error.error?.message ?? '');
+            if (msg.startsWith('A post can only be') || msg === '') {
+              this.notifications.error('network.post.editTooLate');
+              return;
+            }
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.refreshPost(true);
+            return;
+          }
+          this.notifications.error('network.post.editError');
+        }
       });
+    });
+  }
+
+  /** Refreshes the post from the server (version-only after author sub-actions, or full reload after a 409 conflict). */
+  refreshPost(full = false): void {
+    this.network.onePost(this.post.id, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: fresh => {
+        if (full) {
+          this.post = fresh;
+          this.editing = null;
+        } else if (fresh.version !== undefined) {
+          this.post = { ...this.post, version: fresh.version };
+        }
+        this.cardChanges.markForCheck();
+      },
+      error: () => undefined
     });
   }
 
@@ -191,7 +229,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
       return;
     }
     this.updatingPreview = true;
-    this.network.dismissPreview(this.post.id).pipe(finalize(() => this.updatingPreview = false)).subscribe({
+    this.network.dismissPreview(this.post.id).pipe(finalize(() => this.updatingPreview = false), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: post => this.post = post,
       error: () => this.notifications.error('network.post.editError')
     });
@@ -202,7 +240,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
       return;
     }
     this.updatingPreview = true;
-    this.network.refreshPreview(this.post.id).pipe(finalize(() => this.updatingPreview = false)).subscribe({
+    this.network.refreshPreview(this.post.id).pipe(finalize(() => this.updatingPreview = false), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: post => this.post = post,
       error: () => this.notifications.error('network.post.editError')
     });
@@ -215,10 +253,12 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
   /** Shows the post's earlier texts, or hides them. */
   toggleVersions(): void {
     if (this.versions) {
+      this.versionsSub?.unsubscribe();
       this.versions = null;
       return;
     }
-    this.network.postVersions(this.post.id).subscribe({
+    this.versionsSub?.unsubscribe();
+    this.versionsSub = this.network.postVersions(this.post.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: versions => this.versions = versions,
       error: () => this.notifications.error('network.post.editError')
     });
@@ -226,9 +266,22 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
 
   /** Closes the comments of the reader's own post, or opens them again. */
   toggleClosed(): void {
+    if (this.togglingClosed) {
+      return;
+    }
+    this.togglingClosed = true;
     const closed = !this.post.commentsClosed;
-    this.network.closeComments(this.post.id, closed).subscribe({
-      next: () => this.post = { ...this.post, commentsClosed: closed },
+    this.network.closeComments(this.post.id, closed).pipe(
+      finalize(() => this.togglingClosed = false),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: () => {
+        this.post = {
+          ...this.post,
+          commentsClosed: closed,
+          ...(this.post.version !== undefined ? { version: this.post.version + 1 } : {})
+        };
+      },
       error: () => this.notifications.error('network.post.commentError')
     });
   }
@@ -241,7 +294,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
     this.bookmarking = true;
     const before = this.post;
     this.post = { ...before, bookmarked: !before.bookmarked };
-    this.network.bookmark(before.id, !before.bookmarked).pipe(finalize(() => this.bookmarking = false)).subscribe({
+    this.network.bookmark(before.id, !before.bookmarked).pipe(finalize(() => this.bookmarking = false), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: post => {
         this.post = post;
         this.unsaved.emit(post);
@@ -270,7 +323,8 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
 
   /** Shows who likes the post, or hides the list. */
   showLikers(): void {
-    this.network.likers(this.post.id).subscribe({
+    this.likersSub?.unsubscribe();
+    this.likersSub = this.network.likers(this.post.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: likers => this.likers = likers,
       error: () => this.notifications.error('network.post.likeError')
     });
@@ -301,7 +355,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
       return;
     }
     this.sendingRepost = true;
-    this.confidentiality.review(comment).subscribe(choice => {
+    this.confidentiality.review(comment).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(choice => {
       if (choice?.action === 'publish') {
         this.sendRepost(choice.text);
         return;
@@ -316,7 +370,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
 
   private sendRepost(comment: string): void {
     this.sendingRepost = true;
-    this.network.repost(this.post.id, comment).pipe(finalize(() => this.sendingRepost = false)).subscribe({
+    this.network.repost(this.post.id, comment).pipe(finalize(() => this.sendingRepost = false), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: repost => {
         this.reposting = null;
         this.post = { ...this.post, reposts: this.post.reposts + 1 };
@@ -330,7 +384,14 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
 
   /** Turns reposts of the reader's own post off, or on again. */
   toggleRepostsOff(): void {
-    this.network.repostsOff(this.post.id, !this.post.repostsOff).subscribe({
+    if (this.togglingRepostsOff) {
+      return;
+    }
+    this.togglingRepostsOff = true;
+    this.network.repostsOff(this.post.id, !this.post.repostsOff).pipe(
+      finalize(() => this.togglingRepostsOff = false),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
       next: post => this.post = post,
       error: () => this.notifications.error('network.post.editError')
     });
@@ -369,7 +430,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
 
   /** Reports another member's post to the moderators. */
   report(): void {
-    ReportDialogComponent.open(this.dialog, { target: 'posts', id: this.post.id }).subscribe();
+    ReportDialogComponent.open(this.dialog, { target: 'posts', id: this.post.id }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
   }
 
   /** The daily rate range as read: "600–700 €", "from 600 €", "up to 700 €". */
@@ -387,7 +448,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
       return;
     }
     this.isVoting = true;
-    this.network.vote(this.post.id, choice).subscribe({
+    this.network.vote(this.post.id, choice).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
         this.isVoting = false;
         this.post = updated;
@@ -405,7 +466,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
       return;
     }
     this.isVoting = true;
-    this.network.retractVote(this.post.id).subscribe({
+    this.network.retractVote(this.post.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
         this.isVoting = false;
         this.post = updated;
@@ -423,7 +484,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
       return;
     }
     this.isVoting = true;
-    this.network.closePoll(this.post.id).subscribe({
+    this.network.closePoll(this.post.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
         this.isVoting = false;
         this.post = updated;
@@ -465,7 +526,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
       return;
     }
     this.loadingInsights = true;
-    this.network.postStats(this.post.id).subscribe({
+    this.network.postStats(this.post.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: stats => {
         this.insights = stats;
         this.loadingInsights = false;
@@ -481,8 +542,15 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
 
   /** Pins the post at the top of its author's page, replacing the one pinned, or unpins it. */
   togglePin(): void {
+    if (this.togglingPin) {
+      return;
+    }
+    this.togglingPin = true;
     const pin = !this.pinned;
-    this.network.pinPost(this.post.id, pin).subscribe({
+    this.network.pinPost(this.post.id, pin).pipe(
+      finalize(() => this.togglingPin = false),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
       next: () => {
         this.pinned = pin;
         this.pinChanged.emit(pin);
@@ -495,7 +563,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
 
   /** Sends the post in a message to one or more conversations or members. */
   send(): void {
-    SendPostDialogComponent.open(this.dialog, this.post).subscribe(sent => {
+    SendPostDialogComponent.open(this.dialog, this.post).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(sent => {
       if (sent) {
         this.notifications.success(sent === 1 ? 'network.send.doneOne' : 'network.send.done', undefined, { count: sent });
       }

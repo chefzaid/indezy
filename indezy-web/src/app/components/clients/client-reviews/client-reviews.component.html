@@ -326,6 +326,7 @@
                   @for (tag of processTags; track tag) {
                     <button mat-stroked-button type="button" class="tag-btn"
                       [class.selected]="selectedTags.has(tag)"
+                      [attr.aria-pressed]="selectedTags.has(tag)"
                       [class.negative]="isTagNegative(tag)"
                       (click)="toggleTag(tag)" [attr.data-process-tag]="tag">
                       {{ 'clients.reviews.tags.' + tag | translate }}

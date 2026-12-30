@@ -94,24 +94,34 @@ export class AvailabilityWaitingQueueComponent {
     });
   }
 
+  cancellingAll = false;
+
   /** Cancels every waiting email across all campaigns. */
   cancelAllWaiting(): void {
+    if (this.cancellingAll) {
+      return;
+    }
     this.confirm.confirm({
       messageKey: 'availabilityEmails.cancelAllConfirm',
       confirmKey: 'availabilityEmails.cancelAllWaiting',
       danger: true
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-      if (!confirmed) {
+      if (!confirmed || this.cancellingAll) {
         return;
       }
+      this.cancellingAll = true;
       this.contacts.cancelScheduledEmailsBulk().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
+          this.cancellingAll = false;
           this.waiting = [];
           this.notifications.success('availabilityEmails.cancelledAll');
           this.campaignsChanged.emit();
           this.changes.markForCheck();
         },
-        error: () => this.notifications.error('availabilityEmails.cancelFailed')
+        error: () => {
+          this.cancellingAll = false;
+          this.notifications.error('availabilityEmails.cancelFailed');
+        }
       });
     });
   }

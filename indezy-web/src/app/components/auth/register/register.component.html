@@ -76,6 +76,7 @@
             <input aria-label="{{ 'common.password' | translate }}" matInput
               [type]="hidePassword ? 'password' : 'text'"
               formControlName="password"
+              maxlength="128"
               autocomplete="new-password">
             <button mat-icon-button
               matSuffix
@@ -98,6 +99,7 @@
             <input aria-label="{{ 'common.confirmPassword' | translate }}" matInput
               [type]="hideConfirmPassword ? 'password' : 'text'"
               formControlName="confirmPassword"
+              maxlength="128"
               autocomplete="new-password">
             <button mat-icon-button
               matSuffix

@@ -103,6 +103,7 @@ export class NetworkCommunityComponent implements OnInit {
       this.banned = null;
       this.bannedFailed = false;
       this.postQuery.setValue('', { emitEvent: false });
+      this.reloadSub?.unsubscribe();
       this.postsSub?.unsubscribe();
       this.membersSub?.unsubscribe();
       this.requestsSub?.unsubscribe();
@@ -129,21 +130,29 @@ export class NetworkCommunityComponent implements OnInit {
   }
 
   reload(): void {
-    if (!this.slug) {
+    const slug = this.slug;
+    if (!slug) {
       return;
     }
+    this.reloadSub?.unsubscribe();
     this.page = null;
     this.missing = false;
     this.loadFailed = false;
     this.changes.markForCheck();
-    this.communities.page(this.slug).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.reloadSub = this.communities.page(slug).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: page => {
+        if (slug !== this.slug) {
+          return;
+        }
         this.page = page;
         this.pageTitle.nameCurrentPage(page.community.name);
         this.loadPosts(0);
         this.changes.markForCheck();
       },
       error: (error: unknown) => {
+        if (slug !== this.slug) {
+          return;
+        }
         if (error instanceof HttpErrorResponse && error.status !== 404) {
           this.loadFailed = true;
           this.notifications.error('network.communities.loadError');
@@ -155,6 +164,7 @@ export class NetworkCommunityComponent implements OnInit {
     });
   }
 
+  private reloadSub?: import('rxjs').Subscription;
   private postsSub?: import('rxjs').Subscription;
   private membersSub?: import('rxjs').Subscription;
   private requestsSub?: import('rxjs').Subscription;

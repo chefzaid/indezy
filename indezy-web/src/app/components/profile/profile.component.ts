@@ -79,6 +79,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
   }
 
   @ViewChild('career') private career?: ProfileCareerComponent;
+  @ViewChild(ProfileBillingComponent) private billingTab?: ProfileBillingComponent;
   @ViewChildren(UNSAVED_PART) private unsavedParts?: QueryList<LeavesUnsaved>;
   @ViewChild(EmailTemplatesSettingsComponent) private emailTemplates?: EmailTemplatesSettingsComponent;
   /** Avatars are stored inline, so photos are cropped to a small square before upload. */
@@ -284,6 +285,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
         this.cvProfileService?.changed?.next?.();
         this.isUpdating = false;
         this.profileForm.markAsPristine();
+        this.billingTab?.syncVersion();
         if (suggestionInputsChanged(before, profile)) {
           // What the offer feed's searches are suggested from changed: offer to see them.
           this.notificationService.successWithAction('profile.updateSuccessSuggestions', 'profile.seeSuggestions', 8000)
@@ -356,6 +358,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
         if (this.userProfile && fresh?.version !== undefined) {
           this.userProfile = { ...this.userProfile, version: fresh.version };
         }
+        this.billingTab?.syncVersion();
       },
       error: () => {
         // Non-blocking background version sync: a real conflict is still handled on save.

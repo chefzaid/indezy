@@ -123,8 +123,12 @@ export class NetworkService {
   }
 
   /** Changes the text (and optional structured details) of the reader's own post, in the 15 minutes after posting it. */
-  editPost(id: number, text: string, details?: PostDetails | null): Observable<NetworkPost> {
-    return this.http.put<NetworkPost>(`${this.API_URL}/posts/${id}`, details !== undefined ? { text, details } : { text });
+  editPost(id: number, text: string, details?: PostDetails | null, version?: number): Observable<NetworkPost> {
+    const body: Record<string, unknown> = details !== undefined ? { text, details } : { text };
+    if (version !== undefined) {
+      body['version'] = version;
+    }
+    return this.http.put<NetworkPost>(`${this.API_URL}/posts/${id}`, body);
   }
 
   drafts(): Observable<NetworkDraft[]> {

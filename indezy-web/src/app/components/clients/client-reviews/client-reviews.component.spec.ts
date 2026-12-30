@@ -346,4 +346,25 @@ describe('ClientReviewsComponent', () => {
     component.polishDraft();
     expect(notifications.error).toHaveBeenCalledWith('clients.reviews.polishError');
   });
+
+  it('forwards review @Version and reloads company on stale-version 409 conflict', () => {
+    const versionedCompany: CompanyReviews = {
+      ...company,
+      mine: {
+        id: 7, status: 'PUBLISHED', paymentRating: 5, processRating: 4, rateRating: 4,
+        text: 'Solid client with clear feedback and fast payments.', heldReasons: [], updatedAt: '2026-11-20T10:00:00', version: 4
+      }
+    };
+    const fixture = create(of(versionedCompany));
+    const component = fixture.componentInstance;
+    component.write('MISSION');
+    component.form.patchValue({ text: 'Updated review with current version check and details.' });
+    reviews.company.calls.reset();
+    reviews.write.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.save();
+    expect(reviews.write).toHaveBeenCalledWith(3, jasmine.objectContaining({ version: 4 }));
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+    expect(component.writing).toBeFalse();
+    expect(reviews.company).toHaveBeenCalled();
+  });
 });

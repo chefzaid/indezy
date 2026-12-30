@@ -68,7 +68,8 @@ export function reviewToFormValues(mine: MyCompanyReview | null | undefined): Re
 export function buildCompanyReviewDraft(
   value: ReviewFormRawValue,
   writingTrack: ReviewTrack,
-  selectedTags: ReadonlySet<ReviewProcessTag>
+  selectedTags: ReadonlySet<ReviewProcessTag>,
+  version?: number
 ): CompanyReviewDraft {
   const clean = (s: string | null | undefined): string | null => {
     const trimmed = s?.trim() ?? '';
@@ -89,7 +90,8 @@ export function buildCompanyReviewDraft(
       paymentRating: value.paymentRating!,
       processRating: value.processRating!,
       rateRating: value.rateRating!,
-      text: value.text!.trim()
+      text: value.text!.trim(),
+      ...(version !== undefined ? { version } : {})
     };
   }
 
@@ -105,7 +107,8 @@ export function buildCompanyReviewDraft(
     missionYear: value.missionYear,
     missionQuarter: value.missionQuarter,
     pricingKind: clean(value.pricingKind),
-    workMode: clean(value.workMode)
+    workMode: clean(value.workMode),
+    ...(version !== undefined ? { version } : {})
   };
   if (writingTrack === 'MISSION') {
     base.wouldWorkAgain = value.wouldWorkAgain;

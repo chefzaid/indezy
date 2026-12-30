@@ -333,22 +333,32 @@ export class AvailabilityEmailsComponent implements OnInit {
     this.waitingQueue.cancelAllWaiting();
   }
 
+  private readonly cancellingCampaigns = new Set<number>();
+
   cancelCampaignWaiting(campaign: ProspectionCampaign): void {
+    if (this.cancellingCampaigns.has(campaign.id)) {
+      return;
+    }
     this.confirm.confirm({
       messageKey: 'availabilityEmails.cancelCampaignConfirm',
       confirmKey: 'availabilityEmails.cancelCampaignWaiting',
       danger: true
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-      if (!confirmed) {
+      if (!confirmed || this.cancellingCampaigns.has(campaign.id)) {
         return;
       }
+      this.cancellingCampaigns.add(campaign.id);
       this.contacts.cancelCampaignScheduledEmails(campaign.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
+          this.cancellingCampaigns.delete(campaign.id);
           this.notifications.success('availabilityEmails.cancelledAll');
           this.loadWaiting();
           this.loadCampaigns();
         },
-        error: () => this.notifications.error('availabilityEmails.cancelFailed')
+        error: () => {
+          this.cancellingCampaigns.delete(campaign.id);
+          this.notifications.error('availabilityEmails.cancelFailed');
+        }
       });
     });
   }

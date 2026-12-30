@@ -585,21 +585,27 @@ export class ProjectListComponent implements OnInit {
     }
   }
 
+  savingReversion = false;
+
   saveReversionRate(): void {
-    if (!this.currentUser?.id || !this.freelanceProfile) {
+    if (!this.currentUser?.id || !this.freelanceProfile || this.savingReversion) {
       return;
     }
+    this.savingReversion = true;
     const updated = { ...this.freelanceProfile, reversionRate: this.reversionRate, incomeTaxRate: this.incomeTaxRate };
-    this.freelanceService.update(this.currentUser.id, updated).subscribe({
+    this.freelanceService.update(this.currentUser.id, updated).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (saved) => {
+        this.savingReversion = false;
         this.freelanceProfile = saved;
         this.savedReversionRate = this.reversionRate;
         this.savedIncomeTaxRate = this.incomeTaxRate;
         this.notificationService.success('projects.reversion.saved', 2000);
       },
       error: (error: unknown) => {
+        this.savingReversion = false;
         if (error instanceof HttpErrorResponse && error.status === 409) {
           this.notificationService.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(() => this.loadFreelanceProfile());
           return;
         }

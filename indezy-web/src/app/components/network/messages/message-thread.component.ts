@@ -78,6 +78,7 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   private readonly confidentiality = inject(ConfidentialityGuardService);
   private readonly stream = inject(NetworkStreamService);
   private polling: Subscription | null = null;
+  private loadSub: Subscription | null = null;
   private typingTimer: ReturnType<typeof setTimeout> | null = null;
   /** Who is typing in the conversation, by their first name; none while nobody is. */
   typing: string | null = null;
@@ -219,8 +220,9 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   /** The latest messages: on opening, scrolled to the end; later, merged with those shown, read when new ones came. */
   load(opening: boolean): void {
     const id = this.conversationId;
+    this.loadSub?.unsubscribe();
     // Read again in the background (the poll, an event, a closed conversation), a failure is not told.
-    this.api.thread(id, null, !opening).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.loadSub = this.api.thread(id, null, !opening).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: thread => {
         if (id !== this.conversationId) {
           return;
@@ -355,8 +357,10 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   /** Sends the text checked, or saves the message being edited. */
   private deliver(id: number, text: string): void {
     const editing = this.editing;
-    (editing ? this.api.edit(editing.id, text) : this.api.send(id, text, this.replyTo?.id ?? null, null,
-      this.picker?.refs() ?? [])).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const req$ = editing
+      ? (editing.version !== undefined ? this.api.edit(editing.id, text, editing.version) : this.api.edit(editing.id, text))
+      : this.api.send(id, text, this.replyTo?.id ?? null, null, this.picker?.refs() ?? []);
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: message => {
         this.sending = false;
         if (id !== this.conversationId) {
@@ -371,19 +375,28 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
         this.messages = withMessage(this.messages, message);
         if (!editing) {
           this.scrollDown = true;
-          this.changed.emit({ ...this.conversation!, last: { mine: true, text: message.text, deleted: false, sentAt: message.sentAt },
-            lastMessageAt: message.sentAt, unread: 0 });
+          const updated: Conversation = {
+            ...this.conversation!,
+            last: { mine: true, text: message.text, deleted: false, sentAt: message.sentAt },
+            lastMessageAt: message.sentAt,
+            unread: 0,
+            ...(this.conversation?.version !== undefined ? { version: this.conversation.version + 1 } : {})
+          };
+          this.conversation = updated;
+          this.changed.emit(updated);
         }
         this.changes.markForCheck();
       },
       error: (error: HttpErrorResponse) => {
         this.sending = false;
         const late = editing && pastEditWindow(error);
-        if (late) {
-          // Its 15 minutes over while it was edited: the message stays as sent, the text typed kept to send anew.
+        const stale = Boolean(editing && error.status === 409 && !late);
+        if (late || stale) {
+          // Its 15 minutes over or another tab edited it: leave the message untouched and reload.
           this.editing = null;
         }
-        this.notifications.error(late ? 'network.messages.editWindow' : error.status === 409 ? 'network.messages.closedError' :
+        this.notifications.error(late ? 'network.messages.editWindow' : stale ? 'errors.recordChangedMeanwhile' :
+          error.status === 409 ? 'network.messages.closedError' :
           error.status === 429 ? 'network.messages.tooMany' : 'network.messages.sendError');
         if (error.status === 409) {
           this.load(false);
@@ -414,27 +427,41 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   }
 
   remove(message: Message): void {
-    this.confirm.confirm({ messageKey: 'network.messages.deleteConfirm', confirmKey: 'common.delete', danger: true }).subscribe(confirmed => {
-      if (confirmed) {
-        this.api.remove(message.id).subscribe({
-          next: deleted => this.messages = this.messages.map(item => item.id === deleted.id ? deleted : item),
-          error: (error: HttpErrorResponse) => {
-            this.notifications.error(pastEditWindow(error) ? 'network.messages.editWindow' : 'network.messages.changeError');
-            if (pastEditWindow(error)) {
-              this.load(false);
+    const id = this.conversationId;
+    this.confirm.confirm({ messageKey: 'network.messages.deleteConfirm', confirmKey: 'common.delete', danger: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(confirmed => {
+        if (confirmed) {
+          this.api.remove(message.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: deleted => {
+              if (id === this.conversationId) {
+                this.messages = this.messages.map(item => item.id === deleted.id ? deleted : item);
+              }
+            },
+            error: (error: HttpErrorResponse) => {
+              this.notifications.error(pastEditWindow(error) ? 'network.messages.editWindow' : 'network.messages.changeError');
+              if (pastEditWindow(error) && id === this.conversationId) {
+                this.load(false);
+              }
             }
-          }
-        });
-      }
-    });
+          });
+        }
+      });
   }
 
   /** Reacts to a message, or takes the reaction back when it is the same. */
   react(message: Message, reaction: Reaction): void {
-    this.api.react(message.id, message.myReaction === reaction ? null : reaction).subscribe({
-      next: updated => this.messages = this.messages.map(item => item.id === updated.id ? updated : item),
-      error: () => this.notifications.error('network.messages.changeError')
-    });
+    const id = this.conversationId;
+    this.api.react(message.id, message.myReaction === reaction ? null : reaction)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: updated => {
+          if (id === this.conversationId) {
+            this.messages = this.messages.map(item => item.id === updated.id ? updated : item);
+          }
+        },
+        error: () => this.notifications.error('network.messages.changeError')
+      });
   }
 
   /** The reader's opportunities (and recent feed offers) to share, loaded when the list opens. */
@@ -508,8 +535,15 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
         this.replyTo = null;
         this.messages = withMessage(this.messages, message);
         this.scrollDown = true;
-        this.changed.emit({ ...this.conversation!, last: { mine: true, text: message.text, deleted: false, sentAt: message.sentAt },
-          lastMessageAt: message.sentAt, unread: 0 });
+        const updated: Conversation = {
+          ...this.conversation!,
+          last: { mine: true, text: message.text, deleted: false, sentAt: message.sentAt },
+          lastMessageAt: message.sentAt,
+          unread: 0,
+          ...(this.conversation?.version !== undefined ? { version: this.conversation.version + 1 } : {})
+        };
+        this.conversation = updated;
+        this.changed.emit(updated);
         this.changes.markForCheck();
       },
       error: () => {
@@ -561,8 +595,15 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
         this.replyTo = null;
         this.messages = withMessage(this.messages, message);
         this.scrollDown = true;
-        this.changed.emit({ ...this.conversation!, last: { mine: true, text: message.text, deleted: false, sentAt: message.sentAt },
-          lastMessageAt: message.sentAt, unread: 0 });
+        const updated: Conversation = {
+          ...this.conversation!,
+          last: { mine: true, text: message.text, deleted: false, sentAt: message.sentAt },
+          lastMessageAt: message.sentAt,
+          unread: 0,
+          ...(this.conversation?.version !== undefined ? { version: this.conversation.version + 1 } : {})
+        };
+        this.conversation = updated;
+        this.changed.emit(updated);
         this.changes.markForCheck();
       },
       error: () => {
@@ -602,8 +643,10 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   /** Downloads the whole conversation as a PDF, in the page's language. */
   downloadPdf(): void {
     const language = documentLanguage(this.translate);
-    this.api.pdf(this.conversationId, language).subscribe({
-      next: pdf => saveBlob(pdf, `conversation-${this.conversation?.with?.handle ?? this.conversationId}.pdf`),
+    const id = this.conversationId;
+    const handle = this.conversation?.with?.handle ?? id;
+    this.api.pdf(id, language).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: pdf => saveBlob(pdf, `conversation-${handle}.pdf`),
       error: () => this.notifications.error('network.messages.pdfError')
     });
   }
@@ -655,7 +698,9 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
       return;
     }
     this.savingTitle = true;
-    this.api.renameGroup(id, title).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const version = this.conversation?.version;
+    const req$ = version !== undefined ? this.api.renameGroup(id, title, version) : this.api.renameGroup(id, title);
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: conversation => {
         this.savingTitle = false;
         if (id !== this.conversationId) {
@@ -664,8 +709,16 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
         this.renaming = null;
         this.updatedGroup(conversation);
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.savingTitle = false;
+        if (error.status === 409) {
+          this.renaming = null;
+          this.notifications.error('errors.recordChangedMeanwhile');
+          if (id === this.conversationId) {
+            this.load(false);
+          }
+          return;
+        }
         this.notifications.error('network.groups.error');
       }
     });

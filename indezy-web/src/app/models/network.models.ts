@@ -113,6 +113,8 @@ export interface NetworkPost {
   files?: NetworkFile[];
   /** The community it was posted in, if any. */
   community?: CommunityRef | null;
+  /** Optimistic-locking version. */
+  version?: number;
 }
 
 export interface LinkPreview {
@@ -163,7 +165,6 @@ export interface TagPage {
 export interface SavedPosts {
   page: NetworkPosts;
   tags: string[];
-  version?: number;
 }
 
 /** A document attached to one of the reader's saved posts, linking back to its post. */
@@ -512,6 +513,7 @@ export interface MyCompanyReview {
   verifiedSiret?: boolean;
   heldReasons: string[];
   updatedAt: string;
+  version?: number;
 }
 
 export interface MissionReviewAverages {
@@ -616,6 +618,7 @@ export interface CompanyReviewDraft {
   pricingKind?: string | null;
   workMode?: string | null;
   tjmBracket?: string | null;
+  version?: number;
 }
 
 /** The answer to a post or a comment the spam score held for review instead of publishing it. */

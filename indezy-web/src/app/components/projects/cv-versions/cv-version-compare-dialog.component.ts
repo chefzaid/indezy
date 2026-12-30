@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -7,7 +8,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
-import { Observable, forkJoin, of, tap } from 'rxjs';
+import { Observable, Subscription, forkJoin, of, tap } from 'rxjs';
 import { AiCvItem, AiCvRewrite, CvVersion } from '../../../models';
 import { CvVersionService } from '../../../services/cv-profile/cv-version.service';
 import { DiffSegment, wordDiff } from '../../../shared/utils/word-diff';
@@ -157,6 +158,8 @@ export class CvVersionCompareDialogComponent implements OnInit {
   readonly data = inject<CvVersionCompareData>(MAT_DIALOG_DATA);
   private readonly service = inject(CvVersionService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
   /** Each version's review, once loaded. */
   private readonly reviews = new Map<number, AiCvRewrite>();
 
@@ -180,9 +183,10 @@ export class CvVersionCompareDialogComponent implements OnInit {
       const known = this.reviews.get(id);
       return known ? of(known) : this.service.review(this.data.projectId, id).pipe(tap(rewrite => this.reviews.set(id, rewrite)));
     };
+    this.loadSub?.unsubscribe();
     this.loading = true;
     this.errorKey = null;
-    forkJoin([review(this.left), review(this.right)]).subscribe({
+    this.loadSub = forkJoin([review(this.left), review(this.right)]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ([left, right]) => {
         ({ rows: this.rows, same: this.same } = compareRows(left, right));
         this.loading = false;

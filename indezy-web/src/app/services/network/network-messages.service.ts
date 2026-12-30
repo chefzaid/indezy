@@ -37,8 +37,8 @@ export class NetworkMessagesService {
     return this.http.post<Conversation>(`${this.API_URL}/groups/${id}/members`, { handles });
   }
 
-  renameGroup(id: number, title: string): Observable<Conversation> {
-    return this.http.put<Conversation>(`${this.API_URL}/groups/${id}/title`, { title });
+  renameGroup(id: number, title: string, version?: number): Observable<Conversation> {
+    return this.http.put<Conversation>(`${this.API_URL}/groups/${id}/title`, version !== undefined ? { title, version } : { title });
   }
 
   leaveGroup(id: number): Observable<void> {
@@ -125,8 +125,8 @@ export class NetworkMessagesService {
     return this.http.post<ProjectDto>(`${this.API_URL}/messages/${messageId}/pipeline`, null);
   }
 
-  edit(id: number, text: string): Observable<Message> {
-    return this.http.put<Message>(`${this.API_URL}/messages/${id}`, { text });
+  edit(id: number, text: string, version?: number): Observable<Message> {
+    return this.http.put<Message>(`${this.API_URL}/messages/${id}`, version !== undefined ? { text, version } : { text });
   }
 
   remove(id: number): Observable<Message> {

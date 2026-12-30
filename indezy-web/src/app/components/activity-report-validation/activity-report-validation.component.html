@@ -85,7 +85,8 @@
                 <div class="validator-picks" data-validator-picks>
                   @for (name of view.validatorNames; track name) {
                     <button mat-stroked-button type="button" (click)="selectValidatorName(name)"
-                      [class.selected]="form.controls.validatorName.value.trim() === name">
+                      [class.selected]="form.controls.validatorName.value.trim() === name"
+                      [attr.aria-pressed]="form.controls.validatorName.value.trim() === name">
                       {{ name }}
                     </button>
                   }

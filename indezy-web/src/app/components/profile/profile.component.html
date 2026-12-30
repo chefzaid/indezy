@@ -81,7 +81,7 @@
           <ng-template matTabContent>
           @defer (on immediate) {
             <div class="tab-content">
-              <app-profile-billing></app-profile-billing>
+              <app-profile-billing (userMutated)="refreshProfileVersion()"></app-profile-billing>
               <app-billing-templates></app-billing-templates>
             </div>
           } @placeholder {
@@ -95,7 +95,7 @@
           <ng-template matTabContent>
           @defer (on immediate) {
           <div class="tab-content">
-            <app-profile-public-page [name]="userProfile.firstName + ' ' + userProfile.lastName"></app-profile-public-page>
+            <app-profile-public-page [name]="userProfile.firstName + ' ' + userProfile.lastName" (userMutated)="refreshProfileVersion()"></app-profile-public-page>
           </div>
           } @placeholder {
             <div class="tab-content tab-loading" role="status">{{ 'common.loading' | translate }}</div>

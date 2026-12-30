@@ -294,11 +294,17 @@ describe('CalendarComponent', () => {
     component.cancelBooking(call);
     expect(notifications.error).toHaveBeenCalledWith('booking.saveError');
 
-    // Copy & renew feed URL
+    // Copy & renew feed URL (renew asks for confirmation first)
     bookings.calendarFeedToken.and.returnValue(of({ token: 'tok123' }));
     component.copyFeedUrl(false);
     expect(copier.copy).toHaveBeenCalledWith(jasmine.stringMatching(/\/public\/calendar\/tok123\.ics$/), 'calendar.feedCopied');
 
+    confirm.confirm.and.returnValue(of(false));
+    bookings.renewCalendarFeedToken.calls.reset();
+    component.copyFeedUrl(true);
+    expect(bookings.renewCalendarFeedToken).not.toHaveBeenCalled();
+
+    confirm.confirm.and.returnValue(of(true));
     bookings.renewCalendarFeedToken.and.returnValue(of({ token: 'tok456' }));
     component.copyFeedUrl(true);
     expect(copier.copy).toHaveBeenCalledWith(jasmine.stringMatching(/\/public\/calendar\/tok456\.ics$/), 'calendar.feedRenewed');

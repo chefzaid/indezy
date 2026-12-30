@@ -198,11 +198,14 @@ export class MemberPageComponent implements OnInit {
   }
 
   toggleFollow(): void {
-    const page = this.page!;
+    if (this.isFollowing || !this.page) {
+      return;
+    }
+    const page = this.page;
     const request: Observable<MemberPage> = page.followed || page.requested ? this.network.unfollow(page.card.handle) :
       this.network.follow(page.card.handle);
     this.isFollowing = true;
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
         this.page = updated;
         this.isFollowing = false;

@@ -213,9 +213,9 @@ export class ContractAnalysisDialogComponent {
         this.notifications.success('contractAnalysis.applied');
         this.ref.close(res.project);
       },
-      error: () => {
+      error: (error: { status?: number }) => {
         this.applying = false;
-        this.notifications.error('contractAnalysis.applyError');
+        this.notifications.error(error?.status === 409 ? 'errors.recordChangedMeanwhile' : 'contractAnalysis.applyError');
         this.cdr.markForCheck();
       }
     });

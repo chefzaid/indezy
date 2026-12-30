@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Injector, Input, OnDestroy, OnInit, ProviderToken, inject, forwardRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Injector, Input, OnDestroy, OnInit, Output, ProviderToken, inject, forwardRef } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
@@ -55,6 +55,8 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
 
   /** The freelancer's name, to offer an address from when none is chosen yet. */
   @Input() name = '';
+  /** Emitted after saving settings so the parent Profile tab refreshes its cached User @Version. */
+  @Output() readonly userMutated = new EventEmitter<void>();
 
   readonly form = inject(FormBuilder).nonNullable.group({
     enabled: false,
@@ -151,6 +153,7 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
           cvProfileId: saved.useKeptCv ? this.keptCvSentinel : (saved.cvProfileId ?? null)
         });
         this.form.markAsPristine();
+        this.userMutated.emit();
         this.notifications.success(saved.enabled ? 'profile.publicPage.shown' : 'profile.publicPage.hidden');
       },
       error: (error: HttpErrorResponse) => {

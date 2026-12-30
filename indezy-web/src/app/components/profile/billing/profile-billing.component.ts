@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnDestroy, OnInit, ViewChild, inject, forwardRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, OnDestroy, OnInit, Output, ViewChild, inject, forwardRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
@@ -62,6 +62,8 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
 
   @ViewChild(BillingAssetsSectionComponent, { static: true }) assets!: BillingAssetsSectionComponent;
+  /** Emitted whenever billing identity or assets mutate the shared User row so parent Profile syncs its @Version. */
+  @Output() readonly userMutated = new EventEmitter<void>();
 
   readonly legalForms = LEGAL_FORMS;
   readonly microActivities = MICRO_ACTIVITIES;
@@ -182,6 +184,19 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
 
   onAssetVersionChanged(version: number | undefined): void {
     this.version = version;
+    this.userMutated.emit();
+  }
+
+  /** Syncs the cached optimistic-lock version after sibling Profile tabs mutate the User row without resetting dirty form edits. */
+  syncVersion(): void {
+    this.billing.identity().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: identity => {
+        if (identity?.version !== undefined) {
+          this.version = identity.version;
+        }
+      },
+      error: () => undefined
+    });
   }
 
   onAssetFontChanged(font: 'SANS' | 'SERIF' | 'CUSTOM'): void {
@@ -373,6 +388,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
       next: saved => {
         this.show(saved);
         this.saving = false;
+        this.userMutated.emit();
         this.notifications.success('profile.billing.saved');
       },
       error: (error: unknown) => {

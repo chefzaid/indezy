@@ -42,7 +42,7 @@ import { emailLinkToken } from './email-link-token';
             <form [formGroup]="form" (ngSubmit)="save()">
               <mat-form-field appearance="outline" class="full-width">
                 <mat-label>{{ 'auth.reset.password' | translate }}</mat-label>
-                <input matInput [type]="hidePassword ? 'password' : 'text'" formControlName="password" autocomplete="new-password" data-reset-password>
+                <input matInput [type]="hidePassword ? 'password' : 'text'" formControlName="password" maxlength="128" autocomplete="new-password" data-reset-password>
                 <button mat-icon-button matSuffix type="button" (click)="hidePassword = !hidePassword"
                   [attr.aria-label]="'auth.hidePassword' | translate" [attr.aria-pressed]="hidePassword">
                   <mat-icon>{{ hidePassword ? 'visibility_off' : 'visibility' }}</mat-icon>
@@ -58,7 +58,7 @@ import { emailLinkToken } from './email-link-token';
               </mat-form-field>
               <mat-form-field appearance="outline" class="full-width">
                 <mat-label>{{ 'auth.reset.confirm' | translate }}</mat-label>
-                <input matInput [type]="hideConfirm ? 'password' : 'text'" formControlName="confirm" autocomplete="new-password" data-reset-confirm>
+                <input matInput [type]="hideConfirm ? 'password' : 'text'" formControlName="confirm" maxlength="128" autocomplete="new-password" data-reset-confirm>
                 <button mat-icon-button matSuffix type="button" (click)="hideConfirm = !hideConfirm"
                   [attr.aria-label]="'auth.hideConfirmPassword' | translate" [attr.aria-pressed]="hideConfirm">
                   <mat-icon>{{ hideConfirm ? 'visibility_off' : 'visibility' }}</mat-icon>

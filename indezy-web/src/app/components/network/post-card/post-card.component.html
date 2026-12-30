@@ -332,6 +332,7 @@
     </form>
   }
   @if (showComments) {
-    <app-post-comments [post]="post" (counted)="post = { ...post, comments: $event }"></app-post-comments>
+    <app-post-comments [post]="post" (counted)="post = { ...post, comments: $event }"
+      (postMutated)="post = post.version !== undefined ? { ...post, version: post.version + 1 } : post"></app-post-comments>
   }
 </article>

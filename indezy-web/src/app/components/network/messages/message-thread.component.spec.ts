@@ -778,4 +778,39 @@ describe('MessageThreadComponent', () => {
 
     discardPeriodicTasks();
   }));
+
+  it('forwards @Version on message edit and group rename and reloads on stale-version 409', fakeAsync(() => {
+    const versionedGroup: Conversation = {
+      ...conversation,
+      with: null,
+      version: 2,
+      group: { title: 'Squad', members: [conversation.with!], size: 2, creator: 'alice', admin: true }
+    };
+    const versionedMsg = message(6, { mine: true, editable: true, text: 'Initial', version: 1 });
+    create(of(thread([versionedMsg], { conversation: versionedGroup })));
+    const component = fixture.componentInstance;
+
+    // Stale message edit -> errors.recordChangedMeanwhile + reload
+    component.startEditing(versionedMsg);
+    component.draft.setValue('Updated text');
+    api.edit.and.returnValue(throwError(() => new HttpErrorResponse({
+      status: 409, error: { message: 'Concurrent modification' }
+    })));
+    component.submit();
+    expect(api.edit).toHaveBeenCalledWith(6, 'Updated text', 1);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+    expect(component.editing).toBeNull();
+
+    // Stale group rename -> errors.recordChangedMeanwhile + reload
+    component.rename();
+    component.renaming!.setValue('Renamed Squad');
+    api.renameGroup.and.returnValue(throwError(() => new HttpErrorResponse({
+      status: 409, error: { message: 'Concurrent modification' }
+    })));
+    component.saveTitle();
+    expect(api.renameGroup).toHaveBeenCalledWith(4, 'Renamed Squad', 2);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+    expect(component.renaming).toBeNull();
+    discardPeriodicTasks();
+  }));
 });

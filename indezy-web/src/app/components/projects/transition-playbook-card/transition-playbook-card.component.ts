@@ -179,9 +179,9 @@ export class TransitionPlaybookCardComponent implements OnChanges {
           this.flipDate.set(updated.scheduledAvailabilityFlipDate ?? '');
         }
       },
-      error: () => {
+      error: (error: { status?: number }) => {
         this.saving.set(false);
-        this.notifications.error('transitionPlaybook.saveError');
+        this.notifications.error(error?.status === 409 ? 'errors.recordChangedMeanwhile' : 'transitionPlaybook.saveError');
         if (this.projectId === id) {
           this.loadPlan();
         }

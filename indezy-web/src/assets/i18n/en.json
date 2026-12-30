@@ -3769,7 +3769,8 @@
       "dailyLimit": "Up to 50 emails a day go from Indezy: send this one from your mail app.",
       "error": "The email could not be sent: try again in a moment, or open it in your mail app.",
       "fromIndezy": "Send email",
-      "cvFormat": "Format"
+      "cvFormat": "Format",
+      "formatDocx": "Word (.docx)"
     },
     "polish": {
       "button": "Polish (AI)",
@@ -3805,6 +3806,7 @@
     "renewFeed": "Renew subscription link",
     "feedCopied": "Calendar subscription link copied",
     "feedRenewed": "New calendar subscription link copied (old link disabled)",
+    "feedRenewConfirm": "Generating a new subscription link will immediately invalidate the previous one in any connected calendar app. Continue?",
     "exportError": "Could not export calendar",
     "filterAll": "All events"
   },
@@ -7771,6 +7773,7 @@
     "title": "Simulators",
     "subtitle": "Compare French freelance legal statuses, test legal optimizations, model Holding/SCI, ARE vs ARCE and multi-year trajectories.",
     "taxYear": "Tax year",
+    "taxYear2026": "2026 (French Finance Act)",
     "provisional": "Provisional",
     "prefill": "Prefill from workspace",
     "prefillSuccess": "Inputs prefilled from your workspace.",

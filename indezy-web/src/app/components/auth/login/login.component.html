@@ -79,6 +79,7 @@
             <input aria-label="{{ 'common.password' | translate }}" matInput
               [type]="hidePassword ? 'password' : 'text'"
               formControlName="password"
+              maxlength="128"
               autocomplete="current-password">
             <button mat-icon-button
               matSuffix

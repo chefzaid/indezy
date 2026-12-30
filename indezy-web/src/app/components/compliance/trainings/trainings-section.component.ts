@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
@@ -32,11 +33,13 @@ export class TrainingsSectionComponent implements OnInit {
   private readonly confirm = inject(ConfirmDialogService);
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   trainings: Training[] = [];
+  private readonly deletingIds = new Set<number>();
 
   ngOnInit(): void {
-    this.trainingService.list().subscribe({
+    this.trainingService.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: trainings => this.show(trainings),
       error: () => this.notifications.error('trainings.loadError')
     });
@@ -58,12 +61,14 @@ export class TrainingsSectionComponent implements OnInit {
       tap(details => sent = details),
       switchMap(details => training
         ? this.trainingService.update(training.id, training.version !== undefined ? { ...details, version: training.version } : details)
-        : this.trainingService.create(details))
+        : this.trainingService.create(details)),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: saved => this.show(training ? this.trainings.map(each => each.id === saved.id ? saved : each) : [saved, ...this.trainings]),
       error: (error: HttpErrorResponse) => {
         if (error?.status === 409) {
           this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(() => this.ngOnInit());
           return;
         }
@@ -76,13 +81,28 @@ export class TrainingsSectionComponent implements OnInit {
   }
 
   remove(training: Training): void {
+    if (this.deletingIds.has(training.id)) {
+      return;
+    }
     this.confirm.confirm({ titleKey: 'trainings.deleteTitle', messageKey: 'trainings.deleteMessage',
       messageParams: { title: training.title }, confirmKey: 'common.delete', danger: true }).pipe(
       filter(Boolean),
-      switchMap(() => this.trainingService.delete(training.id))
-    ).subscribe({
-      next: () => this.show(this.trainings.filter(each => each.id !== training.id)),
-      error: () => this.notifications.error('trainings.deleteError')
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(() => {
+      if (this.deletingIds.has(training.id)) {
+        return;
+      }
+      this.deletingIds.add(training.id);
+      this.trainingService.delete(training.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.deletingIds.delete(training.id);
+          this.show(this.trainings.filter(each => each.id !== training.id));
+        },
+        error: () => {
+          this.deletingIds.delete(training.id);
+          this.notifications.error('trainings.deleteError');
+        }
+      });
     });
   }
 

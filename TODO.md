@@ -22,7 +22,7 @@ Tenth codebase-verified consolidation pass fixing the production HA `NetworkEven
   - Add 8 hot JPA `@Index`es on `AutopilotDraft` (x2), `AccountSession.revoked_at`, `CompliancePack.document_id`, `NetworkCommunityMember`, `User` weekly digest, `ScheduledContactEmail` due scan, and `JobOffer` pricing/published.
   - Add `Pass10FlowsIntegrationTest.java` (stale-version `409 Conflict` across `NetworkPost`, `NetworkMessage`, `NetworkConversation`, `NetworkReview`, and `SupportService`) plus unit tests closing JaCoCo branch gaps in `ProspectionSequenceJob`, `NetworkNotificationService`, `NetworkGroupService`, and `ImageDimensions`.
 
-- [ ] **Batch CN — Frontend P0/P1 `@Version` Parity, Self-Inflicted 409 Fixes, Races, Guards, WCAG & Unit Tests**
+- [x] **Batch CN — Frontend P0/P1 `@Version` Parity, Self-Inflicted 409 Fixes, Races, Guards, WCAG & Unit Tests**
   - Wire `version` forwarding + `409` reload recovery on `NetworkPost.edit`, `NetworkMessage.edit`, `NetworkConversation.rename`, `NetworkReview.write`, `ContractAnalysisDialog.applySelected`, and `TransitionPlaybookCard.applyUpdate`.
   - Fix self-inflicted `409` traps (`ProfilePublicPage` → `Profile` `userMutated`, `Profile` → `ProfileBilling` version sync, `NetworkPost` sub-actions `version` refresh, `MessageThread` send → rename `version` refresh, and busy guards on `ProjectList.saveReversionRate` & `OfferSavedSearches.updateFilters`).
   - Fix HTTP races / `takeUntilDestroyed` / `ngOnChanges` in `CvVersionCompareDialog`, `MessageThread`, `NetworkCommunity`, `PostCard`, `ProfileFollowRequests`, `NetworkViewers`, `ProfileCareer`, and `Calendar`.

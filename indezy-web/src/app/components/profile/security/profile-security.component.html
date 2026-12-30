@@ -7,7 +7,7 @@
     <form #passwordFormDirective="ngForm" [formGroup]="passwordForm" (ngSubmit)="onChangePassword()">
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>{{ 'profile.currentPassword' | translate }}</mat-label>
-        <input aria-label="{{ 'profile.currentPassword' | translate }}" matInput formControlName="currentPassword" [type]="hideCurrentPassword ? 'password' : 'text'" required autocomplete="current-password">
+        <input aria-label="{{ 'profile.currentPassword' | translate }}" matInput formControlName="currentPassword" [type]="hideCurrentPassword ? 'password' : 'text'" required maxlength="128" autocomplete="current-password">
         <button mat-icon-button matSuffix type="button" (click)="hideCurrentPassword = !hideCurrentPassword"
           [attr.aria-label]="'auth.hidePassword' | translate" [attr.aria-pressed]="hideCurrentPassword">
           <mat-icon>{{ hideCurrentPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
@@ -25,7 +25,7 @@
       </mat-form-field>
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>{{ 'profile.newPassword' | translate }}</mat-label>
-        <input aria-label="{{ 'profile.newPassword' | translate }}" matInput formControlName="newPassword" [type]="hideNewPassword ? 'password' : 'text'" required autocomplete="new-password">
+        <input aria-label="{{ 'profile.newPassword' | translate }}" matInput formControlName="newPassword" [type]="hideNewPassword ? 'password' : 'text'" required maxlength="128" autocomplete="new-password">
         <button mat-icon-button matSuffix type="button" (click)="hideNewPassword = !hideNewPassword"
           [attr.aria-label]="'auth.hidePassword' | translate" [attr.aria-pressed]="hideNewPassword">
           <mat-icon>{{ hideNewPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
@@ -49,7 +49,7 @@
       </mat-form-field>
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>{{ 'profile.confirmPassword' | translate }}</mat-label>
-        <input aria-label="{{ 'profile.confirmPassword' | translate }}" matInput formControlName="confirmPassword" [type]="hideConfirmPassword ? 'password' : 'text'" required autocomplete="new-password">
+        <input aria-label="{{ 'profile.confirmPassword' | translate }}" matInput formControlName="confirmPassword" [type]="hideConfirmPassword ? 'password' : 'text'" required maxlength="128" autocomplete="new-password">
         <button mat-icon-button matSuffix type="button" (click)="hideConfirmPassword = !hideConfirmPassword"
           [attr.aria-label]="'auth.hideConfirmPassword' | translate" [attr.aria-pressed]="hideConfirmPassword">
           <mat-icon>{{ hideConfirmPassword ? 'visibility_off' : 'visibility' }}</mat-icon>

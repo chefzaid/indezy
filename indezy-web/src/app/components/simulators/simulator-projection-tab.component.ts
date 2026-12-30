@@ -41,7 +41,7 @@ import { AreMode, ComplianceAlert, LegalStatus, MultiYearProjection, MultiYearSt
                 <th scope="col">{{ 'simulators.inputs.billedDays' | translate }}</th>
                 <th scope="col">{{ 'simulators.inputs.acre' | translate }}</th>
                 <th scope="col">ARE</th>
-                <th scope="col"></th>
+                <th scope="col"><span class="cdk-visually-hidden">{{ 'common.actions' | translate }}</span></th>
               </tr>
             </thead>
             <tbody>

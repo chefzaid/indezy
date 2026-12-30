@@ -81,6 +81,14 @@ export interface PublicTjmResponse {
 
       @if (loading()) {
         <div class="center-state"><mat-spinner diameter="32" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
+      } @else if (error()) {
+        <mat-card class="results-card error-card" role="alert" data-tjm-calc-error>
+          <mat-card-content class="error-row">
+            <mat-icon aria-hidden="true">error_outline</mat-icon>
+            <span>{{ 'common.loadError' | translate }}</span>
+            <button mat-stroked-button type="button" (click)="calculate()">{{ 'common.retry' | translate }}</button>
+          </mat-card-content>
+        </mat-card>
       } @else if (result(); as res) {
         @if (mode() === 'forward') {
           <mat-card class="results-card" data-tjm-comparison-table>
@@ -117,7 +125,7 @@ export interface PublicTjmResponse {
         } @else if (res.reverse; as rev) {
           <mat-card class="results-card" data-tjm-reverse-table>
             <mat-card-header>
-              <mat-card-title>{{ 'publicCalc.tjm.reverseTitle' | translate:{ target: targetNetMonthly } }}</mat-card-title>
+              <mat-card-title>{{ 'publicCalc.tjm.reverseTitle' | translate:{ target: (computedTargetNet() | number:'1.0-0') } }}</mat-card-title>
             </mat-card-header>
             <mat-card-content>
               <ul class="reverse-list">
@@ -152,6 +160,7 @@ export interface PublicTjmResponse {
     .mode-row mat-button-toggle-group { max-width: 100%; flex-wrap: wrap; }
     .inputs-grid { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
     .center-state { display: flex; justify-content: center; padding: 32px; }
+    .error-row { display: flex; align-items: center; gap: 12px; color: var(--app-danger); flex-wrap: wrap; }
     .table-wrap { overflow-x: auto; max-width: 100%; }
     table { width: 100%; border-collapse: collapse; }
     th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--app-border); }
@@ -179,6 +188,7 @@ export class PublicTjmCalculatorComponent implements OnInit {
   readonly loading = signal(false);
   readonly error = signal(false);
   readonly result = signal<PublicTjmResponse | null>(null);
+  readonly computedTargetNet = signal(5000);
 
   tjm = 650;
   billedDays = 210;
@@ -207,6 +217,7 @@ export class PublicTjmCalculatorComponent implements OnInit {
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         this.result.set(res);
+        this.computedTargetNet.set(this.targetNetMonthly);
         this.loading.set(false);
       },
       error: () => {

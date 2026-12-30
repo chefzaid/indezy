@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
-import { finalize } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 
 import { MemberCard, NetworkMembership } from '../../../../models';
 import { NetworkService } from '../../../../services/network/network.service';
@@ -20,9 +21,11 @@ import { NotificationService } from '../../../../services/notification/notificat
   styleUrls: ['../profile-network.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
 })
-export class ProfileFollowRequestsComponent implements OnInit {
+export class ProfileFollowRequestsComponent implements OnInit, OnChanges {
   private readonly network = inject(NetworkService);
   private readonly notifications = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
   @Input({ required: true }) membership!: NetworkMembership;
   /** The membership once the card turned private or public. */
@@ -33,7 +36,18 @@ export class ProfileFollowRequestsComponent implements OnInit {
   readonly answering = new Set<string>();
 
   ngOnInit(): void {
-    this.network.followRequests().subscribe({
+    this.loadRequests();
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['membership'] && !changes['membership'].firstChange) {
+      this.loadRequests();
+    }
+  }
+
+  private loadRequests(): void {
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.network.followRequests().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: requests => this.requests = requests,
       error: () => this.requests = []
     });
@@ -45,7 +59,7 @@ export class ProfileFollowRequestsComponent implements OnInit {
       return;
     }
     this.saving = true;
-    this.network.setContactSuggestions(on).subscribe({
+    this.network.setContactSuggestions(on).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: membership => {
         this.saving = false;
         this.changed.emit(membership);
@@ -64,7 +78,7 @@ export class ProfileFollowRequestsComponent implements OnInit {
       return;
     }
     this.saving = true;
-    this.network.setEsnSuggestions(on).subscribe({
+    this.network.setEsnSuggestions(on).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: membership => {
         this.saving = false;
         this.changed.emit(membership);
@@ -83,7 +97,7 @@ export class ProfileFollowRequestsComponent implements OnInit {
       return;
     }
     this.saving = true;
-    this.network.setPrivate(privateCard).subscribe({
+    this.network.setPrivate(privateCard).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: membership => {
         this.saving = false;
         if (!privateCard) {
@@ -105,7 +119,8 @@ export class ProfileFollowRequestsComponent implements OnInit {
     }
     this.answering.add(member.handle);
     this.network.answerFollowRequest(member.handle, approve).pipe(
-      finalize(() => this.answering.delete(member.handle))
+      finalize(() => this.answering.delete(member.handle)),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: requests => {
         this.requests = requests;

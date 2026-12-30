@@ -308,8 +308,14 @@ export class ClientReviewsComponent implements OnChanges {
           this.loadCompany();
         }
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.saving = false;
+        if (error.status === 409) {
+          this.writing = false;
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.loadCompany();
+          return;
+        }
         this.notifications.error('clients.reviews.saveError');
       }
     });
@@ -409,7 +415,8 @@ export class ClientReviewsComponent implements OnChanges {
   }
 
   private buildDraft(value: ReturnType<ClientReviewsComponent['form']['getRawValue']>): CompanyReviewDraft {
-    return buildCompanyReviewDraft(value, this.writingTrack, this.selectedTags);
+    const mine = this.writingTrack === 'INTERVIEW' ? this.company?.mineInterview : this.company?.mine;
+    return buildCompanyReviewDraft(value, this.writingTrack, this.selectedTags, mine?.version);
   }
 
   private show(company: CompanyReviews): void {

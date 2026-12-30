@@ -49,6 +49,8 @@ export class PostCommentsComponent implements OnInit, OnChanges {
   @Input({ required: true }) post!: NetworkPost;
   /** How many comments the reader sees once one changed here, for the post's count. */
   @Output() readonly counted = new EventEmitter<number>();
+  /** Tells the parent post card when an author action mutated the post row (pin comment / mark answer). */
+  @Output() readonly postMutated = new EventEmitter<void>();
   @ViewChild('commentInput') commentInput?: ElementRef<HTMLTextAreaElement>;
 
   readonly max = COMMENT_MAX;
@@ -183,6 +185,7 @@ export class PostCommentsComponent implements OnInit, OnChanges {
     this.network.hideComment(comment.id, !comment.hidden).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busyIds.delete(comment.id);
+        this.postMutated.emit();
         this.load();
       },
       error: () => {
@@ -200,6 +203,7 @@ export class PostCommentsComponent implements OnInit, OnChanges {
     this.network.pinComment(this.post.id, comment.pinned ? null : comment.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busyIds.delete(comment.id);
+        this.postMutated.emit();
         this.load();
       },
       error: () => {
@@ -220,6 +224,7 @@ export class PostCommentsComponent implements OnInit, OnChanges {
       next: () => {
         this.busyIds.delete(comment.id);
         this.post.answerCommentId = answer;
+        this.postMutated.emit();
       },
       error: () => {
         this.busyIds.delete(comment.id);

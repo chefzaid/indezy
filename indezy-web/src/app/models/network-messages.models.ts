@@ -19,6 +19,8 @@ export interface Conversation {
   seenAt?: string | null;
   /** Between two members, whether the other has the app open now, while both show it. */
   online?: boolean;
+  /** Optimistic-locking version. */
+  version?: number;
 }
 
 /** Whether the member shows and sees read receipts and who is typing, both ways. */
@@ -63,6 +65,8 @@ export interface Message {
   preview?: LinkPreview | null;
   /** Its images and documents, in their order. */
   files?: NetworkFile[];
+  /** Optimistic-locking version. */
+  version?: number;
 }
 
 /** An opportunity shared in a message: its facts, never its client. */

@@ -142,11 +142,14 @@ export class OfferSavedSearchesComponent implements OnInit {
       });
   }
 
+  private readonly updatingSearchIds = new Set<number>();
+
   /** Replaces a saved search's filters with the feed's current filters while preserving its email schedule. */
   updateFilters(search: SavedOfferSearch): void {
-    if (!this.canUpdateFilters(search)) {
+    if (!this.canUpdateFilters(search) || this.updatingSearchIds.has(search.id)) {
       return;
     }
+    this.updatingSearchIds.add(search.id);
     const update$ = search.version !== undefined
       ? this.offerService.updateSearch(search.id, search.name, this.query, search.version)
       : this.offerService.updateSearch(search.id, search.name, this.query);
@@ -154,12 +157,14 @@ export class OfferSavedSearchesComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: updated => {
+          this.updatingSearchIds.delete(search.id);
           this.searches = this.searches.map(item => item.id === updated.id ? updated : item);
           this.alerts.refresh();
           this.notifications.success('offers.savedSearches.updated', 4000, { name: updated.name });
           this.changes.markForCheck();
         },
         error: (error: HttpErrorResponse) => {
+          this.updatingSearchIds.delete(search.id);
           if (error.status === 409) {
             this.notifications.error('errors.recordChangedMeanwhile');
             this.loadSearches();
