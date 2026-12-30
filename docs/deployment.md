@@ -26,11 +26,11 @@ The public endpoint is `https://indezy.swirlit.dev`. Application resources run i
 
 | Ingress | Path | Backend | Middlewares |
 |---|---|---|---|
-| `indezy-ingress` | `/` | `indezy-web` | upload limit |
-| `indezy-api-ingress` | `/api` | `indezy-server` | upload limit |
-| `indezy-stream-api-ingress` | `/api/network/stream` | `indezy-server` | none (avoids request/response buffering for SSE) |
-| `indezy-sso-api-ingress` | `/api/auth/sso` | `indezy-server` | `indezy-sso` ForwardAuth, upload limit |
-| `indezy-public-api-ingress` | `/api/public` | `indezy-server` | upload limit |
+| `indezy-ingress` | `/` | `indezy-web` | `indezy-inflight-limit`, `indezy-rate-limit`, `indezy-upload-limit` |
+| `indezy-api-ingress` | `/api` | `indezy-server` | `indezy-inflight-limit`, `indezy-rate-limit`, `indezy-upload-limit` |
+| `indezy-stream-api-ingress` | `/api/network/stream` | `indezy-server` | `indezy-inflight-limit`, `indezy-rate-limit` (skips `indezy-upload-limit` to avoid SSE buffering) |
+| `indezy-sso-api-ingress` | `/api/auth/sso` | `indezy-server` | `indezy-inflight-limit`, `indezy-rate-limit`, `indezy-sso` ForwardAuth, `indezy-upload-limit` |
+| `indezy-public-api-ingress` | `/api/public` | `indezy-server` | `indezy-inflight-limit`, `indezy-public-rate-limit`, `indezy-upload-limit` |
 
 The API authenticates each request with Indezy's own token, so members with a password sign in on Indezy's login screen
 (open registration, the email confirmed first: `INDEZY_AUTH_EMAIL_VERIFICATION=true` in `indezy-server-config`). The
@@ -127,7 +127,7 @@ Limits are set in the `indezy-server-config` ConfigMap or the deployment's envir
 (10 by default, per account and month: the free tier) and `INDEZY_AI_MONTHLY_CAP_USD` (100 by default, all accounts). Each
 task has its model: Haiku 5.5 reads postings and triages offers, Sonnet 5.5 writes messages, tailors dossiers and suggests rates, Opus 5.5
 weighs opportunities, holds conversations and prepares negotiations and interviews; `INDEZY_AI_MODEL` puts every task on one model, and `INDEZY_AI_MODELS_<TASK>`
-(`POSTING`, `TRIAGE`, `RECEIPT`, `MESSAGE`, `DOSSIER`, `RATE`, `SEARCH`, `FIT`, `CHAT`, `NEGOTIATION`, `INTERVIEW`) changes one task's. To set it up once:
+(`POSTING`, `TRIAGE`, `RECEIPT`, `MESSAGE`, `DOSSIER`, `RATE`, `SEARCH`, `FIT`, `CHAT`, `NEGOTIATION`, `INTERVIEW`, `FISCAL_SIMULATION`, `CONTRACT_ANALYSIS`, `VOICE_CAPTURE`, `MISSION_LOG_SYNTHESIS`, `COMPANY_REPUTATION_SUMMARY`, `REVIEW_POLISH`) changes one task's. To set it up once:
 
 1. In the Anthropic Console, create an API key for Indezy (a workspace of its own lets you set a spend limit there too).
 2. Store it in Vault (KV v2) at `secret/apps/indezy/ai`, field `anthropic_api_key`.
@@ -360,7 +360,7 @@ the database and test schema changes against a copy first; they must stay
 compatible with the old API revision during rollout, and breaking or destructive
 changes need an explicit migration plan.
 
-The API uses shared JWT credentials and needs no sticky sessions. Per-account login failure counters live in PostgreSQL (`login_failures`), while IP-level and per-user sliding-window rate limits (`ApiRateLimitFilter`, `FailedLoginLimiter`, `AccountRequestLimiter`) remain per replica (backed by Traefik edge `indezy-rate-limit`, `indezy-public-rate-limit`, and `indezy-inflight-limit` middlewares in `infra/k8s/ingress.yaml`). Per-user storage quotas (`UserStorageQuotaService`, configured via `INDEZY_STORAGE_QUOTA_BYTES`, default 500 MB) and rate limits (`INDEZY_RATE_LIMIT_*`) are enforced across all API replicas using shared PostgreSQL counts. Readiness includes database connectivity; liveness checks only
+The API uses shared JWT credentials and needs no sticky sessions. Per-account login failure counters live in PostgreSQL (`login_failures`), while IP-level and per-user sliding-window rate limits (`ApiRateLimitFilter` configured via `INDEZY_RATE_LIMIT_*`, `FailedLoginLimiter`, `AccountRequestLimiter`) remain in memory per replica (backed by Traefik edge `indezy-rate-limit`, `indezy-public-rate-limit`, and `indezy-inflight-limit` middlewares in `infra/k8s/ingress.yaml`). Per-user storage quotas (`UserStorageQuotaService`, configured via `INDEZY_STORAGE_QUOTA_BYTES`, default 500 MB) are enforced across all API replicas using shared PostgreSQL counts. Readiness includes database connectivity; liveness checks only
 application state, so a database failover does not restart every API. Validate
 authentication across replicas, concurrent writes and optimistic locking, a
 database outage and a node drain before accepting the profile.

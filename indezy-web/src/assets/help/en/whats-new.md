@@ -2,6 +2,26 @@ What's new in Indezy, the most recent first. Each feature has its article in the
 
 ## December 2026
 
+### Simulators v2 (20 French statuses), expenses simulator & interactive charts
+
+**Simulators** now compares **20 French freelance statuses** (including **SELARL**, **SELAS**, **Cumul CDI + Micro/SASU**, ZFRR/ZFU-TE/JEI tax zones, and 2026 ACRE/PAS rules), adds a dedicated 7-category **Expenses simulator** with live mileage-allowance vs. EV 70% AEN comparator, Salary/Dividend sweep and revenue crossover charts, SCPI usufruit & holding treasury levers, and enriched CPA PDF/CSV exports. See [Simulators](/help/simulators).
+
+### 360° Company Reputation Hub, watchlist & side-by-side offer comparator
+
+The member network now features a searchable **Company & ESN Reputation Hub** separating verified **Indezy Freelancer Reviews** (Mission vs. Interview tracks, helpful votes, 12-month trend, AI consensus brief, and defamation-safe AI polish) from **External Public Benchmarks** (French open-data Egapro/IDCC/headcount and 1-click browser-extension Glassdoor snapshots). Watch companies for review or BODACC alerts and compare shortlisted opportunities side by side. See [Network](/help/network).
+
+### Client Mission Portal, Contract/PO Analyzer & Forfait delivery suite
+
+Share a revocable **Client Mission Portal** link combining CRAs, invoices, compliance documents, and mission logs for a client without requiring an account. Analyze client/ESN **contracts and Purchase Orders** (PDF/DOCX) with AI for payment terms and non-solicitation risk clauses, track **Forfait milestones**, **time entries**, **subcontracting margins**, **weekly mission logs**, and **end-of-mission transition plans** directly on each mission. See [The pipeline](/help/pipeline) and [Documents](/help/documents).
+
+### Prospection drip sequences, voice capture & cashflow forecast
+
+Build multi-step **Prospection drip sequences** that automatically advance and stop on reply, capture quick calls with **Voice capture** directly into CRM records, and project 12-month treasury in **Cashflow** with recurring expenses, VAT remittances, and what-if scenarios. See [Cashflow](/help/cashflow) and [Clients, ESNs and contacts](/help/clients-contacts).
+
+### Public TJM calculator, Factur-X checker & account storage quota
+
+Two public standalone tools are now open without an account: the **TJM / Net Salary Calculator** (`/en/tjm-calculator`) and the **Factur-X PDF Validator** (`/en/facturx-checker`). In **Profile → Account**, view your **Storage usage** across all attachments, receipts, CVs, templates, and network files against the 500 MB workspace quota. See [Account](/help/account) and [Simulators](/help/simulators).
+
 ### Fixed-price (`Forfait`) offers, 6 new boards & quote handoff
 
 The offer feed now covers 28 sources with 6 fixed-price and public-tender boards (**Codeur.com**, **ProgOnline**, **Graphiste.com**, **Freelancer.com**, **Freelancermap**, and **BOAMP**), dedicated **Pricing model** and **Project budget** filters, `Forfait` Kanban quick-add, and one-click quote creation from imported `Forfait` opportunities. See [Offers](/help/offers).

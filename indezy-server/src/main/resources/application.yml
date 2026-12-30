@@ -134,7 +134,7 @@ cors:
     - "*"
   allow-credentials: false
 
-# The OpenAPI document and Swagger UI stay on: the ingress puts them behind the SSO (docs/deployment.md).
+# OpenAPI and Swagger UI are enabled locally for development and disabled in the production kubernetes profile (application-kubernetes.yml).
 springdoc:
   api-docs:
     enabled: true

@@ -40,7 +40,7 @@ Implemented auth endpoints:
 
 - `POST /api/auth/register`
 - `POST /api/auth/login`
-- `GET /api/auth/sso`
+- `GET /api/auth/sso` and `POST /api/auth/sso/restore`
 - `POST /api/auth/verify-email` and `POST /api/auth/verify-email/resend`
 - `POST /api/auth/password/forgot` and `POST /api/auth/password/reset`
 
@@ -107,11 +107,14 @@ accepts a token while it is neither revoked nor expired and its account is activ
 authority; `ApiTokenScopeInterceptor` then refuses (`403`) any method but `GET` and `HEAD`, and every path under
 `/users`, `/admin`, `/auth`, `/network`, `/ai`, `/support`, `/push` and `/actuator` (decoded as Spring MVC matches it), so a token can neither write nor manage
 the account, its sessions or other tokens, nor read the member network, whose members and posts are not the workspace's
-(the global search answers a token without them). `GET /application-profile` and `/application-profile/cv`, the few profile values and the CV the
-browser extension fills application forms with, belong to no part: an unscoped token reads them, a scoped one does not. A token created with scopes also gets one `API_SCOPE_<NAME>` authority each, and the
-interceptor refuses (`403`) a path outside them (`ApiTokenScope` maps each path to its part, missions before
-opportunities) and every path of no part, so a token for an accountant's tool cannot read the pipeline or the global
-search. Workspace checks apply as for a session. An account holds 10 tokens at most.
+(the global search answers a token without them). A token created with scopes also gets one `API_SCOPE_<NAME>` authority
+each across the 10 scopes (`MISSIONS`, `OPPORTUNITIES`, `CONTACTS`, `INVOICES`, `DOCUMENTS`, `OFFERS`, `BOOKINGS`,
+`TEMPLATES`, `PROFILE`, `EXTENSION`), and the interceptor refuses (`403`) any path outside them (`ApiTokenScope` maps
+each path to its part, missions before opportunities; `EXTENSION` scopes `/application-profile` and `/application-profile/cv`,
+and `PROFILE` grants read-only access to `/users/profile`, `/users/experiences`, `/users/educations`, `/users/cv-profiles`,
+`/users/cv`, and `/testimonials`), so a token for an accountant's tool cannot read the pipeline or the global search.
+An unscoped token reads all non-account workspace endpoints including `/application-profile`. Workspace checks apply as
+for a session. An account holds 10 tokens at most.
 
 Workspace isolation: `AccessGuard` resolves the caller's freelance workspace from the JWT account
 (through `CurrentWorkspaceResolver`, once per request) and every controller checks ownership before
@@ -135,9 +138,9 @@ Routes without a guard:
   visitor without one is never sent to Keycloak; served as static HTML first, see
   [Features](./features.md#presentation-page))
 - `/login`, `/register`, `/forgot-password`, `/reset-password`, and `/verify-email`
-- the public and shared-link pages (`/activity-report`, `/aide`, `/en/help`, `/help`, `/book/:slug`, `/contact`, `/documents-pack`, `/emails/unsubscribe`, `/legal/:document`, `/market-report`, `/network-invitation`, `/p/:slug`, `/shared-cv`, `/testimonial`, and `/404`), on which the app skips its Keycloak session exchange (`PUBLIC_PAGE_PATHS` in `auth.service.ts`)
+- the public and shared-link pages (`/activity-report`, `/aide`, `/book`, `/calculateur-tjm`, `/contact`, `/documents-pack`, `/emails/unsubscribe`, `/en/facturx-checker`, `/en/help`, `/en/tjm-calculator`, `/forgot-password`, `/help`, `/legal`, `/market-report`, `/mission-portal`, `/network-invitation`, `/p`, `/reset-password`, `/shared-cv`, `/testimonial`, `/verificateur-facturx`, `/verify-email`, and `/404`), on which the app skips its Keycloak session exchange (`PUBLIC_PAGE_PATHS` in `auth.service.ts`)
 
-`robots.txt` lets search engines index `/`, `/en`, `/aide`, and `/en/help` (with the scripts, styles, fonts, and assets that render them), matching the prerendered URLs in `sitemap.xml`; shared links, public profiles, and the app stay out.
+`robots.txt` lets search engines index `/`, `/en`, `/aide`, `/en/help`, `/legal/`, `/contact`, `/market-report`, `/calculateur-tjm`, `/en/tjm-calculator`, `/verificateur-facturx`, and `/en/facturx-checker` (with the scripts, styles, fonts, and assets that render them), matching the public URLs in `sitemap.xml`; shared links, public profiles, and the app stay out.
 
 Frontend route guards improve user experience but are not a security boundary. The backend must enforce access control.
 
@@ -372,7 +375,7 @@ Account deletion and data portability:
 - an account deletes itself (`POST /api/users/me/deletion`, its email typed to confirm; `AccountDeletionService`): `User.deletedAt` is set, every session ends at once (its tokens stop working) and the account is on hold for 30 days, hidden from the network and its public profile, an email telling the day it goes; signing in during the hold answers `409` (`accountOnHold`, `purgeOn`) only once the password (and two-factor code) or the Keycloak identity is checked, so it tells nothing to someone without the credentials, and signing in with `restore` takes it off hold; after 30 days `AccountPurge` deletes every row the account and its workspace hold, table by table in one transaction (a test fails when a table of the schema is neither purged nor named as shared), except the messages it sent and their files, kept for the members it wrote to; a disabled account is never purged; the identity in Keycloak is not removed by Indezy
 - `GET /api/users/export` returns a GDPR data-portability export (`UserDataExportService`): a JSON document with the user's profile plus every project, client, contact, source and activity report they own, downloaded as an attachment, with dates in ISO-8601. It holds every other table of the account's data as well (from the opportunities' journal notes and files to the invoices, the CV profiles and the network's posts and messages sent), listed in [Features](./features.md#authentication-and-account-access); `UserDataExportTablesTest` fails on a table of an account's data left out.
 - `GET /api/public/profiles/{slug}` is read without a token, like every `/api/public` path (the ingress lets it past the SSO): it answers only profiles their owner turned on, the same `404` for a hidden profile and an unknown address, no email, phone, address or workspace record, and only `http(s)` links, so a `javascript:` link saved on the profile is never served. Its `toString` prints nothing about the person.
-- `POST /api/users/import/preview` and `POST /api/users/import` bring an export into the signed-in account's own workspace only, whatever ids or workspace the file names: every record is created afresh under the caller's workspace through the same services and validation as the API, references are remapped to the records just created or matched, and the upload is bounded by the 50 MB multipart limit. The report lists records by name, and its `toString` (logged at DEBUG) prints statuses only. The profile comes from the signed-in account and every other section from its workspace, found through the account's email like every other resource (`AccessGuard`), never from the account id: account and workspace ids are numbered separately.
+- `POST /api/users/import/preview` and `POST /api/users/import` bring an export into the signed-in account's own workspace only, whatever ids or workspace the file names: every record is created afresh under the caller's workspace through the same services and validation as the API, references are remapped to the records just created or matched, and the upload is capped at 20 MB (`WorkspaceImportService.MAX_BYTES`). The report lists records by name, and its `toString` (logged at DEBUG) prints statuses only. The profile comes from the signed-in account and every other section from its workspace, found through the account's email like every other resource (`AccessGuard`), never from the account id: account and workspace ids are numbered separately.
 
 Privacy expectations:
 

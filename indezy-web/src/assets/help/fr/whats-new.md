@@ -2,6 +2,26 @@ Les nouveautés d'Indezy, les plus récentes d'abord. Chaque fonctionnalité a s
 
 ## Décembre 2026
 
+### Simulateurs v2 (20 statuts français), simulateur de frais et graphiques interactifs
+
+**Simulateurs** compare désormais **20 statuts juridiques** (dont **SELARL**, **SELAS**, **Cumul CDI + Micro/SASU**, zones ZFRR/ZFU-TE/JEI et règles ACRE/PAS 2026), ajoute un **Simulateur de frais** en 7 catégories avec comparateur IK vs véhicule électrique (AEN 70 %), des courbes Salaire/Dividendes et croisements de CA, les leviers usufruit SCPI et trésorerie holding, ainsi que des exports PDF/CSV enrichis pour l'expert-comptable. Voir [Simulateurs](/help/simulators).
+
+### Hub de réputation entreprises 360°, liste de suivi et comparateur d'offres
+
+Le réseau des membres dispose désormais d'un **Hub de réputation entreprises et ESN** séparant clairement les **Avis freelances Indezy** (volets Mission et Entretien, votes utiles, tendance 12 mois, synthèse IA et reformulation factuelle sans diffamation) des **Repères publics externes** (données ouvertes françaises Egapro/IDCC/effectifs et captures Glassdoor en 1 clic via l'extension navigateur). Suivez vos clients ou cibles pour recevoir les alertes d'avis ou BODACC et comparez vos opportunités côte à côte. Voir [Le réseau des membres](/help/network).
+
+### Portail client de mission, analyse de contrats/BDC et suivi Forfait
+
+Partagez un **Portail client de mission** révocable regroupant CRA, factures, pièces de conformité et journal de mission sans compte client. Analysez vos **contrats et bons de commande** (PDF/DOCX) avec l'IA pour repérer délais de paiement et clauses de non-sollicitation, et suivez **jalons Forfait**, **temps passé**, **sous-traitance**, **journal hebdomadaire** et **plan de transition de fin de mission** directement sur chaque mission. Voir [Le pipeline](/help/pipeline) et [Documents](/help/documents).
+
+### Séquences de prospection, saisie vocale et prévisionnel de trésorerie
+
+Programmez des **séquences de prospection** multi-étapes qui s'arrêtent automatiquement à la réponse, créez vos fiches CRM à la voix avec la **Saisie vocale**, et projetez votre **Trésorerie** à 12 mois avec frais récurrents, reversements de TVA et simulations. Voir [Trésorerie](/help/cashflow) et [Clients, ESN et contacts](/help/clients-contacts).
+
+### Calculateur TJM public, vérificateur Factur-X et quota de stockage
+
+Deux outils publics sont accessibles sans compte : le **Calculateur TJM / Salaire net** (`/calculateur-tjm`) et le **Vérificateur Factur-X** (`/verificateur-facturx`). Dans **Profil → Compte**, consultez votre **Stockage utilisé** (pièces jointes, justificatifs, CV, modèles et fichiers réseau) par rapport au quota de 500 Mo. Voir [Compte](/help/account) et [Simulateurs](/help/simulators).
+
 ### Offres au Forfait, 6 nouveaux sites et création de devis
 
 Le fil d'offres couvre désormais 28 sources avec 6 sites de projets au forfait et marchés publics IT (**Codeur.com**, **ProgOnline**, **Graphiste.com**, **Freelancer.com**, **Freelancermap** et **BOAMP**), des filtres **Type de tarification** et **Budget projet**, l'ajout rapide au **Forfait** sur le Kanban et la création directe d'un devis depuis une opportunité au forfait. Voir [Offres](/help/offers).

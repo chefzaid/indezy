@@ -59,7 +59,7 @@ A token lets a script, a spreadsheet or an automation service **read** your work
 
 1. Open **Profile → Security → API tokens**.
 2. Enter the **Token name** and choose **Expires after** (30, 90 or 365 days, or **Never**).
-3. Under **It reads**, narrow it if you like: **Opportunities and interviews**, **Activity reports and purchase orders**, **Clients, contacts and sources**, **Invoices**, **Compliance documents**, **Offers**. With nothing ticked, it reads **The whole workspace**.
+3. Under **It reads**, narrow it if you like across up to 10 scopes: **Opportunities and interviews**, **Activity reports and purchase orders**, **Clients, contacts and sources**, **Invoices**, **Compliance documents**, **Offers**, **Bookings & availability page**, **Email & pipeline templates**, **Profile, career & CVs (read-only)**, and **Browser extension (autofill & CV)**. With nothing ticked, it reads **The whole workspace**.
 4. Click **Create token**, then **Copy token**: it won't be shown again.
 
 An account holds 10 tokens at most. **Revoke** cuts access at once.
@@ -103,7 +103,11 @@ To import:
 2. Read the preview: each record is new, already here or left out (with the reason).
 3. Click **Import**: nothing is saved before.
 
-The import brings sources, clients and ESNs, contacts, seasons, opportunities with their steps, and journal notes. Importing the same file twice adds nothing. The profile, activity reports, offers, templates and attachments are not imported.
+The import brings sources, clients and ESNs, contacts, seasons, opportunities with their steps, journal notes, CV profiles, scenarios, recurring expenses, unavailability periods, forfait milestones, time entries, subcontractors, mission logs, and transition plans. Importing the same file twice adds nothing. Binary attachments and offers are not imported.
+
+## Storage quota
+
+**Profile → Account → Storage usage** shows how much of your workspace's **500 MB** file quota is used across project attachments, compliance documents, expense receipts, profile CV, billing templates/logos/fonts/letterheads/terms, network files, and support attachments. Removing old attachments or receipts frees space immediately; uploads that would exceed the quota are refused until space is freed.
 
 ## Delete your account
 

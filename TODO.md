@@ -31,7 +31,7 @@ Third deep codebase-verified consolidation pass targeting newly surfaced securit
 - [x] **Batch AX — Frontend Monolith Decomposition (`project-list`, `invoices`, `profile-cv-import-dialog`)**
   - Extract cohesive pure utilities/helpers from `project-list.component.ts`, `invoices.component.ts` (`invoice-list.util.ts`), and `profile-cv-import-dialog.component.ts` (external `.html`/`.scss` + `cv-import-diff.ts`), updating `coverage-sources.ts` and preserving 99%+ coverage.
 
-- [ ] **Batch AY — Documentation, Help Center & SEO Sitemap Consolidation**
+- [x] **Batch AY — Documentation, Help Center & SEO Sitemap Consolidation**
   - Fix verified stale claims in `docs/deployment.md`, `docs/data-model.md`, `docs/security.md`, and `application.yml`.
   - Update `indezy-web/src/assets/help/{en,fr}/whats-new.md` and `account.md` (all 10 `ApiTokenScope` values + Storage Usage quota panel) with EN/FR parity.
   - Add public SEO tool URLs (`/calculateur-tjm`, `/en/tjm-calculator`, `/verificateur-facturx`, `/en/facturx-checker`) to `scripts/prerender-help.mjs` sitemap generation and tests.

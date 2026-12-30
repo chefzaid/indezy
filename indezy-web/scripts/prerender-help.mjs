@@ -179,6 +179,8 @@ export function sitemap(slugs, site = SITE, lastmod = new Date().toISOString().s
   const single = path => `  <url>\n    <loc>${site}${path}</loc>\n    <lastmod>${lastmod}</lastmod>\n  </url>`;
   const entries = [entry('/', '/en'), entry(HELP_PATHS.fr, HELP_PATHS.en),
     ...slugs.map(slug => entry(`${HELP_PATHS.fr}/${slug}`, `${HELP_PATHS.en}/${slug}`)),
+    entry('/calculateur-tjm', '/en/tjm-calculator'),
+    entry('/verificateur-facturx', '/en/facturx-checker'),
     single('/market-report')];
   return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" ' +
     `xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${entries.join('\n')}\n</urlset>\n`;

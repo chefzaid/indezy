@@ -59,7 +59,7 @@ Un jeton permet à un script, un tableur ou un service d'automatisation de **lir
 
 1. Ouvrez **Profil → Sécurité → Jetons d'API**.
 2. Saisissez le **Nom du jeton**, choisissez **Expire après** (30, 90 ou 365 jours, ou **Jamais**).
-3. Sous **Il lit**, limitez-le si besoin : **Opportunités et entretiens**, **CRA et bons de commande**, **Clients, contacts et sources**, **Factures**, **Documents de conformité**, **Offres**. Sans choix, il lit **Tout l'espace**.
+3. Sous **Il lit**, limitez-le si besoin parmi 10 périmètres : **Opportunités et entretiens**, **CRA et bons de commande**, **Clients, contacts et sources**, **Factures**, **Documents de conformité**, **Offres**, **Appels réservés & page de rendez-vous**, **Modèles d’e-mails & processus**, **Profil, parcours & CV (lecture seule)** et **Extension navigateur (remplissage & CV)**. Sans choix, il lit **Tout l'espace**.
 4. Cliquez sur **Créer le jeton**, puis **Copier le jeton** : il ne sera plus affiché.
 
 Un compte garde 10 jetons au plus. **Révoquer** coupe l'accès aussitôt.
@@ -103,7 +103,11 @@ Pour importer :
 2. Lisez l'aperçu : chaque élément est nouveau, déjà présent ou écarté (avec la raison).
 3. Cliquez sur **Importer** : rien n'est enregistré avant.
 
-L'import reprend les sources, clients et ESN, contacts, saisons, opportunités avec leurs étapes, et notes du journal. Importer deux fois le même fichier n'ajoute rien. Le profil, les CRA, les offres, les modèles et les pièces jointes ne sont pas importés.
+L'import reprend les sources, clients et ESN, contacts, saisons, opportunités avec leurs étapes, notes du journal, profils CV, scénarios, frais récurrents, indisponibilités, jalons forfait, temps passés, sous-traitants, journaux de mission et plans de transition. Importer deux fois le même fichier n'ajoute rien. Les pièces jointes binaires et les offres ne sont pas importées.
+
+## Quota de stockage
+
+**Profil → Compte → Stockage utilisé** indique l'espace occupé sur votre quota de **500 Mo** (pièces jointes de missions, documents de conformité, justificatifs de frais, CV de profil, modèles/logos/polices/en-têtes/CGV de facturation, fichiers du réseau et pièces jointes du support). Supprimer d'anciens fichiers ou justificatifs libère l'espace immédiatement ; tout envoi dépassant le quota est refusé jusqu'à ce que de la place soit libérée.
 
 ## Supprimer votre compte
 

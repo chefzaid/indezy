@@ -58,8 +58,9 @@ or sign-in when missing. Do not tie workspace records to `User` until that bound
 ## Shared Base Entity
 
 Entities extend `BaseEntity`: an identity `id`, `createdAt` and `updatedAt` filled by Spring Data auditing, and an
-optimistic-locking `version`. Use it for new entities. The offer collection's bookkeeping (`OfferSkip`, `OfferTerm`,
-`OfferMention`, `OfferSiteStatus`, `GeoPlace`) is keyed by its own natural keys instead.
+optimistic-locking `version`. Use it for new entities. Shared lookup/bookkeeping and side-table entities (`OfferSkip`,
+`OfferTerm`, `OfferMention`, `OfferSiteStatus`, `OfferCluster`, `GeoPlace`, `NetworkFileContent`, `CompanyWatch`) use
+their own natural or surrogate keys instead.
 
 ## Entities
 
@@ -76,7 +77,7 @@ optimistic-locking `version`. Use it for new entities. The offer collection's bo
 | `ActivityReport` | `activity_reports`, `activity_report_days` | project | with its project |
 | `ProjectReferral` | `project_referrals` | project, once | by hand, or with its project |
 | `PurchaseOrder` | `purchase_orders` | project | by hand (an order with its amendments), or with its project |
-| `Client` | `clients` | freelance | by hand, only while no project uses it |
+| `Client` | `clients` | freelance | by hand, only while no project, invoice or quote references it (`409` otherwise) |
 | `Contact` | `contacts` | freelance and client | by hand, or with its client |
 | `ContactInteraction` | `contact_interactions` | contact; an email Indezy sent keeps when (`email_sent_at`) and, tracked, its image token (`email_token`, unique) with its first open and open count | by hand, or with its contact (`ON DELETE CASCADE`) |
 | `ContactRelation` | `contact_relations` | two contacts | by hand, or with either contact (`ON DELETE CASCADE`) |
@@ -148,7 +149,7 @@ optimistic-locking `version`. Use it for new entities. The offer collection's bo
 | `NetworkCommunityMember` | `network_community_members` | community and member (by id), a moderator or not, removed or not | on leaving, with its community, or with its account |
 | `NetworkPollVote` | `network_poll_votes` | member and post (by id) | with its post or either account; a change rewrites it |
 | `NetworkPostDismissal` | `network_post_dismissals` | member and post (by id), once each | with its post or the member's account |
-| `NetworkMissionTake` | `network_mission_takes` | member and post (by id) | with its post or either account; kept when its project is deleted, and reused if the mission is taken again |
+| `NetworkMissionTake` | `network_mission_takes` | member and post (by id) | with its post, with its project, or with either account |
 | `NetworkBookmark` | `network_bookmarks` | member and post (by id) | by hand, or with its post or either account |
 | `NetworkDraft` | `network_drafts` | member (by id) | by hand, once published (by hand or at its time), or with its account |
 | `NetworkHeld` | `network_held` | member (by id) | when an administrator publishes or rejects it, or with its account |
@@ -195,7 +196,7 @@ optimistic-locking `version`. Use it for new entities. The offer collection's bo
 | `NetworkConversationMember` | `network_conversation_members` | conversation and member (by id) | on leaving a group, or with its account |
 | `NetworkMessage` | `network_messages` (embeds `NetworkOpportunityCard` and `NetworkLinkPreview`) | conversation and sender (by id) | never: deleting within 15 minutes, or by the moderators, empties it and sets `deleted_at`; kept with its sender's account |
 | `NetworkMessageReaction` | `network_message_reactions` | member and message (by id) | by hand, when its message is deleted, or with its account |
-| `Testimonial` | `testimonials` | freelance (by id); a contact (by id) or an external person by name and email, asked through a hashed one-time link | by hand, or with its account; an expired request stays, and deleting the contact leaves it |
+| `Testimonial` | `testimonials` | freelance (by id); a contact (by id) or an external person by name and email, asked through a hashed one-time link | by hand, with its contact, or with its account; an expired request stays |
 
 Element collections (`user_skills`, `interview_step_checklist`, `invoice_lines`, `booking_windows`...) hold simple
 values owned by one row and go with it. Use them for owned scalar lists; use an entity when values need identity,
@@ -222,18 +223,21 @@ auditing, search, permissions or relationships.
 
 Deletion rules:
 
-- Deleting a project deletes its interview steps, journal notes, files, activity reports, purchase orders, referrals,
-  forfait milestones, time entries, subcontractors and subcontractor entries, mission log entries, transition plan,
-  and portal links, clears `recurring_expenses.project_id` and the exchanges about it, and clears the import of the
-  offer it came from, so the offer can be imported again.
-- A client still referenced by a project, as final client or intermediary, cannot be deleted (`409`), although the JPA
-  mapping would cascade: the service refuses first. Deleting a client deletes its contacts and external company
-  snapshots, and clears it from pipeline templates.
+- Deleting a project is refused (`409`) while any invoice or quote references it. Otherwise it deletes its interview
+  steps, journal notes, files, activity reports, purchase orders, referrals, forfait milestones, time entries,
+  subcontractors and subcontractor entries, mission log entries, transition plan, portal links, and network mission
+  takes, clears `recurring_expenses.project_id`, `network_messages.card_taken_project_id`, and the exchanges about it,
+  and clears the import of the offer it came from, so the offer can be imported again.
+- A client still referenced by a project (as final client or intermediary), invoice, or quote cannot be deleted (`409`),
+  although the JPA mapping would cascade: the service refuses first. Deleting a client deletes its contacts and external
+  company snapshots, and clears its references from pipeline templates and network reviews.
 - Before deleting contacts, the application clears in bulk the manager of those reporting to them (the column is also
-  `ON DELETE SET NULL`), so loaded entities stay consistent.
+  `ON DELETE SET NULL`), clears `project_subcontractors.contact_id`, and deletes linked testimonials and prospection
+  campaign recipient rows, so loaded entities stay consistent.
 - Deleting a source or a season keeps its projects, which lose that reference.
 - Deleting a compliance document removes it from the packs that shared it.
-- Invoices hold their client, project and activity report as plain ids, so deleting those leaves every invoice.
+- Invoices and quotes hold their client, project and activity report as plain ids; deleting a referenced client or
+  project is refused (`409`) so billing history stays linked.
 - Deleting a post deletes its likes, comment likes, votes, mission takes, comments, versions, saves, impressions,
   notifications and files; its reports stay, and its reposts stay, showing the original as gone. Deleting a comment deletes its replies
   and their likes, and unpins or unmarks it as the answer.
