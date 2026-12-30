@@ -72,32 +72,39 @@ public class NetworkLinkPreviews {
         post.setPreviewDismissed(true);
     }
 
-    /** Re-fetches the preview card of the post's first link immediately on author request. */
-    void forceRefresh(NetworkPost post) {
-        post.setPreviewDismissed(false);
-        Optional<String> link = firstLink(post.getText());
-        if (link.isEmpty()) {
-            post.setPreview(null);
-            return;
+    /** Fetches a preview card for {@code url} over HTTP without touching the database. */
+    Optional<NetworkLinkPreview> fetchCard(String url, Long postId) {
+        if (url == null || url.isBlank()) {
+            return Optional.empty();
         }
         try {
-            Optional<LinkPreviewReader.Preview> fetched = reader.read(link.get());
-            if (fetched.isPresent()) {
-                LinkPreviewReader.Preview preview = fetched.get();
+            return reader.read(url).map(preview -> {
                 NetworkLinkPreview card = new NetworkLinkPreview();
                 card.setUrl(preview.url());
                 card.setSite(preview.site());
                 card.setTitle(preview.title());
                 card.setDescription(preview.description());
-                post.setPreview(card);
-            } else {
-                post.setPreview(null);
-            }
+                return card;
+            });
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            return Optional.empty();
         } catch (RuntimeException e) {
-            log.debug("Post {}'s link could not be refreshed: {}", post.getId(), e.getClass().getSimpleName());
+            log.debug("Post {}'s link could not be refreshed: {}", postId, e.getClass().getSimpleName());
+            return Optional.empty();
         }
+    }
+
+    /** Applies a pre-fetched preview card to a post and clears its dismissed flag. */
+    void applyRefreshed(NetworkPost post, Optional<NetworkLinkPreview> card) {
+        post.setPreviewDismissed(false);
+        post.setPreview(card.orElse(null));
+    }
+
+    /** Re-fetches the preview card of the post's first link immediately on author request. */
+    void forceRefresh(NetworkPost post) {
+        Optional<String> link = firstLink(post.getText());
+        applyRefreshed(post, link.flatMap(url -> fetchCard(url, post.getId())));
     }
 
     /** Reads the card of the message's first link once its transaction commits; drops the card when the text names none. */

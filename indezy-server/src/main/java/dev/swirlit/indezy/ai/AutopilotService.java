@@ -28,18 +28,14 @@ import dev.swirlit.indezy.service.ContactInteractionService;
 import dev.swirlit.indezy.service.OfferSearchService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -88,18 +84,12 @@ public class AutopilotService {
     private final AutopilotPackRepository packs;
     private final Clock clock;
     private dev.swirlit.indezy.service.ContactEmailService contactEmails;
-    private org.springframework.jdbc.core.JdbcTemplate jdbc;
     private SavedOfferSearchRepository savedSearches;
-
-    /** Distinct PostgreSQL advisory-lock key so multi-replica HA deployments run the nightly job once. */
-    private static final long NIGHTLY_ADVISORY_LOCK_KEY = 738_291_042L;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setOptionalDependencies(dev.swirlit.indezy.service.ContactEmailService emailService,
-                                 org.springframework.jdbc.core.JdbcTemplate jdbcTemplate,
                                  SavedOfferSearchRepository savedSearchRepository) {
         this.contactEmails = emailService;
-        this.jdbc = jdbcTemplate;
         this.savedSearches = savedSearchRepository;
     }
 
@@ -141,33 +131,13 @@ public class AutopilotService {
 
     @Scheduled(cron = "0 10 4 * * *", zone = "Europe/Paris")
     public void runNightly() {
-        org.springframework.jdbc.core.JdbcTemplate template = this.jdbc;
-        if (template == null) {
-            runNightlyLocked();
-            return;
-        }
-        template.execute((ConnectionCallback<Void>) connection -> {
-            String product = connection.getMetaData().getDatabaseProductName();
-            if (!"PostgreSQL".equalsIgnoreCase(product)) {
-                runNightlyLocked();
-                return null;
-            }
-            if (!tryAcquireOnConnection(connection)) {
-                log.debug("Autopilot nightly run already claimed by another replica");
-                return null;
-            }
-            try {
-                runNightlyLocked();
-            } finally {
-                releaseOnConnection(connection);
-            }
-            return null;
-        });
-    }
-
-    private void runNightlyLocked() {
+        LocalDate today = LocalDate.now(clock.withZone(PARIS));
         for (User user : users.findByAutopilotTrue()) {
             try {
+                // Claim per-account in a short transaction so no JDBC connection is held across LLM HTTP calls.
+                if (user.getId() != null && users.claimAutopilotRun(user.getId(), today) == 0) {
+                    continue;
+                }
                 int triaged = run(user);
                 int drafted = draft(user);
                 if (triaged + drafted > 0) {
@@ -176,26 +146,6 @@ public class AutopilotService {
             } catch (RuntimeException e) {
                 log.warn("Autopilot run failed for account {}: {}", user.getId(), e.getMessage());
             }
-        }
-    }
-
-    private static boolean tryAcquireOnConnection(java.sql.Connection connection) throws SQLException {
-        try (PreparedStatement ps = connection.prepareStatement("SELECT pg_try_advisory_lock(?)")) {
-            ps.setLong(1, NIGHTLY_ADVISORY_LOCK_KEY);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() && rs.getBoolean(1);
-            }
-        }
-    }
-
-    private static void releaseOnConnection(java.sql.Connection connection) {
-        try (PreparedStatement ps = connection.prepareStatement("SELECT pg_advisory_unlock(?)")) {
-            ps.setLong(1, NIGHTLY_ADVISORY_LOCK_KEY);
-            try (ResultSet rs = ps.executeQuery()) {
-                rs.next();
-            }
-        } catch (SQLException ignored) {
-            // Connection already closed or lock released by session end.
         }
     }
 
@@ -386,21 +336,21 @@ public class AutopilotService {
             cut(options.subject(), AutopilotDraft.SUBJECT_MAX) : draft.getSubject();
         String finalBody = options.body() != null && !options.body().isBlank() ?
             cut(options.body(), AutopilotDraft.BODY_MAX) : draft.getBody();
-        dev.swirlit.indezy.dto.ContactInteractionDto sent = emailService.send(userId, freelanceId, draft.getContactId(),
-            new dev.swirlit.indezy.service.ContactEmailService.Message(draft.getProjectId(), finalSubject, finalBody,
-                options.track(), options.copy(), options.language(), options.dossier(), null, null, null, null, null, false));
-        markDraftSent(freelanceId, draftId, finalSubject, finalBody);
-        return sent;
-    }
-
-    @Transactional
-    protected void markDraftSent(Long freelanceId, Long draftId, String subject, String body) {
-        drafts.findByIdAndFreelanceId(draftId, freelanceId).ifPresent(draft -> {
-            draft.setSubject(subject);
-            draft.setBody(body);
-            draft.setSentAt(clock.instant());
-            drafts.save(draft);
-        });
+        if (drafts.claimDraftSend(draftId, freelanceId, finalSubject, finalBody, clock.instant()) == 0) {
+            throw new InvalidStateException("This draft has already been sent");
+        }
+        boolean dispatched = false;
+        try {
+            dev.swirlit.indezy.dto.ContactInteractionDto sent = emailService.send(userId, freelanceId, draft.getContactId(),
+                new dev.swirlit.indezy.service.ContactEmailService.Message(draft.getProjectId(), finalSubject, finalBody,
+                    options.track(), options.copy(), options.language(), options.dossier(), null, null, null, null, null, false));
+            dispatched = true;
+            return sent;
+        } finally {
+            if (!dispatched) {
+                drafts.releaseDraftSend(draftId, freelanceId);
+            }
+        }
     }
 
     private static String cut(String text, int max) {

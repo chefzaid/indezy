@@ -31,6 +31,21 @@ public interface AutopilotDraftRepository extends JpaRepository<AutopilotDraft, 
     @Query("DELETE FROM AutopilotDraft d WHERE d.projectId = :projectId")
     int deleteByProjectId(@Param("projectId") Long projectId);
 
+    /** Claims a draft atomically before sending so concurrent double-clicks cannot send it twice: 1 when claimed. */
+    @Modifying
+    @Transactional
+    @Query("UPDATE AutopilotDraft d SET d.subject = :subject, d.body = :body, d.sentAt = :sentAt " +
+        "WHERE d.id = :id AND d.freelanceId = :freelanceId AND d.sentAt IS NULL")
+    int claimDraftSend(@Param("id") Long id, @Param("freelanceId") Long freelanceId,
+                       @Param("subject") String subject, @Param("body") String body,
+                       @Param("sentAt") java.time.Instant sentAt);
+
+    /** Releases a draft send claim if email dispatch failed before delivery so the user can retry. */
+    @Modifying
+    @Transactional
+    @Query("UPDATE AutopilotDraft d SET d.sentAt = NULL WHERE d.id = :id AND d.freelanceId = :freelanceId")
+    int releaseDraftSend(@Param("id") Long id, @Param("freelanceId") Long freelanceId);
+
     /** The drafts older than {@code before}, gone. */
     @Modifying
     @Transactional

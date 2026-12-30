@@ -230,9 +230,10 @@ public class QuoteService {
         return invoices.depositFromQuote(freelanceId, quote);
     }
 
-    /** An accepted quote without its final invoice yet. */
+    /** An accepted quote without its final invoice yet (pessimistically locked to prevent duplicate drafts). */
     private Quote billable(Long freelanceId, Long id) {
-        Quote quote = quote(freelanceId, id);
+        Quote quote = quotes.findByIdAndFreelanceIdForUpdate(id, freelanceId)
+            .orElseThrow(() -> new ResourceNotFoundException("Quote not found"));
         if (quote.getStatus() != QuoteStatus.ACCEPTED) {
             throw new InvalidStateException("Only an accepted quote can be invoiced");
         }

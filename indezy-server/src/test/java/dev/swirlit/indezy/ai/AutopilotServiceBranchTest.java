@@ -26,14 +26,6 @@ import dev.swirlit.indezy.service.ContactEmailService;
 import dev.swirlit.indezy.service.ContactInteractionService;
 import dev.swirlit.indezy.service.OfferSearchService;
 import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.core.ConnectionCallback;
-import org.springframework.jdbc.core.JdbcTemplate;
-
-import java.sql.Connection;
-import java.sql.DatabaseMetaData;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -70,7 +62,6 @@ class AutopilotServiceBranchTest {
         ApplicationPackAiService applications = mock(ApplicationPackAiService.class);
         AutopilotPackRepository packs = mock(AutopilotPackRepository.class);
         ContactEmailService contactEmails = mock(ContactEmailService.class);
-        JdbcTemplate jdbc = mock(JdbcTemplate.class);
         SavedOfferSearchRepository savedSearches = mock(SavedOfferSearchRepository.class);
         Clock clock = Clock.fixed(Instant.parse("2026-10-15T04:10:00Z"), ZoneOffset.UTC);
 
@@ -82,8 +73,7 @@ class AutopilotServiceBranchTest {
             new AutopilotService.SendDraftOptions(null, null, false, false, false, DocumentLanguage.FR)))
             .isInstanceOf(InvalidStateException.class);
 
-        service.setOptionalDependencies(contactEmails, jdbc, savedSearches);
-        stubPinnedPostgresLock(jdbc, true, false);
+        service.setOptionalDependencies(contactEmails, savedSearches);
         User user = new User();
         user.setId(1L);
         user.setEmail("z@ex.com");
@@ -93,6 +83,7 @@ class AutopilotServiceBranchTest {
         freelance.setId(10L);
         freelance.setEmail("z@ex.com");
         when(users.findByAutopilotTrue()).thenReturn(List.of(user));
+        when(users.claimAutopilotRun(eq(1L), any(LocalDate.class))).thenReturn(1);
         when(freelances.findByEmail("z@ex.com")).thenReturn(Optional.of(freelance));
         AiDtos.Status availableStatus = mock(AiDtos.Status.class);
         when(availableStatus.available()).thenReturn(true);
@@ -129,68 +120,40 @@ class AutopilotServiceBranchTest {
     }
 
     @Test
-    void coversPinnedPostgresAdvisoryLockDeniedUnlockFailureAndNonPostgresPath() throws SQLException {
+    void skipsAccountAlreadyClaimedByAnotherReplicaAndReleasesDraftOnSendFailure() {
         UserRepository users = mock(UserRepository.class);
-        JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        AutopilotService service = new AutopilotService(users, mock(FreelanceRepository.class), mock(OfferSearchService.class),
+        FreelanceRepository freelances = mock(FreelanceRepository.class);
+        AutopilotDraftRepository drafts = mock(AutopilotDraftRepository.class);
+        ContactEmailService contactEmails = mock(ContactEmailService.class);
+        AutopilotService service = new AutopilotService(users, freelances, mock(OfferSearchService.class),
             mock(OfferTriageAiService.class), mock(OfferVerdictRepository.class), mock(JobOfferRepository.class),
             mock(AiService.class), mock(ContactInteractionService.class), mock(MessageAiService.class),
-            mock(AutopilotDraftRepository.class), mock(ContactRepository.class), mock(ApplicationPackAiService.class),
+            drafts, mock(ContactRepository.class), mock(ApplicationPackAiService.class),
             mock(AutopilotPackRepository.class), Clock.fixed(Instant.parse("2026-10-15T04:10:00Z"), ZoneOffset.UTC));
-        service.setOptionalDependencies(null, jdbc, null);
+        service.setOptionalDependencies(contactEmails, null);
 
-        // Denied lock on PostgreSQL returns immediately without querying users
-        stubPinnedPostgresLock(jdbc, false, false);
+        User claimedElsewhere = new User();
+        claimedElsewhere.setId(9L);
+        claimedElsewhere.setEmail("u@ex.com");
+        claimedElsewhere.setAutopilot(true);
+        when(users.findByAutopilotTrue()).thenReturn(List.of(claimedElsewhere));
+        when(users.claimAutopilotRun(eq(9L), any(LocalDate.class))).thenReturn(0);
         service.runNightly();
+        verify(freelances, org.mockito.Mockito.never()).findByEmail(any());
 
-        // Acquired lock where unlock throws SQLException still completes cleanly
-        when(users.findByAutopilotTrue()).thenReturn(List.of());
-        Connection pgConn = stubPinnedPostgresLock(jdbc, true, true);
-        service.runNightly();
-        verify(pgConn).prepareStatement("SELECT pg_advisory_unlock(?)");
-
-        // Non-PostgreSQL (H2) path runs directly without PG advisory lock statements
-        Connection h2Conn = mock(Connection.class);
-        DatabaseMetaData h2Meta = mock(DatabaseMetaData.class);
-        when(h2Conn.getMetaData()).thenReturn(h2Meta);
-        when(h2Meta.getDatabaseProductName()).thenReturn("H2");
-        when(jdbc.execute(any(ConnectionCallback.class))).thenAnswer(inv -> {
-            @SuppressWarnings("unchecked")
-            ConnectionCallback<Void> cb = inv.getArgument(0);
-            return cb.doInConnection(h2Conn);
-        });
-        service.runNightly();
-    }
-
-    private static Connection stubPinnedPostgresLock(JdbcTemplate jdbc, boolean acquired, boolean failUnlock) {
-        Connection pgConn = mock(Connection.class);
-        DatabaseMetaData pgMeta = mock(DatabaseMetaData.class);
-        PreparedStatement lockPs = mock(PreparedStatement.class);
-        PreparedStatement unlockPs = mock(PreparedStatement.class);
-        ResultSet lockRs = mock(ResultSet.class);
-        ResultSet unlockRs = mock(ResultSet.class);
-        try {
-            when(pgConn.getMetaData()).thenReturn(pgMeta);
-            when(pgMeta.getDatabaseProductName()).thenReturn("PostgreSQL");
-            when(pgConn.prepareStatement("SELECT pg_try_advisory_lock(?)")).thenReturn(lockPs);
-            when(pgConn.prepareStatement("SELECT pg_advisory_unlock(?)")).thenReturn(unlockPs);
-            when(lockPs.executeQuery()).thenReturn(lockRs);
-            when(lockRs.next()).thenReturn(true);
-            when(lockRs.getBoolean(1)).thenReturn(acquired);
-            if (failUnlock) {
-                when(unlockPs.executeQuery()).thenThrow(new SQLException("closed"));
-            } else {
-                when(unlockPs.executeQuery()).thenReturn(unlockRs);
-            }
-        } catch (SQLException e) {
-            throw new RuntimeException(e);
-        }
-        when(jdbc.execute(any(ConnectionCallback.class))).thenAnswer(inv -> {
-            @SuppressWarnings("unchecked")
-            ConnectionCallback<Void> cb = inv.getArgument(0);
-            return cb.doInConnection(pgConn);
-        });
-        return pgConn;
+        // Email failure releases the draft claim so the user can retry
+        AutopilotDraft d = new AutopilotDraft();
+        d.setId(99L);
+        d.setContactId(5L);
+        d.setSubject("Sub");
+        d.setBody("Body");
+        when(drafts.findByIdAndFreelanceId(99L, 10L)).thenReturn(Optional.of(d));
+        when(drafts.claimDraftSend(eq(99L), eq(10L), eq("Sub"), eq("Body"), any())).thenReturn(1);
+        when(contactEmails.send(eq(1L), eq(10L), eq(5L), any())).thenThrow(new IllegalStateException("SMTP down"));
+        assertThatThrownBy(() -> service.sendDraft(1L, 10L, 99L,
+            new AutopilotService.SendDraftOptions(null, null, false, false, false, DocumentLanguage.FR)))
+            .isInstanceOf(IllegalStateException.class);
+        verify(drafts).releaseDraftSend(99L, 10L);
     }
 
     private static void assertPackAndSendDraft(AutopilotService service, AutopilotPackRepository packs,
@@ -216,6 +179,7 @@ class AutopilotServiceBranchTest {
         d.setCreatedAt(LocalDateTime.of(2026, 10, 14, 10, 0));
         d.setAnswer(true);
         when(drafts.findByIdAndFreelanceId(8L, 10L)).thenReturn(Optional.of(d));
+        when(drafts.claimDraftSend(eq(8L), eq(10L), any(), any(), any())).thenReturn(1, 0);
         when(contactEmails.send(eq(1L), eq(10L), eq(5L), any())).thenReturn(mock(ContactInteractionDto.class));
         service.sendDraft(1L, 10L, 8L, new AutopilotService.SendDraftOptions("New Sub", "New Body", true, false, false, DocumentLanguage.FR));
         assertThatThrownBy(() -> service.sendDraft(1L, 10L, 8L,
@@ -301,17 +265,17 @@ class AutopilotServiceBranchTest {
             .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
 
         // sendDraft with blank override falls back to original draft subject/body
-        service.setOptionalDependencies(contactEmails, null, null);
+        service.setOptionalDependencies(contactEmails, null);
         AutopilotDraft original = new AutopilotDraft();
         original.setId(50L);
         original.setContactId(7L);
         original.setSubject("Orig Sub");
         original.setBody("Orig Body");
         when(drafts.findByIdAndFreelanceId(50L, 20L)).thenReturn(Optional.of(original));
+        when(drafts.claimDraftSend(eq(50L), eq(20L), eq("Orig Sub"), eq("Orig Body"), any())).thenReturn(1);
         when(contactEmails.send(eq(4L), eq(20L), eq(7L), any())).thenReturn(mock(ContactInteractionDto.class));
         service.sendDraft(4L, 20L, 50L, new AutopilotService.SendDraftOptions("  ", null, false, false, false, DocumentLanguage.EN));
-        assertThat(original.getSubject()).isEqualTo("Orig Sub");
-        assertThat(original.getSentAt()).isNotNull();
+        verify(drafts).claimDraftSend(eq(50L), eq(20L), eq("Orig Sub"), eq("Orig Body"), any());
 
         // overtaken null/before/follow-up edge cases
         AutopilotDraft noCreated = new AutopilotDraft();
@@ -419,7 +383,7 @@ class AutopilotServiceBranchTest {
 
         AutopilotService service = new AutopilotService(users, freelances, search, triage, verdicts, offers, ai,
             interactions, messages, drafts, contacts, applications, packs, clock);
-        service.setOptionalDependencies(contactEmails, null, savedSearches);
+        service.setOptionalDependencies(contactEmails, savedSearches);
 
         // Saved searches with null filters and non-FORFAIT filters -> hasForfaitSavedSearch false
         User user = new User();
@@ -451,14 +415,16 @@ class AutopilotServiceBranchTest {
         d2.setContactId(5L);
         when(drafts.findByIdAndFreelanceId(71L, 10L)).thenReturn(Optional.of(d1));
         when(drafts.findByIdAndFreelanceId(72L, 10L)).thenReturn(Optional.of(d2));
+        when(drafts.claimDraftSend(eq(71L), eq(10L), any(), any(), any())).thenReturn(1);
+        when(drafts.claimDraftSend(eq(72L), eq(10L), any(), any(), any())).thenReturn(1);
         when(contactEmails.send(eq(1L), eq(10L), eq(5L), any())).thenReturn(mock(ContactInteractionDto.class));
         service.sendDraft(1L, 10L, 71L, new AutopilotService.SendDraftOptions(null, "   ", false, false, false, DocumentLanguage.FR));
-        assertThat(d1.getBody()).isEqualTo("OrigB");
+        verify(drafts).claimDraftSend(eq(71L), eq(10L), eq("OrigS"), eq("OrigB"), any());
         service.sendDraft(1L, 10L, 72L, new AutopilotService.SendDraftOptions(
             "S".repeat(AutopilotDraft.SUBJECT_MAX + 20), "B".repeat(AutopilotDraft.BODY_MAX + 20),
             false, false, false, DocumentLanguage.FR));
-        assertThat(d2.getSubject()).hasSize(AutopilotDraft.SUBJECT_MAX);
-        assertThat(d2.getBody()).hasSize(AutopilotDraft.BODY_MAX);
+        verify(drafts).claimDraftSend(eq(72L), eq(10L), eq("S".repeat(AutopilotDraft.SUBJECT_MAX)),
+            eq("B".repeat(AutopilotDraft.BODY_MAX)), any());
 
         // draft() with null subject/body from MessageAiService triggers cut(null, ...)
         DashboardStatsDto.FollowUpDue due = new DashboardStatsDto.FollowUpDue();

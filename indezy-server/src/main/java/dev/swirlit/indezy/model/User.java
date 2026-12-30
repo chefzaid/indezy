@@ -179,6 +179,10 @@ public class User extends BaseEntity {
     @Column(name = "follow_ups_pushed_on")
     private LocalDate followUpsPushedOn;
 
+    /** The day the nightly autopilot run last claimed this account; null before the first run. */
+    @Column(name = "autopilot_run_on")
+    private LocalDate autopilotRunOn;
+
     /** How many new offers the saved searches had when the browsers were last told; null before the first time. */
     @Column(name = "offers_pushed_total")
     private Long offersPushedTotal;

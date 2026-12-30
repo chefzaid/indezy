@@ -46,64 +46,78 @@ public class ExternalBenchmarksService {
     private final NetworkReviewRepository reviews;
     private final CompanyDirectory directory;
     private NetworkService network;
+    private Transactions transactions = Transactions.inline();
 
     @Autowired(required = false)
     void setNetwork(NetworkService network) {
         this.network = network;
     }
 
-    @Transactional(readOnly = true)
+    @Autowired(required = false)
+    void setTransactions(Transactions transactions) {
+        this.transactions = transactions != null ? transactions : Transactions.inline();
+    }
+
     public ExternalBenchmarksDtos.Benchmarks getBenchmarks(Long freelanceId, Long clientId) {
         return getBenchmarks(null, freelanceId, clientId);
     }
 
-    @Transactional(readOnly = true)
     public ExternalBenchmarksDtos.Benchmarks getBenchmarks(Long userId, Long freelanceId, Long clientId) {
-        Client client = ownClient(freelanceId, clientId);
-        String siren = CompanyKeys.resolveSiren(client.getSiren(), client.getSiret());
-        ExternalBenchmarksDtos.OpenDataProfile openData = siren != null ? directory.profileBySiren(siren).orElse(null) : null;
-        List<ExternalBenchmarksDtos.ExternalLink> links = buildDeepLinks(client.getCompanyName(), siren);
-        ExternalBenchmarksDtos.Snapshot snapshot = snapshots
-            .findByFreelanceIdAndClientIdAndSource(freelanceId, clientId, DEFAULT_SOURCE)
-            .or(() -> snapshots.findFirstByFreelanceIdAndClientIdOrderByCapturedAtDescIdDesc(freelanceId, clientId))
-            .map(s -> toDto(s, client.getCompanyName()))
-            .orElse(null);
-        ExternalBenchmarksDtos.RealityGap gap = computeRealityGap(userId, client, snapshot);
-        return new ExternalBenchmarksDtos.Benchmarks(client.getId(), client.getCompanyName(), siren, openData, links, snapshot, gap);
+        record DbState(Long id, String companyName, String siren, ExternalBenchmarksDtos.Snapshot snapshot,
+                       ExternalBenchmarksDtos.RealityGap gap) {
+        }
+        DbState state = transactions.read(() -> {
+            Client client = ownClient(freelanceId, clientId);
+            String siren = CompanyKeys.resolveSiren(client.getSiren(), client.getSiret());
+            ExternalBenchmarksDtos.Snapshot snapshot = snapshots
+                .findByFreelanceIdAndClientIdAndSource(freelanceId, clientId, DEFAULT_SOURCE)
+                .or(() -> snapshots.findFirstByFreelanceIdAndClientIdOrderByCapturedAtDescIdDesc(freelanceId, clientId))
+                .map(s -> toDto(s, client.getCompanyName()))
+                .orElse(null);
+            ExternalBenchmarksDtos.RealityGap gap = computeRealityGap(userId, client, snapshot);
+            return new DbState(client.getId(), client.getCompanyName(), siren, snapshot, gap);
+        });
+        // External INSEE/Egapro lookup runs outside any open database transaction.
+        ExternalBenchmarksDtos.OpenDataProfile openData =
+            state.siren() != null ? directory.profileBySiren(state.siren()).orElse(null) : null;
+        List<ExternalBenchmarksDtos.ExternalLink> links = buildDeepLinks(state.companyName(), state.siren());
+        return new ExternalBenchmarksDtos.Benchmarks(
+            state.id(), state.companyName(), state.siren(), openData, links, state.snapshot(), state.gap());
     }
 
     @RetriedOnRace
-    @Transactional
     public ExternalBenchmarksDtos.Benchmarks saveSnapshot(Long freelanceId, Long clientId,
                                                           ExternalBenchmarksDtos.SnapshotRequest req) {
         return saveSnapshot(null, freelanceId, clientId, req);
     }
 
     @RetriedOnRace
-    @Transactional
     public ExternalBenchmarksDtos.Benchmarks saveSnapshot(Long userId, Long freelanceId, Long clientId,
                                                           ExternalBenchmarksDtos.SnapshotRequest req) {
-        ownClient(freelanceId, clientId);
-        String source = req.source() == null || req.source().isBlank() ? DEFAULT_SOURCE : req.source().strip().toUpperCase(Locale.ROOT);
-        String sourceUrl = sanitizeHttpUrl(req.sourceUrl());
-        ExternalCompanySnapshot entity = snapshots
-            .findByFreelanceIdAndClientIdAndSource(freelanceId, clientId, source)
-            .orElseGet(ExternalCompanySnapshot::new);
-        entity.setFreelanceId(freelanceId);
-        entity.setClientId(clientId);
-        entity.setSource(source);
-        entity.setOverallRating(scaleOne(req.overallRating()));
-        entity.setCultureRating(scaleOne(req.cultureRating()));
-        entity.setWorkLifeRating(scaleOne(req.workLifeRating()));
-        entity.setManagementRating(scaleOne(req.managementRating()));
-        entity.setCompensationRating(scaleOne(req.compensationRating()));
-        entity.setRecommendPercent(req.recommendPercent());
-        entity.setCeoApprovalPercent(req.ceoApprovalPercent());
-        entity.setReviewCount(req.reviewCount());
-        entity.setSourceUrl(sourceUrl);
-        entity.setNotes(req.notes() == null || req.notes().isBlank() ? null : req.notes().strip());
-        entity.setCapturedAt(LocalDateTime.now());
-        snapshots.save(entity);
+        transactions.write(() -> {
+            ownClient(freelanceId, clientId);
+            String source = req.source() == null || req.source().isBlank() ? DEFAULT_SOURCE : req.source().strip().toUpperCase(Locale.ROOT);
+            String sourceUrl = sanitizeHttpUrl(req.sourceUrl());
+            ExternalCompanySnapshot entity = snapshots
+                .findByFreelanceIdAndClientIdAndSource(freelanceId, clientId, source)
+                .orElseGet(ExternalCompanySnapshot::new);
+            entity.setFreelanceId(freelanceId);
+            entity.setClientId(clientId);
+            entity.setSource(source);
+            entity.setOverallRating(scaleOne(req.overallRating()));
+            entity.setCultureRating(scaleOne(req.cultureRating()));
+            entity.setWorkLifeRating(scaleOne(req.workLifeRating()));
+            entity.setManagementRating(scaleOne(req.managementRating()));
+            entity.setCompensationRating(scaleOne(req.compensationRating()));
+            entity.setRecommendPercent(req.recommendPercent());
+            entity.setCeoApprovalPercent(req.ceoApprovalPercent());
+            entity.setReviewCount(req.reviewCount());
+            entity.setSourceUrl(sourceUrl);
+            entity.setNotes(req.notes() == null || req.notes().isBlank() ? null : req.notes().strip());
+            entity.setCapturedAt(LocalDateTime.now());
+            snapshots.saveAndFlush(entity);
+            return null;
+        });
         return getBenchmarks(userId, freelanceId, clientId);
     }
 

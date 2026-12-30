@@ -68,22 +68,33 @@ public class CompanyReputationService {
         this.reviewService = reviewService;
     }
 
+    private Transactions transactions = Transactions.inline();
+
     @Autowired(required = false)
     void setClock(Clock clock) {
         this.clock = clock != null ? clock : Clock.systemUTC();
     }
 
-    /** Searchable Company & ESN directory across reviews, ESN scorecards, and live INSEE lookup. */
-    @Transactional(readOnly = true)
+    @Autowired(required = false)
+    void setTransactions(Transactions transactions) {
+        this.transactions = transactions != null ? transactions : Transactions.inline();
+    }
+
+    /** Searchable Company & ESN directory across reviews, ESN scorecards, and live INSEE lookup (HTTP outside DB tx). */
     public List<CompanyReputationDtos.CompanySummary> search(Long userId, Long freelanceId, String q,
                                                              NetworkReviewKind kind, Double minRating,
                                                              Integer maxPaymentDays, boolean withReviewsOnly) {
-        network.requireMember(userId);
-        Map<String, CompanyAggregate> aggregates = buildAggregates(userId);
+        record SearchDb(Map<String, CompanyAggregate> aggregates, CrmIndex crm) {
+        }
+        SearchDb db = transactions.read(() -> {
+            network.requireMember(userId);
+            return new SearchDb(buildAggregates(userId), loadCrmIndex(freelanceId));
+        });
+        Map<String, CompanyAggregate> aggregates = db.aggregates();
         String query = q == null ? "" : q.strip();
         String foldedQuery = NetworkReviewFilter.fold(query);
 
-        // Enrich with French public directory results when searching by name or SIREN (>= 3 chars)
+        // Enrich with French public directory results outside any DB transaction (>= 3 chars)
         if (!withReviewsOnly && query.length() >= CompanyDirectory.MIN_QUERY) {
             for (CompanyDto dto : directory.search(query)) {
                 if (dto.siren() == null || dto.name() == null) {
@@ -97,7 +108,7 @@ public class CompanyReputationService {
             }
         }
 
-        CrmIndex crm = loadCrmIndex(freelanceId);
+        CrmIndex crm = db.crm();
         return aggregates.values().stream()
             .map(agg -> toSummary(agg, crm))
             .filter(s -> foldedQuery.isEmpty() || matchesQuery(s, query, foldedQuery))
@@ -176,17 +187,38 @@ public class CompanyReputationService {
         return found == null ? null : toSummary(found, loadCrmIndex(freelanceId));
     }
 
-    /** Full 360° profile for a companyKey ("siren:<9digits>" or "name:<folded>"). */
-    @Transactional(readOnly = true)
+    /** Full 360° profile for a companyKey ("siren:<9digits>" or "name:<folded>"), with INSEE lookup outside DB tx. */
     public CompanyReputationDtos.CompanyProfile profile(Long userId, Long freelanceId, String companyKey) {
-        network.requireMember(userId);
         if (companyKey == null || companyKey.isBlank()) {
             throw new ResourceNotFoundException("Company not found");
         }
         String key = companyKey.strip();
-        Map<String, CompanyAggregate> aggregates = buildAggregates(userId);
-        CompanyAggregate agg = aggregates.get(key);
-        String siren = key.startsWith("siren:") ? key.substring("siren:".length()) : null;
+        record ProfileDb(CompanyAggregate agg, CrmIndex crm, Map<Long, Long> voteCounts, Set<Long> myVotes) {
+        }
+        ProfileDb db = transactions.read(() -> {
+            network.requireMember(userId);
+            Map<String, CompanyAggregate> aggregates = buildAggregates(userId);
+            CompanyAggregate found = aggregates.get(key);
+            CrmIndex crm = loadCrmIndex(freelanceId);
+            Map<Long, Long> voteCounts = new HashMap<>();
+            Set<Long> myVotes = new HashSet<>();
+            if (found != null) {
+                List<Long> ids = found.reviews.stream().map(NetworkReview::getId).filter(Objects::nonNull).toList();
+                if (!ids.isEmpty()) {
+                    for (NetworkReviewVote v : reviewVotes.findByReviewIdIn(ids)) {
+                        voteCounts.merge(v.getReviewId(), 1L, Long::sum);
+                        if (userId.equals(v.getUserId())) {
+                            myVotes.add(v.getReviewId());
+                        }
+                    }
+                }
+            }
+            return new ProfileDb(found, crm, voteCounts, myVotes);
+        });
+
+        CompanyAggregate agg = db.agg();
+        String siren = key.startsWith("siren:") ? key.substring("siren:".length()) : (agg != null ? agg.siren : null);
+        // External INSEE/Egapro lookup runs outside any open database transaction.
         ExternalBenchmarksDtos.OpenDataProfile openData = siren != null ? directory.profileBySiren(siren).orElse(null) : null;
 
         if (agg == null) {
@@ -197,27 +229,13 @@ public class CompanyReputationService {
             } else {
                 throw new ResourceNotFoundException("Company not found");
             }
-        } else if (openData == null && agg.siren != null) {
-            openData = directory.profileBySiren(agg.siren).orElse(null);
         }
 
-        CrmIndex crm = loadCrmIndex(freelanceId);
-        CompanyReputationDtos.CompanySummary summary = toSummary(agg, crm);
+        CompanyReputationDtos.CompanySummary summary = toSummary(agg, db.crm());
         List<NetworkReview> missions = agg.reviews.stream().filter(r -> safeTrack(r) == NetworkReviewTrack.MISSION).toList();
         List<NetworkReview> interviews = agg.reviews.stream().filter(r -> safeTrack(r) == NetworkReviewTrack.INTERVIEW).toList();
-        Map<Long, Long> voteCounts = new HashMap<>();
-        Set<Long> myVotes = new HashSet<>();
-        List<Long> ids = agg.reviews.stream().map(NetworkReview::getId).filter(Objects::nonNull).toList();
-        if (!ids.isEmpty()) {
-            for (NetworkReviewVote v : reviewVotes.findByReviewIdIn(ids)) {
-                voteCounts.merge(v.getReviewId(), 1L, Long::sum);
-                if (userId.equals(v.getUserId())) {
-                    myVotes.add(v.getReviewId());
-                }
-            }
-        }
         List<NetworkReviewDtos.Review> reviewDtos = agg.reviews.stream()
-            .map(r -> toReviewDto(r, userId, voteCounts, myVotes))
+            .map(r -> toReviewDto(r, userId, db.voteCounts(), db.myVotes()))
             .toList();
         List<ExternalBenchmarksDtos.ExternalLink> links = ExternalBenchmarksService.buildDeepLinks(summary.companyName(), summary.siren());
 

@@ -118,20 +118,14 @@ public class ReputationAiService {
 
     /** Generates (or serves cached) structured consensus brief for a company with >= 3 Indezy reviews. */
     public CompanyReputationDtos.ReputationBrief summarize(Long userId, Long freelanceId, String companyKey) {
-        record BriefData(CompanyReputationDtos.CompanyProfile profile, Optional<ExternalCompanySnapshot> glassdoor) {
-        }
-        BriefData data = transactions.read(() -> {
-            CompanyReputationDtos.CompanyProfile profile = reputation.profile(userId, freelanceId, companyKey);
-            Optional<ExternalCompanySnapshot> glassdoor = loadPrivateSnapshot(freelanceId, profile.summary().myClientId());
-            return new BriefData(profile, glassdoor);
-        });
-        CompanyReputationDtos.CompanyProfile profile = data.profile();
+        // profile() manages its own short DB read + external INSEE lookup outside any DB transaction.
+        CompanyReputationDtos.CompanyProfile profile = reputation.profile(userId, freelanceId, companyKey);
         int reviewCount = profile.summary().reviewCount();
         if (reviewCount < MIN_REVIEWS_FOR_BRIEF) {
             return new CompanyReputationDtos.ReputationBrief(false, false, reviewCount, List.of(), List.of(), null, List.of());
         }
-
-        Optional<ExternalCompanySnapshot> glassdoor = data.glassdoor();
+        Optional<ExternalCompanySnapshot> glassdoor = transactions.read(() ->
+            loadPrivateSnapshot(freelanceId, profile.summary().myClientId()));
         String cacheKey = buildCacheKey(profile, glassdoor.orElse(null));
         CompanyReputationDtos.ReputationBrief cached = briefCache.peek(cacheKey, clock.instant());
         if (cached != null) {

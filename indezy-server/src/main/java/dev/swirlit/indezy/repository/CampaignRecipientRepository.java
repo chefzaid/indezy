@@ -2,6 +2,7 @@ package dev.swirlit.indezy.repository;
 
 import dev.swirlit.indezy.model.CampaignRecipient;
 import dev.swirlit.indezy.model.enums.CampaignRecipientStatus;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.Instant;
@@ -18,4 +19,7 @@ public interface CampaignRecipientRepository extends JpaRepository<CampaignRecip
 
     List<CampaignRecipient> findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(
         CampaignRecipientStatus status, Instant cutoff);
+
+    List<CampaignRecipient> findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(
+        CampaignRecipientStatus status, Instant cutoff, Pageable pageable);
 }

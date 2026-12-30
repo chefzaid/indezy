@@ -91,7 +91,11 @@ public class NegotiationAiService {
         }
     }
 
-    private record Asked(String context, Integer marginEuros, Integer marginPercent, int median) {
+    private record ExternalCompanyRef(String label, String name, String siren) {
+    }
+
+    private record Asked(String context, Integer marginEuros, Integer marginPercent, int median,
+                         Long projectId, List<ExternalCompanyRef> companies) {
     }
 
     public Preparation prepare(Long userId, Long projectId, DocumentLanguage language) {
@@ -121,7 +125,7 @@ public class NegotiationAiService {
                 .append("Duration: ").append(project.getDurationInMonths() == null ? "unknown" : project.getDurationInMonths() + " months").append('\n')
                 .append("Description: ").append(description, 0, Math.min(description.length(), DESCRIPTION_MAX)).append("\n</mission>\n")
                 .append("Target daily rate: ").append(user == null ? "not set" : rate(user.getTargetDailyRate())).append('\n');
-            appendWorkspaceSignals(context, project, freelance);
+            appendDbWorkspaceSignals(context, project, freelance);
             if (marginPercent != null) {
                 context.append("The ESN's margin: ").append(marginEuros).append(" EUR a day, ").append(marginPercent).append(" % of the client rate.\n");
             }
@@ -129,9 +133,14 @@ public class NegotiationAiService {
                 context.append("Market: the median daily rate of open offers naming ").append(median.skill()).append(" first is ")
                     .append(median.median()).append(" EUR over ").append(median.offers()).append(" offers.\n");
             }
-            return new Asked(context.toString(), marginEuros, marginPercent, median == null ? 0 : median.median());
+            List<ExternalCompanyRef> refs = new java.util.ArrayList<>();
+            addCompanyRef(refs, "Client", project.getClient());
+            addCompanyRef(refs, "ESN", project.getMiddleman());
+            return new Asked(context.toString(), marginEuros, marginPercent, median == null ? 0 : median.median(),
+                project.getId(), List.copyOf(refs));
         });
-        Answer answer = ai.structured(userId, AiFeature.NEGOTIATION, SYSTEM, read.context(), Answer.class, MAX_TOKENS,
+        String fullContext = appendExternalSignals(read.context(), read.projectId(), read.companies());
+        Answer answer = ai.structured(userId, AiFeature.NEGOTIATION, SYSTEM, fullContext, Answer.class, MAX_TOKENS,
             OutputConfig.Effort.MEDIUM);
         int counter = Math.max(0, answer.counterOffer());
         // Walking away above the counter-offer would make no sense: it is kept at most at it.
@@ -141,10 +150,16 @@ public class NegotiationAiService {
             read.marginEuros(), read.marginPercent(), read.median());
     }
 
-    private void appendWorkspaceSignals(StringBuilder context, Project project, Freelance freelance) {
+    private static void addCompanyRef(List<ExternalCompanyRef> refs, String label, Client company) {
+        if (company != null && company.getSiren() != null && !company.getSiren().isBlank()) {
+            refs.add(new ExternalCompanyRef(label, company.getCompanyName(), company.getSiren()));
+        }
+    }
+
+    private void appendDbWorkspaceSignals(StringBuilder context, Project project, Freelance freelance) {
         StringBuilder signals = new StringBuilder();
-        appendCompanySignal(signals, "Client", project.getClient());
-        appendCompanySignal(signals, "ESN", project.getMiddleman());
+        appendCompanyScorecardSignal(signals, "Client", project.getClient());
+        appendCompanyScorecardSignal(signals, "ESN", project.getMiddleman());
         if (nonSolicitation != null && freelance != null) {
             try {
                 for (NonSolicitationDto clause : nonSolicitation.forFreelance(freelance.getId(),
@@ -159,11 +174,35 @@ public class NegotiationAiService {
                 // Best-effort enrichment.
             }
         }
-        if (commuteService != null && project.getId() != null) {
+        if (!signals.isEmpty()) {
+            context.append("<signals>\n").append(signals).append("</signals>\n");
+        }
+    }
+
+    private String appendExternalSignals(String baseContext, Long projectId, List<ExternalCompanyRef> companies) {
+        StringBuilder external = new StringBuilder();
+        if (companyHealth != null) {
+            for (ExternalCompanyRef ref : companies) {
+                try {
+                    CompanyHealthDto health = companyHealth.check(ref.siren());
+                    if (health != null && health.checked()) {
+                        if (health.closed()) {
+                            external.append(ref.label()).append(" legal health (").append(ref.name()).append("): CLOSED\n");
+                        } else if (health.procedure() != null) {
+                            external.append(ref.label()).append(" legal health (").append(ref.name()).append("): ")
+                                .append(health.procedure()).append('\n');
+                        }
+                    }
+                } catch (RuntimeException ignored) {
+                    // Best-effort enrichment.
+                }
+            }
+        }
+        if (commuteService != null && projectId != null) {
             try {
-                for (CommuteInfoDto info : commuteService.getProjectCommute(project.getId())) {
+                for (CommuteInfoDto info : commuteService.getProjectCommute(projectId)) {
                     if (info.getDurationInSeconds() != null && info.getDurationInSeconds() > 0) {
-                        signals.append("Commute (").append(info.getTravelMode()).append("): ")
+                        external.append("Commute (").append(info.getTravelMode()).append("): ")
                             .append(Math.round(info.getDurationInSeconds() / 60.0)).append(" min\n");
                     }
                 }
@@ -171,12 +210,13 @@ public class NegotiationAiService {
                 // Best-effort enrichment.
             }
         }
-        if (!signals.isEmpty()) {
-            context.append("<signals>\n").append(signals).append("</signals>\n");
+        if (external.isEmpty()) {
+            return baseContext;
         }
+        return baseContext + "<external_signals>\n" + external + "</external_signals>\n";
     }
 
-    private void appendCompanySignal(StringBuilder signals, String label, Client company) {
+    private void appendCompanyScorecardSignal(StringBuilder signals, String label, Client company) {
         if (company == null) {
             return;
         }
@@ -190,21 +230,6 @@ public class NegotiationAiService {
                         signals.append(", avg offer ").append(sc.offerRate()).append(" EUR");
                     }
                     signals.append('\n');
-                }
-            } catch (RuntimeException ignored) {
-                // Best-effort enrichment.
-            }
-        }
-        if (companyHealth != null && company.getSiren() != null && !company.getSiren().isBlank()) {
-            try {
-                CompanyHealthDto health = companyHealth.check(company.getSiren());
-                if (health != null && health.checked()) {
-                    if (health.closed()) {
-                        signals.append(label).append(" legal health (").append(company.getCompanyName()).append("): CLOSED\n");
-                    } else if (health.procedure() != null) {
-                        signals.append(label).append(" legal health (").append(company.getCompanyName()).append("): ")
-                            .append(health.procedure()).append('\n');
-                    }
                 }
             } catch (RuntimeException ignored) {
                 // Best-effort enrichment.

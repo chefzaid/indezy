@@ -93,6 +93,12 @@ public class NetworkPostService {
     private final NetworkBookmarkRepository bookmarks;
     private final NetworkPostImpressionRepository impressions;
     private final NetworkPostDismissalRepository dismissals;
+    private Transactions tx = Transactions.inline();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setTransactions(Transactions transactions) {
+        this.tx = transactions != null ? transactions : Transactions.inline();
+    }
     private final NetworkCommunityRepository communities;
     private final NetworkCommunityMemberRepository communityMembers;
     private final AdminService admin;
@@ -557,12 +563,15 @@ public class NetworkPostService {
         return reread(post, userId);
     }
 
-    /** Re-fetches the link preview card of the first link in the author's own post. */
-    @Transactional
+    /** Re-fetches the link preview card of the first link in the author's own post without holding a DB tx across HTTP. */
     public NetworkDtos.Post refreshPreview(Long userId, Long postId) {
-        NetworkPost post = ownPost(userId, postId);
-        previews.forceRefresh(post);
-        return reread(post, userId);
+        Optional<String> link = tx.read(() -> NetworkLinkPreviews.firstLink(ownPost(userId, postId).getText()));
+        Optional<dev.swirlit.indezy.model.NetworkLinkPreview> card = link.flatMap(url -> previews.fetchCard(url, postId));
+        return tx.write(() -> {
+            NetworkPost post = ownPost(userId, postId);
+            previews.applyRefreshed(post, card);
+            return reread(post, userId);
+        });
     }
 
     /** Returns the author's own post after verifying active network membership. */

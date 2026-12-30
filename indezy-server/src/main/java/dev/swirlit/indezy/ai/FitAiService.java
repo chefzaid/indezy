@@ -93,15 +93,22 @@ public class FitAiService {
         }
     }
 
+    private record ExternalCompanyRef(String label, String name, String siren) {
+    }
+
+    private record FitRead(String context, Long projectId, List<ExternalCompanyRef> companies) {
+    }
+
     public Fit weigh(Long userId, Long projectId, DocumentLanguage language, String priorities) {
-        String context = transactions.read(() -> fitContext(projectId, language, priorities));
+        FitRead read = transactions.read(() -> fitContext(projectId, language, priorities));
+        String context = appendExternalSignals(read.context(), read.projectId(), read.companies());
         Fit fit = ai.structured(userId, AiFeature.FIT, SYSTEM, context, Fit.class, MAX_TOKENS, OutputConfig.Effort.MEDIUM);
         return new Fit(Math.max(0, Math.min(SCORE_MAX, fit.score())), Objects.toString(fit.verdict(), "").strip(), first(fit.pros()),
             first(fit.cons()), first(fit.softCriteria()), first(fit.questions()), Objects.toString(fit.rateAdvice(), "").strip(),
             Math.max(0, fit.suggestedRate()));
     }
 
-    private String fitContext(Long projectId, DocumentLanguage language, String priorities) {
+    private FitRead fitContext(Long projectId, DocumentLanguage language, String priorities) {
         Project project = projects.findById(projectId).orElseThrow(() -> new ResourceNotFoundException("Project not found"));
         Freelance freelance = project.getFreelance();
         User user = freelance == null ? null : users.findByEmail(freelance.getEmail()).orElse(null);
@@ -129,7 +136,7 @@ public class FitAiService {
             .append("Start: ").append(Objects.toString(project.getStartDate(), "unknown")).append(", duration: ")
             .append(project.getDurationInMonths() == null ? "unknown" : project.getDurationInMonths() + " months").append('\n')
             .append("Description: ").append(description, 0, Math.min(description.length(), DESCRIPTION_MAX)).append("\n</mission>\n");
-        appendWorkspaceSignals(context, project, freelance);
+        appendDbWorkspaceSignals(context, project, freelance);
         context.append("<profile>\n");
         if (user != null) {
             Map<String, SkillDetail> details = user.getSkillDetails();
@@ -149,13 +156,22 @@ public class FitAiService {
             String kept = priorities.strip();
             context.append("<priorities>\n").append(kept, 0, Math.min(kept.length(), PRIORITIES_MAX)).append("\n</priorities>\n");
         }
-        return context.toString();
+        List<ExternalCompanyRef> refs = new java.util.ArrayList<>();
+        addCompanyRef(refs, "Client", project.getClient());
+        addCompanyRef(refs, "ESN", project.getMiddleman());
+        return new FitRead(context.toString(), project.getId(), List.copyOf(refs));
     }
 
-    private void appendWorkspaceSignals(StringBuilder context, Project project, Freelance freelance) {
+    private static void addCompanyRef(List<ExternalCompanyRef> refs, String label, Client company) {
+        if (company != null && company.getSiren() != null && !company.getSiren().isBlank()) {
+            refs.add(new ExternalCompanyRef(label, company.getCompanyName(), company.getSiren()));
+        }
+    }
+
+    private void appendDbWorkspaceSignals(StringBuilder context, Project project, Freelance freelance) {
         StringBuilder signals = new StringBuilder();
-        appendCompanySignal(signals, "Client", project.getClient());
-        appendCompanySignal(signals, "ESN", project.getMiddleman());
+        appendCompanyDbSignal(signals, "Client", project.getClient());
+        appendCompanyDbSignal(signals, "ESN", project.getMiddleman());
         if (nonSolicitation != null && freelance != null) {
             try {
                 List<NonSolicitationDto> clauses = nonSolicitation.forFreelance(freelance.getId(),
@@ -171,28 +187,53 @@ public class FitAiService {
                 // Non-solicitation lookup is best-effort enrichment.
             }
         }
-        if (commuteService != null && project.getId() != null) {
+        if (!signals.isEmpty()) {
+            context.append("<signals>\n").append(signals).append("</signals>\n");
+        }
+    }
+
+    private String appendExternalSignals(String baseContext, Long projectId, List<ExternalCompanyRef> companies) {
+        StringBuilder external = new StringBuilder();
+        if (companyHealth != null) {
+            for (ExternalCompanyRef ref : companies) {
+                try {
+                    CompanyHealthDto health = companyHealth.check(ref.siren());
+                    if (health != null && health.checked()) {
+                        if (health.closed()) {
+                            external.append(ref.label()).append(" legal health (").append(ref.name()).append("): CLOSED\n");
+                        } else if (health.procedure() != null) {
+                            external.append(ref.label()).append(" legal health (").append(ref.name()).append("): ")
+                                .append(health.procedure()).append('\n');
+                        }
+                    }
+                } catch (RuntimeException ignored) {
+                    // External directory lookup is best-effort enrichment.
+                }
+            }
+        }
+        if (commuteService != null && projectId != null) {
             try {
-                for (CommuteInfoDto info : commuteService.getProjectCommute(project.getId())) {
+                for (CommuteInfoDto info : commuteService.getProjectCommute(projectId)) {
                     if (info.getDurationInSeconds() != null && info.getDurationInSeconds() > 0) {
-                        signals.append("Commute (").append(info.getTravelMode()).append("): ")
+                        external.append("Commute (").append(info.getTravelMode()).append("): ")
                             .append(Math.round(info.getDurationInSeconds() / 60.0)).append(" min");
                         if (info.getRushDurationInSeconds() != null) {
-                            signals.append(" (rush: ").append(Math.round(info.getRushDurationInSeconds() / 60.0)).append(" min)");
+                            external.append(" (rush: ").append(Math.round(info.getRushDurationInSeconds() / 60.0)).append(" min)");
                         }
-                        signals.append('\n');
+                        external.append('\n');
                     }
                 }
             } catch (RuntimeException ignored) {
                 // Commute lookup is best-effort enrichment.
             }
         }
-        if (!signals.isEmpty()) {
-            context.append("<signals>\n").append(signals).append("</signals>\n");
+        if (external.isEmpty()) {
+            return baseContext;
         }
+        return baseContext + "<external_signals>\n" + external + "</external_signals>\n";
     }
 
-    private void appendCompanySignal(StringBuilder signals, String label, Client company) {
+    private void appendCompanyDbSignal(StringBuilder signals, String label, Client company) {
         if (company == null) {
             return;
         }
@@ -213,21 +254,6 @@ public class FitAiService {
                 }
             } catch (RuntimeException ignored) {
                 // Scorecard lookup is best-effort enrichment.
-            }
-        }
-        if (companyHealth != null && company.getSiren() != null && !company.getSiren().isBlank()) {
-            try {
-                CompanyHealthDto health = companyHealth.check(company.getSiren());
-                if (health != null && health.checked()) {
-                    if (health.closed()) {
-                        signals.append(label).append(" legal health (").append(company.getCompanyName()).append("): CLOSED\n");
-                    } else if (health.procedure() != null) {
-                        signals.append(label).append(" legal health (").append(company.getCompanyName()).append("): ")
-                            .append(health.procedure()).append('\n');
-                    }
-                }
-            } catch (RuntimeException ignored) {
-                // External directory lookup is best-effort enrichment.
             }
         }
     }

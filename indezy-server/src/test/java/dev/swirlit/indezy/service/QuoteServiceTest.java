@@ -159,6 +159,7 @@ class QuoteServiceTest {
     void extendDecideDepositAndInvoiceEnforceLifecycleGuards() {
         Quote q = draftQuote(11L);
         when(quotes.findByIdAndFreelanceId(11L, 1L)).thenReturn(Optional.of(q));
+        when(quotes.findByIdAndFreelanceIdForUpdate(11L, 1L)).thenReturn(Optional.of(q));
         when(quotes.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
 
         // Draft cannot be extended, decided, or invoiced
@@ -327,6 +328,7 @@ class QuoteServiceTest {
         creditedFinal.setKind(InvoiceKind.INVOICE);
         creditedFinal.setStatus(InvoiceStatus.CREDITED);
         when(invoiceRepository.findByQuoteId(20L)).thenReturn(List.of(creditedDep, creditedFinal));
+        when(quotes.findByIdAndFreelanceIdForUpdate(20L, 1L)).thenReturn(Optional.of(draft));
         service.deposit(1L, 20L);
         service.invoice(1L, 20L);
         verify(invoiceService).depositFromQuote(1L, draft);

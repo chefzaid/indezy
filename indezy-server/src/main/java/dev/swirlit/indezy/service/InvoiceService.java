@@ -90,6 +90,12 @@ public class InvoiceService {
     private PurchaseOrderRepository purchaseOrders;
     private dev.swirlit.indezy.repository.ProjectMilestoneRepository projectMilestones;
     private dev.swirlit.indezy.repository.DocumentTermsFileRepository termsFiles;
+    private dev.swirlit.indezy.repository.ActivityReportRepository activityReportRepository;
+
+    @Autowired(required = false)
+    void setActivityReportRepository(dev.swirlit.indezy.repository.ActivityReportRepository repo) {
+        this.activityReportRepository = repo;
+    }
 
     /** The Word templates; without them, as in unit tests, Word copies take the built-in layout. */
     @Autowired(required = false)
@@ -219,6 +225,10 @@ public class InvoiceService {
         ActivityReportDto report = activityReports.getReport(request.projectId(), month);
         if (!invoiceable(report)) {
             throw new InvalidStateException("Only an activity report with days worked, and not rejected, can be invoiced");
+        }
+        if (activityReportRepository != null && report.getId() != null) {
+            // Serialize concurrent draft-invoice creations for the same activity report.
+            activityReportRepository.findByIdForUpdate(report.getId());
         }
         invoices.findFirstByActivityReportIdAndStatusNot(report.getId(), InvoiceStatus.CREDITED).ifPresent(existing -> {
             throw new InvalidStateException("This activity report is already invoiced");

@@ -137,9 +137,9 @@ public class NetworkDraftService {
         for (NetworkDraft due : drafts.findDue(clock.instant(), PageRequest.of(0, BATCH))) {
             try {
                 transaction.executeWithoutResult(status -> publish(due.getAuthorId(), due.getId()));
-            } catch (ResourceNotFoundException e) {
-                // Already published or deleted concurrently by the member or another replica.
-                log.debug("Scheduled draft {} already gone", due.getId());
+            } catch (ResourceNotFoundException | org.springframework.dao.OptimisticLockingFailureException e) {
+                // Already published, edited, or deleted concurrently by the member or another replica.
+                log.debug("Scheduled draft {} handled concurrently: {}", due.getId(), e.getClass().getSimpleName());
             } catch (InvalidStateException e) {
                 // Terminal state (left the network, suspended, disabled/deleted account): unschedule so the queue keeps moving.
                 log.debug("Unscheduling draft {} after terminal failure: {}", due.getId(), e.getMessage());

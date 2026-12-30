@@ -63,15 +63,17 @@ public class ProspectionSequenceJob {
     public int dispatchDue() {
         Instant now = clock.instant();
         List<CampaignRecipient> due = transactions.read(() ->
-            recipients.findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(CampaignRecipientStatus.ACTIVE, now));
+            recipients.findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(
+                CampaignRecipientStatus.ACTIVE, now, org.springframework.data.domain.PageRequest.of(0, BATCH_LIMIT)));
         int sent = 0;
-        int processed = 0;
         for (CampaignRecipient candidate : due) {
-            if (processed >= BATCH_LIMIT) {
-                break;
+            DispatchTask task;
+            try {
+                task = transactions.write(() -> claimAndPrepare(candidate.getId(), now));
+            } catch (org.springframework.dao.OptimisticLockingFailureException e) {
+                log.debug("Sequence recipient {} claimed concurrently by another replica", candidate.getId());
+                continue;
             }
-            processed++;
-            DispatchTask task = transactions.write(() -> claimAndPrepare(candidate.getId(), now));
             if (task == null) {
                 continue;
             }

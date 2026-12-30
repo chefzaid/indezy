@@ -159,7 +159,7 @@ public class PushService {
             return;
         }
         List<Long> recipients = List.copyOf(userIds);
-        applicationTaskExecutor.execute(() -> recipients.forEach(userId -> {
+        Runnable dispatch = () -> applicationTaskExecutor.execute(() -> recipients.forEach(userId -> {
             Optional<User> user = users.findById(userId);
             if (user.isEmpty() || eventsOff(user.get()).contains(event)) {
                 return;
@@ -170,6 +170,17 @@ public class PushService {
             String[] text = texts.getOrDefault(language, texts.get(DocumentLanguage.FR));
             subscriptions.findByUserId(userId).forEach(subscription -> send(subscription, text[0], text[1], url));
         }));
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                new org.springframework.transaction.support.TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        dispatch.run();
+                    }
+                });
+        } else {
+            dispatch.run();
+        }
     }
 
     /** The events the account turned off. */

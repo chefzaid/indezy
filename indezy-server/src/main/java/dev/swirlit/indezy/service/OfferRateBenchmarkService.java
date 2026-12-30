@@ -54,15 +54,27 @@ public class OfferRateBenchmarkService {
     record Key(String skillKey, String regionCode) {
     }
 
+    private static final long ADVISORY_LOCK_KEY = 71042914L;
+
     private final JobOfferRepository offers;
     private final OfferRateBenchmarkRepository benchmarks;
     private final OfferRateHistoryRepository history;
     private final Clock clock;
     private final ExpiringValue<Map<Key, OfferRateBenchmark>> medians = new ExpiringValue<>(KEEP_FOR, this::readMedians);
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setJdbc(org.springframework.jdbc.core.JdbcTemplate jdbcTemplate) {
+        this.jdbc = jdbcTemplate;
+    }
 
     /** Computes the medians again from the open offers and replaces the stored ones; how many were kept. */
     @Transactional
     public int refresh() {
+        if (!tryAdvisoryLock()) {
+            log.debug("Rate benchmark refresh skipped: another replica holds the advisory lock");
+            return 0;
+        }
         Instant now = clock.instant();
         Map<Object, Object[]> missions = new HashMap<>();
         for (Object[] row : offers.findRatedMainSkills(now)) {
@@ -179,6 +191,15 @@ public class OfferRateBenchmarkService {
         benchmark.setOffers(rates.size());
         benchmark.setComputedAt(now);
         return benchmark;
+    }
+
+    private boolean tryAdvisoryLock() {
+        org.springframework.jdbc.core.JdbcTemplate template = this.jdbc;
+        if (template == null || !dev.swirlit.indezy.config.PostgresCatalog.isPostgres(template)) {
+            return true;
+        }
+        Boolean locked = template.queryForObject("SELECT pg_try_advisory_xact_lock(?)", Boolean.class, ADVISORY_LOCK_KEY);
+        return Boolean.TRUE.equals(locked);
     }
 
     /** The spelling written most, the first in alphabetical order among equals. */

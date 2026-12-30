@@ -122,7 +122,7 @@ class ProspectionSequenceJobTest {
     @Test
     void dispatchesStepWithBookingLinkAndAdvancesToNextStep() {
         CampaignRecipient r = recipient(1L, 1, NOW.minusSeconds(60));
-        when(recipients.findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(CampaignRecipientStatus.ACTIVE, NOW))
+        when(recipients.findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(eq(CampaignRecipientStatus.ACTIVE), eq(NOW), any()))
             .thenReturn(List.of(r));
         when(recipients.findById(1L)).thenReturn(Optional.of(r));
         when(contacts.findById(100L)).thenReturn(Optional.of(activeContact()));
@@ -153,7 +153,7 @@ class ProspectionSequenceJobTest {
     @Test
     void marksCompletedAfterFinalStep() {
         CampaignRecipient r = recipient(2L, 2, NOW.minusSeconds(60));
-        when(recipients.findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(CampaignRecipientStatus.ACTIVE, NOW))
+        when(recipients.findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(eq(CampaignRecipientStatus.ACTIVE), eq(NOW), any()))
             .thenReturn(List.of(r));
         when(recipients.findById(2L)).thenReturn(Optional.of(r));
         when(contacts.findById(100L)).thenReturn(Optional.of(activeContact()));
@@ -178,7 +178,7 @@ class ProspectionSequenceJobTest {
         inactiveOwner.setContactId(102L);
         inactiveOwner.setFreelanceId(8L);
 
-        when(recipients.findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(CampaignRecipientStatus.ACTIVE, NOW))
+        when(recipients.findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(eq(CampaignRecipientStatus.ACTIVE), eq(NOW), any()))
             .thenReturn(List.of(uncontactable, replied, inactiveOwner));
         when(recipients.findById(3L)).thenReturn(Optional.of(uncontactable));
         when(recipients.findById(4L)).thenReturn(Optional.of(replied));
@@ -219,7 +219,7 @@ class ProspectionSequenceJobTest {
     @Test
     void defersOnDailyCapAndStopsOnDncInvalidState() {
         CampaignRecipient capped = recipient(6L, 1, NOW.minusSeconds(60));
-        when(recipients.findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(CampaignRecipientStatus.ACTIVE, NOW))
+        when(recipients.findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(eq(CampaignRecipientStatus.ACTIVE), eq(NOW), any()))
             .thenReturn(List.of(capped));
         when(recipients.findById(6L)).thenReturn(Optional.of(capped));
         when(contacts.findById(100L)).thenReturn(Optional.of(activeContact()));
@@ -233,5 +233,24 @@ class ProspectionSequenceJobTest {
         assertThat(job.dispatchDue()).isZero();
         assertThat(capped.getStatus()).isEqualTo(CampaignRecipientStatus.ACTIVE);
         assertThat(capped.getNextSendAt()).isAfter(NOW.plusSeconds(3600));
+    }
+
+    @Test
+    void continuesLoopWhenAnotherReplicaClaimsRecipientConcurrently() {
+        CampaignRecipient contended = recipient(7L, 1, NOW.minusSeconds(60));
+        CampaignRecipient next = recipient(8L, 1, NOW.minusSeconds(60));
+        when(recipients.findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(eq(CampaignRecipientStatus.ACTIVE), eq(NOW), any()))
+            .thenReturn(List.of(contended, next));
+        when(recipients.findById(7L)).thenThrow(new org.springframework.orm.ObjectOptimisticLockingFailureException(
+            CampaignRecipient.class, 7L));
+        when(recipients.findById(8L)).thenReturn(Optional.of(next));
+        when(contacts.findById(100L)).thenReturn(Optional.of(activeContact()));
+        when(freelances.findById(7L)).thenReturn(Optional.of(freelance()));
+        when(users.findByEmail("alice@indezy.test")).thenReturn(Optional.of(activeUser()));
+        when(interactions.findByContactIdOrderByOccurredOnDescIdDesc(100L)).thenReturn(List.of());
+        when(steps.findByCampaignIdOrderByStepOrderAsc(10L)).thenReturn(List.of(step(1, 0, "Hi", "Body", false)));
+
+        assertThat(job.dispatchDue()).isEqualTo(1);
+        assertThat(next.getStatus()).isEqualTo(CampaignRecipientStatus.COMPLETED);
     }
 }

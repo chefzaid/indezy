@@ -301,7 +301,8 @@ class NetworkPostServiceTest {
         service.dismissPreview(1L, 10L);
         service.refreshPreview(1L, 10L);
         verify(previews).dismiss(p);
-        verify(previews).forceRefresh(p);
+        verify(previews).fetchCard("https://b.test", 10L);
+        verify(previews).applyRefreshed(eq(p), any());
 
         when(posts.findById(10L)).thenReturn(Optional.of(p));
         NetworkPostVersion v = new NetworkPostVersion();

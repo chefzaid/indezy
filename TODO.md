@@ -12,7 +12,7 @@ Third deep codebase-verified consolidation pass targeting newly surfaced securit
   - Enforce `doNotContact`, `emailComplainedAt`, and `anonymizedAt` in `ContactEmailService.prepare()`.
   - Add `@Valid` + `@NotNull @Size(max = 200)` on `InterviewStepController.reorderSteps`, and add `Permissions-Policy "camera=(), microphone=(self), geolocation=(), payment=(), usb=()"` to `indezy-web/nginx.conf`.
 
-- [ ] **Batch AU — Backend Transaction-Across-HTTP Elimination & HA Concurrency Hardening**
+- [x] **Batch AU — Backend Transaction-Across-HTTP Elimination & HA Concurrency Hardening**
   - Remove DB transactions held across external HTTP calls in `OfferRelocation.locateStoredOffers()`, `NetworkPostService.refreshPreview()` / `NetworkLinkPreviews.forceRefresh()`, `ExternalBenchmarksService.getBenchmarks()` / `saveSnapshot()`, `CompanyReputationService.search()` / `profile()`, `NegotiationAiService.prepare()`, and `FitAiService.weigh()`.
   - Decouple `AutopilotService.runNightly()` from holding a pinned HikariCP connection across Anthropic LLM batches (atomic per-user daily claim) and fix `AutopilotService.sendDraft()` double-send & `@Transactional` self-invocation.
   - Harden multi-replica scheduled jobs (`ProspectionSequenceJob` per-item `OptimisticLockingFailureException` catch + bounded page query; `OfferRateBenchmarkService.refresh()` & `OfferScheduler.keyStoredOffers()` HA locks; `NetworkMeetupService.remindDue()` atomic claim; `NetworkDraftService.publishDue()` optimistic-lock handling).

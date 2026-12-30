@@ -96,7 +96,7 @@ class ExternalBenchmarksServiceTest {
             null, new BigDecimal("4.2"), new BigDecimal("4.0"), new BigDecimal("3.9"), new BigDecimal("3.7"),
             new BigDecimal("4.1"), 78, 82, 320, "https://www.glassdoor.fr/Avis/Acme", "Captured manually");
         service.saveSnapshot(10L, 20L, ok);
-        verify(snapshots).save(any(ExternalCompanySnapshot.class));
+        verify(snapshots).saveAndFlush(any(ExternalCompanySnapshot.class));
 
         service.deleteSnapshot(10L, 20L, null);
         verify(snapshots).deleteByFreelanceIdAndClientIdAndSource(10L, 20L, "GLASSDOOR");

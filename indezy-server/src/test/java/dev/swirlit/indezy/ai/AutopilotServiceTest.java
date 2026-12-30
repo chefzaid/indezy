@@ -165,6 +165,7 @@ class AutopilotServiceTest {
         when(freelances.findByEmail("paul@example.com")).thenReturn(Optional.of(workspace));
         when(ai.status(4L)).thenReturn(new AiDtos.Status(true, null, false, null, Map.of(), 0, 10, Map.of()));
         when(users.findByAutopilotTrue()).thenReturn(List.of(broken, fine));
+        when(users.claimAutopilotRun(anyLong(), any())).thenReturn(1);
         when(search.foundBetween(eq(9L), any(), any(), any(), anyInt())).thenThrow(new IllegalStateException("search down"));
         when(search.foundBetween(eq(10L), any(), any(), any(), anyInt())).thenReturn(new OfferPageDto(List.of(), 0, 0, 0, 1, false, true));
 

@@ -294,7 +294,8 @@ public class NetworkMeetupService {
                 continue;
             }
             for (NetworkMeetupAttendee attendee : attendees.findByMeetupIdOrderByCreatedAtAsc(meetup.getId())) {
-                if (!Boolean.TRUE.equals(attendee.getReminded())) {
+                if (!Boolean.TRUE.equals(attendee.getReminded()) &&
+                        (attendee.getId() == null || attendees.claimReminder(attendee.getId()) == 1)) {
                     attendee.setReminded(true);
                     notices.meetup(attendee.getUserId(), NetworkNotificationType.MEETUP_REMINDER, meetup.getId());
                     reminded++;
