@@ -178,11 +178,30 @@ public class ClientService {
     /** Deletes the clients of {@code ids} that no mission or billing document depends on, and keeps the others. */
     public BulkDeleteResult deleteAll(List<Long> ids) {
         Set<Long> uniqueIds = new LinkedHashSet<>(ids);
+        if (uniqueIds.isEmpty()) {
+            return new BulkDeleteResult(0, 0);
+        }
+        Set<Long> blockedByFinancialDocs = new java.util.HashSet<>();
+        if (invoiceRepository != null) {
+            List<Long> invoiced = invoiceRepository.findClientIdsWithInvoices(uniqueIds);
+            if (invoiced != null) {
+                blockedByFinancialDocs.addAll(invoiced);
+            }
+        }
+        if (quoteRepository != null) {
+            List<Long> quoted = quoteRepository.findClientIdsWithQuotes(uniqueIds);
+            if (quoted != null) {
+                blockedByFinancialDocs.addAll(quoted);
+            }
+        }
         int deleted = 0;
         // One at a time: detaching a client from the pipeline templates clears the persistence context.
         for (Long id : uniqueIds) {
+            if (blockedByFinancialDocs.contains(id)) {
+                continue;
+            }
             Client client = clientRepository.findById(id).orElse(null);
-            if (client != null && !hasProjects(client) && !hasFinancialDocuments(client)) {
+            if (client != null && !hasProjects(client)) {
                 remove(client);
                 deleted++;
             }

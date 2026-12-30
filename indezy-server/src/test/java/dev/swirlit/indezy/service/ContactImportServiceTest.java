@@ -199,7 +199,7 @@ class ContactImportServiceTest {
         assertThat(result.getImported()).isEqualTo(1);
         assertThat(result.getSkipped()).isEqualTo(1);
 
-        verify(contactRepository, times(1)).save(any(Contact.class));
+        verify(contactRepository, times(1)).saveAll(any());
     }
 
     @Test
@@ -211,7 +211,7 @@ class ContactImportServiceTest {
         }
         assertThatThrownBy(() -> contactImportService.importForClient(5L, csv.toString()))
             .isInstanceOf(IllegalArgumentException.class).hasMessage("Import at most 1,000 contacts at once");
-        verify(contactRepository, never()).save(any(Contact.class));
+        verify(contactRepository, never()).saveAll(any());
 
         // A thousand are imported, their emails checked against the workspace's in one query.
         String thousand = csv.substring(0, csv.lastIndexOf("Contact" + ContactImportService.CONTACTS_MAX));
@@ -236,9 +236,10 @@ class ContactImportServiceTest {
 
         assertThat(result.getImported()).isEqualTo(2);
         assertThat(result.getSkipped()).isEqualTo(2);
-        org.mockito.ArgumentCaptor<Contact> saved = org.mockito.ArgumentCaptor.forClass(Contact.class);
-        verify(contactRepository, times(2)).save(saved.capture());
-        assertThat(saved.getAllValues()).extracting(Contact::getFirstName, Contact::getEmail)
+        @SuppressWarnings("unchecked")
+        org.mockito.ArgumentCaptor<List<Contact>> saved = org.mockito.ArgumentCaptor.forClass(List.class);
+        verify(contactRepository).saveAll(saved.capture());
+        assertThat(saved.getValue()).extracting(Contact::getFirstName, Contact::getEmail)
             .containsExactly(org.assertj.core.groups.Tuple.tuple("Marie", "Marie@X.com"), org.assertj.core.groups.Tuple.tuple("Jean", null));
     }
 
@@ -249,9 +250,10 @@ class ContactImportServiceTest {
 
         contactImportService.importForClient(5L, csv);
 
-        org.mockito.ArgumentCaptor<Contact> saved = org.mockito.ArgumentCaptor.forClass(Contact.class);
-        verify(contactRepository).save(saved.capture());
-        assertThat(saved.getValue().getFirstName()).hasSize(ContactImportService.FIELD_MAX);
+        @SuppressWarnings("unchecked")
+        org.mockito.ArgumentCaptor<List<Contact>> saved = org.mockito.ArgumentCaptor.forClass(List.class);
+        verify(contactRepository).saveAll(saved.capture());
+        assertThat(saved.getValue().getFirst().getFirstName()).hasSize(ContactImportService.FIELD_MAX);
     }
 
     @Test
@@ -276,9 +278,10 @@ class ContactImportServiceTest {
         when(clientRepository.findById(5L)).thenReturn(Optional.of(client));
         when(contactRepository.findLowerEmailsIn(eq(1L), any())).thenReturn(List.of());
         contactImportService.importForClient(5L, csv);
-        org.mockito.ArgumentCaptor<Contact> saved = org.mockito.ArgumentCaptor.forClass(Contact.class);
-        verify(contactRepository).save(saved.capture());
-        assertThat(saved.getValue().getJobTitle()).isEqualTo("Engineering Manager");
+        @SuppressWarnings("unchecked")
+        org.mockito.ArgumentCaptor<List<Contact>> saved = org.mockito.ArgumentCaptor.forClass(List.class);
+        verify(contactRepository).saveAll(saved.capture());
+        assertThat(saved.getValue().getFirst().getJobTitle()).isEqualTo("Engineering Manager");
     }
 
     @Test
@@ -309,7 +312,10 @@ class ContactImportServiceTest {
         ContactImportResultDto result = contactImportService.importForFreelance(1L, csv, null);
         assertThat(result.getImported()).isEqualTo(2);
         verify(clientRepository, times(1)).save(any(Client.class));
-        verify(contactRepository, times(2)).save(any(Contact.class));
+        @SuppressWarnings("unchecked")
+        org.mockito.ArgumentCaptor<List<Contact>> saved = org.mockito.ArgumentCaptor.forClass(List.class);
+        verify(contactRepository).saveAll(saved.capture());
+        assertThat(saved.getValue()).hasSize(2);
     }
 
     @Test
@@ -623,7 +629,7 @@ class ContactImportServiceTest {
 
         // importForClient rejects overlong email cleanly (email() returns null) and truncates >255-char fields
         when(clientRepository.findById(5L)).thenReturn(Optional.of(client));
-        when(contactRepository.save(any(Contact.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(contactRepository.saveAll(any())).thenAnswer(inv -> inv.getArgument(0));
         String overlong = "First Name,Email,Notes\n" + "A".repeat(300) + "," + "x".repeat(250) + "@example.com,ok\n";
         assertThat(contactImportService.importForClient(5L, overlong).getImported()).isEqualTo(1);
     }

@@ -40,7 +40,10 @@ import java.util.List;
         @Index(name = "idx_invoices_project", columnList = "project_id"),
         @Index(name = "idx_invoices_activity_report", columnList = "activity_report_id"),
         @Index(name = "idx_invoices_credited_invoice", columnList = "credited_invoice_id"),
-        @Index(name = "idx_invoices_quote", columnList = "quote_id")
+        @Index(name = "idx_invoices_quote", columnList = "quote_id"),
+        @Index(name = "idx_invoices_seller_logo", columnList = "seller_logo_id"),
+        @Index(name = "idx_invoices_seller_letterhead", columnList = "seller_letterhead_id"),
+        @Index(name = "idx_invoices_seller_font", columnList = "seller_font_file_id")
     },
     uniqueConstraints = @UniqueConstraint(name = "uk_invoices_number", columnNames = {"freelance_id", "number"}))
 @Getter

@@ -35,7 +35,10 @@ import java.util.List;
         @Index(name = "idx_quotes_freelance_status", columnList = "freelance_id, status"),
         @Index(name = "idx_quotes_client", columnList = "client_id"),
         @Index(name = "idx_quotes_project", columnList = "project_id"),
-        @Index(name = "idx_quotes_terms_file", columnList = "terms_file_id")
+        @Index(name = "idx_quotes_terms_file", columnList = "terms_file_id"),
+        @Index(name = "idx_quotes_seller_logo", columnList = "seller_logo_id"),
+        @Index(name = "idx_quotes_seller_letterhead", columnList = "seller_letterhead_id"),
+        @Index(name = "idx_quotes_seller_font", columnList = "seller_font_file_id")
     },
     uniqueConstraints = @UniqueConstraint(name = "uk_quotes_number", columnNames = {"freelance_id", "number"}))
 @Getter

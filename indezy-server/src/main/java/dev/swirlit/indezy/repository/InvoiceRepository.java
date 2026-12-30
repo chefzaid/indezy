@@ -38,6 +38,9 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
     boolean existsByClientId(Long clientId);
 
+    @Query("SELECT DISTINCT i.clientId FROM Invoice i WHERE i.clientId IN :clientIds")
+    List<Long> findClientIdsWithInvoices(@Param("clientIds") java.util.Collection<Long> clientIds);
+
     boolean existsByProjectId(Long projectId);
 
     boolean existsBySellerLogoId(Long logoId);

@@ -338,6 +338,8 @@ class ClientServiceTest {
         verify(contactRepository).clearManager(List.of(50L));
 
         clientService.setContactService(contactService);
+        when(invoices.findClientIdsWithInvoices(any())).thenReturn(List.of(12L));
+        when(quotes.findClientIdsWithQuotes(any())).thenReturn(List.of());
         when(clientRepository.findById(99L)).thenReturn(Optional.empty());
         BulkDeleteResult res = clientService.deleteAll(List.of(10L, 12L, 14L, 99L, 14L));
         assertThat(res.deleted()).isEqualTo(1);

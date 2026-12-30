@@ -347,9 +347,11 @@ class InterviewBriefServiceTest {
         iv1.setTechnicalRelevanceRating(5);
         iv1.setProcessTags("FAST_AND_RESPECTFUL,UNKNOWN_TAG");
         iv1.setText("Quick and constructive technical call.");
+        iv1.setCompanyKey("siren:552100554");
         iv1.setAdvice("Ask about cloud stack.");
 
         NetworkReview iv2 = new NetworkReview();
+        iv2.setCompanyKey("siren:552100554");
         iv2.setTrack(NetworkReviewTrack.INTERVIEW);
         iv2.setProcessRating(0);
         iv2.setRateRating(0);
@@ -357,18 +359,21 @@ class InterviewBriefServiceTest {
         iv2.setText("Unscored snippet");
 
         NetworkReview iv3 = new NetworkReview();
+        iv3.setCompanyKey("name:grand compte");
         iv3.setTrack(NetworkReviewTrack.INTERVIEW);
         iv3.setProcessRating(3);
         iv3.setRateRating(3);
         iv3.setText("Third snippet");
 
         NetworkReview iv4 = new NetworkReview();
+        iv4.setCompanyKey("siren:552100554");
         iv4.setTrack(NetworkReviewTrack.INTERVIEW);
         iv4.setProcessRating(2);
         iv4.setRateRating(2);
         iv4.setText("Fourth snippet capped at 3");
 
         NetworkReview missionOnly = new NetworkReview();
+        missionOnly.setCompanyKey("name:esn alpha");
         missionOnly.setTrack(NetworkReviewTrack.MISSION);
 
         when(projects.findById(20L)).thenReturn(Optional.of(project));
@@ -379,10 +384,8 @@ class InterviewBriefServiceTest {
         when(cvVersions.findByProjectIdOrderByCreatedAtDescIdDesc(20L)).thenReturn(List.of());
         when(attachments.findSummaries(20L)).thenReturn(List.of());
         when(reviewRepo.findByCompanyKeyInAndStatusOrderByUpdatedAtDescIdDesc(
-            List.of("siren:552100554", "name:grand compte"), NetworkReviewStatus.PUBLISHED))
+            List.of("siren:552100554", "name:grand compte", "name:esn alpha"), NetworkReviewStatus.PUBLISHED))
             .thenReturn(List.of(iv1, iv2, iv3, iv4, missionOnly));
-        when(reviewRepo.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc("name:esn alpha", NetworkReviewStatus.PUBLISHED))
-            .thenReturn(List.of(missionOnly));
 
         InterviewBrief brief = service.getBrief(1L, 20L, 30L);
         assertThat(brief.peerInsights()).singleElement().satisfies(pi -> {
@@ -396,8 +399,14 @@ class InterviewBriefServiceTest {
 
         // Also test ESN with unscored interview only (overall == null) and blank company name skipped
         project.getClient().setCompanyName("   ");
+        NetworkReview esnIv = new NetworkReview();
+        esnIv.setCompanyKey("name:esn alpha");
+        esnIv.setTrack(NetworkReviewTrack.INTERVIEW);
+        esnIv.setProcessRating(0);
+        esnIv.setRateRating(0);
+        esnIv.setText("ESN unscored snippet");
         when(reviewRepo.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc("name:esn alpha", NetworkReviewStatus.PUBLISHED))
-            .thenReturn(List.of(iv2));
+            .thenReturn(List.of(esnIv));
         InterviewBrief esnBrief = service.getBrief(1L, 20L, 30L);
         assertThat(esnBrief.peerInsights()).singleElement().satisfies(pi -> {
             assertThat(pi.kind()).isEqualTo(NetworkReviewKind.ESN);

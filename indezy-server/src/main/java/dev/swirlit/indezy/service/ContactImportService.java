@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.text.Normalizer;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -86,7 +87,7 @@ public class ContactImportService {
             .orElseThrow(() -> new ResourceNotFoundException("Client not found with id: " + clientId));
         Freelance freelance = client.getFreelance();
         Long freelanceId = freelance.getId();
-        int imported = 0;
+        List<Contact> toSave = new ArrayList<>();
         int skipped = 0;
         // An email the workspace or the file already has, case aside, is a duplicate: the workspace's read at once.
         Set<String> emails = new HashSet<>();
@@ -114,9 +115,12 @@ public class ContactImportService {
             contact.setNotes(emptyToNull(parsedContact.notes()));
             contact.setClient(client);
             contact.setFreelance(freelance);
-            contactRepository.save(contact);
-            imported++;
+            toSave.add(contact);
         }
+        if (!toSave.isEmpty()) {
+            contactRepository.saveAll(toSave);
+        }
+        int imported = toSave.size();
         log.debug("Imported {} contact(s), skipped {} duplicate(s) for client {}", imported, skipped, clientId);
         return new ContactImportResultDto(imported, skipped, parsed.size());
     }
@@ -175,7 +179,7 @@ public class ContactImportService {
         boolean isFinal = !Boolean.FALSE.equals(newClientsFinal);
         String city = emptyToNull(defaultCity) != null ? cut(defaultCity.strip()) : DEFAULT_CLIENT_CITY;
 
-        int imported = 0;
+        List<Contact> toSave = new ArrayList<>();
         int skipped = 0;
         for (ParsedContact parsedContact : parsed) {
             String email = email(parsedContact.email());
@@ -198,9 +202,12 @@ public class ContactImportService {
             contact.setNotes(emptyToNull(parsedContact.notes()));
             contact.setClient(targetClient);
             contact.setFreelance(freelance);
-            contactRepository.save(contact);
-            imported++;
+            toSave.add(contact);
         }
+        if (!toSave.isEmpty()) {
+            contactRepository.saveAll(toSave);
+        }
+        int imported = toSave.size();
         log.debug("Imported {} multi-company contact(s), skipped {} duplicate(s) for freelance {}", imported, skipped, freelanceId);
         return new ContactImportResultDto(imported, skipped, parsed.size());
     }

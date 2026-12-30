@@ -18,7 +18,7 @@ Twelfth codebase-verified consolidation pass fixing the unwired `INDEZY_PUBLIC_U
   - Fix Bean Validation bounds on `SubcontractingDtos.*`, `MissionLogDtos.EntryWrite` (null-safe `impactTags` + `@Size`), `ForfaitTrackingDtos.MilestoneWrite`, `ApiTokenDtos.Create`, `AiController.RateRequest`, and `BillingIdentityDto.blockStyles` (`@Valid`).
   - Clean 2 dead patterns (`/dossiers`, `/users/push/test`) and promote heavy authenticated routes to `Tier.HEAVY` in `ApiRateLimitFilter` (+ `ApiRateLimitFilterTest` + `docs/security.md`).
 
-- [ ] **Batch CY — Backend N+1 Elimination, 10 Hot JPA `@Index`es & Pass 12 Backend Integration/Branch Tests**
+- [x] **Batch CY — Backend N+1 Elimination, 10 Hot JPA `@Index`es & Pass 12 Backend Integration/Branch Tests**
   - Eliminate N+1 loops in `ClientService.deleteAll`, `InterviewBriefService.collectPeerInsights`, `ContactImportService`, and `TagRenameService`.
   - Add 10 hot JPA `@Index`es across `Invoice` (x3 seller assets), `Quote` (x3 seller assets), `NetworkFile` (x2), `JobOfferState`, `Expense`, and `Project`.
   - Add `Pass12FlowsIntegrationTest.java` plus targeted unit tests closing JaCoCo branch gaps (`Document{Letterhead,Font,Terms,Logo}Service`, `OfferSearchProfileHelper`, `FrenchGeography`).

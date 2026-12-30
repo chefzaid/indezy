@@ -171,19 +171,33 @@ public class InterviewBriefService {
         if (networkReviews == null || (network != null && userId != null && !network.isMember(userId))) {
             return List.of();
         }
-        List<PeerInterviewInsight> insights = new ArrayList<>();
+        List<Client> targets = new ArrayList<>();
         java.util.Set<Long> seenClientIds = new java.util.HashSet<>();
-        for (Client target : List.of(client == null ? new Client() : client, middleman == null ? new Client() : middleman)) {
-            if (target.getId() == null || !seenClientIds.add(target.getId()) ||
-                    target.getCompanyName() == null || target.getCompanyName().isBlank()) {
-                continue;
+        for (Client candidate : List.of(client == null ? new Client() : client, middleman == null ? new Client() : middleman)) {
+            if (candidate.getId() != null && seenClientIds.add(candidate.getId()) &&
+                    candidate.getCompanyName() != null && !candidate.getCompanyName().isBlank()) {
+                targets.add(candidate);
             }
+        }
+        if (targets.isEmpty()) {
+            return List.of();
+        }
+        java.util.LinkedHashSet<String> allKeys = new java.util.LinkedHashSet<>();
+        java.util.Map<Long, java.util.Set<String>> keysByClient = new java.util.HashMap<>();
+        for (Client target : targets) {
             List<String> keys = CompanyKeys.lookupKeys(target);
-            List<NetworkReview> published = keys.size() == 1 ?
-                networkReviews.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc(keys.getFirst(), NetworkReviewStatus.PUBLISHED) :
-                networkReviews.findByCompanyKeyInAndStatusOrderByUpdatedAtDescIdDesc(keys, NetworkReviewStatus.PUBLISHED);
+            allKeys.addAll(keys);
+            keysByClient.put(target.getId(), new java.util.HashSet<>(keys));
+        }
+        List<NetworkReview> allPublished = allKeys.size() == 1 ?
+            networkReviews.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc(allKeys.iterator().next(), NetworkReviewStatus.PUBLISHED) :
+            networkReviews.findByCompanyKeyInAndStatusOrderByUpdatedAtDescIdDesc(new ArrayList<>(allKeys), NetworkReviewStatus.PUBLISHED);
+        List<PeerInterviewInsight> insights = new ArrayList<>();
+        for (Client target : targets) {
+            java.util.Set<String> targetKeys = keysByClient.get(target.getId());
             java.util.Set<Long> seenAuthors = new java.util.HashSet<>();
-            List<NetworkReview> interviews = published.stream()
+            List<NetworkReview> interviews = allPublished.stream()
+                .filter(r -> targetKeys.contains(r.getCompanyKey()))
                 .filter(r -> r.getTrack() == NetworkReviewTrack.INTERVIEW)
                 .filter(r -> r.getAuthorId() == null || seenAuthors.add(r.getAuthorId()))
                 .toList();

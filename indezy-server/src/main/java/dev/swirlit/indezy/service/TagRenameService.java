@@ -163,6 +163,7 @@ public class TagRenameService {
         if (cvProfileRepository == null) {
             return;
         }
+        List<CvProfile> modified = new java.util.ArrayList<>();
         for (CvProfile profile : cvProfileRepository.findByFreelanceIdOrderByCreatedAtAscIdAsc(freelanceId)) {
             if (profile.getSkills() == null || profile.getSkills().isBlank()) {
                 continue;
@@ -172,11 +173,14 @@ public class TagRenameService {
                 List<String> renamed = ProjectTagRenamer.renameSkillList(current, fromTag, toTag);
                 if (renamed != null) {
                     profile.setSkills(JSON.writeValueAsString(renamed));
-                    cvProfileRepository.save(profile);
+                    modified.add(profile);
                 }
             } catch (Exception e) {
                 log.debug("Skipping CV profile {} skills during tag rename: {}", profile.getId(), e.getMessage());
             }
+        }
+        if (!modified.isEmpty()) {
+            cvProfileRepository.saveAll(modified);
         }
     }
 
@@ -184,6 +188,7 @@ public class TagRenameService {
         if (savedOfferSearchRepository == null) {
             return;
         }
+        List<SavedOfferSearch> modified = new java.util.ArrayList<>();
         for (SavedOfferSearch search : savedOfferSearchRepository.findByFreelanceIdOrderByNameAsc(freelanceId)) {
             if (search.getFilters() == null || search.getFilters().isBlank()) {
                 continue;
@@ -194,11 +199,14 @@ public class TagRenameService {
                 if (renamed != null) {
                     filters.setSkills(renamed);
                     search.setFilters(JSON.writeValueAsString(filters));
-                    savedOfferSearchRepository.save(search);
+                    modified.add(search);
                 }
             } catch (Exception e) {
                 log.debug("Skipping saved search {} filters during tag rename: {}", search.getId(), e.getMessage());
             }
+        }
+        if (!modified.isEmpty()) {
+            savedOfferSearchRepository.saveAll(modified);
         }
     }
 }

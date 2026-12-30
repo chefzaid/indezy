@@ -25,6 +25,9 @@ public interface QuoteRepository extends JpaRepository<Quote, Long> {
 
     boolean existsByClientId(Long clientId);
 
+    @Query("SELECT DISTINCT q.clientId FROM Quote q WHERE q.clientId IN :clientIds")
+    List<Long> findClientIdsWithQuotes(@Param("clientIds") java.util.Collection<Long> clientIds);
+
     boolean existsByProjectId(Long projectId);
 
     boolean existsByTermsFileId(Long termsFileId);
