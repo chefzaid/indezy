@@ -55,6 +55,7 @@
         "!/api/interview-steps/*/ics",
         "/api/clients/**",
         "/api/contacts/**",
+        "!/api/contacts/*/personal-data",
         "/api/sources/**",
         "/api/seasons/**",
         "/api/freelances/**",

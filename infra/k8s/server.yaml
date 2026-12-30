@@ -110,11 +110,13 @@ spec:
                 secretKeyRef:
                   name: indezy-server-secret
                   key: JWT_SECRET
+            # Dedicated at-rest encryption key (optional separate Secret so ESO's Owner sync on indezy-server-secret
+            # never overwrites it; falls back to JWT_SECRET when absent).
             - name: INDEZY_ENCRYPTION_KEY
               valueFrom:
                 secretKeyRef:
-                  name: indezy-server-secret
-                  key: ENCRYPTION_KEY
+                  name: indezy-encryption
+                  key: INDEZY_ENCRYPTION_KEY
                   optional: true
             - name: INDEZY_SECURITY_KEYCLOAK_ISSUER
               valueFrom:

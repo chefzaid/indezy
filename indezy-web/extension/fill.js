@@ -41,10 +41,10 @@ export function fillFields(values, cv) {
     ['linkedin', /linkedin/],
     ['github', /github/],
     ['website', /\b(website|site web|site internet|portfolio|url)\b/],
+    ['company', /\b(company|entreprise|societe|organi[sz]ation)\b/],
     ['firstName', /\b(first.?name|given.?name|prenom|fname)\b/],
     ['lastName', /\b(last.?name|family.?name|surname|nom de famille|lname)\b|^nom\b|\bnom$/],
     ['fullName', /\b(full.?name|your name|nom complet|name)\b/],
-    ['company', /\b(company|entreprise|societe|organi[sz]ation)\b/],
     ['address', /\b(street.?address|adresse|address)\b/],
     ['city', /\b(city|ville|localite|town)\b/],
     ['skills', /\b(skills|competences|stack|technologies|tech.?stack)\b/],
@@ -73,6 +73,7 @@ export function fillFields(values, cv) {
     const labels = [...(field.labels ?? [])].map(label => label.textContent).join(' ');
     return [field.name, field.id, field.placeholder, field.getAttribute('aria-label'), labels].filter(Boolean).join(' ')
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/([a-z\d])([A-Z])/g, '$1 $2')
       .toLowerCase().replace(/[_\-[\]]+/g, ' ');
   };
   const formatAvailability = (isoDate, isDateInput) => {
@@ -146,8 +147,11 @@ export function fillFields(values, cv) {
     if (kind === 'availability') {
       value = formatAvailability(String(value), type === 'date');
     }
-    if (type === 'number' && !/^\d+([.,]\d+)?$/.test(String(value))) {
-      continue;
+    if (type === 'number') {
+      if (!/^\d+([.,]\d+)?$/.test(String(value))) {
+        continue;
+      }
+      value = String(value).replace(',', '.');
     }
     value = String(value);
     const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')?.set;

@@ -61,7 +61,8 @@ External Secrets projects these Vault KV paths into `apps` (`infra/k8s/external-
 
 | Vault KV path | Kubernetes Secret | Keys | Purpose |
 |---|---|---|---|
-| `apps/indezy/runtime` | `indezy-server-secret` | `DB_PASSWORD`, `JWT_SECRET` (from `database_password`, `jwt_secret`), plus optional `ENCRYPTION_KEY` → `INDEZY_ENCRYPTION_KEY` | database password, JWT signing secret, and optional dedicated at-rest encryption key (falls back to `JWT_SECRET` when absent) |
+| `apps/indezy/runtime` | `indezy-server-secret` | `DB_PASSWORD`, `JWT_SECRET` (from `database_password`, `jwt_secret`) | database password and JWT signing secret |
+| `apps/indezy/encryption` (optional) | `indezy-encryption` (optional Secret, not projected by default) | `INDEZY_ENCRYPTION_KEY` | optional dedicated at-rest encryption key (decouples encrypted fields from `JWT_SECRET` rotation; falls back to `JWT_SECRET` when absent) |
 | `apps/indezy/registry` | `indezy-registry-auth` | `registry`, `username`, `password` (rendered as a docker config) | read-only registry pull credential |
 | `infra/smtp` | `indezy-mail` | `RESEND_API_KEY` (from `password`) | the platform mail relay's Resend key, restricted to swirlit.dev, for Indezy's emails |
 | `apps/indezy/postgres-admin` | `indezy-db-admin-credentials` | `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD` (`username`, `password`) | Indezy's PostgreSQL provisioning login (`indezy_provisioner`), used only by the database setup hook: it may create Indezy's database and roles and manage `indezy_user`, nothing of other applications. The platform creates it when onboarding reads `postgres` in `infra/onboarding.json`. Elsewhere, any account that may create a database and a role fits. |
@@ -212,7 +213,7 @@ and Edge (`*.notify.windows.com`), over the server's existing HTTPS egress.
 | `02-test: [server]` | build | | every pipeline | required: the server tests with Checkstyle, JaCoCo and SpotBugs (`mvn verify`), in forked JVMs; each test class's output goes to its surefire report |
 | `02-test: [web]` | build | | every pipeline | required: lint, the Karma unit tests and the Node tests of the extension and build scripts |
 | `02-coverage` | build | both `02-test` jobs | every pipeline | allowed to fail: the combined line coverage policy, as a JUnit result |
-| `03-package` | build | `01-build` | every pipeline except Sonar scan-only | required: builds both runtime images with Kaniko, without pushing |
+| `03-package` | build | `01-build` | every pipeline except Sonar scan-only and scheduled E2E | required: builds both runtime images with Kaniko, without pushing |
 | `01-e2e` | verify | | manual | allowed to fail: the Playwright suite, on the Angular development server |
 | `02-quality` | verify | both `02-test` jobs | automatic on the default branch and in full mode, manual otherwise | allowed to fail: Sonar analysis from the test artifacts |
 | `03-security` | verify | `03-package` | automatic on merge requests, default branch and in full mode, manual otherwise | required on merge requests, default branch and in `PIPELINE_MODE=full`: Trivy scan of dependencies, IaC, secrets, and built runtime container images, failing on critical findings or detected secrets |
@@ -234,7 +235,7 @@ and Node count the node's 16 threads: the server tests fork one JVM per two CPUs
 step past its time limit (40 minutes for the server tests, 30 for Karma, 15 for `npm ci` and lint, 10 for the Node
 tests) fails with the threads of the JVMs still running.
 
-`PIPELINE_MODE=full` runs quality and security automatically, and a pipeline started from the GitLab UI in full mode on the default branch also releases and deploys without the manual step; E2E stays manual. The schedules set `PLAYWRIGHT_SCHEDULE=true` (build, tests, package and the [nightly E2E suite](./testing.md#scheduled-e2e-runs), nothing after) or `READER_CANARY=true` (the [reader canaries](./testing.md#reader-canaries) only).
+`PIPELINE_MODE=full` runs quality and security automatically, and a pipeline started from the GitLab UI in full mode on the default branch also releases and deploys without the manual step; E2E stays manual. The schedules set `PLAYWRIGHT_SCHEDULE=true` (build, tests and the [nightly E2E suite](./testing.md#scheduled-e2e-runs), skipping packaging and everything after) or `READER_CANARY=true` (the [reader canaries](./testing.md#reader-canaries) only).
 
 `01-release` requires `01-build`, both `02-test` suites, `03-package`, and `03-security` to succeed, and:
 

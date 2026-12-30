@@ -69,6 +69,22 @@ test('extracts French and English Glassdoor summary metrics from visible text', 
   });
   assert.equal(multiline.companyName, 'Capgemini');
   assert.equal(multiline.reviewCount, 120);
+
+  const sameLineRatingAndCount = parseGlassdoorSnapshot({
+    title: 'Acme Reviews | Glassdoor',
+    text: 'Overall rating 4.2 250 reviews · 80% recommend to a friend',
+    url: 'https://www.glassdoor.com/Reviews/Acme-Reviews-E12.htm'
+  });
+  assert.equal(sameLineRatingAndCount.overallRating, 4.2);
+  assert.equal(sameLineRatingAndCount.reviewCount, 250);
+
+  const groupedCount = parseGlassdoorSnapshot({
+    title: 'BigCo Avis | Glassdoor',
+    text: 'Note globale 3,9 ★ · 12\u202f500 avis',
+    url: 'https://www.glassdoor.fr/Avis/BigCo-Avis-E13.htm'
+  });
+  assert.equal(groupedCount.overallRating, 3.9);
+  assert.equal(groupedCount.reviewCount, 12500);
 });
 
 test('builds an Indezy import URL carrying the captured Glassdoor metrics', () => {

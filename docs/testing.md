@@ -128,8 +128,8 @@ Schedules, for instance `0 6 * * 1` in `Europe/Paris`) with the variable `READER
 ## Scheduled E2E Runs
 
 On a push or merge request the Playwright suite (`01-e2e`) waits to be started by hand. A pipeline whose
-`PLAYWRIGHT_SCHEDULE` variable is `true`, started by a schedule or by hand, builds, tests and packages, and runs the
-suite beside them (it serves the sources, so it waits for none of them) and fails when it fails; the quality and security reports, the release and the deploy skip such a
+`PLAYWRIGHT_SCHEDULE` variable is `true`, started by a schedule or by hand, builds and tests, and runs the
+suite beside them (it serves the sources, so it waits for none of them) and fails when it fails; packaging, the quality and security reports, the release and the deploy skip such a
 pipeline. To run it every night, create a pipeline schedule on `main` (CI/CD → Schedules, for instance `30 2 * * *` in
 `Europe/Paris`) with the variable `PLAYWRIGHT_SCHEDULE` set to `true`. Its report is kept 7 days, as on any pipeline.
 

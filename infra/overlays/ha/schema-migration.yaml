@@ -80,8 +80,8 @@ spec:
             - name: INDEZY_ENCRYPTION_KEY
               valueFrom:
                 secretKeyRef:
-                  name: indezy-server-secret
-                  key: ENCRYPTION_KEY
+                  name: indezy-encryption
+                  key: INDEZY_ENCRYPTION_KEY
                   optional: true
           resources:
             requests:

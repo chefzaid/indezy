@@ -7,11 +7,11 @@ const index = readFileSync(new URL('../../src/index.html', import.meta.url), 'ut
 const nginx = readFileSync(new URL('../../nginx.conf', import.meta.url), 'utf8');
 const homeOf = language => JSON.parse(readFileSync(new URL(`../../src/assets/i18n/${language}.json`, import.meta.url), 'utf8')).home;
 
-test('nginx serves SPA routes directly on hard reload instead of 301-redirecting internal /index.html fallbacks', () => {
+test('nginx serves /index.html directly for both SPA fallbacks and Angular Service Worker prefetching', () => {
   const block = nginx.match(/location\s*=\s*\/index\.html\s*\{[\s\S]*?\n\s{8}\}/);
   assert.ok(block, 'Expected location = /index.html block in nginx.conf');
-  assert.match(block[0], /\$request_uri/, 'Redirect of /index.html must be gated on external $request_uri');
-  assert.match(block[0], /try_files\s+\/index\.html\s+=404;/, 'Internal try_files fallback must serve /index.html');
+  assert.doesNotMatch(block[0], /return\s+30[1278]/, 'Redirecting /index.html breaks ngsw-worker.js SHA-1 verification against home-fr.html');
+  assert.match(block[0], /try_files\s+\/index\.html\s+=404;/, 'location = /index.html must serve /index.html directly');
 });
 
 test('writes the French page with its text, title, description, card and languages', () => {

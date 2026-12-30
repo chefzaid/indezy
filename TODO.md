@@ -1,5 +1,40 @@
 # TODO
 
+## High priority — PWA/Nginx, Backend TX/TZ/@Version, N+1, Frontend Polish, Monolith & E2E Pass 7 (2026-12-30)
+
+Seventh codebase-verified consolidation pass fixing the production Nginx `/index.html` 301 redirect breaking Angular Service Worker SHA-1 prefetching, GDPR cache exclusion, browser extension & ESO secret drift, `CvRewriteAiService` TX-across-PDF/DOCX I/O, remaining timezone & `@Version` contract gaps, `network_held` orphan cleanup, community moderation suspension bypasses, DTO validation & rate-limit tiers, N+1 queries & hot `@Index`es, zero-HTTP-coverage backend endpoints, frontend races / `@Version` forwarding / busy guards / confirmations / WCAG / i18n, backend & frontend monolith decomposition, and Playwright E2E coverage (**Batches BS–BX**).
+
+- [x] **Batch BS — Infra, Nginx/PWA, Browser Extension, CI & Docs Drift Repair**
+  - Serve `/index.html` directly in `indezy-web/nginx.conf` (removing the `301 /` redirect that breaks Angular Service Worker `ngsw-worker.js` SHA-1 hash verification against prerendered `home-fr.html`) and update `prerender-home.test.mjs`.
+  - Exclude `/api/contacts/*/personal-data` from `indezy-web/ngsw-config.json`.
+  - Harden browser extension (`fill.js` company precedence, camelCase tokenization, decimal-comma normalization on number inputs; `glassdoor.js` same-line rating+count regex; `options.js` base normalization & `'kept'` CV state) with Node tests.
+  - Move optional `INDEZY_ENCRYPTION_KEY` to dedicated optional Secret `indezy-encryption` in `server.yaml` & `schema-migration.yaml` (preventing ESO `Owner` overwrite), skip `03-package` when `PLAYWRIGHT_SCHEDULE == "true"`, and fix `docs/{security,features,deployment,operations,testing}.md` drift.
+
+- [ ] **Batch BT — Backend P0 TX-Across-Rendering, Timezone Alignment, `@Version` Contracts, Orphan Cleanup, Moderation & Validation**
+  - Remove `@Transactional(readOnly = true)` across PDF/DOCX rendering and parsing in `CvRewriteAiService.{file,fileText}`.
+  - Align timezone cutoffs/timestamps in `NetworkAnalyticsService`, `NetworkModerationService`, `NetworkInvitationService.resend`, `NetworkPageViewService`, `NetworkReviewService`, `ReceiptReadingAiService`, `ExternalBenchmarksService`, and `CompanyWatch`.
+  - Expose `Long version` & enforce `OptimisticLocks.check`/`saveAndFlush` in `NetworkMeetupDtos`/`NetworkMeetupService.cancel`, `CareerDtos`/`CareerService`, and `SavedOfferSearchDto`/`SavedOfferSearchService`.
+  - Clean up orphaned `network_held` rows & files in `NetworkPostService.remove`, `NetworkCommunityService.delete`, and `AccountPurge.network`; enforce `NetworkLimits.notSuspended(userId)` on community moderation actions in `NetworkCommunityService`.
+  - Add Bean Validation bounds on `ContractAnalysisDtos.ApplyRequest` & `VoiceCaptureDtos.CommitRequest`, and classify `POST /contacts/*/emails` & `POST /network/posts/*/preview/refresh` as `Tier.HEAVY` in `ApiRateLimitFilter`.
+
+- [ ] **Batch BU — Backend N+1 Elimination, Hot JPA `@Index`es & Missing HTTP Integration Tests**
+  - Eliminate N+1 queries in `NetworkReviewService.nudges`, `NetworkModerationService.dashboard`, `AutopilotService.draft`, `NetworkNotificationService.notifyMentions`, and `NetworkFollowRequestService.setPrivate`.
+  - Add 8 hot JPA `@Index`es (`NetworkCommunity`, `NetworkReport`, `NetworkPageView`, `NetworkInvitation` x2, `User` x3).
+  - Add `Pass7FlowsIntegrationTest.java` covering `KeptCvController`, `AdminController` security interventions, `unsubscribe-all` across all 5 controllers, community bans & admin sanctions, campaign cancellation, push/digest tests, `closest-to-project`, and `packs/by-offer`.
+
+- [ ] **Batch BV — Frontend P1 Races, `@Version` Forwarding, Busy Guards, Confirmations, WCAG & i18n Polish**
+  - Fix uncancelled HTTP races in `ClientForm`, `SourceForm`, and `ContactNetwork`; forward `@Version` + `409` conflict handling in `ProfileWebhooks`, `MissionPortalCard`, `RecurringExpensesPanel`, and `ProfileCareer`.
+  - Add busy guards, `takeUntilDestroyed`, `ConfirmDialogService` confirmations, `askBeforeClosing`, and `maxlength` constraints across 14 components/dialogs.
+  - Fix dark-mode contrast (`ClientReviews` `button.voted`), undefined `--app-success` (`CompanyHealth`), `scope="col"` on 80 plain HTML table `<th>` headers, May budget preset chip group + formatting, and raw enum/French string i18n gaps.
+
+- [ ] **Batch BW — Backend & Frontend Monolith Decomposition**
+  - Backend: extract `InvoiceDraftFactory` from `InvoiceService.java`, `WorkspaceCareerImportSections` from `WorkspaceExtendedImportRun.java`, and `AvailabilityRecipientService` from `ContactEmailService.java`.
+  - Frontend: extract `SimulatorExpensesTabComponent` & `SimulatorCompareTabComponent` from `simulators.component.{ts,html}` and `BillingDocumentStyleSectionComponent` from `profile-billing.component.{ts,html}`.
+
+- [ ] **Batch BX — Extended Playwright E2E Coverage & Full Pass 7 Verification**
+  - Add `indezy-web/e2e/pass7-flows.spec.ts` covering Admin security & ops console, Public TJM Calculator (FR/EN), 2FA disable + Web Push devices + Test Digest + Unsubscribe-All, Public network email unsubscribe pages, Kept Word CV AI flows, Calendar `.ics`/renew/booking-convert, and Support ticket member lifecycle.
+  - Run solo Playwright E2E + WCAG (`--workers=2`), full frontend `lint && test:node && test:ci && build`, and full authoritative backend `mvn checkstyle:check && mvn -Dcheckstyle.skip=true verify`.
+
 ## High priority — Deep Correctness, Messaging, Infra/PWA, Extension, Monolith & E2E Pass 6 (2026-12-30)
 
 Sixth codebase-verified consolidation pass fixing `ContactEmailService` TX-across-PDF rendering, remaining `@CreatedDate`/`@LastModifiedDate` timezone cutoffs, stale `@Version` returns, `NetworkLimits.notSuspended` gaps, `POST /public/support/requests` rate-limit tier, N+1 queries & 8 hot `@Index`es, eager Micrometer counters, frontend P0 cross-conversation message misdelivery & HTTP races/disabled-form/UX/WCAG/i18n defects, production WebP `libwebp-tools` / `ngsw-config.json` / HA digest-pin / browser extension bugs, backend & frontend monolith decomposition, and remaining HTTP integration + Playwright E2E coverage (**Batches BM–BR**).

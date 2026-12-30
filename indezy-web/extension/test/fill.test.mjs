@@ -158,3 +158,52 @@ test('parses multi-token autocomplete attributes and falls back to website on ge
     delete globalThis.document;
   }
 });
+
+test('fills company_name/nom_entreprise with company, splits camelCase names, and normalizes decimal commas on number inputs', () => {
+  const makeField = (attrs = {}) => ({
+    tagName: 'INPUT',
+    name: attrs.name ?? '',
+    id: attrs.id ?? '',
+    placeholder: attrs.placeholder ?? '',
+    value: '',
+    disabled: false,
+    readOnly: false,
+    offsetParent: {},
+    labels: attrs.label ? [{ textContent: attrs.label }] : [],
+    getAttribute: key => attrs[key] ?? null,
+    dispatchEvent: () => true
+  });
+  const companyName = makeField({ name: 'company_name', label: 'Company name' });
+  const nomEntreprise = makeField({ name: 'nom_entreprise', label: 'Nom de votre société' });
+  const phoneCamel = makeField({ name: 'phoneNumber' });
+  const emailCamel = makeField({ id: 'emailAddress' });
+  const portfolioCamel = makeField({ name: 'portfolioUrl' });
+  const rateNumber = makeField({ name: 'dailyRate', type: 'number' });
+  globalThis.document = {
+    querySelectorAll: selector => selector === 'input'
+      ? [companyName, nomEntreprise, phoneCamel, emailCamel, portfolioCamel, rateNumber]
+      : []
+  };
+  try {
+    const filled = fillFields({
+      ...valuesOf({
+        firstName: 'Léa',
+        lastName: 'Martin',
+        company: 'Swirl SASU',
+        phone: '0601020304',
+        email: 'lea@example.test',
+        website: 'https://lea.dev'
+      }),
+      rate: '650,5'
+    }, null);
+    assert.equal(filled, 6);
+    assert.equal(companyName.value, 'Swirl SASU');
+    assert.equal(nomEntreprise.value, 'Swirl SASU');
+    assert.equal(phoneCamel.value, '0601020304');
+    assert.equal(emailCamel.value, 'lea@example.test');
+    assert.equal(portfolioCamel.value, 'https://lea.dev');
+    assert.equal(rateNumber.value, '650.5');
+  } finally {
+    delete globalThis.document;
+  }
+});

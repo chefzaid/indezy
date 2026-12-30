@@ -554,8 +554,8 @@ Opportunity files (`/api/projects/{id}/attachments`, see [ADR 0010](./adr/0010-a
   `Cache-Control: no-store, private`; the interface shows PDF and images from a `blob:` address of the content it read
   with the session's credentials.
 
-Files are not scanned for malware: only their owner can read them back, so a file harms no one but the account that
-uploaded it.
+When `INDEZY_CLAMAV_HOST` is configured (as in production), uploaded opportunity files are streamed to ClamAV before
+being written to PostgreSQL; infected files are rejected (`400`) and ClamAV timeouts fail closed with `503`.
 
 ## Shared Compliance Documents
 
@@ -627,7 +627,8 @@ not counted, and at most 100 articles a day, so a script can neither skew the to
 The web image's nginx (`indezy-web/nginx.conf`) sends on every response, files included: `X-Frame-Options:
 SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (another site
 is told the origin only, never a page's path or query; the emailed links carry their token after `#`, which no request
-sends), `Strict-Transport-Security: max-age=31536000; includeSubDomains` (when `X-Forwarded-Proto: https`), and this
+sends), `Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()`,
+`Strict-Transport-Security: max-age=31536000; includeSubDomains` (when `X-Forwarded-Proto: https`), and this
 Content-Security-Policy:
 
 - scripts only from the app's own origin (`script-src 'self'`): no inline script, no `eval`, no other host. The
@@ -639,8 +640,8 @@ Content-Security-Policy:
 - images from the app, `data:`, `blob:` and HTTPS (avatars, and the opportunity map's OpenStreetMap tiles, asked with
   `ngsw-bypass` so the browser loads them itself rather than the service worker under `connect-src 'self'`);
 - requests (`connect-src`) to the app's own origin only, the API being under `/api`;
-- frames from the app or a `blob:` address (a file's preview), and the browser's PDF viewer for those (`object-src
-  blob:`); the service worker from the app; forms and `<base>` to the app; framed only by the app itself.
+- frames from the app or a `blob:` address (a file's preview), with plugins disabled (`object-src 'none'`); the
+  service worker from the app; forms and `<base>` to the app; framed only by the app itself.
 
 `Cache-Control` is chosen by path in a `map` with one top-level `add_header`, because a location adding any header would
 drop the others: the build's hashed files a year (immutable: its scripts and styles at the root and its fonts under
@@ -701,7 +702,7 @@ Indezy defends against volumetric floods, CPU/memory exhaustion, Slowloris conne
 2. **Application HTTP Rate Limiter (`ApiRateLimitFilter`)**:
    - Runs immediately after `JwtAuthenticationFilter` so public/auth routes are keyed by proxy-safe client IP (`ClientAddress`) while authenticated routes are keyed per user ID (preventing NAT neighbors from starving each other).
    - Bounded in-memory sliding windows (evicting excess oldest buckets past `20,000` keys without wiping active windows globally) partitioned into six configurable tiers (`indezy.rate-limit.*`, defaults per minute):
-     - `PUBLIC_HEAVY` (`20/min/IP`): unauthenticated PDF/CV downloads, compliance packs (including mission-portal compliance files), calculators, Factur-X checker (`/public/tools/facturx-check`, `/public/facturx`), market report, network files, help feedback, and public write endpoints (`POST`/`PUT`/`PATCH` to `/public/testimonials`, `/public/activity-reports/decision`, `/public/mission-portal/.../decision`, and `/public/booking/...`).
+     - `PUBLIC_HEAVY` (`20/min/IP`): unauthenticated PDF/CV downloads, compliance packs (including mission-portal compliance files), calculators, Factur-X checker (`/public/tools/facturx-check`, `/public/facturx`), market report, network files, help feedback, and public write endpoints (`POST`/`PUT`/`PATCH` to `/public/testimonials`, `/public/activity-reports/decision`, `/public/mission-portal/.../decision`, `/public/booking/...`, and `/public/support/requests`).
      - `PUBLIC` (`120/min/IP`): all other `/public/**` and `/auth/**` routes (alongside `AccountRequestLimiter` and `FailedLoginLimiter`).
      - `AI` (`15/min/user`): `/ai/**`, `*/ai-review`, `*/ai-summary`, `*/contract-analysis`, `*/mission-log/synthesize`, `/network/reviews/client/*/polish`, `/users/cv-profiles/*/translate`, and `/expenses/receipts/*/reading` (preventing rapid bursts from exhausting monthly USD caps).
      - `UPLOAD` (`20/min/user`): all `multipart/form-data` uploads.
@@ -729,7 +730,7 @@ project variables or short-lived GitLab job credentials.
 Spring Boot 4.2.0 supplies patched Jackson, Log4j, PostgreSQL JDBC and Tomcat
 dependencies, without overrides; its Tomcat 11.0.27 includes the fixes for
 CVE-2026-65182, CVE-2026-65905 and CVE-2026-68525.
-The web runtime uses digest-pinned NGINX 1.30.6 on Alpine, and both
+The web runtime uses digest-pinned NGINX 1.30.9 on Alpine, and both
 `Dockerfile.runtime` files run `apk upgrade` before dropping privileges. Rebuild
 and scan packaged images to verify both application and OS dependencies.
 NGINX runs directly as PID 1 and supervises its own workers; the web image and

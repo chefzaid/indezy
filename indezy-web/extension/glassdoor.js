@@ -86,7 +86,7 @@ export function parseGlassdoorSnapshot({ title = '', text = '', url = '' }) {
     ?? cleanText.match(/(?:Approbation du PDG|Approve of CEO)[^\d]{0,20}(\d{1,3})\s*%/i);
   const ceoApprovalPercent = parsePercent(ceoMatch?.[1]);
 
-  const countMatch = cleanText.match(/(\d[\d \t\u202f.,]*k?)[ \t\u202f]*(?:avis|reviews)\b/i);
+  const countMatch = cleanText.match(/(?:^|[^\d.,])(\d+(?:[.,]\d+)?[ \t\u202f]*k|\d{1,3}(?:[ \t\u202f.,]\d{3})+|\d+)[ \t\u202f]*(?:avis|reviews)\b/i);
   const reviewCount = parseReviewCount(countMatch?.[1]);
 
   if (overallRating === null) {

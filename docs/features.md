@@ -2496,12 +2496,18 @@ the user to delete unused files.
 
 **Admin** (`/admin`) opens for the accounts the deployment names (see [Deployment](./deployment.md)).
 
-- **Overview**: accounts, sign-ups of the last 30 days, disabled accounts and each feature's use, then **Help articles**:
-  how each article's readers answered **Was this helpful?** over the last 90 days, with the share that found it helpful,
-  the most answered first (`GET /api/admin/help-feedback`).
-- **Accounts**: search by email or name; **Disable** signs an account out and refuses its sign-ins until **Enable**,
-  keeping its data. An administrator cannot be disabled.
-- **Moderation**: the member network's reports, decided as [Member Network](#member-network) tells.
+- **Overview**: accounts, sign-ups of the last 30 days, disabled accounts, and each feature's use; monthly AI spend vs.
+  the global cap (`GET /api/admin/ai-spend`); job-board scraper health per site (`GET /api/admin/scraper-health`); and
+  **Help articles** showing how each article's readers answered **Was this helpful?** over the last 90 days, with the
+  share that found it helpful, the most answered first (`GET /api/admin/help-feedback`).
+- **Accounts**: search by email or name and filter by status (`ACTIVE`, `DISABLED`, `UNVERIFIED`, `ON_HOLD`); **Disable**
+  signs an account out and refuses its sign-ins until **Enable** (keeping its data; administrators cannot be disabled),
+  plus operational interventions to **Force sign-out** (`POST /api/admin/accounts/{id}/sign-out`), **Reset 2FA**
+  (`POST /api/admin/accounts/{id}/reset-2fa`), and **Resend verification email**
+  (`POST /api/admin/accounts/{id}/resend-verification`).
+- **Moderation**: the member network's reports, decided as [Member Network](#member-network) tells, alongside a list of
+  currently sanctioned accounts with one-click sanction lifting (`GET /api/admin/network/sanctioned`,
+  `DELETE /api/admin/network/sanctioned/{memberId}`).
 - **Support**: lists every member and visitor support request, open ones first, with replies and status management (`GET`/`PUT /api/admin/support/requests`).
 - **Features**: turns any of the 8 runtime feature flags — **Offer feed** (`OFFER_FEED`), **Public profiles** (`PUBLIC_PROFILES`), **Data import** (`DATA_IMPORT`), **Yearly review** (`YEARLY_REVIEW`), **Member network** (`SOCIAL_NETWORK`), **AI** (`AI`), **Webhooks** (`WEBHOOKS`), or **Bookings** (`BOOKINGS`) — off or on for every account without a redeploy, within 30 seconds; a feature off leaves the menu and its API refuses requests with `403`. Each is on until turned off.
 
