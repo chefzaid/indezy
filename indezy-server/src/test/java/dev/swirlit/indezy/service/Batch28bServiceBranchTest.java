@@ -136,20 +136,18 @@ class Batch28bServiceBranchTest {
         assertThat((String) ReflectionTestUtils.invokeMethod(CompliancePackService.class, "uniqueEntryName", "   ", used))
             .isEqualTo("document-3");
 
-        // CashflowForecastService.expectedPaymentDate: null issueDate & null clientId
+        // CashflowForecastMath.expectedPaymentDate: null issueDate & null clientId
         LocalDate today = LocalDate.of(2026, 6, 15);
         Invoice noIssue = new Invoice();
         noIssue.setClientId(1L);
         noIssue.setDueDate(today.plusDays(10));
-        assertThat((LocalDate) ReflectionTestUtils.invokeMethod(
-            CashflowForecastService.class, "expectedPaymentDate", noIssue, Map.of(1L, 30L), today))
+        assertThat(CashflowForecastMath.expectedPaymentDate(noIssue, Map.of(1L, 30L), today))
             .isEqualTo(today.plusDays(10));
 
         Invoice noClient = new Invoice();
         noClient.setIssueDate(today);
         noClient.setDueDate(today.plusDays(5));
-        assertThat((LocalDate) ReflectionTestUtils.invokeMethod(
-            CashflowForecastService.class, "expectedPaymentDate", noClient, Map.of(1L, 30L), today))
+        assertThat(CashflowForecastMath.expectedPaymentDate(noClient, Map.of(1L, 30L), today))
             .isEqualTo(today.plusDays(5));
     }
 

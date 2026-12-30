@@ -62,12 +62,10 @@ class Batch29bServiceBranchTest {
         assertThat((String) ReflectionTestUtils.invokeMethod(OfferRelationService.class, "dropTrailingDots", "Acme..."))
             .isEqualTo("Acme...");
 
-        // ContactImportService.parseCsv: nameCol fallback skipping organization/org/nick/user/file/company/middle headers
-        ContactImportService importer = new ContactImportService(null, null);
+        // ContactImportParser.parse: nameCol fallback skipping organization/org/nick/user/file/company/middle headers
         String csv = "middle name,company name,organization name,org name,nick name,user name,file name,contact name,email\n" +
             "M,Acme,OrgA,OrgB,Nick,User,File,Ada Lovelace,ada@example.com\n";
-        @SuppressWarnings("unchecked")
-        List<?> parsed = (List<?>) ReflectionTestUtils.invokeMethod(importer, "parseCsv", csv);
+        List<?> parsed = ContactImportParser.parse(csv);
         assertThat(parsed).hasSize(1);
 
         // PurchaseOrderService.invoicedAmount: null list returns 0.00

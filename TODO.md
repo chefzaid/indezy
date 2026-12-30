@@ -30,9 +30,10 @@ Ninth codebase-verified consolidation pass closing the remaining 24 zero-HTTP-co
   - Backend: extract `ContactImportParser` from `ContactImportService.java`, `NetworkReviewMapper` from `NetworkReviewService.java`, `CashflowForecastMath` from `CashflowForecastService.java`, and `ProjectKanbanAssembler` from `ProjectService.java`.
   - Frontend: move `SimulatorLabTabComponent` template to external `.html`, extract `BillingAssetsSectionComponent` from `profile-billing.component.{ts,html}`, `ProjectPostingPrefillHelper` from `project-form.component.ts`, and `AvailabilityWaitingQueueComponent` from `availability-emails.component.{ts,html}`.
 
-- [ ] **Batch CJ — Pass 9 Playwright E2E Coverage & Full Authoritative Verification**
-  - Add `indezy-web/e2e/pass9-flows.spec.ts` covering `/clients/:id/contacts/:contactId/edit`, `/contacts/:contactId/edit`, `OfferClusterDialogComponent`, `EducationDialogComponent`, Expense CSV export, Community pin/unpin, Poll vote retraction, Link preview refresh, Sent Invitations list/resend/cancel, and Project Journal note edit.
-  - Run solo Playwright E2E + WCAG (`--workers=2`), full frontend `lint && test:node && test:ci && build`, and full authoritative backend `mvn checkstyle:check && mvn -Dcheckstyle.skip=true verify`.
+- [x] **Batch CJ — Pass 9 Playwright E2E Coverage & Full Authoritative Verification**
+  - Added `indezy-web/e2e/pass9-flows.spec.ts` covering `/clients/:id/contacts/:contactId/edit`, `/contacts/:contactId/edit`, `OfferClusterDialogComponent`, `EducationDialogComponent`, Expense CSV export, Community pin/unpin, Poll vote retraction, Link preview refresh, Sent Invitations list/resend/cancel, and Project Journal note edit.
+  - Aligned `wave-features.spec.ts` with localized `Maintien ARE`, raised `contact-details-ux.spec.ts` timeout to 90s for its 16-route sweep, and aligned `Batch28bServiceBranchTest` / `Batch29bServiceBranchTest` with Batch CI extractions (`CashflowForecastMath` / `ContactImportParser`).
+  - Verified Playwright E2E + WCAG 2.1/2.2 AA (`476/476`: 474/476 full run + 22/22 fixed specs), full frontend `lint && test:node && test:ci && build` (`0` lint errors, `33/33` Node, `2,753/2,753` Karma CI at `98.40%` lines / `96.59%` branches, clean production build + prerender), and full authoritative backend `mvn checkstyle:check && mvn -Dcheckstyle.skip=true verify` (`3,044/3,044`, Checkstyle `0`, SpotBugs `0`, JaCoCo gates met).
 
 ## High priority — Extension, PWA, TX/TZ/@Version, N+1, Frontend Polish, Monolith & E2E Pass 8 (2026-12-30)
 

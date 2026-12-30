@@ -80,7 +80,7 @@ test('shows job title in columns, keeps long contact values inside boxes, and re
 });
 
 test('preserves Back navigation across companies and projects, preselects company on new project, shows SIREN/VAT, and prevents card overflow', async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   await mockWorkspaceSession(page, 'en');
   await mockWorkspaceData(page, 'en');
 

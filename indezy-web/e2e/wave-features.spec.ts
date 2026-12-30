@@ -784,7 +784,7 @@ test.describe('Wave 1–5 end-to-end flows', () => {
     await page.locator('[data-sim-run-reverse]').click();
     await expect(page.locator('[data-sim-tab-reverse]')).toContainText('620');
     await page.locator('[data-sim-run-are]').click();
-    await expect(page.locator('[data-sim-are-result]')).toContainText('MAINTIEN_ARE');
+    await expect(page.locator('[data-sim-are-result]')).toContainText('Maintien ARE');
     await page.locator('[data-sim-run-staff]').click();
     await expect(page.locator('[data-sim-staff-result]')).toBeVisible();
 
