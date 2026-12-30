@@ -128,6 +128,23 @@ class WebhookIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM webhook_deliveries WHERE webhook_id = ?", Integer.class, id)).isZero();
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void enforcesTenPingsPerHourRateLimitOverHttp() {
+        String url = "http://127.0.0.1:" + receiver.getAddress().getPort() + "/hook";
+        Map<String, Object> created = call(alice, HttpMethod.POST, "/users/webhooks", Map.of("url", url,
+            "events", List.of("OPPORTUNITY_CREATED")), Map.class).getBody();
+        long id = ((Number) ((Map<String, Object>) created.get("webhook")).get("id")).longValue();
+
+        for (int i = 0; i < 10; i++) {
+            assertThat(call(alice, HttpMethod.POST, "/users/webhooks/" + id + "/ping", null, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.ACCEPTED);
+        }
+        // 11th ping within the hour is refused with 429 Too Many Requests
+        assertThat(call(alice, HttpMethod.POST, "/users/webhooks/" + id + "/ping", null, String.class).getStatusCode())
+            .isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+    }
+
     private static String hmac(String secret, String text) throws Exception {
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));

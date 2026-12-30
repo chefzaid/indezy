@@ -126,4 +126,33 @@ class WebhookDeliveryJobTest {
         job.forgetOld();
         verify(deliveries).deleteSettledBefore(java.time.LocalDateTime.of(2026, 9, 27, 10, 0));
     }
+
+    @Test
+    void refusesToFollowHttpRedirectsToPreventSsrfChains() throws Exception {
+        var secretHits = new java.util.concurrent.atomic.AtomicInteger();
+        com.sun.net.httpserver.HttpServer server = com.sun.net.httpserver.HttpServer.create(
+            new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        int port = server.getAddress().getPort();
+        server.createContext("/redirect", exchange -> {
+            exchange.getResponseHeaders().add("Location", "http://127.0.0.1:" + port + "/internal-secret");
+            exchange.sendResponseHeaders(302, -1);
+            exchange.close();
+        });
+        server.createContext("/internal-secret", exchange -> {
+            secretHits.incrementAndGet();
+            exchange.sendResponseHeaders(200, -1);
+            exchange.close();
+        });
+        server.start();
+        try {
+            webhook.setUrl("http://127.0.0.1:" + port + "/redirect");
+            assertThat(job.deliverDue()).isEqualTo(1);
+            assertThat(secretHits.get()).isZero();
+            assertThat(delivery.getResponseStatus()).isEqualTo(302);
+            assertThat(delivery.getStatus()).isEqualTo(WebhookDeliveryStatus.PENDING);
+            assertThat(delivery.getError()).isEqualTo("Answered 302");
+        } finally {
+            server.stop(0);
+        }
+    }
 }

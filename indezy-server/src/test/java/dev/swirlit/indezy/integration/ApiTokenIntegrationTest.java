@@ -101,6 +101,67 @@ class ApiTokenIntegrationTest extends TwoAccountsIntegrationTest {
             .getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void enforcesAllTenScopesIncludingProfileBookingsTemplatesAndExtensionOverHttp() {
+        String oppToken = createScopedToken("Opp", List.of("OPPORTUNITIES"));
+        assertThat(withToken(oppToken, HttpMethod.GET, "/projects/by-freelance/" + alice.freelanceId()).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(withToken(oppToken, HttpMethod.GET, "/seasons/by-freelance/" + alice.freelanceId()).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(withToken(oppToken, HttpMethod.GET, "/clients/by-freelance/" + alice.freelanceId()).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        String contactToken = createScopedToken("Contacts", List.of("CONTACTS"));
+        assertThat(withToken(contactToken, HttpMethod.GET, "/clients/by-freelance/" + alice.freelanceId()).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(withToken(contactToken, HttpMethod.GET, "/contacts/by-freelance/" + alice.freelanceId()).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(withToken(contactToken, HttpMethod.GET, "/sources/by-freelance/" + alice.freelanceId()).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(withToken(contactToken, HttpMethod.GET, "/invoices/by-freelance/" + alice.freelanceId()).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        String docToken = createScopedToken("Docs", List.of("DOCUMENTS"));
+        assertThat(withToken(docToken, HttpMethod.GET, "/compliance-documents").getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(withToken(docToken, HttpMethod.GET, "/trainings").getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(withToken(docToken, HttpMethod.GET, "/projects/by-freelance/" + alice.freelanceId()).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        String offerToken = createScopedToken("Offers", List.of("OFFERS"));
+        assertThat(withToken(offerToken, HttpMethod.GET, "/offers").getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(withToken(offerToken, HttpMethod.GET, "/clients/by-freelance/" + alice.freelanceId()).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        String bookingToken = createScopedToken("Bookings", List.of("BOOKINGS"));
+        assertThat(withToken(bookingToken, HttpMethod.GET, "/bookings").getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(withToken(bookingToken, HttpMethod.GET, "/users/booking-page").getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(withToken(bookingToken, HttpMethod.GET, "/users/export").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(withToken(bookingToken, HttpMethod.GET, "/users/sessions").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(withToken(bookingToken, HttpMethod.GET, "/users/billing").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        String templateToken = createScopedToken("Templates", List.of("TEMPLATES"));
+        assertThat(withToken(templateToken, HttpMethod.GET, "/email-templates").getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(withToken(templateToken, HttpMethod.GET, "/pipeline-templates").getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(withToken(templateToken, HttpMethod.GET, "/bookings").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        String profileToken = createScopedToken("Profile", List.of("PROFILE"));
+        assertThat(withToken(profileToken, HttpMethod.GET, "/users/profile").getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(withToken(profileToken, HttpMethod.GET, "/users/experiences").getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(withToken(profileToken, HttpMethod.GET, "/users/educations").getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(withToken(profileToken, HttpMethod.GET, "/users/cv-profiles").getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(withToken(profileToken, HttpMethod.GET, "/testimonials").getStatusCode()).isEqualTo(HttpStatus.OK);
+        // PROFILE scope must still block sensitive account endpoints and all mutations
+        assertThat(withToken(profileToken, HttpMethod.GET, "/users/export").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(withToken(profileToken, HttpMethod.GET, "/users/sessions").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(withToken(profileToken, HttpMethod.GET, "/users/api-tokens").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(withToken(profileToken, HttpMethod.GET, "/users/billing").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(withToken(profileToken, HttpMethod.PUT, "/users/profile").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        String extToken = createScopedToken("Ext", List.of("EXTENSION"));
+        assertThat(withToken(extToken, HttpMethod.GET, "/application-profile").getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(withToken(extToken, HttpMethod.GET, "/users/profile").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(withToken(extToken, HttpMethod.GET, "/clients/by-freelance/" + alice.freelanceId()).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @SuppressWarnings("unchecked")
+    private String createScopedToken(String name, List<String> scopes) {
+        Map<String, Object> created = call(alice, HttpMethod.POST, "/users/api-tokens",
+            Map.of("name", name, "scopes", scopes), Map.class).getBody();
+        return (String) created.get("secret");
+    }
+
     private ResponseEntity<String> withToken(String secret, HttpMethod method, String path) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(secret);

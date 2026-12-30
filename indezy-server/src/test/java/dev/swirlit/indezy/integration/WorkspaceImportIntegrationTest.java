@@ -140,6 +140,63 @@ class WorkspaceImportIntegrationTest {
             .isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void roundTripsExtendedSectionsIdempotentlyAcrossWorkspaces() {
+        Account alice = register("ext-alice");
+        Account bob = register("ext-bob");
+        long acme = id(call(alice, HttpMethod.POST, "/clients", Map.of("companyName", "Extended Corp", "city", "Paris", "isFinal", true,
+            "freelanceId", alice.freelanceId()), Map.class));
+        long project = id(call(alice, HttpMethod.POST, "/projects", Map.of("role", "Forfait Lead", "pricingKind", "FORFAIT",
+            "fixedBudget", 25000, "dailyRate", 700, "status", "WON", "startDate", "2026-10-01", "durationInMonths", 4,
+            "clientId", acme), Map.class));
+        call(alice, HttpMethod.POST, "/email-templates", Map.of("name", "Relance courte", "subject", "Bonjour", "body", "Disponible"), Map.class);
+        call(alice, HttpMethod.POST, "/users/experiences", Map.of("employer", "TechCorp", "title", "Staff Eng",
+            "startsOn", "2023-01-01", "shownPublicly", false), Map.class);
+        call(alice, HttpMethod.POST, "/users/educations", Map.of("school", "INSA Lyon", "degree", "Ingénieur",
+            "startYear", 2015, "endYear", 2020, "shownPublicly", false), Map.class);
+        call(alice, HttpMethod.POST, "/trainings", Map.of("title", "CKA", "provider", "CNCF", "certification", "CKA"), Map.class);
+        call(alice, HttpMethod.POST, "/expenses/recurring", Map.of("label", "GitHub Pro", "category", "SOFTWARE",
+            "amountTtc", 20, "vatRate", 20, "frequency", "MONTHLY", "dayOfMonth", 5, "active", true), Map.class);
+        call(alice, HttpMethod.POST, "/calendar/unavailability", Map.of("kind", "VACATION", "label", "Congés",
+            "startDate", "2026-08-01", "endDate", "2026-08-15", "blockBooking", true), Map.class);
+        call(alice, HttpMethod.POST, "/projects/" + project + "/milestones", Map.of("title", "Cadrage", "percentage", 30,
+            "amountHt", 7500, "status", "PLANNED"), Map.class);
+        call(alice, HttpMethod.POST, "/projects/" + project + "/time-entries", Map.of("workedOn", "2026-10-10", "days", 1.0,
+            "note", "Architecture"), Map.class);
+        call(alice, HttpMethod.POST, "/projects/" + project + "/mission-log", Map.of("weekStart", "2026-10-05",
+            "summary", "Livraison API v1", "impactTags", List.of("DELIVERY"), "includeInCra", true), Map.class);
+        call(alice, HttpMethod.PUT, "/projects/" + project + "/transition-plan", Map.of("stepRenewalDone", true), Map.class);
+
+        byte[] export = call(alice, HttpMethod.GET, "/users/export", null, byte[].class).getBody();
+        Map<String, Object> preview = upload(bob, "/users/import/preview", export, Map.class).getBody();
+        assertThat(preview).containsEntry("applied", false);
+        assertThat(section(preview, "EMAIL_TEMPLATES")).containsEntry("added", 1);
+        assertThat(section(preview, "EXPERIENCES")).containsEntry("added", 1);
+        assertThat(section(preview, "EDUCATIONS")).containsEntry("added", 1);
+        assertThat(section(preview, "TRAININGS")).containsEntry("added", 1);
+        assertThat(section(preview, "RECURRING_EXPENSES")).containsEntry("added", 1);
+        assertThat(section(preview, "UNAVAILABILITY_PERIODS")).containsEntry("added", 1);
+        assertThat(section(preview, "PROJECT_MILESTONES")).containsEntry("added", 1);
+        assertThat(section(preview, "PROJECT_TIME_ENTRIES")).containsEntry("added", 1);
+        assertThat(section(preview, "MISSION_LOG_ENTRIES")).containsEntry("added", 1);
+        assertThat(section(preview, "MISSION_TRANSITION_PLANS")).containsEntry("added", 1);
+
+        Map<String, Object> imported = upload(bob, "/users/import", export, Map.class).getBody();
+        assertThat(imported).containsEntry("applied", true);
+        assertThat(section(imported, "PROJECT_MILESTONES")).containsEntry("added", 1);
+        assertThat(section(imported, "MISSION_LOG_ENTRIES")).containsEntry("added", 1);
+        assertThat(section(imported, "MISSION_TRANSITION_PLANS")).containsEntry("added", 1);
+
+        // Re-importing the exact same export adds nothing across all extended sections
+        Map<String, Object> again = upload(bob, "/users/import", export, Map.class).getBody();
+        for (String kind : List.of("EMAIL_TEMPLATES", "EXPERIENCES", "EDUCATIONS", "TRAININGS",
+            "RECURRING_EXPENSES", "UNAVAILABILITY_PERIODS", "PROJECT_MILESTONES", "PROJECT_TIME_ENTRIES",
+            "MISSION_LOG_ENTRIES", "MISSION_TRANSITION_PLANS")) {
+            assertThat(section(again, kind)).as(kind).containsEntry("added", 0).containsEntry("invalid", 0);
+        }
+    }
+
     /**
      * A file exported before the display settings went, pretty-printed as exports are, still imports: what it holds and
      * the import does not read is skipped.

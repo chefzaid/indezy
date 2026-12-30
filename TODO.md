@@ -17,7 +17,7 @@ Fourth codebase-verified consolidation pass addressing contact-deletion FK crash
   - Move external AI/JWKS/BCrypt/PDF/DOCX/PNG/ZIP I/O outside DB transactions (`SimulatorScenarioService`, `AuthService.loginWithKeycloak`, `AccountEmailService.reset`, `PublicProfileService.publicCvFile`, `CompliancePackService.zip` + batched doc load, `ActivityReportService`, `InvoiceService`, `QuoteService`, `MissionPortalService`, `CvVersionService`, `BillingIdentityService`).
   - Add `@BatchSize(size = 50)` on `Project.contractChecks`, `Project.documents`, and `Quote.lines`; align `@CreatedDate` comparisons to `ZoneId.systemDefault()` in `BookingService`/`BookingNoticeService`/`AutopilotService`; project detached entities inside `transactions.read(...)` in `VoiceCaptureAiService.parse()`.
 
-- [ ] **Batch BB — Backend Security, Quota, GDPR & Webhook Integration Tests**
+- [x] **Batch BB — Backend Security, Quota, GDPR & Webhook Integration Tests**
   - Cover all 10 `ApiTokenScope` values in `ApiTokenIntegrationTest` & `ApiTokenScopeTest` (including `PROFILE`/`BOOKINGS`/`EXTENSION` positive + `403` isolation checks).
   - Expand `StorageQuotaAndRateLimitIntegrationTest` across multiple upload surfaces (cumulative quota, `413`, delete reclamation) and trigger real `429 Too Many Requests` + `Retry-After`.
   - Expand `WorkspaceImportIntegrationTest` with extended export→preview→import→idempotent round-trip + `> 20 MB` rejection, and add webhook SSRF / HTTP 3xx redirect refusal / ping `429` tests.
