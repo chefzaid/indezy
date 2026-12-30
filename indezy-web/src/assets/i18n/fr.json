@@ -8379,6 +8379,7 @@
     "subtitlePo": "Consommation du bon de commande à {{ pct }} % — confirmez la suite ou préparez l'intercontrat.",
     "flipDate": "Date planifiée de passage en disponible",
     "dismiss": "Masquer le plan",
+    "saveError": "Impossible de mettre à jour le plan de transition. Rechargement en cours.",
     "steps": {
       "renewal": "Confirmer le renouvellement ou la révision du TJM avec le client / ESN",
       "missionLog": "Mettre à jour le Journal de mission et le Dossier de compétences",

@@ -39,7 +39,8 @@ if (token) {
       for (const profile of await response.json()) {
         cvSelect.add(new Option(chrome.i18n.getMessage('optionsCvLanguage', [profile.name, profile.language]), String(profile.id)));
       }
-      cvSelect.value = [...cvSelect.options].some(option => option.value === String(cvProfileId)) ? String(cvProfileId) : '';
+      const savedChoice = cvProfileId === 'kept' ? 'kept' : String(cvProfileId ?? '');
+      cvSelect.value = [...cvSelect.options].some(option => option.value === savedChoice) ? savedChoice : '';
       cvSection.hidden = false;
     }
   } catch {
@@ -53,7 +54,9 @@ if (token) {
 }
 
 cvSelect.addEventListener('change', async () => {
-  if (cvSelect.value) {
+  if (cvSelect.value === 'kept') {
+    await chrome.storage.local.set({ cvProfileId: 'kept' });
+  } else if (cvSelect.value) {
     await chrome.storage.local.set({ cvProfileId: Number(cvSelect.value) });
   } else {
     await chrome.storage.local.remove('cvProfileId');
@@ -83,7 +86,7 @@ addBtn.addEventListener('click', async () => {
   } finally {
     pending = false;
     addBtn.disabled = false;
-    fillBtn.disabled = false;
+    fillBtn.disabled = !token;
   }
 });
 

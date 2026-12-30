@@ -84,6 +84,8 @@ export class ClientListComponent implements OnInit, OnDestroy {
   deletingSelection = false;
   isLoading = false;
   loadFailed = false;
+  /** Glassdoor snapshot params forwarded from the browser extension to the chosen client's detail page. */
+  glassdoorParams: Record<string, string> | null = null;
 
   pageIndex = 0;
   pageSize = 25;
@@ -202,6 +204,15 @@ export class ClientListComponent implements OnInit, OnDestroy {
     if (this.pageSizeOptions.includes(size)) {
       this.pageSize = size;
     }
+    const gdKeys = ['gdRating', 'gdRecommend', 'gdCeo', 'gdCount', 'gdUrl'];
+    const gd: Record<string, string> = {};
+    for (const k of gdKeys) {
+      const val = params.get(k);
+      if (val) {
+        gd[k] = val;
+      }
+    }
+    this.glassdoorParams = gd['gdRating'] ? gd : null;
   }
 
   private syncUrl(filters: ClientFilterValues): void {
@@ -209,6 +220,7 @@ export class ClientListComponent implements OnInit, OnDestroy {
       return;
     }
     const queryParams: Record<string, string | null> = {
+      ...(this.glassdoorParams ?? {}),
       q: filters.searchQuery.trim() || null,
       type: filters.type !== DEFAULT_FILTERS.type ? filters.type : null,
       city: filters.city || null,
@@ -263,7 +275,11 @@ export class ClientListComponent implements OnInit, OnDestroy {
   }
 
   openClient(client: ClientDto): void {
-    void this.router.navigate(['/clients', client.id]);
+    if (this.glassdoorParams) {
+      void this.router.navigate(['/clients', client.id], { queryParams: this.glassdoorParams });
+    } else {
+      void this.router.navigate(['/clients', client.id]);
+    }
   }
 
   deleteClient(client: ClientDto): void {

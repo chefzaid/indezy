@@ -74,6 +74,12 @@ describe('TransitionPlaybookCardComponent', () => {
     expect(service.update).toHaveBeenCalledWith(12, { dismissed: true, version: 1 });
     expect(comp.plan()?.dismissed).toBeTrue();
 
+    // Error on update reloads the plan and notifies
+    service.update.and.returnValue(throwError(() => new Error('409')));
+    service.get.calls.reset();
+    comp.toggle('stepRenewalDone', false);
+    expect(service.get).toHaveBeenCalledWith(12);
+
     // Load error clears plan and subsequent mutations are no-ops
     service.get.and.returnValue(throwError(() => new Error('down')));
     fixture.componentRef.setInput('projectId', 99);

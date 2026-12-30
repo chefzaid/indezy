@@ -165,13 +165,13 @@
         }
         @for (item of visible(getPendingReferrals(), 'referrals'); track item.projectId) {
           <a class="reminder-row" [routerLink]="['/projects', item.projectId]">
-            <span class="primary">{{ item.referral.referrer }} · {{ 'referral.directions.' + item.referral.direction | translate }}</span>
+            <span class="primary">{{ item.referral.referrer }} · {{ 'referral.direction.' + item.referral.direction | translate }}</span>
             <span class="secondary">{{ item.role }}@if (item.clientName) { · {{ item.clientName }} }</span>
             <span class="meta">
               @if (item.bonus !== null) {
                 {{ item.bonus | number:'1.0-0' }} € ·
               }
-              {{ 'referral.statuses.' + item.referral.status | translate }}
+              {{ 'referral.status.' + item.referral.status | translate }}
             </span>
           </a>
         }

@@ -295,4 +295,22 @@ describe('ClientListComponent', () => {
     priv.restoreFromUrl();
     priv.syncUrl(component.filterForm.value);
   });
+
+  it('preserves and forwards Glassdoor snapshot query params when opening a client', () => {
+    const component = create(of([acme]), {
+      q: 'Acme', gdRating: '4.1', gdRecommend: '80', gdCeo: '75', gdCount: '200', gdUrl: 'https://www.glassdoor.fr/Overview/Acme'
+    }).componentInstance;
+
+    expect(component.glassdoorParams).toEqual({
+      gdRating: '4.1', gdRecommend: '80', gdCeo: '75', gdCount: '200', gdUrl: 'https://www.glassdoor.fr/Overview/Acme'
+    });
+    component.applyFilters(true);
+    expect(navigate).toHaveBeenCalledWith([], jasmine.objectContaining({
+      queryParams: jasmine.objectContaining({ gdRating: '4.1', gdUrl: 'https://www.glassdoor.fr/Overview/Acme' })
+    }));
+    component.openClient(acme);
+    expect(navigate).toHaveBeenCalledWith(['/clients', acme.id], {
+      queryParams: { gdRating: '4.1', gdRecommend: '80', gdCeo: '75', gdCount: '200', gdUrl: 'https://www.glassdoor.fr/Overview/Acme' }
+    });
+  });
 });

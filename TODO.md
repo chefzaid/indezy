@@ -20,7 +20,7 @@ Second deep codebase-verified consolidation pass targeting newly surfaced functi
   - Fix `WorkspaceExtendedImportRun.expenses()` mileage/rebillable rollback bugs, add restore sections for `projectSubcontractors`, `subcontractorEntries`, and `missionTransitionPlans`, and raise `WorkspaceExtendedImportRun` coverage above 95%.
   - Eliminate verified N+1s in `AccountingExportService.fec()`, `MissionTransitionService.activePlans()`, `ProspectionCampaignService`, `SubcontractingService.computeGrossRevenueHt()`, `MissionPortalService.open()`, and `MissionLogService.list()/export()`.
 
-- [ ] **Batch AP — Frontend P0 Bugs & Browser Extension Fixes**
+- [x] **Batch AP — Frontend P0 Bugs & Browser Extension Fixes**
   - Fix quadratic speech transcript duplication in `VoiceCaptureDialogComponent` (iterate from `ev.resultIndex`, run inside `NgZone`) and localize channel labels.
   - Fix broken `/profile/public` route in `TransitionPlaybookCardComponent`, serialize optimistic-lock mutations with 409 reload/error feedback, and clear stale state on `projectId` change.
   - Complete end-to-end Glassdoor Browser Extension import by forwarding `gdRating`/`gdUrl` query params through `ClientListComponent` to `/clients/:id` (`ExternalBenchmarksComponent`).

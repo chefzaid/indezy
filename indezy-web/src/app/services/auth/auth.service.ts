@@ -22,14 +22,20 @@ export const HOME_PAGE_PATHS = ['/', '/en'];
 /** User-scoped localStorage keys cleared on sign-out so switching accounts never leaks state. */
 const USER_STORAGE_KEYS = [
   'indezy.cashflow.startingBalance',
-  'indezy.network.recentSearches',
-  'indezy.reminders.dismissed',
-  'indezy.offers.declinedBlocks',
-  'indezy.offers.declinedWords',
+  'indezy-network-recent-searches',
+  'indezy.dashboard.dismissedStatusSuggestions',
+  'indezy.offers.declinedBlockSuggestions',
+  'indezy.offers.declinedWordSuggestions',
   'indezy.offers.marketOpen',
-  'indezy.offers.suggestionsClosed',
-  'indezy_dashboard_view_mode',
+  'indezy-offer-suggestions-closed',
+  'indezy-dashboard-view',
+  'indezy.help.answered',
   'indezy-season'
+];
+
+const USER_STORAGE_PREFIXES = [
+  'indezy.cashflow.startingBalance.',
+  'indezy.reviewNudge.dismissed.'
 ];
 
 @Injectable({
@@ -213,7 +219,7 @@ export class AuthService {
     }
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);
-      if (k?.startsWith('indezy.cashflow.startingBalance.')) {
+      if (k && USER_STORAGE_PREFIXES.some(prefix => k.startsWith(prefix))) {
         localStorage.removeItem(k);
       }
     }

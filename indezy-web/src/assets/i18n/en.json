@@ -8379,6 +8379,7 @@
     "subtitlePo": "Purchase order consumption reached {{ pct }}% — confirm renewal or prepare next mission.",
     "flipDate": "Scheduled availability flip date",
     "dismiss": "Dismiss playbook",
+    "saveError": "Could not update the transition playbook. Reloading latest state.",
     "steps": {
       "renewal": "Confirm renewal or rate review with client / ESN",
       "missionLog": "Update Mission Log and Dossier de compétences",

@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, Input, OnChanges, SimpleChanges, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnChanges, SimpleChanges, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -10,6 +12,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslateModule } from '@ngx-translate/core';
 import { MissionTransitionService } from '../../../services/mission-transition/mission-transition.service';
+import { NotificationService } from '../../../services/notification/notification.service';
 import { MissionTransitionPlanUpdate, MissionTransitionPlanView } from '../../../models/mission-transition.models';
 
 @Component({
@@ -40,30 +43,30 @@ import { MissionTransitionPlanUpdate, MissionTransitionPlanView } from '../../..
           <mat-card-content>
             <ul class="steps-list">
               <li>
-                <mat-checkbox [checked]="p.stepRenewalDone" (change)="toggle('stepRenewalDone', $event.checked)">
+                <mat-checkbox [checked]="p.stepRenewalDone" [disabled]="saving()" (change)="toggle('stepRenewalDone', $event.checked)">
                   {{ 'transitionPlaybook.steps.renewal' | translate }}
                 </mat-checkbox>
               </li>
               <li>
-                <mat-checkbox [checked]="p.stepMissionLogDone" (change)="toggle('stepMissionLogDone', $event.checked)">
+                <mat-checkbox [checked]="p.stepMissionLogDone" [disabled]="saving()" (change)="toggle('stepMissionLogDone', $event.checked)">
                   {{ 'transitionPlaybook.steps.missionLog' | translate }}
                 </mat-checkbox>
                 <a mat-button routerLink="/profile">{{ 'transitionPlaybook.links.dossier' | translate }}</a>
               </li>
               <li>
-                <mat-checkbox [checked]="p.stepOutreachDone" (change)="toggle('stepOutreachDone', $event.checked)">
+                <mat-checkbox [checked]="p.stepOutreachDone" [disabled]="saving()" (change)="toggle('stepOutreachDone', $event.checked)">
                   {{ 'transitionPlaybook.steps.outreach' | translate }}
                 </mat-checkbox>
                 <a mat-button routerLink="/contacts">{{ 'transitionPlaybook.links.contacts' | translate }}</a>
               </li>
               <li>
-                <mat-checkbox [checked]="p.stepAvailabilityDone" (change)="toggle('stepAvailabilityDone', $event.checked)">
+                <mat-checkbox [checked]="p.stepAvailabilityDone" [disabled]="saving()" (change)="toggle('stepAvailabilityDone', $event.checked)">
                   {{ 'transitionPlaybook.steps.availability' | translate }}
                 </mat-checkbox>
-                <a mat-button routerLink="/profile/public">{{ 'transitionPlaybook.links.publicProfile' | translate }}</a>
+                <a mat-button routerLink="/profile" [queryParams]="{ tab: 'public' }">{{ 'transitionPlaybook.links.publicProfile' | translate }}</a>
               </li>
               <li>
-                <mat-checkbox [checked]="p.stepAlertsDone" (change)="toggle('stepAlertsDone', $event.checked)">
+                <mat-checkbox [checked]="p.stepAlertsDone" [disabled]="saving()" (change)="toggle('stepAlertsDone', $event.checked)">
                   {{ 'transitionPlaybook.steps.alerts' | translate }}
                 </mat-checkbox>
                 <a mat-button routerLink="/offers">{{ 'transitionPlaybook.links.offers' | translate }}</a>
@@ -101,45 +104,79 @@ export class TransitionPlaybookCardComponent implements OnChanges {
   @Input() clientId?: number | null;
 
   private readonly service = inject(MissionTransitionService);
+  private readonly notifications = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub: Subscription | null = null;
 
   readonly plan = signal<MissionTransitionPlanView | null>(null);
   readonly flipDate = signal<string>('');
+  readonly saving = signal<boolean>(false);
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['projectId'] && this.projectId) {
-      this.service.get(this.projectId).subscribe({
-        next: (p) => {
+    if (changes['projectId']) {
+      this.plan.set(null);
+      this.flipDate.set('');
+      this.loadSub?.unsubscribe();
+      if (this.projectId) {
+        this.loadPlan();
+      }
+    }
+  }
+
+  private loadPlan(): void {
+    const id = this.projectId;
+    this.loadSub = this.service.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (p) => {
+        if (this.projectId === id) {
           this.plan.set(p);
           this.flipDate.set(p.scheduledAvailabilityFlipDate ?? '');
-        },
-        error: () => this.plan.set(null)
-      });
-    }
+        }
+      },
+      error: () => {
+        if (this.projectId === id) {
+          this.plan.set(null);
+        }
+      }
+    });
   }
 
   toggle(field: keyof MissionTransitionPlanUpdate, checked: boolean): void {
     const current = this.plan();
-    if (!current) { return; }
-    const body: MissionTransitionPlanUpdate = { [field]: checked, version: current.version };
-    this.service.update(this.projectId, body).subscribe({
-      next: (updated) => this.plan.set(updated)
-    });
+    if (!current || this.saving()) { return; }
+    this.applyUpdate({ [field]: checked, version: current.version });
   }
 
   saveFlipDate(date: string): void {
     this.flipDate.set(date);
     const current = this.plan();
-    if (!current || !date) { return; }
-    this.service.update(this.projectId, { scheduledAvailabilityFlipDate: date, version: current.version }).subscribe({
-      next: (updated) => this.plan.set(updated)
-    });
+    if (!current || !date || this.saving()) { return; }
+    this.applyUpdate({ scheduledAvailabilityFlipDate: date, version: current.version });
   }
 
   dismiss(): void {
     const current = this.plan();
-    if (!current) { return; }
-    this.service.update(this.projectId, { dismissed: true, version: current.version }).subscribe({
-      next: (updated) => this.plan.set(updated)
+    if (!current || this.saving()) { return; }
+    this.applyUpdate({ dismissed: true, version: current.version });
+  }
+
+  private applyUpdate(body: MissionTransitionPlanUpdate): void {
+    const id = this.projectId;
+    this.saving.set(true);
+    this.service.update(id, body).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (updated) => {
+        this.saving.set(false);
+        if (this.projectId === id) {
+          this.plan.set(updated);
+          this.flipDate.set(updated.scheduledAvailabilityFlipDate ?? '');
+        }
+      },
+      error: () => {
+        this.saving.set(false);
+        this.notifications.error('transitionPlaybook.saveError');
+        if (this.projectId === id) {
+          this.loadPlan();
+        }
+      }
     });
   }
 }

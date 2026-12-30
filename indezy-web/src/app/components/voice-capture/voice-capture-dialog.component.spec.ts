@@ -100,7 +100,7 @@ describe('VoiceCaptureDialogComponent', () => {
     const origWebkit = win.webkitSpeechRecognition;
     let instance: {
       lang: string; continuous: boolean; interimResults: boolean;
-      onresult: ((ev: { results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null;
+      onresult: ((ev: { resultIndex?: number; results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null;
       onerror: (() => void) | null; onend: (() => void) | null;
       start: jasmine.Spy; stop: jasmine.Spy;
     } | null = null;
@@ -109,7 +109,7 @@ describe('VoiceCaptureDialogComponent', () => {
       lang = '';
       continuous = false;
       interimResults = true;
-      onresult: ((ev: { results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null = null;
+      onresult: ((ev: { resultIndex?: number; results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null = null;
       onerror: (() => void) | null = null;
       onend: (() => void) | null = null;
       start = jasmine.createSpy('start');
@@ -131,10 +131,18 @@ describe('VoiceCaptureDialogComponent', () => {
       expect(instance!.lang).toBe('en-US');
       expect(instance!.start).toHaveBeenCalled();
 
-      instance!.onresult!({ results: [{ 0: { transcript: 'Hello' } }, { 0: { transcript: 'world' } }] });
+      instance!.onresult!({ resultIndex: 0, results: [{ 0: { transcript: 'Hello' } }, { 0: { transcript: 'world' } }] });
       expect(comp.transcript()).toBe('Hello world');
 
-      instance!.onresult!({ results: [{ 0: { transcript: 'again' } }] });
+      // Continuous SpeechRecognition delivers cumulative results with resultIndex pointing to the new segment
+      instance!.onresult!({
+        resultIndex: 2,
+        results: [{ 0: { transcript: 'Hello' } }, { 0: { transcript: 'world' } }, { 0: { transcript: 'again' } }]
+      });
+      expect(comp.transcript()).toBe('Hello world again');
+
+      // Blank segment ignored without altering transcript
+      instance!.onresult!({ resultIndex: 0, results: [{ 0: { transcript: '   ' } }] });
       expect(comp.transcript()).toBe('Hello world again');
 
       // Toggling while listening stops recognition

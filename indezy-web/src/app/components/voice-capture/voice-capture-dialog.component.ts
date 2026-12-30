@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, NgZone, OnDestroy, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -24,6 +24,7 @@ interface SpeechRecognitionResultLike {
 }
 
 interface SpeechRecognitionEventLike {
+  resultIndex?: number;
   results: ArrayLike<SpeechRecognitionResultLike>;
 }
 
@@ -193,11 +194,9 @@ type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
               <mat-form-field appearance="outline">
                 <mat-label>{{ 'voiceCapture.channel' | translate }}</mat-label>
                 <mat-select [ngModel]="channel()" (ngModelChange)="channel.set($event)">
-                  <mat-option value="PHONE">PHONE</mat-option>
-                  <mat-option value="MEETING">MEETING</mat-option>
-                  <mat-option value="EMAIL">EMAIL</mat-option>
-                  <mat-option value="LINKEDIN">LINKEDIN</mat-option>
-                  <mat-option value="OTHER">OTHER</mat-option>
+                  @for (ch of channelOptions; track ch) {
+                    <mat-option [value]="ch">{{ 'contacts.interactions.channels.' + ch | translate }}</mat-option>
+                  }
                 </mat-select>
               </mat-form-field>
               <mat-form-field appearance="outline">
@@ -241,6 +240,7 @@ export class VoiceCaptureDialogComponent implements OnDestroy {
   private readonly service = inject(VoiceCaptureService);
   private readonly notifications = inject(NotificationService);
   private readonly translate = inject(TranslateService);
+  private readonly zone = inject(NgZone);
   private readonly dialogRef = inject(MatDialogRef<VoiceCaptureDialogComponent>);
 
   constructor() {
@@ -282,6 +282,7 @@ export class VoiceCaptureDialogComponent implements OnDestroy {
   ];
 
   readonly channel = signal<InteractionChannel>('PHONE');
+  readonly channelOptions: InteractionChannel[] = ['PHONE', 'MEETING', 'EMAIL', 'LINKEDIN', 'OTHER'];
   readonly direction = signal<InteractionDirection>('INCOMING');
   readonly summary = signal('');
   readonly nextActionOn = signal('');
@@ -300,15 +301,25 @@ export class VoiceCaptureDialogComponent implements OnDestroy {
     rec.continuous = true;
     rec.interimResults = false;
     rec.onresult = (ev): void => {
+      const start = Math.max(0, ev.resultIndex ?? 0);
       const parts: string[] = [];
-      for (let i = 0; i < ev.results.length; i++) {
-        parts.push(ev.results[i][0].transcript);
+      for (let i = start; i < ev.results.length; i++) {
+        const text = ev.results[i]?.[0]?.transcript?.trim();
+        if (text) {
+          parts.push(text);
+        }
       }
-      const next = (this.transcript() ? this.transcript() + ' ' : '') + parts.join(' ').trim();
-      this.transcript.set(next.slice(0, 3000));
+      if (!parts.length) {
+        return;
+      }
+      this.zone.run(() => {
+        const current = this.transcript().trim();
+        const next = (current ? current + ' ' : '') + parts.join(' ');
+        this.transcript.set(next.slice(0, 3000));
+      });
     };
-    rec.onerror = (): void => this.listening.set(false);
-    rec.onend = (): void => this.listening.set(false);
+    rec.onerror = (): void => this.zone.run(() => this.listening.set(false));
+    rec.onend = (): void => this.zone.run(() => this.listening.set(false));
     this.recognition = rec;
     this.listening.set(true);
     rec.start();
