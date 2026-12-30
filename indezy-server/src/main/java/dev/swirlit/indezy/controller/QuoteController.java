@@ -91,8 +91,7 @@ public class QuoteController {
         }
         Long workspace = workspace();
         accessGuard.requireContact(request.contactId());
-        QuoteDtos.Quote quote = quotes.list(workspace).stream().filter(q -> q.id().equals(id)).findFirst()
-            .orElseThrow(() -> new dev.swirlit.indezy.exception.ResourceNotFoundException("Quote not found"));
+        QuoteDtos.Quote quote = quotes.get(workspace, id);
         if (quote.status() == QuoteStatus.DRAFT) {
             throw new InvalidStateException("Send/finalize the quote before emailing it");
         }

@@ -10,12 +10,14 @@ import dev.swirlit.indezy.dto.ForfaitTrackingDtos.TimeTrackingSummary;
 import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.Project;
+import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.MilestoneStatus;
 import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
 import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
+import dev.swirlit.indezy.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
@@ -32,6 +34,7 @@ class ForfaitTrackingIntegrationTest extends TwoAccountsIntegrationTest {
     @Autowired private ClientRepository clients;
     @Autowired private ProjectRepository projects;
     @Autowired private FreelanceRepository freelances;
+    @Autowired private UserRepository users;
 
     @Test
     void milestoneInvoicingDraftUnlinkCapGuardAndEffectiveTjmTracking() {
@@ -102,7 +105,35 @@ class ForfaitTrackingIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(timeSum.getBody().effectiveDailyRate()).isEqualByComparingTo("500.00");
         assertThat(timeSum.getBody().health()).isEqualTo("DANGER");
 
-        // 6. Bob isolation
+        // 6. Update milestone (version bump + stale 409) & English-owner drafted invoice language
+        long v0 = afterDelete.getBody().milestones().getFirst().version();
+        ResponseEntity<MilestoneView> updated = call(alice, HttpMethod.PUT, msUrl + "/" + m1.getBody().id(),
+            new MilestoneWrite("Kickoff deposit", new BigDecimal("35"), null, LocalDate.of(2026, 12, 2),
+                MilestoneStatus.READY, 0, false, v0), MilestoneView.class);
+        assertThat(updated.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(updated.getBody().version()).isGreaterThan(v0);
+
+        ResponseEntity<String> stale = call(alice, HttpMethod.PUT, msUrl + "/" + m1.getBody().id(),
+            new MilestoneWrite("Stale", new BigDecimal("35"), null, null, MilestoneStatus.READY, 0, false, v0), String.class);
+        assertThat(stale.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+
+        var owner = users.findByEmail(aliceEmail).orElseThrow();
+        owner.setLanguagePreference("en");
+        users.saveAndFlush(owner);
+        ResponseEntity<DraftedMilestoneInvoice> enDraft = call(alice, HttpMethod.POST,
+            msUrl + "/" + m1.getBody().id() + "/invoice", null, DraftedMilestoneInvoice.class);
+        assertThat(enDraft.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(enDraft.getBody().invoice().language()).isEqualTo(DocumentLanguage.EN);
+        call(alice, HttpMethod.DELETE, "/invoices/" + enDraft.getBody().invoice().id(), null, Void.class);
+
+        // Delete milestone & time entry
+        assertThat(call(alice, HttpMethod.DELETE, msUrl + "/" + m1.getBody().id(), null, Void.class).getStatusCode())
+            .isEqualTo(HttpStatus.NO_CONTENT);
+        Long timeId = timeSum.getBody().entries().getFirst().id();
+        assertThat(call(alice, HttpMethod.DELETE, timeUrl + "/" + timeId, null, Void.class).getStatusCode())
+            .isEqualTo(HttpStatus.NO_CONTENT);
+
+        // 7. Bob isolation
         assertThat(call(bob, HttpMethod.GET, msUrl, null, String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 }

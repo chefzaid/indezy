@@ -103,6 +103,11 @@ public class QuoteService {
         return found.stream().map(quote -> toDto(quote, billing.getOrDefault(quote.getId(), List.of()), names)).toList();
     }
 
+    @Transactional(readOnly = true)
+    public QuoteDtos.Quote get(Long freelanceId, Long id) {
+        return toDto(quote(freelanceId, id));
+    }
+
     @Transactional
     public QuoteDtos.Quote create(Long freelanceId, QuoteDtos.Draft draft) {
         Quote quote = new Quote();

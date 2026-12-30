@@ -5,6 +5,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
@@ -17,7 +18,7 @@ import java.time.LocalDate;
  * the profile. Leaving keeps the row, inactive, so the handle stays the member's and coming back restores the card.
  */
 @Entity
-@Table(name = "network_members")
+@Table(name = "network_members", indexes = @Index(name = "idx_network_members_active", columnList = "active"))
 @Getter
 @Setter
 public class NetworkMember extends BaseEntity {

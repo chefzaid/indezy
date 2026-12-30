@@ -179,6 +179,13 @@ class ApiRateLimitFilterTest {
             assertThat(ApiRateLimitFilter.classify(request("GET", "/api" + heavyPub, "1.2.3.4"), heavyPub))
                 .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC_HEAVY);
         }
+        for (String heavyPubWrite : List.of("/public/testimonials/tok", "/public/activity-reports/decision",
+                "/public/mission-portal/tok-1/cras/9/decision", "/public/booking/alice/slots")) {
+            assertThat(ApiRateLimitFilter.classify(request("POST", "/api" + heavyPubWrite, "1.2.3.4"), heavyPubWrite))
+                .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC_HEAVY);
+        }
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/public/booking/alice", "1.2.3.4"), "/public/booking/alice"))
+            .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC);
         for (String aiPath : List.of("/network/companies/acme/ai-summary", "/network/reviews/client/3/polish",
                 "/users/cv-profiles/1/translate", "/expenses/receipts/5/reading", "/projects/42/contract-analysis")) {
             MockHttpServletRequest aiReq = request("POST", "/api" + aiPath, "1.2.3.4");
@@ -188,7 +195,8 @@ class ApiRateLimitFilterTest {
             assertThat(ApiRateLimitFilter.classify(aiReq, aiPath))
                 .isEqualTo(ApiRateLimitFilter.Tier.AI);
         }
-        for (String heavyApi : List.of("/invoices/1/pdf", "/invoices/1/docx", "/invoices/1/zip", "/contacts/csv",
+        for (String heavyApi : List.of("/invoices/1/pdf", "/invoices/1/docx", "/invoices/1/zip", "/invoices/1/email",
+                "/quotes/1/email", "/contacts/csv",
                 "/contacts/import", "/dossiers/me", "/users/cv-profiles/preview", "/network/stream",
                 "/simulators/optimize", "/simulators/sweep", "/simulators/project", "/simulators/reverse")) {
             assertThat(ApiRateLimitFilter.classify(request("POST", "/api" + heavyApi, "1.2.3.4"), heavyApi))

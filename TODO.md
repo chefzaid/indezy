@@ -10,7 +10,7 @@ Fifth codebase-verified consolidation pass fixing the production UTC vs `Europe/
   - Enforce `NetworkLimits.notSuspended(userId)` across `NetworkReviewService`, `NetworkIdeaService`, `NetworkPostService` (`edit`/`like`), `NetworkMessageService` (`edit`/`react`), `NetworkPollService`, `NetworkCommentService.like`, and `NetworkCommunityService` (`update`/`join`).
   - Move `renderPdf(report)` outside the DB transaction in `ActivityReportService.linkNotices()`.
 
-- [ ] **Batch BH — Backend N+1 Queries, Hot `@Index`es, Orphan Cleanup, Rate-Limit Tiers & Security Integration Tests**
+- [x] **Batch BH — Backend N+1 Queries, Hot `@Index`es, Orphan Cleanup, Rate-Limit Tiers & Security Integration Tests**
   - Eliminate N+1 queries in `PurchaseOrderService.alerts()`, `ContactEmailScheduleService.schedule()`/`remind()`, `NetworkMeetupService.remindDue()`, and `QuoteController.sendByEmail()`; add 6 hot JPA `@Index`es (`NetworkConversation`, `NetworkPost`, `NetworkReport` x2, `NetworkReview`, `NetworkMember`).
   - Clean up orphans on delete (`subcontractor_entries.expense_id` in `ExpenseService.delete()`, `network_notifications.community_id` in `NetworkCommunityService.delete()`, `network_held.post_id` in `NetworkPostService.remove()`); align rate-limit tiers (`PUBLIC_HEAVY` for public decision/testimonial/booking writes, `HEAVY` for invoice/quote email renders, `AccountRequestLimiter` on `2fa/enable` & `api-tokens`).
   - Add HTTP integration tests for 2FA login + TOTP replay + recovery codes + 2FA restore, Public Mission Portal expiry/disabled/visibility/IDOR/400/409 edges, Contact CRA-validator FK deletion, `ProspectionSequenceJob.dispatchDue()` E2E execution, and Forfait/Subcontracting/MissionLog CRUD + 409 conflicts.

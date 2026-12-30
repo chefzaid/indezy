@@ -31,7 +31,8 @@ import java.util.Set;
     @Index(name = "idx_network_posts_repost_of", columnList = "repost_of_id"),
     @Index(name = "idx_network_posts_created_at", columnList = "created_at"),
     @Index(name = "idx_network_posts_community_created", columnList = "community_id, created_at"),
-    @Index(name = "idx_network_posts_author_created", columnList = "author_id, created_at")
+    @Index(name = "idx_network_posts_author_created", columnList = "author_id, created_at"),
+    @Index(name = "idx_network_posts_kind_created", columnList = "kind, created_at")
 })
 @Getter
 @Setter

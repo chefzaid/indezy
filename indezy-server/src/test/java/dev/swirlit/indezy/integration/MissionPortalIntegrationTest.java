@@ -18,6 +18,7 @@ import dev.swirlit.indezy.repository.ComplianceDocumentRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.repository.PurchaseOrderRepository;
+import dev.swirlit.indezy.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
@@ -26,7 +27,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -51,6 +55,9 @@ class MissionPortalIntegrationTest extends TwoAccountsIntegrationTest {
 
     @Autowired
     private ComplianceDocumentRepository complianceDocs;
+
+    @Autowired
+    private UserRepository users;
 
     private ComplianceDocument saveDoc(String label, String fileName, LocalDate expiresOn) {
         ComplianceDocument doc = new ComplianceDocument();
@@ -171,6 +178,108 @@ class MissionPortalIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(call(alice, HttpMethod.DELETE, "/projects/" + project.getId() + "/portal-links/" + linkId, null, Void.class).getStatusCode())
             .isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(exchange("/public/mission-portal/" + newToken, HttpMethod.GET, HttpEntity.EMPTY, String.class).getStatusCode())
+            .isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void enforcesExpiryVisibilityGatingInactiveOwnerIdorRejectionReasonAndOptimisticLock() {
+        Freelance f = freelances.findById(alice.freelanceId()).orElseThrow();
+        Client client = clients.findById(aliceClientId).orElseThrow();
+
+        Project p1 = new Project();
+        p1.setFreelance(f);
+        p1.setClient(client);
+        p1.setRole("Mission Alpha");
+        p1.setDailyRate(700);
+        p1.setStatus(ProjectStatus.WON);
+        p1 = projects.save(p1);
+
+        Project p2 = new Project();
+        p2.setFreelance(f);
+        p2.setClient(client);
+        p2.setRole("Mission Beta");
+        p2.setDailyRate(700);
+        p2.setStatus(ProjectStatus.WON);
+        p2 = projects.save(p2);
+
+        ActivityReport cra1 = new ActivityReport();
+        cra1.setProject(p1);
+        cra1.setReportYear(2026);
+        cra1.setReportMonth(10);
+        cra1.setStatus(ActivityReportStatus.SUBMITTED);
+        cra1.setDays(List.of(new ActivityDay(LocalDate.of(2026, 10, 5), ActivityDayType.REMOTE, false)));
+        cra1 = reports.save(cra1);
+
+        ActivityReport cra2 = new ActivityReport();
+        cra2.setProject(p2);
+        cra2.setReportYear(2026);
+        cra2.setReportMonth(10);
+        cra2.setStatus(ActivityReportStatus.SUBMITTED);
+        cra2.setDays(List.of(new ActivityDay(LocalDate.of(2026, 10, 6), ActivityDayType.REMOTE, false)));
+        cra2 = reports.save(cra2);
+
+        ComplianceDocument doc = saveDoc("KBIS 2026", "kbis.pdf", LocalDate.now().plusMonths(3));
+
+        ResponseEntity<MissionPortalDtos.CreatedLink> created = call(alice, HttpMethod.POST,
+            "/projects/" + p1.getId() + "/portal-links",
+            new MissionPortalDtos.CreateRequest("Alpha Portal", null, null, true, false, true, true, false, false),
+            MissionPortalDtos.CreatedLink.class);
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        String token = created.getBody().token();
+        long linkId = created.getBody().link().id();
+        long initialVersion = created.getBody().link().version();
+
+        // Cross-project CRA IDOR -> 404
+        assertThat(exchange("/public/mission-portal/" + token + "/cras/" + cra2.getId() + "/decision", HttpMethod.POST,
+            new HttpEntity<>(new MissionPortalDtos.CraDecisionRequest(true, "Mallory", null)), String.class).getStatusCode())
+            .isEqualTo(HttpStatus.NOT_FOUND);
+
+        // CRA rejection requires non-blank comment (400) -> valid comment succeeds (200 REJECTED)
+        assertThat(exchange("/public/mission-portal/" + token + "/cras/" + cra1.getId() + "/decision", HttpMethod.POST,
+            new HttpEntity<>(new MissionPortalDtos.CraDecisionRequest(false, "Manager", "   ")), String.class).getStatusCode())
+            .isEqualTo(HttpStatus.BAD_REQUEST);
+        ResponseEntity<MissionPortalDtos.PortalCra> rejected = exchange(
+            "/public/mission-portal/" + token + "/cras/" + cra1.getId() + "/decision", HttpMethod.POST,
+            new HttpEntity<>(new MissionPortalDtos.CraDecisionRequest(false, "Manager", "Wrong day count")),
+            MissionPortalDtos.PortalCra.class);
+        assertThat(rejected.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(rejected.getBody().status()).isEqualTo(ActivityReportStatus.REJECTED);
+
+        // Patch visibility gating (hide CRAs & compliance) increments version; stale version returns 409
+        ResponseEntity<MissionPortalDtos.LinkDto> patched = call(alice, HttpMethod.PATCH,
+            "/projects/" + p1.getId() + "/portal-links/" + linkId,
+            new MissionPortalDtos.PatchRequest("Updated", null, null, null, false, false, false, false, false, initialVersion),
+            MissionPortalDtos.LinkDto.class);
+        assertThat(patched.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(patched.getBody().version()).isGreaterThan(initialVersion);
+
+        ResponseEntity<String> stalePatch = call(alice, HttpMethod.PATCH,
+            "/projects/" + p1.getId() + "/portal-links/" + linkId,
+            new MissionPortalDtos.PatchRequest("Stale", null, null, null, true, null, null, null, null, initialVersion),
+            String.class);
+        assertThat(stalePatch.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+
+        // Hidden sections return empty lists and compliance download is 404
+        ResponseEntity<MissionPortalDtos.PublicPortal> gated = exchange(
+            "/public/mission-portal/" + token, HttpMethod.GET, HttpEntity.EMPTY, MissionPortalDtos.PublicPortal.class);
+        assertThat(gated.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(gated.getBody().cras()).isEmpty();
+        assertThat(gated.getBody().complianceDocuments()).isEmpty();
+        assertThat(exchange("/public/mission-portal/" + token + "/compliance/" + doc.getId(),
+            HttpMethod.GET, HttpEntity.EMPTY, String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+
+        // Expired link -> 404 (update via SQL to avoid Hibernate version race with openCount increment)
+        jdbcTemplate.update("UPDATE mission_portal_links SET expires_at = ? WHERE id = ?",
+            java.sql.Timestamp.from(Instant.now().minus(1, ChronoUnit.HOURS)), linkId);
+        assertThat(exchange("/public/mission-portal/" + token, HttpMethod.GET, HttpEntity.EMPTY, String.class).getStatusCode())
+            .isEqualTo(HttpStatus.NOT_FOUND);
+
+        // Restore expiry, disable owner -> 404
+        jdbcTemplate.update("UPDATE mission_portal_links SET expires_at = NULL WHERE id = ?", linkId);
+        var owner = users.findByEmail(aliceEmail).orElseThrow();
+        owner.setDisabledAt(LocalDateTime.now().minusMinutes(5));
+        users.saveAndFlush(owner);
+        assertThat(exchange("/public/mission-portal/" + token, HttpMethod.GET, HttpEntity.EMPTY, String.class).getStatusCode())
             .isEqualTo(HttpStatus.NOT_FOUND);
     }
 }

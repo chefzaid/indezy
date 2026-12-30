@@ -66,6 +66,12 @@ public class PurchaseOrderService {
     /** Every mission's orders with their amendments and usage, grouped by project ID in batched queries. */
     @Transactional(readOnly = true)
     public Map<Long, List<PurchaseOrderDtos.Order>> listByProject(Long freelanceId) {
+        Map<Long, List<PurchaseOrderDtos.Order>> result = new java.util.LinkedHashMap<>();
+        viewsByProject(freelanceId).forEach((project, list) -> result.put(project.getId(), list));
+        return result;
+    }
+
+    private Map<Project, List<PurchaseOrderDtos.Order>> viewsByProject(Long freelanceId) {
         List<PurchaseOrder> allOrders = orders.findByProjectFreelanceIdOrderByIdAsc(freelanceId);
         if (allOrders.isEmpty()) {
             return Map.of();
@@ -84,10 +90,10 @@ public class PurchaseOrderService {
             invoices.findByFreelanceIdOrderByCreatedAtDesc(freelanceId).stream()
                 .filter(i -> i.getProjectId() != null)
                 .collect(Collectors.groupingBy(Invoice::getProjectId)) : Map.of();
-        Map<Long, List<PurchaseOrderDtos.Order>> result = new java.util.LinkedHashMap<>();
+        Map<Project, List<PurchaseOrderDtos.Order>> result = new java.util.LinkedHashMap<>();
         for (var entry : byProject.entrySet()) {
             Project project = entry.getKey();
-            result.put(project.getId(), viewsWithPreloaded(project, entry.getValue(),
+            result.put(project, viewsWithPreloaded(project, entry.getValue(),
                 daysByProject.getOrDefault(project.getId(), List.of()),
                 invoicesByProject.getOrDefault(project.getId(), List.of())));
         }
@@ -143,13 +149,11 @@ public class PurchaseOrderService {
     public List<DashboardStatsDto.PurchaseOrderAlert> alerts(Long freelanceId) {
         LocalDate today = LocalDate.now(clock.withZone(PARIS));
         LocalDate expiringHorizon = today.plusDays(EXPIRING_DAYS);
-        Map<Project, List<PurchaseOrder>> byProject = orders.findByProjectFreelanceIdOrderByIdAsc(freelanceId).stream()
-            .collect(Collectors.groupingBy(PurchaseOrder::getProject));
-        return byProject.entrySet().stream()
+        return viewsByProject(freelanceId).entrySet().stream()
             .flatMap(entry -> {
                 Project project = entry.getKey();
                 boolean activeWon = project.getStatus() == ProjectStatus.WON && project.getEndedOn() == null && project.getArchivedAt() == null;
-                return views(project, entry.getValue()).stream()
+                return entry.getValue().stream()
                     .filter(order -> shouldAlert(order, today, expiringHorizon, activeWon))
                     .map(order -> {
                         LocalDate end = order.usage().periodEnd();

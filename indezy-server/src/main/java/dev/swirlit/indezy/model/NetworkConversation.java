@@ -5,6 +5,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
@@ -17,7 +18,9 @@ import java.time.LocalDateTime;
  * group with a name (no pair key) of up to 20 members who followed its creator.
  */
 @Entity
-@Table(name = "network_conversations", uniqueConstraints = @UniqueConstraint(name = "uk_network_conversations_pair", columnNames = "pair_key"))
+@Table(name = "network_conversations",
+    indexes = @Index(name = "idx_network_conversations_created_by_created", columnList = "created_by, created_at"),
+    uniqueConstraints = @UniqueConstraint(name = "uk_network_conversations_pair", columnNames = "pair_key"))
 @Getter
 @Setter
 public class NetworkConversation extends BaseEntity {

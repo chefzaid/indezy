@@ -114,12 +114,14 @@ public class ContactEmailScheduleService {
             throw new InvalidStateException("Up to " + WAITING_MAX + " emails wait to go at a time");
         }
         List<Instant> times = slots(clock.instant(), plan.emails().size(), plan.days(), plan.dailyMax());
+        java.util.Map<Long, Contact> contactsById = loadWorkspaceContacts(freelanceId, plan.emails());
         List<ScheduledContactEmail> saved = new ArrayList<>();
         for (int index = 0; index < plan.emails().size(); index++) {
             Draft draft = plan.emails().get(index);
-            Contact contact = contacts.findById(draft.contactId())
-                .filter(found -> found.getFreelance() != null && freelanceId.equals(found.getFreelance().getId()))
-                .orElseThrow(() -> new ResourceNotFoundException("Contact not found with id: " + draft.contactId()));
+            Contact contact = contactsById.get(draft.contactId());
+            if (contact == null) {
+                throw new ResourceNotFoundException("Contact not found with id: " + draft.contactId());
+            }
             ScheduledContactEmail email = new ScheduledContactEmail();
             email.setFreelanceId(freelanceId);
             email.setUserId(userId);
@@ -252,11 +254,13 @@ public class ContactEmailScheduleService {
         java.util.Map<Long, Instant> firstAt = new java.util.HashMap<>();
         scheduled.findByCampaignIdIn(List.of(campaignId)).stream().filter(waiting -> !Boolean.TRUE.equals(waiting.getReminder()))
             .forEach(waiting -> firstAt.merge(waiting.getContact().getId(), waiting.getSendAt(), (one, other) -> one.isBefore(other) ? one : other));
+        java.util.Map<Long, Contact> contactsById = loadWorkspaceContacts(freelanceId, reminders);
         List<ScheduledContactEmail> saved = new ArrayList<>();
         for (Draft draft : reminders) {
-            Contact contact = contacts.findById(draft.contactId())
-                .filter(found -> found.getFreelance() != null && freelanceId.equals(found.getFreelance().getId()))
-                .orElseThrow(() -> new ResourceNotFoundException("Contact not found with id: " + draft.contactId()));
+            Contact contact = contactsById.get(draft.contactId());
+            if (contact == null) {
+                throw new ResourceNotFoundException("Contact not found with id: " + draft.contactId());
+            }
             ScheduledContactEmail email = new ScheduledContactEmail();
             email.setFreelanceId(freelanceId);
             email.setUserId(userId);
@@ -271,6 +275,20 @@ public class ContactEmailScheduleService {
             saved.add(scheduled.save(email));
         }
         return saved.stream().map(ContactEmailScheduleService::toWaiting).toList();
+    }
+
+    private java.util.Map<Long, Contact> loadWorkspaceContacts(Long freelanceId, List<Draft> drafts) {
+        List<Long> ids = drafts.stream().map(Draft::contactId).filter(java.util.Objects::nonNull).distinct().toList();
+        java.util.Map<Long, Contact> result = new java.util.HashMap<>();
+        if (ids.isEmpty()) {
+            return result;
+        }
+        for (Contact found : contacts.findAllById(ids)) {
+            if (found.getFreelance() != null && freelanceId.equals(found.getFreelance().getId())) {
+                result.put(found.getId(), found);
+            }
+        }
+        return result;
     }
 
     /** The same time of day {@code days} working days later, kept within working hours. */

@@ -105,11 +105,17 @@ public class AccountDeletionService {
                 }
             }
             if (totp != null && Boolean.TRUE.equals(user.getTwoFactorEnabled()) && user.getTwoFactorSecret() != null) {
-                var matched = totp.matchingStep(user.getTwoFactorSecret(), totpCode == null ? null : totpCode.trim(), user.getLastTotpStep());
-                if (matched.isEmpty()) {
-                    throw new IllegalArgumentException("Authenticator code is invalid");
+                String trimmedCode = totpCode == null ? null : totpCode.trim();
+                var matched = totp.matchingStep(user.getTwoFactorSecret(), trimmedCode, user.getLastTotpStep());
+                if (matched.isPresent()) {
+                    user.setLastTotpStep(matched.getAsLong());
+                } else {
+                    var remaining = totp.consumeRecoveryCode(user.getTwoFactorRecoveryCodes(), trimmedCode);
+                    if (remaining.isEmpty()) {
+                        throw new IllegalArgumentException("Authenticator code is invalid");
+                    }
+                    user.setTwoFactorRecoveryCodes(remaining.get());
                 }
-                user.setLastTotpStep(matched.getAsLong());
             }
             user.setDeletedAt(LocalDateTime.now(clock));
             users.save(user);

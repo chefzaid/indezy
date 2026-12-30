@@ -25,7 +25,8 @@ import lombok.Setter;
 @Table(name = "network_reviews",
     indexes = {
         @Index(name = "idx_network_reviews_company", columnList = "company_key, status"),
-        @Index(name = "idx_network_reviews_client", columnList = "client_id")
+        @Index(name = "idx_network_reviews_client", columnList = "client_id"),
+        @Index(name = "idx_network_reviews_status_updated", columnList = "status, updated_at")
     },
     uniqueConstraints = @UniqueConstraint(name = "uk_network_reviews_author_company_track",
         columnNames = {"author_id", "company_key", "track"}))

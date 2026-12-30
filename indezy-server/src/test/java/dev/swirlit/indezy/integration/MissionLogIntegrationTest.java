@@ -91,6 +91,23 @@ class MissionLogIntegrationTest extends TwoAccountsIntegrationTest {
             assertThat(pdfText).contains("Kubernetes");
         }
 
+        // Update entry (version bump + stale 409) & delete
+        long v0 = entry.version();
+        ResponseEntity<EntryView> updated = call(alice, HttpMethod.PUT, base + "/" + entry.id(),
+            new EntryWrite(LocalDate.of(2026, 10, 5),
+                "Migrated payment microservice to Kubernetes with zero downtime and cut p95 latency by 45%.",
+                List.of("Performance", "Kubernetes"), true, v0),
+            EntryView.class);
+        assertThat(updated.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(updated.getBody().version()).isGreaterThan(v0);
+
+        ResponseEntity<String> stale = call(alice, HttpMethod.PUT, base + "/" + entry.id(),
+            new EntryWrite(LocalDate.of(2026, 10, 5), "Stale update", List.of(), true, v0), String.class);
+        assertThat(stale.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+
+        assertThat(call(alice, HttpMethod.DELETE, base + "/" + entry.id(), null, Void.class).getStatusCode())
+            .isEqualTo(HttpStatus.NO_CONTENT);
+
         // Bob cannot list or create on Alice's project
         ResponseEntity<String> bobList = call(bob, HttpMethod.GET, base, null, String.class);
         assertThat(bobList.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);

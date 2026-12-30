@@ -15,6 +15,8 @@ public interface NetworkMeetupAttendeeRepository extends JpaRepository<NetworkMe
 
     List<NetworkMeetupAttendee> findByMeetupIdOrderByCreatedAtAsc(Long meetupId);
 
+    List<NetworkMeetupAttendee> findByMeetupIdInOrderByCreatedAtAsc(java.util.Collection<Long> meetupIds);
+
     List<NetworkMeetupAttendee> findByUserId(Long userId);
 
     /** Claims an event reminder atomically so concurrent HA replicas never send duplicate reminders: 1 when claimed. */

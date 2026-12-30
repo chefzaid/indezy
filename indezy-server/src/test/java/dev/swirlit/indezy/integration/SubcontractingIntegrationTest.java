@@ -14,6 +14,7 @@ import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.ExpenseRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
+import dev.swirlit.indezy.repository.SubcontractorEntryRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
@@ -31,6 +32,7 @@ class SubcontractingIntegrationTest extends TwoAccountsIntegrationTest {
     @Autowired private ProjectRepository projects;
     @Autowired private FreelanceRepository freelances;
     @Autowired private ExpenseRepository expenses;
+    @Autowired private SubcontractorEntryRepository subEntries;
 
     @Test
     void partnerCrudMonthlyEntryWithLinkedExpenseAndNetMarginComputation() {
@@ -74,6 +76,29 @@ class SubcontractingIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(sum.getBody().totalSubcontractedCostHt()).isEqualByComparingTo("5000.00");
         assertThat(sum.getBody().netMarginHt()).isEqualByComparingTo("15000.00");
         assertThat(sum.getBody().netMarginPct()).isEqualByComparingTo("75.0");
+
+        // Update subcontractor (version bump + stale 409)
+        long v0 = created.getBody().version();
+        ResponseEntity<SubcontractorView> updated = call(alice, HttpMethod.PUT, base + "/" + subId,
+            new SubcontractorWrite(null, null, "Marc DevOps Updated", new BigDecimal("520"), null, "Lead DevOps", "Infra", v0),
+            SubcontractorView.class);
+        assertThat(updated.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(updated.getBody().version()).isGreaterThan(v0);
+
+        ResponseEntity<String> stale = call(alice, HttpMethod.PUT, base + "/" + subId,
+            new SubcontractorWrite(null, null, "Stale", new BigDecimal("520"), null, null, null, v0), String.class);
+        assertThat(stale.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+
+        // Deleting the linked expense clears subcontractor_entries.expense_id (no dangling orphan FK)
+        assertThat(call(alice, HttpMethod.DELETE, "/expenses/" + entry.getBody().expenseId(), null, Void.class).getStatusCode())
+            .isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(subEntries.findById(entry.getBody().id()).orElseThrow().getExpenseId()).isNull();
+
+        // Delete entry & partner
+        assertThat(call(alice, HttpMethod.DELETE, base + "/" + subId + "/entries/" + entry.getBody().id(), null, Void.class).getStatusCode())
+            .isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(call(alice, HttpMethod.DELETE, base + "/" + subId, null, Void.class).getStatusCode())
+            .isEqualTo(HttpStatus.NO_CONTENT);
 
         // Bob isolation
         assertThat(call(bob, HttpMethod.GET, base, null, String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);

@@ -55,10 +55,16 @@ public class NetworkCommunityService {
     private final AdminService admin;
     private final NetworkNotificationService notices;
     private NetworkLimits limits;
+    private dev.swirlit.indezy.repository.NetworkNotificationRepository notificationRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setLimits(NetworkLimits networkLimits) {
         this.limits = networkLimits;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setNotificationRepository(dev.swirlit.indezy.repository.NetworkNotificationRepository repo) {
+        this.notificationRepository = repo;
     }
 
     /** The communities, those the reader is in first, then the largest; those whose name holds what was typed when asked. */
@@ -373,6 +379,9 @@ public class NetworkCommunityService {
             throw new AccessDeniedException("Only its creator deletes a community");
         }
         posts.clearCommunity(community.getId());
+        if (notificationRepository != null) {
+            notificationRepository.deleteByCommunityId(community.getId());
+        }
         memberships.deleteByCommunityId(community.getId());
         communities.delete(community);
         log.info("Member {} deleted community {}", userId, community.getId());

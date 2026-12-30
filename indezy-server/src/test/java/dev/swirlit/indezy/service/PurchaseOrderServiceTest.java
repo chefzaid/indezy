@@ -50,11 +50,13 @@ class PurchaseOrderServiceTest {
         project.setDailyRate(500);
         when(projects.findById(2L)).thenReturn(Optional.of(project));
         ActivityReport report = new ActivityReport();
+        report.setProject(project);
         report.setDays(List.of(new ActivityDay(LocalDate.of(2026, 10, 5), ActivityDayType.ONSITE, false),
             new ActivityDay(LocalDate.of(2026, 10, 6), ActivityDayType.REMOTE, false),
             new ActivityDay(LocalDate.of(2026, 10, 7), ActivityDayType.ONSITE, false),
             new ActivityDay(LocalDate.of(2026, 10, 8), ActivityDayType.REMOTE, false)));
         when(reports.findByProjectIdOrderByReportYearDescReportMonthDesc(2L)).thenReturn(List.of(report));
+        when(reports.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(7L)).thenReturn(List.of(report));
     }
 
     @Test

@@ -311,12 +311,19 @@ public class NetworkMeetupService {
     @Transactional
     public int remindDue() {
         LocalDateTime now = now();
+        List<NetworkMeetup> activeDue = meetups.findByStartsAtBetween(now, now.plusDays(1)).stream()
+            .filter(meetup -> !meetup.isCancelled())
+            .toList();
+        if (activeDue.isEmpty()) {
+            return 0;
+        }
+        Map<Long, List<NetworkMeetupAttendee>> byMeetup = attendees
+            .findByMeetupIdInOrderByCreatedAtAsc(activeDue.stream().map(NetworkMeetup::getId).toList())
+            .stream()
+            .collect(Collectors.groupingBy(NetworkMeetupAttendee::getMeetupId));
         int reminded = 0;
-        for (NetworkMeetup meetup : meetups.findByStartsAtBetween(now, now.plusDays(1))) {
-            if (meetup.isCancelled()) {
-                continue;
-            }
-            for (NetworkMeetupAttendee attendee : attendees.findByMeetupIdOrderByCreatedAtAsc(meetup.getId())) {
+        for (NetworkMeetup meetup : activeDue) {
+            for (NetworkMeetupAttendee attendee : byMeetup.getOrDefault(meetup.getId(), List.of())) {
                 if (!Boolean.TRUE.equals(attendee.getReminded()) &&
                         (attendee.getId() == null || attendees.claimReminder(attendee.getId()) == 1)) {
                     attendee.setReminded(true);

@@ -154,7 +154,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
     static Tier classify(HttpServletRequest request, String path) {
         String lower = path.toLowerCase(Locale.ROOT);
         if (lower.startsWith("/public/") || lower.equals("/public") || lower.startsWith("/auth/")) {
-            if (isHeavyPublic(lower)) {
+            if (isHeavyPublic(lower, request.getMethod())) {
                 return Tier.PUBLIC_HEAVY;
             }
             return Tier.PUBLIC;
@@ -183,7 +183,8 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             (lower.startsWith("/expenses/receipts/") && lower.endsWith("/reading"));
     }
 
-    private static boolean isHeavyPublic(String lower) {
+    private static boolean isHeavyPublic(String lower, String method) {
+        boolean write = HttpMethod.POST.matches(method) || HttpMethod.PUT.matches(method) || HttpMethod.PATCH.matches(method);
         return lower.endsWith("/pdf") ||
             lower.endsWith("/cv.pdf") ||
             lower.startsWith("/public/compliance-packs") ||
@@ -194,7 +195,11 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             lower.startsWith("/public/facturx") ||
             lower.startsWith("/public/market-report") ||
             lower.startsWith("/public/network-files") ||
-            (lower.startsWith("/public/help/") && lower.endsWith("/feedback"));
+            (lower.startsWith("/public/help/") && lower.endsWith("/feedback")) ||
+            (write && (lower.startsWith("/public/testimonials") ||
+                lower.equals("/public/activity-reports/decision") ||
+                (lower.startsWith("/public/mission-portal/") && lower.endsWith("/decision")) ||
+                lower.startsWith("/public/booking/")));
     }
 
     private static boolean isHeavyApi(String lower) {
@@ -209,6 +214,8 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             lower.contains("/import") ||
             lower.startsWith("/dossiers") ||
             lower.startsWith("/expenses/report/") ||
+            (lower.startsWith("/invoices/") && lower.endsWith("/email")) ||
+            (lower.startsWith("/quotes/") && lower.endsWith("/email")) ||
             (lower.startsWith("/users/billing/templates/") && (lower.endsWith("/starter") || lower.endsWith("/example"))) ||
             lower.equals("/application-profile/cv") ||
             lower.equals("/users/cv-profiles/preview") ||

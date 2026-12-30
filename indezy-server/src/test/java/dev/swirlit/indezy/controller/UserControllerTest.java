@@ -170,12 +170,13 @@ class UserControllerTest {
         when(userService.getSecuritySettings(7L)).thenReturn(new UserSecuritySettingsDto());
         when(userService.enableTwoFactor(7L)).thenReturn(new TwoFactorSetupDto());
         assertThat(controller.getSecuritySettings()).isNotNull();
-        assertThat(controller.enableTwoFactor()).isNotNull();
 
         when(limiter.allow("2fa:7")).thenReturn(false);
+        assertThatThrownBy(() -> controller.enableTwoFactor()).isInstanceOf(TooManyRequestsException.class);
         assertThatThrownBy(() -> controller.verifyTwoFactor(code)).isInstanceOf(TooManyRequestsException.class);
 
         when(limiter.allow("2fa:7")).thenReturn(true);
+        assertThat(controller.enableTwoFactor()).isNotNull();
         when(userService.verifyTwoFactor(7L, "123456")).thenReturn(false, true);
         assertThat(controller.verifyTwoFactor(code)).isFalse();
         assertThat(controller.verifyTwoFactor(code)).isTrue();

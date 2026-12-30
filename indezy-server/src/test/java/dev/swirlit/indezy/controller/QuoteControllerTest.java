@@ -68,10 +68,12 @@ class QuoteControllerTest {
             .isInstanceOf(InvalidStateException.class).hasMessageContaining("unavailable");
 
         controller.setContactEmails(contactEmails);
-        when(quotes.list(7L)).thenReturn(List.of());
+        when(quotes.get(7L, 10L))
+            .thenThrow(new ResourceNotFoundException("Quote not found"))
+            .thenReturn(quoteDto(10L, QuoteStatus.DRAFT))
+            .thenReturn(quoteDto(10L, QuoteStatus.SENT));
         assertThatThrownBy(() -> controller.sendByEmail(10L, req)).isInstanceOf(ResourceNotFoundException.class);
 
-        when(quotes.list(7L)).thenReturn(List.of(quoteDto(10L, QuoteStatus.DRAFT)));
         assertThatThrownBy(() -> controller.sendByEmail(10L, req))
             .isInstanceOf(InvalidStateException.class).hasMessageContaining("Send/finalize");
 

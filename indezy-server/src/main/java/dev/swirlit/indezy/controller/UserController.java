@@ -202,7 +202,9 @@ public class UserController {
     @Operation(summary = "Start two-factor setup", description = "Returns the TOTP secret and QR code URI")
     @PostMapping("/security/2fa/enable")
     public TwoFactorSetupDto enableTwoFactor() {
-        return userService.enableTwoFactor(SecurityUtils.getCurrentUserId());
+        Long userId = SecurityUtils.getCurrentUserId();
+        limitTwoFactorAttempts(userId);
+        return userService.enableTwoFactor(userId);
     }
 
     @Operation(summary = "Verify a TOTP code and activate two-factor authentication",

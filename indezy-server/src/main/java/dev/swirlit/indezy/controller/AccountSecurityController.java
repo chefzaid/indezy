@@ -3,7 +3,9 @@ package dev.swirlit.indezy.controller;
 import dev.swirlit.indezy.dto.AccountSecurityDtos;
 import dev.swirlit.indezy.dto.ApiTokenDtos;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.exception.TooManyRequestsException;
 import dev.swirlit.indezy.service.AccountEventService;
+import dev.swirlit.indezy.service.AccountRequestLimiter;
 import dev.swirlit.indezy.service.AccountSessionService;
 import dev.swirlit.indezy.service.ApiTokenService;
 import dev.swirlit.indezy.util.SecurityUtils;
@@ -11,6 +13,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Duration;
 import java.util.List;
 
 /** The signed-in account's open sessions, its activity log and its personal API tokens. */
@@ -34,6 +38,12 @@ public class AccountSecurityController {
     private final AccountSessionService sessions;
     private final AccountEventService events;
     private final ApiTokenService apiTokens;
+    private AccountRequestLimiter requestLimiter;
+
+    @Autowired(required = false)
+    void setRequestLimiter(AccountRequestLimiter limiter) {
+        this.requestLimiter = limiter;
+    }
 
     @Operation(summary = "The account's open sessions, the current one first")
     @GetMapping("/sessions")
@@ -81,7 +91,12 @@ public class AccountSecurityController {
     @PostMapping("/api-tokens")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiTokenDtos.Created createApiToken(@Valid @RequestBody ApiTokenDtos.Create request) {
-        return apiTokens.create(SecurityUtils.getCurrentUserId(), request);
+        Long userId = SecurityUtils.getCurrentUserId();
+        AccountRequestLimiter limiter = this.requestLimiter;
+        if (limiter != null && !limiter.allow("api-token:" + userId)) {
+            throw new TooManyRequestsException("Too many API token creation requests: try again later", Duration.ofHours(1));
+        }
+        return apiTokens.create(userId, request);
     }
 
     @Operation(summary = "Revoke an API token")

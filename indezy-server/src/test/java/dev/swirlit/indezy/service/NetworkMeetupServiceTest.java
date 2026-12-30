@@ -169,6 +169,7 @@ class NetworkMeetupServiceTest {
 
         // remindDue notifies unreminded attendees once
         when(meetups.findByStartsAtBetween(any(), any())).thenReturn(List.of(existing));
+        when(attendees.findByMeetupIdInOrderByCreatedAtAsc(any())).thenReturn(List.of(att));
         assertThat(service.remindDue()).isEqualTo(1);
         verify(notices).meetup(2L, NetworkNotificationType.MEETUP_REMINDER, 5L);
 

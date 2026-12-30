@@ -74,6 +74,12 @@ public class ExpenseService {
     private MalwareScanner scanner;
     private Transactions transactions;
     private UserStorageQuotaService storageQuota;
+    private dev.swirlit.indezy.repository.SubcontractorEntryRepository subcontractorEntries;
+
+    @Autowired(required = false)
+    void setSubcontractorEntries(dev.swirlit.indezy.repository.SubcontractorEntryRepository entries) {
+        this.subcontractorEntries = entries;
+    }
 
     @Autowired(required = false)
     void setStorageQuota(UserStorageQuotaService quota) {
@@ -184,6 +190,9 @@ public class ExpenseService {
     @Transactional
     public void delete(Long freelanceId, Long id) {
         Expense expense = unbilled(expense(freelanceId, id));
+        if (subcontractorEntries != null) {
+            subcontractorEntries.clearExpenseId(id);
+        }
         receipts.deleteOfExpense(id);
         expenses.delete(expense);
         if (isDriven(expense)) {
