@@ -514,7 +514,11 @@ public class CvProfileService {
     }
 
     /** A profile keeps at most this many revisions, the oldest dropped first. */
-    static final int REVISIONS_MAX = 20;
+    static final int REVISIONS_MAX = CvProfileRevisionService.REVISIONS_MAX;
+
+    private CvProfileRevisionService revisionService() {
+        return new CvProfileRevisionService(revisions);
+    }
 
     /** The profile's settings as {@link CvProfileDtos.Details}. */
     static CvProfileDtos.Details details(CvProfile profile) {
@@ -524,82 +528,43 @@ public class CvProfileService {
             dto.showEducation(), dto.showCertifications(), dto.showLanguages(), dto.showSummary());
     }
 
-    /**
-     * Keeps the profile as it is before {@code kind} changes it, unless the change leaves it as it was ({@code next}, when
-     * known); the oldest revisions past {@link #REVISIONS_MAX} go.
-     */
     private void keep(CvProfile profile, CvProfileRevision.Kind kind, CvProfileDtos.Details next) {
-        CvProfileDtos.Details before = details(profile);
-        if (next != null) {
-            CvProfile after = new CvProfile();
-            write(after, next);
-            if (details(after).equals(before)) {
-                return;
-            }
-        }
-        save(profile, kind, before);
+        revisionService().keep(profile, kind, next);
     }
 
-    /** Keeps the profile as it goes out in a download, unless the latest revision kept is that same download. */
     private void exported(CvProfile profile) {
-        CvProfileDtos.Details now = details(profile);
-        List<CvProfileRevision> kept = revisions.findByProfileIdOrderByCreatedAtDescIdDesc(profile.getId());
-        if (!kept.isEmpty() && kept.getFirst().getKind() == CvProfileRevision.Kind.EXPORT &&
-            JSON.readValue(kept.getFirst().getDetails(), CvProfileDtos.Details.class).equals(now)) {
-            return;
-        }
-        save(profile, CvProfileRevision.Kind.EXPORT, now);
-    }
-
-    private void save(CvProfile profile, CvProfileRevision.Kind kind, CvProfileDtos.Details details) {
-        CvProfileRevision revision = new CvProfileRevision();
-        revision.setFreelanceId(profile.getFreelanceId());
-        revision.setProfileId(profile.getId());
-        revision.setKind(kind);
-        revision.setDetails(JSON.writeValueAsString(details));
-        revisions.save(revision);
-        List<CvProfileRevision> kept = revisions.findByProfileIdOrderByCreatedAtDescIdDesc(profile.getId());
-        if (kept.size() > REVISIONS_MAX) {
-            revisions.deleteAll(kept.subList(REVISIONS_MAX, kept.size()));
-        }
+        revisionService().exported(profile);
     }
 
     /** The profile's revisions, the latest first. */
     @Transactional(readOnly = true)
     public List<CvProfileDtos.Revision> history(Long freelanceId, Long id) {
         owned(freelanceId, id);
-        return revisions.findByProfileIdOrderByCreatedAtDescIdDesc(id).stream().map(CvProfileService::revision).toList();
+        return revisionService().history(id);
     }
 
     /** All the workspace's revisions, for its data export. */
     @Transactional(readOnly = true)
     public List<CvProfileDtos.Revision> exportHistory(Long freelanceId) {
-        return revisions.findByFreelanceIdOrderByCreatedAtDescIdDesc(freelanceId).stream().map(CvProfileService::revision).toList();
+        return revisionService().exportHistory(freelanceId);
     }
 
     /** The profile set back as a revision has it; the profile as it was is kept as a revision itself. */
     @Transactional
     public CvProfileDtos.Profile restore(Long userId, Long freelanceId, Long id, Long revisionId) {
         CvProfile profile = owned(freelanceId, id);
-        CvProfileRevision revision = revisions.findByIdAndProfileId(revisionId, id)
-            .orElseThrow(() -> new ResourceNotFoundException("CV profile revision not found"));
-        CvProfileDtos.Details details = JSON.readValue(revision.getDetails(), CvProfileDtos.Details.class);
+        CvProfileDtos.Details details = revisionService().loadRevisionDetails(id, revisionId);
         keep(profile, CvProfileRevision.Kind.RESTORE, details);
         write(profile, details);
         stamp(profile, facts(userId, freelanceId));
         return dto(profiles.saveAndFlush(profile));
     }
 
-    private static CvProfileDtos.Revision revision(CvProfileRevision revision) {
-        return new CvProfileDtos.Revision(revision.getId(), revision.getProfileId(), revision.getKind().name(), revision.getCreatedAt(),
-            JSON.readValue(revision.getDetails(), CvProfileDtos.Details.class));
-    }
-
     private CvProfile owned(Long freelanceId, Long id) {
         return profiles.findByIdAndFreelanceId(id, freelanceId).orElseThrow(() -> new ResourceNotFoundException("CV profile not found"));
     }
 
-    private static void write(CvProfile profile, CvProfileDtos.Details details) {
+    static void write(CvProfile profile, CvProfileDtos.Details details) {
         profile.setName(details.name().strip());
         profile.setLanguage(details.language() == null ? DocumentLanguage.FR : details.language());
         profile.setHeadline(blank(details.headline()));

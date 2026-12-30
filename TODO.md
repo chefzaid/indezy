@@ -28,7 +28,7 @@ Tenth codebase-verified consolidation pass fixing the production HA `NetworkEven
   - Fix HTTP races / `takeUntilDestroyed` / `ngOnChanges` in `CvVersionCompareDialog`, `MessageThread`, `NetworkCommunity`, `PostCard`, `ProfileFollowRequests`, `NetworkViewers`, `ProfileCareer`, and `Calendar`.
   - Add `ConfirmDialogService` on `CalendarComponent.copyFeedUrl(true)`, busy guards across 8 components, `maxlength="128"` on password inputs, error banner in `PublicTjmCalculatorComponent`, WCAG 1.3.1 visually-hidden headers on 3 empty `<th>` cells, WCAG 4.1.2 `[attr.aria-pressed]` on 4 toggle groups, i18n fixes, and Karma unit tests closing Cobertura gaps (`recurring-expenses-panel` + Pass 9 `409`/guard/simulator helpers).
 
-- [ ] **Batch CO — Backend & Frontend Monolith Decomposition**
+- [x] **Batch CO — Backend & Frontend Monolith Decomposition**
   - Backend: extract `InvoiceIssuanceService` from `InvoiceService.java`, `CvProfileRevisionService` from `CvProfileService.java`, `ActivityReportCalendarMapper` from `ActivityReportService.java`, and `NetworkPostEngagementService` from `NetworkPostService.java`.
   - Frontend: extract `SimulatorScenariosCoordinator` & `SimulatorChartsController` from `simulators.component.ts`, `MessageShareHelper` & `MessageGroupActionsHelper` from `message-thread.component.ts`, `ProjectInlineEntitiesHelper` from `project-form.component.ts`, and `ProjectListFilterState` from `project-list.component.ts`.
 

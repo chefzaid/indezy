@@ -36,12 +36,15 @@ import { SourceService } from '../../../services/source/source.service';
 import { Season } from '../../../models/season.models';
 import { SourceDto } from '../../../models/source.models';
 import {
-  ProjectFilterValues,
-  countActiveFilters,
-  filterProjects,
-  getProjectStatus,
-  sortProjects
+  ProjectFilterValues
 } from '../../../services/project/project-filter.util';
+import {
+  PROJECT_DURATION_OPTIONS,
+  PROJECT_SORT_OPTIONS,
+  PROJECT_STATUS_OPTIONS,
+  PROJECT_WORK_MODE_OPTIONS,
+  ProjectListFilterState
+} from './project-list-filter-state.helper';
 import { ProjectDto, User, FreelanceDto, ProjectStatus, PROJECT_STATUS_COLORS, DEFAULT_DAYS_PER_YEAR } from '../../../models';
 import { TravelMode, CommuteInfoDto } from '../../../models/commute.models';
 import { KeyboardShortcutsService } from '../../../shared/shortcuts/keyboard-shortcuts.service';
@@ -180,35 +183,11 @@ export class ProjectListComponent implements OnInit {
   /** Whether {@link socialChargesRate} is the official micro-entreprise rate or the member's own rather than the estimate. */
   knownChargesRate = false;
 
-  workModeOptions = [
-    { value: 'REMOTE', labelKey: 'projects.workModes.REMOTE' },
-    { value: 'ONSITE', labelKey: 'projects.workModes.ONSITE' },
-    { value: 'HYBRID', labelKey: 'projects.workModes.HYBRID' }
-  ];
-
-  statusOptions = Object.values(ProjectStatus).map(status => ({
-    value: status,
-    labelKey: 'projects.statuses.' + status
-  }));
+  workModeOptions = PROJECT_WORK_MODE_OPTIONS;
+  statusOptions = PROJECT_STATUS_OPTIONS;
   readonly statusColors = PROJECT_STATUS_COLORS;
-
-  durationOptions = [
-    { value: '1-3', labelKey: 'projects.durations.1-3' },
-    { value: '3-6', labelKey: 'projects.durations.3-6' },
-    { value: '6-12', labelKey: 'projects.durations.6-12' },
-    { value: '12+', labelKey: 'projects.durations.12+' }
-  ];
-
-
-  sortOptions = [
-    { value: 'startDate', labelKey: 'projects.startDate' },
-    { value: 'dailyRate', labelKey: 'projects.dailyRate' },
-    { value: 'fixedBudget', labelKey: 'projects.sortFixedBudget' },
-    { value: 'totalRevenue', labelKey: 'projects.sortTotalRevenue' },
-    { value: 'role', labelKey: 'projects.projectName' },
-    { value: 'clientName', labelKey: 'projects.client' },
-    { value: 'commuteTime', labelKey: 'projects.commuteTime' }
-  ];
+  durationOptions = PROJECT_DURATION_OPTIONS;
+  sortOptions = PROJECT_SORT_OPTIONS;
 
   seasons: Season[] = [];
   sources: SourceDto[] = [];
@@ -231,35 +210,7 @@ export class ProjectListComponent implements OnInit {
     private readonly translate: TranslateService,
     private readonly confirmDialog: ConfirmDialogService
   ) {
-    this.filterForm = this.fb.group({
-      // Basic filters
-      searchQuery: [''],
-      minRate: [''],
-      maxRate: [''],
-      workMode: [''],
-      techStack: [''],
-
-      // Advanced filters
-      status: [''],
-      season: [''],
-      source: [''],
-      pricingKind: [''],
-      middleman: [''],
-      lostReason: [''],
-      isFavorite: [false],
-      startDateFrom: [''],
-      startDateTo: [''],
-      endDateFrom: [''],
-      endDateTo: [''],
-      duration: [''],
-      client: [''],
-      selectedTechStack: [[]],
-      archived: [''],
-
-      // Sorting
-      sortBy: ['startDate'],
-      sortOrder: ['desc']
-    });
+    this.filterForm = ProjectListFilterState.buildFilterForm(this.fb);
   }
 
   ngOnInit(): void {
@@ -360,11 +311,7 @@ export class ProjectListComponent implements OnInit {
 
   applyFilters(): void {
     const filters: ProjectFilterValues = this.filterForm.value;
-    let filtered = filterProjects(this.projects, filters, this.skillNames);
-    if (filters.sortBy) {
-      filtered = sortProjects(filtered, filters.sortBy, filters.sortOrder ?? 'desc', this.commuteData);
-    }
-    this.filteredProjects = filtered;
+    this.filteredProjects = ProjectListFilterState.computeFiltered(this.projects, filters, this.skillNames, this.commuteData);
     this.pageIndex = 0;
     this.updatePage();
   }
@@ -386,10 +333,9 @@ export class ProjectListComponent implements OnInit {
   }
 
   private updatePage(): void {
-    const lastPage = Math.max(0, Math.ceil(this.filteredProjects.length / this.pageSize) - 1);
-    this.pageIndex = Math.min(this.pageIndex, lastPage);
-    const start = this.pageIndex * this.pageSize;
-    this.pagedProjects = this.filteredProjects.slice(start, start + this.pageSize);
+    const slice = ProjectListFilterState.slicePage(this.filteredProjects, this.pageIndex, this.pageSize);
+    this.pageIndex = slice.pageIndex;
+    this.pagedProjects = slice.paged;
   }
 
   toggleFilters(): void {
@@ -397,7 +343,7 @@ export class ProjectListComponent implements OnInit {
   }
 
   getFilterCount(): number {
-    return countActiveFilters(this.filterForm.value);
+    return ProjectListFilterState.countActive(this.filterForm.value);
   }
 
   deleteProject(projectId: number): void {
@@ -447,19 +393,7 @@ export class ProjectListComponent implements OnInit {
 
   /** Delivery phase of a signed mission (upcoming / in progress / completed), null for opportunities. */
   getMissionPhaseKey(project: ProjectDto): string | null {
-    if (project.status !== ProjectStatus.WON) {
-      return null;
-    }
-    switch (getProjectStatus(project)) {
-      case 'upcoming':
-        return 'projects.upcoming';
-      case 'inProgress':
-        return 'projects.inProgress';
-      case 'completed':
-        return 'projects.completed';
-      default:
-        return null;
-    }
+    return ProjectListFilterState.missionPhaseKey(project);
   }
 
   // Commute methods

@@ -16,9 +16,7 @@ import { documentLanguage } from '../../../shared/locale/app-locale';
 import { Subscription, catchError, filter, interval, of, throttleTime } from 'rxjs';
 
 import { Conversation, MESSAGE_MAX, MemberCard, Message, Offer, ProjectDto, REACTIONS, Reaction } from '../../../models';
-import { GroupDialogComponent } from './group-dialog.component';
 import { OfferService } from '../../../services/offer/offer.service';
-import { defaultOfferQuery } from '../../../services/offer/offer-query';
 import { ProjectService } from '../../../services/project/project.service';
 import { AuthService } from '../../../services/auth/auth.service';
 import { ConfidentialityGuardService } from '../confidentiality/confidentiality-guard.service';
@@ -36,16 +34,14 @@ import { FilePickerComponent } from '../files/file-picker.component';
 import { NetworkFilesComponent } from '../files/network-files.component';
 import { MessageGroupHeaderComponent } from './message-group-header.component';
 import { MessageDraftsService } from '../../../services/network/message-drafts.service';
+import { MessageShareHelper } from './message-share.helper';
+import { MessageGroupActionsHelper } from './message-group-actions.helper';
 
 /** How often an open conversation asks for new messages, while the stream is closed. */
 export const THREAD_REFRESH_MS = 10_000;
 /** How often the others are told the reader is typing, and how long "is typing" shows after the last time told. */
 export const TYPING_EVERY_MS = 4_000;
 export const TYPING_SHOWN_MS = 6_000;
-/** How many of the reader's opportunities the share list offers. */
-const OPPORTUNITIES_SHOWN = 20;
-/** How many members a group has at most. */
-const GROUP_MAX = 20;
 
 
 /**
@@ -64,19 +60,21 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   /** The network post a message links to, shown as its card. */
   readonly sharedPost = sharedPostId;
 
-  private readonly api = inject(NetworkMessagesService);
-  private readonly notices = inject(NetworkNoticesService);
-  private readonly notifications = inject(NotificationService);
-  private readonly confirm = inject(ConfirmDialogService);
+  readonly api = inject(NetworkMessagesService);
+  readonly notices = inject(NetworkNoticesService);
+  readonly notifications = inject(NotificationService);
+  readonly confirm = inject(ConfirmDialogService);
   readonly changes = inject(ChangeDetectorRef);
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly dialog = inject(MatDialog);
+  readonly destroyRef = inject(DestroyRef);
+  readonly dialog = inject(MatDialog);
   private readonly translate = inject(TranslateService);
-  private readonly projects = inject(ProjectService);
-  private readonly offerService = inject(OfferService, { optional: true });
-  private readonly auth = inject(AuthService);
-  private readonly confidentiality = inject(ConfidentialityGuardService);
+  readonly projects = inject(ProjectService);
+  readonly offerService = inject(OfferService, { optional: true });
+  readonly auth = inject(AuthService);
+  readonly confidentiality = inject(ConfidentialityGuardService);
   private readonly stream = inject(NetworkStreamService);
+  private readonly shareHelper = new MessageShareHelper(this);
+  private readonly groupHelper = new MessageGroupActionsHelper(this);
   private polling: Subscription | null = null;
   private loadSub: Subscription | null = null;
   private typingTimer: ReturnType<typeof setTimeout> | null = null;
@@ -109,7 +107,6 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   /** The conversation the draft was written in. */
   private shownId?: number;
   private markReadTimer: ReturnType<typeof setTimeout> | null = null;
-  private renameFocusTimer: ReturnType<typeof setTimeout> | null = null;
   conversation: Conversation | null = null;
   messages: Message[] = [];
   more = false;
@@ -137,10 +134,7 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
         clearTimeout(this.markReadTimer);
         this.markReadTimer = null;
       }
-      if (this.renameFocusTimer !== null) {
-        clearTimeout(this.renameFocusTimer);
-        this.renameFocusTimer = null;
-      }
+      this.groupHelper.clearTimers();
       this.keepDraft();
     });
   }
@@ -180,10 +174,7 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
       clearTimeout(this.markReadTimer);
       this.markReadTimer = null;
     }
-    if (this.renameFocusTimer !== null) {
-      clearTimeout(this.renameFocusTimer);
-      this.renameFocusTimer = null;
-    }
+    this.groupHelper.clearTimers();
     this.conversation = null;
     this.messages = [];
     this.replyTo = null;
@@ -271,9 +262,6 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   }
 
   loadingOlder = false;
-  private savingTitle = false;
-  private loadingOpportunities = false;
-  private loadingFeedOffers = false;
   readonly takingIds = new Set<number>();
 
   /** The messages before those shown. */
@@ -464,175 +452,42 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
       });
   }
 
+  /** Updates local thread state and emits conversation metadata after a new message is sent. */
+  recordSentMessage(message: Message): void {
+    this.draft.reset('');
+    this.replyTo = null;
+    this.messages = withMessage(this.messages, message);
+    this.scrollDown = true;
+    const updated: Conversation = {
+      ...this.conversation!,
+      last: { mine: true, text: message.text, deleted: false, sentAt: message.sentAt },
+      lastMessageAt: message.sentAt,
+      unread: 0,
+      ...(this.conversation?.version !== undefined ? { version: this.conversation.version + 1 } : {})
+    };
+    this.conversation = updated;
+    this.changed.emit(updated);
+    this.changes.markForCheck();
+  }
+
   /** The reader's opportunities (and recent feed offers) to share, loaded when the list opens. */
   loadOpportunities(): void {
-    if (this.opportunities === null && !this.loadingOpportunities) {
-      this.loadingOpportunities = true;
-      const user = this.auth.getUser();
-      this.projects.getByFreelanceId(user?.id ?? 0).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: found => {
-          this.loadingOpportunities = false;
-          this.opportunities = [...found].filter(project => !project.archivedAt).reverse().slice(0, OPPORTUNITIES_SHOWN);
-          this.changes.markForCheck();
-        },
-        error: () => {
-          this.loadingOpportunities = false;
-          this.opportunities = [];
-          this.notifications.error('network.messages.loadError');
-          this.changes.markForCheck();
-        }
-      });
-    }
-    if (this.feedOffers === null && this.offerService && !this.loadingFeedOffers) {
-      this.loadingFeedOffers = true;
-      this.offerService.search({ ...defaultOfferQuery(), page: 0, size: 10 }).pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef)).subscribe(found => {
-        this.loadingFeedOffers = false;
-        this.feedOffers = found?.content ?? [];
-        this.changes.markForCheck();
-      });
-    }
+    this.shareHelper.loadOpportunities();
   }
 
   /** Shares a feed offer as a rich opportunity card, with optional drafted text. */
   shareOffer(offer: Offer): void {
-    if (this.sending || !this.conversation || this.conversation.closed) {
-      return;
-    }
-    const targetId = this.conversationId;
-    const text = this.draft.value.trim();
-    if (!text) {
-      this.sendSharedOffer(targetId, offer, '');
-      return;
-    }
-    this.sending = true;
-    this.confidentiality.review(text).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(choice => {
-      if (targetId !== this.conversationId) {
-        this.sending = false;
-        return;
-      }
-      if (choice?.action === 'publish') {
-        this.sendSharedOffer(targetId, offer, choice.text);
-        return;
-      }
-      this.sending = false;
-      if (choice) {
-        this.draft.setValue(choice.text);
-        this.notifications.success('network.confidentiality.anonymized');
-      }
-      this.changes.markForCheck();
-    });
-  }
-
-  private sendSharedOffer(id: number, offer: Offer, text: string): void {
-    this.sending = true;
-    this.api.send(id, text, this.replyTo?.id ?? null, null, [], offer.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: message => {
-        this.sending = false;
-        if (id !== this.conversationId) {
-          return;
-        }
-        this.draft.reset('');
-        this.replyTo = null;
-        this.messages = withMessage(this.messages, message);
-        this.scrollDown = true;
-        const updated: Conversation = {
-          ...this.conversation!,
-          last: { mine: true, text: message.text, deleted: false, sentAt: message.sentAt },
-          lastMessageAt: message.sentAt,
-          unread: 0,
-          ...(this.conversation?.version !== undefined ? { version: this.conversation.version + 1 } : {})
-        };
-        this.conversation = updated;
-        this.changed.emit(updated);
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.sending = false;
-        this.notifications.error('network.messages.sendError');
-      }
-    });
+    this.shareHelper.shareOffer(offer);
   }
 
   /** Shares one of the reader's opportunities as a card, with what is written as its message (checked for confidentiality). */
   share(project: ProjectDto): void {
-    if (this.sending || !this.conversation || this.conversation.closed) {
-      return;
-    }
-    const targetId = this.conversationId;
-    const text = this.draft.value.trim();
-    if (!text) {
-      this.sendSharedOpportunity(targetId, project, '');
-      return;
-    }
-    this.sending = true;
-    this.confidentiality.review(text).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(choice => {
-      if (targetId !== this.conversationId) {
-        this.sending = false;
-        return;
-      }
-      if (choice?.action === 'publish') {
-        this.sendSharedOpportunity(targetId, project, choice.text);
-        return;
-      }
-      this.sending = false;
-      if (choice) {
-        this.draft.setValue(choice.text);
-        this.notifications.success('network.confidentiality.anonymized');
-      }
-      this.changes.markForCheck();
-    });
-  }
-
-  private sendSharedOpportunity(id: number, project: ProjectDto, text: string): void {
-    this.sending = true;
-    this.api.send(id, text, this.replyTo?.id ?? null, project.id ?? null).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: message => {
-        this.sending = false;
-        if (id !== this.conversationId) {
-          return;
-        }
-        this.draft.reset('');
-        this.replyTo = null;
-        this.messages = withMessage(this.messages, message);
-        this.scrollDown = true;
-        const updated: Conversation = {
-          ...this.conversation!,
-          last: { mine: true, text: message.text, deleted: false, sentAt: message.sentAt },
-          lastMessageAt: message.sentAt,
-          unread: 0,
-          ...(this.conversation?.version !== undefined ? { version: this.conversation.version + 1 } : {})
-        };
-        this.conversation = updated;
-        this.changed.emit(updated);
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.sending = false;
-        this.notifications.error('network.messages.sendError');
-      }
-    });
+    this.shareHelper.share(project);
   }
 
   /** Adds the opportunity a message shares to the reader's pipeline, the card then linking to it. */
   take(message: Message): void {
-    if (this.takingIds.has(message.id)) {
-      return;
-    }
-    this.takingIds.add(message.id);
-    this.api.take(message.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: project => {
-        this.takingIds.delete(message.id);
-        this.messages = this.messages.map(item => item.id === message.id && item.card ? { ...item, card: { ...item.card,
-          takenProjectId: project.id ?? null } } : item);
-        this.notifications.success('network.pipeline.added');
-        this.changes.markForCheck();
-      },
-      error: (error: HttpErrorResponse) => {
-        this.takingIds.delete(message.id);
-        this.notifications.error(error.status === 409 ? 'network.messages.cardAlready' : 'network.messages.cardError');
-        this.changes.markForCheck();
-      }
-    });
+    this.shareHelper.take(message);
   }
 
   /** Reports another member's message to the moderators, its text going with the report. */
@@ -660,113 +515,27 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
 
   /** Adds members to the reader's own group, among their followers. */
   addMembers(): void {
-    const id = this.conversationId;
-    const group = this.conversation!.group!;
-    GroupDialogComponent.open(this.dialog, { title: group.title, present: group.members.map(member => member.handle),
-      room: GROUP_MAX - group.size }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(choice => {
-      if (choice) {
-        this.api.addMembers(id, choice.handles).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-          next: conversation => {
-            if (id === this.conversationId) {
-              this.updatedGroup(conversation);
-            }
-          },
-          error: (error: HttpErrorResponse) => this.notifications.error(error.status === 409 ? 'network.groups.refused' : 'network.groups.error')
-        });
-      }
-    });
+    this.groupHelper.addMembers();
   }
 
   /** Starts renaming the reader's own group, in the header. */
   rename(): void {
-    this.renaming = new FormControl(this.conversation!.group!.title, { nonNullable: true, validators: [Validators.required,
-      Validators.maxLength(80)] });
-    if (this.renameFocusTimer !== null) {
-      clearTimeout(this.renameFocusTimer);
-    }
-    this.renameFocusTimer = setTimeout(() => {
-      this.renameFocusTimer = null;
-      this.header?.focusTitle();
-    });
+    this.groupHelper.rename();
   }
 
   /** Saves the group's new name; Escape or the cross keeps the old one. */
   saveTitle(): void {
-    const id = this.conversationId;
-    const title = this.renaming?.value.trim();
-    if (!title || this.renaming?.invalid || this.savingTitle) {
-      return;
-    }
-    this.savingTitle = true;
-    const version = this.conversation?.version;
-    const req$ = version !== undefined ? this.api.renameGroup(id, title, version) : this.api.renameGroup(id, title);
-    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: conversation => {
-        this.savingTitle = false;
-        if (id !== this.conversationId) {
-          return;
-        }
-        this.renaming = null;
-        this.updatedGroup(conversation);
-      },
-      error: (error: HttpErrorResponse) => {
-        this.savingTitle = false;
-        if (error.status === 409) {
-          this.renaming = null;
-          this.notifications.error('errors.recordChangedMeanwhile');
-          if (id === this.conversationId) {
-            this.load(false);
-          }
-          return;
-        }
-        this.notifications.error('network.groups.error');
-      }
-    });
+    this.groupHelper.saveTitle();
   }
 
   /** Removes a member from a group owned by the reader, once confirmed. */
   removeGroupMember(member: MemberCard): void {
-    const id = this.conversationId;
-    this.confirm.confirm({
-      messageKey: 'network.groups.removeMemberConfirm',
-      messageParams: { name: `${member.firstName} ${member.lastName}` },
-      confirmKey: 'common.delete',
-      danger: true
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-      if (confirmed) {
-        this.api.removeMember(id, member.handle).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-          next: conversation => {
-            if (id === this.conversationId) {
-              this.updatedGroup(conversation);
-            }
-          },
-          error: () => this.notifications.error('network.groups.error')
-        });
-      }
-    });
+    this.groupHelper.removeGroupMember(member);
   }
 
   /** Leaves the group once confirmed: the reader reads it no more. */
   leave(): void {
-    const id = this.conversationId;
-    this.confirm.confirm({ messageKey: 'network.groups.leaveConfirm', messageParams: { title: this.conversation!.group!.title },
-      confirmKey: 'network.groups.leave', danger: true }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-      if (confirmed) {
-        this.api.leaveGroup(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-          next: () => {
-            this.left.emit(id);
-            this.notices.refreshMessages();
-          },
-          error: () => this.notifications.error('network.groups.error')
-        });
-      }
-    });
-  }
-
-  private updatedGroup(conversation: Conversation): void {
-    this.conversation = conversation;
-    this.changed.emit(conversation);
-    this.changes.markForCheck();
+    this.groupHelper.leave();
   }
 
   /** Whether an answer to a message request is on its way. */
@@ -777,33 +546,7 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
    * leaves the reader's list, its sender untold.
    */
   answerRequest(accepted: boolean): void {
-    if (this.answering) {
-      return;
-    }
-    const id = this.conversationId;
-    this.answering = true;
-    this.api.answerRequest(id, accepted).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: conversation => {
-        this.answering = false;
-        this.notices.refreshMessages();
-        if (id !== this.conversationId) {
-          return;
-        }
-        if (conversation) {
-          this.conversation = conversation;
-          this.changed.emit(conversation);
-        } else {
-          this.notifications.success('network.messages.request.declined');
-          this.left.emit(id);
-        }
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.answering = false;
-        this.notifications.error('network.messages.changeError');
-        this.changes.markForCheck();
-      }
-    });
+    this.groupHelper.answerRequest(accepted);
   }
 
   /** Mutes or archives the conversation, for the reader alone. */

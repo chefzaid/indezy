@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -12,7 +11,7 @@ import {
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subject, Subscription, debounceTime, forkJoin } from 'rxjs';
+import { Subject, Subscription, debounceTime } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -60,18 +59,14 @@ import { SimulatorService } from '../../services/simulator/simulator.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
-import { saveBlob } from '../../shared/utils/download-file';
 import {
   SIMULATOR_PRESETS,
   SimulatorPreset,
   mapWorkspaceLegalForm,
   resolveLeverTooltipKey
 } from './simulator-presets';
-import {
-  drawSimulatorCompareChart,
-  drawSimulatorCrossoverChart,
-  drawSimulatorSweepChart
-} from './simulator-charts';
+import { SimulatorScenariosCoordinator } from './simulator-scenarios.coordinator';
+import { SimulatorChartsController } from './simulator-charts.controller';
 import { SimulatorCompareTabComponent } from './simulator-compare-tab.component';
 import { ExpensePeriodMode, NumericExpenseKey, SimulatorExpensesTabComponent } from './simulator-expenses-tab.component';
 import { SimulatorLabTabComponent } from './simulator-lab-tab.component';
@@ -118,21 +113,20 @@ const VIEWS: readonly SimulatorView[] = ['compare', 'expenses', 'lab', 'holding'
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SimulatorsComponent implements OnInit {
-  private readonly api = inject(SimulatorService);
-  private readonly notifications = inject(NotificationService);
-  private readonly confirm = inject(ConfirmDialogService);
+  readonly api = inject(SimulatorService);
+  readonly notifications = inject(NotificationService);
+  readonly confirm = inject(ConfirmDialogService);
   private optimizeSub?: Subscription;
-  private aiReviewSub?: Subscription;
   private areSub?: Subscription;
   private staffSub?: Subscription;
   private multiYearSub?: Subscription;
-  private deletingScenarioIds = new Set<number>();
-  private togglingFavoriteIds = new Set<number>();
-  private readonly translate = inject(TranslateService);
+  readonly translate = inject(TranslateService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly cdr = inject(ChangeDetectorRef);
-  private readonly destroyRef = inject(DestroyRef);
+  readonly cdr = inject(ChangeDetectorRef);
+  readonly destroyRef = inject(DestroyRef);
+  private readonly scenariosCoordinator = new SimulatorScenariosCoordinator(this);
+  private readonly chartsController = new SimulatorChartsController(this);
 
   @ViewChild(SimulatorCompareTabComponent) private compareTab?: SimulatorCompareTabComponent;
   @ViewChild(SimulatorLabTabComponent) private labTab?: SimulatorLabTabComponent;
@@ -180,7 +174,6 @@ export class SimulatorsComponent implements OnInit {
   readonly presets: readonly SimulatorPreset[] = SIMULATOR_PRESETS;
 
   private readonly recompute$ = new Subject<void>();
-  private resizeObserver: ResizeObserver | null = null;
   private compareSub?: Subscription;
   private labSub?: Subscription;
   private leversSub?: Subscription;
@@ -189,9 +182,6 @@ export class SimulatorsComponent implements OnInit {
   private expensesSub?: Subscription;
   private holdingSub?: Subscription;
   private reverseSub?: Subscription;
-  private diffSub?: Subscription;
-  private chartsRedrawTimer: ReturnType<typeof setTimeout> | null = null;
-  private destroyed = false;
 
   view: SimulatorView = 'compare';
   disclosureTier: DisclosureTier = 'essential';
@@ -443,13 +433,7 @@ export class SimulatorsComponent implements OnInit {
 
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => {
-      this.destroyed = true;
-      if (this.chartsRedrawTimer !== null) {
-        clearTimeout(this.chartsRedrawTimer);
-        this.chartsRedrawTimer = null;
-      }
-      this.resizeObserver?.disconnect();
-      this.resizeObserver = null;
+      this.chartsController.destroy();
       this.compareSub?.unsubscribe();
       this.labSub?.unsubscribe();
       this.leversSub?.unsubscribe();
@@ -461,7 +445,6 @@ export class SimulatorsComponent implements OnInit {
       this.areSub?.unsubscribe();
       this.staffSub?.unsubscribe();
       this.multiYearSub?.unsubscribe();
-      this.diffSub?.unsubscribe();
     });
     this.recompute$.pipe(debounceTime(250), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.runCompare();
@@ -622,53 +605,7 @@ export class SimulatorsComponent implements OnInit {
   }
 
   private scheduleChartsRedraw(): void {
-    if (this.chartsRedrawTimer !== null) {
-      clearTimeout(this.chartsRedrawTimer);
-    }
-    this.chartsRedrawTimer = setTimeout(() => {
-      this.chartsRedrawTimer = null;
-      if (this.destroyed) {
-        return;
-      }
-      if (!this.showChartTable) {
-        this.drawCompareChart();
-        if (this.crossoverResult) {
-          this.drawCrossoverChart();
-        }
-      }
-      if (this.sweepResult) {
-        this.drawSweepChart();
-      }
-      this.observeChartsResize();
-    }, 0);
-  }
-
-  private observeChartsResize(): void {
-    if (typeof ResizeObserver === 'undefined') {
-      return;
-    }
-    this.resizeObserver?.disconnect();
-    const targets = [
-      this.compareChartRef?.nativeElement,
-      this.crossoverChartRef?.nativeElement,
-      this.sweepChartRef?.nativeElement
-    ].filter((el): el is HTMLCanvasElement => Boolean(el));
-    if (!targets.length) {
-      this.resizeObserver = null;
-      return;
-    }
-    this.resizeObserver = new ResizeObserver(() => {
-      if (!this.showChartTable) {
-        this.drawCompareChart();
-        if (this.crossoverResult) {
-          this.drawCrossoverChart();
-        }
-      }
-      if (this.sweepResult) {
-        this.drawSweepChart();
-      }
-    });
-    targets.forEach(el => this.resizeObserver!.observe(el));
+    this.chartsController.scheduleRedraw();
   }
 
   inspectRow(result: SimulationResult): void {
@@ -944,275 +881,43 @@ export class SimulatorsComponent implements OnInit {
   }
 
   loadScenarios(): void {
-    this.loadingScenarios = true;
-    this.cdr.markForCheck();
-    this.api.listScenarios().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: list => {
-        this.scenarios = list;
-        this.loadingScenarios = false;
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        this.loadingScenarios = false;
-        this.cdr.markForCheck();
-      }
-    });
+    this.scenariosCoordinator.loadScenarios();
   }
 
   saveScenario(): void {
-    if (this.savingScenario) {
-      return;
-    }
-    const trimmed = this.scenarioName.trim();
-    if (!trimmed) {
-      this.notifications.error('simulators.scenarios.nameRequired');
-      return;
-    }
-    this.savingScenario = true;
-    this.cdr.markForCheck();
-    const request = {
-      name: trimmed,
-      description: this.scenarioDescription.trim() || null,
-      taxYear: this.input.taxYear,
-      favorite: this.editingScenarioId ? this.editingScenarioFavorite : false,
-      input: this.input,
-      version: this.editingScenarioVersion
-    };
-    const obs$ = this.editingScenarioId
-      ? this.api.updateScenario(this.editingScenarioId, request)
-      : this.api.createScenario(request);
-    obs$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: saved => {
-        this.savingScenario = false;
-        this.editingScenarioId = saved.id;
-        this.editingScenarioVersion = saved.version;
-        this.editingScenarioFavorite = Boolean(saved.favorite);
-        this.notifications.success('simulators.scenarios.saved');
-        this.loadScenarios();
-      },
-      error: (err: HttpErrorResponse) => {
-        this.savingScenario = false;
-        if (err?.status === 409) {
-          this.notifications.error('errors.recordChangedMeanwhile');
-          this.loadScenarios();
-        } else {
-          this.notifications.error('simulators.scenarios.saveError');
-        }
-        this.cdr.markForCheck();
-      }
-    });
+    this.scenariosCoordinator.saveScenario();
   }
 
   loadScenarioIntoEditor(scenario: SimulationScenario): void {
-    this.input = structuredClone(scenario.input);
-    this.scenarioName = scenario.name;
-    this.scenarioDescription = scenario.description ?? '';
-    this.editingScenarioId = scenario.id;
-    this.editingScenarioVersion = scenario.version;
-    this.editingScenarioFavorite = Boolean(scenario.favorite);
-    this.notifications.success('simulators.scenarios.loaded');
-    this.runCompare();
-    this.runLab();
-    this.cdr.markForCheck();
+    this.scenariosCoordinator.loadScenarioIntoEditor(scenario);
   }
 
   toggleFavorite(scenario: SimulationScenario): void {
-    if (this.togglingFavoriteIds.has(scenario.id)) {
-      return;
-    }
-    this.togglingFavoriteIds.add(scenario.id);
-    this.api.updateScenario(scenario.id, {
-      name: scenario.name,
-      description: scenario.description,
-      taxYear: scenario.taxYear,
-      favorite: !scenario.favorite,
-      input: scenario.input,
-      version: scenario.version
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: saved => {
-        this.togglingFavoriteIds.delete(scenario.id);
-        if (this.editingScenarioId === scenario.id) {
-          this.editingScenarioFavorite = Boolean(saved?.favorite ?? !scenario.favorite);
-          if (saved?.version !== undefined) {
-            this.editingScenarioVersion = saved.version;
-          }
-        }
-        this.loadScenarios();
-      },
-      error: (err: HttpErrorResponse) => {
-        this.togglingFavoriteIds.delete(scenario.id);
-        if (err?.status === 409) {
-          this.notifications.error('errors.recordChangedMeanwhile');
-          this.loadScenarios();
-        } else {
-          this.notifications.error('simulators.scenarios.saveError');
-        }
-      }
-    });
+    this.scenariosCoordinator.toggleFavorite(scenario);
   }
 
   deleteScenario(scenario: SimulationScenario): void {
-    if (this.deletingScenarioIds.has(scenario.id)) {
-      return;
-    }
-    this.confirm.confirm({
-      messageKey: 'simulators.scenarios.deleteConfirm',
-      confirmKey: 'common.delete',
-      danger: true
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-      if (!confirmed || this.deletingScenarioIds.has(scenario.id)) {
-        return;
-      }
-      this.deletingScenarioIds.add(scenario.id);
-      this.api.deleteScenario(scenario.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: () => {
-          this.deletingScenarioIds.delete(scenario.id);
-          if (this.editingScenarioId === scenario.id) {
-            this.editingScenarioId = null;
-            this.editingScenarioVersion = undefined;
-            this.editingScenarioFavorite = false;
-          }
-          this.selectedDiffIds = this.selectedDiffIds.filter(id => id !== scenario.id);
-          this.scenarios = this.scenarios.filter(s => s.id !== scenario.id);
-          this.refreshDiff();
-          this.notifications.success('simulators.scenarios.deleted');
-          this.loadScenarios();
-        },
-        error: () => {
-          this.deletingScenarioIds.delete(scenario.id);
-          this.notifications.error('simulators.scenarios.deleteError');
-        }
-      });
-    });
+    this.scenariosCoordinator.deleteScenario(scenario);
   }
 
   toggleDiffSelection(id: number): void {
-    if (this.selectedDiffIds.includes(id)) {
-      this.selectedDiffIds = this.selectedDiffIds.filter(v => v !== id);
-    } else if (this.selectedDiffIds.length < 4) {
-      this.selectedDiffIds = [...this.selectedDiffIds, id];
-    }
-    this.refreshDiff();
-  }
-
-  private refreshDiff(): void {
-    this.diffSub?.unsubscribe();
-    const chosen = this.scenarios.filter(s => this.selectedDiffIds.includes(s.id));
-    if (chosen.length < 2) {
-      this.diffResults = [];
-      this.cdr.markForCheck();
-      return;
-    }
-    this.diffSub = forkJoin(chosen.map(s => this.api.simulate(s.input)))
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: results => {
-          this.diffResults = chosen.map((scenario, idx) => ({ scenario, result: results[idx] }));
-          this.cdr.markForCheck();
-        },
-        error: () => {
-          this.diffResults = [];
-          this.notifications.error('simulators.computeError');
-          this.cdr.markForCheck();
-        }
-      });
+    this.scenariosCoordinator.toggleDiffSelection(id);
   }
 
   exportScenarioPdf(scenario: SimulationScenario): void {
-    if (this.exportingId !== null) {
-      return;
-    }
-    this.exportingId = scenario.id;
-    const lang = this.translate.getCurrentLang() === 'en' ? 'EN' : 'FR';
-    this.cdr.markForCheck();
-    this.api.exportPdf(scenario.id, lang).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: blob => {
-        this.exportingId = null;
-        saveBlob(blob, `indezy-simulation-${scenario.id}.pdf`);
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        this.exportingId = null;
-        this.notifications.error('simulators.scenarios.exportError');
-        this.cdr.markForCheck();
-      }
-    });
+    this.scenariosCoordinator.exportScenarioPdf(scenario);
   }
 
   exportScenarioCsv(scenario: SimulationScenario): void {
-    if (this.exportingId !== null) {
-      return;
-    }
-    this.exportingId = scenario.id;
-    this.cdr.markForCheck();
-    this.api.exportCsv(scenario.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: blob => {
-        this.exportingId = null;
-        saveBlob(blob, `indezy-simulation-${scenario.id}.csv`);
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        this.exportingId = null;
-        this.notifications.error('simulators.scenarios.exportError');
-        this.cdr.markForCheck();
-      }
-    });
+    this.scenariosCoordinator.exportScenarioCsv(scenario);
   }
 
   runAiReview(scenario: SimulationScenario): void {
-    if (this.aiLoadingId !== null) {
-      return;
-    }
-    this.aiLoadingId = scenario.id;
-    this.aiReview = null;
-    this.aiReviewScenarioName = scenario.name;
-    this.cdr.markForCheck();
-    this.aiReviewSub?.unsubscribe();
-    this.aiReviewSub = this.api.aiReview(scenario.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: review => {
-        this.aiReview = review;
-        this.aiLoadingId = null;
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        this.aiLoadingId = null;
-        this.notifications.error('simulators.scenarios.aiError');
-        this.cdr.markForCheck();
-      }
-    });
+    this.scenariosCoordinator.runAiReview(scenario);
   }
 
   statusLabel(status: LegalStatus): string {
     return this.translate.instant(`simulators.statuses.${status}`);
-  }
-
-  private drawCompareChart(): void {
-    const canvas = this.compareChartRef?.nativeElement;
-    if (!canvas || !this.comparison?.results.length) {
-      return;
-    }
-    drawSimulatorCompareChart(
-      canvas,
-      this.comparison.results,
-      status => this.statusLabel(status),
-      result => this.pureOperatingExpenses(result)
-    );
-  }
-
-  private drawSweepChart(): void {
-    const canvas = this.sweepChartRef?.nativeElement;
-    if (!canvas || !this.sweepResult) {
-      return;
-    }
-    drawSimulatorSweepChart(canvas, this.sweepResult);
-  }
-
-  private drawCrossoverChart(): void {
-    const canvas = this.crossoverChartRef?.nativeElement;
-    if (!canvas || !this.crossoverResult) {
-      return;
-    }
-    drawSimulatorCrossoverChart(canvas, this.crossoverResult);
   }
 
   /** Maps a backend optimization lever/delta code to its detailed i18n tooltip key. */

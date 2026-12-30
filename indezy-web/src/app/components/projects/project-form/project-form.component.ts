@@ -41,6 +41,7 @@ import { countFrenchBusinessDays } from '../../../shared/utils/french-holidays';
 import { BackNavigationService } from '../../../shared/services/back-navigation.service';
 import { buildPostingOfferLink, buildProjectPayload } from './project-form.util';
 import { buildOfferLinkPrefill, buildPostingImportPayload, buildProjectFormPatch, parseCapturedPosting } from './project-posting-prefill.helper';
+import { ProjectInlineEntitiesHelper } from './project-inline-entities.helper';
 
 /** The value of a client or source the offer names and the workspace does not have yet: created when the form is saved. */
 export const NEW_RECORD = -1;
@@ -153,22 +154,23 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
     { value: 5, labelKey: 'projects.ratings.excellent' }
   ];
 
-  private readonly destroy$ = new Subject<void>();
+  readonly destroy$ = new Subject<void>();
   private readonly dialog = inject(MatDialog);
   private readonly backNavigation = inject(BackNavigationService);
   private readonly location = inject(Location);
   private readonly contactService = inject(ContactService, { optional: true });
+  private readonly inlineEntities = new ProjectInlineEntitiesHelper(this);
 
   constructor(
     private readonly fb: FormBuilder,
     private readonly projectService: ProjectService,
-    private readonly clientService: ClientService,
-    private readonly sourceService: SourceService,
+    readonly clientService: ClientService,
+    readonly sourceService: SourceService,
     private readonly seasonService: SeasonService,
     private readonly authService: AuthService,
     private readonly router: Router,
     private readonly route: ActivatedRoute,
-    private readonly notificationService: NotificationService,
+    readonly notificationService: NotificationService,
     private readonly translate: TranslateService,
     private readonly offerService: OfferService
   ) {
@@ -489,100 +491,23 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   }
 
   openInlineClient(target: 'client' | 'middleman'): void {
-    if (this.addingClientTarget === target) {
-      this.cancelInlineClient();
-      return;
-    }
-    this.addingClientTarget = target;
-    this.inlineClientName = '';
-    this.inlineClientCity = '';
-    this.inlineClientIsFinal = target === 'client';
+    this.inlineEntities.openInlineClient(target);
   }
 
   cancelInlineClient(): void {
-    this.addingClientTarget = null;
-    this.inlineClientName = '';
-    this.inlineClientCity = '';
-    this.inlineClientSaving = false;
+    this.inlineEntities.cancelInlineClient();
   }
 
   saveInlineClient(): void {
-    const companyName = this.inlineClientName.trim();
-    const freelanceId = this.currentUser?.id;
-    if (!companyName || !freelanceId || this.inlineClientSaving) {
-      return;
-    }
-    const target = this.addingClientTarget;
-    const isFinal = target === 'middleman' ? false : this.inlineClientIsFinal;
-    this.inlineClientSaving = true;
-    this.clientService.create({
-      companyName,
-      city: this.inlineClientCity.trim() || undefined,
-      isFinal,
-      freelanceId
-    } as ClientDto).pipe(takeUntil(this.destroy$)).subscribe({
-      next: (created) => {
-        const byName = (a: ClientDto, b: ClientDto): number => a.companyName.localeCompare(b.companyName);
-        if (created.isFinal === false) {
-          this.intermediaries = [...this.intermediaries, created].sort(byName);
-        } else {
-          this.clients = [...this.clients, created].sort(byName);
-        }
-        if (target === 'middleman') {
-          this.newMiddlemanName = undefined;
-          this.projectForm.patchValue({ middlemanId: created.id });
-        } else {
-          this.newClientName = undefined;
-          this.newClientIsFinal = undefined;
-          this.projectForm.patchValue({ clientId: created.id });
-        }
-        this.projectForm.markAsDirty();
-        this.notificationService.success('projects.form.inlineClientCreated');
-        this.cancelInlineClient();
-      },
-      error: () => {
-        this.notificationService.error('errors.creatingClient');
-        this.inlineClientSaving = false;
-      }
-    });
+    this.inlineEntities.saveInlineClient();
   }
 
   toggleInlineSource(): void {
-    this.addingSource = !this.addingSource;
-    if (!this.addingSource) {
-      this.inlineSourceName = '';
-      this.inlineSourceType = 'NETWORK';
-      this.inlineSourceLink = '';
-      this.inlineSourceSaving = false;
-    }
+    this.inlineEntities.toggleInlineSource();
   }
 
   saveInlineSource(): void {
-    const name = this.inlineSourceName.trim();
-    const freelanceId = this.currentUser?.id;
-    if (!name || !freelanceId || this.inlineSourceSaving) {
-      return;
-    }
-    this.inlineSourceSaving = true;
-    this.sourceService.create({
-      name,
-      type: this.inlineSourceType,
-      link: this.inlineSourceLink.trim() || undefined,
-      freelanceId
-    } as SourceDto).pipe(takeUntil(this.destroy$)).subscribe({
-      next: (created) => {
-        this.sources = [...this.sources, created].sort((a, b) => a.name.localeCompare(b.name));
-        this.newSourceName = undefined;
-        this.projectForm.patchValue({ sourceId: created.id });
-        this.projectForm.markAsDirty();
-        this.notificationService.success('projects.form.inlineSourceCreated');
-        this.toggleInlineSource();
-      },
-      error: () => {
-        this.notificationService.error('errors.creatingSource');
-        this.inlineSourceSaving = false;
-      }
-    });
+    this.inlineEntities.saveInlineSource();
   }
 
   /** Fills the form in from an offer found by its link, or a posting read from another site; the stage chosen stays. */

@@ -10,18 +10,14 @@ import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Expense;
 import dev.swirlit.indezy.model.Invoice;
 import dev.swirlit.indezy.model.InvoiceBuyer;
-import dev.swirlit.indezy.model.InvoiceCounter;
 import dev.swirlit.indezy.model.InvoiceLine;
 import dev.swirlit.indezy.model.InvoiceSeller;
 import dev.swirlit.indezy.model.Project;
-import dev.swirlit.indezy.model.PurchaseOrder;
 import dev.swirlit.indezy.model.Quote;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.InvoiceCurrency;
 import dev.swirlit.indezy.model.enums.InvoiceKind;
 import dev.swirlit.indezy.model.enums.InvoiceStatus;
-import dev.swirlit.indezy.model.enums.VatTreatment;
-import dev.swirlit.indezy.model.enums.WebhookEvent;
 import dev.swirlit.indezy.pdf.InvoicePdfRenderer;
 import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
@@ -91,6 +87,54 @@ public class InvoiceService {
 
     private InvoiceDraftFactory draftFactory() {
         return new InvoiceDraftFactory(invoices, projects, freelances, activityReports, expenses, this);
+    }
+
+    private InvoiceIssuanceService issuance() {
+        return new InvoiceIssuanceService(this);
+    }
+
+    InvoiceRepository invoicesRepo() {
+        return invoices;
+    }
+
+    InvoiceCounterRepository countersRepo() {
+        return counters;
+    }
+
+    ClientRepository clientsRepo() {
+        return clients;
+    }
+
+    FreelanceRepository freelancesRepo() {
+        return freelances;
+    }
+
+    ExpenseRepository expensesRepo() {
+        return expenses;
+    }
+
+    PurchaseOrderRepository purchaseOrdersRepo() {
+        return purchaseOrders;
+    }
+
+    dev.swirlit.indezy.repository.ProjectMilestoneRepository projectMilestonesRepo() {
+        return projectMilestones;
+    }
+
+    WebhookPublisher webhooksPublisher() {
+        return webhooks;
+    }
+
+    Clock clock() {
+        return clock;
+    }
+
+    dev.swirlit.indezy.push.PushService pushService() {
+        return pushService;
+    }
+
+    dev.swirlit.indezy.repository.UserRepository userRepo() {
+        return userRepository;
     }
 
     /** The Word templates; without them, as in unit tests, Word copies take the built-in layout. */
@@ -284,170 +328,18 @@ public class InvoiceService {
     @RetriedOnRace
     @Transactional
     public InvoiceDtos.Invoice issue(Long freelanceId, Long id, InvoiceDtos.Issue request) {
-        Invoice invoice = draft(freelanceId, id);
-        BillingIdentityDto seller = BillingIdentityService.toDto(freelances.findById(freelanceId)
-            .orElseThrow(() -> new ResourceNotFoundException("Workspace not found")));
-        if (!Boolean.TRUE.equals(seller.complete())) {
-            throw new InvalidStateException("Complete the billing identity before issuing an invoice");
-        }
-        Client client = clients.findById(invoice.getClientId())
-            .orElseThrow(() -> new InvalidStateException("The invoice's client no longer exists"));
-        if (client.getAddress() == null || client.getAddress().isBlank()) {
-            throw new InvalidStateException("The client needs an address to be invoiced");
-        }
-        LocalDate today = LocalDate.now(clock.withZone(PARIS));
-        LocalDate issued = request == null || request.issueDate() == null ? today : request.issueDate();
-        if (issued.isAfter(today)) {
-            throw new IllegalArgumentException("An invoice cannot be issued at a later date");
-        }
-        if (Boolean.TRUE.equals(seller.vatExempt()) && invoice.getLines().stream().anyMatch(line -> line.getVatRate().signum() > 0)) {
-            throw new InvalidStateException("A VAT-exempt seller cannot issue an invoice with VAT");
-        }
-        if (invoice.getVatTreatment() == VatTreatment.EU_REVERSE_CHARGE) {
-            if (client.getVatNumber() == null || client.getVatNumber().isBlank()) {
-                throw new InvalidStateException("An intra-EU reverse-charge invoice requires the buyer's EU VAT number");
-            }
-            if (invoice.getLines().stream().anyMatch(line -> line.getVatRate().signum() > 0)) {
-                throw new InvalidStateException("An intra-EU reverse-charge invoice must have 0% VAT on all lines");
-            }
-        }
-        if (invoice.getVatTreatment() == VatTreatment.NON_EU_EXPORT &&
-                invoice.getLines().stream().anyMatch(line -> line.getVatRate().signum() > 0)) {
-            throw new InvalidStateException("A non-EU export invoice must have 0% VAT on all lines");
-        }
-        if (!invoice.isCreditNote() && InvoiceTotals.of(invoice.getLines()).total().signum() < 0) {
-            throw new InvalidStateException("An invoice cannot total less than zero: issue a credit note instead");
-        }
-        if (invoice.getCurrency() != InvoiceCurrency.EUR && invoice.getExchangeRate() == null) {
-            throw new InvalidStateException("An invoice in " + invoice.getCurrency() + " needs its rate to the euro at the issue date");
-        }
-        // Acquire the year counter lock before checking latest issue date so concurrent issues serialize chronologically.
-        InvoiceCounter counter = lockCounter(freelanceId, issued.getYear());
-        invoices.findLatestIssueDate(freelanceId).filter(issued::isBefore).ifPresent(latest -> {
-            throw new InvalidStateException("An invoice cannot be dated before the last one issued, on " + latest);
-        });
-        Invoice credited = invoice.isCreditNote() ? creditable(freelanceId, invoice) : null;
-        counter.setLastNumber(counter.getLastNumber() + 1);
-        invoice.setNumber(String.format("%s%d-%04d", seller.invoicePrefix(), issued.getYear(), counter.getLastNumber()));
-        invoice.setIssueDate(issued);
-        // A credit note is not paid: it has no due date.
-        invoice.setDueDate(invoice.isCreditNote() ? null : issued.plusDays(seller.paymentTermDays()));
-        invoice.setSeller(seller(seller));
-        invoice.setBuyer(buyer(client));
-        if (invoice.getPurchaseOrderNumber() == null) {
-            invoice.setPurchaseOrderNumber(activePurchaseOrderNumber(invoice, issued));
-        }
-        invoice.setStatus(InvoiceStatus.ISSUED);
-        if (credited != null) {
-            BigDecimal originalTotal = InvoiceTotals.of(credited.getLines()).total();
-            BigDecimal totalCredited = creditedTotal(credited);
-            if (totalCredited.compareTo(originalTotal) >= 0) {
-                credited.setStatus(InvoiceStatus.CREDITED);
-                expenses.release(credited.getId());
-                if (projectMilestones != null) {
-                    projectMilestones.releaseInvoice(credited.getId());
-                }
-            } else if (credited.getStatus() == InvoiceStatus.ISSUED && credited.getPaidAmount() != null &&
-                    credited.getPaidAmount().compareTo(originalTotal.subtract(totalCredited).max(BigDecimal.ZERO)) >= 0) {
-                credited.setStatus(InvoiceStatus.PAID);
-                if (credited.getPaidOn() == null) {
-                    credited.setPaidOn(issued);
-                }
-            }
-        }
-        log.info("Workspace {} issued invoice {}", freelanceId, invoice.getId());
-        webhooks.publish(freelanceId, invoice.isCreditNote() ? WebhookEvent.CREDIT_NOTE_ISSUED : WebhookEvent.INVOICE_ISSUED,
-            WebhookPayloads.invoice(invoice));
-        if (invoice.isCreditNote()) {
-            webhooks.publish(freelanceId, WebhookEvent.INVOICE_ISSUED, WebhookPayloads.invoice(invoice));
-        }
-        return toDto(invoices.saveAndFlush(invoice));
+        return issuance().issue(freelanceId, id, request);
     }
 
     /** Records a full or partial payment of an issued invoice, or clears payments when {@code paidOn} is null. */
     @Transactional
     public InvoiceDtos.Invoice pay(Long freelanceId, Long id, InvoiceDtos.Payment payment) {
-        Invoice invoice = invoice(freelanceId, id);
-        if (invoice.getStatus() == InvoiceStatus.DRAFT) {
-            throw new InvalidStateException("A draft cannot be paid: issue it first");
-        }
-        if (invoice.isCreditNote() || invoice.getStatus() == InvoiceStatus.CREDITED) {
-            throw new InvalidStateException("A credit note, or an invoice it cancelled, is not paid");
-        }
-        LocalDate paidOn = payment == null ? null : payment.paidOn();
-        if (paidOn == null) {
-            invoice.setPaidOn(null);
-            invoice.setPaidAmount(null);
-            invoice.setStatus(InvoiceStatus.ISSUED);
-            return toDto(invoices.saveAndFlush(invoice));
-        }
-        if (invoice.getIssueDate() != null && paidOn.isBefore(invoice.getIssueDate())) {
-            throw new IllegalArgumentException("The payment date cannot be before the invoice issue date");
-        }
-        if (paidOn.isAfter(LocalDate.now(clock.withZone(PARIS)))) {
-            throw new IllegalArgumentException("The payment date cannot be in the future");
-        }
-        BigDecimal netTotal = InvoiceTotals.of(invoice.getLines()).total().subtract(creditedTotal(invoice)).max(BigDecimal.ZERO);
-        BigDecimal amount = payment.amount();
-        if (amount == null) {
-            boolean newlyPaid = invoice.getStatus() != InvoiceStatus.PAID;
-            invoice.setPaidAmount(netTotal);
-            invoice.setPaidOn(paidOn);
-            invoice.setStatus(InvoiceStatus.PAID);
-            if (newlyPaid) {
-                webhooks.publish(freelanceId, WebhookEvent.INVOICE_PAID, WebhookPayloads.invoice(invoice));
-                pushInvoice(freelanceId, invoice, true);
-            }
-            return toDto(invoices.saveAndFlush(invoice));
-        }
-        if (amount.signum() <= 0) {
-            throw new IllegalArgumentException("Payment amount must be positive");
-        }
-        BigDecimal alreadyPaid = Objects.requireNonNullElse(invoice.getPaidAmount(), BigDecimal.ZERO);
-        BigDecimal nextPaid = alreadyPaid.add(amount.setScale(2, RoundingMode.HALF_UP));
-        if (nextPaid.compareTo(netTotal) > 0) {
-            throw new IllegalArgumentException("Payment exceeds the remaining amount due: " + netTotal.subtract(alreadyPaid).max(BigDecimal.ZERO));
-        }
-        boolean newlyPaid = invoice.getStatus() != InvoiceStatus.PAID;
-        invoice.setPaidAmount(nextPaid);
-        invoice.setPaidOn(paidOn);
-        if (nextPaid.compareTo(netTotal) >= 0) {
-            invoice.setStatus(InvoiceStatus.PAID);
-            if (newlyPaid) {
-                webhooks.publish(freelanceId, WebhookEvent.INVOICE_PAID, WebhookPayloads.invoice(invoice));
-                pushInvoice(freelanceId, invoice, true);
-            }
-        } else {
-            invoice.setStatus(InvoiceStatus.ISSUED);
-        }
-        return toDto(invoices.saveAndFlush(invoice));
+        return issuance().pay(freelanceId, id, payment);
     }
 
     /** Finds the active purchase order number for the invoice's mission and period/issue date, for Factur-X BT-13. */
     String activePurchaseOrderNumber(Invoice invoice, LocalDate onDate) {
-        if (purchaseOrders == null || invoice.getProjectId() == null) {
-            return null;
-        }
-        List<PurchaseOrder> orders = purchaseOrders.findByProjectIdOrderByIdAsc(invoice.getProjectId());
-        if (orders.isEmpty()) {
-            return null;
-        }
-        LocalDate ref = invoice.getPeriodStart() != null ? invoice.getPeriodStart() : onDate;
-        List<PurchaseOrder> roots = orders.stream().filter(order -> !order.isAmendment()).toList();
-        for (int i = roots.size() - 1; i >= 0; i--) {
-            PurchaseOrder po = roots.get(i);
-            boolean afterStart = po.getPeriodStart() == null || !ref.isBefore(po.getPeriodStart());
-            LocalDate effectiveEnd = orders.stream()
-                .filter(amend -> po.getId().equals(amend.getAmendsId()) && amend.getPeriodEnd() != null)
-                .map(PurchaseOrder::getPeriodEnd)
-                .max(LocalDate::compareTo)
-                .orElse(po.getPeriodEnd());
-            boolean beforeEnd = effectiveEnd == null || !ref.isAfter(effectiveEnd);
-            if (afterStart && beforeEnd) {
-                return po.getNumber();
-            }
-        }
-        return roots.isEmpty() ? orders.get(orders.size() - 1).getNumber() : roots.get(roots.size() - 1).getNumber();
+        return issuance().activePurchaseOrderNumber(invoice, onDate);
     }
 
     private dev.swirlit.indezy.push.PushService pushService;
@@ -459,40 +351,10 @@ public class InvoiceService {
         this.userRepository = userRepo;
     }
 
-    private void pushInvoice(Long freelanceId, Invoice invoice, boolean paid) {
-        var push = this.pushService;
-        var userRepo = this.userRepository;
-        if (push == null || userRepo == null) {
-            return;
-        }
-        freelances.findById(freelanceId)
-            .map(dev.swirlit.indezy.model.Freelance::getEmail)
-            .flatMap(userRepo::findByEmail)
-            .ifPresent(user -> {
-                String number = Objects.toString(invoice.getNumber(), "#" + invoice.getId());
-                Map<DocumentLanguage, String[]> texts = paid ?
-                    Map.of(
-                        DocumentLanguage.FR, new String[]{"Facture payée", "La facture " + number + " est réglée."},
-                        DocumentLanguage.EN, new String[]{"Invoice paid", "Invoice " + number + " has been paid."}) :
-                    Map.of(
-                        DocumentLanguage.FR, new String[]{"Facture en retard", "Relance enregistrée pour la facture " + number + "."},
-                        DocumentLanguage.EN, new String[]{"Overdue invoice", "Reminder logged for invoice " + number + "."});
-                push.notify(dev.swirlit.indezy.push.PushEvent.INVOICES, List.of(user.getId()), texts, "/invoices");
-            });
-    }
-
     /** Records that the client was reminded of an overdue invoice today, from Indezy. */
     @Transactional
     public InvoiceDtos.Invoice reminded(Long freelanceId, Long id) {
-        Invoice invoice = invoice(freelanceId, id);
-        LocalDate today = LocalDate.now(clock.withZone(PARIS));
-        if (invoice.isCreditNote() || invoice.getStatus() != InvoiceStatus.ISSUED || invoice.getDueDate() == null || !invoice.getDueDate().isBefore(today)) {
-            throw new InvalidStateException("Only an overdue invoice is reminded of");
-        }
-        invoice.setRemindedOn(today);
-        webhooks.publish(freelanceId, WebhookEvent.INVOICE_OVERDUE, WebhookPayloads.invoice(invoice));
-        pushInvoice(freelanceId, invoice, false);
-        return toDto(invoices.saveAndFlush(invoice));
+        return issuance().reminded(freelanceId, id);
     }
 
     private Transactions tx = Transactions.inline();
@@ -569,38 +431,10 @@ public class InvoiceService {
         return InvoiceRenderingService.sampleBuyer();
     }
 
-    /** The invoice a credit note credits (row-locked to prevent concurrent over-crediting). */
-    private Invoice creditable(Long freelanceId, Invoice note) {
-        Invoice credited = invoices.lockByIdAndFreelanceId(note.getCreditedInvoiceId(), freelanceId)
-            .or(() -> invoices.findByIdAndFreelanceId(note.getCreditedInvoiceId(), freelanceId))
-            .orElseThrow(() -> new ResourceNotFoundException("Invoice not found"));
-        if (credited.getStatus() == InvoiceStatus.CREDITED) {
-            throw new InvalidStateException("The invoice is already cancelled by its credit notes");
-        }
-        BigDecimal noteTotal = InvoiceTotals.of(note.getLines()).total();
-        if (noteTotal.signum() <= 0) {
-            throw new InvalidStateException("A credit note must credit a positive amount");
-        }
-        BigDecimal left = InvoiceTotals.of(credited.getLines()).total().subtract(creditedTotal(credited));
-        if (noteTotal.compareTo(left) > 0) {
-            throw new InvalidStateException("A credit note cannot credit more than what is left of its invoice: " + left);
-        }
-        return credited;
-    }
-
     /** What the issued credit notes of an invoice credit, in all. */
-    private BigDecimal creditedTotal(Invoice credited) {
+    BigDecimal creditedTotal(Invoice credited) {
         return invoices.findByCreditedInvoiceIdAndNumberIsNotNull(credited.getId()).stream()
             .map(note -> InvoiceTotals.of(note.getLines()).total()).reduce(BigDecimal.ZERO, BigDecimal::add);
-    }
-
-    private InvoiceCounter lockCounter(Long freelanceId, int year) {
-        return counters.findByFreelanceIdAndYear(freelanceId, year).orElseGet(() -> {
-            InvoiceCounter created = new InvoiceCounter();
-            created.setFreelanceId(freelanceId);
-            created.setYear(year);
-            return counters.saveAndFlush(created);
-        });
     }
 
     private void write(Invoice invoice, InvoiceDtos.Draft draft) {
@@ -649,11 +483,11 @@ public class InvoiceService {
             line.unitCode() == null || line.unitCode().isBlank() ? null : line.unitCode().strip())).toList();
     }
 
-    private Invoice invoice(Long freelanceId, Long id) {
+    Invoice invoice(Long freelanceId, Long id) {
         return invoices.findByIdAndFreelanceId(id, freelanceId).orElseThrow(() -> new ResourceNotFoundException("Invoice not found"));
     }
 
-    private Invoice draft(Long freelanceId, Long id) {
+    Invoice draft(Long freelanceId, Long id) {
         Invoice invoice = invoice(freelanceId, id);
         if (invoice.getStatus() != InvoiceStatus.DRAFT) {
             throw new InvalidStateException("An issued invoice can no longer change");

@@ -49,7 +49,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -115,6 +114,31 @@ public class NetworkPostService {
     private final NetworkLinkPreviews previews;
     private final NetworkFileService files;
     private final NetworkPostPageAssembler assembler = new NetworkPostPageAssembler(this);
+    private final NetworkPostEngagementService engagement = new NetworkPostEngagementService(this);
+
+    NetworkService networkService() {
+        return network;
+    }
+
+    NetworkLimits limitsService() {
+        return limits;
+    }
+
+    NetworkLinkPreviews previewsService() {
+        return previews;
+    }
+
+    NetworkNotificationService noticesService() {
+        return notices;
+    }
+
+    NetworkPostVersionRepository versionsRepo() {
+        return versions;
+    }
+
+    Transactions transactions() {
+        return tx;
+    }
 
     NetworkFollowService followsService() {
         return follows;
@@ -391,17 +415,7 @@ public class NetworkPostService {
     @RetriedOnRace
     @Transactional
     public NetworkDtos.Post bookmark(Long userId, Long postId, boolean saved) {
-        NetworkPost post = readable(userId, postId);
-        Optional<NetworkBookmark> existing = bookmarks.findByUserIdAndPostId(userId, postId);
-        if (saved && existing.isEmpty()) {
-            NetworkBookmark bookmark = new NetworkBookmark();
-            bookmark.setUserId(userId);
-            bookmark.setPostId(postId);
-            bookmarks.save(bookmark);
-        } else if (!saved) {
-            existing.ifPresent(bookmarks::delete);
-        }
-        return reread(post, userId);
+        return engagement.bookmark(userId, postId, saved);
     }
 
     /**
@@ -410,36 +424,13 @@ public class NetworkPostService {
      */
     @Transactional(readOnly = true)
     public NetworkDtos.SavedPosts saved(Long userId, String tag, int page) {
-        network.requireMember(userId);
-        Set<Long> hidden = new HashSet<>(restrictions.blockedEitherWay(userId));
-        hidden.addAll(follows.locked(userId));
-        Collection<Long> hiddenFilter = hidden.isEmpty() ? Set.of(-1L) : hidden;
-        Set<Long> closed = closedCommunities(userId);
-        Collection<Long> closedFilter = closed.isEmpty() ? Set.of(-1L) : closed;
-        List<String> tags = bookmarks.findReadableSavedTags(userId, hiddenFilter, closedFilter);
-        String wanted = tag == null || tag.isBlank() ? null : tag.strip().toLowerCase(Locale.ROOT).replaceFirst("^#", "");
-        PageRequest asked = PageRequest.of(Math.max(0, page), PAGE_SIZE);
-        Page<NetworkPost> found = wanted == null ?
-            bookmarks.findReadableSavedPosts(userId, hiddenFilter, closedFilter, asked) :
-            bookmarks.findReadableSavedPostsByTag(userId, wanted, hiddenFilter, closedFilter, asked);
-        return new NetworkDtos.SavedPosts(page(found, userId), tags);
+        return engagement.saved(userId, tag, page);
     }
 
     /** Server-side paginated documents across all of the reader's readable saved posts, each carrying its postId. */
     @Transactional(readOnly = true)
     public NetworkDtos.SavedDocuments savedDocuments(Long userId, int page) {
-        network.requireMember(userId);
-        Set<Long> hidden = new HashSet<>(restrictions.blockedEitherWay(userId));
-        hidden.addAll(follows.locked(userId));
-        Collection<Long> hiddenFilter = hidden.isEmpty() ? Set.of(-1L) : hidden;
-        Set<Long> closed = closedCommunities(userId);
-        Collection<Long> closedFilter = closed.isEmpty() ? Set.of(-1L) : closed;
-        PageRequest asked = PageRequest.of(Math.max(0, page), PAGE_SIZE);
-        Page<dev.swirlit.indezy.model.NetworkFile> found = bookmarks.findReadableSavedDocuments(userId, hiddenFilter, closedFilter, asked);
-        List<NetworkDtos.SavedDocument> docs = found.getContent().stream()
-            .map(file -> new NetworkDtos.SavedDocument(file.getPostId(), files.view(file)))
-            .toList();
-        return new NetworkDtos.SavedDocuments(docs, found.getNumber(), found.hasNext());
+        return engagement.savedDocuments(userId, page);
     }
 
     /**
@@ -492,33 +483,12 @@ public class NetworkPostService {
     /** Dismisses the link preview card on the author's own post. */
     @Transactional
     public NetworkDtos.Post dismissPreview(Long userId, Long postId) {
-        if (limits != null) {
-            limits.notSuspended(userId);
-        }
-        NetworkPost post = ownPost(userId, postId);
-        previews.dismiss(post);
-        posts.saveAndFlush(post);
-        return reread(post, userId);
+        return engagement.dismissPreview(userId, postId);
     }
 
     /** Re-fetches the link preview card of the first link in the author's own post without holding a DB tx across HTTP. */
     public NetworkDtos.Post refreshPreview(Long userId, Long postId) {
-        Optional<String> link = tx.read(() -> {
-            if (limits != null) {
-                limits.notSuspended(userId);
-            }
-            return NetworkLinkPreviews.firstLink(ownPost(userId, postId).getText());
-        });
-        Optional<dev.swirlit.indezy.model.NetworkLinkPreview> card = link.flatMap(url -> previews.fetchCard(url, postId));
-        return tx.write(() -> {
-            if (limits != null) {
-                limits.notSuspended(userId);
-            }
-            NetworkPost post = ownPost(userId, postId);
-            previews.applyRefreshed(post, card);
-            posts.saveAndFlush(post);
-            return reread(post, userId);
-        });
+        return engagement.refreshPreview(userId, postId);
     }
 
     /** Returns the author's own post after verifying active network membership. */
@@ -530,55 +500,20 @@ public class NetworkPostService {
     /** The earlier texts of a post the reader can read, the latest first. */
     @Transactional(readOnly = true)
     public List<NetworkDtos.PostVersion> versions(Long userId, Long postId) {
-        readable(userId, postId);
-        return versions.findByPostIdOrderByCreatedAtDescIdDesc(postId).stream()
-            .map(version -> new NetworkDtos.PostVersion(version.getText(), version.getCreatedAt())).toList();
+        return engagement.versions(userId, postId);
     }
 
     /** Likes a post the reader can read, or no longer; returns it as the reader now reads it. */
     @RetriedOnRace
     @Transactional
     public NetworkDtos.Post like(Long userId, Long postId, NetworkReaction reaction) {
-        if (limits != null) {
-            limits.notSuspended(userId);
-        }
-        NetworkPost post = readable(userId, postId);
-        Optional<NetworkLike> existing = likes.findByPostIdAndUserId(postId, userId);
-        if (reaction != null && existing.isEmpty()) {
-            NetworkLike like = new NetworkLike();
-            like.setPostId(postId);
-            like.setUserId(userId);
-            like.setReaction(reaction);
-            likes.save(like);
-            notices.notify(post.getAuthorId(), userId, NetworkNotificationType.LIKE, postId);
-        } else if (reaction != null) {
-            existing.get().setReaction(reaction);
-        } else {
-            existing.ifPresent(likes::delete);
-        }
-        return reread(post, userId);
+        return engagement.like(userId, postId, reaction);
     }
 
     /** The members who reacted to a post the reader can read (with each member's reaction), excluding blocked members. */
     @Transactional(readOnly = true)
     public List<NetworkDtos.Liker> likers(Long userId, Long postId) {
-        readable(userId, postId);
-        Set<Long> blocked = Set.copyOf(restrictions.blockedEitherWay(userId));
-        List<Object[]> rows = likes.likerRows(postId).stream()
-            .filter(row -> !blocked.contains(((NetworkMember) row[1]).getUserId()))
-            .toList();
-        List<NetworkMember> listed = rows.stream().map(row -> (NetworkMember) row[1]).toList();
-        Map<Long, NetworkDtos.MemberCard> cards = network.liveCards(listed);
-        List<NetworkDtos.Liker> result = new java.util.ArrayList<>();
-        for (Object[] row : rows) {
-            NetworkLike like = (NetworkLike) row[0];
-            NetworkMember member = (NetworkMember) row[1];
-            NetworkDtos.MemberCard card = cards.get(member.getUserId());
-            if (card != null) {
-                result.add(NetworkDtos.Liker.of(card, like.reactionOrLike()));
-            }
-        }
-        return result;
+        return engagement.likers(userId, postId);
     }
 
     /** One post as its reader sees it, for its own page; not found when they cannot read it. */
