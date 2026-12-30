@@ -91,21 +91,28 @@ export class CalendarComponent implements OnInit {
     this.load();
   }
 
+  private stepsFailed = false;
+  private bookingsFailed = false;
+
   load(): void {
     const freelanceId = this.authService.getUser()?.id;
     if (!freelanceId) {
       return;
     }
+    this.stepsFailed = false;
+    this.bookingsFailed = false;
     this.loadFailed = false;
     this.loading = true;
-    this.stepService.getByFreelanceIdAndStatus(freelanceId).subscribe({
+    this.stepService.getByFreelanceIdAndStatus(freelanceId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: steps => {
         this.steps = steps;
-        this.loadFailed = false;
+        this.stepsFailed = false;
+        this.loadFailed = this.bookingsFailed;
         this.loading = false;
         this.layout();
       },
       error: () => {
+        this.stepsFailed = true;
         this.loadFailed = true;
         this.loading = false;
         this.notificationService.error('calendar.loadError');
@@ -117,12 +124,15 @@ export class CalendarComponent implements OnInit {
 
   /** The calls booked through the link, shown with the steps; read again when one is cancelled or converted. */
   loadBookings(): void {
-    this.bookingService.list().subscribe({
+    this.bookingService.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: bookings => {
         this.bookings = bookings;
+        this.bookingsFailed = false;
+        this.loadFailed = this.stepsFailed;
         this.layout();
       },
       error: () => {
+        this.bookingsFailed = true;
         this.loadFailed = true;
         this.notificationService.error('calendar.loadError');
         this.changes.markForCheck();

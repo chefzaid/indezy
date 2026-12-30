@@ -71,7 +71,9 @@ export class NetworkEventsComponent implements OnInit {
     this.loadingNext?.unsubscribe();
     this.loadingMore = false;
     this.loadFailed = false;
-    this.loading = this.meetups.list(this.scope, this.tag, this.filter.value.trim()).subscribe({
+    this.loading = this.meetups.list(this.scope, this.tag, this.filter.value.trim())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: found => {
         this.list = found.meetups;
         this.loadFailed = false;
@@ -92,7 +94,9 @@ export class NetworkEventsComponent implements OnInit {
       return;
     }
     this.loadingMore = true;
-    this.loadingNext = this.meetups.list(this.scope, this.tag, this.filter.value.trim(), this.page + 1).subscribe({
+    this.loadingNext = this.meetups.list(this.scope, this.tag, this.filter.value.trim(), this.page + 1)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: found => {
         this.loadingMore = false;
         this.list = [...(this.list ?? []), ...found.meetups.filter(meetup => !(this.list ?? []).some(known => known.id === meetup.id))];
@@ -122,8 +126,11 @@ export class NetworkEventsComponent implements OnInit {
 
   /** Organizes the event, then opens its page. */
   create(meetup: NewMeetup): void {
+    if (this.saving) {
+      return;
+    }
     this.saving = true;
-    this.meetups.create(meetup).subscribe({
+    this.meetups.create(meetup).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: created => {
         this.saving = false;
         this.creating = false;

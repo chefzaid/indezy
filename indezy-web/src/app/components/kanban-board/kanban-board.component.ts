@@ -132,7 +132,10 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
     }
   }
 
+  private boardSub?: import('rxjs').Subscription;
+
   ngOnDestroy(): void {
+    this.boardSub?.unsubscribe();
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -140,9 +143,10 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
   loadKanbanBoard(): void {
     if (!this.currentUserId) {return;}
 
+    this.boardSub?.unsubscribe();
     this.isLoading = true;
     this.selectedIds = [];
-    this.projectService.getKanbanBoard(this.currentUserId, this.seasonId)
+    this.boardSub = this.projectService.getKanbanBoard(this.currentUserId, this.seasonId)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (board) => {

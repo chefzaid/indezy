@@ -203,7 +203,8 @@
             <div class="commute-controls">
               <div class="travel-mode-toggle">
                 <span class="travel-mode-label">{{ 'projects.commute.travelMode' | translate }}:</span>
-                <mat-button-toggle-group [value]="commuteTravelMode" (change)="onTravelModeChange($event.value)">
+                <mat-button-toggle-group [value]="commuteTravelMode" (change)="onTravelModeChange($event.value)"
+                  [attr.aria-label]="'projects.commute.travelMode' | translate">
                   <mat-button-toggle value="DRIVING" [matTooltip]="'projects.commute.byCar' | translate">
                     <mat-icon>directions_car</mat-icon>
                     {{ 'projects.commute.car' | translate }}

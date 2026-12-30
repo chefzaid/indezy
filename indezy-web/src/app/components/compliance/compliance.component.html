@@ -69,9 +69,6 @@
       } @empty {
         <p class="empty">{{ 'compliance.none' | translate }}</p>
       }
-      <input #replaceFileInput id="compliance-replace-file" type="file" hidden accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
-        [attr.aria-label]="'compliance.replaceFile' | translate"
-        (change)="onReplaceFileSelected($event)">
     </section>
 
     <app-trainings-section></app-trainings-section>

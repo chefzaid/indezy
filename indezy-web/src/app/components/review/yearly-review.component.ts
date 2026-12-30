@@ -92,6 +92,7 @@ export class YearlyReviewComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.cancel$.next();
+    this.cancel$.complete();
     this.destroy$.next();
     this.destroy$.complete();
   }

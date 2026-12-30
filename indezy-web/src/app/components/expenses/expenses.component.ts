@@ -301,24 +301,29 @@ export class ExpensesComponent implements OnInit {
     });
   }
 
+  private loadSub?: import('rxjs').Subscription;
+
   load(): void {
+    this.loadSub?.unsubscribe();
     this.loading = true;
     this.loadFailed = false;
     this.cdr.markForCheck();
-    forkJoin({ expenses: this.expenseService.list(this.year), summary: this.expenseService.summary(this.year) }).subscribe({
-      next: ({ expenses, summary }) => {
-        this.expenses = expenses;
-        this.summary = summary;
-        this.loading = false;
-        this.loadFailed = false;
-        this.recompute();
-      },
-      error: () => {
-        this.loading = false;
-        this.loadFailed = true;
-        this.notifications.error('expenses.loadError');
-        this.cdr.markForCheck();
-      }
-    });
+    this.loadSub = forkJoin({ expenses: this.expenseService.list(this.year), summary: this.expenseService.summary(this.year) })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ expenses, summary }) => {
+          this.expenses = expenses;
+          this.summary = summary;
+          this.loading = false;
+          this.loadFailed = false;
+          this.recompute();
+        },
+        error: () => {
+          this.loading = false;
+          this.loadFailed = true;
+          this.notifications.error('expenses.loadError');
+          this.cdr.markForCheck();
+        }
+      });
   }
 }

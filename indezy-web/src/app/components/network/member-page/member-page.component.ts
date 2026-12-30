@@ -67,18 +67,29 @@ export class MemberPageComponent implements OnInit {
   list: MemberList | null = null;
   readonly openToWork = openToWork;
 
+  togglingOpenToWork = false;
+
   /** **Open to work** in one click from one's own page, or back to the availability the won missions tell. */
   toggleOpenToWork(): void {
-    const on = !openToWork(this.page!.card);
-    this.network.setOpenToWork(on).subscribe({
+    if (this.togglingOpenToWork || !this.page) {
+      return;
+    }
+    this.togglingOpenToWork = true;
+    const on = !openToWork(this.page.card);
+    this.network.setOpenToWork(on).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: membership => {
+        this.togglingOpenToWork = false;
         if (membership.card && this.page) {
           this.page = { ...this.page, card: membership.card };
         }
         this.notifications.success(on ? 'network.openToWork.onDone' : 'network.openToWork.offDone');
         this.changes.markForCheck();
       },
-      error: () => this.notifications.error('network.page.followError')
+      error: () => {
+        this.togglingOpenToWork = false;
+        this.notifications.error('network.page.followError');
+        this.changes.markForCheck();
+      }
     });
   }
 
@@ -99,8 +110,14 @@ export class MemberPageComponent implements OnInit {
   postsPage = 0;
   morePosts = false;
   private readonly pageChange$ = new Subject<void>();
+  private membersListSub?: import('rxjs').Subscription;
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => {
+      this.membersListSub?.unsubscribe();
+      this.pageChange$.next();
+      this.pageChange$.complete();
+    });
     this.route.paramMap.pipe(map(params => params.get('handle') ?? ''), switchMap(handle => {
       this.pageChange$.next();
       this.loading = true;
@@ -265,12 +282,15 @@ export class MemberPageComponent implements OnInit {
 
   /** Opens a list, or closes it when open. */
   show(list: MemberList): void {
+    this.membersListSub?.unsubscribe();
     const handle = this.page!.card.handle;
     this.list = list;
     if (list === 'saved' || list === 'drafts' || list === 'recommendations' || list === 'viewers') {
       return;
     }
-    (list === 'followers' ? this.network.followers(handle) : this.network.following(handle))
+    this.members = [];
+    this.changes.markForCheck();
+    this.membersListSub = (list === 'followers' ? this.network.followers(handle) : this.network.following(handle))
       .pipe(takeUntil(this.pageChange$)).subscribe({
         next: members => {
           this.members = members;

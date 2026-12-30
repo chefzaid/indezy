@@ -362,7 +362,8 @@ export class ProjectListComponent implements OnInit {
       sortBy: 'startDate',
       sortOrder: 'desc',
       selectedTechStack: [],
-      isFavorite: false
+      isFavorite: false,
+      season: this.embedded ? (this.externalSeasonId ?? null) : null
     });
   }
 

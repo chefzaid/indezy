@@ -103,6 +103,10 @@ export class NetworkCommunityComponent implements OnInit {
       this.banned = null;
       this.bannedFailed = false;
       this.postQuery.setValue('', { emitEvent: false });
+      this.postsSub?.unsubscribe();
+      this.membersSub?.unsubscribe();
+      this.requestsSub?.unsubscribe();
+      this.bannedSub?.unsubscribe();
       return this.communities.page(slug).pipe(
         catchError((error: unknown) => {
           if (error instanceof HttpErrorResponse && error.status !== 404) {
@@ -151,10 +155,16 @@ export class NetworkCommunityComponent implements OnInit {
     });
   }
 
+  private postsSub?: import('rxjs').Subscription;
+  private membersSub?: import('rxjs').Subscription;
+  private requestsSub?: import('rxjs').Subscription;
+  private bannedSub?: import('rxjs').Subscription;
+
   loadPosts(page: number): void {
+    this.postsSub?.unsubscribe();
     const query = this.postQuery.value.trim();
     const request$ = query ? this.communities.posts(this.slug, page, query) : this.communities.posts(this.slug, page);
-    request$.subscribe({
+    this.postsSub = request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: found => {
         this.posts = page === 0 ? found.posts : [...this.posts, ...found.posts];
         this.postsPage = found.page;
@@ -177,7 +187,8 @@ export class NetworkCommunityComponent implements OnInit {
   showMembers(): void {
     this.tab = 'members';
     this.membersFailed = false;
-    this.communities.members(this.slug).subscribe({
+    this.membersSub?.unsubscribe();
+    this.membersSub = this.communities.members(this.slug).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: members => {
         this.members = members;
         this.membersFailed = false;
@@ -195,7 +206,8 @@ export class NetworkCommunityComponent implements OnInit {
   showBanned(): void {
     this.tab = 'banned';
     this.bannedFailed = false;
-    this.communities.banned(this.slug).subscribe({
+    this.bannedSub?.unsubscribe();
+    this.bannedSub = this.communities.banned(this.slug).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: banned => {
         this.banned = banned;
         this.bannedFailed = false;
@@ -237,7 +249,8 @@ export class NetworkCommunityComponent implements OnInit {
   showRequests(): void {
     this.tab = 'requests';
     this.requestsFailed = false;
-    this.communities.requests(this.slug).subscribe({
+    this.requestsSub?.unsubscribe();
+    this.requestsSub = this.communities.requests(this.slug).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: requests => {
         this.requests = requests;
         this.requestsFailed = false;
@@ -288,7 +301,8 @@ export class NetworkCommunityComponent implements OnInit {
       }
       this.posting = false;
       if (choice) {
-        this.text.setValue(extras.length ? (choice.text.split('\n')[0] || raw) : choice.text);
+        const lineCount = raw.split('\n').length;
+        this.text.setValue(extras.length ? (choice.text.split('\n').slice(0, lineCount).join('\n') || raw) : choice.text);
         this.notifications.success('network.confidentiality.anonymized');
       }
       this.changes.markForCheck();

@@ -96,7 +96,8 @@
     padding: 8px 12px;
     margin-bottom: 12px;
     border-radius: 8px;
-    background: rgba(245, 158, 11, 0.16);
+    background: var(--app-chip-warning-bg);
+    color: var(--app-chip-warning-text);
     font-size: 0.875rem;
   }
 
@@ -126,6 +127,7 @@
 
     tr.current {
       background: var(--app-chip-indigo-bg);
+      color: var(--app-chip-indigo-text);
     }
 
     .site {

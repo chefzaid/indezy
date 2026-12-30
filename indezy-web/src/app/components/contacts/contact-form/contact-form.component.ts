@@ -74,6 +74,7 @@ export class ContactFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   private loadedContact?: ContactDto;
 
   private readonly destroy$ = new Subject<void>();
+  private loadContactSub?: import('rxjs').Subscription;
 
   constructor(
     private readonly fb: FormBuilder,
@@ -93,6 +94,12 @@ export class ContactFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
     this.loadManagers();
 
     this.route.params.pipe(takeUntil(this.destroy$)).subscribe(params => {
+      this.loadContactSub?.unsubscribe();
+      this.loadedContact = undefined;
+      this.parentClientId = undefined;
+      this.contactId = undefined;
+      this.isEditMode = false;
+      this.saved = false;
       // Under /clients/:id/contacts/... the id parameter is the owning client.
       if (params['id']) {
         this.parentClientId = +params['id'];
@@ -165,9 +172,10 @@ export class ContactFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
 
   private loadContact(): void {
     if (!this.contactId) { return; }
-    
+
+    this.loadContactSub?.unsubscribe();
     this.isLoading = true;
-    this.contactService.getById(this.contactId)
+    this.loadContactSub = this.contactService.getById(this.contactId)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (contact) => {

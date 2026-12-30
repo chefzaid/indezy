@@ -190,16 +190,16 @@
               <th mat-header-cell *matHeaderCellDef>{{ 'common.actions' | translate }}</th>
               <td mat-cell *matCellDef="let contact">
                 <div class="action-buttons" (click)="$event.stopPropagation()">
-                  <button mat-icon-button (click)="onView(contact)" [matTooltip]="'common.viewDetails' | translate"
-                    [attr.aria-label]="'common.viewDetails' | translate">
+                  <button mat-icon-button type="button" (click)="onView(contact)" [matTooltip]="'common.viewDetails' | translate"
+                    [attr.aria-label]="('common.viewDetails' | translate) + ' — ' + contact.firstName + ' ' + contact.lastName">
                     <mat-icon>visibility</mat-icon>
                   </button>
-                  <button mat-icon-button (click)="onEdit(contact)" [matTooltip]="'common.edit' | translate"
-                    [attr.aria-label]="'common.edit' | translate">
+                  <button mat-icon-button type="button" (click)="onEdit(contact)" [matTooltip]="'common.edit' | translate"
+                    [attr.aria-label]="('common.edit' | translate) + ' — ' + contact.firstName + ' ' + contact.lastName">
                     <mat-icon>edit</mat-icon>
                   </button>
-                  <button mat-icon-button color="warn" (click)="onDelete(contact)" [matTooltip]="'common.delete' | translate"
-                    [attr.aria-label]="'common.delete' | translate">
+                  <button mat-icon-button type="button" color="warn" (click)="onDelete(contact)" [matTooltip]="'common.delete' | translate"
+                    [attr.aria-label]="('common.delete' | translate) + ' — ' + contact.firstName + ' ' + contact.lastName">
                     <mat-icon>delete</mat-icon>
                   </button>
                 </div>

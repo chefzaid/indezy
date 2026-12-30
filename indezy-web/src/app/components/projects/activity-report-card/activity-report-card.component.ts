@@ -22,7 +22,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { documentLanguage } from '../../../shared/locale/app-locale';
-import { Observable, Subject, of, switchMap, takeUntil } from 'rxjs';
+import { Observable, Subject, Subscription, of, switchMap, takeUntil } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { InvoiceService } from '../../../services/invoice/invoice.service';
@@ -110,6 +110,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   private readonly document = inject(DOCUMENT);
   private readonly locale = inject(LOCALE_ID);
   private readonly destroy$ = new Subject<void>();
+  private loadMonthSub?: Subscription;
 
   readonly workBrushes = WORK_BRUSHES;
   readonly absenceBrushes = ABSENCE_BRUSHES;
@@ -285,6 +286,9 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   }
 
   save(): void {
+    if (this.isBusy || this.isLoading) {
+      return;
+    }
     this.isBusy = true;
     this.saveChanges().pipe(takeUntil(this.destroy$)).subscribe({
       next: () => {
@@ -305,6 +309,9 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
    * send without an email, the link then shown to pass on.
    */
   submit(): void {
+    if (this.isBusy || this.isLoading) {
+      return;
+    }
     if (this.report?.validatorContactId) {
       this.send();
       return;
@@ -494,10 +501,11 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   }
 
   private loadMonth(): void {
+    this.loadMonthSub?.unsubscribe();
     this.isLoading = true;
     this.link = undefined;
     this.emailedTo = undefined;
-    this.reports.getReport(this.project.id!, this.year, this.month).pipe(takeUntil(this.destroy$)).subscribe({
+    this.loadMonthSub = this.reports.getReport(this.project.id!, this.year, this.month).pipe(takeUntil(this.destroy$)).subscribe({
       next: report => {
         this.applyReport(report);
         this.isLoading = false;

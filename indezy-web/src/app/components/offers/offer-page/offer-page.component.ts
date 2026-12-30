@@ -63,6 +63,7 @@ export class OfferPageComponent implements OnInit, OfferActionsHost {
   private id?: number;
   /** The record being read, dropped when another one is asked: its answer coming later never shows it in the other's place. */
   private reading?: Subscription;
+  private clusterSub?: Subscription;
 
   ngOnInit(): void {
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
@@ -93,6 +94,7 @@ export class OfferPageComponent implements OnInit, OfferActionsHost {
       return;
     }
     this.reading?.unsubscribe();
+    this.clusterSub?.unsubscribe();
     this.reading = this.offerService.get(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: offer => {
         this.offer = offer;
@@ -100,7 +102,7 @@ export class OfferPageComponent implements OnInit, OfferActionsHost {
         this.loading = false;
         this.actions.markSeen(offer);
         if (offer.clusterSummary) {
-          this.offerService.cluster(offer.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          this.clusterSub = this.offerService.cluster(offer.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: detail => {
               this.clusterDetail = detail;
               this.changes.markForCheck();

@@ -16,7 +16,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, Subject, debounceTime, forkJoin } from 'rxjs';
+import { Observable, Subject, debounceTime, forkJoin, of } from 'rxjs';
 import { TRANSLATED_PAGINATOR } from '../../shared/i18n/translated-paginator-intl';
 
 import { BillingIdentity, CURRENCY_SYMBOLS, ClientDto, Expense, Invoice, InvoiceDraft, InvoiceableReport, ProjectDto } from '../../models';
@@ -251,7 +251,9 @@ export class InvoicesComponent implements OnInit {
       return;
     }
     this.openingDialog = true;
-    forkJoin({ clients: this.clientService.getForCurrentFreelance(), projects: this.projects() }).subscribe({
+    forkJoin({ clients: this.clientService.getForCurrentFreelance(), projects: this.projects() })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: ({ clients, projects }) => {
         this.openingDialog = false;
         const data: InvoiceDraftDialogData = { clients: this.sorted(clients), projects, invoice, draft,
@@ -452,15 +454,25 @@ export class InvoicesComponent implements OnInit {
       });
   }
 
+  private creatingCreditNote = false;
+
   /** Drafts a credit note of an issued invoice, then opens it to reduce for a partial credit. */
   creditNote(invoice: Invoice): void {
-    this.invoiceService.creditNote(invoice.id).subscribe({
+    if (this.creatingCreditNote) {
+      return;
+    }
+    this.creatingCreditNote = true;
+    this.invoiceService.creditNote(invoice.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: note => {
+        this.creatingCreditNote = false;
         this.invoices = [note, ...this.invoices];
         this.notifications.success('invoices.creditNoteCreated');
         this.write(note);
       },
-      error: (error: HttpErrorResponse) => this.notifications.error(invoiceErrorKey(error, 'invoices.saveError'))
+      error: (error: HttpErrorResponse) => {
+        this.creatingCreditNote = false;
+        this.notifications.error(invoiceErrorKey(error, 'invoices.saveError'));
+      }
     });
   }
 
@@ -577,7 +589,8 @@ export class InvoicesComponent implements OnInit {
   }
 
   private projects(): Observable<ProjectDto[]> {
-    return this.projectService.getByFreelanceId(this.auth.getUser()!.id);
+    const user = this.auth.getUser();
+    return user?.id ? this.projectService.getByFreelanceId(user.id) : of([]);
   }
 
   private sorted(clients: ClientDto[]): ClientDto[] {

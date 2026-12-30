@@ -24,7 +24,7 @@ Third deep codebase-verified consolidation pass targeting newly surfaced securit
   - Fix remaining N+1 / unbounded queries (`NetworkMeetupService.list()` scoped attendee counts, `NetworkNotificationService.list()` / `NetworkNoticeEmailService.line()` batched lookups, `NetworkConversationService.pdf()` row cap, `DocumentTemplateService.upload()` parse/AV scan outside `@RetriedOnRace`).
   - Add `RacedOnce` concurrency tests for `MissionTransitionService.update`, `CompanyWatchService.watch`, `ExternalBenchmarksService.saveSnapshot`, `NetworkReviewService.write`/`toggleHelpful`, `OfferSiteRuns`, `PushService.subscribe`, and `AuthService`.
 
-- [ ] **Batch AW — Frontend P0 Functional Bugs & P1 Race/Leak/A11y Fixes**
+- [x] **Batch AW — Frontend P0 Functional Bugs & P1 Race/Leak/A11y Fixes**
   - Fix all 5 P0 frontend bugs (`ActivityReportCardComponent.loadMonth()` cancellation & busy disable, `NetworkCommunityComponent` multiline anonymize truncation, `ExpenseDialogComponent` `effectiveCar` template mismatch, `KanbanBoardComponent` `.move-card-btn` header styling, null-safe `InvoicesComponent.write()` & `PostCardComponent.topReactions()`).
   - Fix P1 concurrent HTTP races, timer/subscription leaks, stale state, in-flight guards, dead code, and a11y/contrast defects across `NetworkFeedComponent`, `KanbanBoardComponent`, `ExpensesComponent`, `NetworkCommunityComponent`, `MemberPageComponent`, `OfferPageComponent`, `CalendarComponent`, `DashboardComponent`, `NetworkEventsComponent`, `ProjectListComponent`, `QuotesComponent`, `ContactFormComponent`, `ProfileCvImportDialogComponent`, `ComplianceComponent`, `YearlyReviewComponent`, `ActivityReportCardComponent`, and `ContactListComponent`.
 

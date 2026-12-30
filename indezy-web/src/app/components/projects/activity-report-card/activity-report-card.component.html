@@ -7,13 +7,13 @@
   </mat-card-header>
   <mat-card-content>
     <div class="month-bar">
-      <button mat-icon-button type="button" (click)="changeMonth(-1)" [disabled]="isBusy"
+      <button mat-icon-button type="button" (click)="changeMonth(-1)" [disabled]="isBusy || isLoading"
         [attr.aria-label]="'activityReports.previousMonth' | translate"
         [matTooltip]="'activityReports.previousMonth' | translate">
         <mat-icon>chevron_left</mat-icon>
       </button>
       <h3 class="month-label" aria-live="polite">{{ monthLabel }}</h3>
-      <button mat-icon-button type="button" (click)="changeMonth(1)" [disabled]="isBusy"
+      <button mat-icon-button type="button" (click)="changeMonth(1)" [disabled]="isBusy || isLoading"
         [attr.aria-label]="'activityReports.nextMonth' | translate"
         [matTooltip]="'activityReports.nextMonth' | translate">
         <mat-icon>chevron_right</mat-icon>
@@ -68,8 +68,8 @@
       }
 
       @if (editable) {
-        <fieldset class="brushes" aria-labelledby="activity-brush-label">
-          <span class="brush-label" id="activity-brush-label">{{ 'activityReports.brushLabel' | translate }}</span>
+        <fieldset class="brushes" [attr.aria-labelledby]="'activity-brush-label-' + project.id">
+          <span class="brush-label" [id]="'activity-brush-label-' + project.id">{{ 'activityReports.brushLabel' | translate }}</span>
           <div class="brush-buttons">
             <button mat-stroked-button type="button" class="brush" [class.chosen]="workBrush" [matMenuTriggerFor]="workMenu"
               data-brush-kind="worked">

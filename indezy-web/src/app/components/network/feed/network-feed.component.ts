@@ -332,8 +332,13 @@ export class NetworkFeedComponent implements OnInit {
   /** The offer feed's address for all of them. */
   boardAll: Record<string, unknown> = {};
 
+  private feedSub?: import('rxjs').Subscription;
+  private boardOffersSub?: import('rxjs').Subscription;
+  private newerSub?: import('rxjs').Subscription;
+
   /** The offer feed's best matches for the reader's profile (forwarding skill, city, remote and rate filters). */
   private loadBoardOffers(): void {
+    this.boardOffersSub?.unsubscribe();
     if (this.capabilities.snapshot().features.OFFER_FEED !== true) {
       this.boardOffers = null;
       return;
@@ -355,7 +360,7 @@ export class NetworkFeedComponent implements OnInit {
       workModes: remote === 5 ? ['REMOTE' as const] : []
     };
     this.boardAll = offerQueryToParams({ ...query, size: defaultOfferQuery().size });
-    this.offers.searchQuietly(query).subscribe({
+    this.boardOffersSub = this.offers.searchQuietly(query).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: found => {
         this.boardOffers = found.content;
         this.changes.markForCheck();
@@ -395,10 +400,13 @@ export class NetworkFeedComponent implements OnInit {
     if (this.tab !== 'following' || this.loading || this.posts.length === 0 || document.hidden) {
       return;
     }
-    this.network.newerCount(this.posts[0].createdAt).subscribe({
+    this.newerSub?.unsubscribe();
+    this.newerSub = this.network.newerCount(this.posts[0].createdAt).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: count => {
-        this.newer = count;
-        this.changes.markForCheck();
+        if (this.tab === 'following') {
+          this.newer = count;
+          this.changes.markForCheck();
+        }
       },
       error: () => this.newer = 0
     });
@@ -413,17 +421,28 @@ export class NetworkFeedComponent implements OnInit {
   }
 
   load(page: number): void {
+    this.feedSub?.unsubscribe();
+    this.newerSub?.unsubscribe();
+    const activeTab = this.tab;
     this.loadingMore = page > 0;
     if (page === 0) {
       this.loadFailed = false;
     }
-    if (this.tab === 'missions' && page === 0) {
+    if (activeTab === 'missions' && page === 0) {
       this.loadBoardOffers();
     }
-    (this.tab === 'forYou' ? this.network.forYou(page) : this.tab === 'missions' ? this.network.missions(page, this.missionFilters.getRawValue()) : this.network.feed(page)).subscribe({
+    const req$ = activeTab === 'forYou'
+      ? this.network.forYou(page)
+      : activeTab === 'missions'
+        ? this.network.missions(page, this.missionFilters.getRawValue())
+        : this.network.feed(page);
+    this.feedSub = req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: found => {
+        if (this.tab !== activeTab) {
+          return;
+        }
         this.posts = page === 0 ? found.posts : [...this.posts, ...found.posts];
-        if (this.tab === 'missions') {
+        if (activeTab === 'missions') {
           this.loadMatches(found.posts);
         }
         this.page = found.page;

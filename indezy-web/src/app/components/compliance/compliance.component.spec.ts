@@ -248,38 +248,5 @@ describe('ComplianceComponent', () => {
     component.startReplaceFile(versioned);
     expect(dialog.open.calls.count()).toBe(beforeCalls);
     component.replacingIds.delete(1);
-
-    // onReplaceFileSelected direct input handler
-    const input = globalThis.document.createElement('input');
-    input.type = 'file';
-    const dt = new DataTransfer();
-    dt.items.add(replacement);
-    input.files = dt.files;
-    const event = { target: input } as unknown as Event;
-
-    // Without replacingDocument -> no-op
-    component.onReplaceFileSelected(event);
-    const prevReplaceCalls = service.replaceFile.calls.count();
-    expect(prevReplaceCalls).toBeGreaterThan(0);
-
-    // With versioned target -> success
-    (component as unknown as { replacingDocument: ComplianceDocument | null }).replacingDocument = versioned;
-    service.replaceFile.and.returnValue(of({ ...versioned, fileName: 'direct.pdf' }));
-    component.onReplaceFileSelected(event);
-    expect(service.replaceFile).toHaveBeenCalledWith(1, replacement, 3);
-
-    // Without version -> error statuses
-    for (const [status, key] of [
-      [413, 'compliance.tooLarge'], [503, 'compliance.scanUnavailable'], [400, 'compliance.refused'], [500, 'compliance.saveError']
-    ] as const) {
-      (component as unknown as { replacingDocument: ComplianceDocument | null }).replacingDocument = document(2);
-      service.replaceFile.and.returnValue(failure(status));
-      component.onReplaceFileSelected(event);
-      expect(notifications.error).toHaveBeenCalledWith(key);
-    }
-    (component as unknown as { replacingDocument: ComplianceDocument | null }).replacingDocument = document(2);
-    service.replaceFile.and.returnValue(failure(409));
-    component.onReplaceFileSelected(event);
-    expect(notifications.errorWithAction).toHaveBeenCalled();
   });
 });

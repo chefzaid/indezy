@@ -160,12 +160,32 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.loadDashboardData();
   }
 
+  private chartTimer: ReturnType<typeof setTimeout> | null = null;
+  private destroyed = false;
+
   ngOnDestroy(): void {
+    this.destroyed = true;
+    if (this.chartTimer !== null) {
+      clearTimeout(this.chartTimer);
+      this.chartTimer = null;
+    }
     this.statsSubscription?.unsubscribe();
     this.themeSubscription?.unsubscribe();
     this.userSubscription?.unsubscribe();
     this.routeSubscription?.unsubscribe();
     this.destroyCharts();
+  }
+
+  private scheduleBuildCharts(): void {
+    if (this.chartTimer !== null) {
+      clearTimeout(this.chartTimer);
+    }
+    this.chartTimer = setTimeout(() => {
+      this.chartTimer = null;
+      if (!this.destroyed) {
+        this.buildCharts();
+      }
+    });
   }
 
   loadDashboardData(forceProjects = false): void {
@@ -299,7 +319,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       }
       this.cdr.detectChanges();
       if (mode === 'overview' && this.dashboardStats) {
-        setTimeout(() => this.buildCharts());
+        this.scheduleBuildCharts();
       }
     }
   }
@@ -342,7 +362,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
         });
         // The charts' canvases may have moved or come back.
         this.cdr.detectChanges();
-        setTimeout(() => this.buildCharts());
+        this.scheduleBuildCharts();
       });
   }
 

@@ -215,7 +215,9 @@ export class QuotesComponent implements OnInit {
     this.loading = true;
     this.loadFailed = false;
     this.cdr.markForCheck();
-    forkJoin({ quotes: this.quoteService.list(), billing: this.billingService.identity() }).subscribe({
+    forkJoin({ quotes: this.quoteService.list(), billing: this.billingService.identity() })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: ({ quotes, billing }) => {
         this.billing = billing;
         this.loading = false;
@@ -241,7 +243,7 @@ export class QuotesComponent implements OnInit {
     if (!freelanceId) {
       return;
     }
-    this.projectService.getByFreelanceId(freelanceId).subscribe({
+    this.projectService.getByFreelanceId(freelanceId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: projects => {
         const project = projects.find(item => item.id === projectId);
         const clientId = project?.middlemanId ?? project?.clientId;
@@ -359,6 +361,8 @@ export class QuotesComponent implements OnInit {
     this.apply(this.quoteService.extend(quote.id), 'quotes.extended');
   }
 
+  private billingInFlight = false;
+
   /** Drafts the final invoice of an accepted quote, less its issued deposit, then opens the invoices to review and issue it. */
   invoice(quote: Quote): void {
     this.bill(this.quoteService.invoice(quote.id), invoice => ({ ...quote, invoiceId: invoice.id }), 'quotes.invoiced');
@@ -370,14 +374,22 @@ export class QuotesComponent implements OnInit {
   }
 
   private bill(request: Observable<Invoice>, billed: (invoice: Invoice) => Quote, successKey: string): void {
-    request.subscribe({
+    if (this.billingInFlight) {
+      return;
+    }
+    this.billingInFlight = true;
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: invoice => {
+        this.billingInFlight = false;
         const changed = billed(invoice);
         this.quotes = this.quotes.map(item => item.id === changed.id ? changed : item);
         this.notifications.success(successKey);
         void this.router.navigate(['/invoices']);
       },
-      error: (error: HttpErrorResponse) => this.notifications.error(quoteErrorKey(error, 'quotes.saveError'))
+      error: (error: HttpErrorResponse) => {
+        this.billingInFlight = false;
+        this.notifications.error(quoteErrorKey(error, 'quotes.saveError'));
+      }
     });
   }
 

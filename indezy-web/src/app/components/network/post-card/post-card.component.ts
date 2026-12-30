@@ -147,29 +147,35 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
     this.editing = new FormControl(this.post.text, { nonNullable: true, validators: [Validators.required, Validators.maxLength(3000)] });
   }
 
+  private savingEdit = false;
+  private bookmarking = false;
+
   saveEdit(): void {
     const text = this.editing?.value.trim();
-    if (!text) {
+    if (!text || this.savingEdit) {
       return;
     }
     if (this.editKindFields && !this.editKindFields.valid) {
       return;
     }
+    this.savingEdit = true;
     const details = this.hasEditableDetails && this.editKindFields ? this.editKindFields.facts() : undefined;
     const reviewText = [text, details?.role, details?.client, details?.city]
       .filter((part): part is string => !!part && part.trim().length > 0).join('\n');
     this.confidentiality.review(reviewText).subscribe(choice => {
       if (!choice) {
+        this.savingEdit = false;
         return;
       }
       if (choice.action === 'edit') {
+        this.savingEdit = false;
         const lineCount = text.split('\n').length;
         const anonymized = choice.text.split('\n').slice(0, lineCount).join('\n') || text;
         this.editing?.setValue(anonymized);
         this.notifications.success('network.confidentiality.anonymized');
         return;
       }
-      this.network.editPost(this.post.id, text, details).subscribe({
+      this.network.editPost(this.post.id, text, details).pipe(finalize(() => this.savingEdit = false)).subscribe({
         next: post => {
           this.post = post;
           this.editing = null;
@@ -229,9 +235,13 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
 
   /** Saves the post to the reader's private list, or takes it off. */
   toggleBookmark(): void {
+    if (this.bookmarking) {
+      return;
+    }
+    this.bookmarking = true;
     const before = this.post;
     this.post = { ...before, bookmarked: !before.bookmarked };
-    this.network.bookmark(before.id, !before.bookmarked).subscribe({
+    this.network.bookmark(before.id, !before.bookmarked).pipe(finalize(() => this.bookmarking = false)).subscribe({
       next: post => {
         this.post = post;
         this.unsaved.emit(post);
@@ -253,7 +263,8 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
 
   /** The emoji of the most frequent reactions, three at most. */
   topReactions(): string[] {
-    const shown = (this.post.reactions ?? []).slice(0, 3).map(item => REACTIONS.find(known => known.reaction === item.reaction)!.emoji);
+    const shown = (this.post.reactions ?? []).slice(0, 3)
+      .map(item => REACTIONS.find(known => known.reaction === item.reaction)?.emoji ?? '❤️');
     return shown.length ? shown : ['❤️'];
   }
 

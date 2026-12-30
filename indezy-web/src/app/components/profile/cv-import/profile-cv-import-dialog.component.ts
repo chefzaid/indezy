@@ -636,24 +636,28 @@ export class ProfileCvImportDialogComponent {
     if (keeping) {
       additions.push(keeping);
     }
+    const safeAdditions = additions.map(obs =>
+      obs.pipe(catchError((error: HttpErrorResponse) => of({ __importError: error }))));
     this.saving = true;
-    forkJoin(additions).subscribe({
-      next: () => {
+    forkJoin(safeAdditions).subscribe(results => {
+      const firstFailure = results.find(
+        (r): r is { __importError: HttpErrorResponse } => Boolean(r && typeof r === 'object' && '__importError' in r));
+      if (!firstFailure) {
         this.notifications.success(keeping && additions.length === 1 ? 'profile.cvImport.cvKept' :
           countKey('profile.cvImport.recordsAdded', additions.length - (keeping ? 1 : 0)), undefined,
           { count: additions.length - (keeping ? 1 : 0) });
         this.career.changed.next();
         this.cvs.changed.next();
         this.dialogRef.close(patch);
-      },
-      error: (error: HttpErrorResponse) => {
-        this.saving = false;
-        // 409: the profile holds as many positions or schools as it keeps.
-        this.notifications.error(error.status === 409 ? 'career.limit' : 'profile.cvImport.recordsError');
-        this.career.changed.next();
-        this.cvs.changed.next();
-        this.changes.markForCheck();
+        return;
       }
+      this.saving = false;
+      const error = firstFailure.__importError;
+      // 409: the profile holds as many positions or schools as it keeps.
+      this.notifications.error(error.status === 409 ? 'career.limit' : 'profile.cvImport.recordsError');
+      this.career.changed.next();
+      this.cvs.changed.next();
+      this.changes.markForCheck();
     });
   }
 }

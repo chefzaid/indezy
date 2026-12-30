@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -55,8 +55,6 @@ export class ComplianceComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly notifications = inject(NotificationService);
 
-  @ViewChild('replaceFileInput') private replaceFileInput?: ElementRef<HTMLInputElement>;
-  private replacingDocument: ComplianceDocument | null = null;
   documents: ComplianceDocument[] = [];
   packs: CompliancePack[] = [];
   loading = true;
@@ -175,39 +173,6 @@ export class ComplianceComponent implements OnInit {
           this.notifications.error(key);
         }
       });
-    });
-  }
-
-  onReplaceFileSelected(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    const target = this.replacingDocument;
-    this.replacingDocument = null;
-    if (!file || !target || this.replacingIds.has(target.id)) {
-      return;
-    }
-    this.replacingIds.add(target.id);
-    const request = target.version !== undefined
-      ? this.compliance.replaceFile(target.id, file, target.version)
-      : this.compliance.replaceFile(target.id, file);
-    request.subscribe({
-      next: saved => {
-        this.replacingIds.delete(target.id);
-        this.documents = this.sorted(this.documents.map(item => item.id === saved.id ? saved : item));
-        this.notifications.success('compliance.fileReplaced');
-      },
-      error: (error: HttpErrorResponse) => {
-        this.replacingIds.delete(target.id);
-        if (error.status === 409) {
-          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
-            .subscribe(() => this.load());
-          return;
-        }
-        const key = error.status === 413 ? 'compliance.tooLarge'
-          : error.status === 503 ? 'compliance.scanUnavailable'
-            : error.status === 400 ? 'compliance.refused' : 'compliance.saveError';
-        this.notifications.error(key);
-      }
     });
   }
 
