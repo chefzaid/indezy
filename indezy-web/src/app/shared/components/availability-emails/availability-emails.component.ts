@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Injector, Input, OnInit, ProviderToken, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Injector, Input, OnInit, ProviderToken, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -28,6 +28,7 @@ import { CopyService } from '../../services/copy.service';
 import { countKey } from '../../utils/count-key';
 import { EMAIL_VARIABLES } from '../../utils/email-template';
 import { filterAvailabilityRecipients, personaliseAvailabilityText } from './availability-email.util';
+import { AvailabilityWaitingQueueComponent } from './availability-waiting-queue.component';
 import { ProspectionSequencePanelComponent } from './prospection-sequence-panel.component';
 
 /**
@@ -48,7 +49,7 @@ const MEMBER_MISSIONS = 5;
 @Component({
   selector: 'app-availability-emails',
   imports: [RouterLink, FormsModule, MatButtonModule, MatCheckboxModule, MatFormFieldModule, MatIconModule, MatInputModule, MatProgressSpinnerModule,
-    MatSelectModule, DatePipe, TranslateModule, ProspectionSequencePanelComponent],
+    MatSelectModule, DatePipe, TranslateModule, AvailabilityWaitingQueueComponent, ProspectionSequencePanelComponent],
   templateUrl: './availability-emails.component.html',
   styleUrl: './availability-emails.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -105,12 +106,15 @@ export class AvailabilityEmailsComponent implements OnInit {
   /** The CV profile chosen for one contact, by contact, in place of the one chosen for all or the closest. */
   readonly targetCvs = new Map<number, number>();
   sending = false;
+  @ViewChild(AvailabilityWaitingQueueComponent, { static: true }) waitingQueue!: AvailabilityWaitingQueueComponent;
+
   /** 0 to send now, else over how many working days. */
   days = 0;
   dailyMax = 15;
   readonly spreads = [1, 2, 3, 5];
-  waiting: ScheduledEmail[] = [];
-  readonly busyEmails = new Set<number>();
+  get waiting(): ScheduledEmail[] { return this.waitingQueue.waiting; }
+  set waiting(emails: ScheduledEmail[]) { this.waitingQueue.waiting = emails; }
+  get busyEmails(): Set<number> { return this.waitingQueue.busyEmails; }
   /** The latest campaigns and what came of them. */
   campaigns: ProspectionCampaign[] = [];
   /** Messages written for one contact, by contact, in place of the shared one. */
@@ -224,7 +228,7 @@ export class AvailabilityEmailsComponent implements OnInit {
     this.targetCvs.set(recipient.id, profileId);
   }
 
-  private loadCampaigns(): void {
+  loadCampaigns(): void {
     this.contacts.campaigns().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: campaigns => {
         this.campaigns = Array.isArray(campaigns) ? campaigns : [];
@@ -260,66 +264,17 @@ export class AvailabilityEmailsComponent implements OnInit {
   }
 
   private loadWaiting(): void {
-    this.contacts.scheduledEmails().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: waiting => {
-        this.waiting = Array.isArray(waiting) ? waiting : [];
-        this.changes.markForCheck();
-      },
-      error: () => undefined
-    });
+    this.waitingQueue.load();
   }
 
   /** Cancels a waiting email or dismisses a failed one. */
   cancel(email: ScheduledEmail): void {
-    if (this.busyEmails.has(email.id)) {
-      return;
-    }
-    this.confirm.confirm({
-      messageKey: email.failedAt ? 'availabilityEmails.dismissOneConfirm' : 'availabilityEmails.cancelOneConfirm',
-      messageParams: { name: email.name },
-      confirmKey: email.failedAt ? 'common.dismiss' : 'common.cancel',
-      danger: true
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-      if (!confirmed || this.busyEmails.has(email.id)) {
-        return;
-      }
-      this.busyEmails.add(email.id);
-      this.changes.markForCheck();
-      this.contacts.cancelScheduledEmail(email.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: () => {
-          this.busyEmails.delete(email.id);
-          this.waiting = this.waiting.filter(other => other !== email);
-          this.changes.markForCheck();
-        },
-        error: () => {
-          this.busyEmails.delete(email.id);
-          this.notifications.error('availabilityEmails.cancelFailed');
-          this.changes.markForCheck();
-        }
-      });
-    });
+    this.waitingQueue.cancel(email);
   }
 
   /** Re-queues a failed scheduled email to be tried again shortly. */
   retryScheduled(email: ScheduledEmail): void {
-    if (this.busyEmails.has(email.id)) {
-      return;
-    }
-    this.busyEmails.add(email.id);
-    this.changes.markForCheck();
-    this.contacts.retryScheduledEmail(email.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: updated => {
-        this.busyEmails.delete(email.id);
-        this.waiting = this.waiting.map(other => other.id === email.id ? updated : other);
-        this.notifications.success('availabilityEmails.retried');
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.busyEmails.delete(email.id);
-        this.notifications.error('availabilityEmails.retryFailed');
-        this.changes.markForCheck();
-      }
-    });
+    this.waitingQueue.retryScheduled(email);
   }
 
   /** Writes the subject and the message once, as the section opens, from the announcement if written. */
@@ -375,24 +330,7 @@ export class AvailabilityEmailsComponent implements OnInit {
   }
 
   cancelAllWaiting(): void {
-    this.confirm.confirm({
-      messageKey: 'availabilityEmails.cancelAllConfirm',
-      confirmKey: 'availabilityEmails.cancelAllWaiting',
-      danger: true
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-      if (!confirmed) {
-        return;
-      }
-      this.contacts.cancelScheduledEmailsBulk().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: () => {
-          this.waiting = [];
-          this.notifications.success('availabilityEmails.cancelledAll');
-          this.loadCampaigns();
-          this.changes.markForCheck();
-        },
-        error: () => this.notifications.error('availabilityEmails.cancelFailed')
-      });
-    });
+    this.waitingQueue.cancelAllWaiting();
   }
 
   cancelCampaignWaiting(campaign: ProspectionCampaign): void {

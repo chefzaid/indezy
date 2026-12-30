@@ -26,7 +26,7 @@ Ninth codebase-verified consolidation pass closing the remaining 24 zero-HTTP-co
   - Wire `version` forwarding + `409` reload recovery on `ProjectNote`, `PipelineTemplate`, `NetworkDraft`, `NetworkCommunity`, `NetworkIdea`, `ProjectAttachment`, and `AiInterviewDialog.addToChecklist()`.
   - Fix `PostCommentsComponent` `ngOnChanges` + `busyIds`, `InvoiceBankDialogComponent` backdrop/Escape state loss + `matchSub` cancel, HTTP races / `takeUntilDestroyed` / busy guards / `askBeforeClosing` / `maxlength` across 15 components/dialogs, and Simulators/Quotes i18n & locale drift.
 
-- [ ] **Batch CI — Backend & Frontend Monolith Decomposition**
+- [x] **Batch CI — Backend & Frontend Monolith Decomposition**
   - Backend: extract `ContactImportParser` from `ContactImportService.java`, `NetworkReviewMapper` from `NetworkReviewService.java`, `CashflowForecastMath` from `CashflowForecastService.java`, and `ProjectKanbanAssembler` from `ProjectService.java`.
   - Frontend: move `SimulatorLabTabComponent` template to external `.html`, extract `BillingAssetsSectionComponent` from `profile-billing.component.{ts,html}`, `ProjectPostingPrefillHelper` from `project-form.component.ts`, and `AvailabilityWaitingQueueComponent` from `availability-emails.component.{ts,html}`.
 

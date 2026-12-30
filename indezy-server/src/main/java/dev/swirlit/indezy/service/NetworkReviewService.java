@@ -7,7 +7,6 @@ import dev.swirlit.indezy.dto.NetworkReviewDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.Client;
-import dev.swirlit.indezy.model.Contact;
 import dev.swirlit.indezy.model.NetworkReview;
 import dev.swirlit.indezy.model.NetworkReviewVote;
 import dev.swirlit.indezy.model.User;
@@ -35,18 +34,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * Members' anonymous reviews of clients and ESNs across two separate tracks ({@link NetworkReviewTrack#MISSION}
@@ -63,9 +59,6 @@ public class NetworkReviewService {
     static final int SHOWN = 100;
     static final int TJM_K_ANONYMITY = 5;
     static final int MAX_NUDGES = 5;
-    private static final Set<String> ALLOWED_TJM_BRACKETS = Set.of(
-        "<450", "450-550", "550-650", "650-750", "750-850", "850-1000", "1000+"
-    );
 
     private final NetworkService network;
     private final NetworkNotificationService notices;
@@ -167,25 +160,25 @@ public class NetworkReviewService {
         List<NetworkReview> rawShown = keys.size() == 1 ?
             reviews.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc(keys.getFirst(), NetworkReviewStatus.PUBLISHED) :
             reviews.findByCompanyKeyInAndStatusOrderByUpdatedAtDescIdDesc(keys, NetworkReviewStatus.PUBLISHED);
-        List<NetworkReview> allUnique = deduplicateByAuthorAndTrack(rawShown);
+        List<NetworkReview> allUnique = NetworkReviewMapper.deduplicateByAuthorAndTrack(rawShown);
 
         List<NetworkReview> missionReviews = allUnique.stream().filter(r -> safeTrack(r) == NetworkReviewTrack.MISSION).toList();
         List<NetworkReview> interviewReviews = allUnique.stream().filter(r -> safeTrack(r) == NetworkReviewTrack.INTERVIEW).toList();
 
-        VoteIndex votes = loadVotes(allUnique, userId);
+        NetworkReviewMapper.VoteIndex votes = loadVotes(allUnique, userId);
         List<NetworkReview> visible = allUnique.stream()
             .filter(r -> trackFilter == null || safeTrack(r) == trackFilter)
             .filter(r -> !verifiedOnly || r.isVerifiedBilling())
-            .sorted(comparator(sort, votes.counts()))
+            .sorted(NetworkReviewMapper.comparator(sort, votes.counts()))
             .toList();
 
         Optional<NetworkReview> mineMission = findMine(userId, keys, NetworkReviewTrack.MISSION);
         Optional<NetworkReview> mineInterview = findMine(userId, keys, NetworkReviewTrack.INTERVIEW);
 
-        NetworkReviewDtos.MissionAverages missionAvg = computeMissionAverages(missionReviews);
-        NetworkReviewDtos.InterviewAverages interviewAvg = computeInterviewAverages(interviewReviews);
+        NetworkReviewDtos.MissionAverages missionAvg = NetworkReviewStats.missionAverages(missionReviews);
+        NetworkReviewDtos.InterviewAverages interviewAvg = NetworkReviewStats.interviewAverages(interviewReviews);
         NetworkReviewDtos.TrendSummary trend = computeTrend(missionReviews);
-        List<NetworkReviewDtos.BracketCount> brackets = computeTjmBrackets(missionReviews);
+        List<NetworkReviewDtos.BracketCount> brackets = NetworkReviewStats.tjmBrackets(missionReviews, TJM_K_ANONYMITY);
         int verifiedCount = (int) allUnique.stream().filter(NetworkReview::isVerifiedBilling).count();
 
         return new NetworkReviewDtos.Company(
@@ -195,11 +188,11 @@ public class NetworkReviewService {
             missionAvg.payment(),
             missionAvg.process(),
             missionAvg.rate(),
-            visible.stream().map(r -> toDto(r, userId, votes)).toList(),
-            mineMission.map(NetworkReviewService::mine).orElse(null),
+            visible.stream().map(r -> NetworkReviewMapper.toDto(r, userId, votes)).toList(),
+            mineMission.map(NetworkReviewMapper::mine).orElse(null),
             worked(freelanceId, clientId),
             interviewed(freelanceId, clientId),
-            mineInterview.map(NetworkReviewService::mine).orElse(null),
+            mineInterview.map(NetworkReviewMapper::mine).orElse(null),
             missionReviews.size(),
             interviewReviews.size(),
             verifiedCount,
@@ -424,7 +417,7 @@ public class NetworkReviewService {
         String pros = cleanOptional(draft.pros());
         String cons = cleanOptional(draft.cons());
         String advice = cleanOptional(draft.advice());
-        List<String> names = contacts.findByClientId(clientId).stream().flatMap(contact -> names(contact).stream()).toList();
+        List<String> names = contacts.findByClientId(clientId).stream().flatMap(contact -> NetworkReviewMapper.names(contact).stream()).toList();
         List<String> others = reviews.findByAuthorId(userId).stream()
             .filter(other -> !Objects.equals(other.getId(), currentId))
             .map(NetworkReview::getText).toList();
@@ -460,7 +453,7 @@ public class NetworkReviewService {
         review.setContractFairnessRating(track == NetworkReviewTrack.MISSION ? draft.contractFairnessRating() : null);
         review.setCommunicationRating(track == NetworkReviewTrack.INTERVIEW ? draft.communicationRating() : null);
         review.setTechnicalRelevanceRating(track == NetworkReviewTrack.INTERVIEW ? draft.technicalRelevanceRating() : null);
-        review.setProcessTags(track == NetworkReviewTrack.INTERVIEW ? serializeTags(draft.processTags()) : null);
+        review.setProcessTags(track == NetworkReviewTrack.INTERVIEW ? NetworkReviewMapper.serializeTags(draft.processTags()) : null);
         review.setText(screened.text());
         review.setPros(screened.pros());
         review.setCons(screened.cons());
@@ -469,7 +462,7 @@ public class NetworkReviewService {
         review.setMissionQuarter(draft.missionQuarter());
         review.setPricingKind(draft.pricingKind());
         review.setWorkMode(draft.workMode());
-        review.setTjmBracket(track == NetworkReviewTrack.MISSION ? sanitizeBracket(draft.tjmBracket()) : null);
+        review.setTjmBracket(track == NetworkReviewTrack.MISSION ? NetworkReviewMapper.sanitizeBracket(draft.tjmBracket()) : null);
         review.setVerifiedBilling(hasVerifiedBilling(freelanceId, client.getId()));
         review.setVerifiedSiret(hasVerifiedSiret(userId));
         review.setStatus(screened.reasons().isEmpty() ? NetworkReviewStatus.PUBLISHED : NetworkReviewStatus.HELD);
@@ -502,16 +495,13 @@ public class NetworkReviewService {
             .orElse(false);
     }
 
-    private record VoteIndex(Map<Long, Long> counts, Set<Long> votedByMe) {
-    }
-
-    private VoteIndex loadVotes(List<NetworkReview> shown, Long userId) {
+    private NetworkReviewMapper.VoteIndex loadVotes(List<NetworkReview> shown, Long userId) {
         if (reviewVotes == null || shown.isEmpty()) {
-            return new VoteIndex(Map.of(), Set.of());
+            return new NetworkReviewMapper.VoteIndex(Map.of(), Set.of());
         }
         List<Long> ids = shown.stream().map(NetworkReview::getId).filter(Objects::nonNull).toList();
         if (ids.isEmpty()) {
-            return new VoteIndex(Map.of(), Set.of());
+            return new NetworkReviewMapper.VoteIndex(Map.of(), Set.of());
         }
         Map<Long, Long> counts = new HashMap<>();
         Set<Long> mine = new HashSet<>();
@@ -521,41 +511,11 @@ public class NetworkReviewService {
                 mine.add(vote.getReviewId());
             }
         }
-        return new VoteIndex(counts, mine);
-    }
-
-    private static Comparator<NetworkReview> comparator(String sort, Map<Long, Long> voteCounts) {
-        String key = sort == null ? "NEWEST" : sort.toUpperCase(Locale.ROOT);
-        Comparator<NetworkReview> newest = Comparator
-            .comparing(NetworkReview::getUpdatedAt, Comparator.nullsLast(Comparator.reverseOrder()))
-            .thenComparing(NetworkReview::getId, Comparator.nullsLast(Comparator.reverseOrder()));
-        return switch (key) {
-            case "HELPFUL" -> Comparator.<NetworkReview>comparingLong(r -> voteCounts.getOrDefault(r.getId(), 0L))
-                .reversed().thenComparing(newest);
-            case "HIGHEST" -> Comparator.comparingDouble(NetworkReviewService::overallScore).reversed().thenComparing(newest);
-            case "LOWEST" -> Comparator.comparingDouble(NetworkReviewService::overallScore).thenComparing(newest);
-            default -> newest;
-        };
-    }
-
-    private static double overallScore(NetworkReview r) {
-        return NetworkReviewStats.score(r);
-    }
-
-    private static NetworkReviewDtos.MissionAverages computeMissionAverages(List<NetworkReview> missionReviews) {
-        return NetworkReviewStats.missionAverages(missionReviews);
-    }
-
-    private static NetworkReviewDtos.InterviewAverages computeInterviewAverages(List<NetworkReview> interviewReviews) {
-        return NetworkReviewStats.interviewAverages(interviewReviews);
+        return new NetworkReviewMapper.VoteIndex(counts, mine);
     }
 
     private NetworkReviewDtos.TrendSummary computeTrend(List<NetworkReview> missionReviews) {
         return NetworkReviewStats.trend(missionReviews, LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())).minusMonths(12));
-    }
-
-    private static List<NetworkReviewDtos.BracketCount> computeTjmBrackets(List<NetworkReview> missionReviews) {
-        return NetworkReviewStats.tjmBrackets(missionReviews, TJM_K_ANONYMITY);
     }
 
     private static String nameKey(Client client) {
@@ -564,17 +524,6 @@ public class NetworkReviewService {
 
     private static List<String> lookupKeys(Client client) {
         return CompanyKeys.lookupKeys(client);
-    }
-
-    private static List<NetworkReview> deduplicateByAuthorAndTrack(List<NetworkReview> listed) {
-        Set<String> seen = new HashSet<>();
-        List<NetworkReview> unique = new ArrayList<>();
-        for (NetworkReview review : listed) {
-            if (seen.add(review.getAuthorId() + "|" + safeTrack(review).name())) {
-                unique.add(review);
-            }
-        }
-        return unique;
     }
 
     static NetworkReviewTrack safeTrack(NetworkReview review) {
@@ -600,97 +549,13 @@ public class NetworkReviewService {
         return projects.interviewedWith(freelanceId, clientId);
     }
 
-    /** The names a review must not give: the full name and the last name. */
-    private static List<String> names(Contact contact) {
-        List<String> names = new ArrayList<>();
-        String full = (Objects.toString(contact.getFirstName(), "") + " " + Objects.toString(contact.getLastName(), "")).strip();
-        if (!full.isEmpty()) {
-            names.add(full);
-        }
-        if (contact.getLastName() != null && !contact.getLastName().isBlank()) {
-            names.add(contact.getLastName().strip());
-        }
-        return names;
-    }
-
     private List<Long> administrators() {
         return admins.emails().isEmpty() ? List.of() :
             users.findByEmailsIgnoringCase(admins.emails()).stream().filter(user -> user.getDeletedAt() == null).map(User::getId).toList();
     }
 
     static String cleanOptional(String value) {
-        if (value == null) {
-            return null;
-        }
-        String stripped = value.strip();
-        return stripped.isEmpty() ? null : stripped;
-    }
-
-    private static String sanitizeBracket(String bracket) {
-        if (bracket == null) {
-            return null;
-        }
-        String cleaned = bracket.strip();
-        return ALLOWED_TJM_BRACKETS.contains(cleaned) ? cleaned : null;
-    }
-
-    private static String serializeTags(List<ReviewProcessTag> tags) {
-        if (tags == null || tags.isEmpty()) {
-            return null;
-        }
-        return tags.stream().filter(Objects::nonNull).distinct().map(Enum::name).collect(Collectors.joining(","));
-    }
-
-    private static List<ReviewProcessTag> parseTags(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return List.of();
-        }
-        List<ReviewProcessTag> out = new ArrayList<>();
-        for (String part : raw.split(",")) {
-            try {
-                out.add(ReviewProcessTag.valueOf(part.strip()));
-            } catch (IllegalArgumentException ignored) {
-                // Skip any unknown legacy token gracefully.
-            }
-        }
-        return out;
-    }
-
-    private static NetworkReviewDtos.Review toDto(NetworkReview review, Long readerId, VoteIndex votes) {
-        long helpful = review.getId() == null ? 0L : votes.counts().getOrDefault(review.getId(), 0L);
-        boolean voted = review.getId() != null && votes.votedByMe().contains(review.getId());
-        return new NetworkReviewDtos.Review(
-            review.getId(), review.getKind(), safeTrack(review),
-            review.getPaymentRating(), review.getProcessRating(), review.getRateRating(),
-            review.getWouldWorkAgain(),
-            review.getEngineeringCultureRating(), review.getTechStackAutonomyRating(),
-            review.getRemoteRealityRating(), review.getRenewalFriendlinessRating(),
-            review.getMarginTransparencyRating(), review.getAdminSmoothnessRating(),
-            review.getAccountManagerRating(), review.getContractFairnessRating(),
-            review.getCommunicationRating(), review.getTechnicalRelevanceRating(),
-            parseTags(review.getProcessTags()),
-            review.getText(), review.getPros(), review.getCons(), review.getAdvice(),
-            review.getMissionYear(), review.getMissionQuarter(), review.getPricingKind(), review.getWorkMode(),
-            review.isVerifiedBilling(), review.isVerifiedSiret(),
-            helpful, voted, review.getUpdatedAt(), review.getAuthorId().equals(readerId));
-    }
-
-    private static NetworkReviewDtos.Mine mine(NetworkReview review) {
-        return new NetworkReviewDtos.Mine(
-            review.getId(), safeTrack(review), review.getStatus(),
-            review.getPaymentRating(), review.getProcessRating(), review.getRateRating(),
-            review.getWouldWorkAgain(),
-            review.getEngineeringCultureRating(), review.getTechStackAutonomyRating(),
-            review.getRemoteRealityRating(), review.getRenewalFriendlinessRating(),
-            review.getMarginTransparencyRating(), review.getAdminSmoothnessRating(),
-            review.getAccountManagerRating(), review.getContractFairnessRating(),
-            review.getCommunicationRating(), review.getTechnicalRelevanceRating(),
-            parseTags(review.getProcessTags()),
-            review.getText(), review.getPros(), review.getCons(), review.getAdvice(),
-            review.getMissionYear(), review.getMissionQuarter(), review.getPricingKind(), review.getWorkMode(),
-            review.getTjmBracket(), review.isVerifiedBilling(), review.isVerifiedSiret(),
-            review.getHeldReasons() == null ? List.of() : Stream.of(review.getHeldReasons().split(",")).toList(),
-            review.getUpdatedAt(), review.getVersion());
+        return NetworkReviewMapper.cleanOptional(value);
     }
 
     /** A review the member wrote, for the account's GDPR data export. */
@@ -737,19 +602,6 @@ public class NetworkReviewService {
     /** The reviews the member wrote, whatever became of them, for the account's data export. */
     @Transactional(readOnly = true)
     public List<Exported> export(Long userId) {
-        return reviews.findByAuthorId(userId).stream().map(review -> new Exported(
-            review.getCompanyKey(), review.getCompanyName(), review.getKind(), safeTrack(review),
-            review.getPaymentRating(), review.getProcessRating(), review.getRateRating(),
-            review.getWouldWorkAgain(),
-            review.getEngineeringCultureRating(), review.getTechStackAutonomyRating(),
-            review.getRemoteRealityRating(), review.getRenewalFriendlinessRating(),
-            review.getMarginTransparencyRating(), review.getAdminSmoothnessRating(),
-            review.getAccountManagerRating(), review.getContractFairnessRating(),
-            review.getCommunicationRating(), review.getTechnicalRelevanceRating(),
-            parseTags(review.getProcessTags()),
-            review.getText(), review.getPros(), review.getCons(), review.getAdvice(),
-            review.getMissionYear(), review.getMissionQuarter(), review.getPricingKind(), review.getWorkMode(),
-            review.getTjmBracket(), review.isVerifiedBilling(), review.isVerifiedSiret(),
-            review.getStatus(), review.getCreatedAt(), review.getUpdatedAt())).toList();
+        return reviews.findByAuthorId(userId).stream().map(NetworkReviewMapper::toExported).toList();
     }
 }

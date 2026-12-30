@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnDestroy, OnInit, inject, forwardRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnDestroy, OnInit, ViewChild, inject, forwardRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
@@ -13,7 +13,6 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, Subscription, debounceTime, forkJoin, map, merge, of, switchMap } from 'rxjs';
-import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { UNSAVED_PART } from '../../../shared/guards/unsaved-changes.guard';
 
 
@@ -25,9 +24,9 @@ import { NotificationService } from '../../../services/notification/notification
 import { billingId } from '../../../shared/utils/billing-validators';
 import { fieldError } from '../../../shared/utils/form-errors';
 import { HelpLinkComponent } from '../../help/help-link.component';
-import { saveBlob } from '../../../shared/utils/download-file';
 import { countKey } from '../../../shared/utils/count-key';
 import { contrastOnWhite, identityToFormValues, toBillingIdentity } from './profile-billing-mapper';
+import { BillingAssetsSectionComponent } from './billing-assets-section.component';
 import { BillingDocumentStyleSectionComponent } from './billing-document-style-section.component';
 
 export { contrastOnWhite } from './profile-billing-mapper';
@@ -47,7 +46,7 @@ export const PREVIEW_MAX_PAGES = 6;
 @Component({
   selector: 'app-profile-billing',
   providers: [{ provide: UNSAVED_PART, useExisting: forwardRef(() => ProfileBillingComponent) }],
-  imports: [BillingDocumentStyleSectionComponent, DragDropModule, HelpLinkComponent, ReactiveFormsModule, MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule, MatCheckboxModule, MatSelectModule,
+  imports: [BillingAssetsSectionComponent, BillingDocumentStyleSectionComponent, DragDropModule, HelpLinkComponent, ReactiveFormsModule, MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule, MatCheckboxModule, MatSelectModule,
     MatSlideToggleModule, TranslateModule],
   templateUrl: './profile-billing.component.html',
   styleUrls: ['./profile-billing.component.scss'],
@@ -59,9 +58,10 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
 
   private readonly billing = inject(BillingService);
   private readonly notifications = inject(NotificationService);
-  private readonly confirm = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
+
+  @ViewChild(BillingAssetsSectionComponent, { static: true }) assets!: BillingAssetsSectionComponent;
 
   readonly legalForms = LEGAL_FORMS;
   readonly microActivities = MICRO_ACTIVITIES;
@@ -149,15 +149,16 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
     return this.form.controls.legalForm.value === 'PORTAGE';
   }
 
-  /** The logo shown, as an object URL; null for none. */
-  logoUrl: string | null = null;
-  logoId: number | null = null;
-  uploadingLogo = false;
-  termsFileId: number | null = null;
-  /** The uploaded font's family; null for none. */
-  fontFamily: string | null = null;
-  uploadingFont = false;
-  letterheadId: number | null = null;
+  get logoUrl(): string | null { return this.assets.logoUrl; }
+  get logoId(): number | null { return this.assets.logoId; }
+  get uploadingLogo(): boolean { return this.assets.uploadingLogo; }
+  get termsFileId(): number | null { return this.assets.termsFileId; }
+  set termsFileId(id: number | null) { this.assets.termsFileId = id; }
+  get fontFamily(): string | null { return this.assets.fontFamily; }
+  get uploadingFont(): boolean { return this.assets.uploadingFont; }
+  get letterheadId(): number | null { return this.assets.letterheadId; }
+  set letterheadId(id: number | null) { this.assets.letterheadId = id; }
+
   /** The preview's pages, as object URLs; none until asked. */
   previewUrls: string[] = [];
   /** How many pages the previewed document has (only the first few are drawn). */
@@ -168,275 +169,37 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   /** The changes the form's values do not carry (the blocks' order and style). */
   private readonly designChanges = new Subject<void>();
   private previewRefresh?: Subscription;
-  private logoSub?: Subscription;
   private previewSub?: Subscription;
   private destroyed = false;
-  uploadingTermsFile = false;
-  uploadingLetterhead = false;
-  removingFile = false;
   readonly themes = ['SIMPLE', 'MODERN', 'CLASSIC'] as const;
 
   ngOnDestroy(): void {
     this.destroyed = true;
     this.previewRefresh?.unsubscribe();
-    this.logoSub?.unsubscribe();
     this.previewSub?.unsubscribe();
-    this.revokeLogo();
     this.revokePreview();
   }
 
-  uploadLogo(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) {
-      return;
-    }
-    if (file.size > 2 * 1024 * 1024 || !/^image\/(png|jpeg)$/.test(file.type)) {
-      this.notifications.error('profile.billing.logoRefused');
-      return;
-    }
-    this.uploadingLogo = true;
-    this.billing.uploadLogo(file).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: identity => {
-        this.uploadingLogo = false;
-        this.showLogo(identity.logoId ?? null);
-        this.version = identity.version;
-        this.notifications.success('profile.billing.logoSaved');
-      },
-      error: () => {
-        this.uploadingLogo = false;
-        this.notifications.error('profile.billing.logoRefused');
-      }
-    });
+  onAssetVersionChanged(version: number | undefined): void {
+    this.version = version;
   }
 
-  uploadTermsFile(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file || this.uploadingTermsFile) {
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024 || file.type !== 'application/pdf') {
-      this.notifications.error('profile.billing.termsFileRefused');
-      return;
-    }
-    this.uploadingTermsFile = true;
-    this.billing.uploadTermsFile(file).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: identity => {
-        this.uploadingTermsFile = false;
-        this.termsFileId = identity.quoteTermsFileId ?? null;
-        this.version = identity.version;
-        this.notifications.success('profile.billing.termsFileSaved');
-      },
-      error: () => {
-        this.uploadingTermsFile = false;
-        this.notifications.error('profile.billing.termsFileRefused');
-      }
-    });
+  onAssetFontChanged(font: 'SANS' | 'SERIF' | 'CUSTOM'): void {
+    this.form.patchValue({ font });
   }
 
-  uploadLetterhead(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file || this.uploadingLetterhead) {
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024 || file.type !== 'application/pdf') {
-      this.notifications.error('profile.billing.letterheadRefused');
-      return;
-    }
-    this.uploadingLetterhead = true;
-    this.billing.uploadLetterhead(file).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: identity => {
-        this.uploadingLetterhead = false;
-        this.letterheadId = identity.letterheadId ?? null;
-        this.version = identity.version;
-        this.notifications.success('profile.billing.letterheadSaved');
-      },
-      error: (error: HttpErrorResponse) => {
-        this.uploadingLetterhead = false;
-        const reason = error.status === 400 ? (error.error as { message?: string } | null)?.message ?? '' : '';
-        this.notifications.error(/A4/.test(reason) ? 'profile.billing.letterheadSize' : /embed/.test(reason) ? 'profile.billing.letterheadFonts' :
-          /one or two/.test(reason) ? 'profile.billing.letterheadPages' : 'profile.billing.letterheadRefused');
-      }
-    });
-  }
+  uploadLogo(event: Event): void { this.assets.uploadLogo(event); }
+  removeLogo(): void { this.assets.removeLogo(); }
+  uploadTermsFile(event: Event): void { this.assets.uploadTermsFile(event); }
+  openTermsFile(): void { this.assets.openTermsFile(); }
+  removeTermsFile(): void { this.assets.removeTermsFile(); }
+  uploadLetterhead(event: Event): void { this.assets.uploadLetterhead(event); }
+  openLetterhead(): void { this.assets.openLetterhead(); }
+  removeLetterhead(): void { this.assets.removeLetterhead(); }
+  uploadFont(event: Event): void { this.assets.uploadFont(event); }
+  removeFont(): void { this.assets.removeFont(); }
 
-  openLetterhead(): void {
-    if (this.letterheadId === null) {
-      return;
-    }
-    this.billing.letterhead(this.letterheadId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: blob => saveBlob(blob, 'papier-en-tete.pdf'),
-      error: () => this.notifications.error('profile.billing.loadError')
-    });
-  }
-
-  removeLetterhead(): void {
-    if (this.removingFile) {
-      return;
-    }
-    this.removeConfirmed(() => {
-      this.removingFile = true;
-      this.billing.removeLetterhead().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: identity => {
-          this.removingFile = false;
-          this.letterheadId = null;
-          this.version = identity?.version;
-        },
-        error: () => {
-          this.removingFile = false;
-          this.notifications.error('common.deleteError');
-        }
-      });
-    });
-  }
-
-  removeTermsFile(): void {
-    if (this.removingFile) {
-      return;
-    }
-    this.removeConfirmed(() => {
-      this.removingFile = true;
-      this.billing.removeTermsFile().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: identity => {
-          this.removingFile = false;
-          this.termsFileId = null;
-          this.version = identity?.version;
-        },
-        error: () => {
-          this.removingFile = false;
-          this.notifications.error('common.deleteError');
-        }
-      });
-    });
-  }
-
-  openTermsFile(): void {
-    if (this.termsFileId === null) {
-      return;
-    }
-    this.billing.termsFile(this.termsFileId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: blob => saveBlob(blob, 'cgv.pdf'),
-      error: () => this.notifications.error('profile.billing.loadError')
-    });
-  }
-
-  /** Uploads the font chosen: one TrueType file, or two when the bold face comes with it (the one named bold). */
-  uploadFont(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const files = [...(input.files ?? [])];
-    input.value = '';
-    if (!files.length) {
-      return;
-    }
-    if (files.length > 2 || files.some(file => file.size > 5 * 1024 * 1024 || !/\.(ttf|otf)$/i.test(file.name))) {
-      this.notifications.error('profile.billing.fontRefused');
-      return;
-    }
-    const bold = files.length === 2 ? files.find(file => /bold|gras/i.test(file.name)) ?? files[1] : null;
-    const regular = files.find(file => file !== bold) ?? files[0];
-    this.uploadingFont = true;
-    this.billing.uploadFont(regular, bold).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: identity => {
-        this.uploadingFont = false;
-        this.fontFamily = identity.fontFamily ?? null;
-        this.letterheadId = identity.letterheadId ?? null;
-        this.version = identity.version;
-        this.form.patchValue({ font: identity.font ?? 'CUSTOM' });
-        this.notifications.success('profile.billing.fontSaved', undefined, { family: this.fontFamily });
-      },
-      error: (error: HttpErrorResponse) => {
-        this.uploadingFont = false;
-        const reason = error.status === 400 ? (error.error as { message?: string } | null)?.message ?? '' : '';
-        this.notifications.error(/licen[cs]e/i.test(reason) ? 'profile.billing.fontLicence' : /CFF/.test(reason) ? 'profile.billing.fontCff' :
-          /lacks letters/.test(reason) ? 'profile.billing.fontLetters' : 'profile.billing.fontRefused');
-      }
-    });
-  }
-
-  removeFont(): void {
-    if (this.removingFile) {
-      return;
-    }
-    this.removeConfirmed(() => {
-      this.removingFile = true;
-      this.billing.removeFont().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: identity => {
-          this.removingFile = false;
-          this.fontFamily = null;
-          this.version = identity?.version;
-          this.form.patchValue({ font: identity.font ?? 'SANS' });
-        },
-        error: () => {
-          this.removingFile = false;
-          this.notifications.error('common.deleteError');
-        }
-      });
-    });
-  }
-
-  /** Removes an uploaded file once confirmed: it is deleted, to upload again to use it. */
-  private removeConfirmed(remove: () => void): void {
-    this.confirm.confirm({ messageKey: 'profile.billing.removeFileConfirm', confirmKey: 'profile.billing.logoRemove', danger: true })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(confirmed => {
-        if (confirmed) {
-          remove();
-        }
-      });
-  }
-
-  removeLogo(): void {
-    if (this.removingFile) {
-      return;
-    }
-    this.removeConfirmed(() => {
-      this.removingFile = true;
-      this.billing.removeLogo().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: identity => {
-          this.removingFile = false;
-          this.version = identity?.version;
-          this.showLogo(null);
-        },
-        error: () => {
-          this.removingFile = false;
-          this.notifications.error('common.deleteError');
-        }
-      });
-    });
-  }
-
-  private showLogo(id: number | null): void {
-    if (id === this.logoId) {
-      return;
-    }
-    this.logoId = id;
-    this.logoSub?.unsubscribe();
-    this.revokeLogo();
-    if (id !== null) {
-      this.logoSub = this.billing.logo(id).subscribe({
-        next: blob => {
-          if (this.destroyed) {
-            return;
-          }
-          this.revokeLogo();
-          this.logoUrl = URL.createObjectURL(blob);
-        },
-        error: () => undefined
-      });
-    }
-  }
-
-  private revokeLogo(): void {
-    if (this.logoUrl) {
-      URL.revokeObjectURL(this.logoUrl);
-      this.logoUrl = null;
-    }
-  }
+  private showLogo(id: number | null): void { this.assets.showLogo(id); }
 
   private previewPending = false;
 
@@ -683,15 +446,12 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   private show(identity: BillingIdentity): void {
     this.complete = !!identity.complete;
     this.version = identity.version;
-    this.termsFileId = identity.quoteTermsFileId ?? null;
-    this.fontFamily = identity.fontFamily ?? null;
-    this.letterheadId = identity.letterheadId ?? null;
     this.ownQuoteStyle = !!(identity.quoteTheme || identity.quoteAccentColor);
     const blocks = identity.bodyBlocks?.length ? identity.bodyBlocks : USUAL_BODY_BLOCKS;
     this.signature = blocks.includes('SIGNATURE');
     this.blocks = this.signature ? [...blocks] : [...blocks, 'SIGNATURE'];
     this.blockStyles = { ...(identity.blockStyles ?? {}) };
-    this.showLogo(identity.logoId ?? null);
+    this.assets.syncFromIdentity(identity);
     this.form.reset(identityToFormValues(identity));
   }
 }

@@ -332,18 +332,10 @@
         <textarea matInput formControlName="quoteTerms" rows="6" maxlength="20000" data-billing-quote-terms></textarea>
         <mat-hint>{{ 'profile.billing.quoteTermsHint' | translate }}</mat-hint>
       </mat-form-field>
-      <div class="terms-file" data-billing-terms-file>
-        <input #termsInput type="file" hidden accept="application/pdf" (change)="uploadTermsFile($event)" data-billing-terms-file-input
-          [attr.aria-label]="'profile.billing.termsFileUpload' | translate">
-        <button mat-stroked-button type="button" (click)="termsInput.click()" data-billing-terms-file-upload>
-          <mat-icon>picture_as_pdf</mat-icon>{{ (termsFileId ? 'profile.billing.termsFileReplace' : 'profile.billing.termsFileUpload') | translate }}
-        </button>
-        @if (termsFileId) {
-          <button mat-button type="button" (click)="openTermsFile()" data-billing-terms-file-open>{{ 'profile.billing.termsFileOpen' | translate }}</button>
-          <button mat-button type="button" (click)="removeTermsFile()" data-billing-terms-file-remove>{{ 'profile.billing.logoRemove' | translate }}</button>
-        }
-        <span class="hint">{{ 'profile.billing.termsFileHint' | translate }}</span>
-      </div>
+      <app-billing-assets-section
+        (versionChanged)="onAssetVersionChanged($event)"
+        (fontChanged)="onAssetFontChanged($event)">
+      </app-billing-assets-section>
       @if (previewUrls.length) {
         <figure class="style-preview" data-billing-preview [attr.aria-busy]="previewing">
           @for (url of previewUrls; track $index; let index = $index) {

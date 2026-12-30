@@ -25,9 +25,8 @@ import { SourceService } from '../../../services/source/source.service';
 import { SeasonService } from '../../../services/season/season.service';
 import { Season } from '../../../models/season.models';
 import { AuthService } from '../../../services/auth/auth.service';
-import { ProjectDto, ClientDto, SourceDto, SourceType, User, ProjectStatus, LOST_REASONS, isRefusedStatus, PROJECT_STATUS_COLORS, OfferLink, DEFAULT_DAYS_PER_YEAR, DAILY_RATE_MAX, PostingImport } from '../../../models';
+import { ProjectDto, ClientDto, SourceDto, SourceType, User, ProjectStatus, LOST_REASONS, isRefusedStatus, PROJECT_STATUS_COLORS, OfferLink, DEFAULT_DAYS_PER_YEAR, DAILY_RATE_MAX } from '../../../models';
 import { NotificationService } from '../../../services/notification/notification.service';
-import { fromIsoDate } from '../../../shared/locale/app-locale';
 import { blankToNull } from '../../../shared/utils/form-payload';
 import { trimmed } from '../../../shared/utils/trimmed-email';
 import { fieldError } from '../../../shared/utils/form-errors';
@@ -41,6 +40,7 @@ import { FREE_TEXT_MAX } from '../../../shared/utils/text-limits';
 import { countFrenchBusinessDays } from '../../../shared/utils/french-holidays';
 import { BackNavigationService } from '../../../shared/services/back-navigation.service';
 import { buildPostingOfferLink, buildProjectPayload } from './project-form.util';
+import { buildOfferLinkPrefill, buildPostingImportPayload, buildProjectFormPatch, parseCapturedPosting } from './project-posting-prefill.helper';
 
 /** The value of a client or source the offer names and the workspace does not have yet: created when the form is saved. */
 export const NEW_RECORD = -1;
@@ -364,37 +364,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
         next: (project) => {
           if (project) {
             this.loadedProject = project;
-            this.projectForm.patchValue({
-              role: project.role,
-              description: project.description,
-              techStack: project.techStack,
-              pricingKind: project.pricingKind ?? 'REGIE',
-              fixedBudget: project.fixedBudget ?? '',
-              dailyRate: project.dailyRate,
-              clientDailyRate: project.clientDailyRate,
-              askedDailyRate: project.askedDailyRate,
-              offeredDailyRate: project.offeredDailyRate,
-              workMode: project.workMode,
-              remoteDaysPerMonth: project.remoteDaysPerMonth,
-              onsiteDaysPerMonth: project.onsiteDaysPerMonth,
-              advantages: project.advantages,
-              startDate: fromIsoDate(project.startDate),
-              durationInMonths: project.durationInMonths,
-              orderRenewalInMonths: project.orderRenewalInMonths,
-              nonSolicitationMonths: project.nonSolicitationMonths ?? '',
-              workAddress: project.workAddress ?? '',
-              daysPerYear: project.daysPerYear,
-              link: project.link,
-              personalRating: project.personalRating,
-              notes: project.notes,
-              isFavorite: project.isFavorite ?? false,
-              status: project.status ?? ProjectStatus.CONTACT,
-              lostReason: project.lostReason ?? null,
-              clientId: project.clientId ?? null,
-              middlemanId: project.middlemanId ?? null,
-              sourceId: project.sourceId ?? null,
-              seasonId: project.seasonId ?? null
-            });
+            this.projectForm.patchValue(buildProjectFormPatch(project));
             this.followPricingKind(project.pricingKind ?? 'REGIE');
           } else {
             this.notificationService.error('errors.projectNotFound');
@@ -437,14 +407,12 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
         fromOfferOrPosting: Boolean(fromOffer || fromPosting),
         newRecordSentinel: NEW_RECORD
       });
-      const postingPayload: PostingImport | undefined = fromPosting ? {
-        project: projectData,
-        clientName: fromPosting.clientName,
-        ...(this.newClientIsFinal !== undefined ? { clientIsFinal: this.newClientIsFinal } : {}),
-        ...(this.newMiddlemanName && !projectData.middlemanId ? { middlemanName: this.newMiddlemanName } : {}),
-        sourceName: fromPosting.sourceName,
-        sourceLink: fromPosting.sourceLink
-      } : undefined;
+      const postingPayload = fromPosting
+        ? buildPostingImportPayload(fromPosting, projectData, {
+          newClientIsFinal: this.newClientIsFinal,
+          newMiddlemanName: this.newMiddlemanName
+        })
+        : undefined;
       const operation = this.isEditMode
         ? this.projectService.update(this.projectId!, projectData)
         : fromOffer ? this.offerService.importOffer(fromOffer.id, projectData)
@@ -619,41 +587,25 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
 
   /** Fills the form in from an offer found by its link, or a posting read from another site; the stage chosen stays. */
   fillFromOffer(link: OfferLink): void {
-    const draft = link.draft;
-    if (!draft || (!link.offer && link.status !== 'POSTING')) {
+    const existingDescription = (this.projectForm.get('description')?.value as string | null | undefined)?.trim() ?? '';
+    const existingLink = (this.projectForm.get('link')?.value as string | null | undefined)?.trim() ?? '';
+    const prefill = buildOfferLinkPrefill(link, {
+      existingDescription,
+      existingLink,
+      initialLink: this.initialLink,
+      capturedPosting: this.capturedPosting,
+      newRecordSentinel: NEW_RECORD
+    });
+    if (!prefill) {
       return;
     }
-    const project = draft.project;
-    const existingDescription = (this.projectForm.get('description')?.value as string | null | undefined)?.trim() ?? '';
-    const scrapedDescription = project.description?.trim() ?? '';
-    const preservedDescription = scrapedDescription &&
-      (scrapedDescription.length >= 120 || !this.capturedPosting || this.capturedPosting.length <= scrapedDescription.length)
-      ? scrapedDescription
-      : (this.capturedPosting || scrapedDescription || existingDescription);
-    const existingLink = (this.projectForm.get('link')?.value as string | null | undefined)?.trim() ?? '';
     this.offerLink = link;
-    this.newClientName = project.clientId ? undefined : draft.clientName;
-    this.newClientIsFinal = project.clientId ? undefined : draft.clientIsFinal;
-    this.newMiddlemanName = project.middlemanId ? undefined : draft.middlemanName;
-    this.newSourceName = project.sourceId ? undefined : draft.sourceName;
-    this.projectForm.patchValue({
-      role: project.role,
-      description: preservedDescription,
-      techStack: project.techStack ?? '',
-      pricingKind: project.pricingKind ?? 'REGIE',
-      fixedBudget: project.fixedBudget ?? '',
-      dailyRate: project.dailyRate,
-      workMode: project.workMode ?? '',
-      remoteDaysPerMonth: project.remoteDaysPerMonth ?? '',
-      workAddress: project.workAddress ?? '',
-      startDate: fromIsoDate(project.startDate),
-      durationInMonths: project.durationInMonths ?? '',
-      link: project.link || existingLink || this.initialLink || '',
-      clientId: project.clientId ?? NEW_RECORD,
-      ...(project.middlemanId || draft.middlemanName ? { middlemanId: project.middlemanId ?? NEW_RECORD } : {}),
-      sourceId: project.sourceId ?? NEW_RECORD
-    });
-    this.followPricingKind(project.pricingKind ?? 'REGIE');
+    this.newClientName = prefill.newClientName;
+    this.newClientIsFinal = prefill.newClientIsFinal;
+    this.newMiddlemanName = prefill.newMiddlemanName;
+    this.newSourceName = prefill.newSourceName;
+    this.projectForm.patchValue(prefill.patch);
+    this.followPricingKind(prefill.pricingKind);
     this.projectForm.markAsDirty();
   }
 
@@ -677,21 +629,11 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
 
   /** Reads `#posting=...` from the URL fragment (or legacy `?posting=`), stripping it from the address bar so reloads stay clean. */
   private readCapturedPosting(): string | null {
-    const fragment = this.route.snapshot.fragment;
-    let raw: string | null = null;
-    if (fragment) {
-      const params = new URLSearchParams(fragment);
-      raw = params.get('posting');
-      if (raw !== null) {
-        const pathWithoutHash = this.location.path(false);
-        this.location.replaceState(pathWithoutHash);
-      }
+    const { text, fromFragment } = parseCapturedPosting(this.route.snapshot.fragment, this.route.snapshot.queryParamMap.get('posting'));
+    if (fromFragment) {
+      this.location.replaceState(this.location.path(false));
     }
-    if (!raw) {
-      raw = this.route.snapshot.queryParamMap.get('posting');
-    }
-    const trimmedText = raw?.trim() ?? '';
-    return trimmedText || null;
+    return text;
   }
 
   /**

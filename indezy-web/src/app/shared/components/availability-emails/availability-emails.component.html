@@ -227,40 +227,5 @@
       }
     </ul>
   }
-  @if (waiting.length) {
-    <div class="waiting-header">
-      <h4 class="waiting-title">{{ 'availabilityEmails.waiting' | translate:{ count: waiting.length } }}</h4>
-      @if (waiting.length > 1) {
-        <button mat-button color="warn" type="button" (click)="cancelAllWaiting()" data-availability-cancel-all>
-          {{ 'availabilityEmails.cancelAllWaiting' | translate }}
-        </button>
-      }
-    </div>
-    <ul class="waiting" data-availability-emails-waiting>
-      @for (email of waiting; track email.id) {
-        <li [attr.data-scheduled-email]="email.id" [class.failed]="!!email.failedAt">
-          <span>{{ email.name }}@if (email.company) { · {{ email.company }} }
-            @if (email.failedAt) {
-              · <strong class="failed-badge" [title]="email.lastError || ''" data-scheduled-email-failed>{{ 'availabilityEmails.failedTag' | translate }}</strong>
-              @if (email.lastError) {
-                <span class="error-detail">({{ email.lastError }})</span>
-              }
-            } @else {
-              · {{ email.sendAt | date:'EEE d MMM, HH:mm' }}
-            }
-            @if (email.reminder) {
-              · {{ 'availabilityEmails.reminderTag' | translate }}
-            }</span>
-          <span class="waiting-actions">
-            @if (email.failedAt) {
-              <button mat-button type="button" color="primary" (click)="retryScheduled(email)" [disabled]="busyEmails.has(email.id)" data-scheduled-email-retry>{{ 'common.retry' | translate }}</button>
-            }
-            <button mat-button type="button" (click)="cancel(email)" [disabled]="busyEmails.has(email.id)" data-scheduled-email-cancel>
-              {{ (email.failedAt ? 'common.dismiss' : 'common.cancel') | translate }}
-            </button>
-          </span>
-        </li>
-      }
-    </ul>
-  }
+  <app-availability-waiting-queue (campaignsChanged)="loadCampaigns()"></app-availability-waiting-queue>
 </details>
