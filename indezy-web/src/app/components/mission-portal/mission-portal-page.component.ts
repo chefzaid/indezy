@@ -15,6 +15,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { PublicMissionPortal } from '../../models';
 import { MissionPortalService } from '../../services/mission-portal/mission-portal.service';
 import { NotificationService } from '../../services/notification/notification.service';
+import { getAppLocale } from '../../shared/locale/app-locale';
 import { saveBlob } from '../../shared/utils/download-file';
 
 @Component({
@@ -52,8 +53,8 @@ import { saveBlob } from '../../shared/utils/download-file';
             <p class="meta">
               @if (portal.clientName) { {{ portal.clientName }} · }
               {{ portal.label }}
-              @if (portal.startDate) { · {{ portal.startDate | date:'mediumDate' }} }
-              @if (portal.endDate) { → {{ portal.endDate | date:'mediumDate' }} }
+              @if (portal.startDate) { · {{ portal.startDate | date:'mediumDate':undefined:activeLocale }} }
+              @if (portal.endDate) { → {{ portal.endDate | date:'mediumDate':undefined:activeLocale }} }
             </p>
           </div>
           <div class="header-actions">
@@ -77,13 +78,13 @@ import { saveBlob } from '../../shared/utils/download-file';
                         <mat-card-content class="row-card">
                           <div>
                             <strong>{{ cra.year }}-{{ cra.month < 10 ? '0' + cra.month : cra.month }}</strong>
-                            <span class="sub">{{ cra.workedDays | number:'1.1-2' }} {{ 'missionPortal.public.days' | translate }} · {{ 'activityReports.statuses.' + cra.status | translate }}</span>
+                            <span class="sub">{{ cra.workedDays | number:'1.1-2':activeLocale }} {{ 'missionPortal.public.days' | translate }} · {{ 'activityReports.statuses.' + cra.status | translate }}</span>
                             @if (cra.validatorName) {
-                              <small class="sub">{{ cra.validatorName }} @if (cra.decidedAt) { · {{ cra.decidedAt | date:'mediumDate' }} }</small>
+                              <small class="sub">{{ cra.validatorName }} @if (cra.decidedAt) { · {{ cra.decidedAt | date:'mediumDate':undefined:activeLocale }} }</small>
                             }
                           </div>
                           <div class="row-actions">
-                            <button mat-stroked-button type="button" (click)="downloadCra(cra.id)">
+                            <button mat-stroked-button type="button" [disabled]="downloadingKey === 'cra:' + cra.id" (click)="downloadCra(cra.id)">
                               <mat-icon>picture_as_pdf</mat-icon>PDF
                             </button>
                             @if (cra.status === 'SUBMITTED') {
@@ -133,10 +134,10 @@ import { saveBlob } from '../../shared/utils/download-file';
                         <mat-card-content class="row-card">
                           <div>
                             <strong>{{ inv.number }}</strong>
-                            <span class="sub">{{ inv.totalTtc | number:'1.2-2' }} {{ inv.currency }} · {{ 'invoices.statuses.' + inv.status | translate }}</span>
-                            @if (inv.issueDate) { <small class="sub">{{ inv.issueDate | date:'mediumDate' }}</small> }
+                            <span class="sub">{{ inv.totalTtc | number:'1.2-2':activeLocale }} {{ inv.currency }} · {{ 'invoices.statuses.' + inv.status | translate }}</span>
+                            @if (inv.issueDate) { <small class="sub">{{ inv.issueDate | date:'mediumDate':undefined:activeLocale }}</small> }
                           </div>
-                          <button mat-stroked-button type="button" (click)="downloadInvoice(inv.id, inv.number)">
+                          <button mat-stroked-button type="button" [disabled]="downloadingKey === 'inv:' + inv.id" (click)="downloadInvoice(inv.id, inv.number)">
                             <mat-icon>picture_as_pdf</mat-icon>PDF
                           </button>
                         </mat-card-content>
@@ -161,9 +162,9 @@ import { saveBlob } from '../../shared/utils/download-file';
                           <div class="po-head">
                             <strong>{{ po.number }}</strong>
                             @if (po.dayCeiling) {
-                              <span>{{ po.workedDays | number:'1.1-1' }} / {{ po.dayCeiling | number:'1.1-1' }} {{ 'missionPortal.public.days' | translate }}</span>
+                              <span>{{ po.workedDays | number:'1.1-1':activeLocale }} / {{ po.dayCeiling | number:'1.1-1':activeLocale }} {{ 'missionPortal.public.days' | translate }}</span>
                             } @else if (po.amountCeiling) {
-                              <span>{{ po.consumedAmount | number:'1.0-0' }} / {{ po.amountCeiling | number:'1.0-0' }} €</span>
+                              <span>{{ po.consumedAmount | number:'1.0-0':activeLocale }} / {{ po.amountCeiling | number:'1.0-0':activeLocale }} €</span>
                             }
                           </div>
                           <mat-progress-bar mode="determinate" [value]="poPercent(po)"
@@ -247,11 +248,16 @@ export class MissionPortalPageComponent implements OnInit {
   portal: PublicMissionPortal | null = null;
   decidingCraId: number | null = null;
   deciding = false;
+  downloadingKey: string | null = null;
   validatorName = '';
   decisionComment = '';
 
   get currentLang(): string {
     return this.translate.getCurrentLang() || 'fr';
+  }
+
+  get activeLocale(): string {
+    return getAppLocale(this.currentLang === 'en' ? 'en' : 'fr');
   }
 
   ngOnInit(): void {
@@ -300,9 +306,21 @@ export class MissionPortalPageComponent implements OnInit {
   }
 
   downloadCra(reportId: number): void {
+    const key = `cra:${reportId}`;
+    if (this.downloadingKey === key) { return; }
+    this.downloadingKey = key;
+    this.cdr.markForCheck();
     this.api.downloadPublicCraPdf(this.token, reportId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: blob => saveBlob(blob, `cra-${reportId}.pdf`),
-      error: () => this.notifications.error('common.downloadError')
+      next: blob => {
+        this.downloadingKey = null;
+        saveBlob(blob, `cra-${reportId}.pdf`);
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.downloadingKey = null;
+        this.notifications.error('common.downloadError');
+        this.cdr.markForCheck();
+      }
     });
   }
 
@@ -330,16 +348,40 @@ export class MissionPortalPageComponent implements OnInit {
   }
 
   downloadInvoice(invoiceId: number, number: string): void {
+    const key = `inv:${invoiceId}`;
+    if (this.downloadingKey === key) { return; }
+    this.downloadingKey = key;
+    this.cdr.markForCheck();
     this.api.downloadPublicInvoicePdf(this.token, invoiceId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: blob => saveBlob(blob, `invoice-${number}.pdf`),
-      error: () => this.notifications.error('common.downloadError')
+      next: blob => {
+        this.downloadingKey = null;
+        saveBlob(blob, `invoice-${number}.pdf`);
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.downloadingKey = null;
+        this.notifications.error('common.downloadError');
+        this.cdr.markForCheck();
+      }
     });
   }
 
   downloadCompliance(docId: number, fileName: string): void {
+    const key = `doc:${docId}`;
+    if (this.downloadingKey === key) { return; }
+    this.downloadingKey = key;
+    this.cdr.markForCheck();
     this.api.downloadPublicComplianceDoc(this.token, docId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: blob => saveBlob(blob, fileName),
-      error: () => this.notifications.error('common.downloadError')
+      next: blob => {
+        this.downloadingKey = null;
+        saveBlob(blob, fileName);
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.downloadingKey = null;
+        this.notifications.error('common.downloadError');
+        this.cdr.markForCheck();
+      }
     });
   }
 

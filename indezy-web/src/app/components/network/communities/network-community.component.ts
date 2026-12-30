@@ -443,15 +443,24 @@ export class NetworkCommunityComponent implements OnInit {
         this.communities.removePost(this.slug, post.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
           next: () => {
             this.busyKeys.delete(key);
+            const wasPinned = this.page?.pinnedPostId === post.id;
             this.posts = this.posts.filter(item => item.id !== post.id);
-            if (this.page?.pinnedPostId === post.id) {
+            if (wasPinned && this.page) {
               this.page = { ...this.page, pinnedPostId: null };
+              this.communities.page(this.slug).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+                next: fresh => {
+                  this.page = fresh;
+                  this.changes.markForCheck();
+                },
+                error: () => undefined
+              });
             }
             this.changes.markForCheck();
           },
           error: () => {
             this.busyKeys.delete(key);
             this.notifications.error('network.communities.saveError');
+            this.changes.markForCheck();
           }
         });
       });

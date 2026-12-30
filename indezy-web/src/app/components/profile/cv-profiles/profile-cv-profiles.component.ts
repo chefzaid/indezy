@@ -247,16 +247,24 @@ export class ProfileCvProfilesComponent implements OnInit {
     }
     this.busyProfileIds.add(profile.id);
     this.changes.markForCheck();
-    this.service.archive(profile.id, archived).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const req$ = profile.version !== undefined
+      ? this.service.archive(profile.id, archived, profile.version)
+      : this.service.archive(profile.id, archived);
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busyProfileIds.delete(profile.id);
         this.load();
       },
-      // Brought back while as many profiles are kept as the limit allows.
+      // Brought back while as many profiles are kept as the limit allows, or stale @Version conflict.
       error: (error: HttpErrorResponse) => {
         this.busyProfileIds.delete(profile.id);
-        this.notifications.error(!archived && error.status === 409 ? 'cvProfiles.limit' : 'cvProfiles.archiveError');
-        this.changes.markForCheck();
+        if (error.status === 409 && !isCvProfileLimit(error)) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.load();
+        } else {
+          this.notifications.error(!archived && error.status === 409 ? 'cvProfiles.limit' : 'cvProfiles.archiveError');
+          this.changes.markForCheck();
+        }
       }
     });
   }
@@ -306,6 +314,7 @@ export class ProfileCvProfilesComponent implements OnInit {
       error: () => {
         this.busyProfileIds.delete(profile.id);
         this.notifications.error('cvProfiles.saveError');
+        this.changes.markForCheck();
       }
     });
   }
@@ -342,8 +351,12 @@ export class ProfileCvProfilesComponent implements OnInit {
 
   /** Writes or rewrites the profile's twin in the other language with AI. */
   translate(profile: CvProfile): void {
+    if (this.translating) {
+      return;
+    }
     this.translating = true;
-    this.service.translate(profile.id).subscribe({
+    this.changes.markForCheck();
+    this.service.translate(profile.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: twin => {
         this.translating = false;
         this.notifications.success('cvProfiles.translated', undefined, { name: twin.name });
@@ -400,14 +413,23 @@ export class ProfileCvProfilesComponent implements OnInit {
       return;
     }
     this.busyProfileIds.add(profile.id);
-    this.service.makeDefault(profile.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const req$ = profile.version !== undefined
+      ? this.service.makeDefault(profile.id, profile.version)
+      : this.service.makeDefault(profile.id);
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busyProfileIds.delete(profile.id);
         this.load();
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.busyProfileIds.delete(profile.id);
-        this.notifications.error('cvProfiles.saveError');
+        if (error.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.load();
+        } else {
+          this.notifications.error('cvProfiles.saveError');
+          this.changes.markForCheck();
+        }
       }
     });
   }

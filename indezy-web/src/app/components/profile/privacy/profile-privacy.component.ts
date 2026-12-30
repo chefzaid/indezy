@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, OnInit, Output, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, EventEmitter, OnInit, Output, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -42,9 +43,12 @@ export class ProfilePrivacyComponent implements OnInit {
   private readonly capabilities = inject(CapabilitiesService);
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Opens another tab of the profile, where a setting is changed. */
   @Output() readonly open = new EventEmitter<ProfileTab>();
+  /** Emitted when a user-backed preference/notification toggle mutates the backing User row (@Version). */
+  @Output() readonly userMutated = new EventEmitter<void>();
 
   readonly networkOn = this.capabilities.snapshot().features.SOCIAL_NETWORK === true;
   readonly publicProfiles = this.capabilities.snapshot().features.PUBLIC_PROFILES === true;
@@ -115,9 +119,12 @@ export class ProfilePrivacyComponent implements OnInit {
   set(key: Switch, event: MatSlideToggleChange): void {
     const on = event.checked;
     this.saving.add(key);
-    this.save(key, on).subscribe({
+    this.save(key, on).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.saving.delete(key);
+        if (key === 'shareRates' || key === 'shareEsnRecords' || key === 'weeklyReports' || key === 'messageEmails' || key === 'bookingEmails') {
+          this.userMutated.emit();
+        }
         this.notifications.success('profile.privacy.saved');
         this.changes.markForCheck();
       },

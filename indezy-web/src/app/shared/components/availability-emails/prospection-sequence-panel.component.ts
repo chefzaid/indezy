@@ -86,11 +86,11 @@ import { NotificationService } from '../../../services/notification/notification
                   <li>
                     <span>{{ r.contactName }} {{ r.companyName ? '· ' + r.companyName : '' }} — <strong>{{ 'prospectionSequences.statuses.' + r.status | translate }}</strong></span>
                     @if (r.status === 'ACTIVE') {
-                      <button mat-button type="button" (click)="pause(seq.campaignId, r)" data-seq-pause>
+                      <button mat-button type="button" [disabled]="actingRecipientIds().has(r.id)" (click)="pause(seq.campaignId, r)" data-seq-pause>
                         {{ 'prospectionSequences.pause' | translate }}
                       </button>
                     } @else if (r.status === 'PAUSED') {
-                      <button mat-button color="primary" type="button" (click)="resume(seq.campaignId, r)" data-seq-resume>
+                      <button mat-button color="primary" type="button" [disabled]="actingRecipientIds().has(r.id)" (click)="resume(seq.campaignId, r)" data-seq-resume>
                         {{ 'prospectionSequences.resume' | translate }}
                       </button>
                     }
@@ -125,7 +125,7 @@ export class ProspectionSequencePanelComponent implements OnInit {
 
   readonly sequences = signal<ProspectionSequenceView[]>([]);
   readonly saving = signal(false);
-  private readonly actingRecipientIds = new Set<number>();
+  readonly actingRecipientIds = signal<ReadonlySet<number>>(new Set());
   readonly name = signal('');
   readonly steps = signal<SequenceStepDraft[]>([
     { stepOrder: 1, delayBusinessDays: 0, subjectTemplate: '', bodyTemplate: '', includeBookingLink: false }
@@ -191,34 +191,40 @@ export class ProspectionSequencePanelComponent implements OnInit {
   }
 
   pause(campaignId: number, rec: SequenceRecipientView): void {
-    if (this.actingRecipientIds.has(rec.id)) { return; }
-    this.actingRecipientIds.add(rec.id);
+    if (this.actingRecipientIds().has(rec.id)) { return; }
+    this.setActing(rec.id, true);
     this.service.pause(campaignId, rec.id).pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
-          this.actingRecipientIds.delete(rec.id);
+          this.setActing(rec.id, false);
           this.load();
         },
         error: () => {
-          this.actingRecipientIds.delete(rec.id);
+          this.setActing(rec.id, false);
           this.notifications.error('prospectionSequences.actionError');
         }
       });
   }
 
   resume(campaignId: number, rec: SequenceRecipientView): void {
-    if (this.actingRecipientIds.has(rec.id)) { return; }
-    this.actingRecipientIds.add(rec.id);
+    if (this.actingRecipientIds().has(rec.id)) { return; }
+    this.setActing(rec.id, true);
     this.service.resume(campaignId, rec.id).pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
-          this.actingRecipientIds.delete(rec.id);
+          this.setActing(rec.id, false);
           this.load();
         },
         error: () => {
-          this.actingRecipientIds.delete(rec.id);
+          this.setActing(rec.id, false);
           this.notifications.error('prospectionSequences.actionError');
         }
       });
+  }
+
+  private setActing(id: number, active: boolean): void {
+    const next = new Set(this.actingRecipientIds());
+    if (active) { next.add(id); } else { next.delete(id); }
+    this.actingRecipientIds.set(next);
   }
 }

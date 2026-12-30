@@ -24,7 +24,7 @@ Eleventh codebase-verified consolidation pass fixing the `MissionPortalService` 
   - Add 8 hot JPA `@Index`es on `NetworkComment`, `NetworkFollow` (x2), `NetworkMeetup`, `AutopilotPack`, `ComplianceDocument`, `Testimonial`, `NetworkNotification`, and `Quote` (x2).
   - Add `Pass11FlowsIntegrationTest.java` plus targeted unit tests closing JaCoCo branch gaps in `ProspectionSequenceJob`, `NetworkReviewModerationService`, `ImageDimensions`, `NetworkFollowRequestService`, `WorkspaceWaveImportSections`, `NetworkReviewNudgeService`, `ExpenseReportPdfRenderer`, and `OfferRelocation`.
 
-- [ ] **Batch CT — Frontend P0/P1 `@Version` Parity, Self-Inflicted `409` Fixes, Races, `OnPush` Busy Recovery, Guards, WCAG, i18n & Karma Unit Tests**
+- [x] **Batch CT — Frontend P0/P1 `@Version` Parity, Self-Inflicted `409` Fixes, Races, `OnPush` Busy Recovery, Guards, WCAG, i18n & Karma Unit Tests**
   - Wire `version` forwarding + `409` reload recovery on `SupportService` (all 5 mutations), `NetworkMeetupsService.cancel`, `NetworkIdeasService.merge`, `ProjectService.updateStatus`, and `CvProfileService.{archive,makeDefault,restore}`.
   - Fix self-inflicted `409` traps (`OfferSavedSearchesComponent.open()`, `ProfilePrivacyComponent` → `(userMutated)`, `NetworkCommunityComponent.removePost()` pinned refresh, plus `409` messages in `AiNegotiationDialog` & `AiFitDialog`).
   - Fix HTTP races / `takeUntilDestroyed` / `OnChanges` in `CvAuditDialog`, `SeasonPicker`, `MemberPage`, `Support`, `AdminSupport`, `ProfilePrivacy`, `OfferPublisher`, `OfferBlockSuggestions`, `NetworkIdeas`, `CvVersions`, and `ProjectSelectionBar`.

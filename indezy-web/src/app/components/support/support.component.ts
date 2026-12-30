@@ -16,6 +16,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { catchError, concatMap, from, map, of, toArray } from 'rxjs';
 import { SUPPORT_FILES_MAX, SUPPORT_FILE_MAX_BYTES, SUPPORT_KINDS, SupportAttachment, SupportKind, SupportRequest } from '../../models';
 import { NotificationService } from '../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { SupportService } from '../../services/support/support.service';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
@@ -54,6 +55,7 @@ export class SupportComponent implements OnInit, LeavesUnsaved {
 
   private readonly support = inject(SupportService);
   private readonly notifications = inject(NotificationService);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
   private readonly route = inject(ActivatedRoute);
   private readonly changes = inject(ChangeDetectorRef);
@@ -194,7 +196,7 @@ export class SupportComponent implements OnInit, LeavesUnsaved {
   }
 
   download(attachment: SupportAttachment): void {
-    this.support.file(attachment).subscribe({
+    this.support.file(attachment).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blob => saveBlob(blob, attachment.fileName),
       error: () => this.notifications.error('support.downloadError')
     });
@@ -206,7 +208,10 @@ export class SupportComponent implements OnInit, LeavesUnsaved {
       return;
     }
     this.replying.add(request.id);
-    this.support.reply(request.id, body).subscribe({
+    const req$ = request.version !== undefined
+      ? this.support.reply(request.id, body, request.version)
+      : this.support.reply(request.id, body);
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
         this.replying.delete(request.id);
         this.replyDrafts[request.id] = '';
@@ -214,10 +219,15 @@ export class SupportComponent implements OnInit, LeavesUnsaved {
         this.notifications.success('support.replySent');
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
         this.replying.delete(request.id);
-        this.notifications.error('support.replyError');
-        this.changes.markForCheck();
+        if (err.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.load();
+        } else {
+          this.notifications.error('support.replyError');
+          this.changes.markForCheck();
+        }
       }
     });
   }
@@ -226,19 +236,37 @@ export class SupportComponent implements OnInit, LeavesUnsaved {
     if (this.resolving.has(request.id) || request.status === 'CLOSED') {
       return;
     }
-    this.resolving.add(request.id);
-    this.support.resolve(request.id).subscribe({
-      next: updated => {
-        this.resolving.delete(request.id);
-        this.requests = this.requests.map(item => item.id === updated.id ? updated : item);
-        this.notifications.success('support.resolvedSuccess');
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.resolving.delete(request.id);
-        this.notifications.error('support.resolveError');
-        this.changes.markForCheck();
+    this.confirm.confirm({
+      messageKey: 'support.resolveConfirm',
+      confirmKey: 'support.markResolved',
+      danger: true
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.resolving.has(request.id)) {
+        return;
       }
+      this.resolving.add(request.id);
+      this.changes.markForCheck();
+      const req$ = request.version !== undefined
+        ? this.support.resolve(request.id, request.version)
+        : this.support.resolve(request.id);
+      req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: updated => {
+          this.resolving.delete(request.id);
+          this.requests = this.requests.map(item => item.id === updated.id ? updated : item);
+          this.notifications.success('support.resolvedSuccess');
+          this.changes.markForCheck();
+        },
+        error: (err: HttpErrorResponse) => {
+          this.resolving.delete(request.id);
+          if (err.status === 409) {
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.load();
+          } else {
+            this.notifications.error('support.resolveError');
+            this.changes.markForCheck();
+          }
+        }
+      });
     });
   }
 
@@ -246,7 +274,7 @@ export class SupportComponent implements OnInit, LeavesUnsaved {
     this.loading = true;
     this.loadFailed = false;
     this.changes.markForCheck();
-    this.support.mine().subscribe({
+    this.support.mine().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: requests => {
         this.requests = requests;
         this.loading = false;

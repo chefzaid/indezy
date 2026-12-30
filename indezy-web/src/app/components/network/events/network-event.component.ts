@@ -263,7 +263,10 @@ export class NetworkEventComponent implements OnInit {
           return EMPTY;
         }
         this.cancelling = true;
-        return this.meetups.cancel(this.meetup!.id);
+        this.changes.markForCheck();
+        return this.meetup!.version !== undefined
+          ? this.meetups.cancel(this.meetup!.id, this.meetup!.version)
+          : this.meetups.cancel(this.meetup!.id);
       }), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: meetup => {
@@ -272,9 +275,15 @@ export class NetworkEventComponent implements OnInit {
           this.notifications.success('network.events.cancelledDone');
           this.changes.markForCheck();
         },
-        error: () => {
+        error: (err: HttpErrorResponse) => {
           this.cancelling = false;
-          this.notifications.error('network.events.saveError');
+          if (err.status === 409) {
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.reload();
+          } else {
+            this.notifications.error('network.events.saveError');
+            this.changes.markForCheck();
+          }
         }
       });
   }

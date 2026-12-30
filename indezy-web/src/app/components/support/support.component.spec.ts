@@ -6,6 +6,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, of, throwError } from 'rxjs';
 import { SupportRequest } from '../../models';
 import { NotificationService } from '../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { SupportService } from '../../services/support/support.service';
 import { SupportComponent } from './support.component';
 import { version as APP_VERSION } from '../../../../package.json';
@@ -13,6 +14,7 @@ import { version as APP_VERSION } from '../../../../package.json';
 describe('SupportComponent', () => {
   let support: jasmine.SpyObj<SupportService>;
   let notifications: jasmine.SpyObj<NotificationService>;
+  let confirm: jasmine.SpyObj<ConfirmDialogService>;
   const answered: SupportRequest = { id: 1, kind: 'PROBLEM', subject: 'PDF empty', description: 'Blank.', context: null, status: 'CLOSED',
     answer: 'Fixed.', createdAt: '2026-11-22T10:00:00', answeredAt: '2026-11-22T11:00:00Z',
     attachments: [{ id: 5, requestId: 1, fileName: 'capture.jpg', contentType: 'image/jpeg', sizeBytes: 900 }] };
@@ -21,12 +23,15 @@ describe('SupportComponent', () => {
     support = jasmine.createSpyObj('SupportService', ['send', 'mine', 'attach', 'file', 'reply', 'resolve']);
     support.mine.and.returnValue(of([answered]));
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(true));
     const queryParamMap$ = new BehaviorSubject(convertToParamMap(params));
     const fragment$ = new BehaviorSubject<string | null>(fragment);
     TestBed.configureTestingModule({
       imports: [SupportComponent, TranslateModule.forRoot()],
       providers: [provideRouter([]), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: SupportService, useValue: support }, { provide: NotificationService, useValue: notifications },
+        { provide: ConfirmDialogService, useValue: confirm },
         { provide: ActivatedRoute, useValue: {
           snapshot: { queryParamMap: convertToParamMap(params), fragment },
           queryParamMap: queryParamMap$.asObservable(),
@@ -165,18 +170,33 @@ describe('SupportComponent', () => {
       expect(notifications.success).toHaveBeenCalledWith('support.replySent');
 
       component.replyDrafts[10] = 'Retry';
+      support.reply.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+      component.sendReply({ ...openReq, version: 2 });
+      expect(support.reply).toHaveBeenCalledWith(10, 'Retry', 2);
+      expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+
+      component.replyDrafts[10] = 'Retry2';
       support.reply.and.returnValue(throwError(() => new Error('down')));
       component.sendReply(openReq);
       expect(notifications.error).toHaveBeenCalledWith('support.replyError');
 
-      // markResolved closed guard, success, and error
+      // markResolved closed guard, confirm decline, success, 409 reload, and generic error
       component.markResolved(answered);
       expect(support.resolve).not.toHaveBeenCalled();
 
-      support.resolve.and.returnValue(of({ ...openReq, status: 'CLOSED' }));
+      confirm.confirm.and.returnValue(of(false));
       component.markResolved(openReq);
-      expect(support.resolve).toHaveBeenCalledWith(10);
+      expect(support.resolve).not.toHaveBeenCalled();
+      confirm.confirm.and.returnValue(of(true));
+
+      support.resolve.and.returnValue(of({ ...openReq, status: 'CLOSED' }));
+      component.markResolved({ ...openReq, version: 3 });
+      expect(support.resolve).toHaveBeenCalledWith(10, 3);
       expect(notifications.success).toHaveBeenCalledWith('support.resolvedSuccess');
+
+      support.resolve.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+      component.markResolved(openReq);
+      expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
 
       support.resolve.and.returnValue(throwError(() => new Error('down')));
       component.markResolved(openReq);

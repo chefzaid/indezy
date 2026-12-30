@@ -16,6 +16,7 @@ import { offerBudget, offerRate } from '../../../shared/utils/offer-format';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { CompanyReputationBadgeComponent } from '../../../shared/components/company-reputation-badge/company-reputation-badge.component';
 import { BackNavigationService } from '../../../shared/services/back-navigation.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { countKey } from '../../../shared/utils/count-key';
 
 /**
@@ -48,6 +49,7 @@ export class OfferPublisherComponent implements OnInit {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly backNavigation = inject(BackNavigationService);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly locale = inject(LOCALE_ID);
   private readonly euroFormat = new Intl.NumberFormat(this.locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
   private name = '';
@@ -102,27 +104,43 @@ export class OfferPublisherComponent implements OnInit {
     if (!publisher || this.busy) {
       return;
     }
-    this.busy = true;
-    this.changes.markForCheck();
-    const done = (blockId: number | undefined, message: string): void => {
-      this.publisher = { ...publisher, blockId };
-      this.busy = false;
-      this.notifications.success(message, 6000, { publisher: publisher.name });
+    const run = (): void => {
+      this.busy = true;
       this.changes.markForCheck();
-    };
-    const failed = (): void => {
-      this.busy = false;
-      this.notifications.error('offers.errors.block');
-      this.changes.markForCheck();
+      const done = (blockId: number | undefined, message: string): void => {
+        this.publisher = { ...publisher, blockId };
+        this.busy = false;
+        this.notifications.success(message, 6000, { publisher: publisher.name });
+        this.changes.markForCheck();
+      };
+      const failed = (): void => {
+        this.busy = false;
+        this.notifications.error('offers.errors.block');
+        this.changes.markForCheck();
+      };
+      if (publisher.blockId) {
+        this.offerService.unblockPublisher(publisher.blockId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          next: () => done(undefined, 'profile.blockedPublishers.unblocked'), error: failed
+        });
+      } else {
+        this.offerService.blockPublisher(publisher.name).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          next: block => done(block.id, 'offers.notifications.publisherBlocked'), error: failed
+        });
+      }
     };
     if (publisher.blockId) {
-      this.offerService.unblockPublisher(publisher.blockId).subscribe({
-        next: () => done(undefined, 'profile.blockedPublishers.unblocked'), error: failed
-      });
-    } else {
-      this.offerService.blockPublisher(publisher.name).subscribe({
-        next: block => done(block.id, 'offers.notifications.publisherBlocked'), error: failed
-      });
+      run();
+      return;
     }
+    this.confirm.confirm({
+      messageKey: 'offers.confirmBlockPublisher',
+      messageParams: { publisher: publisher.name },
+      confirmKey: 'common.confirm',
+      danger: true
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (confirmed && !this.busy) {
+        run();
+      }
+    });
   }
 }

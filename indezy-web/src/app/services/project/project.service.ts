@@ -53,10 +53,13 @@ export class ProjectService {
   }
 
   /** Moves an opportunity to another stage, saying why when it is refused (abandoned or withdrawn). */
-  updateStatus(id: number, status: ProjectStatus, refusal?: Refusal): Observable<ProjectDto> {
+  updateStatus(id: number, status: ProjectStatus, refusal?: Refusal, version?: number): Observable<ProjectDto> {
     let params = new HttpParams().set('status', status);
     if (refusal?.lostReason) {
       params = params.set('lostReason', refusal.lostReason);
+    }
+    if (version !== undefined) {
+      params = params.set('version', version);
     }
     return this.http.patch<ProjectDto>(`${this.API_URL}/${id}/status`, null, { params });
   }

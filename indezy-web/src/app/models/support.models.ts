@@ -50,6 +50,7 @@ export interface SupportRequest {
   answeredAt: string | null;
   attachments: SupportAttachment[];
   messages?: SupportMessage[];
+  version?: number;
 }
 
 /** A request as the administrators see it, with its author's address; no account for a visitor's, from the Contact page. */

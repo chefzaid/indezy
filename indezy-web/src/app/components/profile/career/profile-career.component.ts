@@ -197,6 +197,7 @@ export class ProfileCareerComponent implements OnInit {
         error: () => {
           this.busyExperienceIds.delete(experience.id);
           this.notifications.error('career.deleteError');
+          this.changes.markForCheck();
         }
       });
     });
@@ -255,6 +256,7 @@ export class ProfileCareerComponent implements OnInit {
         error: () => {
           this.busyEducationIds.delete(education.id);
           this.notifications.error('career.deleteError');
+          this.changes.markForCheck();
         }
       });
     });

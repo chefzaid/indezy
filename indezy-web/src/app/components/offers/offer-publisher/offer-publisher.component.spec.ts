@@ -9,6 +9,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import fr from '../../../../assets/i18n/fr.json';
 import { OfferPublisher } from '../../../models/offer.models';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { OfferService } from '../../../services/offer/offer.service';
 import { OfferPublisherComponent } from './offer-publisher.component';
 
@@ -21,11 +22,14 @@ describe('OfferPublisherComponent', () => {
   };
   let offers: jasmine.SpyObj<OfferService>;
   let notifications: jasmine.SpyObj<NotificationService>;
+  let confirm: jasmine.SpyObj<ConfirmDialogService>;
 
   function create(answer: Observable<OfferPublisher>): ComponentFixture<OfferPublisherComponent> {
     registerLocaleData(localeFr);
     offers = jasmine.createSpyObj('OfferService', ['publisher', 'blockPublisher', 'unblockPublisher']);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(true));
     offers.publisher.and.returnValue(answer);
     TestBed.configureTestingModule({
       imports: [OfferPublisherComponent, TranslateModule.forRoot()],
@@ -34,7 +38,8 @@ describe('OfferPublisherComponent', () => {
         { provide: LOCALE_ID, useValue: 'fr-FR' },
         { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ name: 'Exemple Conseil' })) } },
         { provide: OfferService, useValue: offers },
-        { provide: NotificationService, useValue: notifications }
+        { provide: NotificationService, useValue: notifications },
+        { provide: ConfirmDialogService, useValue: confirm }
       ]
     });
     const translate = TestBed.inject(TranslateService);

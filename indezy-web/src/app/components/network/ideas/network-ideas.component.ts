@@ -376,7 +376,10 @@ export class NetworkIdeasComponent implements OnInit {
       return;
     }
     this.pending.add(idea.id);
-    this.ideasService.merge(idea.id, into).subscribe({
+    const merge$ = idea.version !== undefined
+      ? this.ideasService.merge(idea.id, into, idea.version)
+      : this.ideasService.merge(idea.id, into);
+    merge$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: kept => {
         this.pending.delete(idea.id);
         this.merging = null;
@@ -389,7 +392,14 @@ export class NetworkIdeasComponent implements OnInit {
       },
       error: (error: HttpErrorResponse) => {
         this.pending.delete(idea.id);
-        this.notifications.error(error.status === 404 ? 'network.ideas.notFound' : 'network.ideas.saveError');
+        if (error.status === 409) {
+          this.merging = null;
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.load();
+        } else {
+          this.notifications.error(error.status === 404 ? 'network.ideas.notFound' : 'network.ideas.saveError');
+          this.changes.markForCheck();
+        }
       }
     });
   }

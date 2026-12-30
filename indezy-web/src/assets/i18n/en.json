@@ -18,6 +18,7 @@
     "all": "All",
     "allFeminine": "All",
     "actions": "Actions",
+    "active": "Active",
     "notes": "Notes",
     "status": "Status",
     "ascending": "Ascending",
@@ -7215,6 +7216,7 @@
     "markResolved": "Mark resolved",
     "resolvedSuccess": "Request marked as resolved",
     "resolveError": "The request could not be marked as resolved.",
+    "resolveConfirm": "Mark this support request as resolved? Once closed, you will not be able to reopen it.",
     "statuses": {
       "OPEN": "Open",
       "ANSWERED": "Answered",
@@ -8607,6 +8609,11 @@
       "tooLarge": "File exceeds the 5 MB limit.",
       "checkError": "Could not verify this PDF. Please ensure it is a valid, unencrypted PDF.",
       "resultTitle": "Compliance report",
+      "statuses": {
+        "PASS": "Compliant",
+        "WARN": "Warnings",
+        "FAIL": "Non-compliant"
+      },
       "profile": "Detected Factur-X profile: {{ profile }} · {{ pages }} pages",
       "noProfile": "No Factur-X XML embedded · {{ pages }} pages",
       "checks": {

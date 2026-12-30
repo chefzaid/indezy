@@ -241,7 +241,7 @@ export class MemberPageComponent implements OnInit {
     if (id === null) {
       return;
     }
-    this.network.onePost(id, true).pipe(takeUntil(this.pageChange$)).subscribe({
+    this.network.onePost(id, true).pipe(takeUntil(this.pageChange$), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: post => {
         this.pinnedPost = post;
         this.changes.markForCheck();
@@ -266,7 +266,7 @@ export class MemberPageComponent implements OnInit {
   /** The member's recommendations, for their tab (shown once there is one, or on one's own page to ask for some). */
   private loadRecommendations(handle: string): void {
     this.recommendations = [];
-    this.network.recommendations(handle).pipe(takeUntil(this.pageChange$)).subscribe({
+    this.network.recommendations(handle).pipe(takeUntil(this.pageChange$), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: found => {
         this.recommendations = found;
         this.changes.markForCheck();

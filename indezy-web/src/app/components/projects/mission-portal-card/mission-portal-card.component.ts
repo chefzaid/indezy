@@ -249,6 +249,7 @@ export class MissionPortalCardComponent implements OnChanges {
         return;
       }
       this.busyLinkIds.add(link.id);
+      this.cdr.markForCheck();
       this.api.rotate(this.project.id, link.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: rotated => {
           this.busyLinkIds.delete(link.id);
@@ -259,6 +260,7 @@ export class MissionPortalCardComponent implements OnChanges {
         error: () => {
           this.busyLinkIds.delete(link.id);
           this.notifications.error('missionPortal.card.updateError');
+          this.cdr.markForCheck();
         }
       });
     });
@@ -277,6 +279,7 @@ export class MissionPortalCardComponent implements OnChanges {
         return;
       }
       this.busyLinkIds.add(link.id);
+      this.cdr.markForCheck();
       this.api.revoke(this.project.id, link.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.busyLinkIds.delete(link.id);
@@ -286,6 +289,7 @@ export class MissionPortalCardComponent implements OnChanges {
         error: () => {
           this.busyLinkIds.delete(link.id);
           this.notifications.error('missionPortal.card.updateError');
+          this.cdr.markForCheck();
         }
       });
     });

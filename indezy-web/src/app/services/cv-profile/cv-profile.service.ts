@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable, Subject, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
@@ -47,8 +47,9 @@ export class CvProfileService {
   }
 
   /** The profile set back as a revision has it; as it is now, kept as a revision in turn. */
-  restore(id: number, revisionId: number): Observable<CvProfile> {
-    return this.http.post<CvProfile>(`${this.url}/${id}/history/${revisionId}/restore`, null, { context: silent() });
+  restore(id: number, revisionId: number, version?: number): Observable<CvProfile> {
+    const params = version !== undefined ? new HttpParams().set('version', version) : undefined;
+    return this.http.post<CvProfile>(`${this.url}/${id}/history/${revisionId}/restore`, null, { context: silent(), params });
   }
 
   sources(silent = false): Observable<CvProfileSources> {
@@ -81,12 +82,14 @@ export class CvProfileService {
   }
 
   /** Archives the profile, or brings it back. */
-  archive(id: number, archived: boolean): Observable<CvProfile> {
-    return this.http.put<CvProfile>(`${this.url}/${id}/archived`, { archived }, { context: silent() });
+  archive(id: number, archived: boolean, version?: number): Observable<CvProfile> {
+    const body = version !== undefined ? { archived, version } : { archived };
+    return this.http.put<CvProfile>(`${this.url}/${id}/archived`, body, { context: silent() });
   }
 
-  makeDefault(id: number): Observable<CvProfile> {
-    return this.http.put<CvProfile>(`${this.url}/${id}/default`, null, { context: silent() });
+  makeDefault(id: number, version?: number): Observable<CvProfile> {
+    const params = version !== undefined ? new HttpParams().set('version', version) : undefined;
+    return this.http.put<CvProfile>(`${this.url}/${id}/default`, null, { context: silent(), params });
   }
 
   /** Saves a custom display order for the workspace's CV profiles. */

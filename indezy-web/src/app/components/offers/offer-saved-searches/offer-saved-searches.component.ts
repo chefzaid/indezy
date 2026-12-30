@@ -101,10 +101,19 @@ export class OfferSavedSearchesComponent implements OnInit {
       });
   }
 
-  /** Shows the search's offers and marks it opened, so its new offers are counted afresh. */
+  /** Shows the search's offers and marks it opened, refreshing its server-side @Version so follow-up edits never 409. */
   open(search: SavedOfferSearch): void {
     this.searches = this.searches.map(item => item.id === search.id ? { ...item, newOffers: 0 } : item);
-    this.offerService.openSearch(search.id).subscribe({ next: () => this.alerts.refresh(), error: () => undefined });
+    this.offerService.openSearch(search.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: updated => {
+        if (updated) {
+          this.searches = this.searches.map(item => item.id === updated.id ? { ...item, ...updated, newOffers: 0 } : item);
+          this.changes.markForCheck();
+        }
+        this.alerts.refresh();
+      },
+      error: () => undefined
+    });
     this.searchOpened.emit(offerQueryFromSaved(search.filters));
   }
 
@@ -171,6 +180,7 @@ export class OfferSavedSearchesComponent implements OnInit {
           } else {
             this.notifications.error('offers.savedSearches.errors.update');
           }
+          this.changes.markForCheck();
         }
       });
   }

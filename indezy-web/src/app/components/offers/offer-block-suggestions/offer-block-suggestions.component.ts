@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, OnInit, Output, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, EventEmitter, OnInit, Output, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
@@ -45,12 +46,14 @@ export class OfferBlockSuggestionsComponent implements OnInit {
   private readonly offers = inject(OfferService);
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   suggestions: OfferPublisherSuggestion[] = [];
+  readonly blocking = new Set<string>();
 
   ngOnInit(): void {
     const declined = new Set(readDeclined());
-    this.offers.blockSuggestions().subscribe({
+    this.offers.blockSuggestions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: suggestions => {
         this.suggestions = (Array.isArray(suggestions) ? suggestions : []).filter(suggestion => !declined.has(suggestion.name));
         this.changes.markForCheck();
@@ -60,14 +63,24 @@ export class OfferBlockSuggestionsComponent implements OnInit {
   }
 
   block(suggestion: OfferPublisherSuggestion): void {
-    this.offers.blockPublisher(suggestion.name).subscribe({
+    if (this.blocking.has(suggestion.name)) {
+      return;
+    }
+    this.blocking.add(suggestion.name);
+    this.changes.markForCheck();
+    this.offers.blockPublisher(suggestion.name).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        this.blocking.delete(suggestion.name);
         this.suggestions = this.suggestions.filter(other => other !== suggestion);
         this.notifications.success('offers.blockSuggestion.done', 4000, { name: suggestion.name });
         this.blocked.emit(suggestion.name);
         this.changes.markForCheck();
       },
-      error: () => this.notifications.error('offers.blockSuggestion.error')
+      error: () => {
+        this.blocking.delete(suggestion.name);
+        this.notifications.error('offers.blockSuggestion.error');
+        this.changes.markForCheck();
+      }
     });
   }
 

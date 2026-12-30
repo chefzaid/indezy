@@ -53,7 +53,11 @@ export class NetworkIdeasService {
   }
 
   /** Merges a duplicate into the idea it repeats, answering the idea kept. */
-  merge(id: number, into: number): Observable<NetworkIdea> {
-    return this.http.put<NetworkIdea>(`${this.url}/${id}/merge`, null, { params: new HttpParams().set('into', into) });
+  merge(id: number, into: number, version?: number): Observable<NetworkIdea> {
+    let params = new HttpParams().set('into', into);
+    if (version !== undefined) {
+      params = params.set('version', version);
+    }
+    return this.http.put<NetworkIdea>(`${this.url}/${id}/merge`, null, { params });
   }
 }

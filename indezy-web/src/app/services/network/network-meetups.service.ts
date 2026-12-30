@@ -36,8 +36,9 @@ export class NetworkMeetupsService {
   }
 
   /** Cancels an event, those who answered it told. */
-  cancel(id: number): Observable<NetworkMeetup> {
-    return this.http.delete<NetworkMeetup>(`${this.url}/${id}`);
+  cancel(id: number, version?: number): Observable<NetworkMeetup> {
+    const params = version !== undefined ? new HttpParams().set('version', version) : undefined;
+    return this.http.delete<NetworkMeetup>(`${this.url}/${id}`, { params });
   }
 
   /** Answers an event Going or Interested, or takes the answer back (null). */

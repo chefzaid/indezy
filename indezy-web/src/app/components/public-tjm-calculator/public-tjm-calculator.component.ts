@@ -14,6 +14,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { environment } from '../../../environments/environment';
+import { currentLanguage, getAppLocale } from '../../shared/locale/app-locale';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
 import { ComparisonResponse, ReverseTjmResult } from '../../models/simulator.models';
 
@@ -111,10 +112,10 @@ export interface PublicTjmResponse {
                     @for (row of res.comparison.results; track row.status) {
                       <tr [class.best]="row.status === res.comparison.bestByCash">
                         <td><strong>{{ 'simulators.statuses.' + row.status | translate }}</strong></td>
-                        <td>{{ row.annualRevenueHt | number:'1.0-0' }} €</td>
-                        <td><strong>{{ row.netImmediateCashMonthly | number:'1.0-0' }} {{ 'common.eurPerMonth' | translate }}</strong></td>
-                        <td>{{ row.netImmediateCashAnnual | number:'1.0-0' }} €</td>
-                        <td>{{ row.effectiveRetentionPercent | number:'1.1-1' }} %</td>
+                        <td>{{ row.annualRevenueHt | number:'1.0-0':activeLocale }} €</td>
+                        <td><strong>{{ row.netImmediateCashMonthly | number:'1.0-0':activeLocale }} {{ 'common.eurPerMonth' | translate }}</strong></td>
+                        <td>{{ row.netImmediateCashAnnual | number:'1.0-0':activeLocale }} €</td>
+                        <td>{{ row.effectiveRetentionPercent | number:'1.1-1':activeLocale }} %</td>
                       </tr>
                     }
                   </tbody>
@@ -125,14 +126,14 @@ export interface PublicTjmResponse {
         } @else if (res.reverse; as rev) {
           <mat-card class="results-card" data-tjm-reverse-table>
             <mat-card-header>
-              <mat-card-title>{{ 'publicCalc.tjm.reverseTitle' | translate:{ target: (computedTargetNet() | number:'1.0-0') } }}</mat-card-title>
+              <mat-card-title>{{ 'publicCalc.tjm.reverseTitle' | translate:{ target: (computedTargetNet() | number:'1.0-0':activeLocale) } }}</mat-card-title>
             </mat-card-header>
             <mat-card-content>
               <ul class="reverse-list">
                 @for (item of rev.byStatus; track item.status) {
                   <li>
                     <strong>{{ 'simulators.statuses.' + item.status | translate }}</strong>
-                    <span>{{ item.requiredTjm | number:'1.0-0' }} {{ 'common.eurPerDay' | translate }}</span>
+                    <span>{{ item.requiredTjm | number:'1.0-0':activeLocale }} {{ 'common.eurPerDay' | translate }}</span>
                   </li>
                 }
               </ul>
@@ -194,6 +195,10 @@ export class PublicTjmCalculatorComponent implements OnInit {
   billedDays = 210;
   annualExpenses = 7200;
   targetNetMonthly = 5000;
+
+  get activeLocale(): string {
+    return getAppLocale(currentLanguage(this.translate));
+  }
 
   ngOnInit(): void {
     const lang = this.route.snapshot.data['language'];

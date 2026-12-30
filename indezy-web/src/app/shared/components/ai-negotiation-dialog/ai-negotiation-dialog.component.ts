@@ -203,9 +203,9 @@ export class AiNegotiationDialogComponent implements OnInit {
         notifications?.success('ai.negotiation.rateApplied', undefined, { rate });
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.applyingRate = false;
-        notifications?.error('ai.negotiation.rateApplyError');
+        notifications?.error(error.status === 409 ? 'errors.recordChangedMeanwhile' : 'ai.negotiation.rateApplyError');
         this.changes.markForCheck();
       }
     });

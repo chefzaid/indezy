@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -149,6 +151,7 @@ export class AdminSupportComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly kinds: SupportKind[] = SUPPORT_KINDS;
   requests: ReceivedSupportRequest[] = [];
@@ -179,7 +182,7 @@ export class AdminSupportComponent implements OnInit {
   load(): void {
     this.loading = true;
     this.loadFailed = false;
-    this.support.received().subscribe({
+    this.support.received().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: requests => {
         this.requests = requests;
         this.loading = false;
@@ -196,7 +199,7 @@ export class AdminSupportComponent implements OnInit {
   }
 
   download(attachment: SupportAttachment): void {
-    this.support.file(attachment).subscribe({
+    this.support.file(attachment).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blob => saveBlob(blob, attachment.fileName),
       error: () => this.notifications.error('support.downloadError')
     });
@@ -209,7 +212,10 @@ export class AdminSupportComponent implements OnInit {
       return;
     }
     this.sending.add(id);
-    this.support.answer(id, text, close).subscribe({
+    const req$ = entry.request.version !== undefined
+      ? this.support.answer(id, text, close, entry.request.version)
+      : this.support.answer(id, text, close);
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: request => {
         this.sending.delete(id);
         entry.request = request;
@@ -217,10 +223,15 @@ export class AdminSupportComponent implements OnInit {
         this.notifications.success(entry.userId === null ? 'admin.support.answeredVisitor' : 'admin.support.answered');
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
         this.sending.delete(id);
-        this.notifications.error('admin.support.answerError');
-        this.changes.markForCheck();
+        if (err.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.load();
+        } else {
+          this.notifications.error('admin.support.answerError');
+          this.changes.markForCheck();
+        }
       }
     });
   }
@@ -234,23 +245,31 @@ export class AdminSupportComponent implements OnInit {
       messageKey: 'admin.support.closeConfirm',
       confirmKey: 'admin.support.closeWithoutReply',
       danger: true
-    }).subscribe(confirmed => {
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (!confirmed || this.sending.has(id)) {
         return;
       }
       this.sending.add(id);
       this.changes.markForCheck();
-      this.support.close(id).subscribe({
+      const req$ = entry.request.version !== undefined
+        ? this.support.close(id, entry.request.version)
+        : this.support.close(id);
+      req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: request => {
           this.sending.delete(id);
           entry.request = request;
           this.notifications.success('admin.support.closed');
           this.changes.markForCheck();
         },
-        error: () => {
+        error: (err: HttpErrorResponse) => {
           this.sending.delete(id);
-          this.notifications.error('admin.support.answerError');
-          this.changes.markForCheck();
+          if (err.status === 409) {
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.load();
+          } else {
+            this.notifications.error('admin.support.answerError');
+            this.changes.markForCheck();
+          }
         }
       });
     });
@@ -262,17 +281,25 @@ export class AdminSupportComponent implements OnInit {
       return;
     }
     this.sending.add(id);
-    this.support.reopen(id).subscribe({
+    const req$ = entry.request.version !== undefined
+      ? this.support.reopen(id, entry.request.version)
+      : this.support.reopen(id);
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: request => {
         this.sending.delete(id);
         entry.request = request;
         this.notifications.success('admin.support.reopened');
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
         this.sending.delete(id);
-        this.notifications.error('admin.support.answerError');
-        this.changes.markForCheck();
+        if (err.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.load();
+        } else {
+          this.notifications.error('admin.support.answerError');
+          this.changes.markForCheck();
+        }
       }
     });
   }

@@ -132,7 +132,7 @@
                 <mat-card-title>{{ 'profile.tabs.privacy' | translate }}</mat-card-title>
               </mat-card-header>
               <mat-card-content>
-                <app-profile-privacy (open)="openTab($event)"></app-profile-privacy>
+                <app-profile-privacy (open)="openTab($event)" (userMutated)="refreshProfileVersion()"></app-profile-privacy>
               </mat-card-content>
             </mat-card>
           </div>

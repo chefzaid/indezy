@@ -45,7 +45,7 @@ describe('PublicTjmCalculatorComponent', () => {
     });
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-tjm-comparison-table]')).toBeTruthy();
-    expect(fixture.nativeElement.textContent).toContain('6,200');
+    expect(fixture.nativeElement.textContent.replace(/\s/g, ' ')).toContain('6 200');
   });
 
   it('supports reverse mode, handles HTTP errors, and tolerates omitted route language', () => {

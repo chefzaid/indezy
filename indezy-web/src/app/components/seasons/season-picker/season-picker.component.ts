@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, EventEmitter, Input, OnInit, Output, ChangeDetectionStrategy, LOCALE_ID, inject } from '@angular/core';
+import { Component, DestroyRef, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, ChangeDetectionStrategy, LOCALE_ID, inject } from '@angular/core';
 import { formatDate } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
@@ -39,7 +39,7 @@ import { countKey } from '../../../shared/utils/count-key';
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./season-picker.component.scss']
 })
-export class SeasonPickerComponent implements OnInit {
+export class SeasonPickerComponent implements OnInit, OnChanges {
   @Input({ required: true }) freelanceId!: number;
   @Input() defaultTargetDailyRate: number | null = null;
   /** The selected season, or null for every season. Emitted once seasons are loaded, then on change. */
@@ -65,6 +65,12 @@ export class SeasonPickerComponent implements OnInit {
 
   ngOnInit(): void {
     this.reload(SeasonService.readSavedSelection());
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['freelanceId'] && !changes['freelanceId'].firstChange) {
+      this.reload(SeasonService.readSavedSelection());
+    }
   }
 
   get selectedSeason(): Season | null {

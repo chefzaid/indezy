@@ -153,9 +153,9 @@ export class AiFitDialogComponent {
         notifications?.success('ai.fit.rateApplied', undefined, { rate });
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.applyingRate = false;
-        notifications?.error('ai.fit.rateApplyError');
+        notifications?.error(error.status === 409 ? 'errors.recordChangedMeanwhile' : 'ai.fit.rateApplyError');
         this.changes.markForCheck();
       }
     });

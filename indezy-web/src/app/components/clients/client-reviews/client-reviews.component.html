@@ -201,13 +201,13 @@
                 @if (review.pros || review.cons || review.advice) {
                   <div class="structured-notes">
                     @if (review.pros) {
-                      <p class="note-row pros"><strong>{{ 'clients.reviews.pros' | translate }} :</strong> {{ review.pros }}</p>
+                      <p class="note-row pros"><strong>{{ 'clients.reviews.pros' | translate }}:</strong> {{ review.pros }}</p>
                     }
                     @if (review.cons) {
-                      <p class="note-row cons"><strong>{{ 'clients.reviews.cons' | translate }} :</strong> {{ review.cons }}</p>
+                      <p class="note-row cons"><strong>{{ 'clients.reviews.cons' | translate }}:</strong> {{ review.cons }}</p>
                     }
                     @if (review.advice) {
-                      <p class="note-row advice"><strong>{{ 'clients.reviews.advice' | translate }} :</strong> {{ review.advice }}</p>
+                      <p class="note-row advice"><strong>{{ 'clients.reviews.advice' | translate }}:</strong> {{ review.advice }}</p>
                     }
                   </div>
                 }
@@ -216,7 +216,7 @@
                   {{ (review.mine ? 'clients.reviews.yours' : 'clients.reviews.byMember') | translate }} · {{ review.updatedAt | date:'mediumDate' }}
                   @if (!review.mine) {
                     <button mat-button type="button" (click)="toggleHelpful(review)" [disabled]="votingReviewId === review.id"
-                      [class.voted]="review.helpfulVotedByMe" data-helpful-review>
+                      [class.voted]="review.helpfulVotedByMe" [attr.aria-pressed]="!!review.helpfulVotedByMe" data-helpful-review>
                       <mat-icon>{{ review.helpfulVotedByMe ? 'thumb_up' : 'thumb_up_off_alt' }}</mat-icon>
                       {{ 'clients.reviews.helpful' | translate }} ({{ review.helpfulCount ?? 0 }})
                     </button>

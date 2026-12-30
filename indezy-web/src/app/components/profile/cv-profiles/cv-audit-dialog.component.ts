@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -74,6 +76,8 @@ export class CvAuditDialogComponent {
 
   private readonly service = inject(CvProfileService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
   readonly profile = inject<{ profile: CvProfile }>(MAT_DIALOG_DATA).profile;
 
   layout: 'NAMED' | 'ANONYMOUS' = 'ANONYMOUS';
@@ -85,9 +89,10 @@ export class CvAuditDialogComponent {
   }
 
   load(): void {
+    this.loadSub?.unsubscribe();
     this.audit = null;
     this.failed = false;
-    this.service.audit(this.profile.id, this.layout).subscribe({
+    this.loadSub = this.service.audit(this.profile.id, this.layout).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: audit => {
         this.audit = audit;
         this.failed = false;

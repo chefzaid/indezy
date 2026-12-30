@@ -18,6 +18,7 @@
     "all": "Tous",
     "allFeminine": "Toutes",
     "actions": "Actions",
+    "active": "Actif",
     "notes": "Notes",
     "status": "Statut",
     "ascending": "Croissant",
@@ -7215,6 +7216,7 @@
     "markResolved": "Marquer comme résolue",
     "resolvedSuccess": "Demande marquée comme résolue",
     "resolveError": "La demande n'a pas pu être marquée comme résolue.",
+    "resolveConfirm": "Marquer cette demande comme résolue ? Une fois clôturée, vous ne pourrez plus la rouvrir.",
     "statuses": {
       "OPEN": "Ouverte",
       "ANSWERED": "Répondue",
@@ -8607,6 +8609,11 @@
       "tooLarge": "Le fichier dépasse la limite de 5 Mo.",
       "checkError": "Impossible de vérifier ce PDF. Assurez-vous qu'il est valide et non chiffré.",
       "resultTitle": "Rapport de conformité",
+      "statuses": {
+        "PASS": "Conforme",
+        "WARN": "Avertissements",
+        "FAIL": "Non conforme"
+      },
       "profile": "Profil Factur-X détecté : {{ profile }} · {{ pages }} pages",
       "noProfile": "Aucun XML Factur-X embarqué · {{ pages }} pages",
       "checks": {

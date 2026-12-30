@@ -83,7 +83,7 @@ export interface FacturXCheckReport {
           <mat-card-header>
             <mat-card-title>
               {{ 'publicCalc.facturx.resultTitle' | translate }} —
-              <span class="badge" [class]="'badge-' + r.overallStatus.toLowerCase()">{{ r.overallStatus }}</span>
+              <span class="badge" [class]="'badge-' + r.overallStatus.toLowerCase()">{{ 'publicCalc.facturx.statuses.' + r.overallStatus | translate }}</span>
             </mat-card-title>
             <mat-card-subtitle>
               @if (r.detectedProfile) {
