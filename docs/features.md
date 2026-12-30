@@ -13,9 +13,8 @@ missions in the offer feed or add opportunities by hand or from a link; track th
 interview steps; run won missions (activity reports, purchase orders, invoices); let the dashboard say what needs
 attention.
 
-The menu lists **Dashboard**, **Calendar**, **Offers**, **Opportunities**, **Network**, **Clients**, **Contacts**,
-**Sources**, **Year in review**, **Timesheets** (CRA), **Expenses**, **Invoices**, **Quotes**, **Cashflow**,
-**Simulators**, **Documents**, **Archive** and **Help**, then **Admin** for administrators. The toolbar's menu button folds it to its icons, each name shown on hover, and unfolds it
+The menu lists **Dashboard** (with **Overview**, **Kanban** and **List** views; `/projects` redirects to `/dashboard?view=list`), **Calendar**, **Offers**, **Network**, **Clients**, **Contacts**,
+**Sources**, **Year in review**, **Timesheets** (CRA), **Expenses**, **Cashflow**, **Simulators**, **Invoices**, **Quotes**, **Documents**, **Archive** and **Help**, then **Admin** for administrators. The toolbar's menu button folds it to its icons, each name shown on hover, and unfolds it
 again; the browser remembers the choice. Below 1,024 pixels wide the menu is a drawer the button opens and closes.
 
 ## Presentation Page
@@ -24,9 +23,8 @@ again; the browser remembers the choice. Below 1,024 pixels wide the menu is a d
 how it works, how the data is kept (only the member sees the workspace, hosted in France on OVHcloud's servers, all of it exportable, shared links chosen one by one), and screens from a demo workspace whose people and offers are invented. Signed out,
 **Sign in** opens the login screen (password or Keycloak SSO) and **Create my account** opens registration (email confirmed first in production). Signed in, **Open the dashboard**. The page never sends a visitor to sign in, and an old
 `/?project=<id>` link still opens its opportunity. Both languages are prerendered, so search engines and link previews
-read them without JavaScript. **Questions** lists the eight asked most (who it is for, the sites read, the data, the
-languages, pricing/self-hosting, AI usage, Factur-X invoicing, and calendar sync), each leading, like **Read the whole FAQ**, to the help center's FAQ in the page's language (`/aide/faq`,
-`/en/help/faq`), which answers them: the answers live there only.
+read them without JavaScript. **Questions** lists the eight asked most (pricing/self-hosting, who it is for, the sites read, fiscal simulators, AI usage, security, data ownership, and languages) with inline answers and `FAQPage` JSON-LD, alongside **Read the whole FAQ** leading to the help center's FAQ in the page's language (`/aide/faq`,
+`/en/help/faq`).
 
 The screens come from `scripts/screenshots` (`npx playwright test -c pw.screenshots.config.ts`) and the card link
 previews show (`src/assets/brand/og-image.png`, 1200 × 630) from `scripts/og-image` (`node scripts/og-image/render.mjs`):
@@ -2191,9 +2189,10 @@ Issued invoices and credit notes download as **Factur-X**: a PDF/A-3B carrying t
 
 ### Accounting Export
 
-**Export for the accountant** on the Invoices page exports a year of issued invoices and credit notes as **Journal
-entries (FEC)**, the file French accounting tools import (sales journal `VE` with clients on `411000`, services on
-`706000` and VAT on `445710`; payments in the bank journal `BQ` on `512000`), or as an **Invoice register**
+**Export for the accountant** on the Invoices page exports a year of issued invoices, credit notes and recorded business
+expenses as **Journal entries (FEC)**, the file French accounting tools import (sales journal `VE` with clients on
+`411000`, services on `706000` and VAT on `445710`; purchases journal `AC` with deductible VAT on `445660` and
+supplier/owner accounts `401000`/`455000`; payments in the bank journal `BQ` on `512000`), or as an **Invoice register**
 spreadsheet in the interface language.
 
 ## Compliance Documents

@@ -102,7 +102,7 @@ Le badge **Douteuse** signale, avec la raison, une offre sans éditeur ni descri
 
 ## Depuis le lien d'une offre
 
-Pour une offre trouvée ailleurs, ouvrez **Opportunités** ou le tableau Kanban et cliquez sur **Depuis le lien d'une offre**.
+Pour une offre trouvée ailleurs, ouvrez **Tableau de bord** (vue **Liste** ou **Kanban**) et cliquez sur **Depuis le lien d'une offre**.
 
 1. Collez l'adresse dans **Lien de l'offre**.
 2. Cliquez sur **Préremplir**.

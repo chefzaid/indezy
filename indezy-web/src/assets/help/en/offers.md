@@ -102,7 +102,7 @@ The **Looks suspicious** badge flags, with the reason, an offer with no publishe
 
 ## From an offer link
 
-For an offer you found elsewhere, open **Opportunities** or the Kanban board and click **From an offer link**.
+For an offer you found elsewhere, open **Dashboard** (**List** or **Kanban** view) and click **From an offer link**.
 
 1. Paste the address into **Offer link**.
 2. Click **Fill in**.

@@ -279,7 +279,7 @@ The member network (`/api/network`) is on unless an administrator turns it off (
   rather than kept unchecked; images are not scanned, being decoded and written again from their pixels; without
   `INDEZY_CLAMAV_HOST` (a laptop, the tests) documents are not scanned;
 - a file is served only through a signed address (`/api/public/network-files/{id}/{full|preview}?e=&s=`, HMAC-SHA256
-  with a key derived from the token secret) handed to a reader who may read its post or message, valid until the end
+  with a key derived from `INDEZY_ENCRYPTION_KEY` with `jwt.secret` fallback) handed to a reader who may read its post or message, valid until the end
   of the next hour (one to two hours), `404` once expired, forged or for a file gone; it is served `nosniff`, with a
   sandboxing `Content-Security-Policy`, `Cross-Origin-Resource-Policy: same-site`, `Referrer-Policy: no-referrer`,
   cached privately until it expires, inline for images and PDF and as a download otherwise;
@@ -706,7 +706,7 @@ Indezy defends against volumetric floods, CPU/memory exhaustion, Slowloris conne
      - `PUBLIC` (`120/min/IP`): all other `/public/**` and `/auth/**` routes (alongside `AccountRequestLimiter` and `FailedLoginLimiter`).
      - `AI` (`15/min/user`): `/ai/**`, `*/ai-review`, `*/ai-summary`, `*/contract-analysis`, `*/mission-log/synthesize`, `/network/reviews/client/*/polish`, `/users/cv-profiles/*/translate`, and `/expenses/receipts/*/reading` (preventing rapid bursts from exhausting monthly USD caps).
      - `UPLOAD` (`20/min/user`): all `multipart/form-data` uploads.
-     - `HEAVY` (`30/min/user`): PDF/DOCX/ZIP/CSV exports, GDPR `/users/export`, `/users/import*`, `/dossiers/**`, `*/dossier`, `*/style-preview`, `*/template-preview`, `/expenses/report/*`, `/invoices/*/email`, `/quotes/*/email`, `/users/billing/templates/*/{starter,example}`, `/application-profile/cv`, `/users/cv-profiles/preview`, `/network/stream` SSE stream opens (in addition to the 5-concurrent-stream cap per member), and multi-run simulator endpoints (`crossover`, `optimize`, `sweep`, `project`, `reverse`).
+     - `HEAVY` (`30/min/user`): PDF/DOCX/ZIP/CSV exports, GDPR `/users/export`, `/users/import*`, `/dossiers/**`, `*/dossier`, `*/style-preview`, `*/template-preview`, `/expenses/report/*`, `/invoices/*/email`, `/quotes/*/email`, `/contacts/*/emails`, `/network/posts/*/preview/refresh`, `/users/billing/templates/*/{starter,example}`, `/application-profile/cv`, `/users/cv-profiles/preview`, `/network/stream` SSE stream opens (in addition to the 5-concurrent-stream cap per member), and multi-run simulator endpoints (`crossover`, `optimize`, `sweep`, `project`, `reverse`).
      - `GENERAL` (`300/min/user`): all remaining authenticated API routes (alongside `AccountRequestLimiter` on `POST /api/users/security/2fa/enable` and `POST /api/users/security/api-tokens`).
    - Skips `OPTIONS` preflights and `/actuator/**` probes.
    - Emits `X-RateLimit-Limit` and `X-RateLimit-Remaining` on every checked response and answers `429 Too Many Requests` with `Retry-After: 60` and a JSON error body when exceeded; logs only the tier, method, and a redacted coarse path prefix (`redactPath`, at most two static segments so capability tokens and IDs never reach logs) at `WARN` (never IPs or PII).

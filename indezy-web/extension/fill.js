@@ -129,8 +129,13 @@ export function fillFields(values, cv) {
       const autoTokens = (field.getAttribute('autocomplete') || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
       const autoAttr = autoTokens.at(-1) || '';
       const auto = AUTOCOMPLETE[autoAttr];
-      kind = auto ?? (type === 'email' ? 'email' : type === 'tel' ? 'phone'
-        : RULES.find(([, pattern]) => pattern.test(text))?.[0] ?? (type === 'url' ? 'website' : undefined));
+      const ruleKind = RULES.find(([, pattern]) => pattern.test(text))?.[0];
+      if (auto === 'website' && (ruleKind === 'linkedin' || ruleKind === 'github')) {
+        kind = ruleKind;
+      } else {
+        kind = auto ?? (type === 'email' ? 'email' : type === 'tel' ? 'phone'
+          : ruleKind ?? (type === 'url' ? 'website' : undefined));
+      }
       if ((kind === 'fullName' || kind === 'lastName') && !auto && NON_PERSON_NAME.test(text)) {
         kind = undefined;
       }

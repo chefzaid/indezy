@@ -138,22 +138,25 @@ test('parses multi-token autocomplete attributes and falls back to website on ge
   const firstName = makeField({ name: 'f1', autocomplete: 'section-contact billing given-name' });
   const email = makeField({ name: 'f2', autocomplete: 'section-contact work email' });
   const genericUrl = makeField({ name: 'homepage', type: 'url' });
-  const linkedinUrl = makeField({ name: 'linkedin_profile', type: 'url' });
+  const linkedinUrl = makeField({ name: 'linkedin_profile', type: 'url', autocomplete: 'url' });
+  const githubUrl = makeField({ id: 'gitHubUrl', type: 'url', autocomplete: 'url' });
   globalThis.document = {
-    querySelectorAll: selector => selector === 'input' ? [firstName, email, genericUrl, linkedinUrl] : []
+    querySelectorAll: selector => selector === 'input' ? [firstName, email, genericUrl, linkedinUrl, githubUrl] : []
   };
   try {
     const filled = fillFields(valuesOf({
       firstName: 'Léa',
       email: 'lea@example.test',
       website: 'https://lea.dev',
-      linkedin: 'https://linkedin.com/in/lea'
+      linkedin: 'https://linkedin.com/in/lea',
+      github: 'https://github.com/lea'
     }), null);
-    assert.equal(filled, 4);
+    assert.equal(filled, 5);
     assert.equal(firstName.value, 'Léa');
     assert.equal(email.value, 'lea@example.test');
     assert.equal(genericUrl.value, 'https://lea.dev');
     assert.equal(linkedinUrl.value, 'https://linkedin.com/in/lea');
+    assert.equal(githubUrl.value, 'https://github.com/lea');
   } finally {
     delete globalThis.document;
   }

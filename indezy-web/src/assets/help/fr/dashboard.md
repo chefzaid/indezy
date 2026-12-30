@@ -14,7 +14,7 @@ Ouvrez **Tableau de bord** dans le menu. Il se compose de six blocs personnalisa
 - **Analyses** : tendances, bilan des opportunités et raisons de refus, rentabilité des sources, entonnoirs de conversion, TJM demandés et obtenus par année, temps d'intercontrat, délai de signature par client ou ESN, **Compétences recherchées**, **Activité de prospection** et **Quel CV marche le mieux** (dès que vos e-mails envoyés depuis Indezy ont joint un profil de CV : pour chacun, sur 6 ou 12 mois, combien de contacts ont répondu et les opportunités, entretiens et missions gagnées qui ont suivi, avec le TJM moyen auquel elles ont été gagnées, et les candidatures envoyées avec son dossier ; comparés dès qu'un profil est parti au moins 5 fois ; puis chaque version de CV adaptée à une opportunité qui est partie, avec un lien vers elle).
 - **Opportunités récentes**.
 
-Le bouton **Kanban**, en haut, affiche votre pipeline à la place ; **Aperçu** revient au tableau de bord.
+Les boutons **Kanban** et **Liste**, en haut, affichent respectivement votre tableau pipeline et la liste filtrable des opportunités ; **Aperçu** revient au tableau de bord.
 
 > **Astuce :** sur un renouvellement, **Demander le nouveau TJM** ouvre un e-mail prêt à partir du modèle **Révision du TJM au renouvellement**, avec votre TJM actuel et la médiane du marché pour la compétence de la mission.
 
@@ -42,9 +42,9 @@ Le sélecteur **Saison**, sous le titre, limite le tableau de bord à une saison
 
 ## Calculer votre taux de réversion
 
-Le taux de réversion est la part du TJM brut qui vous reste. Il se règle en haut de la liste **Opportunités**.
+Le taux de réversion est la part du TJM brut qui vous reste. Il se règle en haut de **Tableau de bord → Liste**.
 
-1. Ouvrez **Opportunités**.
+1. Ouvrez **Tableau de bord** et passez en vue **Liste**.
 2. Dans la carte **Taux de réversion**, saisissez le **Taux de réversion (%)**, ou votre **Impôt sur le revenu / PAS (%)** pour le calculer (100 % moins 40 % de charges sociales et l'impôt).
 3. Cliquez sur l'icône d'enregistrement pour le garder dans votre profil.
 
@@ -52,7 +52,7 @@ Chaque opportunité affiche alors son TJM net, son revenu net mensuel et annuel.
 
 ## Trier par temps de trajet et voir la carte
 
-1. Dans **Opportunités**, choisissez **Trier par** → **Temps de trajet**.
+1. Dans **Tableau de bord → Liste**, choisissez **Trier par** → **Temps de trajet**.
 2. Choisissez **Voiture** ou **Transport**.
 
 Les missions se classent par temps de trajet mensuel aller-retour à l'heure de pointe ; le télétravail complet passe en premier. Sans clé Google Maps sur le serveur, le temps est une **estimation** à vol d'oiseau. Il faut votre adresse dans le profil. Le **Lieu de travail** d'une opportunité remplace l'adresse du client.

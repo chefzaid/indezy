@@ -22,6 +22,19 @@ export function normalizeBase(text) {
   return url.origin;
 }
 
+/**
+ * Chrome MV3 host-permission match pattern for an Indezy base URL, stripping any explicit port (which MV3 rejects in
+ * {@code chrome.permissions.request({ origins })}).
+ */
+export function hostPermissionPattern(base) {
+  const normalized = normalizeBase(base);
+  if (!normalized) {
+    return null;
+  }
+  const url = new URL(normalized);
+  return `${url.protocol}//${url.hostname}/*`;
+}
+
 /** Whether a page's address can be an offer: a web page, not the browser's own pages or a local file. */
 export function isWebPage(address) {
   try {

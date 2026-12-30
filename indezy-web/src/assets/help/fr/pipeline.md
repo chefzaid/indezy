@@ -1,4 +1,4 @@
-Le pipeline suit chaque opportunité du premier contact à la signature, puis la mission une fois gagnée. Vous le voyez en tableau Kanban sur le tableau de bord, ou en liste dans **Opportunités**.
+Le pipeline suit chaque opportunité du premier contact à la signature, puis la mission une fois gagnée. Vous le voyez sur le tableau de bord en tableau **Kanban** ou en **Liste** filtrable.
 
 ## Les étapes du pipeline
 
@@ -30,7 +30,7 @@ Chaque opportunité est à l'une de ces six étapes, une colonne chacune :
 
 ## La liste des opportunités
 
-**Opportunités** liste toutes vos opportunités et missions, avec pour chacune le lieu, la distance et le trajet depuis votre adresse.
+**Tableau de bord → Liste** liste toutes vos opportunités et missions, avec pour chacune le lieu, la distance et le trajet depuis votre adresse.
 
 ![La liste des opportunités avec ses filtres et ses cartes](/assets/help/screens/projects-fr.jpg)
 

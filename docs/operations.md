@@ -208,8 +208,8 @@ runbook) or a release to roll back.
 
 ### IndezyApiSlow
 
-The 95th percentile of the API's requests (attachments and the actuator left
-out) stayed over a second for 15 minutes. The **Slowest Routes** panel of the
+The 95th percentile of the API's requests (attachments, the actuator and
+`/network/stream` left out) stayed over a second for 15 minutes. The **Slowest Routes** panel of the
 **Indezy Overview** dashboard names them; the offer search under concurrent use
 is the known one (its target is 300 ms, see the TODO). Check the pod's CPU
 throttling and the database's load before scaling the Deployment.

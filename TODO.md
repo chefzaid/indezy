@@ -1,5 +1,39 @@
 # TODO
 
+## High priority — Extension, PWA, TX/TZ/@Version, N+1, Frontend Polish, Monolith & E2E Pass 8 (2026-12-30)
+
+Eighth codebase-verified consolidation pass fixing Chrome MV3 custom-port extension permissions & dropdown/autocomplete bugs, PWA secret-cache & dead patterns, CI build efficiency, docs/help drift, backend TX-across-BCrypt, remaining timezone & `@Version` contract gaps, orphan cleanups, suspension/validation/rate-limit gaps, N+1 queries & 9 hot `@Index`es, 28 zero-HTTP-coverage backend endpoints, frontend HTTP races / self-inflicted 409 / `@Version` forwarding / busy guards / confirmations / undefined CSS tokens, backend & frontend monolith decomposition (completing per-tab Simulators split), and Playwright E2E coverage (**Batches BY–CD**).
+
+- [x] **Batch BY — Browser Extension, PWA Cache, CI Efficiency & Docs/Help Drift Repair**
+  - Fix `indezy-web/extension/options.js` (strip port from `chrome.permissions.request` origins, preserve unsaved CV dropdown on Test connection, clear stale `cvProfileId` on token swap) and `fill.js` (prefer `linkedin`/`github` over `autocomplete="url"`), with Node regression tests.
+  - Remove secret `/api/expenses/forwarding-address` and 5 dead wildcard patterns from `indezy-web/ngsw-config.json`; skip `01-build` on `$SONAR_SCAN_ONLY == "true"` and unify Kaniko cache key in `.gitlab-ci.yml`.
+  - Fix factual drift across `docs/{features,security,operations,deployment}.md` and `indezy-web/src/assets/help/{en,fr}/{dashboard,pipeline,offers,getting-started,shortcuts}.md`.
+
+- [ ] **Batch BZ — Backend P1 TX-Across-BCrypt, Timezones, `@Version` Contracts, Orphan Cleanups, Moderation, Validation & Rate Limits**
+  - Move BCrypt outside DB transactions in `AuthService.resetPassword` and `AccountDeletionService.request`.
+  - Align `User.lastPasswordChange`, `Project.archivedAt`, `NetworkInvitation.joinedAt`, and `NetworkIdea.statusChangedAt` timezones.
+  - Switch `save()` → `saveAndFlush()` in `ContractCheckService.replace`, `ActivityReportService.decide`, `MissionPortalService.decideCra`; wire `Long version` + `OptimisticLocks.check`/`saveAndFlush` in `ProjectNote`, `PipelineTemplate`, `NetworkDraft`, `NetworkCommunity`, `NetworkIdea`, and `ProjectAttachment`.
+  - Clean up empty group conversations in `NetworkGroupService.leave`, `scheduled_contact_emails.cv_profile_id` in `CvProfileService.delete`, and `contact_interactions.cv_version_id` in `CvVersionService.delete` / `ProjectService.delete`; enforce `NetworkLimits.notSuspended` in `NetworkGroupService.removeMember`, `NetworkCommentService.{hide,close,pin,answer}`, `NetworkPostService.{pin,repostsOff}`, `NetworkPollService.closeEarly`, and `NetworkDraftService.{create,update}`.
+  - Add `@Size`/`@Valid`/`@Pattern` bounds on `CvRewriteAiService.{Reviewed,Approved}`, `AccountDeletionController.Request`, and `RecurringExpenseDtos.ConfirmRecurringRequest`; classify CRA submit/link, network invitations, testimonials, mission-portal create, and commute endpoints as `Tier.HEAVY` in `ApiRateLimitFilter`.
+
+- [ ] **Batch CA — Backend N+1 Elimination, 9 Hot JPA `@Index`es & Pass 8 HTTP Integration Tests**
+  - Eliminate N+1 queries in `NetworkDigestService.card`, `PushReminders.{offers,interviews,followUps}`, `NetworkReviewService.migrateNameKeyToSiren`, `NetworkFileService.attach`, and redundant `ContactService.cleanupContactReferences` loop.
+  - Add 9 hot `@Index`es (`OfferAppearance`, `OfferSkip`, `AccountEvent`, `LoginFailure`, `NetworkPostImpression`, `SavedOfferSearch`, `HelpFeedbackDay`, `ExpenseReceipt`, `User.disabled_at`).
+  - Add `Pass8FlowsIntegrationTest.java` covering zero-HTTP-coverage endpoints across `InterviewStep`, `Simulator`, `Source`, `Contact`, `ContactEmail`, `RecurringExpense`, `CvProfile`, `CompanyReputation`, `YearlyReview`, `Project`, `NetworkPost`, `NetworkInvitation`, `NetworkMeetup`, public unsubscribe status, offer suggestion dismissals, and `SkillController`.
+
+- [ ] **Batch CB — Frontend P1 HTTP Races, Self-Inflicted 409 Fix, `@Version` Forwarding, Safety Guards & Dark-Mode Token Alignment**
+  - Fix 9 active HTTP races & add `takeUntilDestroyed` across `MessagesPage`, `RateBenchmarkCard`, `TaxCalendar`, `NetworkNotifications`, `MessengerDock`, `OfferSites`, `ProjectList`, `ProfileCvProfiles`, `DossierButton`, `GlobalSearchDialog`, `InvoiceDraftDialog`, `ContactInteractions`, `Archive`, and `ActivityReports`.
+  - Fix self-inflicted `409` in `SimulatorsComponent.toggleFavorite()`, add `409` recovery in `SimulatorsComponent` & `InterviewCheatSheetComponent`, and forward `version` + handle `409` in `OfferSavedSearches`, `NetworkEvent`, `ContactInteractions`, and `ProjectJournal`.
+  - Add `ConfirmDialogService` (`AutopilotQueue.dismiss`, `OfferActions.{withdrawApplication,blockPublisher}`), double-submit busy guards across 14 components, `askBeforeClosing` (`KeptCvReviewDialog`, `AiCvRewriteDialog`, `RenameTagDialog`), missing `maxlength` caps, and replace all undefined `--app-*` CSS variables + light-only pills in `PublicFacturXChecker`.
+
+- [ ] **Batch CC — Backend & Frontend Monolith Decomposition**
+  - Backend: extract `NetworkReviewNudgeService` from `NetworkReviewService.java`, `SimulatorMobilityAndBenefits` + `SimulatorSavingsAndNiches` from `SimulatorOptimizations.java`, and `NetworkPostPageAssembler` from `NetworkPostService.java`.
+  - Frontend: extract `SimulatorLabTabComponent`, `SimulatorHoldingTabComponent`, and `SimulatorReverseTabComponent` from `simulators.component.{ts,html}` (completing per-tab Simulators split) and `ProjectNetCalculatorBarComponent` from `project-list.component.{ts,html}`.
+
+- [ ] **Batch CD — Pass 8 Playwright E2E Coverage & Full Authoritative Verification**
+  - Add `indezy-web/e2e/pass8-flows.spec.ts` covering Contact CSV/vCard import, Mission End/Resume, CRUD forms (clients/contacts/sources), Profile GDPR export & avatar upload/delete, Interview step status/reorder/ICS, File preview dialogs, and `/en/facturx-checker`.
+  - Run solo Playwright E2E + WCAG (`--workers=2`), full frontend `lint && test:node && test:ci && build`, and full authoritative backend `mvn checkstyle:check && mvn -Dcheckstyle.skip=true verify`.
+
 ## High priority — PWA/Nginx, Backend TX/TZ/@Version, N+1, Frontend Polish, Monolith & E2E Pass 7 (2026-12-30)
 
 Seventh codebase-verified consolidation pass fixing the production Nginx `/index.html` 301 redirect breaking Angular Service Worker SHA-1 prefetching, GDPR cache exclusion, browser extension & ESO secret drift, `CvRewriteAiService` TX-across-PDF/DOCX I/O, remaining timezone & `@Version` contract gaps, `network_held` orphan cleanup, community moderation suspension bypasses, DTO validation & rate-limit tiers, N+1 queries & hot `@Index`es, zero-HTTP-coverage backend endpoints, frontend races / `@Version` forwarding / busy guards / confirmations / WCAG / i18n, backend & frontend monolith decomposition, and Playwright E2E coverage (**Batches BS–BX**).

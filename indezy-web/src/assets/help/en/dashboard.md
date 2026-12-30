@@ -14,7 +14,7 @@ Open **Dashboard** in the menu. It is made of six customizable blocks (plus **Th
 - **Analytics**: trends, opportunity outcomes and refusal reasons, source ROI, conversion funnels, asked against obtained rates by year, bench time, time to signature per client or ESN, **Skills in demand**, **Prospection activity** and **Which CV works best** (once your emails from Indezy carried a CV profile: for each, over 6 or 12 months, how many contacts answered and the opportunities, calls and missions won that followed, with the average daily rate they were won at, and the applications sent with its dossier; compared once a profile went out at least 5 times; then each CV version tailored for an opportunity that went out, with a link to it).
 - **Recent opportunities**.
 
-The **Kanban** button at the top shows your pipeline instead; **Overview** brings the dashboard back.
+The **Kanban** and **List** buttons at the top switch between your pipeline board and the searchable opportunities list; **Overview** brings the dashboard back.
 
 > **Tip:** on a renewal, **Ask for the new rate** opens an email ready to go from the **Rate review at renewal** template, with your current rate and the market median for the mission's skill.
 
@@ -42,9 +42,9 @@ The **Season** picker, under the title, narrows the dashboard to one job-hunting
 
 ## Work out your reversion rate
 
-The reversion rate (taux de réversion) is the share of the gross daily rate you keep. You set it at the top of the **Opportunities** list.
+The reversion rate (taux de réversion) is the share of the gross daily rate you keep. You set it at the top of the **Dashboard → List** view.
 
-1. Open **Opportunities**.
+1. Open **Dashboard** and switch to **List**.
 2. In the **Reversion Rate** card, type the **Reversion rate (%)**, or your **Income tax / PAS (%)** to work it out (100% less 40% of social charges and the tax).
 3. Click the save icon to keep it in your profile.
 
@@ -52,7 +52,7 @@ Each opportunity then shows its net daily rate and its net monthly and yearly in
 
 ## Sort by commute time and see the map
 
-1. In **Opportunities**, choose **Sort by** → **Commute time**.
+1. In **Dashboard → List**, choose **Sort by** → **Commute time**.
 2. Choose **Car** or **Transit**.
 
 Missions are ordered by their monthly commute there and back at rush hour; fully remote ones come first. Without a Google Maps key on the server, the time is an **estimate** from the straight-line distance. Your address must be in your profile. An opportunity's place of work replaces the client's address.

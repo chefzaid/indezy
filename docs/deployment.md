@@ -255,7 +255,7 @@ Kaniko, in `03-package` and `01-release` (`infra/scripts/ci-container-build.sh`)
 
 ### Automatic Sonar analysis
 
-`.sonar-auto.json` declares the contract the platform uses to request a scan when analysis is missing or older than 24 hours: a default-branch pipeline with `SONAR_SCAN_ONLY=true`, which runs only `01-build`, the two `02-test` jobs, `02-coverage` and `02-quality`. The platform provisions the Sonar project and the masked `SONAR_TOKEN`. A submission failure fails the quality job visibly, without affecting delivery.
+`.sonar-auto.json` declares the contract the platform uses to request a scan when analysis is missing or older than 24 hours: a default-branch pipeline with `SONAR_SCAN_ONLY=true`, which runs only the two `02-test` jobs, `02-coverage` and `02-quality`. The platform provisions the Sonar project and the masked `SONAR_TOKEN`. A submission failure fails the quality job visibly, without affecting delivery.
 
 ## Add or reconfigure this repository
 

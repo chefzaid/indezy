@@ -1,4 +1,4 @@
-import { DEFAULT_BASE, normalizeBase } from './links.js';
+import { DEFAULT_BASE, hostPermissionPattern, normalizeBase } from './links.js';
 
 for (const element of document.querySelectorAll('[data-i18n]')) {
   element.textContent = chrome.i18n.getMessage(element.dataset.i18n);
@@ -13,7 +13,8 @@ const { base } = await chrome.storage.sync.get('base');
 input.value = normalizeBase(base) || DEFAULT_BASE;
 // The token stays on this computer: never synced with the browser's account.
 const storedLocal = await chrome.storage.local.get(['token', 'cvProfileId']);
-token.value = storedLocal.token || '';
+let savedToken = storedLocal.token || '';
+token.value = savedToken;
 if (storedLocal.cvProfileId === 'kept') {
   cvProfile.value = 'kept';
 }
@@ -26,8 +27,9 @@ cvProfile.addEventListener('change', () => {
 });
 
 /** The CV profiles the token reads, offered after the default choice, the one picked before selected. */
-async function listProfiles(address, secret) {
+async function listProfiles(address, secret, preserveSelection = false) {
   const seq = ++listSeq;
+  const previousChoice = cvProfile.value;
   listed = false;
   if (!secret) {
     for (const option of [...cvProfile.options].slice(2)) {
@@ -64,6 +66,10 @@ async function listProfiles(address, secret) {
     cvProfile.add(new Option(chrome.i18n.getMessage('optionsCvLanguage', [profile.name, profile.language]), String(profile.id)));
   }
   listed = true;
+  if (preserveSelection && cvChanged && [...cvProfile.options].some(option => option.value === previousChoice)) {
+    cvProfile.value = previousChoice;
+    return 'ok';
+  }
   const { cvProfileId } = await chrome.storage.local.get('cvProfileId');
   if (seq !== listSeq) {
     return 'stale';
@@ -102,10 +108,11 @@ testBtn.addEventListener('click', async () => {
     submitBtn.disabled = true;
   }
   try {
-    if (!normalized.startsWith('http://localhost') && !normalized.startsWith('http://127.0.0.1') && normalized !== DEFAULT_BASE) {
-      await chrome.permissions.request({ origins: [`${normalized}/*`] }).catch(() => false);
+    const pattern = hostPermissionPattern(normalized);
+    if (pattern && !normalized.startsWith('http://localhost') && !normalized.startsWith('http://127.0.0.1') && normalized !== DEFAULT_BASE) {
+      await chrome.permissions.request({ origins: [pattern] }).catch(() => false);
     }
-    const verification = await listProfiles(normalized, typed);
+    const verification = await listProfiles(normalized, typed, true);
     if (verification === 'ok') {
       status.classList.remove('error');
       status.textContent = chrome.i18n.getMessage('optionsTestOk');
@@ -147,22 +154,25 @@ document.getElementById('form').addEventListener('submit', async event => {
   }
   try {
     // Request host permission synchronously before any storage awaits so browsers preserve the user gesture.
-    if (!normalized.startsWith('http://localhost') && !normalized.startsWith('http://127.0.0.1') && normalized !== DEFAULT_BASE && typed) {
-      await chrome.permissions.request({ origins: [`${normalized}/*`] }).catch(() => false);
+    const pattern = hostPermissionPattern(normalized);
+    if (pattern && !normalized.startsWith('http://localhost') && !normalized.startsWith('http://127.0.0.1') && normalized !== DEFAULT_BASE && typed) {
+      await chrome.permissions.request({ origins: [pattern] }).catch(() => false);
     }
+    const tokenChanged = typed !== savedToken;
     await chrome.storage.sync.set({ base: normalized });
     if (typed) {
       await chrome.storage.local.set({ token: typed });
     } else {
       await chrome.storage.local.remove('token');
     }
+    savedToken = typed;
     if (!typed) {
       await chrome.storage.local.remove('cvProfileId');
     } else if (cvProfile.value === 'kept') {
       await chrome.storage.local.set({ cvProfileId: 'kept' });
-    } else if (listed && cvProfile.value) {
+    } else if (listed && cvProfile.value && !tokenChanged) {
       await chrome.storage.local.set({ cvProfileId: Number(cvProfile.value) });
-    } else if (listed || cvChanged) {
+    } else if (listed || cvChanged || tokenChanged) {
       await chrome.storage.local.remove('cvProfileId');
     }
     cvChanged = false;

@@ -9,7 +9,7 @@ Sur chaque page, le bouton **?** de la barre du haut ouvre l'aide de cette page 
 2. Selon votre instance, saisissez votre e-mail et votre mot de passe, ou choisissez **Continuer avec SSO**.
 3. Si l'authentification à deux facteurs est activée, saisissez le **Code à 6 chiffres** de votre application.
 
-L'inscription libre n'est pas encore ouverte sur toutes les instances : si le bouton **Créer mon compte** n'apparaît pas, la création de compte n'y est pas proposée. Un mot de passe compte au moins 8 caractères.
+Pour créer un compte, cliquez sur **Créer mon compte** sur la page d'accueil ou de connexion, puis confirmez votre adresse e-mail. Un mot de passe compte au moins 8 caractères.
 
 > **Astuce :** mot de passe oublié ? Cliquez sur **Mot de passe oublié ?** sur la page de connexion pour recevoir un lien de réinitialisation par e-mail (valable une heure). La sécurité du compte et la double authentification sont détaillées dans [Compte, sécurité et données](/help/account).
 

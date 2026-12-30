@@ -9,7 +9,7 @@ On any page, the **?** button in the top bar opens the help of that page beside 
 2. Depending on your instance, enter your email and password, or choose **Continue with SSO**.
 3. If two-factor authentication is on, enter the **6-digit code** from your authenticator app.
 
-Open sign-up is not available on every instance yet: if you see no **Create my account** button, accounts cannot be created there. A password has at least 8 characters.
+To create a new account, click **Create my account** on the home or sign-in page and confirm your email address. A password has at least 8 characters.
 
 > **Tip:** forgot your password? Click **Forgot your password?** on the login page to receive a 1-hour reset link by email. Account security and two-factor authentication are covered in [Account, security and data](/help/account).
 

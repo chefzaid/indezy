@@ -1,4 +1,4 @@
-The pipeline follows each opportunity from first contact to signature, then the mission once won. You see it as a Kanban board on the dashboard, or as a list in **Opportunities**.
+The pipeline follows each opportunity from first contact to signature, then the mission once won. You see it on the dashboard as a **Kanban** board or as a filterable **List**.
 
 ## Pipeline stages
 
@@ -30,7 +30,7 @@ Each opportunity sits at one of these six stages, one column each:
 
 ## The opportunities list
 
-**Opportunities** lists all your opportunities and missions, each with its place, distance and commute from your address.
+**Dashboard → List** lists all your opportunities and missions, each with its place, distance and commute from your address.
 
 ![The opportunities list with its filters and cards](/assets/help/screens/projects-en.jpg)
 

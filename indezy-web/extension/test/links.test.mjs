@@ -1,12 +1,15 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { DEFAULT_BASE, addressOfForm, cvQuery, isWebPage, normalizeBase, postingQuery, POSTING_ENCODED_MAX } from '../links.js';
+import { DEFAULT_BASE, addressOfForm, cvQuery, hostPermissionPattern, isWebPage, normalizeBase, postingQuery, POSTING_ENCODED_MAX } from '../links.js';
 
 test('keeps an Indezy address over HTTPS, or a local one, without path', () => {
   assert.equal(normalizeBase(' https://indezy.example.com/ '), 'https://indezy.example.com');
   assert.equal(normalizeBase('https://indezy.example.com:8443'), 'https://indezy.example.com:8443');
   assert.equal(normalizeBase('http://localhost:4200'), 'http://localhost:4200');
   assert.equal(normalizeBase('http://127.0.0.1:4200/'), 'http://127.0.0.1:4200');
+  assert.equal(hostPermissionPattern('https://indezy.example.com:8443'), 'https://indezy.example.com/*');
+  assert.equal(hostPermissionPattern('https://indezy.example.com/'), 'https://indezy.example.com/*');
+  assert.equal(hostPermissionPattern('http://bad.example.com'), null);
   for (const refused of ['http://indezy.example.com', 'https://indezy.example.com/app', 'https://user:pw@indezy.example.com',
     'https://indezy.example.com/?a=1', 'https://indezy.example.com/#x', 'javascript:alert(1)', 'not an address', '', null, undefined]) {
     assert.equal(normalizeBase(refused), null, String(refused));

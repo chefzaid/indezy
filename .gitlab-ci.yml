@@ -87,6 +87,8 @@ variables:
   rules:
     - if: '$READER_CANARY == "true"'
       when: never
+    - if: '$SONAR_SCAN_ONLY == "true"'
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - *settle-default-branch-push
     - if: '$CI_COMMIT_BRANCH'
@@ -372,7 +374,7 @@ variables:
       paths:
         - .cache/maven/
       policy: pull
-    - key: indezy-kaniko-executor-release-v1
+    - key: indezy-kaniko-executor-v2
       paths:
         - .cache/kaniko/
       policy: pull-push
