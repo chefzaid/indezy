@@ -289,11 +289,17 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
   private persistStatusChange(card: KanbanProjectCardDto, newStatus: ProjectStatus, refusal?: Refusal,
                               previousStatus?: string, targetCards?: KanbanProjectCardDto[]): void {
     const prev = previousStatus ?? card.status;
-    this.projectService.updateStatus(card.projectId, newStatus, refusal)
+    const req$ = card.version !== undefined
+      ? this.projectService.updateStatus(card.projectId, newStatus, refusal, card.version)
+      : this.projectService.updateStatus(card.projectId, newStatus, refusal);
+    req$
       .pipe(takeUntil(this.destroy$))
       .subscribe({
-        next: () => {
+        next: (updated) => {
           card.status = newStatus;
+          if (updated?.version !== undefined) {
+            card.version = updated.version;
+          }
           card.lostReason = refusal?.lostReason;
           card.refusedBy = newStatus === ProjectStatus.LOST
             ? 'RECRUITER'
@@ -444,14 +450,27 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
     event.stopPropagation();
     event.preventDefault();
 
-    this.projectService.toggleFavorite(card.projectId)
+    const fav$ = card.version !== undefined
+      ? this.projectService.toggleFavorite(card.projectId, card.version)
+      : this.projectService.toggleFavorite(card.projectId);
+    fav$
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (updated) => {
           card.isFavorite = updated.isFavorite;
+          if (updated.version !== undefined) {
+            card.version = updated.version;
+          }
           this.sortColumn(card.status);
         },
-        error: () => this.notificationService.error('errors.updatingFavorite')
+        error: (error: { status?: number }) => {
+          if (error?.status === 409) {
+            this.notificationService.error('errors.recordChangedMeanwhile');
+            this.loadKanbanBoard();
+            return;
+          }
+          this.notificationService.error('errors.updatingFavorite');
+        }
       });
   }
 

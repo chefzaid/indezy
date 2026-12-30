@@ -82,14 +82,17 @@ export class ContractChecklistComponent implements OnChanges {
     const checks = this.checks.filter(check => check.checked || check.note?.trim())
       .map(check => ({ point: check.point, checked: check.checked, note: check.note?.trim() || null }));
     this.saveSub?.unsubscribe();
-    this.saveSub = this.projectService.replaceContractChecks(this.project.id!, checks).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const save$ = this.project.version !== undefined
+      ? this.projectService.replaceContractChecks(this.project.id!, checks, this.project.version)
+      : this.projectService.replaceContractChecks(this.project.id!, checks);
+    this.saveSub = save$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: project => {
         this.project = { ...this.project, contractChecks: project.contractChecks ?? [], version: project.version ?? this.project.version };
         this.changed.emit(this.project);
         this.changes.markForCheck();
       },
-      error: () => {
-        this.notifications.error('projects.contract.saveError');
+      error: (error: { status?: number }) => {
+        this.notifications.error(error?.status === 409 ? 'errors.recordChangedMeanwhile' : 'projects.contract.saveError');
         this.ngOnChanges();
         this.changes.markForCheck();
       }

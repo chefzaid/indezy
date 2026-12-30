@@ -185,6 +185,7 @@
                     </mat-select>
                   </mat-form-field>
                   <button mat-icon-button type="button" class="inline-add-btn" (click)="toggleInlineSource()"
+                    [attr.aria-expanded]="addingSource"
                     [matTooltip]="'projects.form.inlineNewSource' | translate" [attr.aria-label]="'projects.form.inlineNewSource' | translate"
                     data-inline-add-source>
                     <mat-icon>{{ addingSource ? 'close' : 'add' }}</mat-icon>
@@ -235,7 +236,7 @@
               }
               @if (!isEditMode) {
                 <div class="inline-contact-toggle">
-                  <button mat-button type="button" (click)="showContactSection = !showContactSection" data-toggle-inline-contact>
+                  <button mat-button type="button" (click)="showContactSection = !showContactSection" [attr.aria-expanded]="showContactSection" data-toggle-inline-contact>
                     <mat-icon>{{ showContactSection ? 'expand_less' : 'person_add' }}</mat-icon>
                     {{ 'projects.form.addContactToggle' | translate }}
                   </button>

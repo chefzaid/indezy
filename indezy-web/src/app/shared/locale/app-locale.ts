@@ -50,6 +50,11 @@ export function documentLanguage(translate?: ActiveLanguageSource | null): 'FR' 
   return currentLanguage(translate) === 'en' ? 'EN' : 'FR';
 }
 
+/** Active formatting locale ('fr-FR' or 'en-US') reacting live to toolbar language switches. */
+export function activeLocale(translate?: ActiveLanguageSource | null): string {
+  return getAppLocale(currentLanguage(translate));
+}
+
 /**
  * Native date adapter that also understands day-first input (dd/MM/yyyy, dd.MM.yyyy,
  * dd-MM-yyyy) for non-US locales. The stock adapter relies on Date.parse, which reads

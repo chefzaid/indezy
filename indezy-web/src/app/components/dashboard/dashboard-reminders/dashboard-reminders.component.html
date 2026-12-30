@@ -30,7 +30,7 @@
           </div>
         }
         @if (getOverdueInvoices().length > collapsedSize) {
-          <button type="button" class="toggle-btn" (click)="toggle('invoices')">
+          <button type="button" class="toggle-btn" (click)="toggle('invoices')" [attr.aria-expanded]="isExpanded('invoices')">
             {{ isExpanded('invoices') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getOverdueInvoices().length }) }}
           </button>
         }
@@ -66,7 +66,7 @@
           </a>
         }
         @if (getExpiringCertifications().length > collapsedSize) {
-          <button type="button" class="toggle-btn" (click)="toggle('certifications')">
+          <button type="button" class="toggle-btn" (click)="toggle('certifications')" [attr.aria-expanded]="isExpanded('certifications')">
             {{ isExpanded('certifications') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getExpiringCertifications().length }) }}
           </button>
         }
@@ -89,7 +89,7 @@
           </a>
         }
         @if (getTaxReminders().length > collapsedSize) {
-          <button type="button" class="toggle-btn" (click)="toggle('taxReminders')">
+          <button type="button" class="toggle-btn" (click)="toggle('taxReminders')" [attr.aria-expanded]="isExpanded('taxReminders')">
             {{ isExpanded('taxReminders') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getTaxReminders().length }) }}
           </button>
         }
@@ -112,7 +112,7 @@
           </a>
         }
         @if (getExpiringDocuments().length > collapsedSize) {
-          <button type="button" class="toggle-btn" (click)="toggle('documents')">
+          <button type="button" class="toggle-btn" (click)="toggle('documents')" [attr.aria-expanded]="isExpanded('documents')">
             {{ isExpanded('documents') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getExpiringDocuments().length }) }}
           </button>
         }
@@ -137,7 +137,7 @@
           </a>
         }
         @if (getPurchaseOrderAlerts().length > collapsedSize) {
-          <button type="button" class="toggle-btn" (click)="toggle('purchaseOrders')">
+          <button type="button" class="toggle-btn" (click)="toggle('purchaseOrders')" [attr.aria-expanded]="isExpanded('purchaseOrders')">
             {{ isExpanded('purchaseOrders') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getPurchaseOrderAlerts().length }) }}
           </button>
         }
@@ -176,7 +176,7 @@
           </a>
         }
         @if (getPendingReferrals().length > collapsedSize) {
-          <button type="button" class="toggle-btn" (click)="toggle('referrals')">
+          <button type="button" class="toggle-btn" (click)="toggle('referrals')" [attr.aria-expanded]="isExpanded('referrals')">
             {{ isExpanded('referrals') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getPendingReferrals().length }) }}
           </button>
         }
@@ -197,7 +197,7 @@
           </a>
         }
         @if (getUpcomingInterviews().length > collapsedSize) {
-          <button type="button" class="toggle-btn" (click)="toggle('interviews')">
+          <button type="button" class="toggle-btn" (click)="toggle('interviews')" [attr.aria-expanded]="isExpanded('interviews')">
             {{ isExpanded('interviews') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getUpcomingInterviews().length }) }}
           </button>
         }
@@ -220,7 +220,7 @@
           </a>
         }
         @if (getUpcomingBookings().length > collapsedSize) {
-          <button type="button" class="toggle-btn" (click)="toggle('bookings')">
+          <button type="button" class="toggle-btn" (click)="toggle('bookings')" [attr.aria-expanded]="isExpanded('bookings')">
             {{ isExpanded('bookings') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getUpcomingBookings().length }) }}
           </button>
         }
@@ -243,7 +243,7 @@
           </a>
         }
         @if (getExpiringQuotes().length > collapsedSize) {
-          <button type="button" class="toggle-btn" (click)="toggle('quotes')">
+          <button type="button" class="toggle-btn" (click)="toggle('quotes')" [attr.aria-expanded]="isExpanded('quotes')">
             {{ isExpanded('quotes') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getExpiringQuotes().length }) }}
           </button>
         }
@@ -266,7 +266,7 @@
           </a>
         }
         @if (getUnsubmittedReports().length > collapsedSize) {
-          <button type="button" class="toggle-btn" (click)="toggle('unsubmittedReports')">
+          <button type="button" class="toggle-btn" (click)="toggle('unsubmittedReports')" [attr.aria-expanded]="isExpanded('unsubmittedReports')">
             {{ isExpanded('unsubmittedReports') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getUnsubmittedReports().length }) }}
           </button>
         }
@@ -291,7 +291,7 @@
           </a>
         }
         @if (getPendingTestimonials().length > collapsedSize) {
-          <button type="button" class="toggle-btn" (click)="toggle('testimonials')">
+          <button type="button" class="toggle-btn" (click)="toggle('testimonials')" [attr.aria-expanded]="isExpanded('testimonials')">
             {{ isExpanded('testimonials') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getPendingTestimonials().length }) }}
           </button>
         }
@@ -345,7 +345,7 @@
           </a>
         }
         @if (getMissionsEndingSoon().length > collapsedSize) {
-          <button type="button" class="toggle-btn" (click)="toggle('ending')">
+          <button type="button" class="toggle-btn" (click)="toggle('ending')" [attr.aria-expanded]="isExpanded('ending')">
             {{ isExpanded('ending') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getMissionsEndingSoon().length }) }}
           </button>
         }
@@ -376,7 +376,7 @@
           }
         }
         @if (getUpcomingRenewals().length > collapsedSize) {
-          <button type="button" class="toggle-btn" (click)="toggle('renewals')">
+          <button type="button" class="toggle-btn" (click)="toggle('renewals')" [attr.aria-expanded]="isExpanded('renewals')">
             {{ isExpanded('renewals') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getUpcomingRenewals().length }) }}
           </button>
         }
@@ -397,7 +397,7 @@
           </a>
         }
         @if (getStaleOpportunities().length > collapsedSize) {
-          <button type="button" class="toggle-btn" (click)="toggle('stale')">
+          <button type="button" class="toggle-btn" (click)="toggle('stale')" [attr.aria-expanded]="isExpanded('stale')">
             {{ isExpanded('stale') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getStaleOpportunities().length }) }}
           </button>
         }
@@ -428,7 +428,7 @@
           </div>
         }
         @if (getStatusSuggestions().length > collapsedSize) {
-          <button type="button" class="toggle-btn" (click)="toggle('suggestions')">
+          <button type="button" class="toggle-btn" (click)="toggle('suggestions')" [attr.aria-expanded]="isExpanded('suggestions')">
             {{ isExpanded('suggestions') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getStatusSuggestions().length }) }}
           </button>
         }
@@ -467,7 +467,7 @@
           </div>
         }
         @if (getFollowUpsDue().length > collapsedSize) {
-          <button type="button" class="toggle-btn" (click)="toggle('followUps')">
+          <button type="button" class="toggle-btn" (click)="toggle('followUps')" [attr.aria-expanded]="isExpanded('followUps')">
             {{ isExpanded('followUps') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getFollowUpsDue().length }) }}
           </button>
         }
@@ -488,7 +488,7 @@
           </a>
         }
         @if (getDormantContacts().length > collapsedSize) {
-          <button type="button" class="toggle-btn" (click)="toggle('dormant')">
+          <button type="button" class="toggle-btn" (click)="toggle('dormant')" [attr.aria-expanded]="isExpanded('dormant')">
             {{ isExpanded('dormant') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getDormantContacts().length }) }}
           </button>
         }
@@ -509,7 +509,7 @@
           </a>
         }
         @if (getOnThisDay().length > collapsedSize) {
-          <button type="button" class="toggle-btn" (click)="toggle('onThisDay')">
+          <button type="button" class="toggle-btn" (click)="toggle('onThisDay')" [attr.aria-expanded]="isExpanded('onThisDay')">
             {{ isExpanded('onThisDay') ? ('dashboard.showLess' | translate) : ('dashboard.showAll' | translate:{ count: getOnThisDay().length }) }}
           </button>
         }

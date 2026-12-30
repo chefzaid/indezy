@@ -42,7 +42,13 @@ describe('QuoteService', () => {
     service.extend(4).subscribe();
     expect(http.expectOne(c => c.url.endsWith('/quotes/4/extend')).request.method).toBe('POST');
     service.extend(4, 30).subscribe();
-    expect(http.expectOne(c => c.url.endsWith('/quotes/4/extend?validityDays=30')).request.method).toBe('POST');
+    expect(http.expectOne(c => c.urlWithParams.endsWith('/quotes/4/extend?validityDays=30')).request.method).toBe('POST');
+    service.extend(4, 30, 2).subscribe();
+    expect(http.expectOne(c => c.urlWithParams.endsWith('/quotes/4/extend?validityDays=30&version=2')).request.method).toBe('POST');
+    service.send(4, '2026-11-14', 5).subscribe();
+    expect(http.expectOne(c => c.url.endsWith('/quotes/4/send')).request.body).toEqual({ issueDate: '2026-11-14', version: 5 });
+    service.decide(4, true, 6).subscribe();
+    expect(http.expectOne(c => c.url.endsWith('/quotes/4/decision')).request.body).toEqual({ accepted: true, version: 6 });
     service.sendByEmail(4, { contactId: 2, subject: 'Quote', body: 'Attached', copy: true }).subscribe();
     expect(http.expectOne(c => c.url.endsWith('/quotes/4/email')).request.body).toEqual({ contactId: 2, subject: 'Quote', body: 'Attached', copy: true });
     http.verify();

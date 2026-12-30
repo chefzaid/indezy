@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Invoice, Quote, QuoteDraft } from '../../models';
@@ -32,18 +32,26 @@ export class QuoteService {
     return this.http.delete<void>(`${this.API_URL}/${id}`, { context: silent() });
   }
 
-  send(id: number, issueDate: string | null): Observable<Quote> {
-    return this.http.post<Quote>(`${this.API_URL}/${id}/send`, { issueDate }, { context: silent() });
+  send(id: number, issueDate: string | null, version?: number): Observable<Quote> {
+    const body = version !== undefined ? { issueDate, version } : { issueDate };
+    return this.http.post<Quote>(`${this.API_URL}/${id}/send`, body, { context: silent() });
   }
 
-  decide(id: number, accepted: boolean): Observable<Quote> {
-    return this.http.put<Quote>(`${this.API_URL}/${id}/decision`, { accepted }, { context: silent() });
+  decide(id: number, accepted: boolean, version?: number): Observable<Quote> {
+    const body = version !== undefined ? { accepted, version } : { accepted };
+    return this.http.put<Quote>(`${this.API_URL}/${id}/decision`, body, { context: silent() });
   }
 
   /** Extends a sent or expired quote's validity from today. */
-  extend(id: number, validityDays?: number): Observable<Quote> {
-    const query = validityDays ? `?validityDays=${validityDays}` : '';
-    return this.http.post<Quote>(`${this.API_URL}/${id}/extend${query}`, null, { context: silent() });
+  extend(id: number, validityDays?: number, version?: number): Observable<Quote> {
+    let params = new HttpParams();
+    if (validityDays) {
+      params = params.set('validityDays', validityDays);
+    }
+    if (version !== undefined) {
+      params = params.set('version', version);
+    }
+    return this.http.post<Quote>(`${this.API_URL}/${id}/extend`, null, { context: silent(), params });
   }
 
   /** The draft deposit invoice of an accepted quote that asks one. */

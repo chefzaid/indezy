@@ -168,7 +168,10 @@ export class ArchiveComponent implements OnInit {
       return;
     }
     this.restoringIds.add(id);
-    this.projectService.restore(id).subscribe({
+    const restore$ = project.version !== undefined
+      ? this.projectService.restore(id, project.version)
+      : this.projectService.restore(id);
+    restore$.subscribe({
       next: saved => {
         this.restoringIds.delete(id);
         this.archivedProjects = this.toArchived(this.archivedProjects.map(item => item.id === saved.id ? saved : item));
@@ -176,8 +179,13 @@ export class ArchiveComponent implements OnInit {
         this.applySearch();
         this.notificationService.success('archive.restoredSuccess');
       },
-      error: () => {
+      error: (error: { status?: number }) => {
         this.restoringIds.delete(id);
+        if (error?.status === 409) {
+          this.notificationService.error('errors.recordChangedMeanwhile');
+          this.loadArchive();
+          return;
+        }
         this.notificationService.error('archive.restoreError');
       }
     });

@@ -345,11 +345,20 @@ export class InvoicesComponent implements OnInit {
           return;
         }
         if (typeof result === 'string') {
-          this.apply(this.invoiceService.setPaid(invoice.id, result), 'invoices.paidDone');
+          const req$ = invoice.version !== undefined
+            ? this.invoiceService.setPaid(invoice.id, result, undefined, invoice.version)
+            : this.invoiceService.setPaid(invoice.id, result);
+          this.apply(req$, 'invoices.paidDone');
         } else if (result.amount !== null && result.amount !== undefined) {
-          this.apply(this.invoiceService.setPaid(invoice.id, result.date, result.amount), 'invoices.paidDone');
+          const req$ = invoice.version !== undefined
+            ? this.invoiceService.setPaid(invoice.id, result.date, result.amount, invoice.version)
+            : this.invoiceService.setPaid(invoice.id, result.date, result.amount);
+          this.apply(req$, 'invoices.paidDone');
         } else {
-          this.apply(this.invoiceService.setPaid(invoice.id, result.date), 'invoices.paidDone');
+          const req$ = invoice.version !== undefined
+            ? this.invoiceService.setPaid(invoice.id, result.date, undefined, invoice.version)
+            : this.invoiceService.setPaid(invoice.id, result.date);
+          this.apply(req$, 'invoices.paidDone');
         }
       });
   }
@@ -385,7 +394,10 @@ export class InvoicesComponent implements OnInit {
     }
     this.busyInvoiceIds.add(invoice.id);
     this.cdr.markForCheck();
-    this.apply(this.invoiceService.setPaid(invoice.id, null).pipe(finalize(() => {
+    const unpaid$ = invoice.version !== undefined
+      ? this.invoiceService.setPaid(invoice.id, null, undefined, invoice.version)
+      : this.invoiceService.setPaid(invoice.id, null);
+    this.apply(unpaid$.pipe(finalize(() => {
       this.busyInvoiceIds.delete(invoice.id);
       this.cdr.markForCheck();
     })), 'invoices.unpaidDone');
@@ -494,6 +506,9 @@ export class InvoicesComponent implements OnInit {
       },
       error: (error: HttpErrorResponse) => {
         this.notifications.error(invoiceErrorKey(error, 'invoices.saveError'));
+        if (changedMeanwhile(error)) {
+          this.reload();
+        }
         failed?.(error);
         this.cdr.markForCheck();
       }

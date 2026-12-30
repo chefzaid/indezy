@@ -8,6 +8,7 @@ import { Chart } from 'chart.js';
 import { DailyRateRange } from '../../../models';
 import { applyChartTheme, themeColor } from '../../../shared/charts/chart-theme';
 import { registerAppCharts } from '../../../shared/charts/register-charts';
+import { activeLocale } from '../../../shared/locale/app-locale';
 import { ThemeService } from '../../../shared/theme/theme.service';
 
 registerAppCharts();
@@ -26,11 +27,14 @@ export class DailyRateChartComponent implements AfterViewInit, OnChanges, OnDest
   private readonly translate = inject(TranslateService);
   private readonly zone = inject(NgZone);
   private readonly theme = inject(ThemeService);
-  private readonly currency = new Intl.NumberFormat(inject(LOCALE_ID), {
-    style: 'currency', currency: 'EUR', maximumFractionDigits: 0
-  });
+  private locale = inject(LOCALE_ID);
   private chart?: Chart;
   private themeSub?: Subscription;
+  private langSub?: Subscription;
+
+  private formatCurrency(amount: number): string {
+    return new Intl.NumberFormat(this.locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(amount);
+  }
 
   get description(): string {
     const title = this.translate.instant('dashboard.charts.dailyRateDistribution');
@@ -41,6 +45,10 @@ export class DailyRateChartComponent implements AfterViewInit, OnChanges, OnDest
   ngAfterViewInit(): void {
     this.render();
     this.themeSub = this.theme.isDark$?.pipe(skip(1)).subscribe(() => this.render());
+    this.langSub = this.translate.onLangChange?.subscribe(() => {
+      this.locale = activeLocale(this.translate);
+      this.render();
+    });
   }
 
   ngOnChanges(): void {
@@ -49,13 +57,14 @@ export class DailyRateChartComponent implements AfterViewInit, OnChanges, OnDest
 
   ngOnDestroy(): void {
     this.themeSub?.unsubscribe();
+    this.langSub?.unsubscribe();
     this.chart?.destroy();
   }
 
   private label(rate: DailyRateRange): string {
     const amount = Number(rate.label);
     // Keep older API range labels readable while frontend and backend releases roll out.
-    return Number.isFinite(amount) ? this.currency.format(amount) : `${rate.label} €`;
+    return Number.isFinite(amount) ? this.formatCurrency(amount) : `${rate.label} €`;
   }
 
   private render(): void {

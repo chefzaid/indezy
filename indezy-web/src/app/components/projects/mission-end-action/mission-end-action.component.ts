@@ -74,9 +74,16 @@ export class MissionEndActionComponent {
         return;
       }
       this.busy = true;
-      this.projectService.endMission(projectId, missionEnd.endedOn, missionEnd.reason).subscribe({
+      const end$ = this.project.version !== undefined
+        ? this.projectService.endMission(projectId, missionEnd.endedOn, missionEnd.reason, this.project.version)
+        : this.projectService.endMission(projectId, missionEnd.endedOn, missionEnd.reason);
+      end$.subscribe({
         next: saved => this.saved(saved, 'missionEnd.endedSuccess'),
-        error: () => {
+        error: (error: { status?: number }) => {
+          if (error?.status === 409) {
+            this.failed('errors.recordChangedMeanwhile');
+            return;
+          }
           this.failed('missionEnd.endError');
           this.end(missionEnd);
         }
@@ -89,9 +96,12 @@ export class MissionEndActionComponent {
       return;
     }
     this.busy = true;
-    this.projectService.resumeMission(this.project.id).subscribe({
+    const resume$ = this.project.version !== undefined
+      ? this.projectService.resumeMission(this.project.id, this.project.version)
+      : this.projectService.resumeMission(this.project.id);
+    resume$.subscribe({
       next: saved => this.saved(saved, 'missionEnd.resumedSuccess'),
-      error: () => this.failed('missionEnd.resumeError')
+      error: (error: { status?: number }) => this.failed(error?.status === 409 ? 'errors.recordChangedMeanwhile' : 'missionEnd.resumeError')
     });
   }
 

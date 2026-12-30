@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, firstValueFrom, Observable, of } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
@@ -6,6 +6,7 @@ import { Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { AccountOnHold, LoginRequest, LoginResponse, RegisterRequest, User } from '../../models/auth.models';
 import { clearOfflineData } from '../../shared/utils/offline-data';
+import { UserManagementService } from '../user-management/user-management.service';
 
 /**
  * Pages opened without an Indezy account: an ESN validating an activity report, opening shared documents or booking a
@@ -54,6 +55,7 @@ export class AuthService {
 
   private readonly currentUserSubject = new BehaviorSubject<User | null>(this.getUserFromStorage());
   public currentUser$ = this.currentUserSubject.asObservable();
+  private readonly userManagement = inject(UserManagementService, { optional: true });
 
   constructor(
     private readonly http: HttpClient,
@@ -206,6 +208,7 @@ export class AuthService {
   /** Forgets the session here, which the server already ended (the account went on hold). */
   forgetSession(): void {
     this.clearSessionStorage();
+    this.userManagement?.syncUserVersion(null);
     this.currentUserSubject.next(null);
   }
 
@@ -239,6 +242,7 @@ export class AuthService {
   completeOnboarding(): Observable<void> {
     return this.http.post<void>(`${environment.apiUrl}/users/onboarding/complete`, null).pipe(
       tap(() => {
+        this.userManagement?.syncUserVersion(null);
         const user = this.getUserFromStorage();
         if (user) {
           const welcomed = { ...user, onboardingPending: false };

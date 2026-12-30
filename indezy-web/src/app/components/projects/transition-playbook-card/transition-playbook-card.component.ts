@@ -84,7 +84,7 @@ import { MissionTransitionPlanUpdate, MissionTransitionPlanView } from '../../..
                 <mat-label>{{ 'transitionPlaybook.flipDate' | translate }}</mat-label>
                 <input matInput type="date" [ngModel]="flipDate()" (ngModelChange)="saveFlipDate($event)" name="flipDate">
               </mat-form-field>
-              <button mat-button type="button" (click)="dismiss()">
+              <button mat-button type="button" (click)="dismiss()" [disabled]="saving()">
                 {{ 'transitionPlaybook.dismiss' | translate }}
               </button>
             </div>

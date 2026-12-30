@@ -300,13 +300,21 @@ export class CvVersionsComponent implements OnInit, OnChanges, OnDestroy {
       return;
     }
     this.busyVersionIds.add(version.id);
-    this.service.reviewed(this.projectId, version.id).subscribe({
+    const review$ = version.version !== undefined
+      ? this.service.reviewed(this.projectId, version.id, version.version)
+      : this.service.reviewed(this.projectId, version.id);
+    review$.subscribe({
       next: () => {
         this.busyVersionIds.delete(version.id);
         this.load();
       },
-      error: () => {
+      error: (error: { status?: number }) => {
         this.busyVersionIds.delete(version.id);
+        if (error?.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.load();
+          return;
+        }
         this.notifications.error('cvVersions.reviewError');
       }
     });

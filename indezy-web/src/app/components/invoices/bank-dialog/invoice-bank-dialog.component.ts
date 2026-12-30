@@ -227,9 +227,9 @@ export class InvoiceBankDialogComponent {
         this.saving = false;
         this.dialog.close(this.updated);
       },
-      error: () => {
+      error: (error: { status?: number }) => {
         this.saving = false;
-        this.failed('invoices.bank.saveError');
+        this.failed(error?.status === 409 ? 'errors.recordChangedMeanwhile' : 'invoices.bank.saveError');
       }
     });
   }

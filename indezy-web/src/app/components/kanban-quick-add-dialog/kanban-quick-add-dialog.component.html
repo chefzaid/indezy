@@ -46,6 +46,7 @@
           }
         </mat-form-field>
         <button mat-icon-button type="button" class="inline-add-btn" (click)="toggleInlineClient()"
+          [attr.aria-expanded]="addingClient"
           [attr.aria-label]="'projects.form.inlineNewClient' | translate" data-quick-add-new-client>
           <mat-icon>{{ addingClient ? 'close' : 'add' }}</mat-icon>
         </button>

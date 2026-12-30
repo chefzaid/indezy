@@ -100,8 +100,9 @@ export class InvoiceService {
     return this.http.delete<void>(`${this.API_URL}/${id}`);
   }
 
-  issue(id: number, issueDate: string | null): Observable<Invoice> {
-    return this.http.post<Invoice>(`${this.API_URL}/${id}/issue`, { issueDate });
+  issue(id: number, issueDate: string | null, version?: number): Observable<Invoice> {
+    const body = version !== undefined ? { issueDate, version } : { issueDate };
+    return this.http.post<Invoice>(`${this.API_URL}/${id}/issue`, body);
   }
 
   /** Matches a bank statement's credits (its CSV export) with the invoices awaiting payment; nothing is recorded. */
@@ -109,8 +110,11 @@ export class InvoiceService {
     return this.http.post<BankMatch[]>(`${this.API_URL}/reconciliation`, { content });
   }
 
-  setPaid(id: number, paidOn: string | null, amount?: number | null): Observable<Invoice> {
-    const body = amount !== null && amount !== undefined ? { paidOn, amount } : { paidOn };
+  setPaid(id: number, paidOn: string | null, amount?: number | null, version?: number): Observable<Invoice> {
+    const body: Record<string, unknown> = amount !== null && amount !== undefined ? { paidOn, amount } : { paidOn };
+    if (version !== undefined) {
+      body['version'] = version;
+    }
     return this.http.put<Invoice>(`${this.API_URL}/${id}/payment`, body);
   }
 

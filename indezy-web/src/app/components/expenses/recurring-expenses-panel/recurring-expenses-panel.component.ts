@@ -53,11 +53,11 @@ const VAT_RATES = [0, 5.5, 10, 20];
                       <span matTextSuffix>€</span>
                     </mat-form-field>
                   }
-                  <button mat-stroked-button color="primary" type="button" [disabled]="!effectiveForwardedAmount(d)"
+                  <button mat-stroked-button color="primary" type="button" [disabled]="busy() || !effectiveForwardedAmount(d)"
                     (click)="confirmForwarded(d)" data-confirm-forwarded>
                     <mat-icon>check</mat-icon>{{ 'expenses.forwarded.confirm' | translate }}
                   </button>
-                  <button mat-button type="button" (click)="dismissForwarded(d)">
+                  <button mat-button type="button" [disabled]="busy()" (click)="dismissForwarded(d)">
                     {{ 'expenses.forwarded.dismiss' | translate }}
                   </button>
                 </div>
@@ -74,7 +74,7 @@ const VAT_RATES = [0, 5.5, 10, 20];
           <mat-icon aria-hidden="true">autorenew</mat-icon>
           {{ 'expenses.recurring.title' | translate }}
         </mat-card-title>
-        <button mat-button type="button" (click)="expanded.set(!expanded())" data-toggle-recurring>
+        <button mat-button type="button" (click)="expanded.set(!expanded())" [attr.aria-expanded]="expanded()" data-toggle-recurring>
           <mat-icon>{{ expanded() ? 'expand_less' : 'expand_more' }}</mat-icon>
           {{ (expanded() ? 'common.close' : 'expenses.recurring.manage') | translate }}
         </button>
@@ -92,7 +92,7 @@ const VAT_RATES = [0, 5.5, 10, 20];
                 <button mat-stroked-button type="button" (click)="copyAddress(fwd.address)">
                   <mat-icon>content_copy</mat-icon>{{ 'common.copy' | translate }}
                 </button>
-                <button mat-button type="button" (click)="rotateAddress()">
+                <button mat-button type="button" [disabled]="busy()" (click)="rotateAddress()">
                   <mat-icon>refresh</mat-icon>{{ 'expenses.forwarded.rotate' | translate }}
                 </button>
               </div>
@@ -166,14 +166,14 @@ const VAT_RATES = [0, 5.5, 10, 20];
                   </div>
                   <div class="rep-actions">
                     @if (r.dueThisMonth) {
-                      <button mat-stroked-button color="primary" type="button" (click)="confirmRecurring(r)" data-rec-confirm>
+                      <button mat-stroked-button color="primary" type="button" [disabled]="busy()" (click)="confirmRecurring(r)" data-rec-confirm>
                         <mat-icon>check</mat-icon>{{ 'expenses.recurring.confirmMonth' | translate }}
                       </button>
                     }
                     <button mat-icon-button type="button" (click)="startEdit(r)" [attr.aria-label]="'common.edit' | translate" data-rec-edit>
                       <mat-icon>edit</mat-icon>
                     </button>
-                    <button mat-icon-button type="button" (click)="deleteRecurring(r)" [attr.aria-label]="'common.delete' | translate">
+                    <button mat-icon-button type="button" [disabled]="busy()" (click)="deleteRecurring(r)" [attr.aria-label]="'common.delete' | translate">
                       <mat-icon>delete_outline</mat-icon>
                     </button>
                   </div>

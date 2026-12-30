@@ -95,7 +95,7 @@
             <button mat-stroked-button type="button" (click)="weighFit()" data-ai-fit-open>
               <mat-icon>insights</mat-icon>{{ 'ai.fit.open' | translate }}
             </button>
-            <button mat-stroked-button type="button" (click)="toggleApplicationPack()" data-ai-pack-open>
+            <button mat-stroked-button type="button" (click)="toggleApplicationPack()" [attr.aria-expanded]="showApplicationPack" data-ai-pack-open>
               <mat-icon>work_outline</mat-icon>{{ 'ai.pack.open' | translate }}
             </button>
             <button mat-stroked-button type="button" (click)="draftMessage()" data-ai-message>
@@ -137,7 +137,7 @@
           } @else if (project.status === 'WON') {
             <app-share-to-network [build]="signedShare"></app-share-to-network>
           }
-          <button mat-button color="warn" (click)="onDelete()">
+          <button mat-button color="warn" type="button" (click)="onDelete()" [disabled]="isDeleting">
             <mat-icon>delete</mat-icon>
             {{ 'common.delete' | translate }}
           </button>

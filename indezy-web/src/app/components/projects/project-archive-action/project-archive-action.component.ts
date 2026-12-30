@@ -39,15 +39,19 @@ export class ProjectArchiveActionComponent {
     }
     const archiving = !this.project.archivedAt;
     this.busy = true;
-    (archiving ? this.projectService.archive(this.project.id) : this.projectService.restore(this.project.id)).subscribe({
+    const req$ = this.project.version !== undefined
+      ? (archiving ? this.projectService.archive(this.project.id, this.project.version) : this.projectService.restore(this.project.id, this.project.version))
+      : (archiving ? this.projectService.archive(this.project.id) : this.projectService.restore(this.project.id));
+    req$.subscribe({
       next: saved => {
         this.busy = false;
         this.notificationService.success(archiving ? 'archive.archivedSuccess' : 'archive.restoredSuccess');
         this.changed.emit(saved);
       },
-      error: () => {
+      error: (error: { status?: number }) => {
         this.busy = false;
-        this.notificationService.error(archiving ? 'archive.archiveError' : 'archive.restoreError');
+        this.notificationService.error(error?.status === 409 ? 'errors.recordChangedMeanwhile'
+          : (archiving ? 'archive.archiveError' : 'archive.restoreError'));
       }
     });
   }

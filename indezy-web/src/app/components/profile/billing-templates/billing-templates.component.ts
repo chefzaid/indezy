@@ -73,7 +73,7 @@ import { countKey } from '../../../shared/utils/count-key';
               <button mat-button type="button" (click)="preview(kind)" [attr.data-billing-template-preview]="kind">
                 <mat-icon>visibility</mat-icon>{{ 'billingTemplates.preview' | translate }}
               </button>
-              <button mat-button type="button" (click)="remove(kind)" [attr.data-billing-template-remove]="kind">
+              <button mat-button type="button" (click)="remove(kind)" [disabled]="busy" [attr.data-billing-template-remove]="kind">
                 {{ 'billingTemplates.remove' | translate }}
               </button>
             }

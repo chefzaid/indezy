@@ -217,6 +217,7 @@ export class MissionPortalCardComponent implements OnChanges {
       return;
     }
     this.busyLinkIds.add(link.id);
+    this.cdr.markForCheck();
     this.api.patch(this.project.id, link.id, { [field]: value, version: link.version }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busyLinkIds.delete(link.id);

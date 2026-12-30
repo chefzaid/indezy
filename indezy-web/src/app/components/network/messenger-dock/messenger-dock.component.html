@@ -60,6 +60,7 @@
               [placeholder]="'network.dock.searchPlaceholder' | translate"
               [attr.aria-label]="'network.dock.searchPlaceholder' | translate" data-dock-search>
             <button mat-icon-button type="button" (click)="toggleNewMessage()"
+              [attr.aria-expanded]="composingNew"
               [attr.aria-label]="'network.dock.newMessage' | translate"
               [matTooltip]="'network.dock.newMessage' | translate" data-dock-new>
               <mat-icon>{{ composingNew ? 'close' : 'edit_square' }}</mat-icon>

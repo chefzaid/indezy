@@ -47,6 +47,20 @@ describe('DailyRateChartComponent', () => {
     expect(Chart.getChart(canvas())!.data.labels).toEqual(['1\u202f200\u00a0€']);
   });
 
+  it('reformats labels when the active UI language changes at runtime', async () => {
+    await create('en-US');
+    fixture.componentRef.setInput('rates', [{ label: '1200', count: 1 }]);
+    fixture.detectChanges();
+    expect(Chart.getChart(canvas())!.data.labels).toEqual(['€1,200']);
+
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('fr', {
+      dashboard: { charts: { dailyRateDistribution: 'Distribution TJM', projects: 'Projets' } }
+    });
+    translate.use('fr');
+    expect(Chart.getChart(canvas())!.data.labels).toEqual(['1\u202f200\u00a0€']);
+  });
+
   it('replaces the chart when a season changes, including an empty season', async () => {
     await create();
     fixture.componentRef.setInput('rates', [{ label: '600', count: 2 }]);

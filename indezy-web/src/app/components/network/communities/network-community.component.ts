@@ -236,12 +236,17 @@ export class NetworkCommunityComponent implements OnInit {
   savingEdit = false;
   deletingCommunity = false;
 
+  isBusy(key: string): boolean {
+    return this.busyKeys.has(key);
+  }
+
   unban(member: MemberCard): void {
     const key = `unban:${member.handle}`;
     if (this.busyKeys.has(key)) {
       return;
     }
     this.busyKeys.add(key);
+    this.changes.markForCheck();
     this.communities.unban(this.slug, member.handle).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busyKeys.delete(key);
@@ -252,6 +257,7 @@ export class NetworkCommunityComponent implements OnInit {
       error: () => {
         this.busyKeys.delete(key);
         this.notifications.error('network.communities.saveError');
+        this.changes.markForCheck();
       }
     });
   }
@@ -267,6 +273,7 @@ export class NetworkCommunityComponent implements OnInit {
         return;
       }
       this.togglingMembership = true;
+      this.changes.markForCheck();
       (leaving ? this.communities.leave(this.slug) : this.communities.join(this.slug)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: page => {
           this.togglingMembership = false;
@@ -276,6 +283,7 @@ export class NetworkCommunityComponent implements OnInit {
         error: (error: HttpErrorResponse) => {
           this.togglingMembership = false;
           this.notifications.error(error.status === 409 ? 'network.communities.removedFrom' : 'network.communities.saveError');
+          this.changes.markForCheck();
         }
       });
     };
@@ -321,6 +329,7 @@ export class NetworkCommunityComponent implements OnInit {
       return;
     }
     this.busyKeys.add(key);
+    this.changes.markForCheck();
     this.communities.answer(this.slug, member.handle, accepted).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: requests => {
         this.busyKeys.delete(key);
@@ -333,6 +342,7 @@ export class NetworkCommunityComponent implements OnInit {
       error: () => {
         this.busyKeys.delete(key);
         this.notifications.error('network.communities.saveError');
+        this.changes.markForCheck();
       }
     });
   }
@@ -409,6 +419,7 @@ export class NetworkCommunityComponent implements OnInit {
       return;
     }
     this.busyKeys.add(key);
+    this.changes.markForCheck();
     const pinned = this.page?.pinnedPostId === post.id;
     this.communities.pinPost(this.slug, pinned ? null : post.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: page => {
@@ -423,6 +434,7 @@ export class NetworkCommunityComponent implements OnInit {
       error: () => {
         this.busyKeys.delete(key);
         this.notifications.error('network.communities.saveError');
+        this.changes.markForCheck();
       }
     });
   }
@@ -478,6 +490,7 @@ export class NetworkCommunityComponent implements OnInit {
         return;
       }
       this.busyKeys.add(key);
+      this.changes.markForCheck();
       this.communities.removeMember(this.slug, member.card.handle).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.busyKeys.delete(key);
@@ -488,6 +501,7 @@ export class NetworkCommunityComponent implements OnInit {
         error: () => {
           this.busyKeys.delete(key);
           this.notifications.error('network.communities.saveError');
+          this.changes.markForCheck();
         }
       });
     });
@@ -500,6 +514,7 @@ export class NetworkCommunityComponent implements OnInit {
       return;
     }
     this.busyKeys.add(key);
+    this.changes.markForCheck();
     this.communities.setModerator(this.slug, member.card.handle, !member.moderator).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: members => {
         this.busyKeys.delete(key);
@@ -509,6 +524,7 @@ export class NetworkCommunityComponent implements OnInit {
       error: () => {
         this.busyKeys.delete(key);
         this.notifications.error('network.communities.saveError');
+        this.changes.markForCheck();
       }
     });
   }
@@ -525,6 +541,7 @@ export class NetworkCommunityComponent implements OnInit {
       return;
     }
     this.savingEdit = true;
+    this.changes.markForCheck();
     const version = this.page?.community.version;
     const update$ = version !== undefined
       ? this.communities.update(this.slug, this.name.value.trim(), this.description.value.trim() || null, this.privateCommunity.value, version)
@@ -541,10 +558,12 @@ export class NetworkCommunityComponent implements OnInit {
         if (error instanceof HttpErrorResponse && error.status === 409) {
           this.editing = false;
           this.notifications.error('errors.recordChangedMeanwhile');
+          this.changes.markForCheck();
           this.reload();
           return;
         }
         this.notifications.error('network.communities.saveError');
+        this.changes.markForCheck();
       }
     });
   }
@@ -560,11 +579,13 @@ export class NetworkCommunityComponent implements OnInit {
         return;
       }
       this.deletingCommunity = true;
+      this.changes.markForCheck();
       this.communities.remove(this.slug).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => void this.router.navigate(['/network/communities']),
         error: () => {
           this.deletingCommunity = false;
           this.notifications.error('network.communities.saveError');
+          this.changes.markForCheck();
         }
       });
     });

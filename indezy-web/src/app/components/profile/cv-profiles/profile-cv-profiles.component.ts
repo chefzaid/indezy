@@ -56,7 +56,7 @@ import { dashedWords } from '../../../shared/utils/dashed-words';
                   }
                 </ul>
                 <button mat-button type="button" (click)="open(profile)">{{ 'common.edit' | translate }}</button>
-                <button mat-button type="button" (click)="markReviewed(profile)" [attr.data-cv-profile-reviewed]="profile.id">
+                <button mat-button type="button" (click)="markReviewed(profile)" [disabled]="busyProfileIds.has(profile.id)" [attr.data-cv-profile-reviewed]="profile.id">
                   {{ 'cvProfiles.markReviewed' | translate }}
                 </button>
               </div>
@@ -109,11 +109,11 @@ import { dashedWords } from '../../../shared/utils/dashed-words';
               <mat-icon>archive</mat-icon><span>{{ 'cvProfiles.archive' | translate }}</span>
             </button>
             @if (!profile.isDefault) {
-              <button mat-menu-item type="button" (click)="makeDefault(profile)" data-cv-profile-default>
+              <button mat-menu-item type="button" (click)="makeDefault(profile)" [disabled]="busyProfileIds.has(profile.id)" data-cv-profile-default>
                 <mat-icon>star</mat-icon><span>{{ 'cvProfiles.makeDefault' | translate }}</span>
               </button>
             }
-            <button mat-menu-item type="button" (click)="remove(profile)" data-cv-profile-delete><mat-icon>delete</mat-icon><span>{{ 'common.delete' | translate }}</span></button>
+            <button mat-menu-item type="button" (click)="remove(profile)" [disabled]="busyProfileIds.has(profile.id)" data-cv-profile-delete><mat-icon>delete</mat-icon><span>{{ 'common.delete' | translate }}</span></button>
           </mat-menu>
         </div>
       } @empty {
@@ -131,7 +131,7 @@ import { dashedWords } from '../../../shared/utils/dashed-words';
                 <h3>{{ profile.name }}</h3>
                 <span class="muted">{{ 'cvProfiles.other' | translate:{ language: profile.language } }}</span>
               </div>
-              <button mat-button type="button" (click)="archive(profile, false)" [disabled]="active.length >= max"
+              <button mat-button type="button" (click)="archive(profile, false)" [disabled]="active.length >= max || busyProfileIds.has(profile.id)"
                 [attr.data-cv-profile-restore]="profile.id">{{ 'cvProfiles.restore' | translate }}</button>
               <button mat-icon-button type="button" [matMenuTriggerFor]="archivedMenu"
                 [attr.aria-label]="'cvProfiles.actions' | translate:{ name: profile.name }"
@@ -145,10 +145,10 @@ import { dashedWords } from '../../../shared/utils/dashed-words';
                 <button mat-menu-item type="button" (click)="history(profile)">
                   <mat-icon>history</mat-icon><span>{{ 'cvHistory.open' | translate }}</span>
                 </button>
-                <button mat-menu-item type="button" (click)="duplicate(profile)" [disabled]="active.length >= max">
+                <button mat-menu-item type="button" (click)="duplicate(profile)" [disabled]="active.length >= max || busyProfileIds.has(profile.id)">
                   <mat-icon>content_copy</mat-icon><span>{{ 'cvProfiles.duplicate' | translate }}</span>
                 </button>
-                <button mat-menu-item type="button" (click)="remove(profile)">
+                <button mat-menu-item type="button" (click)="remove(profile)" [disabled]="busyProfileIds.has(profile.id)">
                   <mat-icon>delete</mat-icon><span>{{ 'common.delete' | translate }}</span>
                 </button>
               </mat-menu>
@@ -306,13 +306,22 @@ export class ProfileCvProfilesComponent implements OnInit {
       return;
     }
     this.busyProfileIds.add(profile.id);
-    this.service.reviewed(profile.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.changes.markForCheck();
+    const review$ = profile.version !== undefined
+      ? this.service.reviewed(profile.id, profile.version)
+      : this.service.reviewed(profile.id);
+    review$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busyProfileIds.delete(profile.id);
         this.load();
       },
-      error: () => {
+      error: (error: { status?: number }) => {
         this.busyProfileIds.delete(profile.id);
+        if (error?.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.load();
+          return;
+        }
         this.notifications.error('cvProfiles.saveError');
         this.changes.markForCheck();
       }
@@ -334,7 +343,7 @@ export class ProfileCvProfilesComponent implements OnInit {
     [list[index], list[target]] = [list[target], list[index]];
     const ids = [...list.map(p => p.id), ...this.archived.map(p => p.id)];
     this.reordering = true;
-    this.service.reorder(ids).subscribe({
+    this.service.reorder(ids).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
         this.reordering = false;
         this.profiles = updated;

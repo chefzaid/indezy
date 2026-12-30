@@ -80,6 +80,7 @@ export interface KanbanProjectCardDto {
   totalSteps: number;
   completedSteps: number;
   failedSteps: number;
+  version?: number;
 }
 
 export type WorkMode = 'REMOTE' | 'ONSITE' | 'HYBRID';

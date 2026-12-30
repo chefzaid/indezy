@@ -434,5 +434,47 @@ describe('NetworkCommunityComponent', () => {
     const emptySlug = create(of(page()), null).componentInstance;
     expect(emptySlug.slug).toBe('');
   }));
+
+  it('recovers busy state on errors and blocks re-entrant moderation actions', () => {
+    const fixture = create(of(page({ version: 2 }, true)));
+    const component = fixture.componentInstance;
+
+    // 409 on saveEdit closes editor, notifies and reloads
+    component.startEditing();
+    communities.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    communities.page.calls.reset();
+    component.saveEdit();
+    expect(component.editing).toBeFalse();
+    expect(component.savingEdit).toBeFalse();
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+    expect(communities.page).toHaveBeenCalled();
+
+    // Error paths clear busy flags cleanly
+    const targetCard = card('bob_x');
+    const targetMember = { card: targetCard, moderator: false };
+    communities.unban.and.returnValue(throwError(() => new Error('err')));
+    component.unban(targetCard);
+    expect(component.isBusy('unban:bob_x')).toBeFalse();
+
+    communities.answer.and.returnValue(throwError(() => new Error('err')));
+    component.answer(targetCard, true);
+    expect(component.isBusy('answer:bob_x')).toBeFalse();
+
+    communities.pinPost.and.returnValue(throwError(() => new Error('err')));
+    component.togglePin(post(10));
+    expect(component.isBusy('pin:10')).toBeFalse();
+
+    communities.setModerator.and.returnValue(throwError(() => new Error('err')));
+    component.toggleModerator(targetMember);
+    expect(component.isBusy('mod:bob_x')).toBeFalse();
+
+    communities.removeMember.and.returnValue(throwError(() => new Error('err')));
+    component.removeMember(targetMember);
+    expect(component.isBusy('member:bob_x')).toBeFalse();
+
+    communities.remove.and.returnValue(throwError(() => new Error('err')));
+    component.deleteCommunity();
+    expect(component.deletingCommunity).toBeFalse();
+  });
 });
 

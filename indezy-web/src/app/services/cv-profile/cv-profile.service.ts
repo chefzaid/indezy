@@ -72,8 +72,9 @@ export class CvProfileService {
   }
 
   /** The profile's wording reviewed against the facts as they are now: its changes are cleared. */
-  reviewed(id: number): Observable<CvProfile> {
-    return this.http.put<CvProfile>(`${this.url}/${id}/reviewed`, null, { context: silent() });
+  reviewed(id: number, version?: number): Observable<CvProfile> {
+    const params = version !== undefined ? new HttpParams().set('version', version) : undefined;
+    return this.http.put<CvProfile>(`${this.url}/${id}/reviewed`, null, { context: silent(), params });
   }
 
   /** A copy of the profile, to change on its own. */

@@ -53,10 +53,10 @@
             {{ 'profile.webhooks.deliveries' | translate }}
           </button>
           <button mat-button type="button" (click)="setActive(webhook, !webhook.active)" [disabled]="busy.has(webhook.id)"
-            data-toggle-webhook>
+            [attr.aria-pressed]="webhook.active" data-toggle-webhook>
             {{ (webhook.active ? 'profile.webhooks.turnOff' : 'profile.webhooks.turnOn') | translate }}
           </button>
-          <button mat-button color="warn" type="button" (click)="remove(webhook)"
+          <button mat-button color="warn" type="button" (click)="remove(webhook)" [disabled]="busy.has(webhook.id)"
             [attr.aria-label]="'profile.webhooks.deleteNamed' | translate:{ url: webhook.url }">{{ 'common.delete' | translate }}</button>
         </div>
         @if (editingId === webhook.id) {

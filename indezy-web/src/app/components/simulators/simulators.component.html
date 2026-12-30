@@ -259,7 +259,7 @@
 
       <!-- Household tax & personal PAS rate strip -->
       <div class="pas-strip">
-        <button mat-stroked-button type="button" (click)="showPasPanel = !showPasPanel" data-sim-toggle-pas>
+        <button mat-stroked-button type="button" (click)="showPasPanel = !showPasPanel" [attr.aria-expanded]="showPasPanel" data-sim-toggle-pas>
           <mat-icon>{{ showPasPanel ? 'expand_less' : 'tune' }}</mat-icon>
           {{ 'simulators.inputs.pasPanelTitle' | translate }}
           <span class="pas-parts-pill">{{ (householdParts === 1 ? 'simulators.inputs.partsFiscalesOne' : 'simulators.inputs.partsFiscales') | translate: { parts: householdParts } }}</span>

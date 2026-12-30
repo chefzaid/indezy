@@ -71,7 +71,7 @@ export const PREPARED_SHOWN = 5;
                     [attr.data-autopilot-pack-add]="pack.id">{{ 'dashboard.autopilot.addPackToPipeline' | translate }}</button>
                   <button mat-button type="button" (click)="copyPack(pack)" data-autopilot-pack-copy>{{ 'dashboard.autopilot.copy' | translate }}</button>
                   <a mat-button [routerLink]="['/offers', pack.offerId]">{{ 'dashboard.autopilot.openOffer' | translate }}</a>
-                  <button mat-button type="button" (click)="dismissPack(pack)" data-autopilot-pack-dismiss>{{ 'dashboard.autopilot.dismiss' | translate }}</button>
+                  <button mat-button type="button" (click)="dismissPack(pack)" [disabled]="dismissingPacks.has(pack.id)" data-autopilot-pack-dismiss>{{ 'dashboard.autopilot.dismiss' | translate }}</button>
                 </div>
               </li>
             }
@@ -97,7 +97,7 @@ export const PREPARED_SHOWN = 5;
                   @if (draft.projectId) {
                     <a mat-button [routerLink]="['/projects', draft.projectId]">{{ 'dashboard.autopilot.openOpportunity' | translate }}</a>
                   }
-                  <button mat-button type="button" (click)="dismiss(draft)" data-autopilot-dismiss>{{ 'dashboard.autopilot.dismiss' | translate }}</button>
+                  <button mat-button type="button" (click)="dismiss(draft)" [disabled]="dismissingDrafts.has(draft.id)" data-autopilot-dismiss>{{ 'dashboard.autopilot.dismiss' | translate }}</button>
                 </div>
               </li>
             }
@@ -304,6 +304,7 @@ export class AutopilotQueueComponent implements OnInit {
         error: () => {
           this.dismissingPacks.delete(pack.id);
           this.notifications.error('dashboard.autopilot.dismissError');
+          this.changes.markForCheck();
         }
       });
     };

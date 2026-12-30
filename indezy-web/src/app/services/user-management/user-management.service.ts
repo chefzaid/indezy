@@ -71,7 +71,8 @@ export class UserManagementService {
   uploadAvatar(file: Blob, filename = 'avatar.jpg'): Observable<string> {
     const formData = new FormData();
     formData.append('file', file, filename);
-    return this.http.post(`${this.API_URL}/avatar`, formData, { responseType: 'text' });
+    return this.http.post(`${this.API_URL}/avatar`, formData, { responseType: 'text' })
+      .pipe(tap(() => this.syncUserVersion(null)));
   }
 
   /** A CV read without AI, by its headings and patterns. */
@@ -90,7 +91,8 @@ export class UserManagementService {
 
   // Password Management
   changePassword(passwordData: PasswordChangeRequest): Observable<boolean> {
-    return this.http.post<boolean>(`${this.API_URL}/change-password`, passwordData);
+    return this.http.post<boolean>(`${this.API_URL}/change-password`, passwordData)
+      .pipe(tap(() => this.syncUserVersion(null)));
   }
 
   // Preferences Management
@@ -144,15 +146,18 @@ export class UserManagementService {
   }
 
   enableTwoFactor(): Observable<TwoFactorSetup> {
-    return this.http.post<TwoFactorSetup>(`${this.API_URL}/security/2fa/enable`, {});
+    return this.http.post<TwoFactorSetup>(`${this.API_URL}/security/2fa/enable`, {})
+      .pipe(tap(() => this.syncUserVersion(null)));
   }
 
   verifyTwoFactor(code: string): Observable<boolean> {
-    return this.http.post<boolean>(`${this.API_URL}/security/2fa/verify`, { code });
+    return this.http.post<boolean>(`${this.API_URL}/security/2fa/verify`, { code })
+      .pipe(tap(() => this.syncUserVersion(null)));
   }
 
   disableTwoFactor(code: string): Observable<boolean> {
-    return this.http.post<boolean>(`${this.API_URL}/security/2fa/disable`, { code });
+    return this.http.post<boolean>(`${this.API_URL}/security/2fa/disable`, { code })
+      .pipe(tap(() => this.syncUserVersion(null)));
   }
 
   /** The dossier de compétences as a PDF, or as an editable Word document for {@code DOCX}. */

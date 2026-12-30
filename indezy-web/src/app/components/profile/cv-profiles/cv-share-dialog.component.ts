@@ -94,9 +94,9 @@ export interface CvShareData {
                 </span>
               </div>
               @if (share.active) {
-                <button mat-button type="button" (click)="revoke(share)" [attr.data-cv-share-revoke]="share.id">{{ 'cvShares.revoke' | translate }}</button>
+                <button mat-button type="button" (click)="revoke(share)" [disabled]="busyShareIds.has(share.id)" [attr.data-cv-share-revoke]="share.id">{{ 'cvShares.revoke' | translate }}</button>
               } @else {
-                <button mat-icon-button type="button" (click)="remove(share)" [attr.aria-label]="'common.delete' | translate" [attr.data-cv-share-delete]="share.id">
+                <button mat-icon-button type="button" (click)="remove(share)" [disabled]="busyShareIds.has(share.id)" [attr.aria-label]="'common.delete' | translate" [attr.data-cv-share-delete]="share.id">
                   <mat-icon>delete</mat-icon>
                 </button>
               }

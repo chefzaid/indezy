@@ -476,7 +476,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
     });
   }
 
-  private isDeleting = false;
+  isDeleting = false;
 
   // Utility methods
   getWorkModeLabel(workMode?: string): string {

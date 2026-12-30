@@ -222,5 +222,21 @@ describe('RecurringExpensesPanelComponent', () => {
     service.deleteRecurring.and.returnValue(of(undefined));
     comp.deleteRecurring(updated);
     expect(comp.editingId()).toBeNull();
+
+    // Busy guards block concurrent mutations cleanly
+    comp.busy.set(true);
+    service.confirmRecurring.calls.reset();
+    service.deleteRecurring.calls.reset();
+    service.dismissForwarded.calls.reset();
+    service.rotateForwardingAddress.calls.reset();
+    comp.confirmRecurring(updated);
+    comp.deleteRecurring(updated);
+    comp.dismissForwarded(sampleDraft);
+    comp.rotateAddress();
+    expect(service.confirmRecurring).not.toHaveBeenCalled();
+    expect(service.deleteRecurring).not.toHaveBeenCalled();
+    expect(service.dismissForwarded).not.toHaveBeenCalled();
+    expect(service.rotateForwardingAddress).not.toHaveBeenCalled();
+    comp.busy.set(false);
   });
 });

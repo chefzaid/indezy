@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable, Subject } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
@@ -44,8 +44,9 @@ export class CvVersionService {
   }
 
   /** The version's wording looked over against the profile's facts now: in step with them again. */
-  reviewed(projectId: number, id: number): Observable<CvVersion> {
-    return this.http.put<CvVersion>(`${this.url}/${projectId}/cv-versions/${id}/reviewed`, null, { context: silent() });
+  reviewed(projectId: number, id: number, version?: number): Observable<CvVersion> {
+    const params = version !== undefined ? new HttpParams().set('version', version) : undefined;
+    return this.http.put<CvVersion>(`${this.url}/${projectId}/cv-versions/${id}/reviewed`, null, { context: silent(), params });
   }
 
   remove(projectId: number, id: number): Observable<void> {

@@ -125,4 +125,31 @@ describe('UserManagementService', () => {
     service.syncUserVersion(null);
     expect(service.currentUserVersion()).toBeUndefined();
   });
+
+  it('invalidates cached User @Version after non-version-returning User mutations', () => {
+    service.syncUserVersion(9);
+    service.uploadAvatar(new Blob(['img'])).subscribe();
+    http.expectOne(call => call.method === 'POST' && call.url.endsWith('/users/avatar')).flush('data:image/jpeg;base64,a');
+    expect(service.currentUserVersion()).toBeUndefined();
+
+    service.syncUserVersion(10);
+    service.changePassword({ currentPassword: 'a', newPassword: 'b', confirmPassword: 'b' }).subscribe();
+    http.expectOne(call => call.method === 'POST' && call.url.endsWith('/users/change-password')).flush(true);
+    expect(service.currentUserVersion()).toBeUndefined();
+
+    service.syncUserVersion(11);
+    service.enableTwoFactor().subscribe();
+    http.expectOne(call => call.method === 'POST' && call.url.endsWith('/users/security/2fa/enable')).flush({ secret: 'S', otpauthUri: 'otpauth://x' });
+    expect(service.currentUserVersion()).toBeUndefined();
+
+    service.syncUserVersion(12);
+    service.verifyTwoFactor('123456').subscribe();
+    http.expectOne(call => call.method === 'POST' && call.url.endsWith('/users/security/2fa/verify')).flush(true);
+    expect(service.currentUserVersion()).toBeUndefined();
+
+    service.syncUserVersion(13);
+    service.disableTwoFactor('123456').subscribe();
+    http.expectOne(call => call.method === 'POST' && call.url.endsWith('/users/security/2fa/disable')).flush(true);
+    expect(service.currentUserVersion()).toBeUndefined();
+  });
 });

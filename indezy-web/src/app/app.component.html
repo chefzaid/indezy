@@ -28,6 +28,7 @@
         <mat-icon>help_outline</mat-icon>
       </button>
       <button mat-icon-button (click)="toggleTheme()" class="theme-button"
+        [attr.aria-pressed]="themeService.isDark()"
         [attr.aria-label]="(themeService.isDark() ? 'theme.useLight' : 'theme.useDark') | translate"
         [matTooltip]="(themeService.isDark() ? 'theme.useLight' : 'theme.useDark') | translate">
         <mat-icon>{{ themeService.isDark() ? 'light_mode' : 'dark_mode' }}</mat-icon>

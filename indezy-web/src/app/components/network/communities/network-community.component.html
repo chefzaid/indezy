@@ -133,13 +133,14 @@
                     </span>
                   }
                   @if (current.community.moderator) {
-                    <button type="button" class="pin-btn" (click)="togglePin(post)" [attr.data-community-pin-post]="post.id">
+                    <button type="button" class="pin-btn" (click)="togglePin(post)" [disabled]="isBusy('pin:' + post.id)"
+                      [attr.aria-pressed]="current.pinnedPostId === post.id" [attr.data-community-pin-post]="post.id">
                       <mat-icon aria-hidden="true">push_pin</mat-icon>
                       {{ (current.pinnedPostId === post.id ? 'network.communities.unpinPost' : 'network.communities.pinPost') | translate }}
                     </button>
                   }
                   @if (current.community.moderator && !post.own) {
-                    <button type="button" (click)="removePost(post)" [attr.data-community-remove-post]="post.id">
+                    <button type="button" (click)="removePost(post)" [disabled]="isBusy('post:' + post.id)" [attr.data-community-remove-post]="post.id">
                       <mat-icon aria-hidden="true">remove_circle_outline</mat-icon>{{ 'network.communities.removePost' | translate }}
                     </button>
                   }
@@ -166,7 +167,7 @@
                 <li [attr.data-community-banned-member]="member.handle">
                   <app-member-avatar [subject]="member" [size]="40"></app-member-avatar>
                   <a class="who" [routerLink]="['/m', member.handle]">{{ member.firstName }} {{ member.lastName }}</a>
-                  <button mat-stroked-button type="button" (click)="unban(member)" [attr.data-community-unban]="member.handle">
+                  <button mat-stroked-button type="button" (click)="unban(member)" [disabled]="isBusy('unban:' + member.handle)" [attr.data-community-unban]="member.handle">
                     {{ 'network.communities.unban' | translate }}
                   </button>
                 </li>
@@ -188,9 +189,9 @@
                 <li [attr.data-community-request]="member.handle">
                   <app-member-avatar [subject]="member" [size]="40"></app-member-avatar>
                   <a class="who" [routerLink]="['/m', member.handle]">{{ member.firstName }} {{ member.lastName }}</a>
-                  <button mat-flat-button color="primary" type="button" (click)="answer(member, true)" [attr.data-community-accept]="member.handle">
+                  <button mat-flat-button color="primary" type="button" (click)="answer(member, true)" [disabled]="isBusy('answer:' + member.handle)" [attr.data-community-accept]="member.handle">
                     {{ 'network.members.approve' | translate }}</button>
-                  <button mat-button type="button" (click)="answer(member, false)" [attr.data-community-decline]="member.handle">
+                  <button mat-button type="button" (click)="answer(member, false)" [disabled]="isBusy('answer:' + member.handle)" [attr.data-community-decline]="member.handle">
                     {{ 'network.members.decline' | translate }}</button>
                 </li>
               }
@@ -213,12 +214,13 @@
                     <span class="badge">{{ 'network.communities.moderator' | translate }}</span>
                   }
                   @if (current.creator) {
-                    <button mat-button type="button" (click)="toggleModerator(member)" [attr.data-community-moderator]="member.card.handle">
+                    <button mat-button type="button" (click)="toggleModerator(member)" [disabled]="isBusy('mod:' + member.card.handle)"
+                      [attr.aria-pressed]="member.moderator" [attr.data-community-moderator]="member.card.handle">
                       {{ (member.moderator ? 'network.communities.unmakeModerator' : 'network.communities.makeModerator') | translate }}
                     </button>
                   }
                   @if (current.community.moderator && !member.moderator) {
-                    <button mat-button type="button" class="remove" (click)="removeMember(member)" [attr.data-community-remove-member]="member.card.handle">
+                    <button mat-button type="button" class="remove" (click)="removeMember(member)" [disabled]="isBusy('member:' + member.card.handle)" [attr.data-community-remove-member]="member.card.handle">
                       {{ 'network.communities.removeMember' | translate }}
                     </button>
                   }

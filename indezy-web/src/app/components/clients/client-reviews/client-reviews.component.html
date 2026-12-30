@@ -287,7 +287,7 @@
                 </mat-button-toggle-group>
               </div>
 
-              <button mat-button type="button" class="extra-toggle" (click)="showExtraAxes = !showExtraAxes" data-toggle-extra-axes>
+              <button mat-button type="button" class="extra-toggle" (click)="showExtraAxes = !showExtraAxes" [attr.aria-expanded]="showExtraAxes" data-toggle-extra-axes>
                 <mat-icon>{{ showExtraAxes ? 'expand_less' : 'expand_more' }}</mat-icon>
                 {{ (company.kind === 'ESN' ? 'clients.reviews.extraAxesEsn' : 'clients.reviews.extraAxesClient') | translate }}
               </button>

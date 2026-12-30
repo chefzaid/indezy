@@ -27,6 +27,7 @@
 
     <nav class="top-actions" [attr.aria-label]="'home.navLabel' | translate">
       <button mat-icon-button type="button" class="theme-toggle" (click)="toggleTheme()"
+        [attr.aria-pressed]="isDark"
         [attr.aria-label]="(isDark ? 'theme.useLight' : 'theme.useDark') | translate"
         [matTooltip]="(isDark ? 'theme.useLight' : 'theme.useDark') | translate"
         data-theme-toggle>

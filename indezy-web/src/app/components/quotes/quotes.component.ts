@@ -351,11 +351,14 @@ export class QuotesComponent implements OnInit {
     if (this.busyQuoteIds.has(quote.id)) {
       return;
     }
+    const callDecide = (value: boolean): Observable<Quote> => quote.version !== undefined
+      ? this.quoteService.decide(quote.id, value, quote.version)
+      : this.quoteService.decide(quote.id, value);
     if (accepted && quote.expired) {
       this.confirm.confirm({ messageKey: 'quotes.acceptExpiredConfirm', confirmKey: 'quotes.accept' })
         .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
           if (confirmed) {
-            this.applyForQuote(quote.id, this.quoteService.decide(quote.id, true), 'quotes.acceptedDone');
+            this.applyForQuote(quote.id, callDecide(true), 'quotes.acceptedDone');
           }
         });
       return;
@@ -364,17 +367,20 @@ export class QuotesComponent implements OnInit {
       this.confirm.confirm({ messageKey: 'quotes.refuseConfirm', confirmKey: 'quotes.refuse', danger: true })
         .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
           if (confirmed) {
-            this.applyForQuote(quote.id, this.quoteService.decide(quote.id, false), 'quotes.refusedDone');
+            this.applyForQuote(quote.id, callDecide(false), 'quotes.refusedDone');
           }
         });
       return;
     }
-    this.applyForQuote(quote.id, this.quoteService.decide(quote.id, true), 'quotes.acceptedDone');
+    this.applyForQuote(quote.id, callDecide(true), 'quotes.acceptedDone');
   }
 
   /** Extends an expired or sent quote's validity from today. */
   extend(quote: Quote): void {
-    this.applyForQuote(quote.id, this.quoteService.extend(quote.id), 'quotes.extended');
+    const req$ = quote.version !== undefined
+      ? this.quoteService.extend(quote.id, undefined, quote.version)
+      : this.quoteService.extend(quote.id);
+    this.applyForQuote(quote.id, req$, 'quotes.extended');
   }
 
   private billingInFlight = false;
@@ -469,6 +475,9 @@ export class QuotesComponent implements OnInit {
       error: (error: HttpErrorResponse) => {
         this.busyQuoteIds.delete(quoteId);
         this.notifications.error(quoteErrorKey(error, 'quotes.saveError'));
+        if (changedMeanwhile(error)) {
+          this.reload();
+        }
         this.cdr.markForCheck();
       }
     });

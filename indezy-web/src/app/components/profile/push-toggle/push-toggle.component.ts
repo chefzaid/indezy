@@ -10,6 +10,7 @@ import { TranslateModule } from '@ngx-translate/core';
 
 import { NotificationService } from '../../../services/notification/notification.service';
 import { PUSH_EVENTS, PushDevice, PushEvent, WebPushService } from '../../../services/push/web-push.service';
+import { UserManagementService } from '../../../services/user-management/user-management.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { MatCheckboxChange, MatCheckboxModule } from '@angular/material/checkbox';
 
@@ -31,6 +32,7 @@ export class PushToggleComponent implements OnInit {
   private readonly push = inject(WebPushService);
   private readonly notifications = inject(NotificationService);
   private readonly confirm = inject(ConfirmDialogService);
+  private readonly userManagement = inject(UserManagementService, { optional: true });
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -152,6 +154,7 @@ export class PushToggleComponent implements OnInit {
       next: events => {
         // This event only: another one's answer may come after it.
         this.events = this.events ? { ...this.events, [event]: events[event] } : events;
+        this.userManagement?.syncUserVersion(null);
         this.changes.markForCheck();
       },
       error: () => {
