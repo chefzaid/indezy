@@ -111,7 +111,7 @@ the account, its sessions or other tokens, nor read the member network, whose me
 each across the 10 scopes (`MISSIONS`, `OPPORTUNITIES`, `CONTACTS`, `INVOICES`, `DOCUMENTS`, `OFFERS`, `BOOKINGS`,
 `TEMPLATES`, `PROFILE`, `EXTENSION`), and the interceptor refuses (`403`) any path outside them (`ApiTokenScope` maps
 each path to its part, missions before opportunities; `EXTENSION` scopes `/application-profile` and `/application-profile/cv`,
-and `PROFILE` grants read-only access to `/users/profile`, `/users/experiences`, `/users/educations`, `/users/cv-profiles`,
+`BOOKINGS` also grants read-only access to `/users/booking-page`, and `PROFILE` grants read-only access to `/users/profile`, `/users/experiences`, `/users/educations`, `/users/cv-profiles`,
 `/users/cv`, and `/testimonials`), so a token for an accountant's tool cannot read the pipeline or the global search.
 An unscoped token reads all non-account workspace endpoints including `/application-profile`. Workspace checks apply as
 for a session. An account holds 10 tokens at most.
@@ -702,12 +702,12 @@ Indezy defends against volumetric floods, CPU/memory exhaustion, Slowloris conne
 2. **Application HTTP Rate Limiter (`ApiRateLimitFilter`)**:
    - Runs immediately after `JwtAuthenticationFilter` so public/auth routes are keyed by proxy-safe client IP (`ClientAddress`) while authenticated routes are keyed per user ID (preventing NAT neighbors from starving each other).
    - Bounded in-memory sliding windows (evicting excess oldest buckets past `20,000` keys without wiping active windows globally) partitioned into six configurable tiers (`indezy.rate-limit.*`, defaults per minute):
-     - `PUBLIC_HEAVY` (`20/min/IP`): unauthenticated PDF/CV downloads, compliance packs (including mission-portal compliance files), calculators, Factur-X checker (`/public/tools/facturx-check`, `/public/facturx`), market report, network files, help feedback, and public write endpoints (`POST`/`PUT`/`PATCH` to `/public/testimonials`, `/public/activity-reports/decision`, `/public/mission-portal/.../decision`, `/public/booking/...`, and `/public/support/requests`).
+     - `PUBLIC_HEAVY` (`20/min/IP`): unauthenticated PDF/CV downloads, compliance packs (including mission-portal compliance files), calculators, Factur-X checker (`/public/tools/facturx-check`), market report, network files, help feedback, and public write endpoints (`POST`/`PUT`/`PATCH` to `/public/testimonials`, `/public/activity-reports/decision`, `/public/mission-portal/.../decision`, `/public/booking/...`, and `/public/support/requests`).
      - `PUBLIC` (`120/min/IP`): all other `/public/**` and `/auth/**` routes (alongside `AccountRequestLimiter` and `FailedLoginLimiter`).
      - `AI` (`15/min/user`): `/ai/**`, `*/ai-review`, `*/ai-summary`, `*/contract-analysis`, `*/mission-log/synthesize`, `/network/reviews/client/*/polish`, `/users/cv-profiles/*/translate`, and `/expenses/receipts/*/reading` (preventing rapid bursts from exhausting monthly USD caps).
      - `UPLOAD` (`20/min/user`): all `multipart/form-data` uploads.
      - `HEAVY` (`30/min/user`): PDF/DOCX/ZIP/CSV exports, GDPR `/users/export`, `/users/import*`, `/dossiers/**`, `*/dossier`, `*/style-preview`, `*/template-preview`, `/expenses/report/*`, `/invoices/*/email`, `/quotes/*/email`, `/contacts/*/emails`, `/network/posts/*/preview/refresh`, `POST /projects/*/activity-reports/*/*/{submit,link}`, `POST /network/invitations{,/*/resend}`, `POST /testimonials{,/*/renew}`, `POST /projects/*/mission-portal`, `/commute/**`, `/users/billing/templates/*/{starter,example}`, `/application-profile/cv`, `/users/cv-profiles/preview`, `/network/stream` SSE stream opens (in addition to the 5-concurrent-stream cap per member), and multi-run simulator endpoints (`crossover`, `optimize`, `sweep`, `project`, `reverse`).
-     - `GENERAL` (`300/min/user`): all remaining authenticated API routes (alongside `AccountRequestLimiter` on `POST /api/users/security/2fa/enable` and `POST /api/users/security/api-tokens`).
+     - `GENERAL` (`300/min/user`): all remaining authenticated API routes (alongside `AccountRequestLimiter` on `POST /api/users/security/2fa/enable` and `POST /api/users/api-tokens`).
    - Skips `OPTIONS` preflights and `/actuator/**` probes.
    - Emits `X-RateLimit-Limit` and `X-RateLimit-Remaining` on every checked response and answers `429 Too Many Requests` with `Retry-After: 60` and a JSON error body when exceeded; logs only the tier, method, and a redacted coarse path prefix (`redactPath`, at most two static segments so capability tokens and IDs never reach logs) at `WARN` (never IPs or PII).
 3. **Per-User Storage Quota (`UserStorageQuotaService`)**:

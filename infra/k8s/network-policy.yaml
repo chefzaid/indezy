@@ -15,17 +15,6 @@ spec:
     - Ingress
   ingress:
     - from:
-        - podSelector:
-            matchExpressions:
-              - key: app
-                operator: In
-                values:
-                  - indezy-server
-                  - indezy-web
-      ports:
-        - protocol: TCP
-          port: 8080
-    - from:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: infra

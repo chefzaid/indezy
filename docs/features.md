@@ -2352,8 +2352,8 @@ type, usefulness) and the archive. The global search is under [Keyboard Shortcut
 
 ## Keyboard Shortcuts
 
-`Alt+Shift+H` (or the account menu) shows the shortcuts: `Alt+Shift+N` new opportunity, `Alt+Shift+F` opportunities
-search, `Alt+Shift+M` stage menu of the current opportunity or focused card, and `Ctrl+K` / `⌘+K` or `Alt+Shift+S` (or the top bar's
+`Alt+Shift+H` (or the account menu) shows the shortcuts: `Alt+Shift+N` new opportunity, `Alt+Shift+V` quick voice/note
+capture, `Alt+Shift+F` opportunities search, `Alt+Shift+M` stage menu of the current opportunity or focused card, and `Ctrl+K` / `⌘+K` or `Alt+Shift+S` (or the top bar's
 button) the **global search**: words of two characters or more found in one field of an opportunity, client, contact,
 journal note, invoice, quote, expense or source, accents and case aside, up to 8 hits of each kind, highlighted; while the member network is on, a member
 also finds members (by what their card shows), posts (among the latest 1,000) and their own messages, but those of
@@ -2496,7 +2496,7 @@ the user to delete unused files.
 **Admin** (`/admin`) opens for the accounts the deployment names (see [Deployment](./deployment.md)).
 
 - **Overview**: accounts, sign-ups of the last 30 days, disabled accounts, and each feature's use; monthly AI spend vs.
-  the global cap (`GET /api/admin/ai-spend`); job-board scraper health per site (`GET /api/admin/scraper-health`); and
+  the global cap (`GET /api/admin/ai-spend`); job-board scraper health per site (`GET /api/admin/offer-sites`); and
   **Help articles** showing how each article's readers answered **Was this helpful?** over the last 90 days, with the
   share that found it helpful, the most answered first (`GET /api/admin/help-feedback`).
 - **Accounts**: search by email or name and filter by status (`ACTIVE`, `DISABLED`, `UNVERIFIED`, `ON_HOLD`); **Disable**

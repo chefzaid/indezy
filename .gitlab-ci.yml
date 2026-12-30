@@ -329,8 +329,10 @@ variables:
     - trivy convert --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --format table security-reports/trivy.json
     - trivy convert --severity CRITICAL --format table --exit-code 1 security-reports/trivy.json
     - trivy fs --offline-scan --scanners secret --skip-dirs '**/.git' --skip-dirs '**/.cache' --skip-dirs '**/node_modules' --skip-dirs '**/target' --skip-dirs '**/dist' --skip-dirs '**/coverage' --skip-dirs '**/image-tars' --format table --exit-code 1 .
-    - trivy image --input image-tars/indezy-server.tar --severity CRITICAL --ignore-unfixed --format table --exit-code 1
-    - trivy image --input image-tars/indezy-web.tar --severity CRITICAL --ignore-unfixed --format table --exit-code 1
+    - trivy image --input image-tars/indezy-server.tar --ignore-unfixed --format json --output security-reports/trivy-image-server.json
+    - trivy convert --severity CRITICAL --format table --exit-code 1 security-reports/trivy-image-server.json
+    - trivy image --input image-tars/indezy-web.tar --ignore-unfixed --format json --output security-reports/trivy-image-web.json
+    - trivy convert --severity CRITICAL --format table --exit-code 1 security-reports/trivy-image-web.json
   artifacts:
     name: "indezy-security-$CI_COMMIT_SHORT_SHA"
     when: always

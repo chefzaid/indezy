@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { DEFAULT_BASE, addressOfForm, cvQuery, hostPermissionPattern, isWebPage, normalizeBase, postingQuery, POSTING_ENCODED_MAX } from '../links.js';
+import { DEFAULT_BASE, addressOfForm, cvQuery, hostPermissionPattern, isWebPage, normalizeBase, postingQuery, POSTING_ENCODED_MAX, resolveCvProfileSaveAction } from '../links.js';
 
 test('keeps an Indezy address over HTTPS, or a local one, without path', () => {
   assert.equal(normalizeBase(' https://indezy.example.com/ '), 'https://indezy.example.com');
@@ -54,4 +54,34 @@ test('asks for the CV profile picked in the options first, then sends the postin
   assert.equal(cvQuery('', null, 'ANONYMOUS', 'PDF'), '?layout=ANONYMOUS');
   assert.equal(cvQuery('', null, 'NAMED', 'DOCX'), '?format=DOCX');
   assert.equal(cvQuery('Java', 'kept', 'ANONYMOUS', 'DOCX'), '?kept=true');
+});
+
+test('resolves CV profile persistence across token/base changes and test-connection previews', () => {
+  // New token tested, profile chosen from newly listed account -> keep selected profile ID on Save
+  assert.deepEqual(resolveCvProfileSaveAction({
+    typed: 'idz_new', selectedValue: '42', listed: true, listedForBase: DEFAULT_BASE, listedForToken: 'idz_new',
+    normalizedBase: DEFAULT_BASE, savedBase: DEFAULT_BASE, savedToken: 'idz_old', cvChanged: true
+  }), { action: 'set', value: 42 });
+
+  // Base URL changed without re-listing -> clear stale cvProfileId even if token text matches
+  assert.deepEqual(resolveCvProfileSaveAction({
+    typed: 'idz_same', selectedValue: '42', listed: true, listedForBase: DEFAULT_BASE, listedForToken: 'idz_same',
+    normalizedBase: 'https://staging.example.com', savedBase: DEFAULT_BASE, savedToken: 'idz_same', cvChanged: false
+  }), { action: 'remove' });
+
+  // Same base and token, server unreachable on load -> keep previously saved cvProfileId untouched
+  assert.deepEqual(resolveCvProfileSaveAction({
+    typed: 'idz_same', selectedValue: '', listed: false, listedForBase: '', listedForToken: '',
+    normalizedBase: DEFAULT_BASE, savedBase: DEFAULT_BASE, savedToken: 'idz_same', cvChanged: false
+  }), { action: 'keep' });
+
+  // Kept CV always persisted while a token is present; cleared when token is removed
+  assert.deepEqual(resolveCvProfileSaveAction({
+    typed: 'idz_new', selectedValue: 'kept', listed: false, listedForBase: '', listedForToken: '',
+    normalizedBase: DEFAULT_BASE, savedBase: DEFAULT_BASE, savedToken: 'idz_old', cvChanged: true
+  }), { action: 'set', value: 'kept' });
+  assert.deepEqual(resolveCvProfileSaveAction({
+    typed: '', selectedValue: 'kept', listed: false, listedForBase: '', listedForToken: '',
+    normalizedBase: DEFAULT_BASE, savedBase: DEFAULT_BASE, savedToken: 'idz_old', cvChanged: false
+  }), { action: 'remove' });
 });

@@ -84,3 +84,30 @@ export function cvQuery(posting, profileId, layout = 'NAMED', format = 'PDF') {
   const parts = [profile, text, layoutParam, formatParam].filter(Boolean);
   return parts.length ? `?${parts.join('&')}` : '';
 }
+
+/**
+ * Decides how {@code options.js} should persist {@code cvProfileId} when saving settings.
+ * Preserves a profile selected after testing a newly entered token/base, clears stale ids when switching base/token
+ * without re-listing, and keeps the stored id untouched when the current server/token could not be listed.
+ */
+export function resolveCvProfileSaveAction({
+  typed, selectedValue, listed, listedForBase, listedForToken, normalizedBase, savedBase, savedToken, cvChanged
+}) {
+  if (!typed) {
+    return { action: 'remove' };
+  }
+  if (selectedValue === 'kept') {
+    return { action: 'set', value: 'kept' };
+  }
+  const listedForCurrent = Boolean(listed && listedForBase === normalizedBase && listedForToken === typed);
+  if (listedForCurrent && selectedValue) {
+    const id = Number(selectedValue);
+    if (Number.isSafeInteger(id) && id > 0) {
+      return { action: 'set', value: id };
+    }
+  }
+  if (listed || cvChanged || typed !== savedToken || normalizedBase !== savedBase) {
+    return { action: 'remove' };
+  }
+  return { action: 'keep' };
+}
