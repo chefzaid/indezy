@@ -1,5 +1,7 @@
 package dev.swirlit.indezy.controller;
 
+import dev.swirlit.indezy.service.AccountRequestLimiter;
+import dev.swirlit.indezy.exception.TooManyRequestsException;
 import dev.swirlit.indezy.service.account.AccountDeletionService;
 import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
@@ -7,6 +9,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -14,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Duration;
 import java.time.LocalDate;
 
 @RestController
@@ -23,6 +27,12 @@ import java.time.LocalDate;
 public class AccountDeletionController {
 
     private final AccountDeletionService deletion;
+    private AccountRequestLimiter requestLimiter;
+
+    @Autowired(required = false)
+    void setRequestLimiter(AccountRequestLimiter requestLimiter) {
+        this.requestLimiter = requestLimiter;
+    }
 
     /** The account's email, plus current password (for password-signed-in accounts) and TOTP code (when 2FA is active). */
     public record Request(@NotBlank String confirmation, String currentPassword, String totpCode) {
@@ -46,7 +56,12 @@ public class AccountDeletionController {
     @PostMapping
     @ResponseStatus(HttpStatus.ACCEPTED)
     public Hold request(@Valid @RequestBody Request request) {
-        return new Hold(deletion.request(SecurityUtils.getCurrentUserId(), SecurityUtils.getCurrentSessionId(),
+        Long userId = SecurityUtils.getCurrentUserId();
+        AccountRequestLimiter limiter = this.requestLimiter;
+        if (limiter != null && !limiter.allow("deletion:" + userId)) {
+            throw new TooManyRequestsException("Too many deletion attempts: try again later", Duration.ofMinutes(15));
+        }
+        return new Hold(deletion.request(userId, SecurityUtils.getCurrentSessionId(),
             request.confirmation(), request.currentPassword(), request.totpCode()));
     }
 }

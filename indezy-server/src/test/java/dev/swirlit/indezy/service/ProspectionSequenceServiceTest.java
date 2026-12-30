@@ -35,7 +35,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -81,6 +80,7 @@ class ProspectionSequenceServiceTest {
         Contact c = new Contact();
         c.setId(id);
         c.setFirstName(firstName);
+        c.setEmail(firstName.toLowerCase(java.util.Locale.ROOT) + "@example.test");
         if (companyName != null) {
             Client client = new Client();
             client.setCompanyName(companyName);
@@ -103,14 +103,16 @@ class ProspectionSequenceServiceTest {
         bounced.setEmailBouncedAt(LocalDateTime.of(2026, 10, 1, 10, 0));
         Contact complained = contact(5L, "Eve", "Delta");
         complained.setEmailComplainedAt(LocalDateTime.of(2026, 10, 1, 10, 0));
+        Contact noEmail = contact(6L, "Frank", "Epsilon");
+        noEmail.setEmail("   ");
 
-        when(contacts.findWithClientByIdInAndFreelanceId(List.of(1L, 2L, 3L, 4L, 5L), 7L))
-            .thenReturn(List.of(active, dnc, anon, bounced, complained));
+        when(contacts.findWithClientByIdInAndFreelanceId(List.of(1L, 2L, 3L, 4L, 5L, 6L), 7L))
+            .thenReturn(List.of(active, dnc, anon, bounced, complained, noEmail));
 
         CreateSequenceRequest req = new CreateSequenceRequest("Q4", List.of(
             new StepWrite(2, 0, "  Follow up ", " Body 2 ", true),
             new StepWrite(1, 3, "  Intro ", " Body 1 ", false)),
-            List.of(1L, 2L, 3L, 4L, 5L));
+            List.of(1L, 2L, 3L, 4L, 5L, 6L));
 
         SequenceView view = service.create(7L, req);
 
@@ -120,6 +122,7 @@ class ProspectionSequenceServiceTest {
         assertThat(view.steps().get(1).delayBusinessDays()).isEqualTo(1);
         assertThat(view.recipients()).extracting(RecipientView::status).containsExactly(
             CampaignRecipientStatus.ACTIVE,
+            CampaignRecipientStatus.STOPPED_DNC,
             CampaignRecipientStatus.STOPPED_DNC,
             CampaignRecipientStatus.STOPPED_DNC,
             CampaignRecipientStatus.STOPPED_DNC,
@@ -238,13 +241,13 @@ class ProspectionSequenceServiceTest {
         assertThat(service.stopForContact(null, CampaignRecipientStatus.REPLIED)).isZero();
         when(recipientRepo.findByContactIdAndStatusIn(eq(1L), any())).thenReturn(List.of());
         assertThat(service.stopForContact(1L, CampaignRecipientStatus.REPLIED)).isZero();
-        verify(scheduledEmails, never()).deleteByContactIdIn(anyList());
+        verify(scheduledEmails, never()).deleteByContactIdAndCampaignIdIn(any(), anyCollection());
 
         r.setStatus(CampaignRecipientStatus.ACTIVE);
         when(recipientRepo.findByContactIdAndStatusIn(eq(1L), any())).thenReturn(List.of(r));
         assertThat(service.stopForContact(1L, CampaignRecipientStatus.REPLIED)).isEqualTo(1);
         assertThat(r.getStatus()).isEqualTo(CampaignRecipientStatus.REPLIED);
-        verify(scheduledEmails).deleteByContactIdIn(List.of(1L));
+        verify(scheduledEmails).deleteByContactIdAndCampaignIdIn(1L, List.of(10L));
 
         // nextBusinessSlot: weekday morning (same day), after 17:30 Paris (next day), Saturday/Sunday & French holiday (July 14)
         ZoneId paris = ZoneId.of("Europe/Paris");

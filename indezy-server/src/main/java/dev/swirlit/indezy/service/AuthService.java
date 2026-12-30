@@ -76,9 +76,13 @@ public class AuthService {
             throw new EmailUnverifiedException();
         }
         return transactions.write(() -> {
-            if (twoFactor.step() != null && userRepository.claimTotpStep(user.getId(), twoFactor.step()) == 0) {
-                events.record(user.getId(), AccountEventType.SIGN_IN_REFUSED, "TWO_FACTOR");
-                throw new ResourceNotFoundException("Invalid email or password");
+            if (twoFactor.step() != null) {
+                if (userRepository.claimTotpStep(user.getId(), twoFactor.step()) == 0) {
+                    events.record(user.getId(), AccountEventType.SIGN_IN_REFUSED, "TWO_FACTOR");
+                    throw new ResourceNotFoundException("Invalid email or password");
+                }
+                // Keep the detached instance aligned so subsequent saves (e.g. restore / recovery) cannot overwrite last_totp_step.
+                user.setLastTotpStep(twoFactor.step());
             }
             if (twoFactor.consumedRecovery()) {
                 user.setTwoFactorRecoveryCodes(twoFactor.remainingRecoveryCodes());

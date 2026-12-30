@@ -166,7 +166,7 @@ class AdminServiceTest {
         assertThat(spend.byFeature()).hasSize(2);
         assertThat(spend.topAccounts()).hasSize(2);
 
-        when(offerSiteHealth.health(1L)).thenReturn(new OfferSiteHealthDto(List.of(), List.of(), true));
+        when(offerSiteHealth.health(null)).thenReturn(new OfferSiteHealthDto(List.of(), List.of(), true));
         assertThat(service.offerSiteHealth(1L).refreshEnabled()).isTrue();
 
         when(flags.all()).thenReturn(Map.of(FeatureFlag.AI, true));

@@ -1,5 +1,48 @@
 # TODO
 
+## High priority — Deep Hardening, Security, Concurrency & UX Consolidation Pass 2 (2026-12-30)
+
+Second deep codebase-verified consolidation pass targeting newly surfaced functional bugs, security/tenant-isolation/concurrency defects, frontend state/memory leaks, missing IDOR/query-count regression tests, and monolith decomposition (**Batches AN–AS**).
+
+- [x] **Batch AN — Backend P0/P1 Functional & Security Fixes**
+  - Implement prospection drip sequence dispatcher (`ProspectionSequenceService` / `ProspectionSequenceJob`) so due `ACTIVE` `CampaignRecipient` steps actually send/advance/complete, skip contacts without emails on enrollment, and scope `stopForContact()` to campaign/sequence scheduled emails only.
+  - Fix `AdminService.offerSiteHealth()` passing `adminUserId` as `freelanceId` (pass `null` for global admin health).
+  - Cap decompressed XMP metadata & embedded XML bytes in `FacturXCheckerService` against FlateDecode zip-bomb OOM and align `ApiRateLimitFilter.isHeavyPublic()` to `/public/tools/facturx-check`.
+  - Fix `AuthService.login()` 2FA TOTP replay during account-restore by keeping in-memory `user.lastTotpStep` in sync after `claimTotpStep()`.
+  - Enforce `owner.isActive()` in `InboundEmailService.forwarded()` before fetching Resend mail / invoking AI / creating records.
+  - Add per-user `AccountRequestLimiter` brute-force protection on `AccountDeletionController` (`POST /users/me/deletion`) and `UserController.changePassword()`.
+  - Verify `contactId` belongs to `freelanceId` in `SubcontractingService.applySubWrite()` and cap `ForfaitTrackingService.draftInvoice()` line description to `<= 300` chars.
+
+- [ ] **Batch AO — Backend Concurrency, Transactions, Data Integrity & N+1 Optimizations**
+  - Make `ExpenseService.attach()` receipt claim atomic (`WHERE r.id = :id AND (r.expenseId IS NULL OR r.expenseId = :expenseId)`) and update `RecurringExpenseService` to attach receipts without loading 10 MB BLOBs and return the attached `receipt` in `confirmRecurring()`.
+  - Move external Resend HTTP email sends outside `@Transactional` in `MissionPortalService.create()` and `AdminService.resendVerification()`.
+  - Add `@RetriedOnRace` / duplicate-key guards on `MissionTransitionService.update`, `FeatureFlagService.set`, `OfferSiteRuns`, `RecurringExpenseService.ingestForwardedEmail`, `InboundEmailService.record`, `InboxWatcherService.receive`, and `AuthService` (`login`/`verifyEmail`/`resetPassword`), with `RacedOnce` concurrency tests.
+  - Fix `WorkspaceExtendedImportRun.expenses()` mileage/rebillable rollback bugs, add restore sections for `projectSubcontractors`, `subcontractorEntries`, and `missionTransitionPlans`, and raise `WorkspaceExtendedImportRun` coverage above 95%.
+  - Eliminate verified N+1s in `AccountingExportService.fec()`, `MissionTransitionService.activePlans()`, `ProspectionCampaignService`, `SubcontractingService.computeGrossRevenueHt()`, `MissionPortalService.open()`, and `MissionLogService.list()/export()`.
+
+- [ ] **Batch AP — Frontend P0 Bugs & Browser Extension Fixes**
+  - Fix quadratic speech transcript duplication in `VoiceCaptureDialogComponent` (iterate from `ev.resultIndex`, run inside `NgZone`) and localize channel labels.
+  - Fix broken `/profile/public` route in `TransitionPlaybookCardComponent`, serialize optimistic-lock mutations with 409 reload/error feedback, and clear stale state on `projectId` change.
+  - Complete end-to-end Glassdoor Browser Extension import by forwarding `gdRating`/`gdUrl` query params through `ClientListComponent` to `/clients/:id` (`ExternalBenchmarksComponent`).
+  - Fix broken dynamic `referral.directions.*`/`referral.statuses.*` i18n keys in `DashboardRemindersComponent`.
+  - Fix all 6 mismatched `USER_STORAGE_KEYS` + missing `indezy.reviewNudge.dismissed.` prefix & `indezy.help.answered` in `AuthService.clearSessionStorage()`.
+  - Fix Browser Extension (`extension/popup.html`, `popup.js`, `popup.css`): restore `"kept"` CV option without `Number('kept')`, preserve disabled `fillBtn` when `!token`, and fix dark-mode WCAG AA contrast.
+
+- [ ] **Batch AQ — Frontend P1 State/Race/Leak & Dark-Mode/A11y Fixes**
+  - Fix `MessageThreadComponent` cross-conversation contamination, `ngOnChanges`, uncleaned timers, and missing `takeUntilDestroyed`.
+  - Fix `SimulatorsComponent` `ResizeObserver` destroy race, `mayBudgetAnnual` lever toggle, and `refreshDiff()` cancellation/error handling.
+  - Fix `ProjectDetailComponent` contract-analysis update propagation & `loadProjectMatch` cancellation, `ProjectFormComponent` inline contact validation & `switchMap`, `ProjectListComponent` teardown, `ProfileBillingComponent` preview `switchMap`, `ProfileComponent` teardown/timer/`hasUnsavedChanges`, `AvailabilityEmailsComponent` & `ProspectionSequencePanelComponent`, and dialog `valueChanges` leaks.
+  - Fix Wave 1–5 Mission Ops & public tools (`SubcontractingCardComponent` per-partner form signals, `InterviewCheatSheetComponent` autosave race & `paramMap`, `ForfaitTrackingCardComponent` / `MissionLogCardComponent` UTC date shifts & stale state, `MissionPortalCardComponent` secret URL leak & `MissionPortalPageComponent`, `UnavailabilityPanelComponent`, `PublicTjmCalculatorComponent`, `PublicFacturXCheckerComponent`, `SkillRoiCardComponent`, `ContractAnalysisDialogComponent`).
+
+- [ ] **Batch AR — Backend IDOR, Query-Count & Account-Purge Regression Suites**
+  - Add cross-workspace (`bob` → `alice`) IDOR integration coverage across all Wave 1–5 & Reputation controllers (including Public Mission Portal cross-project IDOR).
+  - Expand `QueryCountIntegrationTest`, `NetworkQueryCountIntegrationTest`, `OfferQueryCountIntegrationTest`, and `AdminQueryCountIntegrationTest` to cover all Wave 1–5 & Reputation endpoints.
+  - Expand `AccountDeletionIntegrationTest` with missing `USER_COLUMNS` (`viewer_id`, `organizer_id`, `inviter_id`, `target_id`) and Wave 1–5 / Reputation table seeding.
+
+- [ ] **Batch AS — Structural Refactoring & Extended E2E/WCAG Route Coverage**
+  - Decompose `simulators.component.ts` (`simulator-presets.ts` + `simulator-charts.ts`) and `WorkspaceExtendedImportRun.java` (cohesive Wave/Mission Ops import helper).
+  - Expand Playwright E2E + WCAG 2.2 AA (`axe-core`) coverage across all uncovered form/unsubscribe/cancel/localized routes and Glassdoor import forwarding.
+
 ## High priority — Existing Features Consolidation, Fixes & Refactoring Pass (2026-12-29)
 
 Codebase-verified bugs, data-integrity/migration gaps, financial math defects, N+1 queries, frontend state/a11y bugs, GDPR omissions, and targeted refactoring of existing features prioritized ahead of new roadmap items (**Batches AG–AM**).

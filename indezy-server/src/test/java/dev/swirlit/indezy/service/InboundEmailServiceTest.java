@@ -328,4 +328,27 @@ class InboundEmailServiceTest {
         assertThat(service.receive(signed(body))).isEqualTo(InboundEmailService.Outcome.RECORDED);
         verify(mailer).send(fwd);
     }
+
+    @Test
+    void ignoresForwardedExpenseAndInboxEmailsForDisabledOrOnHoldAccounts() throws Exception {
+        User disabled = new User();
+        disabled.setId(9L);
+        disabled.setDisabledAt(java.time.LocalDateTime.of(2026, 10, 1, 10, 0));
+        when(interactions.existsByInboundEmailId("exp-disabled")).thenReturn(false);
+        when(users.findByExpenseForwardToken(TOKEN)).thenReturn(Optional.of(disabled));
+        assertThat(service.receive(signed("{\"type\":\"email.received\",\"data\":{\"email_id\":\"exp-disabled\",\"from\":\"a@b.fr\"," +
+            "\"to\":[\"expenses+" + TOKEN + "@replies.swirlit.dev\"]}}")))
+            .isEqualTo(InboundEmailService.Outcome.IGNORED);
+
+        User deleted = new User();
+        deleted.setId(10L);
+        deleted.setDeletedAt(java.time.LocalDateTime.of(2026, 10, 1, 10, 0));
+        when(interactions.existsByInboundEmailId("inb-deleted")).thenReturn(false);
+        when(users.findByInboxToken(TOKEN)).thenReturn(Optional.of(deleted));
+        assertThat(service.receive(signed("{\"type\":\"email.received\",\"data\":{\"email_id\":\"inb-deleted\",\"from\":\"a@b.fr\"," +
+            "\"to\":[\"inbox+" + TOKEN + "@replies.swirlit.dev\"]}}")))
+            .isEqualTo(InboundEmailService.Outcome.IGNORED);
+        verify(mailer, org.mockito.Mockito.never()).received("exp-disabled");
+        verify(mailer, org.mockito.Mockito.never()).received("inb-deleted");
+    }
 }

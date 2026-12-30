@@ -150,6 +150,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             lower.endsWith("/cv.pdf") ||
             lower.startsWith("/public/compliance-packs") ||
             lower.startsWith("/public/calculators") ||
+            lower.startsWith("/public/tools/facturx-check") ||
             lower.startsWith("/public/facturx") ||
             lower.startsWith("/public/market-report") ||
             lower.startsWith("/public/network-files") ||

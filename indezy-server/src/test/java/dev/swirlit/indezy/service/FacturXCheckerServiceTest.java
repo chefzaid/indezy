@@ -571,4 +571,13 @@ class FacturXCheckerServiceTest {
                 .anyMatch(c -> "XML_CORE_FIELDS".equals(c.code()) && "WARN".equals(c.status()));
         }
     }
+
+    @Test
+    void readBoundedRejectsOversizedDecompressedStream() throws Exception {
+        byte[] small = "hello".getBytes(StandardCharsets.UTF_8);
+        assertThat(FacturXCheckerService.readBounded(new ByteArrayInputStream(small), 10)).isEqualTo(small);
+        assertThatThrownBy(() -> FacturXCheckerService.readBounded(new ByteArrayInputStream(new byte[32]), 16))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("maximum allowed size");
+    }
 }

@@ -150,7 +150,8 @@ class AuthServiceTest {
         assertThat(authService.login(loginRequest).getToken()).isEqualTo("jwt-token");
         verify(userRepository).claimTotpStep(1L, 42L);
 
-        // Concurrent replay on the same step is rejected even if matchingStep passed before DB write.
+        // Concurrent replay on the same step is rejected even if another thread loaded null lastTotpStep before DB write.
+        testUser.setLastTotpStep(null);
         when(userRepository.claimTotpStep(1L, 42L)).thenReturn(0);
         assertThatThrownBy(() -> authService.login(loginRequest)).isInstanceOf(ResourceNotFoundException.class);
     }
@@ -513,5 +514,27 @@ class AuthServiceTest {
         LoginResponse provisioned = authService.loginWithKeycloak("named", false);
         assertThat(provisioned.getUser().getFirstName()).isEqualTo("Marie");
         assertThat(provisioned.getUser().getLastName()).isEqualTo("User");
+    }
+
+    @Test
+    void loginWith2faRestoreUpdatesInMemoryLastTotpStepBeforeRestore() {
+        testUser.setTwoFactorEnabled(true);
+        testUser.setTwoFactorSecret("SECRET");
+        testUser.setLastTotpStep(100L);
+        testUser.setDeletedAt(java.time.LocalDateTime.of(2026, 11, 17, 9, 0));
+        loginRequest.setTotpCode("123456");
+        loginRequest.setRestore(true);
+
+        when(userRepository.findByEmail("test@example.com")).thenReturn(Optional.of(testUser));
+        when(deletion.restorable(testUser)).thenReturn(true);
+        when(passwordEncoder.matches("password123", "hashedPassword")).thenReturn(true);
+        when(totpService.matchingStep("SECRET", "123456", 100L)).thenReturn(java.util.OptionalLong.of(101L));
+        when(userRepository.claimTotpStep(1L, 101L)).thenReturn(1);
+        when(sessions.open(testUser, SignInMethod.PASSWORD)).thenReturn("restored-tok");
+
+        LoginResponse res = authService.login(loginRequest);
+        assertThat(res.getToken()).isEqualTo("restored-tok");
+        assertThat(testUser.getLastTotpStep()).isEqualTo(101L);
+        verify(deletion).restore(testUser);
     }
 }

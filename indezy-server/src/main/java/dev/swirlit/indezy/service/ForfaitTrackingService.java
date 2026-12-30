@@ -169,6 +169,9 @@ public class ForfaitTrackingService {
             BigDecimal.ZERO : BigDecimal.valueOf(Objects.requireNonNullElse(seller.vatRate(), 20.0)).setScale(2, RoundingMode.HALF_UP);
         String desc = project.getRole() + " — " + m.getTitle() +
             (m.getPercentage() != null ? " (" + m.getPercentage().stripTrailingZeros().toPlainString() + "%)" : "");
+        if (desc.length() > 300) {
+            desc = desc.substring(0, 300);
+        }
 
         InvoiceDtos.Draft draft = new InvoiceDtos.Draft(
             billTo.getId(), project.getId(), null, null, DocumentLanguage.FR, null,

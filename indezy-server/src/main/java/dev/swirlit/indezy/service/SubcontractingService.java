@@ -15,12 +15,14 @@ import dev.swirlit.indezy.model.SubcontractorEntry;
 import dev.swirlit.indezy.model.enums.ExpenseCategory;
 import dev.swirlit.indezy.model.enums.InvoiceStatus;
 import dev.swirlit.indezy.model.enums.OfferPricingKind;
+import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.ExpenseRepository;
 import dev.swirlit.indezy.repository.InvoiceRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.repository.ProjectSubcontractorRepository;
 import dev.swirlit.indezy.repository.SubcontractorEntryRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,6 +51,12 @@ public class SubcontractingService {
     private final SubcontractorEntryRepository entries;
     private final InvoiceRepository invoices;
     private final ExpenseRepository expenses;
+    private ContactRepository contacts;
+
+    @Autowired(required = false)
+    void setContacts(ContactRepository contacts) {
+        this.contacts = contacts;
+    }
 
     @Transactional(readOnly = true)
     public SubcontractingSummary summary(Long freelanceId, Long projectId) {
@@ -85,7 +93,7 @@ public class SubcontractingService {
         ProjectSubcontractor s = new ProjectSubcontractor();
         s.setProject(project);
         s.setFreelanceId(freelanceId);
-        applySubWrite(s, req);
+        applySubWrite(freelanceId, s, req);
         ProjectSubcontractor saved = subcontractors.save(s);
         return new SubcontractorView(saved.getId(), projectId, saved.getContactId(), saved.getNetworkMemberId(),
             saved.getPartnerName(), saved.getDailyCostHt(), saved.getFixedCostHt(), saved.getRole(), saved.getNotes(),
@@ -100,7 +108,7 @@ public class SubcontractingService {
         if (req.version() != null && s.getVersion() != null && !req.version().equals(s.getVersion())) {
             throw new OptimisticLockingFailureException("Subcontractor was modified concurrently");
         }
-        applySubWrite(s, req);
+        applySubWrite(freelanceId, s, req);
         ProjectSubcontractor saved = subcontractors.save(s);
         List<SubcontractorEntry> subEntries = entries.findBySubcontractorIdInOrderByEntryMonthDescIdDesc(List.of(saved.getId()));
         BigDecimal subDays = subEntries.stream().map(SubcontractorEntry::getDays)
@@ -233,7 +241,12 @@ public class SubcontractingService {
             .orElseThrow(() -> new ResourceNotFoundException("Subcontractor not found"));
     }
 
-    private static void applySubWrite(ProjectSubcontractor s, SubcontractorWrite req) {
+    private void applySubWrite(Long freelanceId, ProjectSubcontractor s, SubcontractorWrite req) {
+        if (req.contactId() != null && contacts != null) {
+            contacts.findById(req.contactId())
+                .filter(c -> c.getFreelance() != null && Objects.equals(c.getFreelance().getId(), freelanceId))
+                .orElseThrow(() -> new ResourceNotFoundException("Contact not found"));
+        }
         s.setContactId(req.contactId());
         s.setNetworkMemberId(req.networkMemberId());
         s.setPartnerName(req.partnerName().strip());

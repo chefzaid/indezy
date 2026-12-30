@@ -331,4 +331,21 @@ class SubcontractingServiceTest {
         assertThatThrownBy(() -> service.deleteEntry(1L, 10L, 100L, 202L)).isInstanceOf(ResourceNotFoundException.class);
         assertThatThrownBy(() -> service.deleteEntry(1L, 10L, 100L, 203L)).isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void rejectsForeignContactIdWhenContactRepositoryIsWired() {
+        dev.swirlit.indezy.repository.ContactRepository contacts =
+            org.mockito.Mockito.mock(dev.swirlit.indezy.repository.ContactRepository.class);
+        service.setContacts(contacts);
+        Freelance other = new Freelance();
+        other.setId(99L);
+        dev.swirlit.indezy.model.Contact foreign = new dev.swirlit.indezy.model.Contact();
+        foreign.setId(77L);
+        foreign.setFreelance(other);
+        when(contacts.findById(77L)).thenReturn(Optional.of(foreign));
+
+        assertThatThrownBy(() -> service.createSubcontractor(1L, 10L, new SubcontractorWrite(
+            77L, null, "Foreign Partner", new BigDecimal("500"), null, null, null, null)))
+            .isInstanceOf(ResourceNotFoundException.class);
+    }
 }

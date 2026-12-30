@@ -229,13 +229,13 @@ public class AdminService {
         return new AdminDtos.AiSpendSummary(targetMonth, totalRequests, totalCost, indezyCost, ownKeyCost, byFeature, topAccounts);
     }
 
-    /** Offer scraper / job board site health for the admin console. */
+    /** Global offer scraper / job board site health for the admin console (no tenant exclusions). */
     @Transactional(readOnly = true)
     public OfferSiteHealthDto offerSiteHealth(Long adminId) {
         if (offerSiteHealth == null) {
             return new OfferSiteHealthDto(List.of(), List.of(), false);
         }
-        return offerSiteHealth.health(adminId);
+        return offerSiteHealth.health(null);
     }
 
     @Transactional(readOnly = true)

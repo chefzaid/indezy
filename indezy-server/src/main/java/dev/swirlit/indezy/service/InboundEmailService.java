@@ -255,7 +255,7 @@ public class InboundEmailService {
             String addr = address(recipient);
             Matcher expMatch = EXPENSE.matcher(addr);
             if (expenseService != null && expMatch.matches() && expMatch.group(2).equals(domain)) {
-                Optional<User> owner = users.findByExpenseForwardToken(expMatch.group(1));
+                Optional<User> owner = users.findByExpenseForwardToken(expMatch.group(1)).filter(User::isActive);
                 if (owner.isPresent()) {
                     ResendMailer.Received received = mailer.received(emailId);
                     return expenseService.ingestForwardedEmail(owner.get(), emailId, from, received) ?
@@ -264,7 +264,7 @@ public class InboundEmailService {
             }
             Matcher match = INBOX.matcher(addr);
             if (inbox != null && match.matches() && match.group(2).equals(domain)) {
-                Optional<User> owner = users.findByInboxToken(match.group(1));
+                Optional<User> owner = users.findByInboxToken(match.group(1)).filter(User::isActive);
                 if (owner.isPresent()) {
                     if (inbox.seen(emailId)) {
                         return Outcome.IGNORED;

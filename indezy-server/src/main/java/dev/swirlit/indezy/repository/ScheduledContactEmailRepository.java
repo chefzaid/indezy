@@ -42,6 +42,11 @@ public interface ScheduledContactEmailRepository extends JpaRepository<Scheduled
     int deleteByContactIdIn(@Param("contactIds") java.util.Collection<Long> contactIds);
 
     @Modifying
+    @Query("DELETE FROM ScheduledContactEmail e WHERE e.contact.id = :contactId AND e.campaignId IN :campaignIds")
+    int deleteByContactIdAndCampaignIdIn(@Param("contactId") Long contactId,
+                                         @Param("campaignIds") java.util.Collection<Long> campaignIds);
+
+    @Modifying
     @Query("DELETE FROM ScheduledContactEmail e WHERE e.freelanceId = :freelanceId AND e.id IN :ids")
     int deleteByFreelanceIdAndIdIn(@Param("freelanceId") Long freelanceId, @Param("ids") java.util.Collection<Long> ids);
 

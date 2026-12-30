@@ -90,8 +90,7 @@ public class ProspectionSequenceService {
             r.setFreelanceId(freelanceId);
             r.setContactId(c.getId());
             r.setCurrentStep(1);
-            if (Boolean.TRUE.equals(c.getDoNotContact()) || c.getAnonymizedAt() != null ||
-                c.getEmailBouncedAt() != null || c.getEmailComplainedAt() != null) {
+            if (!isContactable(c)) {
                 r.setStatus(CampaignRecipientStatus.STOPPED_DNC);
                 r.setNextSendAt(null);
             } else {
@@ -156,8 +155,7 @@ public class ProspectionSequenceService {
     public RecipientView resumeRecipient(Long freelanceId, Long campaignId, Long recipientId) {
         CampaignRecipient r = requireRecipient(freelanceId, campaignId, recipientId);
         Contact contact = contacts.findById(r.getContactId()).orElse(null);
-        if (contact == null || Boolean.TRUE.equals(contact.getDoNotContact()) || contact.getAnonymizedAt() != null ||
-            contact.getEmailBouncedAt() != null || contact.getEmailComplainedAt() != null) {
+        if (contact == null || !isContactable(contact)) {
             r.setStatus(CampaignRecipientStatus.STOPPED_DNC);
             r.setNextSendAt(null);
             recipientRepo.save(r);
@@ -184,13 +182,24 @@ public class ProspectionSequenceService {
         if (active.isEmpty()) {
             return 0;
         }
+        List<Long> campaignIds = active.stream().map(CampaignRecipient::getCampaignId).distinct().toList();
         for (CampaignRecipient r : active) {
             r.setStatus(reason);
             r.setNextSendAt(null);
         }
         recipientRepo.saveAll(active);
-        scheduledEmails.deleteByContactIdIn(List.of(contactId));
+        scheduledEmails.deleteByContactIdAndCampaignIdIn(contactId, campaignIds);
         return active.size();
+    }
+
+    /** True when a contact can legally and technically receive sequence emails. */
+    static boolean isContactable(Contact c) {
+        return c != null &&
+            c.getEmail() != null && !c.getEmail().isBlank() &&
+            !Boolean.TRUE.equals(c.getDoNotContact()) &&
+            c.getAnonymizedAt() == null &&
+            c.getEmailBouncedAt() == null &&
+            c.getEmailComplainedAt() == null;
     }
 
     /** Computes the next French working-day send slot (Mon-Fri excluding public holidays, 09:30 Paris). */

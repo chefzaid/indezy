@@ -101,6 +101,10 @@ public class UserController {
     @PostMapping("/change-password")
     public boolean changePassword(@Valid @RequestBody PasswordChangeRequestDto request) {
         Long userId = SecurityUtils.getCurrentUserId();
+        AccountRequestLimiter limiter = this.requestLimiter;
+        if (limiter != null && !limiter.allow("password:" + userId)) {
+            throw new TooManyRequestsException("Too many password change attempts: try again later", Duration.ofMinutes(15));
+        }
         boolean changed = userService.changePassword(userId, request);
         if (changed) {
             // Whoever knew the old password is signed out everywhere else and API tokens are revoked.

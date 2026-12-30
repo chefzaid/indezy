@@ -18,6 +18,9 @@ import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathFactory;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -36,6 +39,8 @@ public class FacturXCheckerService {
 
     public static final int MAX_BYTES = 5 * 1024 * 1024;
     public static final int MAX_PAGES = 20;
+    static final int MAX_XMP_BYTES = 2 * 1024 * 1024;
+    static final int MAX_XML_BYTES = 10 * 1024 * 1024;
 
     private static final Map<String, String> NS = Map.of(
         "rsm", "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100",
@@ -102,8 +107,10 @@ public class FacturXCheckerService {
             // 1. PDF/A-3 XMP conformance check
             boolean pdfA3 = false;
             if (doc.getDocumentCatalog().getMetadata() != null) {
-                String xmp = new String(doc.getDocumentCatalog().getMetadata().toByteArray(), StandardCharsets.UTF_8);
-                pdfA3 = xmp.contains("<pdfaid:part>3</pdfaid:part>") || xmp.contains("pdfaid:part=\"3\"");
+                try (InputStream xmpStream = doc.getDocumentCatalog().getMetadata().createInputStream()) {
+                    String xmp = new String(readBounded(xmpStream, MAX_XMP_BYTES), StandardCharsets.UTF_8);
+                    pdfA3 = xmp.contains("<pdfaid:part>3</pdfaid:part>") || xmp.contains("pdfaid:part=\"3\"");
+                }
             }
             checks.add(new CheckItem("PDF_A3", pdfA3 ? "PASS" : "WARN",
                 pdfA3 ? "PDF/A-3 XMP metadata present" : "Missing PDF/A-3 XMP conformance metadata"));
@@ -207,7 +214,9 @@ public class FacturXCheckerService {
                 if (matchesAttachmentName(entry.getKey(), preferredOnly) ||
                     matchesAttachmentName(spec.getFileUnicode(), preferredOnly) ||
                     matchesAttachmentName(spec.getFile(), preferredOnly)) {
-                    return spec.getEmbeddedFile().toByteArray();
+                    try (InputStream xmlStream = spec.getEmbeddedFile().createInputStream()) {
+                        return readBounded(xmlStream, MAX_XML_BYTES);
+                    }
                 }
             }
         }
@@ -221,6 +230,21 @@ public class FacturXCheckerService {
             }
         }
         return new byte[0];
+    }
+
+    static byte[] readBounded(InputStream in, int maxBytes) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int total = 0;
+        int read;
+        while ((read = in.read(buf)) != -1) {
+            total += read;
+            if (total > maxBytes) {
+                throw new IllegalArgumentException("Embedded PDF stream exceeds the maximum allowed size");
+            }
+            out.write(buf, 0, read);
+        }
+        return out.toByteArray();
     }
 
     private static boolean matchesAttachmentName(String rawName, boolean preferredOnly) {
