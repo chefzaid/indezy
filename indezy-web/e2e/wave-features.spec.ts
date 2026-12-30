@@ -256,4 +256,16 @@ test.describe('Wave 1–5 end-to-end flows', () => {
     await expect(page.locator('[data-facturx-report]')).toBeVisible();
     await expect(page.locator('[data-facturx-report]')).toContainText('F2026-0042');
   });
+
+  test('Client list forwards Glassdoor extension query params to client detail external benchmarks', async ({ page }) => {
+    await mockWorkspaceSession(page, 'en');
+    await mockWorkspaceData(page, 'en');
+    await page.goto('/clients?gdRating=4.3&gdRecommend=82&gdCeo=88&gdCount=145&gdUrl=https%3A%2F%2Fwww.glassdoor.fr%2FAvis%2FAcme');
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByText('Acme').first()).toBeVisible();
+    await page.getByText('Acme').first().click();
+    await expect(page).toHaveURL(/\/clients\/3\?.*gdRating=4\.3/);
+    await expect(page.locator('[data-snapshot-form]')).toBeVisible();
+    await expect(page.locator('[data-snapshot-overall]')).toHaveValue('4.3');
+  });
 });

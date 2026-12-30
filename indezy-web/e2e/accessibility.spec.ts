@@ -246,3 +246,64 @@ test('meets WCAG 2.1 AA on the page not found, in both themes and at phone width
     expect(await violations(page), `not found (${scheme}, ${width}px)`).toEqual([]);
   }
 });
+
+test('meets WCAG 2.2 AA on authenticated form and edit routes', async ({ page }) => {
+  test.setTimeout(120_000);
+  const FORM_PAGES = [
+    '/clients/new',
+    '/clients/3/edit',
+    '/clients/3/contacts/new',
+    '/contacts/new',
+    '/contacts/2/edit',
+    '/sources/new',
+    '/sources/7/edit',
+    '/projects/42/edit'
+  ];
+  for (const { language, theme, phone } of [
+    { language: 'en', theme: 'light', phone: false },
+    { language: 'fr', theme: 'dark', phone: true }
+  ]) {
+    await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1280, height: 900 });
+    await mockWorkspaceSession(page, language);
+    await mockWorkspaceData(page, language);
+    await page.route('**/api/users/preferences', route => route.fulfill({ json: {
+      theme, language, inactivityDays: 14, followUpDays: 5
+    } }));
+    for (const path of FORM_PAGES) {
+      await page.goto(path);
+      await settled(page);
+      await expect(page.locator('h1').first()).toBeVisible();
+      expect(await violations(page), `${path} (${language}, ${theme}${phone ? ', phone' : ''})`).toEqual([]);
+      await expect(page.locator('html'), path).toHaveAttribute('lang', language);
+      if (phone) {
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${path} overflows`).toBeLessThanOrEqual(0);
+      }
+    }
+  }
+});
+
+test('meets WCAG 2.2 AA on public booking cancel, email unsubscribe variants, and English localized routes', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.route('**/api/public/*/status', route => route.fulfill({ json: { subscribed: true, language: 'EN' } }));
+  const PUBLIC_EXTRA_PAGES = [
+    '/book/cancel/cancel-tok-1',
+    '/emails/unsubscribe/weekly-digest#tok-1',
+    '/emails/unsubscribe/network-messages#tok-1',
+    '/emails/unsubscribe/network-notifications#tok-1',
+    '/en',
+    '/en/help'
+  ];
+  for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of PUBLIC_EXTRA_PAGES) {
+      await page.goto(path);
+      await settled(page);
+      await expect(page.locator('h1').first()).toBeVisible();
+      expect(await violations(page), `${path} (${scheme}, ${width}px)`).toEqual([]);
+      if (width === 390) {
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${path} overflows`).toBeLessThanOrEqual(0);
+      }
+    }
+  }
+});

@@ -62,6 +62,17 @@ import { SimulatorService } from '../../services/simulator/simulator.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { saveBlob } from '../../shared/utils/download-file';
+import {
+  SIMULATOR_PRESETS,
+  SimulatorPreset,
+  mapWorkspaceLegalForm,
+  resolveLeverTooltipKey
+} from './simulator-presets';
+import {
+  drawSimulatorCompareChart,
+  drawSimulatorCrossoverChart,
+  drawSimulatorSweepChart
+} from './simulator-charts';
 
 export type SimulatorView = 'compare' | 'expenses' | 'lab' | 'holding' | 'reverse' | 'projection' | 'scenarios';
 export type DisclosureTier = 'essential' | 'optimized' | 'expert';
@@ -81,12 +92,6 @@ type NumericExpenseKey =
   | 'subcontracting'
   | 'otherDeductible'
   | 'homeOfficeUtilitiesAnnual';
-
-interface SimulatorPreset {
-  id: string;
-  labelKey: string;
-  apply: (base: SimulationInput) => SimulationInput;
-}
 
 const VIEWS: readonly SimulatorView[] = ['compare', 'expenses', 'lab', 'holding', 'reverse', 'projection', 'scenarios'];
 
@@ -142,191 +147,7 @@ export class SimulatorsComponent implements OnInit {
     'MAX_NET_UNDER_ARE'
   ];
 
-  readonly presets: readonly SimulatorPreset[] = [
-    {
-      id: 'micro-acre',
-      labelKey: 'simulators.presets.microAcre',
-      apply: base => ({
-        ...base,
-        tjm: 450,
-        billedDays: 160,
-        status: 'MICRO_BNC',
-        remuneration: { ...base.remuneration, acreEligible: true, areMode: 'NONE' }
-      })
-    },
-    {
-      id: 'sasu-are',
-      labelKey: 'simulators.presets.sasuAre',
-      apply: base => ({
-        ...base,
-        tjm: 650,
-        billedDays: 210,
-        status: 'SASU_IS',
-        remuneration: {
-          ...base.remuneration,
-          salaryShare: 0,
-          distributeDividends: false,
-          acreEligible: true,
-          areDailyAmount: 75,
-          areRemainingDays: 540,
-          areMode: 'MAINTIEN'
-        }
-      })
-    },
-    {
-      id: 'sasu-arce',
-      labelKey: 'simulators.presets.sasuArce',
-      apply: base => ({
-        ...base,
-        tjm: 650,
-        billedDays: 210,
-        status: 'SASU_IS',
-        remuneration: {
-          ...base.remuneration,
-          salaryShare: 0.45,
-          distributeDividends: true,
-          acreEligible: true,
-          areDailyAmount: 75,
-          areRemainingDays: 540,
-          areMode: 'ARCE'
-        }
-      })
-    },
-    {
-      id: 'eurl-madelin',
-      labelKey: 'simulators.presets.eurlMadelin',
-      apply: base => ({
-        ...base,
-        tjm: 650,
-        billedDays: 210,
-        status: 'EURL_IS',
-        remuneration: { ...base.remuneration, salaryShare: 0.85, distributeDividends: true },
-        optimizations: {
-          ...base.optimizations,
-          cesuAnnual: 2591,
-          perIndividuelContribution: 6000,
-          madelinMutuellePrevoyance: 3600
-        }
-      })
-    },
-    {
-      id: 'portage-may-pee',
-      labelKey: 'simulators.presets.portageMayPee',
-      apply: base => ({
-        ...base,
-        tjm: 680,
-        billedDays: 205,
-        status: 'PORTAGE',
-        expenses: { ...base.expenses, grandDeplacementDays: 80, grandDeplacementParis: true },
-        optimizations: {
-          ...base.optimizations,
-          mayCseEnabled: true,
-          maySaasMonthly: 0,
-          mayBudgetAnnual: 3000,
-          chequesCadeauxEvents: 4,
-          chequesCultureAnnual: 500,
-          titresRestaurantDays: 180,
-          cesuAnnual: 2591,
-          peeEmployerAbondement: 3500,
-          percolEmployerAbondement: 4000
-        }
-      })
-    },
-    {
-      id: 'sasu-spouse',
-      labelKey: 'simulators.presets.sasuSpouse',
-      apply: base => ({
-        ...base,
-        tjm: 750,
-        billedDays: 210,
-        status: 'SASU_IS',
-        household: { ...base.household, married: true, spouseTaxableIncome: 12000 },
-        remuneration: {
-          ...base.remuneration,
-          salaryShare: 0.35,
-          hasEmployee: true,
-          employeeAnnualGross: 6000
-        },
-        optimizations: {
-          ...base.optimizations,
-          mayCseEnabled: true,
-          maySaasMonthly: 25,
-          mayBudgetAnnual: 3000,
-          chequesCadeauxEvents: 4,
-          titresRestaurantDays: 180,
-          cesuAnnual: 2591,
-          peeEmployerAbondement: 3800,
-          percolEmployerAbondement: 6500,
-          interessementAmount: 8000
-        }
-      })
-    },
-    {
-      id: 'cumul-micro-sasu',
-      labelKey: 'simulators.presets.cumulMicroSasu',
-      apply: base => ({
-        ...base,
-        tjm: 750,
-        billedDays: 215,
-        status: 'CUMUL_MICRO_SASU'
-      })
-    },
-    {
-      id: 'holding-sci',
-      labelKey: 'simulators.presets.holdingSci',
-      apply: base => ({
-        ...base,
-        tjm: 900,
-        billedDays: 215,
-        status: 'HOLDING_SASU_IS',
-        remuneration: { ...base.remuneration, salaryShare: 0.25, distributeDividends: true },
-        optimizations: {
-          ...base.optimizations,
-          holdingEnabled: true,
-          holdingIntegrationFiscale: false,
-          holdingOverheadAnnual: 2500,
-          sciPurchasePrice: 280000,
-          sciGrossYieldPercent: 6.5,
-          sciIsMode: true
-        }
-      })
-    },
-    {
-      id: 'cdi-sasu',
-      labelKey: 'simulators.presets.cdiSasu',
-      apply: base => ({
-        ...base,
-        tjm: 600,
-        billedDays: 60,
-        status: 'CUMUL_CDI_SASU',
-        household: { ...base.household, cdiGrossAnnual: 60000 },
-        remuneration: { ...base.remuneration, salaryShare: 0, distributeDividends: true }
-      })
-    },
-    {
-      id: 'selas-liberal',
-      labelKey: 'simulators.presets.selasLiberal',
-      apply: base => ({
-        ...base,
-        tjm: 750,
-        billedDays: 210,
-        status: 'SELAS_IS',
-        remuneration: { ...base.remuneration, salaryShare: 0.65, shareCapital: 10000 }
-      })
-    },
-    {
-      id: 'zfrr-rural',
-      labelKey: 'simulators.presets.zfrrRural',
-      apply: base => ({
-        ...base,
-        tjm: 650,
-        billedDays: 210,
-        status: 'SASU_IS',
-        activityYear: 1,
-        taxZone: 'ZFRR'
-      })
-    }
-  ];
+  readonly presets: readonly SimulatorPreset[] = SIMULATOR_PRESETS;
 
   private readonly recompute$ = new Subject<void>();
   private resizeObserver: ResizeObserver | null = null;
@@ -700,7 +521,7 @@ export class SimulatorsComponent implements OnInit {
           tjm: p.tjm || this.input.tjm,
           billedDays: p.billedDays || this.input.billedDays,
           vatOptIn: !p.vatExempt,
-          status: this.mapLegalForm(p.legalForm) ?? this.input.status,
+          status: mapWorkspaceLegalForm(p.legalForm) ?? this.input.status,
           expenses: {
             ...this.input.expenses,
             accountant: hasWorkspaceExpenses ? 0 : this.input.expenses.accountant,
@@ -732,26 +553,6 @@ export class SimulatorsComponent implements OnInit {
         this.cdr.markForCheck();
       }
     });
-  }
-
-  private mapLegalForm(legalForm: string | null): LegalStatus | null {
-    switch (legalForm) {
-      case 'MICRO_ENTREPRISE':
-        return 'MICRO_BNC';
-      case 'EI':
-        return 'EI_IR';
-      case 'EURL':
-        return 'EURL_IS';
-      case 'SASU':
-      case 'SAS':
-        return 'SASU_IS';
-      case 'SARL':
-        return 'SARL_MINORITAIRE';
-      case 'PORTAGE':
-        return 'PORTAGE';
-      default:
-        return null;
-    }
   }
 
   runCompare(): void {
@@ -1301,237 +1102,32 @@ export class SimulatorsComponent implements OnInit {
     if (!canvas || !this.comparison?.results.length) {
       return;
     }
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      return;
-    }
-    const results = this.comparison.results;
-    const width = canvas.clientWidth || 720;
-    const rowHeight = 36;
-    const height = Math.max(180, results.length * rowHeight + 48);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
-    canvas.style.height = `${height}px`;
-    ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, width, height);
-
-    const maxCa = Math.max(...results.map(r => r.annualRevenueHt), 1);
-    const labelWidth = 190;
-    const barArea = Math.max(120, width - labelWidth - 72);
-
-    results.forEach((r, idx) => {
-      const y = 16 + idx * rowHeight;
-      ctx.fillStyle = getComputedStyle(canvas).color || '#1f2937';
-      ctx.font = '12px system-ui, sans-serif';
-      ctx.textBaseline = 'middle';
-      const label = this.statusLabel(r.status);
-      ctx.fillText(label.length > 27 ? `${label.slice(0, 26)}…` : label, 4, y + 12);
-
-      let x = labelWidth;
-      const segments: { value: number; color: string }[] = [
-        { value: r.netImmediateCashAnnual, color: '#10b981' },
-        { value: r.taxFreePerksAnnual + r.retirementAndSavingsAnnual, color: '#6366f1' },
-        { value: r.retainedCompanyCashAnnual, color: '#0ea5e9' },
-        { value: this.pureOperatingExpenses(r), color: '#14b8a6' },
-        { value: r.socialContributions, color: '#f59e0b' },
-        { value: r.corporateTax + r.incomeTax + r.flatTaxAndPs + r.pumaTax, color: '#ef4444' }
-      ];
-      for (const seg of segments) {
-        const w = Math.max(0, (seg.value / maxCa) * barArea);
-        if (w > 0.5) {
-          ctx.fillStyle = seg.color;
-          ctx.fillRect(x, y + 4, w, 16);
-          x += w;
-        }
-      }
-      ctx.fillStyle = getComputedStyle(canvas).color || '#1f2937';
-      ctx.fillText(`${r.effectiveRetentionPercent.toFixed(1)}%`, labelWidth + barArea + 8, y + 12);
-    });
+    drawSimulatorCompareChart(
+      canvas,
+      this.comparison.results,
+      status => this.statusLabel(status),
+      result => this.pureOperatingExpenses(result)
+    );
   }
 
   private drawSweepChart(): void {
     const canvas = this.sweepChartRef?.nativeElement;
-    const sweep = this.sweepResult;
-    if (!canvas || !sweep?.points.length) {
+    if (!canvas || !this.sweepResult) {
       return;
     }
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      return;
-    }
-    const width = canvas.clientWidth || 720;
-    const height = 220;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
-    canvas.style.height = `${height}px`;
-    ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, width, height);
-
-    const pad = { left: 58, right: 20, top: 20, bottom: 28 };
-    const plotW = Math.max(100, width - pad.left - pad.right);
-    const plotH = height - pad.top - pad.bottom;
-    const maxY = Math.max(...sweep.points.map(p => Math.max(p.totalNetWealthAnnual, p.netImmediateCashAnnual)), 1);
-    const xOf = (pct: number): number => pad.left + (pct / 100) * plotW;
-    const yOf = (val: number): number => pad.top + plotH - (val / maxY) * plotH;
-
-    // Grid & axes
-    const textColor = getComputedStyle(canvas).color || '#1f2937';
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
-    ctx.lineWidth = 1;
-    for (let i = 0; i <= 4; i++) {
-      const y = pad.top + (plotH * i) / 4;
-      ctx.beginPath();
-      ctx.moveTo(pad.left, y);
-      ctx.lineTo(width - pad.right, y);
-      ctx.stroke();
-      ctx.fillStyle = textColor;
-      ctx.font = '11px system-ui, sans-serif';
-      ctx.fillText(`${Math.round(((4 - i) / 4) * maxY / 1000)}k €`, 4, y + 4);
-    }
-
-    // Statutory vertical markers
-    const markerColors: Record<string, string> = {
-      FOUR_QUARTERS: '#f59e0b',
-      PUMA_FLOOR: '#ef4444',
-      OPTIMAL_WEALTH: '#6366f1',
-      OPTIMAL_SAFE: '#10b981'
-    };
-    for (const m of sweep.markers) {
-      const mx = xOf(m.salarySharePercent);
-      ctx.save();
-      ctx.setLineDash([4, 3]);
-      ctx.strokeStyle = markerColors[m.code] ?? '#64748b';
-      ctx.beginPath();
-      ctx.moveTo(mx, pad.top);
-      ctx.lineTo(mx, pad.top + plotH);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Curves: Total wealth (indigo) & Net immediate cash (emerald)
-    const drawSeries = (getter: (p: SweepResponse['points'][number]) => number, color: string): void => {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      sweep.points.forEach((p, idx) => {
-        const px = xOf(p.salarySharePercent);
-        const py = yOf(getter(p));
-        if (idx === 0) {
-          ctx.moveTo(px, py);
-        } else {
-          ctx.lineTo(px, py);
-        }
-      });
-      ctx.stroke();
-    };
-    drawSeries(p => p.totalNetWealthAnnual, '#6366f1');
-    drawSeries(p => p.netImmediateCashAnnual, '#10b981');
-
-    ctx.fillStyle = textColor;
-    ctx.font = '11px system-ui, sans-serif';
-    for (const pct of [0, 25, 50, 75, 100]) {
-      ctx.fillText(`${pct}%`, xOf(pct) - 10, height - 8);
-    }
+    drawSimulatorSweepChart(canvas, this.sweepResult);
   }
 
   private drawCrossoverChart(): void {
     const canvas = this.crossoverChartRef?.nativeElement;
-    const cross = this.crossoverResult;
-    if (!canvas || !cross?.series.length || !cross.revenuePointsHt.length) {
+    if (!canvas || !this.crossoverResult) {
       return;
     }
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      return;
-    }
-    const width = canvas.clientWidth || 720;
-    const height = 240;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
-    canvas.style.height = `${height}px`;
-    ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, width, height);
-
-    const pad = { left: 58, right: 20, top: 20, bottom: 28 };
-    const plotW = Math.max(100, width - pad.left - pad.right);
-    const plotH = height - pad.top - pad.bottom;
-    const revs = cross.revenuePointsHt;
-    const minX = revs[0];
-    const maxX = Math.max(revs[revs.length - 1], minX + 1);
-    const maxY = Math.max(...cross.series.flatMap(s => s.totalWealthByRevenue), 1);
-    const xOf = (rev: number): number => pad.left + ((rev - minX) / (maxX - minX)) * plotW;
-    const yOf = (val: number): number => pad.top + plotH - (val / maxY) * plotH;
-
-    const textColor = getComputedStyle(canvas).color || '#1f2937';
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
-    ctx.lineWidth = 1;
-    for (let i = 0; i <= 4; i++) {
-      const y = pad.top + (plotH * i) / 4;
-      ctx.beginPath();
-      ctx.moveTo(pad.left, y);
-      ctx.lineTo(width - pad.right, y);
-      ctx.stroke();
-      ctx.fillStyle = textColor;
-      ctx.font = '11px system-ui, sans-serif';
-      ctx.fillText(`${Math.round(((4 - i) / 4) * maxY / 1000)}k €`, 4, y + 4);
-    }
-
-    const palette = ['#10b981', '#f59e0b', '#6366f1', '#0ea5e9', '#ef4444', '#8b5cf6'];
-    cross.series.forEach((s, sIdx) => {
-      ctx.strokeStyle = palette[sIdx % palette.length];
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      s.totalWealthByRevenue.forEach((val, idx) => {
-        const px = xOf(revs[idx]);
-        const py = yOf(val);
-        if (idx === 0) {
-          ctx.moveTo(px, py);
-        } else {
-          ctx.lineTo(px, py);
-        }
-      });
-      ctx.stroke();
-    });
-
-    ctx.fillStyle = textColor;
-    ctx.font = '11px system-ui, sans-serif';
-    for (const r of [40000, 83600, 140000, 200000, 260000]) {
-      ctx.fillText(`${Math.round(r / 1000)}k`, xOf(r) - 10, height - 8);
-    }
+    drawSimulatorCrossoverChart(canvas, this.crossoverResult);
   }
 
   /** Maps a backend optimization lever/delta code to its detailed i18n tooltip key. */
   leverTooltipKey(code: string): string {
-    const map: Record<string, string> = {
-      IK: 'simulators.tooltips.kmPerYear',
-      COMPANY_BIKE: 'simulators.tooltips.companyBike',
-      COMPANY_VEHICLE: 'simulators.tooltips.companyVehicle',
-      GRAND_DEPLACEMENT: 'simulators.tooltips.grandDeplacement',
-      CESU: 'simulators.tooltips.cesu',
-      ANCV: 'simulators.tooltips.ancv',
-      FMD: 'simulators.tooltips.fmd',
-      MAY_CSE: 'simulators.tooltips.mayCse',
-      CRECHE: 'simulators.tooltips.creche',
-      EPARGNE_SALARIALE: 'simulators.tooltips.pee',
-      PEE_PERCOL: 'simulators.tooltips.pee',
-      PER_INDIVIDUEL: 'simulators.tooltips.perIn',
-      PER_MADELIN: 'simulators.tooltips.perMadelin',
-      HOME_OFFICE: 'simulators.tooltips.homeUtils',
-      MADELIN: 'simulators.tooltips.madelin',
-      VPLR: 'simulators.tooltips.vplrQuarters',
-      IP_BOX: 'simulators.tooltips.ipBox',
-      SCPI_USUFRUIT: 'simulators.tooltips.usufruit',
-      ART: 'simulators.tooltips.art',
-      MECENAT: 'simulators.tooltips.mecenat',
-      CIR: 'simulators.tooltips.cir',
-      CII: 'simulators.tooltips.cii',
-      TRADEMARK: 'simulators.tooltips.trademarkRate',
-      GIRARDIN: 'simulators.tooltips.girardin',
-      DONS: 'simulators.tooltips.donsPersonal'
-    };
-    return map[code] ?? 'simulators.tooltips.salaryShare';
+    return resolveLeverTooltipKey(code);
   }
 }

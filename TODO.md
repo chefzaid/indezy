@@ -39,7 +39,7 @@ Second deep codebase-verified consolidation pass targeting newly surfaced functi
   - Expand `QueryCountIntegrationTest`, `NetworkQueryCountIntegrationTest`, `OfferQueryCountIntegrationTest`, and `AdminQueryCountIntegrationTest` to cover all Wave 1–5 & Reputation endpoints.
   - Expand `AccountDeletionIntegrationTest` with missing `USER_COLUMNS` (`viewer_id`, `organizer_id`, `inviter_id`, `target_id`) and Wave 1–5 / Reputation table seeding.
 
-- [ ] **Batch AS — Structural Refactoring & Extended E2E/WCAG Route Coverage**
+- [x] **Batch AS — Structural Refactoring & Extended E2E/WCAG Route Coverage**
   - Decompose `simulators.component.ts` (`simulator-presets.ts` + `simulator-charts.ts`) and `WorkspaceExtendedImportRun.java` (cohesive Wave/Mission Ops import helper).
   - Expand Playwright E2E + WCAG 2.2 AA (`axe-core`) coverage across all uncovered form/unsubscribe/cancel/localized routes and Glassdoor import forwarding.
 

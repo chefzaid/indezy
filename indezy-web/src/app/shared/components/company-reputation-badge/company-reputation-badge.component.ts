@@ -140,15 +140,18 @@ export class CompanyReputationBadgeComponent implements OnChanges {
     if (!this.summary) {
       return null;
     }
-    return this.summary.missionOverall ?? this.summary.interviewOverall;
+    const rating = this.summary.missionOverall ?? this.summary.interviewOverall;
+    return typeof rating === 'number' ? rating : null;
   }
 
   get hasSignals(): boolean {
     const s = this.summary;
-    if (!s) {
+    if (!s || typeof s !== 'object' || Array.isArray(s)) {
       return false;
     }
-    return s.reviewCount > 0 || s.paymentDays !== null || (this.showMargin && s.marginLow !== null && s.marginHigh !== null);
+    const hasPayment = typeof s.paymentDays === 'number';
+    const hasMargin = this.showMargin && typeof s.marginLow === 'number' && typeof s.marginHigh === 'number';
+    return (s.reviewCount ?? 0) > 0 || hasPayment || hasMargin;
   }
 
   get toneClass(): string {
@@ -177,23 +180,23 @@ export class CompanyReputationBadgeComponent implements OnChanges {
         count: s.reviewCount
       }));
     }
-    if (s.wouldWorkAgainPercent !== null) {
+    if (typeof s.wouldWorkAgainPercent === 'number') {
       parts.push(this.translate.instant('network.companies.badgeTooltipRecommend', {
         percent: s.wouldWorkAgainPercent
       }));
     }
-    if (s.paymentDays !== null) {
+    if (typeof s.paymentDays === 'number') {
       parts.push(this.translate.instant('network.companies.badgeTooltipPayment', {
         days: s.paymentDays
       }));
     }
-    if (s.marginLow !== null && s.marginHigh !== null) {
+    if (typeof s.marginLow === 'number' && typeof s.marginHigh === 'number') {
       parts.push(this.translate.instant('network.companies.badgeTooltipMargin', {
         low: s.marginLow,
         high: s.marginHigh
       }));
     }
-    if (s.negativeSignalCount > 0) {
+    if ((s.negativeSignalCount ?? 0) > 0) {
       parts.push(this.translate.instant('network.companies.badgeTooltipFlags', {
         count: s.negativeSignalCount
       }));

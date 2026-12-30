@@ -267,6 +267,8 @@ export const COVERAGE_SOURCES: readonly string[] = [
   'components/seasons/season-dialog/season-dialog.component',
   'components/seasons/season-picker/season-picker.component',
   'components/shared-cv/shared-cv.component',
+  'components/simulators/simulator-charts',
+  'components/simulators/simulator-presets',
   'components/simulators/simulators.component',
   'components/sources/source-form/source-form.component',
   'components/sources/source-list/source-list.component',
