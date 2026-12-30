@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
+import { Subscription } from 'rxjs';
 
 import { RateBenchmarkService, RateFigure, RateRegion, RateSeniority, RateSkills } from '../../../services/rate-benchmark/rate-benchmark.service';
 import { countKey } from '../../../shared/utils/count-key';
@@ -25,6 +27,8 @@ export class RateBenchmarkCardComponent implements OnInit {
 
   private readonly benchmark = inject(RateBenchmarkService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private figureSub?: Subscription;
 
   readonly seniorities: RateSeniority[] = ['JUNIOR', 'CONFIRMED', 'SENIOR', 'EXPERT'];
   readonly regions: RateRegion[] = ['ILE_DE_FRANCE', 'REGIONS', 'REMOTE'];
@@ -35,7 +39,7 @@ export class RateBenchmarkCardComponent implements OnInit {
   figure: RateFigure | null = null;
 
   ngOnInit(): void {
-    this.benchmark.skills().subscribe({
+    this.benchmark.skills().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: skills => {
         this.skills = Array.isArray(skills?.skills) ? skills : null;
         this.skill = this.skills?.skills[0]?.skill ?? null;
@@ -59,11 +63,12 @@ export class RateBenchmarkCardComponent implements OnInit {
   }
 
   private load(): void {
+    this.figureSub?.unsubscribe();
     if (!this.skill) {
       this.changes.markForCheck();
       return;
     }
-    this.benchmark.figure(this.skill, this.seniority, this.region).subscribe({
+    this.figureSub = this.benchmark.figure(this.skill, this.seniority, this.region).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: figure => {
         this.figure = figure;
         this.changes.markForCheck();

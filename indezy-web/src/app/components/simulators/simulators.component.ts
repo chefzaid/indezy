@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -980,9 +981,14 @@ export class SimulatorsComponent implements OnInit {
         this.notifications.success('simulators.scenarios.saved');
         this.loadScenarios();
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
         this.savingScenario = false;
-        this.notifications.error('simulators.scenarios.saveError');
+        if (err?.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.loadScenarios();
+        } else {
+          this.notifications.error('simulators.scenarios.saveError');
+        }
         this.cdr.markForCheck();
       }
     });
@@ -1014,16 +1020,24 @@ export class SimulatorsComponent implements OnInit {
       input: scenario.input,
       version: scenario.version
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
+      next: saved => {
         this.togglingFavoriteIds.delete(scenario.id);
         if (this.editingScenarioId === scenario.id) {
-          this.editingScenarioFavorite = !scenario.favorite;
+          this.editingScenarioFavorite = Boolean(saved?.favorite ?? !scenario.favorite);
+          if (saved?.version !== undefined) {
+            this.editingScenarioVersion = saved.version;
+          }
         }
         this.loadScenarios();
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
         this.togglingFavoriteIds.delete(scenario.id);
-        this.notifications.error('simulators.scenarios.saveError');
+        if (err?.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.loadScenarios();
+        } else {
+          this.notifications.error('simulators.scenarios.saveError');
+        }
       }
     });
   }

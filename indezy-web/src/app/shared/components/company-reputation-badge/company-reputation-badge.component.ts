@@ -59,9 +59,9 @@ import { CompanyReputationService, CompanyReputationSummary } from '../../../ser
       font-size: 0.75rem;
       line-height: 1.4;
       text-decoration: none;
-      color: var(--app-text-primary, inherit);
+      color: var(--app-text);
       background: var(--app-chip-neutral-bg, rgba(100, 116, 139, 0.14));
-      border: 1px solid var(--app-border-subtle, rgba(128, 128, 128, 0.2));
+      border: 1px solid var(--app-border);
       transition: background-color 140ms ease, border-color 140ms ease;
       white-space: nowrap;
     }

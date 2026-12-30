@@ -273,10 +273,20 @@ export class NetworkIdeasComponent implements OnInit {
 
   /** Deletes an idea, once confirmed: its author's while only they voted, any for the administrators. */
   remove(idea: NetworkIdea): void {
+    if (this.pending.has(idea.id)) {
+      return;
+    }
     this.confirm.confirm({ messageKey: 'network.ideas.deleteConfirm', confirmKey: 'common.delete', danger: true })
-      .pipe(switchMap(confirmed => confirmed ? this.ideasService.remove(idea.id).pipe(map(() => true)) : EMPTY))
+      .pipe(switchMap(confirmed => {
+        if (!confirmed || this.pending.has(idea.id)) {
+          return EMPTY;
+        }
+        this.pending.add(idea.id);
+        return this.ideasService.remove(idea.id).pipe(map(() => true));
+      }))
       .subscribe({
         next: () => {
+          this.pending.delete(idea.id);
           this.ideas = (this.ideas ?? []).filter(item => item.id !== idea.id);
           if (this.focused?.id === idea.id) {
             this.focused = null;
@@ -284,7 +294,10 @@ export class NetworkIdeasComponent implements OnInit {
           this.notifications.success('network.ideas.deleted');
           this.changes.markForCheck();
         },
-        error: (error: HttpErrorResponse) => this.notifications.error(error.status === 409 ? 'network.ideas.cannotDelete' : 'network.ideas.saveError')
+        error: (error: HttpErrorResponse) => {
+          this.pending.delete(idea.id);
+          this.notifications.error(error.status === 409 ? 'network.ideas.cannotDelete' : 'network.ideas.saveError');
+        }
       });
   }
 

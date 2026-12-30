@@ -122,7 +122,7 @@ export interface OfferClusterDialogData {
     .delta { padding: 2px 8px; border-radius: 999px; background: rgba(16, 185, 129, 0.16); font-weight: 600; font-size: 0.75rem; }
     .table-wrap { overflow-x: auto; }
     .cluster-table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
-    .cluster-table th, .cluster-table td { padding: 8px 6px; border-bottom: 1px solid var(--app-border-subtle, rgba(128,128,128,0.2)); text-align: left; }
+    .cluster-table th, .cluster-table td { padding: 8px 6px; border-bottom: 1px solid var(--app-border); text-align: left; }
     .cluster-table .num { text-align: right; font-variant-numeric: tabular-nums; }
     .cluster-table .strong { font-weight: 600; }
     .cluster-table tr.current { background: var(--app-chip-indigo-bg); }

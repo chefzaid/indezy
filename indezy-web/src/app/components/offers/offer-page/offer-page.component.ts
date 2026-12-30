@@ -13,6 +13,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Offer, OfferChange, OfferClusterDetail, OfferClusterSibling, OfferView } from '../../../models/offer.models';
 import { describeOfferChange } from '../../../services/offer/offer-history';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { OfferService } from '../../../services/offer/offer.service';
 import { OfferShareService } from '../../../services/offer/offer-share.service';
 import { OfferCardComponent } from '../offer-card/offer-card.component';
@@ -59,7 +60,7 @@ export class OfferPageComponent implements OnInit, OfferActionsHost {
   private readonly translate = inject(TranslateService);
   private readonly locale = inject(LOCALE_ID);
   private readonly backNavigation = inject(BackNavigationService);
-  readonly actions = new OfferActions(this, this.offerService, this.notifications, inject(MatDialog), this.translate);
+  readonly actions = new OfferActions(this, this.offerService, this.notifications, inject(MatDialog), this.translate, inject(ConfirmDialogService));
   private id?: number;
   /** The record being read, dropped when another one is asked: its answer coming later never shows it in the other's place. */
   private reading?: Subscription;

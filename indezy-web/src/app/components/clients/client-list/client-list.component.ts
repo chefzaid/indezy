@@ -367,13 +367,16 @@ export class ClientListComponent implements OnInit, OnDestroy {
   /** Deletes the picked clients once confirmed, and says how many were kept for their missions. */
   deleteSelected(): void {
     const ids = this.selection.ids;
+    if (!ids.length || this.deletingSelection) {
+      return;
+    }
     this.confirmDialog.confirm({
       messageKey: countKey('clients.confirmBulkDelete', ids.length),
       messageParams: { count: ids.length },
       confirmKey: 'common.delete',
       danger: true
     }).subscribe(confirmed => {
-      if (!confirmed) {
+      if (!confirmed || this.deletingSelection) {
         return;
       }
       this.deletingSelection = true;

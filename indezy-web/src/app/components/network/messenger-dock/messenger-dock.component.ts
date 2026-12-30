@@ -8,7 +8,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
-import { catchError, debounceTime, distinctUntilChanged, filter, interval, of, switchMap } from 'rxjs';
+import { Subscription, catchError, debounceTime, distinctUntilChanged, filter, interval, of, switchMap } from 'rxjs';
 
 import { Conversation, MemberCard } from '../../../models';
 import { NetworkService } from '../../../services/network/network.service';
@@ -148,12 +148,16 @@ export class MessengerDockComponent implements OnInit {
     );
   }
 
+  private conversationsSub?: Subscription;
+  private requestsSub?: Subscription;
+
   /** Reads the conversations and pending requests, except on the Messages page. */
   load(): void {
     if (this.onMessagesPage) {
       return;
     }
-    this.api.conversations(false, true).subscribe({
+    this.conversationsSub?.unsubscribe();
+    this.conversationsSub = this.api.conversations(false, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: conversations => {
         this.conversations = conversations;
         this.loaded = true;
@@ -165,7 +169,8 @@ export class MessengerDockComponent implements OnInit {
       }
     });
     if (typeof this.api.requests === 'function') {
-      this.api.requests(true).subscribe({
+      this.requestsSub?.unsubscribe();
+      this.requestsSub = this.api.requests(true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: requests => {
           this.requests = requests;
           this.changes.markForCheck();

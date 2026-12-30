@@ -4,7 +4,7 @@ import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
-import { switchMap } from 'rxjs';
+import { Subscription, switchMap } from 'rxjs';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
@@ -81,15 +81,20 @@ export class NetworkNotificationsComponent implements OnInit {
     });
   }
 
+  private loadSub?: Subscription;
+  markingAllRead = false;
+  readonly busyGroupKeys = new Set<string>();
+
   private load(opening: boolean): void {
-    this.network.notifications().subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.network.notifications().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: groups => {
         this.groups = groups;
         this.sections = NetworkNotificationsComponent.byPeriod(this.shown(), new Date());
         this.loaded = true;
         this.changes.markForCheck();
         if (groups.some(group => !group.read)) {
-          this.network.readNotifications().subscribe({ next: () => this.notices.refresh(), error: () => undefined });
+          this.network.readNotifications().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => this.notices.refresh(), error: () => undefined });
         }
       },
       error: () => {
@@ -129,37 +134,67 @@ export class NetworkNotificationsComponent implements OnInit {
 
   /** Marks every notification read: the tints and dots go, and the counts. */
   markAllRead(): void {
-    this.network.readNotifications().subscribe({
+    if (this.markingAllRead) {
+      return;
+    }
+    this.markingAllRead = true;
+    this.network.readNotifications().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        this.markingAllRead = false;
         this.groups = this.groups.map(group => ({ ...group, read: true }));
         this.sections = NetworkNotificationsComponent.byPeriod(this.shown(), new Date());
         this.notices.refresh();
         this.changes.markForCheck();
       },
-      error: () => this.notifications.error('network.notices.actionError')
+      error: () => {
+        this.markingAllRead = false;
+        this.notifications.error('network.notices.actionError');
+      }
     });
   }
 
   /** Deletes a notification (its group). */
   dismiss(group: NotificationGroup): void {
-    this.network.dismissNotification(group.type, group.postId).subscribe({
+    const key = `${group.type}:${group.postId ?? ''}`;
+    if (this.busyGroupKeys.has(key)) {
+      return;
+    }
+    this.busyGroupKeys.add(key);
+    this.network.dismissNotification(group.type, group.postId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        this.busyGroupKeys.delete(key);
         this.groups = this.groups.filter(item => item.type !== group.type || item.postId !== group.postId);
         this.sections = NetworkNotificationsComponent.byPeriod(this.shown(), new Date());
         this.changes.markForCheck();
       },
-      error: () => this.notifications.error('network.notices.actionError')
+      error: () => {
+        this.busyGroupKeys.delete(key);
+        this.notifications.error('network.notices.actionError');
+      }
     });
   }
 
   /** Turns its kind off, as Profile → Network does: no more of these, in the app nor by email. */
   turnOff(group: NotificationGroup): void {
-    this.network.notificationSettings().pipe(switchMap(settings => this.network.saveNotificationSettings(
-      [...settings.off.filter(type => type !== group.type), group.type], (settings.emailed ?? []).filter(type => type !== group.type))))
-      .subscribe({
-        next: () => this.notifications.success('network.notices.turnedOff'),
-        error: () => this.notifications.error('network.notices.actionError')
-      });
+    const key = `off:${group.type}`;
+    if (this.busyGroupKeys.has(key)) {
+      return;
+    }
+    this.busyGroupKeys.add(key);
+    this.network.notificationSettings().pipe(
+      switchMap(settings => this.network.saveNotificationSettings(
+        [...settings.off.filter(type => type !== group.type), group.type], (settings.emailed ?? []).filter(type => type !== group.type))),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: () => {
+        this.busyGroupKeys.delete(key);
+        this.notifications.success('network.notices.turnedOff');
+      },
+      error: () => {
+        this.busyGroupKeys.delete(key);
+        this.notifications.error('network.notices.actionError');
+      }
+    });
   }
 
   /** Whether the moderators, not a member, tell it. */

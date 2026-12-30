@@ -359,6 +359,7 @@
       "copied": "Copié : collez-le dans votre e-mail",
       "openOpportunity": "Ouvrir l'opportunité",
       "dismiss": "Écarter",
+      "dismissConfirm": "Écarter ce brouillon de relance ?",
       "dismissError": "Le brouillon n'a pas pu être écarté : réessayez",
       "summaryDrafts": "{{drafts}} réponses et relances rédigées, à envoyer",
       "summaryDraftsOne": "{{drafts}} réponse ou relance rédigée, à envoyer",
@@ -3050,6 +3051,8 @@
       "apply": "La candidature n'a pas pu être enregistrée.",
       "alreadyApplied": "Vous avez déjà postulé à cette offre."
     },
+    "confirmWithdraw": "Annuler cette candidature ? L'opportunité restera dans votre pipeline.",
+    "confirmBlockPublisher": "Masquer toutes les offres de {{publisher}} de votre fil ?",
     "notifications": {
       "imported": "« {{role}} » ajoutée au pipeline (étape Contact)",
       "publisherBlocked": "Les offres de {{publisher}} sont masquées de votre fil. Rétablissez-les depuis votre profil.",

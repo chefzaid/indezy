@@ -432,16 +432,37 @@ export class AutopilotQueueComponent implements OnInit {
       });
   }
 
+  readonly dismissingDrafts = new Set<number>();
+
   /** Sets the draft aside, for good. */
   dismiss(draft: AiDraftedFollowUp): void {
-    this.ai.dismissDraft(draft.id).subscribe({
+    if (this.dismissingDrafts.has(draft.id)) {
+      return;
+    }
+    this.confirm.confirm({
+      messageKey: 'dashboard.autopilot.dismissConfirm',
+      confirmKey: 'dashboard.autopilot.dismiss',
+      danger: true
+    }).pipe(
+      filter(Boolean),
+      tap(() => {
+        this.dismissingDrafts.add(draft.id);
+        this.changes.markForCheck();
+      }),
+      switchMap(() => this.ai.dismissDraft(draft.id))
+    ).subscribe({
       next: () => {
+        this.dismissingDrafts.delete(draft.id);
         if (this.queue) {
           this.queue = { ...this.queue, drafts: this.drafts.filter(kept => kept.id !== draft.id) };
         }
         this.changes.markForCheck();
       },
-      error: () => this.notifications.error('dashboard.autopilot.dismissError')
+      error: () => {
+        this.dismissingDrafts.delete(draft.id);
+        this.notifications.error('dashboard.autopilot.dismissError');
+        this.changes.markForCheck();
+      }
     });
   }
 }

@@ -359,6 +359,7 @@
       "copied": "Copied: paste it in your email",
       "openOpportunity": "Open the opportunity",
       "dismiss": "Dismiss",
+      "dismissConfirm": "Discard this drafted follow-up?",
       "dismissError": "The draft could not be set aside: try again",
       "summaryDrafts": "{{drafts}} answers and follow-ups drafted for you to send",
       "summaryDraftsOne": "{{drafts}} answer or follow-up drafted for you to send",
@@ -3050,6 +3051,8 @@
       "apply": "The application could not be recorded.",
       "alreadyApplied": "You already applied to this offer."
     },
+    "confirmWithdraw": "Undo this application? The opportunity will stay in your pipeline.",
+    "confirmBlockPublisher": "Hide all offers from {{publisher}} from your feed?",
     "notifications": {
       "imported": "“{{role}}” added to the pipeline (Contact stage)",
       "publisherBlocked": "Offers from {{publisher}} are hidden from your feed. Bring them back from your profile.",

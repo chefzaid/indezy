@@ -214,14 +214,26 @@ export class CvShareDialogComponent {
     this.changes.markForCheck();
   }
 
+  readonly busyShareIds = new Set<number>();
+
   /** Revokes a link once confirmed: it stops working at once, and only a new link shares the CV again. */
   revoke(share: CvShare): void {
+    if (this.busyShareIds.has(share.id)) {
+      return;
+    }
     this.confirm.confirm({ messageKey: 'cvShares.revokeConfirm', messageParams: { recipient: share.recipient }, confirmKey: 'cvShares.revoke',
       danger: true }).subscribe(confirmed => {
-      if (confirmed) {
+      if (confirmed && !this.busyShareIds.has(share.id)) {
+        this.busyShareIds.add(share.id);
         this.service.revoke(share.id).subscribe({
-          next: () => this.load(),
-          error: () => this.notifications.error('cvShares.revokeError')
+          next: () => {
+            this.busyShareIds.delete(share.id);
+            this.load();
+          },
+          error: () => {
+            this.busyShareIds.delete(share.id);
+            this.notifications.error('cvShares.revokeError');
+          }
         });
       }
     });
@@ -229,12 +241,22 @@ export class CvShareDialogComponent {
 
   /** Removes a revoked or expired link from the history list. */
   remove(share: CvShare): void {
+    if (this.busyShareIds.has(share.id)) {
+      return;
+    }
     this.confirm.confirm({ messageKey: 'cvShares.deleteConfirm', messageParams: { recipient: share.recipient }, confirmKey: 'common.delete',
       danger: true }).subscribe(confirmed => {
-      if (confirmed) {
+      if (confirmed && !this.busyShareIds.has(share.id)) {
+        this.busyShareIds.add(share.id);
         this.service.delete(share.id).subscribe({
-          next: () => this.load(),
-          error: () => this.notifications.error('cvShares.deleteError')
+          next: () => {
+            this.busyShareIds.delete(share.id);
+            this.load();
+          },
+          error: () => {
+            this.busyShareIds.delete(share.id);
+            this.notifications.error('cvShares.deleteError');
+          }
         });
       }
     });

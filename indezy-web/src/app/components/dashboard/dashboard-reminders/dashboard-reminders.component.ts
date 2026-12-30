@@ -166,14 +166,24 @@ export class DashboardRemindersComponent {
     return (this.stats?.statusSuggestions ?? []).filter(suggestion => !this.handled.has(suggestion.interactionId));
   }
 
+  readonly applyingSuggestions = new Set<number>();
+
   /** Moves the opportunity to the stage its contact's words suggest. */
   applySuggestion(suggestion: StatusSuggestion): void {
+    if (this.applyingSuggestions.has(suggestion.interactionId)) {
+      return;
+    }
+    this.applyingSuggestions.add(suggestion.interactionId);
     this.projects.updateStatus(suggestion.projectId, suggestion.suggested).subscribe({
       next: () => {
+        this.applyingSuggestions.delete(suggestion.interactionId);
         this.handled.add(suggestion.interactionId);
         this.notifications.success('dashboard.suggestions.applied');
       },
-      error: () => this.notifications.error('dashboard.suggestions.error')
+      error: () => {
+        this.applyingSuggestions.delete(suggestion.interactionId);
+        this.notifications.error('dashboard.suggestions.error');
+      }
     });
   }
 

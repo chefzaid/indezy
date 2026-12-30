@@ -7,7 +7,7 @@ import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { TranslateModule } from '@ngx-translate/core';
-import { catchError, debounceTime, distinctUntilChanged, map, of, switchMap, tap } from 'rxjs';
+import { Subscription, catchError, debounceTime, distinctUntilChanged, map, of, switchMap, tap } from 'rxjs';
 
 import { GlobalSearchResult, SearchHit } from '../../models/search.models';
 import { GlobalSearchService } from '../../services/search/global-search.service';
@@ -152,23 +152,30 @@ export class GlobalSearchDialogComponent implements OnInit {
     }
   }
 
+  private aiSub?: Subscription;
+  private aiPendingQuery: string | null = null;
+
   /** Asks the AI which opportunities and notes answer the question typed, by its meaning. */
   searchByMeaning(): void {
     const question = this.query.value.trim();
-    if (question.length < MIN_QUERY || this.aiLoading) {
+    if (question.length < MIN_QUERY || (this.aiLoading && this.aiPendingQuery === question)) {
       return;
     }
+    this.aiSub?.unsubscribe();
     this.aiLoading = true;
+    this.aiPendingQuery = question;
     this.aiFailed = false;
-    this.ai.search(question).subscribe({
+    this.aiSub = this.ai.search(question).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: hits => {
         this.aiHits = hits;
         this.aiQuery = question;
         this.aiLoading = false;
+        this.aiPendingQuery = null;
       },
       error: () => {
         this.aiFailed = true;
         this.aiLoading = false;
+        this.aiPendingQuery = null;
       }
     });
   }

@@ -112,7 +112,7 @@ export interface ContractAnalysisDialogData {
     .analysis-content { display: flex; flex-direction: column; gap: 12px; min-width: min(560px, 85vw); }
     .disclaimer { margin: 0; padding: 8px 10px; border-radius: 6px; background: var(--app-chip-neutral-bg); font-size: 0.8125rem; }
     .upload-row { display: flex; align-items: center; gap: 12px; }
-    .error { color: var(--app-danger-text, #dc2626); margin: 0; font-size: 0.875rem; }
+    .error { color: var(--app-danger); margin: 0; font-size: 0.875rem; }
     :host-context(.dark-theme) .error { color: #fca5a5; }
     .summary { margin: 0; font-weight: 500; }
     .apply-item { padding: 6px 10px; border-radius: 6px; background: var(--app-chip-indigo-bg); }

@@ -366,7 +366,7 @@ export class SourceListComponent implements OnInit, OnDestroy {
 
   deleteSelected(): void {
     const ids = this.selection.ids;
-    if (!ids.length) {
+    if (!ids.length || this.deletingSelection) {
       return;
     }
     this.confirmDialog.confirm({
@@ -375,7 +375,7 @@ export class SourceListComponent implements OnInit, OnDestroy {
       confirmKey: 'common.delete',
       danger: true
     }).subscribe(confirmed => {
-      if (!confirmed) {
+      if (!confirmed || this.deletingSelection) {
         return;
       }
       this.deletingSelection = true;

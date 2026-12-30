@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { AbstractControl, FormArray, FormBuilder, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { DecimalPipe } from '@angular/common';
 import { TextFieldModule } from '@angular/cdk/text-field';
@@ -238,17 +240,27 @@ export class InvoiceDraftDialogComponent implements OnInit {
     }
   }
 
+  private readonly destroyRef = inject(DestroyRef);
+  private rateSub?: Subscription;
+  private fetchingCurrency: string | null = null;
+
   fetchEcbRate(): void {
     const currency = this.form.controls.currency.value;
-    if (!currency || currency === 'EUR' || !this.invoiceService || this.fetchingRate) { return; }
+    if (!currency || currency === 'EUR' || !this.invoiceService || (this.fetchingRate && this.fetchingCurrency === currency)) { return; }
+    this.rateSub?.unsubscribe();
     this.fetchingRate = true;
-    this.invoiceService.exchangeRate(currency).subscribe({
+    this.fetchingCurrency = currency;
+    this.rateSub = this.invoiceService.exchangeRate(currency).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (quote) => {
         this.form.controls.exchangeRate.setValue(quote.rateToEur);
         this.form.markAsDirty();
         this.fetchingRate = false;
+        this.fetchingCurrency = null;
       },
-      error: () => { this.fetchingRate = false; }
+      error: () => {
+        this.fetchingRate = false;
+        this.fetchingCurrency = null;
+      }
     });
   }
 

@@ -52,11 +52,17 @@ export class OfferSavedSearchesComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   ngOnInit(): void {
+    this.loadSearches(true);
+  }
+
+  private loadSearches(initial = false): void {
     this.offerService.savedSearches()
       .pipe(catchError(() => of([] as SavedOfferSearch[])), takeUntilDestroyed(this.destroyRef))
       .subscribe(searches => {
         this.searches = searches;
-        this.showSuggestions = this.showSuggestions || history.state?.openSuggestions === true || !searches.length && !suggestionsClosed();
+        if (initial) {
+          this.showSuggestions = this.showSuggestions || history.state?.openSuggestions === true || !searches.length && !suggestionsClosed();
+        }
         this.changes.markForCheck();
       });
   }
@@ -114,7 +120,9 @@ export class OfferSavedSearchesComponent implements OnInit {
       .afterClosed()
       .pipe(
         filter((name): name is string => !!name && name.trim() !== search.name),
-        switchMap(name => this.offerService.updateSearch(search.id, name, offerQueryFromSaved(search.filters))),
+        switchMap(name => search.version !== undefined
+          ? this.offerService.updateSearch(search.id, name, offerQueryFromSaved(search.filters), search.version)
+          : this.offerService.updateSearch(search.id, name, offerQueryFromSaved(search.filters))),
         takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: updated => {
@@ -123,8 +131,14 @@ export class OfferSavedSearchesComponent implements OnInit {
           this.notifications.success('offers.savedSearches.updated', 4000, { name: updated.name });
           this.changes.markForCheck();
         },
-        error: (error: HttpErrorResponse) =>
-          this.notifications.error(error.status === 409 ? 'offers.savedSearches.errors.conflict' : 'offers.savedSearches.errors.update')
+        error: (error: HttpErrorResponse) => {
+          if (error.status === 409) {
+            this.loadSearches();
+            this.notifications.error('offers.savedSearches.errors.conflict');
+          } else {
+            this.notifications.error('offers.savedSearches.errors.update');
+          }
+        }
       });
   }
 
@@ -133,7 +147,10 @@ export class OfferSavedSearchesComponent implements OnInit {
     if (!this.canUpdateFilters(search)) {
       return;
     }
-    this.offerService.updateSearch(search.id, search.name, this.query)
+    const update$ = search.version !== undefined
+      ? this.offerService.updateSearch(search.id, search.name, this.query, search.version)
+      : this.offerService.updateSearch(search.id, search.name, this.query);
+    update$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: updated => {
@@ -142,7 +159,14 @@ export class OfferSavedSearchesComponent implements OnInit {
           this.notifications.success('offers.savedSearches.updated', 4000, { name: updated.name });
           this.changes.markForCheck();
         },
-        error: () => this.notifications.error('offers.savedSearches.errors.update')
+        error: (error: HttpErrorResponse) => {
+          if (error.status === 409) {
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.loadSearches();
+          } else {
+            this.notifications.error('offers.savedSearches.errors.update');
+          }
+        }
       });
   }
 
@@ -154,7 +178,8 @@ export class OfferSavedSearchesComponent implements OnInit {
       .afterClosed()
       .pipe(
         filter((emails): emails is SavedSearchEmailsUpdate => !!emails),
-        switchMap(emails => this.offerService.updateSearchEmails(search.id, emails)),
+        switchMap(emails => this.offerService.updateSearchEmails(
+          search.id, search.version !== undefined ? { ...emails, version: search.version } : emails)),
         takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: updated => {
@@ -162,7 +187,14 @@ export class OfferSavedSearchesComponent implements OnInit {
           this.notifications.success(`offers.savedSearches.emails.saved.${updated.emails.frequency}`, 4000, { name: updated.name });
           this.changes.markForCheck();
         },
-        error: () => this.notifications.error('offers.savedSearches.emails.error')
+        error: (error: HttpErrorResponse) => {
+          if (error.status === 409) {
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.loadSearches();
+          } else {
+            this.notifications.error('offers.savedSearches.emails.error');
+          }
+        }
       });
   }
 

@@ -27,6 +27,7 @@ import { CvVersionService } from '../../../services/cv-profile/cv-version.servic
 import { saveBlob } from '../../utils/download-file';
 import { DiffSegment, changed, wordDiff } from '../../utils/word-diff';
 import { newFacts } from '../../utils/fact-check';
+import { askBeforeClosing } from '../../guards/ask-before-closing';
 import { KeptCvReviewDialogComponent } from '../kept-cv-review-dialog/kept-cv-review-dialog.component';
 
 /** The longest positioning asked for, as the server reads it. */
@@ -134,6 +135,8 @@ export class AiCvRewriteDialogComponent {
   fromFile = false;
 
   constructor() {
+    askBeforeClosing(this.dialogRef, () => !this.approving && !this.savingProfile && !this.downloading && !this.rewriting
+      && (this.blocks.some(b => b.text !== (b.before ?? '') || !b.keep) || (!this.rewrite && this.positioning.trim().length > 0)));
     if (this.data.tailored) {
       this.show(this.data.tailored.rewrite);
       this.loadOpportunities();

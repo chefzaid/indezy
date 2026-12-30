@@ -163,6 +163,7 @@ export interface TagPage {
 export interface SavedPosts {
   page: NetworkPosts;
   tags: string[];
+  version?: number;
 }
 
 /** A document attached to one of the reader's saved posts, linking back to its post. */
@@ -686,6 +687,7 @@ export interface MeetupRef {
 /** An event of the network: a meetup in a place, or a webinar online, its times in Paris time. */
 export interface NetworkMeetup {
   id: number;
+  version?: number;
   title: string;
   description: string | null;
   startsAt: string;
@@ -724,6 +726,7 @@ export interface NewMeetup {
   place: string | null;
   link: string | null;
   tags: string[];
+  version?: number;
 }
 
 /** Who answered an event. */

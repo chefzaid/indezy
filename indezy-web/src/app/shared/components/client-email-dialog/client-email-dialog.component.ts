@@ -69,11 +69,11 @@ export interface ClientEmailDialogData {
         }
         <mat-form-field appearance="outline">
           <mat-label>{{ 'emails.subject' | translate }}</mat-label>
-          <input matInput formControlName="subject" data-client-email-subject>
+          <input matInput formControlName="subject" maxlength="200" data-client-email-subject>
         </mat-form-field>
         <mat-form-field appearance="outline">
           <mat-label>{{ 'emails.body' | translate }}</mat-label>
-          <textarea matInput formControlName="body" rows="12" data-client-email-body></textarea>
+          <textarea matInput formControlName="body" rows="12" maxlength="5000" data-client-email-body></textarea>
         </mat-form-field>
         @if (status?.available && data.attachmentHintKey) {
           <p class="hint attachment-hint" data-client-email-attachment><mat-icon aria-hidden="true">attach_file</mat-icon>{{ data.attachmentHintKey | translate }}</p>

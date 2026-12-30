@@ -52,6 +52,7 @@ export const INTERACTION_CHANNELS: InteractionChannel[] = ['EMAIL', 'PHONE', 'LI
 /** An exchange with a contact; {@code replied} only applies to one the freelancer started (null while waiting). */
 export interface ContactInteraction {
   id?: number;
+  version?: number;
   contactId?: number;
   /** Read-only: whom the exchange was with, and the opportunity it was about. */
   contactName?: string;

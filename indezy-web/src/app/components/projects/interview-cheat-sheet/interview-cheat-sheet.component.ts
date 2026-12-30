@@ -281,6 +281,7 @@ export class InterviewCheatSheetComponent implements OnInit, OnDestroy, LeavesUn
   readonly saving = signal(false);
   readonly dirty = signal(false);
 
+  private projectId = 0;
   private stepId = 0;
   private version: number | null = null;
 
@@ -289,21 +290,25 @@ export class InterviewCheatSheetComponent implements OnInit, OnDestroy, LeavesUn
 
     const params$ = this.route.paramMap ?? of(this.route.snapshot.paramMap);
     params$.pipe(takeUntil(this.destroy$)).subscribe(params => {
-      const projectId = Number(params.get('id'));
+      this.projectId = Number(params.get('id'));
       this.stepId = Number(params.get('stepId'));
-      this.briefSub?.unsubscribe();
-      this.loading.set(true);
-      this.brief.set(null);
-      this.dirty.set(false);
-      this.briefSub = this.service.getBrief(projectId, this.stepId).pipe(takeUntil(this.destroy$)).subscribe({
-        next: (data) => {
-          this.brief.set(data);
-          this.notes.set(data.step.notes ?? '');
-          this.version = data.step.version;
-          this.loading.set(false);
-        },
-        error: () => this.loading.set(false)
-      });
+      this.loadBrief();
+    });
+  }
+
+  private loadBrief(): void {
+    this.briefSub?.unsubscribe();
+    this.loading.set(true);
+    this.brief.set(null);
+    this.dirty.set(false);
+    this.briefSub = this.service.getBrief(this.projectId, this.stepId).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (data) => {
+        this.brief.set(data);
+        this.notes.set(data.step.notes ?? '');
+        this.version = data.step.version;
+        this.loading.set(false);
+      },
+      error: () => this.loading.set(false)
     });
   }
 
@@ -343,10 +348,15 @@ export class InterviewCheatSheetComponent implements OnInit, OnDestroy, LeavesUn
           }
         }
       },
-      error: () => {
+      error: (err: { status?: number }) => {
         this.saving.set(false);
         this.pendingResave = false;
-        this.notifications?.error('steps.saveError');
+        if (err?.status === 409) {
+          this.notifications?.error('errors.recordChangedMeanwhile');
+          this.loadBrief();
+        } else {
+          this.notifications?.error('steps.saveError');
+        }
       }
     });
   }

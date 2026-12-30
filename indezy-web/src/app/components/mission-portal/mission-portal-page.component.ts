@@ -216,7 +216,7 @@ import { saveBlob } from '../../shared/utils/download-file';
     .portal-header {
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px;
       padding: 20px; margin-bottom: 16px; border-radius: 12px; border-top: 4px solid #4f46e5;
-      background: var(--app-surface-card, rgba(128,128,128,0.06));
+      background: var(--app-surface);
     }
     .portal-header h1 { margin: 4px 0; font-size: 1.5rem; }
     .seller-name { margin: 0; font-weight: 600; opacity: 0.8; }

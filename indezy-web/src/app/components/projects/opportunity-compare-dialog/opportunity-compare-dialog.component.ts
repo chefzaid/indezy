@@ -177,7 +177,7 @@ const HOURS_PER_DAY = 7;
     .table-wrap { overflow-x: auto; }
     .compare-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
     .compare-table th, .compare-table td {
-      padding: 10px 8px; border-bottom: 1px solid var(--app-border-subtle, rgba(128, 128, 128, 0.2));
+      padding: 10px 8px; border-bottom: 1px solid var(--app-border);
       text-align: left; vertical-align: top;
     }
     .compare-table .label { font-weight: 600; min-width: 150px; }

@@ -5,6 +5,7 @@ import { Offer, OfferApplicationRequest, OfferStateUpdate, OfferView, publisherK
 import { NotificationService } from '../../../services/notification/notification.service';
 import { OfferService } from '../../../services/offer/offer.service';
 import { leavesView } from '../../../services/offer/offer-query';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { OfferApplyDialogComponent, OfferApplyDialogData } from '../offer-apply-dialog/offer-apply-dialog.component';
 
 /** What the actions on one offer need from the page showing it: the feed's list, or the offer's own page. */
@@ -27,9 +28,12 @@ export interface OfferActionsHost {
  */
 export class OfferActions {
 
+  private readonly withdrawing = new Set<number>();
+  private readonly blocking = new Set<string>();
+
   constructor(private readonly host: OfferActionsHost, private readonly offers: OfferService,
               private readonly notifications: NotificationService, private readonly dialog: MatDialog,
-              private readonly translate: TranslateService) {}
+              private readonly translate: TranslateService, private readonly confirm?: ConfirmDialogService) {}
 
   toggleSaved(offer: Offer): void {
     this.change(offer, { saved: !offer.saved });
@@ -98,16 +102,42 @@ export class OfferActions {
 
   /** Forgets the application at once (the opportunity stays), and puts it back on failure. */
   withdrawApplication(offer: Offer): void {
-    const restore = this.host.checkpoint();
-    this.host.patch(offer.id, { application: undefined });
-    if (this.host.view === 'APPLIED') {
-      this.host.drop(item => item.id === offer.id);
+    if (this.withdrawing.has(offer.id)) {
+      return;
     }
-    this.offers.withdrawApplication(offer.id).subscribe({
-      next: () => this.notifications.success('offers.notifications.withdrawn', 4000),
-      error: () => {
-        restore();
-        this.notifications.error('offers.errors.state');
+    const run = (): void => {
+      if (this.withdrawing.has(offer.id)) {
+        return;
+      }
+      this.withdrawing.add(offer.id);
+      const restore = this.host.checkpoint();
+      this.host.patch(offer.id, { application: undefined });
+      if (this.host.view === 'APPLIED') {
+        this.host.drop(item => item.id === offer.id);
+      }
+      this.offers.withdrawApplication(offer.id).subscribe({
+        next: () => {
+          this.withdrawing.delete(offer.id);
+          this.notifications.success('offers.notifications.withdrawn', 4000);
+        },
+        error: () => {
+          this.withdrawing.delete(offer.id);
+          restore();
+          this.notifications.error('offers.errors.state');
+        }
+      });
+    };
+    if (!this.confirm) {
+      run();
+      return;
+    }
+    this.confirm.confirm({
+      messageKey: 'offers.confirmWithdraw',
+      confirmKey: 'common.confirm',
+      danger: true
+    }).subscribe(confirmed => {
+      if (confirmed) {
+        run();
       }
     });
   }
@@ -118,15 +148,42 @@ export class OfferActions {
     if (!name) {
       return;
     }
-    this.offers.blockPublisher(name).subscribe({
-      next: () => {
-        if (this.host.view === 'FEED') {
-          const key = publisherKey(name);
-          this.host.drop(item => publisherKey(item.company) === key);
+    const key = publisherKey(name);
+    if (this.blocking.has(key)) {
+      return;
+    }
+    const run = (): void => {
+      if (this.blocking.has(key)) {
+        return;
+      }
+      this.blocking.add(key);
+      this.offers.blockPublisher(name).subscribe({
+        next: () => {
+          this.blocking.delete(key);
+          if (this.host.view === 'FEED') {
+            this.host.drop(item => publisherKey(item.company) === key);
+          }
+          this.notifications.success('offers.notifications.publisherBlocked', 6000, { publisher: name });
+        },
+        error: () => {
+          this.blocking.delete(key);
+          this.notifications.error('offers.errors.block');
         }
-        this.notifications.success('offers.notifications.publisherBlocked', 6000, { publisher: name });
-      },
-      error: () => this.notifications.error('offers.errors.block')
+      });
+    };
+    if (!this.confirm) {
+      run();
+      return;
+    }
+    this.confirm.confirm({
+      messageKey: 'offers.confirmBlockPublisher',
+      messageParams: { publisher: name },
+      confirmKey: 'common.confirm',
+      danger: true
+    }).subscribe(confirmed => {
+      if (confirmed) {
+        run();
+      }
     });
   }
 

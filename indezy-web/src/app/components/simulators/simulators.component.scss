@@ -42,7 +42,7 @@
 
 .disclaimer-banner mat-card-content {
   font-size: 0.875rem;
-  color: var(--app-text-secondary, inherit);
+  color: var(--app-text-muted);
 
   mat-icon {
     flex: none;
@@ -151,7 +151,7 @@
 
 .pas-strip {
   padding-top: 10px;
-  border-top: 1px solid var(--app-border-subtle, rgba(128, 128, 128, 0.2));
+  border-top: 1px solid var(--app-border);
 }
 
 .form-actions-bar { padding-top: 4px; }
@@ -167,7 +167,7 @@
 .pas-grid,
 .inline-expenses-panel {
   padding-top: 10px;
-  border-top: 1px dashed var(--app-border-subtle, rgba(128, 128, 128, 0.25));
+  border-top: 1px dashed var(--app-border);
 }
 
 .ca-preview {
@@ -212,7 +212,7 @@
   background: var(--app-chip-neutral-bg);
 
   mat-icon { font-size: 16px; width: 16px; height: 16px; line-height: 16px; }
-  &.cash { background: var(--app-chip-green-bg, rgba(16, 185, 129, 0.14)); }
+  &.cash { background: var(--app-chip-positive-bg); }
   &.wealth { background: var(--app-chip-indigo-bg); }
   &.sev-warning { background: rgba(245, 158, 11, 0.18); color: #92400e; }
 }
@@ -253,7 +253,7 @@
 
   th, td {
     padding: 10px 8px;
-    border-bottom: 1px solid var(--app-border-subtle, rgba(128, 128, 128, 0.2));
+    border-bottom: 1px solid var(--app-border);
     text-align: left;
     white-space: nowrap;
   }
@@ -373,7 +373,7 @@
 .native-num {
   padding: 6px 8px;
   border-radius: 4px;
-  border: 1px solid var(--app-border-subtle, rgba(128, 128, 128, 0.35));
+  border: 1px solid var(--app-border);
   background: transparent;
   color: inherit;
   font: inherit;

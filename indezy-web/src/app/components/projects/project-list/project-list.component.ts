@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, Injector, Input, OnInit, ViewChild, afterNextRender, inject, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, debounce, forkJoin, of, timer } from 'rxjs';
+import { Subscription, catchError, debounce, forkJoin, of, timer } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -280,15 +280,18 @@ export class ProjectListComponent implements OnInit {
     });
   }
 
+  private loadSub?: Subscription;
+
   /** Loads the opportunities; quietly after a bulk action, so the list and its selection bar stay in place meanwhile. */
   loadProjects(quiet = false): void {
     if (!this.currentUser?.id) {
       return;
     }
 
+    this.loadSub?.unsubscribe();
     this.isLoading = !quiet;
     this.loadFailed = false;
-    this.projectService.getByFreelanceId(this.currentUser.id).subscribe({
+    this.loadSub = this.projectService.getByFreelanceId(this.currentUser.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (projects) => {
         this.projects = projects;
         this.selection.retain(projects.map(project => project.id));

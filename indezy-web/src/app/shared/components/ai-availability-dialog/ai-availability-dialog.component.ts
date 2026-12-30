@@ -50,7 +50,7 @@ import { askBeforeClosing } from '../../guards/ask-before-closing';
         <p class="from" data-ai-availability-from>{{ 'ai.availability.from' | translate:{ date: (availableFrom | date:'longDate') } }}</p>
         <mat-form-field appearance="outline" class="full">
           <mat-label>{{ 'ai.availability.linkedin' | translate }}</mat-label>
-          <textarea matInput [formControl]="linkedin" rows="8" data-ai-availability-linkedin></textarea>
+          <textarea matInput [formControl]="linkedin" rows="8" maxlength="3000" data-ai-availability-linkedin></textarea>
         </mat-form-field>
         <button mat-stroked-button type="button" (click)="copy(linkedin.value)" data-ai-availability-copy-linkedin>
           <mat-icon>content_copy</mat-icon>{{ 'ai.availability.copy' | translate }}

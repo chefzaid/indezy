@@ -264,6 +264,7 @@ export interface OfferRateMarket {
 /** Filters of the feed saved under a name, with the offers found for them since they were last opened. */
 export interface SavedOfferSearch {
   id: number;
+  version?: number;
   name: string;
   /** The filters as the server keeps them: unset values are null. */
   filters: Partial<Record<keyof OfferQuery, unknown>>;
@@ -291,6 +292,7 @@ export interface SavedSearchEmailsUpdate {
   frequency: SavedSearchEmailFrequency;
   hour?: number;
   language: EmailLanguage;
+  version?: number;
 }
 
 /** What an unsubscribe link shows without an account. */

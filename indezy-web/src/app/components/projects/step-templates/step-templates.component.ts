@@ -97,20 +97,30 @@ export class StepTemplatesComponent {
       .subscribe(() => this.load());
   }
 
+  readonly deletingTemplateIds = new Set<number>();
+
   remove(template: PipelineTemplate, event: Event): void {
     event.stopPropagation();
+    if (this.deletingTemplateIds.has(template.id)) {
+      return;
+    }
     this.confirmDialog.confirm({
       messageKey: 'steps.templates.deleteConfirm', messageParams: { name: template.name }, danger: true
     }).subscribe(confirmed => {
-      if (!confirmed) {
+      if (!confirmed || this.deletingTemplateIds.has(template.id)) {
         return;
       }
+      this.deletingTemplateIds.add(template.id);
       this.templateService.delete(template.id).subscribe({
         next: () => {
+          this.deletingTemplateIds.delete(template.id);
           this.templates = this.templates.filter(item => item.id !== template.id);
           this.notificationService.success('steps.templates.deleted');
         },
-        error: () => this.notificationService.error('steps.templates.deleteError')
+        error: () => {
+          this.deletingTemplateIds.delete(template.id);
+          this.notificationService.error('steps.templates.deleteError');
+        }
       });
     });
   }

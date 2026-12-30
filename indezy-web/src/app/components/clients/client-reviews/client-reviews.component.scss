@@ -88,7 +88,7 @@
   padding: 12px 14px;
   border-radius: 10px;
   border: 1px solid var(--app-border);
-  background: var(--app-surface-subtle, rgba(148, 163, 184, 0.06));
+  background: var(--app-subtle);
 }
 
 .summary-head {
@@ -292,7 +292,7 @@
   margin: 8px 0;
   padding: 8px 10px;
   border-radius: 8px;
-  background: var(--app-surface-subtle, rgba(148, 163, 184, 0.07));
+  background: var(--app-subtle);
   font-size: 0.85rem;
 
   .note-row {

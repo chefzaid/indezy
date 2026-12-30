@@ -8,7 +8,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
-import { catchError, debounceTime, distinctUntilChanged, filter, interval, of, switchMap } from 'rxjs';
+import { Subscription, catchError, debounceTime, distinctUntilChanged, filter, interval, of, switchMap } from 'rxjs';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 
 import { Conversation, FoundMessage } from '../../../models';
@@ -95,9 +95,13 @@ export class MessagesPageComponent implements OnInit {
     return this.box === 'archived';
   }
 
+  private requestsSub?: Subscription;
+  private conversationsSub?: Subscription;
+
   /** The box shown and the requests' count; {@code background} when read again by an event or the poll, its failures untold. */
   load(background = false): void {
-    this.api.requests(background || this.box !== 'requests').subscribe({
+    this.requestsSub?.unsubscribe();
+    this.requestsSub = this.api.requests(background || this.box !== 'requests').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: requests => {
         this.requestCount = requests.length;
         if (this.box === 'requests') {
@@ -109,9 +113,11 @@ export class MessagesPageComponent implements OnInit {
       error: () => undefined
     });
     if (this.box === 'requests') {
+      this.conversationsSub?.unsubscribe();
       return;
     }
-    this.api.conversations(this.archived, background).subscribe({
+    this.conversationsSub?.unsubscribe();
+    this.conversationsSub = this.api.conversations(this.archived, background).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: conversations => {
         this.conversations = conversations;
         this.loading = false;

@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, OnInit, SimpleChanges, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input, OnChanges, OnInit, SimpleChanges, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { TranslateModule } from '@ngx-translate/core';
+import { Subscription } from 'rxjs';
 
 import { DesSummary, TaxDeadline } from '../../../models';
 import { InvoiceService } from '../../../services/invoice/invoice.service';
@@ -114,6 +116,9 @@ import { InvoiceService } from '../../../services/invoice/invoice.service';
 export class TaxCalendarComponent implements OnInit, OnChanges {
   private readonly invoices = inject(InvoiceService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
+  private desSub?: Subscription;
 
   /** Incremented by the parent page when invoices change so deadlines refresh immediately. */
   @Input() refreshKey = 0;
@@ -125,7 +130,8 @@ export class TaxCalendarComponent implements OnInit, OnChanges {
   openDes(covers: string): void {
     const [y, m] = covers.split('-').map(Number);
     if (!y || !m || !this.invoices.desSummary) { return; }
-    this.invoices.desSummary(y, m).subscribe({
+    this.desSub?.unsubscribe();
+    this.desSub = this.invoices.desSummary(y, m).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (summary) => {
         this.desSummary = summary;
         this.changes.markForCheck();
@@ -146,7 +152,8 @@ export class TaxCalendarComponent implements OnInit, OnChanges {
   }
 
   private load(): void {
-    this.invoices.taxCalendar().subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.invoices.taxCalendar().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: deadlines => {
         this.deadlines = Array.isArray(deadlines) ? deadlines : [];
         this.changes.markForCheck();

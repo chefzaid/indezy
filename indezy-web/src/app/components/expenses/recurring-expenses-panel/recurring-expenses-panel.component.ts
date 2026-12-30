@@ -187,7 +187,7 @@ const VAT_RATES = [0, 5.5, 10, 20];
   `,
   styles: `
     .rep-banner, .rep-card { margin-bottom: 16px; }
-    .rep-banner { border-left: 4px solid var(--app-primary, #1976d2); }
+    .rep-banner { border-left: 4px solid var(--app-link); }
     .rep-banner-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
     .rep-header { display: flex; align-items: center; justify-content: space-between; }
     .rep-header mat-card-title { display: flex; align-items: center; gap: 8px; font-size: 1rem; }

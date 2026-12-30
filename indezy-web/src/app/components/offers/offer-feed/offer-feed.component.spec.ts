@@ -14,6 +14,7 @@ import { Offer, OfferApplicationRequest, OfferPage } from '../../../models/offer
 import { ProjectDto } from '../../../models/project.models';
 import { OfferService } from '../../../services/offer/offer.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { OfferFeedComponent } from './offer-feed.component';
 
 describe('OfferFeedComponent', () => {
@@ -67,7 +68,8 @@ describe('OfferFeedComponent', () => {
         { provide: LOCALE_ID, useValue: 'fr-FR' },
         { provide: ActivatedRoute, useValue: { queryParamMap: params.asObservable() } },
         { provide: OfferService, useValue: service },
-        { provide: NotificationService, useValue: notifications }
+        { provide: NotificationService, useValue: notifications },
+        { provide: ConfirmDialogService, useValue: { confirm: () => of(true) } }
       ]
     });
     navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);

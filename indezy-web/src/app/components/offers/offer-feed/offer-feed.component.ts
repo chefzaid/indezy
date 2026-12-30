@@ -33,6 +33,7 @@ import {
   sameOfferFilters
 } from '../../../services/offer/offer-query';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { dropOffers, patchOffers } from '../../../services/offer/offer-page';
 import { relativeTime } from '../../../shared/utils/relative-time';
 import { OfferCardComponent } from '../offer-card/offer-card.component';
@@ -99,7 +100,7 @@ export class OfferFeedComponent implements OnInit, OfferPageHost, OfferActionsHo
   private readonly translate = inject(TranslateService);
   /** The offers picked for an action on several at once. */
   readonly bulk = new OfferBulkActions(this, this.offerService, this.notifications);
-  readonly actions = new OfferActions(this, this.offerService, this.notifications, this.dialog, this.translate);
+  readonly actions = new OfferActions(this, this.offerService, this.notifications, this.dialog, this.translate, inject(ConfirmDialogService));
   /** Searches again with the same filters (after a failure). */
   private readonly reload$ = new BehaviorSubject<void>(undefined);
   /** The query of the page shown, whose total another page or sort of the same filters reuses. */

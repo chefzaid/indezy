@@ -438,7 +438,7 @@ export class ContactListComponent implements OnInit, OnDestroy {
       confirmKey: 'common.delete',
       danger: true
     }).subscribe(confirmed => {
-      if (!confirmed) {
+      if (!confirmed || this.deletingSelection) {
         return;
       }
       this.deletingSelection = true;

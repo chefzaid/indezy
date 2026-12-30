@@ -178,21 +178,34 @@ export class NetworkEventComponent implements OnInit {
     });
   }
 
+  readonly deletingCommentIds = new Set<number>();
+  cancelling = false;
+
   deleteComment(comment: MeetupComment): void {
     const id = this.meetup?.id;
-    if (!id) {
+    if (!id || this.deletingCommentIds.has(comment.id)) {
       return;
     }
     this.confirm.confirm({
       messageKey: 'network.events.deleteCommentConfirm',
       confirmKey: 'common.delete',
       danger: true
-    }).pipe(switchMap(confirmed => confirmed ? this.meetups.deleteComment(id, comment.id) : EMPTY)).subscribe({
+    }).pipe(switchMap(confirmed => {
+      if (!confirmed || this.deletingCommentIds.has(comment.id)) {
+        return EMPTY;
+      }
+      this.deletingCommentIds.add(comment.id);
+      return this.meetups.deleteComment(id, comment.id);
+    }), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        this.deletingCommentIds.delete(comment.id);
         this.comments = this.comments.filter(item => item.id !== comment.id);
         this.changes.markForCheck();
       },
-      error: () => this.notifications.error('common.deleteError')
+      error: () => {
+        this.deletingCommentIds.delete(comment.id);
+        this.notifications.error('common.deleteError');
+      }
     });
   }
 
@@ -212,8 +225,12 @@ export class NetworkEventComponent implements OnInit {
   }
 
   save(details: NewMeetup): void {
+    if (this.saving) {
+      return;
+    }
     this.saving = true;
-    this.meetups.update(this.meetup!.id, details).subscribe({
+    const payload = this.meetup?.version !== undefined ? { ...details, version: this.meetup.version } : details;
+    this.meetups.update(this.meetup!.id, payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: meetup => {
         this.saving = false;
         this.editing = false;
@@ -223,7 +240,13 @@ export class NetworkEventComponent implements OnInit {
       },
       error: (error: HttpErrorResponse) => {
         this.saving = false;
-        this.notifications.error(error.status === 400 ? 'network.events.invalid' : 'network.events.saveError');
+        if (error.status === 409) {
+          this.editing = false;
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.reload();
+        } else {
+          this.notifications.error(error.status === 400 ? 'network.events.invalid' : 'network.events.saveError');
+        }
         this.changes.markForCheck();
       }
     });
@@ -231,15 +254,28 @@ export class NetworkEventComponent implements OnInit {
 
   /** Cancels the event once confirmed; those who answered are told. */
   cancel(): void {
+    if (this.cancelling) {
+      return;
+    }
     this.confirm.confirm({ messageKey: 'network.events.cancelConfirm', confirmKey: 'network.events.cancelEvent', danger: true })
-      .pipe(switchMap(confirmed => confirmed ? this.meetups.cancel(this.meetup!.id) : EMPTY))
+      .pipe(switchMap(confirmed => {
+        if (!confirmed || this.cancelling) {
+          return EMPTY;
+        }
+        this.cancelling = true;
+        return this.meetups.cancel(this.meetup!.id);
+      }), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: meetup => {
+          this.cancelling = false;
           this.meetup = meetup;
           this.notifications.success('network.events.cancelledDone');
           this.changes.markForCheck();
         },
-        error: () => this.notifications.error('network.events.saveError')
+        error: () => {
+          this.cancelling = false;
+          this.notifications.error('network.events.saveError');
+        }
       });
   }
 }

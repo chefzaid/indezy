@@ -162,7 +162,7 @@
 .kpi {
   padding: 8px 12px;
   border-radius: 8px;
-  background: var(--app-surface-subtle, rgba(148, 163, 184, 0.08));
+  background: var(--app-subtle);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -198,7 +198,7 @@
   padding: 3px 10px;
   border-radius: 999px;
   font-size: 0.8rem;
-  background: var(--app-surface-subtle, rgba(148, 163, 184, 0.12));
+  background: var(--app-subtle);
 
   &.egapro {
     background: rgba(16, 185, 129, 0.14);
@@ -253,7 +253,7 @@
     margin: 0 0 12px;
     padding: 10px 12px;
     border-radius: 8px;
-    background: var(--app-surface-subtle, rgba(99, 102, 241, 0.08));
+    background: var(--app-subtle);
     font-weight: 500;
   }
 

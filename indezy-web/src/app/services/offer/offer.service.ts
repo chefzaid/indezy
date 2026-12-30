@@ -195,8 +195,9 @@ export class OfferService {
   }
 
   /** Renames a saved search and/or updates its filters while preserving email settings. */
-  updateSearch(id: number, name: string, query: OfferQuery): Observable<SavedOfferSearch> {
-    return this.http.put<SavedOfferSearch>(`${this.API_URL}/searches/${id}`, { name, filters: query });
+  updateSearch(id: number, name: string, query: OfferQuery, version?: number): Observable<SavedOfferSearch> {
+    const body = version !== undefined ? { name, filters: query, version } : { name, filters: query };
+    return this.http.put<SavedOfferSearch>(`${this.API_URL}/searches/${id}`, body);
   }
 
   /** Marks a saved search opened: what it found so far is no longer new. */

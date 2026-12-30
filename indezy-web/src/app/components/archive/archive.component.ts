@@ -1,4 +1,5 @@
-import { Component, OnInit, ChangeDetectionStrategy, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, ChangeDetectionStrategy, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -9,7 +10,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
-import { forkJoin } from 'rxjs';
+import { Subscription, forkJoin } from 'rxjs';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { ProjectService } from '../../services/project/project.service';
@@ -84,14 +85,18 @@ export class ArchiveComponent implements OnInit {
     this.loadArchive();
   }
 
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
+
   loadArchive(): void {
     const freelanceId = this.authService.getUser()?.id;
     if (!freelanceId) {
       return;
     }
+    this.loadSub?.unsubscribe();
     this.isLoading = true;
     this.loadFailed = false;
-    this.projectService.getByFreelanceId(freelanceId).subscribe({
+    this.loadSub = this.projectService.getByFreelanceId(freelanceId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: projects => {
         this.archivedProjects = this.toArchived(projects);
         this.selection.retain(this.archivedProjects.map(item => item.id));

@@ -199,19 +199,29 @@ export class ProjectAttachmentsComponent implements OnInit, OnChanges, OnDestroy
     });
   }
 
+  readonly deletingAttachmentIds = new Set<number>();
+
   remove(attachment: ProjectAttachment): void {
+    if (this.deletingAttachmentIds.has(attachment.id)) {
+      return;
+    }
     this.confirmDialog.confirm({
       messageKey: 'projects.attachments.deleteConfirm', messageParams: { name: attachment.fileName }, danger: true
     }).subscribe(confirmed => {
-      if (!confirmed) {
+      if (!confirmed || this.deletingAttachmentIds.has(attachment.id)) {
         return;
       }
+      this.deletingAttachmentIds.add(attachment.id);
       this.attachmentService.delete(attachment.id).subscribe({
         next: () => {
+          this.deletingAttachmentIds.delete(attachment.id);
           this.attachments = this.attachments.filter(item => item.id !== attachment.id);
           this.notificationService.success('projects.attachments.deleted');
         },
-        error: () => this.notificationService.error('projects.attachments.deleteError')
+        error: () => {
+          this.deletingAttachmentIds.delete(attachment.id);
+          this.notificationService.error('projects.attachments.deleteError');
+        }
       });
     });
   }

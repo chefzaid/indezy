@@ -41,7 +41,7 @@ import { trimmedEmail } from '../../../shared/utils/trimmed-email';
             <form [formGroup]="form" (ngSubmit)="send()">
               <mat-form-field appearance="outline" class="full-width">
                 <mat-label>{{ 'common.email' | translate }}</mat-label>
-                <input matInput type="email" formControlName="email" autocomplete="email" data-forgot-email>
+                <input matInput type="email" formControlName="email" maxlength="255" autocomplete="email" data-forgot-email>
                 <mat-icon matSuffix>email</mat-icon>
                 @if (form.controls.email.hasError('required')) {
                   <mat-error>{{ 'auth.emailRequired' | translate }}</mat-error>

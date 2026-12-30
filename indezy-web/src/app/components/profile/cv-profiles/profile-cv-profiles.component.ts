@@ -8,7 +8,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { filter, switchMap } from 'rxjs';
+import { Subscription, filter, switchMap } from 'rxjs';
 import { CvProfile } from '../../../models';
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -294,9 +294,19 @@ export class ProfileCvProfilesComponent implements OnInit {
 
   /** The profile's wording reviewed: in step with the facts again. */
   markReviewed(profile: CvProfile): void {
-    this.service.reviewed(profile.id).subscribe({
-      next: () => this.load(),
-      error: () => this.notifications.error('cvProfiles.saveError')
+    if (this.busyProfileIds.has(profile.id)) {
+      return;
+    }
+    this.busyProfileIds.add(profile.id);
+    this.service.reviewed(profile.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.busyProfileIds.delete(profile.id);
+        this.load();
+      },
+      error: () => {
+        this.busyProfileIds.delete(profile.id);
+        this.notifications.error('cvProfiles.saveError');
+      }
     });
   }
 
@@ -353,8 +363,11 @@ export class ProfileCvProfilesComponent implements OnInit {
     this.service.changed.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load(true));
   }
 
+  private loadSub?: Subscription;
+
   private load(silent = false): void {
-    this.service.list().subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.service.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: profiles => {
         this.profiles = profiles;
         this.changes.markForCheck();
@@ -383,19 +396,41 @@ export class ProfileCvProfilesComponent implements OnInit {
   }
 
   makeDefault(profile: CvProfile): void {
-    this.service.makeDefault(profile.id).subscribe({
-      next: () => this.load(),
-      error: () => this.notifications.error('cvProfiles.saveError')
+    if (this.busyProfileIds.has(profile.id)) {
+      return;
+    }
+    this.busyProfileIds.add(profile.id);
+    this.service.makeDefault(profile.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.busyProfileIds.delete(profile.id);
+        this.load();
+      },
+      error: () => {
+        this.busyProfileIds.delete(profile.id);
+        this.notifications.error('cvProfiles.saveError');
+      }
     });
   }
 
   remove(profile: CvProfile): void {
+    if (this.busyProfileIds.has(profile.id)) {
+      return;
+    }
     this.confirm.confirm({ titleKey: 'cvProfiles.removeTitle', messageKey: 'cvProfiles.removeMessage', messageParams: { name: profile.name },
       confirmKey: 'common.delete', danger: true })
-      .pipe(filter(Boolean), switchMap(() => this.service.remove(profile.id))).subscribe({
-        next: () => this.load(),
+      .pipe(filter(Boolean), switchMap(() => {
+        this.busyProfileIds.add(profile.id);
+        return this.service.remove(profile.id);
+      }), takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.busyProfileIds.delete(profile.id);
+          this.load();
+        },
         // An email went out with it: kept for what it was sent with, to archive instead.
-        error: (error: HttpErrorResponse) => this.notifications.error(error.status === 409 ? 'cvProfiles.sentKept' : 'cvProfiles.saveError', 8000)
+        error: (error: HttpErrorResponse) => {
+          this.busyProfileIds.delete(profile.id);
+          this.notifications.error(error.status === 409 ? 'cvProfiles.sentKept' : 'cvProfiles.saveError', 8000);
+        }
       });
   }
 }

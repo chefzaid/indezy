@@ -92,7 +92,7 @@ import { dashedWords } from '../../shared/utils/dashed-words';
     @media (max-width: 768px) { .shared-card { margin: 16px; } }
     .headline { margin: 0 0 8px; font-size: 1.05rem; }
     .meta-badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
-    .meta-badge { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: .8rem; font-weight: 500; background: var(--app-surface-alt, rgba(0, 0, 0, .06)); color: var(--app-text-muted); }
+    .meta-badge { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: .8rem; font-weight: 500; background: var(--app-subtle); color: var(--app-text-muted); }
     .until { margin: 0 0 16px; color: var(--app-text-muted); }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; }
     .pdf-preview { width: 100%; height: 72vh; min-height: 480px; margin-top: 16px; border: 1px solid var(--app-border); border-radius: 8px; background: #fff; }

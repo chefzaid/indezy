@@ -1,7 +1,10 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnChanges, Output, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, Input, OnChanges, Output, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
@@ -102,9 +105,15 @@ export class ContactInteractionsComponent implements OnChanges {
     return this.form.controls.direction.value === 'OUTGOING';
   }
 
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
+  private editingVersion: number | undefined;
+  readonly busyInteractionIds = new Set<number>();
+
   startAdd(): void {
     this.today = toIsoDate(new Date());
     this.editingId = null;
+    this.editingVersion = undefined;
     this.form.reset({ occurredOn: this.today, channel: 'EMAIL', direction: 'OUTGOING', answer: 'WAITING', summary: '', projectId: null });
     this.formOpen = true;
   }
@@ -112,6 +121,7 @@ export class ContactInteractionsComponent implements OnChanges {
   startEdit(interaction: ContactInteraction): void {
     this.today = toIsoDate(new Date());
     this.editingId = interaction.id ?? null;
+    this.editingVersion = interaction.version;
     this.form.reset({
       occurredOn: interaction.occurredOn,
       channel: interaction.channel,
@@ -126,6 +136,7 @@ export class ContactInteractionsComponent implements OnChanges {
   cancel(): void {
     this.formOpen = false;
     this.editingId = null;
+    this.editingVersion = undefined;
   }
 
   save(): void {
@@ -138,39 +149,54 @@ export class ContactInteractionsComponent implements OnChanges {
       occurredOn, channel, direction,
       replied: direction === 'OUTGOING' && answer !== 'WAITING' ? answer === 'ANSWERED' : null,
       summary: summary.trim() || null,
-      projectId
+      projectId,
+      ...(this.editingId !== null && this.editingVersion !== undefined ? { version: this.editingVersion } : {})
     };
     const request = this.editingId === null
       ? this.contactService.addInteraction(this.contactId, interaction)
       : this.contactService.updateInteraction(this.contactId, this.editingId, interaction);
     this.saving = true;
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.saving = false;
         this.cancel();
         this.notificationService.success('contacts.interactions.saved');
         this.load();
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
         this.saving = false;
-        this.notificationService.error('contacts.interactions.saveError');
+        if (err?.status === 409) {
+          this.notificationService.error('errors.recordChangedMeanwhile');
+          this.cancel();
+          this.load();
+        } else {
+          this.notificationService.error('contacts.interactions.saveError');
+        }
       }
     });
   }
 
   remove(interaction: ContactInteraction): void {
+    if (interaction.id === undefined || this.busyInteractionIds.has(interaction.id)) {
+      return;
+    }
     this.confirmDialog.confirm({ messageKey: 'contacts.interactions.confirmDelete', danger: true }).subscribe(confirmed => {
-      if (!confirmed || interaction.id === undefined) {
+      if (!confirmed || interaction.id === undefined || this.busyInteractionIds.has(interaction.id)) {
         return;
       }
-      this.contactService.deleteInteraction(this.contactId, interaction.id).subscribe({
+      this.busyInteractionIds.add(interaction.id);
+      this.contactService.deleteInteraction(this.contactId, interaction.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
+          this.busyInteractionIds.delete(interaction.id!);
           if (this.editingId === interaction.id) {
             this.cancel();
           }
           this.load();
         },
-        error: () => this.notificationService.error('contacts.interactions.deleteError')
+        error: () => {
+          this.busyInteractionIds.delete(interaction.id!);
+          this.notificationService.error('contacts.interactions.deleteError');
+        }
       });
     });
   }
@@ -180,12 +206,14 @@ export class ContactInteractionsComponent implements OnChanges {
    * three months later unless a day is given; "do not contact" marks the contact so, and sorting it otherwise unmarks it.
    */
   sortAnswer(interaction: ContactInteraction, kind: ReplyKind, writeBackOn: string | null = null): void {
-    if (interaction.id === undefined) {
+    if (interaction.id === undefined || this.busyInteractionIds.has(interaction.id)) {
       return;
     }
     const before = interaction.replyKind;
-    this.contactService.sortAnswer(this.contactId, interaction.id, kind, writeBackOn).subscribe({
+    this.busyInteractionIds.add(interaction.id);
+    this.contactService.sortAnswer(this.contactId, interaction.id, kind, writeBackOn).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: sorted => {
+        this.busyInteractionIds.delete(interaction.id!);
         if (this.history) {
           this.history = { ...this.history, interactions: this.history.interactions.map(kept => kept.id === sorted.id ? sorted : kept) };
         }
@@ -194,7 +222,10 @@ export class ContactInteractionsComponent implements OnChanges {
         }
         this.notificationService.success('contacts.interactions.sorted');
       },
-      error: () => this.notificationService.error('contacts.interactions.sortError')
+      error: () => {
+        this.busyInteractionIds.delete(interaction.id!);
+        this.notificationService.error('contacts.interactions.sortError');
+      }
     });
   }
 
@@ -210,7 +241,8 @@ export class ContactInteractionsComponent implements OnChanges {
   }
 
   private load(): void {
-    this.contactService.getInteractions(this.contactId).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.contactService.getInteractions(this.contactId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: history => this.history = history,
       error: () => this.notificationService.error('contacts.interactions.loadError')
     });

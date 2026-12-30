@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, HostListener, OnInit, QueryList, ViewChildren, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, OnInit, QueryList, ViewChildren, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { DatePipe } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -73,15 +75,19 @@ export class ActivityReportsComponent implements OnInit, LeavesUnsaved {
     this.load();
   }
 
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
+
   load(): void {
     const freelanceId = this.authService.getUser()?.id;
     if (!freelanceId) {
       this.isLoading = false;
       return;
     }
+    this.loadSub?.unsubscribe();
     this.isLoading = true;
     this.loadFailed = false;
-    this.projectService.getByFreelanceId(freelanceId).subscribe({
+    this.loadSub = this.projectService.getByFreelanceId(freelanceId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: projects => {
         this.missions = activeMissions(projects, new Date());
         this.isLoading = false;

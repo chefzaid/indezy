@@ -220,14 +220,24 @@ export class CvVersionsComponent implements OnInit, OnChanges, OnDestroy {
     });
   }
 
+  readonly busyVersionIds = new Set<number>();
+
   /** The version's wording opened in the review again, against the profile as it is now, to edit and keep anew. */
   restore(version: CvVersion): void {
+    if (this.busyVersionIds.has(version.id)) {
+      return;
+    }
+    this.busyVersionIds.add(version.id);
     this.service.review(this.projectId, version.id).subscribe({
       next: rewrite => {
+        this.busyVersionIds.delete(version.id);
         const data: CvReviewData = { tailored: { rewrite, language: version.language }, projectId: this.projectId, versionLabel: version.label ?? '' };
         this.dialog.open(AiCvRewriteDialogComponent, { data, width: '760px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
       },
-      error: () => this.notifications.error('cvVersions.loadError')
+      error: () => {
+        this.busyVersionIds.delete(version.id);
+        this.notifications.error('cvVersions.loadError');
+      }
     });
   }
 
@@ -286,9 +296,19 @@ export class CvVersionsComponent implements OnInit, OnChanges, OnDestroy {
 
   /** The version's wording looked over: in step with the profile's facts again. */
   markReviewed(version: CvVersion): void {
+    if (this.busyVersionIds.has(version.id)) {
+      return;
+    }
+    this.busyVersionIds.add(version.id);
     this.service.reviewed(this.projectId, version.id).subscribe({
-      next: () => this.load(),
-      error: () => this.notifications.error('cvVersions.reviewError')
+      next: () => {
+        this.busyVersionIds.delete(version.id);
+        this.load();
+      },
+      error: () => {
+        this.busyVersionIds.delete(version.id);
+        this.notifications.error('cvVersions.reviewError');
+      }
     });
   }
 
@@ -310,10 +330,22 @@ export class CvVersionsComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   remove(version: CvVersion): void {
+    if (this.busyVersionIds.has(version.id)) {
+      return;
+    }
     this.confirm.confirm({ titleKey: 'cvVersions.removeTitle', messageKey: 'cvVersions.removeMessage', confirmKey: 'common.delete', danger: true })
-      .pipe(filter(Boolean), switchMap(() => this.service.remove(this.projectId, version.id))).subscribe({
-        next: () => this.load(),
-        error: () => this.notifications.error('cvVersions.error')
+      .pipe(filter(Boolean), switchMap(() => {
+        this.busyVersionIds.add(version.id);
+        return this.service.remove(this.projectId, version.id);
+      })).subscribe({
+        next: () => {
+          this.busyVersionIds.delete(version.id);
+          this.load();
+        },
+        error: () => {
+          this.busyVersionIds.delete(version.id);
+          this.notifications.error('cvVersions.error');
+        }
       });
   }
 }

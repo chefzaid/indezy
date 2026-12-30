@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input, OnChanges, OnDestroy, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -247,19 +248,31 @@ export class ProjectJournalComponent implements OnChanges, OnDestroy {
     });
   }
 
+  readonly deletingNoteIds = new Set<number>();
+  readonly deletingExchangeIds = new Set<number>();
+  private editingExchangeVersion: number | undefined;
+
   deleteNote(noteId: number): void {
     const projectId = this.project.id!;
+    if (this.deletingNoteIds.has(noteId)) {
+      return;
+    }
     this.confirmDialog.confirm({ messageKey: 'projects.notes.deleteConfirm', danger: true }).subscribe(confirmed => {
-      if (!confirmed) { return; }
-      this.projectService.deleteProjectNote(projectId, noteId).subscribe({
+      if (!confirmed || this.deletingNoteIds.has(noteId)) { return; }
+      this.deletingNoteIds.add(noteId);
+      this.projectService.deleteProjectNote(projectId, noteId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
+          this.deletingNoteIds.delete(noteId);
           this.notes = this.notes.filter(note => note.id !== noteId);
           if (this.editingNoteId === noteId) {
             this.cancelEditNote();
           }
           this.refreshEntries();
         },
-        error: () => this.notificationService.error('projects.notes.deleteError')
+        error: () => {
+          this.deletingNoteIds.delete(noteId);
+          this.notificationService.error('projects.notes.deleteError');
+        }
       });
     });
   }
@@ -267,6 +280,7 @@ export class ProjectJournalComponent implements OnChanges, OnDestroy {
   startRecording(): void {
     this.today = toIsoDate(new Date());
     this.editingExchangeId = null;
+    this.editingExchangeVersion = undefined;
     const defaultContact = this.contacts.length === 1 && !this.contacts[0].doNotContact ? this.contacts[0].id! : null;
     this.exchangeForm.reset({ contactId: defaultContact, occurredOn: this.today,
       channel: 'EMAIL', direction: 'OUTGOING', answered: null, summary: '' });
@@ -280,6 +294,7 @@ export class ProjectJournalComponent implements OnChanges, OnDestroy {
     }
     this.today = toIsoDate(new Date());
     this.editingExchangeId = exchange.id;
+    this.editingExchangeVersion = exchange.version;
     this.exchangeForm.reset({
       contactId: exchange.contactId,
       occurredOn: exchange.occurredOn,
@@ -295,6 +310,7 @@ export class ProjectJournalComponent implements OnChanges, OnDestroy {
   cancelExchange(): void {
     this.recording = false;
     this.editingExchangeId = null;
+    this.editingExchangeVersion = undefined;
     this.exchangeForm.controls.contactId.enable();
   }
 
@@ -307,41 +323,53 @@ export class ProjectJournalComponent implements OnChanges, OnDestroy {
     this.isSavingExchange = true;
     const payload: ContactInteraction = {
       occurredOn, channel, direction, replied: direction === 'OUTGOING' ? answered : null, summary: summary.trim() || null,
-      projectId: this.project.id
+      projectId: this.project.id,
+      ...(this.editingExchangeId !== null && this.editingExchangeVersion !== undefined ? { version: this.editingExchangeVersion } : {})
     };
     const request = this.editingExchangeId !== null
       ? this.contactService.updateInteraction(contactId, this.editingExchangeId, payload)
       : this.contactService.addInteraction(contactId, payload);
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.isSavingExchange = false;
         this.cancelExchange();
         this.loadExchanges();
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
         this.isSavingExchange = false;
-        this.notificationService.error('contacts.interactions.saveError');
+        if (err?.status === 409) {
+          this.notificationService.error('errors.recordChangedMeanwhile');
+          this.cancelExchange();
+          this.loadExchanges();
+        } else {
+          this.notificationService.error('contacts.interactions.saveError');
+        }
       }
     });
   }
 
   deleteExchange(exchange: ContactInteraction): void {
-    if (!exchange.id || !exchange.contactId) {
+    if (!exchange.id || !exchange.contactId || this.deletingExchangeIds.has(exchange.id)) {
       return;
     }
     this.confirmDialog.confirm({ messageKey: 'contacts.interactions.confirmDelete', danger: true }).subscribe(confirmed => {
-      if (!confirmed) {
+      if (!confirmed || !exchange.id || this.deletingExchangeIds.has(exchange.id)) {
         return;
       }
-      this.contactService.deleteInteraction(exchange.contactId!, exchange.id!).subscribe({
+      this.deletingExchangeIds.add(exchange.id);
+      this.contactService.deleteInteraction(exchange.contactId!, exchange.id!).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
+          this.deletingExchangeIds.delete(exchange.id!);
           this.exchanges = this.exchanges.filter(item => item.id !== exchange.id);
           if (this.editingExchangeId === exchange.id) {
             this.cancelExchange();
           }
           this.refreshEntries();
         },
-        error: () => this.notificationService.error('contacts.interactions.deleteError')
+        error: () => {
+          this.deletingExchangeIds.delete(exchange.id!);
+          this.notificationService.error('contacts.interactions.deleteError');
+        }
       });
     });
   }

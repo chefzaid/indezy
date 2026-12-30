@@ -51,6 +51,7 @@ export class OfferSitesComponent implements OnInit {
   private readonly number = new Intl.NumberFormat(this.locale);
   private now = Date.now();
   private runningPoll?: Subscription;
+  private loadSub?: Subscription;
 
   ngOnInit(): void {
     this.load();
@@ -62,12 +63,13 @@ export class OfferSitesComponent implements OnInit {
   }
 
   load(silent = false): void {
+    this.loadSub?.unsubscribe();
     if (!silent) {
       this.loading = true;
       this.failed = false;
       this.changes.markForCheck();
     }
-    this.offerService.siteHealth().subscribe({
+    this.loadSub = this.offerService.siteHealth().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: health => {
         this.health = health;
         this.now = Date.now();

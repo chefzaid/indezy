@@ -13,6 +13,7 @@ import { AiService } from '../../../services/ai/ai.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { saveBlob } from '../../utils/download-file';
 import { DiffSegment, wordDiff } from '../../utils/word-diff';
+import { askBeforeClosing } from '../../guards/ask-before-closing';
 
 /**
  * The kept Word CV reworded for a mission, or translated into {@code language}, and what to do with the file written from
@@ -106,6 +107,10 @@ export class KeptCvReviewDialogComponent {
   readonly paragraphMax = PARAGRAPH_MAX;
   readonly paragraphs: Reviewed[] = this.data.review.changes.map(change => ({ change, keep: true, text: change.after }));
   busy = false;
+
+  constructor() {
+    askBeforeClosing(this.dialogRef, () => !this.busy && this.paragraphs.some(p => !p.keep || p.text !== p.change.after));
+  }
 
   /** The paragraphs kept with some text. */
   get kept(): Reviewed[] {

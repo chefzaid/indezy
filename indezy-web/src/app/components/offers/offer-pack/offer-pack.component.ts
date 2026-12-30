@@ -74,7 +74,7 @@ import { dashedWords } from '../../../shared/utils/dashed-words';
         }
         <mat-form-field appearance="outline" class="full">
           <mat-label>{{ 'ai.pack.message' | translate }}</mat-label>
-          <textarea matInput [formControl]="message" rows="7" data-offer-pack-message></textarea>
+          <textarea matInput [formControl]="message" rows="7" maxlength="5000" data-offer-pack-message></textarea>
           @if (channel.value === 'LINKEDIN') {
             <mat-hint align="end">{{ message.value.length }}/300</mat-hint>
           }

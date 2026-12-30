@@ -6,6 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 export interface RenameTagDialogData {
   tags: string[];
@@ -50,6 +51,7 @@ export class RenameTagDialogComponent {
     @Inject(MAT_DIALOG_DATA) public data: RenameTagDialogData
   ) {
     this.from = data.tags[0] ?? '';
+    askBeforeClosing(this.dialogRef, () => this.to.trim().length > 0);
   }
 
   onConfirm(): void {

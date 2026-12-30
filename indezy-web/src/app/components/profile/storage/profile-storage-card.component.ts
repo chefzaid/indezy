@@ -49,7 +49,7 @@ interface StorageCategoryRow {
   styles: [`
     .storage-card {
       padding: 12px 0 18px;
-      border-bottom: 1px solid var(--app-border-subtle, rgba(128, 128, 128, 0.2));
+      border-bottom: 1px solid var(--app-border);
       margin-bottom: 16px;
       display: flex;
       flex-direction: column;

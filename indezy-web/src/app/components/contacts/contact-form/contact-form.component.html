@@ -34,7 +34,7 @@
               <div class="form-row">
                 <mat-form-field appearance="outline" class="half-width">
                   <mat-label>{{ 'common.email' | translate }}</mat-label>
-                  <input aria-label="{{ 'common.email' | translate }}" matInput type="email" formControlName="email" autocomplete="off">
+                  <input aria-label="{{ 'common.email' | translate }}" matInput type="email" formControlName="email" maxlength="255" autocomplete="off">
                   <mat-error>{{ getFieldError('email') }}</mat-error>
                 </mat-form-field>
                 <mat-form-field appearance="outline" class="half-width">

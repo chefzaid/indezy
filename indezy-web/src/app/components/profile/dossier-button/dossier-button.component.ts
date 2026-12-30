@@ -8,7 +8,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, Subscription } from 'rxjs';
 import { AiCvReviewed, AiCvRewrite, CvProfile, DocumentLanguage, KeptCvReview } from '../../../models';
 import { AiService, aiErrorKey, keptCvErrorKey } from '../../../services/ai/ai.service';
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
@@ -166,10 +166,13 @@ export class DossierButtonComponent {
   /** The CV file kept in the profile, read once the menu first opens, to tailor from it too; none kept, none offered. */
   keptFile: string | null = null;
   private keptFileRead = false;
+  private profilesSub?: Subscription;
+  private keptFileSub?: Subscription;
 
   loadKeptFile(): void {
     if (!this.tailored) {
-      this.cvProfiles?.list?.(true)?.subscribe({
+      this.profilesSub?.unsubscribe();
+      this.profilesSub = this.cvProfiles?.list?.(true)?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: list => {
           this.activeProfiles = list.filter(p => !p.archived);
           this.changes.markForCheck();
@@ -182,7 +185,8 @@ export class DossierButtonComponent {
       return;
     }
     this.keptFileRead = true;
-    this.cvFiles.info().subscribe({
+    this.keptFileSub?.unsubscribe();
+    this.keptFileSub = this.cvFiles.info().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: cv => {
         this.keptFile = cv?.fileName ?? null;
         this.changes.markForCheck();

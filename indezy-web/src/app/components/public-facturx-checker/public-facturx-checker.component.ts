@@ -140,21 +140,18 @@ export interface FacturXCheckReport {
     .drop-zone { border: 2px dashed var(--app-border); border-radius: 12px; padding: 32px 16px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
     .big-icon { font-size: 40px; width: 40px; height: 40px; opacity: 0.7; }
     .privacy-note { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; opacity: 0.8; margin: 8px 0 0; }
-    .error-text { color: var(--app-danger-text, #b91c1c); margin-top: 12px; }
+    .error-text { color: var(--app-danger); margin-top: 12px; }
     .center-state { display: flex; justify-content: center; padding: 32px; }
     .check-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
     .check-list li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--app-border); }
     .detail { margin: 2px 0 0; opacity: 0.8; font-size: 0.9rem; }
-    .icon-pass { color: var(--app-success-text, #047857); }
-    .icon-warn { color: var(--app-warning-text, #b45309); }
-    .icon-fail { color: var(--app-danger-text, #b91c1c); }
-    :host-context(.dark-theme) .error-text, :host-context(.dark-theme) .icon-fail { color: #fca5a5; }
-    :host-context(.dark-theme) .icon-pass { color: #6ee7b7; }
-    :host-context(.dark-theme) .icon-warn { color: #fcd34d; }
+    .icon-pass { color: var(--app-positive); }
+    .icon-warn { color: var(--app-warning); }
+    .icon-fail { color: var(--app-danger); }
     .badge { padding: 2px 8px; border-radius: 10px; font-size: 0.85rem; }
-    .badge-pass { background: #d1fae5; color: #065f46; }
-    .badge-warn { background: #fef3c7; color: #92400e; }
-    .badge-fail { background: #fee2e2; color: #991b1b; }
+    .badge-pass { background: var(--app-chip-positive-bg); color: var(--app-chip-positive-text); }
+    .badge-warn { background: var(--app-chip-warning-bg); color: var(--app-chip-warning-text); }
+    .badge-fail { background: var(--app-chip-danger-bg); color: var(--app-chip-danger-text); }
     .extracted-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--app-border); }
     .extracted-grid div { display: flex; flex-direction: column; gap: 2px; }
     .extracted-grid span { font-size: 0.8rem; opacity: 0.75; }
