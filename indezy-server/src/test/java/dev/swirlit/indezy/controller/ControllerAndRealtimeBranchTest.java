@@ -290,8 +290,8 @@ class ControllerAndRealtimeBranchTest {
             recCtrl.updateRecurring(1L, null);
             recCtrl.deleteRecurring(1L);
             recCtrl.rotateForwardingAddress();
-            recCtrl.dismissForwarded(2L);
-            verify(recSvc).dismissForwarded(7L, 2L);
+            recCtrl.dismissForwarded(2L, null);
+            verify(recSvc).dismissForwarded(7L, 2L, null);
 
             // SubcontractingController update/delete/deleteEntry
             dev.swirlit.indezy.service.SubcontractingService subSvc = mock(dev.swirlit.indezy.service.SubcontractingService.class);

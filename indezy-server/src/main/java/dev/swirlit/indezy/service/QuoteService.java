@@ -143,6 +143,9 @@ public class QuoteService {
     @Transactional
     public QuoteDtos.Quote send(Long freelanceId, Long id, QuoteDtos.Send request) {
         Quote quote = draft(freelanceId, id);
+        if (request != null) {
+            OptimisticLocks.check(Quote.class, id, request.version(), quote.getVersion());
+        }
         BillingIdentityDto seller = identity(freelanceId);
         if (!Boolean.TRUE.equals(seller.complete())) {
             throw new InvalidStateException("Complete the billing identity before sending a quote");

@@ -42,6 +42,9 @@ final class InvoiceIssuanceService {
 
     InvoiceDtos.Invoice issue(Long freelanceId, Long id, InvoiceDtos.Issue request) {
         Invoice invoice = service.draft(freelanceId, id);
+        if (request != null) {
+            OptimisticLocks.check(Invoice.class, id, request.version(), invoice.getVersion());
+        }
         BillingIdentityDto seller = BillingIdentityService.toDto(service.freelancesRepo().findById(freelanceId)
             .orElseThrow(() -> new ResourceNotFoundException("Workspace not found")));
         if (!Boolean.TRUE.equals(seller.complete())) {

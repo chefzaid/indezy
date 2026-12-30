@@ -208,7 +208,7 @@ public class TestimonialService {
         testimonial.setText(answer.text().strip());
         testimonial.setStatus(TestimonialStatus.RECEIVED);
         testimonial.setReceivedAt(clock.instant());
-        testimonials.save(testimonial);
+        testimonials.saveAndFlush(testimonial);
         if (webhooks != null) {
             webhooks.publish(testimonial.getFreelanceId(), WebhookEvent.TESTIMONIAL_RECEIVED, WebhookPayloads.testimonial(testimonial));
         }

@@ -6,6 +6,7 @@ import dev.swirlit.indezy.repository.BookingRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.InboxEmailRepository;
+import dev.swirlit.indezy.repository.MissionPortalLinkRepository;
 import dev.swirlit.indezy.repository.NetworkInvitationRepository;
 import dev.swirlit.indezy.repository.ProjectSubcontractorRepository;
 import dev.swirlit.indezy.repository.ScheduledContactEmailRepository;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Anonymizes the contacts dormant beyond their account's retention period (see docs/features.md#contact-privacy), for
@@ -44,11 +46,17 @@ public class ContactRetentionService {
     private NetworkInvitationRepository invitations;
     private BookingRepository bookings;
     private ProjectSubcontractorRepository subcontractors;
+    private MissionPortalLinkRepository missionPortalLinks;
     private dev.swirlit.indezy.repository.CampaignRecipientRepository campaignRecipients;
 
     @Autowired(required = false)
     void setCampaignRecipientRepository(dev.swirlit.indezy.repository.CampaignRecipientRepository repo) {
         this.campaignRecipients = repo;
+    }
+
+    @Autowired(required = false)
+    void setMissionPortalLinkRepository(MissionPortalLinkRepository portalLinkRepo) {
+        this.missionPortalLinks = portalLinkRepo;
     }
 
     @Autowired(required = false)
@@ -105,6 +113,16 @@ public class ContactRetentionService {
             }
             if (subcontractors != null) {
                 subcontractors.anonymizeContacts(dormant, PLACEHOLDER);
+            }
+            if (missionPortalLinks != null) {
+                List<String> emails = contacts.findNonBlankEmailsByIdIn(dormant).stream()
+                    .filter(email -> email != null && !email.isBlank())
+                    .map(email -> email.strip().toLowerCase(Locale.ROOT))
+                    .distinct()
+                    .toList();
+                if (!emails.isEmpty()) {
+                    missionPortalLinks.clearRecipientEmails(freelanceId, emails);
+                }
             }
             if (campaignRecipients != null) {
                 campaignRecipients.deleteByContactIdIn(dormant);

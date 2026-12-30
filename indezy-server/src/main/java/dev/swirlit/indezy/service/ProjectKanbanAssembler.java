@@ -102,7 +102,7 @@ class ProjectKanbanAssembler {
                 toSave.add(project);
             }
         }
-        projectRepository.saveAll(toSave);
+        projectRepository.saveAllAndFlush(toSave);
         log.info("Reordered {} kanban cards for freelance: {}", toSave.size(), freelanceId);
     }
 
@@ -135,6 +135,7 @@ class ProjectKanbanAssembler {
         card.setTotalSteps(steps.size());
         card.setCompletedSteps((int) steps.stream().filter(InterviewStep::isCompleted).count());
         card.setFailedSteps((int) steps.stream().filter(InterviewStep::isFailed).count());
+        card.setVersion(project.getVersion());
 
         return card;
     }

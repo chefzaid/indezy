@@ -118,7 +118,11 @@ public class RecurringExpenseService {
     /** Idempotently confirms a recurring subscription for the requested month (defaults to current month). */
     @Transactional
     public ExpenseDtos.Expense confirmRecurring(Long freelanceId, Long id, ConfirmRecurringRequest req) {
-        RecurringExpense template = requireRecurring(freelanceId, id);
+        RecurringExpense template = recurringRepo.lockByIdAndFreelanceId(id, freelanceId)
+            .orElseGet(() -> requireRecurring(freelanceId, id));
+        if (req != null) {
+            OptimisticLocks.check(RecurringExpense.class, id, req.version(), template.getVersion());
+        }
         YearMonth target;
         if (req != null && req.month() != null && !req.month().isBlank()) {
             try {
@@ -155,7 +159,7 @@ public class RecurringExpenseService {
         if (previous == null || target.isAfter(previous)) {
             template.setLastGeneratedMonth(monthKey);
         }
-        recurringRepo.save(template);
+        recurringRepo.saveAndFlush(template);
         return toExpenseDto(expense, receiptId);
     }
 
@@ -166,7 +170,7 @@ public class RecurringExpenseService {
             byte[] bytes = new byte[20];
             RANDOM.nextBytes(bytes);
             user.setExpenseForwardToken(HexFormat.of().formatHex(bytes));
-            userRepo.save(user);
+            userRepo.saveAndFlush(user);
         }
         String domain = mailProperties.replyDomain();
         boolean enabled = mailProperties.replies() && domain != null && !domain.isBlank();
@@ -226,6 +230,9 @@ public class RecurringExpenseService {
     @Transactional
     public ExpenseDtos.Expense confirmForwarded(Long freelanceId, Long draftId, ConfirmForwardedRequest req) {
         ForwardedExpenseDraft draft = requireDraft(freelanceId, draftId);
+        if (req != null) {
+            OptimisticLocks.check(ForwardedExpenseDraft.class, draftId, req.version(), draft.getVersion());
+        }
         if (draft.getStatus() != ForwardedExpenseDraft.Status.PENDING_REVIEW) {
             throw new InvalidStateException("This forwarded receipt has already been processed");
         }
@@ -250,13 +257,19 @@ public class RecurringExpenseService {
         Expense saved = saveExpenseFromFields(new ExpenseSpec(freelanceId, spentOn, label, category, amount, vatRate,
             projectId, rebillable, draft.getReceiptId(), "Forwarded receipt"));
         draft.setStatus(ForwardedExpenseDraft.Status.CONFIRMED);
-        forwardedRepo.save(draft);
+        forwardedRepo.saveAndFlush(draft);
         return toExpenseDto(saved, draft.getReceiptId());
     }
 
     @Transactional
     public void dismissForwarded(Long freelanceId, Long draftId) {
+        dismissForwarded(freelanceId, draftId, null);
+    }
+
+    @Transactional
+    public void dismissForwarded(Long freelanceId, Long draftId, Long version) {
         ForwardedExpenseDraft draft = requireDraft(freelanceId, draftId);
+        OptimisticLocks.check(ForwardedExpenseDraft.class, draftId, version, draft.getVersion());
         if (draft.getStatus() != ForwardedExpenseDraft.Status.PENDING_REVIEW) {
             throw new InvalidStateException("This forwarded receipt has already been processed");
         }
@@ -268,7 +281,7 @@ public class RecurringExpenseService {
             draft.setReceiptId(null);
         }
         draft.setStatus(ForwardedExpenseDraft.Status.DISMISSED);
-        forwardedRepo.save(draft);
+        forwardedRepo.saveAndFlush(draft);
     }
 
     /** Official 2026 French solo meal allowance breakdown (DGFiP / URSSAF). */

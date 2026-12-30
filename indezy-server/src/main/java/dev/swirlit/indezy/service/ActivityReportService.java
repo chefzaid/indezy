@@ -294,8 +294,14 @@ public class ActivityReportService {
 
     /** Back to draft: the link stops working and any approval or rejection is forgotten; refused once invoiced. */
     public ActivityReportDto reopen(Long projectId, YearMonth month) {
+        return reopen(projectId, month, null);
+    }
+
+    /** Back to draft with optional optimistic-lock version check. */
+    public ActivityReportDto reopen(Long projectId, YearMonth month, Long version) {
         Project project = findProject(projectId);
         ActivityReport report = requireReport(projectId, month);
+        OptimisticLocks.check(ActivityReport.class, report.getId(), version, report.getVersion());
         if (invoiceRepository != null && invoiceRepository.existsByActivityReportIdAndStatusNot(report.getId(), InvoiceStatus.CREDITED)) {
             throw new InvalidStateException("An invoiced activity report cannot be reopened until its invoice is deleted or credited");
         }

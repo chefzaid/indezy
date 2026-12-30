@@ -107,6 +107,10 @@ public class EcbExchangeRateService {
 
     /** Parses the ECB daily eurofxref XML safely (XXE-hardened) into euros-per-unit-of-currency. */
     public static CachedRates parseEcbXml(String xml, Instant fetchedAt) {
+        return parseEcbXml(xml, fetchedAt, Clock.system(PARIS));
+    }
+
+    static CachedRates parseEcbXml(String xml, Instant fetchedAt, Clock fallbackClock) {
         if (xml == null || xml.isBlank()) {
             return null;
         }
@@ -122,7 +126,8 @@ public class EcbExchangeRateService {
                 .parse(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
 
             NodeList cubes = doc.getElementsByTagName("Cube");
-            LocalDate publishedDate = fetchedAt != null ? LocalDate.ofInstant(fetchedAt, PARIS) : LocalDate.now(Clock.system(PARIS));
+            LocalDate publishedDate = fetchedAt != null ? LocalDate.ofInstant(fetchedAt, PARIS) :
+                LocalDate.now((fallbackClock == null ? Clock.system(PARIS) : fallbackClock).withZone(PARIS));
             Map<InvoiceCurrency, BigDecimal> toEur = new EnumMap<>(InvoiceCurrency.class);
             toEur.put(InvoiceCurrency.EUR, BigDecimal.ONE.setScale(6, RoundingMode.HALF_UP));
 

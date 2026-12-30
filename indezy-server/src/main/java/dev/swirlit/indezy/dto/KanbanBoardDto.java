@@ -39,5 +39,6 @@ public class KanbanBoardDto {
         private Integer totalSteps;
         private Integer completedSteps;
         private Integer failedSteps;
+        private Long version;
     }
 }

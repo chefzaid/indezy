@@ -229,7 +229,12 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
                 (lower.endsWith("/submit") || lower.endsWith("/link"))) ||
             (post && (lower.startsWith("/network/invitations/contacts/") || (lower.startsWith("/network/invitations/") && lower.endsWith("/resend")))) ||
             (post && (lower.equals("/testimonials") || (lower.startsWith("/testimonials/") && lower.endsWith("/renew")))) ||
-            (post && lower.startsWith("/projects/") && lower.endsWith("/portal-links")) ||
+            (post && lower.startsWith("/projects/") && (lower.contains("/portal-links") ||
+                lower.endsWith("/draft-invoice"))) ||
+            (lower.startsWith("/projects/") && lower.contains("/interview-brief/")) ||
+            (post && lower.startsWith("/quotes/") && lower.endsWith("/send")) ||
+            (post && lower.startsWith("/invoices/") && lower.endsWith("/issue")) ||
+            (post && lower.equals("/users/security/2fa/verify")) ||
             (post && lower.startsWith("/offers/sites/") && lower.endsWith("/refresh")) ||
             (post && lower.equals("/network/membership/verification")) ||
             (lower.startsWith("/clients/") && (lower.endsWith("/health") || lower.endsWith("/external-benchmarks") ||
@@ -246,7 +251,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             (post && (lower.equals("/contacts/emails/scheduled") || lower.equals("/contacts/emails/reminders") ||
                 (lower.startsWith("/contacts/emails/scheduled/") && lower.endsWith("/retry")))) ||
             (post && (lower.equals("/users/notifications/test-digest") || lower.equals("/push/test") ||
-                lower.equals("/support/requests") ||
+                lower.equals("/users/push/test") || lower.equals("/support/requests") ||
                 (lower.startsWith("/admin/accounts/") && lower.endsWith("/resend-verification")))) ||
             (lower.startsWith("/contacts/") && (lower.endsWith("/personal-data") || (post && lower.endsWith("/erase")))) ||
             (lower.startsWith("/users/cv-profiles/") && lower.endsWith("/audit")) ||

@@ -132,7 +132,7 @@ public class NetworkPageViewService {
     public NetworkDtos.PageViews setPrivateViewing(Long userId, boolean on) {
         NetworkMember member = network.requireMember(userId);
         member.setPrivateViewing(on);
-        members.save(member);
+        members.saveAndFlush(member);
         return viewers(userId);
     }
 

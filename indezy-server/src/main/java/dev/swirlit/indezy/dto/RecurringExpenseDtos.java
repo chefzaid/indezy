@@ -51,7 +51,12 @@ public final class RecurringExpenseDtos {
 
     public record ConfirmRecurringRequest(
         @jakarta.validation.constraints.Pattern(regexp = "^\\d{4}-(0[1-9]|1[0-2])$") @Size(max = 7) String month,
-        Long receiptId) {
+        Long receiptId,
+        Long version) {
+
+        public ConfirmRecurringRequest(String month, Long receiptId) {
+            this(month, receiptId, null);
+        }
     }
 
     public record ForwardingAddress(boolean enabled, String address) {
@@ -89,7 +94,13 @@ public final class RecurringExpenseDtos {
         @DecimalMin("0.01") @DecimalMax("999999.99") BigDecimal amountTtc,
         @DecimalMin("0") @DecimalMax("20") BigDecimal vatRate,
         Long projectId,
-        Boolean rebillable) {
+        Boolean rebillable,
+        Long version) {
+
+        public ConfirmForwardedRequest(LocalDate spentOn, String label, ExpenseCategory category, BigDecimal amountTtc,
+                                       BigDecimal vatRate, Long projectId, Boolean rebillable) {
+            this(spentOn, label, category, amountTtc, vatRate, projectId, rebillable, null);
+        }
     }
 
     public record MealAllowanceBreakdown(

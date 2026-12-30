@@ -90,6 +90,7 @@ public class NetworkFollowRequestService {
             networkLimits.notSuspended(userId);
         }
         member.setPrivateCard(privateCard);
+        members.saveAndFlush(member);
         if (!privateCard) {
             List<NetworkFollowRequest> waiting = requests.findByMemberIdOrderByCreatedAtAscIdAsc(userId);
             if (!waiting.isEmpty()) {

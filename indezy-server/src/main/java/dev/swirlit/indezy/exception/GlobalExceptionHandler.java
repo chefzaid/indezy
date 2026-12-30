@@ -33,8 +33,9 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.util.DisconnectedClientHelper;
 
 import java.lang.reflect.Method;
-import java.time.ZoneId;
+import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -54,6 +55,14 @@ import java.util.stream.Collectors;
 public class GlobalExceptionHandler {
 
     private static final String UNEXPECTED_ERROR = "An unexpected error occurred";
+    private Clock clock = Clock.systemDefaultZone();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setClock(Clock clock) {
+        if (clock != null) {
+            this.clock = clock;
+        }
+    }
 
     /** A rejected method parameter, field of a parameter, or combination of parameters, with its constraint. */
     private record Violation(String name, MessageSourceResolvable error) {
@@ -237,7 +246,7 @@ public class GlobalExceptionHandler {
     }
 
     /** A client error answers Spring's description of the problem; a server error is logged like any unexpected one. */
-    private static ResponseEntity<ErrorResponse> handleRequestError(Exception ex, org.springframework.web.ErrorResponse requestError) {
+    private ResponseEntity<ErrorResponse> handleRequestError(Exception ex, org.springframework.web.ErrorResponse requestError) {
         HttpStatusCode status = requestError.getStatusCode();
         ProblemDetail problem = requestError.getBody();
         String error = Objects.requireNonNullElse(problem.getTitle(), "Error");
@@ -290,12 +299,12 @@ public class GlobalExceptionHandler {
         return "request body is not readable";
     }
 
-    private static ResponseEntity<ErrorResponse> validationFailed(Map<String, String> errors) {
+    private ResponseEntity<ErrorResponse> validationFailed(Map<String, String> errors) {
         if (!acceptsJson()) {
             return new ResponseEntity<>(HttpStatus.BAD_REQUEST);
         }
         ErrorResponse errorResponse = ErrorResponse.builder()
-            .timestamp(LocalDateTime.now(ZoneId.systemDefault()))
+            .timestamp(LocalDateTime.now(clock.withZone(ZoneId.systemDefault())))
             .status(HttpStatus.BAD_REQUEST.value())
             .error("Validation Failed")
             .message("Invalid input data")
@@ -304,16 +313,16 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(errorResponse, HttpStatus.BAD_REQUEST);
     }
 
-    private static ResponseEntity<ErrorResponse> buildResponse(HttpStatus status, String error, String message) {
+    private ResponseEntity<ErrorResponse> buildResponse(HttpStatus status, String error, String message) {
         return buildResponse(status, HttpHeaders.EMPTY, error, message);
     }
 
-    private static ResponseEntity<ErrorResponse> buildResponse(HttpStatusCode status, HttpHeaders headers, String error, String message) {
+    private ResponseEntity<ErrorResponse> buildResponse(HttpStatusCode status, HttpHeaders headers, String error, String message) {
         if (!acceptsJson()) {
             return new ResponseEntity<>(headers, status);
         }
         ErrorResponse errorResponse = ErrorResponse.builder()
-            .timestamp(LocalDateTime.now(ZoneId.systemDefault()))
+            .timestamp(LocalDateTime.now(clock.withZone(ZoneId.systemDefault())))
             .status(status.value())
             .error(error)
             .message(message)

@@ -53,6 +53,9 @@ public interface ContactRepository extends JpaRepository<Contact, Long> {
     List<Long> findDormant(@Param("freelanceId") Long freelanceId, @Param("before") LocalDateTime before,
                            @Param("beforeDay") LocalDate beforeDay);
 
+    @Query("SELECT c.email FROM Contact c WHERE c.id IN :ids AND c.email IS NOT NULL AND TRIM(c.email) <> ''")
+    List<String> findNonBlankEmailsByIdIn(@Param("ids") Collection<Long> ids);
+
     /** Clears what identifies the contacts, keeping them (and their exchanges' dates and channels) for the counts. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE Contact c SET c.firstName = :placeholder, c.lastName = NULL, c.jobTitle = NULL, c.email = NULL, c.phone = NULL, " +

@@ -19,7 +19,8 @@ public record ContactPersonalDataDto(String keptBy, LocalDate exportedOn, String
                                      LocalDateTime keptSince, LocalDateTime lastChanged, List<Exchange> exchanges, List<Link> worksWith,
                                      List<ScheduledEmail> scheduledEmails, List<Draft> autopilotDrafts,
                                      List<ForwardedEmail> inboxEmails, List<Recommendation> testimonials, boolean invitedToNetwork,
-                                     List<BookedCall> bookings, List<SubcontractingRecord> subcontracting) {
+                                     List<BookedCall> bookings, List<SubcontractingRecord> subcontracting,
+                                     List<PortalLinkRecord> missionPortalLinks, List<SequenceEnrollment> sequenceEnrollments) {
 
     public ContactPersonalDataDto {
         exchanges = exchanges == null ? List.of() : List.copyOf(exchanges);
@@ -30,6 +31,16 @@ public record ContactPersonalDataDto(String keptBy, LocalDate exportedOn, String
         testimonials = testimonials == null ? List.of() : List.copyOf(testimonials);
         bookings = bookings == null ? List.of() : List.copyOf(bookings);
         subcontracting = subcontracting == null ? List.of() : List.copyOf(subcontracting);
+        missionPortalLinks = missionPortalLinks == null ? List.of() : List.copyOf(missionPortalLinks);
+        sequenceEnrollments = sequenceEnrollments == null ? List.of() : List.copyOf(sequenceEnrollments);
+    }
+
+    /** A client mission portal link addressed to the contact's email. */
+    public record PortalLinkRecord(String label, String recipientEmail, Instant expiresAt, Instant revokedAt) {
+    }
+
+    /** A prospection sequence enrollment referencing the contact. */
+    public record SequenceEnrollment(Long campaignId, String status, int currentStep, Instant nextSendAt) {
     }
 
     /** A subcontracting assignment referencing the contact. */

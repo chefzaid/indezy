@@ -58,9 +58,10 @@ public class CvVersionController {
 
     @Operation(summary = "Mark a CV version as reviewed against the profile's facts now", description = "Its texts stay with the same missions")
     @PutMapping("/projects/{projectId}/cv-versions/{id}/reviewed")
-    public CvVersionService.Version reviewed(@PathVariable Long projectId, @PathVariable Long id) {
+    public CvVersionService.Version reviewed(@PathVariable Long projectId, @PathVariable Long id,
+                                             @RequestParam(required = false) Long version) {
         accessGuard.requireProject(projectId);
-        return versions.reviewed(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), projectId, id);
+        return versions.reviewed(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), projectId, id, version);
     }
 
     @Operation(summary = "A CV version's dossier, drawn from the profile's facts now, as a PDF or an editable Word document")

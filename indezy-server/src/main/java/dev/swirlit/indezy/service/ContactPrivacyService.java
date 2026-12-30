@@ -7,10 +7,12 @@ import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.enums.AccountEventType;
 import dev.swirlit.indezy.repository.AutopilotDraftRepository;
 import dev.swirlit.indezy.repository.BookingRepository;
+import dev.swirlit.indezy.repository.CampaignRecipientRepository;
 import dev.swirlit.indezy.repository.ContactInteractionRepository;
 import dev.swirlit.indezy.repository.ContactRelationRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.InboxEmailRepository;
+import dev.swirlit.indezy.repository.MissionPortalLinkRepository;
 import dev.swirlit.indezy.repository.NetworkInvitationRepository;
 import dev.swirlit.indezy.repository.ProjectSubcontractorRepository;
 import dev.swirlit.indezy.repository.ScheduledContactEmailRepository;
@@ -24,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -50,6 +53,8 @@ public class ContactPrivacyService {
     private NetworkInvitationRepository invitations;
     private BookingRepository bookings;
     private ProjectSubcontractorRepository subcontractors;
+    private MissionPortalLinkRepository missionPortalLinks;
+    private CampaignRecipientRepository campaignRecipients;
 
     @Autowired(required = false)
     void setSupplementaryRepositories(ScheduledContactEmailRepository scheduledRepo, AutopilotDraftRepository draftRepo,
@@ -70,6 +75,16 @@ public class ContactPrivacyService {
     @Autowired(required = false)
     void setProjectSubcontractorRepository(ProjectSubcontractorRepository subcontractorRepo) {
         this.subcontractors = subcontractorRepo;
+    }
+
+    @Autowired(required = false)
+    void setMissionPortalLinkRepository(MissionPortalLinkRepository portalLinkRepo) {
+        this.missionPortalLinks = portalLinkRepo;
+    }
+
+    @Autowired(required = false)
+    void setCampaignRecipientRepository(CampaignRecipientRepository campaignRecipientRepo) {
+        this.campaignRecipients = campaignRecipientRepo;
     }
 
     @Transactional(readOnly = true)
@@ -114,17 +129,43 @@ public class ContactPrivacyService {
             subcontractorRepo.findByContactIdOrderByIdAsc(contactId).stream()
                 .map(s -> new ContactPersonalDataDto.SubcontractingRecord(s.getPartnerName(), s.getRole(), s.getNotes()))
                 .toList();
+        MissionPortalLinkRepository portalRepo = this.missionPortalLinks;
+        Long freelanceId = contact.getFreelance() == null ? null : contact.getFreelance().getId();
+        List<ContactPersonalDataDto.PortalLinkRecord> portalLinks =
+            portalRepo == null || freelanceId == null || contact.getEmail() == null || contact.getEmail().isBlank() ?
+                List.of() :
+                portalRepo.findByFreelanceIdAndRecipientEmailIgnoreCaseOrderByIdAsc(freelanceId, contact.getEmail().strip()).stream()
+                    .map(l -> new ContactPersonalDataDto.PortalLinkRecord(
+                        l.getLabel(), l.getRecipientEmail(), l.getExpiresAt(), l.getRevokedAt()))
+                    .toList();
+        CampaignRecipientRepository sequenceRepo = this.campaignRecipients;
+        List<ContactPersonalDataDto.SequenceEnrollment> sequenceEnrollments = sequenceRepo == null ? List.of() :
+            sequenceRepo.findByContactIdOrderByIdAsc(contactId).stream()
+                .map(r -> new ContactPersonalDataDto.SequenceEnrollment(
+                    r.getCampaignId(), r.getStatus() == null ? null : r.getStatus().name(), r.getCurrentStep(), r.getNextSendAt()))
+                .toList();
         accountEvents.record(userId, AccountEventType.CONTACT_DATA_EXPORTED, "contact " + contactId);
         return new ContactPersonalDataDto(keeper(contact.getFreelance()), LocalDate.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)),
             contact.getFirstName(), contact.getLastName(), contact.getJobTitle(), contact.getEmail(), contact.getPhone(),
             contact.getClient() == null ? null : contact.getClient().getCompanyName(),
             contact.getNotes(), contact.getLegalBasis(), Boolean.TRUE.equals(contact.getDoNotContact()), contact.getCreatedAt(),
-            contact.getUpdatedAt(), exchanges, links, waiting, drafts, forwarded, recommendations, invited, bookedCalls, subcontracting);
+            contact.getUpdatedAt(), exchanges, links, waiting, drafts, forwarded, recommendations, invited, bookedCalls,
+            subcontracting, portalLinks, sequenceEnrollments);
     }
 
-    /** Erases the contact on their request: the contact, its exchanges and links go, booking/subcontractor PII is scrubbed, and the request is recorded. */
+    /** Erases the contact on their request: the contact, its exchanges and links go, booking/subcontractor/portal PII is scrubbed, and the request is recorded. */
     @Transactional
     public void erase(Long contactId, Long userId) {
+        MissionPortalLinkRepository portalRepo = this.missionPortalLinks;
+        if (portalRepo != null) {
+            contacts.findById(contactId).ifPresent(contact -> {
+                Long freelanceId = contact.getFreelance() == null ? null : contact.getFreelance().getId();
+                String email = contact.getEmail();
+                if (freelanceId != null && email != null && !email.isBlank()) {
+                    portalRepo.clearRecipientEmails(freelanceId, List.of(email.strip().toLowerCase(Locale.ROOT)));
+                }
+            });
+        }
         BookingRepository bookingRepo = this.bookings;
         if (bookingRepo != null) {
             bookingRepo.anonymizeContacts(List.of(contactId), ContactRetentionService.PLACEHOLDER);

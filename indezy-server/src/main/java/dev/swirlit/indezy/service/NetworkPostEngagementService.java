@@ -34,6 +34,9 @@ final class NetworkPostEngagementService {
     }
 
     NetworkDtos.Post bookmark(Long userId, Long postId, boolean saved) {
+        if (saved && service.limitsService() != null) {
+            service.limitsService().notSuspended(userId);
+        }
         NetworkPost post = service.readable(userId, postId);
         Optional<NetworkBookmark> existing = service.bookmarksRepo().findByUserIdAndPostId(userId, postId);
         if (saved && existing.isEmpty()) {

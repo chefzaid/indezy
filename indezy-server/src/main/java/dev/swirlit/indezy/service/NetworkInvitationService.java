@@ -196,7 +196,7 @@ public class NetworkInvitationService {
         });
         try {
             mailer.send(composer.compose(prepared.email(), prepared.firstName(), prepared.inviter(), prepared.language(),
-                prepared.token(), "network-invitation-" + prepared.id() + "-resend-" + System.currentTimeMillis()));
+                prepared.token(), "network-invitation-" + prepared.id() + "-resend-" + clock.millis()));
         } catch (MailException e) {
             log.warn("The resent invitation {} could not be emailed: {}", invitationId, e.getMessage());
             transactions.run(() -> invitations.findById(prepared.id()).ifPresent(inv -> inv.setResentAt(prepared.previousResentAt())));

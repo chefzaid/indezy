@@ -52,18 +52,21 @@ public final class NetworkMessageDtos {
     }
 
     /** A new group: its name and the members, who all follow its creator, up to 19 besides them. */
-    public record NewGroup(@NotBlank @Size(max = 80) String title, @NotNull @Size(min = 1, max = 19) List<@NotBlank String> handles) {
+    public record NewGroup(
+        @NotBlank @Size(max = 80) String title,
+        @NotNull @Size(min = 1, max = 19) List<@NotBlank @Size(max = 40) String> handles) {
 
         public NewGroup {
-            handles = handles == null ? null : List.copyOf(handles);
+            handles = handles == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(handles));
         }
     }
 
     /** Members added to a group, who all follow its creator. */
-    public record NewMembers(@NotNull @Size(min = 1, max = 19) List<@NotBlank String> handles) {
+    public record NewMembers(
+        @NotNull @Size(min = 1, max = 19) List<@NotBlank @Size(max = 40) String> handles) {
 
         public NewMembers {
-            handles = handles == null ? null : List.copyOf(handles);
+            handles = handles == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(handles));
         }
     }
 

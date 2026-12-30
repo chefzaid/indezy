@@ -508,11 +508,12 @@ public class AiController {
     public record ProspectionRequest(@jakarta.validation.constraints.Size(max = 200) String subject,
                                      @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 20_000) String body,
                                      @jakarta.validation.constraints.NotEmpty
-                                     @jakarta.validation.constraints.Size(max = ProspectionAiService.MAX_CONTACTS) List<Long> contactIds,
+                                     @jakarta.validation.constraints.Size(max = ProspectionAiService.MAX_CONTACTS)
+                                     List<@jakarta.validation.constraints.NotNull Long> contactIds,
                                      DocumentLanguage language) {
 
         public ProspectionRequest {
-            contactIds = contactIds == null ? null : List.copyOf(contactIds);
+            contactIds = contactIds == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(contactIds));
         }
     }
 

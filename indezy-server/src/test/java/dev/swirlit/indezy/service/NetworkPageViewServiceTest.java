@@ -144,7 +144,7 @@ class NetworkPageViewServiceTest {
         assertThat(privateMode.privateViewing()).isTrue();
         assertThat(privateMode.named()).isEmpty();
         assertThat(privateMode.anonymous()).isEqualTo(54);
-        verify(members).save(reader);
+        verify(members).saveAndFlush(reader);
 
         // Active empty when all non-blocked viewers are inactive
         when(views.findByMemberIdAndViewedAtAfterOrderByViewedAtDesc(eq(1L), any())).thenReturn(List.of(view(98L, 1L, NOW_DT, false)));

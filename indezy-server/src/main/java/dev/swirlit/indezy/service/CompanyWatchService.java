@@ -28,6 +28,12 @@ public class CompanyWatchService {
     private final CompanyWatchRepository watches;
     private final CompanyReputationService reputation;
     private final NetworkNotificationService notices;
+    private NetworkLimits limits;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setLimits(NetworkLimits limits) {
+        this.limits = limits;
+    }
 
     @Transactional(readOnly = true)
     public List<CompanyReputationDtos.WatchedCompany> list(Long userId, Long freelanceId) {
@@ -51,6 +57,9 @@ public class CompanyWatchService {
     public CompanyReputationDtos.WatchedCompany watch(Long userId, Long freelanceId,
                                                       CompanyReputationDtos.WatchRequest request) {
         network.requireMember(userId);
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         String key = normalizeKey(request.companyKey(), request.companyName(), request.siren());
         CompanyWatch saved = watches.findByUserIdAndCompanyKey(userId, key).orElseGet(() -> {
             List<CompanyWatch> existing = watches.findByUserIdOrderByCreatedAtDescIdDesc(userId);

@@ -18,6 +18,8 @@ public interface CampaignRecipientRepository extends JpaRepository<CampaignRecip
 
     List<CampaignRecipient> findByFreelanceIdOrderByCampaignIdDescIdAsc(Long freelanceId);
 
+    List<CampaignRecipient> findByContactIdOrderByIdAsc(Long contactId);
+
     List<CampaignRecipient> findByContactIdAndStatusIn(Long contactId, Collection<CampaignRecipientStatus> statuses);
 
     List<CampaignRecipient> findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(

@@ -434,7 +434,7 @@ public class NetworkNotificationService {
                 .filter(type -> !MODERATION_TYPES.contains(type) && !off.contains(type))
                 .distinct().sorted().map(Enum::name).collect(Collectors.joining(",")));
         }
-        members.save(member);
+        members.saveAndFlush(member);
         return settings(userId);
     }
 

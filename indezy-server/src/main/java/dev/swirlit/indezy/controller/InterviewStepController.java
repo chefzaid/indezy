@@ -69,9 +69,9 @@ public class InterviewStepController {
     public record ReorderRequest(
         @jakarta.validation.constraints.NotNull
         @jakarta.validation.constraints.Size(max = 200)
-        List<Long> stepIds) {
+        List<@jakarta.validation.constraints.NotNull Long> stepIds) {
         public ReorderRequest {
-            stepIds = stepIds == null ? List.of() : List.copyOf(stepIds);
+            stepIds = stepIds == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(stepIds));
         }
     }
 

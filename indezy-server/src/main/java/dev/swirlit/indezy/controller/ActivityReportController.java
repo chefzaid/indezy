@@ -104,10 +104,11 @@ public class ActivityReportController {
     @Operation(summary = "Reopen a report", description = "Back to draft: revokes the link and clears any approval or rejection")
     @PostMapping("/{year}/{month}/reopen")
     public ActivityReportDto reopen(@PathVariable Long projectId, @PathVariable @Min(2000) @Max(2100) int year,
-                                    @PathVariable @Min(1) @Max(12) int month) {
+                                    @PathVariable @Min(1) @Max(12) int month,
+                                    @RequestParam(required = false) Long version) {
         log.debug("POST /projects/{}/activity-reports/{}/{}/reopen", projectId, year, month);
         accessGuard.requireProject(projectId);
-        return activityReportService.reopen(projectId, YearMonth.of(year, month));
+        return activityReportService.reopen(projectId, YearMonth.of(year, month), version);
     }
 
     @Operation(summary = "Download the report as PDF", description = "Printed with the template of the mission's ESN or client")

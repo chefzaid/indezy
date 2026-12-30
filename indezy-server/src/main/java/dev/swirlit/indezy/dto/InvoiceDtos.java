@@ -104,8 +104,12 @@ public final class InvoiceDtos {
     public record FromReport(@NotNull Long projectId, @NotNull @Min(2000) @Max(2100) Integer year, @NotNull @Min(1) @Max(12) Integer month) {
     }
 
-    /** The day an invoice is issued (today when absent). */
-    public record Issue(LocalDate issueDate) {
+    /** The day an invoice is issued (today when absent), with optional optimistic-lock version. */
+    public record Issue(LocalDate issueDate, Long version) {
+
+        public Issue(LocalDate issueDate) {
+            this(issueDate, null);
+        }
     }
 
     /** The day it was paid (absent to mark unpaid), optional partial payment amount (absent for full settlement), and optional optimistic-lock version. */

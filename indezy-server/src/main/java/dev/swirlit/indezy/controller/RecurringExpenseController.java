@@ -103,8 +103,8 @@ public class RecurringExpenseController {
     @PostMapping("/forwarded/{id}/dismiss")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Dismiss a forwarded receipt draft")
-    public void dismissForwarded(@PathVariable Long id) {
-        service.dismissForwarded(accessGuard.requireWorkspace(null), id);
+    public void dismissForwarded(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        service.dismissForwarded(accessGuard.requireWorkspace(null), id, version);
     }
 
     @GetMapping("/meal-allowance")

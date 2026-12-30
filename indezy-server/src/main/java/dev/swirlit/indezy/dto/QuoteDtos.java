@@ -51,8 +51,12 @@ public final class QuoteDtos {
         }
     }
 
-    /** The day a quote is sent (today when absent). */
-    public record Send(LocalDate issueDate) {
+    /** The day a quote is sent (today when absent), with optional optimistic-lock version. */
+    public record Send(LocalDate issueDate, Long version) {
+
+        public Send(LocalDate issueDate) {
+            this(issueDate, null);
+        }
     }
 
     /** The client's answer to a sent quote, with optional optimistic-lock version. */
