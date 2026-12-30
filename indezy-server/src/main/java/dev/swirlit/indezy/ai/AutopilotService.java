@@ -397,8 +397,10 @@ public class AutopilotService {
         List<AutopilotDraft> written = drafts.findByFreelanceIdAndCreatedAtAfterOrderByCreatedAtDesc(freelanceId,
             LocalDateTime.now(clock.withZone(ZoneId.systemDefault())).minus(DRAFT_KEPT)).stream()
             .filter(draft -> draft.getSentAt() == null).toList();
-        Map<Long, Contact> people = contacts.findAllById(written.stream().map(AutopilotDraft::getContactId).toList()).stream()
-            .collect(Collectors.toMap(Contact::getId, Function.identity()));
+        List<Long> draftContactIds = written.stream().map(AutopilotDraft::getContactId).filter(java.util.Objects::nonNull).distinct().toList();
+        Map<Long, Contact> people = draftContactIds.isEmpty() ? Map.of() :
+            contacts.findWithClientByIdInAndFreelanceId(draftContactIds, freelanceId).stream()
+                .collect(Collectors.toMap(Contact::getId, Function.identity()));
         Map<Long, List<ContactInteraction>> later = written.isEmpty() ? Map.of() : interactions.recordedSince(people.keySet(),
             written.stream().map(AutopilotDraft::getCreatedAt).filter(java.util.Objects::nonNull).min(Comparator.naturalOrder())
                 .orElse(LocalDateTime.MIN));

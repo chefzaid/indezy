@@ -17,7 +17,10 @@ import java.time.Instant;
 
 /** Something its site changed on a stored offer, removed with the offer (see docs/features.md#mission-history). */
 @Entity
-@Table(name = "job_offer_changes", indexes = @Index(name = "idx_job_offer_changes_offer", columnList = "offer_id"))
+@Table(name = "job_offer_changes", indexes = {
+    @Index(name = "idx_job_offer_changes_offer", columnList = "offer_id"),
+    @Index(name = "idx_job_offer_changes_offer_changed", columnList = "offer_id, changed_at")
+})
 @Getter
 @Setter
 public class OfferChange extends BaseEntity {

@@ -41,10 +41,16 @@ public class ClientService {
     private final ContactRepository contactRepository;
     private InvoiceRepository invoiceRepository;
     private QuoteRepository quoteRepository;
+    private dev.swirlit.indezy.repository.ProjectRepository projectRepository;
     private ContactService contactService;
     private NetworkReviewService networkReviewService;
     private dev.swirlit.indezy.repository.ExternalCompanySnapshotRepository externalSnapshots;
     private dev.swirlit.indezy.repository.NetworkReviewRepository networkReviews;
+
+    @Autowired(required = false)
+    void setProjectRepository(dev.swirlit.indezy.repository.ProjectRepository repo) {
+        this.projectRepository = repo;
+    }
 
     @Autowired(required = false)
     void setNetworkReviewService(NetworkReviewService service) {
@@ -192,6 +198,16 @@ public class ClientService {
             List<Long> quoted = quoteRepository.findClientIdsWithQuotes(uniqueIds);
             if (quoted != null) {
                 blockedByFinancialDocs.addAll(quoted);
+            }
+        }
+        if (projectRepository != null) {
+            List<Long> primaryProjects = projectRepository.findClientIdsWithPrimaryProjects(uniqueIds);
+            if (primaryProjects != null) {
+                blockedByFinancialDocs.addAll(primaryProjects);
+            }
+            List<Long> middlemanProjects = projectRepository.findClientIdsWithMiddlemanProjects(uniqueIds);
+            if (middlemanProjects != null) {
+                blockedByFinancialDocs.addAll(middlemanProjects);
             }
         }
         int deleted = 0;

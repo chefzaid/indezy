@@ -528,7 +528,7 @@ class InvoiceOverdueTest {
         b.setInvoiceNotes("Pay in 30d");
         fl.setBilling(b);
         proj.setFreelance(fl);
-        when(projectRepository.findAllById(java.util.Set.of(50L))).thenReturn(List.of(proj));
+        when(projectRepository.findWithCompaniesByIdIn(java.util.Set.of(50L))).thenReturn(List.of(proj));
         assertThat(invoices.invoiceableReports(7L)).singleElement()
             .extracting(InvoiceDtos.InvoiceableReport::clientName).isEqualTo("ESN Partner");
 
@@ -768,7 +768,7 @@ class InvoiceOverdueTest {
         orphan.setStatus(dev.swirlit.indezy.model.enums.ActivityReportStatus.VALIDATED);
         when(invoiceRepository.findByFreelanceIdOrderByCreatedAtDesc(7L)).thenReturn(List.of());
         when(activityReportService.findByFreelanceId(7L)).thenReturn(List.of(orphan));
-        when(projectRepository.findAllById(java.util.Set.of(999L))).thenReturn(List.of());
+        when(projectRepository.findWithCompaniesByIdIn(java.util.Set.of(999L))).thenReturn(List.of());
         assertThat(invoices.invoiceableReports(7L)).isEmpty();
 
         // 2. fromReport defaults null seller.vatRate() to 20% when vatExempt is false (no NPE)
@@ -1248,7 +1248,7 @@ class InvoiceOverdueTest {
         p11.setRole("NoClient");
         when(invoiceRepository.findByFreelanceIdOrderByCreatedAtDesc(7L)).thenReturn(List.of());
         when(activityReportService.findByFreelanceId(7L)).thenReturn(List.of(r1, rZero, rRej, rNoAmount));
-        when(projectRepository.findAllById(any())).thenReturn(List.of(p10, p11));
+        when(projectRepository.findWithCompaniesByIdIn(any())).thenReturn(List.of(p10, p11));
         assertThat(invoices.invoiceableReports(7L)).hasSize(2);
 
         when(freelanceRepository.findById(7L)).thenReturn(Optional.empty());
@@ -1588,7 +1588,7 @@ class InvoiceOverdueTest {
         bareProj.setRole("Audit");
         when(invoiceRepository.findByFreelanceIdOrderByCreatedAtDesc(7L)).thenReturn(List.of());
         when(activityReportService.findByFreelanceId(7L)).thenReturn(List.of(repNoAmt));
-        when(projectRepository.findAllById(java.util.Set.of(933L))).thenReturn(List.of(bareProj));
+        when(projectRepository.findWithCompaniesByIdIn(java.util.Set.of(933L))).thenReturn(List.of(bareProj));
         assertThat(invoices.invoiceableReports(7L)).singleElement().satisfies(r -> {
             assertThat(r.clientName()).isNull();
             assertThat(r.amount()).isNull();
@@ -1670,7 +1670,7 @@ class InvoiceOverdueTest {
         proj.setDailyRate(600);
         when(invoiceRepository.findByFreelanceIdOrderByCreatedAtDesc(7L)).thenReturn(List.of(creditedInv));
         when(activityReportService.findByFreelanceId(7L)).thenReturn(List.of(rep));
-        when(projectRepository.findAllById(java.util.Set.of(50L))).thenReturn(List.of(proj));
+        when(projectRepository.findWithCompaniesByIdIn(java.util.Set.of(50L))).thenReturn(List.of(proj));
         assertThat(invoices.invoiceableReports(7L)).hasSize(1);
 
         // 2. fromReport with PO already present in notes, then with null notes + PO window & amendments

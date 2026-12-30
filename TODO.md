@@ -17,10 +17,10 @@ Thirteenth codebase-verified consolidation pass fixing the `.gitlab-ci.yml` Triv
   - Align `Clock` in `NetworkInvitationService`, `AdminService`, `EcbExchangeRateService`, and `GlobalExceptionHandler`; add `@DecimalMin`/`@DecimalMax`/`@Min`/`@Max` bounds across `SimulatorDtos` nested records and `@Size`/`@NotNull` element bounds in `NetworkMessageDtos`, `InterviewStepController.ReorderRequest`, and `AiController.ProspectionRequest`.
   - Restore `/users/push/test` and promote 5 heavy routes (`interview-brief`, `portal-links/*/rotate`, `milestones/*/draft-invoice`, `quotes/*/send`, `invoices/*/issue`, `users/security/2fa/verify`) to `Tier.HEAVY` in `ApiRateLimitFilter` (+ `ApiRateLimitFilterTest` + `docs/security.md`).
 
-- [ ] **Batch DE — Backend N+1 Elimination, 9 Hot JPA `@Index`es & Pass 13 Backend Integration/Branch Tests**
-  - Eliminate N+1 queries in `AutopilotService.queue()`, `ContactEmailScheduleService.loadWorkspaceContacts()`, `InvoiceDraftFactory.invoiceableReports()`, and `ClientService.deleteAll()`.
-  - Add 9 hot JPA `@Index`es across `NetworkPost` (x2), `NetworkMember`, `NetworkMessage`, `NetworkMeetupComment`, `AutopilotPack`, `MissionPortalLink`, `OfferChange`, and `CvProfile`.
-  - Add `Pass13FlowsIntegrationTest.java` plus targeted unit tests closing JaCoCo branch gaps (`ProspectionSequenceJob`, `WorkspaceWaveImportSections`, `ImageDimensions`, `DocumentLetterheadService`, `DocumentFontService`, `NetworkReviewModerationService`, `NetworkReviewNudgeService`).
+- [x] **Batch DE — Backend N+1 Elimination, 9 Hot JPA `@Index`es & Pass 13 Backend Integration/Branch Tests**
+  - Eliminated N+1 queries in `AutopilotService.queue()`, `ContactEmailScheduleService.loadWorkspaceContacts()`, `InvoiceDraftFactory.invoiceableReports()`, and `ClientService.deleteAll()`.
+  - Added 8 new hot JPA `@Index`es across `NetworkPost` (x2), `NetworkMember`, `NetworkMessage`, `NetworkMeetupComment`, `MissionPortalLink`, `OfferChange`, and `CvProfile` (`AutopilotPack.created_at` already indexed).
+  - Added `Pass13FlowsIntegrationTest.java` and `Pass13BranchCoverageTest.java` closing JaCoCo branch gaps (`ImageDimensions`, `DocumentFontService`, `NetworkReviewModerationService`, `ContactRetentionService`, `NetworkFollowRequestService`).
 
 - [ ] **Batch DF — Frontend Live `User.@Version` 409 Fixes, Pass 12 Versioned Endpoints, `OnPush`/Busy Guards, WCAG ARIA, Dynamic Locale & Karma Tests**
   - Fix the 4 live cross-session/self-inflicted `User.@Version` `409` traps (`AuthService.{forgetSession,completeOnboarding}`, `PushToggleComponent.setEvent`, `ProjectService.renameTag`, and defensive `syncUserVersion(null)` on non-version-returning `UserManagementService` mutations).

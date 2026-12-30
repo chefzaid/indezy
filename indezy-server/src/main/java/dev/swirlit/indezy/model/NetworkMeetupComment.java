@@ -11,7 +11,8 @@ import lombok.Setter;
 @Entity
 @Table(name = "network_meetup_comments", indexes = {
     @Index(name = "idx_network_meetup_comments_meetup", columnList = "meetup_id"),
-    @Index(name = "idx_network_meetup_comments_author", columnList = "author_id")
+    @Index(name = "idx_network_meetup_comments_author", columnList = "author_id"),
+    @Index(name = "idx_network_meetup_comments_author_created", columnList = "author_id, created_at")
 })
 @Getter
 @Setter

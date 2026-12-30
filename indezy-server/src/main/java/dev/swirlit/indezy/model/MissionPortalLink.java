@@ -20,7 +20,8 @@ import java.time.Instant;
     uniqueConstraints = @UniqueConstraint(name = "uk_mission_portal_links_token_hash", columnNames = "token_hash"),
     indexes = {
         @Index(name = "idx_mission_portal_links_project", columnList = "project_id"),
-        @Index(name = "idx_mission_portal_links_freelance", columnList = "freelance_id")
+        @Index(name = "idx_mission_portal_links_freelance", columnList = "freelance_id"),
+        @Index(name = "idx_mission_portal_links_freelance_email", columnList = "freelance_id, recipient_email")
     })
 @Getter
 @Setter

@@ -157,7 +157,8 @@ class ContactEmailScheduleServiceTest {
         c.setFreelance(ws);
         c.setClient(client);
         org.mockito.Mockito.when(scheduledRepo.countByFreelanceIdAndFailedAtIsNull(9L)).thenReturn(0L);
-        org.mockito.Mockito.when(contactRepo.findAllById(org.mockito.ArgumentMatchers.any())).thenReturn(List.of(c));
+        org.mockito.Mockito.when(contactRepo.findWithClientByIdInAndFreelanceId(
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any())).thenReturn(List.of(c));
         org.mockito.Mockito.when(scheduledRepo.save(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> {
             dev.swirlit.indezy.model.ScheduledContactEmail e = inv.getArgument(0);
             if (e.getId() == null) {
@@ -318,7 +319,8 @@ class ContactEmailScheduleServiceTest {
 
         dev.swirlit.indezy.model.Contact noWs = new dev.swirlit.indezy.model.Contact();
         noWs.setId(7L);
-        org.mockito.Mockito.when(contactRepo.findAllById(org.mockito.ArgumentMatchers.any())).thenReturn(List.of(noWs));
+        org.mockito.Mockito.when(contactRepo.findWithClientByIdInAndFreelanceId(
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any())).thenReturn(List.of(noWs));
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> svc.schedule(3L, 9L,
             new ContactEmailScheduleService.Plan(List.of(d), false, dev.swirlit.indezy.model.enums.DocumentLanguage.FR, 1, 10)))
             .isInstanceOf(dev.swirlit.indezy.exception.ResourceNotFoundException.class);
@@ -438,7 +440,8 @@ class ContactEmailScheduleServiceTest {
         foreign.setFreelance(otherWs);
         dev.swirlit.indezy.model.Contact noWs = new dev.swirlit.indezy.model.Contact();
         noWs.setId(8L);
-        org.mockito.Mockito.when(contactRepo.findAllById(org.mockito.ArgumentMatchers.any())).thenReturn(List.of(foreign, noWs));
+        org.mockito.Mockito.when(contactRepo.findWithClientByIdInAndFreelanceId(
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any())).thenReturn(List.of(foreign, noWs));
 
         ContactEmailScheduleService.Draft d7 = new ContactEmailScheduleService.Draft(7L, "Hi", "Body");
         ContactEmailScheduleService.Draft d8 = new ContactEmailScheduleService.Draft(8L, "Hi", "Body");

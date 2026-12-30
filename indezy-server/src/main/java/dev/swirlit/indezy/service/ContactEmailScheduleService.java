@@ -285,7 +285,7 @@ public class ContactEmailScheduleService {
         if (ids.isEmpty()) {
             return result;
         }
-        for (Contact found : contacts.findAllById(ids)) {
+        for (Contact found : contacts.findWithClientByIdInAndFreelanceId(ids, freelanceId)) {
             if (found.getFreelance() != null && freelanceId.equals(found.getFreelance().getId())) {
                 result.put(found.getId(), found);
             }

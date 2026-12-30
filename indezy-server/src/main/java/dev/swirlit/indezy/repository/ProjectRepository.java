@@ -147,6 +147,18 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
     @Query("SELECT p.id, p.freelance.id FROM Project p WHERE p.id IN :ids")
     java.util.List<Object[]> findOwnerFreelanceIds(@Param("ids") java.util.Collection<Long> ids);
 
+    /** Loads projects with their client and middleman in one query to avoid N+1 lazy lookups. */
+    @Query("SELECT p FROM Project p LEFT JOIN FETCH p.client LEFT JOIN FETCH p.middleman WHERE p.id IN :ids")
+    List<Project> findWithCompaniesByIdIn(@Param("ids") Collection<Long> ids);
+
+    /** Client IDs among {@code clientIds} referenced as primary client on any project. */
+    @Query("SELECT DISTINCT p.client.id FROM Project p WHERE p.client.id IN :clientIds")
+    List<Long> findClientIdsWithPrimaryProjects(@Param("clientIds") Collection<Long> clientIds);
+
+    /** Client IDs among {@code clientIds} referenced as middleman on any project. */
+    @Query("SELECT DISTINCT p.middleman.id FROM Project p WHERE p.middleman.id IN :clientIds")
+    List<Long> findClientIdsWithMiddlemanProjects(@Param("clientIds") Collection<Long> clientIds);
+
     /** The workspace's first opportunity made from the posting at {@code link}, as the link field kept it. */
     @Query("SELECT p.id FROM Project p WHERE p.freelance.id = :freelanceId AND p.link = :link ORDER BY p.id")
     List<Long> findIdsByFreelanceIdAndLink(@Param("freelanceId") Long freelanceId, @Param("link") String link);

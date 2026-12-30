@@ -64,8 +64,10 @@ final class InvoiceDraftFactory {
         List<ActivityReportDto> reports = activityReports.findByFreelanceId(freelanceId).stream()
             .filter(report -> invoiceable(report) && !invoiced.contains(report.getId()))
             .toList();
-        Map<Long, Project> missions = projects.findAllById(reports.stream().map(ActivityReportDto::getProjectId).collect(Collectors.toSet()))
-            .stream().collect(Collectors.toMap(Project::getId, Function.identity()));
+        Set<Long> reportProjectIds = reports.stream().map(ActivityReportDto::getProjectId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, Project> missions = reportProjectIds.isEmpty() ? Map.of() :
+            projects.findWithCompaniesByIdIn(reportProjectIds)
+                .stream().collect(Collectors.toMap(Project::getId, Function.identity()));
         return reports.stream()
             .filter(report -> missions.containsKey(report.getProjectId()))
             .map(report -> {
