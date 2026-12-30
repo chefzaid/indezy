@@ -89,7 +89,14 @@ public class CvProfileService {
     /** The wording reviewed against the facts as they are now: the profile is in step again. */
     @Transactional
     public CvProfileDtos.Profile review(Long userId, Long freelanceId, Long id) {
+        return review(userId, freelanceId, id, null);
+    }
+
+    /** The wording reviewed against the facts as they are now, with optional optimistic-lock check. */
+    @Transactional
+    public CvProfileDtos.Profile review(Long userId, Long freelanceId, Long id, Long version) {
         CvProfile profile = owned(freelanceId, id);
+        OptimisticLocks.check(profile, version);
         stamp(profile, facts(userId, freelanceId));
         return dto(profiles.saveAndFlush(profile));
     }

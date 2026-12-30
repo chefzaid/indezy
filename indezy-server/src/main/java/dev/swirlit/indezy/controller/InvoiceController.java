@@ -130,6 +130,15 @@ public class InvoiceController {
         return taxCalendar.upcoming(workspace());
     }
 
+    private java.time.Clock clock = java.time.Clock.systemUTC();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setClock(java.time.Clock clock) {
+        if (clock != null) {
+            this.clock = clock;
+        }
+    }
+
     @Operation(summary = "ECB reference exchange rate (1 unit of currency in EUR)")
     @GetMapping("/exchange-rate")
     public InvoiceDtos.ExchangeRateQuote exchangeRate(@RequestParam InvoiceCurrency currency,
@@ -138,7 +147,7 @@ public class InvoiceController {
         EcbExchangeRateService service = this.ecbRates;
         if (service == null) {
             return new InvoiceDtos.ExchangeRateQuote(currency,
-                date != null ? date : java.time.LocalDate.now(dev.swirlit.indezy.scraping.FrenchDates.PARIS),
+                date != null ? date : java.time.LocalDate.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)),
                 java.math.BigDecimal.ONE, "FALLBACK");
         }
         return service.quote(currency, date);

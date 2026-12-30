@@ -380,7 +380,7 @@ public class NetworkCommunityService {
             throw new InvalidStateException("The creator moderates the community");
         }
         target.setModerator(moderator);
-        memberships.save(target);
+        memberships.saveAndFlush(target);
         if (moderator) {
             notices.notify(target.getUserId(), userId, NetworkNotificationType.COMMUNITY_MODERATOR, null, community.getId());
         }
@@ -395,6 +395,7 @@ public class NetworkCommunityService {
         if (!community.getCreatorId().equals(userId) && !admin.isAdmin(userId)) {
             throw new AccessDeniedException("Only its creator deletes a community");
         }
+        requireNotSuspended(userId);
         posts.clearCommunity(community.getId());
         if (held != null) {
             held.clearCommunity(community.getId());

@@ -26,6 +26,14 @@ import java.util.Map;
 public class ProjectExportService {
 
     private final ProjectRepository projectRepository;
+    private Transactions tx = Transactions.inline();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setTransactions(Transactions transactions) {
+        if (transactions != null) {
+            this.tx = transactions;
+        }
+    }
 
     private static final String[] ENGLISH_HEADERS = {
         "Role", "Status", "Client", "Middleman", "Source", "Pricing", "Work mode", "Start date",
@@ -52,18 +60,18 @@ public class ProjectExportService {
      * Total row sums the estimated revenue. In French, its headers and names are French and its fields are separated by
      * semicolons, as a French spreadsheet opens them; in English, by commas.
      */
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public String buildYearlySummaryCsv(Long freelanceId, Integer year, DocumentLanguage language) {
         boolean english = language == DocumentLanguage.EN;
         String separator = english ? "," : ";";
         log.debug("Building CSV summary for freelance {} and year {}", freelanceId, year);
-        List<Project> projects = projectRepository.findWithDetailsByFreelanceId(freelanceId).stream()
+        List<Project> projects = tx.read(() -> projectRepository.findWithDetailsByFreelanceId(freelanceId).stream()
             .filter(project -> year == null ||
                 (project.getStartDate() != null && project.getStartDate().getYear() == year))
             .sorted(Comparator
                 .comparing(Project::getStartDate, Comparator.nullsLast(Comparator.naturalOrder()))
                 .thenComparing(project -> project.getRole() == null ? "" : project.getRole()))
-            .toList();
+            .toList());
 
         StringBuilder csv = new StringBuilder();
         csv.append(CsvText.row(separator, english ? ENGLISH_HEADERS : FRENCH_HEADERS)).append(LINE_SEPARATOR);

@@ -219,7 +219,7 @@ public class MissionPortalService {
             .orElseThrow(() -> new ResourceNotFoundException("Mission portal link not found"));
         if (entity.getRevokedAt() == null) {
             entity.setRevokedAt(clock.instant());
-            links.save(entity);
+            links.saveAndFlush(entity);
         }
     }
 

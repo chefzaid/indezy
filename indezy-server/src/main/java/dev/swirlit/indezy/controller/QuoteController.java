@@ -104,8 +104,10 @@ public class QuoteController {
 
     @Operation(summary = "Extend the validity of a sent or expired quote from today")
     @PostMapping("/{id}/extend")
-    public QuoteDtos.Quote extend(@PathVariable Long id, @RequestParam(required = false) Integer validityDays) {
-        return quotes.extend(workspace(), id, validityDays);
+    public QuoteDtos.Quote extend(@PathVariable Long id,
+                                  @RequestParam(required = false) Integer validityDays,
+                                  @RequestParam(required = false) Long version) {
+        return quotes.extend(workspace(), id, validityDays, version);
     }
 
     @Operation(summary = "Record that the client accepted or refused a sent quote")

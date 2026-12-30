@@ -112,12 +112,21 @@ public class NetworkSearchService {
             .filter(Objects::nonNull).limit(max).toList();
     }
 
+    private java.time.Clock clock = java.time.Clock.systemUTC();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setClock(java.time.Clock clock) {
+        if (clock != null) {
+            this.clock = clock;
+        }
+    }
+
     private List<Hit> searchEvents(List<String> words, int max) {
         NetworkMeetupRepository repo = this.meetupRepository;
         if (repo == null) {
             return List.of();
         }
-        LocalDateTime cutoff = LocalDateTime.now(dev.swirlit.indezy.scraping.FrenchDates.PARIS).minusMonths(6);
+        LocalDateTime cutoff = LocalDateTime.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)).minusMonths(6);
         return repo.findTop1000ByStartsAtAfterOrderByStartsAtAscIdAsc(cutoff).stream()
             .filter(meetup -> !Boolean.TRUE.equals(meetup.getCancelled()))
             .map(meetup -> GlobalSearchService.hit(words, meetup.getId(), meetup.getTitle(),

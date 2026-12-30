@@ -477,7 +477,7 @@ public class OfferSearchService {
                     hist.changes().getFirst().changedAt() : null;
                 java.time.LocalDateTime stamp = chosen.getUpdatedAt() != null ? chosen.getUpdatedAt() : chosen.getCreatedAt();
                 boolean stale = latestChange != null && stamp != null &&
-                    latestChange.isAfter(stamp.atZone(clock.getZone()).toInstant());
+                    latestChange.isAfter(stamp.atZone(java.time.ZoneId.systemDefault()).toInstant());
                 result.put(offer.getId(), new OfferDto.VerdictSummary(chosen.isGoodFit(), chosen.getVerdict(), stale));
             }
         }

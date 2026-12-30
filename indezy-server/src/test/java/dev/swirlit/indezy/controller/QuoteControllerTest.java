@@ -94,8 +94,8 @@ class QuoteControllerTest {
         verify(quotes).delete(7L, 10L);
         controller.send(10L, null);
         verify(quotes).send(7L, 10L, null);
-        controller.extend(10L, 15);
-        verify(quotes).extend(7L, 10L, 15);
+        controller.extend(10L, 15, null);
+        verify(quotes).extend(7L, 10L, 15, null);
         QuoteDtos.Decision dec = mock(QuoteDtos.Decision.class);
         controller.decide(10L, dec);
         verify(quotes).decide(7L, 10L, dec);

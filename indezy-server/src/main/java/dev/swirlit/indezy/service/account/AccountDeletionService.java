@@ -75,7 +75,7 @@ public class AccountDeletionService {
     /** Whether the account is on hold and may still be restored: asked for less than 30 days ago, not disabled. */
     public boolean restorable(User user) {
         return user.getDeletedAt() != null && user.getDisabledAt() == null &&
-            user.getDeletedAt().plus(HOLD).isAfter(LocalDateTime.now(clock));
+            user.getDeletedAt().plus(HOLD).isAfter(LocalDateTime.now(clock.withZone(java.time.ZoneOffset.UTC)));
     }
 
     /**
@@ -120,7 +120,7 @@ public class AccountDeletionService {
                     user.setTwoFactorRecoveryCodes(remaining.get());
                 }
             }
-            user.setDeletedAt(LocalDateTime.now(clock));
+            user.setDeletedAt(LocalDateTime.now(clock.withZone(java.time.ZoneOffset.UTC)));
             users.save(user);
             int ended = sessions.endAll(userId);
             dev.swirlit.indezy.service.ApiTokenService tokenService = this.apiTokens;
@@ -148,7 +148,7 @@ public class AccountDeletionService {
     /** Deletes for good, every night, the accounts on hold for 30 days, each in its own transaction; answers how many. */
     @Scheduled(cron = "0 20 4 * * *", zone = "Europe/Paris")
     public int purgeDue() {
-        List<Long> due = users.heldBefore(LocalDateTime.now(clock).minus(HOLD));
+        List<Long> due = users.heldBefore(LocalDateTime.now(clock.withZone(java.time.ZoneOffset.UTC)).minus(HOLD));
         int purged = 0;
         for (Long userId : due) {
             try {

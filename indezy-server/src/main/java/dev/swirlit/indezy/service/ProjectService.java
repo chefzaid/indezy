@@ -469,8 +469,13 @@ public class ProjectService {
      * missions in progress once that month is over. It stays won; {@link #resumeMission} undoes it.
      */
     public ProjectDto endMission(Long id, LocalDate endedOn, String reason) {
+        return endMission(id, endedOn, reason, null);
+    }
+
+    public ProjectDto endMission(Long id, LocalDate endedOn, String reason, Long version) {
         Project project = projectRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.PROJECT_NOT_FOUND, id)));
+        OptimisticLocks.check(project, version);
         if (!ProjectStatus.WON.equals(project.getStatus())) {
             throw new InvalidStateException("Only an accepted mission can be ended");
         }
@@ -486,8 +491,13 @@ public class ProjectService {
 
     /** Puts a mission ended by mistake back in progress. */
     public ProjectDto resumeMission(Long id) {
+        return resumeMission(id, null);
+    }
+
+    public ProjectDto resumeMission(Long id, Long version) {
         Project project = projectRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.PROJECT_NOT_FOUND, id)));
+        OptimisticLocks.check(project, version);
         if (project.getEndedOn() != null) {
             project.setEndedOn(null);
             project.setEndReason(null);
@@ -502,8 +512,13 @@ public class ProjectService {
      * kept either way, and restoring it counts as activity, so the inactivity period starts again.
      */
     public ProjectDto setArchived(Long id, boolean archived) {
+        return setArchived(id, archived, null);
+    }
+
+    public ProjectDto setArchived(Long id, boolean archived, Long version) {
         Project project = projectRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.PROJECT_NOT_FOUND, id)));
+        OptimisticLocks.check(project, version);
         if (archived != (project.getArchivedAt() != null)) {
             project.setArchivedAt(archived ? LocalDateTime.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)) : null);
             project = projectRepository.saveAndFlush(project);
@@ -513,9 +528,14 @@ public class ProjectService {
     }
 
     public ProjectDto toggleFavorite(Long id) {
+        return toggleFavorite(id, null);
+    }
+
+    public ProjectDto toggleFavorite(Long id, Long version) {
         log.debug("Toggling favorite flag for project with id: {}", id);
         Project project = projectRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.PROJECT_NOT_FOUND, id)));
+        OptimisticLocks.check(project, version);
         project.setIsFavorite(!Boolean.TRUE.equals(project.getIsFavorite()));
         Project updatedProject = projectRepository.saveAndFlush(project);
         log.info("Toggled favorite flag for project with id: {} to: {}", id, updatedProject.getIsFavorite());

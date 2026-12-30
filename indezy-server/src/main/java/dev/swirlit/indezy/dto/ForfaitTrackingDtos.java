@@ -3,6 +3,8 @@ package dev.swirlit.indezy.dto;
 import dev.swirlit.indezy.model.enums.MilestoneStatus;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -36,7 +38,7 @@ public final class ForfaitTrackingDtos {
         @DecimalMin("0.01") @DecimalMax("9999999.99") BigDecimal amountHt,
         LocalDate dueDate,
         MilestoneStatus status,
-        Integer sortOrder,
+        @Min(0) @Max(1000) Integer sortOrder,
         Boolean allowOver100Pct,
         Long version) {
     }

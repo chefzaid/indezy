@@ -186,16 +186,19 @@ public class CalendarIcsService {
         line(ics, "END:VEVENT");
     }
 
-    /** Exports a single interview step as a standalone {@code .ics} event. */
-    @Transactional(readOnly = true)
+    /** Exports a single interview step as a standalone {@code .ics} event outside any DB transaction. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public String exportStep(Long stepId) {
-        InterviewStep step = steps.findById(stepId)
-            .orElseThrow(() -> new ResourceNotFoundException("Interview step not found"));
-        if (step.getDate() == null) {
-            throw new IllegalArgumentException("This interview step has no scheduled date");
-        }
+        StepSnapshot snapshot = transactions.read(() -> {
+            InterviewStep step = steps.findById(stepId)
+                .orElseThrow(() -> new ResourceNotFoundException("Interview step not found"));
+            if (step.getDate() == null) {
+                throw new IllegalArgumentException("This interview step has no scheduled date");
+            }
+            return StepSnapshot.from(step);
+        });
         StringBuilder ics = beginCalendar("Indezy");
-        appendStep(ics, StepSnapshot.from(step), clock.instant());
+        appendStep(ics, snapshot, clock.instant());
         endCalendar(ics);
         return ics.toString();
     }

@@ -85,7 +85,15 @@ public class BookingService {
     private ResendMailer mailer;
     private BookingEmailComposer emailComposer;
     private dev.swirlit.indezy.repository.UnavailabilityPeriodRepository unavailability;
+    private Transactions tx = Transactions.inline();
     private final RecentAttempts byAddress = new RecentAttempts(PER_ADDRESS_PER_HOUR, Duration.ofHours(1), 1_000);
+
+    @Autowired(required = false)
+    void setTransactions(Transactions transactions) {
+        if (transactions != null) {
+            this.tx = transactions;
+        }
+    }
 
     /** Tells the workspace's webhooks of the calls booked; none until Spring sets it (unit tests build the service by hand). */
     @Autowired
@@ -198,20 +206,30 @@ public class BookingService {
     }
 
     /** Downloads a single booked call's .ics calendar invite for the workspace owner. */
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public String ics(Long freelanceId, Long id) {
-        Booking booking = bookings.findByIdAndFreelanceId(id, freelanceId)
-            .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
-        String location = pages.findByFreelanceId(freelanceId).map(BookingPage::getLocation).orElse(null);
-        return CalendarIcsService.bookingIcs(booking, null, location, clock.instant());
+        record BookingIcsData(Booking booking, String location) {
+        }
+        BookingIcsData data = tx.read(() -> {
+            Booking booking = bookings.findByIdAndFreelanceId(id, freelanceId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+            String location = pages.findByFreelanceId(freelanceId).map(BookingPage::getLocation).orElse(null);
+            return new BookingIcsData(booking, location);
+        });
+        return CalendarIcsService.bookingIcs(data.booking(), null, data.location(), clock.instant());
     }
 
     /** Downloads a single booked call's .ics calendar invite by its private recruiter token. */
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public String icsByCancelToken(String token) {
-        Booking booking = byCancelToken(token);
-        String location = pages.findByFreelanceId(booking.getFreelanceId()).map(BookingPage::getLocation).orElse(null);
-        return CalendarIcsService.bookingIcs(booking, freelancer(booking.getFreelanceId()), location, clock.instant());
+        record PublicBookingIcsData(Booking booking, String freelancerName, String location) {
+        }
+        PublicBookingIcsData data = tx.read(() -> {
+            Booking booking = byCancelToken(token);
+            String location = pages.findByFreelanceId(booking.getFreelanceId()).map(BookingPage::getLocation).orElse(null);
+            return new PublicBookingIcsData(booking, freelancer(booking.getFreelanceId()), location);
+        });
+        return CalendarIcsService.bookingIcs(data.booking(), data.freelancerName(), data.location(), clock.instant());
     }
 
     /** Cancels a booked call using the private token emailed to the recruiter and notifies the freelancer. */

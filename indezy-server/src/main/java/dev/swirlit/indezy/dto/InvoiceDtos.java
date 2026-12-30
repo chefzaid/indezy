@@ -108,13 +108,18 @@ public final class InvoiceDtos {
     public record Issue(LocalDate issueDate) {
     }
 
-    /** The day it was paid (absent to mark unpaid), and optional partial payment amount (absent for full settlement). */
+    /** The day it was paid (absent to mark unpaid), optional partial payment amount (absent for full settlement), and optional optimistic-lock version. */
     public record Payment(
         LocalDate paidOn,
-        @DecimalMin(value = "0", inclusive = false) @Digits(integer = 10, fraction = 2) BigDecimal amount) {
+        @DecimalMin(value = "0", inclusive = false) @Digits(integer = 10, fraction = 2) BigDecimal amount,
+        Long version) {
 
         public Payment(LocalDate paidOn) {
-            this(paidOn, null);
+            this(paidOn, null, null);
+        }
+
+        public Payment(LocalDate paidOn, BigDecimal amount) {
+            this(paidOn, amount, null);
         }
     }
 

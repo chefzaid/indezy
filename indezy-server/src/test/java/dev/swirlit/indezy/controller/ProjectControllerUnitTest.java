@@ -108,20 +108,20 @@ class ProjectControllerUnitTest {
         when(projectBulkService.apply(archiveReq)).thenReturn(1);
         assertThat(controller.bulkUpdate(archiveReq)).isEqualTo(Map.of("updated", 1));
 
-        when(projectService.setArchived(1L, true)).thenReturn(dto);
-        assertThat(controller.archive(1L)).isSameAs(dto);
-        when(projectService.setArchived(1L, false)).thenReturn(dto);
-        assertThat(controller.restore(1L)).isSameAs(dto);
+        when(projectService.setArchived(1L, true, null)).thenReturn(dto);
+        assertThat(controller.archive(1L, null)).isSameAs(dto);
+        when(projectService.setArchived(1L, false, null)).thenReturn(dto);
+        assertThat(controller.restore(1L, null)).isSameAs(dto);
 
         LocalDate end = LocalDate.of(2026, 6, 30);
-        when(projectService.endMission(1L, end, "Contract ended")).thenReturn(dto);
+        when(projectService.endMission(1L, end, "Contract ended", null)).thenReturn(dto);
         assertThat(controller.endMission(1L, new MissionEndRequest(end, "Contract ended"))).isSameAs(dto);
 
-        when(projectService.resumeMission(1L)).thenReturn(dto);
-        assertThat(controller.resumeMission(1L)).isSameAs(dto);
+        when(projectService.resumeMission(1L, null)).thenReturn(dto);
+        assertThat(controller.resumeMission(1L, null)).isSameAs(dto);
 
-        when(projectService.toggleFavorite(1L)).thenReturn(dto);
-        assertThat(controller.toggleFavorite(1L)).isSameAs(dto);
+        when(projectService.toggleFavorite(1L, null)).thenReturn(dto);
+        assertThat(controller.toggleFavorite(1L, null)).isSameAs(dto);
 
         when(projectService.renameTag(10L, "Java", "Java 25")).thenReturn(3);
         assertThat(controller.renameTag(10L, new ProjectController.RenameTagRequest("Java", "Java 25"))).isEqualTo(3);
@@ -138,7 +138,7 @@ class ProjectControllerUnitTest {
         assertThat(controller.getDashboardStats(10L, 5L)).isSameAs(stats);
 
         ContractChecksRequest checksReq = new ContractChecksRequest(List.of());
-        when(contractCheckService.replace(1L, List.of())).thenReturn(dto);
+        when(contractCheckService.replace(1L, List.of(), null)).thenReturn(dto);
         assertThat(controller.replaceContractChecks(1L, checksReq)).isSameAs(dto);
 
         NonSolicitationDto ns = mock(NonSolicitationDto.class);

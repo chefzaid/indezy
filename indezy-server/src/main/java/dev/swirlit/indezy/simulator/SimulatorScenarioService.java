@@ -168,9 +168,9 @@ public class SimulatorScenarioService {
         return new ActivityReportService.PdfFile("indezy-simulation-" + (slug.isEmpty() ? id : slug) + ".pdf", bytes);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public byte[] exportCsv(Long freelanceId, Long id) {
-        ScenarioDto scenario = get(freelanceId, id);
+        ScenarioDto scenario = tx.read(() -> get(freelanceId, id));
         ComparisonResponse comparison = engine.compare(scenario.input(), null);
         StringBuilder csv = new StringBuilder(
             "status,tax_year,ca_ht,expenses,social_contributions,corporate_tax,income_tax,flat_tax_ps,puma," +

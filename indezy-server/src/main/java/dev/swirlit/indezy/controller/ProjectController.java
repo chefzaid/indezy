@@ -151,37 +151,37 @@ public class ProjectController {
 
     @Operation(summary = "Archive an opportunity: it leaves the Kanban board and keeps its status")
     @PatchMapping("/{id}/archive")
-    public ProjectDto archive(@PathVariable Long id) {
+    public ProjectDto archive(@PathVariable Long id, @RequestParam(required = false) Long version) {
         accessGuard.requireProject(id);
-        return projectService.setArchived(id, true);
+        return projectService.setArchived(id, true, version);
     }
 
     @Operation(summary = "End a won mission on a day, saying why")
     @PatchMapping("/{id}/end")
     public ProjectDto endMission(@PathVariable Long id, @Valid @RequestBody MissionEndRequest request) {
         accessGuard.requireProject(id);
-        return projectService.endMission(id, request.endedOn(), request.reason());
+        return projectService.endMission(id, request.endedOn(), request.reason(), request.version());
     }
 
     @Operation(summary = "Put a mission ended by mistake back in progress")
     @PatchMapping("/{id}/resume")
-    public ProjectDto resumeMission(@PathVariable Long id) {
+    public ProjectDto resumeMission(@PathVariable Long id, @RequestParam(required = false) Long version) {
         accessGuard.requireProject(id);
-        return projectService.resumeMission(id);
+        return projectService.resumeMission(id, version);
     }
 
     @Operation(summary = "Restore an archived opportunity to its Kanban column")
     @PatchMapping("/{id}/restore")
-    public ProjectDto restore(@PathVariable Long id) {
+    public ProjectDto restore(@PathVariable Long id, @RequestParam(required = false) Long version) {
         accessGuard.requireProject(id);
-        return projectService.setArchived(id, false);
+        return projectService.setArchived(id, false, version);
     }
 
     @Operation(summary = "Pin or unpin a project at the top of its Kanban column")
     @PatchMapping("/{id}/favorite")
-    public ProjectDto toggleFavorite(@PathVariable Long id) {
+    public ProjectDto toggleFavorite(@PathVariable Long id, @RequestParam(required = false) Long version) {
         accessGuard.requireProject(id);
-        return projectService.toggleFavorite(id);
+        return projectService.toggleFavorite(id, version);
     }
 
     @Operation(summary = "Rename a skill tag on every project of a workspace")
@@ -223,7 +223,7 @@ public class ProjectController {
     @PutMapping("/{id}/contract-checks")
     public ProjectDto replaceContractChecks(@PathVariable Long id, @Valid @RequestBody ContractChecksRequest request) {
         accessGuard.requireProject(id);
-        return contractCheckService.replace(id, request.checks());
+        return contractCheckService.replace(id, request.checks(), request.version());
     }
 
     @Operation(summary = "Opportunities a non-solicitation clause covers",

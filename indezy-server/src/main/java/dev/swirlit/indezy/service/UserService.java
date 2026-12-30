@@ -113,7 +113,7 @@ public class UserService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.USER_NOT_FOUND, userId)));
         user.setOnboardingPending(false);
-        userRepository.save(user);
+        userRepository.saveAndFlush(user);
     }
 
     /** Largest accepted avatar image; the web app downscales photos to 256px before uploading. */

@@ -474,8 +474,11 @@ public class AiController {
     }
 
     /** An opportunity being written, to suggest a rate for. */
-    public record RateRequest(@Size(max = 300) String role, @Size(max = 1_000) String techStack, WorkMode workMode, Integer remoteDaysPerMonth,
-                              @Size(max = 300) String place, Integer durationInMonths, @Size(max = RateAiService.TEXT_MAX) String description,
+    public record RateRequest(@Size(max = 300) String role, @Size(max = 1_000) String techStack, WorkMode workMode,
+                              @jakarta.validation.constraints.Min(0) @jakarta.validation.constraints.Max(31) Integer remoteDaysPerMonth,
+                              @Size(max = 300) String place,
+                              @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(120) Integer durationInMonths,
+                              @Size(max = RateAiService.TEXT_MAX) String description,
                               DocumentLanguage language) {
 
         // Spring MVC logs bodies through toString at DEBUG: never the description.

@@ -152,6 +152,15 @@ public class ContractAnalysisAiService {
         return deterministicAnalyze(safeName, text);
     }
 
+    private java.time.Clock clock = java.time.Clock.systemUTC();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setClock(java.time.Clock clock) {
+        if (clock != null) {
+            this.clock = clock;
+        }
+    }
+
     /** Atomically applies user-selected PO, non-solicitation, end date and checklist notes to the project. */
     @Transactional
     public ApplyResponse apply(Long freelanceId, Long projectId, ApplyRequest req) {
@@ -164,7 +173,7 @@ public class ContractAnalysisAiService {
                 !req.purchaseOrder().number().isBlank()) {
             ExtractedPo po = req.purchaseOrder();
             LocalDate start = po.periodStart() != null ? po.periodStart() :
-                (project.getStartDate() != null ? project.getStartDate() : LocalDate.now(dev.swirlit.indezy.scraping.FrenchDates.PARIS));
+                (project.getStartDate() != null ? project.getStartDate() : LocalDate.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)));
             PurchaseOrderDtos.Write write = new PurchaseOrderDtos.Write(
                 null, po.number().strip(), start, po.periodEnd(), po.dayCeiling(), po.amountCeiling(),
                 "Imported via Contract/PO Analyzer");

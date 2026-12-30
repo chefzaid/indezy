@@ -27,11 +27,17 @@ public class ContractCheckService {
 
     @Transactional
     public ProjectDto replace(Long projectId, List<ContractCheckDto> checks) {
+        return replace(projectId, checks, null);
+    }
+
+    @Transactional
+    public ProjectDto replace(Long projectId, List<ContractCheckDto> checks, Long version) {
         if (checks.stream().map(ContractCheckDto::point).distinct().count() != checks.size()) {
             throw new IllegalArgumentException("Each contract point at most once");
         }
         Project project = projects.findById(projectId)
             .orElseThrow(() -> new ResourceNotFoundException("Project not found with id: " + projectId));
+        OptimisticLocks.check(project, version);
         project.setContractChecks(checks.stream()
             .sorted(Comparator.comparing(ContractCheckDto::point))
             .map(check -> new ContractCheck(check.point(), check.checked(),

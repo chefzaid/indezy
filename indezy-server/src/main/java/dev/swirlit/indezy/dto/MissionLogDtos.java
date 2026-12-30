@@ -32,11 +32,12 @@ public final class MissionLogDtos {
     public record EntryWrite(
         @NotNull LocalDate weekStart,
         @NotBlank @Size(max = MissionLogEntry.SUMMARY_MAX) String summary,
-        List<String> impactTags,
+        @Size(max = 12) List<@NotBlank @Size(max = 40) String> impactTags,
         Boolean includeInCra,
         Long version) {
         public EntryWrite {
-            impactTags = impactTags == null ? List.of() : List.copyOf(impactTags);
+            impactTags = impactTags == null ? List.of() :
+                List.copyOf(impactTags.stream().filter(java.util.Objects::nonNull).toList());
         }
     }
 

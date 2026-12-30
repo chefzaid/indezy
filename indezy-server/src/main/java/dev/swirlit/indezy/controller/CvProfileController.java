@@ -106,8 +106,8 @@ public class CvProfileController {
     @Operation(summary = "Mark a CV profile's wording reviewed against the profile's facts as they are now",
         description = "The changes listed with it since it was last saved or reviewed are cleared")
     @PutMapping("/users/cv-profiles/{id}/reviewed")
-    public CvProfileDtos.Profile reviewed(@PathVariable Long id) {
-        return profiles.review(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), id);
+    public CvProfileDtos.Profile reviewed(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        return profiles.review(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), id, version);
     }
 
     @Operation(summary = "Copy a CV profile, to change on its own", description = "Named \"… (copy)\"; not the default, without a twin")

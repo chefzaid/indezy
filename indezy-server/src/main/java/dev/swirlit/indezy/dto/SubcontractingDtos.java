@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.dto;
 
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -28,12 +29,12 @@ public final class SubcontractingDtos {
 
     public record EntryWrite(
         @NotBlank @Pattern(regexp = "\\d{4}-\\d{2}") String month,
-        @DecimalMin("0.05") BigDecimal days,
-        @DecimalMin("0.01") BigDecimal costHt,
+        @DecimalMin("0.05") @DecimalMax("31") BigDecimal days,
+        @DecimalMin("0.01") @DecimalMax("9999999.99") BigDecimal costHt,
         @Size(max = 100) String supplierInvoiceRef,
         LocalDate paidOn,
         Boolean linkToExpense,
-        BigDecimal vatRate) {
+        @DecimalMin("0") @DecimalMax("100") BigDecimal vatRate) {
     }
 
     public record SubcontractorView(
@@ -59,8 +60,8 @@ public final class SubcontractingDtos {
         Long contactId,
         Long networkMemberId,
         @NotBlank @Size(max = 160) String partnerName,
-        @DecimalMin("0") BigDecimal dailyCostHt,
-        @DecimalMin("0") BigDecimal fixedCostHt,
+        @DecimalMin("0") @DecimalMax("9999999.99") BigDecimal dailyCostHt,
+        @DecimalMin("0") @DecimalMax("9999999.99") BigDecimal fixedCostHt,
         @Size(max = 160) String role,
         @Size(max = 1000) String notes,
         Long version) {

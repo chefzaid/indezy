@@ -86,6 +86,11 @@ public final class InvoicePdfRenderer {
 
     /** The invoice as it states the seller and the buyer: frozen once issued, the live ones for a draft. */
     public byte[] render(Invoice invoice, InvoiceSeller seller, InvoiceBuyer buyer) {
+        return render(invoice, seller, buyer, ZonedDateTime.now(PARIS));
+    }
+
+    /** Renders the invoice PDF using an explicit render timestamp (for deterministic Factur-X metadata). */
+    public byte[] render(Invoice invoice, InvoiceSeller seller, InvoiceBuyer buyer, ZonedDateTime renderedAt) {
         byte[] letterheadPdf = letterheadOf(seller);
         try (PDDocument document = new PDDocument(); Letterhead letterhead = letterheadPdf == null ? null : Letterhead.open(letterheadPdf, document)) {
             BillingFonts.Faces faces = fonts.of(seller, uploadedFonts);
@@ -115,7 +120,7 @@ public final class InvoicePdfRenderer {
             } else {
                 // Issued: a Factur-X file, the printed invoice with its structured data.
                 FacturXPdf.apply(document, page.title(), seller.getName() == null ? "" : seller.getName(),
-                    FacturXml.of(invoice, seller, buyer), ZonedDateTime.now(PARIS));
+                    FacturXml.of(invoice, seller, buyer), renderedAt != null ? renderedAt : ZonedDateTime.now(PARIS));
             }
             PdfLanguage.declare(document, invoice.getLanguage());
             ByteArrayOutputStream output = new ByteArrayOutputStream();

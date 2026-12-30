@@ -182,7 +182,14 @@ public class QuoteService {
     /** Extends the validity of a sent quote from today by {@code validityDays} (defaulting to the quote's own validityDays). */
     @Transactional
     public QuoteDtos.Quote extend(Long freelanceId, Long id, Integer validityDays) {
+        return extend(freelanceId, id, validityDays, null);
+    }
+
+    /** Extends the validity of a sent quote from today with optional optimistic-lock version check. */
+    @Transactional
+    public QuoteDtos.Quote extend(Long freelanceId, Long id, Integer validityDays, Long version) {
         Quote quote = quote(freelanceId, id);
+        OptimisticLocks.check(quote, version);
         if (quote.getStatus() != QuoteStatus.SENT) {
             throw new InvalidStateException("Only a sent quote can have its validity extended");
         }
@@ -199,6 +206,7 @@ public class QuoteService {
     @Transactional
     public QuoteDtos.Quote decide(Long freelanceId, Long id, QuoteDtos.Decision decision) {
         Quote quote = quote(freelanceId, id);
+        OptimisticLocks.check(quote, decision.version());
         if (quote.getStatus() != QuoteStatus.SENT) {
             throw new InvalidStateException("Only a sent quote can be accepted or refused");
         }

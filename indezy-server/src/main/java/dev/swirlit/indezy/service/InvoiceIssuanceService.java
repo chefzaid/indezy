@@ -134,6 +134,9 @@ final class InvoiceIssuanceService {
 
     InvoiceDtos.Invoice pay(Long freelanceId, Long id, InvoiceDtos.Payment payment) {
         Invoice invoice = service.invoice(freelanceId, id);
+        if (payment != null) {
+            OptimisticLocks.check(invoice, payment.version());
+        }
         if (invoice.getStatus() == InvoiceStatus.DRAFT) {
             throw new InvalidStateException("A draft cannot be paid: issue it first");
         }

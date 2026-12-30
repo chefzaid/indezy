@@ -136,6 +136,24 @@ class ApiRateLimitFilterTest {
             .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
         assertThat(ApiRateLimitFilter.classify(request("GET", "/api/users/billing/templates", "1.2.3.4"), "/users/billing/templates"))
             .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/simulators/simulate", "1.2.3.4"), "/simulators/simulate"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/finance/cashflow", "1.2.3.4"), "/finance/cashflow"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/clients/4/scorecard", "1.2.3.4"), "/clients/4/scorecard"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/contacts/4/personal-data", "1.2.3.4"), "/contacts/4/personal-data"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/contacts/4/erase", "1.2.3.4"), "/contacts/4/erase"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/users/cv-profiles/4/audit", "1.2.3.4"), "/users/cv-profiles/4/audit"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/offers/market", "1.2.3.4"), "/offers/market"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("PATCH", "/api/projects/bulk", "1.2.3.4"), "/projects/bulk"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/compliance-documents/4/content", "1.2.3.4"), "/compliance-documents/4/content"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
         assertThat(ApiRateLimitFilter.classify(request("GET", "/api/projects", "1.2.3.4"), "/projects"))
             .isEqualTo(ApiRateLimitFilter.Tier.GENERAL);
 
@@ -228,7 +246,7 @@ class ApiRateLimitFilterTest {
                 "/users/notifications/test-digest", "/push/test", "/support/requests",
                 "/contacts/emails/scheduled/4/retry", "/network/benchmark", "/analytics/skill-roi",
                 "/projects/review/1", "/simulators/levers", "/simulators/holding",
-                "/contacts/import", "/dossiers/me", "/users/cv-profiles/preview", "/network/stream",
+                "/contacts/import", "/application-profile/dossier", "/users/cv-profiles/preview", "/network/stream",
                 "/simulators/optimize", "/simulators/sweep", "/simulators/project", "/simulators/reverse")) {
             assertThat(ApiRateLimitFilter.classify(request("POST", "/api" + heavyApi, "1.2.3.4"), heavyApi))
                 .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
@@ -256,7 +274,7 @@ class ApiRateLimitFilterTest {
         MockHttpServletRequest up = request("POST", "/api/files", "10.0.0.1");
         up.setContentType("multipart/form-data; boundary=x");
         bounded.doFilter(up, new MockHttpServletResponse(), new MockFilterChain());
-        bounded.doFilter(request("GET", "/api/dossiers/me", "10.0.0.2"), new MockHttpServletResponse(), new MockFilterChain());
+        bounded.doFilter(request("GET", "/api/application-profile/dossier", "10.0.0.2"), new MockHttpServletResponse(), new MockFilterChain());
         bounded.doFilter(request("GET", "/api/public/ping", "10.0.0.3"), new MockHttpServletResponse(), new MockFilterChain());
         // 4th key triggers eviction (unexpired windows stay); 5th & 6th trigger overflow clear (> 2 * maxTrackedKeys)
         bounded.doFilter(request("GET", "/api/projects", "10.0.0.4"), new MockHttpServletResponse(), new MockFilterChain());

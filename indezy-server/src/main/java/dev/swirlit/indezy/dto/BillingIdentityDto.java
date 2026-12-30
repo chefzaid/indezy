@@ -1,5 +1,6 @@
 package dev.swirlit.indezy.dto;
 
+import dev.swirlit.indezy.model.BlockStyle;
 import dev.swirlit.indezy.model.enums.DocumentFont;
 import dev.swirlit.indezy.model.enums.BodyBlock;
 import dev.swirlit.indezy.model.enums.DocumentTheme;
@@ -7,6 +8,7 @@ import dev.swirlit.indezy.model.enums.LegalForm;
 import dev.swirlit.indezy.model.enums.LogoPlacement;
 import dev.swirlit.indezy.model.enums.LogoSize;
 import dev.swirlit.indezy.util.BillingText;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
@@ -67,7 +69,7 @@ public record BillingIdentityDto(
     /** The order of the body's blocks; the lines, mentions and notes always print, the signature box (quotes) only when listed. */
     @Size(max = 10) List<BodyBlock> bodyBlocks,
     /** The mentions' and the notes' own styles (size, alignment, frame, shading); the others keep the layout's. */
-    java.util.Map<BodyBlock, dev.swirlit.indezy.model.BlockStyle> blockStyles,
+    java.util.Map<BodyBlock, @Valid BlockStyle> blockStyles,
     /** For the URSSAF contributions (docs/features.md#urssaf-contributions): a micro-entrepreneur's activity, the versement
      * libératoire, how often the revenue is declared, and the member's own rate in percent of the revenue (null for the official one). */
     dev.swirlit.indezy.model.enums.MicroActivity microActivity,

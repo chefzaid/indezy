@@ -1,6 +1,8 @@
 package dev.swirlit.indezy.dto;
 
 import dev.swirlit.indezy.model.enums.ApiTokenScope;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -32,7 +34,7 @@ public final class ApiTokenDtos {
      * A name, the days it lasts (30, 90 or 365, or none for a token that does not expire), and the parts of the workspace it
      * reads (none for all of it).
      */
-    public record Create(@NotBlank @Size(max = 60) String name, Integer expiresInDays, Set<@NotNull ApiTokenScope> scopes) {
+    public record Create(@NotBlank @Size(max = 60) String name, @Min(1) @Max(365) Integer expiresInDays, Set<@NotNull ApiTokenScope> scopes) {
         public Create {
             scopes = scopes == null ? Set.of() : Set.copyOf(scopes);
         }

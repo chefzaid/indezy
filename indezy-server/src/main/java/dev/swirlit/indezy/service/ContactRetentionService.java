@@ -7,6 +7,7 @@ import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.InboxEmailRepository;
 import dev.swirlit.indezy.repository.NetworkInvitationRepository;
+import dev.swirlit.indezy.repository.ProjectSubcontractorRepository;
 import dev.swirlit.indezy.repository.ScheduledContactEmailRepository;
 import dev.swirlit.indezy.repository.TestimonialRepository;
 import lombok.RequiredArgsConstructor;
@@ -42,6 +43,7 @@ public class ContactRetentionService {
     private TestimonialRepository testimonials;
     private NetworkInvitationRepository invitations;
     private BookingRepository bookings;
+    private ProjectSubcontractorRepository subcontractors;
     private dev.swirlit.indezy.repository.CampaignRecipientRepository campaignRecipients;
 
     @Autowired(required = false)
@@ -63,6 +65,11 @@ public class ContactRetentionService {
     @Autowired(required = false)
     void setBookingRepository(BookingRepository bookingRepo) {
         this.bookings = bookingRepo;
+    }
+
+    @Autowired(required = false)
+    void setProjectSubcontractorRepository(ProjectSubcontractorRepository subcontractorRepo) {
+        this.subcontractors = subcontractorRepo;
     }
 
     /** Anonymizes every opted-in workspace's dormant contacts as of {@code now}; how many it anonymized. */
@@ -95,6 +102,9 @@ public class ContactRetentionService {
             }
             if (bookings != null) {
                 bookings.anonymizeContacts(dormant, PLACEHOLDER);
+            }
+            if (subcontractors != null) {
+                subcontractors.anonymizeContacts(dormant, PLACEHOLDER);
             }
             if (campaignRecipients != null) {
                 campaignRecipients.deleteByContactIdIn(dormant);

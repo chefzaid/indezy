@@ -102,7 +102,7 @@ public class InvoiceRenderingService {
         });
         return new ActivityReportService.PdfFile(data.fileName(),
             word ? pdf.renderDocx(data.invoice(), data.seller(), data.buyer(), data.template()) :
-                pdf.render(data.invoice(), data.seller(), data.buyer()));
+                pdf.render(data.invoice(), data.seller(), data.buyer(), java.time.ZonedDateTime.now(clock.withZone(PARIS))));
     }
 
     /** Renders a single page of an invoice or quote style preview from unsaved billing identity settings. */

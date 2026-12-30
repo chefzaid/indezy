@@ -12,6 +12,7 @@ import dev.swirlit.indezy.repository.ContactRelationRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.InboxEmailRepository;
 import dev.swirlit.indezy.repository.NetworkInvitationRepository;
+import dev.swirlit.indezy.repository.ProjectSubcontractorRepository;
 import dev.swirlit.indezy.repository.ScheduledContactEmailRepository;
 import dev.swirlit.indezy.repository.TestimonialRepository;
 import lombok.RequiredArgsConstructor;
@@ -48,6 +49,7 @@ public class ContactPrivacyService {
     private TestimonialRepository testimonials;
     private NetworkInvitationRepository invitations;
     private BookingRepository bookings;
+    private ProjectSubcontractorRepository subcontractors;
 
     @Autowired(required = false)
     void setSupplementaryRepositories(ScheduledContactEmailRepository scheduledRepo, AutopilotDraftRepository draftRepo,
@@ -63,6 +65,11 @@ public class ContactPrivacyService {
     @Autowired(required = false)
     void setBookingRepository(BookingRepository bookingRepo) {
         this.bookings = bookingRepo;
+    }
+
+    @Autowired(required = false)
+    void setProjectSubcontractorRepository(ProjectSubcontractorRepository subcontractorRepo) {
+        this.subcontractors = subcontractorRepo;
     }
 
     @Transactional(readOnly = true)
@@ -102,20 +109,29 @@ public class ContactPrivacyService {
             bookingRepo.findByContactIdOrderByStartsAtAsc(contactId).stream()
                 .map(b -> new ContactPersonalDataDto.BookedCall(b.getStartsAt(), b.getEndsAt(), b.getCompany(), b.getMessage(), b.getCancelledAt()))
                 .toList();
+        ProjectSubcontractorRepository subcontractorRepo = this.subcontractors;
+        List<ContactPersonalDataDto.SubcontractingRecord> subcontracting = subcontractorRepo == null ? List.of() :
+            subcontractorRepo.findByContactIdOrderByIdAsc(contactId).stream()
+                .map(s -> new ContactPersonalDataDto.SubcontractingRecord(s.getPartnerName(), s.getRole(), s.getNotes()))
+                .toList();
         accountEvents.record(userId, AccountEventType.CONTACT_DATA_EXPORTED, "contact " + contactId);
         return new ContactPersonalDataDto(keeper(contact.getFreelance()), LocalDate.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)),
             contact.getFirstName(), contact.getLastName(), contact.getJobTitle(), contact.getEmail(), contact.getPhone(),
             contact.getClient() == null ? null : contact.getClient().getCompanyName(),
             contact.getNotes(), contact.getLegalBasis(), Boolean.TRUE.equals(contact.getDoNotContact()), contact.getCreatedAt(),
-            contact.getUpdatedAt(), exchanges, links, waiting, drafts, forwarded, recommendations, invited, bookedCalls);
+            contact.getUpdatedAt(), exchanges, links, waiting, drafts, forwarded, recommendations, invited, bookedCalls, subcontracting);
     }
 
-    /** Erases the contact on their request: the contact, its exchanges and links go, booking PII is scrubbed, and the request is recorded. */
+    /** Erases the contact on their request: the contact, its exchanges and links go, booking/subcontractor PII is scrubbed, and the request is recorded. */
     @Transactional
     public void erase(Long contactId, Long userId) {
         BookingRepository bookingRepo = this.bookings;
         if (bookingRepo != null) {
             bookingRepo.anonymizeContacts(List.of(contactId), ContactRetentionService.PLACEHOLDER);
+        }
+        ProjectSubcontractorRepository subcontractorRepo = this.subcontractors;
+        if (subcontractorRepo != null) {
+            subcontractorRepo.anonymizeContacts(List.of(contactId), ContactRetentionService.PLACEHOLDER);
         }
         contactService.delete(contactId);
         accountEvents.record(userId, AccountEventType.CONTACT_ERASED, "contact " + contactId);

@@ -209,6 +209,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
 
     private static boolean isHeavyApi(String lower, String method) {
         boolean post = HttpMethod.POST.matches(method);
+        boolean patch = HttpMethod.PATCH.matches(method);
         return lower.endsWith("/pdf") ||
             lower.endsWith("/docx") ||
             lower.endsWith("/zip") ||
@@ -219,7 +220,6 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             lower.endsWith("/template-preview") ||
             lower.contains("/export") ||
             lower.contains("/import") ||
-            lower.startsWith("/dossiers") ||
             lower.startsWith("/expenses/report/") ||
             (lower.startsWith("/invoices/") && lower.endsWith("/email")) ||
             (lower.startsWith("/quotes/") && lower.endsWith("/email")) ||
@@ -232,17 +232,30 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             (post && lower.startsWith("/projects/") && lower.endsWith("/portal-links")) ||
             (post && lower.startsWith("/offers/sites/") && lower.endsWith("/refresh")) ||
             (post && lower.equals("/network/membership/verification")) ||
-            (lower.startsWith("/clients/") && (lower.endsWith("/health") || lower.endsWith("/external-benchmarks"))) ||
+            (lower.startsWith("/clients/") && (lower.endsWith("/health") || lower.endsWith("/external-benchmarks") ||
+                lower.endsWith("/scorecard") || lower.endsWith("/scorecard/members"))) ||
+            lower.equals("/network/esn-scorecards") ||
             lower.equals("/companies/search") ||
             (HttpMethod.GET.matches(method) && (lower.equals("/network/companies") || lower.startsWith("/network/companies/"))) ||
             lower.equals("/invoices/exchange-rate") ||
             (post && lower.startsWith("/users/webhooks/") && (lower.endsWith("/ping") || lower.endsWith("/retry"))) ||
             (post && lower.equals("/prospection-sequences")) ||
             lower.equals("/offers/skills-gap/trainings") ||
+            lower.equals("/offers/market") ||
+            lower.equals("/offers/market/trends") ||
             (post && (lower.equals("/contacts/emails/scheduled") || lower.equals("/contacts/emails/reminders") ||
                 (lower.startsWith("/contacts/emails/scheduled/") && lower.endsWith("/retry")))) ||
             (post && (lower.equals("/users/notifications/test-digest") || lower.equals("/push/test") ||
-                lower.equals("/users/push/test") || lower.equals("/support/requests"))) ||
+                lower.equals("/support/requests") ||
+                (lower.startsWith("/admin/accounts/") && lower.endsWith("/resend-verification")))) ||
+            (lower.startsWith("/contacts/") && (lower.endsWith("/personal-data") || (post && lower.endsWith("/erase")))) ||
+            (lower.startsWith("/users/cv-profiles/") && lower.endsWith("/audit")) ||
+            (post && (lower.equals("/clients/bulk-delete") || lower.equals("/contacts/bulk-delete") || lower.equals("/sources/bulk-delete"))) ||
+            (patch && lower.equals("/projects/bulk")) ||
+            ((lower.startsWith("/compliance-documents/") || lower.startsWith("/expenses/receipts/") ||
+                lower.startsWith("/projects/attachments/")) && lower.endsWith("/content")) ||
+            lower.equals("/finance/cashflow") ||
+            lower.equals("/finance/cashflow/simulate") ||
             lower.equals("/network/benchmark") ||
             lower.equals("/analytics/skill-roi") ||
             lower.startsWith("/projects/review/") ||
@@ -254,6 +267,9 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             lower.equals("/application-profile/cv") ||
             lower.equals("/users/cv-profiles/preview") ||
             lower.equals("/network/stream") ||
+            lower.equals("/simulators/simulate") ||
+            lower.equals("/simulators/expenses") ||
+            lower.equals("/simulators/vehicle") ||
             lower.equals("/simulators/compare") ||
             lower.equals("/simulators/levers") ||
             lower.equals("/simulators/holding") ||

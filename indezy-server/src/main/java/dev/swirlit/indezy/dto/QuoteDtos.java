@@ -55,7 +55,11 @@ public final class QuoteDtos {
     public record Send(LocalDate issueDate) {
     }
 
-    /** The client's answer to a sent quote. */
-    public record Decision(@NotNull Boolean accepted) {
+    /** The client's answer to a sent quote, with optional optimistic-lock version. */
+    public record Decision(@NotNull Boolean accepted, Long version) {
+
+        public Decision(Boolean accepted) {
+            this(accepted, null);
+        }
     }
 }

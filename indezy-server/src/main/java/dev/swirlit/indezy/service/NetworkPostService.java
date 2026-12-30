@@ -266,7 +266,7 @@ public class NetworkPostService {
         } else if (post.getId().equals(member.getPinnedPostId())) {
             member.setPinnedPostId(null);
         }
-        members.save(member);
+        members.saveAndFlush(member);
     }
 
     /** Flushes a mutated post so callers reading {@link NetworkPost#getVersion()} receive the incremented version immediately. */

@@ -19,7 +19,7 @@ public record ContactPersonalDataDto(String keptBy, LocalDate exportedOn, String
                                      LocalDateTime keptSince, LocalDateTime lastChanged, List<Exchange> exchanges, List<Link> worksWith,
                                      List<ScheduledEmail> scheduledEmails, List<Draft> autopilotDrafts,
                                      List<ForwardedEmail> inboxEmails, List<Recommendation> testimonials, boolean invitedToNetwork,
-                                     List<BookedCall> bookings) {
+                                     List<BookedCall> bookings, List<SubcontractingRecord> subcontracting) {
 
     public ContactPersonalDataDto {
         exchanges = exchanges == null ? List.of() : List.copyOf(exchanges);
@@ -29,6 +29,11 @@ public record ContactPersonalDataDto(String keptBy, LocalDate exportedOn, String
         inboxEmails = inboxEmails == null ? List.of() : List.copyOf(inboxEmails);
         testimonials = testimonials == null ? List.of() : List.copyOf(testimonials);
         bookings = bookings == null ? List.of() : List.copyOf(bookings);
+        subcontracting = subcontracting == null ? List.of() : List.copyOf(subcontracting);
+    }
+
+    /** A subcontracting assignment referencing the contact. */
+    public record SubcontractingRecord(String partnerName, String role, String notes) {
     }
 
     /** A call booked by or linked to the contact. */

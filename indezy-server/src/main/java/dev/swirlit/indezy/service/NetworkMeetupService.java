@@ -180,6 +180,9 @@ public class NetworkMeetupService {
     @Transactional
     public NetworkMeetupDtos.Meetup cancel(Long userId, Long id, Long version) {
         network.requireMember(userId);
+        if (limits != null && !admin.isAdmin(userId)) {
+            limits.notSuspended(userId);
+        }
         NetworkMeetup meetup = editable(userId, id);
         OptimisticLocks.check(meetup, version);
         meetup.setCancelled(true);

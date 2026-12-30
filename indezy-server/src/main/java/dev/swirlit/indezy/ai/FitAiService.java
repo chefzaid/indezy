@@ -168,6 +168,15 @@ public class FitAiService {
         }
     }
 
+    private java.time.Clock clock = java.time.Clock.systemUTC();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setClock(java.time.Clock clock) {
+        if (clock != null) {
+            this.clock = clock;
+        }
+    }
+
     private void appendDbWorkspaceSignals(StringBuilder context, Project project, Freelance freelance) {
         StringBuilder signals = new StringBuilder();
         appendCompanyDbSignal(signals, "Client", project.getClient());
@@ -175,7 +184,7 @@ public class FitAiService {
         if (nonSolicitation != null && freelance != null) {
             try {
                 List<NonSolicitationDto> clauses = nonSolicitation.forFreelance(freelance.getId(),
-                    LocalDate.now(dev.swirlit.indezy.scraping.FrenchDates.PARIS));
+                    LocalDate.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)));
                 for (NonSolicitationDto clause : clauses) {
                     if (project.getId() != null && project.getId().equals(clause.projectId())) {
                         signals.append("Active non-solicitation clause with ").append(clause.middlemanName())

@@ -50,6 +50,12 @@ public class NetworkTagService {
     private final NetworkLikeRepository likes;
     private final NetworkRestrictionRepository restrictions;
     private final NetworkFollowService memberFollows;
+    private NetworkLimits limits;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setLimits(NetworkLimits limits) {
+        this.limits = limits;
+    }
 
     @Transactional(readOnly = true)
     public NetworkDtos.TagPage page(Long userId, String tag, int page, boolean byLikes) {
@@ -64,6 +70,9 @@ public class NetworkTagService {
     @Transactional
     public List<String> follow(Long userId, String tag, boolean followed) {
         network.requireMember(userId);
+        if (followed && limits != null) {
+            limits.notSuspended(userId);
+        }
         String name = normalized(tag);
         var existing = follows.findByUserIdAndTag(userId, name);
         if (followed && existing.isEmpty()) {
