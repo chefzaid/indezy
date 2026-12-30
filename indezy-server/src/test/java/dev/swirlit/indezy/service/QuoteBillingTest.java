@@ -63,6 +63,7 @@ class QuoteBillingTest {
         quote.setLines(List.of(line("Audit", "2", "800.00", "20.00"), line("Workshop", "1", "333.33", "20.00"),
             line("Book", "1", "50.00", "5.50")));
         when(quotes.findByIdAndFreelanceId(5L, 1L)).thenReturn(Optional.of(quote));
+        when(quotes.findByIdAndFreelanceIdForUpdate(5L, 1L)).thenReturn(Optional.of(quote));
         when(invoiceRepository.findByQuoteId(5L)).thenReturn(List.of());
     }
 

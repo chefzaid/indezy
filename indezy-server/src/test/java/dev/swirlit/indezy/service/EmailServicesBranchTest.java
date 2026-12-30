@@ -195,22 +195,21 @@ class EmailServicesBranchTest {
         nMeetup.setMeetupId(30L);
         when(notifications.toEmail(eq(1L), any())).thenReturn(List.of(nPost, nIdea, nMeetup));
 
-        NetworkMember actor = new NetworkMember();
-        actor.setUserId(2L);
-        actor.setActive(true);
-        when(members.findByUserId(2L)).thenReturn(Optional.of(actor));
         NetworkDtos.MemberCard card = new NetworkDtos.MemberCard("alice", "Alice", "Martin", null, "Dev",
             List.of(), "Paris", true, null, null, List.of(), false);
-        when(network.liveCard(actor)).thenReturn(Optional.of(card));
+        when(network.activeCards(any())).thenReturn(Map.of(2L, card));
         NetworkPost post = new NetworkPost();
+        post.setId(10L);
         post.setText("Long post text ".repeat(10));
-        when(posts.findById(10L)).thenReturn(Optional.of(post));
+        when(posts.findAllById(any())).thenReturn(List.of(post));
         NetworkIdea idea = new NetworkIdea();
+        idea.setId(20L);
         idea.setTitle("Dark Mode");
-        when(ideas.findById(20L)).thenReturn(Optional.of(idea));
+        when(ideas.findAllById(any())).thenReturn(List.of(idea));
         NetworkMeetup meetup = new NetworkMeetup();
+        meetup.setId(30L);
         meetup.setTitle("Paris Java");
-        when(meetups.findById(30L)).thenReturn(Optional.of(meetup));
+        when(meetups.findAllById(any())).thenReturn(List.of(meetup));
 
         Email mail = new Email("z@ex.com", "Notices", "txt", "<p>hi</p>", Map.of(), "k");
         when(composer.compose(any())).thenReturn(mail);

@@ -593,8 +593,15 @@ class ContactEmailIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(exchange("/public/emails/object/nope", HttpMethod.POST, HttpEntity.EMPTY, String.class).getStatusCode())
             .isEqualTo(HttpStatus.NOT_FOUND);
 
-        // An email outside a campaign carries no such link.
-        call(alice, HttpMethod.POST, "/contacts/" + tom + "/emails", Map.of("subject", "Point", "body", "Bonjour Tom"), Map.class);
+        // Once a contact objected, further emails to them are refused (GDPR DNC).
+        assertThat(call(alice, HttpMethod.POST, "/contacts/" + tom + "/emails",
+            Map.of("subject", "Point", "body", "Bonjour Tom"), Map.class).getStatusCode())
+            .isEqualTo(HttpStatus.CONFLICT);
+
+        // An email outside a campaign to another contact carries no objection link.
+        long luc = idOf(call(alice, HttpMethod.POST, "/contacts", Map.of("firstName", "Luc", "lastName", "Actif",
+            "email", "luc@objection.example", "clientId", esn), Map.class));
+        call(alice, HttpMethod.POST, "/contacts/" + luc + "/emails", Map.of("subject", "Point", "body", "Bonjour Luc"), Map.class);
         verify(mailer, org.mockito.Mockito.atLeast(2)).send(sent.capture());
         assertThat(sent.getAllValues().getLast().text()).doesNotContain("/object/");
     }

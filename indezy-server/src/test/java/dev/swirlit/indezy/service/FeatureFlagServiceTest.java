@@ -49,7 +49,7 @@ class FeatureFlagServiceTest {
         List<FeatureFlagState> rows = new ArrayList<>();
         when(states.findAll()).thenReturn(rows);
         when(states.findByFlag(any())).thenReturn(Optional.empty());
-        when(states.save(any())).thenAnswer(invocation -> {
+        when(states.saveAndFlush(any())).thenAnswer(invocation -> {
             rows.add(invocation.getArgument(0));
             return invocation.getArgument(0);
         });

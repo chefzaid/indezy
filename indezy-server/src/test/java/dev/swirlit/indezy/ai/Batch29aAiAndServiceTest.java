@@ -107,7 +107,7 @@ class Batch29aAiAndServiceTest {
         KeptCvAiService keptSvc = new KeptCvAiService(null, dossierAi, null, null);
         assertThatThrownBy(() -> keptSvc.reviewOffer(1L, 7L, 44L)).isInstanceOf(ResourceNotFoundException.class);
 
-        // AutopilotService: releaseLock exception catch, sendDraft missing draft, queue sorting 2 verdicts
+        // AutopilotService: sendDraft missing draft, queue sorting 2 verdicts
         var userRepo = mock(dev.swirlit.indezy.repository.UserRepository.class);
         when(userRepo.findById(1L)).thenReturn(Optional.empty());
         OfferVerdictRepository verdictRepo = mock(OfferVerdictRepository.class);
@@ -119,11 +119,7 @@ class Batch29aAiAndServiceTest {
         when(draftRepo.findByIdAndFreelanceId(99L, 7L)).thenReturn(Optional.empty());
         AutopilotService autopilot = new AutopilotService(
             userRepo, null, null, null, verdictRepo, offerRepo, null, null, null, draftRepo, contactRepo, null, packRepo, FIXED_CLOCK);
-        java.sql.Connection failingConn = mock(java.sql.Connection.class);
-        when(failingConn.prepareStatement(any(String.class)))
-            .thenThrow(new java.sql.SQLException("not postgres"));
         ReflectionTestUtils.setField(autopilot, "contactEmails", mock(dev.swirlit.indezy.service.ContactEmailService.class));
-        ReflectionTestUtils.invokeMethod(AutopilotService.class, "releaseOnConnection", failingConn);
         assertThatThrownBy(() -> autopilot.sendDraft(1L, 7L, 99L, null)).isInstanceOf(ResourceNotFoundException.class);
 
         OfferVerdict v1 = new OfferVerdict();
