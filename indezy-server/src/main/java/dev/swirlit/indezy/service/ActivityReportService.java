@@ -14,7 +14,6 @@ import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.ActivityDay;
 import dev.swirlit.indezy.model.ActivityReport;
-import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Contact;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.Project;
@@ -25,7 +24,6 @@ import dev.swirlit.indezy.model.enums.InvoiceStatus;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
 import dev.swirlit.indezy.pdf.ActivityReportDocument;
 import dev.swirlit.indezy.pdf.ActivityReportPdfRenderer;
-import dev.swirlit.indezy.pdf.ActivityReportTemplate;
 import dev.swirlit.indezy.repository.ActivityReportRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.InvoiceRepository;
@@ -39,7 +37,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -48,12 +45,10 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -68,13 +63,13 @@ public class ActivityReportService {
 
     static final Duration LINK_VALIDITY = Duration.ofDays(30);
     private static final int MAX_TOKEN_LENGTH = 128;
-    private static final int MAX_FILE_NAME_ROLE = 40;
 
     private final ActivityReportRepository activityReportRepository;
     private final ProjectRepository projectRepository;
     private final ContactRepository contactRepository;
     private final ActivityReportPdfRenderer pdfRenderer;
     private final Clock clock;
+    private final ActivityReportNoticeService notices = new ActivityReportNoticeService();
     private WebhookPublisher webhooks = WebhookPublisher.NONE;
     private InvoiceRepository invoiceRepository;
     private dev.swirlit.indezy.repository.UserRepository users;
@@ -246,9 +241,6 @@ public class ActivityReportService {
                              String missionRole, String companyName, YearMonth month, double workedDays, PdfFile pdf, DocumentLanguage language) {
     }
 
-    private record PreparedLinkNotice(List<LinkNotice> shells, RenderInput pdfData) {
-    }
-
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public Optional<LinkNotice> linkNotice(Long projectId, YearMonth month) {
         return linkNotices(projectId, month).stream().findFirst();
@@ -257,41 +249,11 @@ public class ActivityReportService {
     /** Validation link email notices for the mission's 0, 1 or 2 designated validators; renders PDF outside the DB transaction. */
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public List<LinkNotice> linkNotices(Long projectId, YearMonth month) {
-        PreparedLinkNotice prepared = tx.read(() -> {
+        ActivityReportNoticeService.PreparedLinkNotice prepared = tx.read(() -> {
             Project project = findProject(projectId);
-            List<Contact> recipients = Stream.of(project.getActivityValidator(), project.getSecondaryActivityValidator())
-                .filter(contact -> contact != null && contact.getEmail() != null && !contact.getEmail().isBlank())
-                .toList();
-            if (recipients.isEmpty()) {
-                return null;
-            }
-            ActivityReport report = requireReport(projectId, month);
-            RenderInput pdfData = prepareRender(report, false);
-            DocumentLanguage templateLanguage = templateOf(project).language();
-            String consultantName = fullName(project.getFreelance());
-            String consultantEmail = project.getFreelance().getEmail();
-            Client approver = approverOf(project);
-            String companyName = approver != null ? approver.getCompanyName() : null;
-            double workedDays = report.getWorkedDays();
-            List<LinkNotice> shells = new ArrayList<>();
-            java.util.Set<String> seenEmails = new java.util.HashSet<>();
-            for (Contact contact : recipients) {
-                String email = contact.getEmail().strip();
-                if (seenEmails.add(email.toLowerCase(Locale.ROOT))) {
-                    shells.add(new LinkNotice(contact.getFirstName(), contact.getFullName(), email, consultantName, consultantEmail,
-                        project.getRole(), companyName, month, workedDays, null, templateLanguage));
-                }
-            }
-            return new PreparedLinkNotice(shells, pdfData);
+            return notices.prepareLinkNotices(project, () -> requireReport(projectId, month), month, missionLogService);
         });
-        if (prepared == null) {
-            return List.of();
-        }
-        PdfFile pdf = renderPrepared(prepared.pdfData());
-        return prepared.shells().stream()
-            .map(s -> new LinkNotice(s.contactFirstName(), s.contactFullName(), s.contactEmail(), s.consultantName(),
-                s.consultantEmail(), s.missionRole(), s.companyName(), s.month(), s.workedDays(), pdf, s.language()))
-            .toList();
+        return notices.attachPdf(prepared, pdfRenderer);
     }
 
     /** What the freelancer (and any other designated validator) is told of the validator's answer; empty when the link leads nowhere. */
@@ -310,57 +272,12 @@ public class ActivityReportService {
 
     @Transactional(readOnly = true)
     public Optional<DecisionNotice> decisionNotice(String token) {
-        return toDecisionNotice(findByToken(token));
+        return notices.toDecisionNotice(findByToken(token));
     }
 
     @Transactional(readOnly = true)
     public Optional<DecisionNotice> decisionNoticeById(Long reportId) {
-        return activityReportRepository.findById(reportId).flatMap(ActivityReportService::toDecisionNotice);
-    }
-
-    private static Optional<DecisionNotice> toDecisionNotice(ActivityReport report) {
-        Project project = report.getProject();
-        if (project == null || (report.getStatus() != ActivityReportStatus.VALIDATED && report.getStatus() != ActivityReportStatus.REJECTED)) {
-            return Optional.empty();
-        }
-        String freelancerEmail = project.getFreelance().getEmail();
-        List<String> otherValidators = otherValidatorEmails(project, report.getValidatorName(), freelancerEmail);
-        Client approver = approverOf(project);
-        return Optional.of(new DecisionNotice(project.getId(), freelancerEmail, fullName(project.getFreelance()), project.getRole(),
-            approver != null ? approver.getCompanyName() : null, report.getPeriod(), report.getStatus() == ActivityReportStatus.VALIDATED,
-            report.getValidatorName(), report.getDecisionComment(), templateOf(project).language(), otherValidators));
-    }
-
-    /** Emails of designated validators other than the one who submitted the decision (when two validators are configured). */
-    private static List<String> otherValidatorEmails(Project project, String decidedBy, String freelancerEmail) {
-        List<Contact> designated = Stream.of(project.getActivityValidator(), project.getSecondaryActivityValidator())
-            .filter(contact -> contact != null && contact.getEmail() != null && !contact.getEmail().isBlank())
-            .toList();
-        if (designated.size() < 2) {
-            return List.of();
-        }
-        String actor = decidedBy == null ? "" : decidedBy.strip().toLowerCase(Locale.ROOT);
-        String exclude = freelancerEmail == null ? "" : freelancerEmail.strip().toLowerCase(Locale.ROOT);
-        List<String> recipients = new ArrayList<>();
-        java.util.Set<String> seen = new java.util.HashSet<>();
-        for (Contact contact : designated) {
-            String full = contact.getFullName() == null ? "" : contact.getFullName().strip().toLowerCase(Locale.ROOT);
-            String first = contact.getFirstName() == null ? "" : contact.getFirstName().strip().toLowerCase(Locale.ROOT);
-            if (!actor.isEmpty() && (actor.equals(full) || actor.equals(first))) {
-                continue;
-            }
-            String email = contact.getEmail().strip();
-            String lower = email.toLowerCase(Locale.ROOT);
-            if (!lower.equals(exclude) && seen.add(lower)) {
-                recipients.add(email);
-            }
-        }
-        return recipients;
-    }
-
-    /** Who validates the month: the ESN when the mission has one, else the client. */
-    private static Client approverOf(Project project) {
-        return project.getMiddleman() != null ? project.getMiddleman() : project.getClient();
+        return activityReportRepository.findById(reportId).flatMap(notices::toDecisionNotice);
     }
 
     /** One of the workspace's own contacts, with an email address to send the link to. */
@@ -415,11 +332,11 @@ public class ActivityReportService {
 
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public PdfFile renderPdf(Long projectId, YearMonth month, boolean includeMissionLog) {
-        RenderInput input = tx.read(() -> {
+        ActivityReportNoticeService.RenderInput input = tx.read(() -> {
             findProject(projectId);
-            return prepareRender(requireReport(projectId, month), includeMissionLog);
+            return notices.prepareRender(requireReport(projectId, month), includeMissionLog, missionLogService);
         });
-        return renderPrepared(input);
+        return notices.renderPrepared(input, pdfRenderer);
     }
 
     /** The report behind a validation link, as the validator sees it. */
@@ -430,8 +347,8 @@ public class ActivityReportService {
 
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public PdfFile renderPublicPdf(String token) {
-        RenderInput input = tx.read(() -> prepareRender(findByToken(token), false));
-        return renderPrepared(input);
+        ActivityReportNoticeService.RenderInput input = tx.read(() -> notices.prepareRender(findByToken(token), false, missionLogService));
+        return notices.renderPrepared(input, pdfRenderer);
     }
 
     /** Records the validator's approval or rejection; a submitted report can be decided once. */
@@ -452,7 +369,7 @@ public class ActivityReportService {
         ActivityReport saved = activityReportRepository.save(report);
         webhooks.publish(workspaceOf(saved.getProject()), approved ? WebhookEvent.ACTIVITY_REPORT_APPROVED : WebhookEvent.ACTIVITY_REPORT_REJECTED,
             WebhookPayloads.report(saved));
-        pushReportDecision(saved, approved);
+        notices.pushReportDecision(saved, approved, pushService, users);
         log.info("Activity report {} {} through its validation link", saved.getId(), saved.getStatus());
         return toPublicDto(saved);
     }
@@ -462,30 +379,6 @@ public class ActivityReportService {
     @Autowired(required = false)
     void setPushService(dev.swirlit.indezy.push.PushService push) {
         this.pushService = push;
-    }
-
-    private void pushReportDecision(ActivityReport report, boolean approved) {
-        var push = this.pushService;
-        var userRepo = this.users;
-        if (push == null || userRepo == null) {
-            return;
-        }
-        String email = report.getProject().getFreelance().getEmail();
-        if (email == null) {
-            return;
-        }
-        userRepo.findByEmail(email).ifPresent(user -> {
-            String month = report.getReportYear() + "-" + String.format("%02d", report.getReportMonth());
-            Map<DocumentLanguage, String[]> texts = approved ?
-                Map.of(
-                    DocumentLanguage.FR, new String[]{"CRA validé", "Le CRA " + month + " a été validé par " + report.getValidatorName() + "."},
-                    DocumentLanguage.EN, new String[]{"Activity report approved", "Report " + month + " was approved by " + report.getValidatorName() + "."}) :
-                Map.of(
-                    DocumentLanguage.FR, new String[]{"CRA refusé", "Le CRA " + month + " a été refusé par " + report.getValidatorName() + "."},
-                    DocumentLanguage.EN, new String[]{"Activity report rejected", "Report " + month + " was rejected by " + report.getValidatorName() + "."});
-            push.notify(dev.swirlit.indezy.push.PushEvent.ACTIVITY_REPORTS, List.of(user.getId()), texts,
-                "/projects/" + report.getProject().getId());
-        });
     }
 
     /** Every report of a workspace, for the account data export. */
@@ -687,11 +580,11 @@ public class ActivityReportService {
     private PublicActivityReportDto toPublicDto(ActivityReport report) {
         Project project = report.getProject();
         PublicActivityReportDto dto = new PublicActivityReportDto();
-        dto.setConsultantName(fullName(project.getFreelance()));
+        dto.setConsultantName(ActivityReportNoticeService.fullName(project.getFreelance()));
         dto.setClientName(project.getClient() != null ? project.getClient().getCompanyName() : null);
         dto.setMiddlemanName(project.getMiddleman() != null ? project.getMiddleman().getCompanyName() : null);
         dto.setMissionRole(project.getRole());
-        dto.setShowsLocation(templateOf(project).showsLocation());
+        dto.setShowsLocation(ActivityReportNoticeService.templateOf(project).showsLocation());
         dto.setValidatorNames(Stream.of(project.getActivityValidator(), project.getSecondaryActivityValidator())
             .filter(Objects::nonNull)
             .map(Contact::getFullName)
@@ -709,62 +602,9 @@ public class ActivityReportService {
         this.missionLogService = service;
     }
 
-    private record RenderInput(String fileName, ActivityReportDocument document, List<String> logBullets) {
-    }
-
-    private RenderInput prepareRender(ActivityReport report, boolean includeMissionLog) {
-        Project project = report.getProject();
-        List<String> logBullets = includeMissionLog && missionLogService != null ?
-            missionLogService.monthlyCraBullets(project.getId(), report.getPeriod()) : List.of();
-        ActivityReportDocument document = new ActivityReportDocument(templateOf(project), fullName(project.getFreelance()),
-            project.getClient() != null ? project.getClient().getCompanyName() : null,
-            project.getMiddleman() != null ? project.getMiddleman().getCompanyName() : null,
-            project.getRole(), report.getPeriod(), report.getDays(), report.getComment(), report.getStatus(),
-            report.getValidatorName(), report.getDecidedAt(), report.getDecisionComment(),
-            company(project.getFreelance(), templateOf(project).language()));
-        return new RenderInput(fileName(project, report.getPeriod()), document, logBullets);
-    }
-
-    private PdfFile renderPrepared(RenderInput input) {
-        byte[] content = input.logBullets().isEmpty() ? pdfRenderer.render(input.document()) :
-            pdfRenderer.render(input.document(), input.logBullets());
-        return new PdfFile(input.fileName(), content);
-    }
-
     /** The freelancer's company as the invoices print it, from the same company settings, and their email and phone. */
     static ActivityReportDocument.Company company(Freelance freelance, DocumentLanguage language) {
-        String contact = Stream.of(freelance.getEmail(), freelance.getPhone())
-            .filter(part -> part != null && !part.isBlank())
-            .map(String::strip)
-            .collect(Collectors.joining(" · "));
-        return ActivityReportDocument.Company.of(InvoiceService.seller(BillingIdentityService.toDto(freelance)),
-            contact.isEmpty() ? null : contact, language);
-    }
-
-    /** The template of the mission's ESN when it has one, otherwise of its final client. */
-    private static ActivityReportTemplate templateOf(Project project) {
-        Client templateOwner = project.getMiddleman() != null ? project.getMiddleman() : project.getClient();
-        return ActivityReportTemplate.of(templateOwner);
-    }
-
-    /** {@code CRA-2026-10-java-developer.pdf}: ASCII only, so every browser and mail client keeps it. */
-    private static String fileName(Project project, YearMonth month) {
-        String role = Normalizer.normalize(project.getRole() == null ? "" : project.getRole(), Normalizer.Form.NFD)
-            .replaceAll("\\p{M}", "")
-            .toLowerCase(Locale.ROOT)
-            .replaceAll("[^a-z0-9]+", "-")
-            .replaceAll("(?:^-)|(?:-$)", "");
-        if (role.length() > MAX_FILE_NAME_ROLE) {
-            int lastWord = role.lastIndexOf('-', MAX_FILE_NAME_ROLE);
-            role = role.substring(0, lastWord > 0 ? lastWord : MAX_FILE_NAME_ROLE);
-        }
-        return "CRA-" + month + (role.isEmpty() ? "" : "-" + role) + ".pdf";
-    }
-
-    private static String fullName(Freelance freelance) {
-        return Stream.of(freelance.getFirstName(), freelance.getLastName())
-            .filter(part -> part != null && !part.isBlank())
-            .collect(Collectors.joining(" "));
+        return ActivityReportNoticeService.company(freelance, language);
     }
 
     private static String trimToNull(String text) {

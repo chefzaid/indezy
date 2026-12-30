@@ -4,91 +4,20 @@
     <p>{{ 'network.messages.missing' | translate }}</p>
   </section>
 } @else if (conversation; as current) {
-  <header class="thread-head" [hidden]="compact">
-    <ng-content select="[back]"></ng-content>
-    @if (current.with; as other) {
-      <a [routerLink]="['/m', other.handle]" class="who">
-        <app-member-avatar [subject]="other" [size]="40"></app-member-avatar>
-        <span class="names">
-          <span class="name">{{ other.firstName }} {{ other.lastName }}</span>
-          <span class="handle">&#64;{{ other.handle }}
-            @if (current.online) {
-              <span class="online-text" data-thread-online> · {{ 'network.messages.online' | translate }}</span>
-            }
-          </span>
-        </span>
-      </a>
-    } @else if (current.group && renaming) {
-      <form class="who rename" (submit)="$event.preventDefault(); saveTitle()" data-group-rename-form>
-        <input #titleField [formControl]="renaming" maxlength="80" (keydown.escape)="renaming = null"
-          [attr.aria-label]="'network.groups.name' | translate" data-group-title-field>
-        <button mat-icon-button type="submit" [disabled]="renaming.invalid" [attr.aria-label]="'common.save' | translate" data-group-title-save>
-          <mat-icon>check</mat-icon>
-        </button>
-        <button mat-icon-button type="button" (click)="renaming = null" [attr.aria-label]="'network.post.cancel' | translate">
-          <mat-icon>close</mat-icon>
-        </button>
-      </form>
-    } @else if (current.group; as group) {
-      <span class="who" data-thread-group>
-        <span class="group-avatar" aria-hidden="true"><mat-icon>groups</mat-icon></span>
-        <span class="names">
-          <span class="name">{{ group.title }}</span>
-          <span class="handle" [matTooltip]="memberNames(group.members)">{{ 'network.groups.size' | translate: { count: group.size } }}</span>
-        </span>
-      </span>
-    } @else {
-      <span class="who" data-thread-former-member>
-        <span class="group-avatar" aria-hidden="true"><mat-icon>person_off</mat-icon></span>
-        <span class="names"><span class="name">{{ 'network.messages.formerMember' | translate }}</span></span>
-      </span>
-    }
-    @if (current.muted) {
-      <mat-icon class="muted" role="img" aria-hidden="false" [attr.aria-label]="'network.messages.muted' | translate" data-thread-muted>notifications_off</mat-icon>
-    }
-    <button mat-icon-button type="button" [matMenuTriggerFor]="options" [attr.aria-label]="'network.messages.options' | translate"
-      data-thread-options>
-      <mat-icon>more_vert</mat-icon>
-    </button>
-    <mat-menu #options="matMenu">
-      <button mat-menu-item type="button" (click)="set({ muted: !current.muted })" data-thread-mute>
-        <mat-icon>{{ current.muted ? 'notifications' : 'notifications_off' }}</mat-icon>
-        {{ (current.muted ? 'network.messages.unmute' : 'network.messages.mute') | translate }}
-      </button>
-      <button mat-menu-item type="button" (click)="downloadPdf()" data-thread-pdf>
-        <mat-icon>picture_as_pdf</mat-icon>{{ 'network.messages.pdf' | translate }}
-      </button>
-      <button mat-menu-item type="button" (click)="set({ archived: !current.archived })" data-thread-archive>
-        <mat-icon>{{ current.archived ? 'unarchive' : 'archive' }}</mat-icon>
-        {{ (current.archived ? 'network.messages.unarchive' : 'network.messages.archive') | translate }}
-      </button>
-      @if (current.group; as group) {
-        @if (group.admin) {
-          <button mat-menu-item type="button" (click)="addMembers()" [disabled]="group.size >= 20" data-group-add>
-            <mat-icon>person_add</mat-icon>{{ 'network.groups.addMembers' | translate }}
-          </button>
-          <button mat-menu-item type="button" (click)="rename()" data-group-rename>
-            <mat-icon>edit</mat-icon>{{ 'network.groups.rename' | translate }}
-          </button>
-          @if (group.members.length) {
-            <button mat-menu-item type="button" [matMenuTriggerFor]="removeMembersMenu" data-group-remove-members>
-              <mat-icon>person_remove</mat-icon>{{ 'network.groups.removeMember' | translate }}
-            </button>
-          }
-        }
-        <button mat-menu-item type="button" (click)="leave()" data-group-leave>
-          <mat-icon>logout</mat-icon>{{ 'network.groups.leave' | translate }}
-        </button>
-      }
-    </mat-menu>
-    <mat-menu #removeMembersMenu="matMenu">
-      @for (member of current.group?.members ?? []; track member.handle) {
-        <button mat-menu-item type="button" (click)="removeGroupMember(member)" [attr.data-group-remove-member]="member.handle">
-          <mat-icon>person_remove</mat-icon>{{ member.firstName }} {{ member.lastName }}
-        </button>
-      }
-    </mat-menu>
-  </header>
+  <app-message-group-header
+    [conversation]="current"
+    [compact]="compact"
+    [renaming]="renaming"
+    (saveTitle)="saveTitle()"
+    (cancelRename)="renaming = null"
+    (toggleSettings)="set($event)"
+    (downloadPdf)="downloadPdf()"
+    (addMembers)="addMembers()"
+    (startRename)="rename()"
+    (removeMember)="removeGroupMember($event)"
+    (leaveGroup)="leave()">
+    <ng-content select="[back]" ngProjectAs="[back]"></ng-content>
+  </app-message-group-header>
 
   <div class="scroller" #scroller data-thread-messages>
     @let seenMessage = seenId;

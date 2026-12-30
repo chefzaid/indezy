@@ -74,6 +74,8 @@ import {
   drawSimulatorCrossoverChart,
   drawSimulatorSweepChart
 } from './simulator-charts';
+import { SimulatorProjectionTabComponent } from './simulator-projection-tab.component';
+import { SimulatorScenariosTabComponent } from './simulator-scenarios-tab.component';
 
 export type SimulatorView = 'compare' | 'expenses' | 'lab' | 'holding' | 'reverse' | 'projection' | 'scenarios';
 export type DisclosureTier = 'essential' | 'optimized' | 'expert';
@@ -116,7 +118,9 @@ const VIEWS: readonly SimulatorView[] = ['compare', 'expenses', 'lab', 'holding'
     MatTabsModule,
     MatTooltipModule,
     TranslateModule,
-    PageHeaderComponent
+    PageHeaderComponent,
+    SimulatorProjectionTabComponent,
+    SimulatorScenariosTabComponent
   ],
   templateUrl: './simulators.component.html',
   styleUrls: ['./simulators.component.scss'],

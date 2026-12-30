@@ -27,7 +27,6 @@ import { NetworkNoticesService } from '../../../services/network/network-notices
 import { NetworkStreamService } from '../../../services/network/network-stream.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
-import { MemberAvatarComponent } from '../avatar/member-avatar.component';
 import { SharedPostComponent } from '../shared-post/shared-post.component';
 import { ReportDialogComponent } from '../report-dialog/report-dialog.component';
 import { saveBlob } from '../../../shared/utils/download-file';
@@ -35,6 +34,7 @@ import { SwipeReplyDirective } from '../../../shared/directives/swipe-reply.dire
 import { ThreadDay, byDay, memberNames, reactionEmoji, seenMessageId, sharedPostId } from './message-thread.utils';
 import { FilePickerComponent } from '../files/file-picker.component';
 import { NetworkFilesComponent } from '../files/network-files.component';
+import { MessageGroupHeaderComponent } from './message-group-header.component';
 import { MessageDraftsService } from '../../../services/network/message-drafts.service';
 
 /** How often an open conversation asks for new messages, while the stream is closed. */
@@ -54,7 +54,7 @@ const GROUP_MAX = 20;
  */
 @Component({
   selector: 'app-message-thread',
-  imports: [SharedPostComponent, MemberAvatarComponent, DatePipe, ReactiveFormsModule, RouterLink, MatButtonModule, MatIconModule, MatMenuModule,
+  imports: [SharedPostComponent, MessageGroupHeaderComponent, DatePipe, ReactiveFormsModule, RouterLink, MatButtonModule, MatIconModule, MatMenuModule,
     MatProgressSpinnerModule, MatTooltipModule, TranslateModule, SwipeReplyDirective, FilePickerComponent, NetworkFilesComponent],
   templateUrl: './message-thread.component.html',
   styleUrls: ['./message-thread.component.scss', './message-cards.scss'],
@@ -90,7 +90,7 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   @Output() readonly changed = new EventEmitter<Conversation>();
   /** The group's name being changed; none while not renaming. */
   renaming: FormControl<string> | null = null;
-  @ViewChild('titleField') titleField?: ElementRef<HTMLInputElement>;
+  @ViewChild(MessageGroupHeaderComponent) header?: MessageGroupHeaderComponent;
   /** The reader left this group. */
   @Output() readonly left = new EventEmitter<number>();
   @ViewChild('scroller') scroller?: ElementRef<HTMLElement>;
@@ -643,7 +643,7 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
     }
     this.renameFocusTimer = setTimeout(() => {
       this.renameFocusTimer = null;
-      this.titleField?.nativeElement.focus();
+      this.header?.focusTitle();
     });
   }
 

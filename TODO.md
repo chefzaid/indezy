@@ -25,7 +25,7 @@ Sixth codebase-verified consolidation pass fixing `ContactEmailService` TX-acros
   - Harden browser extension (`glassdoor.js` newline-safe review count, strict Glassdoor TLD allowlist, hyphen title trim; `options.js` `'kept'` CV persistence; `fill.js` multi-token `autocomplete` + `<input type="url">`) with Node unit tests.
   - Fix factual contradictions in `help/{en,fr}/{offers,getting-started}.md` and `docs/{deployment,owner-actions,data-model}.md`.
 
-- [ ] **Batch BQ — Backend & Frontend Monolith Decomposition**
+- [x] **Batch BQ — Backend & Frontend Monolith Decomposition**
   - Backend: extract `InvoiceRenderingService` from `InvoiceService.java`, `ActivityReportNoticeService` from `ActivityReportService.java`, and `CvProfileTwinService` from `CvProfileService.java`.
   - Frontend: extract `SimulatorScenariosTabComponent` & `SimulatorProjectionTabComponent` from `simulators.component.{ts,html}` and `MessageGroupHeaderComponent` from `message-thread.component.{ts,html}`.
 
