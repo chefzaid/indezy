@@ -218,11 +218,15 @@ public class NetworkModerationService {
             }
         }
         Map<String, long[]> byCompany = new HashMap<>();
-        byReview.forEach((reviewId, counts) -> reviewService.companyName(reviewId).ifPresent(name -> {
-            long[] sum = byCompany.computeIfAbsent(name, key -> new long[2]);
-            sum[0] += counts[0];
-            sum[1] += counts[1];
-        }));
+        Map<Long, String> reviewCompanyNames = byReview.isEmpty() ? Map.of() : reviewService.companyNames(byReview.keySet());
+        byReview.forEach((reviewId, counts) -> {
+            String name = reviewCompanyNames.get(reviewId);
+            if (name != null) {
+                long[] sum = byCompany.computeIfAbsent(name, key -> new long[2]);
+                sum[0] += counts[0];
+                sum[1] += counts[1];
+            }
+        });
         List<NetworkModerationDtos.ReportedCompany> companies = byCompany.entrySet().stream()
             .map(entry -> new NetworkModerationDtos.ReportedCompany(entry.getKey(), entry.getValue()[0], entry.getValue()[1]))
             .sorted(Comparator.comparingLong(NetworkModerationDtos.ReportedCompany::total).reversed()

@@ -193,26 +193,38 @@ public class NetworkNotificationService {
         if (handles.isEmpty()) {
             return;
         }
+        List<NetworkMember> mentioned = members.findByHandleInAndActiveTrue(handles);
+        if (mentioned.isEmpty()) {
+            return;
+        }
         boolean privateCommunity = communityId != null && communities.findById(communityId).map(NetworkCommunity::isPrivate).orElse(false);
         boolean privateAuthor = members.findByUserId(actorId).map(member -> Boolean.TRUE.equals(member.getPrivateCard())).orElse(false);
         NetworkCommunityMemberRepository cmRepo = this.communityMembers;
         NetworkFollowRepository fRepo = this.followRepository;
         AdminService adminService = this.admin;
-        handles.forEach(handle -> members.findByHandle(handle).filter(NetworkMember::isActive).ifPresent(member -> {
+        List<Long> recipientIds = mentioned.stream().map(NetworkMember::getUserId).distinct().toList();
+        Set<Long> inCommunityIds = privateCommunity && cmRepo != null ?
+            cmRepo.findByCommunityIdAndUserIdIn(communityId, recipientIds).stream()
+                .filter(m -> !m.isRemoved() && !m.isPending())
+                .map(dev.swirlit.indezy.model.NetworkCommunityMember::getUserId)
+                .collect(Collectors.toSet()) :
+            Set.of();
+        Set<Long> followerIds = privateAuthor && fRepo != null ?
+            fRepo.findByFollowerIdInAndFollowedId(recipientIds, actorId).stream()
+                .map(dev.swirlit.indezy.model.NetworkFollow::getFollowerId)
+                .collect(Collectors.toSet()) :
+            Set.of();
+        for (NetworkMember member : mentioned) {
             Long recipientId = member.getUserId();
-            if (privateCommunity && cmRepo != null && (adminService == null || !adminService.isAdmin(recipientId))) {
-                boolean inCommunity = cmRepo.findByCommunityIdAndUserId(communityId, recipientId)
-                    .filter(m -> !m.isRemoved() && !m.isPending()).isPresent();
-                if (!inCommunity) {
-                    return;
-                }
+            if (privateCommunity && cmRepo != null && (adminService == null || !adminService.isAdmin(recipientId)) &&
+                    !inCommunityIds.contains(recipientId)) {
+                continue;
             }
-            if (privateAuthor && fRepo != null && !recipientId.equals(actorId) &&
-                    fRepo.findByFollowerIdAndFollowedId(recipientId, actorId).isEmpty()) {
-                return;
+            if (privateAuthor && fRepo != null && !recipientId.equals(actorId) && !followerIds.contains(recipientId)) {
+                continue;
             }
             notify(recipientId, actorId, NetworkNotificationType.MENTION, postId);
-        }));
+        }
     }
 
     /** The member's notifications, grouped, the newest group first; those of members away or blocked either way left out. */

@@ -163,24 +163,27 @@ class NetworkNotificationServiceTest {
         when(members.findByUserId(1L)).thenReturn(Optional.of(author));
         when(members.findByUserId(5L)).thenReturn(Optional.of(allowed));
         when(members.findByUserId(6L)).thenReturn(Optional.of(adminRecip));
-        when(members.findByHandle("outsider")).thenReturn(Optional.of(outsider));
-        when(members.findByHandle("pending_u")).thenReturn(Optional.of(pending));
-        when(members.findByHandle("non_fol")).thenReturn(Optional.of(nonFollower));
-        when(members.findByHandle("allowed_u")).thenReturn(Optional.of(allowed));
-        when(members.findByHandle("admin_u")).thenReturn(Optional.of(adminRecip));
+        when(members.findByHandleInAndActiveTrue(any())).thenReturn(List.of(outsider, pending, nonFollower, allowed, adminRecip));
 
-        when(communityMembers.findByCommunityIdAndUserId(90L, 2L)).thenReturn(Optional.empty());
         NetworkCommunityMember pendMem = new NetworkCommunityMember();
+        pendMem.setUserId(3L);
         pendMem.setPending(true);
-        when(communityMembers.findByCommunityIdAndUserId(90L, 3L)).thenReturn(Optional.of(pendMem));
-        NetworkCommunityMember activeMem = new NetworkCommunityMember();
-        when(communityMembers.findByCommunityIdAndUserId(90L, 4L)).thenReturn(Optional.of(activeMem));
-        when(communityMembers.findByCommunityIdAndUserId(90L, 5L)).thenReturn(Optional.of(activeMem));
+        NetworkCommunityMember activeMem4 = new NetworkCommunityMember();
+        activeMem4.setUserId(4L);
+        NetworkCommunityMember activeMem5 = new NetworkCommunityMember();
+        activeMem5.setUserId(5L);
+        when(communityMembers.findByCommunityIdAndUserIdIn(org.mockito.ArgumentMatchers.eq(90L), any()))
+            .thenReturn(List.of(pendMem, activeMem4, activeMem5));
         when(admin.isAdmin(any())).thenAnswer(inv -> Long.valueOf(6L).equals(inv.getArgument(0)));
 
-        when(followRepository.findByFollowerIdAndFollowedId(4L, 1L)).thenReturn(Optional.empty());
-        when(followRepository.findByFollowerIdAndFollowedId(5L, 1L)).thenReturn(Optional.of(new NetworkFollow()));
-        when(followRepository.findByFollowerIdAndFollowedId(6L, 1L)).thenReturn(Optional.of(new NetworkFollow()));
+        NetworkFollow fol5 = new NetworkFollow();
+        fol5.setFollowerId(5L);
+        fol5.setFollowedId(1L);
+        NetworkFollow fol6 = new NetworkFollow();
+        fol6.setFollowerId(6L);
+        fol6.setFollowedId(1L);
+        when(followRepository.findByFollowerIdInAndFollowedId(any(), org.mockito.ArgumentMatchers.eq(1L)))
+            .thenReturn(List.of(fol5, fol6));
 
         // newMentions ignores @already from previousText and notifies only newly added permitted handles
         service.newMentions("Hi @already", "Hi @already @outsider @pending_u @non_fol @allowed_u @admin_u", 1L, 77L, 90L);
@@ -321,20 +324,21 @@ class NetworkNotificationServiceTest {
         NetworkMember author = activeMember(1L, "author", null, null, true);
         NetworkMember removed = activeMember(2L, "rem_u", null, null, false);
         when(members.findByUserId(1L)).thenReturn(Optional.of(author));
-        when(members.findByHandle("author")).thenReturn(Optional.of(author));
-        when(members.findByHandle("rem_u")).thenReturn(Optional.of(removed));
+        when(members.findByHandleInAndActiveTrue(any())).thenReturn(List.of(author, removed));
         NetworkCommunityMember remMem = new NetworkCommunityMember();
+        remMem.setUserId(2L);
         remMem.setRemoved(true);
         NetworkCommunityMember selfMem = new NetworkCommunityMember();
-        when(communityMembers.findByCommunityIdAndUserId(90L, 2L)).thenReturn(Optional.of(remMem));
-        when(communityMembers.findByCommunityIdAndUserId(90L, 1L)).thenReturn(Optional.of(selfMem));
+        selfMem.setUserId(1L);
+        when(communityMembers.findByCommunityIdAndUserIdIn(org.mockito.ArgumentMatchers.eq(90L), any()))
+            .thenReturn(List.of(remMem, selfMem));
         service.mentions("Hello @rem_u @author", 1L, 77L, 90L);
         verify(events, never()).notice(any());
 
         // Null privacy dependencies (cmRepo == null, fRepo == null) skip checks cleanly in mentions() and list()
         service.setPrivacyDependencies(null, null, null);
         NetworkMember target = activeMember(5L, "tar_u", "LIKE, ,COMMENT", null, false);
-        when(members.findByHandle("tar_u")).thenReturn(Optional.of(target));
+        when(members.findByHandleInAndActiveTrue(any())).thenReturn(List.of(target));
         when(members.findByUserId(5L)).thenReturn(Optional.of(target));
         service.mentions("Hi @tar_u", 1L, 77L, 90L);
         verify(events).notice(5L);
@@ -414,7 +418,7 @@ class NetworkNotificationServiceTest {
         publicComm.setPrivateCommunity(false);
         when(communities.findById(95L)).thenReturn(Optional.of(publicComm));
         when(members.findByUserId(1L)).thenReturn(Optional.empty());
-        when(members.findByHandle("tar_u")).thenReturn(Optional.of(target));
+        when(members.findByHandleInAndActiveTrue(any())).thenReturn(List.of(target));
         when(members.findByUserId(5L)).thenReturn(Optional.of(target));
         service.mentions("Hello @tar_u", 1L, 77L, 95L);
 

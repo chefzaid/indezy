@@ -15,7 +15,10 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "network_page_views",
     uniqueConstraints = @UniqueConstraint(name = "uk_network_page_views", columnNames = {"viewer_id", "member_id", "viewed_on"}),
-    indexes = @Index(name = "idx_network_page_views_member", columnList = "member_id, viewed_at"))
+    indexes = {
+        @Index(name = "idx_network_page_views_member", columnList = "member_id, viewed_at"),
+        @Index(name = "idx_network_page_views_viewed_at", columnList = "viewed_at")
+    })
 @Getter
 @Setter
 public class NetworkPageView extends BaseEntity {

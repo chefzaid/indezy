@@ -122,7 +122,9 @@ class AutopilotServiceTest {
     void draftsAFollowUpForTheContactsWaitingAboutAnOpportunityNotDraftedThisWeek() {
         User user = member(true);
         when(interactions.followUpsDue(eq(9L), anyInt(), any())).thenReturn(List.of(due(1, 41L), due(2, null), due(3, 43L), due(4, 44L)));
-        when(drafts.existsByFreelanceIdAndContactIdAndCreatedAtAfter(eq(9L), eq(3L), any())).thenReturn(true);
+        AutopilotDraft existing = new AutopilotDraft();
+        existing.setContactId(3L);
+        when(drafts.findByFreelanceIdAndCreatedAtAfterOrderByCreatedAtDesc(eq(9L), any())).thenReturn(List.of(existing));
         when(messages.draft(eq(3L), anyLong(), eq(MessageAiService.Kind.FOLLOW_UP), eq(DocumentLanguage.FR), any()))
             .thenReturn(new MessageAiService.Draft("Point sur la mission", "Bonjour,\n\nOù en est le processus ?"));
         when(messages.draftContactFollowUp(eq(3L), eq(2L), eq(DocumentLanguage.FR)))

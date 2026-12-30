@@ -17,7 +17,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 
@@ -95,6 +98,21 @@ public class NetworkReviewModerationService {
     @Transactional(readOnly = true)
     public Optional<String> companyName(Long reviewId) {
         return reviews.findById(reviewId).map(NetworkReview::getCompanyName);
+    }
+
+    /** Batched company names for a set of review IDs, avoiding N+1 queries on the moderation dashboard. */
+    @Transactional(readOnly = true)
+    public Map<Long, String> companyNames(Collection<Long> reviewIds) {
+        if (reviewIds == null || reviewIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, String> names = new HashMap<>();
+        for (NetworkReview review : reviews.findAllById(reviewIds)) {
+            if (review.getCompanyName() != null) {
+                names.put(review.getId(), review.getCompanyName());
+            }
+        }
+        return names;
     }
 
     /** Removes a published review after a report. */

@@ -299,20 +299,69 @@ public class NetworkReviewService {
         LocalDate threeMonthsAgo = LocalDate.now(clock.withZone(java.time.ZoneId.of("Europe/Paris"))).minusMonths(3);
         LocalDateTime sixtyDaysAgo = LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())).minusDays(60);
 
+        List<Project> workspaceProjects = projects.findByFreelanceId(freelanceId);
+        Set<Long> paidClientIds = loadPaidClientIds(freelanceId, workspaceProjects);
+        Set<Long> interviewedClientIds = loadInterviewedClientIds(freelanceId);
+
         List<NetworkReviewDtos.ReviewNudge> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();
-        for (Project p : projects.findByFreelanceId(freelanceId)) {
+        for (Project p : workspaceProjects) {
             if (out.size() >= MAX_NUDGES) {
                 break;
             }
             if (p.getStatus() == ProjectStatus.WON) {
-                addMissionNudgesForProject(freelanceId, p, threeMonthsAgo, alreadyReviewed, seen, out);
+                addMissionNudgesForProject(p, threeMonthsAgo, paidClientIds, alreadyReviewed, seen, out);
             } else if ((p.getStatus() == ProjectStatus.LOST || p.getStatus() == ProjectStatus.WITHDRAWN) &&
                 p.getUpdatedAt() != null && p.getUpdatedAt().isAfter(sixtyDaysAgo)) {
-                addInterviewNudgesForProject(freelanceId, p, alreadyReviewed, seen, out);
+                addInterviewNudgesForProject(p, interviewedClientIds, alreadyReviewed, seen, out);
             }
         }
         return out;
+    }
+
+    private Set<Long> loadPaidClientIds(Long freelanceId, List<Project> workspaceProjects) {
+        if (invoices == null) {
+            return Set.of();
+        }
+        List<Object[]> rows = invoices.findPaidClientAndProjectIds(freelanceId);
+        if (rows == null || rows.isEmpty()) {
+            return Set.of();
+        }
+        Set<Long> paidClients = new HashSet<>();
+        Set<Long> paidProjects = new HashSet<>();
+        for (Object[] row : rows) {
+            if (row[0] instanceof Long cid) {
+                paidClients.add(cid);
+            }
+            if (row[1] instanceof Long pid) {
+                paidProjects.add(pid);
+            }
+        }
+        if (!paidProjects.isEmpty()) {
+            for (Project p : workspaceProjects) {
+                if (p.getId() != null && paidProjects.contains(p.getId())) {
+                    projectClients(p).forEach(c -> paidClients.add(c.getId()));
+                }
+            }
+        }
+        return paidClients;
+    }
+
+    private Set<Long> loadInterviewedClientIds(Long freelanceId) {
+        List<Object[]> rows = projects.findInterviewedClientAndMiddlemanIds(freelanceId);
+        if (rows == null || rows.isEmpty()) {
+            return Set.of();
+        }
+        Set<Long> ids = new HashSet<>();
+        for (Object[] row : rows) {
+            if (row[0] instanceof Long cid) {
+                ids.add(cid);
+            }
+            if (row[1] instanceof Long mid) {
+                ids.add(mid);
+            }
+        }
+        return ids;
     }
 
     /** Migrates legacy {@code name:<folded>} reviews for {@code client} to {@code siren:<siren>} once a SIREN is added. */
@@ -359,6 +408,12 @@ public class NetworkReviewService {
     @Transactional(readOnly = true)
     public Optional<String> companyName(Long reviewId) {
         return moderationService().companyName(reviewId);
+    }
+
+    /** Batched company names for a set of review IDs, avoiding N+1 lookups on the moderation dashboard. */
+    @Transactional(readOnly = true)
+    public Map<Long, String> companyNames(java.util.Collection<Long> reviewIds) {
+        return moderationService().companyNames(reviewIds);
     }
 
     /** Removes a published review after a report. */
@@ -452,7 +507,7 @@ public class NetworkReviewService {
             screened.reasons().stream().map(Enum::name).sorted().collect(Collectors.joining(",")));
     }
 
-    private void addMissionNudgesForProject(Long freelanceId, Project project, LocalDate threeMonthsAgo,
+    private void addMissionNudgesForProject(Project project, LocalDate threeMonthsAgo, Set<Long> paidClientIds,
                                             Set<String> alreadyReviewed, Set<String> seen,
                                             List<NetworkReviewDtos.ReviewNudge> out) {
         List<Client> targets = projectClients(project);
@@ -466,7 +521,7 @@ public class NetworkReviewService {
             if (reviewed || !seen.add(dedup)) {
                 continue;
             }
-            boolean paid = invoices != null && invoices.existsPaidWithClient(freelanceId, target.getId());
+            boolean paid = paidClientIds.contains(target.getId());
             boolean threeMonths = project.getStartDate() != null && !project.getStartDate().isAfter(threeMonthsAgo);
             if (paid || threeMonths) {
                 out.add(new NetworkReviewDtos.ReviewNudge(target.getId(), target.getCompanyName(), kind(target),
@@ -476,7 +531,7 @@ public class NetworkReviewService {
         }
     }
 
-    private void addInterviewNudgesForProject(Long freelanceId, Project project, Set<String> alreadyReviewed,
+    private void addInterviewNudgesForProject(Project project, Set<Long> interviewedClientIds, Set<String> alreadyReviewed,
                                               Set<String> seen, List<NetworkReviewDtos.ReviewNudge> out) {
         for (Client target : projectClients(project)) {
             if (out.size() >= MAX_NUDGES) {
@@ -488,7 +543,7 @@ public class NetworkReviewService {
             if (reviewed || !seen.add(dedup)) {
                 continue;
             }
-            if (interviewed(freelanceId, target.getId())) {
+            if (interviewedClientIds.contains(target.getId())) {
                 out.add(new NetworkReviewDtos.ReviewNudge(target.getId(), target.getCompanyName(), kind(target),
                     NetworkReviewTrack.INTERVIEW, "POST_INTERVIEW_CLOSED", project.getId(), project.getRole()));
             }

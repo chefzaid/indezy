@@ -17,7 +17,7 @@ Seventh codebase-verified consolidation pass fixing the production Nginx `/index
   - Clean up orphaned `network_held` rows & files in `NetworkPostService.remove`, `NetworkCommunityService.delete`, and `AccountPurge.network`; enforce `NetworkLimits.notSuspended(userId)` on community moderation actions in `NetworkCommunityService`.
   - Add Bean Validation bounds on `ContractAnalysisDtos.ApplyRequest` & `VoiceCaptureDtos.CommitRequest`, and classify `POST /contacts/*/emails` & `POST /network/posts/*/preview/refresh` as `Tier.HEAVY` in `ApiRateLimitFilter`.
 
-- [ ] **Batch BU — Backend N+1 Elimination, Hot JPA `@Index`es & Missing HTTP Integration Tests**
+- [x] **Batch BU — Backend N+1 Elimination, Hot JPA `@Index`es & Missing HTTP Integration Tests**
   - Eliminate N+1 queries in `NetworkReviewService.nudges`, `NetworkModerationService.dashboard`, `AutopilotService.draft`, `NetworkNotificationService.notifyMentions`, and `NetworkFollowRequestService.setPrivate`.
   - Add 8 hot JPA `@Index`es (`NetworkCommunity`, `NetworkReport`, `NetworkPageView`, `NetworkInvitation` x2, `User` x3).
   - Add `Pass7FlowsIntegrationTest.java` covering `KeptCvController`, `AdminController` security interventions, `unsubscribe-all` across all 5 controllers, community bans & admin sanctions, campaign cancellation, push/digest tests, `closest-to-project`, and `packs/by-offer`.

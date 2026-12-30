@@ -111,7 +111,7 @@ class AutopilotServiceBranchTest {
         due.setContactId(5L);
         due.setProjectId(null);
         when(interactions.followUpsDue(eq(10L), anyInt(), any(LocalDate.class))).thenReturn(List.of(due));
-        when(drafts.existsByFreelanceIdAndContactIdAndCreatedAtAfter(eq(10L), eq(5L), any())).thenReturn(false);
+        when(drafts.findByFreelanceIdAndCreatedAtAfterOrderByCreatedAtDesc(eq(10L), any())).thenReturn(List.of());
         when(messages.draftContactFollowUp(1L, 5L, DocumentLanguage.FR)).thenReturn(new MessageAiService.Draft("Sub", "Body"));
 
         service.runNightly();
@@ -430,7 +430,7 @@ class AutopilotServiceBranchTest {
         DashboardStatsDto.FollowUpDue due = new DashboardStatsDto.FollowUpDue();
         due.setContactId(6L);
         when(interactions.followUpsDue(eq(10L), anyInt(), any(LocalDate.class))).thenReturn(List.of(due));
-        when(drafts.existsByFreelanceIdAndContactIdAndCreatedAtAfter(eq(10L), eq(6L), any())).thenReturn(false);
+        when(drafts.findByFreelanceIdAndCreatedAtAfterOrderByCreatedAtDesc(eq(10L), any())).thenReturn(List.of());
         when(messages.draftContactFollowUp(1L, 6L, DocumentLanguage.EN)).thenReturn(new MessageAiService.Draft(null, null));
         assertThat(service.draft(user)).isEqualTo(1);
 

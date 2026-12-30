@@ -474,7 +474,7 @@ class NetworkReviewServiceTest {
 
         // Contextual nudges (won with paid invoice + lost post-interview)
         LocalDateTime now = LocalDateTime.now();
-        when(invoices.existsPaidWithClient(10L, 20L)).thenReturn(true);
+        when(invoices.findPaidClientAndProjectIds(10L)).thenReturn(List.<Object[]>of(new Object[] {20L, null}));
         Project wonProj = new Project();
         wonProj.setId(301L);
         wonProj.setRole("Lead Java");
@@ -495,7 +495,7 @@ class NetworkReviewServiceTest {
 
         when(reviews.findByAuthorId(7L)).thenReturn(List.of());
         when(projects.findByFreelanceId(10L)).thenReturn(List.of(wonProj, lostProj));
-        when(projects.interviewedWith(10L, 21L)).thenReturn(true);
+        when(projects.findInterviewedClientAndMiddlemanIds(10L)).thenReturn(List.<Object[]>of(new Object[] {null, 21L}));
         List<NetworkReviewDtos.ReviewNudge> nudges = service.nudges(7L, 10L);
         assertThat(nudges).hasSize(2);
         assertThat(nudges).extracting(NetworkReviewDtos.ReviewNudge::track)
@@ -750,13 +750,10 @@ class NetworkReviewServiceTest {
 
         // Nudge inner-loop MAX_NUDGES cap with distinct client & middleman and interview nudges cap
         List<Project> mix = new java.util.ArrayList<>();
+        List<Object[]> interviewedPairs = new java.util.ArrayList<>();
         for (int i = 0; i < 4; i++) {
-            Client c1 = new Client();
-            c1.setId(300L + i * 2);
-            c1.setCompanyName("MC " + i);
-            Client c2 = new Client();
-            c2.setId(301L + i * 2);
-            c2.setCompanyName("ME " + i);
+            Client c1 = testClient(300L + i * 2, "MC " + i);
+            Client c2 = testClient(301L + i * 2, "ME " + i);
             Project p = new Project();
             p.setId(600L + i);
             p.setRole("R " + i);
@@ -766,12 +763,19 @@ class NetworkReviewServiceTest {
             p.setStartDate(i == 0 ? null : LocalDate.now().minusMonths(4));
             p.setUpdatedAt(LocalDateTime.now().minusDays(2));
             mix.add(p);
-            when(projects.interviewedWith(10L, c1.getId())).thenReturn(true);
-            when(projects.interviewedWith(10L, c2.getId())).thenReturn(true);
+            interviewedPairs.add(new Object[] {c1.getId(), c2.getId()});
         }
         when(reviews.findByAuthorId(7L)).thenReturn(List.of());
         when(projects.findByFreelanceId(10L)).thenReturn(mix);
+        when(projects.findInterviewedClientAndMiddlemanIds(10L)).thenReturn(interviewedPairs);
         assertThat(service.nudges(7L, 10L)).hasSize(NetworkReviewService.MAX_NUDGES);
+    }
+
+    private static Client testClient(long id, String name) {
+        Client c = new Client();
+        c.setId(id);
+        c.setCompanyName(name);
+        return c;
     }
 
     @Test
@@ -832,7 +836,7 @@ class NetworkReviewServiceTest {
         }
         when(reviews.findByAuthorId(7L)).thenReturn(List.of(existingM, existingI));
         when(projects.findByFreelanceId(10L)).thenReturn(dedupProjects);
-        when(projects.interviewedWith(10L, 401L)).thenReturn(true);
+        when(projects.findInterviewedClientAndMiddlemanIds(10L)).thenReturn(List.<Object[]>of(new Object[] {401L, null}));
         assertThat(service.nudges(7L, 10L)).hasSize(NetworkReviewService.MAX_NUDGES);
     }
 

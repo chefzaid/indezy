@@ -13,6 +13,8 @@ public interface NetworkCommunityMemberRepository extends JpaRepository<NetworkC
 
     Optional<NetworkCommunityMember> findByCommunityIdAndUserId(Long communityId, Long userId);
 
+    List<NetworkCommunityMember> findByCommunityIdAndUserIdIn(Long communityId, java.util.Collection<Long> userIds);
+
     /** The members in a community (those removed aside), the earliest first. */
     List<NetworkCommunityMember> findByCommunityIdAndRemovedFalseOrderByCreatedAtAsc(Long communityId);
 

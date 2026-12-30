@@ -249,8 +249,7 @@ class NetworkModerationServiceTest {
         closedReview.setCreatedAt(now.minusDays(2));
 
         when(reports.findByCreatedAtAfter(any())).thenReturn(List.of(openRecent, openWeek, openOld, closedReview));
-        when(reviewService.companyName(10L)).thenReturn(Optional.of("Acme"));
-        when(reviewService.companyName(11L)).thenReturn(Optional.of("Acme"));
+        when(reviewService.companyNames(any())).thenReturn(java.util.Map.of(10L, "Acme", 11L, "Acme"));
 
         NetworkModerationDtos.Dashboard dash = service.dashboard(30);
         assertThat(dash.total()).isEqualTo(4);

@@ -31,6 +31,8 @@ public interface NetworkMemberRepository extends JpaRepository<NetworkMember, Lo
 
     Optional<NetworkMember> findByHandle(String handle);
 
+    List<NetworkMember> findByHandleInAndActiveTrue(Collection<String> handles);
+
     List<NetworkMember> findByActiveTrue();
 
     /** The members in the network whose card is private. */

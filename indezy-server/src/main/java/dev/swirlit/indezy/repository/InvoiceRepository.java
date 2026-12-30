@@ -63,4 +63,9 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
         "AND (i.clientId = :clientId OR i.projectId IN " +
         "(SELECT p.id FROM Project p WHERE p.freelance.id = :freelanceId AND (p.client.id = :clientId OR p.middleman.id = :clientId)))")
     boolean existsPaidWithClient(@Param("freelanceId") Long freelanceId, @Param("clientId") Long clientId);
+
+    /** Direct client IDs and project IDs from all PAID invoices of a workspace, for batching review nudges. */
+    @Query("SELECT i.clientId, i.projectId FROM Invoice i " +
+        "WHERE i.freelanceId = :freelanceId AND i.status = dev.swirlit.indezy.model.enums.InvoiceStatus.PAID")
+    List<Object[]> findPaidClientAndProjectIds(@Param("freelanceId") Long freelanceId);
 }

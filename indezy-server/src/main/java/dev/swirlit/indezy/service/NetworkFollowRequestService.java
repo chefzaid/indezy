@@ -80,8 +80,26 @@ public class NetworkFollowRequestService {
         member.setPrivateCard(privateCard);
         if (!privateCard) {
             List<NetworkFollowRequest> waiting = requests.findByMemberIdOrderByCreatedAtAscIdAsc(userId);
-            waiting.forEach(this::approve);
-            requests.deleteAll(waiting);
+            if (!waiting.isEmpty()) {
+                List<Long> requesterIds = waiting.stream().map(NetworkFollowRequest::getRequesterId).distinct().toList();
+                java.util.Set<Long> alreadyFollowing = follows.findByFollowerIdInAndFollowedId(requesterIds, userId).stream()
+                    .map(NetworkFollow::getFollowerId)
+                    .collect(java.util.stream.Collectors.toSet());
+                List<NetworkFollow> toSave = new java.util.ArrayList<>();
+                for (NetworkFollowRequest request : waiting) {
+                    if (alreadyFollowing.add(request.getRequesterId())) {
+                        NetworkFollow follow = new NetworkFollow();
+                        follow.setFollowerId(request.getRequesterId());
+                        follow.setFollowedId(request.getMemberId());
+                        toSave.add(follow);
+                    }
+                }
+                if (!toSave.isEmpty()) {
+                    follows.saveAll(toSave);
+                    toSave.forEach(f -> notices.notify(f.getFollowerId(), f.getFollowedId(), NetworkNotificationType.FOLLOW_ACCEPTED, null));
+                }
+                requests.deleteAll(waiting);
+            }
         }
         log.info("Member {} turned their card {}", userId, privateCard ? "private" : "public");
         return network.membership(userId);

@@ -78,6 +78,16 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
         "or exists (select 1 from ContactInteraction ci where ci.project.id = p.id))))")
     boolean interviewedWith(@Param("freelanceId") Long freelanceId, @Param("clientId") Long clientId);
 
+    /** All client and middleman IDs the workspace has interviewed with, for batching review nudges. */
+    @Query("select c.id, m.id from Project p left join p.client c left join p.middleman m " +
+        "where p.freelance.id = :freelanceId " +
+        "and (p.status in (dev.swirlit.indezy.model.enums.ProjectStatus.INTERVIEW, " +
+        "dev.swirlit.indezy.model.enums.ProjectStatus.OFFER, dev.swirlit.indezy.model.enums.ProjectStatus.WON) " +
+        "or (p.status in (dev.swirlit.indezy.model.enums.ProjectStatus.LOST, dev.swirlit.indezy.model.enums.ProjectStatus.WITHDRAWN) " +
+        "and (exists (select 1 from InterviewStep s where s.project.id = p.id) " +
+        "or exists (select 1 from ContactInteraction ci where ci.project.id = p.id))))")
+    List<Object[]> findInterviewedClientAndMiddlemanIds(@Param("freelanceId") Long freelanceId);
+
     /** The opportunities of each of the given seasons, as pairs of the season's id and its count; a season without any is absent. */
     @Query("select p.season.id, count(p) from Project p where p.season.id in :seasonIds group by p.season.id")
     List<Object[]> countBySeasonIds(@Param("seasonIds") Collection<Long> seasonIds);
