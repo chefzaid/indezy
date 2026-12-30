@@ -383,11 +383,17 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
     }
   }
 
+  private previewPending = false;
+
   ngOnInit(): void {
     // A preview once shown follows the form: drawn again shortly after each change.
     this.previewRefresh = merge(this.form.valueChanges, this.designChanges).pipe(debounceTime(PREVIEW_DELAY_MS)).subscribe(() => {
-      if (this.previewQuote !== null && !this.previewing && this.form.valid) {
-        this.preview(this.previewQuote);
+      if (this.previewQuote !== null && this.form.valid) {
+        if (this.previewing) {
+          this.previewPending = true;
+        } else {
+          this.preview(this.previewQuote);
+        }
       }
     });
     // Kept from being changed until read: saved from the empty form, it would clear the identity.
@@ -589,9 +595,14 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
         this.revokePreview();
         this.previewPages = pages[0].pages;
         this.previewUrls = pages.map(page => URL.createObjectURL(page.image));
+        if (this.previewPending && this.previewQuote !== null && this.form.valid) {
+          this.previewPending = false;
+          this.preview(this.previewQuote);
+        }
       },
       error: () => {
         this.previewing = false;
+        this.previewPending = false;
         this.notifications.error('profile.billing.previewError');
       }
     });

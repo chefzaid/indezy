@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -69,7 +70,7 @@ import { NotificationService } from '../../../services/notification/notification
             </button>
           }
           <button mat-raised-button color="primary" type="button"
-            [disabled]="!selectedContactIds.length || !name().trim() || saving()"
+            [disabled]="!canLaunch()"
             (click)="launch()" data-seq-launch>
             <mat-icon>send</mat-icon>{{ 'prospectionSequences.launch' | translate:{ count: selectedContactIds.length } }}
           </button>
@@ -83,7 +84,7 @@ import { NotificationService } from '../../../services/notification/notification
               <ul class="seq-recs">
                 @for (r of seq.recipients; track r.id) {
                   <li>
-                    <span>{{ r.contactName }} {{ r.companyName ? '· ' + r.companyName : '' }} — <strong>{{ r.status }}</strong></span>
+                    <span>{{ r.contactName }} {{ r.companyName ? '· ' + r.companyName : '' }} — <strong>{{ 'prospectionSequences.statuses.' + r.status | translate }}</strong></span>
                     @if (r.status === 'ACTIVE') {
                       <button mat-button type="button" (click)="pause(seq.campaignId, r)" data-seq-pause>
                         {{ 'prospectionSequences.pause' | translate }}
@@ -120,6 +121,7 @@ export class ProspectionSequencePanelComponent implements OnInit {
 
   private readonly service = inject(ProspectionSequenceService);
   private readonly notifications = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly sequences = signal<ProspectionSequenceView[]>([]);
   readonly saving = signal(false);
@@ -132,8 +134,21 @@ export class ProspectionSequencePanelComponent implements OnInit {
     this.load();
   }
 
+  canLaunch(): boolean {
+    return !this.saving()
+      && this.selectedContactIds.length > 0
+      && this.name().trim().length > 0
+      && this.steps().length > 0
+      && this.steps().every((s, idx) =>
+        s.subjectTemplate.trim().length > 0
+        && s.bodyTemplate.trim().length > 0
+        && (idx === 0 || s.delayBusinessDays >= 1)
+      );
+  }
+
   load(): void {
-    this.service.list().subscribe({ next: rows => this.sequences.set(rows), error: () => undefined });
+    this.service.list().pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: rows => this.sequences.set(rows), error: () => undefined });
   }
 
   addStep(): void {
@@ -156,27 +171,31 @@ export class ProspectionSequencePanelComponent implements OnInit {
   }
 
   launch(): void {
-    if (!this.selectedContactIds.length || !this.name().trim()) { return; }
+    if (!this.canLaunch()) { return; }
     this.saving.set(true);
-    this.service.create(this.name().trim(), this.steps(), this.selectedContactIds).subscribe({
-      next: created => {
-        this.sequences.set([created, ...this.sequences()]);
-        this.name.set('');
-        this.saving.set(false);
-        this.notifications.success('prospectionSequences.created');
-      },
-      error: () => {
-        this.saving.set(false);
-        this.notifications.error('prospectionSequences.createError');
-      }
-    });
+    this.service.create(this.name().trim(), this.steps(), this.selectedContactIds)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: created => {
+          this.sequences.set([created, ...this.sequences()]);
+          this.name.set('');
+          this.saving.set(false);
+          this.notifications.success('prospectionSequences.created');
+        },
+        error: () => {
+          this.saving.set(false);
+          this.notifications.error('prospectionSequences.createError');
+        }
+      });
   }
 
   pause(campaignId: number, rec: SequenceRecipientView): void {
-    this.service.pause(campaignId, rec.id).subscribe({ next: () => this.load(), error: () => undefined });
+    this.service.pause(campaignId, rec.id).pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: () => this.load(), error: () => this.notifications.error('prospectionSequences.actionError') });
   }
 
   resume(campaignId: number, rec: SequenceRecipientView): void {
-    this.service.resume(campaignId, rec.id).subscribe({ next: () => this.load(), error: () => undefined });
+    this.service.resume(campaignId, rec.id).pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: () => this.load(), error: () => this.notifications.error('prospectionSequences.actionError') });
   }
 }

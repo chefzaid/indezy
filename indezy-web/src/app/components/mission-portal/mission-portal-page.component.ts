@@ -260,16 +260,22 @@ export class MissionPortalPageComponent implements OnInit {
     });
   }
 
+  private loadSub: import('rxjs').Subscription | null = null;
+
   load(): void {
+    this.loadSub?.unsubscribe();
+    this.portal = null;
+    this.decidingCraId = null;
     if (!this.token) {
       this.loading = false;
       this.notFound = true;
+      this.cdr.markForCheck();
       return;
     }
     this.loading = true;
     this.notFound = false;
     this.cdr.markForCheck();
-    this.api.openPublic(this.token).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.loadSub = this.api.openPublic(this.token).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: portal => {
         this.portal = portal;
         this.loading = false;

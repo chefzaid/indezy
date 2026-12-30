@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, OnInit, Output, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
@@ -10,6 +11,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { TranslateModule } from '@ngx-translate/core';
 import { UnavailabilityService } from '../../../services/unavailability/unavailability.service';
+import { NotificationService } from '../../../services/notification/notification.service';
 import { UNAVAILABILITY_KINDS, UnavailabilityKind, UnavailabilityPeriod } from '../../../models/unavailability.models';
 
 @Component({
@@ -53,7 +55,7 @@ import { UNAVAILABILITY_KINDS, UnavailabilityKind, UnavailabilityPeriod } from '
           </mat-form-field>
           <mat-checkbox [(ngModel)]="blockBooking" name="blockBooking">{{ 'unavailability.blockBooking' | translate }}</mat-checkbox>
           <mat-checkbox [(ngModel)]="prefillCra" name="prefillCra">{{ 'unavailability.prefillCra' | translate }}</mat-checkbox>
-          <button mat-flat-button color="primary" type="submit" [disabled]="!startDate || !endDate || saving()" data-add-unavailability>
+          <button mat-flat-button color="primary" type="submit" [disabled]="!startDate || !endDate || endDate < startDate || saving()" data-add-unavailability>
             {{ 'unavailability.add' | translate }}
           </button>
         </form>
@@ -87,7 +89,11 @@ import { UNAVAILABILITY_KINDS, UnavailabilityKind, UnavailabilityPeriod } from '
   `]
 })
 export class UnavailabilityPanelComponent implements OnInit {
+  @Output() readonly changed = new EventEmitter<void>();
+
   private readonly service = inject(UnavailabilityService, { optional: true });
+  private readonly notifications = inject(NotificationService, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly kinds = UNAVAILABILITY_KINDS;
   readonly periods = signal<UnavailabilityPeriod[]>([]);
@@ -101,14 +107,14 @@ export class UnavailabilityPanelComponent implements OnInit {
   prefillCra = true;
 
   ngOnInit(): void {
-    this.service?.list().subscribe({
+    this.service?.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (list) => this.periods.set(Array.isArray(list) ? list : []),
       error: () => undefined
     });
   }
 
   add(): void {
-    if (!this.startDate || !this.endDate || !this.service) { return; }
+    if (!this.startDate || !this.endDate || this.endDate < this.startDate || !this.service) { return; }
     this.saving.set(true);
     this.service.create({
       startDate: this.startDate,
@@ -117,21 +123,29 @@ export class UnavailabilityPanelComponent implements OnInit {
       label: this.label.trim() || null,
       blockBooking: this.blockBooking,
       prefillCraAbsence: this.prefillCra
-    }).subscribe({
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (created) => {
         this.periods.update(list => [...list, created]);
         this.startDate = '';
         this.endDate = '';
         this.label = '';
         this.saving.set(false);
+        this.changed.emit();
       },
-      error: () => this.saving.set(false)
+      error: () => {
+        this.saving.set(false);
+        this.notifications?.error('errors.saveFailed');
+      }
     });
   }
 
   remove(id: number): void {
-    this.service?.delete(id).subscribe({
-      next: () => this.periods.update(list => list.filter(p => p.id !== id))
+    this.service?.delete(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.periods.update(list => list.filter(p => p.id !== id));
+        this.changed.emit();
+      },
+      error: () => this.notifications?.error('errors.deleteFailed')
     });
   }
 }

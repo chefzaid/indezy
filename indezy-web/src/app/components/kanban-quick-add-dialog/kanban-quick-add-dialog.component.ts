@@ -1,4 +1,5 @@
 import { Component, Inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { FormBuilder, FormGroup, FormsModule, Validators, ReactiveFormsModule } from '@angular/forms';
 import { MatDialogModule, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
@@ -84,7 +85,7 @@ export class KanbanQuickAddDialogComponent implements OnInit {
       workMode: [''],
       link: ['', Validators.maxLength(1000)]
     });
-    this.quickAddForm.get('pricingKind')?.valueChanges.subscribe((kind: 'REGIE' | 'FORFAIT') => this.followPricingKind(kind));
+    this.quickAddForm.get('pricingKind')?.valueChanges.pipe(takeUntilDestroyed()).subscribe((kind: 'REGIE' | 'FORFAIT') => this.followPricingKind(kind));
     // A click beside the window or Escape asks before losing what was typed.
     askBeforeClosing(this.dialogRef, () => this.quickAddForm.dirty);
   }

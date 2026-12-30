@@ -1,5 +1,7 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, Input, OnChanges, SimpleChanges, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnChanges, SimpleChanges, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -82,16 +84,16 @@ import { NotificationService } from '../../../services/notification/notification
                   <div class="sub-entry-form">
                     <mat-form-field appearance="outline">
                       <mat-label>{{ 'subcontracting.month' | translate }}</mat-label>
-                      <input matInput type="month" [ngModel]="entryMonth()" (ngModelChange)="entryMonth.set($event)">
+                      <input matInput type="month" [ngModel]="partnerDraft(p.id).month" (ngModelChange)="setPartnerDraft(p.id, 'month', $event)">
                     </mat-form-field>
                     <mat-form-field appearance="outline">
                       <mat-label>{{ 'subcontracting.days' | translate }}</mat-label>
-                      <input matInput type="number" min="0.5" step="0.5" [ngModel]="entryDays()" (ngModelChange)="entryDays.set($event)">
+                      <input matInput type="number" min="0.5" step="0.5" [ngModel]="partnerDraft(p.id).days" (ngModelChange)="setPartnerDraft(p.id, 'days', $event)">
                     </mat-form-field>
-                    <mat-checkbox [ngModel]="linkExpense()" (ngModelChange)="linkExpense.set($event)">
+                    <mat-checkbox [ngModel]="partnerDraft(p.id).linkExpense" (ngModelChange)="setPartnerDraft(p.id, 'linkExpense', $event)">
                       {{ 'subcontracting.linkExpense' | translate }}
                     </mat-checkbox>
-                    <button mat-stroked-button color="primary" type="button" [disabled]="!entryMonth() || !entryDays()"
+                    <button mat-stroked-button color="primary" type="button" [disabled]="!partnerDraft(p.id).month || !(partnerDraft(p.id).days && partnerDraft(p.id).days! > 0)"
                       (click)="addEntry(p)" data-sub-add-entry>
                       <mat-icon>add</mat-icon>{{ 'subcontracting.logCost' | translate }}
                     </button>
@@ -102,7 +104,7 @@ import { NotificationService } from '../../../services/notification/notification
                       @for (e of (p.entries ?? []); track e.id) {
                         <li>
                           <span>{{ e.month }} · {{ e.days ?? '—' }} j · <strong>{{ e.costHt | number:'1.2-2' }} € HT</strong>
-                            @if (e.expenseId) { · <em>FEES</em> }</span>
+                            @if (e.expenseId) { · <em>{{ 'expenses.categories.FEES' | translate }}</em> }</span>
                           <button mat-icon-button type="button" (click)="removeEntry(p, e.id)" [attr.aria-label]="'common.delete' | translate">
                             <mat-icon>close</mat-icon>
                           </button>
@@ -135,34 +137,75 @@ export class SubcontractingCardComponent implements OnChanges {
 
   private readonly service = inject(SubcontractingService);
   private readonly notifications = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub: Subscription | null = null;
 
   readonly summary = signal<SubcontractingSummary | null>(null);
   readonly partnerName = signal('');
   readonly partnerRole = signal('');
   readonly dailyCost = signal<number | null>(null);
-  readonly entryMonth = signal(new Date().toISOString().slice(0, 7));
+  readonly entryMonth = signal(SubcontractingCardComponent.localMonth());
   readonly entryDays = signal<number | null>(5);
   readonly linkExpense = signal(true);
+  private readonly partnerDrafts = signal<Record<number, { month: string; days: number | null; linkExpense: boolean }>>({});
+
+  partnerDraft(partnerId: number): { month: string; days: number | null; linkExpense: boolean } {
+    return this.partnerDrafts()[partnerId] ?? {
+      month: this.entryMonth(),
+      days: this.entryDays(),
+      linkExpense: this.linkExpense()
+    };
+  }
+
+  setPartnerDraft<K extends 'month' | 'days' | 'linkExpense'>(
+    partnerId: number,
+    key: K,
+    value: { month: string; days: number | null; linkExpense: boolean }[K]
+  ): void {
+    const current = this.partnerDraft(partnerId);
+    this.partnerDrafts.update(map => ({ ...map, [partnerId]: { ...current, [key]: value } }));
+  }
+
+  private static localMonth(): string {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['projectId'] && this.projectId) {
-      this.load();
+    if (changes['projectId']) {
+      this.summary.set(null);
+      this.partnerDrafts.set({});
+      this.loadSub?.unsubscribe();
+      if (this.projectId) {
+        this.load();
+      }
     }
   }
 
   load(): void {
-    this.service.summary(this.projectId).subscribe({
-      next: s => this.summary.set(s && Array.isArray(s.subcontractors) ? s : null),
-      error: () => undefined
+    const id = this.projectId;
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.service.summary(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: s => {
+        if (this.projectId === id) {
+          this.summary.set(s && Array.isArray(s.subcontractors) ? s : null);
+        }
+      },
+      error: () => {
+        if (this.projectId === id) {
+          this.summary.set(null);
+        }
+      }
     });
   }
 
   addPartner(): void {
     const name = this.partnerName().trim();
-    if (!name) { return; }
+    const cost = this.dailyCost();
+    if (!name || (cost !== null && cost < 0)) { return; }
     this.service.create(this.projectId, {
-      partnerName: name, role: this.partnerRole().trim() || null, dailyCostHt: this.dailyCost()
-    }).subscribe({
+      partnerName: name, role: this.partnerRole().trim() || null, dailyCostHt: cost
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.partnerName.set('');
         this.partnerRole.set('');
@@ -175,23 +218,30 @@ export class SubcontractingCardComponent implements OnChanges {
   }
 
   removePartner(p: ProjectSubcontractor): void {
-    this.service.delete(this.projectId, p.id).subscribe({ next: () => this.load(), error: () => undefined });
-  }
-
-  addEntry(p: ProjectSubcontractor): void {
-    const m = this.entryMonth();
-    const d = this.entryDays();
-    if (!m || !d) { return; }
-    this.service.addEntry(this.projectId, p.id, { month: m, days: d, linkToExpense: this.linkExpense() }).subscribe({
-      next: () => {
-        this.notifications.success('subcontracting.entryAdded');
-        this.load();
-      },
+    this.service.delete(this.projectId, p.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => this.load(),
       error: () => this.notifications.error('subcontracting.saveError')
     });
   }
 
+  addEntry(p: ProjectSubcontractor): void {
+    const draft = this.partnerDraft(p.id);
+    if (!draft.month || !draft.days || draft.days <= 0) { return; }
+    this.service.addEntry(this.projectId, p.id, { month: draft.month, days: draft.days, linkToExpense: draft.linkExpense })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.notifications.success('subcontracting.entryAdded');
+          this.load();
+        },
+        error: () => this.notifications.error('subcontracting.saveError')
+      });
+  }
+
   removeEntry(p: ProjectSubcontractor, entryId: number): void {
-    this.service.deleteEntry(this.projectId, p.id, entryId).subscribe({ next: () => this.load(), error: () => undefined });
+    this.service.deleteEntry(this.projectId, p.id, entryId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => this.load(),
+      error: () => this.notifications.error('subcontracting.saveError')
+    });
   }
 }

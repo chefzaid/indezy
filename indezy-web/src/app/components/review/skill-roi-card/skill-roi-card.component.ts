@@ -54,7 +54,8 @@ import { SkillRoiReport } from '../../../models/skill-roi.models';
     .lift-list { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 8px; }
     .lift-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--app-border); }
     .lift-pill { font-weight: 600; padding: 2px 8px; border-radius: 12px; background: var(--app-subtle); }
-    .lift-pill.positive { color: #047857; }
+    .lift-pill.positive { color: var(--app-success-text, #047857); }
+    :host-context(.dark-theme) .lift-pill.positive { color: #6ee7b7; }
   `]
 })
 export class SkillRoiCardComponent implements OnInit {

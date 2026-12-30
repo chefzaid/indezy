@@ -28,7 +28,7 @@ Second deep codebase-verified consolidation pass targeting newly surfaced functi
   - Fix all 6 mismatched `USER_STORAGE_KEYS` + missing `indezy.reviewNudge.dismissed.` prefix & `indezy.help.answered` in `AuthService.clearSessionStorage()`.
   - Fix Browser Extension (`extension/popup.html`, `popup.js`, `popup.css`): restore `"kept"` CV option without `Number('kept')`, preserve disabled `fillBtn` when `!token`, and fix dark-mode WCAG AA contrast.
 
-- [ ] **Batch AQ — Frontend P1 State/Race/Leak & Dark-Mode/A11y Fixes**
+- [x] **Batch AQ — Frontend P1 State/Race/Leak & Dark-Mode/A11y Fixes**
   - Fix `MessageThreadComponent` cross-conversation contamination, `ngOnChanges`, uncleaned timers, and missing `takeUntilDestroyed`.
   - Fix `SimulatorsComponent` `ResizeObserver` destroy race, `mayBudgetAnnual` lever toggle, and `refreshDiff()` cancellation/error handling.
   - Fix `ProjectDetailComponent` contract-analysis update propagation & `loadProjectMatch` cancellation, `ProjectFormComponent` inline contact validation & `switchMap`, `ProjectListComponent` teardown, `ProfileBillingComponent` preview `switchMap`, `ProfileComponent` teardown/timer/`hasUnsavedChanges`, `AvailabilityEmailsComponent` & `ProspectionSequencePanelComponent`, and dialog `valueChanges` leaks.

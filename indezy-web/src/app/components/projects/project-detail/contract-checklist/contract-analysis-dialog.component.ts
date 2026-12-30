@@ -112,7 +112,8 @@ export interface ContractAnalysisDialogData {
     .analysis-content { display: flex; flex-direction: column; gap: 12px; min-width: min(560px, 85vw); }
     .disclaimer { margin: 0; padding: 8px 10px; border-radius: 6px; background: var(--app-chip-neutral-bg); font-size: 0.8125rem; }
     .upload-row { display: flex; align-items: center; gap: 12px; }
-    .error { color: #dc2626; margin: 0; font-size: 0.875rem; }
+    .error { color: var(--app-danger-text, #dc2626); margin: 0; font-size: 0.875rem; }
+    :host-context(.dark-theme) .error { color: #fca5a5; }
     .summary { margin: 0; font-weight: 500; }
     .apply-item { padding: 6px 10px; border-radius: 6px; background: var(--app-chip-indigo-bg); }
     .findings-list { display: flex; flex-direction: column; gap: 8px; }
@@ -120,7 +121,7 @@ export interface ContractAnalysisDialogData {
     .finding.sev-risk { border-left: 4px solid #dc2626; }
     .finding.sev-watch { border-left: 4px solid #f59e0b; }
     .finding.sev-ok { border-left: 4px solid #10b981; }
-    .sev-badge { display: inline-block; padding: 1px 6px; margin-right: 6px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; background: rgba(0,0,0,0.08); }
+    .sev-badge { display: inline-block; padding: 1px 6px; margin-right: 6px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; background: var(--app-subtle); border: 1px solid var(--app-border); }
     .f-exp { margin: 4px 0 0 28px; font-size: 0.8125rem; }
     .f-quote { margin: 6px 0 0 28px; padding-left: 8px; border-left: 2px solid rgba(128,128,128,0.4); font-size: 0.78rem; opacity: 0.85; }
   `]

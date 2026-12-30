@@ -8371,7 +8371,16 @@
     "pause": "Mettre en pause",
     "resume": "Reprendre",
     "created": "Séquence de prospection lancée.",
-    "createError": "Impossible de créer la séquence (complétez l'objet et le message de chaque étape)."
+    "createError": "Impossible de créer la séquence (complétez l'objet et le message de chaque étape).",
+    "actionError": "Impossible de mettre à jour ce destinataire.",
+    "statuses": {
+      "ACTIVE": "Active",
+      "REPLIED": "A répondu",
+      "PAUSED": "En pause",
+      "COMPLETED": "Terminée",
+      "OPTED_OUT": "Désinscrit",
+      "STOPPED_DNC": "Arrêtée (ne pas contacter)"
+    }
   },
   "transitionPlaybook": {
     "title": "Plan d'action fin de mission (intercontrat)",

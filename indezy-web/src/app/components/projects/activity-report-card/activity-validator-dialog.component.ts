@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -212,7 +213,7 @@ export class ActivityValidatorDialogComponent implements OnInit {
 
   constructor() {
     askBeforeClosing(this.dialogRef, () => !this.isSaving && (this.form.controls.added.dirty || this.form.controls.addedSecondary.dirty));
-    this.form.controls.contactId.valueChanges.subscribe(primary => {
+    this.form.controls.contactId.valueChanges.pipe(takeUntilDestroyed()).subscribe(primary => {
       if (primary !== null && primary !== NEW_CONTACT && primary === this.form.controls.secondaryContactId.value) {
         this.form.controls.secondaryContactId.setValue(null);
       }

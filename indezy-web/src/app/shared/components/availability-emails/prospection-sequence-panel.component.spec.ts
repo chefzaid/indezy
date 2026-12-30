@@ -47,6 +47,14 @@ describe('ProspectionSequencePanelComponent', () => {
     expect(comp.steps().map(s => s.stepOrder)).toEqual([1, 2]);
 
     comp.name.set('Q1 Drip');
+    // Launch blocked while step templates are empty
+    comp.launch();
+    expect(service.create).not.toHaveBeenCalled();
+
+    comp.updateStep(0, 'subjectTemplate', 'Intro');
+    comp.updateStep(0, 'bodyTemplate', 'Hello {{firstName}}');
+    comp.updateStep(1, 'subjectTemplate', 'Follow-up');
+    comp.updateStep(1, 'bodyTemplate', 'Checking in');
     comp.launch();
     expect(service.create).toHaveBeenCalled();
     expect(notifications.success).toHaveBeenCalledWith('prospectionSequences.created');

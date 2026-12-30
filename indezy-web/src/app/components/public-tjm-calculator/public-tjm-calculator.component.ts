@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -172,7 +174,10 @@ export class PublicTjmCalculatorComponent implements OnInit {
   private readonly translate = inject(TranslateService);
 
   readonly mode = signal<'forward' | 'reverse'>('forward');
+  private readonly destroyRef = inject(DestroyRef);
+  private calcSub: Subscription | null = null;
   readonly loading = signal(false);
+  readonly error = signal(false);
   readonly result = signal<PublicTjmResponse | null>(null);
 
   tjm = 650;
@@ -189,20 +194,25 @@ export class PublicTjmCalculatorComponent implements OnInit {
   }
 
   calculate(): void {
+    this.calcSub?.unsubscribe();
     this.loading.set(true);
-    this.http.post<PublicTjmResponse>(`${environment.apiUrl}/public/calculators/tjm`, {
+    this.error.set(false);
+    this.calcSub = this.http.post<PublicTjmResponse>(`${environment.apiUrl}/public/calculators/tjm`, {
       taxYear: 2026,
       tjm: this.tjm,
       billedDays: this.billedDays,
       annualExpenses: this.annualExpenses,
       sasuSalaryShare: 0.4,
       targetNetMonthly: this.mode() === 'reverse' ? this.targetNetMonthly : null
-    }).subscribe({
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         this.result.set(res);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false)
+      error: () => {
+        this.error.set(true);
+        this.loading.set(false);
+      }
     });
   }
 }

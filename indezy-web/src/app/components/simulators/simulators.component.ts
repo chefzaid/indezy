@@ -11,7 +11,7 @@ import {
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subject, Subscription, debounceTime } from 'rxjs';
+import { Subject, Subscription, debounceTime, forkJoin } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -338,6 +338,9 @@ export class SimulatorsComponent implements OnInit {
   private expensesSub?: Subscription;
   private holdingSub?: Subscription;
   private reverseSub?: Subscription;
+  private diffSub?: Subscription;
+  private chartsRedrawTimer: ReturnType<typeof setTimeout> | null = null;
+  private destroyed = false;
 
   view: SimulatorView = 'compare';
   disclosureTier: DisclosureTier = 'essential';
@@ -589,6 +592,11 @@ export class SimulatorsComponent implements OnInit {
 
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
+      if (this.chartsRedrawTimer !== null) {
+        clearTimeout(this.chartsRedrawTimer);
+        this.chartsRedrawTimer = null;
+      }
       this.resizeObserver?.disconnect();
       this.resizeObserver = null;
       this.compareSub?.unsubscribe();
@@ -599,6 +607,7 @@ export class SimulatorsComponent implements OnInit {
       this.expensesSub?.unsubscribe();
       this.holdingSub?.unsubscribe();
       this.reverseSub?.unsubscribe();
+      this.diffSub?.unsubscribe();
     });
     this.recompute$.pipe(debounceTime(250), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.runCompare();
@@ -779,7 +788,14 @@ export class SimulatorsComponent implements OnInit {
   }
 
   private scheduleChartsRedraw(): void {
-    setTimeout(() => {
+    if (this.chartsRedrawTimer !== null) {
+      clearTimeout(this.chartsRedrawTimer);
+    }
+    this.chartsRedrawTimer = setTimeout(() => {
+      this.chartsRedrawTimer = null;
+      if (this.destroyed) {
+        return;
+      }
       if (!this.showChartTable) {
         this.drawCompareChart();
         if (this.crossoverResult) {
@@ -914,7 +930,7 @@ export class SimulatorsComponent implements OnInit {
     const [section, field] = lever.fieldKey.split('.');
     if (section === 'optimizations' && field) {
       (this.input.optimizations as unknown as Record<string, number>)[field] = lever.suggestedAmount;
-      if (field === 'mayCseAmount') {
+      if (field === 'mayBudgetAnnual' || field === 'mayCseAmount') {
         this.input.optimizations.mayCseEnabled = lever.suggestedAmount > 0;
       }
     } else if (section === 'expenses' && field) {
@@ -1200,26 +1216,26 @@ export class SimulatorsComponent implements OnInit {
   }
 
   private refreshDiff(): void {
+    this.diffSub?.unsubscribe();
     const chosen = this.scenarios.filter(s => this.selectedDiffIds.includes(s.id));
     if (chosen.length < 2) {
       this.diffResults = [];
       this.cdr.markForCheck();
       return;
     }
-    const collected: { scenario: SimulationScenario; result: SimulationResult }[] = [];
-    for (const s of chosen) {
-      this.api.simulate(s.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: res => {
-          collected.push({ scenario: s, result: res });
-          if (collected.length === chosen.length) {
-            this.diffResults = chosen
-              .map(item => collected.find(c => c.scenario.id === item.id))
-              .filter((v): v is { scenario: SimulationScenario; result: SimulationResult } => !!v);
-            this.cdr.markForCheck();
-          }
+    this.diffSub = forkJoin(chosen.map(s => this.api.simulate(s.input)))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: results => {
+          this.diffResults = chosen.map((scenario, idx) => ({ scenario, result: results[idx] }));
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.diffResults = [];
+          this.notifications.error('simulators.computeError');
+          this.cdr.markForCheck();
         }
       });
-    }
   }
 
   exportScenarioPdf(scenario: SimulationScenario): void {

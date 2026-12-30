@@ -143,10 +143,23 @@ export class MissionPortalCardComponent implements OnChanges {
   allowTestimonial = true;
   sendEmail = false;
 
+  private lastProjectId: number | null = null;
+
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['project'] && this.project?.id) {
-      this.showInvoices = !this.project.middlemanId;
-      this.load();
+    if (changes['project']) {
+      const nextId = this.project?.id ?? null;
+      if (nextId !== this.lastProjectId) {
+        this.lastProjectId = nextId;
+        this.revealedUrl = null;
+        this.links = [];
+        this.newLabel = '';
+        this.recipientEmail = '';
+        this.sendEmail = false;
+      }
+      if (this.project?.id) {
+        this.showInvoices = !this.project.middlemanId;
+        this.load();
+      }
     }
   }
 
@@ -202,7 +215,10 @@ export class MissionPortalCardComponent implements OnChanges {
     }
     this.api.patch(this.project.id, link.id, { [field]: value }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => this.load(),
-      error: () => this.notifications.error('missionPortal.card.updateError')
+      error: () => {
+        this.notifications.error('missionPortal.card.updateError');
+        this.load();
+      }
     });
   }
 

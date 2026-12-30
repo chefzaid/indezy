@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, Input, OnChanges, SimpleChanges, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnChanges, SimpleChanges, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -163,25 +165,40 @@ export class MissionLogCardComponent implements OnChanges {
   readonly entries = signal<MissionLogEntry[]>([]);
   readonly synthesis = signal<MissionLogSynthesis | null>(null);
 
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub: Subscription | null = null;
   readonly weekStart = signal(MissionLogCardComponent.currentMondayIso());
   readonly summary = signal('');
   readonly tagsInput = signal('');
   readonly includeInCra = signal(true);
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['projectId'] && this.projectId) {
-      this.load();
+    if (changes['projectId']) {
+      this.entries.set([]);
+      this.synthesis.set(null);
+      this.loadSub?.unsubscribe();
+      if (this.projectId) {
+        this.load();
+      }
     }
   }
 
   load(): void {
+    const id = this.projectId;
     this.loading.set(true);
-    this.service.list(this.projectId).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.service.list(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: rows => {
-        this.entries.set(rows);
-        this.loading.set(false);
+        if (this.projectId === id) {
+          this.entries.set(rows);
+          this.loading.set(false);
+        }
       },
-      error: () => this.loading.set(false)
+      error: () => {
+        if (this.projectId === id) {
+          this.loading.set(false);
+        }
+      }
     });
   }
 
@@ -195,7 +212,7 @@ export class MissionLogCardComponent implements OnChanges {
       summary: summaryText,
       impactTags: tags,
       includeInCra: this.includeInCra()
-    }).subscribe({
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: created => {
         this.entries.set([created, ...this.entries()]);
         this.summary.set('');
@@ -211,17 +228,20 @@ export class MissionLogCardComponent implements OnChanges {
   }
 
   remove(entry: MissionLogEntry): void {
-    this.service.delete(this.projectId, entry.id).subscribe({
+    this.service.delete(this.projectId, entry.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => this.entries.set(this.entries().filter(e => e.id !== entry.id)),
       error: () => this.notifications.error('missionLog.deleteError')
     });
   }
 
   synthesize(): void {
+    const id = this.projectId;
     this.synthesizing.set(true);
-    this.service.synthesize(this.projectId).subscribe({
+    this.service.synthesize(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
-        this.synthesis.set(res);
+        if (this.projectId === id) {
+          this.synthesis.set(res);
+        }
         this.synthesizing.set(false);
       },
       error: () => {
@@ -241,6 +261,6 @@ export class MissionLogCardComponent implements OnChanges {
     const d = new Date();
     const diff = (d.getDay() + 6) % 7;
     d.setDate(d.getDate() - diff);
-    return d.toISOString().slice(0, 10);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 }

@@ -321,8 +321,10 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
     
     this.isLoading = true;
     this.projectMatch = null;
+    this.showApplicationPack = false;
     this.reading?.unsubscribe();
     this.steps$?.unsubscribe();
+    this.matchSub?.unsubscribe();
     this.reading = this.projectService.getById(this.projectId)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
@@ -362,13 +364,25 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
       });
   }
 
+  private matchSub?: Subscription;
+
   private loadProjectMatch(): void {
     if (!this.projectId) { return; }
-    this.projectService.getMatch?.(this.projectId)
+    const id = this.projectId;
+    this.matchSub?.unsubscribe();
+    this.matchSub = this.projectService.getMatch?.(id)
       ?.pipe(takeUntil(this.destroy$))
       .subscribe({
-        next: (match) => this.projectMatch = match && typeof match.score === 'number' && Array.isArray(match.skills) ? match : null,
-        error: () => this.projectMatch = null
+        next: (match) => {
+          if (this.projectId === id) {
+            this.projectMatch = match && typeof match.score === 'number' && Array.isArray(match.skills) ? match : null;
+          }
+        },
+        error: () => {
+          if (this.projectId === id) {
+            this.projectMatch = null;
+          }
+        }
       });
   }
 
@@ -606,7 +620,12 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
 
   onContractChecksChanged(updated: ProjectDto): void {
     if (this.project) {
-      this.project = { ...this.project, contractChecks: updated.contractChecks, version: updated.version ?? this.project.version };
+      this.project = {
+        ...this.project,
+        ...updated,
+        contractChecks: updated.contractChecks ?? this.project.contractChecks,
+        version: updated.version ?? this.project.version
+      };
     }
   }
 

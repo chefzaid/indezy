@@ -224,7 +224,7 @@ const MEMBER_MISSIONS = 5;
             <span class="hint" id="availability-emails-ai-max">{{ 'availabilityEmails.writeEachMax' | translate:{ max: maxWritten } }}</span>
           }
           <button mat-flat-button color="primary" type="button" (click)="send()" data-availability-emails-send
-            [disabled]="sending || !chosen.size || !subject.trim() || !body.trim()">
+            [disabled]="sending || !chosen.size || chosen.size > maxSelected || !subject.trim() || !body.trim()">
             @if (sending) {
               <mat-spinner diameter="18" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
             } @else {
@@ -778,6 +778,7 @@ export class AvailabilityEmailsComponent implements OnInit {
 
   /** At most this many contacts get their own message written by AI at once. */
   readonly maxWritten = 20;
+  readonly maxSelected = TARGETS_AT_ONCE;
   writing = false;
 
   /**

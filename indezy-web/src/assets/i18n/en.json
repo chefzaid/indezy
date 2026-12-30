@@ -8371,7 +8371,16 @@
     "pause": "Pause",
     "resume": "Resume",
     "created": "Prospection sequence started.",
-    "createError": "Could not create sequence (fill all step subjects and bodies)."
+    "createError": "Could not create sequence (fill all step subjects and bodies).",
+    "actionError": "Could not update sequence recipient.",
+    "statuses": {
+      "ACTIVE": "Active",
+      "REPLIED": "Replied",
+      "PAUSED": "Paused",
+      "COMPLETED": "Completed",
+      "OPTED_OUT": "Opted out",
+      "STOPPED_DNC": "Stopped (DNC)"
+    }
   },
   "transitionPlaybook": {
     "title": "Intercontrat Countdown Playbook",

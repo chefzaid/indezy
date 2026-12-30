@@ -221,10 +221,15 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
     const queryMiddlemanId = this.route.snapshot.queryParamMap.get('middlemanId');
 
     this.route.params.pipe(takeUntil(this.destroy$)).subscribe(params => {
+      this.loadProjectSub?.unsubscribe();
       if (params['id']) {
         this.projectId = +params['id'];
         this.isEditMode = true;
         this.loadProject();
+      } else {
+        this.projectId = undefined;
+        this.isEditMode = false;
+        this.loadedProject = undefined;
       }
     });
 
@@ -345,11 +350,14 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
       });
   }
 
+  private loadProjectSub?: import('rxjs').Subscription;
+
   private loadProject(): void {
     if (!this.projectId) { return; }
     
     this.isLoading = true;
-    this.projectService.getById(this.projectId)
+    this.loadProjectSub?.unsubscribe();
+    this.loadProjectSub = this.projectService.getById(this.projectId)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (project) => {
@@ -409,6 +417,10 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   }
 
   onSubmit(): void {
+    if (this.showContactSection && this.contactForm.invalid) {
+      this.contactForm.markAllAsTouched();
+      return;
+    }
     if (this.projectForm.valid && !this.isSubmitting) {
       this.isSubmitting = true;
       const formValue = blankToNull(this.projectForm.value);

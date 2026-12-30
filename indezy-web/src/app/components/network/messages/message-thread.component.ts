@@ -107,6 +107,8 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   private readonly drafts = inject(MessageDraftsService);
   /** The conversation the draft was written in. */
   private shownId?: number;
+  private markReadTimer: ReturnType<typeof setTimeout> | null = null;
+  private renameFocusTimer: ReturnType<typeof setTimeout> | null = null;
   conversation: Conversation | null = null;
   messages: Message[] = [];
   more = false;
@@ -130,6 +132,14 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
       takeUntilDestroyed(this.destroyRef)).subscribe(() => this.api.typing(this.conversationId).pipe(catchError(() => of(null))).subscribe());
     this.destroyRef.onDestroy(() => {
       this.showTyping(null);
+      if (this.markReadTimer !== null) {
+        clearTimeout(this.markReadTimer);
+        this.markReadTimer = null;
+      }
+      if (this.renameFocusTimer !== null) {
+        clearTimeout(this.renameFocusTimer);
+        this.renameFocusTimer = null;
+      }
       this.keepDraft();
     });
   }
@@ -152,7 +162,10 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
     return seenMessageId(this.messages, this.conversation?.seenAt);
   }
 
-  ngOnChanges(): void {
+  ngOnChanges(changes: import('@angular/core').SimpleChanges): void {
+    if (!changes['conversationId']) {
+      return;
+    }
     // What was being written stays with its conversation: never sent to the next one, found again on coming back.
     if (this.shownId !== undefined && this.shownId !== this.conversationId) {
       this.keepDraft();
@@ -162,10 +175,19 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
     }
     this.shownId = this.conversationId;
     this.showTyping(null);
+    if (this.markReadTimer !== null) {
+      clearTimeout(this.markReadTimer);
+      this.markReadTimer = null;
+    }
+    if (this.renameFocusTimer !== null) {
+      clearTimeout(this.renameFocusTimer);
+      this.renameFocusTimer = null;
+    }
     this.conversation = null;
     this.messages = [];
     this.replyTo = null;
     this.editing = null;
+    this.renaming = null;
     this.loading = true;
     this.missing = false;
     this.load(true);
@@ -195,7 +217,7 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   load(opening: boolean): void {
     const id = this.conversationId;
     // Read again in the background (the poll, an event, a closed conversation), a failure is not told.
-    this.api.thread(id, null, !opening).subscribe({
+    this.api.thread(id, null, !opening).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: thread => {
         if (id !== this.conversationId) {
           return;
@@ -215,11 +237,22 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
         }
         if ((opening || (arrived && thread.conversation.unread > 0)) && thread.conversation.closed !== 'REQUEST_RECEIVED') {
           // After this check, so the list beside follows without changing what was just shown.
-          setTimeout(() => this.markRead());
+          if (this.markReadTimer !== null) {
+            clearTimeout(this.markReadTimer);
+          }
+          this.markReadTimer = setTimeout(() => {
+            this.markReadTimer = null;
+            if (id === this.conversationId) {
+              this.markRead(id);
+            }
+          });
         }
         this.changes.markForCheck();
       },
       error: (error: HttpErrorResponse) => {
+        if (id !== this.conversationId) {
+          return;
+        }
         this.loading = false;
         if (error.status === 404) {
           this.missing = true;
@@ -234,12 +267,20 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
 
   /** The messages before those shown. */
   loadOlder(): void {
-    this.api.thread(this.conversationId, this.messages[0].id).subscribe({
+    const id = this.conversationId;
+    this.api.thread(id, this.messages[0].id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: thread => {
+        if (id !== this.conversationId) {
+          return;
+        }
         this.messages = [...thread.messages, ...this.messages];
         this.more = thread.more;
       },
-      error: () => this.notifications.error('network.messages.loadError')
+      error: () => {
+        if (id === this.conversationId) {
+          this.notifications.error('network.messages.loadError');
+        }
+      }
     });
   }
 
@@ -289,11 +330,15 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
 
   /** Sends the text checked, or saves the message being edited. */
   private deliver(text: string): void {
+    const id = this.conversationId;
     const editing = this.editing;
-    (editing ? this.api.edit(editing.id, text) : this.api.send(this.conversationId, text, this.replyTo?.id ?? null, null,
-      this.picker?.refs() ?? [])).subscribe({
+    (editing ? this.api.edit(editing.id, text) : this.api.send(id, text, this.replyTo?.id ?? null, null,
+      this.picker?.refs() ?? [])).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: message => {
         this.sending = false;
+        if (id !== this.conversationId) {
+          return;
+        }
         this.draft.reset('');
         if (!editing) {
           this.picker?.clear();
@@ -415,10 +460,14 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   }
 
   private sendSharedOffer(offer: Offer, text: string): void {
+    const id = this.conversationId;
     this.sending = true;
-    this.api.send(this.conversationId, text, this.replyTo?.id ?? null, null, [], offer.id).subscribe({
+    this.api.send(id, text, this.replyTo?.id ?? null, null, [], offer.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: message => {
         this.sending = false;
+        if (id !== this.conversationId) {
+          return;
+        }
         this.draft.reset('');
         this.replyTo = null;
         this.messages = withMessage(this.messages, message);
@@ -460,10 +509,14 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   }
 
   private sendSharedOpportunity(project: ProjectDto, text: string): void {
+    const id = this.conversationId;
     this.sending = true;
-    this.api.send(this.conversationId, text, this.replyTo?.id ?? null, project.id ?? null).subscribe({
+    this.api.send(id, text, this.replyTo?.id ?? null, project.id ?? null).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: message => {
         this.sending = false;
+        if (id !== this.conversationId) {
+          return;
+        }
         this.draft.reset('');
         this.replyTo = null;
         this.messages = withMessage(this.messages, message);
@@ -530,17 +583,27 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   rename(): void {
     this.renaming = new FormControl(this.conversation!.group!.title, { nonNullable: true, validators: [Validators.required,
       Validators.maxLength(80)] });
-    setTimeout(() => this.titleField?.nativeElement.focus());
+    if (this.renameFocusTimer !== null) {
+      clearTimeout(this.renameFocusTimer);
+    }
+    this.renameFocusTimer = setTimeout(() => {
+      this.renameFocusTimer = null;
+      this.titleField?.nativeElement.focus();
+    });
   }
 
   /** Saves the group's new name; Escape or the cross keeps the old one. */
   saveTitle(): void {
+    const id = this.conversationId;
     const title = this.renaming?.value.trim();
     if (!title || this.renaming?.invalid) {
       return;
     }
-    this.api.renameGroup(this.conversationId, title).subscribe({
+    this.api.renameGroup(id, title).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: conversation => {
+        if (id !== this.conversationId) {
+          return;
+        }
         this.renaming = null;
         this.updatedGroup(conversation);
       },
@@ -595,17 +658,21 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
    * leaves the reader's list, its sender untold.
    */
   answerRequest(accepted: boolean): void {
+    const id = this.conversationId;
     this.answering = true;
-    this.api.answerRequest(this.conversationId, accepted).subscribe({
+    this.api.answerRequest(id, accepted).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: conversation => {
         this.answering = false;
         this.notices.refreshMessages();
+        if (id !== this.conversationId) {
+          return;
+        }
         if (conversation) {
           this.conversation = conversation;
           this.changed.emit(conversation);
         } else {
           this.notifications.success('network.messages.request.declined');
-          this.left.emit(this.conversationId);
+          this.left.emit(id);
         }
         this.changes.markForCheck();
       },
@@ -619,9 +686,12 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
 
   /** Mutes or archives the conversation, for the reader alone. */
   set(settings: { muted?: boolean; archived?: boolean }): void {
-    this.api.settings(this.conversationId, settings).subscribe({
+    const id = this.conversationId;
+    this.api.settings(id, settings).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: conversation => {
-        this.conversation = conversation;
+        if (id === this.conversationId) {
+          this.conversation = conversation;
+        }
         this.changed.emit(conversation);
         this.notices.refreshMessages();
       },
@@ -629,8 +699,8 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
     });
   }
 
-  private markRead(): void {
-    this.api.read(this.conversationId).subscribe({
+  private markRead(id = this.conversationId): void {
+    this.api.read(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: conversation => {
         this.changed.emit(conversation);
         this.notices.refreshMessages();

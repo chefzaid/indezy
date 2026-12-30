@@ -86,8 +86,10 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
    * and in the tabs opened, the billing identity, the public page's settings, a template being written, the network's
    * About section and an AI key.
    */
+  private reloadTimer: ReturnType<typeof setTimeout> | null = null;
+
   hasUnsavedChanges(): boolean {
-    return !!this.profileForm?.dirty || !!this.preferencesForm?.dirty
+    return !!this.profileForm?.dirty || !!this.preferencesForm?.dirty || !!this.passwordForm?.dirty || this.twoFactorSetup !== null
       || [...(this.unsavedParts ?? []), this.emailTemplates, this.aiSettings].some(tab => tab?.hasUnsavedChanges());
   }
 
@@ -175,6 +177,12 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
         this.selectedTabIndex = this.tabIndex('account') - 1;
       } else if (tab === 'account') {
         this.selectedTabIndex = this.tabIndex('account');
+      }
+    });
+    this.destroyRef.onDestroy(() => {
+      if (this.reloadTimer !== null) {
+        clearTimeout(this.reloadTimer);
+        this.reloadTimer = null;
       }
     });
     this.loadUserProfile();
@@ -554,7 +562,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
       this.isUpdating = true;
       const preferences: Partial<UserPreferences> = this.preferencesForm.value;
 
-      this.userManagementService.updateUserPreferences(preferences).subscribe({
+      this.userManagementService.updateUserPreferences(preferences).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.isUpdating = false;
           this.preferencesForm.markAsPristine();
@@ -568,7 +576,13 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
             } catch {
               // Storage blocked: the preference is still saved on the server.
             }
-            setTimeout(() => this.reloadPage(), 800);
+            if (this.reloadTimer !== null) {
+              clearTimeout(this.reloadTimer);
+            }
+            this.reloadTimer = setTimeout(() => {
+              this.reloadTimer = null;
+              this.reloadPage();
+            }, 800);
           }
         },
         error: (error: unknown) => {

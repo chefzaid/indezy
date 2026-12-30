@@ -10,8 +10,9 @@ import { MatInputModule } from '@angular/material/input';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
-import { Subject, debounceTime, takeUntil } from 'rxjs';
+import { Subject, Subscription, debounceTime, of, takeUntil } from 'rxjs';
 import { InterviewBriefService } from '../../../services/interview-brief/interview-brief.service';
+import { NotificationService } from '../../../services/notification/notification.service';
 import { CvBrief, InterviewBrief } from '../../../models/interview-brief.models';
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 import { CvVersionService } from '../../../services/cv-profile/cv-version.service';
@@ -265,11 +266,14 @@ import { LeavesUnsaved } from '../../../shared/guards/unsaved-changes.guard';
 export class InterviewCheatSheetComponent implements OnInit, OnDestroy, LeavesUnsaved {
   private readonly route = inject(ActivatedRoute);
   private readonly service = inject(InterviewBriefService);
+  private readonly notifications = inject(NotificationService, { optional: true });
   private readonly cvProfiles = inject(CvProfileService, { optional: true });
   private readonly cvVersions = inject(CvVersionService, { optional: true });
   private readonly attachments = inject(ProjectAttachmentService, { optional: true });
   private readonly destroy$ = new Subject<void>();
   private readonly notesInput$ = new Subject<string>();
+  private briefSub: Subscription | null = null;
+  private pendingResave = false;
 
   readonly loading = signal(true);
   readonly brief = signal<InterviewBrief | null>(null);
@@ -281,19 +285,25 @@ export class InterviewCheatSheetComponent implements OnInit, OnDestroy, LeavesUn
   private version: number | null = null;
 
   ngOnInit(): void {
-    const projectId = Number(this.route.snapshot.paramMap.get('id'));
-    this.stepId = Number(this.route.snapshot.paramMap.get('stepId'));
-
     this.notesInput$.pipe(debounceTime(900), takeUntil(this.destroy$)).subscribe(() => this.saveNow());
 
-    this.service.getBrief(projectId, this.stepId).pipe(takeUntil(this.destroy$)).subscribe({
-      next: (data) => {
-        this.brief.set(data);
-        this.notes.set(data.step.notes ?? '');
-        this.version = data.step.version;
-        this.loading.set(false);
-      },
-      error: () => this.loading.set(false)
+    const params$ = this.route.paramMap ?? of(this.route.snapshot.paramMap);
+    params$.pipe(takeUntil(this.destroy$)).subscribe(params => {
+      const projectId = Number(params.get('id'));
+      this.stepId = Number(params.get('stepId'));
+      this.briefSub?.unsubscribe();
+      this.loading.set(true);
+      this.brief.set(null);
+      this.dirty.set(false);
+      this.briefSub = this.service.getBrief(projectId, this.stepId).pipe(takeUntil(this.destroy$)).subscribe({
+        next: (data) => {
+          this.brief.set(data);
+          this.notes.set(data.step.notes ?? '');
+          this.version = data.step.version;
+          this.loading.set(false);
+        },
+        error: () => this.loading.set(false)
+      });
     });
   }
 
@@ -314,25 +324,45 @@ export class InterviewCheatSheetComponent implements OnInit, OnDestroy, LeavesUn
 
   saveNow(): void {
     if (!this.dirty() || !this.stepId) { return; }
+    if (this.saving()) {
+      this.pendingResave = true;
+      return;
+    }
+    const snapshot = this.notes();
     this.saving.set(true);
-    this.service.patchNotes(this.stepId, this.notes(), this.version).subscribe({
+    this.service.patchNotes(this.stepId, snapshot, this.version).pipe(takeUntil(this.destroy$)).subscribe({
       next: (updated) => {
         this.version = updated.version;
-        this.dirty.set(false);
         this.saving.set(false);
+        const changedDuringSave = this.notes() !== snapshot;
+        this.dirty.set(changedDuringSave);
+        if (changedDuringSave || this.pendingResave) {
+          this.pendingResave = false;
+          if (this.dirty()) {
+            this.saveNow();
+          }
+        }
       },
-      error: () => this.saving.set(false)
+      error: () => {
+        this.saving.set(false);
+        this.pendingResave = false;
+        this.notifications?.error('steps.saveError');
+      }
     });
   }
 
   downloadCv(projectId: number, cv: CvBrief): void {
     const safeName = cv.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'cv';
+    const onError = (): void => this.notifications?.error('common.downloadError');
     if (cv.kind === 'VERSION' && this.cvVersions) {
-      this.cvVersions.dossier(projectId, cv.id, 'NAMED', 'PDF').subscribe(blob => saveBlob(blob, `${safeName}.pdf`));
+      this.cvVersions.dossier(projectId, cv.id, 'NAMED', 'PDF').pipe(takeUntil(this.destroy$))
+        .subscribe({ next: blob => saveBlob(blob, `${safeName}.pdf`), error: onError });
     } else if (cv.kind === 'PROFILE' && this.cvProfiles) {
-      this.cvProfiles.dossier(cv.id, 'NAMED', 'PDF').subscribe(blob => saveBlob(blob, `${safeName}.pdf`));
+      this.cvProfiles.dossier(cv.id, 'NAMED', 'PDF').pipe(takeUntil(this.destroy$))
+        .subscribe({ next: blob => saveBlob(blob, `${safeName}.pdf`), error: onError });
     } else if (cv.kind === 'ATTACHMENT' && this.attachments) {
-      this.attachments.content(cv.id).subscribe(blob => saveBlob(blob, cv.name));
+      this.attachments.content(cv.id).pipe(takeUntil(this.destroy$))
+        .subscribe({ next: blob => saveBlob(blob, cv.name), error: onError });
     }
   }
 }

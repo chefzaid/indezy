@@ -1,5 +1,7 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, Input, OnChanges, SimpleChanges, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnChanges, SimpleChanges, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -168,6 +170,9 @@ export class ForfaitTrackingCardComponent implements OnChanges {
 
   private readonly service = inject(ForfaitTrackingService);
   private readonly notifications = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
+  private msSub: Subscription | null = null;
+  private timeSub: Subscription | null = null;
 
   readonly milestones = signal<MilestoneSummary | null>(null);
   readonly time = signal<TimeTrackingSummary | null>(null);
@@ -176,14 +181,29 @@ export class ForfaitTrackingCardComponent implements OnChanges {
   readonly msDue = signal('');
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['projectId'] && this.projectId) {
-      this.load();
+    if (changes['projectId']) {
+      this.milestones.set(null);
+      this.time.set(null);
+      this.msSub?.unsubscribe();
+      this.timeSub?.unsubscribe();
+      if (this.projectId) {
+        this.load();
+      }
     }
   }
 
   load(): void {
-    this.service.listMilestones(this.projectId).subscribe({ next: s => this.milestones.set(s), error: () => undefined });
-    this.service.listTimeEntries(this.projectId).subscribe({ next: s => this.time.set(s), error: () => undefined });
+    const id = this.projectId;
+    this.msSub?.unsubscribe();
+    this.timeSub?.unsubscribe();
+    this.msSub = this.service.listMilestones(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: s => { if (this.projectId === id) { this.milestones.set(s); } },
+      error: () => { if (this.projectId === id) { this.milestones.set(null); } }
+    });
+    this.timeSub = this.service.listTimeEntries(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: s => { if (this.projectId === id) { this.time.set(s); } },
+      error: () => { if (this.projectId === id) { this.time.set(null); } }
+    });
   }
 
   invoicedPct(ms: MilestoneSummary): number {
@@ -194,26 +214,28 @@ export class ForfaitTrackingCardComponent implements OnChanges {
   addMilestone(): void {
     const title = this.msTitle().trim();
     const pct = this.msPct();
-    if (!title || !pct) { return; }
-    this.service.createMilestone(this.projectId, { title, percentage: pct, dueDate: this.msDue() || null }).subscribe({
-      next: () => {
-        this.msTitle.set('');
-        this.notifications.success('forfaitTracking.milestoneAdded');
-        this.load();
-      },
-      error: () => this.notifications.error('forfaitTracking.milestoneError')
-    });
+    if (!title || !pct || pct <= 0 || pct > 100) { return; }
+    this.service.createMilestone(this.projectId, { title, percentage: pct, dueDate: this.msDue() || null })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.msTitle.set('');
+          this.notifications.success('forfaitTracking.milestoneAdded');
+          this.load();
+        },
+        error: () => this.notifications.error('forfaitTracking.milestoneError')
+      });
   }
 
   deleteMilestone(m: ProjectMilestone): void {
-    this.service.deleteMilestone(this.projectId, m.id).subscribe({
+    this.service.deleteMilestone(this.projectId, m.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => this.load(),
       error: () => this.notifications.error('forfaitTracking.milestoneError')
     });
   }
 
   draftInvoice(m: ProjectMilestone): void {
-    this.service.draftInvoice(this.projectId, m.id).subscribe({
+    this.service.draftInvoice(this.projectId, m.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.notifications.success('forfaitTracking.invoiceDrafted');
         this.load();
@@ -223,8 +245,9 @@ export class ForfaitTrackingCardComponent implements OnChanges {
   }
 
   quickLog(days: number): void {
-    const today = new Date().toISOString().slice(0, 10);
-    this.service.addTimeEntry(this.projectId, today, days).subscribe({
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    this.service.addTimeEntry(this.projectId, today, days).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.notifications.success('forfaitTracking.timeLogged');
         this.load();
@@ -234,9 +257,9 @@ export class ForfaitTrackingCardComponent implements OnChanges {
   }
 
   deleteTime(entryId: number): void {
-    this.service.deleteTimeEntry(this.projectId, entryId).subscribe({
+    this.service.deleteTimeEntry(this.projectId, entryId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => this.load(),
-      error: () => undefined
+      error: () => this.notifications.error('forfaitTracking.timeError')
     });
   }
 }
