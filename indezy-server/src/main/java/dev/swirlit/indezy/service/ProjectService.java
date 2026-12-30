@@ -5,7 +5,6 @@ import dev.swirlit.indezy.dto.KanbanBoardDto;
 import dev.swirlit.indezy.dto.OfferMatchDto;
 import dev.swirlit.indezy.dto.ProjectDto;
 import dev.swirlit.indezy.exception.InvalidStateException;
-import dev.swirlit.indezy.exception.ResourceInUseException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.mapper.ProjectMapper;
 import dev.swirlit.indezy.model.Client;
@@ -65,24 +64,24 @@ import java.util.List;
 @Transactional
 public class ProjectService {
 
-    private final ProjectRepository projectRepository;
+    final ProjectRepository projectRepository;
     private final FreelanceRepository freelanceRepository;
     private final ClientRepository clientRepository;
     private final SourceRepository sourceRepository;
-    private final ProjectNoteRepository projectNoteRepository;
-    private final ProjectChatMessageRepository projectChatMessageRepository;
-    private final ProjectAttachmentRepository projectAttachmentRepository;
-    private final ContactInteractionRepository contactInteractionRepository;
-    private final ActivityReportRepository activityReportRepository;
-    private final PurchaseOrderRepository purchaseOrderRepository;
-    private final ProjectReferralRepository projectReferralRepository;
-    private final JobOfferStateRepository jobOfferStateRepository;
-    private final dev.swirlit.indezy.repository.CvVersionRepository cvVersionRepository;
-    private final dev.swirlit.indezy.repository.CvShareRepository cvShareRepository;
+    final ProjectNoteRepository projectNoteRepository;
+    final ProjectChatMessageRepository projectChatMessageRepository;
+    final ProjectAttachmentRepository projectAttachmentRepository;
+    final ContactInteractionRepository contactInteractionRepository;
+    final ActivityReportRepository activityReportRepository;
+    final PurchaseOrderRepository purchaseOrderRepository;
+    final ProjectReferralRepository projectReferralRepository;
+    final JobOfferStateRepository jobOfferStateRepository;
+    final dev.swirlit.indezy.repository.CvVersionRepository cvVersionRepository;
+    final dev.swirlit.indezy.repository.CvShareRepository cvShareRepository;
     private final ProjectMapper projectMapper;
     private final SeasonService seasonService;
     private OfferSearchService offerSearchService;
-    private dev.swirlit.indezy.repository.NetworkMessageRepository networkMessageRepository;
+    dev.swirlit.indezy.repository.NetworkMessageRepository networkMessageRepository;
 
     @Autowired(required = false)
     void setOfferSearchService(OfferSearchService offerSearch) {
@@ -106,21 +105,21 @@ public class ProjectService {
     }
 
     private WebhookPublisher webhooks = WebhookPublisher.NONE;
-    private InvoiceRepository invoiceRepository;
-    private QuoteRepository quoteRepository;
-    private ExpenseRepository expenseRepository;
-    private AutopilotDraftRepository autopilotDraftRepository;
-    private InboxEmailRepository inboxEmailRepository;
-    private NetworkMissionTakeRepository networkMissionTakeRepository;
-    private BookingRepository bookingRepository;
-    private SubcontractorEntryRepository subcontractorEntryRepository;
-    private ProjectSubcontractorRepository projectSubcontractorRepository;
-    private ProjectMilestoneRepository projectMilestoneRepository;
-    private ProjectTimeEntryRepository projectTimeEntryRepository;
-    private MissionLogEntryRepository missionLogEntryRepository;
-    private MissionTransitionPlanRepository missionTransitionPlanRepository;
-    private MissionPortalLinkRepository missionPortalLinkRepository;
-    private RecurringExpenseRepository recurringExpenseRepository;
+    InvoiceRepository invoiceRepository;
+    QuoteRepository quoteRepository;
+    ExpenseRepository expenseRepository;
+    AutopilotDraftRepository autopilotDraftRepository;
+    InboxEmailRepository inboxEmailRepository;
+    NetworkMissionTakeRepository networkMissionTakeRepository;
+    BookingRepository bookingRepository;
+    SubcontractorEntryRepository subcontractorEntryRepository;
+    ProjectSubcontractorRepository projectSubcontractorRepository;
+    ProjectMilestoneRepository projectMilestoneRepository;
+    ProjectTimeEntryRepository projectTimeEntryRepository;
+    MissionLogEntryRepository missionLogEntryRepository;
+    MissionTransitionPlanRepository missionTransitionPlanRepository;
+    MissionPortalLinkRepository missionPortalLinkRepository;
+    RecurringExpenseRepository recurringExpenseRepository;
     private TagRenameService tagRenameService;
     private ProjectKanbanAssembler kanbanAssembler;
     private Clock clock = Clock.systemUTC();
@@ -361,73 +360,7 @@ public class ProjectService {
     }
 
     public void delete(Long id) {
-        log.debug("Deleting project with id: {}", id);
-        
-        if (!projectRepository.existsById(id)) {
-            throw new ResourceNotFoundException(String.format(ErrorMessages.PROJECT_NOT_FOUND, id));
-        }
-        if ((invoiceRepository != null && invoiceRepository.existsByProjectId(id)) ||
-            (quoteRepository != null && quoteRepository.existsByProjectId(id))) {
-            throw new ResourceInUseException(String.format(ErrorMessages.PROJECT_HAS_DOCUMENTS, id));
-        }
-
-        // Interview steps cascade with the project; journal notes, files and activity reports are not mapped on it.
-        contactInteractionRepository.clearProject(id);
-        if (expenseRepository != null) {
-            expenseRepository.clearProject(id);
-        }
-        if (autopilotDraftRepository != null) {
-            autopilotDraftRepository.deleteByProjectId(id);
-        }
-        if (inboxEmailRepository != null) {
-            inboxEmailRepository.clearProject(id);
-        }
-        if (networkMissionTakeRepository != null) {
-            networkMissionTakeRepository.deleteByProjectId(id);
-        }
-        if (bookingRepository != null) {
-            bookingRepository.clearProject(id);
-        }
-        if (recurringExpenseRepository != null) {
-            recurringExpenseRepository.clearProject(id);
-        }
-        if (subcontractorEntryRepository != null) {
-            subcontractorEntryRepository.deleteBySubcontractorProjectId(id);
-        }
-        if (projectSubcontractorRepository != null) {
-            projectSubcontractorRepository.deleteByProjectId(id);
-        }
-        if (projectMilestoneRepository != null) {
-            projectMilestoneRepository.deleteByProjectId(id);
-        }
-        if (projectTimeEntryRepository != null) {
-            projectTimeEntryRepository.deleteByProjectId(id);
-        }
-        if (missionLogEntryRepository != null) {
-            missionLogEntryRepository.deleteByProjectId(id);
-        }
-        if (missionTransitionPlanRepository != null) {
-            missionTransitionPlanRepository.deleteByProjectId(id);
-        }
-        if (missionPortalLinkRepository != null) {
-            missionPortalLinkRepository.deleteByProjectId(id);
-        }
-        if (networkMessageRepository != null) {
-            networkMessageRepository.clearCardTakenProject(id);
-        }
-        projectNoteRepository.deleteByProjectId(id);
-        projectChatMessageRepository.deleteByProjectId(id);
-        projectAttachmentRepository.deleteByProjectId(id);
-        cvShareRepository.deleteByVersionsOfProject(id);
-        contactInteractionRepository.clearCvVersionsOfProject(id);
-        cvVersionRepository.deleteByProjectId(id);
-        activityReportRepository.deleteByProjectId(id);
-        purchaseOrderRepository.deleteByProjectId(id);
-        projectReferralRepository.findByProjectId(id).ifPresent(projectReferralRepository::delete);
-        // An offer imported as this project can be imported again.
-        jobOfferStateRepository.clearImportedProject(id);
-        projectRepository.deleteById(id);
-        log.info("Deleted project with id: {}", id);
+        ProjectDeletionHelper.deleteProject(id, this);
     }
 
     public ProjectDto updateStatus(Long id, ProjectStatus status, RefusedBy refusedBy, LostReason lostReason) {

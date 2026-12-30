@@ -28,6 +28,7 @@ import { PostCardComponent } from '../post-card/post-card.component';
 import { PostKindFieldsComponent } from '../post-kind/post-kind-fields.component';
 import { NetworkSideComponent } from '../side/network-side.component';
 import { TranslatedTitleStrategy } from '../../../shared/services/translated-title.strategy';
+import { CommunityModerationHelper } from './community-moderation.helper';
 
 /**
  * A community (`/network/communities/<slug>`): its name and description, **Join** or **Leave**, its feed with a full
@@ -47,14 +48,16 @@ import { TranslatedTitleStrategy } from '../../../shared/services/translated-tit
 export class NetworkCommunityComponent implements OnInit {
   /** Names the browser tab after what the page shows. */
   private readonly pageTitle = inject(TranslatedTitleStrategy);
-  private readonly communities = inject(NetworkCommunitiesService);
+  readonly communities = inject(NetworkCommunitiesService);
   private readonly confidentiality = inject(ConfidentialityGuardService, { optional: true });
-  private readonly notifications = inject(NotificationService);
-  private readonly confirm = inject(ConfirmDialogService);
+  readonly notifications = inject(NotificationService);
+  readonly confirm = inject(ConfirmDialogService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   readonly changes = inject(ChangeDetectorRef);
-  private readonly destroyRef = inject(DestroyRef);
+  readonly destroyRef = inject(DestroyRef);
+  readonly busyKeys = new Set<string>();
+  private readonly moderation = new CommunityModerationHelper(this);
 
   @ViewChild('kindFields') kindFields?: PostKindFieldsComponent;
   @ViewChild('filePicker') filePicker?: FilePickerComponent;
@@ -105,9 +108,7 @@ export class NetworkCommunityComponent implements OnInit {
       this.postQuery.setValue('', { emitEvent: false });
       this.reloadSub?.unsubscribe();
       this.postsSub?.unsubscribe();
-      this.membersSub?.unsubscribe();
-      this.requestsSub?.unsubscribe();
-      this.bannedSub?.unsubscribe();
+      this.moderation.cancelAll();
       return this.communities.page(slug).pipe(
         catchError((error: unknown) => {
           if (error instanceof HttpErrorResponse && error.status !== 404) {
@@ -166,9 +167,6 @@ export class NetworkCommunityComponent implements OnInit {
 
   private reloadSub?: import('rxjs').Subscription;
   private postsSub?: import('rxjs').Subscription;
-  private membersSub?: import('rxjs').Subscription;
-  private requestsSub?: import('rxjs').Subscription;
-  private bannedSub?: import('rxjs').Subscription;
 
   loadPosts(page: number): void {
     this.postsSub?.unsubscribe();
@@ -195,43 +193,14 @@ export class NetworkCommunityComponent implements OnInit {
   }
 
   showMembers(): void {
-    this.tab = 'members';
-    this.membersFailed = false;
-    this.membersSub?.unsubscribe();
-    this.membersSub = this.communities.members(this.slug).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: members => {
-        this.members = members;
-        this.membersFailed = false;
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.membersFailed = true;
-        this.notifications.error('network.communities.loadError');
-        this.changes.markForCheck();
-      }
-    });
+    this.moderation.showMembers();
   }
 
   /** Lists banned/removed members for moderators so they can unban them. */
   showBanned(): void {
-    this.tab = 'banned';
-    this.bannedFailed = false;
-    this.bannedSub?.unsubscribe();
-    this.bannedSub = this.communities.banned(this.slug).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: banned => {
-        this.banned = banned;
-        this.bannedFailed = false;
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.bannedFailed = true;
-        this.notifications.error('network.communities.loadError');
-        this.changes.markForCheck();
-      }
-    });
+    this.moderation.showBanned();
   }
 
-  private readonly busyKeys = new Set<string>();
   togglingMembership = false;
   savingEdit = false;
   deletingCommunity = false;
@@ -241,25 +210,7 @@ export class NetworkCommunityComponent implements OnInit {
   }
 
   unban(member: MemberCard): void {
-    const key = `unban:${member.handle}`;
-    if (this.busyKeys.has(key)) {
-      return;
-    }
-    this.busyKeys.add(key);
-    this.changes.markForCheck();
-    this.communities.unban(this.slug, member.handle).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.busyKeys.delete(key);
-        this.banned = (this.banned ?? []).filter(item => item.handle !== member.handle);
-        this.notifications.success('network.communities.unbanned');
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.busyKeys.delete(key);
-        this.notifications.error('network.communities.saveError');
-        this.changes.markForCheck();
-      }
-    });
+    this.moderation.unban(member);
   }
 
   /** Joins (or asks to join a private one), leaves, or withdraws the request. */
@@ -305,46 +256,12 @@ export class NetworkCommunityComponent implements OnInit {
 
   /** The requests to join, for its moderators. */
   showRequests(): void {
-    this.tab = 'requests';
-    this.requestsFailed = false;
-    this.requestsSub?.unsubscribe();
-    this.requestsSub = this.communities.requests(this.slug).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: requests => {
-        this.requests = requests;
-        this.requestsFailed = false;
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.requestsFailed = true;
-        this.notifications.error('network.communities.loadError');
-        this.changes.markForCheck();
-      }
-    });
+    this.moderation.showRequests();
   }
 
   /** Lets a member in, or declines; the community counts them in. */
   answer(member: MemberCard, accepted: boolean): void {
-    const key = `answer:${member.handle}`;
-    if (this.busyKeys.has(key)) {
-      return;
-    }
-    this.busyKeys.add(key);
-    this.changes.markForCheck();
-    this.communities.answer(this.slug, member.handle, accepted).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: requests => {
-        this.busyKeys.delete(key);
-        this.requests = requests;
-        if (accepted) {
-          this.page = { ...this.page!, community: { ...this.page!.community, members: this.page!.community.members + 1 } };
-        }
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.busyKeys.delete(key);
-        this.notifications.error('network.communities.saveError');
-        this.changes.markForCheck();
-      }
-    });
+    this.moderation.answer(member, accepted);
   }
 
   /** Posts in the community, on top of its feed (with full kind, poll, files and confidentiality guard). */
@@ -414,119 +331,22 @@ export class NetworkCommunityComponent implements OnInit {
 
   /** Pins or unpins a post at the top of the community feed (moderators only). */
   togglePin(post: NetworkPost): void {
-    const key = `pin:${post.id}`;
-    if (this.busyKeys.has(key)) {
-      return;
-    }
-    this.busyKeys.add(key);
-    this.changes.markForCheck();
-    const pinned = this.page?.pinnedPostId === post.id;
-    this.communities.pinPost(this.slug, pinned ? null : post.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: page => {
-        this.busyKeys.delete(key);
-        this.page = page;
-        if (page.pinnedPostId === post.id) {
-          this.posts = [post, ...this.posts.filter(item => item.id !== post.id)];
-        }
-        this.notifications.success(pinned ? 'network.communities.unpinned' : 'network.communities.pinned');
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.busyKeys.delete(key);
-        this.notifications.error('network.communities.saveError');
-        this.changes.markForCheck();
-      }
-    });
+    this.moderation.togglePin(post);
   }
 
   /** A moderator takes a post out of the community, deleting it, once confirmed. */
   removePost(post: NetworkPost): void {
-    const key = `post:${post.id}`;
-    if (this.busyKeys.has(key)) {
-      return;
-    }
-    this.confirm.confirm({ messageKey: 'network.communities.removePostConfirm', confirmKey: 'common.delete', danger: true })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(confirmed => {
-        if (!confirmed || this.busyKeys.has(key)) {
-          return;
-        }
-        this.busyKeys.add(key);
-        this.communities.removePost(this.slug, post.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-          next: () => {
-            this.busyKeys.delete(key);
-            const wasPinned = this.page?.pinnedPostId === post.id;
-            this.posts = this.posts.filter(item => item.id !== post.id);
-            if (wasPinned && this.page) {
-              this.page = { ...this.page, pinnedPostId: null };
-              this.communities.page(this.slug).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-                next: fresh => {
-                  this.page = fresh;
-                  this.changes.markForCheck();
-                },
-                error: () => undefined
-              });
-            }
-            this.changes.markForCheck();
-          },
-          error: () => {
-            this.busyKeys.delete(key);
-            this.notifications.error('network.communities.saveError');
-            this.changes.markForCheck();
-          }
-        });
-      });
+    this.moderation.removePost(post);
   }
 
   /** A moderator removes a member, who cannot join again, once confirmed. */
   removeMember(member: CommunityMember): void {
-    const key = `member:${member.card.handle}`;
-    if (this.busyKeys.has(key)) {
-      return;
-    }
-    this.confirm.confirm({ messageKey: 'network.communities.removeMemberConfirm', messageParams: { name: member.card.firstName },
-      confirmKey: 'common.delete', danger: true }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-      if (!confirmed || this.busyKeys.has(key)) {
-        return;
-      }
-      this.busyKeys.add(key);
-      this.changes.markForCheck();
-      this.communities.removeMember(this.slug, member.card.handle).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: () => {
-          this.busyKeys.delete(key);
-          this.members = (this.members ?? []).filter(item => item !== member);
-          this.page = { ...this.page!, community: { ...this.page!.community, members: this.page!.community.members - 1 } };
-          this.changes.markForCheck();
-        },
-        error: () => {
-          this.busyKeys.delete(key);
-          this.notifications.error('network.communities.saveError');
-          this.changes.markForCheck();
-        }
-      });
-    });
+    this.moderation.removeMember(member);
   }
 
   /** The creator names a co-moderator, or no longer. */
   toggleModerator(member: CommunityMember): void {
-    const key = `mod:${member.card.handle}`;
-    if (this.busyKeys.has(key)) {
-      return;
-    }
-    this.busyKeys.add(key);
-    this.changes.markForCheck();
-    this.communities.setModerator(this.slug, member.card.handle, !member.moderator).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: members => {
-        this.busyKeys.delete(key);
-        this.members = members;
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.busyKeys.delete(key);
-        this.notifications.error('network.communities.saveError');
-        this.changes.markForCheck();
-      }
-    });
+    this.moderation.toggleModerator(member);
   }
 
   startEditing(): void {

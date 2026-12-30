@@ -28,6 +28,14 @@ import { CopyService } from '../../services/copy.service';
 import { countKey } from '../../utils/count-key';
 import { EMAIL_VARIABLES } from '../../utils/email-template';
 import { filterAvailabilityRecipients, personaliseAvailabilityText } from './availability-email.util';
+import {
+  addVisibleRecipientsUpToCap,
+  buildReminderEmailItems,
+  composeDefaultAvailabilityDraft,
+  computeRemainingDailyQuota,
+  findNewCampaignTargets,
+  selectProspectAgainTargets
+} from './availability-recipients.helper';
 import { AvailabilityWaitingQueueComponent } from './availability-waiting-queue.component';
 import { ProspectionSequencePanelComponent } from './prospection-sequence-panel.component';
 
@@ -252,8 +260,7 @@ export class AvailabilityEmailsComponent implements OnInit {
 
   /** The contacts listed today that the campaign did not write to. */
   newTargets(campaign: ProspectionCampaign): AvailabilityRecipient[] {
-    const reached = new Set(campaign.contactIds ?? []);
-    return (this.recipients ?? []).filter(recipient => !reached.has(recipient.id));
+    return findNewCampaignTargets(this.recipients, campaign);
   }
 
   /**
@@ -261,13 +268,11 @@ export class AvailabilityEmailsComponent implements OnInit {
    * those {@link SILENT_LIMIT} campaigns or more wrote to without an answer (left for the user to tick).
    */
   prospectAgain(campaign: ProspectionCampaign): void {
-    this.chosen.clear();
     const targets = this.newTargets(campaign);
-    targets.filter(recipient => (recipient.silentCampaigns ?? 0) < SILENT_LIMIT).forEach(recipient => this.chosen.add(recipient.id));
+    const { selectedCount, leftOutCount } = selectProspectAgainTargets(targets, this.chosen, SILENT_LIMIT);
     this.subject = campaign.name;
-    const left = targets.length - this.chosen.size;
-    this.notifications.info(left ? 'availabilityEmails.againReadyLeftOut' : 'availabilityEmails.againReady', 6000,
-      left ? { count: this.chosen.size, left } : { count: this.chosen.size });
+    this.notifications.info(leftOutCount ? 'availabilityEmails.againReadyLeftOut' : 'availabilityEmails.againReady', 6000,
+      leftOutCount ? { count: selectedCount, left: leftOutCount } : { count: selectedCount });
   }
 
   /** A new campaign for this sending, named after its subject; none (the emails still go) when it cannot be started. */
@@ -299,21 +304,21 @@ export class AvailabilityEmailsComponent implements OnInit {
 
   /** Writes the subject, the message and the reminder from the availability date and the network post. */
   private write(): void {
-    const english = this.language === 'EN';
-    const from = this.availableFrom ? new Date(this.availableFrom + 'T00:00:00').toLocaleDateString(english ? 'en-GB' : 'fr-FR',
-      { day: 'numeric', month: 'long', year: 'numeric' }) : null;
-    this.subject = from ? (english ? `Available from ${from}` : `Disponible à partir du ${from}`) : (english ? 'My availability' : 'Ma disponibilité');
-    this.reminderBody = this.translate.instant('availabilityEmails.reminderText');
-    this.body = (english ? 'Hello {{firstName}},\n\n' : 'Bonjour {{firstName}},\n\n') + (this.text.trim() ||
-      this.translate.instant('availabilityEmails.defaultText')) + (this.dossier ? '\n\n' + this.translate.instant('availabilityEmails.attached') : '');
+    const draft = composeDefaultAvailabilityDraft({
+      language: this.language,
+      availableFrom: this.availableFrom,
+      text: this.text,
+      dossier: this.dossier,
+      translate: this.translate
+    });
+    this.subject = draft.subject;
+    this.reminderBody = draft.reminderBody;
+    this.body = draft.body;
     this.changes.markForCheck();
   }
 
   get remainingQuota(): number {
-    if (!this.emailStatus) {
-      return 50;
-    }
-    return Math.max(0, this.emailStatus.dailyMax - this.emailStatus.sentToday);
+    return computeRemainingDailyQuota(this.emailStatus);
   }
 
   /** Filtered recipients matching the optional search box. */
@@ -322,17 +327,7 @@ export class AvailabilityEmailsComponent implements OnInit {
   }
 
   selectAllVisible(): void {
-    const remaining = Math.max(0, TARGETS_AT_ONCE - this.chosen.size);
-    let added = 0;
-    for (const recipient of this.filteredRecipients()) {
-      if (added >= remaining) {
-        break;
-      }
-      if (!this.chosen.has(recipient.id)) {
-        this.chosen.add(recipient.id);
-        added++;
-      }
-    }
+    addVisibleRecipientsUpToCap(this.filteredRecipients(), this.chosen, TARGETS_AT_ONCE);
     this.changes.markForCheck();
   }
 
@@ -469,13 +464,14 @@ export class AvailabilityEmailsComponent implements OnInit {
     if (!this.remind || campaignId === null || !recipients.length || !this.reminderBody.trim()) {
       return;
     }
-    const prefix = this.language === 'EN' ? 'Re: ' : 'Re : ';
-    const rawSubject = this.subject.trim();
-    this.contacts.scheduleReminders(campaignId, recipients.map(recipient => ({
-      contactId: recipient.id,
-      subject: prefix + this.personalise(rawSubject, recipient),
-      body: this.personalise(this.reminderBody, recipient)
-    })), this.language).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const items = buildReminderEmailItems(
+      recipients,
+      this.language,
+      this.subject.trim(),
+      this.reminderBody,
+      (text, recipient) => this.personalise(text, recipient)
+    );
+    this.contacts.scheduleReminders(campaignId, items, this.language).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: planned => {
         this.notifications.info(countKey('availabilityEmails.remindersPlanned', planned.length), 6000, { count: planned.length });
         this.loadWaiting();

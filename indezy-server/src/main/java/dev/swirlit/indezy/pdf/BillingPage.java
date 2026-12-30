@@ -9,7 +9,6 @@ import dev.swirlit.indezy.model.enums.DocumentTheme;
 import dev.swirlit.indezy.model.enums.LogoPlacement;
 import dev.swirlit.indezy.model.enums.LogoSize;
 import dev.swirlit.indezy.service.InvoiceTotals;
-import dev.swirlit.indezy.util.BillingText;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -336,17 +335,7 @@ abstract class BillingPage {
     }
 
     private void drawLinesHeader(float[] columns, dev.swirlit.indezy.model.BlockStyle style) throws IOException {
-        writer.moveDown(ROW);
-        if (theme() == DocumentTheme.MODERN || style.framed()) {
-            writer.fill(writer.left() - 4, writer.cursor() - 6, writer.width() + 8, ROW, bandColor());
-            writer.white();
-            row(columns, columnHeadings(), true);
-        } else {
-            writer.color(accent());
-            row(columns, columnHeadings(), true);
-            writer.line(writer.left(), writer.cursor() - 5, writer.right(), writer.cursor() - 5);
-        }
-        writer.color(null);
+        BillingPageBlocks.drawLinesHeader(this, columns, style);
     }
 
     /** The seller's accent colour, when a valid one. */
@@ -386,106 +375,14 @@ abstract class BillingPage {
         return BillingPageFormatting.sizeOf(style);
     }
 
-    /**
-     * A text block in its own style: an optional bold title, then the paragraphs, each wrapped, at the style's size and
-     * alignment, shaded under and framed around when asked (as one piece when it fits a page, line by line otherwise).
-     */
-    private void styled(String title, List<String> paragraphs, dev.swirlit.indezy.model.BlockStyle style) throws IOException {
-        writer.use(style.family() == dev.swirlit.indezy.model.BlockStyle.Family.DOCUMENT ? null : style.family().name());
-        try {
-            styledIn(title, paragraphs, style);
-        } finally {
-            writer.use(null);
-        }
-    }
-
-    /** {@link #styled} once the block's family is in use. */
-    private void styledIn(String title, List<String> paragraphs, dev.swirlit.indezy.model.BlockStyle style) throws IOException {
-        float size = sizeOf(style);
-        float leading = size * 1.35f;
-        boolean boxed = style.framed() || style.shaded();
-        float pad = boxed ? 6 : 0;
-        float width = writer.width() - 2 * pad;
-        List<String[]> lines = new ArrayList<>();
-        if (title != null) {
-            lines.add(new String[] {title, "bold"});
-        }
-        for (String paragraph : paragraphs) {
-            for (String line : writer.wrap(paragraph, false, size, width)) {
-                lines.add(new String[] {line, null});
-            }
-        }
-        float height = lines.size() * leading + 2 * pad + (boxed ? 3 : 0);
-        String color = switch (style.color()) {
-            case TEXT -> null;
-            case ACCENT -> accent();
-            case GREY -> GREY;
-        };
-        writer.ensureSpace(height);
-        boolean whole = writer.fits(height);
-        float top = writer.cursor();
-        if (whole && style.shaded()) {
-            writer.shade(writer.left(), top - height, writer.width(), height);
-        }
-        writer.moveDown(pad);
-        for (String[] line : lines) {
-            writer.ensureSpace(leading);
-            writer.moveDown(leading);
-            boolean bold = line[1] != null || style.bold();
-            float x = switch (style.align()) {
-                case LEFT -> writer.left() + pad;
-                case CENTER -> writer.left() + (writer.width() - writer.textWidth(line[0], bold, size)) / 2;
-                case RIGHT -> writer.right() - pad - writer.textWidth(line[0], bold, size);
-            };
-            writer.color(color);
-            writer.text(x, writer.cursor(), line[0], bold, size);
-            writer.color(null);
-        }
-        writer.moveDown(pad + (boxed ? 3 : 0));
-        if (whole && style.framed()) {
-            writer.box(writer.left(), writer.cursor(), writer.width(), top - writer.cursor());
-        }
-    }
-
     /** The mentions in small letters, or in their own style. */
     void mentions(List<String> mentions) throws IOException {
-        writer.moveDown(LINE * 2);
-        dev.swirlit.indezy.model.BlockStyle style = dev.swirlit.indezy.model.BlockStyle.of(blockStyles(), BodyBlock.MENTIONS);
-        if (!style.equals(dev.swirlit.indezy.model.BlockStyle.USUAL)) {
-            styled(null, mentions, style);
-            return;
-        }
-        String bank = seller.getIban() == null ? null : BillingText.groupIban(seller.getIban());
-        for (String mention : mentions) {
-            writer.ensureSpace(LINE * 2);
-            float before = writer.cursor();
-            boolean framed = theme() == DocumentTheme.CLASSIC && bank != null && mention.contains(bank);
-            if (framed) {
-                writer.moveDown(4);
-            }
-            writer.paragraph(mention, false, SMALL, writer.width());
-            if (framed) {
-                writer.box(writer.left() - 4, writer.cursor() - 4, writer.width() + 8, before - writer.cursor() + 2);
-                writer.moveDown(4);
-            }
-            writer.moveDown(3);
-        }
+        BillingPageBlocks.mentions(this, mentions);
     }
 
     /** The notes under their title, right after the mentions or further down after another block. */
     void notes(String notes, boolean afterMentions) throws IOException {
-        if (notes != null) {
-            writer.ensureSpace(LINE * 3);
-            writer.moveDown(afterMentions ? LINE : LINE * 2);
-            dev.swirlit.indezy.model.BlockStyle style = dev.swirlit.indezy.model.BlockStyle.of(blockStyles(), BodyBlock.NOTES);
-            if (!style.equals(dev.swirlit.indezy.model.BlockStyle.USUAL)) {
-                styled(InvoiceLabel.NOTES.in(language), List.of(notes), style);
-                return;
-            }
-            writer.text(writer.left(), writer.cursor(), InvoiceLabel.NOTES.in(language), true, SMALL);
-            writer.moveDown(4);
-            writer.paragraph(notes, false, SMALL, writer.width());
-        }
+        BillingPageBlocks.notes(this, notes, afterMentions);
     }
 
     private void block(String title, List<String> lines, float width) throws IOException {
@@ -503,7 +400,7 @@ abstract class BillingPage {
         writer.textRight(writer.right(), writer.cursor(), amount, strong, strong ? 11 : BODY);
     }
 
-    private void row(float[] columns, String[] cells, boolean bold) throws IOException {
+    void row(float[] columns, String[] cells, boolean bold) throws IOException {
         for (int index = 0; index < cells.length; index++) {
             float x = writer.left() + writer.width() * columns[index];
             if (index == 0) {

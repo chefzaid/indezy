@@ -25,12 +25,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 import java.util.stream.Collectors;
 
 /**
@@ -52,9 +50,7 @@ public class CvRewriteAiService {
     private static final long MAX_TOKENS = 10_000;
     /** At most this much of the kept CV file is read. */
     static final int FILE_TEXT_MAX = 12_000;
-    private static final String HIDDEN = "[…]";
-    static final Pattern CONTACT = Pattern.compile("[\\w.+-]++@[\\w-]++(?:\\.[\\w-]++)++|https?://\\S+|www\\.\\S+|(linkedin|github)\\.com/\\S+" +
-        "|\\+?\\d[\\d .()-]{7,}\\d", Pattern.CASE_INSENSITIVE);
+    static final Pattern CONTACT = CvRewritePromptHelper.CONTACT;
     /** A block refined is at most this long, as a past position's description is. */
     public static final int REFINE_TEXT_MAX = EXPERIENCE_DESCRIPTION_MAX;
     public static final int FOCUS_MAX = 80;
@@ -367,105 +363,32 @@ public class CvRewriteAiService {
 
     /** The context's part that hands the AI the kept CV file, or nothing without one. */
     static String fileContext(String file) {
-        return file == null ? "" : "The freelancer's own CV file follows: bring in what it states about the same summary, missions and positions, " +
-            "and nothing it does not state.\n<cv_file>\n" + file + "\n</cv_file>\n";
+        return CvRewritePromptHelper.fileContext(file);
     }
 
     /** What names the author in their own CV: their name and each part of it, their contact details, clients and employers. */
     static List<String> terms(DossierDto named) {
-        List<String> terms = new ArrayList<>();
-        if (named.name() != null) {
-            terms.add(named.name());
-            terms.addAll(List.of(named.name().split("\\s+")));
-        }
-        terms.addAll(named.contact());
-        Stream.concat(named.missions().stream(), named.positions().stream()).map(DossierDto.Mission::client).forEach(terms::add);
-        return terms.stream().filter(Objects::nonNull).map(String::strip).filter(term -> term.length() >= 2).distinct()
-            .sorted(java.util.Comparator.comparingInt(String::length).reversed()).toList();
+        return CvRewritePromptHelper.terms(named);
     }
 
     /** {@code text} with each term (case and accents aside) and any email address, phone number or link replaced by "[…]". */
     static String redact(String text, List<String> terms) {
-        String redacted = text;
-        for (String term : terms) {
-            redacted = Pattern.compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(term) + "(?![\\p{L}\\p{N}])",
-                Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE).matcher(redacted).replaceAll(HIDDEN);
-        }
-        return CONTACT.matcher(redacted).replaceAll(HIDDEN);
+        return CvRewritePromptHelper.redact(text, terms);
     }
 
     /** What the AI reads: the positioning and style, then the CV without its author's name or contact, nor its clients. */
     static String context(DossierDto dossier, String positioning, Style style, DocumentLanguage language) {
-        String target = Objects.toString(positioning, "").strip();
-        StringBuilder context = new StringBuilder("Answer in ").append(language == DocumentLanguage.EN ? "English" : "French").append(".\n")
-            .append("<positioning>").append(target.isEmpty() ? "as the CV stands" : target.substring(0, Math.min(target.length(), POSITIONING_MAX)))
-            .append("</positioning>\n<style>").append(styleText(style)).append("</style>\n<cv>\n")
-            .append("Position: ").append(Objects.toString(dossier.position(), "")).append('\n')
-            .append("Summary: ").append(Objects.toString(dossier.summary(), "")).append('\n')
-            .append("Skills:\n");
-        dossier.skills().forEach(skill -> context.append("- ").append(skill.name())
-            .append(skill.level() == null ? "" : ", " + skill.level().name().toLowerCase(Locale.ROOT))
-            .append(skill.years() == null ? "" : ", " + skill.years() + " years").append('\n'));
-        context.append("Languages: ").append(String.join(", ", dossier.languages())).append('\n')
-            .append("Certifications: ").append(String.join(", ", dossier.certifications())).append('\n');
-        items(context, "Past missions", dossier.missions());
-        items(context, "Past positions", dossier.positions());
-        return context.append("</cv>\n").toString();
-    }
-
-    private static void items(StringBuilder context, String title, List<DossierDto.Mission> items) {
-        context.append(title).append(":\n");
-        for (int index = 0; index < Math.min(items.size(), ITEMS_MAX); index++) {
-            DossierDto.Mission item = items.get(index);
-            context.append(index + 1).append(". ").append(Objects.toString(item.role(), "")).append(" (")
-                .append(Objects.toString(item.startsOn(), "")).append(" to ").append(Objects.toString(item.endsOn(), "now")).append(")")
-                .append(item.stack() == null ? "" : ", stack: " + item.stack()).append('\n')
-                .append("   Description: ").append(Objects.toString(item.description(), "none")).append('\n');
-        }
-    }
-
-    private static String styleText(Style style) {
-        return switch (style == null ? Style.IMPACT : style) {
-            case CONCISE -> "concise, for one or two pages: short sentences, the essentials only";
-            case IMPACT -> "impact: the outcomes first, only where the CV states them";
-            case TECHNICAL -> "technical depth: the stacks, architecture and practices the CV names";
-            case EXECUTIVE -> "for a non-technical client or manager: plain words, the business at stake, little jargon";
-        };
+        return CvRewritePromptHelper.context(dossier, positioning, style, language);
     }
 
     /** The CV before and after the AI's rewording, keeping only what it may change. */
     static CvRewrite review(DossierDto dossier, List<CareerDtos.Experience> experiences, Rewriting rewriting) {
-        boolean empty = dossier.summary() == null && dossier.skills().isEmpty() && dossier.missions().isEmpty() && dossier.positions().isEmpty();
-        String headline = empty ? null : cut(clean(rewriting.headline()), HEADLINE_MAX);
-        String summary = empty || dossier.summary() == null ? null : cut(clean(rewriting.summary()), DossierAiService.SUMMARY_MAX);
-        List<String> before = dossier.skills().stream().map(DossierDto.Skill::name).toList();
-        return new CvRewrite(new Block(dossier.position(), headline == null ? dossier.position() : headline),
-            new Block(dossier.summary(), summary == null ? dossier.summary() : summary), before, order(before, rewriting.skills()),
-            items(dossier.missions(), null, rewriting.missions()), items(dossier.positions(), experiences, rewriting.positions()), null, null);
+        return CvRewritePromptHelper.review(dossier, experiences, rewriting);
     }
 
     /** The profile's skills in the order given, the ones it did not name after; a name the profile lacks is dropped. */
     static List<String> order(List<String> skills, List<String> asked) {
-        Map<String, String> byName = new LinkedHashMap<>();
-        skills.forEach(skill -> byName.putIfAbsent(skill.toLowerCase(Locale.ROOT), skill));
-        List<String> ordered = new ArrayList<>();
-        asked.stream().filter(Objects::nonNull).map(name -> byName.remove(name.strip().toLowerCase(Locale.ROOT))).filter(Objects::nonNull)
-            .forEach(ordered::add);
-        ordered.addAll(byName.values());
-        return ordered;
-    }
-
-    private static List<Item> items(List<DossierDto.Mission> items, List<CareerDtos.Experience> experiences, List<Text> texts) {
-        Map<Integer, String> byNumber = new LinkedHashMap<>();
-        texts.stream().filter(Objects::nonNull).forEach(text -> byNumber.putIfAbsent(text.number(), DossierService.excerpt(text.description())));
-        List<Item> reviewed = new ArrayList<>();
-        for (int index = 0; index < items.size(); index++) {
-            DossierDto.Mission item = items.get(index);
-            String text = index < ITEMS_MAX && item.description() != null ? byNumber.get(index + 1) : null;
-            Long id = experiences != null && index < experiences.size() ? experiences.get(index).id() : null;
-            reviewed.add(new Item(index + 1, id, item.role(), item.description(), text == null ? item.description() : text, item.stack()));
-        }
-        return reviewed;
+        return CvRewritePromptHelper.order(skills, asked);
     }
 
     /** How a reviewed dossier is rendered: named or anonymized, its language, a PDF or a Word document. */
@@ -485,37 +408,15 @@ public class CvRewriteAiService {
 
     /** The dossier with the reviewed wording, keeping only what may change: the headline, the summary, the order and the texts. */
     static DossierDto apply(DossierDto dossier, Reviewed reviewed) {
-        String headline = cut(clean(reviewed.headline()), HEADLINE_MAX);
-        String summary = cut(clean(reviewed.summary()), DossierAiService.SUMMARY_MAX);
-        Map<String, DossierDto.Skill> byName = new LinkedHashMap<>();
-        dossier.skills().forEach(skill -> byName.putIfAbsent(skill.name().toLowerCase(Locale.ROOT), skill));
-        List<DossierDto.Skill> skills = new ArrayList<>();
-        reviewed.skills().stream().filter(Objects::nonNull).map(name -> byName.remove(name.strip().toLowerCase(Locale.ROOT)))
-            .filter(Objects::nonNull).forEach(skills::add);
-        skills.addAll(byName.values());
-        return new DossierDto(dossier.name(), headline == null ? dossier.position() : headline, dossier.city(), dossier.contact(),
-            summary == null ? dossier.summary() : summary, skills, dossier.languages(), dossier.certifications(),
-            texts(dossier.missions(), reviewed.missions()), texts(dossier.positions(), reviewed.positions()), dossier.education(), dossier.availability(), dossier.dailyRate());
-    }
-
-    private static List<DossierDto.Mission> texts(List<DossierDto.Mission> items, List<Text> texts) {
-        Map<Integer, String> byNumber = new LinkedHashMap<>();
-        texts.stream().filter(Objects::nonNull).forEach(text -> byNumber.putIfAbsent(text.number(), DossierService.excerpt(text.description())));
-        List<DossierDto.Mission> written = new ArrayList<>();
-        for (int index = 0; index < items.size(); index++) {
-            DossierDto.Mission item = items.get(index);
-            String text = byNumber.get(index + 1);
-            written.add(text == null ? item : new DossierDto.Mission(item.role(), item.client(), item.startsOn(), item.endsOn(), item.stack(), text));
-        }
-        return written;
+        return CvRewritePromptHelper.apply(dossier, reviewed);
     }
 
     /** Writes the approved headline, summary and past positions' descriptions to the profile. */
     @Transactional
     public void approve(Long userId, Long freelanceId, Approved approved) {
         User user = users.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
-        String headline = cut(clean(approved.headline()), HEADLINE_MAX);
-        String summary = cut(clean(approved.summary()), DossierAiService.SUMMARY_MAX);
+        String headline = cleanCut(approved.headline(), HEADLINE_MAX);
+        String summary = cleanCut(approved.summary(), DossierAiService.SUMMARY_MAX);
         if (headline != null) {
             user.setPosition(headline);
         }
@@ -526,7 +427,7 @@ public class CvRewriteAiService {
         career.experiences(freelanceId).forEach(experience -> byId.put(experience.id(), experience));
         for (PositionText text : approved.positions()) {
             CareerDtos.Experience experience = byId.get(text.id());
-            String description = cut(clean(text.description()), EXPERIENCE_DESCRIPTION_MAX);
+            String description = cleanCut(text.description(), EXPERIENCE_DESCRIPTION_MAX);
             if (experience == null || description == null) {
                 continue;
             }
@@ -535,16 +436,15 @@ public class CvRewriteAiService {
         }
     }
 
+    private static String cleanCut(String text, int max) {
+        return CvRewritePromptHelper.cut(CvRewritePromptHelper.clean(text), max);
+    }
+
     private static String clean(String text) {
-        return text == null || text.isBlank() ? null : text.strip();
+        return CvRewritePromptHelper.clean(text);
     }
 
     private static String cut(String text, int max) {
-        if (text == null || text.length() <= max) {
-            return text;
-        }
-        int limit = Math.max(1, max - 1);
-        int cut = text.lastIndexOf(' ', limit);
-        return text.substring(0, cut > limit / 2 ? cut : limit).strip() + "…";
+        return CvRewritePromptHelper.cut(text, max);
     }
 }

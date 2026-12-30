@@ -33,12 +33,12 @@ import { OfferLinkFieldComponent } from './offer-link-field/offer-link-field.com
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { MatDialog } from '@angular/material/dialog';
 import { AiRateSuggestionComponent } from './ai-rate-suggestion/ai-rate-suggestion.component';
-import { AiPostingDialogComponent, AiPostingDialogData, AiPostingResult } from './ai-posting-dialog/ai-posting-dialog.component';
+import { AiPostingResult } from './ai-posting-dialog/ai-posting-dialog.component';
 import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-changes.guard';
 import { FREE_TEXT_MAX } from '../../../shared/utils/text-limits';
 import { countFrenchBusinessDays } from '../../../shared/utils/french-holidays';
 import { BackNavigationService } from '../../../shared/services/back-navigation.service';
-import { buildPostingOfferLink, buildProjectPayload } from './project-form.util';
+import { buildProjectPayload } from './project-form.util';
 import {
   applyPricingKindValidators,
   buildProjectContactFormGroup,
@@ -46,8 +46,9 @@ import {
   clearHiddenWorkModeFields,
   syncLostReasonForStatus
 } from './project-form-controls.helper';
-import { buildOfferLinkPrefill, buildPostingImportPayload, buildProjectFormPatch, parseCapturedPosting } from './project-posting-prefill.helper';
+import { buildPostingImportPayload, buildProjectFormPatch } from './project-posting-prefill.helper';
 import { ProjectInlineEntitiesHelper } from './project-inline-entities.helper';
+import { ProjectFormOfferPrefillHelper } from './project-form-offer-prefill.helper';
 
 /** The value of a client or source the offer names and the workspace does not have yet: created when the form is saved. */
 export const NEW_RECORD = -1;
@@ -161,11 +162,12 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   ];
 
   readonly destroy$ = new Subject<void>();
-  private readonly dialog = inject(MatDialog);
+  readonly dialog = inject(MatDialog);
   private readonly backNavigation = inject(BackNavigationService);
-  private readonly location = inject(Location);
+  readonly location = inject(Location);
   private readonly contactService = inject(ContactService, { optional: true });
   private readonly inlineEntities = new ProjectInlineEntitiesHelper(this);
+  private readonly offerPrefill = new ProjectFormOfferPrefillHelper(this);
 
   constructor(
     private readonly fb: FormBuilder,
@@ -175,9 +177,9 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
     private readonly seasonService: SeasonService,
     private readonly authService: AuthService,
     private readonly router: Router,
-    private readonly route: ActivatedRoute,
+    readonly route: ActivatedRoute,
     readonly notificationService: NotificationService,
-    private readonly translate: TranslateService,
+    readonly translate: TranslateService,
     private readonly offerService: OfferService
   ) {
     this.projectForm = buildProjectFormGroup(this.fb, RATE_MAX, MONTHS_MAX);
@@ -257,6 +259,10 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   }
 
   /** Switches validation between daily-rate (REGIE) and fixed-price (FORFAIT) missions. */
+  applyPricingKind(kind: 'REGIE' | 'FORFAIT' | null): void {
+    this.followPricingKind(kind);
+  }
+
   private followPricingKind(kind: 'REGIE' | 'FORFAIT' | null): void {
     applyPricingKindValidators(this.projectForm, kind, RATE_MAX);
   }
@@ -432,11 +438,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
 
   /** Preserves an external URL in the project link field when lookup could not scrape it automatically. */
   keepExternalLink(url: string): void {
-    const existing = (this.projectForm.get('link')?.value as string | null | undefined)?.trim();
-    if (!existing && url) {
-      this.projectForm.patchValue({ link: url });
-      this.projectForm.markAsDirty();
-    }
+    this.offerPrefill.keepExternalLink(url);
   }
 
   openInlineClient(target: 'client' | 'middleman'): void {
@@ -461,86 +463,31 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
 
   /** Fills the form in from an offer found by its link, or a posting read from another site; the stage chosen stays. */
   fillFromOffer(link: OfferLink): void {
-    const existingDescription = (this.projectForm.get('description')?.value as string | null | undefined)?.trim() ?? '';
-    const existingLink = (this.projectForm.get('link')?.value as string | null | undefined)?.trim() ?? '';
-    const prefill = buildOfferLinkPrefill(link, {
-      existingDescription,
-      existingLink,
-      initialLink: this.initialLink,
-      capturedPosting: this.capturedPosting,
-      newRecordSentinel: NEW_RECORD
-    });
-    if (!prefill) {
-      return;
-    }
-    this.offerLink = link;
-    this.newClientName = prefill.newClientName;
-    this.newClientIsFinal = prefill.newClientIsFinal;
-    this.newMiddlemanName = prefill.newMiddlemanName;
-    this.newSourceName = prefill.newSourceName;
-    this.projectForm.patchValue(prefill.patch);
-    this.followPricingKind(prefill.pricingKind);
-    this.projectForm.markAsDirty();
+    this.offerPrefill.fillFromOffer(link);
   }
 
   /** Puts the rate the AI suggested in the daily rate field. */
   useSuggestedRate(rate: number): void {
-    this.projectForm.patchValue({ dailyRate: rate });
-    this.projectForm.controls['dailyRate'].markAsDirty();
+    this.offerPrefill.useSuggestedRate(rate);
   }
 
   /** Opens the AI reader of a pasted job posting (prefilled when extension text was captured), then fills the form in. */
   readPosting(prefill?: string | null): void {
-    const initialText = (prefill ?? this.capturedPosting ?? '').trim();
-    const data: AiPostingDialogData | undefined = initialText ? { initialText } : undefined;
-    this.dialog.open(AiPostingDialogComponent, { width: '720px', maxWidth: '95vw', autoFocus: 'textarea', data }).afterClosed()
-      .pipe(takeUntil(this.destroy$)).subscribe((result?: AiPostingResult) => {
-        if (result) {
-          this.fillFromPosting(result);
-        }
-      });
+    this.offerPrefill.readPosting(prefill);
   }
 
   /** Reads `#posting=...` from the URL fragment (or legacy `?posting=`), stripping it from the address bar so reloads stay clean. */
   private readCapturedPosting(): string | null {
-    const { text, fromFragment } = parseCapturedPosting(this.route.snapshot.fragment, this.route.snapshot.queryParamMap.get('posting'));
-    if (fromFragment) {
-      this.location.replaceState(this.location.path(false));
-    }
-    return text;
+    return this.offerPrefill.readCapturedPosting();
   }
 
-  /**
-   * A posting read by AI fills the form in as a posting of another site does: when an ESN posts a mission and names
-   * the end client, both the final client and the ESN middleman are preserved (matching existing workspace clients first).
-   * When AI is skipped, the raw text is placed directly into the description field.
-   */
-  private fillFromPosting({ posting, text }: AiPostingResult): void {
-    if (!posting) {
-      this.projectForm.patchValue({ description: text });
-      this.projectForm.markAsDirty();
-      return;
-    }
-    this.fillFromOffer(buildPostingOfferLink(posting, text, this.clients, this.intermediaries, {
-      unknownCompany: this.translate.instant('ai.posting.unknownCompany'),
-      site: this.translate.instant('ai.posting.site'),
-      sourceName: this.translate.instant('ai.posting.sourceName')
-    }));
+  private fillFromPosting(result: AiPostingResult): void {
+    this.offerPrefill.fillFromPosting(result);
   }
 
   /** Keeps what the offer filled in, as a new opportunity of its own. */
   unlinkOffer(): void {
-    const { clientId, middlemanId, sourceId } = this.projectForm.value;
-    this.projectForm.patchValue({
-      clientId: clientId === NEW_RECORD ? null : clientId,
-      middlemanId: middlemanId === NEW_RECORD ? null : middlemanId,
-      sourceId: sourceId === NEW_RECORD ? null : sourceId
-    });
-    this.offerLink = undefined;
-    this.newClientName = undefined;
-    this.newClientIsFinal = undefined;
-    this.newMiddlemanName = undefined;
-    this.newSourceName = undefined;
+    this.offerPrefill.unlinkOffer();
   }
 
   onCancel(): void {

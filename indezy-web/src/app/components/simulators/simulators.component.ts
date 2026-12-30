@@ -66,19 +66,25 @@ import {
 import { pureOperatingExpenses, simulatorAlertCssClass, simulatorAlertIcon } from './simulator-alerts.util';
 import {
   appendProjectionYear,
-  applyRecommendedLeverToInput,
   computeAnnualRevenuePreview,
   computeEstimatedDaysPerMonth,
   computeEstimatedWeeksOff,
   computeHardwareAmortPreview,
   computeHouseholdParts,
-  computeSweetSpotSalaryShare,
   defaultMultiYearSteps,
   isStatusMayEligible,
   readExpensePeriodValue,
   removeProjectionYearAt,
   writeExpensePeriodValue
 } from './simulator-input-state.helper';
+import {
+  applyLeverSelection,
+  applyMayBudgetToInput,
+  applyPresetToSimulation,
+  applySweetSpotToInput,
+  computeAnnualBilledDays,
+  computeDaysPerMonth
+} from './simulator-work-rhythm.helper';
 import { SimulatorEngineRunner } from './simulator-engine.runner';
 import { SimulatorScenariosCoordinator } from './simulator-scenarios.coordinator';
 import { SimulatorChartsController } from './simulator-charts.controller';
@@ -295,9 +301,7 @@ export class SimulatorsComponent implements OnInit {
   }
 
   setMayBudget(amount: number): void {
-    const safe = Math.max(0, Number(amount) || 0);
-    this.input.optimizations.mayBudgetAnnual = safe;
-    this.input.optimizations.mayCseEnabled = safe > 0;
+    applyMayBudgetToInput(this.input, amount);
     this.scheduleRecompute();
   }
 
@@ -312,22 +316,18 @@ export class SimulatorsComponent implements OnInit {
   setWorkRhythmMode(mode: WorkRhythmMode): void {
     this.workRhythmMode = mode;
     if (mode === 'month') {
-      const m = Math.max(1, Math.min(12, this.monthsPerYear || 11));
-      this.daysPerMonth = Math.max(0, Math.min(31, Math.round((this.input.billedDays || 0) / m)));
+      this.daysPerMonth = computeDaysPerMonth(this.input.billedDays, this.monthsPerYear);
     }
     this.cdr.markForCheck();
   }
 
   onMonthlyRhythmChange(): void {
-    const d = Math.max(0, Math.min(31, Number(this.daysPerMonth) || 0));
-    const m = Math.max(1, Math.min(12, Number(this.monthsPerYear) || 1));
-    this.input.billedDays = Math.min(365, Math.round(d * m));
+    this.input.billedDays = computeAnnualBilledDays(this.daysPerMonth, this.monthsPerYear);
     this.scheduleRecompute();
   }
 
   onYearlyDaysChange(): void {
-    const m = Math.max(1, Math.min(12, this.monthsPerYear || 11));
-    this.daysPerMonth = Math.max(0, Math.min(31, Math.round((this.input.billedDays || 0) / m)));
+    this.daysPerMonth = computeDaysPerMonth(this.input.billedDays, this.monthsPerYear);
     this.scheduleRecompute();
   }
 
@@ -363,7 +363,7 @@ export class SimulatorsComponent implements OnInit {
 
   applySweetSpot(targetGross: number): void {
     const expEst = this.inspectedResult?.operatingExpenses ?? this.labResult?.operatingExpenses ?? 7800;
-    this.input.remuneration.salaryShare = computeSweetSpotSalaryShare(this.annualRevenuePreview, expEst, targetGross);
+    applySweetSpotToInput(this.input, this.annualRevenuePreview, expEst, targetGross);
     this.runLab();
     this.cdr.markForCheck();
   }
@@ -440,8 +440,9 @@ export class SimulatorsComponent implements OnInit {
 
   applyPreset(preset: SimulatorPreset): void {
     this.selectedPresetId = preset.id;
-    this.input = preset.apply(defaultSimulationInput(this.input.taxYear));
-    this.daysPerMonth = Math.round((this.input.billedDays || 0) / Math.max(1, this.monthsPerYear));
+    const applied = applyPresetToSimulation(preset, this.input.taxYear, this.monthsPerYear);
+    this.input = applied.input;
+    this.daysPerMonth = applied.daysPerMonth;
     this.optimizeResult = null;
     this.expensesBreakdown = null;
     this.runCompare();
@@ -515,7 +516,7 @@ export class SimulatorsComponent implements OnInit {
   }
 
   applyRecommendedLever(lever: RecommendedLever): void {
-    const expenseChanged = applyRecommendedLeverToInput(this.input, lever);
+    const expenseChanged = applyLeverSelection(this.input, lever);
     if (expenseChanged && (this.expensesBreakdown || this.view === 'expenses' || this.showInlineExpenses)) {
       this.runExpenses();
     }
