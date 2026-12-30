@@ -117,10 +117,11 @@ class EmailServicesBranchTest {
         active.setLastReadAt(LocalDateTime.of(2026, 10, 15, 8, 0));
         active.setEmailedUntil(LocalDateTime.of(2026, 10, 15, 9, 0));
         when(participants.findByUserId(1L)).thenReturn(List.of(muted, active));
-        when(messages.between(eq(20L), eq(1L), any(), any())).thenReturn(2L);
-        when(messages.latestBetween(eq(20L), eq(1L), any(), any())).thenReturn(LocalDateTime.of(2026, 10, 15, 10, 30));
+        when(messages.waitingSummary(eq(List.of(20L)), eq(1L), any(), any())).thenReturn(List.<Object[]>of(
+            new Object[]{20L, 2L, LocalDateTime.of(2026, 10, 15, 10, 30)}));
         NetworkConversation conv = new NetworkConversation();
-        when(conversations.findById(20L)).thenReturn(Optional.of(conv));
+        conv.setId(20L);
+        when(conversations.findAllById(java.util.Set.of(20L))).thenReturn(List.of(conv));
         NetworkConversations.Seen seen = mock(NetworkConversations.Seen.class);
         when(seen.label()).thenReturn("Alice");
         when(shared.seen(1L, conv)).thenReturn(Optional.of(seen));

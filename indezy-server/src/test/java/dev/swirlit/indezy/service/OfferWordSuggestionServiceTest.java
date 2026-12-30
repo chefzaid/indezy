@@ -26,7 +26,9 @@ class OfferWordSuggestionServiceTest {
         Clock.fixed(Instant.parse("2026-11-22T10:00:00Z"), ZoneOffset.UTC));
 
     private void hidden(List<String> texts) {
-        when(states.findHiddenSearchTexts(eq(3L), eq(LocalDateTime.parse("2026-10-23T10:00:00")), any())).thenReturn(texts);
+        LocalDateTime cutoff = LocalDateTime.now(
+            Clock.fixed(Instant.parse("2026-11-22T10:00:00Z"), java.time.ZoneId.systemDefault())).minusDays(30);
+        when(states.findHiddenSearchTexts(eq(3L), eq(cutoff), any())).thenReturn(texts);
     }
 
     @Test

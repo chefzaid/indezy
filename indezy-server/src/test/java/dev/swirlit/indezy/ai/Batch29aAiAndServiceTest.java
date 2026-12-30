@@ -66,11 +66,11 @@ class Batch29aAiAndServiceTest {
         ws.setId(7L);
         project.setFreelance(ws);
         when(projRepo.findById(1L)).thenReturn(Optional.of(project));
-        when(projRepo.save(project)).thenReturn(project);
+        when(projRepo.saveAndFlush(project)).thenReturn(project);
         ContractAnalysisAiService contractSvc = new ContractAnalysisAiService(
             projRepo, mock(PurchaseOrderService.class), projMapper);
         contractSvc.apply(7L, 1L, new ContractAnalysisDtos.ApplyRequest(false, null, false, null, false, null, List.of(), null));
-        verify(projRepo).save(project);
+        verify(projRepo).saveAndFlush(project);
 
         var startOnly = ContractAnalysisAiService.deterministicAnalyze("c.txt", "Début de prestation le 01/09/2026.");
         assertThat(startOnly.purchaseOrder()).isNotNull();

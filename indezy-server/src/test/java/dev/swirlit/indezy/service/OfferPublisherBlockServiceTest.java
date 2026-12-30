@@ -81,7 +81,9 @@ class OfferPublisherBlockServiceTest {
         blocked.setPublisherKey("deja bloque");
         when(blocks.findByFreelanceIdOrderByNameAsc(3L)).thenReturn(List.of(blocked));
         when(states.findKeptPublishers(3L)).thenReturn(List.of("Gardé SAS"));
-        when(states.countHiddenByPublisher(3L, java.time.LocalDateTime.of(2026, 10, 23, 10, 0))).thenReturn(List.of(
+        java.time.LocalDateTime expectedCutoff = java.time.LocalDateTime.now(
+            java.time.Clock.fixed(java.time.Instant.parse("2026-11-22T10:00:00Z"), java.time.ZoneId.systemDefault())).minusDays(30);
+        when(states.countHiddenByPublisher(3L, expectedCutoff)).thenReturn(List.of(
             new Object[] {"Conseil Y", 3L}, new Object[] {"CONSEIL Y", 3L}, new Object[] {"Petite ESN", 4L},
             new Object[] {"Déjà bloqué", 9L}, new Object[] {"Gardé SAS", 8L}, new Object[] {"Grosse ESN", 7L}));
 

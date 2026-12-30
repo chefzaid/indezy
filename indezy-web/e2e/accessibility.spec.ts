@@ -308,13 +308,13 @@ test('meets WCAG 2.2 AA on public booking cancel, email unsubscribe variants, an
   }
 });
 
-test('meets WCAG 2.2 AA on all 11 Profile tabs (Personal, Security, Preferences, Notifications, Offers, Emails, Billing, Public, Network, Privacy, Account)', async ({ page }) => {
-  test.setTimeout(180_000);
-  const PROFILE_TABS = ['personal', 'security', 'preferences', 'notifications', 'offers', 'emails', 'billing', 'public', 'network', 'privacy', 'account'];
-  for (const { language, theme, phone } of [
-    { language: 'en', theme: 'light', phone: false },
-    { language: 'fr', theme: 'dark', phone: true }
-  ]) {
+const PROFILE_TABS = ['personal', 'security', 'preferences', 'notifications', 'offers', 'emails', 'billing', 'public', 'network', 'privacy', 'account'];
+for (const { language, theme, phone } of [
+  { language: 'en', theme: 'light', phone: false },
+  { language: 'fr', theme: 'dark', phone: true }
+]) {
+  test(`meets WCAG 2.2 AA on all 11 Profile tabs (${language}, ${theme}${phone ? ', phone' : ''})`, async ({ page }) => {
+    test.setTimeout(180_000);
     await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1280, height: 900 });
     await mockWorkspaceSession(page, language);
     await mockWorkspaceData(page, language);
@@ -348,5 +348,5 @@ test('meets WCAG 2.2 AA on all 11 Profile tabs (Personal, Security, Preferences,
         expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `/profile?tab=${tab} overflows`).toBeLessThanOrEqual(0);
       }
     }
-  }
-});
+  });
+}

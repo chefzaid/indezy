@@ -61,6 +61,7 @@ class SequenceAndNetworkSearchBranchTest {
             new ProspectionCampaignService.Campaign(10L, "Wave 1", LocalDateTime.now(), 0, 0, 0, 0, 0, 0, 0, List.of()));
         when(steps.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(recipients.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(recipients.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
 
         Client client = new Client();
         client.setCompanyName("Acme");

@@ -29,7 +29,7 @@ Sixth codebase-verified consolidation pass fixing `ContactEmailService` TX-acros
   - Backend: extract `InvoiceRenderingService` from `InvoiceService.java`, `ActivityReportNoticeService` from `ActivityReportService.java`, and `CvProfileTwinService` from `CvProfileService.java`.
   - Frontend: extract `SimulatorScenariosTabComponent` & `SimulatorProjectionTabComponent` from `simulators.component.{ts,html}` and `MessageGroupHeaderComponent` from `message-thread.component.{ts,html}`.
 
-- [ ] **Batch BR — Extended Playwright E2E Coverage & Full Pass 6 Verification**
+- [x] **Batch BR — Extended Playwright E2E Coverage & Full Pass 6 Verification**
   - Add Playwright E2E flows for Contract Analysis AI dialog, Opportunity Comparator + Offer Cluster Radar, Skill ROI Analytics card, interactive `/verify-email` / `/book/cancel` / `/emails/unsubscribe/*`, Compliance replace-file + public ZIP, Invoice/Quote email + extend, Review v2 Interview + helpful votes + AI polish, and Webhook rotate/retry + Source merge.
   - Run solo Playwright E2E/WCAG (`--workers=2`), full authoritative backend `mvn checkstyle:check && mvn -Dcheckstyle.skip=true verify`, and full frontend `npm run lint && npm run test:node && npm run test:ci && npm run build`.
 
