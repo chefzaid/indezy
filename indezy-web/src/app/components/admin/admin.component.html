@@ -100,7 +100,7 @@
                   <tbody>
                     @for (row of spend.byFeature; track row.feature) {
                       <tr>
-                        <td>{{ row.feature }}</td>
+                        <td>{{ ('admin.aiSpend.features.' + row.feature) | translate }}</td>
                         <td class="numeric">{{ row.requests }}</td>
                         <td class="numeric">${{ dollars(row.costMicros) | number:'1.3-3' }}</td>
                       </tr>
@@ -130,7 +130,7 @@
                   @for (site of offerSites!.sites; track site.site) {
                     <tr>
                       <td>{{ site.name }}</td>
-                      <td>{{ site.status }}</td>
+                      <td>{{ ('offers.sites.status.' + site.status) | translate }}</td>
                       <td class="numeric">{{ site.openOffers }}</td>
                       <td>{{ site.lastSuccessAt ? (site.lastSuccessAt | date:'short') : '—' }}</td>
                     </tr>

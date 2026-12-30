@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -118,6 +119,7 @@ export class BillingTemplatesComponent implements OnInit {
   private readonly confirm = inject(ConfirmDialogService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly translate = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly kinds: DocumentTemplateKind[] = ['INVOICE', 'QUOTE'];
   /** Placeholders written in the texts, kept out of the translations' own braces. */
@@ -227,14 +229,30 @@ export class BillingTemplatesComponent implements OnInit {
   }
 
   remove(kind: DocumentTemplateKind): void {
+    if (this.busy) {
+      return;
+    }
     this.confirm.confirm({ messageKey: 'billingTemplates.removeConfirm', confirmKey: 'billingTemplates.remove', danger: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(confirmed => confirmed && this.removeTemplate(kind));
   }
 
   private removeTemplate(kind: DocumentTemplateKind): void {
-    this.billing.removeTemplate(kind).subscribe({
-      next: () => this.show(this.templates.filter(template => template.kind !== kind)),
-      error: () => this.notifications.error('profile.billing.saveError')
+    if (this.busy) {
+      return;
+    }
+    this.busy = true;
+    this.changes.markForCheck();
+    this.billing.removeTemplate(kind).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.busy = false;
+        this.show(this.templates.filter(template => template.kind !== kind));
+      },
+      error: () => {
+        this.busy = false;
+        this.notifications.error('profile.billing.saveError');
+        this.changes.markForCheck();
+      }
     });
   }
 

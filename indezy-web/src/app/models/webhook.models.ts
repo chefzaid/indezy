@@ -16,12 +16,14 @@ export interface Webhook {
   lastDeliveryAt: string | null;
   lastStatus: number | null;
   createdAt: string;
+  version?: number;
 }
 
 export interface WebhookWrite {
   url: string;
   events: WebhookEvent[];
   active?: boolean;
+  version?: number;
 }
 
 /** A new webhook and the secret of its signatures, given this once. */

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Inject, Injector, LOCALE_ID, OnInit, ProviderToken, inject } from '@angular/core';
 import { DatePipe, formatDate, formatNumber } from '@angular/common';
-import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -113,7 +113,7 @@ export class ProjectEmailDialogComponent implements OnInit {
     private readonly changes: ChangeDetectorRef
   ) {
     this.form = fb.group({ template: [project.draft ? DRAFT : BUILT_IN_EMAILS.includes(project.emailTemplate ?? '') ? project.emailTemplate : BUILT_IN_EMAILS[0]],
-      recipient: [null], subject: [''], body: [''], track: [false], copy: [true], dossier: [false], cv: ['closest'],
+      recipient: [null], subject: ['', Validators.maxLength(200)], body: ['', Validators.maxLength(5000)], track: [false], copy: [true], dossier: [false], cv: ['closest'],
       cvLayout: ['NAMED'], cvFormat: ['PDF'] });
     // A click beside the window or Escape asks before losing what was typed.
     askBeforeClosing(this.dialogRef, () => this.form.dirty);

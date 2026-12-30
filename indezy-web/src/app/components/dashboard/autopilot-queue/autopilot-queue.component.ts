@@ -233,6 +233,7 @@ export class AutopilotQueueComponent implements OnInit {
   readonly sending = new Set<number>();
   /** The packs currently being imported into the pipeline. */
   readonly importingPacks = new Set<number>();
+  readonly dismissingPacks = new Set<number>();
 
   private optionalService<T>(token: ProviderToken<T>): T | null {
     try {
@@ -284,14 +285,41 @@ export class AutopilotQueueComponent implements OnInit {
 
   /** Sets the application aside, for good. */
   dismissPack(pack: AiPreparedPack): void {
-    this.ai.dismissPack(pack.id).subscribe({
-      next: () => {
-        if (this.queue) {
-          this.queue = { ...this.queue, packs: this.packs.filter(kept => kept.id !== pack.id) };
+    if (this.dismissingPacks.has(pack.id)) {
+      return;
+    }
+    const run = (): void => {
+      if (this.dismissingPacks.has(pack.id)) {
+        return;
+      }
+      this.dismissingPacks.add(pack.id);
+      this.ai.dismissPack(pack.id).subscribe({
+        next: () => {
+          this.dismissingPacks.delete(pack.id);
+          if (this.queue) {
+            this.queue = { ...this.queue, packs: this.packs.filter(kept => kept.id !== pack.id) };
+          }
+          this.changes.markForCheck();
+        },
+        error: () => {
+          this.dismissingPacks.delete(pack.id);
+          this.notifications.error('dashboard.autopilot.dismissError');
         }
-        this.changes.markForCheck();
-      },
-      error: () => this.notifications.error('dashboard.autopilot.dismissError')
+      });
+    };
+    const confirm = this.optionalService(ConfirmDialogService);
+    if (!confirm) {
+      run();
+      return;
+    }
+    confirm.confirm({
+      messageKey: 'dashboard.autopilot.dismissPackConfirm',
+      confirmKey: 'dashboard.autopilot.dismiss',
+      danger: true
+    }).subscribe(confirmed => {
+      if (confirmed) {
+        run();
+      }
     });
   }
 

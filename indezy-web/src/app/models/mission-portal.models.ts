@@ -44,6 +44,7 @@ export interface PatchMissionPortalRequest {
   showCompliancePack?: boolean;
   showPurchaseOrders?: boolean;
   allowTestimonial?: boolean;
+  version?: number;
 }
 
 export interface PublicMissionPortal {

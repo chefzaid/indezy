@@ -365,7 +365,8 @@
       "summary": "Offers triaged: {{count}}, worth applying to: {{fit}}; applications prepared: {{packs}}, follow-ups drafted: {{drafts}}",
       "addPackToPipeline": "Add to pipeline",
       "packAdded": "Added to pipeline with application pack notes",
-      "alreadySent": "This draft was already sent"
+      "alreadySent": "This draft was already sent",
+      "dismissPackConfirm": "Discard this prepared application?"
     },
     "offers": {
       "bestMatches": "Recommended for you",
@@ -1337,7 +1338,8 @@
       "limit": "A contact is linked to 100 others at most: remove a link first",
       "unlinkError": "The link could not be removed",
       "loadError": "The network could not be loaded",
-      "managerLoop": "This contact already manages, directly or not, the chosen manager"
+      "managerLoop": "This contact already manages, directly or not, the chosen manager",
+      "unlinkConfirm": "Remove the link with {{ name }}?"
     },
     "privacy": {
       "title": "Their data",
@@ -1786,7 +1788,9 @@
       "ended": "Signed out of that session",
       "endedOthers": "Signed out of {{count}} other sessions",
       "endError": "The session could not be ended",
-      "loadError": "Your sessions and activity could not be loaded"
+      "loadError": "Your sessions and activity could not be loaded",
+      "endTitle": "Sign out device",
+      "endMessage": "Sign out {{ device }}?"
     },
     "activity": {
       "title": "Account activity",
@@ -2183,7 +2187,7 @@
     "transitPassHint": "Optional. A Navigo or similar, spread over the days on site of a mission.",
     "transitPassError": "Enter an amount from 0 to 1,000 €, with at most two decimals, or leave blank.",
     "dossier": {
-      "download": "Dossier de compétences",
+      "download": "Skills dossier",
       "error": "The dossier could not be made.",
       "NAMED": {
         "FR": "In French, named",
@@ -4219,7 +4223,26 @@
       "feature": "Feature",
       "requests": "Requests",
       "cost": "Cost (USD)",
-      "none": "No AI usage recorded for this month."
+      "none": "No AI usage recorded for this month.",
+      "features": {
+        "POSTING": "Job posting reader",
+        "MESSAGE": "Message drafting & polish",
+        "FIT": "Opportunity fit analysis",
+        "CHAT": "Opportunity chat",
+        "TRIAGE": "Offer feed triage",
+        "DOSSIER": "CV & dossier tailoring",
+        "RATE": "Daily rate suggestion",
+        "NEGOTIATION": "Negotiation coach",
+        "INTERVIEW": "Interview preparation",
+        "SEARCH": "Semantic search",
+        "RECEIPT": "Expense receipt OCR",
+        "FISCAL_SIMULATION": "Fiscal simulation review",
+        "CONTRACT_ANALYSIS": "Contract & PO analysis",
+        "VOICE_CAPTURE": "Voice-to-CRM capture",
+        "MISSION_LOG_SYNTHESIS": "Mission log synthesis",
+        "COMPANY_REPUTATION_SUMMARY": "Company review consensus",
+        "REVIEW_POLISH": "Review factual polish"
+      }
     },
     "offerSites": {
       "title": "Offer scraper & site health",
@@ -4227,7 +4250,9 @@
       "status": "Last status",
       "activeOffers": "Active offers",
       "lastRun": "Last succeeded"
-    }
+    },
+    "forceSignOutTitle": "Force sign-out",
+    "forceSignOutMessage": "Sign {{ name }} out of all active browsers and devices?"
   },
   "invoices": {
     "title": "Invoices",
@@ -5272,7 +5297,8 @@
       "negative": "A quote cannot total less than zero."
     },
     "invoiceDeposit": "Invoice the deposit",
-    "depositInvoiced": "Deposit invoice drafted: issue it, then invoice the balance once the work is done"
+    "depositInvoiced": "Deposit invoice drafted: issue it, then invoice the balance once the work is done",
+    "refuseConfirm": "Mark this quote as refused?"
   },
   "network": {
     "card": {
@@ -5405,7 +5431,8 @@
       "boardSource": "Job board · {{site}}",
       "boardAll": "All matching offers",
       "resetDismissals": "Reset hidden posts",
-      "dismissalsReset": "Hidden posts reset: For you starts fresh."
+      "dismissalsReset": "Hidden posts reset: For you starts fresh.",
+      "resetDismissedConfirm": "Restore all hidden posts in your For you feed?"
     },
     "post": {
       "actions": "Actions on the post",
@@ -6165,7 +6192,8 @@
       "unpinned": "Post unpinned.",
       "noBanned": "No banned members in this community.",
       "unban": "Unban",
-      "unbanned": "Member unbanned."
+      "unbanned": "Member unbanned.",
+      "leaveConfirm": "Leave the {{ name }} community?"
     },
     "openToWork": {
       "badge": "OPEN",
@@ -7760,7 +7788,7 @@
     "presets": {
       "title": "Quick presets:",
       "microAcre": "Micro + ACRE",
-      "sasuAre": "SASU + Maintien ARE",
+      "sasuAre": "SASU + ARE unemployment allowance",
       "sasuArce": "SASU + ARCE 60%",
       "eurlMadelin": "EURL + Madelin",
       "portageMayPee": "Portage + May + PEE",
@@ -7822,7 +7850,7 @@
       "PORTAGE": "Portage salarial",
       "CAE": "Coopérative (CAE)",
       "CUMUL_MICRO_SASU": "Micro + SASU combo (2 distinct activities)",
-      "CUMUL_PORTAGE_MICRO": "Cumul Portage + Micro",
+      "CUMUL_PORTAGE_MICRO": "Umbrella + Micro-enterprise",
       "HOLDING_SASU_IS": "Holding + SASU IS",
       "HOLDING_EURL_IS": "Holding + EURL IS",
       "SELARL_IS": "SELARL (IS regulated)",
@@ -7879,7 +7907,38 @@
       "base": "Base",
       "rate": "Rate",
       "amount": "Amount",
-      "ref": "Legal ref."
+      "ref": "Legal ref.",
+      "categories": {
+        "ACRE": "ACRE relief",
+        "ARCE": "ARCE lump sum",
+        "ARE": "ARE allowance",
+        "ART_INNOVATION": "Art & innovation",
+        "BENEFITS": "Employee benefits",
+        "CDI": "Salaried job (CDI)",
+        "CFE": "CFE business tax",
+        "DIVIDENDS": "Dividends",
+        "EXPENSES": "Expenses",
+        "HOLDING": "Holding company",
+        "HOME_OFFICE": "Home office",
+        "IP": "IP / R&D",
+        "IR": "Income tax (IR)",
+        "IS": "Corporate tax (IS)",
+        "MAY_CSE": "Benefits & CSE",
+        "MOBILITY": "Mobility & mileage",
+        "NICHES": "Tax niches",
+        "PATRIMOINE": "Wealth",
+        "PAYROLL": "Payroll",
+        "PORTAGE": "Umbrella (Portage)",
+        "PROTECTION": "Social protection",
+        "PUMA": "PUMa contribution",
+        "RETIREMENT": "Retirement (PER)",
+        "SAVINGS": "Employee savings (PEE/PERCO)",
+        "SOCIAL": "Social contributions",
+        "STAFF": "Staff & hiring",
+        "TAX_ZONE": "Tax zone",
+        "TREASURY": "Company cash",
+        "VEHICLE": "Company vehicle"
+      }
     },
     "lab": {
       "status": "Target status",

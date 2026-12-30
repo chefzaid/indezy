@@ -221,7 +221,7 @@
           @for (project of opportunities ?? []; track project.id) {
             <button mat-menu-item type="button" (click)="share(project)" [attr.data-share-opportunity]="project.id">
               <mat-icon>work</mat-icon>
-              <span>{{ project.role }}@if (project.dailyRate) { · {{ project.dailyRate }} €}</span>
+              <span>{{ project.role }}@if (project.dailyRate) { · {{ project.dailyRate }} {{ 'common.eurPerDay' | translate }}}</span>
             </button>
           }
           @if (feedOffers?.length) {
@@ -229,7 +229,7 @@
             @for (offer of feedOffers!; track offer.id) {
               <button mat-menu-item type="button" (click)="shareOffer(offer)" [attr.data-share-offer]="offer.id">
                 <mat-icon>travel_explore</mat-icon>
-                <span>{{ offer.title }}@if (offer.rateMax || offer.rateMin) { · {{ offer.rateMax ?? offer.rateMin }} €}</span>
+                <span>{{ offer.title }}@if (offer.rateMax || offer.rateMin) { · {{ offer.rateMax ?? offer.rateMin }} {{ 'common.eurPerDay' | translate }}}</span>
               </button>
             }
           }

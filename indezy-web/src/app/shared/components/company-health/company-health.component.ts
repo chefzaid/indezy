@@ -57,7 +57,7 @@ import { ClientService } from '../../../services/client/client.service';
       display: inline-flex; gap: 6px; align-items: center; margin: 8px 0 0; font-size: 0.85rem;
       color: var(--app-text-muted);
     }
-    .status.ok mat-icon { color: var(--app-success); font-size: 18px; width: 18px; height: 18px; }
+    .status.ok mat-icon { color: var(--app-positive); font-size: 18px; width: 18px; height: 18px; }
     .status:not(.ok) mat-icon { color: var(--app-text-muted); font-size: 18px; width: 18px; height: 18px; }
     .refresh { width: 32px; height: 32px; padding: 4px; margin-left: auto; }
     .refresh mat-icon { font-size: 18px; width: 18px; height: 18px; color: inherit; }

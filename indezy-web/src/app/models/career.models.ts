@@ -8,6 +8,7 @@ export interface ExperienceDetails {
   description?: string | null;
   stack?: string | null;
   shownPublicly: boolean;
+  version?: number;
 }
 
 /** A past position of the profile (see docs/features.md#experience-and-education). */
@@ -22,6 +23,7 @@ export interface EducationDetails {
   startYear?: number | null;
   endYear?: number | null;
   shownPublicly: boolean;
+  version?: number;
 }
 
 export interface Education extends EducationDetails {

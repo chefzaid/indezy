@@ -365,7 +365,8 @@
       "summary": "Offres triées : {{count}}, à candidater : {{fit}} ; candidatures préparées : {{packs}}, relances rédigées : {{drafts}}",
       "addPackToPipeline": "Ajouter au pipeline",
       "packAdded": "Ajouté au pipeline avec les notes du pack",
-      "alreadySent": "Ce brouillon a déjà été envoyé"
+      "alreadySent": "Ce brouillon a déjà été envoyé",
+      "dismissPackConfirm": "Écarter cette candidature préparée ?"
     },
     "offers": {
       "bestMatches": "Recommandées pour vous",
@@ -1337,7 +1338,8 @@
       "limit": "Un contact est lié à 100 autres au plus : retirez d'abord un lien",
       "unlinkError": "Le lien n'a pas pu être supprimé",
       "loadError": "Le réseau n'a pas pu être chargé",
-      "managerLoop": "Ce contact manage déjà, directement ou non, le manager choisi"
+      "managerLoop": "Ce contact manage déjà, directement ou non, le manager choisi",
+      "unlinkConfirm": "Supprimer le lien avec {{ name }} ?"
     },
     "privacy": {
       "title": "Ses données",
@@ -1786,7 +1788,9 @@
       "ended": "Session déconnectée",
       "endedOthers": "{{count}} autres sessions déconnectées",
       "endError": "La session n'a pas pu être fermée",
-      "loadError": "Vos sessions et votre activité n'ont pas pu être chargées"
+      "loadError": "Vos sessions et votre activité n'ont pas pu être chargées",
+      "endTitle": "Déconnecter cet appareil",
+      "endMessage": "Déconnecter {{ device }} ?"
     },
     "activity": {
       "title": "Activité du compte",
@@ -4219,7 +4223,26 @@
       "feature": "Fonctionnalité",
       "requests": "Requêtes",
       "cost": "Coût (USD)",
-      "none": "Aucune utilisation IA enregistrée ce mois-ci."
+      "none": "Aucune utilisation IA enregistrée ce mois-ci.",
+      "features": {
+        "POSTING": "Lecture d'annonce",
+        "MESSAGE": "Rédaction et retouche d'e-mail",
+        "FIT": "Analyse d'adéquation",
+        "CHAT": "Discussion d'opportunité",
+        "TRIAGE": "Tri du fil d'offres",
+        "DOSSIER": "Adaptation CV et dossier",
+        "RATE": "Suggestion de TJM",
+        "NEGOTIATION": "Préparation de négociation",
+        "INTERVIEW": "Préparation d'entretien",
+        "SEARCH": "Recherche sémantique",
+        "RECEIPT": "Lecture de justificatif",
+        "FISCAL_SIMULATION": "Revue de simulation fiscale",
+        "CONTRACT_ANALYSIS": "Analyse de contrat et BDC",
+        "VOICE_CAPTURE": "Capture vocale CRM",
+        "MISSION_LOG_SYNTHESIS": "Synthèse du journal de mission",
+        "COMPANY_REPUTATION_SUMMARY": "Synthèse d'avis entreprise",
+        "REVIEW_POLISH": "Relecture factuelle d'avis"
+      }
     },
     "offerSites": {
       "title": "Santé des sites d'offres",
@@ -4227,7 +4250,9 @@
       "status": "Dernier statut",
       "activeOffers": "Offres actives",
       "lastRun": "Dernier succès"
-    }
+    },
+    "forceSignOutTitle": "Déconnexion forcée",
+    "forceSignOutMessage": "Déconnecter {{ name }} de tous ses navigateurs et appareils actifs ?"
   },
   "invoices": {
     "title": "Factures",
@@ -5272,7 +5297,8 @@
       "negative": "Un devis ne peut pas totaliser moins de zéro."
     },
     "invoiceDeposit": "Facturer l'acompte",
-    "depositInvoiced": "Facture d'acompte rédigée : émettez-la, puis facturez le solde une fois la prestation livrée"
+    "depositInvoiced": "Facture d'acompte rédigée : émettez-la, puis facturez le solde une fois la prestation livrée",
+    "refuseConfirm": "Marquer ce devis comme refusé ?"
   },
   "network": {
     "card": {
@@ -5405,7 +5431,8 @@
       "boardSource": "Site d’offres · {{site}}",
       "boardAll": "Toutes les offres correspondantes",
       "resetDismissals": "Réinitialiser les publications masquées",
-      "dismissalsReset": "Publications masquées réinitialisées : Pour vous repart à neuf."
+      "dismissalsReset": "Publications masquées réinitialisées : Pour vous repart à neuf.",
+      "resetDismissedConfirm": "Réafficher toutes les publications masquées dans votre fil Pour vous ?"
     },
     "post": {
       "actions": "Actions sur la publication",
@@ -6165,7 +6192,8 @@
       "unpinned": "Publication désépinglée.",
       "noBanned": "Aucun membre banni dans cette communauté.",
       "unban": "Débannir",
-      "unbanned": "Membre débanni."
+      "unbanned": "Membre débanni.",
+      "leaveConfirm": "Quitter la communauté {{ name }} ?"
     },
     "openToWork": {
       "badge": "DISPO",
@@ -7879,7 +7907,38 @@
       "base": "Assiette",
       "rate": "Taux",
       "amount": "Montant",
-      "ref": "Référence"
+      "ref": "Référence",
+      "categories": {
+        "ACRE": "Exonération ACRE",
+        "ARCE": "Versement ARCE",
+        "ARE": "Maintien ARE",
+        "ART_INNOVATION": "Art et innovation",
+        "BENEFITS": "Avantages",
+        "CDI": "Salariat (CDI)",
+        "CFE": "CFE",
+        "DIVIDENDS": "Dividendes",
+        "EXPENSES": "Frais professionnels",
+        "HOLDING": "Holding",
+        "HOME_OFFICE": "Bureau à domicile",
+        "IP": "Propriété intellectuelle",
+        "IR": "Impôt sur le revenu (IR)",
+        "IS": "Impôt sur les sociétés (IS)",
+        "MAY_CSE": "Avantages et CSE",
+        "MOBILITY": "Mobilité et IK",
+        "NICHES": "Niches fiscales",
+        "PATRIMOINE": "Patrimoine",
+        "PAYROLL": "Rémunération",
+        "PORTAGE": "Portage salarial",
+        "PROTECTION": "Protection sociale",
+        "PUMA": "Taxe PUMa",
+        "RETIREMENT": "Retraite (PER)",
+        "SAVINGS": "Épargne salariale (PEE/PERCO)",
+        "SOCIAL": "Cotisations sociales",
+        "STAFF": "Recrutement",
+        "TAX_ZONE": "Zone fiscale",
+        "TREASURY": "Trésorerie société",
+        "VEHICLE": "Véhicule de société"
+      }
     },
     "lab": {
       "status": "Statut étudié",

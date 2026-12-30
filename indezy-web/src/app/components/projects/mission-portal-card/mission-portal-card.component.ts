@@ -217,14 +217,20 @@ export class MissionPortalCardComponent implements OnChanges {
       return;
     }
     this.busyLinkIds.add(link.id);
-    this.api.patch(this.project.id, link.id, { [field]: value }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.api.patch(this.project.id, link.id, { [field]: value, version: link.version }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busyLinkIds.delete(link.id);
         this.load();
       },
-      error: () => {
+      error: (error: { status?: number }) => {
         this.busyLinkIds.delete(link.id);
-        this.notifications.error('missionPortal.card.updateError');
+        if (error?.status === 409) {
+          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => this.load());
+        } else {
+          this.notifications.error('missionPortal.card.updateError');
+        }
         this.load();
       }
     });

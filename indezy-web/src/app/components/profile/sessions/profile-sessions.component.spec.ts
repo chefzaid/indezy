@@ -69,6 +69,7 @@ describe('ProfileSessionsComponent', () => {
 
   it('signs one session out', () => {
     const fixture = create();
+    confirm.confirm.and.returnValue(of(true));
     security.end.and.returnValue(of(undefined));
 
     fixture.componentInstance.end(phone);

@@ -6,6 +6,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { ContactDto, ContactRelation } from '../../../models/contact.models';
 import { ContactService } from '../../../services/contact/contact.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { ContactNetworkComponent } from './contact-network.component';
 
 describe('ContactNetworkComponent', () => {
@@ -13,6 +14,7 @@ describe('ContactNetworkComponent', () => {
   let component: ContactNetworkComponent;
   let contacts: jasmine.SpyObj<ContactService>;
   let notifications: jasmine.SpyObj<NotificationService>;
+  let confirm: jasmine.SpyObj<ConfirmDialogService>;
 
   const alice: ContactDto = { id: 3, firstName: 'Alice', lastName: 'Martin', clientId: 1, clientName: 'Acme', managerId: 9,
     managerName: 'Zoé Leroy' };
@@ -26,6 +28,8 @@ describe('ContactNetworkComponent', () => {
                   relations: Observable<ContactRelation[]> = of([withNadia]), contact: ContactDto = alice): void {
     contacts = jasmine.createSpyObj('ContactService', ['getForCurrentFreelance', 'getRelations', 'link', 'unlink']);
     notifications = jasmine.createSpyObj('NotificationService', ['error']);
+    confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(true));
     contacts.getForCurrentFreelance.and.returnValue(everyone);
     contacts.getRelations.and.returnValue(relations);
     TestBed.configureTestingModule({
@@ -33,7 +37,8 @@ describe('ContactNetworkComponent', () => {
       providers: [
         provideRouter([]),
         { provide: ContactService, useValue: contacts },
-        { provide: NotificationService, useValue: notifications }
+        { provide: NotificationService, useValue: notifications },
+        { provide: ConfirmDialogService, useValue: confirm }
       ]
     });
     fixture = TestBed.createComponent(ContactNetworkComponent);

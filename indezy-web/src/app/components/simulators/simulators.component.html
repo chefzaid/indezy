@@ -411,13 +411,13 @@
                   <table class="data-table">
                     <thead>
                       <tr>
-                        <th>{{ 'simulators.cols.status' | translate }}</th>
-                        <th class="num">{{ 'simulators.cols.netCash' | translate }}</th>
-                        <th class="num">{{ 'simulators.cols.perksSavings' | translate }}</th>
-                        <th class="num">{{ 'simulators.cols.retained' | translate }}</th>
-                        <th class="num">{{ 'simulators.cols.expenses' | translate }}</th>
-                        <th class="num">{{ 'simulators.cols.social' | translate }}</th>
-                        <th class="num">{{ 'simulators.cols.taxes' | translate }}</th>
+                        <th scope="col">{{ 'simulators.cols.status' | translate }}</th>
+                        <th scope="col" class="num">{{ 'simulators.cols.netCash' | translate }}</th>
+                        <th scope="col" class="num">{{ 'simulators.cols.perksSavings' | translate }}</th>
+                        <th scope="col" class="num">{{ 'simulators.cols.retained' | translate }}</th>
+                        <th scope="col" class="num">{{ 'simulators.cols.expenses' | translate }}</th>
+                        <th scope="col" class="num">{{ 'simulators.cols.social' | translate }}</th>
+                        <th scope="col" class="num">{{ 'simulators.cols.taxes' | translate }}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -461,9 +461,9 @@
                       <table class="data-table compact">
                         <thead>
                           <tr>
-                            <th>{{ 'simulators.inputs.annualCaHt' | translate }}</th>
+                            <th scope="col">{{ 'simulators.inputs.annualCaHt' | translate }}</th>
                             @for (s of cross.series; track s.status) {
-                              <th class="num">{{ 'simulators.statuses.' + s.status | translate }}</th>
+                              <th scope="col" class="num">{{ 'simulators.statuses.' + s.status | translate }}</th>
                             }
                           </tr>
                         </thead>
@@ -492,18 +492,18 @@
               <table class="data-table" data-sim-compare-table>
                 <thead>
                   <tr>
-                    <th>{{ 'simulators.cols.status' | translate }}</th>
-                    <th class="num">{{ 'simulators.cols.expenses' | translate }}</th>
-                    <th class="num">{{ 'simulators.cols.social' | translate }}</th>
-                    <th class="num">{{ 'simulators.cols.is' | translate }}</th>
-                    <th class="num">{{ 'simulators.cols.irPfu' | translate }}</th>
-                    <th class="num">{{ 'simulators.cols.netMonthly' | translate }}</th>
-                    <th class="num">{{ 'simulators.cols.perksSavings' | translate }}</th>
-                    <th class="num">{{ 'simulators.cols.retained' | translate }}</th>
-                    <th class="num">{{ 'simulators.cols.totalWealth' | translate }}</th>
-                    <th class="num">{{ 'simulators.cols.retention' | translate }}</th>
-                    <th class="num">{{ 'simulators.cols.cdiEquiv' | translate }}</th>
-                    <th class="num">{{ 'simulators.cols.quarters' | translate }}</th>
+                    <th scope="col">{{ 'simulators.cols.status' | translate }}</th>
+                    <th scope="col" class="num">{{ 'simulators.cols.expenses' | translate }}</th>
+                    <th scope="col" class="num">{{ 'simulators.cols.social' | translate }}</th>
+                    <th scope="col" class="num">{{ 'simulators.cols.is' | translate }}</th>
+                    <th scope="col" class="num">{{ 'simulators.cols.irPfu' | translate }}</th>
+                    <th scope="col" class="num">{{ 'simulators.cols.netMonthly' | translate }}</th>
+                    <th scope="col" class="num">{{ 'simulators.cols.perksSavings' | translate }}</th>
+                    <th scope="col" class="num">{{ 'simulators.cols.retained' | translate }}</th>
+                    <th scope="col" class="num">{{ 'simulators.cols.totalWealth' | translate }}</th>
+                    <th scope="col" class="num">{{ 'simulators.cols.retention' | translate }}</th>
+                    <th scope="col" class="num">{{ 'simulators.cols.cdiEquiv' | translate }}</th>
+                    <th scope="col" class="num">{{ 'simulators.cols.quarters' | translate }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -591,18 +591,18 @@
                   <table class="data-table compact">
                     <thead>
                       <tr>
-                        <th>{{ 'simulators.inspector.category' | translate }}</th>
-                        <th>{{ 'simulators.inspector.step' | translate }}</th>
-                        <th class="num">{{ 'simulators.inspector.base' | translate }}</th>
-                        <th class="num">{{ 'simulators.inspector.rate' | translate }}</th>
-                        <th class="num">{{ 'simulators.inspector.amount' | translate }}</th>
-                        <th>{{ 'simulators.inspector.ref' | translate }}</th>
+                        <th scope="col">{{ 'simulators.inspector.category' | translate }}</th>
+                        <th scope="col">{{ 'simulators.inspector.step' | translate }}</th>
+                        <th scope="col" class="num">{{ 'simulators.inspector.base' | translate }}</th>
+                        <th scope="col" class="num">{{ 'simulators.inspector.rate' | translate }}</th>
+                        <th scope="col" class="num">{{ 'simulators.inspector.amount' | translate }}</th>
+                        <th scope="col">{{ 'simulators.inspector.ref' | translate }}</th>
                       </tr>
                     </thead>
                     <tbody>
                       @for (line of detail.formulaTrail; track $index) {
                         <tr>
-                          <td>{{ line.category }}</td>
+                          <td>{{ ('simulators.inspector.categories.' + line.category) | translate }}</td>
                           <td>{{ line.label }}</td>
                           <td class="num">{{ line.base | number:'1.0-0' }} €</td>
                           <td class="num">{{ line.ratePercent !== null ? (line.ratePercent | number:'1.1-2') + ' %' : '—' }}</td>
@@ -1177,11 +1177,11 @@
                   <span matTextSuffix>{{ 'common.eurPerMonth' | translate }}</span>
                 </mat-form-field>
               </div>
-              <div class="presets-chips">
-                <button mat-stroked-button type="button" class="preset-chip" (click)="setMayBudget(0)">0 €</button>
-                <button mat-stroked-button type="button" class="preset-chip" (click)="setMayBudget(1500)">1 500 €</button>
-                <button mat-stroked-button type="button" class="preset-chip" (click)="setMayBudget(3000)">3 000 €</button>
-                <button mat-stroked-button type="button" class="preset-chip" (click)="setMayBudget(5000)">5 000 €</button>
+              <div class="presets-chips" role="group" [attr.aria-label]="'simulators.lab.mayBudget' | translate">
+                <button mat-stroked-button type="button" class="preset-chip" (click)="setMayBudget(0)">{{ 0 | number:'1.0-0' }} €</button>
+                <button mat-stroked-button type="button" class="preset-chip" (click)="setMayBudget(1500)">{{ 1500 | number:'1.0-0' }} €</button>
+                <button mat-stroked-button type="button" class="preset-chip" (click)="setMayBudget(3000)">{{ 3000 | number:'1.0-0' }} €</button>
+                <button mat-stroked-button type="button" class="preset-chip" (click)="setMayBudget(5000)">{{ 5000 | number:'1.0-0' }} €</button>
               </div>
               <div class="check-with-tip">
                 <mat-checkbox (ngModelChange)="scheduleRecompute()" [(ngModel)]="input.optimizations.mayCseEnabled">{{ 'simulators.lab.mayCse' | translate }}</mat-checkbox>
@@ -1676,10 +1676,10 @@
                   <table class="data-table compact">
                     <thead>
                       <tr>
-                        <th>{{ 'simulators.cols.status' | translate }}</th>
-                        <th class="num">{{ 'simulators.reverse.requiredTjm' | translate }}</th>
-                        <th class="num">{{ 'simulators.reverse.requiredCa' | translate }}</th>
-                        <th class="num">{{ 'simulators.cols.retention' | translate }}</th>
+                        <th scope="col">{{ 'simulators.cols.status' | translate }}</th>
+                        <th scope="col" class="num">{{ 'simulators.reverse.requiredTjm' | translate }}</th>
+                        <th scope="col" class="num">{{ 'simulators.reverse.requiredCa' | translate }}</th>
+                        <th scope="col" class="num">{{ 'simulators.cols.retention' | translate }}</th>
                       </tr>
                     </thead>
                     <tbody>

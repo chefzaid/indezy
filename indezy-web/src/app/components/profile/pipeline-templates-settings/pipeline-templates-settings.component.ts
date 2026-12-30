@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -14,6 +15,7 @@ import { PipelineTemplate, PipelineTemplateStep } from '../../../models';
 import { PipelineTemplateService } from '../../../services/pipeline-template/pipeline-template.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 import { countKey } from '../../../shared/utils/count-key';
 
 interface EditableStep {
@@ -42,10 +44,18 @@ export class PipelineTemplatesSettingsComponent implements OnInit {
   private readonly templateService = inject(PipelineTemplateService);
   private readonly notifications = inject(NotificationService);
   private readonly confirmDialog = inject(ConfirmDialogService);
+  private readonly destroyRef = inject(DestroyRef);
 
   templates: PipelineTemplate[] = [];
   loading = false;
   saving = false;
+  readonly deletingIds = new Set<number>();
+
+  constructor() {
+    if (this.dialogRef) {
+      askBeforeClosing(this.dialogRef, () => this.editingId !== null);
+    }
+  }
 
   /** Template being edited, or 'new' when creating one from scratch, or null when browsing the list. */
   editingId: number | 'new' | null = null;
@@ -127,7 +137,7 @@ export class PipelineTemplatesSettingsComponent implements OnInit {
       ? this.templateService.createFromSteps(name, steps)
       : this.templateService.update(this.editingId, name, steps);
 
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.saving = false;
         this.notifications.success('steps.templates.saved');
@@ -147,23 +157,31 @@ export class PipelineTemplatesSettingsComponent implements OnInit {
   }
 
   remove(template: PipelineTemplate): void {
+    if (this.deletingIds.has(template.id)) {
+      return;
+    }
     this.confirmDialog.confirm({
       messageKey: 'steps.templates.deleteConfirm',
       messageParams: { name: template.name },
       danger: true
-    }).subscribe(confirmed => {
-      if (!confirmed) {
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.deletingIds.has(template.id)) {
         return;
       }
-      this.templateService.delete(template.id).subscribe({
+      this.deletingIds.add(template.id);
+      this.templateService.delete(template.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
+          this.deletingIds.delete(template.id);
           this.templates = this.templates.filter(item => item.id !== template.id);
           if (this.editingId === template.id) {
             this.cancelEdit();
           }
           this.notifications.success('steps.templates.deleted');
         },
-        error: () => this.notifications.error('steps.templates.deleteError')
+        error: () => {
+          this.deletingIds.delete(template.id);
+          this.notifications.error('steps.templates.deleteError');
+        }
       });
     });
   }

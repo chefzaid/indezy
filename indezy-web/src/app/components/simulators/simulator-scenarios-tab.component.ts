@@ -95,9 +95,9 @@ export interface ScenarioDiffItem {
             <table class="data-table compact">
               <thead>
                 <tr>
-                  <th>{{ 'simulators.scenarios.metric' | translate }}</th>
+                  <th scope="col">{{ 'simulators.scenarios.metric' | translate }}</th>
                   @for (d of diffResults; track d.scenario.id) {
-                    <th class="num">{{ d.scenario.name }}</th>
+                    <th scope="col" class="num">{{ d.scenario.name }}</th>
                   }
                 </tr>
               </thead>

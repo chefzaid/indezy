@@ -126,16 +126,27 @@ export class AdminAccountsComponent implements OnInit, OnDestroy {
     if (this.toggling.has(account.id)) {
       return;
     }
-    this.toggling.add(account.id);
-    this.admin.forceSignOut(account.id).pipe(
-      finalize(() => this.toggling.delete(account.id)),
-      takeUntil(this.destroy$)
-    ).subscribe({
-      next: saved => {
-        this.replaceAccount(saved);
-        this.notifications.success('admin.signedOutDone');
-      },
-      error: () => this.notifications.error('admin.saveError')
+    this.confirm.confirm({
+      titleKey: 'admin.forceSignOutTitle',
+      messageKey: 'admin.forceSignOutMessage',
+      messageParams: { name: account.email },
+      confirmKey: 'admin.forceSignOut',
+      danger: true
+    }).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
+      if (!confirmed || this.toggling.has(account.id)) {
+        return;
+      }
+      this.toggling.add(account.id);
+      this.admin.forceSignOut(account.id).pipe(
+        finalize(() => this.toggling.delete(account.id)),
+        takeUntil(this.destroy$)
+      ).subscribe({
+        next: saved => {
+          this.replaceAccount(saved);
+          this.notifications.success('admin.signedOutDone');
+        },
+        error: () => this.notifications.error('admin.saveError')
+      });
     });
   }
 

@@ -78,6 +78,7 @@ export class SourceFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
 
   private readonly destroy$ = new Subject<void>();
   private readonly backNavigation = inject(BackNavigationService);
+  private loadSourceSub?: import('rxjs').Subscription;
 
   constructor(
     private readonly fb: FormBuilder,
@@ -93,15 +94,26 @@ export class SourceFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
 
   ngOnInit(): void {
     this.route.params.pipe(takeUntil(this.destroy$)).subscribe(params => {
+      this.loadSourceSub?.unsubscribe();
       if (params['id']) {
         this.sourceId = +params['id'];
         this.isEditMode = true;
         this.loadSource();
+      } else {
+        this.sourceId = undefined;
+        this.isEditMode = false;
+        this.loadedVersion = undefined;
+        this.isLoading = false;
+        this.sourceForm.reset({
+          name: '', type: 'JOB_BOARD', link: '', isListing: false,
+          popularityRating: null, usefulnessRating: null, notes: ''
+        }, { emitEvent: false });
       }
     });
   }
 
   ngOnDestroy(): void {
+    this.loadSourceSub?.unsubscribe();
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -121,8 +133,9 @@ export class SourceFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   private loadSource(): void {
     if (!this.sourceId) { return; }
 
+    this.loadSourceSub?.unsubscribe();
     this.isLoading = true;
-    this.sourceService.getById(this.sourceId)
+    this.loadSourceSub = this.sourceService.getById(this.sourceId)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (source) => {

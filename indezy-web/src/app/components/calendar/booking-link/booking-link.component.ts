@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, EventEmitter, OnInit, Output, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, OnInit, Output, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -70,10 +71,13 @@ export class BookingLinkComponent implements OnInit {
   private readonly copier = inject(CopyService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly notifications = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
 
   page: BookingPage | null = null;
   calls: Booking[] = [];
   converting = new Set<number>();
+  renewing = false;
+  readonly cancellingIds = new Set<number>();
 
   get url(): string | null {
     return this.page?.slug ? `${globalThis.location.origin}/book/${this.page.slug}` : null;
@@ -134,34 +138,51 @@ export class BookingLinkComponent implements OnInit {
   }
 
   renew(): void {
+    if (this.renewing) {
+      return;
+    }
     this.confirm.confirm({ titleKey: 'booking.renewTitle', messageKey: 'booking.renewMessage', confirmKey: 'booking.renew', danger: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(confirmed => {
-        if (!confirmed) {
+        if (!confirmed || this.renewing) {
           return;
         }
-        this.bookingService.renewLink().subscribe({
+        this.renewing = true;
+        this.bookingService.renewLink().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
           next: page => {
+            this.renewing = false;
             this.page = page;
             this.notifications.success('booking.renewed');
           },
-          error: () => this.notifications.error('booking.saveError')
+          error: () => {
+            this.renewing = false;
+            this.notifications.error('booking.saveError');
+          }
         });
       });
   }
 
   cancel(call: Booking): void {
+    if (this.cancellingIds.has(call.id)) {
+      return;
+    }
     this.confirm.confirm({ titleKey: 'booking.cancelTitle', messageKey: 'booking.cancelMessage', messageParams: { name: call.name },
-      confirmKey: 'booking.cancelCall', danger: true }).subscribe(confirmed => {
-      if (!confirmed) {
+      confirmKey: 'booking.cancelCall', danger: true }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.cancellingIds.has(call.id)) {
         return;
       }
-      this.bookingService.cancel(call.id).subscribe({
+      this.cancellingIds.add(call.id);
+      this.bookingService.cancel(call.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: cancelled => {
+          this.cancellingIds.delete(call.id);
           this.calls = this.calls.map(item => item.id === cancelled.id ? cancelled : item);
           this.notifications.success('booking.cancelled');
           this.changed.emit();
         },
-        error: () => this.notifications.error('booking.saveError')
+        error: () => {
+          this.cancellingIds.delete(call.id);
+          this.notifications.error('booking.saveError');
+        }
       });
     });
   }

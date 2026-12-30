@@ -35,13 +35,13 @@ import { AreMode, ComplianceAlert, LegalStatus, MultiYearProjection, MultiYearSt
           <table class="data-table compact">
             <thead>
               <tr>
-                <th>{{ 'simulators.projection.year' | translate }}</th>
-                <th>{{ 'simulators.cols.status' | translate }}</th>
-                <th>{{ 'simulators.inputs.tjm' | translate }}</th>
-                <th>{{ 'simulators.inputs.billedDays' | translate }}</th>
-                <th>{{ 'simulators.inputs.acre' | translate }}</th>
-                <th>ARE</th>
-                <th></th>
+                <th scope="col">{{ 'simulators.projection.year' | translate }}</th>
+                <th scope="col">{{ 'simulators.cols.status' | translate }}</th>
+                <th scope="col">{{ 'simulators.inputs.tjm' | translate }}</th>
+                <th scope="col">{{ 'simulators.inputs.billedDays' | translate }}</th>
+                <th scope="col">{{ 'simulators.inputs.acre' | translate }}</th>
+                <th scope="col">ARE</th>
+                <th scope="col"></th>
               </tr>
             </thead>
             <tbody>
@@ -104,15 +104,15 @@ import { AreMode, ComplianceAlert, LegalStatus, MultiYearProjection, MultiYearSt
             <table class="data-table compact" data-sim-projection-table>
               <thead>
                 <tr>
-                  <th>{{ 'simulators.projection.year' | translate }}</th>
-                  <th>{{ 'simulators.cols.status' | translate }}</th>
-                  <th class="num">{{ 'simulators.inputs.annualCaHt' | translate }}</th>
-                  <th class="num">{{ 'simulators.cols.netCash' | translate }}</th>
-                  <th class="num">{{ 'simulators.cols.perksSavings' | translate }}</th>
-                  <th class="num">{{ 'simulators.cols.retained' | translate }}</th>
-                  <th class="num">{{ 'simulators.cols.totalWealth' | translate }}</th>
-                  <th class="num">{{ 'simulators.projection.cumTotal' | translate }}</th>
-                  <th class="num">{{ 'simulators.cols.quarters' | translate }}</th>
+                  <th scope="col">{{ 'simulators.projection.year' | translate }}</th>
+                  <th scope="col">{{ 'simulators.cols.status' | translate }}</th>
+                  <th scope="col" class="num">{{ 'simulators.inputs.annualCaHt' | translate }}</th>
+                  <th scope="col" class="num">{{ 'simulators.cols.netCash' | translate }}</th>
+                  <th scope="col" class="num">{{ 'simulators.cols.perksSavings' | translate }}</th>
+                  <th scope="col" class="num">{{ 'simulators.cols.retained' | translate }}</th>
+                  <th scope="col" class="num">{{ 'simulators.cols.totalWealth' | translate }}</th>
+                  <th scope="col" class="num">{{ 'simulators.projection.cumTotal' | translate }}</th>
+                  <th scope="col" class="num">{{ 'simulators.cols.quarters' | translate }}</th>
                 </tr>
               </thead>
               <tbody>

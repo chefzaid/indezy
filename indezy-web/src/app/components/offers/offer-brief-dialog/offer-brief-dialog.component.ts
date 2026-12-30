@@ -9,6 +9,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 import { AiOfferBrief, OfferFilters, emptyOfferFilters } from '../../../models';
 import { AiService, aiErrorKey } from '../../../services/ai/ai.service';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 /** What the dialog gives back: the feed's filters read, what to avoid among them as words to leave out. */
 export interface OfferBriefResult {
@@ -62,6 +63,10 @@ export class OfferBriefDialogComponent {
   readonly text = new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(TEXT_MAX)] });
   reading = false;
   errorKey: string | null = null;
+
+  constructor() {
+    askBeforeClosing(this.dialogRef, () => !!this.text.value.trim());
+  }
 
   read(): void {
     const text = this.text.value.trim();

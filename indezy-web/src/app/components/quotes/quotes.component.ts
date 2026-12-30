@@ -344,21 +344,36 @@ export class QuotesComponent implements OnInit {
     this.dialog.open(ClientEmailDialogComponent, { data: quoteFollowUp(quote, this.translate), width: '640px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
   }
 
+  readonly busyQuoteIds = new Set<number>();
+
   decide(quote: Quote, accepted: boolean): void {
-    if (accepted && quote.expired) {
-      this.confirm.confirm({ messageKey: 'quotes.acceptExpiredConfirm', confirmKey: 'quotes.accept' }).subscribe(confirmed => {
-        if (confirmed) {
-          this.apply(this.quoteService.decide(quote.id, true), 'quotes.acceptedDone');
-        }
-      });
+    if (this.busyQuoteIds.has(quote.id)) {
       return;
     }
-    this.apply(this.quoteService.decide(quote.id, accepted), accepted ? 'quotes.acceptedDone' : 'quotes.refusedDone');
+    if (accepted && quote.expired) {
+      this.confirm.confirm({ messageKey: 'quotes.acceptExpiredConfirm', confirmKey: 'quotes.accept' })
+        .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+          if (confirmed) {
+            this.applyForQuote(quote.id, this.quoteService.decide(quote.id, true), 'quotes.acceptedDone');
+          }
+        });
+      return;
+    }
+    if (!accepted) {
+      this.confirm.confirm({ messageKey: 'quotes.refuseConfirm', confirmKey: 'quotes.refuse', danger: true })
+        .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+          if (confirmed) {
+            this.applyForQuote(quote.id, this.quoteService.decide(quote.id, false), 'quotes.refusedDone');
+          }
+        });
+      return;
+    }
+    this.applyForQuote(quote.id, this.quoteService.decide(quote.id, true), 'quotes.acceptedDone');
   }
 
   /** Extends an expired or sent quote's validity from today. */
   extend(quote: Quote): void {
-    this.apply(this.quoteService.extend(quote.id), 'quotes.extended');
+    this.applyForQuote(quote.id, this.quoteService.extend(quote.id), 'quotes.extended');
   }
 
   private billingInFlight = false;
@@ -394,36 +409,65 @@ export class QuotesComponent implements OnInit {
   }
 
   remove(quote: Quote): void {
-    this.confirm.confirm({ messageKey: 'quotes.deleteConfirm', confirmKey: 'common.delete', danger: true }).subscribe(confirmed => {
-      if (!confirmed) {
-        return;
-      }
-      this.quoteService.delete(quote.id).subscribe({
-        next: () => {
-          this.quotes = this.quotes.filter(item => item.id !== quote.id);
-          this.notifications.success('quotes.deleted');
-        },
-        error: () => this.notifications.error('common.deleteError')
+    if (this.busyQuoteIds.has(quote.id)) {
+      return;
+    }
+    this.confirm.confirm({ messageKey: 'quotes.deleteConfirm', confirmKey: 'common.delete', danger: true })
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+        if (!confirmed || this.busyQuoteIds.has(quote.id)) {
+          return;
+        }
+        this.busyQuoteIds.add(quote.id);
+        this.quoteService.delete(quote.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          next: () => {
+            this.busyQuoteIds.delete(quote.id);
+            this.quotes = this.quotes.filter(item => item.id !== quote.id);
+            this.notifications.success('quotes.deleted');
+          },
+          error: () => {
+            this.busyQuoteIds.delete(quote.id);
+            this.notifications.error('common.deleteError');
+          }
+        });
       });
-    });
   }
 
   download(quote: Quote, word = false): void {
     const english = quote.language === 'EN';
-    (word ? this.quoteService.downloadDocx(quote.id) : this.quoteService.downloadPdf(quote.id)).subscribe({
-      next: blob => saveBlob(blob, `${english ? 'quote' : 'devis'}-${quote.number ?? (english ? 'draft-' : 'brouillon-') + quote.id}.${word ? copyExtension(blob) : 'pdf'}`),
-      error: () => this.notifications.error(word ? 'invoices.wordError' : 'quotes.pdfError')
-    });
+    (word ? this.quoteService.downloadDocx(quote.id) : this.quoteService.downloadPdf(quote.id))
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: blob => saveBlob(blob, `${english ? 'quote' : 'devis'}-${quote.number ?? (english ? 'draft-' : 'brouillon-') + quote.id}.${word ? copyExtension(blob) : 'pdf'}`),
+        error: () => this.notifications.error(word ? 'invoices.wordError' : 'quotes.pdfError')
+      });
   }
 
   /** Shows the quote as the server answered, first in the list when new; a refusal says why when the server does. */
   /** The quotes read again, as another tab left them; they stay as they were when they cannot be. */
   private reload(): void {
-    this.quoteService.list().subscribe({ next: quotes => this.quotes = quotes, error: () => undefined });
+    this.quoteService.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: quotes => this.quotes = quotes, error: () => undefined });
+  }
+
+  private applyForQuote(quoteId: number, request: Observable<Quote>, successKey: string): void {
+    if (this.busyQuoteIds.has(quoteId)) {
+      return;
+    }
+    this.busyQuoteIds.add(quoteId);
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: quote => {
+        this.busyQuoteIds.delete(quoteId);
+        const known = this.quotes.some(item => item.id === quote.id);
+        this.quotes = known ? this.quotes.map(item => item.id === quote.id ? quote : item) : [quote, ...this.quotes];
+        this.notifications.success(successKey);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.busyQuoteIds.delete(quoteId);
+        this.notifications.error(quoteErrorKey(error, 'quotes.saveError'));
+      }
+    });
   }
 
   private apply(request: Observable<Quote>, successKey: string, failed?: (error: HttpErrorResponse) => void): void {
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: quote => {
         const known = this.quotes.some(item => item.id === quote.id);
         this.quotes = known ? this.quotes.map(item => item.id === quote.id ? quote : item) : [quote, ...this.quotes];

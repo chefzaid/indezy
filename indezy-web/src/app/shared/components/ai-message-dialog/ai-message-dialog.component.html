@@ -31,11 +31,11 @@
     <form [formGroup]="draft" class="draft" data-ai-message-draft>
       <mat-form-field appearance="outline" class="full">
         <mat-label>{{ 'ai.message.subject' | translate }}</mat-label>
-        <input matInput formControlName="subject" data-ai-message-subject>
+        <input matInput formControlName="subject" maxlength="200" data-ai-message-subject>
       </mat-form-field>
       <mat-form-field appearance="outline" class="full">
         <mat-label>{{ 'ai.message.body' | translate }}</mat-label>
-        <textarea matInput formControlName="body" rows="10" data-ai-message-body></textarea>
+        <textarea matInput formControlName="body" rows="10" maxlength="5000" data-ai-message-body></textarea>
       </mat-form-field>
     </form>
   }

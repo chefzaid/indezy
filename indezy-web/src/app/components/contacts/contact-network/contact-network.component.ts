@@ -1,6 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, Input, OnChanges, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnChanges, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { RouterModule } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -13,6 +15,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { ContactDto, ContactRelation, contactName } from '../../../models/contact.models';
 import { ContactService } from '../../../services/contact/contact.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 
 export const RELATION_NOTE_MAX = 100;
 
@@ -33,6 +36,11 @@ export class ContactNetworkComponent implements OnChanges {
 
   private readonly contactService = inject(ContactService);
   private readonly notificationService = inject(NotificationService);
+  private readonly confirm = inject(ConfirmDialogService);
+  private readonly destroyRef = inject(DestroyRef);
+  private contactsSub?: Subscription;
+  private relationsSub?: Subscription;
+  readonly unlinkingIds = new Set<number>();
 
   readonly noteMax = RELATION_NOTE_MAX;
   readonly form = inject(FormBuilder).nonNullable.group({
@@ -49,7 +57,8 @@ export class ContactNetworkComponent implements OnChanges {
   saving = false;
 
   ngOnChanges(): void {
-    this.contactService.getForCurrentFreelance().subscribe({
+    this.contactsSub?.unsubscribe();
+    this.contactsSub = this.contactService.getForCurrentFreelance().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: contacts => {
         this.everyone = [...contacts].sort((a, b) => this.nameOf(a).localeCompare(this.nameOf(b)));
         this.team = this.everyone.filter(other => other.managerId === this.contact.id);
@@ -68,7 +77,7 @@ export class ContactNetworkComponent implements OnChanges {
       return;
     }
     this.saving = true;
-    this.contactService.link(this.contact.id!, otherId, note.trim() || undefined).subscribe({
+    this.contactService.link(this.contact.id!, otherId, note.trim() || undefined).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.saving = false;
         this.form.reset({ otherId: null, note: '' });
@@ -82,14 +91,35 @@ export class ContactNetworkComponent implements OnChanges {
   }
 
   unlink(relation: ContactRelation): void {
-    this.contactService.unlink(this.contact.id!, relation.otherId).subscribe({
-      next: () => this.loadRelations(),
-      error: () => this.notificationService.error('contacts.network.unlinkError')
+    if (this.unlinkingIds.has(relation.otherId)) {
+      return;
+    }
+    this.confirm.confirm({
+      messageKey: 'contacts.network.unlinkConfirm',
+      messageParams: { name: relation.otherName },
+      confirmKey: 'common.delete',
+      danger: true
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.unlinkingIds.has(relation.otherId)) {
+        return;
+      }
+      this.unlinkingIds.add(relation.otherId);
+      this.contactService.unlink(this.contact.id!, relation.otherId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.unlinkingIds.delete(relation.otherId);
+          this.loadRelations();
+        },
+        error: () => {
+          this.unlinkingIds.delete(relation.otherId);
+          this.notificationService.error('contacts.network.unlinkError');
+        }
+      });
     });
   }
 
   private loadRelations(): void {
-    this.contactService.getRelations(this.contact.id!).subscribe({
+    this.relationsSub?.unsubscribe();
+    this.relationsSub = this.contactService.getRelations(this.contact.id!).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: relations => {
         this.relations = relations;
         this.refreshCandidates();

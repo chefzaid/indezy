@@ -128,7 +128,7 @@ describe('MissionPortalCardComponent', () => {
 
     api.patch.and.returnValue(of({ ...sampleLink, showInvoices: false }));
     comp.toggle(sampleLink, 'showInvoices', false);
-    expect(api.patch).toHaveBeenCalledWith(15, 101, { showInvoices: false });
+    expect(api.patch).toHaveBeenCalledWith(15, 101, { showInvoices: false, version: 1 });
 
     api.patch.and.returnValue(throwError(() => new Error('fail')));
     comp.toggle(sampleLink, 'showCras', false);

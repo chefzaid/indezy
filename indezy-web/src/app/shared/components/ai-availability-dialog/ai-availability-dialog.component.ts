@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -17,6 +18,7 @@ import { NotificationService } from '../../../services/notification/notification
 import { AvailabilityEmailsComponent } from '../availability-emails/availability-emails.component';
 import { documentLanguage } from '../../locale/app-locale';
 import { CopyService } from '../../services/copy.service';
+import { askBeforeClosing } from '../../guards/ask-before-closing';
 
 /**
  * Drafts the announcement of the next availability with AI (see docs/features.md#ai-features): a LinkedIn post to copy
@@ -88,6 +90,8 @@ export class AiAvailabilityDialogComponent {
   private readonly notifications = inject(NotificationService);
   private readonly copier = inject(CopyService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly dialogRef = inject(MatDialogRef<AiAvailabilityDialogComponent>, { optional: true });
 
   /** Opened by **Prospect**: the emails to the ESN contacts open at once. */
   readonly prospect = !!inject<{ prospect?: boolean } | null>(MAT_DIALOG_DATA, { optional: true })?.prospect;
@@ -98,9 +102,16 @@ export class AiAvailabilityDialogComponent {
   writing = false;
   keeping = false;
 
+  constructor() {
+    askBeforeClosing(this.dialogRef, () => !!(this.linkedin.value.trim() || this.network.value.trim()));
+  }
+
   write(): void {
+    if (this.writing) {
+      return;
+    }
     this.writing = true;
-    this.ai.availability(this.language.value).subscribe({
+    this.ai.availability(this.language.value).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: announcement => {
         this.writing = false;
         this.availableFrom = announcement.availableFrom;
@@ -127,7 +138,7 @@ export class AiAvailabilityDialogComponent {
       return;
     }
     this.keeping = true;
-    this.networkApi.createDraft(text, null).subscribe({
+    this.networkApi.createDraft(text, null).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.keeping = false;
         this.notifications.success('ai.availability.drafted');

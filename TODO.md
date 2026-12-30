@@ -22,7 +22,7 @@ Seventh codebase-verified consolidation pass fixing the production Nginx `/index
   - Add 8 hot JPA `@Index`es (`NetworkCommunity`, `NetworkReport`, `NetworkPageView`, `NetworkInvitation` x2, `User` x3).
   - Add `Pass7FlowsIntegrationTest.java` covering `KeptCvController`, `AdminController` security interventions, `unsubscribe-all` across all 5 controllers, community bans & admin sanctions, campaign cancellation, push/digest tests, `closest-to-project`, and `packs/by-offer`.
 
-- [ ] **Batch BV — Frontend P1 Races, `@Version` Forwarding, Busy Guards, Confirmations, WCAG & i18n Polish**
+- [x] **Batch BV — Frontend P1 Races, `@Version` Forwarding, Busy Guards, Confirmations, WCAG & i18n Polish**
   - Fix uncancelled HTTP races in `ClientForm`, `SourceForm`, and `ContactNetwork`; forward `@Version` + `409` conflict handling in `ProfileWebhooks`, `MissionPortalCard`, `RecurringExpensesPanel`, and `ProfileCareer`.
   - Add busy guards, `takeUntilDestroyed`, `ConfirmDialogService` confirmations, `askBeforeClosing`, and `maxlength` constraints across 14 components/dialogs.
   - Fix dark-mode contrast (`ClientReviews` `button.voted`), undefined `--app-success` (`CompanyHealth`), `scope="col"` on 80 plain HTML table `<th>` headers, May budget preset chip group + formatting, and raw enum/French string i18n gaps.

@@ -308,8 +308,11 @@ export class RecurringExpensesPanelComponent implements OnInit {
     });
   }
 
+  private editingVersion: number | undefined;
+
   startEdit(item: RecurringExpense): void {
     this.editingId.set(item.id);
+    this.editingVersion = item.version;
     this.label.set(item.label);
     this.amountTtc.set(item.amountTtc);
     this.category.set(item.category);
@@ -334,7 +337,8 @@ export class RecurringExpensesPanelComponent implements OnInit {
       amountTtc: amt,
       vatRate: this.vatRate(),
       frequency: this.frequency(),
-      dayOfMonth: this.normalizedDay()
+      dayOfMonth: this.normalizedDay(),
+      ...(this.editingVersion !== undefined ? { version: this.editingVersion } : {})
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
         this.busy.set(false);
@@ -342,8 +346,14 @@ export class RecurringExpensesPanelComponent implements OnInit {
         this.resetForm();
         this.notifications.success('expenses.recurring.saved');
       },
-      error: () => {
+      error: (error: { status?: number }) => {
         this.busy.set(false);
+        if (error?.status === 409) {
+          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => this.load());
+          return;
+        }
         this.notifications.error('expenses.recurring.saveError');
       }
     });
@@ -351,6 +361,7 @@ export class RecurringExpensesPanelComponent implements OnInit {
 
   private resetForm(): void {
     this.editingId.set(null);
+    this.editingVersion = undefined;
     this.label.set('');
     this.amountTtc.set(null);
     this.vatRate.set(this.defaultVatFor(this.category()));

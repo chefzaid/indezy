@@ -8,7 +8,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslateModule } from '@ngx-translate/core';
-import { filter, switchMap } from 'rxjs';
+import { filter } from 'rxjs';
 import { DocumentLanguage, ProfileCv } from '../../../models';
 import { AiService, keptCvErrorKey } from '../../../services/ai/ai.service';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -57,7 +57,7 @@ import { KeptCvReviewData, KeptCvReviewDialogComponent } from '../../../shared/c
             <button mat-button type="button" (click)="file.click()" [disabled]="busy" data-profile-cv-replace>
               <mat-icon>upload_file</mat-icon>{{ 'profileCv.replace' | translate }}
             </button>
-            <button mat-button type="button" (click)="remove()" data-profile-cv-remove>
+            <button mat-button type="button" (click)="remove()" [disabled]="busy" data-profile-cv-remove>
               <mat-icon>delete</mat-icon>{{ 'common.delete' | translate }}
             </button>
           </div>
@@ -160,10 +160,27 @@ export class ProfileCvCardComponent implements OnInit {
   }
 
   remove(): void {
+    if (this.busy) {
+      return;
+    }
     this.confirm.confirm({ titleKey: 'profileCv.removeTitle', messageKey: 'profileCv.removeMessage', confirmKey: 'common.delete', danger: true })
-      .pipe(filter(Boolean), switchMap(() => this.cvs.remove())).subscribe({
-        next: () => this.show(null),
-        error: () => this.notifications.error('profileCv.removeError')
+      .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+        if (this.busy) {
+          return;
+        }
+        this.busy = true;
+        this.changes.markForCheck();
+        this.cvs.remove().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          next: () => {
+            this.busy = false;
+            this.show(null);
+          },
+          error: () => {
+            this.busy = false;
+            this.notifications.error('profileCv.removeError');
+            this.changes.markForCheck();
+          }
+        });
       });
   }
 

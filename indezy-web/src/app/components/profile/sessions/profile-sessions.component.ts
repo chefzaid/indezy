@@ -93,16 +93,27 @@ export class ProfileSessionsComponent implements OnInit, OnDestroy {
     if (this.ending.has(session.id)) {
       return;
     }
-    this.ending.add(session.id);
-    this.security.end(session.id).pipe(
-      finalize(() => this.ending.delete(session.id)),
-      takeUntil(this.destroy$)
-    ).subscribe({
-      next: () => {
-        this.sessions = this.sessions.filter(item => item.id !== session.id);
-        this.notifications.success('profile.sessions.ended');
-      },
-      error: () => this.notifications.error('profile.sessions.endError')
+    this.confirm.confirm({
+      titleKey: 'profile.sessions.endTitle',
+      messageKey: 'profile.sessions.endMessage',
+      messageParams: { device: session.device || this.translate.instant('profile.sessions.unknownDevice') },
+      confirmKey: 'profile.sessions.end',
+      danger: true
+    }).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
+      if (!confirmed || this.ending.has(session.id)) {
+        return;
+      }
+      this.ending.add(session.id);
+      this.security.end(session.id).pipe(
+        finalize(() => this.ending.delete(session.id)),
+        takeUntil(this.destroy$)
+      ).subscribe({
+        next: () => {
+          this.sessions = this.sessions.filter(item => item.id !== session.id);
+          this.notifications.success('profile.sessions.ended');
+        },
+        error: () => this.notifications.error('profile.sessions.endError')
+      });
     });
   }
 
@@ -135,6 +146,9 @@ export class ProfileSessionsComponent implements OnInit, OnDestroy {
   }
 
   more(): void {
+    if (this.loadingMore) {
+      return;
+    }
     this.loadingMore = true;
     this.security.activity(this.page + 1).pipe(takeUntil(this.destroy$)).subscribe({
       next: page => {

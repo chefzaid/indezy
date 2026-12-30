@@ -153,12 +153,24 @@ export class ProfileCareerComponent implements OnInit {
   }
 
   editExperience(experience: Experience): void {
-    this.openExperience(experience).pipe(switchMap(details => this.career.updateExperience(experience.id, details))).subscribe({
+    this.openExperience(experience).pipe(
+      switchMap(details => this.career.updateExperience(experience.id,
+        experience.version !== undefined ? { ...details, version: experience.version } : details)),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
       next: () => {
         this.reload();
         this.cvProfiles?.changed?.next?.();
       },
-      error: () => this.notifications.error('career.saveError')
+      error: (error: HttpErrorResponse) => {
+        if (error.status === 409) {
+          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => this.reload());
+          return;
+        }
+        this.notifications.error('career.saveError');
+      }
     });
   }
 
@@ -183,12 +195,24 @@ export class ProfileCareerComponent implements OnInit {
   }
 
   editEducation(education: Education): void {
-    this.openEducation(education).pipe(switchMap(details => this.career.updateEducation(education.id, details))).subscribe({
+    this.openEducation(education).pipe(
+      switchMap(details => this.career.updateEducation(education.id,
+        education.version !== undefined ? { ...details, version: education.version } : details)),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
       next: () => {
         this.reload();
         this.cvProfiles?.changed?.next?.();
       },
-      error: () => this.notifications.error('career.saveError')
+      error: (error: HttpErrorResponse) => {
+        if (error.status === 409) {
+          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => this.reload());
+          return;
+        }
+        this.notifications.error('career.saveError');
+      }
     });
   }
 

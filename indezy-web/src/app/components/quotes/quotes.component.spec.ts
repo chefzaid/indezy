@@ -208,6 +208,7 @@ describe('QuotesComponent', () => {
     const router = TestBed.inject(Router);
     spyOn(router, 'navigate').and.resolveTo(true);
     quoteService.decide.and.returnValue(of({ ...sent, status: 'ACCEPTED' }));
+    confirm.confirm.and.returnValue(of(true));
     component.decide(sent, true);
     expect(quoteService.decide).toHaveBeenCalledWith(2, true);
     expect(notifications.success).toHaveBeenCalledWith('quotes.acceptedDone');

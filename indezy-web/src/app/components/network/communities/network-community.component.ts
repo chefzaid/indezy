@@ -221,28 +221,68 @@ export class NetworkCommunityComponent implements OnInit {
     });
   }
 
+  private readonly busyKeys = new Set<string>();
+  togglingMembership = false;
+  savingEdit = false;
+  deletingCommunity = false;
+
   unban(member: MemberCard): void {
-    this.communities.unban(this.slug, member.handle).subscribe({
+    const key = `unban:${member.handle}`;
+    if (this.busyKeys.has(key)) {
+      return;
+    }
+    this.busyKeys.add(key);
+    this.communities.unban(this.slug, member.handle).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        this.busyKeys.delete(key);
         this.banned = (this.banned ?? []).filter(item => item.handle !== member.handle);
         this.notifications.success('network.communities.unbanned');
         this.changes.markForCheck();
       },
-      error: () => this.notifications.error('network.communities.saveError')
+      error: () => {
+        this.busyKeys.delete(key);
+        this.notifications.error('network.communities.saveError');
+      }
     });
   }
 
   /** Joins (or asks to join a private one), leaves, or withdraws the request. */
   toggleMembership(): void {
-    const leaving = this.page!.community.joined || this.page!.community.requested;
-    (leaving ? this.communities.leave(this.slug) : this.communities.join(this.slug)).subscribe({
-      next: page => {
-        this.page = page;
-        this.changes.markForCheck();
-      },
-      error: (error: HttpErrorResponse) =>
-        this.notifications.error(error.status === 409 ? 'network.communities.removedFrom' : 'network.communities.saveError')
-    });
+    if (this.togglingMembership || !this.page) {
+      return;
+    }
+    const leaving = this.page.community.joined || this.page.community.requested;
+    const run = (): void => {
+      if (this.togglingMembership) {
+        return;
+      }
+      this.togglingMembership = true;
+      (leaving ? this.communities.leave(this.slug) : this.communities.join(this.slug)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: page => {
+          this.togglingMembership = false;
+          this.page = page;
+          this.changes.markForCheck();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.togglingMembership = false;
+          this.notifications.error(error.status === 409 ? 'network.communities.removedFrom' : 'network.communities.saveError');
+        }
+      });
+    };
+    if (this.page.community.joined) {
+      this.confirm.confirm({
+        messageKey: 'network.communities.leaveConfirm',
+        messageParams: { name: this.page.community.name },
+        confirmKey: 'network.communities.leave',
+        danger: true
+      }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+        if (confirmed) {
+          run();
+        }
+      });
+      return;
+    }
+    run();
   }
 
   /** The requests to join, for its moderators. */
@@ -266,15 +306,24 @@ export class NetworkCommunityComponent implements OnInit {
 
   /** Lets a member in, or declines; the community counts them in. */
   answer(member: MemberCard, accepted: boolean): void {
-    this.communities.answer(this.slug, member.handle, accepted).subscribe({
+    const key = `answer:${member.handle}`;
+    if (this.busyKeys.has(key)) {
+      return;
+    }
+    this.busyKeys.add(key);
+    this.communities.answer(this.slug, member.handle, accepted).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: requests => {
+        this.busyKeys.delete(key);
         this.requests = requests;
         if (accepted) {
           this.page = { ...this.page!, community: { ...this.page!.community, members: this.page!.community.members + 1 } };
         }
         this.changes.markForCheck();
       },
-      error: () => this.notifications.error('network.communities.saveError')
+      error: () => {
+        this.busyKeys.delete(key);
+        this.notifications.error('network.communities.saveError');
+      }
     });
   }
 
@@ -345,9 +394,15 @@ export class NetworkCommunityComponent implements OnInit {
 
   /** Pins or unpins a post at the top of the community feed (moderators only). */
   togglePin(post: NetworkPost): void {
+    const key = `pin:${post.id}`;
+    if (this.busyKeys.has(key)) {
+      return;
+    }
+    this.busyKeys.add(key);
     const pinned = this.page?.pinnedPostId === post.id;
-    this.communities.pinPost(this.slug, pinned ? null : post.id).subscribe({
+    this.communities.pinPost(this.slug, pinned ? null : post.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: page => {
+        this.busyKeys.delete(key);
         this.page = page;
         if (page.pinnedPostId === post.id) {
           this.posts = [post, ...this.posts.filter(item => item.id !== post.id)];
@@ -355,56 +410,87 @@ export class NetworkCommunityComponent implements OnInit {
         this.notifications.success(pinned ? 'network.communities.unpinned' : 'network.communities.pinned');
         this.changes.markForCheck();
       },
-      error: () => this.notifications.error('network.communities.saveError')
+      error: () => {
+        this.busyKeys.delete(key);
+        this.notifications.error('network.communities.saveError');
+      }
     });
   }
 
   /** A moderator takes a post out of the community, deleting it, once confirmed. */
   removePost(post: NetworkPost): void {
+    const key = `post:${post.id}`;
+    if (this.busyKeys.has(key)) {
+      return;
+    }
     this.confirm.confirm({ messageKey: 'network.communities.removePostConfirm', confirmKey: 'common.delete', danger: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(confirmed => {
-        if (!confirmed) {
+        if (!confirmed || this.busyKeys.has(key)) {
           return;
         }
-        this.communities.removePost(this.slug, post.id).subscribe({
+        this.busyKeys.add(key);
+        this.communities.removePost(this.slug, post.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
           next: () => {
+            this.busyKeys.delete(key);
             this.posts = this.posts.filter(item => item.id !== post.id);
             if (this.page?.pinnedPostId === post.id) {
               this.page = { ...this.page, pinnedPostId: null };
             }
             this.changes.markForCheck();
           },
-          error: () => this.notifications.error('network.communities.saveError')
+          error: () => {
+            this.busyKeys.delete(key);
+            this.notifications.error('network.communities.saveError');
+          }
         });
       });
   }
 
   /** A moderator removes a member, who cannot join again, once confirmed. */
   removeMember(member: CommunityMember): void {
+    const key = `member:${member.card.handle}`;
+    if (this.busyKeys.has(key)) {
+      return;
+    }
     this.confirm.confirm({ messageKey: 'network.communities.removeMemberConfirm', messageParams: { name: member.card.firstName },
-      confirmKey: 'common.delete', danger: true }).subscribe(confirmed => {
-      if (!confirmed) {
+      confirmKey: 'common.delete', danger: true }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.busyKeys.has(key)) {
         return;
       }
-      this.communities.removeMember(this.slug, member.card.handle).subscribe({
+      this.busyKeys.add(key);
+      this.communities.removeMember(this.slug, member.card.handle).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
+          this.busyKeys.delete(key);
           this.members = (this.members ?? []).filter(item => item !== member);
           this.page = { ...this.page!, community: { ...this.page!.community, members: this.page!.community.members - 1 } };
           this.changes.markForCheck();
         },
-        error: () => this.notifications.error('network.communities.saveError')
+        error: () => {
+          this.busyKeys.delete(key);
+          this.notifications.error('network.communities.saveError');
+        }
       });
     });
   }
 
   /** The creator names a co-moderator, or no longer. */
   toggleModerator(member: CommunityMember): void {
-    this.communities.setModerator(this.slug, member.card.handle, !member.moderator).subscribe({
+    const key = `mod:${member.card.handle}`;
+    if (this.busyKeys.has(key)) {
+      return;
+    }
+    this.busyKeys.add(key);
+    this.communities.setModerator(this.slug, member.card.handle, !member.moderator).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: members => {
+        this.busyKeys.delete(key);
         this.members = members;
         this.changes.markForCheck();
       },
-      error: () => this.notifications.error('network.communities.saveError')
+      error: () => {
+        this.busyKeys.delete(key);
+        this.notifications.error('network.communities.saveError');
+      }
     });
   }
 
@@ -416,28 +502,42 @@ export class NetworkCommunityComponent implements OnInit {
   }
 
   saveEdit(): void {
-    if (this.name.invalid || this.description.invalid) {
+    if (this.savingEdit || this.name.invalid || this.description.invalid) {
       return;
     }
-    this.communities.update(this.slug, this.name.value.trim(), this.description.value.trim() || null, this.privateCommunity.value).subscribe({
+    this.savingEdit = true;
+    this.communities.update(this.slug, this.name.value.trim(), this.description.value.trim() || null, this.privateCommunity.value)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: page => {
+        this.savingEdit = false;
         this.page = page;
         this.editing = false;
         this.changes.markForCheck();
       },
-      error: () => this.notifications.error('network.communities.saveError')
+      error: () => {
+        this.savingEdit = false;
+        this.notifications.error('network.communities.saveError');
+      }
     });
   }
 
   /** Its creator (or an administrator) deletes the community, once confirmed; its posts stay as plain posts. */
   deleteCommunity(): void {
-    this.confirm.confirm({ messageKey: 'network.communities.deleteConfirm', confirmKey: 'common.delete', danger: true }).subscribe(confirmed => {
-      if (!confirmed) {
+    if (this.deletingCommunity) {
+      return;
+    }
+    this.confirm.confirm({ messageKey: 'network.communities.deleteConfirm', confirmKey: 'common.delete', danger: true })
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.deletingCommunity) {
         return;
       }
-      this.communities.remove(this.slug).subscribe({
+      this.deletingCommunity = true;
+      this.communities.remove(this.slug).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => void this.router.navigate(['/network/communities']),
-        error: () => this.notifications.error('network.communities.saveError')
+        error: () => {
+          this.deletingCommunity = false;
+          this.notifications.error('network.communities.saveError');
+        }
       });
     });
   }

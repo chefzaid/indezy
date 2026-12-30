@@ -62,12 +62,12 @@ export interface OfferClusterDialogData {
           <table class="cluster-table">
             <thead>
               <tr>
-                <th>{{ 'offers.cluster.cols.intermediary' | translate }}</th>
-                <th class="num">{{ 'offers.cluster.cols.rate' | translate }}</th>
-                <th>{{ 'offers.cluster.cols.remote' | translate }}</th>
-                <th>{{ 'offers.cluster.cols.published' | translate }}</th>
-                <th>{{ 'offers.cluster.cols.scorecard' | translate }}</th>
-                <th></th>
+                <th scope="col">{{ 'offers.cluster.cols.intermediary' | translate }}</th>
+                <th scope="col" class="num">{{ 'offers.cluster.cols.rate' | translate }}</th>
+                <th scope="col">{{ 'offers.cluster.cols.remote' | translate }}</th>
+                <th scope="col">{{ 'offers.cluster.cols.published' | translate }}</th>
+                <th scope="col">{{ 'offers.cluster.cols.scorecard' | translate }}</th>
+                <th scope="col"></th>
               </tr>
             </thead>
             <tbody>

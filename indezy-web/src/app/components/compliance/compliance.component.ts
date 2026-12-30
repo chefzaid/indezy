@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -54,6 +55,9 @@ export class ComplianceComponent implements OnInit {
   private readonly confirm = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
   private readonly notifications = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly removingDocIds = new Set<number>();
+  readonly revokingPackIds = new Set<number>();
 
   documents: ComplianceDocument[] = [];
   packs: CompliancePack[] = [];
@@ -177,18 +181,26 @@ export class ComplianceComponent implements OnInit {
   }
 
   remove(document: ComplianceDocument): void {
+    if (this.removingDocIds.has(document.id)) {
+      return;
+    }
     this.confirm.confirm({ titleKey: 'compliance.deleteTitle', messageKey: 'compliance.deleteMessage', confirmKey: 'common.delete',
-      danger: true }).subscribe(confirmed => {
-      if (!confirmed) {
+      danger: true }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.removingDocIds.has(document.id)) {
         return;
       }
-      this.compliance.delete(document.id).subscribe({
+      this.removingDocIds.add(document.id);
+      this.compliance.delete(document.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
+          this.removingDocIds.delete(document.id);
           this.documents = this.documents.filter(item => item.id !== document.id);
           this.packs = this.packs.map(pack => ({ ...pack, documentIds: pack.documentIds.filter(id => id !== document.id) }));
           this.notifications.success('compliance.deleted');
         },
-        error: () => this.notifications.error('common.deleteError')
+        error: () => {
+          this.removingDocIds.delete(document.id);
+          this.notifications.error('common.deleteError');
+        }
       });
     });
   }
@@ -223,19 +235,28 @@ export class ComplianceComponent implements OnInit {
   }
 
   revoke(pack: CompliancePack): void {
+    if (this.revokingPackIds.has(pack.id)) {
+      return;
+    }
     this.confirm.confirm({ titleKey: 'compliance.revokeTitle', messageKey: 'compliance.revokeMessage',
-      messageParams: { recipient: pack.recipient }, confirmKey: 'compliance.revoke', danger: true }).subscribe(confirmed => {
-      if (!confirmed) {
-        return;
-      }
-      this.compliance.revoke(pack.id).subscribe({
-        next: revoked => {
-          this.packs = this.packs.map(item => item.id === revoked.id ? revoked : item);
-          this.notifications.success('compliance.revoked');
-        },
-        error: () => this.notifications.error('compliance.revokeError')
+      messageParams: { recipient: pack.recipient }, confirmKey: 'compliance.revoke', danger: true })
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+        if (!confirmed || this.revokingPackIds.has(pack.id)) {
+          return;
+        }
+        this.revokingPackIds.add(pack.id);
+        this.compliance.revoke(pack.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          next: revoked => {
+            this.revokingPackIds.delete(pack.id);
+            this.packs = this.packs.map(item => item.id === revoked.id ? revoked : item);
+            this.notifications.success('compliance.revoked');
+          },
+          error: () => {
+            this.revokingPackIds.delete(pack.id);
+            this.notifications.error('compliance.revokeError');
+          }
+        });
       });
-    });
   }
 
   /** The names of a pack's documents still in the vault. */

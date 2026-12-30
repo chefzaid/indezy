@@ -165,14 +165,32 @@ export class NetworkFeedComponent implements OnInit {
     void this.router.navigate([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
+  resettingDismissed = false;
+
   /** Resets all For you "Not interested" dismissals and reloads the For you feed. */
   resetDismissed(): void {
-    this.network.resetForYouDismissals().subscribe({
-      next: () => {
-        this.notifications.success('network.feed.dismissalsReset');
-        this.load(0);
-      },
-      error: () => this.notifications.error('network.feed.postError')
+    if (this.resettingDismissed) {
+      return;
+    }
+    this.confirm.confirm({
+      messageKey: 'network.feed.resetDismissedConfirm',
+      confirmKey: 'common.confirm'
+    }).subscribe(confirmed => {
+      if (!confirmed || this.resettingDismissed) {
+        return;
+      }
+      this.resettingDismissed = true;
+      this.network.resetForYouDismissals().subscribe({
+        next: () => {
+          this.resettingDismissed = false;
+          this.notifications.success('network.feed.dismissalsReset');
+          this.load(0);
+        },
+        error: () => {
+          this.resettingDismissed = false;
+          this.notifications.error('network.feed.postError');
+        }
+      });
     });
   }
 

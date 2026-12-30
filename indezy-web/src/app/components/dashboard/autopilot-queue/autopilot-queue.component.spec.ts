@@ -189,6 +189,7 @@ describe('AutopilotQueueComponent', () => {
     expect(clipboard.copy).toHaveBeenCalledWith('Bonjour,');
 
     // Dismiss error paths
+    confirm.confirm.and.returnValue(of(true));
     component.dismiss(draft);
     expect(notifications.error).toHaveBeenCalledWith('dashboard.autopilot.dismissError');
     ai.dismissPack.and.returnValue(throwError(() => new Error('down')));
@@ -219,6 +220,7 @@ describe('AutopilotQueueComponent', () => {
     expect(notifications.error).toHaveBeenCalledWith('ai.pack.addError');
 
     // Guard against duplicate send while sending & duplicate pack import while importingPacks
+    confirm.confirm.calls.reset();
     component.sending.add(draft.id);
     component.send(draft);
     expect(confirm.confirm).not.toHaveBeenCalled();

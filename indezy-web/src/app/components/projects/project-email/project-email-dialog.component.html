@@ -35,11 +35,11 @@
     }
     <mat-form-field appearance="outline">
       <mat-label>{{ 'emails.subject' | translate }}</mat-label>
-      <input matInput formControlName="subject">
+      <input matInput formControlName="subject" maxlength="200">
     </mat-form-field>
     <mat-form-field appearance="outline">
       <mat-label>{{ 'emails.body' | translate }}</mat-label>
-      <textarea matInput formControlName="body" rows="10"></textarea>
+      <textarea matInput formControlName="body" rows="10" maxlength="5000"></textarea>
     </mat-form-field>
     <div class="polish">
       <button mat-stroked-button type="button" [matMenuTriggerFor]="tonesMenu" [disabled]="polishing || !form.value.body?.trim()" data-email-polish>

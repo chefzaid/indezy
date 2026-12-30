@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, OnInit, ViewChild, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, ViewChild, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, FormGroupDirective, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -41,6 +42,7 @@ export class ProfileWebhooksComponent implements OnInit {
   private readonly copier = inject(CopyService);
   private readonly notifications = inject(NotificationService);
   private readonly confirm = inject(ConfirmDialogService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly form = inject(FormBuilder).nonNullable.group({
     url: ['', [Validators.required, Validators.maxLength(500), Validators.pattern(/^\s*https:\/\/\S+\s*$/i)]]
@@ -67,7 +69,11 @@ export class ProfileWebhooksComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.webhooks.list().subscribe({
+    this.loadList();
+  }
+
+  private loadList(): void {
+    this.webhooks.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: list => this.list = list,
       error: () => this.notifications.error('profile.webhooks.loadError')
     });
@@ -122,11 +128,23 @@ export class ProfileWebhooksComponent implements OnInit {
       return;
     }
     this.busy.add(webhook.id);
-    this.webhooks.update(webhook.id, { url: webhook.url, events: webhook.events, active }).pipe(
-      finalize(() => this.busy.delete(webhook.id))
+    this.webhooks.update(webhook.id, {
+      url: webhook.url, events: webhook.events, active,
+      ...(webhook.version !== undefined ? { version: webhook.version } : {})
+    }).pipe(
+      finalize(() => this.busy.delete(webhook.id)),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: saved => this.list = this.list.map(item => item.id === saved.id ? saved : item),
-      error: () => this.notifications.error('profile.webhooks.saveError')
+      error: (error: HttpErrorResponse) => {
+        if (error.status === 409) {
+          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => this.loadList());
+          return;
+        }
+        this.notifications.error('profile.webhooks.saveError');
+      }
     });
   }
 
@@ -188,16 +206,27 @@ export class ProfileWebhooksComponent implements OnInit {
       return;
     }
     this.savingEdit = true;
-    this.webhooks.update(webhook.id, { url, events: [...this.editEvents], active: webhook.active }).pipe(
-      finalize(() => this.savingEdit = false)
+    this.webhooks.update(webhook.id, {
+      url, events: [...this.editEvents], active: webhook.active,
+      ...(webhook.version !== undefined ? { version: webhook.version } : {})
+    }).pipe(
+      finalize(() => this.savingEdit = false),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: saved => {
         this.list = this.list.map(item => item.id === saved.id ? saved : item);
         this.cancelEdit();
         this.notifications.success('profile.webhooks.updated');
       },
-      error: (error: HttpErrorResponse) => this.notifications.error(error.status === 400 ? 'profile.webhooks.refused' :
-        'profile.webhooks.saveError')
+      error: (error: HttpErrorResponse) => {
+        if (error.status === 409) {
+          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => this.loadList());
+          return;
+        }
+        this.notifications.error(error.status === 400 ? 'profile.webhooks.refused' : 'profile.webhooks.saveError');
+      }
     });
   }
 
@@ -246,19 +275,27 @@ export class ProfileWebhooksComponent implements OnInit {
   }
 
   remove(webhook: Webhook): void {
+    if (this.busy.has(webhook.id)) {
+      return;
+    }
     this.confirm.confirm({ titleKey: 'profile.webhooks.deleteTitle', messageKey: 'profile.webhooks.deleteMessage',
-      messageParams: { url: webhook.url }, confirmKey: 'common.delete', danger: true }).subscribe(confirmed => {
-      if (!confirmed) {
-        return;
-      }
-      this.webhooks.delete(webhook.id).subscribe({
-        next: () => {
-          this.list = this.list.filter(item => item.id !== webhook.id);
-          this.deliveries.delete(webhook.id);
-          this.notifications.success('profile.webhooks.deleted');
-        },
-        error: () => this.notifications.error('profile.webhooks.deleteError')
+      messageParams: { url: webhook.url }, confirmKey: 'common.delete', danger: true })
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+        if (!confirmed || this.busy.has(webhook.id)) {
+          return;
+        }
+        this.busy.add(webhook.id);
+        this.webhooks.delete(webhook.id).pipe(
+          finalize(() => this.busy.delete(webhook.id)),
+          takeUntilDestroyed(this.destroyRef)
+        ).subscribe({
+          next: () => {
+            this.list = this.list.filter(item => item.id !== webhook.id);
+            this.deliveries.delete(webhook.id);
+            this.notifications.success('profile.webhooks.deleted');
+          },
+          error: () => this.notifications.error('profile.webhooks.deleteError')
+        });
       });
-    });
   }
 }

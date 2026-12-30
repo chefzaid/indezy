@@ -555,6 +555,7 @@ describe('NetworkFeedComponent', () => {
     expect(guard.review).not.toHaveBeenCalled();
 
     // resetDismissed success & error
+    confirm.confirm.and.returnValue(of(true));
     network.resetForYouDismissals = jasmine.createSpy('resetForYouDismissals').and.returnValue(of(undefined));
     component.resetDismissed();
     expect(notifications.success).toHaveBeenCalledWith('network.feed.dismissalsReset');

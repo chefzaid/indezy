@@ -149,6 +149,7 @@ describe('AdminAccountsComponent', () => {
     expect(admin.accounts).toHaveBeenCalledTimes(3);
 
     // forceSignOut: busy guard, success, and error
+    confirm.confirm.and.returnValue(of(true));
     const signOutPending = new Subject<AdminAccount>();
     admin.forceSignOut.and.returnValue(signOutPending);
     component.forceSignOut(alice);

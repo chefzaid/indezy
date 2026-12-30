@@ -92,11 +92,11 @@ export interface PublicTjmResponse {
                 <table>
                   <thead>
                     <tr>
-                      <th>{{ 'publicCalc.tjm.colStatus' | translate }}</th>
-                      <th>{{ 'publicCalc.tjm.colRevenue' | translate }}</th>
-                      <th>{{ 'publicCalc.tjm.colNetMonthly' | translate }}</th>
-                      <th>{{ 'publicCalc.tjm.colNetAnnual' | translate }}</th>
-                      <th>{{ 'publicCalc.tjm.colEffectiveRate' | translate }}</th>
+                      <th scope="col">{{ 'publicCalc.tjm.colStatus' | translate }}</th>
+                      <th scope="col">{{ 'publicCalc.tjm.colRevenue' | translate }}</th>
+                      <th scope="col">{{ 'publicCalc.tjm.colNetMonthly' | translate }}</th>
+                      <th scope="col">{{ 'publicCalc.tjm.colNetAnnual' | translate }}</th>
+                      <th scope="col">{{ 'publicCalc.tjm.colEffectiveRate' | translate }}</th>
                     </tr>
                   </thead>
                   <tbody>

@@ -17,6 +17,7 @@ import { AiService, aiErrorKey } from '../../../services/ai/ai.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ProjectService } from '../../../services/project/project.service';
 import { CopyService } from '../../services/copy.service';
+import { askBeforeClosing } from '../../guards/ask-before-closing';
 
 export interface AiFitDialogData {
   projectId: number;
@@ -50,6 +51,10 @@ export class AiFitDialogComponent {
   applyingRate = false;
   rateApplied = false;
   errorKey: string | null = null;
+
+  constructor() {
+    askBeforeClosing(this.dialogRef, () => !!this.form.controls.priorities.value.trim());
+  }
 
   private optionalService<T>(token: ProviderToken<T>): T | null {
     try {

@@ -44,7 +44,7 @@
               </div>
               <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full-width">
                 <mat-label>{{ 'steps.templates.checklistPerLine' | translate }}</mat-label>
-                <textarea matInput rows="2" [(ngModel)]="row.checklistText"></textarea>
+                <textarea matInput rows="2" maxlength="2000" [(ngModel)]="row.checklistText"></textarea>
               </mat-form-field>
             </div>
           }

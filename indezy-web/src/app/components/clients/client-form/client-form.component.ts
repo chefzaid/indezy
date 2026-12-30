@@ -77,6 +77,7 @@ export class ClientFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   companies: Company[] = [];
   /** The name of the company last picked, not looked up again. */
   private pickedName: string | null = null;
+  private loadClientSub?: import('rxjs').Subscription;
 
   constructor(
     private readonly fb: FormBuilder,
@@ -92,10 +93,22 @@ export class ClientFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
 
   ngOnInit(): void {
     this.route.params.pipe(takeUntil(this.destroy$)).subscribe(params => {
+      this.loadClientSub?.unsubscribe();
       if (params['id']) {
         this.clientId = +params['id'];
         this.isEditMode = true;
         this.loadClient(this.clientId);
+      } else {
+        this.clientId = undefined;
+        this.isEditMode = false;
+        this.loadedClient = undefined;
+        this.isLoading = false;
+        this.clientForm.reset({
+          companyName: '', city: '', address: '', domain: '', notes: '', isFinal: true, rating: null,
+          isBlacklisted: false, blacklistReason: '', siren: '', vatNumber: '', activityReportTitle: '',
+          activityReportLayout: 'DAILY_TABLE', activityReportLanguage: 'FR', activityReportShowsLocation: true,
+          activityReportFooter: ''
+        }, { emitEvent: false });
       }
     });
 
@@ -127,6 +140,7 @@ export class ClientFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   }
 
   ngOnDestroy(): void {
+    this.loadClientSub?.unsubscribe();
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -153,8 +167,9 @@ export class ClientFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   }
 
   private loadClient(id: number): void {
+    this.loadClientSub?.unsubscribe();
     this.isLoading = true;
-    this.clientService.getById(id)
+    this.loadClientSub = this.clientService.getById(id)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (client) => {

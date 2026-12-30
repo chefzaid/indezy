@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Injector, Provid
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -17,6 +17,7 @@ import { AiService, aiErrorKey } from '../../../services/ai/ai.service';
 import { ProjectService } from '../../../services/project/project.service';
 import { ProjectEmailDialogComponent } from '../../../components/projects/project-email/project-email-dialog.component';
 import { CopyService } from '../../services/copy.service';
+import { askBeforeClosing } from '../../guards/ask-before-closing';
 
 export interface AiMessageDialogData {
   projectId: number;
@@ -46,6 +47,7 @@ export class AiMessageDialogComponent {
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly injector = inject(Injector);
+  private readonly dialogRef = inject(MatDialogRef<AiMessageDialogComponent>, { optional: true });
 
   private optionalService<T>(token: ProviderToken<T>): T | null {
     try {
@@ -61,10 +63,17 @@ export class AiMessageDialogComponent {
     language: [documentLanguage(this.translate) as DocumentLanguage],
     notes: ['', Validators.maxLength(1000)]
   });
-  readonly draft = this.fb.nonNullable.group({ subject: [''], body: [''] });
+  readonly draft = this.fb.nonNullable.group({
+    subject: ['', Validators.maxLength(200)],
+    body: ['', Validators.maxLength(5000)]
+  });
   drafted = false;
   writing = false;
   errorKey: string | null = null;
+
+  constructor() {
+    askBeforeClosing(this.dialogRef, () => this.drafted || !!this.form.controls.notes.value.trim());
+  }
 
   write(): void {
     if (this.writing) {
