@@ -217,7 +217,7 @@ public class NetworkConversationService {
             throw new InvalidStateException("No message request waits for your answer here");
         }
         conversation.setRequestStatus(accepted ? NetworkMessageRequestStatus.ACCEPTED : NetworkMessageRequestStatus.DECLINED);
-        conversations.save(conversation);
+        conversations.saveAndFlush(conversation);
         log.info("Member {} {} message request {}", userId, accepted ? "accepted" : "declined", conversationId);
         if (!accepted) {
             return Optional.empty();

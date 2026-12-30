@@ -87,8 +87,8 @@ class ProjectControllerUnitTest {
         when(projectService.match(1L)).thenReturn(match);
         assertThat(controller.getProjectMatch(1L).getBody()).isSameAs(match);
 
-        when(projectService.updateStatus(1L, ProjectStatus.LOST, RefusedBy.RECRUITER, LostReason.RATE_TOO_LOW)).thenReturn(dto);
-        assertThat(controller.updateProjectStatus(1L, ProjectStatus.LOST, RefusedBy.RECRUITER, LostReason.RATE_TOO_LOW)).isSameAs(dto);
+        when(projectService.updateStatus(1L, ProjectStatus.LOST, RefusedBy.RECRUITER, LostReason.RATE_TOO_LOW, null)).thenReturn(dto);
+        assertThat(controller.updateProjectStatus(1L, ProjectStatus.LOST, RefusedBy.RECRUITER, LostReason.RATE_TOO_LOW, null)).isSameAs(dto);
 
         // Bulk updates: SOURCE, SEASON, and ARCHIVE (neither SOURCE nor SEASON)
         ProjectBulkUpdateRequest srcReq = new ProjectBulkUpdateRequest(

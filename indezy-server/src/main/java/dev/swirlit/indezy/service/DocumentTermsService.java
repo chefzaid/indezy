@@ -10,6 +10,7 @@ import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.pdf.PdfFormTemplate;
 import dev.swirlit.indezy.repository.DocumentTermsFileRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
+import dev.swirlit.indezy.repository.QuoteRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.Loader;
@@ -36,10 +37,16 @@ public class DocumentTermsService {
     private final MalwareScanner scanner;
     private final Transactions transactions;
     private UserStorageQuotaService storageQuota;
+    private QuoteRepository quotes;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setStorageQuota(UserStorageQuotaService quota) {
         this.storageQuota = quota;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setQuotes(QuoteRepository quoteRepo) {
+        this.quotes = quoteRepo;
     }
 
     /** Checks and scans the terms outside any transaction, then keeps them. */
@@ -79,9 +86,13 @@ public class DocumentTermsService {
         int counted = pages;
         return transactions.write(() -> {
             Freelance freelance = freelance(freelanceId);
+            Long oldId = freelance.getBilling() == null ? null : freelance.getBilling().getQuoteTermsFileId();
+            boolean deleteOld = oldId != null && isUnreferenced(oldId);
+            long replacedBytes = deleteOld ? files.findById(oldId)
+                .map(existing -> existing.getContent() == null ? 0L : (long) existing.getContent().length).orElse(0L) : 0L;
             UserStorageQuotaService quota = this.storageQuota;
             if (quota != null) {
-                quota.checkWorkspaceQuota(freelanceId, bytes.length, 0L);
+                quota.checkWorkspaceQuota(freelanceId, bytes.length, replacedBytes);
             }
             DocumentTermsFile file = new DocumentTermsFile();
             file.setFreelanceId(freelanceId);
@@ -93,20 +104,32 @@ public class DocumentTermsService {
             billing.setQuoteTermsFileId(saved.getId());
             freelance.setBilling(billing);
             freelance = freelances.saveAndFlush(freelance);
+            if (deleteOld) {
+                files.deleteById(oldId);
+            }
             log.info("Workspace {} set terms file {} ({} pages)", freelanceId, saved.getId(), counted);
             return BillingIdentityService.toDto(freelance);
         });
     }
 
-    /** Stops appending the file to the quotes to come; those sent with it keep it. */
+    /** Stops appending the file to the quotes to come; those sent with it keep it, and unreferenced blobs are reclaimed. */
     @Transactional
     public BillingIdentityDto remove(Long freelanceId) {
         Freelance freelance = freelance(freelanceId);
         if (freelance.getBilling() != null) {
+            Long oldId = freelance.getBilling().getQuoteTermsFileId();
             freelance.getBilling().setQuoteTermsFileId(null);
             freelance = freelances.saveAndFlush(freelance);
+            if (oldId != null && isUnreferenced(oldId)) {
+                files.deleteById(oldId);
+            }
         }
         return BillingIdentityService.toDto(freelance);
+    }
+
+    private boolean isUnreferenced(Long fileId) {
+        QuoteRepository quoteRepo = this.quotes;
+        return quoteRepo != null && !quoteRepo.existsByTermsFileId(fileId);
     }
 
     @Transactional(readOnly = true)

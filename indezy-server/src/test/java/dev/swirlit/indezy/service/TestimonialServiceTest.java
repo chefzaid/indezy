@@ -126,8 +126,11 @@ class TestimonialServiceTest {
 
     @Test
     void requestsForContactExternalAndEnforcesDailyEmailLimit() {
+        Freelance owner = new Freelance();
+        owner.setId(1L);
         Contact contact = new Contact();
         contact.setId(5L);
+        contact.setFreelance(owner);
         contact.setFirstName("Claire");
         contact.setLastName("Dupont");
         contact.setEmail(" CLAIRE@ACME.FR ");
@@ -139,6 +142,7 @@ class TestimonialServiceTest {
         // Blank contact name rejected
         Contact nameless = new Contact();
         nameless.setId(6L);
+        nameless.setFreelance(owner);
         nameless.setFirstName(" ");
         nameless.setLastName(null);
         when(contacts.findById(6L)).thenReturn(Optional.of(nameless));

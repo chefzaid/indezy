@@ -187,6 +187,8 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
         boolean write = HttpMethod.POST.matches(method) || HttpMethod.PUT.matches(method) || HttpMethod.PATCH.matches(method);
         return lower.endsWith("/pdf") ||
             lower.endsWith("/cv.pdf") ||
+            lower.endsWith(".ics") ||
+            lower.startsWith("/public/booking/ics/") ||
             lower.startsWith("/public/compliance-packs") ||
             lower.startsWith("/public/cv-shares/dossier") ||
             (lower.startsWith("/public/mission-portal/") && lower.contains("/compliance/")) ||
@@ -200,6 +202,8 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
                 (lower.startsWith("/public/mission-portal/") && lower.endsWith("/decision")) ||
                 lower.startsWith("/public/booking/") ||
                 lower.startsWith("/public/emails/object/") ||
+                lower.startsWith("/public/network-invitations") ||
+                lower.contains("/unsubscribe") ||
                 lower.equals("/public/support/requests")));
     }
 
@@ -209,6 +213,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             lower.endsWith("/docx") ||
             lower.endsWith("/zip") ||
             lower.endsWith("/csv") ||
+            lower.endsWith("/ics") ||
             lower.endsWith("/dossier") ||
             lower.endsWith("/style-preview") ||
             lower.endsWith("/template-preview") ||
@@ -234,7 +239,13 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             (post && lower.startsWith("/users/webhooks/") && (lower.endsWith("/ping") || lower.endsWith("/retry"))) ||
             (post && lower.equals("/prospection-sequences")) ||
             lower.equals("/offers/skills-gap/trainings") ||
-            (post && (lower.equals("/contacts/emails/scheduled") || lower.equals("/contacts/emails/reminders"))) ||
+            (post && (lower.equals("/contacts/emails/scheduled") || lower.equals("/contacts/emails/reminders") ||
+                (lower.startsWith("/contacts/emails/scheduled/") && lower.endsWith("/retry")))) ||
+            (post && (lower.equals("/users/notifications/test-digest") || lower.equals("/push/test") ||
+                lower.equals("/users/push/test") || lower.equals("/support/requests"))) ||
+            lower.equals("/network/benchmark") ||
+            lower.equals("/analytics/skill-roi") ||
+            lower.startsWith("/projects/review/") ||
             (post && lower.startsWith("/bookings/") && lower.endsWith("/cancel")) ||
             (post && lower.equals("/invoices/reconciliation")) ||
             lower.equals("/users/billing/templates") ||
@@ -244,6 +255,8 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             lower.equals("/users/cv-profiles/preview") ||
             lower.equals("/network/stream") ||
             lower.equals("/simulators/compare") ||
+            lower.equals("/simulators/levers") ||
+            lower.equals("/simulators/holding") ||
             lower.equals("/simulators/are-arce") ||
             lower.equals("/simulators/staff-roi") ||
             lower.equals("/simulators/crossover") ||

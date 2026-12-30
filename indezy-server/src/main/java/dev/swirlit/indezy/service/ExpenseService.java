@@ -376,13 +376,15 @@ public class ExpenseService {
     }
 
     /** Exports a year's (or one month's) expenses as UTF-8 CSV with BOM, formula-safe for spreadsheets. */
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile exportCsv(Long freelanceId, int year, Integer month,
                                                    dev.swirlit.indezy.model.enums.DocumentLanguage language) {
         LocalDate from = month == null ? LocalDate.of(year, 1, 1) : LocalDate.of(year, month, 1);
         LocalDate to = month == null ? LocalDate.of(year, 12, 31) : java.time.YearMonth.of(year, month).atEndOfMonth();
-        List<Expense> rows = expenses.findByFreelanceIdAndSpentOnBetweenOrderBySpentOnDescIdDesc(freelanceId, from, to)
-            .stream().sorted(java.util.Comparator.comparing(Expense::getSpentOn).thenComparing(Expense::getId)).toList();
+        Transactions tx = this.transactions != null ? this.transactions : Transactions.inline();
+        List<Expense> rows = tx.read(() ->
+            expenses.findByFreelanceIdAndSpentOnBetweenOrderBySpentOnDescIdDesc(freelanceId, from, to)
+                .stream().sorted(java.util.Comparator.comparing(Expense::getSpentOn).thenComparing(Expense::getId)).toList());
         dev.swirlit.indezy.model.enums.DocumentLanguage lang = Objects.requireNonNullElse(
             language, dev.swirlit.indezy.model.enums.DocumentLanguage.FR);
         boolean french = lang != dev.swirlit.indezy.model.enums.DocumentLanguage.EN;

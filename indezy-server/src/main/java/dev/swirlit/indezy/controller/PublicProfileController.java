@@ -15,8 +15,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 
 @RestController
 @RequestMapping("/public/profiles")
@@ -28,6 +28,14 @@ public class PublicProfileController {
 
     private final PublicProfileService profiles;
     private final RecentAttempts cvLimiter = new RecentAttempts(CV_DOWNLOADS_PER_MINUTE, Duration.ofMinutes(1), 2_000);
+    private Clock clock = Clock.systemUTC();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setClock(Clock clock) {
+        if (clock != null) {
+            this.clock = clock;
+        }
+    }
 
     @Operation(summary = "A public profile by its address name", description = "404 for an unknown name and a profile turned off alike")
     @GetMapping("/{slug}")
@@ -38,7 +46,7 @@ public class PublicProfileController {
     @Operation(summary = "Download the public CV/dossier PDF or kept CV attached to a public profile")
     @GetMapping("/{slug}/cv.pdf")
     public ResponseEntity<byte[]> publicCv(@PathVariable String slug, HttpServletRequest http) {
-        if (!cvLimiter.tryAcquire(ClientAddress.of(http), Instant.now())) {
+        if (!cvLimiter.tryAcquire(ClientAddress.of(http), clock.instant())) {
             throw new TooManyRequestsException("Too many CV downloads: try again shortly", Duration.ofMinutes(1));
         }
         PublicProfileService.PublicCvDownload download = profiles.publicCvFile(slug);

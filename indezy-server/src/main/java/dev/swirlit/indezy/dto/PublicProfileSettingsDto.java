@@ -15,16 +15,21 @@ public record PublicProfileSettingsDto(
     @Size(min = 3, max = User.PUBLIC_PROFILE_SLUG_MAX)
     @Pattern(regexp = SLUG_PATTERN, message = "Use lower-case letters, digits and dashes") String slug,
     Long cvProfileId,
-    Boolean useKeptCv) {
+    Boolean useKeptCv,
+    Long version) {
 
     public static final String SLUG_PATTERN = "[a-z0-9]++(?:-[a-z0-9]++)*+";
 
     public PublicProfileSettingsDto(boolean enabled, String slug) {
-        this(enabled, slug, null, false);
+        this(enabled, slug, null, false, null);
     }
 
     public PublicProfileSettingsDto(boolean enabled, String slug, Long cvProfileId) {
-        this(enabled, slug, cvProfileId, false);
+        this(enabled, slug, cvProfileId, false, null);
+    }
+
+    public PublicProfileSettingsDto(boolean enabled, String slug, Long cvProfileId, Boolean useKeptCv) {
+        this(enabled, slug, cvProfileId, useKeptCv, null);
     }
 
     // Checked as it is kept: trimmed, in lower case, and none when blank.

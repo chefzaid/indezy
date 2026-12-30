@@ -202,12 +202,13 @@ public class UserService {
         log.debug("Updating user preferences for user ID: {}", userId);
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.USER_NOT_FOUND, userId)));
-        
+        OptimisticLocks.check(User.class, userId, preferencesDto.getVersion(), user.getVersion());
+
         userMapper.updatePreferences(preferencesDto, user);
         if (preferencesDto.getDashboardWidgets() != null) {
             user.setDashboardLayout(DashboardLayout.write(preferencesDto.getDashboardWidgets()));
         }
-        User savedUser = userRepository.save(user);
+        User savedUser = userRepository.saveAndFlush(user);
         return userMapper.toPreferencesDto(savedUser);
     }
 
@@ -229,13 +230,14 @@ public class UserService {
         log.debug("Updating notification settings for user ID: {}", userId);
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.USER_NOT_FOUND, userId)));
-        
+        OptimisticLocks.check(User.class, userId, settingsDto.getVersion(), user.getVersion());
+
         userMapper.updateNotificationSettings(settingsDto, user);
         if (settingsDto.getWeeklyDigestSections() != null) {
             user.setWeeklyDigestSections(settingsDto.getWeeklyDigestSections());
         }
         WeeklyDigestService.prepare(user);
-        User savedUser = userRepository.save(user);
+        User savedUser = userRepository.saveAndFlush(user);
         return withAvailability(userMapper.toNotificationSettingsDto(savedUser));
     }
 

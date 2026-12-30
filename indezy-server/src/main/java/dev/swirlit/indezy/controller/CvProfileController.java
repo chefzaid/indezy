@@ -117,15 +117,18 @@ public class CvProfileController {
         return profiles.duplicate(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), id);
     }
 
-    /** Whether the profile is archived. */
-    public record Archiving(boolean archived) {
+    /** Whether the profile is archived, with optional optimistic-lock version. */
+    public record Archiving(boolean archived, Long version) {
+        public Archiving(boolean archived) {
+            this(archived, null);
+        }
     }
 
     @Operation(summary = "Archive a CV profile, or bring it back",
         description = "Archived: kept, out of the default and of the limit of 20 active profiles")
     @PutMapping("/users/cv-profiles/{id}/archived")
     public CvProfileDtos.Profile archive(@PathVariable Long id, @Valid @RequestBody Archiving archiving) {
-        return profiles.archive(accessGuard.requireWorkspace(null), id, archiving.archived());
+        return profiles.archive(accessGuard.requireWorkspace(null), id, archiving.archived(), archiving.version());
     }
 
     @Operation(summary = "Check a CV profile's dossier before it goes out, without AI",
@@ -138,8 +141,8 @@ public class CvProfileController {
 
     @Operation(summary = "Make a CV profile the default, drawn wherever none is chosen")
     @PutMapping("/users/cv-profiles/{id}/default")
-    public CvProfileDtos.Profile makeDefault(@PathVariable Long id) {
-        return profiles.makeDefault(accessGuard.requireWorkspace(null), id);
+    public CvProfileDtos.Profile makeDefault(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        return profiles.makeDefault(accessGuard.requireWorkspace(null), id, version);
     }
 
     @Operation(summary = "Reorder CV profiles in the workspace list")
@@ -165,8 +168,9 @@ public class CvProfileController {
 
     @Operation(summary = "Set a CV profile back as it was in a revision; the profile as it is now is kept as a revision")
     @PostMapping("/users/cv-profiles/{id}/history/{revisionId}/restore")
-    public CvProfileDtos.Profile restore(@PathVariable Long id, @PathVariable Long revisionId) {
-        return profiles.restore(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), id, revisionId);
+    public CvProfileDtos.Profile restore(@PathVariable Long id, @PathVariable Long revisionId,
+                                         @RequestParam(required = false) Long version) {
+        return profiles.restore(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), id, revisionId, version);
     }
 
     @Operation(summary = "Delete a CV profile", description = "When it was the default, the oldest one left becomes it")

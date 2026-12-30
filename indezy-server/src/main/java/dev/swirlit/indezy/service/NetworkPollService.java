@@ -82,6 +82,7 @@ public class NetworkPollService {
         }
         if (post.getPollEndsAt() != null && clock.instant().isBefore(post.getPollEndsAt())) {
             post.setPollEndsAt(clock.instant());
+            posts.flushPost(post);
         }
         return posts.reread(post, userId);
     }

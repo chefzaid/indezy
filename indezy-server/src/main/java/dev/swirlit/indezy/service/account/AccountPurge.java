@@ -146,6 +146,11 @@ public class AccountPurge {
         rows += jdbc.update("DELETE FROM network_files WHERE message_id IN " + orphanMessages);
         rows += jdbc.update("DELETE FROM network_messages WHERE conversation_id IN " + orphans);
         rows += jdbc.update("DELETE FROM network_conversations WHERE id IN " + orphans);
+        // Transfer ownership of surviving group conversations created by the purged account to the earliest remaining member.
+        rows += jdbc.update("UPDATE network_conversations c SET created_by = (" +
+            "SELECT m.user_id FROM network_conversation_members m WHERE m.conversation_id = c.id " +
+            "ORDER BY m.created_at ASC, m.id ASC LIMIT 1) " +
+            "WHERE c.created_by = ? AND EXISTS (SELECT 1 FROM network_conversation_members m WHERE m.conversation_id = c.id)", u);
         // The events the account organizes go, with their answers and what told of them.
         String meetups = "(SELECT id FROM network_meetups WHERE organizer_id = ?)";
         rows += jdbc.update("DELETE FROM network_meetup_comments WHERE author_id = ? OR meetup_id IN " + meetups, u, u);

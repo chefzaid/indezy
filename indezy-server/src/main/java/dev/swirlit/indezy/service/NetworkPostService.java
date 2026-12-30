@@ -269,6 +269,11 @@ public class NetworkPostService {
         members.save(member);
     }
 
+    /** Flushes a mutated post so callers reading {@link NetworkPost#getVersion()} receive the incremented version immediately. */
+    void flushPost(NetworkPost post) {
+        posts.saveAndFlush(post);
+    }
+
     /** Deletes the post with its likes, comments, versions, saves, impressions and notifications: by its author or the moderators. */
     void remove(NetworkPost post) {
         likes.deleteByPostId(post.getId());

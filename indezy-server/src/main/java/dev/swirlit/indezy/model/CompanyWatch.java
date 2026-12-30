@@ -61,9 +61,6 @@ public class CompanyWatch {
 
     @PrePersist
     void onCreate() {
-        if (createdAt == null) {
-            createdAt = LocalDateTime.now();
-        }
         if (kind == null) {
             kind = NetworkReviewKind.CLIENT;
         }

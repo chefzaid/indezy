@@ -200,13 +200,15 @@ class ApiRateLimitFilterTest {
         assertThat(ApiRateLimitFilter.classify(request("GET", "/api/public/help/guide/other", "1.2.3.4"), "/public/help/guide/other"))
             .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC);
         for (String heavyPub : List.of("/public/compliance-packs/1", "/public/cv-shares/dossier",
+                "/public/calendar/tok.ics", "/public/booking/ics/tok-1",
                 "/public/mission-portal/tok-1/compliance/4", "/public/calculators/tjm", "/public/tools/facturx-check",
                 "/public/market-report", "/public/network-files/1", "/public/help/guide/feedback")) {
             assertThat(ApiRateLimitFilter.classify(request("GET", "/api" + heavyPub, "1.2.3.4"), heavyPub))
                 .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC_HEAVY);
         }
         for (String heavyPubWrite : List.of("/public/testimonials/tok", "/public/activity-reports/decision",
-                "/public/mission-portal/tok-1/cras/9/decision", "/public/booking/alice/slots")) {
+                "/public/mission-portal/tok-1/cras/9/decision", "/public/booking/alice/slots",
+                "/public/network-invitations/tok-1/decline", "/public/weekly-digest/unsubscribe")) {
             assertThat(ApiRateLimitFilter.classify(request("POST", "/api" + heavyPubWrite, "1.2.3.4"), heavyPubWrite))
                 .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC_HEAVY);
         }
@@ -222,7 +224,10 @@ class ApiRateLimitFilterTest {
                 .isEqualTo(ApiRateLimitFilter.Tier.AI);
         }
         for (String heavyApi : List.of("/invoices/1/pdf", "/invoices/1/docx", "/invoices/1/zip", "/invoices/1/email",
-                "/quotes/1/email", "/contacts/csv", "/projects/10/portal-links",
+                "/quotes/1/email", "/contacts/csv", "/projects/10/portal-links", "/bookings/5/ics",
+                "/users/notifications/test-digest", "/push/test", "/support/requests",
+                "/contacts/emails/scheduled/4/retry", "/network/benchmark", "/analytics/skill-roi",
+                "/projects/review/1", "/simulators/levers", "/simulators/holding",
                 "/contacts/import", "/dossiers/me", "/users/cv-profiles/preview", "/network/stream",
                 "/simulators/optimize", "/simulators/sweep", "/simulators/project", "/simulators/reverse")) {
             assertThat(ApiRateLimitFilter.classify(request("POST", "/api" + heavyApi, "1.2.3.4"), heavyApi))

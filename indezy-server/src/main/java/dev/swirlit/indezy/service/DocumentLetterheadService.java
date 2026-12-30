@@ -9,6 +9,8 @@ import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.pdf.Letterhead;
 import dev.swirlit.indezy.repository.DocumentLetterheadRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
+import dev.swirlit.indezy.repository.InvoiceRepository;
+import dev.swirlit.indezy.repository.QuoteRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -31,10 +33,18 @@ public class DocumentLetterheadService {
     private final MalwareScanner scanner;
     private final Transactions transactions;
     private UserStorageQuotaService storageQuota;
+    private InvoiceRepository invoices;
+    private QuoteRepository quotes;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setStorageQuota(UserStorageQuotaService quota) {
         this.storageQuota = quota;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setDocumentReferences(InvoiceRepository invoiceRepo, QuoteRepository quoteRepo) {
+        this.invoices = invoiceRepo;
+        this.quotes = quoteRepo;
     }
 
     /** Checks and scans the letterhead outside any transaction, then keeps it. */
@@ -51,9 +61,13 @@ public class DocumentLetterheadService {
             originalName.replace('\\', '/').substring(originalName.replace('\\', '/').lastIndexOf('/') + 1).replaceAll("[\\p{Cntrl}\"]", "");
         return transactions.write(() -> {
             Freelance freelance = freelance(freelanceId);
+            Long oldId = freelance.getBilling() == null ? null : freelance.getBilling().getLetterheadId();
+            boolean deleteOld = oldId != null && isUnreferenced(oldId);
+            long replacedBytes = deleteOld ? letterheads.findById(oldId)
+                .map(existing -> existing.getContent() == null ? 0L : (long) existing.getContent().length).orElse(0L) : 0L;
             UserStorageQuotaService quota = this.storageQuota;
             if (quota != null) {
-                quota.checkWorkspaceQuota(freelanceId, bytes.length, 0L);
+                quota.checkWorkspaceQuota(freelanceId, bytes.length, replacedBytes);
             }
             DocumentLetterhead letterhead = new DocumentLetterhead();
             letterhead.setFreelanceId(freelanceId);
@@ -65,20 +79,35 @@ public class DocumentLetterheadService {
             billing.setLetterheadId(saved.getId());
             freelance.setBilling(billing);
             freelances.saveAndFlush(freelance);
+            if (deleteOld) {
+                letterheads.deleteById(oldId);
+            }
             log.info("Workspace {} set letterhead {} ({} pages)", freelanceId, saved.getId(), pages);
             return BillingIdentityService.toDto(freelance);
         });
     }
 
-    /** Stops drawing the letterhead under the documents to come; those issued with it keep it. */
+    /** Stops drawing the letterhead under the documents to come; those issued with it keep it, and unreferenced blobs are reclaimed. */
     @Transactional
     public BillingIdentityDto remove(Long freelanceId) {
         Freelance freelance = freelance(freelanceId);
         if (freelance.getBilling() != null) {
+            Long oldId = freelance.getBilling().getLetterheadId();
             freelance.getBilling().setLetterheadId(null);
             freelances.saveAndFlush(freelance);
+            if (oldId != null && isUnreferenced(oldId)) {
+                letterheads.deleteById(oldId);
+            }
         }
         return BillingIdentityService.toDto(freelance);
+    }
+
+    private boolean isUnreferenced(Long letterheadId) {
+        InvoiceRepository invoiceRepo = this.invoices;
+        QuoteRepository quoteRepo = this.quotes;
+        return invoiceRepo != null && quoteRepo != null &&
+            !invoiceRepo.existsBySellerLetterheadId(letterheadId) &&
+            !quoteRepo.existsBySellerLetterheadId(letterheadId);
     }
 
     @Transactional(readOnly = true)

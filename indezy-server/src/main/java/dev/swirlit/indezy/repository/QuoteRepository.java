@@ -26,4 +26,12 @@ public interface QuoteRepository extends JpaRepository<Quote, Long> {
     boolean existsByClientId(Long clientId);
 
     boolean existsByProjectId(Long projectId);
+
+    boolean existsByTermsFileId(Long termsFileId);
+
+    boolean existsBySellerLogoId(Long logoId);
+
+    boolean existsBySellerLetterheadId(Long letterheadId);
+
+    boolean existsBySellerFontFileId(Long fontFileId);
 }

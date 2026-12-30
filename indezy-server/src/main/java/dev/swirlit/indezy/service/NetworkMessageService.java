@@ -224,6 +224,9 @@ public class NetworkMessageService {
     @Transactional
     public ProjectDto take(Long userId, Long messageId) {
         network.requireMember(userId);
+        if (networkLimits != null) {
+            networkLimits.notSuspended(userId);
+        }
         NetworkMessage message = readable(userId, messageId);
         if (message.getCard() == null || message.isDeleted()) {
             throw new InvalidStateException("This message shares no opportunity");

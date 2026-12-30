@@ -66,7 +66,7 @@ public final class SimulatorDtos {
 
     public record HouseholdInput(
         Boolean married,
-        Integer children,
+        @Min(0) @Max(20) Integer children,
         BigDecimal spouseTaxableIncome,
         BigDecimal otherPersonalIncome,
         Boolean impatriateRegime,
@@ -117,18 +117,18 @@ public final class SimulatorDtos {
         BigDecimal travelAndMeals,
         BigDecimal otherDeductible,
         BigDecimal subcontracting,
-        Integer kmPerYear,
-        Integer vehicleHorsepower,
+        @Min(0) @Max(200000) Integer kmPerYear,
+        @Min(1) @Max(20) Integer vehicleHorsepower,
         Boolean vehicleElectric,
         BigDecimal companyVehicleAnnualCost,
         BigDecimal companyVehicleAndCap,
         BigDecimal companyBikeLeaseAnnual,
         BigDecimal homeOfficeRentMonthly,
         BigDecimal homeOfficeUtilitiesAnnual,
-        Integer grandDeplacementDays,
+        @Min(0) @Max(365) Integer grandDeplacementDays,
         Boolean grandDeplacementParis,
         Integer grandDeplacementMonthNumber,
-        Integer mealAloneDays,
+        @Min(0) @Max(365) Integer mealAloneDays,
         Boolean forceStatusOverhead,
         BigDecimal businessMealsAnnual,
         BigDecimal soloMealAvgTtc,
@@ -225,7 +225,7 @@ public final class SimulatorDtos {
         Boolean acreEligible,
         BigDecimal acreRateOverride,
         BigDecimal areDailyAmount,
-        Integer areRemainingDays,
+        @Min(0) @Max(1095) Integer areRemainingDays,
         AreMode areMode,
         Boolean hasEmployee,
         BigDecimal employeeAnnualGross
@@ -319,7 +319,7 @@ public final class SimulatorDtos {
         @Min(2025) @Max(2035) Integer taxYear,
         @DecimalMin("0") @DecimalMax("50000") BigDecimal tjm,
         @Min(0) @Max(365) Integer billedDays,
-        BigDecimal forfaitRevenue,
+        @DecimalMin("0") @DecimalMax("10000000") BigDecimal forfaitRevenue,
         Boolean vatOptIn,
         LegalStatus status,
         @Valid HouseholdInput household,
@@ -657,7 +657,13 @@ public final class SimulatorDtos {
         }
     }
 
-    public record MultiYearStep(int yearOffset, LegalStatus status, BigDecimal tjm, Integer billedDays, Boolean acreEligible, AreMode areMode) {
+    public record MultiYearStep(
+        @Min(0) @Max(20) int yearOffset,
+        LegalStatus status,
+        @DecimalMin("0") @DecimalMax("50000") BigDecimal tjm,
+        @Min(0) @Max(365) Integer billedDays,
+        Boolean acreEligible,
+        AreMode areMode) {
     }
 
     public record MultiYearRequest(@Valid @NotNull SimulationInput baseInput, @Size(max = 10) List<@Valid MultiYearStep> steps) {

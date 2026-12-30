@@ -191,7 +191,7 @@ class UserServiceTest {
     void updateUserPreferences_ShouldMapAndSave() {
         UserPreferencesDto prefs = new UserPreferencesDto();
         when(userRepository.findById(1L)).thenReturn(Optional.of(testUser));
-        when(userRepository.save(testUser)).thenReturn(testUser);
+        when(userRepository.saveAndFlush(testUser)).thenReturn(testUser);
         when(userMapper.toPreferencesDto(testUser)).thenReturn(prefs);
 
         assertThat(userService.updateUserPreferences(1L, prefs)).isSameAs(prefs);
@@ -213,7 +213,7 @@ class UserServiceTest {
     void updateNotificationSettings_ShouldMapAndSave() {
         UserNotificationSettingsDto settings = new UserNotificationSettingsDto();
         when(userRepository.findById(1L)).thenReturn(Optional.of(testUser));
-        when(userRepository.save(testUser)).thenReturn(testUser);
+        when(userRepository.saveAndFlush(testUser)).thenReturn(testUser);
         when(userMapper.toNotificationSettingsDto(testUser)).thenReturn(settings);
 
         settings.setWeeklyReports(true);

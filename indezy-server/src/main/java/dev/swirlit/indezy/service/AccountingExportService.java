@@ -92,29 +92,47 @@ public class AccountingExportService {
     private final InvoiceRepository invoices;
     private final FreelanceRepository freelances;
     private ExpenseRepository expenses;
+    private Transactions transactions = Transactions.inline();
 
     @Autowired(required = false)
     void setExpenses(ExpenseRepository expenseRepo) {
         this.expenses = expenseRepo;
     }
 
-    @Transactional(readOnly = true)
+    @Autowired(required = false)
+    void setTransactions(Transactions tx) {
+        if (tx != null) {
+            this.transactions = tx;
+        }
+    }
+
+    private record ExportData(List<Invoice> issued, List<Expense> yearExpenses, boolean vatExempt, String siret) {
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public ExportFile export(Long freelanceId, int year, Format format, DocumentLanguage language) {
-        List<Invoice> issued = invoices.findByFreelanceIdOrderByCreatedAtDesc(freelanceId).stream()
-            .filter(invoice -> invoice.getNumber() != null && invoice.getIssueDate() != null).toList();
-        if (format == Format.FEC) {
+        ExportData data = transactions.read(() -> {
+            List<Invoice> issued = invoices.findByFreelanceIdOrderByCreatedAtDesc(freelanceId).stream()
+                .filter(invoice -> invoice.getNumber() != null && invoice.getIssueDate() != null).toList();
+            if (format != Format.FEC) {
+                return new ExportData(issued, List.of(), false, null);
+            }
             ExpenseRepository expenseRepo = this.expenses;
             List<Expense> yearExpenses = expenseRepo == null ? List.of() :
                 expenseRepo.findByFreelanceIdAndSpentOnBetweenOrderBySpentOnDescIdDesc(
                     freelanceId, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31));
-            boolean vatExempt = freelances.findById(freelanceId).map(Freelance::getBilling)
-                .map(BillingIdentity::getVatExempt).orElse(false);
-            return new ExportFile(fecName(freelanceId, year), "text/plain; charset=UTF-8",
-                fec(issued, yearExpenses, year, vatExempt).getBytes(StandardCharsets.UTF_8));
+            BillingIdentity billing = freelances.findById(freelanceId).map(Freelance::getBilling).orElse(null);
+            boolean vatExempt = billing != null && Boolean.TRUE.equals(billing.getVatExempt());
+            String siret = billing == null ? null : billing.getSiret();
+            return new ExportData(issued, yearExpenses, vatExempt, siret);
+        });
+        if (format == Format.FEC) {
+            return new ExportFile(fecName(data.siret(), year), "text/plain; charset=UTF-8",
+                fec(data.issued(), data.yearExpenses(), year, data.vatExempt()).getBytes(StandardCharsets.UTF_8));
         }
         boolean english = language == DocumentLanguage.EN;
         return new ExportFile((english ? "invoices-" : "factures-") + year + ".csv", "text/csv; charset=UTF-8",
-            ("﻿" + register(issued, year, english)).getBytes(StandardCharsets.UTF_8));
+            ("﻿" + register(data.issued(), year, english)).getBytes(StandardCharsets.UTF_8));
     }
 
     /**
@@ -274,8 +292,7 @@ public class AccountingExportService {
     }
 
     /** {@code <SIREN>FEC<closing date>.txt}, as the tax administration names it, or without the SIREN until it is known. */
-    private String fecName(Long freelanceId, int year) {
-        String siret = freelances.findById(freelanceId).map(Freelance::getBilling).map(BillingIdentity::getSiret).orElse(null);
+    private static String fecName(String siret, int year) {
         String digits = siret == null ? null : siret.replaceAll("\\s+", "");
         return (digits != null && digits.length() >= 9 ? digits.substring(0, 9) : "") + "FEC" + year + "1231.txt";
     }

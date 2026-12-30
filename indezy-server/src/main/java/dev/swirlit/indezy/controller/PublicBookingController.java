@@ -23,8 +23,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 
 /** What a booking link shows a recruiter, without an account; an unknown or closed link answers 404. */
 @RestController
@@ -39,6 +39,14 @@ public class PublicBookingController {
     private final BookingService bookings;
     private final RecentAttempts icsLimiter = new RecentAttempts(ICS_PER_MINUTE, Duration.ofMinutes(1), 2_000);
     private final RecentAttempts cancelLimiter = new RecentAttempts(CANCEL_PER_HOUR, Duration.ofHours(1), 2_000);
+    private Clock clock = Clock.systemUTC();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setClock(Clock clock) {
+        if (clock != null) {
+            this.clock = clock;
+        }
+    }
 
     @Operation(summary = "The free starts of the link, day by day")
     @GetMapping("/{slug}")
@@ -56,7 +64,7 @@ public class PublicBookingController {
     @Operation(summary = "Download the .ics calendar invite of a booked call")
     @GetMapping("/ics/{token}")
     public ResponseEntity<String> downloadIcs(@PathVariable String token, HttpServletRequest http) {
-        if (!icsLimiter.tryAcquire(ClientAddress.of(http), Instant.now())) {
+        if (!icsLimiter.tryAcquire(ClientAddress.of(http), clock.instant())) {
             throw new TooManyRequestsException("Too many calendar requests: try again shortly", Duration.ofMinutes(1));
         }
         return ResponseEntity.ok()
@@ -69,7 +77,7 @@ public class PublicBookingController {
     @Operation(summary = "Cancel a booked call using the link sent to the recruiter")
     @PostMapping("/cancel/{token}")
     public BookingDtos.Confirmation cancelByToken(@PathVariable String token, HttpServletRequest http) {
-        if (!cancelLimiter.tryAcquire(ClientAddress.of(http), Instant.now())) {
+        if (!cancelLimiter.tryAcquire(ClientAddress.of(http), clock.instant())) {
             throw new TooManyRequestsException("Too many cancellation requests: try again later", Duration.ofHours(1));
         }
         return bookings.cancelByToken(token);

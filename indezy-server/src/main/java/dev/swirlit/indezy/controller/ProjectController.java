@@ -130,9 +130,10 @@ public class ProjectController {
     public ProjectDto updateProjectStatus(@PathVariable Long id,
                                           @RequestParam ProjectStatus status,
                                           @RequestParam(required = false) RefusedBy refusedBy,
-                                          @RequestParam(required = false) LostReason lostReason) {
+                                          @RequestParam(required = false) LostReason lostReason,
+                                          @RequestParam(required = false) Long version) {
         accessGuard.requireProject(id);
-        return projectService.updateStatus(id, status, refusedBy, lostReason);
+        return projectService.updateStatus(id, status, refusedBy, lostReason, version);
     }
 
     @Operation(summary = "Change the status, source, season or tags of several opportunities, or archive, restore or delete them, at once")

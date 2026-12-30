@@ -111,8 +111,10 @@ public class CompanyScorecardService {
                 offers += throughOffer ? 1 : 0;
             }
             if ((status == ProjectStatus.WON || status.isRefused()) && project.getCreatedAt() != null) {
+                LocalDate createdDate = project.getCreatedAt().atZone(java.time.ZoneId.systemDefault())
+                    .withZoneSameInstant(dev.swirlit.indezy.scraping.FrenchDates.PARIS).toLocalDate();
                 project.getSteps().stream().map(InterviewStep::getDate).filter(Objects::nonNull).max(Comparable::compareTo)
-                    .map(last -> ChronoUnit.DAYS.between(project.getCreatedAt().toLocalDate(), LocalDate.from(last)))
+                    .map(last -> ChronoUnit.DAYS.between(createdDate, LocalDate.from(last)))
                     .filter(days -> days >= 0).ifPresent(processes::add);
             }
             boolean asMiddleman = project.getMiddleman() != null && companyId.equals(project.getMiddleman().getId());

@@ -97,12 +97,13 @@ public class PublicProfileService {
     public PublicProfileSettingsDto settings(Long userId) {
         User user = user(userId);
         return new PublicProfileSettingsDto(user.getPublicProfileEnabled(), user.getPublicProfileSlug(),
-            user.getPublicCvProfileId(), Boolean.TRUE.equals(user.getPublicUseKeptCv()));
+            user.getPublicCvProfileId(), Boolean.TRUE.equals(user.getPublicUseKeptCv()), user.getVersion());
     }
 
     /** Saves the settings; showing the profile needs an address name, and a name taken by another account is refused. */
     public PublicProfileSettingsDto update(Long userId, PublicProfileSettingsDto settings) {
         User user = user(userId);
+        OptimisticLocks.check(User.class, userId, settings.version(), user.getVersion());
         String slug = settings.slug();
         if (settings.enabled() && slug == null) {
             throw new IllegalArgumentException("Choose the address of the public profile before showing it");
@@ -127,8 +128,8 @@ public class PublicProfileService {
         user.setPublicProfileEnabled(settings.enabled());
         user.setPublicCvProfileId(cvProfileId);
         user.setPublicUseKeptCv(useKeptCv ? Boolean.TRUE : null);
-        users.save(user);
-        return new PublicProfileSettingsDto(user.getPublicProfileEnabled(), slug, cvProfileId, useKeptCv);
+        user = users.saveAndFlush(user);
+        return new PublicProfileSettingsDto(user.getPublicProfileEnabled(), slug, cvProfileId, useKeptCv, user.getVersion());
     }
 
     @Transactional(readOnly = true)

@@ -20,4 +20,6 @@ public class UserNotificationSettingsDto {
     private Boolean newOffersBadge;
     /** Whether this deployment can send emails at all; read-only. */
     private boolean emailsAvailable;
+    /** Optimistic-lock version of the backing user account. */
+    private Long version;
 }

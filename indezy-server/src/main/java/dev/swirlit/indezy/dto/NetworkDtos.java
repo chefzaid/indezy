@@ -419,7 +419,10 @@ public final class NetworkDtos {
     }
 
     /** What the member writes about themselves, and whether their page lists their won missions. */
-    public record About(@Size(max = 1000) String about, boolean showMissions) {
+    public record About(@Size(max = 1000) String about, boolean showMissions, Long version) {
+        public About(String about, boolean showMissions) {
+            this(about, showMissions, null);
+        }
     }
 
     /** A mission the member won, as their page lists it: never its client. */

@@ -10,6 +10,8 @@ import dev.swirlit.indezy.model.enums.DocumentFont;
 import dev.swirlit.indezy.pdf.FontCheck;
 import dev.swirlit.indezy.repository.DocumentFontFileRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
+import dev.swirlit.indezy.repository.InvoiceRepository;
+import dev.swirlit.indezy.repository.QuoteRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -33,10 +35,18 @@ public class DocumentFontService {
     private final MalwareScanner scanner;
     private final Transactions transactions;
     private UserStorageQuotaService storageQuota;
+    private InvoiceRepository invoices;
+    private QuoteRepository quotes;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setStorageQuota(UserStorageQuotaService quota) {
         this.storageQuota = quota;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setDocumentReferences(InvoiceRepository invoiceRepo, QuoteRepository quoteRepo) {
+        this.invoices = invoiceRepo;
+        this.quotes = quoteRepo;
     }
 
     /** Checks and scans the faces outside any transaction (a scan can take a while), then keeps them. */
@@ -62,9 +72,15 @@ public class DocumentFontService {
 
     private BillingIdentityDto keep(Long freelanceId, String family, byte[] regular, byte[] bold) {
         Freelance freelance = freelances.findById(freelanceId).orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
+        Long oldId = freelance.getBilling() == null ? null : freelance.getBilling().getFontFileId();
+        boolean deleteOld = oldId != null && isUnreferenced(oldId);
+        long replacedBytes = deleteOld ? fonts.findById(oldId)
+            .map(existing -> (existing.getRegular() == null ? 0L : (long) existing.getRegular().length) +
+                (existing.getBold() == null ? 0L : (long) existing.getBold().length))
+            .orElse(0L) : 0L;
         UserStorageQuotaService quota = this.storageQuota;
         if (quota != null) {
-            quota.checkWorkspaceQuota(freelanceId, (long) regular.length + (bold == null ? 0L : bold.length), 0L);
+            quota.checkWorkspaceQuota(freelanceId, (long) regular.length + (bold == null ? 0L : bold.length), replacedBytes);
         }
         DocumentFontFile file = new DocumentFontFile();
         file.setFreelanceId(freelanceId);
@@ -78,23 +94,38 @@ public class DocumentFontService {
         billing.setFont(DocumentFont.CUSTOM);
         freelance.setBilling(billing);
         freelances.saveAndFlush(freelance);
+        if (deleteOld) {
+            fonts.deleteById(oldId);
+        }
         log.info("Workspace {} set document font {} ({})", freelanceId, saved.getId(), saved.getFamily());
         return BillingIdentityService.toDto(freelance);
     }
 
-    /** Stops using the font for the documents to come, back to the sans-serif one; those issued with it keep it. */
+    /** Stops using the font for the documents to come, back to the sans-serif one; unreferenced font files are reclaimed. */
     @Transactional
     public BillingIdentityDto remove(Long freelanceId) {
         Freelance freelance = freelances.findById(freelanceId).orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
         BillingIdentity billing = freelance.getBilling();
         if (billing != null) {
+            Long oldId = billing.getFontFileId();
             billing.setFontFileId(null);
             billing.setFontFamily(null);
             if (billing.getFont() == DocumentFont.CUSTOM) {
                 billing.setFont(DocumentFont.SANS);
             }
             freelances.saveAndFlush(freelance);
+            if (oldId != null && isUnreferenced(oldId)) {
+                fonts.deleteById(oldId);
+            }
         }
         return BillingIdentityService.toDto(freelance);
+    }
+
+    private boolean isUnreferenced(Long fontFileId) {
+        InvoiceRepository invoiceRepo = this.invoices;
+        QuoteRepository quoteRepo = this.quotes;
+        return invoiceRepo != null && quoteRepo != null &&
+            !invoiceRepo.existsBySellerFontFileId(fontFileId) &&
+            !quoteRepo.existsBySellerFontFileId(fontFileId);
     }
 }

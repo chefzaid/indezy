@@ -77,7 +77,9 @@ public class TestimonialService {
         String recipient;
         String email;
         if (request.contactId() != null) {
-            Contact contact = contacts.findById(request.contactId()).orElseThrow(() -> new ResourceNotFoundException("Contact not found"));
+            Contact contact = contacts.findById(request.contactId())
+                .filter(c -> c.getFreelance() != null && freelanceId.equals(c.getFreelance().getId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Contact not found"));
             recipient = name(contact);
             email = blankToNull(contact.getEmail());
         } else if (request.recipientEmail() != null || request.recipientFirstName() != null || request.recipientLastName() != null) {

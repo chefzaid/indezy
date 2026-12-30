@@ -54,4 +54,6 @@ public class UserPreferencesDto {
     /** The dashboard's blocks in the account's order, shown or hidden; left as they are when absent. */
     @Size(max = 20)
     private List<@Valid DashboardWidgetDto> dashboardWidgets;
+    /** Optimistic-lock version of the backing user account. */
+    private Long version;
 }

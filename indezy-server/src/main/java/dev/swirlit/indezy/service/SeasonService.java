@@ -16,6 +16,7 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -42,6 +43,14 @@ public class SeasonService {
     private final FreelanceRepository freelanceRepository;
     private final ProjectRepository projectRepository;
     private final SeasonMapper seasonMapper;
+    private Clock clock = Clock.systemUTC();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setClock(Clock clock) {
+        if (clock != null) {
+            this.clock = clock;
+        }
+    }
 
     @Transactional(readOnly = true)
     public List<SeasonDto> findByFreelanceId(Long freelanceId) {
@@ -153,7 +162,7 @@ public class SeasonService {
         }
     }
 
-    private static LocalDate today() {
-        return LocalDate.now(PARIS);
+    private LocalDate today() {
+        return LocalDate.now(clock.withZone(PARIS));
     }
 }

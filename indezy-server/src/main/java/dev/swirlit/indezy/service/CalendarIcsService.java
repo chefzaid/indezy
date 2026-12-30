@@ -50,7 +50,15 @@ public class CalendarIcsService {
     private final UserRepository users;
     private BookingPageRepository bookingPages;
     private dev.swirlit.indezy.repository.UnavailabilityPeriodRepository unavailability;
+    private Transactions transactions = Transactions.inline();
     private Clock clock = Clock.systemUTC();
+
+    @Autowired(required = false)
+    void setTransactions(Transactions tx) {
+        if (tx != null) {
+            this.transactions = tx;
+        }
+    }
 
     @Autowired(required = false)
     void setBookingPages(BookingPageRepository repository) {
@@ -100,43 +108,64 @@ public class CalendarIcsService {
         freelances.save(freelance);
     }
 
+    private record StepSnapshot(Long id, LocalDateTime date, String title, String role, String companyName,
+                                String workAddress, String notes, StepStatus status) {
+        static StepSnapshot from(InterviewStep step) {
+            Project project = step.getProject();
+            String role = project != null ? project.getRole() : null;
+            String company = project != null && project.getClient() != null ? project.getClient().getCompanyName() : null;
+            String workAddress = project != null ? project.getWorkAddress() : null;
+            return new StepSnapshot(step.getId(), step.getDate(), step.getTitle(), role, company,
+                workAddress, step.getNotes(), step.getStatus());
+        }
+    }
+
+    private record WorkspaceCalendarData(List<StepSnapshot> steps, String location, List<Booking> bookings,
+                                         List<dev.swirlit.indezy.model.UnavailabilityPeriod> periods) {
+    }
+
     /** Exports the workspace's calendar via its private feed token (404 when unknown or account inactive). */
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public String exportByFeedToken(String token) {
         if (token == null || token.isBlank()) {
             throw new ResourceNotFoundException("Calendar feed not found");
         }
         String cleaned = token.strip();
-        Freelance freelance = freelances.findByCalendarFeedTokenHash(Tokens.sha256Hex(cleaned))
+        Long freelanceId = transactions.read(() -> freelances.findByCalendarFeedTokenHash(Tokens.sha256Hex(cleaned))
             .or(() -> freelances.findByCalendarFeedToken(cleaned))
             .filter(this::ownerActive)
-            .orElseThrow(() -> new ResourceNotFoundException("Calendar feed not found"));
-        return exportWorkspace(freelance.getId());
+            .map(Freelance::getId)
+            .orElseThrow(() -> new ResourceNotFoundException("Calendar feed not found")));
+        return exportWorkspace(freelanceId);
     }
 
     /** Exports every dated non-canceled interview step and non-cancelled booking of a workspace. */
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public String exportWorkspace(Long freelanceId) {
+        WorkspaceCalendarData data = transactions.read(() -> {
+            List<StepSnapshot> stepSnapshots = steps.findDatedByFreelanceId(freelanceId).stream()
+                .filter(step -> step.getDate() != null && !EXCLUDED_STEP_STATUSES.contains(step.getStatus()))
+                .map(StepSnapshot::from)
+                .toList();
+            String location = bookingPages == null ? null :
+                bookingPages.findByFreelanceId(freelanceId).map(BookingPage::getLocation).orElse(null);
+            List<Booking> activeBookings = bookings.findByFreelanceIdOrderByStartsAtAsc(freelanceId).stream()
+                .filter(booking -> booking.getCancelledAt() == null)
+                .toList();
+            List<dev.swirlit.indezy.model.UnavailabilityPeriod> periods = unavailability == null ? List.of() :
+                unavailability.findByFreelanceIdOrderByStartDateAscIdAsc(freelanceId);
+            return new WorkspaceCalendarData(stepSnapshots, location, activeBookings, periods);
+        });
         Instant stamp = clock.instant();
         StringBuilder ics = beginCalendar("Indezy");
-        List<InterviewStep> allSteps = steps.findDatedByFreelanceId(freelanceId);
-        for (InterviewStep step : allSteps) {
-            if (step.getDate() != null && !EXCLUDED_STEP_STATUSES.contains(step.getStatus())) {
-                appendStep(ics, step, stamp);
-            }
+        for (StepSnapshot step : data.steps()) {
+            appendStep(ics, step, stamp);
         }
-        String location = bookingPages == null ? null :
-            bookingPages.findByFreelanceId(freelanceId).map(BookingPage::getLocation).orElse(null);
-        List<Booking> allBookings = bookings.findByFreelanceIdOrderByStartsAtAsc(freelanceId);
-        for (Booking booking : allBookings) {
-            if (booking.getCancelledAt() == null) {
-                appendBooking(ics, booking, null, location, stamp);
-            }
+        for (Booking booking : data.bookings()) {
+            appendBooking(ics, booking, null, data.location(), stamp);
         }
-        if (unavailability != null) {
-            for (dev.swirlit.indezy.model.UnavailabilityPeriod period : unavailability.findByFreelanceIdOrderByStartDateAscIdAsc(freelanceId)) {
-                appendUnavailability(ics, period, stamp);
-            }
+        for (dev.swirlit.indezy.model.UnavailabilityPeriod period : data.periods()) {
+            appendUnavailability(ics, period, stamp);
         }
         endCalendar(ics);
         return ics.toString();
@@ -166,7 +195,7 @@ public class CalendarIcsService {
             throw new IllegalArgumentException("This interview step has no scheduled date");
         }
         StringBuilder ics = beginCalendar("Indezy");
-        appendStep(ics, step, clock.instant());
+        appendStep(ics, StepSnapshot.from(step), clock.instant());
         endCalendar(ics);
         return ics.toString();
     }
@@ -203,27 +232,26 @@ public class CalendarIcsService {
         line(ics, "END:VCALENDAR");
     }
 
-    private static void appendStep(StringBuilder ics, InterviewStep step, Instant stamp) {
-        LocalDateTime localStart = step.getDate();
+    private static void appendStep(StringBuilder ics, StepSnapshot step, Instant stamp) {
+        LocalDateTime localStart = step.date();
         Instant start = localStart.atZone(PARIS).toInstant();
         Instant end = start.plus(DEFAULT_STEP_DURATION);
-        Project project = step.getProject();
-        String summary = step.getTitle();
-        if (project != null && project.getRole() != null && !project.getRole().isBlank()) {
-            summary = summary + " — " + project.getRole();
+        String summary = step.title();
+        if (step.role() != null && !step.role().isBlank()) {
+            summary = summary + " — " + step.role();
         }
         StringBuilder description = new StringBuilder();
-        if (project != null && project.getClient() != null && project.getClient().getCompanyName() != null) {
-            description.append(project.getClient().getCompanyName());
+        if (step.companyName() != null) {
+            description.append(step.companyName());
         }
-        if (step.getNotes() != null && !step.getNotes().isBlank()) {
+        if (step.notes() != null && !step.notes().isBlank()) {
             if (!description.isEmpty()) {
                 description.append("\n\n");
             }
-            description.append(step.getNotes());
+            description.append(step.notes());
         }
         line(ics, "BEGIN:VEVENT");
-        line(ics, "UID:indezy-step-" + step.getId() + "@indezy");
+        line(ics, "UID:indezy-step-" + step.id() + "@indezy");
         line(ics, "DTSTAMP:" + UTC.format(stamp));
         line(ics, "DTSTART:" + UTC.format(start));
         line(ics, "DTEND:" + UTC.format(end));
@@ -231,10 +259,10 @@ public class CalendarIcsService {
         if (!description.isEmpty()) {
             line(ics, "DESCRIPTION:" + escape(description.toString()));
         }
-        if (project != null && project.getWorkAddress() != null && !project.getWorkAddress().isBlank()) {
-            line(ics, "LOCATION:" + escape(project.getWorkAddress()));
+        if (step.workAddress() != null && !step.workAddress().isBlank()) {
+            line(ics, "LOCATION:" + escape(step.workAddress()));
         }
-        line(ics, "STATUS:" + (step.getStatus() == StepStatus.CANCELED ? "CANCELLED" : "CONFIRMED"));
+        line(ics, "STATUS:" + (step.status() == StepStatus.CANCELED ? "CANCELLED" : "CONFIRMED"));
         line(ics, "END:VEVENT");
     }
 

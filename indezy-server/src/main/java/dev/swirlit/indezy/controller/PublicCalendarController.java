@@ -16,8 +16,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 
 /** Private token-authenticated .ics calendar subscription endpoint for external calendar apps. */
 @RestController
@@ -31,11 +31,19 @@ public class PublicCalendarController {
 
     private final CalendarIcsService calendar;
     private final RecentAttempts byAddress = new RecentAttempts(FEED_REQUESTS_PER_MINUTE, Duration.ofMinutes(1), 2_000);
+    private Clock clock = Clock.systemUTC();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setClock(Clock clock) {
+        if (clock != null) {
+            this.clock = clock;
+        }
+    }
 
     @Operation(summary = "Subscribe to the workspace's .ics calendar feed")
     @GetMapping("/{token}.ics")
     public ResponseEntity<String> feed(@PathVariable String token, HttpServletRequest http) {
-        if (!byAddress.tryAcquire(ClientAddress.of(http), Instant.now())) {
+        if (!byAddress.tryAcquire(ClientAddress.of(http), clock.instant())) {
             throw new TooManyRequestsException("Too many calendar feed requests: try again shortly", Duration.ofMinutes(1));
         }
         return ResponseEntity.ok()

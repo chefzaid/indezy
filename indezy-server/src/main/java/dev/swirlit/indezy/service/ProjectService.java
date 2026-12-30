@@ -431,9 +431,14 @@ public class ProjectService {
     }
 
     public ProjectDto updateStatus(Long id, ProjectStatus status, RefusedBy refusedBy, LostReason lostReason) {
+        return updateStatus(id, status, refusedBy, lostReason, null);
+    }
+
+    public ProjectDto updateStatus(Long id, ProjectStatus status, RefusedBy refusedBy, LostReason lostReason, Long version) {
         log.debug("Updating project status with id: {} to status: {}", id, status);
         Project project = projectRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.PROJECT_NOT_FOUND, id)));
+        OptimisticLocks.check(Project.class, id, version, project.getVersion());
         ProjectStatus previousStatus = project.getStatus();
         project.setStatus(status);
         project.setRefusedBy(refusedBy);

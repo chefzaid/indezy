@@ -71,6 +71,7 @@ class NetworkAboutServiceTest {
 
     @Test
     void savesTheAboutSectionABlankOneCleared() {
+        when(members.saveAndFlush(alice)).thenReturn(alice);
         service.save(2L, new NetworkDtos.About("  Lead Java à Lyon  ", true));
         assertThat(alice.getAbout()).isEqualTo("Lead Java à Lyon");
         assertThat(service.mine(2L)).isEqualTo(new NetworkDtos.About("Lead Java à Lyon", true));
@@ -79,7 +80,7 @@ class NetworkAboutServiceTest {
         assertThat(alice.getAbout()).isNull();
         service.save(2L, new NetworkDtos.About(null, false));
         assertThat(service.mine(2L)).isEqualTo(new NetworkDtos.About(null, false));
-        verify(members, times(3)).save(alice);
+        verify(members, times(3)).saveAndFlush(alice);
     }
 
     @Test

@@ -44,7 +44,7 @@ public class NetworkAboutService {
     @Transactional(readOnly = true)
     public NetworkDtos.About mine(Long userId) {
         NetworkMember member = network.requireMember(userId);
-        return new NetworkDtos.About(member.getAbout(), Boolean.TRUE.equals(member.getShowMissions()));
+        return new NetworkDtos.About(member.getAbout(), Boolean.TRUE.equals(member.getShowMissions()), member.getVersion());
     }
 
     /** Saves the About section (blank clears it) and whether the won missions show. */
@@ -54,11 +54,12 @@ public class NetworkAboutService {
         if (limits != null) {
             limits.notSuspended(userId);
         }
+        OptimisticLocks.check(NetworkMember.class, member.getId(), about.version(), member.getVersion());
         String text = about.about() == null ? null : about.about().strip();
         member.setAbout(text == null || text.isEmpty() ? null : text);
         member.setShowMissions(about.showMissions());
-        members.save(member);
-        return mine(userId);
+        member = members.saveAndFlush(member);
+        return new NetworkDtos.About(member.getAbout(), Boolean.TRUE.equals(member.getShowMissions()), member.getVersion());
     }
 
     /** The member's About section and listed missions; nothing of a private card to a member not following it. */

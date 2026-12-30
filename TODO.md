@@ -10,7 +10,7 @@ Eleventh codebase-verified consolidation pass fixing the `MissionPortalService` 
   - Harden `indezy-web/extension/{popup,options,fill,links,background,glassdoor}.js` (+ EN/FR `_locales` & Node tests): attach event listeners before initial async fetch + `AbortSignal.timeout(8000)`, check `chrome.permissions.request()` grant result, handle `!res?.ok` + `addFailed`, guard fixed-hidden elements / CV injection / PDF-vs-DOCX `accept`, harden `parseContentDispositionFilename` + DOCX fallback + `glassdoor.js` base URL normalization.
   - Fix factual drift in `docs/{security,deployment,operations,owner-actions}.md` and `indezy-web/src/assets/help/{en,fr}/{account,simulators}.md`.
 
-- [ ] **Batch CR — Backend P1 GDPR Erasure PII Leak, Billing Blob Quota Leak, Group Ownership Purge, TX/Flush/TZ/`@Version`/Suspension/Validation/Rate Limits**
+- [x] **Batch CR — Backend P1 GDPR Erasure PII Leak, Billing Blob Quota Leak, Group Ownership Purge, TX/Flush/TZ/`@Version`/Suspension/Validation/Rate Limits**
   - Call `bookings.anonymizeContacts(...)` before detaching `contact_id` in `ContactPrivacyService.erase()`.
   - Reclaim unreferenced billing asset blobs (`DocumentTermsService`, `DocumentLetterheadService`, `DocumentLogoService`, `DocumentFontService`) on replace/remove and credit `replacedBytes` in `UserStorageQuotaService`.
   - Transfer surviving group `created_by` ownership to earliest remaining member in `AccountPurge.network()`.

@@ -8,6 +8,8 @@ import dev.swirlit.indezy.model.DocumentLogo;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.repository.DocumentLogoRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
+import dev.swirlit.indezy.repository.InvoiceRepository;
+import dev.swirlit.indezy.repository.QuoteRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +38,8 @@ public class DocumentLogoService {
     private final DocumentLogoRepository logos;
     private Transactions transactions;
     private UserStorageQuotaService storageQuota;
+    private InvoiceRepository invoices;
+    private QuoteRepository quotes;
 
     @Autowired(required = false)
     void setTransactions(Transactions transactions) {
@@ -45,6 +49,12 @@ public class DocumentLogoService {
     @Autowired(required = false)
     void setStorageQuota(UserStorageQuotaService quota) {
         this.storageQuota = quota;
+    }
+
+    @Autowired(required = false)
+    void setDocumentReferences(InvoiceRepository invoiceRepo, QuoteRepository quoteRepo) {
+        this.invoices = invoiceRepo;
+        this.quotes = quoteRepo;
     }
 
     /** Decodes and resizes the logo outside any DB transaction, then persists in a short write transaction. */
@@ -69,9 +79,13 @@ public class DocumentLogoService {
 
     private BillingIdentityDto persistLogo(Long freelanceId, NetworkImages.Image made) {
         Freelance freelance = freelance(freelanceId);
+        Long oldId = freelance.getBilling() == null ? null : freelance.getBilling().getLogoId();
+        boolean deleteOld = oldId != null && isUnreferenced(oldId);
+        long replacedBytes = deleteOld ? logos.findById(oldId)
+            .map(existing -> existing.getContent() == null ? 0L : (long) existing.getContent().length).orElse(0L) : 0L;
         UserStorageQuotaService quota = this.storageQuota;
         if (quota != null) {
-            quota.checkWorkspaceQuota(freelanceId, made.content().length, 0L);
+            quota.checkWorkspaceQuota(freelanceId, made.content().length, replacedBytes);
         }
         DocumentLogo logo = new DocumentLogo();
         logo.setFreelanceId(freelanceId);
@@ -84,19 +98,34 @@ public class DocumentLogoService {
         billing.setLogoId(saved.getId());
         freelance.setBilling(billing);
         freelances.saveAndFlush(freelance);
+        if (deleteOld) {
+            logos.deleteById(oldId);
+        }
         log.info("Workspace {} set document logo {}", freelanceId, saved.getId());
         return BillingIdentityService.toDto(freelance);
     }
 
-    /** Takes the logo off the documents to come; those issued with it keep it. */
+    /** Takes the logo off the documents to come; those issued with it keep it, and unreferenced logos are reclaimed. */
     @Transactional
     public BillingIdentityDto remove(Long freelanceId) {
         Freelance freelance = freelance(freelanceId);
         if (freelance.getBilling() != null) {
+            Long oldId = freelance.getBilling().getLogoId();
             freelance.getBilling().setLogoId(null);
             freelances.saveAndFlush(freelance);
+            if (oldId != null && isUnreferenced(oldId)) {
+                logos.deleteById(oldId);
+            }
         }
         return BillingIdentityService.toDto(freelance);
+    }
+
+    private boolean isUnreferenced(Long logoId) {
+        InvoiceRepository invoiceRepo = this.invoices;
+        QuoteRepository quoteRepo = this.quotes;
+        return invoiceRepo != null && quoteRepo != null &&
+            !invoiceRepo.existsBySellerLogoId(logoId) &&
+            !quoteRepo.existsBySellerLogoId(logoId);
     }
 
     /** One of the workspace's logos, to show or print. */

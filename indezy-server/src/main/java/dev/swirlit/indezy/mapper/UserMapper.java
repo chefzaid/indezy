@@ -75,6 +75,7 @@ public interface UserMapper {
      */
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE, ignoreUnmappedSourceProperties = "emailsAvailable")
     @Mapping(target = "weeklyDigestSections", ignore = true)
+    @Mapping(target = "version", ignore = true)
     void updateNotificationSettings(UserNotificationSettingsDto dto, @MappingTarget User user);
 
     // Preferences mapping
@@ -107,6 +108,7 @@ public interface UserMapper {
     @Mapping(target = "weeklyDigestToken", ignore = true)
     @Mapping(target = "weeklyDigestSentOn", ignore = true)
     @Mapping(target = "dashboardLayout", ignore = true)
+    @Mapping(target = "version", ignore = true)
     void updatePreferences(UserPreferencesDto dto, @MappingTarget User user);
 
     // Security settings mapping

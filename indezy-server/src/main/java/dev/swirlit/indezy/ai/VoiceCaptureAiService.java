@@ -42,6 +42,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
@@ -148,10 +149,19 @@ public class VoiceCaptureAiService {
             }
         }
         if (extracted == null) {
-            extracted = deterministicExtract(transcript, LocalDate.now(PARIS));
+            extracted = deterministicExtract(transcript, LocalDate.now(clock.withZone(PARIS)));
         }
 
         return buildProposal(usedAi, extracted, ctx.clients(), ctx.contacts(), ctx.project(), ctx.contact());
+    }
+
+    private Clock clock = Clock.systemUTC();
+
+    @Autowired(required = false)
+    void setClock(Clock clock) {
+        if (clock != null) {
+            this.clock = clock;
+        }
     }
 
     /** Atomically persists the user-confirmed CRM entities in one transaction. */
@@ -169,7 +179,7 @@ public class VoiceCaptureAiService {
             ContactInteraction interaction = new ContactInteraction();
             interaction.setContact(resolvedContact);
             interaction.setProject(resolvedProject);
-            interaction.setOccurredOn(LocalDate.now(PARIS));
+            interaction.setOccurredOn(LocalDate.now(clock.withZone(PARIS)));
             interaction.setChannel(req.channel() != null ? req.channel() : InteractionChannel.PHONE);
             interaction.setDirection(req.direction() != null ? req.direction() : InteractionDirection.INCOMING);
             String summary = blankToNull(req.summary());

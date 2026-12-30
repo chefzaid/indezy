@@ -268,7 +268,13 @@ public class CvProfileService {
      */
     @Transactional
     public CvProfileDtos.Profile archive(Long freelanceId, Long id, boolean archived) {
+        return archive(freelanceId, id, archived, null);
+    }
+
+    @Transactional
+    public CvProfileDtos.Profile archive(Long freelanceId, Long id, boolean archived, Long version) {
         CvProfile profile = owned(freelanceId, id);
+        OptimisticLocks.check(CvProfile.class, id, version, profile.getVersion());
         if (archived == profile.isArchived()) {
             return dto(profile);
         }
@@ -288,7 +294,13 @@ public class CvProfileService {
 
     @Transactional
     public CvProfileDtos.Profile makeDefault(Long freelanceId, Long id) {
+        return makeDefault(freelanceId, id, null);
+    }
+
+    @Transactional
+    public CvProfileDtos.Profile makeDefault(Long freelanceId, Long id, Long version) {
         CvProfile chosen = owned(freelanceId, id);
+        OptimisticLocks.check(CvProfile.class, id, version, chosen.getVersion());
         if (chosen.isArchived()) {
             throw new InvalidStateException("Bring the CV profile back from the archive first");
         }
@@ -552,7 +564,14 @@ public class CvProfileService {
     /** The profile set back as a revision has it; the profile as it was is kept as a revision itself. */
     @Transactional
     public CvProfileDtos.Profile restore(Long userId, Long freelanceId, Long id, Long revisionId) {
+        return restore(userId, freelanceId, id, revisionId, null);
+    }
+
+    /** The profile set back as a revision has it; the profile as it was is kept as a revision itself. */
+    @Transactional
+    public CvProfileDtos.Profile restore(Long userId, Long freelanceId, Long id, Long revisionId, Long version) {
         CvProfile profile = owned(freelanceId, id);
+        OptimisticLocks.check(CvProfile.class, id, version, profile.getVersion());
         CvProfileDtos.Details details = revisionService().loadRevisionDetails(id, revisionId);
         keep(profile, CvProfileRevision.Kind.RESTORE, details);
         write(profile, details);

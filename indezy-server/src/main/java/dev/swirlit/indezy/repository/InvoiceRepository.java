@@ -40,6 +40,12 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
     boolean existsByProjectId(Long projectId);
 
+    boolean existsBySellerLogoId(Long logoId);
+
+    boolean existsBySellerLetterheadId(Long letterheadId);
+
+    boolean existsBySellerFontFileId(Long fontFileId);
+
     List<Invoice> findByProjectId(Long projectId);
 
     List<Invoice> findByCreditedInvoiceIdAndNumberIsNotNull(Long creditedInvoiceId);

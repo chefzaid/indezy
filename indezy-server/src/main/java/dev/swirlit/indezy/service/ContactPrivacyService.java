@@ -110,9 +110,13 @@ public class ContactPrivacyService {
             contact.getUpdatedAt(), exchanges, links, waiting, drafts, forwarded, recommendations, invited, bookedCalls);
     }
 
-    /** Erases the contact on their request: the contact, its exchanges and links go, and the request is recorded. */
+    /** Erases the contact on their request: the contact, its exchanges and links go, booking PII is scrubbed, and the request is recorded. */
     @Transactional
     public void erase(Long contactId, Long userId) {
+        BookingRepository bookingRepo = this.bookings;
+        if (bookingRepo != null) {
+            bookingRepo.anonymizeContacts(List.of(contactId), ContactRetentionService.PLACEHOLDER);
+        }
         contactService.delete(contactId);
         accountEvents.record(userId, AccountEventType.CONTACT_ERASED, "contact " + contactId);
         log.info("Contact {} erased on request", contactId);
