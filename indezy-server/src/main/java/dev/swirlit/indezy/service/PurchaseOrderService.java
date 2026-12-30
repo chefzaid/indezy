@@ -63,12 +63,42 @@ public class PurchaseOrderService {
         return views(project, orders.findByProjectIdOrderByIdAsc(projectId));
     }
 
+    /** Every mission's orders with their amendments and usage, grouped by project ID in batched queries. */
+    @Transactional(readOnly = true)
+    public Map<Long, List<PurchaseOrderDtos.Order>> listByProject(Long freelanceId) {
+        List<PurchaseOrder> allOrders = orders.findByProjectFreelanceIdOrderByIdAsc(freelanceId);
+        if (allOrders.isEmpty()) {
+            return Map.of();
+        }
+        Map<Project, List<PurchaseOrder>> byProject = allOrders.stream()
+            .collect(Collectors.groupingBy(PurchaseOrder::getProject));
+        Map<Long, List<ActivityDay>> daysByProject = reports.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(freelanceId)
+            .stream()
+            .filter(report -> report.getStatus() != ActivityReportStatus.REJECTED && report.getProject() != null)
+            .collect(Collectors.groupingBy(
+                report -> report.getProject().getId(),
+                Collectors.flatMapping(report -> report.getDays().stream(), Collectors.toList())));
+        boolean anyNeedsInvoices = byProject.keySet().stream()
+            .anyMatch(p -> p.getDailyRate() == null || p.getDailyRate() <= 0) && invoices != null;
+        Map<Long, List<Invoice>> invoicesByProject = anyNeedsInvoices ?
+            invoices.findByFreelanceIdOrderByCreatedAtDesc(freelanceId).stream()
+                .filter(i -> i.getProjectId() != null)
+                .collect(Collectors.groupingBy(Invoice::getProjectId)) : Map.of();
+        Map<Long, List<PurchaseOrderDtos.Order>> result = new java.util.LinkedHashMap<>();
+        for (var entry : byProject.entrySet()) {
+            Project project = entry.getKey();
+            result.put(project.getId(), viewsWithPreloaded(project, entry.getValue(),
+                daysByProject.getOrDefault(project.getId(), List.of()),
+                invoicesByProject.getOrDefault(project.getId(), List.of())));
+        }
+        return result;
+    }
+
     /** Every mission's orders with their amendments and usage, for the account data export. */
     @Transactional(readOnly = true)
     public List<PurchaseOrderDtos.Order> export(Long freelanceId) {
-        return orders.findByProjectFreelanceIdOrderByIdAsc(freelanceId).stream()
-            .collect(Collectors.groupingBy(PurchaseOrder::getProject)).entrySet().stream()
-            .flatMap(entry -> views(entry.getKey(), entry.getValue()).stream())
+        return listByProject(freelanceId).values().stream()
+            .flatMap(List::stream)
             .sorted(Comparator.comparing(PurchaseOrderDtos.Order::id)).toList();
     }
 
@@ -190,14 +220,19 @@ public class PurchaseOrderService {
     }
 
     private List<PurchaseOrderDtos.Order> views(Project project, List<PurchaseOrder> all) {
-        Map<Long, List<PurchaseOrder>> amendments = all.stream().filter(PurchaseOrder::isAmendment)
-            .collect(Collectors.groupingBy(PurchaseOrder::getAmendsId));
         List<ActivityDay> days = all.isEmpty() ? List.of() : reports.findByProjectIdOrderByReportYearDescReportMonthDesc(project.getId())
             .stream()
             .filter(report -> report.getStatus() != ActivityReportStatus.REJECTED)
             .flatMap(report -> report.getDays().stream()).toList();
         boolean needsInvoices = !all.isEmpty() && (project.getDailyRate() == null || project.getDailyRate() <= 0) && invoices != null;
         List<Invoice> projectInvoices = needsInvoices ? invoices.findByProjectId(project.getId()) : List.of();
+        return viewsWithPreloaded(project, all, days, projectInvoices);
+    }
+
+    private static List<PurchaseOrderDtos.Order> viewsWithPreloaded(Project project, List<PurchaseOrder> all,
+                                                                    List<ActivityDay> days, List<Invoice> projectInvoices) {
+        Map<Long, List<PurchaseOrder>> amendments = all.stream().filter(PurchaseOrder::isAmendment)
+            .collect(Collectors.groupingBy(PurchaseOrder::getAmendsId));
         return all.stream().filter(order -> !order.isAmendment())
             .map(order -> view(project, order, amendments.getOrDefault(order.getId(), List.of()), days, projectInvoices)).toList();
     }

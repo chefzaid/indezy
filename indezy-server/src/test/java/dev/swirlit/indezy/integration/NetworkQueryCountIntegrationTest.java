@@ -114,6 +114,8 @@ class NetworkQueryCountIntegrationTest extends TwoAccountsIntegrationTest {
             "/network/conversations/search?q=bonjour", "/network/feed/newer?since=2020-01-01T00:00:00", "/network/restrictions",
             "/network/feed/missions/matches?ids=" + mission, "/network/notifications/unread", "/network/membership/about", "/network/benchmark/skills",
             "/network/benchmark?skill=Java",
+            "/network/companies", "/network/companies/leaderboards", "/network/companies/watchlist",
+            "/network/reviews/nudges", "/network/events/" + event + "/comments",
             // The global search, as one types: its members and posts found in the network.
             "/search?q=member", "/search?q=kafka");
         members(5, alice, post, community, event, idea, mission);

@@ -51,7 +51,7 @@ class OfferQueryCountIntegrationTest extends OfferIntegrationTestSupport {
         seed(0, 10);
         paths = new java.util.ArrayList<>(paths);
         paths.addAll(List.of("/offers/market/trends", "/offers/publishers/Conseil Partagé", "/offers/" + first, "/offers/blocked-publishers",
-            "/offers/hidden-words/suggestions", "/offers/searches/suggestions", "/offers/searches/alerts"));
+            "/offers/hidden-words/suggestions", "/offers/searches/suggestions", "/offers/searches/alerts", "/public/market-report"));
         // Each path read as a page reads it: a refusal would count nothing.
         paths.forEach(path -> assertThat(call(alice, HttpMethod.GET, path, null, String.class).getStatusCode().is2xxSuccessful()).as(path).isTrue());
         Map<String, Long> ten = new LinkedHashMap<>();

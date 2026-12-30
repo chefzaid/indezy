@@ -38,7 +38,7 @@ class AccountDeletionIntegrationTest extends TwoAccountsIntegrationTest {
         "availability", true, "languages", true, "remote", false);
     /** Columns that name the account (or, for freelance_id, its workspace). */
     private static final Set<String> USER_COLUMNS = Set.of("user_id", "author_id", "owner_id", "follower_id", "followed_id", "recipient_id",
-        "actor_id", "member_id", "requester_id", "reporter_id", "target_user_id");
+        "actor_id", "member_id", "requester_id", "reporter_id", "target_user_id", "viewer_id", "organizer_id", "inviter_id", "target_id");
 
     @Autowired
     private FeatureFlagService flags;
@@ -100,8 +100,33 @@ class AccountDeletionIntegrationTest extends TwoAccountsIntegrationTest {
         call(alice, HttpMethod.POST, "/contacts", Map.of("firstName", "Jean", "lastName", "Dupont", "email", "jean@esn.example",
             "clientId", aliceClientId, "legalBasis", "CONSENT", "freelanceId", aliceWorkspace), Map.class);
         call(alice, HttpMethod.POST, "/seasons", Map.of("name", "Automne 2026", "startDate", "2026-09-01"), Map.class);
+        // Wave 1-5 & Reputation tables seeded to prove FK-order purge leaves zero residual rows.
+        call(alice, HttpMethod.POST, "/projects/" + project + "/portal-links", Map.of("label", "Portal"), Map.class);
+        call(alice, HttpMethod.POST, "/projects/" + project + "/mission-log", Map.of(
+            "weekStart", "2026-06-08", "summary", "Weekly log", "impactTags", List.of("java")), Map.class);
+        call(alice, HttpMethod.PUT, "/projects/" + project + "/transition-plan", Map.of("stepRenewalDone", true), Map.class);
+        call(alice, HttpMethod.POST, "/projects/" + project + "/milestones", Map.of("title", "M1", "amountHt", 2000), Map.class);
+        call(alice, HttpMethod.POST, "/projects/" + project + "/time-entries", Map.of("workedOn", "2026-06-10", "days", 1.0), Map.class);
+        long subId = idOf(call(alice, HttpMethod.POST, "/projects/" + project + "/subcontractors", Map.of(
+            "partnerName", "Sub Co", "dailyCostHt", 400), Map.class));
+        call(alice, HttpMethod.POST, "/projects/" + project + "/subcontractors/" + subId + "/entries",
+            Map.of("month", "2026-06", "days", 2, "linkToExpense", false), Map.class);
+        call(alice, HttpMethod.POST, "/expenses/recurring", Map.of("label", "Cloud", "category", "SOFTWARE",
+            "amountTtc", 20, "vatRate", 20, "frequency", "MONTHLY", "dayOfMonth", 5), Map.class);
+        call(alice, HttpMethod.POST, "/calendar/unavailability", Map.of("startDate", "2026-08-01", "endDate", "2026-08-05",
+            "kind", "VACATION"), Map.class);
+        call(alice, HttpMethod.POST, "/simulators/scenarios", Map.of("name", "S1", "taxYear", 2026,
+            "input", Map.of("status", "SASU_IS", "tjm", 650, "billedDays", 210)), Map.class);
+        call(alice, HttpMethod.PUT, "/clients/" + aliceClientId + "/external-benchmarks/snapshot",
+            Map.of("source", "GLASSDOOR", "overallRating", 4.1), Map.class);
         String aliceHandle = join(alice);
         String bobHandle = join(bob);
+        call(alice, HttpMethod.POST, "/network/companies/watchlist", Map.of(
+            "companyKey", "purge-co", "companyName", "Purge Co", "kind", "FINAL"), Map.class);
+        call(alice, HttpMethod.PUT, "/network/reviews/client/" + aliceClientId, Map.of(
+            "track", "INTERVIEW", "processSpeedRating", 4, "communicationRating", 4,
+            "rateTransparencyRating", 4, "technicalRelevanceRating", 4,
+            "comment", "Clear and structured interview process overall."), Map.class);
         call(bob, HttpMethod.PUT, "/network/members/" + aliceHandle + "/follow", null, Map.class);
         call(alice, HttpMethod.PUT, "/network/members/" + bobHandle + "/follow", null, Map.class);
         Object image = upload(alice, "photo.png", NetworkFixtures.image(20, 20, "png"));

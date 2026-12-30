@@ -34,7 +34,7 @@ Second deep codebase-verified consolidation pass targeting newly surfaced functi
   - Fix `ProjectDetailComponent` contract-analysis update propagation & `loadProjectMatch` cancellation, `ProjectFormComponent` inline contact validation & `switchMap`, `ProjectListComponent` teardown, `ProfileBillingComponent` preview `switchMap`, `ProfileComponent` teardown/timer/`hasUnsavedChanges`, `AvailabilityEmailsComponent` & `ProspectionSequencePanelComponent`, and dialog `valueChanges` leaks.
   - Fix Wave 1–5 Mission Ops & public tools (`SubcontractingCardComponent` per-partner form signals, `InterviewCheatSheetComponent` autosave race & `paramMap`, `ForfaitTrackingCardComponent` / `MissionLogCardComponent` UTC date shifts & stale state, `MissionPortalCardComponent` secret URL leak & `MissionPortalPageComponent`, `UnavailabilityPanelComponent`, `PublicTjmCalculatorComponent`, `PublicFacturXCheckerComponent`, `SkillRoiCardComponent`, `ContractAnalysisDialogComponent`).
 
-- [ ] **Batch AR — Backend IDOR, Query-Count & Account-Purge Regression Suites**
+- [x] **Batch AR — Backend IDOR, Query-Count & Account-Purge Regression Suites**
   - Add cross-workspace (`bob` → `alice`) IDOR integration coverage across all Wave 1–5 & Reputation controllers (including Public Mission Portal cross-project IDOR).
   - Expand `QueryCountIntegrationTest`, `NetworkQueryCountIntegrationTest`, `OfferQueryCountIntegrationTest`, and `AdminQueryCountIntegrationTest` to cover all Wave 1–5 & Reputation endpoints.
   - Expand `AccountDeletionIntegrationTest` with missing `USER_COLUMNS` (`viewer_id`, `organizer_id`, `inviter_id`, `target_id`) and Wave 1–5 / Reputation table seeding.

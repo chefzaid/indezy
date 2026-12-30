@@ -142,6 +142,27 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
                     .getStatusCode().is2xxSuccessful()).isTrue();
             }
             sharedContact = colleague;
+            // Wave 1-5 & Mission Ops records so their lists are measured under growing data too.
+            call(alice, HttpMethod.POST, "/expenses/recurring", Map.of("label", "SaaS " + index, "category", "SOFTWARE",
+                "amountTtc", 30, "vatRate", 20, "frequency", "MONTHLY", "dayOfMonth", 5, "active", true), Map.class);
+            call(alice, HttpMethod.POST, "/calendar/unavailability", Map.of("startDate", "2027-01-" + String.format("%02d", 1 + index % 20),
+                "endDate", "2027-01-" + String.format("%02d", 2 + index % 20), "kind", "VACATION", "label", "Off " + index), Map.class);
+            if (index < 20) {
+                call(alice, HttpMethod.POST, "/simulators/scenarios", Map.of("name", "Scenario " + index, "taxYear", 2026,
+                    "input", Map.of("status", "SASU_IS", "tjm", 600 + index, "billedDays", 210)), Map.class);
+            }
+            call(alice, HttpMethod.POST, "/projects/" + mission + "/milestones", Map.of("title", "Jalons " + index,
+                "amountHt", 1000, "status", "PLANNED"), Map.class);
+            call(alice, HttpMethod.POST, "/projects/" + mission + "/time-entries", Map.of(
+                "workedOn", "2026-06-" + String.format("%02d", 1 + index % 25), "days", 1.0, "note", "Work " + index), Map.class);
+            call(alice, HttpMethod.POST, "/projects/" + mission + "/mission-log", Map.of(
+                "weekStart", "2026-06-08", "summary", "Shipped " + index, "impactTags", List.of("perf", "ci"), "includeInCra", true), Map.class);
+            call(alice, HttpMethod.POST, "/projects/" + mission + "/subcontractors", Map.of(
+                "partnerName", "Partner " + index, "dailyCostHt", 450), Map.class);
+            if (index < 8) {
+                call(alice, HttpMethod.POST, "/projects/" + mission + "/portal-links", Map.of(
+                    "label", "Portal " + index, "showCras", true), Map.class);
+            }
         }
     }
 
@@ -176,12 +197,20 @@ class QueryCountIntegrationTest extends TwoAccountsIntegrationTest {
             "/users/experiences", "/compliance-documents", "/users/webhooks", "/users/educations", "/email-templates", "/pipeline-templates",
             "/users/cv-shares", "/users/cv-profiles/results", "/users/sessions", "/users/api-tokens", "/compliance-packs", "/bookings",
             "/commute/map/" + fid, "/commute/kilometres/" + fid + "/2026", "/users/export", "/users/cv-profiles/sources", "/users/notifications",
-            "/expenses/report/2026/10", "/application-profile/cv-profiles");
+            "/expenses/report/2026/10", "/application-profile/cv-profiles",
+            "/finance/cashflow", "/expenses/recurring", "/expenses/forwarded", "/expenses/meal-allowance?amount=18.50",
+            "/calendar/unavailability", "/calendar/export.ics", "/simulators/scenarios", "/simulators/prefill",
+            "/projects/transition-plans/active", "/prospection-sequences", "/analytics/skill-roi",
+            "/invoices/des/2026/10", "/users/billing/templates", "/ai/autopilot", "/ai/inbox-watcher",
+            "/push/subscriptions", "/support/requests");
         seed(0, 10);
         List<String> ofOneClient = List.of("/contacts/by-client/" + shared, "/projects/by-client/" + shared, "/clients/" + shared + "/contact-relations",
             "/interview-steps/by-project/" + sharedProject + "/ordered", "/projects/" + mission + "/activity-reports",
             "/projects/" + mission + "/purchase-orders", "/projects/" + mission + "/notes", "/projects/" + mission + "/interactions",
-            "/projects/" + mission + "/cv-versions", "/clients/" + shared + "/scorecard", "/projects/" + mission + "/attachments");
+            "/projects/" + mission + "/cv-versions", "/clients/" + shared + "/scorecard", "/projects/" + mission + "/attachments",
+            "/projects/" + mission + "/portal-links", "/projects/" + mission + "/mission-log", "/projects/" + mission + "/transition-plan",
+            "/projects/" + mission + "/milestones", "/projects/" + mission + "/time-entries", "/projects/" + mission + "/subcontractors",
+            "/clients/" + shared + "/external-benchmarks");
         paths = java.util.stream.Stream.concat(paths.stream(), ofOneClient.stream()).toList();
         // Each path read as a page reads it: a refusal would count nothing.
         paths.forEach(path -> assertThat(call(alice, HttpMethod.GET, path, null, String.class).getStatusCode().is2xxSuccessful()).as(path).isTrue());

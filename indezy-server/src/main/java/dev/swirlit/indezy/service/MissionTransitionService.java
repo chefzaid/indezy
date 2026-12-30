@@ -61,8 +61,13 @@ public class MissionTransitionService {
         Map<Long, MissionTransitionPlan> plansByProject = plans.findByFreelanceIdOrderByIdDesc(freelanceId).stream()
             .filter(p -> p.getProject() != null)
             .collect(java.util.stream.Collectors.toMap(p -> p.getProject().getId(), p -> p, (a, b) -> a));
+        Map<Long, List<PurchaseOrderDtos.Order>> ordersByProject = purchaseOrders.listByProject(freelanceId);
         return wonProjects.stream()
-            .map(p -> evaluate(freelanceId, p, wonProjects, plansByProject.get(p.getId())))
+            .map(p -> {
+                List<PurchaseOrderDtos.Order> projectOrders = ordersByProject != null ?
+                    ordersByProject.getOrDefault(p.getId(), List.of()) : purchaseOrders.list(freelanceId, p.getId());
+                return evaluate(p, wonProjects, plansByProject.get(p.getId()), projectOrders);
+            })
             .filter(v -> v.triggered() && !v.dismissed())
             .toList();
     }
@@ -120,10 +125,15 @@ public class MissionTransitionService {
     }
 
     private PlanView evaluate(Long freelanceId, Project project, List<Project> wonProjects, MissionTransitionPlan plan) {
+        return evaluate(project, wonProjects, plan, purchaseOrders.list(freelanceId, project.getId()));
+    }
+
+    private PlanView evaluate(Project project, List<Project> wonProjects, MissionTransitionPlan plan,
+                              List<PurchaseOrderDtos.Order> orders) {
         LocalDate today = LocalDate.now(clock.withZone(PARIS));
         LocalDate end = project.lastDay();
         Long daysRemaining = end != null ? ChronoUnit.DAYS.between(today, end) : null;
-        Double poPct = highestPoConsumptionPct(freelanceId, project.getId(), today);
+        Double poPct = highestPoConsumptionPct(orders, today);
 
         boolean hasNextWon = hasOverlappingOrSubsequentWon(project, wonProjects, end, today);
         boolean endingSoon = project.getStatus() == ProjectStatus.WON && project.getArchivedAt() == null &&
@@ -154,8 +164,10 @@ public class MissionTransitionService {
         );
     }
 
-    private Double highestPoConsumptionPct(Long freelanceId, Long projectId, LocalDate today) {
-        List<PurchaseOrderDtos.Order> orders = purchaseOrders.list(freelanceId, projectId);
+    private static Double highestPoConsumptionPct(List<PurchaseOrderDtos.Order> orders, LocalDate today) {
+        if (orders == null || orders.isEmpty()) {
+            return null;
+        }
         double maxPct = -1;
         for (PurchaseOrderDtos.Order o : orders) {
             if (o.usage() == null || o.usage().share() == null) {
