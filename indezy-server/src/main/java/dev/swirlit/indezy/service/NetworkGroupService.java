@@ -101,7 +101,9 @@ public class NetworkGroupService {
             networkLimits.notSuspended(userId);
         }
         NetworkConversation group = ownGroup(userId, groupId);
+        OptimisticLocks.check(group, request.version());
         group.setTitle(request.title().strip());
+        conversations.saveAndFlush(group);
         changed(groupId, List.of());
         return conversationService.view(group, userId);
     }

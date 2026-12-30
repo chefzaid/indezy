@@ -2,6 +2,7 @@ package dev.swirlit.indezy.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.ToString;
 
@@ -19,6 +20,7 @@ public class LoginRequest {
 
     /** Six-digit authenticator code; required once two-factor authentication is enabled. */
     @ToString.Exclude
+    @Size(max = 64)
     private String totpCode;
 
     /** Takes the account off hold when it is waiting to be deleted. */

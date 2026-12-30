@@ -249,7 +249,7 @@ public class CvProfileService {
         for (CvProfile remaining : byId.values()) {
             remaining.setDisplayOrder(position++);
         }
-        profiles.saveAll(existing);
+        profiles.saveAllAndFlush(existing);
         return profiles.findByFreelanceIdOrdered(freelanceId).stream().map(CvProfileService::dto).toList();
     }
 

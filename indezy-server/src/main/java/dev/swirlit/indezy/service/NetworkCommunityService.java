@@ -281,7 +281,7 @@ public class NetworkCommunityService {
                 .orElseThrow(() -> new ResourceNotFoundException(NetworkPostService.NOT_FOUND));
         }
         community.setPinnedPostId(postId);
-        communities.save(community);
+        communities.saveAndFlush(community);
         return page(userId, slug);
     }
 

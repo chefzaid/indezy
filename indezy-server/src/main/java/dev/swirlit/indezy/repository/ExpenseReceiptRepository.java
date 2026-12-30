@@ -61,7 +61,9 @@ public interface ExpenseReceiptRepository extends JpaRepository<ExpenseReceipt, 
                              @Param("expenseId") Long expenseId);
 
     @Modifying
-    @Query("DELETE FROM ExpenseReceipt r WHERE r.expenseId IS NULL AND r.createdAt < :before")
+    @Query("DELETE FROM ExpenseReceipt r WHERE r.expenseId IS NULL AND r.createdAt < :before " +
+        "AND NOT EXISTS (SELECT 1 FROM ForwardedExpenseDraft d WHERE d.receiptId = r.id " +
+        "AND d.status = dev.swirlit.indezy.model.ForwardedExpenseDraft$Status.PENDING_REVIEW)")
     int deleteUnattachedBefore(@Param("before") LocalDateTime before);
 
     @Query("SELECT COALESCE(SUM(r.sizeBytes), 0) FROM ExpenseReceipt r WHERE r.freelanceId = :freelanceId")

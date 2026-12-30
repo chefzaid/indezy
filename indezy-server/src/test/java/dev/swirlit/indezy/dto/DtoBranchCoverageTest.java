@@ -145,7 +145,7 @@ class DtoBranchCoverageTest {
 
         var mine = new NetworkReviewDtos.Mine(
             1L, null, null, null, 4, 4, null, null, null, null, null, null, null, null, null, null, null,
-            null, "text", null, null, null, null, null, null, null, null, false, false, null, null);
+            null, "text", null, null, null, null, null, null, null, null, false, false, null, null, null);
         assertThat(mine.processTags()).isEmpty();
         assertThat(mine.heldReasons()).isEmpty();
 
@@ -198,7 +198,7 @@ class DtoBranchCoverageTest {
         assertThat(new NetworkMessageDtos.NewGroup("Team", null).handles()).isNull();
         assertThat(new NetworkMessageDtos.NewMembers(null).handles()).isNull();
         var msg = new NetworkMessageDtos.Message(1L, true, null, "hi", null, false, false, false, null,
-            List.of(), null, null, null, null);
+            List.of(), null, null, null, null, null);
         assertThat(msg.files()).isEmpty();
     }
 

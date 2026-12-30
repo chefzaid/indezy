@@ -260,6 +260,13 @@ public class RecurringExpenseService {
         if (draft.getStatus() != ForwardedExpenseDraft.Status.PENDING_REVIEW) {
             throw new InvalidStateException("This forwarded receipt has already been processed");
         }
+        Long receiptId = draft.getReceiptId();
+        if (receiptId != null) {
+            receiptRepo.findByIdAndFreelanceId(receiptId, freelanceId)
+                .filter(receipt -> receipt.getExpenseId() == null)
+                .ifPresent(receiptRepo::delete);
+            draft.setReceiptId(null);
+        }
         draft.setStatus(ForwardedExpenseDraft.Status.DISMISSED);
         forwardedRepo.save(draft);
     }

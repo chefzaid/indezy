@@ -139,8 +139,9 @@ public class AccountSessionService {
     @Transactional
     public void forgetOld() {
         LocalDateTime now = LocalDateTime.now(clock);
+        LocalDateTime localNow = LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault()));
         int forgottenSessions = sessions.deleteEndedBefore(now.minus(SESSIONS_KEPT));
-        int forgottenEvents = eventRepository.deleteOlderThan(now.minus(EVENTS_KEPT));
+        int forgottenEvents = eventRepository.deleteOlderThan(localNow.minus(EVENTS_KEPT));
         log.info("Forgot {} ended sessions and {} account events", forgottenSessions, forgottenEvents);
     }
 }

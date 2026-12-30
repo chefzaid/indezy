@@ -118,6 +118,24 @@ class ApiRateLimitFilterTest {
             .isEqualTo(ApiRateLimitFilter.Tier.GENERAL);
         assertThat(ApiRateLimitFilter.classify(request("POST", "/api/network/posts/9/preview/refresh", "1.2.3.4"), "/network/posts/9/preview/refresh"))
             .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/offers/sites/freework/refresh", "1.2.3.4"), "/offers/sites/freework/refresh"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/network/membership/verification", "1.2.3.4"), "/network/membership/verification"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/clients/4/health", "1.2.3.4"), "/clients/4/health"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/companies/search", "1.2.3.4"), "/companies/search"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/offers/skills-gap/trainings", "1.2.3.4"), "/offers/skills-gap/trainings"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/contacts/emails/scheduled", "1.2.3.4"), "/contacts/emails/scheduled"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/bookings/2/cancel", "1.2.3.4"), "/bookings/2/cancel"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/invoices/reconciliation", "1.2.3.4"), "/invoices/reconciliation"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/users/billing/templates", "1.2.3.4"), "/users/billing/templates"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
         assertThat(ApiRateLimitFilter.classify(request("GET", "/api/projects", "1.2.3.4"), "/projects"))
             .isEqualTo(ApiRateLimitFilter.Tier.GENERAL);
 
@@ -183,7 +201,7 @@ class ApiRateLimitFilterTest {
             .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC);
         for (String heavyPub : List.of("/public/compliance-packs/1", "/public/cv-shares/dossier",
                 "/public/mission-portal/tok-1/compliance/4", "/public/calculators/tjm", "/public/tools/facturx-check",
-                "/public/facturx/check", "/public/market-report", "/public/network-files/1", "/public/help/guide/feedback")) {
+                "/public/market-report", "/public/network-files/1", "/public/help/guide/feedback")) {
             assertThat(ApiRateLimitFilter.classify(request("GET", "/api" + heavyPub, "1.2.3.4"), heavyPub))
                 .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC_HEAVY);
         }

@@ -53,7 +53,8 @@ public final class NetworkReviewDtos {
         @Min(1) @Max(4) Integer missionQuarter,
         OfferPricingKind pricingKind,
         WorkMode workMode,
-        @Size(max = 24) String tjmBracket) {
+        @Size(max = 24) String tjmBracket,
+        Long version) {
 
         public Draft {
             processTags = processTags == null ? List.of() : List.copyOf(processTags);
@@ -63,7 +64,7 @@ public final class NetworkReviewDtos {
         public Draft(Integer paymentRating, Integer processRating, Integer rateRating, String text) {
             this(NetworkReviewTrack.MISSION, paymentRating, processRating, rateRating, text,
                 null, null, null, null, null, null, null, null, null, null, null,
-                List.of(), null, null, null, null, null, null, null, null);
+                List.of(), null, null, null, null, null, null, null, null, null);
         }
 
         public NetworkReviewTrack resolvedTrack() {
@@ -149,7 +150,8 @@ public final class NetworkReviewDtos {
         boolean verifiedBilling,
         boolean verifiedSiret,
         List<String> heldReasons,
-        LocalDateTime updatedAt) {
+        LocalDateTime updatedAt,
+        Long version) {
 
         public Mine {
             processTags = processTags == null ? List.of() : List.copyOf(processTags);

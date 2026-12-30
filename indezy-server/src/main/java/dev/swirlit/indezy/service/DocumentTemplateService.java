@@ -77,9 +77,10 @@ public class DocumentTemplateService {
         }
     }
 
-    @Transactional(readOnly = true)
+    /** Lists uploaded templates and analyses their placeholders/fields outside any database transaction. */
     public List<DocumentTemplateDto> list(Long freelanceId) {
-        return templates.findByFreelanceId(freelanceId).stream().sorted(Comparator.comparing(DocumentTemplate::getKind))
+        List<DocumentTemplate> found = transactions.read(() -> templates.findByFreelanceId(freelanceId));
+        return found.stream().sorted(Comparator.comparing(DocumentTemplate::getKind))
             .map(template -> dto(template, analyse(template.getContent()))).toList();
     }
 

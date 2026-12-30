@@ -112,7 +112,7 @@ final class NetworkPostPageAssembler {
             post.isRepostsOff(), post.getKind(), NetworkPostKinds.toDto(post.getDetails()), post.getAnswerCommentId(), seen.poll(),
             seen.taken(), reactions(postLikes), postLikes.stream().filter(like -> like.getUserId().equals(readerId))
             .map(NetworkLike::reactionOrLike).findFirst().orElse(null), NetworkLinkPreviews.view(post.getPreview()), seen.files(),
-            seen.community());
+            seen.community(), post.getVersion());
     }
 
     /** How many members reacted each way, the most frequent first. */

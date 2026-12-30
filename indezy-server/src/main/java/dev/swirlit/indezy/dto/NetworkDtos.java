@@ -74,7 +74,7 @@ public final class NetworkDtos {
                        boolean liked, int comments, boolean commentsClosed, boolean edited, boolean bookmarked, Original repostOf,
                        int reposts, boolean repostsOff, NetworkPostKind kind, PostDetails details, Long answerCommentId, Poll poll,
                        Taken taken, List<ReactionCount> reactions, NetworkReaction myReaction, LinkPreview preview,
-                       List<NetworkFileDtos.File> files, CommunityRef community) {
+                       List<NetworkFileDtos.File> files, CommunityRef community, Long version) {
 
         public Post {
             tags = List.copyOf(tags);
@@ -144,14 +144,18 @@ public final class NetworkDtos {
 
     /** A new post: its text, paragraphs kept. */
     public record NewPost(@NotBlank @Size(max = 3000) String text, NetworkPostKind kind, @Valid PostDetails details, @Valid NewPoll poll,
-                          @Size(max = 7) List<NetworkFileDtos.@Valid Ref> files) {
+                          @Size(max = 7) List<NetworkFileDtos.@Valid Ref> files, Long version) {
 
         public NewPost {
             files = files == null ? null : List.copyOf(files);
         }
 
         public NewPost(String text) {
-            this(text, null, null, null, null);
+            this(text, null, null, null, null, null);
+        }
+
+        public NewPost(String text, NetworkPostKind kind, PostDetails details, NewPoll poll, List<NetworkFileDtos.Ref> files) {
+            this(text, kind, details, poll, files, null);
         }
 
         @Override

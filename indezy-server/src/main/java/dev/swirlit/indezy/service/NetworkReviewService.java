@@ -230,11 +230,14 @@ public class NetworkReviewService {
         if (review.getStatus() == NetworkReviewStatus.REMOVED) {
             throw new InvalidStateException("The moderators removed your review of this company");
         }
+        if (review.getId() != null) {
+            OptimisticLocks.check(review, draft.version());
+        }
         boolean newlyPublished = review.getId() == null || review.getStatus() != NetworkReviewStatus.PUBLISHED;
 
         ScreenedContent screened = screenContent(userId, clientId, review.getId(), draft);
         populateReview(review, userId, freelanceId, client, draft, screened);
-        reviews.save(review);
+        reviews.saveAndFlush(review);
         if (!screened.reasons().isEmpty()) {
             notices.moderation(userId, NetworkNotificationType.REVIEW_HELD);
             administrators().forEach(admin -> notices.moderation(admin, NetworkNotificationType.REVIEW_PENDING));
@@ -676,7 +679,7 @@ public class NetworkReviewService {
             review.getMissionYear(), review.getMissionQuarter(), review.getPricingKind(), review.getWorkMode(),
             review.getTjmBracket(), review.isVerifiedBilling(), review.isVerifiedSiret(),
             review.getHeldReasons() == null ? List.of() : Stream.of(review.getHeldReasons().split(",")).toList(),
-            review.getUpdatedAt());
+            review.getUpdatedAt(), review.getVersion());
     }
 
     /** A review the member wrote, for the account's GDPR data export. */

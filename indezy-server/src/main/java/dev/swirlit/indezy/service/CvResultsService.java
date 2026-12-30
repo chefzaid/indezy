@@ -72,7 +72,9 @@ public class CvResultsService {
         // The applications that went with a profile's dossier: by profile, the opportunities.
         Map<Long, Set<Long>> applied = new LinkedHashMap<>();
         if (attachments != null) {
-            for (Object[] use : attachments.findCvProfileUses(freelanceId, since.atStartOfDay())) {
+            java.time.LocalDateTime sinceLocal = since.atStartOfDay(dev.swirlit.indezy.scraping.FrenchDates.PARIS)
+                .withZoneSameInstant(java.time.ZoneId.systemDefault()).toLocalDateTime();
+            for (Object[] use : attachments.findCvProfileUses(freelanceId, sinceLocal)) {
                 applied.computeIfAbsent((Long) use[0], key -> new java.util.LinkedHashSet<>()).add((Long) use[1]);
             }
         }

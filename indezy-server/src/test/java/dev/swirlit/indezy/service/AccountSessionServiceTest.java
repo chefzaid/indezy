@@ -111,6 +111,7 @@ class AccountSessionServiceTest {
     void forgetsSessionsEndedAMonthAgoAndEventsAYearOld() {
         service.forgetOld();
         verify(sessions).deleteEndedBefore(NOW.minusDays(30));
-        verify(eventRepository).deleteOlderThan(NOW.minusDays(365));
+        LocalDateTime localNow = LocalDateTime.ofInstant(NOW.toInstant(ZoneOffset.UTC), java.time.ZoneId.systemDefault());
+        verify(eventRepository).deleteOlderThan(localNow.minusDays(365));
     }
 }

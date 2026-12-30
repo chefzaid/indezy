@@ -18,7 +18,7 @@ class NetworkDtosTest {
         var card = new NetworkDtos.MemberCard("alice", "Alice", "Martin", null, null, List.of(), null, false, null, null, List.of(), false);
 
         var post = new NetworkDtos.Post(1L, card, "hi", List.of(), now, true, 0, false, 0, false, false, false,
-            null, 0, false, NetworkPostKind.POST, null, null, null, null, List.of(), null, null, null, null);
+            null, 0, false, NetworkPostKind.POST, null, null, null, null, List.of(), null, null, null, null, null);
         assertThat(post.files()).isEmpty();
 
         assertThat(new NetworkDtos.NewComment(null, null).toString()).isEqualTo("NewComment[length=0]");

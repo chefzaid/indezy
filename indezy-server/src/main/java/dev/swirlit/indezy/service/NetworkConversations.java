@@ -179,7 +179,7 @@ class NetworkConversations {
             online = seen.with() != null && presence.online(reader, other);
         }
         return new NetworkMessageDtos.Conversation(conversation.getId(), seen.with(), seen.group(), preview, unread, mine.isMuted(),
-            mine.isArchived(), closed, conversation.getLastMessageAt(), seenAt, online);
+            mine.isArchived(), closed, conversation.getLastMessageAt(), seenAt, online, conversation.getVersion());
     }
 
     /** As {@link #closed(Long, Long, NetworkConversation)} for the reader in one of their conversations, from what the listing read. */
@@ -295,7 +295,7 @@ class NetworkConversations {
         // In a group, its members write while they are in it.
         NetworkMessageDtos.Closed closed = seen.group() != null ? null : closed(mine.getUserId(), seen.otherId(), conversation).orElse(null);
         return new NetworkMessageDtos.Conversation(conversation.getId(), seen.with(), seen.group(), preview, unread, mine.isMuted(),
-            mine.isArchived(), closed, conversation.getLastMessageAt(), seenAt(seen, mine), online(seen, mine));
+            mine.isArchived(), closed, conversation.getLastMessageAt(), seenAt(seen, mine), online(seen, mine), conversation.getVersion());
     }
 
     /** Whether the other member of a conversation between two has the app open, while both show it. */

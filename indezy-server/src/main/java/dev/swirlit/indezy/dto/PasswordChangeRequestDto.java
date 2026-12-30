@@ -11,6 +11,7 @@ import lombok.ToString;
 public class PasswordChangeRequestDto {
     @ToString.Exclude
     @NotBlank(message = "Current password is required")
+    @Size(max = 128)
     private String currentPassword;
 
     @ToString.Exclude
@@ -21,5 +22,6 @@ public class PasswordChangeRequestDto {
 
     @ToString.Exclude
     @NotBlank(message = "Password confirmation is required")
+    @Size(max = 128)
     private String confirmPassword;
 }

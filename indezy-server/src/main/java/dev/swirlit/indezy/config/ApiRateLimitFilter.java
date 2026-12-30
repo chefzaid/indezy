@@ -192,7 +192,6 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             (lower.startsWith("/public/mission-portal/") && lower.contains("/compliance/")) ||
             lower.startsWith("/public/calculators") ||
             lower.startsWith("/public/tools/facturx-check") ||
-            lower.startsWith("/public/facturx") ||
             lower.startsWith("/public/market-report") ||
             lower.startsWith("/public/network-files") ||
             (lower.startsWith("/public/help/") && lower.endsWith("/feedback")) ||
@@ -225,6 +224,15 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             (post && (lower.equals("/network/invitations") || (lower.startsWith("/network/invitations/") && lower.endsWith("/resend")))) ||
             (post && (lower.equals("/testimonials") || (lower.startsWith("/testimonials/") && lower.endsWith("/renew")))) ||
             (post && lower.startsWith("/projects/") && lower.endsWith("/mission-portal")) ||
+            (post && lower.startsWith("/offers/sites/") && lower.endsWith("/refresh")) ||
+            (post && lower.equals("/network/membership/verification")) ||
+            (lower.startsWith("/clients/") && lower.endsWith("/health")) ||
+            lower.equals("/companies/search") ||
+            lower.equals("/offers/skills-gap/trainings") ||
+            (post && (lower.equals("/contacts/emails/scheduled") || lower.equals("/contacts/emails/reminders"))) ||
+            (post && lower.startsWith("/bookings/") && lower.endsWith("/cancel")) ||
+            (post && lower.equals("/invoices/reconciliation")) ||
+            lower.equals("/users/billing/templates") ||
             lower.startsWith("/commute/") ||
             (lower.startsWith("/users/billing/templates/") && (lower.endsWith("/starter") || lower.endsWith("/example"))) ||
             lower.equals("/application-profile/cv") ||

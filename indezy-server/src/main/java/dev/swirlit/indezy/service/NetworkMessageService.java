@@ -143,9 +143,11 @@ public class NetworkMessageService {
             networkLimits.notSuspended(userId);
         }
         NetworkMessage message = ownInWindow(userId, messageId, "edited");
+        OptimisticLocks.check(message, request.version());
         message.setText(request.text().strip());
         message.setEditedAt(clock.instant());
         previews.refresh(message);
+        messages.saveAndFlush(message);
         changed(message);
         return views(List.of(message), userId).getFirst();
     }
@@ -350,7 +352,7 @@ public class NetworkMessageService {
                 message.getEditedAt() != null, message.isDeleted(), mine && shared.editable(message), reply, counts(given),
                 given.stream().filter(reaction -> reaction.getUserId().equals(readerId)).map(NetworkMessageReaction::getReaction)
                     .findFirst().orElse(null), card(message, mine),
-                NetworkLinkPreviews.view(message.getPreview()), carried.getOrDefault(message.getId(), List.of()));
+                NetworkLinkPreviews.view(message.getPreview()), carried.getOrDefault(message.getId(), List.of()), message.getVersion());
         }).toList();
     }
 

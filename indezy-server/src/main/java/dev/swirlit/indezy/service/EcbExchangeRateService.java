@@ -122,7 +122,7 @@ public class EcbExchangeRateService {
                 .parse(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
 
             NodeList cubes = doc.getElementsByTagName("Cube");
-            LocalDate publishedDate = LocalDate.now(PARIS);
+            LocalDate publishedDate = fetchedAt != null ? LocalDate.ofInstant(fetchedAt, PARIS) : LocalDate.now(PARIS);
             Map<InvoiceCurrency, BigDecimal> toEur = new EnumMap<>(InvoiceCurrency.class);
             toEur.put(InvoiceCurrency.EUR, BigDecimal.ONE.setScale(6, RoundingMode.HALF_UP));
 

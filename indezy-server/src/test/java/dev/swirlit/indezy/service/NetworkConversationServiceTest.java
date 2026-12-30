@@ -94,7 +94,7 @@ class NetworkConversationServiceTest {
     }
 
     private NetworkMessageDtos.Conversation dto(long id, LocalDateTime lastAt) {
-        return new NetworkMessageDtos.Conversation(id, card("bob", "Bob", "Roy"), null, null, 0, false, false, null, lastAt, null, false);
+        return new NetworkMessageDtos.Conversation(id, card("bob", "Bob", "Roy"), null, null, 0, false, false, null, lastAt, null, false, null);
     }
 
     @Test

@@ -94,6 +94,9 @@ public class NetworkService {
         if (member.getBannedAt() != null) {
             throw new InvalidStateException(BANNED);
         }
+        if (member.getSuspendedUntil() != null && member.getSuspendedUntil().isAfter(clock.instant())) {
+            throw new InvalidStateException("The moderators suspended this account's membership");
+        }
         boolean first = member.getId() == null;
         if (first || !member.isActive()) {
             member.setJoinedAt(clock.instant());

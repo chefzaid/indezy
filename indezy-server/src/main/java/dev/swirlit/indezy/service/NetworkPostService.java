@@ -451,6 +451,7 @@ public class NetworkPostService {
             limits.notSuspended(userId);
         }
         NetworkPost post = ownPost(userId, postId);
+        OptimisticLocks.check(post, request.version());
         if (post.getCreatedAt().atZone(java.time.ZoneId.systemDefault()).toInstant().plus(EDIT_WINDOW).isBefore(clock.instant())) {
             throw new InvalidStateException("A post can only be edited in the 15 minutes after it is posted");
         }
@@ -482,6 +483,7 @@ public class NetworkPostService {
                 post.setDetails(updatedDetails);
             }
             post.setEditedAt(clock.instant());
+            posts.saveAndFlush(post);
         }
         return reread(post, userId);
     }
@@ -489,6 +491,9 @@ public class NetworkPostService {
     /** Dismisses the link preview card on the author's own post. */
     @Transactional
     public NetworkDtos.Post dismissPreview(Long userId, Long postId) {
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         NetworkPost post = ownPost(userId, postId);
         previews.dismiss(post);
         return reread(post, userId);
@@ -496,9 +501,17 @@ public class NetworkPostService {
 
     /** Re-fetches the link preview card of the first link in the author's own post without holding a DB tx across HTTP. */
     public NetworkDtos.Post refreshPreview(Long userId, Long postId) {
-        Optional<String> link = tx.read(() -> NetworkLinkPreviews.firstLink(ownPost(userId, postId).getText()));
+        Optional<String> link = tx.read(() -> {
+            if (limits != null) {
+                limits.notSuspended(userId);
+            }
+            return NetworkLinkPreviews.firstLink(ownPost(userId, postId).getText());
+        });
         Optional<dev.swirlit.indezy.model.NetworkLinkPreview> card = link.flatMap(url -> previews.fetchCard(url, postId));
         return tx.write(() -> {
+            if (limits != null) {
+                limits.notSuspended(userId);
+            }
             NetworkPost post = ownPost(userId, postId);
             previews.applyRefreshed(post, card);
             return reread(post, userId);

@@ -9,7 +9,7 @@ Ninth codebase-verified consolidation pass closing the remaining 24 zero-HTTP-co
   - Harden `indezy-web/nginx.conf` (`Cache-Control ... always`, `client_max_body_size 1m`), `indezy-server/Dockerfile.runtime` (`EXPOSE 8081`), `application-schema-migration.yml` (`geocoding-enabled: false`), `infra/k8s/{network-policy,server,web,database-setup-job}.yaml`, `infra/overlays/ha/workloads.yaml` (`sync-wave: '1'` on `indezy-web`), and `.gitlab-ci.yml` (persist Trivy image JSON reports).
   - Fix factual drift in `docs/{features,security}.md`, `docs/adr/0007-explicit-delivery-jobs.md`, and `indezy-web/src/assets/help/{en,fr}/{invoices-quotes,account}.md`.
 
-- [ ] **Batch CF — Backend P1 TX-Across-Parsing, Timezones, `@Version` Contracts, Receipt Orphans, Suspension, Validation & Rate Limits**
+- [x] **Batch CF — Backend P1 TX-Across-Parsing, Timezones, `@Version` Contracts, Receipt Orphans, Suspension, Validation & Rate Limits**
   - Remove `@Transactional(readOnly = true)` across PDF/DOCX parsing in `DocumentTemplateService.list()`.
   - Fix timezone cutoffs in `AccountSessionService.forgetOld()`, `CvResultsService.results()`, and `EcbExchangeRateService.parseEcbXml()`.
   - Switch to `saveAndFlush()`/`saveAllAndFlush()` in `NetworkCommunityService.pinPost()` & `CvProfileService.reorder()`; wire `Long version` + `OptimisticLocks.check` + `saveAndFlush()` on `NetworkPost`, `NetworkMessage`, `NetworkConversation.rename`, and `NetworkReview`.

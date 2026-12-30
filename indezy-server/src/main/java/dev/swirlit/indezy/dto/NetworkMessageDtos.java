@@ -37,7 +37,7 @@ public final class NetworkMessageDtos {
      */
     /** {@code online}: between two members, whether the other has the app open, while both show it; false in a group. */
     public record Conversation(Long id, NetworkDtos.MemberCard with, Group group, Preview last, int unread, boolean muted, boolean archived,
-                               Closed closed, LocalDateTime lastMessageAt, LocalDateTime seenAt, boolean online) {
+                               Closed closed, LocalDateTime lastMessageAt, LocalDateTime seenAt, boolean online, Long version) {
     }
 
     /**
@@ -68,7 +68,11 @@ public final class NetworkMessageDtos {
     }
 
     /** A group's new name. */
-    public record Rename(@NotBlank @Size(max = 80) String title) {
+    public record Rename(@NotBlank @Size(max = 80) String title, Long version) {
+
+        public Rename(String title) {
+            this(title, null);
+        }
     }
 
     /** The latest message's first words. */
@@ -83,7 +87,8 @@ public final class NetworkMessageDtos {
     /** A message as its reader reads it; {@code from} is its sender, none for the reader's own. */
     public record Message(Long id, boolean mine, NetworkDtos.MemberCard from, String text, LocalDateTime sentAt, boolean edited,
                           boolean deleted, boolean editable, Reply replyTo, List<NetworkDtos.ReactionCount> reactions,
-                          NetworkReaction myReaction, Card card, NetworkDtos.LinkPreview preview, List<NetworkFileDtos.File> files) {
+                          NetworkReaction myReaction, Card card, NetworkDtos.LinkPreview preview, List<NetworkFileDtos.File> files,
+                          Long version) {
 
         public Message {
             reactions = List.copyOf(reactions);
@@ -152,7 +157,11 @@ public final class NetworkMessageDtos {
         }
     }
 
-    public record EditedMessage(@NotBlank @Size(max = NetworkMessage.TEXT_MAX) String text) {
+    public record EditedMessage(@NotBlank @Size(max = NetworkMessage.TEXT_MAX) String text, Long version) {
+
+        public EditedMessage(String text) {
+            this(text, null);
+        }
 
         @Override
         public String toString() {

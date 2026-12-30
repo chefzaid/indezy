@@ -76,6 +76,7 @@ class NetworkReviewServiceTest {
         client.setIsFinal(true);
         when(clients.findById(20L)).thenReturn(Optional.of(client));
         when(reviews.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(reviews.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
     @Test
@@ -346,7 +347,7 @@ class NetworkReviewServiceTest {
             null, null, null, null, null, null, null, null, null,
             5, 4, List.of(ReviewProcessTag.FAST_AND_RESPECTFUL, ReviewProcessTag.CLEAR_TECHNICAL_FIT),
             "Great tech panel", "Slightly long scheduling", "Prepare system design",
-            2026, 2, OfferPricingKind.REGIE, WorkMode.HYBRID, "650-750");
+            2026, 2, OfferPricingKind.REGIE, WorkMode.HYBRID, "650-750", null);
         assertThatThrownBy(() -> service.write(7L, 10L, 20L, interviewDraft))
             .isInstanceOf(InvalidStateException.class);
 
@@ -355,7 +356,7 @@ class NetworkReviewServiceTest {
             NetworkReviewTrack.INTERVIEW, null, 4, 5,
             "Three transparent interviews with timely technical feedback.",
             null, null, null, null, null, null, null, null, null,
-            null, 4, List.of(), null, null, null, null, null, null, null, null);
+            null, 4, List.of(), null, null, null, null, null, null, null, null, null);
         assertThatThrownBy(() -> service.write(7L, 10L, 20L, incompleteInterview))
             .isInstanceOf(InvalidStateException.class);
 
@@ -370,7 +371,7 @@ class NetworkReviewServiceTest {
             "Long mission with standard enterprise process and decent tooling.",
             true, 4, 5, 4, 4, null, null, null, null, null, null, List.of(),
             "Good team", "Total scam and fraud on expenses", "Keep written emails",
-            2026, 1, OfferPricingKind.REGIE, WorkMode.REMOTE, "650-750");
+            2026, 1, OfferPricingKind.REGIE, WorkMode.REMOTE, "650-750", null);
         when(reviews.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc(any(), eq(NetworkReviewStatus.PUBLISHED)))
             .thenReturn(List.of());
         service.write(7L, 10L, 20L, heldInCons);
@@ -693,7 +694,7 @@ class NetworkReviewServiceTest {
             NetworkReviewTrack.INTERVIEW, null, 4, 5, "Clear interview process with transparent rate.",
             null, null, null, null, null, null, null, null, null,
             5, null, List.of(),
-            "   ", "   ", "   ", null, null, null, null, null);
+            "   ", "   ", "   ", null, null, null, null, null, null);
         assertThatThrownBy(() -> service.write(7L, 10L, 20L, missingTech)).isInstanceOf(InvalidStateException.class);
 
         // Write valid INTERVIEW with blank pros/cons/advice, member with blank verifiedSiret, empty & non-empty tags
@@ -707,7 +708,7 @@ class NetworkReviewServiceTest {
             NetworkReviewTrack.INTERVIEW, null, 4, 5, "Clear interview process with transparent rate.",
             null, null, null, null, null, null, null, null, null,
             5, 4, List.of(ReviewProcessTag.FAST_AND_RESPECTFUL),
-            "   ", "   ", "   ", null, null, null, null, null);
+            "   ", "   ", "   ", null, null, null, null, null, null);
         service.write(7L, 10L, 20L, okIv);
 
         // company() with same author on MISSION & INTERVIEW, sparse/null ratings, null id review, foreign vote, blank processTags
@@ -918,7 +919,7 @@ class NetworkReviewServiceTest {
         NetworkReviewDtos.Draft nullTagsDraft = new NetworkReviewDtos.Draft(
             NetworkReviewTrack.INTERVIEW, null, 4, 4, "Processus clair et transparent avec retour rapide.",
             null, null, null, null, null, null, null, null, null,
-            4, 4, null, null, null, null, null, null, null, null, null);
+            4, 4, null, null, null, null, null, null, null, null, null, null);
         service.write(7L, 10L, 20L, nullTagsDraft);
     }
 }

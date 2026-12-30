@@ -95,7 +95,7 @@ class NetworkCommunityServiceTest {
 
     private static NetworkDtos.Post postDto(Long id, NetworkDtos.MemberCard author) {
         return new NetworkDtos.Post(id, author, "text", List.of(), null, false, 0, false, 0, false, false, false,
-            null, 0, false, null, null, null, null, null, List.of(), null, null, List.of(), null);
+            null, 0, false, null, null, null, null, null, List.of(), null, null, List.of(), null, null);
     }
 
     @Test
