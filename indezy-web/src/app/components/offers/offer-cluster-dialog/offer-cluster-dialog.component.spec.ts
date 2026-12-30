@@ -77,16 +77,16 @@ describe('OfferClusterDialogComponent', () => {
     expect(el.querySelector('[data-cluster-doublon-banner]')).not.toBeNull();
     expect(el.textContent).toContain('ESN Beta');
     expect(el.textContent).toContain('ESN Alpha');
-    expect(el.textContent).toContain('650–670 €/j');
+    expect(el.textContent).toContain('650–670 common.eurPerDay');
   });
 
   it('formats all rate/budget variants, closes the dialog, and handles load errors', () => {
     const component = fixture.componentInstance;
     const base = { id: 1, title: 'x', site: 'FREE_WORK', siteName: 'FW', url: 'https://x', publishedAt: '', current: false } as OfferClusterSibling;
-    expect(component.rateLabel({ ...base, rateMin: 600, rateMax: 700 })).toBe('600–700 €/j');
-    expect(component.rateLabel({ ...base, rateMin: 650, rateMax: 650 })).toBe('650 €/j');
-    expect(component.rateLabel({ ...base, rateMin: 620, rateMax: undefined })).toBe('620 €/j');
-    expect(component.rateLabel({ ...base, rateMin: undefined, rateMax: 680 })).toBe('680 €/j');
+    expect(component.rateLabel({ ...base, rateMin: 600, rateMax: 700 })).toBe('600–700 common.eurPerDay');
+    expect(component.rateLabel({ ...base, rateMin: 650, rateMax: 650 })).toBe('650 common.eurPerDay');
+    expect(component.rateLabel({ ...base, rateMin: 620, rateMax: undefined })).toBe('620 common.eurPerDay');
+    expect(component.rateLabel({ ...base, rateMin: undefined, rateMax: 680 })).toBe('680 common.eurPerDay');
     expect(component.rateLabel({ ...base, budgetMin: 10000, budgetMax: 15000 })).toBe('15000 €');
     expect(component.rateLabel({ ...base, budgetMin: 12000, budgetMax: undefined })).toBe('12000 €');
     expect(component.rateLabel(base)).toBe('—');

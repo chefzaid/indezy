@@ -265,21 +265,34 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
     });
   }
 
+  loadingOlder = false;
+  private savingTitle = false;
+
   /** The messages before those shown. */
   loadOlder(): void {
+    if (this.loadingOlder || !this.messages.length) {
+      return;
+    }
     const id = this.conversationId;
+    this.loadingOlder = true;
     this.api.thread(id, this.messages[0].id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: thread => {
+        this.loadingOlder = false;
         if (id !== this.conversationId) {
           return;
         }
-        this.messages = [...thread.messages, ...this.messages];
+        const seen = new Set(this.messages.map(m => m.id));
+        const older = thread.messages.filter(m => !seen.has(m.id));
+        this.messages = [...older, ...this.messages];
         this.more = thread.more;
+        this.changes.markForCheck();
       },
       error: () => {
+        this.loadingOlder = false;
         if (id === this.conversationId) {
           this.notifications.error('network.messages.loadError');
         }
+        this.changes.markForCheck();
       }
     });
   }
@@ -567,12 +580,17 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
 
   /** Adds members to the reader's own group, among their followers. */
   addMembers(): void {
+    const id = this.conversationId;
     const group = this.conversation!.group!;
     GroupDialogComponent.open(this.dialog, { title: group.title, present: group.members.map(member => member.handle),
-      room: GROUP_MAX - group.size }).subscribe(choice => {
+      room: GROUP_MAX - group.size }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(choice => {
       if (choice) {
-        this.api.addMembers(this.conversationId, choice.handles).subscribe({
-          next: conversation => this.updatedGroup(conversation),
+        this.api.addMembers(id, choice.handles).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          next: conversation => {
+            if (id === this.conversationId) {
+              this.updatedGroup(conversation);
+            }
+          },
           error: (error: HttpErrorResponse) => this.notifications.error(error.status === 409 ? 'network.groups.refused' : 'network.groups.error')
         });
       }
@@ -596,32 +614,42 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
   saveTitle(): void {
     const id = this.conversationId;
     const title = this.renaming?.value.trim();
-    if (!title || this.renaming?.invalid) {
+    if (!title || this.renaming?.invalid || this.savingTitle) {
       return;
     }
+    this.savingTitle = true;
     this.api.renameGroup(id, title).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: conversation => {
+        this.savingTitle = false;
         if (id !== this.conversationId) {
           return;
         }
         this.renaming = null;
         this.updatedGroup(conversation);
       },
-      error: () => this.notifications.error('network.groups.error')
+      error: () => {
+        this.savingTitle = false;
+        this.notifications.error('network.groups.error');
+      }
     });
   }
 
   /** Removes a member from a group owned by the reader, once confirmed. */
   removeGroupMember(member: MemberCard): void {
+    const id = this.conversationId;
     this.confirm.confirm({
       messageKey: 'network.groups.removeMemberConfirm',
       messageParams: { name: `${member.firstName} ${member.lastName}` },
       confirmKey: 'common.delete',
       danger: true
-    }).subscribe(confirmed => {
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (confirmed) {
-        this.api.removeMember(this.conversationId, member.handle).subscribe({
-          next: conversation => this.updatedGroup(conversation),
+        this.api.removeMember(id, member.handle).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          next: conversation => {
+            if (id === this.conversationId) {
+              this.updatedGroup(conversation);
+            }
+          },
           error: () => this.notifications.error('network.groups.error')
         });
       }
@@ -630,12 +658,13 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
 
   /** Leaves the group once confirmed: the reader reads it no more. */
   leave(): void {
+    const id = this.conversationId;
     this.confirm.confirm({ messageKey: 'network.groups.leaveConfirm', messageParams: { title: this.conversation!.group!.title },
-      confirmKey: 'network.groups.leave', danger: true }).subscribe(confirmed => {
+      confirmKey: 'network.groups.leave', danger: true }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (confirmed) {
-        this.api.leaveGroup(this.conversationId).subscribe({
+        this.api.leaveGroup(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
           next: () => {
-            this.left.emit(this.conversationId);
+            this.left.emit(id);
             this.notices.refreshMessages();
           },
           error: () => this.notifications.error('network.groups.error')
@@ -658,6 +687,9 @@ export class MessageThreadComponent implements OnChanges, AfterViewChecked {
    * leaves the reader's list, its sender untold.
    */
   answerRequest(accepted: boolean): void {
+    if (this.answering) {
+      return;
+    }
     const id = this.conversationId;
     this.answering = true;
     this.api.answerRequest(id, accepted).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

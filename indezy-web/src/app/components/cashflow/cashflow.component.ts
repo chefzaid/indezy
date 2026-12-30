@@ -30,6 +30,7 @@ import { AuthService } from '../../services/auth/auth.service';
 import { CashflowService } from '../../services/cashflow/cashflow.service';
 import { NotificationService } from '../../services/notification/notification.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
+import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 
 const BALANCE_STORAGE_KEY = 'indezy.cashflow.startingBalance';
 
@@ -47,7 +48,8 @@ const BALANCE_STORAGE_KEY = 'indezy.cashflow.startingBalance';
     MatProgressSpinnerModule,
     MatSelectModule,
     TranslateModule,
-    PageHeaderComponent
+    PageHeaderComponent,
+    LoadFailedComponent
   ],
   templateUrl: './cashflow.component.html',
   styleUrls: ['./cashflow.component.scss'],
@@ -63,6 +65,9 @@ export class CashflowComponent implements OnInit {
   private resizeObserver: ResizeObserver | null = null;
   private forecastSub?: Subscription;
   private simulateSub?: Subscription;
+  private chartTimer: ReturnType<typeof setTimeout> | null = null;
+  private destroyed = false;
+  loadFailed = false;
 
   @ViewChild('cashflowCanvas') canvasRef?: ElementRef<HTMLCanvasElement>;
 
@@ -94,6 +99,8 @@ export class CashflowComponent implements OnInit {
 
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
+      this.clearChartTimer();
       this.disconnectResizeObserver();
       this.forecastSub?.unsubscribe();
       this.simulateSub?.unsubscribe();
@@ -106,20 +113,25 @@ export class CashflowComponent implements OnInit {
     this.simRequest.startingBalance = this.startingBalance;
     this.simRequest.months = this.months;
     this.loading = true;
+    this.loadFailed = false;
     this.simulation = null;
     this.cdr.markForCheck();
     this.forecastSub?.unsubscribe();
+    this.simulateSub?.unsubscribe();
+    this.simulating = false;
     this.forecastSub = this.api.forecast(this.months, this.startingBalance)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: res => {
           this.forecast = res;
           this.loading = false;
+          this.loadFailed = false;
           this.cdr.markForCheck();
           this.scheduleChartDraw();
         },
         error: () => {
           this.loading = false;
+          this.loadFailed = !this.forecast;
           this.notifications.error('cashflow.loadError');
           this.cdr.markForCheck();
         }
@@ -132,7 +144,9 @@ export class CashflowComponent implements OnInit {
     this.simRequest.months = this.months;
     this.simulating = true;
     this.cdr.markForCheck();
+    this.forecastSub?.unsubscribe();
     this.simulateSub?.unsubscribe();
+    this.loading = false;
     this.simulateSub = this.api.simulate(this.simRequest)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -140,6 +154,7 @@ export class CashflowComponent implements OnInit {
           this.simulation = res;
           this.forecast = res.baseline;
           this.simulating = false;
+          this.loadFailed = false;
           this.cdr.markForCheck();
           this.scheduleChartDraw();
         },
@@ -152,6 +167,8 @@ export class CashflowComponent implements OnInit {
   }
 
   resetSimulation(): void {
+    this.simulateSub?.unsubscribe();
+    this.simulating = false;
     this.simRequest = {
       startingBalance: this.startingBalance,
       months: this.months,
@@ -172,6 +189,7 @@ export class CashflowComponent implements OnInit {
     this.showTableView = !this.showTableView;
     this.cdr.markForCheck();
     if (this.showTableView) {
+      this.clearChartTimer();
       this.disconnectResizeObserver();
     } else {
       this.scheduleChartDraw();
@@ -211,11 +229,23 @@ export class CashflowComponent implements OnInit {
     }
   }
 
+  private clearChartTimer(): void {
+    if (this.chartTimer !== null) {
+      clearTimeout(this.chartTimer);
+      this.chartTimer = null;
+    }
+  }
+
   private scheduleChartDraw(): void {
-    if (this.showTableView) {
+    if (this.showTableView || this.destroyed) {
       return;
     }
-    setTimeout(() => {
+    this.clearChartTimer();
+    this.chartTimer = setTimeout(() => {
+      this.chartTimer = null;
+      if (this.destroyed || this.showTableView) {
+        return;
+      }
       this.drawChart();
       this.observeCanvasResize();
     }, 0);

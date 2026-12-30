@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input, OnChanges, inject } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -9,7 +10,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
-import { EMPTY, switchMap } from 'rxjs';
+import { EMPTY, Subscription, switchMap } from 'rxjs';
 
 import { ProjectDto } from '../../../models';
 import { ProjectReferral, ProjectReferralView, ReferralBonusKind, ReferralDirection, ReferralStatus } from '../../../models/project.models';
@@ -42,6 +43,8 @@ export class ReferralCardComponent implements OnChanges {
   private readonly notifications = inject(NotificationService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
   @Input({ required: true }) project!: ProjectDto;
 
@@ -72,7 +75,8 @@ export class ReferralCardComponent implements OnChanges {
     }
     this.shownId = this.project.id;
     this.loading = true;
-    this.referrals.get(this.project.id!).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.referrals.get(this.project.id!).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: view => {
         // None saved answers 204, with no body.
         this.view = view?.referral ? view : null;
@@ -120,7 +124,7 @@ export class ReferralCardComponent implements OnChanges {
       note: value.note.trim() || null,
       ...(this.view?.referral.version !== undefined ? { version: this.view.referral.version } : {}) };
     this.saving = true;
-    this.referrals.save(this.project.id!, referral).subscribe({
+    this.referrals.save(this.project.id!, referral).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: view => {
         this.saving = false;
         this.editing = false;
@@ -148,7 +152,7 @@ export class ReferralCardComponent implements OnChanges {
   /** Removes the co-optation once confirmed. */
   remove(): void {
     this.confirm.confirm({ messageKey: 'referral.removeConfirm', confirmKey: 'common.delete', danger: true })
-      .pipe(switchMap(confirmed => confirmed ? this.referrals.remove(this.project.id!) : EMPTY))
+      .pipe(switchMap(confirmed => confirmed ? this.referrals.remove(this.project.id!) : EMPTY), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.view = null;

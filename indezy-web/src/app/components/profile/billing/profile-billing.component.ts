@@ -167,6 +167,9 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   private logoSub?: Subscription;
   private previewSub?: Subscription;
   private destroyed = false;
+  uploadingTermsFile = false;
+  uploadingLetterhead = false;
+  removingFile = false;
   readonly themes = ['SIMPLE', 'MODERN', 'CLASSIC'] as const;
 
   ngOnDestroy(): void {
@@ -208,20 +211,25 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file) {
+    if (!file || this.uploadingTermsFile) {
       return;
     }
     if (file.size > 5 * 1024 * 1024 || file.type !== 'application/pdf') {
       this.notifications.error('profile.billing.termsFileRefused');
       return;
     }
+    this.uploadingTermsFile = true;
     this.billing.uploadTermsFile(file).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: identity => {
+        this.uploadingTermsFile = false;
         this.termsFileId = identity.quoteTermsFileId ?? null;
         this.version = identity.version;
         this.notifications.success('profile.billing.termsFileSaved');
       },
-      error: () => this.notifications.error('profile.billing.termsFileRefused')
+      error: () => {
+        this.uploadingTermsFile = false;
+        this.notifications.error('profile.billing.termsFileRefused');
+      }
     });
   }
 
@@ -229,20 +237,23 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file) {
+    if (!file || this.uploadingLetterhead) {
       return;
     }
     if (file.size > 5 * 1024 * 1024 || file.type !== 'application/pdf') {
       this.notifications.error('profile.billing.letterheadRefused');
       return;
     }
+    this.uploadingLetterhead = true;
     this.billing.uploadLetterhead(file).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: identity => {
+        this.uploadingLetterhead = false;
         this.letterheadId = identity.letterheadId ?? null;
         this.version = identity.version;
         this.notifications.success('profile.billing.letterheadSaved');
       },
       error: (error: HttpErrorResponse) => {
+        this.uploadingLetterhead = false;
         const reason = error.status === 400 ? (error.error as { message?: string } | null)?.message ?? '' : '';
         this.notifications.error(/A4/.test(reason) ? 'profile.billing.letterheadSize' : /embed/.test(reason) ? 'profile.billing.letterheadFonts' :
           /one or two/.test(reason) ? 'profile.billing.letterheadPages' : 'profile.billing.letterheadRefused');
@@ -261,23 +272,43 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   }
 
   removeLetterhead(): void {
-    this.removeConfirmed(() => this.billing.removeLetterhead().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: identity => {
-        this.letterheadId = null;
-        this.version = identity?.version;
-      },
-      error: () => this.notifications.error('common.deleteError')
-    }));
+    if (this.removingFile) {
+      return;
+    }
+    this.removeConfirmed(() => {
+      this.removingFile = true;
+      this.billing.removeLetterhead().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: identity => {
+          this.removingFile = false;
+          this.letterheadId = null;
+          this.version = identity?.version;
+        },
+        error: () => {
+          this.removingFile = false;
+          this.notifications.error('common.deleteError');
+        }
+      });
+    });
   }
 
   removeTermsFile(): void {
-    this.removeConfirmed(() => this.billing.removeTermsFile().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: identity => {
-        this.termsFileId = null;
-        this.version = identity?.version;
-      },
-      error: () => this.notifications.error('common.deleteError')
-    }));
+    if (this.removingFile) {
+      return;
+    }
+    this.removeConfirmed(() => {
+      this.removingFile = true;
+      this.billing.removeTermsFile().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: identity => {
+          this.removingFile = false;
+          this.termsFileId = null;
+          this.version = identity?.version;
+        },
+        error: () => {
+          this.removingFile = false;
+          this.notifications.error('common.deleteError');
+        }
+      });
+    });
   }
 
   openTermsFile(): void {
@@ -324,14 +355,24 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   }
 
   removeFont(): void {
-    this.removeConfirmed(() => this.billing.removeFont().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: identity => {
-        this.fontFamily = null;
-        this.version = identity?.version;
-        this.form.patchValue({ font: identity.font ?? 'SANS' });
-      },
-      error: () => this.notifications.error('common.deleteError')
-    }));
+    if (this.removingFile) {
+      return;
+    }
+    this.removeConfirmed(() => {
+      this.removingFile = true;
+      this.billing.removeFont().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: identity => {
+          this.removingFile = false;
+          this.fontFamily = null;
+          this.version = identity?.version;
+          this.form.patchValue({ font: identity.font ?? 'SANS' });
+        },
+        error: () => {
+          this.removingFile = false;
+          this.notifications.error('common.deleteError');
+        }
+      });
+    });
   }
 
   /** Removes an uploaded file once confirmed: it is deleted, to upload again to use it. */
@@ -346,13 +387,23 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   }
 
   removeLogo(): void {
-    this.removeConfirmed(() => this.billing.removeLogo().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: identity => {
-        this.version = identity?.version;
-        this.showLogo(null);
-      },
-      error: () => this.notifications.error('common.deleteError')
-    }));
+    if (this.removingFile) {
+      return;
+    }
+    this.removeConfirmed(() => {
+      this.removingFile = true;
+      this.billing.removeLogo().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: identity => {
+          this.removingFile = false;
+          this.version = identity?.version;
+          this.showLogo(null);
+        },
+        error: () => {
+          this.removingFile = false;
+          this.notifications.error('common.deleteError');
+        }
+      });
+    });
   }
 
   private showLogo(id: number | null): void {
@@ -715,6 +766,9 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
 
 /** The contrast ratio of a #RRGGBB colour on white, from 1 to 21, as WCAG measures it (the server checks the same). */
 export function contrastOnWhite(hex: string): number {
+  if (!/^#[0-9a-fA-F]{6}$/.test(hex)) {
+    return 1;
+  }
   const linear = (at: number): number => {
     const channel = Number.parseInt(hex.substring(at, at + 2), 16) / 255;
     return channel <= 0.04045 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4);

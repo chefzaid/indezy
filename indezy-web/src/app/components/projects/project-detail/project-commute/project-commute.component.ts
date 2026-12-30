@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input, OnChanges, inject } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
@@ -30,6 +32,8 @@ const HOURS_PER_DAY = 7;
 export class ProjectCommuteComponent implements OnChanges {
   private readonly commuteService = inject(CommuteService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
   @Input({ required: true }) projectId!: number;
   /** The mission's daily rate, which its effective rate starts from. */
@@ -45,7 +49,8 @@ export class ProjectCommuteComponent implements OnChanges {
   load(): void {
     this.trips = [];
     this.loadFailed = false;
-    this.commuteService.getProjectCommute(this.projectId).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.commuteService.getProjectCommute(this.projectId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: trips => {
         this.trips = trips;
         this.loadFailed = false;

@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, Input, OnChanges, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnChanges, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -67,11 +69,19 @@ export class ExternalBenchmarksComponent implements OnChanges {
     notes: ['', [Validators.maxLength(500)]]
   });
 
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
+  private extensionPrefilled = false;
+  deleting = false;
+
   ngOnChanges(): void {
     if (this.shownId !== undefined && this.clientId !== this.shownId) {
       this.editing = false;
+      this.benchmarks = null;
+      this.extensionPrefilled = false;
     }
     this.shownId = this.clientId;
+    this.loadSub?.unsubscribe();
     if (!this.clientId) {
       return;
     }
@@ -79,13 +89,20 @@ export class ExternalBenchmarksComponent implements OnChanges {
   }
 
   load(): void {
-    this.service.get(this.clientId).subscribe({
+    const id = this.clientId;
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.service.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: data => {
+        if (id !== this.clientId) {
+          return;
+        }
         this.benchmarks = data;
         this.prefillFromExtensionQuery();
       },
       error: () => {
-        this.benchmarks = null;
+        if (id === this.clientId) {
+          this.benchmarks = null;
+        }
       }
     });
   }
@@ -142,25 +159,36 @@ export class ExternalBenchmarksComponent implements OnChanges {
   }
 
   removeSnapshot(): void {
+    if (this.deleting) {
+      return;
+    }
     this.confirm.confirm({
       messageKey: 'clients.externalBenchmarks.deleteConfirm',
       confirmKey: 'common.delete',
       danger: true
-    }).subscribe(confirmed => {
-      if (!confirmed) {
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.deleting) {
         return;
       }
-      this.service.deleteSnapshot(this.clientId).subscribe({
+      this.deleting = true;
+      this.service.deleteSnapshot(this.clientId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
+          this.deleting = false;
           this.notifications.success('clients.externalBenchmarks.deleted');
           this.load();
         },
-        error: () => this.notifications.error('common.deleteError')
+        error: () => {
+          this.deleting = false;
+          this.notifications.error('common.deleteError');
+        }
       });
     });
   }
 
   private prefillFromExtensionQuery(): void {
+    if (this.extensionPrefilled) {
+      return;
+    }
     const params = this.route.snapshot?.queryParamMap;
     const gdRating = params?.get('gdRating');
     if (!gdRating) {
@@ -170,6 +198,7 @@ export class ExternalBenchmarksComponent implements OnChanges {
     if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
       return;
     }
+    this.extensionPrefilled = true;
     const parseIntOrNull = (val: string | null): number | null => {
       if (!val) {
         return null;

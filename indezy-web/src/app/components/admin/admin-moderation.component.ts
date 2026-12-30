@@ -136,6 +136,9 @@ export class AdminModerationComponent implements OnInit, OnDestroy {
 
   /** Decides the report; a ban once confirmed. */
   decide(report: NetworkReport, outcome: ReportOutcome): void {
+    if (this.deciding !== null) {
+      return;
+    }
     const days = this.daysOf(report);
     if (outcome === 'SUSPENDED' && !(Number.isInteger(days) && days >= 1 && days <= 90)) {
       this.notifications.error('admin.moderation.daysInvalid');
@@ -169,6 +172,9 @@ export class AdminModerationComponent implements OnInit, OnDestroy {
 
   /** Publishes a held post or comment as its author's, or rejects it, telling the author. */
   release(item: HeldItem, publish: boolean): void {
+    if (this.releasing !== null) {
+      return;
+    }
     this.releasing = item.id;
     this.admin.release(item.id, publish).pipe(takeUntil(this.destroy$)).subscribe({
       next: queue => {
@@ -206,6 +212,9 @@ export class AdminModerationComponent implements OnInit, OnDestroy {
 
   /** Publishes a held review, edited out or not, or rejects it, telling the author. */
   releaseReview(item: HeldReview, publish: boolean): void {
+    if (this.releasingReview !== null) {
+      return;
+    }
     this.releasingReview = item.id;
     const edited = this.reviewTexts[item.id];
     const text = publish && edited !== undefined && edited.trim() !== item.text ? edited.trim() : null;

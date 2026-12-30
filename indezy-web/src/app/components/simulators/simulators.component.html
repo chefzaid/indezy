@@ -389,7 +389,7 @@
         </div>
 
         @if (loadingCompare) {
-          <div class="loading-box"><mat-spinner diameter="36"></mat-spinner></div>
+          <div class="loading-box"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
         } @else if (comparison; as cmp) {
           <mat-card class="chart-card">
             <mat-card-header>
@@ -405,7 +405,7 @@
             </mat-card-header>
             <mat-card-content>
               @if (!showChartTable) {
-                <canvas #compareChart class="compare-canvas" [attr.aria-label]="'simulators.compare.chartTitle' | translate"></canvas>
+                <canvas #compareChart class="compare-canvas" role="img" [attr.aria-label]="'simulators.compare.chartTitle' | translate"></canvas>
               } @else {
                 <div class="table-wrap" tabindex="0">
                   <table class="data-table">
@@ -447,7 +447,7 @@
               </mat-card-header>
               <mat-card-content>
                 @if (loadingCrossover) {
-                  <div class="loading-box"><mat-spinner diameter="28"></mat-spinner></div>
+                  <div class="loading-box"><mat-spinner diameter="28" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
                 } @else if (crossoverResult; as cross) {
                   <div class="chart-legend crossover-legend">
                     @for (s of cross.series; track s.status; let i = $index) {
@@ -455,7 +455,7 @@
                     }
                   </div>
                   @if (!showChartTable) {
-                    <canvas #crossoverChart class="compare-canvas" [attr.aria-label]="'simulators.compare.crossoverTitle' | translate"></canvas>
+                    <canvas #crossoverChart class="compare-canvas" role="img" [attr.aria-label]="'simulators.compare.crossoverTitle' | translate"></canvas>
                   } @else {
                     <div class="table-wrap" tabindex="0">
                       <table class="data-table compact">
@@ -508,7 +508,9 @@
                 </thead>
                 <tbody>
                   @for (r of cmp.results; track r.status) {
-                    <tr class="clickable" [class.selected]="inspectedResult?.status === r.status" (click)="inspectRow(r)"
+                    <tr class="clickable" tabindex="0" role="button" [attr.aria-pressed]="inspectedResult?.status === r.status"
+                      [class.selected]="inspectedResult?.status === r.status" (click)="inspectRow(r)"
+                      (keydown.enter)="inspectRow(r)" (keydown.space)="$event.preventDefault(); inspectRow(r)"
                       [attr.data-sim-row]="r.status">
                       <td>
                         <div class="status-cell">
@@ -1467,7 +1469,7 @@
                   <span class="badge-chip">{{ m.label }}: <strong>{{ m.salarySharePercent | number:'1.0-1' }} %</strong></span>
                 }
               </div>
-              <canvas #sweepChart class="compare-canvas" [attr.aria-label]="'simulators.lab.sweepTitle' | translate"></canvas>
+              <canvas #sweepChart class="compare-canvas" role="img" [attr.aria-label]="'simulators.lab.sweepTitle' | translate"></canvas>
             </mat-card-content>
           </mat-card>
         }

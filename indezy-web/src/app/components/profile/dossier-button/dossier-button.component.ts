@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, EventEmitter, Input, Output, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
@@ -142,9 +143,14 @@ export class DossierButtonComponent {
   }
 
   /** The profile's own dossier, as it is, a PDF or an editable Word document: nothing is written by AI. */
+  private readonly destroyRef = inject(DestroyRef);
+
   download(layout: Layout, language: DocumentLanguage, format: DossierFormat = 'PDF'): void {
+    if (this.busy) {
+      return;
+    }
     this.busy = true;
-    this.users.downloadDossier(layout, language, format).subscribe({
+    this.users.downloadDossier(layout, language, format).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: file => {
         this.done();
         saveBlob(file, `${language === 'EN' ? 'skills-profile' : 'dossier-competences'}${layout === 'ANONYMOUS' ? '-anonymous' : ''}` +
@@ -186,11 +192,11 @@ export class DossierButtonComponent {
   }
 
   downloadProfile(profile: CvProfile): void {
-    if (!this.cvProfiles) {
+    if (!this.cvProfiles || this.busy) {
       return;
     }
     this.busy = true;
-    this.cvProfiles.dossier(profile.id, 'NAMED', 'PDF').subscribe({
+    this.cvProfiles.dossier(profile.id, 'NAMED', 'PDF').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: file => {
         this.done();
         const slug = profile.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'cv';
@@ -208,6 +214,9 @@ export class DossierButtonComponent {
    * {@code fromFile}, then opens it to review before downloading it.
    */
   tailor(language: DocumentLanguage, fromFile = false): void {
+    if (this.busy) {
+      return;
+    }
     const { projectId, offerId } = this;
     const review: Observable<AiCvRewrite> | null = projectId ? this.ai.reviewDossier(projectId, language, fromFile) :
       offerId ? this.ai.reviewOfferDossier(offerId, language, fromFile) : null;
@@ -215,7 +224,7 @@ export class DossierButtonComponent {
       return;
     }
     this.busy = true;
-    review.subscribe({
+    review.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: rewrite => {
         this.done();
         this.review({ rewrite, language });
@@ -234,13 +243,16 @@ export class DossierButtonComponent {
 
   /** Asks the AI to reword the kept Word CV for the opportunity or offer, then opens it to review before writing the file. */
   rewordKeptCv(): void {
+    if (this.busy) {
+      return;
+    }
     const { projectId, offerId } = this;
     if (!projectId && !offerId) {
       return;
     }
     const target = projectId ? { projectId } : { offerId: offerId! };
     this.busy = true;
-    this.ai.reviewKeptCv(target).subscribe({
+    this.ai.reviewKeptCv(target).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: review => {
         this.done();
         this.reviewKept(review);

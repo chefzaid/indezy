@@ -37,7 +37,7 @@ import { saveBlob } from '../../shared/utils/download-file';
   template: `
     <div class="portal-page" data-public-mission-portal>
       @if (loading) {
-        <div class="center"><mat-spinner diameter="36"></mat-spinner></div>
+        <div class="center"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
       } @else if (notFound || !portal) {
         <mat-card class="empty-card">
           <mat-icon aria-hidden="true">link_off</mat-icon>

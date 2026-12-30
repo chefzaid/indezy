@@ -31,6 +31,9 @@
     "months": "mois",
     "days": "jours",
     "perDay": "/jour",
+    "eurPerDay": "€/j",
+    "eurPerMonth": "€/m",
+    "dailyRateShort": "TJM",
     "notSpecified": "Non renseigné",
     "notSpecifiedFeminine": "Non renseignée",
     "notSpecifiedPlural": "Non renseignés",
@@ -5391,7 +5394,7 @@
       "boardTitle": "Sur les job boards, pour votre profil",
       "missionMatch": "Correspond à {{score}} % à votre profil",
       "boardHint": "Les offres collectées qui correspondent le mieux à votre profil, après les missions des membres.",
-      "boardSource": "Job board · {{site}}",
+      "boardSource": "Site d’offres · {{site}}",
       "boardAll": "Toutes les offres correspondantes",
       "resetDismissals": "Réinitialiser les publications masquées",
       "dismissalsReset": "Publications masquées réinitialisées : Pour vous repart à neuf."
@@ -7273,6 +7276,8 @@
     "quotaWarning": "Il ne reste que {{remaining}} e-mails sur votre quota quotidien ({{max}}/jour) pour {{count}} destinataires.",
     "cancelCampaignWaiting": "Annuler en attente",
     "cancelAllWaiting": "Tout annuler en attente",
+    "cancelAllConfirm": "Annuler tous les e-mails programmés en attente ?",
+    "cancelCampaignConfirm": "Annuler tous les e-mails programmés en attente pour cette campagne ?",
     "cancelledAll": "E-mails en attente annulés"
   },
   "marketReport": {
@@ -7995,6 +8000,7 @@
       "nameRequired": "Saisissez un nom de scénario.",
       "saved": "Scénario sauvegardé.",
       "saveError": "Impossible de sauvegarder le scénario.",
+      "deleteConfirm": "Supprimer ce scénario sauvegardé ?",
       "loaded": "Scénario chargé dans le simulateur.",
       "deleted": "Scénario supprimé.",
       "deleteError": "Impossible de supprimer le scénario.",

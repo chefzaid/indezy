@@ -126,11 +126,12 @@ export class OfferPageComponent implements OnInit, OfferActionsHost {
   }
 
   siblingRateLabel(s: OfferClusterSibling): string {
+    const unit = this.translate.instant('common.eurPerDay');
     if (s.rateMin && s.rateMax && s.rateMin !== s.rateMax) {
-      return `${s.rateMin}–${s.rateMax} €/j`;
+      return `${s.rateMin}–${s.rateMax} ${unit}`;
     }
     if (s.rateMax || s.rateMin) {
-      return `${s.rateMax ?? s.rateMin} €/j`;
+      return `${s.rateMax ?? s.rateMin} ${unit}`;
     }
     if (s.budgetMax || s.budgetMin) {
       return `${s.budgetMax ?? s.budgetMin} €`;

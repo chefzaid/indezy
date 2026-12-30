@@ -60,6 +60,7 @@ import {
 import { VehicleType } from '../../models/expense.models';
 import { SimulatorService } from '../../services/simulator/simulator.service';
 import { NotificationService } from '../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { saveBlob } from '../../shared/utils/download-file';
 import {
@@ -124,6 +125,10 @@ const VIEWS: readonly SimulatorView[] = ['compare', 'expenses', 'lab', 'holding'
 export class SimulatorsComponent implements OnInit {
   private readonly api = inject(SimulatorService);
   private readonly notifications = inject(NotificationService);
+  private readonly confirm = inject(ConfirmDialogService);
+  private optimizeSub?: Subscription;
+  private aiReviewSub?: Subscription;
+  private deletingScenarioIds = new Set<number>();
   private readonly translate = inject(TranslateService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -749,7 +754,9 @@ export class SimulatorsComponent implements OnInit {
   runAutoOptimize(): void {
     this.loadingLab = true;
     this.cdr.markForCheck();
-    this.api.optimize(this.input, this.objective).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.labSub?.unsubscribe();
+    this.optimizeSub?.unsubscribe();
+    this.optimizeSub = this.api.optimize(this.input, this.objective).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
         this.optimizeResult = res;
         this.labResult = res.optimized;
@@ -922,6 +929,9 @@ export class SimulatorsComponent implements OnInit {
   }
 
   saveScenario(): void {
+    if (this.savingScenario) {
+      return;
+    }
     const trimmed = this.scenarioName.trim();
     if (!trimmed) {
       this.notifications.error('simulators.scenarios.nameRequired');
@@ -990,20 +1000,37 @@ export class SimulatorsComponent implements OnInit {
   }
 
   deleteScenario(scenario: SimulationScenario): void {
-    this.api.deleteScenario(scenario.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        if (this.editingScenarioId === scenario.id) {
-          this.editingScenarioId = null;
-          this.editingScenarioVersion = undefined;
-          this.editingScenarioFavorite = false;
+    if (this.deletingScenarioIds.has(scenario.id)) {
+      return;
+    }
+    this.confirm.confirm({
+      messageKey: 'simulators.scenarios.deleteConfirm',
+      confirmKey: 'common.delete',
+      danger: true
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.deletingScenarioIds.has(scenario.id)) {
+        return;
+      }
+      this.deletingScenarioIds.add(scenario.id);
+      this.api.deleteScenario(scenario.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.deletingScenarioIds.delete(scenario.id);
+          if (this.editingScenarioId === scenario.id) {
+            this.editingScenarioId = null;
+            this.editingScenarioVersion = undefined;
+            this.editingScenarioFavorite = false;
+          }
+          this.selectedDiffIds = this.selectedDiffIds.filter(id => id !== scenario.id);
+          this.scenarios = this.scenarios.filter(s => s.id !== scenario.id);
+          this.refreshDiff();
+          this.notifications.success('simulators.scenarios.deleted');
+          this.loadScenarios();
+        },
+        error: () => {
+          this.deletingScenarioIds.delete(scenario.id);
+          this.notifications.error('simulators.scenarios.deleteError');
         }
-        this.selectedDiffIds = this.selectedDiffIds.filter(id => id !== scenario.id);
-        this.scenarios = this.scenarios.filter(s => s.id !== scenario.id);
-        this.refreshDiff();
-        this.notifications.success('simulators.scenarios.deleted');
-        this.loadScenarios();
-      },
-      error: () => this.notifications.error('simulators.scenarios.deleteError')
+      });
     });
   }
 
@@ -1079,7 +1106,8 @@ export class SimulatorsComponent implements OnInit {
     this.aiReview = null;
     this.aiReviewScenarioName = scenario.name;
     this.cdr.markForCheck();
-    this.api.aiReview(scenario.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.aiReviewSub?.unsubscribe();
+    this.aiReviewSub = this.api.aiReview(scenario.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: review => {
         this.aiReview = review;
         this.aiLoadingId = null;

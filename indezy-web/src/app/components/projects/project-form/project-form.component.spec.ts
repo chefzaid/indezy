@@ -332,6 +332,7 @@ describe('ProjectFormComponent', () => {
       expect(comp.projectForm.value.remoteDaysPerMonth).toBe('');
       expect(comp.projectForm.value.workAddress).toBe('');
 
+      comp.showContactSection = true;
       comp.contactForm.patchValue({ firstName: 'Léa', lastName: 'Martin', email: 'lea@nouvelle.fr' });
       projects.create.and.returnValue(of({ id: 99, clientId: 50 } as ProjectDto));
       contactService.create.and.returnValue(of({ id: 88, firstName: 'Léa', clientId: 50 }));
@@ -481,6 +482,7 @@ describe('ProjectFormComponent', () => {
 
       // Contact creation failure still succeeds in saving project
       comp.projectForm.patchValue({ role: 'Dev', dailyRate: 600, clientId: 1 });
+      comp.showContactSection = true;
       comp.contactForm.patchValue({ firstName: 'Bob' });
       projects.create.and.returnValue(of({ id: 101, clientId: 1 } as ProjectDto));
       contactService.create.and.returnValue(throwError(() => new Error('contact fail')));
@@ -585,10 +587,13 @@ describe('ProjectFormComponent', () => {
       fixture.detectChanges();
       const comp = fixture.componentInstance;
 
-      // contactForm.dirty triggers hasUnsavedChanges even when projectForm is pristine
+      // contactForm.dirty triggers hasUnsavedChanges only when the inline contact section is open
       comp.projectForm.markAsPristine();
       comp.contactForm.markAsDirty();
+      expect(comp.hasUnsavedChanges()).toBeFalse();
+      comp.showContactSection = true;
       expect(comp.hasUnsavedChanges()).toBeTrue();
+      comp.showContactSection = false;
       comp.contactForm.markAsPristine();
 
       // loadProject() returns early when projectId is unset

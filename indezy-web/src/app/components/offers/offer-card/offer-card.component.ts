@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, EventEmitter, Input, LOCALE_ID, Output, ViewChild, inject
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, EventEmitter, Input, LOCALE_ID, OnChanges, Output, SimpleChanges, ViewChild, inject
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe, NgTemplateOutlet, formatDate } from '@angular/common';
@@ -40,7 +40,7 @@ const FAIR_MATCH = 35;
   styleUrls: ['./offer-card.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class OfferCardComponent {
+export class OfferCardComponent implements OnChanges {
   @Input({ required: true }) offer!: Offer;
   /** The full description is being loaded or shown. */
   @Input() expanded = false;
@@ -72,6 +72,7 @@ export class OfferCardComponent {
   /** The note editor is open, with its text. */
   editingNote = false;
   noteDraft = '';
+  private lastOfferId?: number;
   @ViewChild('noteInput') private noteInput?: ElementRef<HTMLTextAreaElement>;
   @ViewChild('moreButton', { read: ElementRef }) private moreButton?: ElementRef<HTMLElement>;
 
@@ -81,6 +82,14 @@ export class OfferCardComponent {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly share = inject(OfferShareService);
   private readonly dialog = inject(MatDialog, { optional: true });
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['offer'] && this.offer?.id !== this.lastOfferId) {
+      this.lastOfferId = this.offer?.id;
+      this.editingNote = false;
+      this.noteDraft = '';
+    }
+  }
 
   openClusterDialog(): void {
     this.dialog?.open(OfferClusterDialogComponent, {

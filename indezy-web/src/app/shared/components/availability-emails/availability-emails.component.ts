@@ -23,6 +23,7 @@ import { NetworkService } from '../../../services/network/network.service';
 import { UserManagementService } from '../../../services/user-management/user-management.service';
 import { RouterLink } from '@angular/router';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { CopyService } from '../../services/copy.service';
 import { countKey } from '../../utils/count-key';
 import { EMAIL_VARIABLES, EmailValues, fillTemplate } from '../../utils/email-template';
@@ -364,6 +365,7 @@ export class AvailabilityEmailsComponent implements OnInit {
   private readonly emailTemplateService = inject(EmailTemplateService, { optional: true });
   private readonly userService = inject(UserManagementService, { optional: true });
   private readonly notifications = inject(NotificationService);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly injector = inject(Injector);
@@ -619,8 +621,16 @@ export class AvailabilityEmailsComponent implements OnInit {
   }
 
   selectAllVisible(): void {
-    for (const recipient of this.filteredRecipients().slice(0, 100)) {
-      this.chosen.add(recipient.id);
+    const remaining = Math.max(0, TARGETS_AT_ONCE - this.chosen.size);
+    let added = 0;
+    for (const recipient of this.filteredRecipients()) {
+      if (added >= remaining) {
+        break;
+      }
+      if (!this.chosen.has(recipient.id)) {
+        this.chosen.add(recipient.id);
+        added++;
+      }
     }
     this.changes.markForCheck();
   }
@@ -631,25 +641,43 @@ export class AvailabilityEmailsComponent implements OnInit {
   }
 
   cancelAllWaiting(): void {
-    this.contacts.cancelScheduledEmailsBulk().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.waiting = [];
-        this.notifications.success('availabilityEmails.cancelledAll');
-        this.loadCampaigns();
-        this.changes.markForCheck();
-      },
-      error: () => this.notifications.error('availabilityEmails.cancelFailed')
+    this.confirm.confirm({
+      messageKey: 'availabilityEmails.cancelAllConfirm',
+      confirmKey: 'availabilityEmails.cancelAllWaiting',
+      danger: true
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed) {
+        return;
+      }
+      this.contacts.cancelScheduledEmailsBulk().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.waiting = [];
+          this.notifications.success('availabilityEmails.cancelledAll');
+          this.loadCampaigns();
+          this.changes.markForCheck();
+        },
+        error: () => this.notifications.error('availabilityEmails.cancelFailed')
+      });
     });
   }
 
   cancelCampaignWaiting(campaign: ProspectionCampaign): void {
-    this.contacts.cancelCampaignScheduledEmails(campaign.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.notifications.success('availabilityEmails.cancelledAll');
-        this.loadWaiting();
-        this.loadCampaigns();
-      },
-      error: () => this.notifications.error('availabilityEmails.cancelFailed')
+    this.confirm.confirm({
+      messageKey: 'availabilityEmails.cancelCampaignConfirm',
+      confirmKey: 'availabilityEmails.cancelCampaignWaiting',
+      danger: true
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed) {
+        return;
+      }
+      this.contacts.cancelCampaignScheduledEmails(campaign.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.notifications.success('availabilityEmails.cancelledAll');
+          this.loadWaiting();
+          this.loadCampaigns();
+        },
+        error: () => this.notifications.error('availabilityEmails.cancelFailed')
+      });
     });
   }
 
@@ -699,6 +727,10 @@ export class AvailabilityEmailsComponent implements OnInit {
       if (failed.length) {
         this.notifications.error('availabilityEmails.failed', 8000, { names: failed.join(', ') });
       }
+      this.contacts.emailStatus?.()?.pipe(catchError(() => of(this.emailStatus)), takeUntilDestroyed(this.destroyRef)).subscribe(status => {
+        this.emailStatus = status;
+        this.changes.markForCheck();
+      });
       this.loadCampaigns();
       this.changes.markForCheck();
     });

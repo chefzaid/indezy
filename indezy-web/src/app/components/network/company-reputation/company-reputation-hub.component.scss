@@ -143,6 +143,7 @@
 
   .pay-pill,
   .badge-verified,
+  .od-chip.egapro,
   .flag-chip.positive {
     background: rgba(52, 211, 153, 0.22);
     color: #a7f3d0;
@@ -151,6 +152,10 @@
   .flag-chip {
     background: rgba(248, 113, 113, 0.24);
     color: #fecaca;
+  }
+
+  .lb-row.warn strong {
+    color: #fca5a5;
   }
 }
 
@@ -275,25 +280,4 @@
 .empty-msg {
   padding: 24px 0;
   text-align: center;
-}
-
-:host-context(.dark-theme) {
-  .kind-pill {
-    color: #c7d2fe;
-
-    &.esn {
-      color: #7dd3fc;
-    }
-  }
-
-  .pay-pill,
-  .badge-verified,
-  .od-chip.egapro {
-    color: #6ee7b7;
-  }
-
-  .flag-chip,
-  .lb-row.warn strong {
-    color: #fca5a5;
-  }
 }

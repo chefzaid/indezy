@@ -57,7 +57,7 @@
           <mat-card-subtitle>
             {{ 'offers.cluster.intermediaries' | translate: { count: cluster.publisherCount } }}
             @if (cluster.minDailyRate && cluster.maxDailyRate) {
-              · {{ cluster.minDailyRate | number:'1.0-0' }} € – {{ cluster.maxDailyRate | number:'1.0-0' }} €/j
+              · {{ cluster.minDailyRate | number:'1.0-0' }} € – {{ cluster.maxDailyRate | number:'1.0-0' }} {{ 'common.eurPerDay' | translate }}
             }
           </mat-card-subtitle>
         </mat-card-header>

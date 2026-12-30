@@ -30,6 +30,13 @@ const { token, cvProfileId, cvLayout, cvFormat } = await chrome.storage.local.ge
 cvLayoutSelect.value = cvLayout === 'ANONYMOUS' ? 'ANONYMOUS' : 'NAMED';
 cvFormatSelect.value = cvFormat === 'DOCX' ? 'DOCX' : 'PDF';
 
+let tokenValid = Boolean(token);
+const syncCvOptions = () => {
+  const kept = cvSelect.value === 'kept';
+  cvLayoutSelect.disabled = kept;
+  cvFormatSelect.disabled = kept;
+};
+
 if (token) {
   try {
     const response = await fetch(`${baseUrl}/api/application-profile/cv-profiles`, {
@@ -41,7 +48,14 @@ if (token) {
       }
       const savedChoice = cvProfileId === 'kept' ? 'kept' : String(cvProfileId ?? '');
       cvSelect.value = [...cvSelect.options].some(option => option.value === savedChoice) ? savedChoice : '';
+      syncCvOptions();
       cvSection.hidden = false;
+    } else if (response.status === 401 || response.status === 403) {
+      tokenValid = false;
+      fillBtn.disabled = true;
+      if (webPage) {
+        status.textContent = chrome.i18n.getMessage('optionsTestInvalidToken');
+      }
     }
   } catch {
     // Popup stays usable for "Add to pipeline" even when the API is unreachable.
@@ -54,6 +68,7 @@ if (token) {
 }
 
 cvSelect.addEventListener('change', async () => {
+  syncCvOptions();
   if (cvSelect.value === 'kept') {
     await chrome.storage.local.set({ cvProfileId: 'kept' });
   } else if (cvSelect.value) {
@@ -72,38 +87,46 @@ cvFormatSelect.addEventListener('change', async () => {
 });
 
 let pending = false;
+const setBusy = busy => {
+  pending = busy;
+  addBtn.disabled = busy || !webPage;
+  fillBtn.disabled = busy || !webPage || !tokenValid;
+  if (glassdoorBtn) {
+    glassdoorBtn.disabled = busy;
+  }
+};
 
 addBtn.addEventListener('click', async () => {
   if (!webPage || pending) {
     return;
   }
-  pending = true;
-  addBtn.disabled = true;
-  fillBtn.disabled = true;
+  setBusy(true);
   try {
-    await chrome.runtime.sendMessage({ type: 'add-to-pipeline', tabId: activeTab.id, url: activeTab.url, index: activeTab.index });
+    const res = await chrome.runtime.sendMessage({ type: 'add-to-pipeline', tabId: activeTab.id, url: activeTab.url, index: activeTab.index });
+    if (res?.ok === false) {
+      status.textContent = chrome.i18n.getMessage('fillFailed');
+      return;
+    }
     window.close();
   } finally {
-    pending = false;
-    addBtn.disabled = false;
-    fillBtn.disabled = !token;
+    setBusy(false);
   }
 });
 
 fillBtn.addEventListener('click', async () => {
-  if (!webPage || pending) {
+  if (!webPage || pending || !tokenValid) {
     return;
   }
-  pending = true;
-  addBtn.disabled = true;
-  fillBtn.disabled = true;
+  setBusy(true);
   try {
-    await chrome.runtime.sendMessage({ type: 'fill-form', tabId: activeTab.id, url: activeTab.url, index: activeTab.index });
+    const res = await chrome.runtime.sendMessage({ type: 'fill-form', tabId: activeTab.id, url: activeTab.url, index: activeTab.index });
+    if (res?.ok === false) {
+      status.textContent = chrome.i18n.getMessage('fillFailed');
+      return;
+    }
     window.close();
   } finally {
-    pending = false;
-    addBtn.disabled = false;
-    fillBtn.disabled = false;
+    setBusy(false);
   }
 });
 
@@ -117,8 +140,7 @@ if (glassdoorBtn && isGlassdoorUrl(activeTab?.url)) {
     if (pending) {
       return;
     }
-    pending = true;
-    glassdoorBtn.disabled = true;
+    setBusy(true);
     try {
       const [{ result }] = await chrome.scripting.executeScript({
         target: { tabId: activeTab.id },
@@ -134,8 +156,7 @@ if (glassdoorBtn && isGlassdoorUrl(activeTab?.url)) {
     } catch {
       status.textContent = chrome.i18n.getMessage('popupGlassdoorNotFound');
     } finally {
-      pending = false;
-      glassdoorBtn.disabled = false;
+      setBusy(false);
     }
   });
 }

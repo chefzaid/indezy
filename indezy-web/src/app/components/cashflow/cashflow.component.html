@@ -20,7 +20,9 @@
   </app-page-header>
 
   @if (loading && !activeForecast) {
-    <div class="loading-box"><mat-spinner diameter="36"></mat-spinner></div>
+    <div class="loading-box"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
+  } @else if (loadFailed && !activeForecast) {
+    <app-load-failed messageKey="cashflow.loadError" (retry)="loadForecast()"></app-load-failed>
   } @else if (activeForecast; as cf) {
     <div class="kpi-strip" data-cashflow-kpis>
       <mat-card class="kpi safe">
@@ -61,7 +63,7 @@
         </mat-card-header>
         <mat-card-content>
           @if (!showTableView) {
-            <canvas #cashflowCanvas class="cashflow-canvas" [attr.aria-label]="'cashflow.chart.title' | translate"></canvas>
+            <canvas #cashflowCanvas class="cashflow-canvas" role="img" [attr.aria-label]="'cashflow.chart.title' | translate"></canvas>
           } @else {
             <div class="table-wrap" tabindex="0">
               <table class="data-table">
@@ -102,12 +104,12 @@
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'cashflow.whatIf.rateOverride' | translate }}</mat-label>
               <input matInput type="number" min="0" step="20" [(ngModel)]="simRequest.dailyRateOverride" autocomplete="off">
-              <span matTextSuffix>€/j</span>
+              <span matTextSuffix>{{ 'common.eurPerDay' | translate }}</span>
             </mat-form-field>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'cashflow.whatIf.monthlyDraw' | translate }}</mat-label>
               <input matInput type="number" min="0" step="250" [(ngModel)]="simRequest.monthlyRemunerationDraw" autocomplete="off" data-cashflow-draw>
-              <span matTextSuffix>€/m</span>
+              <span matTextSuffix>{{ 'common.eurPerMonth' | translate }}</span>
             </mat-form-field>
           </div>
           <div class="two-col">

@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, Input, OnChanges, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnChanges, inject } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterModule } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
 
@@ -53,12 +55,15 @@ export class ClientOrgChartComponent implements OnChanges {
   @Input({ required: true }) contacts: ContactDto[] = [];
 
   private readonly contactService = inject(ContactService);
+  private readonly destroyRef = inject(DestroyRef);
+  private relationsSub?: Subscription;
   private relations: ContactRelation[] = [];
   roots: OrgNode[] = [];
 
   ngOnChanges(): void {
     this.roots = buildOrgChart(this.contacts, this.relations);
-    this.contactService.getClientRelations(this.clientId).subscribe({
+    this.relationsSub?.unsubscribe();
+    this.relationsSub = this.contactService.getClientRelations(this.clientId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: relations => {
         this.relations = relations;
         this.roots = buildOrgChart(this.contacts, relations);

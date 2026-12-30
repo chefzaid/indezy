@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input, OnChanges, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
 import { NonSolicitation } from '../../../../models/project.models';
@@ -39,6 +41,8 @@ import { ProjectService } from '../../../../services/project/project.service';
 export class NonSolicitationNoticeComponent implements OnChanges {
   private readonly projectService = inject(ProjectService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
   @Input({ required: true }) projectId!: number;
   @Input({ required: true }) freelanceId!: number;
@@ -51,7 +55,8 @@ export class NonSolicitationNoticeComponent implements OnChanges {
       this.clauses = [];
       return;
     }
-    this.projectService.getNonSolicitations(this.freelanceId).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.projectService.getNonSolicitations(this.freelanceId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: clauses => {
         this.clauses = clauses.filter(clause => clause.projectId === this.projectId);
         this.changes.markForCheck();

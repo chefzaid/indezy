@@ -39,7 +39,7 @@ export interface ContractAnalysisDialogData {
       <div class="upload-row">
         <input type="file" accept=".pdf,.docx" (change)="onFileSelected($event)" data-contract-file-input>
         @if (analyzing) {
-          <mat-spinner diameter="24"></mat-spinner>
+          <mat-spinner diameter="24" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
         }
       </div>
 

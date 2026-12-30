@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, OnDestroy, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input, OnChanges, OnDestroy, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -11,7 +12,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { forkJoin, of } from 'rxjs';
+import { Subscription, forkJoin, of } from 'rxjs';
 
 import { ContactDto, ContactInteraction, INTERACTION_CHANNELS, InteractionChannel, InteractionDirection, contactName } from '../../../models/contact.models';
 import { ProjectDto, ProjectNote } from '../../../models';
@@ -111,24 +112,37 @@ export class ProjectJournalComponent implements OnChanges, OnDestroy {
     return contact?.doNotContact ? contact : undefined;
   }
 
+  private readonly destroyRef = inject(DestroyRef);
+  private notesSub?: Subscription;
+  private exchangesSub?: Subscription;
+  private contactsSub?: Subscription;
+
   ngOnChanges(): void {
     // Another opportunity shown (the page reused for it): what was being written belonged to the one before, and its
     // contacts too, so neither is saved with this one.
     if (this.shownId !== undefined && this.project.id !== this.shownId) {
+      this.dictation.stop();
       this.newNoteContent = '';
       this.editingNoteId = null;
       this.editingNoteContent = '';
       this.editingExchangeId = null;
       this.recording = false;
+      this.notes = [];
+      this.exchanges = [];
+      this.entries = [];
+      this.contacts = [];
     }
     this.shownId = this.project.id;
     this.loadNotes();
     this.loadExchanges();
+    this.contactsSub?.unsubscribe();
     const companies = [this.project.clientId, this.project.middlemanId].filter((id): id is number => !!id);
-    forkJoin(companies.length ? companies.map(id => this.contactService.getByClientId(id)) : [of([] as ContactDto[])]).subscribe({
-      next: lists => this.contacts = lists.flat().sort((a, b) => this.nameOf(a).localeCompare(this.nameOf(b))),
-      error: () => this.contacts = []
-    });
+    this.contactsSub = forkJoin(companies.length ? companies.map(id => this.contactService.getByClientId(id)) : [of([] as ContactDto[])])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: lists => this.contacts = lists.flat().sort((a, b) => this.nameOf(a).localeCompare(this.nameOf(b))),
+        error: () => this.contacts = []
+      });
   }
 
 
@@ -333,7 +347,8 @@ export class ProjectJournalComponent implements OnChanges, OnDestroy {
   }
 
   private loadNotes(): void {
-    this.projectService.getProjectNotes(this.project.id!).subscribe({
+    this.notesSub?.unsubscribe();
+    this.notesSub = this.projectService.getProjectNotes(this.project.id!).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: notes => {
         this.notes = notes;
         this.refreshEntries();
@@ -343,7 +358,8 @@ export class ProjectJournalComponent implements OnChanges, OnDestroy {
   }
 
   private loadExchanges(): void {
-    this.contactService.getProjectInteractions(this.project.id!).subscribe({
+    this.exchangesSub?.unsubscribe();
+    this.exchangesSub = this.contactService.getProjectInteractions(this.project.id!).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: exchanges => {
         this.exchanges = exchanges;
         this.refreshEntries();

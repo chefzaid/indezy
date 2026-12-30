@@ -6,7 +6,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { OfferClusterDetail, OfferClusterSibling } from '../../../models/offer.models';
 import { OfferService } from '../../../services/offer/offer.service';
 import { CompanyReputationBadgeComponent } from '../../../shared/components/company-reputation-badge/company-reputation-badge.component';
@@ -29,7 +29,7 @@ export interface OfferClusterDialogData {
       <p class="subtitle">{{ data.title }}</p>
 
       @if (loading) {
-        <div class="center"><mat-spinner diameter="32"></mat-spinner></div>
+        <div class="center"><mat-spinner diameter="32" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
       } @else if (failed) {
         <p class="error">{{ 'offers.cluster.loadError' | translate }}</p>
       } @else if (detail; as d) {
@@ -51,9 +51,9 @@ export interface OfferClusterDialogData {
         <div class="spread-summary">
           <span>{{ 'offers.cluster.intermediaries' | translate: { count: d.publisherCount } }}</span>
           @if (d.minDailyRate && d.maxDailyRate) {
-            <strong>{{ d.minDailyRate | number:'1.0-0' }} € – {{ d.maxDailyRate | number:'1.0-0' }} €/j</strong>
+            <strong>{{ d.minDailyRate | number:'1.0-0' }} € – {{ d.maxDailyRate | number:'1.0-0' }} {{ 'common.eurPerDay' | translate }}</strong>
             @if (d.rateSpread && d.rateSpread > 0) {
-              <span class="delta">+{{ d.rateSpread | number:'1.0-0' }} €/j {{ 'offers.cluster.spread' | translate }}</span>
+              <span class="delta">+{{ d.rateSpread | number:'1.0-0' }} {{ 'common.eurPerDay' | translate }} {{ 'offers.cluster.spread' | translate }}</span>
             }
           }
         </div>
@@ -136,6 +136,7 @@ export class OfferClusterDialogComponent implements OnInit {
   private readonly offers = inject(OfferService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly translate = inject(TranslateService);
 
   loading = true;
   failed = false;
@@ -157,11 +158,12 @@ export class OfferClusterDialogComponent implements OnInit {
   }
 
   rateLabel(s: OfferClusterSibling): string {
+    const unit = this.translate.instant('common.eurPerDay');
     if (s.rateMin && s.rateMax && s.rateMin !== s.rateMax) {
-      return `${s.rateMin}–${s.rateMax} €/j`;
+      return `${s.rateMin}–${s.rateMax} ${unit}`;
     }
     if (s.rateMax || s.rateMin) {
-      return `${s.rateMax ?? s.rateMin} €/j`;
+      return `${s.rateMax ?? s.rateMin} ${unit}`;
     }
     if (s.budgetMax || s.budgetMin) {
       return `${s.budgetMax ?? s.budgetMin} €`;

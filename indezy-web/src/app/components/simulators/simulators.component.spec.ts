@@ -5,6 +5,7 @@ import { BehaviorSubject, of, throwError } from 'rxjs';
 import { SimulatorsComponent } from './simulators.component';
 import { SimulatorService } from '../../services/simulator/simulator.service';
 import { NotificationService } from '../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import {
   ComparisonResponse,
   SimulationResult,
@@ -260,6 +261,7 @@ describe('SimulatorsComponent', () => {
       providers: [
         { provide: SimulatorService, useValue: api },
         { provide: NotificationService, useValue: notifications },
+        { provide: ConfirmDialogService, useValue: { confirm: () => of(true) } },
         { provide: ActivatedRoute, useValue: { queryParamMap: queryParams$.asObservable() } },
         { provide: Router, useValue: router }
       ]

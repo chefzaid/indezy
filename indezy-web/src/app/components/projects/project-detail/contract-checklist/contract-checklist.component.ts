@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, Input, OnChanges, Output, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, EventEmitter, Input, OnChanges, Output, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -26,6 +28,8 @@ export class ContractChecklistComponent implements OnChanges {
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly dialog = inject(MatDialog, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
+  private saveSub?: Subscription;
 
   openAnalyzer(): void {
     if (!this.project?.id || !this.dialog) {
@@ -35,7 +39,7 @@ export class ContractChecklistComponent implements OnChanges {
       data: { project: this.project },
       width: '660px',
       maxWidth: '96vw'
-    }).afterClosed().subscribe((updated?: ProjectDto) => {
+    }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((updated?: ProjectDto) => {
       if (updated) {
         this.project = updated;
         this.ngOnChanges();
@@ -77,7 +81,8 @@ export class ContractChecklistComponent implements OnChanges {
   private save(): void {
     const checks = this.checks.filter(check => check.checked || check.note?.trim())
       .map(check => ({ point: check.point, checked: check.checked, note: check.note?.trim() || null }));
-    this.projectService.replaceContractChecks(this.project.id!, checks).subscribe({
+    this.saveSub?.unsubscribe();
+    this.saveSub = this.projectService.replaceContractChecks(this.project.id!, checks).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: project => {
         this.project = { ...this.project, contractChecks: project.contractChecks ?? [], version: project.version ?? this.project.version };
         this.changed.emit(this.project);

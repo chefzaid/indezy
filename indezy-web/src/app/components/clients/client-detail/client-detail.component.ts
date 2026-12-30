@@ -78,6 +78,7 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
   private readonly destroy$ = new Subject<void>();
   /** The record being read, dropped when another one is asked: its answer coming later never shows it in the other's place. */
   private reading?: Subscription;
+  private contactsSub?: Subscription;
 
   constructor(
     private readonly clientService: ClientService,
@@ -159,7 +160,8 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
     }
 
     this.isLoadingContacts = true;
-    this.contactService.getByClientId(this.clientId)
+    this.contactsSub?.unsubscribe();
+    this.contactsSub = this.contactService.getByClientId(this.clientId)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (contacts) => {
@@ -224,7 +226,7 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
       messageKey: 'clients.confirmDelete',
       messageParams: { name: client.companyName },
       danger: true
-    }).subscribe(confirmed => {
+    }).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
       if (!confirmed) {
         return;
       }
@@ -359,7 +361,7 @@ export class ClientDetailComponent implements OnInit, OnDestroy {
       messageKey: 'contacts.confirmDelete',
       messageParams: { name: this.getContactName(contact) },
       danger: true
-    }).subscribe(confirmed => {
+    }).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
       if (!confirmed) {
         return;
       }

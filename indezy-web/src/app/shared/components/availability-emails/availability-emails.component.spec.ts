@@ -14,6 +14,7 @@ import { EmailTemplateService } from '../../../services/email-template/email-tem
 import { provideRouter } from '@angular/router';
 import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 import { ProspectionSequenceService } from '../../../services/prospection-sequence/prospection-sequence.service';
 import { UserManagementService } from '../../../services/user-management/user-management.service';
@@ -44,7 +45,9 @@ describe('AvailabilityEmailsComponent', () => {
     TestBed.configureTestingModule({
       imports: [AvailabilityEmailsComponent, TranslateModule.forRoot()],
       providers: [provideRouter([]), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }, { provide: ContactService, useValue: contacts },
-        { provide: NotificationService, useValue: notifications }, { provide: AiService, useValue: ai },
+        { provide: NotificationService, useValue: notifications },
+        { provide: ConfirmDialogService, useValue: { confirm: () => of(true) } },
+        { provide: AiService, useValue: ai },
         { provide: NetworkService, useValue: network }, { provide: CvProfileService, useValue: { list: () => of(profiles) } },
         { provide: ProspectionSequenceService, useValue: { list: () => of([]) } }]
     });
@@ -481,6 +484,7 @@ describe('AvailabilityEmailsComponent', () => {
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: ContactService, useValue: contacts },
         { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: ConfirmDialogService, useValue: { confirm: () => of(true) } },
         { provide: AiService, useValue: jasmine.createSpyObj('AiService', ['prospectionMessages']) },
         { provide: NetworkService, useValue: { missions: () => of({ posts: [], page: 0, more: false }) } },
         { provide: CvProfileService, useValue: { list: () => of([]) } },
@@ -534,6 +538,7 @@ describe('AvailabilityEmailsComponent', () => {
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: ContactService, useValue: contacts },
         { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: ConfirmDialogService, useValue: { confirm: () => of(true) } },
         { provide: AiService, useValue: jasmine.createSpyObj('AiService', ['prospectionMessages']) },
         { provide: NetworkService, useValue: { missions: () => of({ posts: [], page: 0, more: false }) } },
         { provide: CvProfileService, useValue: { list: () => throwError(() => new Error('down')) } },
@@ -796,6 +801,7 @@ describe('AvailabilityEmailsComponent', () => {
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: ContactService, useValue: contacts },
         { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: ConfirmDialogService, useValue: { confirm: () => of(true) } },
         { provide: AiService, useValue: jasmine.createSpyObj('AiService', ['prospectionMessages']) },
         { provide: NetworkService, useValue: { missions: () => of({ posts: [], page: 0, more: false }) } },
         { provide: CvProfileService, useValue: { list: () => of([]) } },

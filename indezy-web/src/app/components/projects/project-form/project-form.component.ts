@@ -79,7 +79,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
 
   /** Whether what was typed would be lost by leaving: the form changed and not saved. */
   hasUnsavedChanges(): boolean {
-    return !this.saved && (this.projectForm.dirty || this.contactForm.dirty);
+    return !this.saved && (this.projectForm.dirty || (this.showContactSection && this.contactForm.dirty));
   }
 
   @HostListener('window:beforeunload', ['$event'])
@@ -469,7 +469,7 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
         switchMap((saved) => {
           const contactFirstName = (this.contactForm.get('firstName')?.value as string | null | undefined)?.trim();
           const targetClientId = saved?.middlemanId ?? saved?.clientId ?? projectData.middlemanId ?? projectData.clientId;
-          if (!this.isEditMode && this.contactService && contactFirstName && this.contactForm.valid && targetClientId && targetClientId > 0) {
+          if (!this.isEditMode && this.showContactSection && this.contactService && contactFirstName && this.contactForm.valid && targetClientId && targetClientId > 0) {
             const c = blankToNull(this.contactForm.value);
             return this.contactService.create({
               firstName: contactFirstName,

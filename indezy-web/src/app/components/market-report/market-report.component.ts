@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnDestroy, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -164,7 +166,7 @@ const SENIORITIES = ['JUNIOR', 'CONFIRMED', 'SENIOR', 'EXPERT'];
             <ul class="regions" data-market-report-regions>
               @for (region of report.regions; track region.regionCode) {
                 <li [class.active]="selectedRegion === region.regionCode">
-                  <button type="button" class="region-pick" (click)="toggleRegion(region.regionCode)">
+                  <button type="button" class="region-pick" [attr.aria-pressed]="selectedRegion === region.regionCode" (click)="toggleRegion(region.regionCode)">
                     <span>{{ region.name }}</span>
                     <strong>{{ region.figure.median | number }} €</strong>
                   </button>
@@ -263,13 +265,19 @@ export class MarketReportComponent implements OnInit, OnDestroy {
     this.load(this.quarter);
   }
 
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
+
   load(quarter: string | null): void {
     this.loading = true;
     this.quarter = quarter;
+    this.loadSub?.unsubscribe();
     const params = quarter ? new HttpParams().set('quarter', quarter) : new HttpParams();
     // The page says itself that the report could not be read.
-    this.http.get<MarketReport>(`${environment.apiUrl}/public/market-report`, { params,
-      context: new HttpContext().set(SILENT_HTTP_ERRORS, true) }).subscribe({
+    this.loadSub = this.http.get<MarketReport>(`${environment.apiUrl}/public/market-report`, { params,
+      context: new HttpContext().set(SILENT_HTTP_ERRORS, true) })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: report => {
         this.report = report;
         if (this.selectedRegion && !report.regions.some(r => r.regionCode === this.selectedRegion)) {

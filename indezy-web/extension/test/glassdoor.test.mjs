@@ -38,6 +38,27 @@ test('extracts French and English Glassdoor summary metrics from visible text', 
 
   assert.equal(parseGlassdoorSnapshot({ title: 'X', text: 'No rating here', url: 'https://www.glassdoor.fr/Avis/X' }), null);
   assert.equal(parseGlassdoorSnapshot({ title: 'X', text: '4.0 / 5', url: 'https://other.example' }), null);
+
+  const hyphenated = parseGlassdoorSnapshot({
+    title: 'T-Systems Reviews | Glassdoor',
+    text: 'Overall rating 4.0 / 5 from 120 reviews.',
+    url: 'https://www.glassdoor.com/Reviews/T-Systems-Reviews-E1.htm'
+  });
+  assert.equal(hyphenated.companyName, 'T-Systems');
+
+  const prefixEn = parseGlassdoorSnapshot({
+    title: 'Working at Jean-Paul Tech | Glassdoor',
+    text: 'Overall rating 4.3 / 5 from 80 reviews.',
+    url: 'https://www.glassdoor.com/Overview/Working-at-Jean-Paul-Tech.htm'
+  });
+  assert.equal(prefixEn.companyName, 'Jean-Paul Tech');
+
+  const prefixFr = parseGlassdoorSnapshot({
+    title: 'Travailler chez Capgemini | Glassdoor',
+    text: 'Note globale 3,8 ★ · 2k avis',
+    url: 'https://www.glassdoor.fr/Pr%C3%A9sentation/Travailler-chez-Capgemini.htm'
+  });
+  assert.equal(prefixFr.companyName, 'Capgemini');
 });
 
 test('builds an Indezy import URL carrying the captured Glassdoor metrics', () => {

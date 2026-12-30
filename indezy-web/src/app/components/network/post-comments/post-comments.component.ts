@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, ElementRef, EventEmitter, Input, OnInit, Output, ViewChild, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, EventEmitter, Input, OnInit, Output, ViewChild, inject } from '@angular/core';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -41,6 +43,8 @@ export class PostCommentsComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly notifications = inject(NotificationService);
   private readonly confirm = inject(ConfirmDialogService);
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
   @Input({ required: true }) post!: NetworkPost;
   /** How many comments the reader sees once one changed here, for the post's count. */
@@ -62,7 +66,8 @@ export class PostCommentsComponent implements OnInit {
   }
 
   load(recount = true): void {
-    this.network.comments(this.post.id).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.network.comments(this.post.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: comments => {
         this.comments = comments;
         if (recount) {
@@ -79,7 +84,7 @@ export class PostCommentsComponent implements OnInit {
       return;
     }
     this.isSending = true;
-    this.confidentiality.review(text).subscribe(choice => {
+    this.confidentiality.review(text).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(choice => {
       if (choice?.action === 'publish') {
         this.commentNow(choice.text);
         return;
@@ -94,7 +99,7 @@ export class PostCommentsComponent implements OnInit {
 
   /** Comments the text checked for the workspace's names. */
   private commentNow(text: string): void {
-    this.network.comment(this.post.id, text, this.replyTo?.id ?? null).subscribe({
+    this.network.comment(this.post.id, text, this.replyTo?.id ?? null).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: answer => {
         this.isSending = false;
         this.draft.reset('');
@@ -119,8 +124,11 @@ export class PostCommentsComponent implements OnInit {
 
   /** Likes the comment, or no longer, keeping its place in the thread. */
   toggleLike(comment: NetworkComment): void {
+    if (this.liking !== null) {
+      return;
+    }
     this.liking = comment.id;
-    this.network.likeComment(comment.id, !comment.liked).subscribe({
+    this.network.likeComment(comment.id, !comment.liked).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
         this.liking = null;
         comment.likes = updated.likes;
@@ -134,22 +142,24 @@ export class PostCommentsComponent implements OnInit {
   }
 
   remove(comment: NetworkComment): void {
-    this.confirm.confirm({ messageKey: 'network.post.deleteComment', confirmKey: 'common.delete', danger: true }).subscribe(confirmed => {
-      if (confirmed) {
-        this.network.deleteComment(comment.id).subscribe({ next: () => this.load(), error: () => this.notifications.error('common.deleteError') });
-      }
-    });
+    this.confirm.confirm({ messageKey: 'network.post.deleteComment', confirmKey: 'common.delete', danger: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(confirmed => {
+        if (confirmed) {
+          this.network.deleteComment(comment.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => this.load(), error: () => this.notifications.error('common.deleteError') });
+        }
+      });
   }
 
   hide(comment: NetworkComment): void {
-    this.network.hideComment(comment.id, !comment.hidden).subscribe({
+    this.network.hideComment(comment.id, !comment.hidden).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => this.load(),
       error: () => this.notifications.error('network.post.commentError')
     });
   }
 
   pin(comment: NetworkComment): void {
-    this.network.pinComment(this.post.id, comment.pinned ? null : comment.id).subscribe({
+    this.network.pinComment(this.post.id, comment.pinned ? null : comment.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => this.load(),
       error: () => this.notifications.error('network.post.commentError')
     });
@@ -158,7 +168,7 @@ export class PostCommentsComponent implements OnInit {
   /** Marks a reply as the answer to the reader's question, or no longer. */
   markAnswer(comment: NetworkComment): void {
     const answer = comment.id === this.post.answerCommentId ? null : comment.id;
-    this.network.answer(this.post.id, answer).subscribe({
+    this.network.answer(this.post.id, answer).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => this.post.answerCommentId = answer,
       error: () => this.notifications.error('network.post.commentError')
     });
@@ -166,6 +176,6 @@ export class PostCommentsComponent implements OnInit {
 
   /** Reports another member's comment to the moderators. */
   report(comment: NetworkComment): void {
-    ReportDialogComponent.open(this.dialog, { target: 'comments', id: comment.id }).subscribe();
+    ReportDialogComponent.open(this.dialog, { target: 'comments', id: comment.id }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
   }
 }

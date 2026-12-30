@@ -8,7 +8,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
-import { Subject, takeUntil } from 'rxjs';
+import { Subject, Subscription, takeUntil } from 'rxjs';
 import { PublicCvShare } from '../../models';
 import { CvShareService } from '../../services/cv-profile/cv-share.service';
 import { NotificationService } from '../../services/notification/notification.service';
@@ -108,6 +108,8 @@ export class SharedCvComponent implements OnInit, OnDestroy {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroy$ = new Subject<void>();
+  private loadSub?: Subscription;
+  private previewSub?: Subscription;
 
   shared: PublicCvShare | null = null;
   loading = true;
@@ -152,7 +154,8 @@ export class SharedCvComponent implements OnInit, OnDestroy {
   load(): void {
     this.loading = true;
     this.failed = false;
-    this.service.open(this.token).pipe(takeUntil(this.destroy$)).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.service.open(this.token).pipe(takeUntil(this.destroy$)).subscribe({
       next: shared => {
         this.shared = shared;
         this.loading = false;
@@ -199,7 +202,8 @@ export class SharedCvComponent implements OnInit, OnDestroy {
     }
     this.previewLoading = true;
     this.changes.markForCheck();
-    this.service.dossier(this.token, 'PDF', true).pipe(takeUntil(this.destroy$)).subscribe({
+    this.previewSub?.unsubscribe();
+    this.previewSub = this.service.dossier(this.token, 'PDF', true).pipe(takeUntil(this.destroy$)).subscribe({
       next: file => {
         this.previewLoading = false;
         this.clearPreview();

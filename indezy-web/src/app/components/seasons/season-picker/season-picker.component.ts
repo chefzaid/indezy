@@ -1,6 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, EventEmitter, Input, OnInit, Output, ChangeDetectionStrategy, LOCALE_ID, inject } from '@angular/core';
+import { Component, DestroyRef, EventEmitter, Input, OnInit, Output, ChangeDetectionStrategy, LOCALE_ID, inject } from '@angular/core';
 import { formatDate } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { MatSelectModule } from '@angular/material/select';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatButtonModule } from '@angular/material/button';
@@ -50,6 +52,9 @@ export class SeasonPickerComponent implements OnInit {
   loaded = false;
 
   private readonly locale = inject(LOCALE_ID);
+  private readonly destroyRef = inject(DestroyRef);
+  private reloadSub?: Subscription;
+  saving = false;
 
   constructor(
     private readonly seasonService: SeasonService,
@@ -100,19 +105,22 @@ export class SeasonPickerComponent implements OnInit {
    */
   closeSelected(): void {
     const season = this.selectedSeason;
-    if (!season?.id) {
+    if (!season?.id || this.saving) {
       return;
     }
+    this.saving = true;
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
     const lastDay = toIsoDate(yesterday)!;
     const endDate = lastDay < season.startDate ? season.startDate : lastDay;
-    this.seasonService.update(season.id, { ...season, endDate, closed: true }).subscribe({
+    this.seasonService.update(season.id, { ...season, endDate, closed: true }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        this.saving = false;
         this.notificationService.success('seasons.closedSuccess');
         this.reload(String(season.id));
       },
       error: (error: HttpErrorResponse) => {
+        this.saving = false;
         // Changed meanwhile elsewhere: said so, and the seasons read again as saved.
         if (error.status === 409) {
           this.notificationService.error('errors.recordChangedMeanwhile', 8000);
@@ -127,15 +135,18 @@ export class SeasonPickerComponent implements OnInit {
   /** Reopens a closed season by clearing its end date and closed flag. */
   reopenSelected(): void {
     const season = this.selectedSeason;
-    if (!season?.id) {
+    if (!season?.id || this.saving) {
       return;
     }
-    this.seasonService.update(season.id, { ...season, endDate: null, closed: false }).subscribe({
+    this.saving = true;
+    this.seasonService.update(season.id, { ...season, endDate: null, closed: false }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        this.saving = false;
         this.notificationService.success('seasons.reopenedSuccess');
         this.reload(String(season.id));
       },
       error: (error: HttpErrorResponse) => {
+        this.saving = false;
         if (error.status === 409) {
           this.notificationService.error('errors.recordChangedMeanwhile', 8000);
           this.reload(String(season.id));
@@ -148,7 +159,7 @@ export class SeasonPickerComponent implements OnInit {
 
   deleteSelected(): void {
     const season = this.selectedSeason;
-    if (!season?.id) {
+    if (!season?.id || this.saving) {
       return;
     }
     const count = season.projectCount ?? 0;
@@ -158,16 +169,21 @@ export class SeasonPickerComponent implements OnInit {
       messageParams: count > 0 ? { name: season.name, count } : { name: season.name },
       confirmKey: 'common.delete',
       danger: true
-    }).subscribe(confirmed => {
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (!confirmed) {
         return;
       }
-      this.seasonService.delete(season.id!).subscribe({
+      this.saving = true;
+      this.seasonService.delete(season.id!).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
+          this.saving = false;
           this.notificationService.success('seasons.deletedSuccess');
           this.reload(ALL_SEASONS);
         },
-        error: () => this.notificationService.error('seasons.deleteError')
+        error: () => {
+          this.saving = false;
+          this.notificationService.error('seasons.deleteError');
+        }
       });
     });
   }
@@ -181,6 +197,7 @@ export class SeasonPickerComponent implements OnInit {
   private openDialog(data: SeasonDialogData): void {
     this.dialog.open(SeasonDialogComponent, { data, width: '520px', maxWidth: '95vw', autoFocus: 'first-tabbable' })
       .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((saved?: Season) => {
         if (saved?.id) {
           this.reload(String(saved.id));
@@ -189,7 +206,8 @@ export class SeasonPickerComponent implements OnInit {
   }
 
   private reload(preferred: string | null): void {
-    this.seasonService.getByFreelanceId(this.freelanceId).subscribe({
+    this.reloadSub?.unsubscribe();
+    this.reloadSub = this.seasonService.getByFreelanceId(this.freelanceId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: seasons => {
         this.seasons = seasons;
         this.loaded = true;

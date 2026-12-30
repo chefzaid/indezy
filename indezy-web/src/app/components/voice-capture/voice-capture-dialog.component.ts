@@ -82,7 +82,7 @@ type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
       </mat-form-field>
 
       @if (parsing()) {
-        <div class="vc-loading"><mat-spinner diameter="28"></mat-spinner></div>
+        <div class="vc-loading"><mat-spinner diameter="28" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
       }
 
       @if (proposal(); as prop) {

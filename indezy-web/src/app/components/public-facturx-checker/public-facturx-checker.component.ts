@@ -76,7 +76,7 @@ export interface FacturXCheckReport {
       </mat-card>
 
       @if (checking()) {
-        <div class="center-state"><mat-spinner diameter="32"></mat-spinner></div>
+        <div class="center-state"><mat-spinner diameter="32" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
       } @else if (report(); as r) {
         <mat-card class="report-card" data-facturx-report>
           <mat-card-header>

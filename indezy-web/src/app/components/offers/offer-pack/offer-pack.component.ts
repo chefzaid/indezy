@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -10,7 +11,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { documentLanguage } from '../../../shared/locale/app-locale';
-import { Observable, catchError, map, of, switchMap } from 'rxjs';
+import { Observable, Subscription, catchError, map, of, switchMap } from 'rxjs';
 import { AiApplicationPack, AiPackChannel, CvProfile } from '../../../models';
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 import { saveBlob } from '../../../shared/utils/download-file';
@@ -123,7 +124,7 @@ import { dashedWords } from '../../../shared/utils/dashed-words';
   `],
   changeDetection: ChangeDetectionStrategy.Eager
 })
-export class OfferPackComponent implements OnInit {
+export class OfferPackComponent implements OnInit, OnChanges {
   /** Feed offer id when used from the offer feed. */
   @Input() offerId?: number;
   /** Pipeline opportunity id when used directly on an external/manual project detail page. */
@@ -143,6 +144,10 @@ export class OfferPackComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly router = inject(Router);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private closestSub?: Subscription;
+  private autopilotSub?: Subscription;
+  private prepareSub?: Subscription;
 
   readonly channels: AiPackChannel[] = ['ESN_EMAIL', 'MALT', 'LINKEDIN'];
   readonly channel = new FormControl<AiPackChannel>('ESN_EMAIL', { nonNullable: true });
@@ -155,37 +160,71 @@ export class OfferPackComponent implements OnInit {
   tailoring: TailoredWording | null = null;
   /** The CV profile closest to the offer, attached when no dossier was tailored to it. */
   closest: CvProfile | null = null;
+  private loadedKey: string | null = null;
 
   ngOnInit(): void {
+    this.loadForTarget();
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['offerId'] || changes['projectId']) {
+      this.loadForTarget();
+    }
+  }
+
+  private loadForTarget(): void {
+    const key = `${this.projectId ?? ''}:${this.offerId ?? ''}`;
+    if (key === this.loadedKey) {
+      return;
+    }
+    this.loadedKey = key;
+    this.closestSub?.unsubscribe();
+    this.autopilotSub?.unsubscribe();
+    this.prepareSub?.unsubscribe();
+    this.pack = null;
+    this.subject.setValue('');
+    this.message.setValue('');
+    this.dossier = null;
+    this.tailoring = null;
+    this.closest = null;
+    this.preparing = false;
+    this.adding = false;
+
     const closest$ = this.projectId
       ? this.cvProfiles.closestToProject?.(this.projectId)
       : this.offerId ? this.cvProfiles.closestToOffer(this.offerId) : undefined;
-    closest$?.subscribe({
+    this.closestSub = closest$?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: profile => {
         this.closest = profile;
         this.changes.markForCheck();
       },
-      error: () => this.closest = null
+      error: () => {
+        this.closest = null;
+        this.changes.markForCheck();
+      }
     });
     if (this.offerId) {
-      this.ai.autopilotPackForOffer?.(this.offerId)?.pipe(catchError(() => of(null))).subscribe(existing => {
-        if (existing && !this.pack) {
-          this.pack = {
-            subject: existing.subject ?? '',
-            message: existing.message,
-            screening: (existing.screening ?? []).map(line => {
-              const sep = line.indexOf(' — ');
-              return sep > 0 ? { question: line.slice(0, sep), answer: line.slice(sep + 3) } : { question: line, answer: '' };
-            }),
-            rate: existing.rate ?? 0,
-            rateReasons: []
-          };
-          this.subject.setValue(this.pack.subject);
-          this.message.setValue(this.pack.message);
-          this.changes.markForCheck();
-        }
-      });
+      this.autopilotSub = this.ai.autopilotPackForOffer?.(this.offerId)
+        ?.pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef))
+        .subscribe(existing => {
+          if (existing && !this.pack) {
+            this.pack = {
+              subject: existing.subject ?? '',
+              message: existing.message,
+              screening: (existing.screening ?? []).map(line => {
+                const sep = line.indexOf(' — ');
+                return sep > 0 ? { question: line.slice(0, sep), answer: line.slice(sep + 3) } : { question: line, answer: '' };
+              }),
+              rate: existing.rate ?? 0,
+              rateReasons: []
+            };
+            this.subject.setValue(this.pack.subject);
+            this.message.setValue(this.pack.message);
+            this.changes.markForCheck();
+          }
+        });
     }
+    this.changes.markForCheck();
   }
 
   downloadClosest(): void {
@@ -222,7 +261,8 @@ export class OfferPackComponent implements OnInit {
       return;
     }
     this.preparing = true;
-    request$.subscribe({
+    this.prepareSub?.unsubscribe();
+    this.prepareSub = request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: pack => {
         this.preparing = false;
         this.pack = pack;
@@ -277,7 +317,8 @@ export class OfferPackComponent implements OnInit {
       switchMap(project => this.attachment().pipe(switchMap(kept => !kept ? of({ project, attached: true }) :
         this.attachments.upload(project.id!, kept.file, kept.profileId).pipe(map(() => ({ project, attached: true })),
           catchError(() => of({ project, attached: false })))))),
-      switchMap(({ project, attached }) => this.version(project.id!, t('channels.' + this.channel.value)).pipe(map(versioned => ({ project, attached, versioned }))))
+      switchMap(({ project, attached }) => this.version(project.id!, t('channels.' + this.channel.value)).pipe(map(versioned => ({ project, attached, versioned })))),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: ({ project, attached, versioned }) => {
         this.adding = false;
@@ -286,7 +327,7 @@ export class OfferPackComponent implements OnInit {
         } else if (!versioned) {
           this.notifications.error('ai.pack.versionError');
         } else {
-          this.notifications.success(this.projectId ? 'ai.pack.savedToProject' : 'ai.pack.added');
+          this.notifications.success(targetProjectId ? 'ai.pack.savedToProject' : 'ai.pack.added');
         }
         if (this.projectId) {
           this.saved.emit();

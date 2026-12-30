@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
@@ -31,6 +33,8 @@ export class CompliancePackComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly compliance = inject(ComplianceService);
   private readonly notifications = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
   pack: PublicCompliancePack | null = null;
   loading = true;
@@ -41,18 +45,33 @@ export class CompliancePackComponent implements OnInit {
   private token = '';
 
   ngOnInit(): void {
-    this.token = (this.route.snapshot.fragment ?? '').trim();
-    if (!this.token) {
-      this.loading = false;
-      return;
+    const applyFragment = (fragment: string | null): void => {
+      const next = (fragment ?? '').trim();
+      if (next === this.token && (this.pack || !this.loading)) {
+        return;
+      }
+      this.token = next;
+      this.pack = null;
+      this.failed = false;
+      this.loadSub?.unsubscribe();
+      if (!this.token) {
+        this.loading = false;
+        return;
+      }
+      this.load();
+    };
+    if (this.route.fragment) {
+      this.route.fragment.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(applyFragment);
+    } else {
+      applyFragment(this.route.snapshot.fragment);
     }
-    this.load();
   }
 
   load(): void {
     this.loading = true;
     this.failed = false;
-    this.compliance.publicPack(this.token).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.compliance.publicPack(this.token).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: pack => {
         this.pack = pack;
         this.loading = false;
@@ -69,7 +88,7 @@ export class CompliancePackComponent implements OnInit {
       return;
     }
     this.downloading.add(document.id);
-    this.compliance.publicDocument(this.token, document.id).subscribe({
+    this.compliance.publicDocument(this.token, document.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blob => {
         this.downloading.delete(document.id);
         saveBlob(blob, document.fileName);
@@ -86,7 +105,7 @@ export class CompliancePackComponent implements OnInit {
       return;
     }
     this.downloadingZip = true;
-    this.compliance.publicZip(this.token).subscribe({
+    this.compliance.publicZip(this.token).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blob => {
         this.downloadingZip = false;
         saveBlob(blob, 'compliance-pack.zip');

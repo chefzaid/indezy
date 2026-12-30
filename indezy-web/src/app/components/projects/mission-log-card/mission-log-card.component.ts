@@ -95,7 +95,7 @@ import { CopyService } from '../../../shared/services/copy.service';
         }
 
         @if (loading()) {
-          <div class="ml-loading"><mat-spinner diameter="28"></mat-spinner></div>
+          <div class="ml-loading"><mat-spinner diameter="28" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
         } @else if (entries().length === 0) {
           <p class="ml-empty">{{ 'missionLog.empty' | translate }}</p>
         } @else {

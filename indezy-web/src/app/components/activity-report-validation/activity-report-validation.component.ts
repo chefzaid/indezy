@@ -12,7 +12,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
-import { Subject, takeUntil } from 'rxjs';
+import { Subject, Subscription, takeUntil } from 'rxjs';
 
 import { PublicActivityReport } from '../../models';
 import { ActivityReportService } from '../../services/activity-report/activity-report.service';
@@ -61,6 +61,7 @@ export class ActivityReportValidationComponent implements OnInit, OnDestroy {
   /** What the validator chose in the email, the page starting there. */
   readonly intent = this.route.snapshot.queryParamMap.get('decision');
   private readonly destroy$ = new Subject<void>();
+  private loadSub?: Subscription;
 
   readonly form = inject(FormBuilder).nonNullable.group({
     validatorName: ['', [Validators.required, Validators.maxLength(120)]],
@@ -107,7 +108,8 @@ export class ActivityReportValidationComponent implements OnInit, OnDestroy {
   load(): void {
     this.isLoading = true;
     this.loadFailed = false;
-    this.reports.getPublicReport(this.token).pipe(takeUntil(this.destroy$)).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.reports.getPublicReport(this.token).pipe(takeUntil(this.destroy$)).subscribe({
       next: view => {
         this.view = view;
         this.isLoading = false;

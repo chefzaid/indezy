@@ -35,9 +35,9 @@ import { SkillRoiReport } from '../../../models/skill-roi.models';
                 </div>
                 <span class="lift-pill" [class.positive]="(item.medianDeltaEur ?? 0) > 0">
                   @if (item.medianDeltaEur !== null) {
-                    {{ item.medianDeltaEur >= 0 ? '+' : '' }}{{ item.medianDeltaEur }} €/j
+                    {{ item.medianDeltaEur >= 0 ? '+' : '' }}{{ item.medianDeltaEur }} {{ 'common.eurPerDay' | translate }}
                   } @else if (item.medianTjm !== null) {
-                    {{ item.medianTjm }} €/j
+                    {{ item.medianTjm }} {{ 'common.eurPerDay' | translate }}
                   }
                 </span>
               </li>

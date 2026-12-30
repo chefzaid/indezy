@@ -53,13 +53,13 @@ export interface PublicTjmResponse {
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>{{ 'publicCalc.tjm.dailyRate' | translate }}</mat-label>
                 <input matInput type="number" min="50" max="10000" [(ngModel)]="tjm" name="tjm">
-                <span matTextSuffix>€/j</span>
+                <span matTextSuffix>{{ 'common.eurPerDay' | translate }}</span>
               </mat-form-field>
             } @else {
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>{{ 'publicCalc.tjm.targetNet' | translate }}</mat-label>
                 <input matInput type="number" min="500" max="50000" [(ngModel)]="targetNetMonthly" name="targetNet">
-                <span matTextSuffix>€/m</span>
+                <span matTextSuffix>{{ 'common.eurPerMonth' | translate }}</span>
               </mat-form-field>
             }
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -80,7 +80,7 @@ export interface PublicTjmResponse {
       </mat-card>
 
       @if (loading()) {
-        <div class="center-state"><mat-spinner diameter="32"></mat-spinner></div>
+        <div class="center-state"><mat-spinner diameter="32" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
       } @else if (result(); as res) {
         @if (mode() === 'forward') {
           <mat-card class="results-card" data-tjm-comparison-table>
@@ -104,7 +104,7 @@ export interface PublicTjmResponse {
                       <tr [class.best]="row.status === res.comparison.bestByCash">
                         <td><strong>{{ 'simulators.statuses.' + row.status | translate }}</strong></td>
                         <td>{{ row.annualRevenueHt | number:'1.0-0' }} €</td>
-                        <td><strong>{{ row.netImmediateCashMonthly | number:'1.0-0' }} €/m</strong></td>
+                        <td><strong>{{ row.netImmediateCashMonthly | number:'1.0-0' }} {{ 'common.eurPerMonth' | translate }}</strong></td>
                         <td>{{ row.netImmediateCashAnnual | number:'1.0-0' }} €</td>
                         <td>{{ row.effectiveRetentionPercent | number:'1.1-1' }} %</td>
                       </tr>
@@ -124,7 +124,7 @@ export interface PublicTjmResponse {
                 @for (item of rev.byStatus; track item.status) {
                   <li>
                     <strong>{{ 'simulators.statuses.' + item.status | translate }}</strong>
-                    <span>{{ item.requiredTjm | number:'1.0-0' }} €/j</span>
+                    <span>{{ item.requiredTjm | number:'1.0-0' }} {{ 'common.eurPerDay' | translate }}</span>
                   </li>
                 }
               </ul>

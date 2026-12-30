@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, ElementRef, EventEmitter, Input, OnDestroy, Output, ViewChild, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, EventEmitter, Input, OnDestroy, Output, ViewChild, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { TranslateModule } from '@ngx-translate/core';
@@ -46,7 +48,10 @@ const POP_MS = 400;
 export class ReactionButtonComponent implements OnDestroy {
   private readonly network = inject(NetworkService);
   private readonly notifications = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private popTimer: ReturnType<typeof setTimeout> | undefined;
+  private reactSub?: Subscription;
   /** A long press opened the reactions: the click that ends it does not like the post too. */
   private held = false;
 
@@ -119,10 +124,12 @@ export class ReactionButtonComponent implements OnDestroy {
     this.post = ReactionButtonComponent.applied(before, reaction);
     this.changed.emit(this.post);
     if (reaction) {
+      clearTimeout(this.popTimer);
       this.popping = true;
-      setTimeout(() => this.popping = false, POP_MS);
+      this.popTimer = setTimeout(() => this.popping = false, POP_MS);
     }
-    this.network.react(before.id, reaction).subscribe({
+    this.reactSub?.unsubscribe();
+    this.reactSub = this.network.react(before.id, reaction).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: post => {
         this.post = post;
         this.changed.emit(post);
@@ -137,5 +144,7 @@ export class ReactionButtonComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.release();
+    clearTimeout(this.popTimer);
+    this.reactSub?.unsubscribe();
   }
 }

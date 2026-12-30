@@ -58,7 +58,7 @@ async function fillForm(tab) {
     return null;
   }
   const { token } = await chrome.storage.local.get('token');
-  const say = message => chrome.scripting.executeScript({ target: { tabId: tab.id }, func: tell, args: [message] });
+  const say = message => chrome.scripting.executeScript({ target: { tabId: tab.id }, func: tell, args: [message] }).catch(() => {});
   if (!token) {
     await say(chrome.i18n.getMessage('fillNoToken'));
     return null;
@@ -102,7 +102,15 @@ async function readCv(token, posting) {
     const disposition = response.headers.get('Content-Disposition') ?? '';
     const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
     const plain = /filename="([^"]+)"/i.exec(disposition)?.[1];
-    const name = encoded ? decodeURIComponent(encoded) : plain && !plain.startsWith('=?') ? plain : null;
+    let decoded = null;
+    if (encoded) {
+      try {
+        decoded = decodeURIComponent(encoded);
+      } catch {
+        decoded = null;
+      }
+    }
+    const name = decoded ?? (plain && !plain.startsWith('=?') ? plain : null);
     const bytes = new Uint8Array(await response.arrayBuffer());
     let binary = '';
     for (let index = 0; index < bytes.length; index += 0x8000) {

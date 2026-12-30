@@ -49,7 +49,7 @@ const HOURS_PER_DAY = 7;
     </h2>
     <mat-dialog-content class="compare-content" data-opportunity-compare-dialog>
       @if (loading) {
-        <div class="center"><mat-spinner diameter="32"></mat-spinner></div>
+        <div class="center"><mat-spinner diameter="32" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
       } @else if (items.length === 0) {
         <p class="muted">{{ 'projects.compare.empty' | translate }}</p>
       } @else {

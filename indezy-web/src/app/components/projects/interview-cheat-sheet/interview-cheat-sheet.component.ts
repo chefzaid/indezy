@@ -31,7 +31,7 @@ import { LeavesUnsaved } from '../../../shared/guards/unsaved-changes.guard';
   template: `
     <div class="cheat-sheet-page" data-interview-cheat-sheet>
       @if (loading()) {
-        <div class="center-state"><mat-spinner diameter="36"></mat-spinner></div>
+        <div class="center-state"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
       } @else if (brief(); as b) {
         <header class="sheet-header">
           <a mat-button [routerLink]="['/projects', b.projectId]">
@@ -54,7 +54,7 @@ import { LeavesUnsaved } from '../../../shared/guards/unsaved-changes.guard';
               </mat-card-header>
               <mat-card-content>
                 <div class="meta-row">
-                  @if (b.dailyRate) { <span><strong>TJM:</strong> {{ b.dailyRate }} €/j</span> }
+                  @if (b.dailyRate) { <span><strong>{{ 'common.dailyRateShort' | translate }}:</strong> {{ b.dailyRate }} {{ 'common.eurPerDay' | translate }}</span> }
                   @if (b.askedDailyRate) { <span><strong>{{ 'projects.form.askedDailyRate' | translate }}:</strong> {{ b.askedDailyRate }} €</span> }
                   @if (b.workMode) { <span><strong>{{ 'projects.workMode' | translate }}:</strong> {{ b.workMode }}</span> }
                   @if (b.place) { <span><strong>{{ 'projects.detail.place' | translate }}:</strong> {{ b.place }}</span> }

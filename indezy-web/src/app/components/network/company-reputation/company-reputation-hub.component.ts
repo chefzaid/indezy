@@ -116,15 +116,22 @@ export class CompanyReputationHubComponent implements OnInit {
     return tag === 'GHOSTING' || tag === 'RATE_BAIT_AND_SWITCH' || tag === 'PHANTOM_MISSION' || tag === 'EXCESSIVE_STEPS';
   }
 
+  private briefSub?: Subscription;
+
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => {
       this.searchSub?.unsubscribe();
       this.profileSub?.unsubscribe();
+      this.briefSub?.unsubscribe();
     });
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const key = params.get('companyKey');
       this.selectedKey = key;
       this.selectedBrief = null;
+      this.loadingBrief = false;
+      this.briefSub?.unsubscribe();
+      this.searchSub?.unsubscribe();
+      this.profileSub?.unsubscribe();
       this.profileNotFound = false;
       this.loadWatchlist();
       if (key) {
@@ -246,14 +253,19 @@ export class CompanyReputationHubComponent implements OnInit {
       return;
     }
     this.loadingBrief = true;
-    this.reputation.aiSummary(companyKey).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.briefSub?.unsubscribe();
+    this.briefSub = this.reputation.aiSummary(companyKey).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: brief => {
-        this.selectedBrief = brief;
         this.loadingBrief = false;
+        if (companyKey === this.selectedKey) {
+          this.selectedBrief = brief;
+        }
       },
       error: () => {
         this.loadingBrief = false;
-        this.notifications.error('network.companies.briefError');
+        if (companyKey === this.selectedKey) {
+          this.notifications.error('network.companies.briefError');
+        }
       }
     });
   }

@@ -36,7 +36,7 @@ describe('SkillRoiCardComponent', () => {
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector('[data-skill-roi-card]')).toBeTruthy();
     expect(el.textContent).toContain('Kubernetes');
-    expect(el.textContent).toContain('+100 €/j');
+    expect(el.textContent).toContain('+100 common.eurPerDay');
   });
 
   it('stays hidden when the skill ROI request fails', () => {

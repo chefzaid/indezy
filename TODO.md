@@ -22,7 +22,7 @@ Fourth codebase-verified consolidation pass addressing contact-deletion FK crash
   - Expand `StorageQuotaAndRateLimitIntegrationTest` across multiple upload surfaces (cumulative quota, `413`, delete reclamation) and trigger real `429 Too Many Requests` + `Retry-After`.
   - Expand `WorkspaceImportIntegrationTest` with extended export→preview→import→idempotent round-trip + `> 20 MB` rejection, and add webhook SSRF / HTTP 3xx redirect refusal / ping `429` tests.
 
-- [ ] **Batch BC — Frontend P0/P1 Bugs, Races, Leaks, Browser Extension & WCAG/Dark-Mode/i18n Polish**
+- [x] **Batch BC — Frontend P0/P1 Bugs, Races, Leaks, Browser Extension & WCAG/Dark-Mode/i18n Polish**
   - Fix P0 bugs in `OfferPackComponent`, `MessageThreadComponent`, `ProjectJournalComponent`, `ExternalBenchmarksComponent`, and `ProjectFormComponent`.
   - Fix P1 races, leaks, missing `OnChanges`, unconfirmed bulk actions, and double-submit guards across `Cashflow`, `CompanyReputationHub`, `Simulators`, `DossierButton`, `ProjectDetail` (+ child cards), `Client*`, `NetworkSide`/`OfferCard`/`CompliancePack`/`SharedCv`/`ActivityReportValidation`, `ReactionButton`/`PostComments`/`MarketReport`/`AvailabilityEmails`, `OfferFeed`/`Profile`/`AdminModeration`/`SeasonPicker`, and `ProfileBilling`.
   - Fix WCAG 2.2 AA & i18n issues (dark-mode `.neg` contrast in `Cashflow`, `role="img"` on 6 `<canvas>` charts, `aria-label` on 14 `<mat-spinner>`s, `aria-pressed` on `MarketReport`, `en.json`/`fr.json` untranslated keys & hardcoded `€/j`/`€/m`/`€/an`/`TJM:`).

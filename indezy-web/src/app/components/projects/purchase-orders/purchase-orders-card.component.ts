@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, Input, OnChanges, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnChanges, inject } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
@@ -9,7 +10,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
-import { Observable } from 'rxjs';
+import { Observable, Subscription } from 'rxjs';
 
 import { PurchaseOrder, PurchaseOrderAmendment, PurchaseOrderWrite } from '../../../models';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -37,6 +38,8 @@ export class PurchaseOrdersCardComponent implements OnChanges {
   private readonly dialog = inject(MatDialog);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly notifications = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
   orders: PurchaseOrder[] = [];
   loading = true;
@@ -79,11 +82,11 @@ export class PurchaseOrdersCardComponent implements OnChanges {
     this.confirm.confirm({
       titleKey: 'purchaseOrders.deleteTitle', messageKey: withAmendments ? 'purchaseOrders.deleteWithAmendments' : 'purchaseOrders.deleteMessage',
       messageParams: { number }, confirmKey: 'common.delete', danger: true
-    }).subscribe(confirmed => {
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (!confirmed) {
         return;
       }
-      this.purchaseOrders.delete(id).subscribe({
+      this.purchaseOrders.delete(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.notifications.success('purchaseOrders.deleted');
           this.load();
@@ -95,7 +98,8 @@ export class PurchaseOrdersCardComponent implements OnChanges {
 
   private load(): void {
     this.loading = true;
-    this.purchaseOrders.list(this.projectId).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.purchaseOrders.list(this.projectId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: orders => {
         this.orders = orders;
         this.loading = false;
@@ -111,11 +115,11 @@ export class PurchaseOrdersCardComponent implements OnChanges {
   private write(data: PurchaseOrderDialogData, request: (write: PurchaseOrderWrite) => Observable<PurchaseOrder>, successKey: string): void {
     this.dialog.open<PurchaseOrderDialogComponent, PurchaseOrderDialogData, PurchaseOrderWrite>(PurchaseOrderDialogComponent, {
       data, width: '560px', maxWidth: '95vw', autoFocus: 'first-tabbable'
-    }).afterClosed().subscribe(write => {
+    }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(write => {
       if (!write) {
         return;
       }
-      request(write).subscribe({
+      request(write).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: saved => {
           const known = this.orders.some(order => order.id === saved.id);
           this.orders = known ? this.orders.map(order => order.id === saved.id ? saved : order) : [...this.orders, saved];
@@ -124,6 +128,7 @@ export class PurchaseOrdersCardComponent implements OnChanges {
         error: (error: HttpErrorResponse) => {
           if (error.status === 409) {
             this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+              .pipe(takeUntilDestroyed(this.destroyRef))
               .subscribe(() => this.load());
             return;
           }

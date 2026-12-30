@@ -116,7 +116,7 @@ export function fillFields(values, cv) {
     const type = isTextarea ? 'textarea' : (field.getAttribute('type') || 'text').toLowerCase();
     if (field.disabled || field.readOnly || field.value ||
         (!isTextarea && ['password', 'file', 'hidden', 'checkbox', 'radio', 'submit', 'button', 'search', 'reset', 'image', 'range', 'color'].includes(type)) ||
-        field.offsetParent === null) {
+        (field.offsetParent === null && (typeof getComputedStyle !== 'function' || getComputedStyle(field).position !== 'fixed'))) {
       continue;
     }
     const text = describe(field);

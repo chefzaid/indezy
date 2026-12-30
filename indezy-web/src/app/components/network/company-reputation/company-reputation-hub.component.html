@@ -18,7 +18,7 @@
     </div>
 
     @if (loading) {
-      <div class="center-state"><mat-spinner diameter="36"></mat-spinner></div>
+      <div class="center-state"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
     } @else if (selectedProfile; as profile) {
       <mat-card class="profile-hero" data-company-profile>
         <mat-card-content>
@@ -291,7 +291,7 @@
     <mat-tab-group animationDuration="0ms">
       <mat-tab [label]="'network.companies.directoryTab' | translate">
         @if (loading) {
-          <div class="center-state"><mat-spinner diameter="32"></mat-spinner></div>
+          <div class="center-state"><mat-spinner diameter="32" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
         } @else if (results.length) {
           <div class="results-grid" data-hub-results>
             @for (item of results; track item.companyKey) {
