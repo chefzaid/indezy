@@ -81,7 +81,7 @@ public class ReceiptReadingAiService {
         });
         Reading reading = ai.structuredAbout(userId, AiFeature.RECEIPT, SYSTEM, fitted(file), Reading.class, MAX_TOKENS,
             OutputConfig.Effort.LOW);
-        return clean(reading, LocalDate.now(clock));
+        return clean(reading, LocalDate.now(clock.withZone(java.time.ZoneId.of("Europe/Paris"))));
     }
 
     /** An image too large for the API scaled down, as a JPEG; a PDF, or an image small enough, as it is. */

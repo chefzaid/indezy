@@ -3,6 +3,9 @@ package dev.swirlit.indezy.dto;
 import dev.swirlit.indezy.model.enums.InteractionChannel;
 import dev.swirlit.indezy.model.enums.InteractionDirection;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -85,30 +88,30 @@ public final class VoiceCaptureDtos {
     public record CommitRequest(
         boolean includeClient,
         Long existingClientId,
-        String companyName,
-        String companyCity,
+        @Size(max = 255) String companyName,
+        @Size(max = 120) String companyCity,
         boolean companyIsFinal,
         boolean includeContact,
         Long existingContactId,
-        String firstName,
-        String lastName,
-        String jobTitle,
-        String email,
-        String phone,
+        @Size(max = 100) String firstName,
+        @Size(max = 100) String lastName,
+        @Size(max = 150) String jobTitle,
+        @Email @Size(max = 255) String email,
+        @Size(max = 50) String phone,
         boolean includeProject,
         Long existingProjectId,
-        String role,
-        Integer dailyRate,
-        Integer remoteDaysPerMonth,
-        String workCity,
+        @Size(max = 255) String role,
+        @Min(0) @Max(100_000) Integer dailyRate,
+        @Min(0) @Max(31) Integer remoteDaysPerMonth,
+        @Size(max = 120) String workCity,
         LocalDate startDate,
         ProjectStatus status,
         boolean logInteraction,
         InteractionChannel channel,
         InteractionDirection direction,
-        String summary,
+        @Size(max = 4_000) String summary,
         LocalDate nextActionOn,
-        String nextActionLabel) {
+        @Size(max = 255) String nextActionLabel) {
 
         @Override
         public String toString() {

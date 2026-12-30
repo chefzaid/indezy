@@ -3,6 +3,7 @@ package dev.swirlit.indezy.model;
 import dev.swirlit.indezy.model.enums.NetworkReviewKind;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
@@ -15,6 +16,8 @@ import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.LocalDateTime;
 
@@ -23,6 +26,7 @@ import java.time.LocalDateTime;
  * or financial health changes.
  */
 @Entity
+@EntityListeners(AuditingEntityListener.class)
 @Table(name = "company_watches",
     indexes = @Index(name = "idx_company_watch_key", columnList = "company_key"),
     uniqueConstraints = @UniqueConstraint(name = "uk_company_watch_user_key", columnNames = {"user_id", "company_key"}))
@@ -51,6 +55,7 @@ public class CompanyWatch {
     @Column(nullable = false, length = 16)
     private NetworkReviewKind kind = NetworkReviewKind.CLIENT;
 
+    @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

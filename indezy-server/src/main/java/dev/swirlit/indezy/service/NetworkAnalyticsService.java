@@ -53,7 +53,7 @@ public class NetworkAnalyticsService {
         if (asked.isEmpty()) {
             return;
         }
-        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDateTime now = LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault()));
         Map<Long, NetworkPostImpression> known = impressions.findByViewerIdAndPostIdIn(viewerId, asked).stream()
             .collect(Collectors.toMap(NetworkPostImpression::getPostId, Function.identity()));
         for (NetworkPost post : posts.findAllById(asked)) {
@@ -86,7 +86,7 @@ public class NetworkAnalyticsService {
     @Transactional(readOnly = true)
     public NetworkDtos.AuthorActivity activity(Long userId) {
         network.requireMember(userId);
-        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDateTime now = LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault()));
         LocalDateTime week = now.minus(WEEK);
         LocalDateTime month = now.minus(MONTH);
         return new NetworkDtos.AuthorActivity(posts.countByAuthorIdAndCreatedAtAfter(userId, week), impressions.reachedSince(userId, week),

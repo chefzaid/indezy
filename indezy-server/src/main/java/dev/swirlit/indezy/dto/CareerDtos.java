@@ -15,7 +15,7 @@ public final class CareerDtos {
 
     /** A past position; {@code endsOn} null while it runs. */
     public record Experience(Long id, String employer, String title, LocalDate startsOn, LocalDate endsOn, String description, String stack,
-                             boolean shownPublicly) {
+                             boolean shownPublicly, Long version) {
     }
 
     /** A past position as written; it stays off the public profile unless {@code shownPublicly}. */
@@ -29,7 +29,10 @@ public final class CareerDtos {
     }
 
     /** A school or degree. */
-    public record Education(Long id, String school, String degree, Integer startYear, Integer endYear, boolean shownPublicly) {
+    public record Education(Long id, String school, String degree, Integer startYear, Integer endYear, boolean shownPublicly, Long version) {
+        public Education(Long id, String school, String degree, Integer startYear, Integer endYear, boolean shownPublicly) {
+            this(id, school, degree, startYear, endYear, shownPublicly, null);
+        }
     }
 
     /** A school or degree as written; it stays off the public profile unless {@code shownPublicly}. */

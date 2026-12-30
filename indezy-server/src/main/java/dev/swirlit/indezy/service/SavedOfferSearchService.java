@@ -95,6 +95,7 @@ public class SavedOfferSearchService {
     /** Updates a saved search's name and/or filters while preserving email schedule, emailedUntil, and unsubscribe token. */
     public SavedOfferSearchDto update(Long freelanceId, Long id, SavedOfferSearchRequest request) {
         SavedOfferSearch search = find(freelanceId, id);
+        OptimisticLocks.check(SavedOfferSearch.class, id, request.getVersion(), search.getVersion());
         String name = request.getName().strip();
         if (!search.getName().equalsIgnoreCase(name) && searches.existsByFreelanceIdAndNameIgnoreCase(freelanceId, name)) {
             throw new InvalidStateException(String.format(ErrorMessages.SAVED_SEARCH_NAME_TAKEN, name));
@@ -106,7 +107,7 @@ public class SavedOfferSearchService {
             filters.setPage(0);
             search.setFilters(JSON.writeValueAsString(filters));
         }
-        SavedOfferSearch saved = searches.save(search);
+        SavedOfferSearch saved = searches.saveAndFlush(search);
         Instant now = clock.instant();
         OfferMatch.Profile profile = offerSearch.profile(freelanceId);
         return toDto(saved, offers.count(newOffers(saved, freelanceId, profile, now)));
@@ -116,7 +117,7 @@ public class SavedOfferSearchService {
     public SavedOfferSearchDto open(Long freelanceId, Long id) {
         SavedOfferSearch search = find(freelanceId, id);
         search.setLastOpenedAt(clock.instant());
-        return toDto(search, 0);
+        return toDto(searches.saveAndFlush(search), 0);
     }
 
     public void delete(Long freelanceId, Long id) {
@@ -164,6 +165,6 @@ public class SavedOfferSearchService {
         SavedSearchEmailsDto emails = new SavedSearchEmailsDto(search.getEmailFrequency(), search.getEmailHour(), search.getEmailLanguage(),
             search.getEmailsStoppedAt());
         return new SavedOfferSearchDto(search.getId(), search.getName(), filters(search), search.getLastOpenedAt(), newOffers, emails,
-            mail.configured());
+            mail.configured(), search.getVersion());
     }
 }

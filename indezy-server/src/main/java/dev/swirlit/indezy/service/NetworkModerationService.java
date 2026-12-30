@@ -197,7 +197,7 @@ public class NetworkModerationService {
     /** The reports of the last {@code days} days at a glance, for an administrator. */
     @Transactional(readOnly = true)
     public NetworkModerationDtos.Dashboard dashboard(int days) {
-        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDateTime now = LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault()));
         List<NetworkReport> recent = reports.findByCreatedAtAfter(now.minusDays(days));
         Map<NetworkReportReason, Long> byReason = new EnumMap<>(NetworkReportReason.class);
         Map<NetworkReportTarget, Long> byTarget = new EnumMap<>(NetworkReportTarget.class);

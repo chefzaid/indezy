@@ -21,4 +21,10 @@ public class SavedOfferSearchRequest {
     @NotNull
     @Valid
     private OfferSearchRequest filters;
+
+    private Long version;
+
+    public SavedOfferSearchRequest(String name, OfferSearchRequest filters) {
+        this(name, filters, null);
+    }
 }

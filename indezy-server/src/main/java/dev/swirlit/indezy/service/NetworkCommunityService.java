@@ -56,6 +56,7 @@ public class NetworkCommunityService {
     private final NetworkNotificationService notices;
     private NetworkLimits limits;
     private dev.swirlit.indezy.repository.NetworkNotificationRepository notificationRepository;
+    private dev.swirlit.indezy.repository.NetworkHeldRepository held;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setLimits(NetworkLimits networkLimits) {
@@ -65,6 +66,11 @@ public class NetworkCommunityService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setNotificationRepository(dev.swirlit.indezy.repository.NetworkNotificationRepository repo) {
         this.notificationRepository = repo;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setHeld(dev.swirlit.indezy.repository.NetworkHeldRepository repo) {
+        this.held = repo;
     }
 
     /** The communities, those the reader is in first, then the largest; those whose name holds what was typed when asked. */
@@ -268,6 +274,7 @@ public class NetworkCommunityService {
     @Transactional
     public NetworkCommunityDtos.Page pinPost(Long userId, String slug, Long postId) {
         NetworkCommunity community = moderated(userId, slug);
+        requireNotSuspended(userId);
         if (postId != null) {
             posts.findById(postId).filter(found -> community.getId().equals(found.getCommunityId()))
                 .orElseThrow(() -> new ResourceNotFoundException(NetworkPostService.NOT_FOUND));
@@ -290,6 +297,7 @@ public class NetworkCommunityService {
     @Transactional
     public List<NetworkDtos.MemberCard> unban(Long userId, String slug, String handle) {
         NetworkCommunity community = moderated(userId, slug);
+        requireNotSuspended(userId);
         NetworkMember member = members.findByHandle(Optional.ofNullable(handle).orElse("").strip().toLowerCase(java.util.Locale.ROOT))
             .orElseThrow(() -> new ResourceNotFoundException("No such member"));
         memberships.findByCommunityIdAndUserId(community.getId(), member.getUserId())
@@ -330,6 +338,7 @@ public class NetworkCommunityService {
     @Transactional
     public void removePost(Long userId, String slug, Long postId) {
         NetworkCommunity community = moderated(userId, slug);
+        requireNotSuspended(userId);
         NetworkPost post = posts.findById(postId).filter(found -> community.getId().equals(found.getCommunityId()))
             .orElseThrow(() -> new ResourceNotFoundException(NetworkPostService.NOT_FOUND));
         postService.remove(post);
@@ -340,6 +349,7 @@ public class NetworkCommunityService {
     @Transactional
     public void removeMember(Long userId, String slug, String handle) {
         NetworkCommunity community = moderated(userId, slug);
+        requireNotSuspended(userId);
         NetworkCommunityMember target = target(community, handle);
         boolean creatorOrAdmin = community.getCreatorId().equals(userId) || admin.isAdmin(userId);
         if (target.getUserId().equals(community.getCreatorId()) || target.isModerator() && !creatorOrAdmin) {
@@ -358,6 +368,7 @@ public class NetworkCommunityService {
         if (!community.getCreatorId().equals(userId) && !admin.isAdmin(userId)) {
             throw new AccessDeniedException("Only its creator names a community's moderators");
         }
+        requireNotSuspended(userId);
         NetworkCommunityMember target = target(community, handle);
         if (target.getUserId().equals(community.getCreatorId())) {
             throw new InvalidStateException("The creator moderates the community");
@@ -379,6 +390,9 @@ public class NetworkCommunityService {
             throw new AccessDeniedException("Only its creator deletes a community");
         }
         posts.clearCommunity(community.getId());
+        if (held != null) {
+            held.clearCommunity(community.getId());
+        }
         if (notificationRepository != null) {
             notificationRepository.deleteByCommunityId(community.getId());
         }
@@ -442,6 +456,7 @@ public class NetworkCommunityService {
     @Transactional
     public List<NetworkDtos.MemberCard> answer(Long userId, String slug, String handle, boolean accepted) {
         NetworkCommunity community = moderated(userId, slug);
+        requireNotSuspended(userId);
         NetworkMember member = members.findByHandle(Optional.ofNullable(handle).orElse(""))
             .orElseThrow(() -> new ResourceNotFoundException(NetworkService.NOT_FOUND));
         NetworkCommunityMember waiting = memberships.findByCommunityIdAndUserId(community.getId(), member.getUserId())
@@ -452,6 +467,12 @@ public class NetworkCommunityService {
             memberships.delete(waiting);
         }
         return requests(userId, slug);
+    }
+
+    private void requireNotSuspended(Long userId) {
+        if (limits != null && !admin.isAdmin(userId)) {
+            limits.notSuspended(userId);
+        }
     }
 
     private NetworkCommunityMember membership(Long communityId, Long userId) {

@@ -195,7 +195,7 @@ class AttachmentCvAndSourceBranchTest {
         when(versions.findByFreelanceIdOrderByCreatedAtDescIdDesc(1L)).thenReturn(List.of(v));
         when(versions.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         when(dossiers.missionIds(1L)).thenReturn(List.of(200L, 100L));
-        when(career.experiences(1L)).thenReturn(List.of(new CareerDtos.Experience(1L, "Dev", "Acme", LocalDate.now(), null, null, null, true)));
+        when(career.experiences(1L)).thenReturn(List.of(new CareerDtos.Experience(1L, "Dev", "Acme", LocalDate.now(), null, null, null, true, null)));
         when(profiles.facts(1L, 1L)).thenReturn(new CvProfileDtos.Facts(List.of("Java"), List.of(), Map.of()));
 
         assertThat(service.exists(1L, 2L, 10L)).isTrue();

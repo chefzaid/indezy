@@ -20,4 +20,10 @@ public class SavedOfferSearchDto {
     private SavedSearchEmailsDto emails;
     /** Whether this server can send email (a Resend key is set). */
     private boolean emailsAvailable;
+    private Long version;
+
+    public SavedOfferSearchDto(Long id, String name, OfferSearchRequest filters, Instant lastOpenedAt, long newOffers,
+                               SavedSearchEmailsDto emails, boolean emailsAvailable) {
+        this(id, name, filters, lastOpenedAt, newOffers, emails, emailsAvailable, null);
+    }
 }

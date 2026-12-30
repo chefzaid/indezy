@@ -112,6 +112,12 @@ class ApiRateLimitFilterTest {
             .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
         assertThat(ApiRateLimitFilter.classify(request("GET", "/api/users/export", "1.2.3.4"), "/users/export"))
             .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/contacts/5/emails", "1.2.3.4"), "/contacts/5/emails"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/contacts/5/emails", "1.2.3.4"), "/contacts/5/emails"))
+            .isEqualTo(ApiRateLimitFilter.Tier.GENERAL);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/network/posts/9/preview/refresh", "1.2.3.4"), "/network/posts/9/preview/refresh"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
         assertThat(ApiRateLimitFilter.classify(request("GET", "/api/projects", "1.2.3.4"), "/projects"))
             .isEqualTo(ApiRateLimitFilter.Tier.GENERAL);
 

@@ -20,7 +20,7 @@ public final class NetworkMeetupDtos {
      */
     public record Meetup(Long id, String title, String description, LocalDateTime startsAt, LocalDateTime endsAt, boolean online, String place,
                          String link, List<String> tags, NetworkDtos.MemberCard organizer, long going, long interested,
-                         NetworkMeetupAttendance mine, boolean own, boolean editable, boolean cancelled) {
+                         NetworkMeetupAttendance mine, boolean own, boolean editable, boolean cancelled, Long version) {
 
         public Meetup {
             tags = List.copyOf(tags);

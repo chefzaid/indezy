@@ -296,7 +296,7 @@ public class NetworkReviewService {
         Set<String> alreadyReviewed = reviews.findByAuthorId(userId).stream()
             .map(r -> r.getCompanyKey() + "|" + safeTrack(r).name())
             .collect(Collectors.toSet());
-        LocalDate threeMonthsAgo = LocalDate.now(clock).minusMonths(3);
+        LocalDate threeMonthsAgo = LocalDate.now(clock.withZone(java.time.ZoneId.of("Europe/Paris"))).minusMonths(3);
         LocalDateTime sixtyDaysAgo = LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())).minusDays(60);
 
         List<NetworkReviewDtos.ReviewNudge> out = new ArrayList<>();

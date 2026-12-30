@@ -251,7 +251,7 @@ class CvProfileServiceTest {
         org.mockito.Mockito.when(dossierSvc.missionIds(1L)).thenReturn(List.of(10L, 11L));
         org.mockito.Mockito.when(careerSvc.experiences(1L)).thenReturn(List.of(
             new dev.swirlit.indezy.dto.CareerDtos.Experience(20L, "Développeuse", "Éditeur", LocalDate.of(2015, 9, 1),
-                LocalDate.of(2022, 12, 31), "Java", "Paie en Java.", false)));
+                LocalDate.of(2022, 12, 31), "Java", "Paie en Java.", false, null)));
         org.mockito.Mockito.when(profileRepo.save(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> {
             dev.swirlit.indezy.model.CvProfile p = inv.getArgument(0);
             if (p.getId() == null) {

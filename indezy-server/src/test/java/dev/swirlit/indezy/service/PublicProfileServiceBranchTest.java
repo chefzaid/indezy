@@ -110,8 +110,8 @@ class PublicProfileServiceBranchTest {
         when(trainings.validCertifications(10L)).thenReturn(List.of("CKA"));
         when(testimonials.approved(10L)).thenReturn(List.of());
         when(career.experiences(10L)).thenReturn(List.of(
-            new CareerDtos.Experience(1L, "Lead", "Acme", LocalDate.of(2024, 1, 1), null, "Desc", "Java", true),
-            new CareerDtos.Experience(2L, "Hidden", "X", LocalDate.of(2022, 1, 1), null, null, null, false)));
+            new CareerDtos.Experience(1L, "Lead", "Acme", LocalDate.of(2024, 1, 1), null, "Desc", "Java", true, null),
+            new CareerDtos.Experience(2L, "Hidden", "X", LocalDate.of(2022, 1, 1), null, null, null, false, null)));
         when(career.educations(10L)).thenReturn(List.of(
             new CareerDtos.Education(1L, "MSc", "School", 2018, 2020, true)));
 

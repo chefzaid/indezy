@@ -176,7 +176,7 @@ public class NetworkMeetupService {
         network.requireMember(userId);
         NetworkMeetup meetup = editable(userId, id);
         meetup.setCancelled(true);
-        meetups.save(meetup);
+        meetups.saveAndFlush(meetup);
         attendees.findByMeetupIdOrderByCreatedAtAsc(id).stream().map(NetworkMeetupAttendee::getUserId).filter(attendee -> !attendee.equals(userId))
             .forEach(attendee -> notices.meetup(attendee, NetworkNotificationType.MEETUP_CANCELLED, id));
         log.info("Member {} cancelled event {}", userId, id);
@@ -447,7 +447,7 @@ public class NetworkMeetupService {
         boolean open = !meetup.isCancelled() && meetup.endsOrDefault().isAfter(now());
         return new NetworkMeetupDtos.Meetup(meetup.getId(), meetup.getTitle(), meetup.getDescription(), meetup.getStartsAt(), meetup.getEndsAt(),
             meetup.isOnline(), meetup.getPlace(), meetup.getLink(), meetup.tagList(), organizer, counts[0], counts[1], mine, own,
-            open && (own || administrator), meetup.isCancelled());
+            open && (own || administrator), meetup.isCancelled(), meetup.getVersion());
     }
 
     private LocalDateTime now() {

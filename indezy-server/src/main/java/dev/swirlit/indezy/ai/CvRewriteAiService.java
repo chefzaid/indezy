@@ -16,7 +16,9 @@ import dev.swirlit.indezy.service.ActivityReportService;
 import dev.swirlit.indezy.service.CareerService;
 import dev.swirlit.indezy.service.DossierService;
 import dev.swirlit.indezy.service.ProfileCvService;
+import dev.swirlit.indezy.service.Transactions;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -101,6 +103,12 @@ public class CvRewriteAiService {
     private final CareerService career;
     private final UserRepository users;
     private final ProfileCvService cvFiles;
+    private Transactions transactions = Transactions.inline();
+
+    @Autowired(required = false)
+    void setTransactions(Transactions tx) {
+        this.transactions = tx != null ? tx : Transactions.inline();
+    }
 
     /** The rewording the AI proposes. */
     public record Rewriting(
@@ -332,16 +340,20 @@ public class CvRewriteAiService {
      * The kept CV file's text, for the AI to draw details from, with what names its author taken out: the profile's
      * name, contact details, clients and employers, and any email address, phone number or link the file holds.
      */
-    @Transactional(readOnly = true)
     public String fileText(Long userId, Long freelanceId) {
         return redactedFileText(userId, freelanceId);
     }
 
-    /** {@link #fileText}, each read in a transaction of its own: the rewriting's AI call holds none. */
+    /** {@link #fileText}, loading DB state in a short read transaction so PDF/DOCX extraction runs without holding a connection. */
     private String redactedFileText(Long userId, Long freelanceId) {
-        ProfileCv cv = cvFiles.file(freelanceId);
-        String text = ProfileImportAiService.text(cv.getFileName(), cv.getContent());
-        return redact(text.length() > FILE_TEXT_MAX ? text.substring(0, FILE_TEXT_MAX) : text, terms(dossiers.dossier(userId, freelanceId, DossierLayout.NAMED)));
+        record KeptFile(String fileName, byte[] content, List<String> terms) {
+        }
+        KeptFile kept = transactions.read(() -> {
+            ProfileCv cv = cvFiles.file(freelanceId);
+            return new KeptFile(cv.getFileName(), cv.getContent(), terms(dossiers.dossier(userId, freelanceId, DossierLayout.NAMED)));
+        });
+        String text = ProfileImportAiService.text(kept.fileName(), kept.content());
+        return redact(text.length() > FILE_TEXT_MAX ? text.substring(0, FILE_TEXT_MAX) : text, kept.terms());
     }
 
     /** The context's part that hands the AI the kept CV file, or nothing without one. */
@@ -452,9 +464,9 @@ public class CvRewriteAiService {
     }
 
     /** The dossier with the wording the freelancer kept, as a PDF or an editable Word document; no AI is asked. */
-    @Transactional(readOnly = true)
     public ActivityReportService.PdfFile file(Long userId, Long freelanceId, Rendering rendering, Reviewed reviewed) {
-        return dossiers.render(apply(dossiers.dossier(userId, freelanceId, rendering.layout()), reviewed), rendering.language(), rendering.format());
+        DossierDto dossier = dossiers.dossier(userId, freelanceId, rendering.layout());
+        return dossiers.render(apply(dossier, reviewed), rendering.language(), rendering.format());
     }
 
     /** As {@link #apply}, for the CV versions kept with an opportunity. */

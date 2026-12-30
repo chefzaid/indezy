@@ -10,7 +10,7 @@ Seventh codebase-verified consolidation pass fixing the production Nginx `/index
   - Harden browser extension (`fill.js` company precedence, camelCase tokenization, decimal-comma normalization on number inputs; `glassdoor.js` same-line rating+count regex; `options.js` base normalization & `'kept'` CV state) with Node tests.
   - Move optional `INDEZY_ENCRYPTION_KEY` to dedicated optional Secret `indezy-encryption` in `server.yaml` & `schema-migration.yaml` (preventing ESO `Owner` overwrite), skip `03-package` when `PLAYWRIGHT_SCHEDULE == "true"`, and fix `docs/{security,features,deployment,operations,testing}.md` drift.
 
-- [ ] **Batch BT — Backend P0 TX-Across-Rendering, Timezone Alignment, `@Version` Contracts, Orphan Cleanup, Moderation & Validation**
+- [x] **Batch BT — Backend P0 TX-Across-Rendering, Timezone Alignment, `@Version` Contracts, Orphan Cleanup, Moderation & Validation**
   - Remove `@Transactional(readOnly = true)` across PDF/DOCX rendering and parsing in `CvRewriteAiService.{file,fileText}`.
   - Align timezone cutoffs/timestamps in `NetworkAnalyticsService`, `NetworkModerationService`, `NetworkInvitationService.resend`, `NetworkPageViewService`, `NetworkReviewService`, `ReceiptReadingAiService`, `ExternalBenchmarksService`, and `CompanyWatch`.
   - Expose `Long version` & enforce `OptimisticLocks.check`/`saveAndFlush` in `NetworkMeetupDtos`/`NetworkMeetupService.cancel`, `CareerDtos`/`CareerService`, and `SavedOfferSearchDto`/`SavedOfferSearchService`.

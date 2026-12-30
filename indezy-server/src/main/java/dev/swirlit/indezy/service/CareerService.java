@@ -125,12 +125,12 @@ public class CareerService {
 
     static CareerDtos.Experience dto(ProfileExperience experience) {
         return new CareerDtos.Experience(experience.getId(), experience.getEmployer(), experience.getTitle(), experience.getStartsOn(),
-            experience.getEndsOn(), experience.getDescription(), experience.getStack(), experience.isShownPublicly());
+            experience.getEndsOn(), experience.getDescription(), experience.getStack(), experience.isShownPublicly(), experience.getVersion());
     }
 
     static CareerDtos.Education dto(ProfileEducation education) {
         return new CareerDtos.Education(education.getId(), education.getSchool(), education.getDegree(), education.getStartYear(),
-            education.getEndYear(), education.isShownPublicly());
+            education.getEndYear(), education.isShownPublicly(), education.getVersion());
     }
 
     private static String blankToNull(String value) {

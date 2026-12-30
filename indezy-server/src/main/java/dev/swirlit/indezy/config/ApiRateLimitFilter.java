@@ -166,7 +166,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
         if (contentType != null && contentType.toLowerCase(Locale.ROOT).startsWith("multipart/")) {
             return Tier.UPLOAD;
         }
-        if (isHeavyApi(lower)) {
+        if (isHeavyApi(lower, request.getMethod())) {
             return Tier.HEAVY;
         }
         return Tier.GENERAL;
@@ -203,7 +203,8 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
                 lower.equals("/public/support/requests")));
     }
 
-    private static boolean isHeavyApi(String lower) {
+    private static boolean isHeavyApi(String lower, String method) {
+        boolean post = HttpMethod.POST.matches(method);
         return lower.endsWith("/pdf") ||
             lower.endsWith("/docx") ||
             lower.endsWith("/zip") ||
@@ -217,6 +218,8 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             lower.startsWith("/expenses/report/") ||
             (lower.startsWith("/invoices/") && lower.endsWith("/email")) ||
             (lower.startsWith("/quotes/") && lower.endsWith("/email")) ||
+            (post && lower.startsWith("/contacts/") && lower.endsWith("/emails")) ||
+            (post && lower.startsWith("/network/posts/") && lower.endsWith("/preview/refresh")) ||
             (lower.startsWith("/users/billing/templates/") && (lower.endsWith("/starter") || lower.endsWith("/example"))) ||
             lower.equals("/application-profile/cv") ||
             lower.equals("/users/cv-profiles/preview") ||

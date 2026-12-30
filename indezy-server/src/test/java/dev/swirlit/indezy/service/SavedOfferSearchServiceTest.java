@@ -81,6 +81,7 @@ class SavedOfferSearchServiceTest {
         search.setFilters("{\"q\":\"java\"}");
         search.setLastOpenedAt(NOW.minusSeconds(3600));
         when(searches.findByIdAndFreelanceId(9L, 3L)).thenReturn(Optional.of(search));
+        when(searches.saveAndFlush(search)).thenReturn(search);
         when(searches.findByFreelanceIdOrderByNameAsc(3L)).thenReturn(List.of(search));
 
         assertThat(service.open(3L, 9L).getLastOpenedAt()).isEqualTo(NOW);
@@ -114,12 +115,18 @@ class SavedOfferSearchServiceTest {
         assertThatThrownBy(() -> service.update(3L, 9L, new SavedOfferSearchRequest("Taken", null)))
             .isInstanceOf(InvalidStateException.class);
 
+        // Stale optimistic-lock version is rejected
+        existing.setVersion(2L);
+        assertThatThrownBy(() -> service.update(3L, 9L, new SavedOfferSearchRequest("java", null, 1L)))
+            .isInstanceOf(org.springframework.orm.ObjectOptimisticLockingFailureException.class);
+
         // Update with same name (case-insensitive) and null filters preserves filters
-        when(searches.save(existing)).thenReturn(existing);
+        when(searches.saveAndFlush(existing)).thenReturn(existing);
         when(offers.count(any(Specification.class))).thenReturn(4L);
-        SavedOfferSearchDto kept = service.update(3L, 9L, new SavedOfferSearchRequest("java", null));
+        SavedOfferSearchDto kept = service.update(3L, 9L, new SavedOfferSearchRequest("java", null, 2L));
         assertThat(kept.getNewOffers()).isEqualTo(4L);
         assertThat(kept.getFilters().getQ()).isEqualTo("java");
+        assertThat(kept.getVersion()).isEqualTo(2L);
 
         // Update with new unique name and new filters replaces both
         when(searches.existsByFreelanceIdAndNameIgnoreCase(3L, "Kafka")).thenReturn(false);

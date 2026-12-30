@@ -1,6 +1,9 @@
 package dev.swirlit.indezy.dto;
 
 import dev.swirlit.indezy.model.enums.ContractPoint;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
@@ -20,13 +23,13 @@ public final class ContractAnalysisDtos {
     }
 
     public record ExtractedPo(
-        String number,
+        @Size(max = 100) String number,
         LocalDate periodStart,
         LocalDate periodEnd,
         BigDecimal dayCeiling,
         BigDecimal amountCeiling,
-        Integer dailyRate,
-        Integer paymentTermDays
+        @Min(0) @Max(100_000) Integer dailyRate,
+        @Min(0) @Max(365) Integer paymentTermDays
     ) {
     }
 
@@ -62,12 +65,12 @@ public final class ContractAnalysisDtos {
 
     public record ApplyRequest(
         boolean applyPurchaseOrder,
-        ExtractedPo purchaseOrder,
+        @Valid ExtractedPo purchaseOrder,
         boolean applyNonSolicitation,
-        Integer nonSolicitationMonths,
+        @Min(0) @Max(60) Integer nonSolicitationMonths,
         boolean applyEndDate,
         LocalDate missionEndDate,
-        List<CheckUpdate> checks,
+        @Size(max = 50) List<@Valid CheckUpdate> checks,
         Long version
     ) {
         public ApplyRequest {

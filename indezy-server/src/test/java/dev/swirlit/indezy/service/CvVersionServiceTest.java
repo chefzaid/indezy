@@ -70,7 +70,7 @@ class CvVersionServiceTest {
 
         lenient().when(dossiers.missionIds(1L)).thenReturn(List.of(100L));
         lenient().when(career.experiences(1L)).thenReturn(List.of(
-            new CareerDtos.Experience(200L, "Acme", "Dev", null, null, null, null, false)));
+            new CareerDtos.Experience(200L, "Acme", "Dev", null, null, null, null, false, null)));
         lenient().when(profiles.facts(5L, 1L)).thenReturn(sampleFacts);
         lenient().when(versions.save(any())).thenAnswer(inv -> {
             CvVersion v = inv.getArgument(0);

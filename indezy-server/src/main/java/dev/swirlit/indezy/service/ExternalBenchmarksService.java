@@ -21,7 +21,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -47,6 +49,7 @@ public class ExternalBenchmarksService {
     private final CompanyDirectory directory;
     private NetworkService network;
     private Transactions transactions = Transactions.inline();
+    private Clock clock = Clock.systemUTC();
 
     @Autowired(required = false)
     void setNetwork(NetworkService network) {
@@ -56,6 +59,11 @@ public class ExternalBenchmarksService {
     @Autowired(required = false)
     void setTransactions(Transactions transactions) {
         this.transactions = transactions != null ? transactions : Transactions.inline();
+    }
+
+    @Autowired(required = false)
+    void setClock(Clock clock) {
+        this.clock = clock != null ? clock : Clock.systemUTC();
     }
 
     public ExternalBenchmarksDtos.Benchmarks getBenchmarks(Long freelanceId, Long clientId) {
@@ -114,7 +122,7 @@ public class ExternalBenchmarksService {
             entity.setReviewCount(req.reviewCount());
             entity.setSourceUrl(sourceUrl);
             entity.setNotes(req.notes() == null || req.notes().isBlank() ? null : req.notes().strip());
-            entity.setCapturedAt(LocalDateTime.now());
+            entity.setCapturedAt(LocalDateTime.now(clock.withZone(ZoneId.systemDefault())));
             snapshots.saveAndFlush(entity);
             return null;
         });

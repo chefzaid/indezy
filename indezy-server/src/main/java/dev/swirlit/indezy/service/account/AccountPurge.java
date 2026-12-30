@@ -108,15 +108,18 @@ public class AccountPurge {
         }
         rows += jdbc.update("DELETE FROM network_comment_likes WHERE post_id IN " + POSTS + " OR comment_id IN " + COMMENTS +
             " OR comment_id IN (SELECT id FROM network_comments WHERE parent_id IN " + COMMENTS + ")", u, u, u, u, u);
+        // Files of the posts and of what waits for review (own held items plus others' held comments/replies on purged posts/comments);
+        // evaluated before network_comments are deleted so parent_id IN ALL_COMMENTS matches.
+        String held = "(SELECT id FROM network_held WHERE author_id = ? OR post_id IN " + POSTS + " OR parent_id IN " + ALL_COMMENTS + ")";
+        String files = "(SELECT id FROM network_files WHERE post_id IN " + POSTS +
+            " OR held_id IN " + held + " OR (owner_id = ? AND message_id IS NULL))";
+        rows += jdbc.update("DELETE FROM network_file_contents WHERE file_id IN " + files, u, u, u, u, u, u, u, u);
+        rows += jdbc.update("DELETE FROM network_files WHERE id IN " + files, u, u, u, u, u, u, u, u);
+        rows += jdbc.update("DELETE FROM network_held WHERE author_id = ? OR post_id IN " + POSTS + " OR parent_id IN " + ALL_COMMENTS,
+            u, u, u, u, u, u);
         // Replies first: they point to the comments they answer.
         rows += jdbc.update("DELETE FROM network_comments WHERE parent_id IN " + COMMENTS, u, u);
         rows += jdbc.update("DELETE FROM network_comments WHERE author_id = ? OR post_id IN " + POSTS, u, u);
-        // Files of the posts and of what waits for review; those of the messages sent stay with them.
-        String files = "(SELECT id FROM network_files WHERE post_id IN " + POSTS +
-            " OR held_id IN (SELECT id FROM network_held WHERE author_id = ?) OR (owner_id = ? AND message_id IS NULL))";
-        rows += jdbc.update("DELETE FROM network_file_contents WHERE file_id IN " + files, u, u, u);
-        rows += jdbc.update("DELETE FROM network_files WHERE id IN " + files, u, u, u);
-        rows += jdbc.update("DELETE FROM network_held WHERE author_id = ?", u);
         rows += jdbc.update("DELETE FROM network_review_votes WHERE user_id = ? OR review_id IN (SELECT id FROM network_reviews WHERE author_id = ?)", u, u);
         rows += jdbc.update("DELETE FROM network_reviews WHERE author_id = ?", u);
         rows += jdbc.update("DELETE FROM company_watches WHERE user_id = ?", u);

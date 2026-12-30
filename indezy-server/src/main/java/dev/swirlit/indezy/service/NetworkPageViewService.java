@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -55,7 +56,7 @@ public class NetworkPageViewService {
         if (member.getUserId().equals(viewerId)) {
             return;
         }
-        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDateTime now = LocalDateTime.now(clock.withZone(ZoneId.systemDefault()));
         NetworkPageView view = views.findByViewerIdAndMemberIdAndViewedOn(viewerId, member.getUserId(), now.toLocalDate())
             .orElseGet(() -> {
                 NetworkPageView fresh = new NetworkPageView();
@@ -79,7 +80,7 @@ public class NetworkPageViewService {
     @Transactional(readOnly = true)
     public NetworkDtos.PageViews viewers(Long userId, int page) {
         NetworkMember reader = network.requireMember(userId);
-        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDateTime now = LocalDateTime.now(clock.withZone(ZoneId.systemDefault()));
         LocalDateTime weekCutoff = now.minus(WEEK);
         Set<Long> blocked = Set.copyOf(restrictions.blockedEitherWay(userId));
         List<NetworkPageView> recentRows = views.findByMemberIdAndViewedAtAfterOrderByViewedAtDesc(userId, now.minus(KEPT));
@@ -139,7 +140,7 @@ public class NetworkPageViewService {
     @Scheduled(cron = "0 50 3 * * *", zone = "Europe/Paris")
     @Transactional
     public void dropOld() {
-        int dropped = views.deleteViewedBefore(LocalDateTime.now(clock).minus(KEPT));
+        int dropped = views.deleteViewedBefore(LocalDateTime.now(clock.withZone(ZoneId.systemDefault())).minus(KEPT));
         if (dropped > 0) {
             log.info("Dropped {} page views older than 90 days", dropped);
         }

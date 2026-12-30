@@ -39,7 +39,7 @@ class CvRewriteAiServiceTest {
     }
 
     private static final List<CareerDtos.Experience> EXPERIENCES = List.of(new CareerDtos.Experience(70L, "Banque X", "Développeuse",
-        LocalDate.of(2015, 9, 1), LocalDate.of(2022, 12, 31), "Paie en Java.", "Java", false));
+        LocalDate.of(2015, 9, 1), LocalDate.of(2022, 12, 31), "Paie en Java.", "Java", false, null));
 
     @Test
     void tellsTheAiThePositioningAndStyleButNoNameNorClient() {
@@ -320,7 +320,7 @@ class CvRewriteAiServiceTest {
         User user = new User();
         when(users.findById(3L)).thenReturn(Optional.of(user));
         when(career.experiences(9L)).thenReturn(List.of(new dev.swirlit.indezy.dto.CareerDtos.Experience(
-            10L, "Acme", "Dev", null, null, "Old", "Java", true)));
+            10L, "Acme", "Dev", null, null, "Old", "Java", true, null)));
         service.approve(3L, 9L, new CvRewriteAiService.Approved(null, null, null));
         service.approve(3L, 9L, new CvRewriteAiService.Approved(null, null, List.of(
             new CvRewriteAiService.PositionText(999L, "Valid"),

@@ -187,7 +187,7 @@ public class NetworkInvitationService {
             }
             LocalDateTime previousResentAt = existing.getResentAt();
             existing.setToken(Tokens.random());
-            existing.setResentAt(LocalDateTime.now(clock));
+            existing.setResentAt(LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())));
             invitations.save(existing);
             User inviter = users.findById(userId).orElseThrow();
             DocumentLanguage language = "en".equalsIgnoreCase(inviter.getLanguagePreference()) ? DocumentLanguage.EN : DocumentLanguage.FR;
