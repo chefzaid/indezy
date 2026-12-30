@@ -149,7 +149,11 @@ if (token) {
         cvSelect.add(new Option(chrome.i18n.getMessage('optionsCvLanguage', [profile.name, profile.language]), String(profile.id)));
       }
       const savedChoice = cvProfileId === 'kept' ? 'kept' : String(cvProfileId ?? '');
-      cvSelect.value = [...cvSelect.options].some(option => option.value === savedChoice) ? savedChoice : '';
+      const hasSaved = [...cvSelect.options].some(option => option.value === savedChoice);
+      cvSelect.value = hasSaved ? savedChoice : '';
+      if (!hasSaved && cvProfileId !== undefined && cvProfileId !== null && cvProfileId !== '' && cvProfileId !== 'kept') {
+        await chrome.storage.local.remove('cvProfileId');
+      }
       syncCvOptions();
       cvSection.hidden = false;
     } else if (response.status === 401 || response.status === 403) {

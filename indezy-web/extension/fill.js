@@ -42,18 +42,18 @@ export function fillFields(values, cv) {
     ['github', /git\s?hub/],
     ['website', /\b(website|site web|site internet|portfolio|url)\b/],
     ['company', /\b(company|entreprise|societe|organi[sz]ation)\b/],
-    ['firstName', /\b(first.?name|given.?name|prenom|fname)\b/],
-    ['lastName', /\b(last.?name|family.?name|surname|nom de famille|lname)\b|^nom\b|\bnom$/],
-    ['fullName', /\b(full.?name|your name|nom complet|name)\b/],
     ['address', /\b(street.?address|adresse|address)\b/],
     ['city', /\b(city|ville|localite|town)\b/],
-    ['skills', /\b(skills|competences|stack|technologies|tech.?stack)\b/],
+    ['skills', /\b(skills?|competences?|stack|technologies|tech.?stack)\b/],
     ['rate', /\b(tjm|daily.?rate|day.?rate|taux journalier|rate)\b/],
     ['availability', /\b(availab|disponib|start.?date|date de debut)/],
-    ['title', /\b(job.?title|current.?title|position|poste|titre|headline)\b/]
+    ['title', /\b(job.?title|current.?title|position|poste|titre|headline)\b/],
+    ['firstName', /\b(first.?name|given.?name|prenom|fname)\b/],
+    ['lastName', /\b(last.?name|family.?name|surname|nom de famille|lname)\b|^nom\b|\bnom$/],
+    ['fullName', /\b(full.?name|your name|nom complet|name)\b/]
   ];
   const TEXTAREA_RULES = [
-    ['skills', /\b(skills|competences|stack|technologies|tech.?stack)\b/],
+    ['skills', /\b(skills?|competences?|stack|technologies|tech.?stack)\b/],
     ['bio', /\b(bio|about|summary|resume|presentation|profil|cover.?letter|lettre|motivation|message|experience|description)\b/]
   ];
   const AUTOCOMPLETE = {
@@ -95,10 +95,13 @@ export function fillFields(values, cv) {
   let filled = 0;
   // The CV goes to the first empty file field asking for a CV or accepting matching PDF/DOCX dropzone uploads.
   if (cv?.base64) {
-    const isWord = /word|docx/i.test(String(cv.type || cv.name || ''));
-    const acceptsCv = accept => {
+    const isWord = /wordprocessingml|msword/i.test(String(cv.type || '')) || /\.docx?$/i.test(String(cv.name || ''));
+    const acceptsCv = (accept, allowWildcard = false) => {
       if (!accept) {
         return false;
+      }
+      if (allowWildcard && /(?:^|,\s*)(?:\*\/\*|application\/\*)(?:$|,|\s)/i.test(accept)) {
+        return true;
       }
       return isWord
         ? /\.docx?\b|application\/(msword|vnd\.openxmlformats-officedocument\.wordprocessingml\.document)/i.test(accept)
@@ -107,8 +110,8 @@ export function fillFields(values, cv) {
     const fileInputs = [...document.querySelectorAll('input[type=file]')].filter(field => !field.disabled && !field.files?.length);
     const cvField = fileInputs.find(field => {
       const accept = field.getAttribute('accept') || '';
-      return /\b(cv|resume|curriculum)\b/.test(describe(field)) && (!accept || acceptsCv(accept));
-    }) ?? fileInputs.find(field => acceptsCv(field.getAttribute('accept') || ''));
+      return /\b(cv|resume|curriculum)\b/.test(describe(field)) && (!accept || acceptsCv(accept, true));
+    }) ?? fileInputs.find(field => acceptsCv(field.getAttribute('accept') || '', false));
     if (cvField) {
       try {
         const bytes = Uint8Array.from(atob(cv.base64), character => character.charCodeAt(0));
@@ -153,10 +156,10 @@ export function fillFields(values, cv) {
       kind = TEXTAREA_RULES.find(([, pattern]) => pattern.test(text))?.[0];
     } else {
       const autoTokens = (field.getAttribute('autocomplete') || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
-      const autoAttr = autoTokens.at(-1) || '';
-      if (SKIP_AUTOCOMPLETE.has(autoAttr)) {
+      if (autoTokens.some(token => SKIP_AUTOCOMPLETE.has(token) || token.startsWith('cc-'))) {
         continue;
       }
+      const autoAttr = [...autoTokens].reverse().find(token => token !== 'webauthn' && Object.hasOwn(AUTOCOMPLETE, token)) || '';
       const auto = AUTOCOMPLETE[autoAttr];
       const ruleKind = RULES.find(([, pattern]) => pattern.test(text))?.[0];
       if (auto === 'website' && (ruleKind === 'linkedin' || ruleKind === 'github')) {

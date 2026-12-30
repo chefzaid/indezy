@@ -332,7 +332,7 @@ variables:
     - |
       status=0
       trivy convert --severity CRITICAL --format table --exit-code 1 security-reports/trivy.json || status=1
-      trivy convert --scanners secret --format table --exit-code 1 security-reports/trivy.json || status=1
+      trivy fs --offline-scan --scanners secret --skip-dirs '**/.git' --skip-dirs '**/.cache' --skip-dirs '**/node_modules' --skip-dirs '**/target' --skip-dirs '**/dist' --skip-dirs '**/coverage' --skip-dirs '**/image-tars' --format table --exit-code 1 . || status=1
       trivy convert --severity CRITICAL --format table --exit-code 1 security-reports/trivy-image-server.json || status=1
       trivy convert --severity CRITICAL --format table --exit-code 1 security-reports/trivy-image-web.json || status=1
       exit "$status"

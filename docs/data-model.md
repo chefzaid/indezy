@@ -314,7 +314,9 @@ Deletion rules:
 - `contact_interactions.project_id` is `ON DELETE SET NULL`, and the application clears it in bulk before deleting a
   project; deleting a contact likewise clears `projects.activity_validator_id` and `projects.activity_validator_2_id`,
   and deleting an expense clears `subcontractor_entries.expense_id`.
-- An anonymized contact keeps its row and its exchanges' dates and channels, with `anonymized_at` set.
+- An anonymized contact keeps its row and its exchanges' dates and channels, with `anonymized_at` set; erasure and
+  dormant retention also anonymize linked `bookings` contact fields and scrub PII from `project_subcontractors`
+  (`partner_name`, `notes`, `contact_id`) and `mission_portal_links` (`recipient_email`).
 
 ### Seasons
 
@@ -385,8 +387,10 @@ Stored secrets that Indezy must decrypt are encrypted at rest by the application
 keyed from `INDEZY_ENCRYPTION_KEY` / `indezy.encryption.key` with fallback to `jwt.secret`): personal Anthropic API keys
 (`users.ai_api_key`), TOTP secrets (`users.two_factor_secret`), webhook signing secrets (`webhooks.secret`), and private
 `.ics` calendar feed tokens (`freelances.calendar_feed_token_enc`). Secrets it only checks are stored hashed: passwords
-(BCrypt, in `users` and `freelances`), API tokens, password reset / email verification tokens, activity report
-validation tokens, booking cancellation tokens, compliance pack tokens, and CV share tokens (SHA-256). Unsubscribe
+(BCrypt, in `users` and `freelances`), API tokens, 2FA recovery codes (`users.two_factor_recovery_codes`), password
+reset / email verification tokens, activity report validation tokens, mission portal tokens
+(`mission_portal_links.token_hash`), testimonial tokens (`testimonials.token_hash`), booking cancellation tokens,
+compliance pack tokens, and CV share tokens (SHA-256). Unsubscribe
 tokens of weekly digests and saved search emails are random opaque tokens stored in their rows. Uploaded files
 (`project_attachments`, `compliance_documents`, `expense_receipts`, `support_attachments`, `profile_cvs`,
 `document_*`) and the avatar (`users.avatar_image`, a data URL) are stored in the database. See

@@ -30,16 +30,19 @@ cvProfile.addEventListener('change', () => {
 });
 
 /** The CV profiles the token reads, offered after the default choice, the one picked before selected. */
-async function listProfiles(address, secret, preserveSelection = false) {
+async function listProfiles(address, secret, preserveSelection = false, clearOnUnreachable = false) {
   const seq = ++listSeq;
   listed = false;
   listedForBase = '';
   listedForToken = '';
-  if (!secret) {
+  const clearDynamicProfiles = () => {
     for (const option of [...cvProfile.options].slice(2)) {
       option.remove();
     }
     cvProfile.value = '';
+  };
+  if (!secret) {
+    clearDynamicProfiles();
     return 'none';
   }
   let profiles;
@@ -52,13 +55,13 @@ async function listProfiles(address, secret, preserveSelection = false) {
       return 'stale';
     }
     if (response.status === 401 || response.status === 403) {
-      for (const option of [...cvProfile.options].slice(2)) {
-        option.remove();
-      }
-      cvProfile.value = '';
+      clearDynamicProfiles();
       return 'invalid';
     }
     if (!response.ok) {
+      if (clearOnUnreachable) {
+        clearDynamicProfiles();
+      }
       return 'unreachable';
     }
     profiles = await response.json();
@@ -66,6 +69,9 @@ async function listProfiles(address, secret, preserveSelection = false) {
       return 'stale';
     }
   } catch {
+    if (clearOnUnreachable) {
+      clearDynamicProfiles();
+    }
     return 'unreachable';
   }
   const liveChoice = cvProfile.value;
@@ -127,7 +133,8 @@ testBtn.addEventListener('click', async () => {
         return;
       }
     }
-    const verification = await listProfiles(normalized, typed, true);
+    const credentialsChanged = normalized !== savedBase || typed !== savedToken;
+    const verification = await listProfiles(normalized, typed, true, credentialsChanged);
     if (verification === 'ok') {
       status.classList.remove('error');
       status.textContent = chrome.i18n.getMessage('optionsTestOk');
@@ -189,6 +196,7 @@ document.getElementById('form').addEventListener('submit', async event => {
       savedToken,
       cvChanged
     });
+    const credentialsChanged = normalized !== savedBase || typed !== savedToken;
     await chrome.storage.sync.set({ base: normalized });
     if (typed) {
       await chrome.storage.local.set({ token: typed });
@@ -203,7 +211,7 @@ document.getElementById('form').addEventListener('submit', async event => {
       await chrome.storage.local.remove('cvProfileId');
     }
     cvChanged = false;
-    const verification = await listProfiles(normalized, typed);
+    const verification = await listProfiles(normalized, typed, false, credentialsChanged);
     if (verification === 'ok') {
       status.classList.remove('error');
       status.textContent = chrome.i18n.getMessage('optionsSavedConnected');

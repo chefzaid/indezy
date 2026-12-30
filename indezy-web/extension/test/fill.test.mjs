@@ -428,3 +428,64 @@ test('guards name-matched CV accept, skips auth autocomplete & non-person names,
     globalThis.File = OriginalFile;
   }
 });
+
+test('prioritizes city/title/skill rules over generic name, skips webauthn/cc-* autocomplete, and handles generic DOCX MIME & wildcard CV accept', () => {
+  const makeField = (attrs = {}) => ({
+    tagName: 'INPUT',
+    name: attrs.name ?? '',
+    id: attrs.id ?? '',
+    placeholder: attrs.placeholder ?? '',
+    value: '',
+    disabled: false,
+    readOnly: false,
+    offsetParent: {},
+    files: [],
+    labels: attrs.label ? [{ textContent: attrs.label }] : [],
+    getAttribute: key => attrs[key] ?? null,
+    dispatchEvent: () => true
+  });
+  const cityName = makeField({ name: 'city_name', placeholder: 'Nom de la ville' });
+  const jobTitleName = makeField({ name: 'job_title_name', placeholder: 'Nom du poste' });
+  const skillName = makeField({ name: 'skill_name' });
+  const passkeyLogin = makeField({ name: 'email', autocomplete: 'username webauthn' });
+  const ccGivenName = makeField({ name: 'first_name', autocomplete: 'cc-given-name', placeholder: 'First name' });
+  const namedWildcardCv = makeField({ type: 'file', name: 'cv', accept: '*/*' });
+  const unnamedWildcard = makeField({ type: 'file', name: 'attachment', accept: '*/*' });
+
+  const OriginalDataTransfer = globalThis.DataTransfer;
+  const OriginalFile = globalThis.File;
+  globalThis.DataTransfer = class {
+    constructor() { this._items = []; }
+    get items() { return { add: f => this._items.push(f) }; }
+    get files() { return this._items; }
+  };
+  globalThis.File = class {
+    constructor(parts, name, opts) { this.parts = parts; this.name = name; this.type = opts?.type; }
+  };
+  globalThis.document = {
+    querySelectorAll: selector => {
+      if (selector === 'input[type=file]') return [unnamedWildcard, namedWildcardCv];
+      if (selector === 'input') return [cityName, jobTitleName, skillName, passkeyLogin, ccGivenName];
+      return [];
+    }
+  };
+  try {
+    const filled = fillFields(
+      valuesOf({ firstName: 'Léa', lastName: 'Martin', email: 'lea@example.test', city: 'Lyon', position: 'Staff Java', skills: ['Java', 'Angular'] }),
+      { name: 'cv.docx', type: 'application/octet-stream', base64: btoa('DOCX') }
+    );
+    assert.equal(filled, 4);
+    assert.equal(cityName.value, 'Lyon');
+    assert.equal(jobTitleName.value, 'Staff Java');
+    assert.equal(skillName.value, 'Java, Angular');
+    assert.equal(passkeyLogin.value, '');
+    assert.equal(ccGivenName.value, '');
+    assert.equal(unnamedWildcard.files.length, 0);
+    assert.equal(namedWildcardCv.files.length, 1);
+    assert.equal(namedWildcardCv.files[0].name, 'cv.docx');
+  } finally {
+    delete globalThis.document;
+    globalThis.DataTransfer = OriginalDataTransfer;
+    globalThis.File = OriginalFile;
+  }
+});

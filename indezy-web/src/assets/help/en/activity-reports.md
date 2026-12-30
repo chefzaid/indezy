@@ -55,7 +55,7 @@ The PDF prints who answered and when (including both levels when two-level appro
 
 ## Client Mission Portal
 
-On any won mission, the **Client Mission Portal** card creates a shareable, read-only portal link (`/mission-portal/<token>`) for your client or ESN—no account required. You choose which sections are visible (monthly activity reports with one-click validation, issued invoices, purchase order gauges, compliance pack, and testimonial request) and can set an expiry date or revoke/regenerate the link at any time.
+On any won mission, the **Client Mission Portal** card creates a shareable portal link (`/mission-portal/<token>`) for your client or ESN—no account required. You choose which sections are visible (monthly activity reports with one-click validation, issued invoices, purchase order gauges, compliance pack, and testimonial request) and can set an expiry date or revoke/regenerate the link at any time.
 
 ## Invoice the month
 

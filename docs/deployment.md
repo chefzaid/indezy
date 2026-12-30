@@ -26,7 +26,7 @@ The public endpoint is `https://indezy.swirlit.dev`. Application resources run i
 
 | Ingress | Path | Backend | Middlewares |
 |---|---|---|---|
-| `indezy-ingress` | `/` | `indezy-web` | `indezy-inflight-limit`, `indezy-rate-limit`, `indezy-upload-limit` |
+| `indezy-ingress` | `/` | `indezy-web` | `indezy-inflight-limit`, `indezy-rate-limit` |
 | `indezy-api-ingress` | `/api` | `indezy-server` | `indezy-inflight-limit`, `indezy-rate-limit`, `indezy-upload-limit` |
 | `indezy-stream-api-ingress` | `/api/network/stream` | `indezy-server` | `indezy-inflight-limit`, `indezy-rate-limit` (skips `indezy-upload-limit` to avoid SSE buffering) |
 | `indezy-sso-api-ingress` | `/api/auth/sso` | `indezy-server` | `indezy-inflight-limit`, `indezy-rate-limit`, `indezy-sso` ForwardAuth, `indezy-upload-limit` |
