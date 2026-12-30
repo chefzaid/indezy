@@ -8,6 +8,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { AreMode, ComplianceAlert, LegalStatus, MultiYearProjection, MultiYearStep } from '../../models';
+import { simulatorAlertCssClass, simulatorAlertIcon } from './simulator-alerts.util';
 
 /** Simulators Tab 5: multi-year trajectory configuration, alerts, KPI strip, and yearly wealth table. */
 @Component({
@@ -150,22 +151,10 @@ export class SimulatorProjectionTabComponent {
   @Output() readonly runProjection = new EventEmitter<void>();
 
   alertIcon(severity: ComplianceAlert['severity']): string {
-    if (severity === 'RISK' || severity === 'ERROR') {
-      return 'error';
-    }
-    if (severity === 'WARNING' || severity === 'WARN') {
-      return 'warning';
-    }
-    return 'info';
+    return simulatorAlertIcon(severity);
   }
 
   alertCssClass(severity: ComplianceAlert['severity']): string {
-    if (severity === 'RISK' || severity === 'ERROR') {
-      return 'sev-risk';
-    }
-    if (severity === 'WARNING' || severity === 'WARN') {
-      return 'sev-warning';
-    }
-    return 'sev-info';
+    return simulatorAlertCssClass(severity);
   }
 }

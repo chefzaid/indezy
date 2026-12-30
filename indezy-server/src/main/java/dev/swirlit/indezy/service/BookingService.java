@@ -1,7 +1,6 @@
 package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.dto.BookingDtos;
-import dev.swirlit.indezy.dto.ProjectDto;
 import dev.swirlit.indezy.exception.FieldRejectedException;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
@@ -13,17 +12,9 @@ import dev.swirlit.indezy.mail.ResendMailer;
 import dev.swirlit.indezy.model.Booking;
 import dev.swirlit.indezy.model.BookingPage;
 import dev.swirlit.indezy.model.BookingWindow;
-import dev.swirlit.indezy.model.Client;
-import dev.swirlit.indezy.model.Contact;
-import dev.swirlit.indezy.model.ContactInteraction;
 import dev.swirlit.indezy.model.Freelance;
-import dev.swirlit.indezy.model.InterviewStep;
-import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
-import dev.swirlit.indezy.model.enums.InteractionChannel;
-import dev.swirlit.indezy.model.enums.InteractionDirection;
-import dev.swirlit.indezy.model.enums.ProjectStatus;
 import dev.swirlit.indezy.model.enums.StepStatus;
 import dev.swirlit.indezy.model.enums.WebhookEvent;
 import dev.swirlit.indezy.repository.BookingPageRepository;
@@ -49,7 +40,6 @@ import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -248,112 +238,15 @@ public class BookingService {
     }
 
     private void cancelLinkedStep(Booking booking) {
-        if (booking.getProjectId() == null) {
-            return;
-        }
-        LocalDateTime scheduled = LocalDateTime.ofInstant(booking.getStartsAt(), BookingSlots.PARIS);
-        steps.findByProjectId(booking.getProjectId()).stream()
-            .filter(step -> step.getStatus() == StepStatus.PLANNED && scheduled.equals(step.getDate()))
-            .forEach(step -> {
-                step.setStatus(StepStatus.CANCELED);
-                steps.save(step);
-            });
+        BookingCrmConversionHelper.cancelLinkedStep(steps, booking);
     }
 
     /** Converts a booked call into a CRM client + contact (reusing matches) and optionally creates a pipeline opportunity. */
     @Transactional
     public BookingDtos.ConvertResult convertToCrm(Long freelanceId, Long bookingId, BookingDtos.ConvertRequest request) {
-        Booking booking = bookings.findByIdAndFreelanceId(bookingId, freelanceId)
-            .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
-        ClientRepository clientRepo = this.clients;
-        ContactRepository contactRepo = this.contacts;
-        ProjectService projects = this.projectService;
-        if (clientRepo == null || contactRepo == null || projects == null) {
-            throw new IllegalStateException("CRM repositories not configured");
-        }
-        Freelance freelance = freelances.findById(freelanceId)
-            .orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
-
-        String companyName = booking.getCompany() != null && !booking.getCompany().isBlank() ?
-            booking.getCompany().strip() : (booking.getName() != null && !booking.getName().isBlank() ? booking.getName().strip() : "Contact");
-        Optional<Contact> existingContact = findContactByEmail(contactRepo, freelanceId, booking.getEmail());
-        Client client = existingContact.map(Contact::getClient).orElseGet(() ->
-            clientRepo.findFirstByFreelanceIdAndCompanyNameIgnoreCase(freelanceId, companyName).orElseGet(() -> {
-                Client created = new Client();
-                created.setCompanyName(companyName);
-                created.setCity("France");
-                created.setIsFinal(false);
-                created.setFreelance(freelance);
-                return clientRepo.save(created);
-            }));
-
-        Contact contact = existingContact.orElseGet(() -> {
-            String[] parts = splitName(booking.getName());
-            Contact created = new Contact();
-            created.setFirstName(parts[0]);
-            created.setLastName(parts[1]);
-            created.setEmail(booking.getEmail());
-            created.setPhone(blankToNull(booking.getPhone()));
-            created.setNotes(booking.getMessage());
-            created.setClient(client);
-            created.setFreelance(freelance);
-            return contactRepo.save(created);
-        });
-        if (existingContact.isPresent() && (contact.getPhone() == null || contact.getPhone().isBlank()) &&
-            booking.getPhone() != null && !booking.getPhone().isBlank()) {
-            contact.setPhone(booking.getPhone().strip());
-            contactRepo.save(contact);
-        }
-        boolean contactWasLinked = booking.getContactId() != null;
-        booking.setContactId(contact.getId());
-
-        Long projectId = booking.getProjectId();
-        boolean createdProject = false;
-        DocumentLanguage lang = ownerLanguage(freelanceId);
-        if (request != null && request.createProject() && projectId == null) {
-            ProjectDto dto = new ProjectDto();
-            String prefix = lang == DocumentLanguage.EN ? "Call — " : "Appel — ";
-            String role = request.projectRole() != null && !request.projectRole().isBlank() ?
-                request.projectRole().strip() : prefix + companyName;
-            dto.setRole(role);
-            dto.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE);
-            dto.setStatus(ProjectStatus.CONTACT);
-            dto.setDailyRate(freelances.findTargetDailyRate(freelanceId).filter(rate -> rate > 0).orElse(0));
-            dto.setDescription(booking.getMessage());
-            dto.setClientId(client.getId());
-            dto.setFreelanceId(freelanceId);
-            projectId = projects.create(dto).getId();
-            booking.setProjectId(projectId);
-            createdProject = true;
-        }
-        Project linkedProject = projectId != null && projectRepository != null ?
-            projectRepository.findById(projectId).orElse(null) : null;
-        if (createdProject && linkedProject != null) {
-            InterviewStep step = new InterviewStep();
-            step.setTitle(lang == DocumentLanguage.EN ? "Discovery call" : "Appel de découverte");
-            step.setDate(LocalDateTime.ofInstant(booking.getStartsAt(), BookingSlots.PARIS));
-            step.setStatus(booking.getCancelledAt() != null ? StepStatus.CANCELED : StepStatus.PLANNED);
-            step.setNotes(booking.getMessage());
-            step.setPosition(0);
-            step.setProject(linkedProject);
-            steps.save(step);
-        }
-        if (!contactWasLinked && interactions != null && booking.getMessage() != null && !booking.getMessage().isBlank()) {
-            String summary = booking.getMessage().strip();
-            if (summary.length() > ContactInteraction.SUMMARY_MAX) {
-                summary = summary.substring(0, ContactInteraction.SUMMARY_MAX);
-            }
-            ContactInteraction interaction = new ContactInteraction();
-            interaction.setContact(contact);
-            interaction.setOccurredOn(LocalDate.ofInstant(booking.getStartsAt(), BookingSlots.PARIS));
-            interaction.setChannel(InteractionChannel.PHONE);
-            interaction.setDirection(InteractionDirection.INCOMING);
-            interaction.setSummary(summary);
-            interaction.setProject(linkedProject);
-            interactions.save(interaction);
-        }
-        bookings.save(booking);
-        return new BookingDtos.ConvertResult(client.getId(), contact.getId(), projectId);
+        BookingCrmConversionHelper.Dependencies deps = new BookingCrmConversionHelper.Dependencies(
+            bookings, freelances, steps, clients, contacts, projectService, projectRepository, interactions);
+        return BookingCrmConversionHelper.convertToCrm(deps, freelanceId, bookingId, request, ownerLanguage(freelanceId));
     }
 
     @Transactional(readOnly = true)
@@ -526,24 +419,6 @@ public class BookingService {
             .or(() -> bookings.findByCancelToken(cleaned))
             .filter(booking -> ownerActive(booking.getFreelanceId()))
             .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
-    }
-
-    private Optional<Contact> findContactByEmail(ContactRepository contactRepo, Long freelanceId, String email) {
-        if (email == null || email.isBlank()) {
-            return Optional.empty();
-        }
-        return contactRepo.findByFreelanceId(freelanceId).stream()
-            .filter(c -> c.getEmail() != null && c.getEmail().equalsIgnoreCase(email.strip()))
-            .findFirst();
-    }
-
-    private static String[] splitName(String fullName) {
-        String trimmed = fullName == null ? "" : fullName.strip();
-        int space = trimmed.lastIndexOf(' ');
-        if (space < 0) {
-            return new String[]{trimmed.isEmpty() ? "Contact" : trimmed, null};
-        }
-        return new String[]{trimmed.substring(0, space).strip(), trimmed.substring(space + 1).strip()};
     }
 
     private String ownerEmail(Long freelanceId) {

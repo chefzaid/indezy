@@ -11,7 +11,7 @@ import {
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subject, Subscription, debounceTime } from 'rxjs';
+import { Subject, debounceTime } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -30,7 +30,6 @@ import {
   AiReviewResponse,
   AreArceComparison,
   AreMode,
-  CORE_COMPARE_STATUSES,
   ComparisonResponse,
   ComplianceAlert,
   CrossoverResponse,
@@ -62,9 +61,10 @@ import { PageHeaderComponent } from '../../shared/components/page-header/page-he
 import {
   SIMULATOR_PRESETS,
   SimulatorPreset,
-  mapWorkspaceLegalForm,
   resolveLeverTooltipKey
 } from './simulator-presets';
+import { pureOperatingExpenses, simulatorAlertCssClass, simulatorAlertIcon } from './simulator-alerts.util';
+import { SimulatorEngineRunner } from './simulator-engine.runner';
 import { SimulatorScenariosCoordinator } from './simulator-scenarios.coordinator';
 import { SimulatorChartsController } from './simulator-charts.controller';
 import { SimulatorCompareTabComponent } from './simulator-compare-tab.component';
@@ -116,15 +116,12 @@ export class SimulatorsComponent implements OnInit {
   readonly api = inject(SimulatorService);
   readonly notifications = inject(NotificationService);
   readonly confirm = inject(ConfirmDialogService);
-  private optimizeSub?: Subscription;
-  private areSub?: Subscription;
-  private staffSub?: Subscription;
-  private multiYearSub?: Subscription;
   readonly translate = inject(TranslateService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   readonly cdr = inject(ChangeDetectorRef);
   readonly destroyRef = inject(DestroyRef);
+  private readonly engineRunner = new SimulatorEngineRunner(this);
   private readonly scenariosCoordinator = new SimulatorScenariosCoordinator(this);
   private readonly chartsController = new SimulatorChartsController(this);
 
@@ -174,14 +171,6 @@ export class SimulatorsComponent implements OnInit {
   readonly presets: readonly SimulatorPreset[] = SIMULATOR_PRESETS;
 
   private readonly recompute$ = new Subject<void>();
-  private compareSub?: Subscription;
-  private labSub?: Subscription;
-  private leversSub?: Subscription;
-  private sweepSub?: Subscription;
-  private crossoverSub?: Subscription;
-  private expensesSub?: Subscription;
-  private holdingSub?: Subscription;
-  private reverseSub?: Subscription;
 
   view: SimulatorView = 'compare';
   disclosureTier: DisclosureTier = 'essential';
@@ -345,23 +334,11 @@ export class SimulatorsComponent implements OnInit {
   }
 
   alertIcon(severity: ComplianceAlert['severity']): string {
-    if (severity === 'RISK' || severity === 'ERROR') {
-      return 'error';
-    }
-    if (severity === 'WARNING' || severity === 'WARN') {
-      return 'warning';
-    }
-    return 'info';
+    return simulatorAlertIcon(severity);
   }
 
   alertCssClass(severity: ComplianceAlert['severity']): string {
-    if (severity === 'RISK' || severity === 'ERROR') {
-      return 'sev-risk';
-    }
-    if (severity === 'WARNING' || severity === 'WARN') {
-      return 'sev-warning';
-    }
-    return 'sev-info';
+    return simulatorAlertCssClass(severity);
   }
 
   get hardwareAmortPreview(): number {
@@ -384,7 +361,7 @@ export class SimulatorsComponent implements OnInit {
 
   /** Non-perk deductible operating expenses so the stacked chart and table never double-count perks or savings. */
   pureOperatingExpenses(r: SimulationResult): number {
-    return Math.max(0, r.operatingExpenses - r.taxFreePerksAnnual - r.retirementAndSavingsAnnual);
+    return pureOperatingExpenses(r);
   }
 
   applySweetSpot(targetGross: number): void {
@@ -397,54 +374,17 @@ export class SimulatorsComponent implements OnInit {
   }
 
   runExpenses(): void {
-    this.loadingExpenses = true;
-    this.cdr.markForCheck();
-    this.expensesSub?.unsubscribe();
-    this.expensesSub = this.api.expenses(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: res => {
-        this.expensesBreakdown = res;
-        this.loadingExpenses = false;
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        this.loadingExpenses = false;
-        this.notifications.error('simulators.computeError');
-        this.cdr.markForCheck();
-      }
-    });
+    this.engineRunner.runExpenses();
   }
 
   runVehicleCompare(): void {
-    this.loadingVehicle = true;
-    this.cdr.markForCheck();
-    this.api.vehicle(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: res => {
-        this.vehicleComparison = res;
-        this.loadingVehicle = false;
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        this.loadingVehicle = false;
-        this.notifications.error('simulators.computeError');
-        this.cdr.markForCheck();
-      }
-    });
+    this.engineRunner.runVehicleCompare();
   }
 
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => {
       this.chartsController.destroy();
-      this.compareSub?.unsubscribe();
-      this.labSub?.unsubscribe();
-      this.leversSub?.unsubscribe();
-      this.sweepSub?.unsubscribe();
-      this.crossoverSub?.unsubscribe();
-      this.expensesSub?.unsubscribe();
-      this.holdingSub?.unsubscribe();
-      this.reverseSub?.unsubscribe();
-      this.areSub?.unsubscribe();
-      this.staffSub?.unsubscribe();
-      this.multiYearSub?.unsubscribe();
+      this.engineRunner.destroy();
     });
     this.recompute$.pipe(debounceTime(250), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.runCompare();
@@ -526,74 +466,11 @@ export class SimulatorsComponent implements OnInit {
   }
 
   prefillFromWorkspace(): void {
-    this.prefilling = true;
-    this.cdr.markForCheck();
-    this.api.prefill().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: p => {
-        this.prefilling = false;
-        const hasWorkspaceExpenses = (p.annualExpenses || 0) > 0;
-        this.input = {
-          ...this.input,
-          tjm: p.tjm || this.input.tjm,
-          billedDays: p.billedDays || this.input.billedDays,
-          vatOptIn: !p.vatExempt,
-          status: mapWorkspaceLegalForm(p.legalForm) ?? this.input.status,
-          expenses: {
-            ...this.input.expenses,
-            accountant: hasWorkspaceExpenses ? 0 : this.input.expenses.accountant,
-            bankAndInsurance: hasWorkspaceExpenses ? 0 : this.input.expenses.bankAndInsurance,
-            cfe: hasWorkspaceExpenses ? 0 : this.input.expenses.cfe,
-            saasAndHardware: hasWorkspaceExpenses ? 0 : this.input.expenses.saasAndHardware,
-            travelAndMeals: hasWorkspaceExpenses ? 0 : this.input.expenses.travelAndMeals,
-            otherDeductible: p.annualExpenses || this.input.expenses.otherDeductible,
-            kmPerYear: p.kmPerYear || 0,
-            vehicleHorsepower: p.vehicleHorsepower || 5,
-            vehicleElectric: p.vehicleElectric
-          },
-          remuneration: {
-            ...this.input.remuneration,
-            accidentWorkRate: p.accidentWorkRate || 1.0
-          }
-        };
-        this.daysPerMonth = Math.max(0, Math.min(31, Math.round((this.input.billedDays || 0) / Math.max(1, this.monthsPerYear))));
-        this.notifications.success('simulators.prefillSuccess');
-        this.runCompare();
-        if (this.view === 'lab') {
-          this.runLab();
-        }
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        this.prefilling = false;
-        this.notifications.error('simulators.prefillError');
-        this.cdr.markForCheck();
-      }
-    });
+    this.engineRunner.prefillFromWorkspace();
   }
 
   runCompare(): void {
-    this.loadingCompare = true;
-    const statuses = this.showAllStatuses ? ALL_LEGAL_STATUSES : CORE_COMPARE_STATUSES;
-    this.cdr.markForCheck();
-    this.compareSub?.unsubscribe();
-    this.compareSub = this.api.compare(this.input, statuses).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: res => {
-        this.comparison = res;
-        this.loadingCompare = false;
-        if (this.inspectedResult) {
-          this.inspectedResult = res.results.find(r => r.status === this.inspectedResult?.status) ?? res.results[0] ?? null;
-        } else {
-          this.inspectedResult = res.results.find(r => r.status === this.input.status) ?? res.results[0] ?? null;
-        }
-        this.cdr.markForCheck();
-        this.scheduleChartsRedraw();
-      },
-      error: () => {
-        this.loadingCompare = false;
-        this.notifications.error('simulators.computeError');
-        this.cdr.markForCheck();
-      }
-    });
+    this.engineRunner.runCompare();
   }
 
   toggleChartTable(): void {
@@ -604,7 +481,7 @@ export class SimulatorsComponent implements OnInit {
     }
   }
 
-  private scheduleChartsRedraw(): void {
+  scheduleChartsRedraw(): void {
     this.chartsController.scheduleRedraw();
   }
 
@@ -619,55 +496,15 @@ export class SimulatorsComponent implements OnInit {
   }
 
   runLab(): void {
-    this.loadingLab = true;
-    this.cdr.markForCheck();
-    this.labSub?.unsubscribe();
-    this.labSub = this.api.simulate(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: res => {
-        this.labResult = res;
-        this.loadingLab = false;
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        this.loadingLab = false;
-        this.notifications.error('simulators.computeError');
-        this.cdr.markForCheck();
-      }
-    });
-    this.runLevers();
-    this.runSweep();
+    this.engineRunner.runLab();
   }
 
   runLevers(): void {
-    this.leversSub?.unsubscribe();
-    this.leversSub = this.api.levers(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: res => {
-        this.leversAnalysis = res;
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        this.leversAnalysis = null;
-        this.cdr.markForCheck();
-      }
-    });
+    this.engineRunner.runLevers();
   }
 
   runSweep(): void {
-    this.loadingSweep = true;
-    this.cdr.markForCheck();
-    this.sweepSub?.unsubscribe();
-    this.sweepSub = this.api.sweep(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: res => {
-        this.sweepResult = res;
-        this.loadingSweep = false;
-        this.cdr.markForCheck();
-        this.scheduleChartsRedraw();
-      },
-      error: () => {
-        this.loadingSweep = false;
-        this.cdr.markForCheck();
-      }
-    });
+    this.engineRunner.runSweep();
   }
 
   toggleCrossover(): void {
@@ -679,22 +516,7 @@ export class SimulatorsComponent implements OnInit {
   }
 
   runCrossover(): void {
-    this.loadingCrossover = true;
-    this.cdr.markForCheck();
-    this.crossoverSub?.unsubscribe();
-    this.crossoverSub = this.api.crossover(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: res => {
-        this.crossoverResult = res;
-        this.loadingCrossover = false;
-        this.cdr.markForCheck();
-        this.scheduleChartsRedraw();
-      },
-      error: () => {
-        this.loadingCrossover = false;
-        this.notifications.error('simulators.computeError');
-        this.cdr.markForCheck();
-      }
-    });
+    this.engineRunner.runCrossover();
   }
 
   applyRecommendedLever(lever: RecommendedLever): void {
@@ -717,120 +539,23 @@ export class SimulatorsComponent implements OnInit {
   }
 
   runAutoOptimize(): void {
-    this.loadingLab = true;
-    this.cdr.markForCheck();
-    this.labSub?.unsubscribe();
-    this.optimizeSub?.unsubscribe();
-    this.optimizeSub = this.api.optimize(this.input, this.objective).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: res => {
-        this.optimizeResult = res;
-        this.labResult = res.optimized;
-        this.input = {
-          ...this.input,
-          remuneration: {
-            ...this.input.remuneration,
-            salaryShare: res.optimalSalaryShare,
-            preferBaremeForDividends: res.optimalBaremeDividends
-          }
-        };
-        this.loadingLab = false;
-        this.notifications.success('simulators.optimizeSuccess');
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        this.loadingLab = false;
-        this.notifications.error('simulators.computeError');
-        this.cdr.markForCheck();
-      }
-    });
+    this.engineRunner.runAutoOptimize();
   }
 
   runHolding(): void {
-    this.loadingHolding = true;
-    this.cdr.markForCheck();
-    this.holdingSub?.unsubscribe();
-    this.holdingSub = this.api.holding(this.input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: res => {
-        this.holdingResult = res;
-        this.loadingHolding = false;
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        this.loadingHolding = false;
-        this.notifications.error('simulators.computeError');
-        this.cdr.markForCheck();
-      }
-    });
+    this.engineRunner.runHolding();
   }
 
   runReverse(): void {
-    this.loadingReverse = true;
-    this.cdr.markForCheck();
-    this.reverseSub?.unsubscribe();
-    this.reverseSub = this.api.reverse(this.input, this.targetNetMonthly).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: res => {
-        this.reverseResult = res;
-        this.loadingReverse = false;
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        this.loadingReverse = false;
-        this.notifications.error('simulators.computeError');
-        this.cdr.markForCheck();
-      }
-    });
+    this.engineRunner.runReverse();
   }
 
   runAreArce(): void {
-    this.loadingAre = true;
-    const effectiveInput: SimulationInput = {
-      ...this.input,
-      remuneration: {
-        ...this.input.remuneration,
-        areDailyAmount: this.input.remuneration.areDailyAmount > 0 ? this.input.remuneration.areDailyAmount : 75,
-        areRemainingDays: this.input.remuneration.areRemainingDays > 0 ? this.input.remuneration.areRemainingDays : 540
-      }
-    };
-    this.cdr.markForCheck();
-    this.areSub?.unsubscribe();
-    this.areSub = this.api.areArce(effectiveInput, this.areHorizonMonths).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: res => {
-        this.areResult = res;
-        this.loadingAre = false;
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        this.loadingAre = false;
-        this.notifications.error('simulators.computeError');
-        this.cdr.markForCheck();
-      }
-    });
+    this.engineRunner.runAreArce();
   }
 
   runStaffRoi(): void {
-    this.loadingStaff = true;
-    const effectiveInput: SimulationInput = {
-      ...this.input,
-      remuneration: {
-        ...this.input.remuneration,
-        hasEmployee: true,
-        employeeAnnualGross: this.input.remuneration.employeeAnnualGross > 0 ? this.input.remuneration.employeeAnnualGross : 6000
-      }
-    };
-    this.cdr.markForCheck();
-    this.staffSub?.unsubscribe();
-    this.staffSub = this.api.staffRoi(effectiveInput).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: res => {
-        this.staffRoiResult = res;
-        this.loadingStaff = false;
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        this.loadingStaff = false;
-        this.notifications.error('simulators.computeError');
-        this.cdr.markForCheck();
-      }
-    });
+    this.engineRunner.runStaffRoi();
   }
 
   addProjectionYear(): void {
@@ -863,21 +588,7 @@ export class SimulatorsComponent implements OnInit {
   }
 
   runMultiYear(): void {
-    this.loadingProjection = true;
-    this.cdr.markForCheck();
-    this.multiYearSub?.unsubscribe();
-    this.multiYearSub = this.api.project(this.input, this.multiYearSteps).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: res => {
-        this.multiYearResult = res;
-        this.loadingProjection = false;
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        this.loadingProjection = false;
-        this.notifications.error('simulators.computeError');
-        this.cdr.markForCheck();
-      }
-    });
+    this.engineRunner.runMultiYear();
   }
 
   loadScenarios(): void {

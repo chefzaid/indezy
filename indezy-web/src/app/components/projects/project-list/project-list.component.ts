@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, Injector, Input, OnInit, ViewChild, afterNextRender, inject, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subscription, catchError, debounce, forkJoin, of, timer } from 'rxjs';
+import { Subscription, debounce, of, timer } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -53,15 +53,15 @@ import { IdSelection } from '../../../shared/utils/id-selection';
 import { filtersFromParams, filtersToParams } from '../../../services/project/project-filter-url';
 import { ProjectSelectionBarComponent } from '../../project-selection-bar/project-selection-bar.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
-import { CardCommute, byProject, cardCommutes } from './project-list-commutes';
+import { CardCommute } from './project-list-commutes';
 import {
   collectProjectTags,
   computeNetDailyRate,
   computeNetForfait,
   computeNetMonthly,
-  computeNetYearly,
-  parsePercent
+  computeNetYearly
 } from './project-reversion';
+import { ProjectCommuteReversionHelper } from './project-commute-reversion.helper';
 import { ProjectAdvancedFiltersComponent } from './advanced-filters/project-advanced-filters.component';
 import { ProjectNetCalculatorBarComponent } from './net-calculator-bar/project-net-calculator-bar.component';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
@@ -164,16 +164,12 @@ export class ProjectListComponent implements OnInit {
   commuteData: Map<number, CommuteInfoDto> = new Map();
   /** Each opportunity's distance and trips by car and by public transport, whatever its work mode. */
   cardCommutes = new Map<number, CardCommute>();
-  private trips: Record<TravelMode, Map<number, CommuteInfoDto>> = { DRIVING: new Map(), TRANSIT: new Map() };
 
   /** The taux de réversion: the share of the gross daily rate the freelance keeps, in percent. */
   freelanceProfile: FreelanceDto | null = null;
   reversionRate = 55;
   incomeTaxRate = 5;
   useCustomRate = false;
-  /** Last saved values so the UI can flag unsaved changes to the reversion calculator. */
-  private savedReversionRate = 55;
-  private savedIncomeTaxRate = 5;
   readonly DEFAULT_DAYS_PER_YEAR = DEFAULT_DAYS_PER_YEAR;
   /** Social charges taken from the gross, with the income tax, when deriving the reversion rate, without an official rate. */
   static readonly SOCIAL_CHARGES_RATE = 40;
@@ -193,20 +189,21 @@ export class ProjectListComponent implements OnInit {
   sources: SourceDto[] = [];
   readonly exportYears = [new Date().getFullYear(), new Date().getFullYear() - 1, new Date().getFullYear() - 2];
 
-  private readonly destroyRef = inject(DestroyRef);
+  readonly destroyRef = inject(DestroyRef);
   private readonly seasonService = inject(SeasonService);
   private readonly sourceService = inject(SourceService);
-  private readonly invoiceService = inject(InvoiceService);
+  readonly invoiceService = inject(InvoiceService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly commuteReversion = new ProjectCommuteReversionHelper(this);
 
   constructor(
     private readonly projectService: ProjectService,
-    private readonly freelanceService: FreelanceService,
-    private readonly commuteService: CommuteService,
+    readonly freelanceService: FreelanceService,
+    readonly commuteService: CommuteService,
     private readonly authService: AuthService,
     private readonly fb: FormBuilder,
-    private readonly notificationService: NotificationService,
+    readonly notificationService: NotificationService,
     private readonly translate: TranslateService,
     private readonly confirmDialog: ConfirmDialogService
   ) {
@@ -398,48 +395,16 @@ export class ProjectListComponent implements OnInit {
 
   // Commute methods
   onSortByChange(sortBy: string): void {
-    if (sortBy === 'commuteTime') {
-      // The shortest commute first: descending would open on the dearest and on those without a time.
-      this.filterForm.patchValue({ sortOrder: 'asc' });
-      if (!this.commutesLoaded && !this.isCommuteLoading) {
-        this.loadCommuteData();
-      }
-    }
+    this.commuteReversion.onSortByChange(sortBy);
   }
 
   onTravelModeChange(mode: TravelMode): void {
-    this.commuteTravelMode = mode;
-    this.commuteData = this.trips[mode];
-    this.applyFilters();
+    this.commuteReversion.onTravelModeChange(mode);
   }
 
   /** Every opportunity's trip by car and by public transport; a failure says so only while sorting by commute. */
   loadCommuteData(): void {
-    if (!this.currentUser?.id) {
-      return;
-    }
-
-    this.isCommuteLoading = true;
-    forkJoin({
-      DRIVING: this.commuteService.getProjectsSortedByCommute(this.currentUser.id, 'DRIVING'),
-      TRANSIT: this.commuteService.getProjectsSortedByCommute(this.currentUser.id, 'TRANSIT')
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: results => {
-        this.trips = { DRIVING: byProject(results.DRIVING), TRANSIT: byProject(results.TRANSIT) };
-        this.cardCommutes = cardCommutes(this.trips.DRIVING, this.trips.TRANSIT);
-        this.commuteData = this.trips[this.commuteTravelMode];
-        this.commutesLoaded = true;
-        this.isCommuteLoading = false;
-        this.applyFilters();
-      },
-      error: (error) => {
-        this.isCommuteLoading = false;
-        if (this.filterForm.get('sortBy')?.value === 'commuteTime') {
-          this.notificationService.error('projects.commuteLoadError');
-        }
-        console.error('Error loading commute data:', error);
-      }
-    });
+    this.commuteReversion.loadCommuteData();
   }
 
   /** The chosen way's trip, which the commute sort's monthly time comes from. */
@@ -457,95 +422,25 @@ export class ProjectListComponent implements OnInit {
 
   // Reversion rate methods
   private loadFreelanceProfile(): void {
-    if (!this.currentUser?.id) {
-      return;
-    }
-    // Load profile and official contribution estimate together so a faster contributions response never overwrites a saved custom rate.
-    forkJoin({
-      profile: this.freelanceService.getById(this.currentUser.id).pipe(
-        catchError(err => {
-          console.error('Error loading freelance profile:', err);
-          return of(null);
-        })
-      ),
-      estimate: this.invoiceService.contributions().pipe(catchError(() => of(null)))
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ profile, estimate }) => {
-      if (profile) {
-        this.freelanceProfile = profile;
-        if (profile.reversionRate !== undefined && profile.reversionRate !== null) {
-          this.reversionRate = profile.reversionRate;
-          this.useCustomRate = true;
-        }
-        if (profile.incomeTaxRate !== undefined && profile.incomeTaxRate !== null) {
-          this.incomeTaxRate = profile.incomeTaxRate;
-        }
-      }
-      // The micro-entreprise's official contribution rate (or the member's own) replaces the 40 % estimate.
-      if (estimate?.rate !== null && estimate?.rate !== undefined) {
-        this.socialChargesRate = estimate.rate;
-        this.knownChargesRate = true;
-        // A rate the member never set follows it, as the income tax does.
-        if (!this.useCustomRate) {
-          this.reversionRate = Math.max(0, 100 - this.socialChargesRate - this.incomeTaxRate);
-        }
-      }
-      this.savedReversionRate = this.reversionRate;
-      this.savedIncomeTaxRate = this.incomeTaxRate;
-    });
+    this.commuteReversion.loadFreelanceProfile();
   }
 
   get reversionDirty(): boolean {
-    return this.reversionRate !== this.savedReversionRate || this.incomeTaxRate !== this.savedIncomeTaxRate;
+    return this.commuteReversion.reversionDirty;
   }
 
   onReversionRateChange(value: string | number): void {
-    const rate = parsePercent(value, 100);
-    if (rate === null) {
-      return;
-    }
-    this.reversionRate = rate;
-    this.useCustomRate = true;
+    this.commuteReversion.onReversionRateChange(value);
   }
 
   onIncomeTaxRateChange(value: string | number): void {
-    const tax = parsePercent(value, 50);
-    if (tax === null) {
-      return;
-    }
-    this.incomeTaxRate = tax;
-    // Derive reversion rate from social charges + tax only when the member has not set a custom reversion rate.
-    if (!this.useCustomRate) {
-      this.reversionRate = Math.max(0, 100 - this.socialChargesRate - tax);
-    }
+    this.commuteReversion.onIncomeTaxRateChange(value);
   }
 
   savingReversion = false;
 
   saveReversionRate(): void {
-    if (!this.currentUser?.id || !this.freelanceProfile || this.savingReversion) {
-      return;
-    }
-    this.savingReversion = true;
-    const updated = { ...this.freelanceProfile, reversionRate: this.reversionRate, incomeTaxRate: this.incomeTaxRate };
-    this.freelanceService.update(this.currentUser.id, updated).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (saved) => {
-        this.savingReversion = false;
-        this.freelanceProfile = saved;
-        this.savedReversionRate = this.reversionRate;
-        this.savedIncomeTaxRate = this.incomeTaxRate;
-        this.notificationService.success('projects.reversion.saved', 2000);
-      },
-      error: (error: unknown) => {
-        this.savingReversion = false;
-        if (error instanceof HttpErrorResponse && error.status === 409) {
-          this.notificationService.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(() => this.loadFreelanceProfile());
-          return;
-        }
-        this.notificationService.error('projects.reversion.saveError');
-      }
-    });
+    this.commuteReversion.saveReversionRate();
   }
 
   getNetDailyRate(project: ProjectDto): number {

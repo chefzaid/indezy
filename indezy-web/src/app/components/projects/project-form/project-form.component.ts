@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, inject, HostList
 import { Location } from '@angular/common';
 
 import { RouterModule, Router, ActivatedRoute } from '@angular/router';
-import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -25,10 +25,9 @@ import { SourceService } from '../../../services/source/source.service';
 import { SeasonService } from '../../../services/season/season.service';
 import { Season } from '../../../models/season.models';
 import { AuthService } from '../../../services/auth/auth.service';
-import { ProjectDto, ClientDto, SourceDto, SourceType, User, ProjectStatus, LOST_REASONS, isRefusedStatus, PROJECT_STATUS_COLORS, OfferLink, DEFAULT_DAYS_PER_YEAR, DAILY_RATE_MAX } from '../../../models';
+import { ProjectDto, ClientDto, SourceDto, SourceType, User, ProjectStatus, LOST_REASONS, isRefusedStatus, PROJECT_STATUS_COLORS, OfferLink, DAILY_RATE_MAX } from '../../../models';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { blankToNull } from '../../../shared/utils/form-payload';
-import { trimmed } from '../../../shared/utils/trimmed-email';
 import { fieldError } from '../../../shared/utils/form-errors';
 import { OfferLinkFieldComponent } from './offer-link-field/offer-link-field.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
@@ -40,6 +39,13 @@ import { FREE_TEXT_MAX } from '../../../shared/utils/text-limits';
 import { countFrenchBusinessDays } from '../../../shared/utils/french-holidays';
 import { BackNavigationService } from '../../../shared/services/back-navigation.service';
 import { buildPostingOfferLink, buildProjectPayload } from './project-form.util';
+import {
+  applyPricingKindValidators,
+  buildProjectContactFormGroup,
+  buildProjectFormGroup,
+  clearHiddenWorkModeFields,
+  syncLostReasonForStatus
+} from './project-form-controls.helper';
 import { buildOfferLinkPrefill, buildPostingImportPayload, buildProjectFormPatch, parseCapturedPosting } from './project-posting-prefill.helper';
 import { ProjectInlineEntitiesHelper } from './project-inline-entities.helper';
 
@@ -174,14 +180,8 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
     private readonly translate: TranslateService,
     private readonly offerService: OfferService
   ) {
-    this.projectForm = this.createForm();
-    this.contactForm = this.fb.group({
-      firstName: ['', [Validators.maxLength(80)]],
-      lastName: ['', [Validators.maxLength(80)]],
-      email: ['', [Validators.email, Validators.maxLength(150)]],
-      phone: ['', [Validators.maxLength(40)]],
-      jobTitle: ['', [Validators.maxLength(120)]]
-    });
+    this.projectForm = buildProjectFormGroup(this.fb, RATE_MAX, MONTHS_MAX);
+    this.contactForm = buildProjectContactFormGroup(this.fb);
   }
 
   ngOnInit(): void {
@@ -248,34 +248,17 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
 
   /** Why it was refused is kept only while the opportunity is refused: abandoned or withdrawn. */
   private followStatus(status: ProjectStatus): void {
-    if (!isRefusedStatus(status)) {
-      this.projectForm.get('lostReason')?.setValue(null, { emitEvent: false });
-    }
+    syncLostReasonForStatus(this.projectForm, status);
   }
 
   /** Clears hidden location/remote fields when switching work mode so stale values are not submitted. */
   private followWorkMode(mode: string | null): void {
-    if (mode === 'REMOTE') {
-      this.projectForm.patchValue({ remoteDaysPerMonth: '', onsiteDaysPerMonth: '', workAddress: '' }, { emitEvent: false });
-    } else if (mode === 'ONSITE') {
-      this.projectForm.patchValue({ remoteDaysPerMonth: '', onsiteDaysPerMonth: '' }, { emitEvent: false });
-    }
+    clearHiddenWorkModeFields(this.projectForm, mode);
   }
 
   /** Switches validation between daily-rate (REGIE) and fixed-price (FORFAIT) missions. */
   private followPricingKind(kind: 'REGIE' | 'FORFAIT' | null): void {
-    const dailyRate = this.projectForm.get('dailyRate');
-    const fixedBudget = this.projectForm.get('fixedBudget');
-    if (kind === 'FORFAIT') {
-      dailyRate?.setValidators([Validators.min(0), Validators.max(RATE_MAX), Validators.pattern('^[0-9]+$')]);
-      fixedBudget?.setValidators([Validators.required, Validators.min(1), Validators.max(10_000_000), Validators.pattern('^[0-9]+$')]);
-    } else {
-      dailyRate?.setValidators([Validators.required, Validators.min(0), Validators.max(RATE_MAX), Validators.pattern('^[0-9]+$')]);
-      fixedBudget?.setValidators([Validators.min(1), Validators.max(10_000_000), Validators.pattern('^[0-9]+$')]);
-      fixedBudget?.setValue(null, { emitEvent: false });
-    }
-    dailyRate?.updateValueAndValidity({ emitEvent: false });
-    fixedBudget?.updateValueAndValidity({ emitEvent: false });
+    applyPricingKindValidators(this.projectForm, kind, RATE_MAX);
   }
 
   get isForfait(): boolean {
@@ -287,40 +270,6 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();
-  }
-
-  private createForm(): FormGroup {
-    return this.fb.group({
-      role: ['', [trimmed(Validators.required), trimmed(Validators.minLength(2)), Validators.maxLength(255)]],
-      description: [''],
-      techStack: [''],
-      pricingKind: ['REGIE'],
-      fixedBudget: ['', [Validators.min(1), Validators.max(10_000_000), Validators.pattern('^[0-9]+$')]],
-      dailyRate: ['', [Validators.required, Validators.min(0), Validators.max(RATE_MAX), Validators.pattern('^[0-9]+$')]],
-      clientDailyRate: ['', [Validators.min(1), Validators.max(RATE_MAX)]],
-      askedDailyRate: ['', [Validators.min(1), Validators.max(RATE_MAX)]],
-      offeredDailyRate: ['', [Validators.min(1), Validators.max(RATE_MAX)]],
-      workMode: [''],
-      remoteDaysPerMonth: ['', [Validators.min(0), Validators.max(31)]],
-      onsiteDaysPerMonth: ['', [Validators.min(0), Validators.max(31)]],
-      advantages: [''],
-      startDate: [''],
-      durationInMonths: ['', [Validators.min(1), Validators.max(MONTHS_MAX)]],
-      orderRenewalInMonths: ['', [Validators.min(0), Validators.max(MONTHS_MAX)]],
-      nonSolicitationMonths: ['', [Validators.min(1), Validators.max(36), Validators.pattern('^[0-9]+$')]],
-      workAddress: ['', [Validators.maxLength(255)]],
-      daysPerYear: [DEFAULT_DAYS_PER_YEAR, [Validators.min(1), Validators.max(366)]],
-      link: ['', Validators.maxLength(1000)],
-      personalRating: [''],
-      notes: [''],
-      isFavorite: [false],
-      status: [ProjectStatus.CONTACT, Validators.required],
-      lostReason: [null],
-      clientId: [null, Validators.required],
-      middlemanId: [null],
-      sourceId: [null],
-      seasonId: [null]
-    });
   }
 
   private loadReferenceData(): void {

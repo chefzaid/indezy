@@ -15,14 +15,12 @@ import dev.swirlit.indezy.dto.OfferSearchRequest;
 import dev.swirlit.indezy.dto.OfferSiteDto;
 import dev.swirlit.indezy.dto.OfferStateDto;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
-import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.JobOffer;
 import dev.swirlit.indezy.model.OfferSiteStatus;
 import dev.swirlit.indezy.model.OfferVerdict;
 import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.model.enums.OfferSite;
 import dev.swirlit.indezy.model.enums.OfferSuspicion;
-import dev.swirlit.indezy.model.enums.TravelMode;
 import dev.swirlit.indezy.model.enums.WorkMode;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.JobOfferRepository;
@@ -281,43 +279,7 @@ public class OfferSearchService {
 
     /** What the workspace's offers are measured against: the profile's skills, target daily rate, city and availability. */
     public OfferMatch.Profile profile(Long freelanceId) {
-        List<Object[]> rows = freelances.findMatchProfileData(freelanceId);
-        Optional<GeoLocator.Place> home;
-        Integer targetDailyRate;
-        LocalDate availability;
-        Integer maxDrive;
-        Integer maxTransit;
-        OfferMatch.Weights weights;
-        if (rows != null && !rows.isEmpty()) {
-            Object[] row = rows.getFirst();
-            String city = (String) row[0];
-            home = city == null || city.isBlank() ? Optional.empty() : geoLocator.cachedCity(city);
-            targetDailyRate = (Integer) row[1];
-            availability = (LocalDate) row[2];
-            maxDrive = (Integer) row[3];
-            maxTransit = (Integer) row[4];
-            weights = OfferMatch.Weights.of((Integer) row[5], (Integer) row[6], (Integer) row[7], (Integer) row[8]);
-        } else {
-            home = home(freelanceId);
-            targetDailyRate = freelances.findTargetDailyRate(freelanceId).orElse(null);
-            availability = freelances.findAvailabilityDate(freelanceId).orElse(null);
-            maxDrive = freelances.findMaxDriveMinutes(freelanceId).orElse(null);
-            maxTransit = freelances.findMaxTransitMinutes(freelanceId).orElse(null);
-            weights = freelances.findMatchWeights(freelanceId).stream().findFirst()
-                .map(row -> OfferMatch.Weights.of((Integer) row[0], (Integer) row[1], (Integer) row[2], (Integer) row[3]))
-                .orElse(OfferMatch.Weights.USUAL);
-        }
-        boolean homeIdf = home.map(CommuteService::ileDeFrance).orElse(false);
-        OfferMatch.Profile profile = new OfferMatch.Profile(freelances.findProfileSkills(freelanceId),
-            targetDailyRate, home.map(OfferSearchService::origin).orElse(null),
-            availability, LocalDate.now(clock.withZone(PARIS)))
-            .inIleDeFrance(homeIdf);
-        if (maxDrive != null || maxTransit != null) {
-            profile = profile.reaching(reach(maxDrive, maxTransit, 1, homeIdf),
-                reach(maxDrive, maxTransit, REACHABLE_COMMUTE_FACTOR, homeIdf));
-        }
-        profile = profile.weighing(weights);
-        return profile.canMatch() && mentions != null ? profile.recording(mentions.indexed(profile.terms())) : profile;
+        return OfferSearchProfileHelper.profile(freelances, geoLocator, mentions, clock, freelanceId);
     }
 
     /** Scores a pipeline opportunity against the workspace profile using the same 4-axis weighted scoring as feed offers. */
@@ -326,23 +288,7 @@ public class OfferSearchService {
         if (freelanceId == null || project == null) {
             return null;
         }
-        OfferMatch.Profile profile = profile(freelanceId);
-        if (!profile.canMatch()) {
-            return null;
-        }
-        String place = project.getPlace();
-        GeoLocator.Place located = place == null || place.isBlank() ? null : geoLocator.cachedCity(place).orElse(null);
-        return OfferMatch.score(project,
-            located == null ? null : located.latitude(),
-            located == null ? null : located.longitude(),
-            profile);
-    }
-
-    private static double reach(Integer drive, Integer transit, double factor, boolean ileDeFrance) {
-        double byCar = drive == null ? 0 : CommuteService.reachKm((int) Math.round(drive * factor), TravelMode.DRIVING, ileDeFrance);
-        double byTransit = transit == null ? 0 :
-            CommuteService.reachKm((int) Math.round(transit * factor), TravelMode.TRANSIT, ileDeFrance);
-        return Math.max(byCar, byTransit);
+        return OfferSearchProfileHelper.matchProject(profile(freelanceId), geoLocator, project);
     }
 
     @Autowired
@@ -357,11 +303,7 @@ public class OfferSearchService {
 
     /** Where distances are measured from: the profile's city, or the workspace's. */
     Optional<Origin> origin(Long freelanceId) {
-        return home(freelanceId).map(OfferSearchService::origin);
-    }
-
-    private static Origin origin(GeoLocator.Place place) {
-        return new Origin(place.latitude(), place.longitude());
+        return home(freelanceId).map(OfferSearchProfileHelper::origin);
     }
 
     /**
@@ -369,10 +311,7 @@ public class OfferSearchService {
      * geocoding, nor on its timeouts when the service is down; a city never located is located in the background.
      */
     Optional<GeoLocator.Place> home(Long freelanceId) {
-        return freelances.findProfileCity(freelanceId)
-            .filter(city -> !city.isBlank())
-            .or(() -> freelances.findById(freelanceId).map(Freelance::getCity).filter(city -> !city.isBlank()))
-            .flatMap(geoLocator::cachedCity);
+        return OfferSearchProfileHelper.home(freelances, geoLocator, freelanceId);
     }
 
     private Set<OfferSite> excludedSites(Long freelanceId) {

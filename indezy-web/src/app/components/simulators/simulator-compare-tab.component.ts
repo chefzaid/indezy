@@ -8,6 +8,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { ComparisonResponse, ComplianceAlert, CrossoverResponse, SimulationResult } from '../../models';
+import { pureOperatingExpenses, simulatorAlertCssClass, simulatorAlertIcon } from './simulator-alerts.util';
 
 /** Simulators Tab 1: legal status comparison chart/table, revenue crossover chart, matrix, and formula inspector. */
 @Component({
@@ -301,26 +302,14 @@ export class SimulatorCompareTabComponent {
   @Output() readonly inspectRow = new EventEmitter<SimulationResult>();
 
   pureOperatingExpenses(r: SimulationResult): number {
-    return Math.max(0, r.operatingExpenses - r.taxFreePerksAnnual - r.retirementAndSavingsAnnual);
+    return pureOperatingExpenses(r);
   }
 
   alertIcon(severity: ComplianceAlert['severity']): string {
-    if (severity === 'RISK' || severity === 'ERROR') {
-      return 'error';
-    }
-    if (severity === 'WARNING' || severity === 'WARN') {
-      return 'warning';
-    }
-    return 'info';
+    return simulatorAlertIcon(severity);
   }
 
   alertCssClass(severity: ComplianceAlert['severity']): string {
-    if (severity === 'RISK' || severity === 'ERROR') {
-      return 'sev-risk';
-    }
-    if (severity === 'WARNING' || severity === 'WARN') {
-      return 'sev-warning';
-    }
-    return 'sev-info';
+    return simulatorAlertCssClass(severity);
   }
 }

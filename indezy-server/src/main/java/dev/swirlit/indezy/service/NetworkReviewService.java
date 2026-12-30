@@ -42,7 +42,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
  * Members' anonymous reviews of clients and ESNs across two separate tracks ({@link NetworkReviewTrack#MISSION}
@@ -216,7 +215,8 @@ public class NetworkReviewService {
         }
         Client client = client(freelanceId, clientId);
         NetworkReviewTrack track = draft.resolvedTrack();
-        validateTrackEligibilityAndRatings(freelanceId, clientId, track, draft);
+        NetworkReviewScreeningHelper.validateTrackEligibilityAndRatings(
+            worked(freelanceId, clientId), interviewed(freelanceId, clientId), track, draft);
 
         List<String> keys = lookupKeys(client);
         NetworkReview review = findMine(userId, keys, track).orElseGet(NetworkReview::new);
@@ -228,8 +228,12 @@ public class NetworkReviewService {
         }
         boolean newlyPublished = review.getId() == null || review.getStatus() != NetworkReviewStatus.PUBLISHED;
 
-        ScreenedContent screened = screenContent(userId, clientId, review.getId(), draft);
-        populateReview(review, userId, freelanceId, client, draft, screened);
+        NetworkReviewScreeningHelper.ScreenedContent screened = NetworkReviewScreeningHelper.screenContent(
+            contacts, reviews, userId, clientId, review.getId(), draft);
+        NetworkReviewScreeningHelper.ReviewMetadata meta = new NetworkReviewScreeningHelper.ReviewMetadata(
+            userId, client, key(client), kind(client),
+            hasVerifiedBilling(freelanceId, client.getId()), hasVerifiedSiret(userId));
+        NetworkReviewScreeningHelper.populateReview(review, meta, draft, screened);
         reviews.saveAndFlush(review);
         if (!screened.reasons().isEmpty()) {
             notices.moderation(userId, NetworkNotificationType.REVIEW_HELD);
@@ -388,86 +392,6 @@ public class NetworkReviewService {
     /** The company a client stands for across workspaces: its SIREN (or SIRET prefix), else its name folded. */
     static String key(Client client) {
         return CompanyKeys.key(client);
-    }
-
-    private void validateTrackEligibilityAndRatings(Long freelanceId, Long clientId, NetworkReviewTrack track,
-                                                    NetworkReviewDtos.Draft draft) {
-        if (track == NetworkReviewTrack.MISSION) {
-            if (!worked(freelanceId, clientId)) {
-                throw new InvalidStateException("Only a company you won a mission with can be reviewed");
-            }
-            if (draft.paymentRating() == null) {
-                throw new InvalidStateException("Payment rating is required for a mission review");
-            }
-        } else {
-            if (!interviewed(freelanceId, clientId)) {
-                throw new InvalidStateException("Interview reviews require an interview, offer, or closed post-interview opportunity");
-            }
-            if (draft.communicationRating() == null || draft.technicalRelevanceRating() == null) {
-                throw new InvalidStateException("Communication and technical relevance ratings are required for an interview review");
-            }
-        }
-    }
-
-    private record ScreenedContent(String text, String pros, String cons, String advice, Set<NetworkReviewFilter.Reason> reasons) {
-    }
-
-    private ScreenedContent screenContent(Long userId, Long clientId, Long currentId, NetworkReviewDtos.Draft draft) {
-        String text = draft.text().strip();
-        String pros = cleanOptional(draft.pros());
-        String cons = cleanOptional(draft.cons());
-        String advice = cleanOptional(draft.advice());
-        List<String> names = contacts.findByClientId(clientId).stream().flatMap(contact -> NetworkReviewMapper.names(contact).stream()).toList();
-        List<String> others = reviews.findByAuthorId(userId).stream()
-            .filter(other -> !Objects.equals(other.getId(), currentId))
-            .map(NetworkReview::getText).toList();
-        Set<NetworkReviewFilter.Reason> reasons = new HashSet<>(NetworkReviewFilter.reasons(text, names, others));
-        for (String extra : List.of(Objects.toString(pros, ""), Objects.toString(cons, ""), Objects.toString(advice, ""))) {
-            if (!extra.isBlank()) {
-                reasons.addAll(NetworkReviewFilter.reasons(extra, names, List.of()));
-            }
-        }
-        return new ScreenedContent(text, pros, cons, advice, reasons);
-    }
-
-    private void populateReview(NetworkReview review, Long userId, Long freelanceId, Client client,
-                                NetworkReviewDtos.Draft draft, ScreenedContent screened) {
-        NetworkReviewTrack track = draft.resolvedTrack();
-        review.setAuthorId(userId);
-        review.setCompanyKey(key(client));
-        review.setCompanyName(client.getCompanyName());
-        review.setClientId(client.getId());
-        review.setKind(kind(client));
-        review.setTrack(track);
-        review.setPaymentRating(track == NetworkReviewTrack.MISSION ? draft.paymentRating() : null);
-        review.setProcessRating(draft.processRating());
-        review.setRateRating(draft.rateRating());
-        review.setWouldWorkAgain(track == NetworkReviewTrack.MISSION ? draft.wouldWorkAgain() : null);
-        review.setEngineeringCultureRating(track == NetworkReviewTrack.MISSION ? draft.engineeringCultureRating() : null);
-        review.setTechStackAutonomyRating(track == NetworkReviewTrack.MISSION ? draft.techStackAutonomyRating() : null);
-        review.setRemoteRealityRating(track == NetworkReviewTrack.MISSION ? draft.remoteRealityRating() : null);
-        review.setRenewalFriendlinessRating(track == NetworkReviewTrack.MISSION ? draft.renewalFriendlinessRating() : null);
-        review.setMarginTransparencyRating(track == NetworkReviewTrack.MISSION ? draft.marginTransparencyRating() : null);
-        review.setAdminSmoothnessRating(track == NetworkReviewTrack.MISSION ? draft.adminSmoothnessRating() : null);
-        review.setAccountManagerRating(track == NetworkReviewTrack.MISSION ? draft.accountManagerRating() : null);
-        review.setContractFairnessRating(track == NetworkReviewTrack.MISSION ? draft.contractFairnessRating() : null);
-        review.setCommunicationRating(track == NetworkReviewTrack.INTERVIEW ? draft.communicationRating() : null);
-        review.setTechnicalRelevanceRating(track == NetworkReviewTrack.INTERVIEW ? draft.technicalRelevanceRating() : null);
-        review.setProcessTags(track == NetworkReviewTrack.INTERVIEW ? NetworkReviewMapper.serializeTags(draft.processTags()) : null);
-        review.setText(screened.text());
-        review.setPros(screened.pros());
-        review.setCons(screened.cons());
-        review.setAdvice(screened.advice());
-        review.setMissionYear(draft.missionYear());
-        review.setMissionQuarter(draft.missionQuarter());
-        review.setPricingKind(draft.pricingKind());
-        review.setWorkMode(draft.workMode());
-        review.setTjmBracket(track == NetworkReviewTrack.MISSION ? NetworkReviewMapper.sanitizeBracket(draft.tjmBracket()) : null);
-        review.setVerifiedBilling(hasVerifiedBilling(freelanceId, client.getId()));
-        review.setVerifiedSiret(hasVerifiedSiret(userId));
-        review.setStatus(screened.reasons().isEmpty() ? NetworkReviewStatus.PUBLISHED : NetworkReviewStatus.HELD);
-        review.setHeldReasons(screened.reasons().isEmpty() ? null :
-            screened.reasons().stream().map(Enum::name).sorted().collect(Collectors.joining(",")));
     }
 
     private Optional<NetworkReview> findMine(Long userId, List<String> keys, NetworkReviewTrack track) {

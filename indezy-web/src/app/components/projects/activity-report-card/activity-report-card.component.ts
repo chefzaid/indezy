@@ -8,7 +8,7 @@ import {
   SimpleChanges,
   inject
 } from '@angular/core';
-import { DOCUMENT, DecimalPipe, Location, formatDate, formatNumber } from '@angular/common';
+import { DOCUMENT, DecimalPipe, Location, formatDate } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
@@ -21,7 +21,6 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { documentLanguage } from '../../../shared/locale/app-locale';
 import { Observable, Subject, Subscription, of, switchMap, takeUntil } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
@@ -48,17 +47,23 @@ import {
   totals
 } from '../../../shared/components/activity-calendar/activity-calendar.util';
 import { saveBlob } from '../../../shared/utils/download-file';
-import { ClientEmailDialogComponent, ClientEmailDialogData } from '../../../shared/components/client-email-dialog/client-email-dialog.component';
+import { ClientEmailDialogComponent } from '../../../shared/components/client-email-dialog/client-email-dialog.component';
 import { CopyService } from '../../../shared/services/copy.service';
-import { missionLastDay } from '../../../services/project/project-filter.util';
-import { countKey } from '../../../shared/utils/count-key';
 import { keepTallestHeight } from '../../../shared/utils/keep-tallest-height';
 import {
   ActivityValidatorChoice,
   ActivityValidatorDialogComponent,
-  ActivityValidatorDialogData,
-  ValidatorCompany
+  ActivityValidatorDialogData
 } from './activity-validator-dialog.component';
+import {
+  buildActivityClientEmailData,
+  buildActivityLinkEmail,
+  buildActivityLinkMailto,
+  buildActivityRoleSlug,
+  buildActivityValidationUrl,
+  buildActivityValidatorDialogData,
+  computeActivityInitialMonth
+} from './activity-report-validator.helper';
 
 const BRUSH_ICONS: Record<DayBrush, string> = {
   WORKED: 'work',
@@ -200,19 +205,19 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
 
   /** The email sending the month's validation link: its month, mission, days worked and the link. */
   linkEmail(): { subject: string; body: string } {
-    const params = {
-      month: this.monthLabel,
-      role: this.project.role,
-      days: formatNumber(this.liveTotals.worked, this.locale, '1.0-1'),
-      link: this.link
-    };
-    return { subject: this.translate.instant('activityReports.link.emailSubject', params),
-      body: this.translate.instant(countKey('activityReports.link.emailBody', this.liveTotals.worked), params) };
+    return buildActivityLinkEmail(
+      this.translate,
+      this.locale,
+      this.monthLabel,
+      this.project.role,
+      this.liveTotals.worked,
+      this.link
+    );
   }
 
   get mailtoHref(): string {
     const { subject, body } = this.linkEmail();
-    return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    return buildActivityLinkMailto(subject, body);
   }
 
   /** Who approves the month: the ESN when the mission has one, else the client. */
@@ -226,15 +231,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     if (!approverId || !this.link) {
       return;
     }
-    const { subject, body } = this.linkEmail();
-    const data: ClientEmailDialogData = {
-      title: this.translate.instant('activityReports.link.email'),
-      clientId: approverId,
-      projectId: this.project.id ?? null,
-      language: documentLanguage(this.translate),
-      write: (firstName, signature) => ({ subject,
-        body: (firstName ? body.replace(/^([^,\n]+),/, `$1 ${firstName},`) : body) + (signature ? `\n${signature}` : '') })
-    };
+    const data = buildActivityClientEmailData(this.translate, approverId, this.project.id ?? null, this.linkEmail());
     this.dialog.open(ClientEmailDialogComponent, { data, width: '640px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
   }
 
@@ -353,20 +350,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   }
 
   private askValidator(sending: boolean): Observable<ActivityValidatorChoice | undefined> {
-    // The ESN first, the one who validates when the mission has one.
-    const companies: ValidatorCompany[] = [];
-    if (this.project.middlemanId) {
-      companies.push({ id: this.project.middlemanId, name: this.project.middlemanName ?? '' });
-    }
-    if (this.project.clientId) {
-      companies.push({ id: this.project.clientId, name: this.project.clientName ?? '' });
-    }
-    const data: ActivityValidatorDialogData = {
-      companies,
-      contactId: this.report?.validatorContactId,
-      ...(this.report?.secondaryValidatorContactId ? { secondaryContactId: this.report.secondaryValidatorContactId } : {}),
-      sending
-    };
+    const data = buildActivityValidatorDialogData(this.project, this.report, sending);
     return this.dialog.open<ActivityValidatorDialogComponent, ActivityValidatorDialogData, ActivityValidatorChoice>(
       ActivityValidatorDialogComponent, { data, width: '600px', maxWidth: '95vw', autoFocus: 'first-tabbable' }).afterClosed();
   }
@@ -491,13 +475,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   }
 
   private roleSlug(role?: string | null): string {
-    const clean = (role ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    if (clean.length <= 40) {
-      return clean;
-    }
-    const cut = clean.lastIndexOf('-', 40);
-    return cut > 0 ? clean.slice(0, cut) : clean.slice(0, 40);
+    return buildActivityRoleSlug(role);
   }
 
   private loadMonth(): void {
@@ -546,8 +524,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
 
   private showLink(link: ActivityReportLink): void {
     this.applyReport(link.report);
-    const path = this.location.prepareExternalUrl('/activity-report');
-    this.link = `${new URL(path, this.document.baseURI).href}#${link.token}`;
+    this.link = buildActivityValidationUrl(this.location, this.document.baseURI, link.token);
     this.linkExpiresAt = link.expiresAt;
     this.emailedTo = link.emailedTo;
     this.isBusy = false;
@@ -580,26 +557,6 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
 
   /** The current month, kept within the mission when its dates are known. */
   private initialMonth(): { year: number; month: number } {
-    const today = new Date();
-    let current = today.getFullYear() * 12 + today.getMonth();
-    const start = monthIndex(this.project.startDate);
-    if (start !== undefined && current < start) {
-      current = start;
-    }
-    // The month of its last day: the day it ended, else the end of its duration (from 15 January, a month ends in February).
-    const end = monthIndex(missionLastDay(this.project));
-    if (end !== undefined && current > end) {
-      current = end;
-    }
-    return { year: Math.floor(current / 12), month: (current % 12) + 1 };
+    return computeActivityInitialMonth(this.project);
   }
-}
-
-/** Months since year 0 of an ISO date, to compare months. */
-function monthIndex(isoDate?: string): number | undefined {
-  if (!isoDate) {
-    return undefined;
-  }
-  const [year, month] = isoDate.split('-').map(Number);
-  return year * 12 + month - 1;
 }
