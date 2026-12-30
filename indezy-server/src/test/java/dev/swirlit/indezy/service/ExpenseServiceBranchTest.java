@@ -114,6 +114,7 @@ class ExpenseServiceBranchTest {
         MalwareScanner scanner = mock(MalwareScanner.class);
         Transactions tx = mock(Transactions.class);
         when(tx.write(any())).thenAnswer(inv -> ((Supplier<?>) inv.getArgument(0)).get());
+        when(tx.read(any())).thenAnswer(inv -> ((Supplier<?>) inv.getArgument(0)).get());
         Clock clock = Clock.fixed(Instant.parse("2026-10-15T10:00:00Z"), ZoneOffset.UTC);
 
         ExpenseService service = new ExpenseService(expenses, receipts, freelances, projects, clock, users);

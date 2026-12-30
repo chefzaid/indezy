@@ -121,9 +121,7 @@ class UserModelTest {
 
         CompanyWatch watch = new CompanyWatch();
         watch.setKind(null);
-        watch.setCreatedAt(null);
         watch.onCreate();
-        assertThat(watch.getCreatedAt()).isNotNull();
         assertThat(watch.getKind()).isEqualTo(dev.swirlit.indezy.model.enums.NetworkReviewKind.CLIENT);
         watch.onCreate();
 

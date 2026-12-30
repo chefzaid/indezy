@@ -406,6 +406,7 @@ test.describe('Pass 7 extended end-to-end flows', () => {
     await expect.poll(() => ticketReplied).toBe(true);
 
     await page.locator('[data-support-resolve="501"]').click();
+    await page.locator('mat-dialog-container button[mat-flat-button]').click();
     await expect.poll(() => ticketResolved).toBe(true);
     await expect(page.locator('[data-support-resolve="501"]')).toHaveCount(0);
   });

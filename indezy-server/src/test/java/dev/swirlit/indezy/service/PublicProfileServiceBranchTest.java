@@ -84,7 +84,7 @@ class PublicProfileServiceBranchTest {
         when(users.findByPublicProfileSlug("taken")).thenReturn(Optional.of(other));
         when(users.findByPublicProfileSlug("zaid")).thenReturn(Optional.of(user));
         when(freelances.findByEmail("z@ex.com")).thenReturn(Optional.of(freelance));
-        when(users.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(users.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
 
         assertThatThrownBy(() -> service.update(1L, new PublicProfileSettingsDto(true, null, null, false)))
             .isInstanceOf(IllegalArgumentException.class);
@@ -174,7 +174,7 @@ class PublicProfileServiceBranchTest {
         user.setAvatar("https://cdn.example/avatar.png");
         when(users.findById(1L)).thenReturn(Optional.of(user));
         when(users.findByPublicProfileSlug("zaid")).thenReturn(Optional.of(user));
-        when(users.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(users.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         when(freelances.findByEmail("z@ex.com")).thenReturn(Optional.empty());
 
         assertThat(service.settings(1L).slug()).isEqualTo("zaid");
@@ -256,7 +256,7 @@ class PublicProfileServiceBranchTest {
         f.setId(10L);
         when(users.findById(1L)).thenReturn(Optional.of(user));
         when(users.findByPublicProfileSlug("zaid")).thenReturn(Optional.of(user));
-        when(users.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(users.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         when(freelances.findByEmail("z@ex.com")).thenReturn(Optional.of(f));
 
         // update with useKeptCv=true when keptCvs is null succeeds without checking keptCvs

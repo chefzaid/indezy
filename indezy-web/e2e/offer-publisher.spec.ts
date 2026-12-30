@@ -23,6 +23,7 @@ test('opens what a publisher puts in the feed from an offer and hides its offers
   await expect(page.locator('[data-publisher-no-client]')).toHaveText('Not in your clients');
   expect(await wcagViolations(page), 'publisher page').toEqual([]);
   await page.getByRole('button', { name: 'Hide its offers' }).click();
+  await page.locator('mat-dialog-container button[mat-flat-button]').click();
   await expect(page.locator('[data-publisher-blocked]')).toBeVisible();
   await expect.poll(() => blocked).toEqual([{ name: 'Exemple Conseil' }]);
   await page.getByRole('link', { name: 'Développeur Java 1' }).click();

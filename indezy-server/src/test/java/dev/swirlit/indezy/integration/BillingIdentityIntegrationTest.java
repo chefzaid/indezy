@@ -86,10 +86,10 @@ class BillingIdentityIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(call(alice, HttpMethod.GET, "/users/billing/logos/" + logo, null, byte[].class).getHeaders().getContentType())
             .hasToString("image/jpeg");
         assertThat(call(bob, HttpMethod.GET, "/users/billing/logos/" + logo, null, String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        // Saving the identity keeps the logo.
+        // Saving the identity keeps the logo; removing an unreferenced logo reclaims its blob.
         assertThat(call(alice, HttpMethod.PUT, "/users/billing", identity, Map.class).getBody()).containsEntry("logoId", (int) logo);
         assertThat(call(alice, HttpMethod.DELETE, "/users/billing/logo", null, Map.class).getBody()).containsEntry("logoId", null);
-        assertThat(call(alice, HttpMethod.GET, "/users/billing/logos/" + logo, null, byte[].class).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(call(alice, HttpMethod.GET, "/users/billing/logos/" + logo, null, byte[].class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
 
         // Terms and conditions as a PDF, appended after the quotes; anything else refused.
         org.springframework.util.LinkedMultiValueMap<String, Object> cgv = new org.springframework.util.LinkedMultiValueMap<>();
