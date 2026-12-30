@@ -56,6 +56,7 @@ public class NetworkAnalyticsService {
         LocalDateTime now = LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault()));
         Map<Long, NetworkPostImpression> known = impressions.findByViewerIdAndPostIdIn(viewerId, asked).stream()
             .collect(Collectors.toMap(NetworkPostImpression::getPostId, Function.identity()));
+        List<NetworkPostImpression> toSave = new java.util.ArrayList<>();
         for (NetworkPost post : posts.findAllById(asked)) {
             if (post.getAuthorId().equals(viewerId)) {
                 continue;
@@ -68,7 +69,10 @@ public class NetworkAnalyticsService {
             });
             impression.setTimes(impression.getTimes() + 1);
             impression.setLastSeenAt(now);
-            impressions.save(impression);
+            toSave.add(impression);
+        }
+        if (!toSave.isEmpty()) {
+            impressions.saveAll(toSave);
         }
     }
 

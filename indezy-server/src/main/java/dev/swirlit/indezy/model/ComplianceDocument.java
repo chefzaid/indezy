@@ -23,7 +23,8 @@ import java.time.LocalDate;
  */
 @Entity
 @Table(name = "compliance_documents", indexes = {
-    @Index(name = "idx_compliance_documents_freelance", columnList = "freelance_id")
+    @Index(name = "idx_compliance_documents_freelance", columnList = "freelance_id"),
+    @Index(name = "idx_compliance_documents_freelance_expires", columnList = "freelance_id, expires_on")
 })
 @Getter
 @Setter

@@ -35,7 +35,7 @@ class ProjectExportServiceTest {
             WorkMode.REMOTE, new MissionTerms(LocalDate.of(2025, 3, 1), 6, 600, 220));
         Project in2024 = project("Old Mission", ProjectStatus.WON, "Globex", "LinkedIn",
             WorkMode.ONSITE, new MissionTerms(LocalDate.of(2024, 1, 1), 12, 500, 240));
-        when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of(in2025, in2024));
+        when(projectRepository.findWithDetailsByFreelanceId(1L)).thenReturn(List.of(in2025, in2024));
 
         // When
         String csv = projectExportService.buildYearlySummaryCsv(1L, 2025, DocumentLanguage.EN);
@@ -56,7 +56,7 @@ class ProjectExportServiceTest {
         // Given a project whose role contains a comma, requiring CSV quoting.
         Project project = project("Lead, Platform", ProjectStatus.CONTACT, "Acme", null,
             null, new MissionTerms(LocalDate.of(2025, 5, 1), null, 700, null));
-        when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of(project));
+        when(projectRepository.findWithDetailsByFreelanceId(1L)).thenReturn(List.of(project));
 
         // When no year is given, all projects are exported.
         String csv = projectExportService.buildYearlySummaryCsv(1L, null, DocumentLanguage.EN);
@@ -73,7 +73,7 @@ class ProjectExportServiceTest {
         // Given typed names a spreadsheet would run as formulas.
         Project project = project("@SUM(A1)", ProjectStatus.WON, "=HYPERLINK(\"https://evil.example\",\"Open\")", "+33 Malt",
             null, new MissionTerms(LocalDate.of(2025, 5, 1), null, 700, null));
-        when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of(project));
+        when(projectRepository.findWithDetailsByFreelanceId(1L)).thenReturn(List.of(project));
 
         String[] lines = projectExportService.buildYearlySummaryCsv(1L, null, DocumentLanguage.EN).split("\r\n");
 
@@ -85,7 +85,7 @@ class ProjectExportServiceTest {
     void buildYearlySummaryCsv_InFrench_ShouldUseFrenchNamesAndSemicolons() {
         Project project = project("Lead Java; Kafka", ProjectStatus.WITHDRAWN, "Acme", "Malt",
             WorkMode.HYBRID, new MissionTerms(LocalDate.of(2025, 3, 1), 6, 600, 220));
-        when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of(project));
+        when(projectRepository.findWithDetailsByFreelanceId(1L)).thenReturn(List.of(project));
 
         String[] lines = projectExportService.buildYearlySummaryCsv(1L, null, DocumentLanguage.FR).split("\r\n");
 
@@ -122,7 +122,7 @@ class ProjectExportServiceTest {
         Project undated = new Project();
         undated.setRole(null);
         undated.setStatus(ProjectStatus.LOST);
-        when(projectRepository.findByFreelanceId(1L)).thenReturn(List.of(forfait, sameDayNamed, undated));
+        when(projectRepository.findWithDetailsByFreelanceId(1L)).thenReturn(List.of(forfait, sameDayNamed, undated));
 
         String enFiltered = projectExportService.buildYearlySummaryCsv(1L, 2026, DocumentLanguage.EN);
         assertThat(enFiltered).contains("Fixed-price", "45000", "ESN Partner", "2026-08-31", "2026 H1", "RATE_TOO_LOW");

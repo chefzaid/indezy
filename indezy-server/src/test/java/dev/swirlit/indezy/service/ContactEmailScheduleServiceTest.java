@@ -160,8 +160,19 @@ class ContactEmailScheduleServiceTest {
         org.mockito.Mockito.when(contactRepo.findAllById(org.mockito.ArgumentMatchers.any())).thenReturn(List.of(c));
         org.mockito.Mockito.when(scheduledRepo.save(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> {
             dev.swirlit.indezy.model.ScheduledContactEmail e = inv.getArgument(0);
-            e.setId(55L);
+            if (e.getId() == null) {
+                e.setId(55L);
+            }
             return e;
+        });
+        org.mockito.Mockito.when(scheduledRepo.saveAll(org.mockito.ArgumentMatchers.anyIterable())).thenAnswer(inv -> {
+            List<dev.swirlit.indezy.model.ScheduledContactEmail> items = new java.util.ArrayList<>();
+            for (Object o : (Iterable<?>) inv.getArgument(0)) {
+                dev.swirlit.indezy.model.ScheduledContactEmail e = (dev.swirlit.indezy.model.ScheduledContactEmail) o;
+                e.setId(55L);
+                items.add(e);
+            }
+            return items;
         });
 
         List<ContactEmailScheduleService.Waiting> planned = svc.schedule(3L, 9L, new ContactEmailScheduleService.Plan(
@@ -315,7 +326,18 @@ class ContactEmailScheduleServiceTest {
         dev.swirlit.indezy.model.Freelance ws = new dev.swirlit.indezy.model.Freelance();
         ws.setId(9L);
         noWs.setFreelance(ws);
-        org.mockito.Mockito.when(scheduledRepo.save(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> inv.getArgument(0));
+        org.mockito.Mockito.when(scheduledRepo.save(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> {
+            dev.swirlit.indezy.model.ScheduledContactEmail e = inv.getArgument(0);
+            if (e.getId() == null) {
+                e.setId(55L);
+            }
+            return e;
+        });
+        org.mockito.Mockito.when(scheduledRepo.saveAll(org.mockito.ArgumentMatchers.anyIterable())).thenAnswer(inv -> {
+            List<dev.swirlit.indezy.model.ScheduledContactEmail> items = new java.util.ArrayList<>();
+            ((Iterable<?>) inv.getArgument(0)).forEach(o -> items.add((dev.swirlit.indezy.model.ScheduledContactEmail) o));
+            return items;
+        });
         List<ContactEmailScheduleService.Waiting> noClient = svc.schedule(3L, 9L,
             new ContactEmailScheduleService.Plan(List.of(d), false, dev.swirlit.indezy.model.enums.DocumentLanguage.FR, 1, 10));
         assertThat(noClient).singleElement().satisfies(w -> assertThat(w.company()).isNull());
@@ -444,7 +466,18 @@ class ContactEmailScheduleServiceTest {
         later.setReminder(false);
         later.setSendAt(Instant.parse("2026-11-25T10:00:00Z"));
         org.mockito.Mockito.when(scheduledRepo.findByCampaignIdIn(List.of(88L))).thenReturn(List.of(earlier, later));
-        org.mockito.Mockito.when(scheduledRepo.save(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> inv.getArgument(0));
+        org.mockito.Mockito.when(scheduledRepo.save(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> {
+            dev.swirlit.indezy.model.ScheduledContactEmail e = inv.getArgument(0);
+            if (e.getId() == null) {
+                e.setId(55L);
+            }
+            return e;
+        });
+        org.mockito.Mockito.when(scheduledRepo.saveAll(org.mockito.ArgumentMatchers.anyIterable())).thenAnswer(inv -> {
+            List<dev.swirlit.indezy.model.ScheduledContactEmail> items = new java.util.ArrayList<>();
+            ((Iterable<?>) inv.getArgument(0)).forEach(o -> items.add((dev.swirlit.indezy.model.ScheduledContactEmail) o));
+            return items;
+        });
         assertThat(svc.remind(3L, 9L, 88L, List.of(d7), dev.swirlit.indezy.model.enums.DocumentLanguage.FR)).hasSize(1);
 
         // sendDue when TransactionTemplate returns null claim -> skipped

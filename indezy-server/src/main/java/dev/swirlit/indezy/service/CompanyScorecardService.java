@@ -66,7 +66,7 @@ public class CompanyScorecardService {
         return scorecard(company, answerDaysByCompany, delaysByClient);
     }
 
-    /** Batch scorecard computation for a workspace's companies, loading answer days and payment delays once. */
+    /** Batch scorecard computation for a workspace's companies, loading projects, answer days, and payment delays once. */
     @Transactional(readOnly = true)
     Map<Long, Scorecard> scorecardsForCompanies(Long freelanceId, List<Client> companies) {
         if (companies == null || companies.isEmpty()) {
@@ -79,19 +79,37 @@ public class CompanyScorecardService {
                 delaysByClient.putIfAbsent(delay.clientId(), delay);
             }
         }
+        java.util.Map<Long, List<Project>> projectsByCompany = new java.util.HashMap<>();
+        for (Project project : projects.findByFreelanceIdWithSteps(freelanceId)) {
+            Long clientId = project.getClient() == null ? null : project.getClient().getId();
+            Long middlemanId = project.getMiddleman() == null ? null : project.getMiddleman().getId();
+            if (clientId != null) {
+                projectsByCompany.computeIfAbsent(clientId, ignored -> new ArrayList<>()).add(project);
+            }
+            if (middlemanId != null && !middlemanId.equals(clientId)) {
+                projectsByCompany.computeIfAbsent(middlemanId, ignored -> new ArrayList<>()).add(project);
+            }
+        }
         java.util.Map<Long, Scorecard> result = new java.util.HashMap<>();
         for (Client company : companies) {
-            result.put(company.getId(), scorecard(company, answerDaysByCompany, delaysByClient));
+            List<Project> all = projectsByCompany.getOrDefault(company.getId(), List.of());
+            result.put(company.getId(), scorecard(company, all, answerDaysByCompany, delaysByClient));
         }
         return result;
     }
 
-    /** Preloaded overload used by batch callers ({@link EsnScorecardService}) to avoid recomputing workspace-wide maps per ESN. */
+    /** Preloaded overload used by single-company callers. */
     Scorecard scorecard(Client company,
                         java.util.Map<Long, Integer> answerDaysByCompany,
                         java.util.Map<Long, dev.swirlit.indezy.dto.InvoiceDtos.PaymentDelay> delaysByClient) {
+        return scorecard(company, projects.findByCompany(company.getId()), answerDaysByCompany, delaysByClient);
+    }
+
+    private Scorecard scorecard(Client company,
+                                List<Project> all,
+                                java.util.Map<Long, Integer> answerDaysByCompany,
+                                java.util.Map<Long, dev.swirlit.indezy.dto.InvoiceDtos.PaymentDelay> delaysByClient) {
         Long companyId = company.getId();
-        List<Project> all = projects.findByCompany(companyId);
         int open = 0;
         int won = 0;
         int pastInterviews = 0;

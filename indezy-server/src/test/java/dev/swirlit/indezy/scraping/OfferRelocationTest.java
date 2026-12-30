@@ -31,6 +31,22 @@ class OfferRelocationTest {
         assertThat(relocation.locateStoredOffers(9L)).isNull();
     }
 
+    @Test
+    void persistsOnlyOffersWithBothCoordinatesAfterRelocation() {
+        JobOffer located = offer(10L);
+        located.setLatitude(48.8566);
+        located.setLongitude(2.3522);
+        JobOffer latOnly = offer(11L);
+        latOnly.setLatitude(45.7640);
+        JobOffer unlocated = offer(12L);
+        when(offers.findUnlocatedAfter(eq(0L), any())).thenReturn(List.of(located, latOnly, unlocated));
+        relocation.setTransactions(null);
+        relocation.setTransactions(dev.swirlit.indezy.service.Transactions.inline());
+
+        assertThat(relocation.locateStoredOffers(0L)).isEqualTo(12L);
+        verify(offers).saveAll(List.of(located));
+    }
+
     private static JobOffer offer(long id) {
         JobOffer offer = new JobOffer();
         offer.setId(id);

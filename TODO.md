@@ -19,7 +19,7 @@ Eleventh codebase-verified consolidation pass fixing the `MissionPortalService` 
   - Wire optional `Long version` + `OptimisticLocks.check`/`saveAndFlush` on `PATCH /projects/{id}/status`, `CvProfileService.{archive,makeDefault,restore}`, `PublicProfileService`, `UserService.{preferences,notifications}`, and `NetworkAboutService`.
   - Enforce `NetworkLimits.notSuspended(userId)` in `NetworkMessageService.take`, tenant ownership check in `TestimonialService.request`, Bean Validation bounds on `SimulatorDtos.*` & `ProjectDto.*`, and `Tier.PUBLIC_HEAVY`/`Tier.HEAVY` rate-limit routes in `ApiRateLimitFilter` (syncing `docs/security.md`).
 
-- [ ] **Batch CS — Backend N+1 Elimination, 8 Hot JPA `@Index`es & Pass 11 Backend Tests**
+- [x] **Batch CS — Backend N+1 Elimination, 8 Hot JPA `@Index`es & Pass 11 Backend Tests**
   - Eliminate N+1 queries in `CompanyScorecardService.scorecardsForCompanies`, `NetworkNotificationService.notifyMany` (batched `IN` dedup), `ProjectExportService.buildYearlySummaryCsv` (`LEFT JOIN FETCH`), and batch `saveAll` in `NetworkAnalyticsService`, `ContactEmailScheduleService`, and `ProspectionSequenceService`.
   - Add 8 hot JPA `@Index`es on `NetworkComment`, `NetworkFollow` (x2), `NetworkMeetup`, `AutopilotPack`, `ComplianceDocument`, `Testimonial`, `NetworkNotification`, and `Quote` (x2).
   - Add `Pass11FlowsIntegrationTest.java` plus targeted unit tests closing JaCoCo branch gaps in `ProspectionSequenceJob`, `NetworkReviewModerationService`, `ImageDimensions`, `NetworkFollowRequestService`, `WorkspaceWaveImportSections`, `NetworkReviewNudgeService`, `ExpenseReportPdfRenderer`, and `OfferRelocation`.

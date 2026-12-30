@@ -15,6 +15,7 @@ import lombok.Setter;
 @Table(name = "autopilot_packs", indexes = {
     @Index(name = "idx_autopilot_packs_freelance", columnList = "freelance_id"),
     @Index(name = "idx_autopilot_packs_freelance_offer", columnList = "freelance_id, offer_id"),
+    @Index(name = "idx_autopilot_packs_freelance_created", columnList = "freelance_id, created_at"),
     @Index(name = "idx_autopilot_packs_created_at", columnList = "created_at")
 })
 @Getter

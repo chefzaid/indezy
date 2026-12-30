@@ -11,7 +11,11 @@ import lombok.Setter;
 /** A member following another, by account id: the follower reads the followed member's posts. */
 @Entity
 @Table(name = "network_follows",
-    indexes = @Index(name = "idx_network_follows_followed", columnList = "followed_id"),
+    indexes = {
+        @Index(name = "idx_network_follows_followed", columnList = "followed_id"),
+        @Index(name = "idx_network_follows_follower_created", columnList = "follower_id, created_at"),
+        @Index(name = "idx_network_follows_followed_created", columnList = "followed_id, created_at")
+    },
     uniqueConstraints = @UniqueConstraint(name = "uk_network_follows", columnNames = {"follower_id", "followed_id"}))
 @Getter
 @Setter

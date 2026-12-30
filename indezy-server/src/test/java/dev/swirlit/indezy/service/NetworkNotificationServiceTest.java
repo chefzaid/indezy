@@ -450,10 +450,8 @@ class NetworkNotificationServiceTest {
         NetworkMember ok = activeMember(5L, "ok", null, null, false);
         when(restrictions.blockedEitherWay(1L)).thenReturn(List.of(2L));
         when(members.findByUserIdInAndActiveTrue(List.of(2L, 3L, 4L, 5L))).thenReturn(List.of(blocked, muted, dupOnceNull, ok));
-        when(notifications.existsByRecipientIdAndActorIdAndTypeAndPostIdIsNull(4L, 1L, NetworkNotificationType.FOLLOW_ACCEPTED))
-            .thenReturn(true);
-        when(notifications.existsByRecipientIdAndActorIdAndTypeAndPostIdIsNull(5L, 1L, NetworkNotificationType.FOLLOW_ACCEPTED))
-            .thenReturn(false);
+        when(notifications.findExistingRecipientsWithoutPost(List.of(4L, 5L), 1L, NetworkNotificationType.FOLLOW_ACCEPTED))
+            .thenReturn(List.of(4L));
 
         service.notifyMany(List.of(1L, 2L, 3L, 4L, 5L, 5L), 1L, NetworkNotificationType.FOLLOW_ACCEPTED, null, null);
         verify(notifications).saveAll(any());
@@ -464,8 +462,8 @@ class NetworkNotificationServiceTest {
 
         // ONCE deduplication with non-null postId (REPOST) and null actorId
         when(members.findByUserIdInAndActiveTrue(List.of(4L))).thenReturn(List.of(dupOnceNull));
-        when(notifications.existsByRecipientIdAndActorIdAndTypeAndPostId(4L, null, NetworkNotificationType.REPOST, 99L))
-            .thenReturn(true);
+        when(notifications.findExistingRecipients(List.of(4L), null, NetworkNotificationType.REPOST, 99L))
+            .thenReturn(List.of(4L));
         service.notifyMany(List.of(4L), null, NetworkNotificationType.REPOST, 99L, null);
 
         // systemMany via ideas()/meetups()/watchedCompanyReviews() skips opted-out and notifies active

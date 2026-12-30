@@ -17,6 +17,16 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
 
     List<Project> findByFreelanceId(Long freelanceId);
 
+    /** Loads a workspace's projects with client, middleman, source, and season fetched in one query for CSV exports. */
+    @Query("select p from Project p left join fetch p.client left join fetch p.middleman left join fetch p.source left join fetch p.season " +
+        "where p.freelance.id = :freelanceId")
+    List<Project> findWithDetailsByFreelanceId(@Param("freelanceId") Long freelanceId);
+
+    /** Loads a workspace's projects with steps, client, and middleman fetched in one query for batch company scorecards. */
+    @Query("select distinct p from Project p left join fetch p.steps left join fetch p.client left join fetch p.middleman " +
+        "where p.freelance.id = :freelanceId")
+    List<Project> findByFreelanceIdWithSteps(@Param("freelanceId") Long freelanceId);
+
     List<Project> findByFreelanceIdIn(java.util.Collection<Long> freelanceIds);
 
     List<Project> findByFreelanceIdInAndStatus(java.util.Collection<Long> freelanceIds, dev.swirlit.indezy.model.enums.ProjectStatus status);

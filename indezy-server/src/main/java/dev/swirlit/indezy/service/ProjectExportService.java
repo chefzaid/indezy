@@ -57,7 +57,7 @@ public class ProjectExportService {
         boolean english = language == DocumentLanguage.EN;
         String separator = english ? "," : ";";
         log.debug("Building CSV summary for freelance {} and year {}", freelanceId, year);
-        List<Project> projects = projectRepository.findByFreelanceId(freelanceId).stream()
+        List<Project> projects = projectRepository.findWithDetailsByFreelanceId(freelanceId).stream()
             .filter(project -> year == null ||
                 (project.getStartDate() != null && project.getStartDate().getYear() == year))
             .sorted(Comparator

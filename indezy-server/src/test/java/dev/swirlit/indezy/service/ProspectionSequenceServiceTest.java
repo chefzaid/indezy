@@ -60,19 +60,27 @@ class ProspectionSequenceServiceTest {
     void setUp() {
         service = new ProspectionSequenceService(campaigns, stepRepo, recipientRepo, contacts,
             scheduledEmails, campaignService, Clock.fixed(WORKDAY_MORNING, ZoneOffset.UTC));
-        lenient().when(stepRepo.save(any())).thenAnswer(inv -> {
-            CampaignSequenceStep s = inv.getArgument(0);
-            if (s.getId() == null) {
-                s.setId((long) s.getStepOrder());
+        lenient().when(stepRepo.saveAll(any())).thenAnswer(inv -> {
+            List<CampaignSequenceStep> items = new java.util.ArrayList<>();
+            for (Object o : (Iterable<?>) inv.getArgument(0)) {
+                CampaignSequenceStep s = (CampaignSequenceStep) o;
+                if (s.getId() == null) {
+                    s.setId((long) s.getStepOrder());
+                }
+                items.add(s);
             }
-            return s;
+            return items;
         });
-        lenient().when(recipientRepo.save(any())).thenAnswer(inv -> {
-            CampaignRecipient r = inv.getArgument(0);
-            if (r.getId() == null) {
-                r.setId(r.getContactId() * 10);
+        lenient().when(recipientRepo.saveAll(any())).thenAnswer(inv -> {
+            List<CampaignRecipient> items = new java.util.ArrayList<>();
+            for (Object o : (Iterable<?>) inv.getArgument(0)) {
+                CampaignRecipient r = (CampaignRecipient) o;
+                if (r.getId() == null) {
+                    r.setId(r.getContactId() * 10);
+                }
+                items.add(r);
             }
-            return r;
+            return items;
         });
     }
 

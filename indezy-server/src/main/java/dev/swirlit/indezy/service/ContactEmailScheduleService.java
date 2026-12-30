@@ -115,7 +115,7 @@ public class ContactEmailScheduleService {
         }
         List<Instant> times = slots(clock.instant(), plan.emails().size(), plan.days(), plan.dailyMax());
         java.util.Map<Long, Contact> contactsById = loadWorkspaceContacts(freelanceId, plan.emails());
-        List<ScheduledContactEmail> saved = new ArrayList<>();
+        List<ScheduledContactEmail> batch = new ArrayList<>();
         for (int index = 0; index < plan.emails().size(); index++) {
             Draft draft = plan.emails().get(index);
             Contact contact = contactsById.get(draft.contactId());
@@ -133,8 +133,9 @@ public class ContactEmailScheduleService {
             email.setLanguage(plan.language());
             email.setCampaignId(plan.campaignId());
             email.setSendAt(times.get(index));
-            saved.add(scheduled.save(email));
+            batch.add(email);
         }
+        List<ScheduledContactEmail> saved = scheduled.saveAll(batch);
         return saved.stream().map(ContactEmailScheduleService::toWaiting).toList();
     }
 
@@ -255,7 +256,7 @@ public class ContactEmailScheduleService {
         scheduled.findByCampaignIdIn(List.of(campaignId)).stream().filter(waiting -> !Boolean.TRUE.equals(waiting.getReminder()))
             .forEach(waiting -> firstAt.merge(waiting.getContact().getId(), waiting.getSendAt(), (one, other) -> one.isBefore(other) ? one : other));
         java.util.Map<Long, Contact> contactsById = loadWorkspaceContacts(freelanceId, reminders);
-        List<ScheduledContactEmail> saved = new ArrayList<>();
+        List<ScheduledContactEmail> batch = new ArrayList<>();
         for (Draft draft : reminders) {
             Contact contact = contactsById.get(draft.contactId());
             if (contact == null) {
@@ -272,8 +273,9 @@ public class ContactEmailScheduleService {
             email.setCampaignId(campaignId);
             email.setReminder(true);
             email.setSendAt(afterWorkingDays(firstAt.getOrDefault(contact.getId(), now), REMINDER_DAYS));
-            saved.add(scheduled.save(email));
+            batch.add(email);
         }
+        List<ScheduledContactEmail> saved = scheduled.saveAll(batch);
         return saved.stream().map(ContactEmailScheduleService::toWaiting).toList();
     }
 

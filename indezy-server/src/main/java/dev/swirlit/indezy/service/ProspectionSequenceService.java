@@ -66,7 +66,7 @@ public class ProspectionSequenceService {
         List<StepWrite> ordered = req.steps().stream()
             .sorted(Comparator.comparingInt(StepWrite::stepOrder))
             .toList();
-        List<CampaignSequenceStep> savedSteps = new ArrayList<>();
+        List<CampaignSequenceStep> stepsToSave = new ArrayList<>();
         int idx = 1;
         for (StepWrite sw : ordered) {
             CampaignSequenceStep step = new CampaignSequenceStep();
@@ -77,13 +77,14 @@ public class ProspectionSequenceService {
             step.setSubjectTemplate(sw.subjectTemplate().strip());
             step.setBodyTemplate(sw.bodyTemplate().strip());
             step.setIncludeBookingLink(sw.includeBookingLink());
-            savedSteps.add(stepRepo.save(step));
+            stepsToSave.add(step);
             idx++;
         }
+        List<CampaignSequenceStep> savedSteps = stepRepo.saveAll(stepsToSave);
 
         List<Contact> foundContacts = contacts.findWithClientByIdInAndFreelanceId(req.contactIds(), freelanceId);
         Instant firstSend = nextBusinessSlot(clock.instant(), savedSteps.getFirst().getDelayBusinessDays());
-        List<CampaignRecipient> savedRecipients = new ArrayList<>();
+        List<CampaignRecipient> recipientsToSave = new ArrayList<>();
         for (Contact c : foundContacts) {
             CampaignRecipient r = new CampaignRecipient();
             r.setCampaignId(campaignId);
@@ -97,8 +98,9 @@ public class ProspectionSequenceService {
                 r.setStatus(CampaignRecipientStatus.ACTIVE);
                 r.setNextSendAt(firstSend);
             }
-            savedRecipients.add(recipientRepo.save(r));
+            recipientsToSave.add(r);
         }
+        List<CampaignRecipient> savedRecipients = recipientsToSave.isEmpty() ? List.of() : recipientRepo.saveAll(recipientsToSave);
 
         return buildView(campaignId, started.name(), savedSteps, savedRecipients, foundContacts);
     }

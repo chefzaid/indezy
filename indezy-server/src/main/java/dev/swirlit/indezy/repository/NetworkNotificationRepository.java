@@ -32,6 +32,19 @@ public interface NetworkNotificationRepository extends JpaRepository<NetworkNoti
 
     boolean existsByRecipientIdAndActorIdAndTypeAndPostIdIsNull(Long recipientId, Long actorId, NetworkNotificationType type);
 
+    @Query("select distinct n.recipientId from NetworkNotification n " +
+        "where n.recipientId in :recipientIds and n.actorId = :actorId and n.type = :type and n.postId = :postId")
+    List<Long> findExistingRecipients(@Param("recipientIds") java.util.Collection<Long> recipientIds,
+                                      @Param("actorId") Long actorId,
+                                      @Param("type") NetworkNotificationType type,
+                                      @Param("postId") Long postId);
+
+    @Query("select distinct n.recipientId from NetworkNotification n " +
+        "where n.recipientId in :recipientIds and n.actorId = :actorId and n.type = :type and n.postId is null")
+    List<Long> findExistingRecipientsWithoutPost(@Param("recipientIds") java.util.Collection<Long> recipientIds,
+                                                 @Param("actorId") Long actorId,
+                                                 @Param("type") NetworkNotificationType type);
+
     @Modifying
     @Query("update NetworkNotification n set n.read = true where n.recipientId = :recipientId and n.read = false")
     int markRead(@Param("recipientId") Long recipientId);

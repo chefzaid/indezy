@@ -126,15 +126,24 @@ public class NetworkNotificationService {
             return;
         }
         Set<Long> blocked = actorId == null ? Set.of() : Set.copyOf(restrictions.blockedEitherWay(actorId));
+        List<NetworkMember> eligible = members.findByUserIdInAndActiveTrue(candidates).stream()
+            .filter(recipient -> !blocked.contains(recipient.getUserId()) && !off(recipient).contains(type))
+            .toList();
+        if (eligible.isEmpty()) {
+            return;
+        }
+        Set<Long> alreadyNotified = Set.of();
+        if (ONCE.contains(type)) {
+            List<Long> eligibleIds = eligible.stream().map(NetworkMember::getUserId).toList();
+            List<Long> existing = postId == null ?
+                notifications.findExistingRecipientsWithoutPost(eligibleIds, actorId, type) :
+                notifications.findExistingRecipients(eligibleIds, actorId, type, postId);
+            alreadyNotified = existing == null || existing.isEmpty() ? Set.of() : Set.copyOf(existing);
+        }
         List<NetworkNotification> batch = new ArrayList<>();
-        for (NetworkMember recipient : members.findByUserIdInAndActiveTrue(candidates)) {
+        for (NetworkMember recipient : eligible) {
             Long recipientId = recipient.getUserId();
-            if (blocked.contains(recipientId) || off(recipient).contains(type)) {
-                continue;
-            }
-            if (ONCE.contains(type) && (postId == null ?
-                    notifications.existsByRecipientIdAndActorIdAndTypeAndPostIdIsNull(recipientId, actorId, type) :
-                    notifications.existsByRecipientIdAndActorIdAndTypeAndPostId(recipientId, actorId, type, postId))) {
+            if (alreadyNotified.contains(recipientId)) {
                 continue;
             }
             NetworkNotification notification = new NetworkNotification();
