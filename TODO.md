@@ -10,7 +10,7 @@ Tenth codebase-verified consolidation pass fixing the production HA `NetworkEven
   - Harden `indezy-web/extension/{popup,options,background,fill,links}.js` (MV3 `sendMessage` catch handlers, reset `"kept"` CV on token clear/`401`/`403`, return `Boolean(tab)` on `add-to-pipeline`, support MIME-only DOCX `accept`, extract `parseContentDispositionFilename`) with Node tests in `extension/test/{links,fill}.test.mjs`.
   - Fix factual drift in `docs/features.md` & `help/{en,fr}/network.md` (8 Web Push events vs 5), `docs/security.md` (rate-limit tiers, `AccountRequestLimiter`, rate-limited ingresses), `docs/deployment.md` (CI pipeline table), and `help/{en,fr}/shortcuts.md` (`Escape` in message threads).
 
-- [ ] **Batch CL — Backend P1 TX Boundaries, Timezones, `@Version`/Flush, Orphan Purge, Suspension, Validation & Rate Limits**
+- [x] **Batch CL — Backend P1 TX Boundaries, Timezones, `@Version`/Flush, Orphan Purge, Suspension, Validation & Rate Limits**
   - Move JSON/CSV parsing & export serialization outside DB transactions in `WorkspaceImportService`, `UserDataExportService`, and `ContactImportService`.
   - Fix timezone cutoffs/conversions in `DashboardStatsService`/`DashboardReminders` (`buildDormantContacts`, `buildBenchPlan`, `addIfAnniversary`), `CvResultsService`, `StatusSuggestions`, `DashboardAnalytics`, `YearlyReviewService`, and `AccountDeletionService.purgeOn()`.
   - Fix stale `@Version` returns via `saveAndFlush()` in `NetworkPostService.{repostsOff,dismissPreview,refreshPreview}`, `NetworkMessageService.delete`, and `CvShareService.revoke`; wire `Long version` + `OptimisticLocks.check`/`saveAndFlush` in `SupportService`, `NetworkMeetupService.cancel`, and `NetworkIdeaService.merge`.

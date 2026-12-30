@@ -506,8 +506,7 @@ class ContactImportServiceTest {
             assertThat(c.phone()).isEqualTo("+33612345678");
         });
 
-        // importForClient enforces > CONTACTS_MAX cap
-        when(clientRepository.findById(5L)).thenReturn(Optional.of(client));
+        // importForClient enforces > CONTACTS_MAX cap before opening a DB transaction
         StringBuilder overLimit = new StringBuilder("First Name,Email\n");
         for (int i = 0; i <= ContactImportService.CONTACTS_MAX; i++) {
             overLimit.append("U").append(i).append(",u").append(i).append("@x.fr\n");

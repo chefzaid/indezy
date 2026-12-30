@@ -35,6 +35,12 @@ public class NetworkFollowRequestService {
     private final NetworkFollowRequestRepository requests;
     private final NetworkRestrictionRepository restrictions;
     private final NetworkNotificationService notices;
+    private NetworkLimits networkLimits;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setNetworkLimits(NetworkLimits limits) {
+        this.networkLimits = limits;
+    }
 
     /** The members asking to follow the member, the oldest first, but those blocked either way or away. */
     @Transactional(readOnly = true)
@@ -63,6 +69,9 @@ public class NetworkFollowRequestService {
     @Transactional
     public List<NetworkDtos.MemberCard> answer(Long userId, String handle, boolean approve) {
         network.requireMember(userId);
+        if (networkLimits != null) {
+            networkLimits.notSuspended(userId);
+        }
         NetworkMember requester = network.activeMember(handle);
         NetworkFollowRequest request = requests.findByRequesterIdAndMemberId(requester.getUserId(), userId)
             .orElseThrow(() -> new ResourceNotFoundException("No request from this member"));
@@ -77,6 +86,9 @@ public class NetworkFollowRequestService {
     @Transactional
     public NetworkDtos.Membership setPrivate(Long userId, boolean privateCard) {
         NetworkMember member = network.requireMember(userId);
+        if (networkLimits != null) {
+            networkLimits.notSuspended(userId);
+        }
         member.setPrivateCard(privateCard);
         if (!privateCard) {
             List<NetworkFollowRequest> waiting = requests.findByMemberIdOrderByCreatedAtAscIdAsc(userId);

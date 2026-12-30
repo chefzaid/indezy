@@ -232,7 +232,7 @@ public class DashboardStatsService {
             .upcomingRenewals(DashboardReminders.buildUpcomingRenewals(projects, today, noticePeriodInDays, this::market))
             .onThisDay(DashboardReminders.buildOnThisDay(projects, contacts, today))
             .dormantContacts(DashboardReminders.buildDormantContacts(contacts,
-                contactInteractionService.lastContactedInWorkspace(freelanceId), now))
+                contactInteractionService.lastContactedInWorkspace(freelanceId), systemNow))
             .upcomingInterviews(DashboardReminders.buildUpcomingInterviews(upcomingSteps, now))
             .followUpsDue(contactInteractionService.followUpsDue(freelanceId, followUpDays, today))
             .statusSuggestions(contactInteractionService.statusSuggestions(freelanceId, today))

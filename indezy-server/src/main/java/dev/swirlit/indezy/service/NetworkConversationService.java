@@ -58,6 +58,12 @@ public class NetworkConversationService {
     private NetworkFileService files;
     private dev.swirlit.indezy.repository.NetworkMessageReactionRepository messageReactions;
     private Transactions transactions;
+    private NetworkLimits networkLimits;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setNetworkLimits(NetworkLimits value) {
+        this.networkLimits = value;
+    }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setPdfExtras(NetworkFileService fileService, dev.swirlit.indezy.repository.NetworkMessageReactionRepository reactionRepository) {
@@ -201,6 +207,9 @@ public class NetworkConversationService {
     @Transactional
     public Optional<NetworkMessageDtos.Conversation> answer(Long userId, Long conversationId, boolean accepted) {
         network.requireMember(userId);
+        if (networkLimits != null) {
+            networkLimits.notSuspended(userId);
+        }
         NetworkConversation conversation = conversations.findById(conversationId)
             .orElseThrow(() -> new ResourceNotFoundException(NetworkConversations.NOT_FOUND));
         seen(conversation, userId);

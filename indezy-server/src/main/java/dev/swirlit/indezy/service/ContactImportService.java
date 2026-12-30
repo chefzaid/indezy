@@ -12,7 +12,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Normalizer;
 import java.util.HashMap;
@@ -44,6 +43,14 @@ public class ContactImportService {
     private final ClientRepository clientRepository;
     private final ContactRepository contactRepository;
     private FreelanceRepository freelanceRepository;
+    private Transactions transactions = Transactions.inline();
+
+    @Autowired(required = false)
+    void setTransactions(Transactions transactions) {
+        if (transactions != null) {
+            this.transactions = transactions;
+        }
+    }
 
     @Autowired(required = false)
     void setFreelanceRepository(FreelanceRepository repo) {
@@ -66,17 +73,19 @@ public class ContactImportService {
         }
     }
 
-    @Transactional
     public ContactImportResultDto importForClient(Long clientId, String content) {
-        Client client = clientRepository.findById(clientId)
-            .orElseThrow(() -> new ResourceNotFoundException("Client not found with id: " + clientId));
-        Freelance freelance = client.getFreelance();
-        Long freelanceId = freelance.getId();
-
         List<ParsedContact> parsed = parse(content);
         if (parsed.size() > CONTACTS_MAX) {
             throw new IllegalArgumentException("Import at most 1,000 contacts at once");
         }
+        return transactions.write(() -> persistForClient(clientId, parsed));
+    }
+
+    private ContactImportResultDto persistForClient(Long clientId, List<ParsedContact> parsed) {
+        Client client = clientRepository.findById(clientId)
+            .orElseThrow(() -> new ResourceNotFoundException("Client not found with id: " + clientId));
+        Freelance freelance = client.getFreelance();
+        Long freelanceId = freelance.getId();
         int imported = 0;
         int skipped = 0;
         // An email the workspace or the file already has, case aside, is a duplicate: the workspace's read at once.
@@ -117,7 +126,6 @@ public class ContactImportService {
      * (case-insensitively), creating missing clients on the fly, or falling back to {@code defaultClientId} /
      * {@value #FALLBACK_CLIENT_NAME}.
      */
-    @Transactional
     public ContactImportResultDto importForFreelance(Long freelanceId, String content, Long defaultClientId) {
         return importForFreelance(freelanceId, content, defaultClientId, Boolean.TRUE, null);
     }
@@ -127,19 +135,23 @@ public class ContactImportService {
      * (case-insensitively), creating missing clients on the fly with the chosen {@code newClientsFinal} flag and
      * {@code defaultCity}, or falling back to {@code defaultClientId} / {@value #FALLBACK_CLIENT_NAME}.
      */
-    @Transactional
     public ContactImportResultDto importForFreelance(Long freelanceId, String content, Long defaultClientId,
                                                      Boolean newClientsFinal, String defaultCity) {
         FreelanceRepository repo = this.freelanceRepository;
         if (repo == null) {
             throw new IllegalStateException("Freelance repository not configured");
         }
-        Freelance freelance = repo.findById(freelanceId)
-            .orElseThrow(() -> new ResourceNotFoundException("Freelance not found with id: " + freelanceId));
         List<ParsedContact> parsed = parse(content);
         if (parsed.size() > CONTACTS_MAX) {
             throw new IllegalArgumentException("Import at most 1,000 contacts at once");
         }
+        return transactions.write(() -> persistForFreelance(repo, freelanceId, parsed, defaultClientId, newClientsFinal, defaultCity));
+    }
+
+    private ContactImportResultDto persistForFreelance(FreelanceRepository repo, Long freelanceId, List<ParsedContact> parsed,
+                                                       Long defaultClientId, Boolean newClientsFinal, String defaultCity) {
+        Freelance freelance = repo.findById(freelanceId)
+            .orElseThrow(() -> new ResourceNotFoundException("Freelance not found with id: " + freelanceId));
 
         Map<String, Client> clientsByLower = new HashMap<>();
         Client defaultClient = null;

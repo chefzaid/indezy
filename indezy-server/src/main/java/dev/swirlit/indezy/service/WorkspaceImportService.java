@@ -4,8 +4,8 @@ import dev.swirlit.indezy.dto.WorkspaceImportFile;
 import dev.swirlit.indezy.dto.WorkspaceImportReport;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
@@ -30,15 +30,23 @@ public class WorkspaceImportService {
     private final ImportWorkspaceIndex index;
     private final Validator validator;
     private final JsonMapper jsonMapper;
+    private Transactions transactions = Transactions.inline();
 
-    @Transactional(readOnly = true)
-    public WorkspaceImportReport preview(Long freelanceId, byte[] file) {
-        return new WorkspaceImportRun(freelanceId, index.of(freelanceId), validator, null, extendedWriters).run(read(file));
+    @Autowired(required = false)
+    void setTransactions(Transactions transactions) {
+        if (transactions != null) {
+            this.transactions = transactions;
+        }
     }
 
-    @Transactional
+    public WorkspaceImportReport preview(Long freelanceId, byte[] file) {
+        WorkspaceImportFile parsed = read(file);
+        return transactions.read(() -> new WorkspaceImportRun(freelanceId, index.of(freelanceId), validator, null, extendedWriters).run(parsed));
+    }
+
     public WorkspaceImportReport apply(Long freelanceId, byte[] file) {
-        return new WorkspaceImportRun(freelanceId, index.of(freelanceId), validator, writers, extendedWriters).run(read(file));
+        WorkspaceImportFile parsed = read(file);
+        return transactions.write(() -> new WorkspaceImportRun(freelanceId, index.of(freelanceId), validator, writers, extendedWriters).run(parsed));
     }
 
     WorkspaceImportFile read(byte[] file) {

@@ -367,6 +367,7 @@ public class NetworkPostService {
         limits.notSuspended(userId);
         NetworkPost post = posts.findByIdAndAuthorId(postId, userId).orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
         post.setRepostsOff(off);
+        posts.saveAndFlush(post);
         return reread(post, userId);
     }
 
@@ -496,6 +497,7 @@ public class NetworkPostService {
         }
         NetworkPost post = ownPost(userId, postId);
         previews.dismiss(post);
+        posts.saveAndFlush(post);
         return reread(post, userId);
     }
 
@@ -514,6 +516,7 @@ public class NetworkPostService {
             }
             NetworkPost post = ownPost(userId, postId);
             previews.applyRefreshed(post, card);
+            posts.saveAndFlush(post);
             return reread(post, userId);
         });
     }

@@ -160,6 +160,7 @@ public class NetworkMessageService {
         message.setCard(null);
         message.setPreview(null);
         message.setDeletedAt(clock.instant());
+        messages.saveAndFlush(message);
         reactions.deleteAll(reactions.findByMessageIdIn(List.of(messageId)));
         files.deleteForMessage(messageId);
         changed(message);

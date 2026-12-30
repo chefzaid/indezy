@@ -63,10 +63,16 @@ public class NetworkPipelineService {
     private final ClientRepository clients;
     private final SourceRepository sources;
     private SeasonService seasonService;
+    private NetworkLimits networkLimits;
 
     @Autowired(required = false)
     void setSeasonService(SeasonService service) {
         this.seasonService = service;
+    }
+
+    @Autowired(required = false)
+    void setNetworkLimits(NetworkLimits limits) {
+        this.networkLimits = limits;
     }
 
     /**
@@ -76,6 +82,9 @@ public class NetworkPipelineService {
     @RetriedOnRace
     @Transactional
     public ProjectDto take(Long userId, Long postId, boolean named) {
+        if (networkLimits != null) {
+            networkLimits.notSuspended(userId);
+        }
         NetworkPost post = posts.readable(userId, postId);
         if (post.getKind() != NetworkPostKind.MISSION || post.getDetails() == null) {
             throw new InvalidStateException("Only a mission passed on goes to a pipeline");

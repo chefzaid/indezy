@@ -49,7 +49,9 @@ final class StatusSuggestions {
         for (ContactInteraction interaction : recent) {
             Project project = interaction.getProject();
             if (!OPEN.contains(project.getStatus()) || project.getArchivedAt() != null || seen.contains(project.getId()) ||
-                project.getUpdatedAt() != null && interaction.getOccurredOn().isBefore(project.getUpdatedAt().toLocalDate())) {
+                project.getUpdatedAt() != null && interaction.getOccurredOn().isBefore(
+                    project.getUpdatedAt().atZone(java.time.ZoneId.systemDefault())
+                        .withZoneSameInstant(dev.swirlit.indezy.scraping.FrenchDates.PARIS).toLocalDate())) {
                 continue;
             }
             ProjectStatus suggested = suggest(interaction.getSummary(), project.getStatus());

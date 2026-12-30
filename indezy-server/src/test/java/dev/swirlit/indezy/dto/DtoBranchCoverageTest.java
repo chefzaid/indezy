@@ -279,7 +279,7 @@ class DtoBranchCoverageTest {
         assertThat(new ProjectBulkUpdateRequest(null, ProjectBulkUpdateRequest.Action.ARCHIVE, null, null, null, null, null)
             .projectIds()).isNull();
         assertThat(new PublicProfileSettingsDto(true, "   ").slug()).isNull();
-        var support = new SupportDtos.Request(1L, null, "Subj", "Desc", null, null, null, null, null, null, null);
+        var support = new SupportDtos.Request(1L, null, "Subj", "Desc", null, null, null, null, null, null, null, null);
         assertThat(support.attachments()).isEmpty();
         assertThat(new VoiceCaptureDtos.ClientProposal(null, "Acme", null, true, null).candidates()).isEmpty();
         assertThat(new WebhookDtos.Write("https://example.com/hook", null, true).events()).isNull();

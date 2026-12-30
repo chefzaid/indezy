@@ -55,7 +55,7 @@ public record BillingIdentityDto(
     DocumentTheme theme,
     /** The uploaded font and its family, set by its own upload, never by this form. */
     Long fontFileId,
-    String fontFamily,
+    @Size(max = 120) String fontFamily,
     /** The letterhead PDF the documents are drawn over, set by its own upload, never by this form. */
     Long letterheadId,
     /** The room the letterhead's header and footer take, in millimetres; null for the usual margins. */
@@ -65,7 +65,7 @@ public record BillingIdentityDto(
     @Pattern(regexp = "#[0-9A-Fa-f]{6}", message = "A colour as #RRGGBB") String quoteAccentColor,
     DocumentTheme quoteTheme,
     /** The order of the body's blocks; the lines, mentions and notes always print, the signature box (quotes) only when listed. */
-    List<BodyBlock> bodyBlocks,
+    @Size(max = 10) List<BodyBlock> bodyBlocks,
     /** The mentions' and the notes' own styles (size, alignment, frame, shading); the others keep the layout's. */
     java.util.Map<BodyBlock, dev.swirlit.indezy.model.BlockStyle> blockStyles,
     /** For the URSSAF contributions (docs/features.md#urssaf-contributions): a micro-entrepreneur's activity, the versement

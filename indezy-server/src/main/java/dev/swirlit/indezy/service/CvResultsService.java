@@ -125,7 +125,8 @@ public class CvResultsService {
     private static boolean openedAfter(Project project, ContactInteraction email) {
         return email.getEmailSentAt() != null ?
             !project.getCreatedAt().atZone(java.time.ZoneId.systemDefault()).toInstant().isBefore(email.getEmailSentAt()) :
-            !project.getCreatedAt().toLocalDate().isBefore(email.getOccurredOn());
+            !project.getCreatedAt().atZone(java.time.ZoneId.systemDefault())
+                .withZoneSameInstant(dev.swirlit.indezy.scraping.FrenchDates.PARIS).toLocalDate().isBefore(email.getOccurredOn());
     }
 
     private Result result(Long profileId, String name, List<ContactInteraction> sent, Set<Long> applications,

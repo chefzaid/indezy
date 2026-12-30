@@ -12,10 +12,12 @@ public class LoginRequest {
     @ToString.Exclude
     @NotBlank(message = "Email is required")
     @Email(message = "Email should be valid")
+    @Size(max = 254)
     private String email;
 
     @ToString.Exclude
     @NotBlank(message = "Password is required")
+    @Size(max = 256)
     private String password;
 
     /** Six-digit authenticator code; required once two-factor authentication is enabled. */

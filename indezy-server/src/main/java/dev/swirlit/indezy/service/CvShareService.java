@@ -115,6 +115,7 @@ public class CvShareService {
         CvShare share = shares.findByIdAndFreelanceId(id, freelanceId).orElseThrow(() -> new ResourceNotFoundException("Link not found"));
         if (share.getRevokedAt() == null) {
             share.setRevokedAt(clock.instant());
+            shares.saveAndFlush(share);
         }
         return dto(share, namesFor(freelanceId, share));
     }

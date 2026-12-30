@@ -199,6 +199,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
                 lower.equals("/public/activity-reports/decision") ||
                 (lower.startsWith("/public/mission-portal/") && lower.endsWith("/decision")) ||
                 lower.startsWith("/public/booking/") ||
+                lower.startsWith("/public/emails/object/") ||
                 lower.equals("/public/support/requests")));
     }
 
@@ -226,8 +227,12 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             (post && lower.startsWith("/projects/") && lower.endsWith("/mission-portal")) ||
             (post && lower.startsWith("/offers/sites/") && lower.endsWith("/refresh")) ||
             (post && lower.equals("/network/membership/verification")) ||
-            (lower.startsWith("/clients/") && lower.endsWith("/health")) ||
+            (lower.startsWith("/clients/") && (lower.endsWith("/health") || lower.endsWith("/external-benchmarks"))) ||
             lower.equals("/companies/search") ||
+            (HttpMethod.GET.matches(method) && (lower.equals("/network/companies") || lower.startsWith("/network/companies/"))) ||
+            lower.equals("/invoices/exchange-rate") ||
+            (post && lower.startsWith("/users/webhooks/") && (lower.endsWith("/ping") || lower.endsWith("/retry"))) ||
+            (post && lower.equals("/prospection-sequences")) ||
             lower.equals("/offers/skills-gap/trainings") ||
             (post && (lower.equals("/contacts/emails/scheduled") || lower.equals("/contacts/emails/reminders"))) ||
             (post && lower.startsWith("/bookings/") && lower.endsWith("/cancel")) ||
@@ -238,6 +243,9 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             lower.equals("/application-profile/cv") ||
             lower.equals("/users/cv-profiles/preview") ||
             lower.equals("/network/stream") ||
+            lower.equals("/simulators/compare") ||
+            lower.equals("/simulators/are-arce") ||
+            lower.equals("/simulators/staff-roi") ||
             lower.equals("/simulators/crossover") ||
             lower.equals("/simulators/optimize") ||
             lower.equals("/simulators/sweep") ||

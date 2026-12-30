@@ -94,9 +94,7 @@ public class NetworkService {
         if (member.getBannedAt() != null) {
             throw new InvalidStateException(BANNED);
         }
-        if (member.getSuspendedUntil() != null && member.getSuspendedUntil().isAfter(clock.instant())) {
-            throw new InvalidStateException("The moderators suspended this account's membership");
-        }
+        notSuspended(member);
         boolean first = member.getId() == null;
         if (first || !member.isActive()) {
             member.setJoinedAt(clock.instant());
@@ -153,10 +151,17 @@ public class NetworkService {
             .orElseThrow(() -> new InvalidStateException("Join the network to see its members"));
     }
 
+    private void notSuspended(NetworkMember member) {
+        if (member.getSuspendedUntil() != null && member.getSuspendedUntil().isAfter(clock.instant())) {
+            throw new InvalidStateException("The moderators suspended this account's membership");
+        }
+    }
+
     /** Turns on or off the suggestions of members who went through the same ESNs, both ways. */
     @Transactional
     public NetworkDtos.Membership setEsnSuggestions(Long userId, boolean on) {
         NetworkMember member = requireMember(userId);
+        notSuspended(member);
         member.setEsnSuggestions(on);
         return membership(member, user(userId));
     }
@@ -165,6 +170,7 @@ public class NetworkService {
     @Transactional
     public NetworkDtos.Membership setContactSuggestions(Long userId, boolean on) {
         NetworkMember member = requireMember(userId);
+        notSuspended(member);
         member.setContactSuggestions(on);
         return membership(member, user(userId));
     }
@@ -176,6 +182,7 @@ public class NetworkService {
     @Transactional
     public NetworkDtos.Membership setOpenToWork(Long userId, boolean on) {
         NetworkMember member = requireMember(userId);
+        notSuspended(member);
         member.setAvailabilityMode(on ? NetworkAvailability.AVAILABLE : NetworkAvailability.AUTO);
         member.setAvailabilityDate(null);
         member.setShowAvailability(member.isShowAvailability() || on);
@@ -386,7 +393,7 @@ public class NetworkService {
      */
     public NetworkDtos.Membership verify(Long userId) {
         Claim claim = transactions.read(() -> {
-            requireMember(userId);
+            notSuspended(requireMember(userId));
             User user = user(userId);
             String siret = siret(user).orElseThrow(() -> new InvalidStateException("Add your SIRET in Profile → Billing to be verified"));
             return new Claim(siret, upper(user.getFirstName()), upper(user.getLastName()));

@@ -205,12 +205,19 @@ public class NetworkIdeaService {
     /** Merges a duplicate into the idea it repeats, moving its votes there: the administrators; its voters are told. */
     @Transactional
     public NetworkIdeaDtos.Idea merge(Long userId, Long id, Long intoId) {
+        return merge(userId, id, intoId, null);
+    }
+
+    /** Merges a duplicate into the idea it repeats with optional optimistic-lock check: the administrators; its voters are told. */
+    @Transactional
+    public NetworkIdeaDtos.Idea merge(Long userId, Long id, Long intoId, Long version) {
         network.requireMember(userId);
         requireAdmin(userId);
         if (id.equals(intoId)) {
             throw new InvalidStateException("An idea is not merged into itself");
         }
         NetworkIdea duplicate = idea(id);
+        OptimisticLocks.check(duplicate, version);
         NetworkIdea kept = idea(intoId);
         if (duplicate.getStatus() == NetworkIdeaStatus.MERGED || kept.getStatus() == NetworkIdeaStatus.MERGED) {
             throw new InvalidStateException("A merged idea is not merged again, nor merged into");

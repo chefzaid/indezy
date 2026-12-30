@@ -52,7 +52,7 @@ class SupportControllerTest {
     void coversCreateContactAttachFileMineReplyResolveAdminReceivedAndLifecycleEndpoints() throws IOException {
         SupportDtos.NewRequest newReq = new SupportDtos.NewRequest(SupportRequest.Kind.PROBLEM, "Subj", "Desc", null);
         SupportDtos.Request dto = new SupportDtos.Request(1L, SupportRequest.Kind.PROBLEM, "Subj", "Desc", null,
-            SupportRequest.Status.OPEN, null, null, null, List.of(), List.of());
+            SupportRequest.Status.OPEN, null, null, null, List.of(), List.of(), 0L);
         when(support.create(7L, newReq)).thenReturn(dto);
         assertThat(controller.create(newReq)).isSameAs(dto);
 
@@ -91,8 +91,8 @@ class SupportControllerTest {
         when(support.reply(7L, 1L, reply)).thenReturn(dto);
         assertThat(controller.reply(1L, reply)).isSameAs(dto);
 
-        when(support.resolve(7L, 1L)).thenReturn(dto);
-        assertThat(controller.resolve(1L)).isSameAs(dto);
+        when(support.resolve(7L, 1L, null)).thenReturn(dto);
+        assertThat(controller.resolve(1L, null)).isSameAs(dto);
 
         // Admin received: paged without filters, paged with blank q, paged with kind, paged with non-blank q, unpaged
         when(support.received(eq(7L), any(PageRequest.class))).thenReturn(new PageImpl<>(List.of()));
@@ -112,9 +112,9 @@ class SupportControllerTest {
         SupportDtos.Answer answer = new SupportDtos.Answer("Fixed", true);
         when(support.answer(7L, 1L, answer)).thenReturn(dto);
         assertThat(controller.answer(1L, answer)).isSameAs(dto);
-        when(support.close(7L, 1L)).thenReturn(dto);
-        assertThat(controller.close(1L)).isSameAs(dto);
-        when(support.reopen(7L, 1L)).thenReturn(dto);
-        assertThat(controller.reopen(1L)).isSameAs(dto);
+        when(support.close(7L, 1L, null)).thenReturn(dto);
+        assertThat(controller.close(1L, null)).isSameAs(dto);
+        when(support.reopen(7L, 1L, null)).thenReturn(dto);
+        assertThat(controller.reopen(1L, null)).isSameAs(dto);
     }
 }

@@ -190,7 +190,8 @@ public class YearlyReviewService {
         if (quotes != null) {
             for (var quote : quotes.findByFreelanceIdOrderByCreatedAtDesc(freelanceId)) {
                 LocalDate date = quote.getIssueDate() != null ? quote.getIssueDate() :
-                    (quote.getCreatedAt() == null ? null : quote.getCreatedAt().toLocalDate());
+                    (quote.getCreatedAt() == null ? null : quote.getCreatedAt().atZone(java.time.ZoneId.systemDefault())
+                        .withZoneSameInstant(dev.swirlit.indezy.scraping.FrenchDates.PARIS).toLocalDate());
                 if (date == null || date.getYear() != year || quote.getStatus() == QuoteStatus.DRAFT) {
                     continue;
                 }
@@ -406,6 +407,7 @@ public class YearlyReviewService {
     }
 
     private static boolean inYear(BaseEntity entity, int year) {
-        return entity.getCreatedAt() != null && entity.getCreatedAt().getYear() == year;
+        return entity.getCreatedAt() != null && entity.getCreatedAt().atZone(java.time.ZoneId.systemDefault())
+            .withZoneSameInstant(dev.swirlit.indezy.scraping.FrenchDates.PARIS).getYear() == year;
     }
 }

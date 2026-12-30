@@ -47,6 +47,7 @@ public class UserDto {
     private String address;
     @Size(max = 255)
     private String city;
+    @Size(max = 300_000)
     private String avatar;
     @Size(max = User.BIO_MAX)
     private String bio;
@@ -120,6 +121,7 @@ public class UserDto {
     private BigDecimal transitPassMonthly;
 
     /** Public profile URL slug, exposed read-only while the public profile is enabled. */
+    @Size(max = 80)
     private String publicProfileSlug;
 
     /** When the workspace is next available (its freelance record's), which offers' start dates are matched against. */

@@ -289,6 +289,7 @@ public class SupportService {
         SupportRequest request = requests.findById(requestId)
             .filter(found -> Objects.equals(found.getUserId(), userId))
             .orElseThrow(() -> new ResourceNotFoundException("Support request not found"));
+        OptimisticLocks.check(request, reply.version());
         if (request.getStatus() == SupportRequest.Status.CLOSED) {
             throw new InvalidStateException("This request is closed: open a new request if you need more help");
         }
@@ -312,7 +313,7 @@ public class SupportService {
             messages.save(msg);
         }
         request.setStatus(SupportRequest.Status.OPEN);
-        requests.save(request);
+        requests.saveAndFlush(request);
         log.info("Account {} replied on support request {}", userId, requestId);
         return toDto(request, filesOf(List.of(request)).getOrDefault(requestId, List.of()),
             messagesOf(List.of(request)).getOrDefault(requestId, List.of()));
@@ -321,11 +322,18 @@ public class SupportService {
     /** Marks the member's own request as resolved (CLOSED). */
     @Transactional
     public SupportDtos.Request resolve(Long userId, Long requestId) {
+        return resolve(userId, requestId, null);
+    }
+
+    /** Marks the member's own request as resolved (CLOSED), verifying optional optimistic-lock version. */
+    @Transactional
+    public SupportDtos.Request resolve(Long userId, Long requestId, Long version) {
         SupportRequest request = requests.findById(requestId)
             .filter(found -> Objects.equals(found.getUserId(), userId))
             .orElseThrow(() -> new ResourceNotFoundException("Support request not found"));
+        OptimisticLocks.check(request, version);
         request.setStatus(SupportRequest.Status.CLOSED);
-        requests.save(request);
+        requests.saveAndFlush(request);
         log.info("Account {} marked support request {} resolved", userId, requestId);
         return toDto(request, filesOf(List.of(request)).getOrDefault(requestId, List.of()),
             messagesOf(List.of(request)).getOrDefault(requestId, List.of()));
@@ -334,11 +342,18 @@ public class SupportService {
     /** Closes a support request without sending a reply (administrators only). */
     @Transactional
     public SupportDtos.Request close(Long adminId, Long requestId) {
+        return close(adminId, requestId, null);
+    }
+
+    /** Closes a support request without sending a reply (administrators only), verifying optional optimistic-lock version. */
+    @Transactional
+    public SupportDtos.Request close(Long adminId, Long requestId, Long version) {
         admin.requireAdmin(adminId);
         SupportRequest request = requests.findById(requestId)
             .orElseThrow(() -> new ResourceNotFoundException("Support request not found"));
+        OptimisticLocks.check(request, version);
         request.setStatus(SupportRequest.Status.CLOSED);
-        requests.save(request);
+        requests.saveAndFlush(request);
         log.info("Administrator {} closed support request {} without reply", adminId, requestId);
         return toDto(request, filesOf(List.of(request)).getOrDefault(requestId, List.of()),
             messagesOf(List.of(request)).getOrDefault(requestId, List.of()));
@@ -347,11 +362,18 @@ public class SupportService {
     /** Reopens a closed support request (administrators only). */
     @Transactional
     public SupportDtos.Request reopen(Long adminId, Long requestId) {
+        return reopen(adminId, requestId, null);
+    }
+
+    /** Reopens a closed support request (administrators only), verifying optional optimistic-lock version. */
+    @Transactional
+    public SupportDtos.Request reopen(Long adminId, Long requestId, Long version) {
         admin.requireAdmin(adminId);
         SupportRequest request = requests.findById(requestId)
             .orElseThrow(() -> new ResourceNotFoundException("Support request not found"));
+        OptimisticLocks.check(request, version);
         request.setStatus(SupportRequest.Status.OPEN);
-        requests.save(request);
+        requests.saveAndFlush(request);
         log.info("Administrator {} reopened support request {}", adminId, requestId);
         return toDto(request, filesOf(List.of(request)).getOrDefault(requestId, List.of()),
             messagesOf(List.of(request)).getOrDefault(requestId, List.of()));
@@ -368,6 +390,7 @@ public class SupportService {
         Answered answered = transactions.write(() -> {
             admin.requireAdmin(adminId);
             SupportRequest request = requests.findById(requestId).orElseThrow(() -> new ResourceNotFoundException("Support request not found"));
+            OptimisticLocks.check(request, answer.version());
             String body = answer.answer().strip();
             java.time.Instant now = clock.instant();
             if (messages != null) {
@@ -390,6 +413,7 @@ public class SupportService {
             request.setAnswer(body);
             request.setAnsweredAt(now);
             request.setStatus(answer.close() ? SupportRequest.Status.CLOSED : SupportRequest.Status.ANSWERED);
+            requests.saveAndFlush(request);
             return new Answered(toDto(request, filesOf(List.of(request)).getOrDefault(request.getId(), List.of()),
                 messagesOf(List.of(request)).getOrDefault(request.getId(), List.of())), request,
                 request.getUserId() == null ? null : users.findById(request.getUserId()).orElse(null));
@@ -454,6 +478,6 @@ public class SupportService {
             effective = List.of(new SupportDtos.Message(null, SupportMessage.Role.ADMIN.name(), request.getAnswer(), request.getAnsweredAt()));
         }
         return new SupportDtos.Request(request.getId(), request.getKind(), request.getSubject(), request.getDescription(), request.getContext(),
-            request.getStatus(), request.getAnswer(), request.getCreatedAt(), request.getAnsweredAt(), files, effective);
+            request.getStatus(), request.getAnswer(), request.getCreatedAt(), request.getAnsweredAt(), files, effective, request.getVersion());
     }
 }

@@ -45,7 +45,7 @@ public final class NetworkReviewDtos {
         @Min(1) @Max(5) Integer contractFairnessRating,
         @Min(1) @Max(5) Integer communicationRating,
         @Min(1) @Max(5) Integer technicalRelevanceRating,
-        List<ReviewProcessTag> processTags,
+        @Size(max = 20) List<ReviewProcessTag> processTags,
         @Size(max = NetworkReview.SECTION_MAX) String pros,
         @Size(max = NetworkReview.SECTION_MAX) String cons,
         @Size(max = NetworkReview.SECTION_MAX) String advice,

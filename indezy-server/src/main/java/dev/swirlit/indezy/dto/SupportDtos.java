@@ -56,7 +56,11 @@ public final class SupportDtos {
     }
 
     /** A member's follow-up reply on an existing support request. */
-    public record Reply(@NotBlank @Size(max = SupportRequest.ANSWER_MAX) String body) {
+    public record Reply(@NotBlank @Size(max = SupportRequest.ANSWER_MAX) String body, Long version) {
+
+        public Reply(String body) {
+            this(body, null);
+        }
 
         @Override
         public String toString() {
@@ -66,7 +70,8 @@ public final class SupportDtos {
 
     /** A request as its author sees it, with the answer and full conversation thread once given. */
     public record Request(Long id, SupportRequest.Kind kind, String subject, String description, String context, SupportRequest.Status status,
-                          String answer, LocalDateTime createdAt, Instant answeredAt, List<Attachment> attachments, List<Message> messages) {
+                          String answer, LocalDateTime createdAt, Instant answeredAt, List<Attachment> attachments, List<Message> messages,
+                          Long version) {
 
         public Request {
             attachments = attachments == null ? List.of() : List.copyOf(attachments);
@@ -93,7 +98,11 @@ public final class SupportDtos {
     }
 
     /** An administrator's answer, and whether it closes the request. */
-    public record Answer(@NotBlank @Size(max = SupportRequest.ANSWER_MAX) String answer, boolean close) {
+    public record Answer(@NotBlank @Size(max = SupportRequest.ANSWER_MAX) String answer, boolean close, Long version) {
+
+        public Answer(String answer, boolean close) {
+            this(answer, close, null);
+        }
 
         @Override
         public String toString() {

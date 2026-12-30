@@ -85,7 +85,7 @@ public class NetworkIdeaController {
 
     @Operation(summary = "Merge a duplicate into the idea it repeats, moving its votes: the administrators", description = "Answers the idea kept")
     @PutMapping("/{id}/merge")
-    public NetworkIdeaDtos.Idea merge(@PathVariable Long id, @RequestParam Long into) {
-        return ideas.merge(SecurityUtils.getCurrentUserId(), id, into);
+    public NetworkIdeaDtos.Idea merge(@PathVariable Long id, @RequestParam Long into, @RequestParam(required = false) Long version) {
+        return ideas.merge(SecurityUtils.getCurrentUserId(), id, into, version);
     }
 }

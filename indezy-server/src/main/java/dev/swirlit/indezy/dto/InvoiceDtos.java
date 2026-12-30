@@ -83,7 +83,7 @@ public final class InvoiceDtos {
         InvoiceCurrency currency,
         @DecimalMin(value = "0", inclusive = false) @Digits(integer = 8, fraction = 6) BigDecimal exchangeRate,
         Long version,
-        List<@NotNull Long> expenseIds,
+        @Size(max = 100) List<@NotNull Long> expenseIds,
         VatTreatment vatTreatment) {
 
         public Draft {

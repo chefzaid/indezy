@@ -58,7 +58,8 @@ final class DashboardAnalytics {
         projects.stream().filter(project -> project.getCreatedAt() != null)
             .sorted(Comparator.comparing(Project::getCreatedAt))
             .forEach(project -> {
-                LocalDate day = project.getCreatedAt().toLocalDate();
+                LocalDate day = project.getCreatedAt().atZone(java.time.ZoneId.systemDefault())
+                    .withZoneSameInstant(dev.swirlit.indezy.scraping.FrenchDates.PARIS).toLocalDate();
                 if (!day.isBefore(from) && !day.isAfter(today)) {
                     DashboardStatsDto.ActivityDay activity = day(days, day);
                     activity.setOpportunities(activity.getOpportunities() + 1);
@@ -94,7 +95,8 @@ final class DashboardAnalytics {
         notes.stream().filter(note -> note.getCreatedAt() != null)
             .sorted(Comparator.comparing(ProjectNote::getCreatedAt))
             .forEach(note -> {
-                LocalDate day = note.getCreatedAt().toLocalDate();
+                LocalDate day = note.getCreatedAt().atZone(java.time.ZoneId.systemDefault())
+                    .withZoneSameInstant(dev.swirlit.indezy.scraping.FrenchDates.PARIS).toLocalDate();
                 if (!day.isBefore(from) && !day.isAfter(today)) {
                     DashboardStatsDto.ActivityDay activity = day(days, day);
                     activity.setNotes(activity.getNotes() + 1);
@@ -160,7 +162,10 @@ final class DashboardAnalytics {
         if (!ProjectStatus.WON.equals(project.getStatus()) || project.getCreatedAt() == null || signature == null) {
             return;
         }
-        long days = ChronoUnit.DAYS.between(project.getCreatedAt().toLocalDate(), signature.toLocalDate());
+        long days = ChronoUnit.DAYS.between(
+            project.getCreatedAt().atZone(java.time.ZoneId.systemDefault())
+                .withZoneSameInstant(dev.swirlit.indezy.scraping.FrenchDates.PARIS).toLocalDate(),
+            signature.toLocalDate());
         if (days < 0) {
             return;
         }

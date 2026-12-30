@@ -66,9 +66,10 @@ public class AccountDeletionService {
         this.sessionRepository = sessionRepo;
     }
 
-    /** When an account on hold is deleted for good. */
+    /** When an account on hold is deleted for good (Paris calendar date matching user-facing notices). */
     public static LocalDate purgeOn(User user) {
-        return user.getDeletedAt().plus(HOLD).toLocalDate();
+        return user.getDeletedAt().plus(HOLD).atZone(java.time.ZoneOffset.UTC)
+            .withZoneSameInstant(dev.swirlit.indezy.scraping.FrenchDates.PARIS).toLocalDate();
     }
 
     /** Whether the account is on hold and may still be restored: asked for less than 30 days ago, not disabled. */

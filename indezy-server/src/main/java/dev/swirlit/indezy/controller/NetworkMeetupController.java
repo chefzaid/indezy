@@ -67,8 +67,8 @@ public class NetworkMeetupController {
 
     @Operation(summary = "Cancel an event: its organizer or the administrators", description = "Those who answered it are told")
     @DeleteMapping("/{id}")
-    public NetworkMeetupDtos.Meetup cancel(@PathVariable Long id) {
-        return meetups.cancel(SecurityUtils.getCurrentUserId(), id);
+    public NetworkMeetupDtos.Meetup cancel(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        return meetups.cancel(SecurityUtils.getCurrentUserId(), id, version);
     }
 
     @Operation(summary = "Answer an event Going or Interested", description = "409 for a cancelled or past event")

@@ -173,8 +173,15 @@ public class NetworkMeetupService {
     /** Cancels an event: its organizer or the administrators; those who answered are told. */
     @Transactional
     public NetworkMeetupDtos.Meetup cancel(Long userId, Long id) {
+        return cancel(userId, id, null);
+    }
+
+    /** Cancels an event with optional optimistic-lock check: its organizer or the administrators; those who answered are told. */
+    @Transactional
+    public NetworkMeetupDtos.Meetup cancel(Long userId, Long id, Long version) {
         network.requireMember(userId);
         NetworkMeetup meetup = editable(userId, id);
+        OptimisticLocks.check(meetup, version);
         meetup.setCancelled(true);
         meetups.saveAndFlush(meetup);
         List<Long> otherAttendees = attendees.findByMeetupIdOrderByCreatedAtAsc(id).stream()

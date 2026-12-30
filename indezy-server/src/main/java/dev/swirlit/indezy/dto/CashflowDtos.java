@@ -80,7 +80,7 @@ public final class CashflowDtos {
         @Min(0) @Max(52) Integer benchWeeks,
         @Min(0) @Max(20) Integer vacationWeeks,
         @DecimalMin("0") BigDecimal plannedLargeExpense,
-        String plannedExpenseMonth,
+        @jakarta.validation.constraints.Size(max = 7) @jakarta.validation.constraints.Pattern(regexp = "\\d{4}-\\d{2}") String plannedExpenseMonth,
         @DecimalMin("0") BigDecimal monthlyRemunerationDraw
     ) {
         public static final SimulationRequest DEFAULT = new SimulationRequest(

@@ -112,8 +112,10 @@ final class DashboardReminders {
             }
             LocalDateTime created = project.getCreatedAt();
             if (created != null) {
-                added += created.isBefore(monday) ? 0 : 1;
-                latest = latest == null || created.isAfter(latest) ? created : latest;
+                LocalDateTime createdParis = created.atZone(java.time.ZoneId.systemDefault())
+                    .withZoneSameInstant(dev.swirlit.indezy.scraping.FrenchDates.PARIS).toLocalDateTime();
+                added += createdParis.isBefore(monday) ? 0 : 1;
+                latest = latest == null || createdParis.isAfter(latest) ? createdParis : latest;
             }
         }
         long base = weeksLeft <= 4 ? 8 : weeksLeft <= 8 ? 5 : 3;
@@ -236,7 +238,8 @@ final class DashboardReminders {
         if (createdAt == null) {
             return;
         }
-        LocalDate created = createdAt.toLocalDate();
+        LocalDate created = createdAt.atZone(java.time.ZoneId.systemDefault())
+            .withZoneSameInstant(dev.swirlit.indezy.scraping.FrenchDates.PARIS).toLocalDate();
         // Around New Year, the anniversary close to today falls in the year before or after it; a 29 February's is the
         // 28th in other years (withYear).
         LocalDate anniversary = java.util.stream.IntStream.rangeClosed(today.getYear() - 1, today.getYear() + 1)

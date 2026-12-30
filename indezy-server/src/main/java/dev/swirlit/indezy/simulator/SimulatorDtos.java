@@ -660,7 +660,7 @@ public final class SimulatorDtos {
     public record MultiYearStep(int yearOffset, LegalStatus status, BigDecimal tjm, Integer billedDays, Boolean acreEligible, AreMode areMode) {
     }
 
-    public record MultiYearRequest(@Valid @NotNull SimulationInput baseInput, @Size(max = 10) List<MultiYearStep> steps) {
+    public record MultiYearRequest(@Valid @NotNull SimulationInput baseInput, @Size(max = 10) List<@Valid MultiYearStep> steps) {
         public MultiYearRequest {
             steps = steps == null ? List.of() : List.copyOf(steps);
         }

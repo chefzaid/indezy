@@ -213,6 +213,7 @@ public class AccountPurge {
         rows += jdbc.update("DELETE FROM project_time_entries WHERE freelance_id = ?", f);
         rows += jdbc.update("DELETE FROM subcontractor_entries WHERE freelance_id = ?", f);
         rows += jdbc.update("DELETE FROM project_subcontractors WHERE freelance_id = ?", f);
+        rows += jdbc.update("UPDATE network_messages SET card_taken_project_id = NULL WHERE card_taken_project_id IN " + PROJECTS, f);
         rows += jdbc.update("DELETE FROM projects WHERE freelance_id = ?", f);
         rows += jdbc.update("DELETE FROM pipeline_template_steps WHERE template_id IN (SELECT id FROM pipeline_templates WHERE freelance_id = ?)", f);
         rows += jdbc.update("DELETE FROM pipeline_templates WHERE freelance_id = ?", f);

@@ -79,8 +79,8 @@ public class SupportController {
 
     @Operation(summary = "Mark one's own support request as resolved")
     @PostMapping("/support/requests/{id}/resolve")
-    public SupportDtos.Request resolve(@PathVariable Long id) {
-        return support.resolve(SecurityUtils.getCurrentUserId(), id);
+    public SupportDtos.Request resolve(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        return support.resolve(SecurityUtils.getCurrentUserId(), id, version);
     }
 
     @Operation(summary = "Every request to support, open ones first, optionally filtered by kind and search text", description = "Administrators only")
@@ -104,13 +104,13 @@ public class SupportController {
 
     @Operation(summary = "Close a support request without sending a reply", description = "Administrators only")
     @PostMapping("/admin/support/requests/{id}/close")
-    public SupportDtos.Request close(@PathVariable Long id) {
-        return support.close(SecurityUtils.getCurrentUserId(), id);
+    public SupportDtos.Request close(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        return support.close(SecurityUtils.getCurrentUserId(), id, version);
     }
 
     @Operation(summary = "Reopen a closed support request", description = "Administrators only")
     @PostMapping("/admin/support/requests/{id}/reopen")
-    public SupportDtos.Request reopen(@PathVariable Long id) {
-        return support.reopen(SecurityUtils.getCurrentUserId(), id);
+    public SupportDtos.Request reopen(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        return support.reopen(SecurityUtils.getCurrentUserId(), id, version);
     }
 }

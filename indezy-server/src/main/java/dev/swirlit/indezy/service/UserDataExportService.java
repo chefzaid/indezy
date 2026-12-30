@@ -6,7 +6,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.MapperFeature;
 import tools.jackson.databind.json.JsonMapper;
@@ -155,6 +154,15 @@ public class UserDataExportService {
         this.documentTemplates = templateRepo;
     }
 
+    private Transactions transactions = Transactions.inline();
+
+    @Autowired(required = false)
+    void setTransactions(Transactions transactions) {
+        if (transactions != null) {
+            this.transactions = transactions;
+        }
+    }
+
     @Autowired(required = false)
     void setBrandingAndNotificationRepositories(dev.swirlit.indezy.repository.DocumentLogoRepository logoRepo,
                                                 dev.swirlit.indezy.repository.DocumentFontFileRepository fontRepo,
@@ -169,27 +177,29 @@ public class UserDataExportService {
     }
 
     /** The profile of account {@code userId} and the records of its workspace {@code freelanceId}. */
-    @Transactional(readOnly = true)
     public byte[] exportUserData(Long userId, Long freelanceId) {
         log.debug("Exporting account data for user ID: {}", userId);
 
-        Map<String, Object> export = new LinkedHashMap<>();
-        export.put("profile", userService.getUserProfile(userId));
-        export.put("preferences", userService.getUserPreferences(userId));
-        export.put("notificationSettings", userService.getNotificationSettings(userId));
-        export.put("publicProfile", publicProfileService.settings(userId));
-        export.put("networkMembership", networkService.membership(userId));
-        export.put("networkPosts", networkPostService.export(userId));
-        export.put("networkActivity", networkPostService.activity(userId));
-        export.put("networkMessagesSent", networkConversationService.export(userId));
-        export.put("networkReviews", networkReviewService.export(userId));
-        export.put("networkDrafts", networkDraftService.export(userId));
-        export.put("networkOtherActivity", networkDataExport.export(userId));
-        exportNetworkNotifications(userId, export);
-        if (freelanceId != null) {
-            exportWorkspaceData(freelanceId, export);
-        }
-        exportAccountMetadata(userId, export);
+        Map<String, Object> export = transactions.read(() -> {
+            Map<String, Object> snapshot = new LinkedHashMap<>();
+            snapshot.put("profile", userService.getUserProfile(userId));
+            snapshot.put("preferences", userService.getUserPreferences(userId));
+            snapshot.put("notificationSettings", userService.getNotificationSettings(userId));
+            snapshot.put("publicProfile", publicProfileService.settings(userId));
+            snapshot.put("networkMembership", networkService.membership(userId));
+            snapshot.put("networkPosts", networkPostService.export(userId));
+            snapshot.put("networkActivity", networkPostService.activity(userId));
+            snapshot.put("networkMessagesSent", networkConversationService.export(userId));
+            snapshot.put("networkReviews", networkReviewService.export(userId));
+            snapshot.put("networkDrafts", networkDraftService.export(userId));
+            snapshot.put("networkOtherActivity", networkDataExport.export(userId));
+            exportNetworkNotifications(userId, snapshot);
+            if (freelanceId != null) {
+                exportWorkspaceData(freelanceId, snapshot);
+            }
+            exportAccountMetadata(userId, snapshot);
+            return snapshot;
+        });
 
         try {
             // Dates are ISO-8601 text, Jackson 3's default; each record's properties keep their declaration order, as

@@ -84,6 +84,7 @@ public class ProjectDto {
     @Size(max = 255)
     private String workAddress;
     /** Where the mission is worked, as shown: its place of work, else its client's city; read only. */
+    @Size(max = 255)
     private String place;
     /** Months the ESN's non-solicitation clause runs after the mission. */
     @Min(1)
@@ -115,6 +116,7 @@ public class ProjectDto {
 
     /** The day the won mission ended, and why; changed only by ending and resuming it. */
     private LocalDate endedOn;
+    @Size(max = 500)
     private String endReason;
 
     // Related entities
