@@ -108,7 +108,7 @@ optionsBtn.addEventListener('click', () => {
   chrome.runtime.openOptionsPage();
 });
 
-if (glassdoorBtn && isGlassdoorUrl(activeTab?.url)) {
+if (glassdoorBtn && activeTab?.id != null && isGlassdoorUrl(activeTab?.url)) {
   glassdoorBtn.hidden = false;
   glassdoorBtn.addEventListener('click', async () => {
     if (pending) {
@@ -125,7 +125,10 @@ if (glassdoorBtn && isGlassdoorUrl(activeTab?.url)) {
         status.textContent = chrome.i18n.getMessage('popupGlassdoorNotFound');
         return;
       }
-      await chrome.tabs.create({ url: buildGlassdoorImportUrl(baseUrl, snapshot), index: activeTab.index + 1 });
+      await chrome.tabs.create({
+        url: buildGlassdoorImportUrl(baseUrl, snapshot),
+        index: activeTab.index === undefined ? undefined : activeTab.index + 1
+      });
       window.close();
     } catch {
       status.textContent = chrome.i18n.getMessage('popupGlassdoorNotFound');

@@ -45,7 +45,7 @@ The **Season** picker, under the title, narrows the dashboard to one job-hunting
 The reversion rate (taux de réversion) is the share of the gross daily rate you keep. You set it at the top of the **Dashboard → List** view.
 
 1. Open **Dashboard** and switch to **List**.
-2. In the **Reversion Rate** card, type the **Reversion rate (%)**, or your **Income tax / PAS (%)** to work it out (100% less 40% of social charges and the tax).
+2. In the **Reversion Rate** card, type the **Reversion rate (%)**, or your **Income tax / PAS (%)** to work it out (100% less your URSSAF / social contribution rate from **Profile → Billing**, or 40% by default, and the tax).
 3. Click the save icon to keep it in your profile.
 
 Each opportunity then shows its net daily rate and its net monthly and yearly income.

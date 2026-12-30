@@ -174,7 +174,7 @@ data:
             {"refId": "B", "expr": "max(indezy_accounts{namespace=\"apps\",app=\"indezy-server\"})", "legendFormat": "accounts", "instant": true}
           ],
           "fieldConfig": {"defaults": {"unit": "short", "min": 0}, "overrides": []},
-          "options": {"orientation": "horizontal", "displayMode": "basic", "showUnfilled": true}
+          "options": {"orientation": "horizontal", "displayMode": "basic", "showUnfilled": true, "reduceOptions": {"calcs": ["lastNotNull"], "values": false}}
         },
         {
           "id": 16,

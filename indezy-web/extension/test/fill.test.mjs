@@ -367,3 +367,64 @@ test('skips hidden fixed inputs, respects PDF vs DOCX accept, and tolerates malf
     globalThis.getComputedStyle = OriginalGetComputedStyle;
   }
 });
+
+test('guards name-matched CV accept, skips auth autocomplete & non-person names, and resolves aria-labelledby', () => {
+  const makeField = (attrs = {}) => ({
+    tagName: 'INPUT',
+    name: attrs.name ?? '',
+    id: attrs.id ?? '',
+    placeholder: attrs.placeholder ?? '',
+    value: '',
+    disabled: false,
+    readOnly: false,
+    offsetParent: {},
+    files: [],
+    labels: [],
+    getAttribute: key => attrs[key] ?? null,
+    dispatchEvent: () => true
+  });
+  const cvPhoto = makeField({ type: 'file', name: 'cv_photo', accept: 'image/*' });
+  const cvPdf = makeField({ type: 'file', name: 'cv', accept: '.pdf' });
+  const cvDocx = makeField({ type: 'file', name: 'resume_file', accept: '.docx' });
+  const userName = makeField({ name: 'user_name', autocomplete: 'username' });
+  const otpPhone = makeField({ name: 'phone_code', autocomplete: 'one-time-code' });
+  const domainName = makeField({ name: 'domain_name' });
+  const labelledCity = makeField({ id: 'loc', 'aria-labelledby': 'lbl-city' });
+
+  const OriginalDataTransfer = globalThis.DataTransfer;
+  const OriginalFile = globalThis.File;
+  globalThis.DataTransfer = class {
+    constructor() { this._items = []; }
+    get items() { return { add: f => this._items.push(f) }; }
+    get files() { return this._items; }
+  };
+  globalThis.File = class {
+    constructor(parts, name, opts) { this.parts = parts; this.name = name; this.type = opts?.type; }
+  };
+  globalThis.document = {
+    getElementById: id => id === 'lbl-city' ? { textContent: 'City / Ville' } : null,
+    querySelectorAll: selector => {
+      if (selector === 'input[type=file]') return [cvPhoto, cvPdf, cvDocx];
+      if (selector === 'input') return [userName, otpPhone, domainName, labelledCity];
+      return [];
+    }
+  };
+  try {
+    const filled = fillFields(
+      valuesOf({ fullName: 'Léa Martin', phone: '0601020304', city: 'Lyon' }),
+      { name: 'cv.docx', type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', base64: btoa('DOCX') }
+    );
+    assert.equal(filled, 2);
+    assert.equal(cvPhoto.files.length, 0);
+    assert.equal(cvPdf.files.length, 0);
+    assert.equal(cvDocx.files.length, 1);
+    assert.equal(userName.value, '');
+    assert.equal(otpPhone.value, '');
+    assert.equal(domainName.value, '');
+    assert.equal(labelledCity.value, 'Lyon');
+  } finally {
+    delete globalThis.document;
+    globalThis.DataTransfer = OriginalDataTransfer;
+    globalThis.File = OriginalFile;
+  }
+});

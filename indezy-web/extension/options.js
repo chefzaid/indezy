@@ -32,7 +32,6 @@ cvProfile.addEventListener('change', () => {
 /** The CV profiles the token reads, offered after the default choice, the one picked before selected. */
 async function listProfiles(address, secret, preserveSelection = false) {
   const seq = ++listSeq;
-  const previousChoice = cvProfile.value;
   listed = false;
   listedForBase = '';
   listedForToken = '';
@@ -69,6 +68,7 @@ async function listProfiles(address, secret, preserveSelection = false) {
   } catch {
     return 'unreachable';
   }
+  const liveChoice = cvProfile.value;
   for (const option of [...cvProfile.options].slice(2)) {
     option.remove();
   }
@@ -78,8 +78,8 @@ async function listProfiles(address, secret, preserveSelection = false) {
   listed = true;
   listedForBase = address;
   listedForToken = secret;
-  if (preserveSelection && cvChanged && [...cvProfile.options].some(option => option.value === previousChoice)) {
-    cvProfile.value = previousChoice;
+  if (preserveSelection && cvChanged && [...cvProfile.options].some(option => option.value === liveChoice)) {
+    cvProfile.value = liveChoice;
     return 'ok';
   }
   const { cvProfileId } = await chrome.storage.local.get('cvProfileId');
@@ -226,4 +226,4 @@ document.getElementById('form').addEventListener('submit', async event => {
   }
 });
 
-void listProfiles(input.value, token.value);
+void listProfiles(input.value, token.value, true);

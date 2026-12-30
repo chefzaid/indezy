@@ -83,8 +83,8 @@ Current backend rules:
 
 These are the backend's rules. In production, `/api` authenticates each request with Indezy's own token
 (`indezy-api-ingress` and non-buffering `indezy-stream-api-ingress` in `infra/k8s/ingress.yaml`), and the `indezy-sso` ForwardAuth Middleware guards the Keycloak
-exchange (`/api/auth/sso` via `indezy-sso-api-ingress`, whose access token the server checks against Keycloak's keys too). Registering, asking
-for a reset link and asking for the confirmation link again count together, 10 an hour per client address
+exchange (`/api/auth/sso` via `indezy-sso-api-ingress`, whose access token the server checks against Keycloak's keys too). Registering, confirming
+an email, resending the confirmation link, requesting a password reset and submitting a password reset count together, 10 an hour per client address
 (`AccountRequestLimiter`, `indezy.auth.requests-per-hour`), and failed sign-ins lock an email for 15 minutes after 5. Inside the cluster, Prometheus scrapes `/actuator/prometheus` on internal management port `8081`
 and the deploy job reads `/actuator/health` on port `8081` of the service, which the network policy admits.
 
@@ -707,13 +707,13 @@ Indezy defends against volumetric floods, CPU/memory exhaustion, Slowloris conne
      - `AI` (`15/min/user`): `/ai/**`, `*/ai-review`, `*/ai-summary`, `*/contract-analysis`, `*/mission-log/synthesize`, `/network/reviews/client/*/polish`, `/users/cv-profiles/*/translate`, and `/expenses/receipts/*/reading` (preventing rapid bursts from exhausting monthly USD caps).
      - `UPLOAD` (`20/min/user`): all `multipart/form-data` uploads.
      - `HEAVY` (`30/min/user`): PDF/DOCX/ZIP/CSV/`.ics` exports, GDPR `/users/export`, `/users/import*`, `/dossiers/**`, `*/dossier`, `*/style-preview`, `*/template-preview`, `/expenses/report/*`, `/invoices/*/email`, `/quotes/*/email`, `/contacts/*/emails`, `POST /contacts/emails/scheduled{,/*/retry}`, `POST /contacts/emails/reminders`, `POST /users/notifications/test-digest`, `POST /{,users/}push/test`, `POST /support/requests`, `/network/posts/*/preview/refresh`, `POST /projects/*/activity-reports/*/*/{submit,link}`, `POST /network/invitations/contacts/*` and `POST /network/invitations/*/resend`, `POST /testimonials{,/*/renew}`, `POST /projects/*/portal-links`, `POST /bookings/*/cancel`, `POST /invoices/reconciliation`, `GET /invoices/exchange-rate`, `POST /users/webhooks/*/{ping,deliveries/*/retry}`, `POST /prospection-sequences`, `POST /offers/sites/*/refresh`, `POST /network/membership/verification`, `GET /clients/*/{health,external-benchmarks}`, `GET /companies/search`, `GET /network/companies{,/**}`, `GET /network/benchmark`, `GET /analytics/skill-roi`, `GET /projects/review/*`, `GET /offers/skills-gap/trainings`, `/commute/**`, `/users/billing/templates`, `/application-profile/cv`, `/users/cv-profiles/preview`, `/network/stream` SSE stream opens (in addition to the 5-concurrent-stream cap per member), and multi-run simulator endpoints (`compare`, `levers`, `holding`, `are-arce`, `staff-roi`, `crossover`, `optimize`, `sweep`, `project`, `reverse`).
-     - `GENERAL` (`300/min/user`): all remaining authenticated API routes (alongside `AccountRequestLimiter` on `POST /api/users/security/2fa/enable`, `POST /api/users/api-tokens`, `PUT /api/users/password`, `POST /api/users/notifications/test-digest`, `POST /api/push/test`, and `POST /api/users/me/deletion`).
+     - `GENERAL` (`300/min/user`): all remaining authenticated API routes (alongside `AccountRequestLimiter` on `POST /api/users/security/2fa/{enable,verify,disable}`, `POST /api/users/api-tokens`, `POST /api/users/change-password`, `POST /api/users/notifications/test-digest`, `POST /api/{,users/}push/test`, and `POST /api/users/me/deletion`).
    - Skips `OPTIONS` preflights and `/actuator/**` probes.
    - Emits `X-RateLimit-Limit` and `X-RateLimit-Remaining` on every checked response and answers `429 Too Many Requests` with `Retry-After: 60` and a JSON error body when exceeded; logs only the tier, method, and a redacted coarse path prefix (`redactPath`, at most two static segments so capability tokens and IDs never reach logs) at `WARN` (never IPs or PII).
 3. **Per-User Storage Quota (`UserStorageQuotaService`)**:
    - Enforces a configurable total byte ceiling per account + linked workspace (`indezy.storage.quota-bytes` / `INDEZY_STORAGE_QUOTA_BYTES`, default **500 MB**).
    - Aggregates live usage via lightweight SQL/JPQL `SUM` queries (never loading BLOBs into JVM memory) across all 11 database-backed file surfaces: opportunity attachments, compliance vault documents, expense receipts, profile CV, billing templates, logos, custom fonts, letterheads, quote terms PDFs, member network files, and support attachments.
-   - Credits replaced bytes on in-place file replacement (compliance document replacement, CV update, template overwrite) and rejects over-quota uploads with `413 Content Too Large` (`StorageQuotaExceededException`, `Storage Quota Exceeded`).
+   - Credits replaced bytes on in-place file replacement (compliance document replacement, CV update, template overwrite, and billing logo/font/letterhead/quote-terms replacements) and rejects over-quota uploads with `413 Content Too Large` (`StorageQuotaExceededException`, `Storage Quota Exceeded`).
    - Users inspect their live usage and per-category breakdown via `GET /api/users/storage` and in **Profile → Account**.
 4. **Tomcat & Payload Bounds (`application.yml`, controllers & DTOs)**:
    - Tomcat connection hardening: `max-http-request-header-size: 16KB`, `connection-timeout: 15s`, `keep-alive-timeout: 30s`, `max-keep-alive-requests: 100`, `max-http-form-post-size: 2MB`, `max-swallow-size: 2MB`, `accept-count: 100`, `max-connections: 4096`.
@@ -727,9 +727,11 @@ project variables or short-lived GitLab job credentials.
 
 ### Runtime dependency maintenance
 
-Spring Boot 4.2.0 supplies patched Jackson, Log4j, PostgreSQL JDBC and Tomcat
-dependencies, without overrides; its Tomcat 11.0.27 includes the fixes for
-CVE-2026-65182, CVE-2026-65905 and CVE-2026-68525.
+Spring Boot 4.2.0 supplies patched Jackson, Log4j, and PostgreSQL JDBC
+dependencies, while `indezy-server/pom.xml` explicitly overrides Tomcat via
+`<tomcat.version>11.0.29</tomcat.version>` (replacing bundled Tomcat 11.0.27) to
+include the fix for CVE-2026-118028 alongside CVE-2026-65182, CVE-2026-65905,
+and CVE-2026-68525.
 The web runtime uses digest-pinned NGINX 1.30.9 on Alpine, and both
 `Dockerfile.runtime` files run `apk upgrade` before dropping privileges. Rebuild
 and scan packaged images to verify both application and OS dependencies.

@@ -68,11 +68,15 @@ export function fillFields(values, cv) {
     'organization-title': 'title',
     organization: 'company'
   };
-  const NON_PERSON_NAME = /\b(company|entreprise|societe|organi[sz]ation|client|employer|employeur|agency|agence|account|bank|banque|card|carte|file|fichier|project|projet|school|ecole)\b/;
+  const SKIP_AUTOCOMPLETE = new Set(['username', 'current-password', 'new-password', 'one-time-code']);
+  const NON_PERSON_NAME = /\b(company|entreprise|societe|organi[sz]ation|client|employer|employeur|agency|agence|account|bank|banque|card|carte|file|fichier|project|projet|school|ecole|user|login|identifiant|domain|domaine)\b/;
   const splitCamel = value => value ? value.replace(/([a-z\d])([A-Z])/g, '$1 $2') : '';
   const describe = field => {
     const labels = [...(field.labels ?? [])].map(label => label.textContent).join(' ');
-    return [splitCamel(field.name), splitCamel(field.id), field.placeholder, field.getAttribute('aria-label'), labels]
+    const labelledBy = (field.getAttribute('aria-labelledby') || '').trim().split(/\s+/).filter(Boolean)
+      .map(id => (typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById(id)?.textContent : '') || '')
+      .join(' ');
+    return [splitCamel(field.name), splitCamel(field.id), field.placeholder, field.getAttribute('aria-label'), labelledBy, labels]
       .filter(Boolean).join(' ')
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .toLowerCase().replace(/[_\-[\]]+/g, ' ');
@@ -101,8 +105,10 @@ export function fillFields(values, cv) {
         : /\.pdf\b|application\/pdf/i.test(accept);
     };
     const fileInputs = [...document.querySelectorAll('input[type=file]')].filter(field => !field.disabled && !field.files?.length);
-    const cvField = fileInputs.find(field => /\b(cv|resume|curriculum)\b/.test(describe(field))) ??
-      fileInputs.find(field => acceptsCv(field.getAttribute('accept') || ''));
+    const cvField = fileInputs.find(field => {
+      const accept = field.getAttribute('accept') || '';
+      return /\b(cv|resume|curriculum)\b/.test(describe(field)) && (!accept || acceptsCv(accept));
+    }) ?? fileInputs.find(field => acceptsCv(field.getAttribute('accept') || ''));
     if (cvField) {
       try {
         const bytes = Uint8Array.from(atob(cv.base64), character => character.charCodeAt(0));
@@ -148,6 +154,9 @@ export function fillFields(values, cv) {
     } else {
       const autoTokens = (field.getAttribute('autocomplete') || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
       const autoAttr = autoTokens.at(-1) || '';
+      if (SKIP_AUTOCOMPLETE.has(autoAttr)) {
+        continue;
+      }
       const auto = AUTOCOMPLETE[autoAttr];
       const ruleKind = RULES.find(([, pattern]) => pattern.test(text))?.[0];
       if (auto === 'website' && (ruleKind === 'linkedin' || ruleKind === 'github')) {

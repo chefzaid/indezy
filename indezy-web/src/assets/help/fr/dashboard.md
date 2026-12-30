@@ -45,7 +45,7 @@ Le sélecteur **Saison**, sous le titre, limite le tableau de bord à une saison
 Le taux de réversion est la part du TJM brut qui vous reste. Il se règle en haut de **Tableau de bord → Liste**.
 
 1. Ouvrez **Tableau de bord** et passez en vue **Liste**.
-2. Dans la carte **Taux de réversion**, saisissez le **Taux de réversion (%)**, ou votre **Impôt sur le revenu / PAS (%)** pour le calculer (100 % moins 40 % de charges sociales et l'impôt).
+2. Dans la carte **Taux de réversion**, saisissez le **Taux de réversion (%)**, ou votre **Impôt sur le revenu / PAS (%)** pour le calculer (100 % moins votre taux de cotisations URSSAF renseigné dans **Profil → Facturation**, ou 40 % par défaut, et l'impôt).
 3. Cliquez sur l'icône d'enregistrement pour le garder dans votre profil.
 
 Chaque opportunité affiche alors son TJM net, son revenu net mensuel et annuel.

@@ -151,6 +151,16 @@ spec:
                 configMapKeyRef:
                   name: indezy-server-config
                   key: INDEZY_AUTH_EMAIL_VERIFICATION
+            - name: INDEZY_PUBLIC_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: indezy-server-config
+                  key: INDEZY_PUBLIC_URL
+            - name: INDEZY_MAIL_FROM
+              valueFrom:
+                configMapKeyRef:
+                  name: indezy-server-config
+                  key: INDEZY_MAIL_FROM
             # Saved search emails: without the key nothing is sent, and the app keeps serving.
             - name: RESEND_API_KEY
               valueFrom:
