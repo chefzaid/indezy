@@ -12,10 +12,11 @@ import { askBeforeClosing } from './ask-before-closing';
 @Component({ selector: 'app-typed-dialog', imports: [ReactiveFormsModule], template: '<input [formControl]="note">' })
 class TypedDialogComponent {
   readonly note = new FormControl('');
-  private readonly dialogRef = inject(MatDialogRef<TypedDialogComponent>);
+  applied = false;
+  private readonly dialogRef = inject(MatDialogRef<TypedDialogComponent, boolean>);
 
   constructor() {
-    askBeforeClosing(this.dialogRef, () => this.note.dirty);
+    askBeforeClosing(this.dialogRef, () => this.note.dirty, () => this.applied);
   }
 }
 
@@ -69,6 +70,17 @@ describe('askBeforeClosing', () => {
     escape();
     flush();
     expect(closed()).toBeTrue();
+  }));
+
+  it('preserves the dialog result callback on backdrop/Escape close', fakeAsync(() => {
+    const ref = TestBed.inject(MatDialog).open(TypedDialogComponent);
+    let closeValue: unknown;
+    ref.afterClosed().subscribe(val => closeValue = val);
+    flush();
+    ref.componentInstance.applied = true;
+    escape();
+    flush();
+    expect(closeValue).toBeTrue();
   }));
 
   it('leaves a dialog shown inline, or with a stand-in for its reference, as it is', () => {

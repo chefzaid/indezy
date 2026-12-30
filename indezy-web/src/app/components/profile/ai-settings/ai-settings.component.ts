@@ -1,5 +1,6 @@
 import { finalize } from 'rxjs';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, ViewChild, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, EventEmitter, OnInit, Output, ViewChild, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -34,6 +35,8 @@ import { UserManagementService } from '../../../services/user-management/user-ma
 export class AiSettingsComponent implements OnInit {
   /** The form's directive, reset with it after a send so its emptied fields show no error. */
   @ViewChild('keyForm') private keyForm?: FormGroupDirective;
+  /** Emitted after saving autopilot so the parent Profile tab refreshes its cached User @Version. */
+  @Output() readonly userMutated = new EventEmitter<void>();
 
   private readonly ai = inject(AiService);
   private readonly fb = inject(FormBuilder);
@@ -41,12 +44,14 @@ export class AiSettingsComponent implements OnInit {
   private readonly confirm = inject(ConfirmDialogService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly users = inject(UserManagementService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly models = AI_MODELS;
   readonly tasks = AI_TASKS;
   status: AiStatus | null = null;
   /** Whether the daily autopilot run triages the new offers overnight; null until read. */
   autopilot: boolean | null = null;
+  private preferencesVersion?: number;
   /** While the autopilot's change is saved: its switch waits for the answer. */
   savingAutopilot = false;
   saving = false;
@@ -57,10 +62,15 @@ export class AiSettingsComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.ai.status().subscribe({ next: status => this.show(status), error: () => undefined });
-    this.users.getUserPreferences().subscribe({
+    this.ai.status().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: status => this.show(status), error: () => undefined });
+    this.loadPreferences();
+  }
+
+  private loadPreferences(): void {
+    this.users.getUserPreferences().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: preferences => {
         this.autopilot = preferences.autopilot === true;
+        this.preferencesVersion = preferences.version;
         this.changes.markForCheck();
       },
       error: () => undefined
@@ -69,22 +79,35 @@ export class AiSettingsComponent implements OnInit {
 
   /** Turns the daily autopilot run on or off; failing, the switch goes back. */
   setAutopilot(event: MatSlideToggleChange): void {
+    if (this.savingAutopilot) {
+      return;
+    }
     const on = event.checked;
+    const version = this.users.currentUserVersion?.() ?? this.preferencesVersion;
+    const payload = version !== undefined ? { autopilot: on, version } : { autopilot: on };
     this.savingAutopilot = true;
-    this.users.updateUserPreferences({ autopilot: on }).pipe(
+    this.users.updateUserPreferences(payload).pipe(
       finalize(() => {
         this.savingAutopilot = false;
         this.changes.markForCheck();
-      })
+      }),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: preferences => {
         this.autopilot = preferences.autopilot === true;
+        this.preferencesVersion = preferences.version ?? this.preferencesVersion;
+        this.userMutated.emit();
         this.notifications.success(on ? 'ai.settings.autopilotOn' : 'ai.settings.autopilotOff');
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (error: unknown) => {
         event.source.checked = !on;
-        this.notifications.error('ai.settings.autopilotError');
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.loadPreferences();
+        } else {
+          this.notifications.error('ai.settings.autopilotError');
+        }
         this.changes.markForCheck();
       }
     });
@@ -107,7 +130,7 @@ export class AiSettingsComponent implements OnInit {
     }
     const { apiKey, model } = this.form.getRawValue();
     this.saving = true;
-    this.ai.setKey(apiKey.trim(), model).subscribe({
+    this.ai.setKey(apiKey.trim(), model).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: status => {
         this.resetAfterSubmit(this.keyForm, { apiKey: '', model });
         this.show(status);
@@ -123,6 +146,9 @@ export class AiSettingsComponent implements OnInit {
 
   /** Uses {@code model} for the task with the member's own key; null brings back the key's model or the task's own. */
   chooseModel(task: AiTask, model: AiModel | null): void {
+    if (this.saving) {
+      return;
+    }
     const chosen: Partial<Record<AiTask, AiModel>> = { ...(this.status?.chosen ?? {}) };
     if (model) {
       chosen[task] = model;
@@ -130,7 +156,7 @@ export class AiSettingsComponent implements OnInit {
       delete chosen[task];
     }
     this.saving = true;
-    this.ai.setTaskModels(chosen).subscribe({
+    this.ai.setTaskModels(chosen).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: status => {
         this.show(status);
         this.notifications.success('ai.settings.taskModelSaved');
@@ -144,12 +170,14 @@ export class AiSettingsComponent implements OnInit {
   }
 
   removeKey(): void {
-    this.confirm.confirm({ messageKey: 'ai.settings.removeKeyConfirm', danger: true }).subscribe(confirmed => confirmed && this.dropKey());
+    this.confirm.confirm({ messageKey: 'ai.settings.removeKeyConfirm', danger: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(confirmed => confirmed && this.dropKey());
   }
 
   private dropKey(): void {
     this.saving = true;
-    this.ai.removeKey().subscribe({
+    this.ai.removeKey().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: status => {
         this.show(status);
         this.notifications.success('ai.settings.keyRemoved');

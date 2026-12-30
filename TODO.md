@@ -23,7 +23,7 @@ Twelfth codebase-verified consolidation pass fixing the unwired `INDEZY_PUBLIC_U
   - Add 10 hot JPA `@Index`es across `Invoice` (x3 seller assets), `Quote` (x3 seller assets), `NetworkFile` (x2), `JobOfferState`, `Expense`, and `Project`.
   - Add `Pass12FlowsIntegrationTest.java` plus targeted unit tests closing JaCoCo branch gaps (`Document{Letterhead,Font,Terms,Logo}Service`, `OfferSearchProfileHelper`, `FrenchGeography`).
 
-- [ ] **Batch CZ — Frontend Shared `User.@Version` Sync, Newly Versioned Endpoints, Backdrop/Escape 409 Fix, `OnPush`/Race Recovery, Guards, WCAG, i18n & Karma Tests**
+- [x] **Batch CZ — Frontend Shared `User.@Version` Sync, Newly Versioned Endpoints, Backdrop/Escape 409 Fix, `OnPush`/Race Recovery, Guards, WCAG, i18n & Karma Tests**
   - Add shared `User.version` sync on `UserManagementService` + `(userMutated)` from `AiSettingsComponent` & `InboxWatcherComponent`, wire `version` + `409` reload recovery on `PublicProfile` (distinguishing `changedMeanwhile` vs slug-taken `409`), `UserPreferences` (all 5 callers), `UserNotifications`, `NetworkAbout` (+ `aboutVersion` refresh), `ProjectDetail.persistStatus`, `AiDebriefDialog`, and `CvHistoryDialog.restore`.
   - Preserve `changed` return values on backdrop/Escape close in `askBeforeClosing` & the 4 AI dialogs (`AiFit`, `AiNegotiation`, `AiDebrief`, `AiInterview`).
   - Fix `OfferFiltersComponent` (`ChangeDetectorRef` + inner `catchError`), `OnPush` `markForCheck()` across 6 more components (`Invoices`, `Quotes`, `Expenses`, `AvailabilityEmails`, `AvailabilityWaitingQueue`, `ProfileCvImportDialog`), `ngOnChanges` HTTP races across 9 widgets/components, and `takeUntilDestroyed` teardown.

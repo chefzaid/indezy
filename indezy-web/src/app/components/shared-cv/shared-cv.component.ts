@@ -7,7 +7,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { currentLanguage, getAppLocale } from '../../shared/locale/app-locale';
 import { Subject, Subscription, takeUntil } from 'rxjs';
 import { PublicCvShare } from '../../models';
 import { CvShareService } from '../../services/cv-profile/cv-share.service';
@@ -49,7 +50,7 @@ import { dashedWords } from '../../shared/utils/dashed-words';
               <span class="meta-badge">{{ ('cvShares.' + (shared.layout === 'NAMED' ? 'named' : 'anonymous')) | translate }}</span>
               <span class="meta-badge">{{ ('clients.form.activityReport.languages.' + shared.language) | translate }}</span>
             </div>
-            <p class="until">{{ 'cvShares.page.until' | translate:{ date: (shared.expiresAt | date:'medium') } }}</p>
+            <p class="until">{{ 'cvShares.page.until' | translate:{ date: (shared.expiresAt | date:'medium':undefined:activeLocale) } }}</p>
             <div class="actions">
               <button mat-flat-button color="primary" type="button" (click)="download('PDF')" [disabled]="downloading !== null" data-shared-cv-pdf>
                 @if (downloading === 'PDF') {
@@ -106,7 +107,12 @@ export class SharedCvComponent implements OnInit, OnDestroy {
   private readonly service = inject(CvShareService);
   private readonly notifications = inject(NotificationService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
+
+  get activeLocale(): string {
+    return getAppLocale(currentLanguage(this.translate));
+  }
   private readonly destroy$ = new Subject<void>();
   private loadSub?: Subscription;
   private previewSub?: Subscription;
@@ -143,6 +149,7 @@ export class SharedCvComponent implements OnInit, OnDestroy {
     } else {
       applyFragment(this.route.snapshot.fragment);
     }
+    this.translate.onLangChange?.pipe(takeUntil(this.destroy$)).subscribe(() => this.changes.markForCheck());
   }
 
   ngOnDestroy(): void {

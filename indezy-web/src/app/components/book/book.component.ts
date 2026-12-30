@@ -10,7 +10,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { currentLanguage, getAppLocale } from '../../shared/locale/app-locale';
 
 import { BookingConfirmation, PublicBookingPage } from '../../models';
 import { BookingService } from '../../services/booking/booking.service';
@@ -35,6 +36,11 @@ export class BookComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly bookings = inject(BookingService);
   private readonly confirm = inject(ConfirmDialogService);
+  private readonly translate = inject(TranslateService);
+
+  get activeLocale(): string {
+    return getAppLocale(currentLanguage(this.translate));
+  }
 
   page: PublicBookingPage | null = null;
   loading = true;

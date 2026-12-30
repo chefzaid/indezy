@@ -23,7 +23,7 @@ const DECLINED_KEY = 'indezy.offers.declinedBlockSuggestions';
       <p class="suggestion" role="status" [attr.data-block-suggestion]="suggestion.name">
         <mat-icon aria-hidden="true">visibility_off</mat-icon>
         <span>{{ 'offers.blockSuggestion.text' | translate:{ count: suggestion.hidden, name: suggestion.name } }}</span>
-        <button mat-button type="button" (click)="block(suggestion)" data-block-suggestion-accept>
+        <button mat-button type="button" (click)="block(suggestion)" [disabled]="blocking.has(suggestion.name)" data-block-suggestion-accept>
           {{ 'offers.blockSuggestion.accept' | translate }}
         </button>
         <button mat-button type="button" (click)="decline(suggestion)" data-block-suggestion-decline>

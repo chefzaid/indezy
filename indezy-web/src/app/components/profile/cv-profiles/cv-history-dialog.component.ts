@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -173,6 +175,7 @@ export class CvHistoryDialogComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly dialogRef = inject<MatDialogRef<CvHistoryDialogComponent, boolean>>(MatDialogRef);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   revisions: CvProfileRevision[] | null = null;
   private sources: CvProfileSources | null = null;
@@ -182,7 +185,9 @@ export class CvHistoryDialogComponent implements OnInit {
   restoring = false;
 
   ngOnInit(): void {
-    forkJoin([this.service.history(this.profile.id), this.service.sources(true).pipe(catchError(() => of(null)))]).subscribe({
+    forkJoin([this.service.history(this.profile.id), this.service.sources(true).pipe(catchError(() => of(null)))])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: ([revisions, sources]) => {
         this.revisions = revisions;
         this.sources = sources;
@@ -224,19 +229,27 @@ export class CvHistoryDialogComponent implements OnInit {
 
   /** Sets the profile back as the revision has it, once confirmed; as it is now, kept in the history. */
   restore(revision: CvProfileRevision): void {
+    if (this.restoring) {
+      return;
+    }
     this.confirm.confirm({ titleKey: 'cvHistory.restoreTitle', messageKey: 'cvHistory.restoreMessage', confirmKey: 'cvHistory.restore' })
       .pipe(filter(Boolean), switchMap(() => {
         this.restoring = true;
-        return this.service.restore(this.profile.id, revision.id);
-      })).subscribe({
+        this.changes.markForCheck();
+        return this.profile.version !== undefined
+          ? this.service.restore(this.profile.id, revision.id, this.profile.version)
+          : this.service.restore(this.profile.id, revision.id);
+      }), takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.restoring = false;
           this.notifications.success('cvHistory.restored');
           this.dialogRef.close(true);
         },
-        error: () => {
+        error: (error: unknown) => {
           this.restoring = false;
-          this.notifications.error('cvHistory.error');
+          this.notifications.error(error instanceof HttpErrorResponse && error.status === 409
+            ? 'errors.recordChangedMeanwhile'
+            : 'cvHistory.error');
           this.changes.markForCheck();
         }
       });

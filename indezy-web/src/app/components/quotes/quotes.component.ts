@@ -294,6 +294,7 @@ export class QuotesComponent implements OnInit {
       error: () => {
         this.openingDialog = false;
         this.notifications.error('quotes.loadError');
+        this.cdr.markForCheck();
       }
     });
   }
@@ -404,6 +405,7 @@ export class QuotesComponent implements OnInit {
       error: (error: HttpErrorResponse) => {
         this.billingInFlight = false;
         this.notifications.error(quoteErrorKey(error, 'quotes.saveError'));
+        this.cdr.markForCheck();
       }
     });
   }
@@ -418,15 +420,18 @@ export class QuotesComponent implements OnInit {
           return;
         }
         this.busyQuoteIds.add(quote.id);
+        this.cdr.markForCheck();
         this.quoteService.delete(quote.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
           next: () => {
             this.busyQuoteIds.delete(quote.id);
             this.quotes = this.quotes.filter(item => item.id !== quote.id);
             this.notifications.success('quotes.deleted');
+            this.cdr.markForCheck();
           },
           error: () => {
             this.busyQuoteIds.delete(quote.id);
             this.notifications.error('common.deleteError');
+            this.cdr.markForCheck();
           }
         });
       });
@@ -452,16 +457,19 @@ export class QuotesComponent implements OnInit {
       return;
     }
     this.busyQuoteIds.add(quoteId);
+    this.cdr.markForCheck();
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: quote => {
         this.busyQuoteIds.delete(quoteId);
         const known = this.quotes.some(item => item.id === quote.id);
         this.quotes = known ? this.quotes.map(item => item.id === quote.id ? quote : item) : [quote, ...this.quotes];
         this.notifications.success(successKey);
+        this.cdr.markForCheck();
       },
       error: (error: HttpErrorResponse) => {
         this.busyQuoteIds.delete(quoteId);
         this.notifications.error(quoteErrorKey(error, 'quotes.saveError'));
+        this.cdr.markForCheck();
       }
     });
   }
@@ -476,6 +484,7 @@ export class QuotesComponent implements OnInit {
       error: (error: HttpErrorResponse) => {
         this.notifications.error(quoteErrorKey(error, 'quotes.saveError'));
         failed?.(error);
+        this.cdr.markForCheck();
       }
     });
   }

@@ -9,7 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Title } from '@angular/platform-browser';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { currentLanguage } from '../../shared/locale/app-locale';
+import { currentLanguage, getAppLocale } from '../../shared/locale/app-locale';
 import { Subject, of, takeUntil } from 'rxjs';
 
 import { Education, PublicProfile } from '../../models';
@@ -98,6 +98,10 @@ export class PublicProfileComponent implements OnInit, OnDestroy {
     this.seo.clear();
     this.destroy$.next();
     this.destroy$.complete();
+  }
+
+  get activeLocale(): string {
+    return getAppLocale(currentLanguage(this.translate));
   }
 
   get fullName(): string {

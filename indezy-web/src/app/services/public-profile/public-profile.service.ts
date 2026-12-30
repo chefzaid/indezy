@@ -1,9 +1,10 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpContext } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { PublicProfile, PublicProfileSettings } from '../../models';
+import { UserManagementService } from '../user-management/user-management.service';
 
 /** The account's public profile: its settings, and the page anyone with the link reads. */
 @Injectable({
@@ -11,15 +12,20 @@ import { PublicProfile, PublicProfileSettings } from '../../models';
 })
 export class PublicProfileService {
   private readonly API_URL = environment.apiUrl;
+  private readonly users = inject(UserManagementService, { optional: true });
 
   constructor(private readonly http: HttpClient) {}
 
   settings(): Observable<PublicProfileSettings> {
-    return this.http.get<PublicProfileSettings>(`${this.API_URL}/users/public-profile`);
+    return this.http.get<PublicProfileSettings>(`${this.API_URL}/users/public-profile`)
+      .pipe(tap(settings => this.users?.syncUserVersion?.(settings?.version)));
   }
 
   save(settings: PublicProfileSettings): Observable<PublicProfileSettings> {
-    return this.http.put<PublicProfileSettings>(`${this.API_URL}/users/public-profile`, settings);
+    const version = settings.version ?? this.users?.currentUserVersion?.();
+    const payload = version !== undefined ? { ...settings, version } : settings;
+    return this.http.put<PublicProfileSettings>(`${this.API_URL}/users/public-profile`, payload)
+      .pipe(tap(saved => this.users?.syncUserVersion?.(saved?.version)));
   }
 
   /** A shown profile; 404 when the address is unknown or the profile turned off. The page tells a failure itself. */

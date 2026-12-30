@@ -26,7 +26,7 @@
       </mat-form-field>
       <mat-form-field appearance="outline">
         <mat-label>{{ 'trainings.fields.cost' | translate }}</mat-label>
-        <input matInput inputmode="decimal" formControlName="cost" data-training-cost>
+        <input matInput inputmode="decimal" maxlength="16" formControlName="cost" data-training-cost>
         <span matTextSuffix>€</span>
       </mat-form-field>
     </div>
@@ -72,7 +72,7 @@
       </div>
       <mat-form-field appearance="outline">
         <mat-label>{{ 'trainings.fields.fundedAmount' | translate }}</mat-label>
-        <input matInput inputmode="decimal" formControlName="fundedAmount">
+        <input matInput inputmode="decimal" maxlength="16" formControlName="fundedAmount">
         <span matTextSuffix>€</span>
       </mat-form-field>
     }

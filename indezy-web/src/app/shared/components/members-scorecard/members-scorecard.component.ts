@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input, OnChanges, SimpleChanges, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
+import { Subscription } from 'rxjs';
 
 import { EsnFigures, EsnScorecardService } from '../../../services/esn-scorecard/esn-scorecard.service';
 import { EsnFiguresComponent } from './esn-figures.component';
@@ -60,13 +62,19 @@ export class MembersScorecardComponent implements OnChanges {
 
   private readonly scorecards = inject(EsnScorecardService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
-  ngOnChanges(): void {
+  ngOnChanges(changes?: SimpleChanges): void {
+    if (changes && !changes['clientId']) {
+      return;
+    }
+    this.loadSub?.unsubscribe();
     this.figures = undefined;
     if (!this.clientId) {
       return;
     }
-    this.scorecards.company(this.clientId).subscribe({
+    this.loadSub = this.scorecards.company(this.clientId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: figures => {
         this.figures = figures;
         this.changes.markForCheck();

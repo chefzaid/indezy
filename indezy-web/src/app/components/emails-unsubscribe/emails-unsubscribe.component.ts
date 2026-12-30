@@ -103,6 +103,9 @@ export class EmailsUnsubscribeComponent implements OnInit {
   }
 
   unsubscribe(): void {
+    if (this.sending) {
+      return;
+    }
     this.sending = true;
     this.failed = false;
     const call: Observable<unknown> = this.kind === 'saved-search' ?
@@ -128,6 +131,9 @@ export class EmailsUnsubscribeComponent implements OnInit {
   }
 
   unsubscribeAll(): void {
+    if (this.sending) {
+      return;
+    }
     this.sending = true;
     this.failed = false;
     const url = this.kind === 'saved-search' ?

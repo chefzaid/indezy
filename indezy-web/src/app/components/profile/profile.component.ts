@@ -270,11 +270,12 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
     this.isUpdating = true;
     const formValue = this.profileForm.value;
 
+    const version = this.userManagementService.currentUserVersion?.() ?? this.userProfile?.version;
     const updatedProfile: Partial<UserProfile> = {
       ...formValue,
       birthDate: toIsoDate(formValue.birthDate) ?? null,
       availabilityDate: toIsoDate(formValue.availabilityDate) ?? null,
-      ...(this.userProfile?.version !== undefined ? { version: this.userProfile.version } : {})
+      ...(version !== undefined ? { version } : {})
     };
 
     const before = this.userProfile;

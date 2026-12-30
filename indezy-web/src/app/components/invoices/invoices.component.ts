@@ -245,6 +245,7 @@ export class InvoicesComponent implements OnInit {
       error: () => {
         this.openingDialog = false;
         this.notifications.error('invoices.loadError');
+        this.cdr.markForCheck();
       }
     });
   }
@@ -274,6 +275,7 @@ export class InvoicesComponent implements OnInit {
       error: () => {
         this.openingDialog = false;
         this.notifications.error('invoices.loadError');
+        this.cdr.markForCheck();
       }
     });
   }
@@ -370,6 +372,7 @@ export class InvoicesComponent implements OnInit {
       error: (error: HttpErrorResponse) => {
         this.creatingCreditNote = false;
         this.notifications.error(invoiceErrorKey(error, 'invoices.saveError'));
+        this.cdr.markForCheck();
       }
     });
   }
@@ -381,7 +384,11 @@ export class InvoicesComponent implements OnInit {
       return;
     }
     this.busyInvoiceIds.add(invoice.id);
-    this.apply(this.invoiceService.setPaid(invoice.id, null).pipe(finalize(() => this.busyInvoiceIds.delete(invoice.id))), 'invoices.unpaidDone');
+    this.cdr.markForCheck();
+    this.apply(this.invoiceService.setPaid(invoice.id, null).pipe(finalize(() => {
+      this.busyInvoiceIds.delete(invoice.id);
+      this.cdr.markForCheck();
+    })), 'invoices.unpaidDone');
   }
 
   remove(invoice: Invoice): void {
@@ -393,6 +400,7 @@ export class InvoicesComponent implements OnInit {
         return;
       }
       this.busyInvoiceIds.add(invoice.id);
+      this.cdr.markForCheck();
       this.invoiceService.delete(invoice.id).subscribe({
         next: () => {
           this.busyInvoiceIds.delete(invoice.id);
@@ -401,10 +409,12 @@ export class InvoicesComponent implements OnInit {
           if (invoice.activityReportId) {
             this.loadInvoiceable();
           }
+          this.cdr.markForCheck();
         },
         error: () => {
           this.busyInvoiceIds.delete(invoice.id);
           this.notifications.error('common.deleteError');
+          this.cdr.markForCheck();
         }
       });
     });
@@ -485,6 +495,7 @@ export class InvoicesComponent implements OnInit {
       error: (error: HttpErrorResponse) => {
         this.notifications.error(invoiceErrorKey(error, 'invoices.saveError'));
         failed?.(error);
+        this.cdr.markForCheck();
       }
     });
   }

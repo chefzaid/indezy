@@ -203,7 +203,11 @@ export class AiDebriefDialogComponent implements OnInit, OnDestroy {
   hearing = '';
 
   constructor() {
-    askBeforeClosing(this.dialogRef, () => this.notes.dirty && !this.debrief && !this.reading);
+    askBeforeClosing(
+      this.dialogRef,
+      () => this.notes.dirty && !this.debrief && !this.reading,
+      () => this.roundAdded || this.moved || this.stepUpdated
+    );
   }
 
   ngOnInit(): void {
@@ -294,16 +298,22 @@ export class AiDebriefDialogComponent implements OnInit, OnDestroy {
     }
     this.moving = true;
     const reason = status === ProjectStatus.LOST ? this.debrief?.reason ?? undefined : undefined;
-    this.projects.updateStatus(this.data.projectId, status, reason ? { lostReason: reason } : undefined).subscribe({
+    const refusal = reason ? { lostReason: reason } : undefined;
+    const request$ = this.data.project?.version !== undefined
+      ? this.projects.updateStatus(this.data.projectId, status, refusal, this.data.project.version)
+      : this.projects.updateStatus(this.data.projectId, status, refusal);
+    request$.subscribe({
       next: () => {
         this.moving = false;
         this.moved = true;
         this.notifications.success('dashboard.suggestions.applied');
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.moving = false;
-        this.notifications.error('dashboard.suggestions.error');
+        this.notifications.error(error instanceof HttpErrorResponse && error.status === 409
+          ? 'errors.recordChangedMeanwhile'
+          : 'dashboard.suggestions.error');
         this.changes.markForCheck();
       }
     });
@@ -322,9 +332,11 @@ export class AiDebriefDialogComponent implements OnInit, OnDestroy {
         this.notifications.success('ai.debrief.stepUpdated');
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.updatingStep = false;
-        this.notifications.error('ai.debrief.stepUpdateError');
+        this.notifications.error(error instanceof HttpErrorResponse && error.status === 409
+          ? 'errors.recordChangedMeanwhile'
+          : 'ai.debrief.stepUpdateError');
         this.changes.markForCheck();
       }
     });

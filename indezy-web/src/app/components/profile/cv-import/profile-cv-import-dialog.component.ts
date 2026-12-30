@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Injector, ProviderToken, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Injector, ProviderToken, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -75,6 +76,7 @@ export class ProfileCvImportDialogComponent {
   private readonly data = inject<CvImportData>(MAT_DIALOG_DATA);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
 
   private optionalService<T>(token: ProviderToken<T>): T | null {
     try {
@@ -168,12 +170,15 @@ export class ProfileCvImportDialogComponent {
 
   constructor() {
     askBeforeClosing(this.dialogRef, () => !!this.reading && !this.saving && this.anyChosen);
-    this.cvs.info().subscribe({
+    this.cvs.info().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: cv => {
         this.keptName = cv?.fileName ?? null;
         this.changes.markForCheck();
       },
-      error: () => this.keptName = null
+      error: () => {
+        this.keptName = null;
+        this.changes.markForCheck();
+      }
     });
   }
 
@@ -197,7 +202,7 @@ export class ProfileCvImportDialogComponent {
       return;
     }
     this.loading = true;
-    this.cvs.download().subscribe({
+    this.cvs.download().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blob => this.readFile(new File([blob], name, { type: blob.type }), false, true),
       error: () => {
         this.loading = false;
@@ -218,7 +223,7 @@ export class ProfileCvImportDialogComponent {
     // Without AI (none set up, the allowance spent, the provider down), the CV is read by its headings instead.
     const source = linkedIn ? this.users.linkedInImport(file) : this.ai.profileImport(file).pipe(catchError((error: HttpErrorResponse) =>
       error.status === 400 ? throwError(() => error) : this.users.cvImport(file).pipe(tap(() => withoutAi = true))));
-    forkJoin([source, known, names, experiences, educations]).subscribe({
+    forkJoin([source, known, names, experiences, educations]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ([reading, trainings, skillNames, held, studied]) => {
         this.loading = false;
         if (withoutAi) {
@@ -301,7 +306,8 @@ export class ProfileCvImportDialogComponent {
     const safeAdditions = additions.map(obs =>
       obs.pipe(catchError((error: HttpErrorResponse) => of({ __importError: error }))));
     this.saving = true;
-    forkJoin(safeAdditions).subscribe(results => {
+    this.changes.markForCheck();
+    forkJoin(safeAdditions).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(results => {
       const firstFailure = results.find(
         (r): r is { __importError: HttpErrorResponse } => Boolean(r && typeof r === 'object' && '__importError' in r));
       if (!firstFailure) {

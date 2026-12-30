@@ -12,7 +12,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { currentLanguage } from '../../shared/locale/app-locale';
+import { currentLanguage, getAppLocale } from '../../shared/locale/app-locale';
 import { environment } from '../../../environments/environment';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { AuthService } from '../../services/auth/auth.service';
@@ -82,13 +82,13 @@ const SENIORITIES = ['JUNIOR', 'CONFIRMED', 'SENIOR', 'EXPERT'];
       @if (loading) {
         <div class="loading-container"><mat-spinner diameter="36" [attr.aria-label]="'common.loading' | translate"></mat-spinner></div>
       } @else if (report) {
-        <p class="period">{{ 'marketReport.period' | translate:{ from: (report.from | date:'longDate'), to: (report.to | date:'longDate'),
-          count: (report.offers | number) } }}</p>
+        <p class="period">{{ 'marketReport.period' | translate:{ from: (report.from | date:'longDate':undefined:activeLocale), to: (report.to | date:'longDate':undefined:activeLocale),
+          count: (report.offers | number:undefined:activeLocale) } }}</p>
         @if (report.overall; as overall) {
           <section class="card overall" data-market-report-overall>
             <h2>{{ 'marketReport.overall' | translate }}</h2>
-            <p class="big">{{ overall.median | number }} €</p>
-            <p class="range">{{ 'marketReport.range' | translate:{ low: (overall.low | number), high: (overall.high | number) } }}</p>
+            <p class="big">{{ overall.median | number:undefined:activeLocale }} €</p>
+            <p class="range">{{ 'marketReport.range' | translate:{ low: (overall.low | number:undefined:activeLocale), high: (overall.high | number:undefined:activeLocale) } }}</p>
           </section>
         }
         @if (report.skills.length) {
@@ -143,15 +143,15 @@ const SENIORITIES = ['JUNIOR', 'CONFIRMED', 'SENIOR', 'EXPERT'];
                           {{ skill.skill }}
                         }
                       </th>
-                      <td>{{ skill.figure.offers | number }}</td>
-                      <td>{{ skill.figure.median | number }} €</td>
-                      <td>{{ skill.figure.low | number }}–{{ skill.figure.high | number }} €</td>
+                      <td>{{ skill.figure.offers | number:undefined:activeLocale }}</td>
+                      <td>{{ skill.figure.median | number:undefined:activeLocale }} €</td>
+                      <td>{{ skill.figure.low | number:undefined:activeLocale }}–{{ skill.figure.high | number:undefined:activeLocale }} €</td>
                       <td>{{ change(skill.figure.median, skill.previousMedian) }}</td>
                       @if (selectedRegion) {
-                        <td data-market-report-skill-region>{{ skill.byRegion[selectedRegion] ? (skill.byRegion[selectedRegion] | number) + ' €' : '—' }}</td>
+                        <td data-market-report-skill-region>{{ skill.byRegion[selectedRegion] ? (skill.byRegion[selectedRegion] | number:undefined:activeLocale) + ' €' : '—' }}</td>
                       }
                       @for (seniority of seniorities; track seniority) {
-                        <td>{{ skill.bySeniority[seniority] ? (skill.bySeniority[seniority] | number) + ' €' : '—' }}</td>
+                        <td>{{ skill.bySeniority[seniority] ? (skill.bySeniority[seniority] | number:undefined:activeLocale) + ' €' : '—' }}</td>
                       }
                     </tr>
                   }
@@ -168,11 +168,11 @@ const SENIORITIES = ['JUNIOR', 'CONFIRMED', 'SENIOR', 'EXPERT'];
                 <li [class.active]="selectedRegion === region.regionCode">
                   <button type="button" class="region-pick" [attr.aria-pressed]="selectedRegion === region.regionCode" (click)="toggleRegion(region.regionCode)">
                     <span>{{ region.name }}</span>
-                    <strong>{{ region.figure.median | number }} €</strong>
+                    <strong>{{ region.figure.median | number:undefined:activeLocale }} €</strong>
                   </button>
                   <small>
                     {{ 'marketReport.missionsCount' | translate:{ count: region.figure.offers } }} ·
-                    {{ region.figure.low | number }}–{{ region.figure.high | number }} €
+                    {{ region.figure.low | number:undefined:activeLocale }}–{{ region.figure.high | number:undefined:activeLocale }} €
                     @if (auth.isAuthenticated()) {
                       · <a class="drilldown" [routerLink]="['/offers']" [queryParams]="{ regions: region.regionCode }">{{ 'marketReport.viewOffers' | translate }}</a>
                     }
@@ -241,10 +241,15 @@ export class MarketReportComponent implements OnInit, OnDestroy {
   /** The quarter last asked for, read again on **Retry**. */
   private quarter: string | null = null;
 
+  get activeLocale(): string {
+    return getAppLocale(currentLanguage(this.translate));
+  }
+
   ngOnInit(): void {
     const initialQuarter = this.route.snapshot?.queryParamMap?.get('quarter') ?? null;
     this.load(initialQuarter);
     this.applySeo();
+    this.translate.onLangChange?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.changes.markForCheck());
   }
 
   ngOnDestroy(): void {

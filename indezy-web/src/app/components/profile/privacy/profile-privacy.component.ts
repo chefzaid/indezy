@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, EventEmitter, OnInit, Output, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
@@ -117,6 +118,9 @@ export class ProfilePrivacyComponent implements OnInit {
 
   /** Saves a switch; failing, it goes back as it was. */
   set(key: Switch, event: MatSlideToggleChange): void {
+    if (this.saving.has(key)) {
+      return;
+    }
     const on = event.checked;
     this.saving.add(key);
     this.save(key, on).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -128,16 +132,24 @@ export class ProfilePrivacyComponent implements OnInit {
         this.notifications.success('profile.privacy.saved');
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.saving.delete(key);
         event.source.checked = !on;
-        this.notifications.error('profile.privacy.saveError');
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.load();
+        } else {
+          this.notifications.error('profile.privacy.saveError');
+        }
         this.changes.markForCheck();
       }
     });
   }
 
   private save(key: Switch, on: boolean): Observable<unknown> {
+    const version = this.users.currentUserVersion?.() ?? this.preferences?.version ?? this.emails?.version;
+    const withVersion = <T extends object>(payload: T): T & { version?: number } =>
+      version !== undefined ? { ...payload, version } : payload;
     switch (key) {
       case 'contactSuggestions':
         return this.network.setContactSuggestions(on).pipe(tap(membership => this.membership = membership));
@@ -153,11 +165,11 @@ export class ProfilePrivacyComponent implements OnInit {
       case 'presence':
         return this.messages.saveMessaging({ [key]: on }).pipe(tap(settings => this.messaging = settings));
       case 'shareRates':
-        return this.users.updateUserPreferences({ shareRates: on }).pipe(tap(preferences => this.preferences = preferences));
+        return this.users.updateUserPreferences(withVersion({ shareRates: on })).pipe(tap(preferences => this.preferences = preferences));
       case 'shareEsnRecords':
-        return this.users.updateUserPreferences({ shareEsnRecords: on }).pipe(tap(preferences => this.preferences = preferences));
+        return this.users.updateUserPreferences(withVersion({ shareEsnRecords: on })).pipe(tap(preferences => this.preferences = preferences));
       default:
-        return this.users.updateNotificationSettings({ [key]: on }).pipe(tap(settings => this.emails = settings));
+        return this.users.updateNotificationSettings(withVersion({ [key]: on })).pipe(tap(settings => this.emails = settings));
     }
   }
 

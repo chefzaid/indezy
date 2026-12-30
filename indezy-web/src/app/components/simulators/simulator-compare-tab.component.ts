@@ -20,15 +20,15 @@ import { pureOperatingExpenses, simulatorAlertCssClass, simulatorAlertIcon } fro
     <div class="tab-panel" data-sim-tab-compare>
       <div class="section-toolbar">
         <div class="toolbar-actions">
-          <button mat-stroked-button type="button" (click)="toggleAllStatuses.emit()" data-sim-toggle-statuses>
+          <button mat-stroked-button type="button" (click)="toggleAllStatuses.emit()" [attr.aria-pressed]="showAllStatuses" data-sim-toggle-statuses>
             <mat-icon>{{ showAllStatuses ? 'unfold_less' : 'unfold_more' }}</mat-icon>
             {{ (showAllStatuses ? 'simulators.compare.showCore' : 'simulators.compare.showAll') | translate }}
           </button>
-          <button mat-stroked-button type="button" (click)="toggleChartTable.emit()">
+          <button mat-stroked-button type="button" (click)="toggleChartTable.emit()" [attr.aria-pressed]="showChartTable">
             <mat-icon>{{ showChartTable ? 'bar_chart' : 'table_chart' }}</mat-icon>
             {{ (showChartTable ? 'simulators.compare.showChart' : 'simulators.compare.showChartTable') | translate }}
           </button>
-          <button mat-stroked-button type="button" (click)="toggleCrossover.emit()" data-sim-toggle-crossover>
+          <button mat-stroked-button type="button" (click)="toggleCrossover.emit()" [attr.aria-pressed]="showCrossover" data-sim-toggle-crossover>
             <mat-icon>show_chart</mat-icon>
             {{ 'simulators.compare.showCrossover' | translate }}
           </button>

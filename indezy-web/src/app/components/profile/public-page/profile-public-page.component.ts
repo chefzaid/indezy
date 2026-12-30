@@ -18,6 +18,7 @@ import { CvProfileService } from '../../../services/cv-profile/cv-profile.servic
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ProfileCvService } from '../../../services/profile-cv/profile-cv.service';
 import { PublicProfileService } from '../../../services/public-profile/public-profile.service';
+import { UserManagementService } from '../../../services/user-management/user-management.service';
 import { TestimonialsSectionComponent } from '../testimonials/testimonials-section.component';
 import { CopyService } from '../../../shared/services/copy.service';
 
@@ -70,6 +71,7 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
   /** The address as saved, which the link shows. */
   savedSlug: string | null = null;
   savedEnabled = false;
+  private version?: number;
   isSaving = false;
   /** Whether the settings could not be read: their form stays locked, saved from its defaults it would turn the page off. */
   unread = false;
@@ -82,15 +84,23 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
     keptCvs?.info?.().pipe(catchError(() => of(null)), takeUntil(this.destroy$)).subscribe(cv => {
       this.keptCv = cv;
     });
+    this.loadSettings();
+  }
+
+  private loadSettings(): void {
     this.profiles.settings().pipe(takeUntil(this.destroy$)).subscribe({
       next: settings => {
+        this.unread = false;
         this.savedSlug = settings.slug;
         this.savedEnabled = settings.enabled;
+        this.version = settings.version;
+        this.optionalService(UserManagementService)?.syncUserVersion?.(settings.version);
         this.form.setValue({
           enabled: settings.enabled,
           slug: settings.slug ?? slugFrom(this.name),
           cvProfileId: settings.useKeptCv ? this.keptCvSentinel : (settings.cvProfileId ?? null)
         });
+        this.form.markAsPristine();
         this.form.enable();
       },
       error: () => {
@@ -139,14 +149,18 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
     }
     this.isSaving = true;
     const useKeptCv = cvProfileId === this.keptCvSentinel;
-    const payload = useKeptCv
+    const version = this.optionalService(UserManagementService)?.currentUserVersion?.() ?? this.version;
+    const base = useKeptCv
       ? { enabled, slug: chosen || null, cvProfileId: null, useKeptCv: true }
       : { enabled, slug: chosen || null, cvProfileId: cvProfileId ?? null };
+    const payload = version !== undefined ? { ...base, version } : base;
     this.profiles.save(payload).pipe(takeUntil(this.destroy$)).subscribe({
       next: saved => {
         this.isSaving = false;
         this.savedSlug = saved.slug;
         this.savedEnabled = saved.enabled;
+        this.version = saved.version;
+        this.optionalService(UserManagementService)?.syncUserVersion?.(saved.version);
         this.form.setValue({
           enabled: saved.enabled,
           slug: saved.slug ?? '',
@@ -159,6 +173,13 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
       error: (error: HttpErrorResponse) => {
         this.isSaving = false;
         if (error.status === 409) {
+          const message = String(error.error?.message ?? '');
+          if (/changed meanwhile|modified concurrently|optimistic/i.test(message)) {
+            this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+              .pipe(takeUntil(this.destroy$))
+              .subscribe(() => this.loadSettings());
+            return;
+          }
           this.form.controls.slug.setErrors({ taken: true });
           return;
         }

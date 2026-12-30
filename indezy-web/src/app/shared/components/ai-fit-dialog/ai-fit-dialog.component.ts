@@ -53,7 +53,7 @@ export class AiFitDialogComponent {
   errorKey: string | null = null;
 
   constructor() {
-    askBeforeClosing(this.dialogRef, () => !!this.form.controls.priorities.value.trim());
+    askBeforeClosing(this.dialogRef, () => !!this.form.controls.priorities.value.trim(), () => this.rateApplied);
   }
 
   private optionalService<T>(token: ProviderToken<T>): T | null {

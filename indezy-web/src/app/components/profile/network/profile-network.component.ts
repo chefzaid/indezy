@@ -84,6 +84,7 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
   /** The About section shown on the member's page, and whether their won missions are listed there. */
   readonly aboutForm = this.fb.group({ about: ['', Validators.maxLength(1000)], showMissions: false });
   private aboutLoaded = false;
+  private aboutVersion?: number;
   isSavingAbout = false;
 
   /** Saves the About section and whether the won missions show. */
@@ -97,19 +98,43 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
       return;
     }
     this.isSavingAbout = true;
-    this.network.saveAbout(this.aboutForm.getRawValue()).subscribe({
+    const raw = this.aboutForm.getRawValue();
+    const payload = this.aboutVersion !== undefined ? { ...raw, version: this.aboutVersion } : raw;
+    this.network.saveAbout(payload).pipe(takeUntil(this.destroy$)).subscribe({
       next: about => {
         this.isSavingAbout = false;
+        this.aboutVersion = about.version;
         this.aboutForm.setValue({ about: about.about ?? '', showMissions: about.showMissions });
         this.aboutForm.markAsPristine();
         this.notifications.success('profile.network.aboutSaved');
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.isSavingAbout = false;
-        this.notifications.error('profile.network.saveError');
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .pipe(takeUntil(this.destroy$))
+            .subscribe(() => this.reloadAbout(true));
+        } else {
+          this.notifications.error('profile.network.saveError');
+        }
         this.changes.markForCheck();
       }
+    });
+  }
+
+  /** Refreshes the cached NetworkMember @Version for About (or reloads About fields after a 409). */
+  private reloadAbout(resetForm = false): void {
+    this.network.myAbout(true).pipe(takeUntil(this.destroy$)).subscribe({
+      next: about => {
+        this.aboutVersion = about.version;
+        if (resetForm) {
+          this.aboutForm.setValue({ about: about.about ?? '', showMissions: about.showMissions });
+          this.aboutForm.markAsPristine();
+        }
+        this.changes.markForCheck();
+      },
+      error: () => undefined
     });
   }
 
@@ -159,6 +184,9 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
         next: settings => {
           this.noticesOff = settings.off;
           this.noticesEmailed = settings.emailed ?? [];
+          if (this.aboutLoaded) {
+            this.reloadAbout(false);
+          }
         },
         error: () => this.notifications.error('profile.network.saveError')
       });
@@ -218,6 +246,9 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
       next: membership => {
         this.isSaving = false;
         this.show(membership);
+        if (joined && this.aboutLoaded) {
+          this.reloadAbout(false);
+        }
         this.notifications.success(joined ? 'profile.network.saved' : 'profile.network.joined');
       },
       error: (error: HttpErrorResponse) => {
@@ -237,11 +268,17 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
 
   /** Asks the public registry whether the billing SIRET is the member's own business; says why not when it is not. */
   verify(): void {
+    if (this.isVerifying) {
+      return;
+    }
     this.isVerifying = true;
     this.network.verify().pipe(takeUntil(this.destroy$)).subscribe({
       next: membership => {
         this.isVerifying = false;
         this.show(membership);
+        if (this.aboutLoaded) {
+          this.reloadAbout(false);
+        }
         this.notifications.success('profile.network.verifiedDone');
       },
       error: (error: HttpErrorResponse) => {
@@ -267,10 +304,17 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
       });
   }
 
+  private readonly liftingRestrictions = new Set<string>();
+
   /** Stops muting or blocking a member listed here. */
   lift(kind: 'muted' | 'blocked', member: MemberCard): void {
+    const key = `${kind}:${member.handle}`;
+    if (this.liftingRestrictions.has(key)) {
+      return;
+    }
+    this.liftingRestrictions.add(key);
     const request = kind === 'muted' ? this.network.mute(member.handle, false) : this.network.block(member.handle, false);
-    request.subscribe({
+    request.pipe(finalize(() => this.liftingRestrictions.delete(key)), takeUntil(this.destroy$)).subscribe({
       next: () => {
         this.restrictions = { ...this.restrictions!, [kind]: this.restrictions![kind].filter(item => item.handle !== member.handle) };
         this.notifications.success(kind === 'muted' ? 'network.page.unmutedDone' : 'network.page.unblockedDone');
@@ -286,6 +330,9 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
 
   /** Shows or hides read receipts, or who is typing, both ways. */
   setMessaging(key: keyof MessagingSettings, on: boolean): void {
+    if (this.savingMessaging.has(key)) {
+      return;
+    }
     this.savingMessaging.add(key);
     this.messagesApi.saveMessaging({ [key]: on }).pipe(
       finalize(() => {
@@ -311,6 +358,7 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
       this.aboutLoaded = true;
       this.network.myAbout().pipe(takeUntil(this.destroy$)).subscribe({
         next: about => {
+          this.aboutVersion = about.version;
           this.aboutForm.setValue({ about: about.about ?? '', showMissions: about.showMissions });
           this.aboutForm.markAsPristine();
           this.changes.markForCheck();

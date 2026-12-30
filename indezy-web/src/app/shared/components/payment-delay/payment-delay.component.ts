@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input, OnChanges, SimpleChanges, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
+import { Subscription } from 'rxjs';
 
 import { PaymentDelay } from '../../../models';
 import { InvoiceService } from '../../../services/invoice/invoice.service';
@@ -45,20 +47,29 @@ export class PaymentDelayComponent implements OnChanges {
 
   private readonly invoices = inject(InvoiceService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
-  ngOnChanges(): void {
+  ngOnChanges(changes?: SimpleChanges): void {
+    if (changes && !changes['clientId']) {
+      return;
+    }
+    this.loadSub?.unsubscribe();
     this.delay = undefined;
     if (!this.clientId) {
       return;
     }
     const clientId = this.clientId;
     // Without invoices (or their feature), the line stays empty.
-    this.invoices.paymentDelays().subscribe({
+    this.loadSub = this.invoices.paymentDelays().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: delays => {
         this.delay = delays.find(delay => delay.clientId === clientId);
         this.changes.markForCheck();
       },
-      error: () => this.delay = undefined
+      error: () => {
+        this.delay = undefined;
+        this.changes.markForCheck();
+      }
     });
   }
 }

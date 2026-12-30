@@ -8,7 +8,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { currentLanguage, getAppLocale } from '../../shared/locale/app-locale';
 
 import { PublicComplianceDocument, PublicCompliancePack } from '../../models';
 import { ComplianceService } from '../../services/compliance/compliance.service';
@@ -33,7 +34,12 @@ export class CompliancePackComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly compliance = inject(ComplianceService);
   private readonly notifications = inject(NotificationService);
+  private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
+
+  get activeLocale(): string {
+    return getAppLocale(currentLanguage(this.translate));
+  }
   private loadSub?: Subscription;
 
   pack: PublicCompliancePack | null = null;

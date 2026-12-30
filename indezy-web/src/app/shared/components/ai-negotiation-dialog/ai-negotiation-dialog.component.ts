@@ -14,6 +14,7 @@ import { NotificationService } from '../../../services/notification/notification
 import { ProjectService } from '../../../services/project/project.service';
 import { ProjectEmailDialogComponent } from '../../../components/projects/project-email/project-email-dialog.component';
 import { CopyService } from '../../services/copy.service';
+import { askBeforeClosing } from '../../guards/ask-before-closing';
 
 export interface AiNegotiationDialogData {
   projectId: number;
@@ -113,6 +114,10 @@ export class AiNegotiationDialogComponent implements OnInit {
   applyingRate = false;
   rateApplied = false;
   errorKey: string | null = null;
+
+  constructor() {
+    askBeforeClosing(this.dialogRef, () => false, () => this.rateApplied);
+  }
 
   private optionalService<T>(token: ProviderToken<T>): T | null {
     try {

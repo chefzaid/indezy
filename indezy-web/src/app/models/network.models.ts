@@ -263,6 +263,7 @@ export interface PostSearchFilters {
 export interface NetworkAbout {
   about: string | null;
   showMissions: boolean;
+  version?: number;
 }
 
 /** A mission the member won, as their page lists it: never its client. */

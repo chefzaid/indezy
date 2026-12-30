@@ -57,7 +57,7 @@ export interface ScenarioDiffItem {
                   <div class="sc-main">
                     <mat-checkbox [checked]="selectedDiffIds.includes(s.id)" (change)="toggleDiffSelection.emit(s.id)"
                       [attr.aria-label]="'simulators.scenarios.selectDiff' | translate"></mat-checkbox>
-                    <button mat-icon-button type="button" (click)="toggleFavorite.emit(s)" [attr.aria-label]="'simulators.scenarios.favorite' | translate">
+                    <button mat-icon-button type="button" (click)="toggleFavorite.emit(s)" [attr.aria-pressed]="s.favorite" [attr.aria-label]="'simulators.scenarios.favorite' | translate">
                       <mat-icon>{{ s.favorite ? 'star' : 'star_border' }}</mat-icon>
                     </button>
                     <div>

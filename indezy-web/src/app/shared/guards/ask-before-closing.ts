@@ -10,7 +10,11 @@ import { ConfirmDialogService } from '../services/confirm-dialog.service';
  * before. Called from the dialog's constructor, where `inject` works; a dialog shown inline, or given a stand-in for a
  * dialog reference, is left as it is.
  */
-export function askBeforeClosing(dialog: MatDialogRef<unknown> | null | undefined, changed: () => boolean): void {
+export function askBeforeClosing<R = unknown>(
+  dialog: MatDialogRef<unknown, R> | null | undefined,
+  changed: () => boolean,
+  result?: () => R
+): void {
   if (!(dialog instanceof MatDialogRef)) {
     return;
   }
@@ -23,5 +27,5 @@ export function askBeforeClosing(dialog: MatDialogRef<unknown> | null | undefine
       filter(leave => leave === true),
       takeUntil(dialog.afterClosed())
     )
-    .subscribe(() => dialog.close());
+    .subscribe(() => dialog.close(result?.()));
 }

@@ -294,7 +294,7 @@
                   <mat-icon>euro</mat-icon>
                   <span>{{ project.fixedBudget | number:'1.0-0' }} € ({{ 'offers.card.forfaitBudget' | translate }})</span>
                   <span class="net-rate" [matTooltip]="'projects.reversion.netTooltip' | translate">
-                    ({{ 'projects.reversion.net' | translate }} : {{ getNetForfait(project) | number:'1.0-0' }} €)
+                    ({{ 'projects.reversion.net' | translate }}: {{ getNetForfait(project) | number:'1.0-0' }} €)
                   </span>
                 </div>
               } @else if (project.dailyRate) {
@@ -302,7 +302,7 @@
                   <mat-icon>euro</mat-icon>
                   <span>{{ project.dailyRate | number:'1.0-0' }} €{{ 'common.perDay' | translate }}</span>
                   <span class="net-rate" [matTooltip]="'projects.reversion.netTooltip' | translate">
-                    ({{ 'projects.reversion.net' | translate }} : {{ getNetDailyRate(project) | number:'1.0-0' }} €)
+                    ({{ 'projects.reversion.net' | translate }}: {{ getNetDailyRate(project) | number:'1.0-0' }} €)
                   </span>
                 </div>
                 <div class="detail-item revenue-item">

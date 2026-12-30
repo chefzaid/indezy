@@ -34,6 +34,7 @@
             </div>
             <div class="hero-actions">
               <button mat-stroked-button type="button" (click)="toggleWatch(profile.summary)"
+                [attr.aria-pressed]="isWatched(profile.summary.companyKey)"
                 [disabled]="watchBusyKey === profile.summary.companyKey" data-watch-company>
                 <mat-icon>{{ isWatched(profile.summary.companyKey) ? 'notifications_active' : 'notifications_none' }}</mat-icon>
                 {{ (isWatched(profile.summary.companyKey) ? 'network.companies.watching' : 'network.companies.watch') | translate }}
@@ -179,11 +180,11 @@
                       <span class="muted">{{ r.updatedAt | date:'mediumDate' }}</span>
                     </div>
                     <p class="review-text">{{ r.text }}</p>
-                    @if (r.pros) { <p class="note-line"><strong>{{ 'clients.reviews.pros' | translate }} :</strong> {{ r.pros }}</p> }
-                    @if (r.cons) { <p class="note-line"><strong>{{ 'clients.reviews.cons' | translate }} :</strong> {{ r.cons }}</p> }
-                    @if (r.advice) { <p class="note-line"><strong>{{ 'clients.reviews.advice' | translate }} :</strong> {{ r.advice }}</p> }
+                    @if (r.pros) { <p class="note-line"><strong>{{ 'clients.reviews.pros' | translate }}:</strong> {{ r.pros }}</p> }
+                    @if (r.cons) { <p class="note-line"><strong>{{ 'clients.reviews.cons' | translate }}:</strong> {{ r.cons }}</p> }
+                    @if (r.advice) { <p class="note-line"><strong>{{ 'clients.reviews.advice' | translate }}:</strong> {{ r.advice }}</p> }
                     @if (!r.mine) {
-                      <button mat-button type="button" (click)="toggleHelpful(r)" [disabled]="votingReviewId === r.id" data-profile-helpful>
+                      <button mat-button type="button" (click)="toggleHelpful(r)" [attr.aria-pressed]="r.helpfulVotedByMe" [disabled]="votingReviewId === r.id" data-profile-helpful>
                         <mat-icon>{{ r.helpfulVotedByMe ? 'thumb_up' : 'thumb_up_off_alt' }}</mat-icon>
                         {{ 'clients.reviews.helpful' | translate }} ({{ r.helpfulCount ?? 0 }})
                       </button>

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, Input, OnChanges, Output, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, Input, OnChanges, Output, SimpleChanges, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
@@ -83,7 +83,10 @@ export class ContactInteractionsComponent implements OnChanges {
   saving = false;
   today = toIsoDate(new Date());
 
-  ngOnChanges(): void {
+  ngOnChanges(changes?: SimpleChanges): void {
+    if (changes && !changes['contactId']) {
+      return;
+    }
     // Another record shown (the page reused for it): what was being written belonged to the one before.
     if (this.shownId !== undefined && this.contactId !== this.shownId) {
       this.formOpen = false;
@@ -92,7 +95,7 @@ export class ContactInteractionsComponent implements OnChanges {
     this.load();
     const freelanceId = this.authService.getUser()?.id;
     if (freelanceId && !this.projects.length) {
-      this.projectService.getByFreelanceId(freelanceId, true).subscribe({
+      this.projectService.getByFreelanceId(freelanceId, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: projects => this.projects = projects.filter(project => !project.archivedAt)
           .sort((a, b) => a.role.localeCompare(b.role)),
         // The opportunity is optional: exchanges are recorded without one.

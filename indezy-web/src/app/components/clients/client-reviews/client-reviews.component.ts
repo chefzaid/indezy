@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnChanges, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnChanges, SimpleChanges, inject } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -206,7 +206,10 @@ export class ClientReviewsComponent implements OnChanges {
       .filter(entry => entry.count > 0);
   }
 
-  ngOnChanges(): void {
+  ngOnChanges(changes?: SimpleChanges): void {
+    if (changes && !changes['clientId']) {
+      return;
+    }
     // Another record shown (the page reused for it): what was being written belonged to the one before.
     if (this.shownId !== undefined && this.clientId !== this.shownId) {
       this.writing = false;

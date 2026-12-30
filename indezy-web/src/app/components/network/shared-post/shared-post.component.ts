@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input, OnChanges, SimpleChanges, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
+import { Subscription } from 'rxjs';
 
 import { NetworkPost } from '../../../models';
 import { NetworkService } from '../../../services/network/network.service';
@@ -39,15 +41,21 @@ import { MemberAvatarComponent } from '../avatar/member-avatar.component';
 export class SharedPostComponent implements OnChanges {
   private readonly network = inject(NetworkService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
   @Input({ required: true }) postId!: number;
   post: NetworkPost | null = null;
   gone = false;
 
-  ngOnChanges(): void {
+  ngOnChanges(changes?: SimpleChanges): void {
+    if (changes && !changes['postId']) {
+      return;
+    }
+    this.loadSub?.unsubscribe();
     this.post = null;
     this.gone = false;
-    this.network.onePost(this.postId, true).subscribe({
+    this.loadSub = this.network.onePost(this.postId, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: post => {
         this.post = post;
         this.changes.markForCheck();

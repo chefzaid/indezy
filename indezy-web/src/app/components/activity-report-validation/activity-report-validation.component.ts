@@ -11,7 +11,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { currentLanguage, getAppLocale } from '../../shared/locale/app-locale';
 import { Subject, Subscription, takeUntil } from 'rxjs';
 
 import { PublicActivityReport } from '../../models';
@@ -53,7 +54,13 @@ export class ActivityReportValidationComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly reports = inject(ActivityReportService);
   private readonly notifications = inject(NotificationService);
+  private readonly translate = inject(TranslateService);
   private readonly locale = inject(LOCALE_ID);
+
+  get activeLocale(): string {
+    const lang = this.translate?.getCurrentLang?.() || this.translate?.currentLang;
+    return lang === 'en' || lang === 'fr' ? getAppLocale(currentLanguage(this.translate)) : this.locale;
+  }
   private readonly injector = inject(Injector);
   private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
   private readonly commentInput = viewChild<ElementRef<HTMLTextAreaElement>>('commentInput');
@@ -144,13 +151,13 @@ export class ActivityReportValidationComponent implements OnInit, OnDestroy {
     if (!this.view) {
       return '';
     }
-    const label = formatDate(new Date(this.view.report.year, this.view.report.month - 1, 1), 'MMMM y', this.locale);
+    const label = formatDate(new Date(this.view.report.year, this.view.report.month - 1, 1), 'MMMM y', this.activeLocale);
     return label.charAt(0).toUpperCase() + label.slice(1);
   }
 
   get decidedAt(): string {
     const decided = this.view?.report.decidedAt;
-    return decided ? `${formatDate(decided, 'mediumDate', this.locale)} ${formatDate(decided, 'shortTime', this.locale)}` : '';
+    return decided ? `${formatDate(decided, 'mediumDate', this.activeLocale)} ${formatDate(decided, 'shortTime', this.activeLocale)}` : '';
   }
 
   approve(): void {

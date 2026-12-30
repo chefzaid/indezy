@@ -81,8 +81,9 @@
                         </button>
                       }
                     </mat-menu>
-                    <button mat-icon-button class="favorite-btn"
+                    <button mat-icon-button type="button" class="favorite-btn"
                       [class.is-favorite]="card.isFavorite"
+                      [attr.aria-pressed]="card.isFavorite"
                       (click)="toggleFavorite(card, $event)"
                       [matTooltip]="(card.isFavorite ? 'kanban.unpinFavorite' : 'kanban.pinFavorite') | translate"
                       [attr.aria-label]="(card.isFavorite ? 'kanban.unpinFavorite' : 'kanban.pinFavorite') | translate">

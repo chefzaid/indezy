@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, OnInit, Output, inject } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, OnInit, Output, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -41,6 +43,7 @@ export class ProfileNotificationsComponent implements OnInit {
   private readonly offerAlerts = inject(OfferAlertsService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly capabilities = inject(CapabilitiesService);
+  private readonly destroyRef = inject(DestroyRef);
 
   settings?: UserNotificationSettings;
   loading = true;
@@ -79,7 +82,7 @@ export class ProfileNotificationsComponent implements OnInit {
   load(): void {
     this.loading = true;
     this.loadFailed = false;
-    this.users.getNotificationSettings().subscribe({
+    this.users.getNotificationSettings().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: settings => {
         this.settings = settings;
         this.loading = false;
@@ -92,7 +95,7 @@ export class ProfileNotificationsComponent implements OnInit {
       }
     });
     if (this.network && typeof this.networkService.notificationSettings === 'function') {
-      this.networkService.notificationSettings()?.subscribe({
+      this.networkService.notificationSettings()?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: netSettings => {
           this.noticesOff = netSettings.off;
           this.noticesEmailed = netSettings.emailed ?? [];
@@ -116,7 +119,7 @@ export class ProfileNotificationsComponent implements OnInit {
     this.networkService.saveNotificationSettings(
       channel === 'OFF' ? [...off, type] : off,
       channel === 'EMAIL' ? [...emailed, type] : emailed
-    ).pipe(finalize(() => this.savingChannels.delete(type))).subscribe({
+    ).pipe(finalize(() => this.savingChannels.delete(type)), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: saved => {
         this.noticesOff = saved.off;
         this.noticesEmailed = saved.emailed ?? [];
@@ -132,7 +135,7 @@ export class ProfileNotificationsComponent implements OnInit {
       return;
     }
     this.sendingTestDigest = true;
-    this.users.sendTestDigest().pipe(finalize(() => this.sendingTestDigest = false)).subscribe({
+    this.users.sendTestDigest().pipe(finalize(() => this.sendingTestDigest = false), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => this.notifications.success('profile.notifications.testDigestSent'),
       error: () => this.notifications.error('profile.notifications.testDigestError')
     });
@@ -146,12 +149,12 @@ export class ProfileNotificationsComponent implements OnInit {
       messageKey: 'profile.notifications.unsubscribeAllConfirm',
       confirmKey: 'profile.notifications.unsubscribeAll',
       danger: true
-    }).subscribe(confirmed => {
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (!confirmed) {
         return;
       }
       this.unsubscribingAll = true;
-      this.users.unsubscribeAllEmails().pipe(finalize(() => this.unsubscribingAll = false)).subscribe({
+      this.users.unsubscribeAllEmails().pipe(finalize(() => this.unsubscribingAll = false), takeUntilDestroyed(this.destroyRef)).subscribe({
         next: saved => {
           this.settings = saved;
           this.noticesEmailed = [];
@@ -182,13 +185,20 @@ export class ProfileNotificationsComponent implements OnInit {
   private save(update: Partial<UserNotificationSettings>, undo: () => void, which?: Switch): void {
     const keys = Object.keys(update) as (keyof UserNotificationSettings)[];
     const before = this.settings;
+    const version = this.users.currentUserVersion?.() ?? this.settings?.version;
+    const payload = version !== undefined ? { ...update, version } : update;
     keys.forEach(key => this.saving.add(key));
-    this.users.updateNotificationSettings(update).pipe(
-      finalize(() => keys.forEach(key => this.saving.delete(key)))
+    this.users.updateNotificationSettings(payload).pipe(
+      finalize(() => keys.forEach(key => this.saving.delete(key))),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: saved => {
         // Only what this change saved: another switch's answer may come after it.
-        this.settings = { ...this.settings!, ...only(saved, keys) };
+        this.settings = {
+          ...this.settings!,
+          ...only(saved, keys),
+          ...(saved.version !== undefined ? { version: saved.version } : {})
+        };
         if (which === 'newOffersBadge') {
           if (saved.newOffersBadge) {
             this.offerAlerts.start();
@@ -199,10 +209,15 @@ export class ProfileNotificationsComponent implements OnInit {
         this.notifications.success('profile.notificationsUpdated');
         this.userMutated.emit();
       },
-      error: () => {
+      error: (error: unknown) => {
         undo();
         if (before) {
           this.settings = { ...this.settings!, ...only(before, keys) };
+        }
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.load();
+          return;
         }
         this.notifications.error('profile.errors.updatingNotifications');
       }

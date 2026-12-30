@@ -1,11 +1,12 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input, OnChanges, SimpleChanges, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
-import { EMPTY, switchMap } from 'rxjs';
+import { EMPTY, Subscription, switchMap } from 'rxjs';
 
 import { ContactStanding } from '../../../models';
 import { CapabilitiesService } from '../../../services/admin/capabilities.service';
@@ -71,6 +72,8 @@ export class ContactInviteComponent implements OnChanges {
   private readonly notifications = inject(NotificationService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
   @Input({ required: true }) contactId!: number;
   /** The contact's name, for the confirmation. */
@@ -78,13 +81,17 @@ export class ContactInviteComponent implements OnChanges {
   standing: ContactStanding | null = null;
   sending = false;
 
-  ngOnChanges(): void {
+  ngOnChanges(changes?: SimpleChanges): void {
+    if (changes && !changes['contactId']) {
+      return;
+    }
+    this.loadSub?.unsubscribe();
     this.standing = null;
     if (this.capabilities.snapshot().features.SOCIAL_NETWORK === false) {
       return;
     }
     // A visitor of the network (409) or a contact out of reach shows nothing.
-    this.invitations.standing(this.contactId).subscribe({
+    this.loadSub = this.invitations.standing(this.contactId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: standing => {
         this.standing = standing.standing === 'NO_EMAIL' ? null : standing;
         this.changes.markForCheck();

@@ -9,6 +9,7 @@ import { NetworkService } from '../../../services/network/network.service';
 import { PostImpressionsService } from '../../../services/network/post-impressions.service';
 import { SendPostDialogComponent } from '../send-post/send-post-dialog.component';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { ConfidentialityGuardService } from '../confidentiality/confidentiality-guard.service';
 import { PostCardComponent, segments } from './post-card.component';
 import { ReportDialogComponent } from '../report-dialog/report-dialog.component';
@@ -28,6 +29,7 @@ describe('PostCardComponent', () => {
   let network: jasmine.SpyObj<NetworkService>;
   let notifications: jasmine.SpyObj<NotificationService>;
   let impressions: jasmine.SpyObj<PostImpressionsService>;
+  let confirm: jasmine.SpyObj<ConfirmDialogService>;
 
   function configure(): void {
     network = jasmine.createSpyObj('NetworkService', ['react', 'likers', 'closeComments', 'comments', 'editPost', 'onePost', 'postVersions', 'bookmark',
@@ -35,9 +37,11 @@ describe('PostCardComponent', () => {
     network.comments.and.returnValue(of([]));
     impressions = jasmine.createSpyObj('PostImpressionsService', ['seen']);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(true));
     TestBed.configureTestingModule({ imports: [PostCardComponent, TranslateModule.forRoot()], providers: [provideRouter([]),
       { provide: NetworkService, useValue: network }, { provide: NotificationService, useValue: notifications },
-      { provide: PostImpressionsService, useValue: impressions }] });
+      { provide: PostImpressionsService, useValue: impressions }, { provide: ConfirmDialogService, useValue: confirm }] });
   }
 
   it('pins the author\'s post on their page, then unpins it, and says when it cannot', () => {
@@ -470,6 +474,11 @@ describe('PostCardComponent', () => {
     component.retractVote();
     expect(notifications.error).toHaveBeenCalledWith('network.poll.voteError');
 
+    confirm.confirm.and.returnValue(of(false));
+    component.closePoll();
+    expect(network.closePoll).not.toHaveBeenCalled();
+
+    confirm.confirm.and.returnValue(of(true));
     network.closePoll.and.returnValue(of(linkPost));
     component.closePoll();
     expect(network.closePoll).toHaveBeenCalledWith(4);

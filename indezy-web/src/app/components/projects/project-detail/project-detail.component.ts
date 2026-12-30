@@ -389,7 +389,11 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
   private persistStatus(status: ProjectStatus, refusal?: Refusal): void {
     const projectId = this.project!.id!;
     this.isUpdatingStatus = true;
-    this.projectService.updateStatus(projectId, status, refusal)
+    const version = this.project!.version;
+    const request$ = version !== undefined
+      ? this.projectService.updateStatus(projectId, status, refusal, version)
+      : this.projectService.updateStatus(projectId, status, refusal);
+    request$
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (updated) => {
@@ -405,8 +409,13 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
             status: this.translate.instant('projects.statuses.' + updated.status)
           });
         },
-        error: () => {
+        error: (error: unknown) => {
           this.isUpdatingStatus = false;
+          if (error instanceof HttpErrorResponse && error.status === 409) {
+            this.notificationService.error('errors.recordChangedMeanwhile');
+            this.loadProject();
+            return;
+          }
           this.notificationService.error('errors.movingCard');
         }
       });

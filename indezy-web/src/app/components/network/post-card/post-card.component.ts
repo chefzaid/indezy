@@ -22,6 +22,7 @@ import { NetworkService } from '../../../services/network/network.service';
 import { ReportDialogComponent } from '../report-dialog/report-dialog.component';
 import { ConfidentialityGuardService } from '../confidentiality/confidentiality-guard.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { NetworkFilesComponent } from '../files/network-files.component';
 import { PostCommentsComponent } from '../post-comments/post-comments.component';
 import { MissionTakeComponent } from '../mission-take/mission-take.component';
@@ -89,6 +90,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
   private readonly network = inject(NetworkService);
   private readonly confidentiality = inject(ConfidentialityGuardService);
   private readonly dialog = inject(MatDialog);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly notifications = inject(NotificationService);
   private readonly translate = inject(TranslateService);
   private readonly impressions = inject(PostImpressionsService);
@@ -478,21 +480,30 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  /** Closes the author's own poll early. */
+  /** Closes the author's own poll early, once confirmed. */
   closePoll(): void {
     if (this.isVoting) {
       return;
     }
-    this.isVoting = true;
-    this.network.closePoll(this.post.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: updated => {
-        this.isVoting = false;
-        this.post = updated;
-      },
-      error: () => {
-        this.isVoting = false;
-        this.notifications.error('network.poll.voteError');
+    this.confirm.confirm({
+      messageKey: 'network.poll.closeConfirm',
+      confirmKey: 'network.poll.closeEarly',
+      danger: true
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.isVoting) {
+        return;
       }
+      this.isVoting = true;
+      this.network.closePoll(this.post.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: updated => {
+          this.isVoting = false;
+          this.post = updated;
+        },
+        error: () => {
+          this.isVoting = false;
+          this.notifications.error('network.poll.voteError');
+        }
+      });
     });
   }
 

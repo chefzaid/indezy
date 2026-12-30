@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnChanges, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnChanges, SimpleChanges, inject } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterModule } from '@angular/router';
@@ -60,8 +60,11 @@ export class ClientOrgChartComponent implements OnChanges {
   private relations: ContactRelation[] = [];
   roots: OrgNode[] = [];
 
-  ngOnChanges(): void {
+  ngOnChanges(changes?: SimpleChanges): void {
     this.roots = buildOrgChart(this.contacts, this.relations);
+    if (changes && !changes['clientId']) {
+      return;
+    }
     this.relationsSub?.unsubscribe();
     this.relationsSub = this.contactService.getClientRelations(this.clientId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: relations => {

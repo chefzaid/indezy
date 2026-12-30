@@ -349,15 +349,23 @@ export class DashboardComponent implements OnInit, OnDestroy {
         }
         const before = this.widgets;
         this.widgets = arranged;
+        const version = this.users.currentUserVersion?.() ?? this.preferences?.version;
+        const payload = version !== undefined ? { dashboardWidgets: arranged, version } : { dashboardWidgets: arranged };
         // The layout alone: preferences read as the dashboard opened would undo a theme changed since.
-        this.users.updateUserPreferences({ dashboardWidgets: arranged }).subscribe({
+        this.users.updateUserPreferences(payload).subscribe({
           next: saved => {
             this.preferences = saved;
             this.notifications.success('dashboard.widgets.saved');
           },
-          error: () => {
+          error: (error: unknown) => {
             this.widgets = before;
-            this.notifications.error('dashboard.widgets.saveError');
+            const status = (error as { status?: number } | null)?.status;
+            if (status === 409) {
+              this.notifications.error('errors.recordChangedMeanwhile');
+              this.users.getUserPreferences().subscribe({ next: prefs => this.preferences = prefs, error: () => undefined });
+            } else {
+              this.notifications.error('dashboard.widgets.saveError');
+            }
           }
         });
         // The charts' canvases may have moved or come back.

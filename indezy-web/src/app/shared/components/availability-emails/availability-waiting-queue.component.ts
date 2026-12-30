@@ -121,6 +121,7 @@ export class AvailabilityWaitingQueueComponent {
         error: () => {
           this.cancellingAll = false;
           this.notifications.error('availabilityEmails.cancelFailed');
+          this.changes.markForCheck();
         }
       });
     });

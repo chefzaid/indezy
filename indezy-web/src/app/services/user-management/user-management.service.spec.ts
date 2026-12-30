@@ -98,4 +98,31 @@ describe('UserManagementService', () => {
     service.unsubscribeAllEmails().subscribe();
     http.expectOne(call => call.method === 'POST' && call.url.endsWith('/users/notifications/unsubscribe-all')).flush({});
   });
+
+  it('tracks and forwards the latest User @Version across profile, preferences and notifications', () => {
+    service.getUserProfile().subscribe();
+    http.expectOne(call => call.url.endsWith('/users/profile')).flush({ id: 1, version: 4 });
+    expect(service.currentUserVersion()).toBe(4);
+
+    service.updateUserPreferences({ theme: 'dark' }).subscribe();
+    const prefReq = http.expectOne(call => call.method === 'PUT' && call.url.endsWith('/users/preferences'));
+    expect(prefReq.request.body).toEqual({ theme: 'dark', version: 4 });
+    prefReq.flush({ theme: 'dark', version: 5 });
+    expect(service.currentUserVersion()).toBe(5);
+
+    service.updateNotificationSettings({ weeklyReports: false }).subscribe();
+    const notifReq = http.expectOne(call => call.method === 'PUT' && call.url.endsWith('/users/notifications'));
+    expect(notifReq.request.body).toEqual({ weeklyReports: false, version: 5 });
+    notifReq.flush({ weeklyReports: false, version: 6 });
+    expect(service.currentUserVersion()).toBe(6);
+
+    service.updateUserProfile({ firstName: 'Lea' }).subscribe();
+    const profReq = http.expectOne(call => call.method === 'PUT' && call.url.endsWith('/users/profile'));
+    expect(profReq.request.body).toEqual({ firstName: 'Lea', version: 6 });
+    profReq.flush({ id: 1, firstName: 'Lea', version: 7 });
+    expect(service.currentUserVersion()).toBe(7);
+
+    service.syncUserVersion(null);
+    expect(service.currentUserVersion()).toBeUndefined();
+  });
 });

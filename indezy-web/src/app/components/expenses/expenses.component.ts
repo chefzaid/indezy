@@ -270,6 +270,7 @@ export class ExpensesComponent implements OnInit {
       error: () => {
         this.openingDialog = false;
         this.notifications.error('expenses.loadError');
+        this.cdr.markForCheck();
       }
     });
   }
@@ -297,6 +298,7 @@ export class ExpensesComponent implements OnInit {
           this.notifications.error('expenses.saveError');
         }
         failed?.(error);
+        this.cdr.markForCheck();
       }
     });
   }

@@ -143,7 +143,7 @@ import { LeavesUnsaved } from '../../../shared/guards/unsaved-changes.guard';
                           }
                           <p class="pre-wrap">{{ snip.text }}</p>
                           @if (snip.advice) {
-                            <p class="muted"><strong>{{ 'clients.reviews.advice' | translate }} :</strong> {{ snip.advice }}</p>
+                            <p class="muted"><strong>{{ 'clients.reviews.advice' | translate }}:</strong> {{ snip.advice }}</p>
                           }
                         </div>
                       }

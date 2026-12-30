@@ -64,7 +64,7 @@ export class BillingAssetsSectionComponent implements OnDestroy {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file) {
+    if (!file || this.uploadingLogo) {
       return;
     }
     if (file.size > 2 * 1024 * 1024 || !/^image\/(png|jpeg)$/.test(file.type)) {
@@ -225,7 +225,7 @@ export class BillingAssetsSectionComponent implements OnDestroy {
     const input = event.target as HTMLInputElement;
     const files = [...(input.files ?? [])];
     input.value = '';
-    if (!files.length) {
+    if (!files.length || this.uploadingFont) {
       return;
     }
     if (files.length > 2 || files.some(file => file.size > 5 * 1024 * 1024 || !/\.(ttf|otf)$/i.test(file.name))) {

@@ -6,7 +6,7 @@
         <div class="state" role="status" data-book-cancelled>
           <mat-icon class="state-icon" aria-hidden="true">event_busy</mat-icon>
           <h1>{{ 'booking.public.cancelledTitle' | translate }}</h1>
-          <p>{{ 'booking.public.cancelled' | translate:{ freelancer: cancelled.freelancer, date: (cancelled.startsAt | date:'fullDate'), time: (cancelled.startsAt | date:'HH:mm') } }}</p>
+          <p>{{ 'booking.public.cancelled' | translate:{ freelancer: cancelled.freelancer, date: (cancelled.startsAt | date:'fullDate':undefined:activeLocale), time: (cancelled.startsAt | date:'HH:mm':undefined:activeLocale) } }}</p>
         </div>
       } @else if (cancelToken) {
         <div class="state" data-book-cancel-prompt>
@@ -37,7 +37,7 @@
         <div class="state" role="status" data-book-confirmed>
           <mat-icon class="state-icon done" aria-hidden="true">event_available</mat-icon>
           <h1>{{ 'booking.public.confirmedTitle' | translate }}</h1>
-          <p>{{ 'booking.public.confirmed' | translate:{ freelancer: confirmation.freelancer, date: (confirmation.startsAt | date:'fullDate'), time: (confirmation.startsAt | date:'HH:mm') } }}</p>
+          <p>{{ 'booking.public.confirmed' | translate:{ freelancer: confirmation.freelancer, date: (confirmation.startsAt | date:'fullDate':undefined:activeLocale), time: (confirmation.startsAt | date:'HH:mm':undefined:activeLocale) } }}</p>
           @if (confirmation.location; as loc) {
             <p class="location" data-book-location>
               <strong>{{ 'booking.location' | translate }}:</strong>
@@ -74,11 +74,11 @@
         }
         @for (day of page.days; track day.date) {
           <section class="day" [attr.data-book-day]="day.date">
-            <h2>{{ day.date | date:'EEEE d MMMM' }}</h2>
+            <h2>{{ day.date | date:'EEEE d MMMM':undefined:activeLocale }}</h2>
             <div class="starts">
               @for (start of day.starts; track start) {
                 <button mat-stroked-button type="button" [class.chosen]="start === chosen" [attr.aria-pressed]="start === chosen"
-                  (click)="choose(start)" [attr.data-book-start]="start">{{ start | date:'HH:mm' }}</button>
+                  (click)="choose(start)" [attr.data-book-start]="start">{{ start | date:'HH:mm':undefined:activeLocale }}</button>
               }
             </div>
           </section>
@@ -87,7 +87,7 @@
         }
         @if (chosen) {
           <form class="details" [formGroup]="form" (ngSubmit)="book()" data-book-form>
-            <h2>{{ 'booking.public.chosen' | translate:{ date: (chosen | date:'fullDate'), time: (chosen | date:'HH:mm') } }}</h2>
+            <h2>{{ 'booking.public.chosen' | translate:{ date: (chosen | date:'fullDate':undefined:activeLocale), time: (chosen | date:'HH:mm':undefined:activeLocale) } }}</h2>
             <mat-form-field appearance="outline">
               <mat-label>{{ 'booking.public.name' | translate }}</mat-label>
               <input matInput formControlName="name" maxlength="100" required autocomplete="name">

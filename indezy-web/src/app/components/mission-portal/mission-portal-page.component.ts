@@ -192,7 +192,7 @@ import { saveBlob } from '../../shared/utils/download-file';
                             <strong>{{ doc.label || doc.fileName }}</strong>
                             <span class="sub">
                               {{ 'compliance.types.' + doc.type | translate }}
-                              @if (doc.expiresOn) { · {{ 'missionPortal.public.validUntil' | translate }} {{ doc.expiresOn | date:'mediumDate' }} }
+                              @if (doc.expiresOn) { · {{ 'missionPortal.public.validUntil' | translate }} {{ doc.expiresOn | date:'mediumDate':undefined:activeLocale }} }
                             </span>
                           </div>
                           <button mat-stroked-button type="button" (click)="downloadCompliance(doc.id, doc.fileName)">

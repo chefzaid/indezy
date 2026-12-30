@@ -95,5 +95,5 @@
     </mat-card-content>
   </mat-card>
 </form>
-<app-ai-settings></app-ai-settings>
-<app-inbox-watcher></app-inbox-watcher>
+<app-ai-settings (userMutated)="userMutated.emit()"></app-ai-settings>
+<app-inbox-watcher (userMutated)="userMutated.emit()"></app-inbox-watcher>

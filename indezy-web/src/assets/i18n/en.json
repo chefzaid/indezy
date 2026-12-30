@@ -5748,6 +5748,7 @@
       "closes": "Closes {{date}}",
       "retract": "Remove my vote",
       "closeEarly": "Close poll",
+      "closeConfirm": "Close this poll now? Members will no longer be able to vote.",
       "voteError": "The vote could not be saved"
     },
     "pipeline": {

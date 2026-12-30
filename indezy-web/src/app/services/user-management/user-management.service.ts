@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { SharedReads } from '../shared-reads/shared-reads.service';
 import { environment } from '../../../environments/environment';
 import {
@@ -33,17 +33,38 @@ export type DossierFormat = 'PDF' | 'DOCX';
 })
 export class UserManagementService {
   private readonly API_URL = `${environment.apiUrl}/users`;
+  /** Latest known optimistic-lock version of the backing User row, shared across profile tabs, preferences, notifications, public profile & dashboard. */
+  private latestUserVersion?: number;
 
   constructor(private readonly http: HttpClient, private readonly sharedReads: SharedReads) {}
+
+  /** Returns the latest observed User @Version across all User-backed endpoints, if known. */
+  currentUserVersion(): number | undefined {
+    return this.latestUserVersion;
+  }
+
+  /** Records the latest User @Version returned by any User-backed endpoint (null clears it). */
+  syncUserVersion(version?: number | null): void {
+    if (version === null) {
+      this.latestUserVersion = undefined;
+    } else if (typeof version === 'number') {
+      this.latestUserVersion = version;
+    }
+  }
 
   // Profile Management
   /** The profile; {@code silent} for a read beside a page that does without it (a match score left at 0). */
   getUserProfile(silent = false): Observable<UserProfile> {
-    return this.http.get<UserProfile>(`${this.API_URL}/profile`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
+    return this.http.get<UserProfile>(`${this.API_URL}/profile`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) })
+      .pipe(tap(profile => this.syncUserVersion(profile?.version)));
   }
 
   updateUserProfile(profile: Partial<UserProfile>): Observable<UserProfile> {
-    return this.http.put<UserProfile>(`${this.API_URL}/profile`, profile);
+    const payload = profile.version === undefined && this.latestUserVersion !== undefined
+      ? { ...profile, version: this.latestUserVersion }
+      : profile;
+    return this.http.put<UserProfile>(`${this.API_URL}/profile`, payload)
+      .pipe(tap(saved => this.syncUserVersion(saved?.version)));
   }
 
   /** Uploads an avatar image; resolves with the stored avatar (a data URL) as plain text. */
@@ -79,22 +100,32 @@ export class UserManagementService {
    */
   getUserPreferences(): Observable<UserPreferences> {
     return this.sharedReads.share('preferences', () =>
-      this.http.get<UserPreferences>(`${this.API_URL}/preferences`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) }));
+      this.http.get<UserPreferences>(`${this.API_URL}/preferences`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) })
+        .pipe(tap(prefs => this.syncUserVersion(prefs?.version))));
   }
 
   updateUserPreferences(preferences: Partial<UserPreferences>): Observable<UserPreferences> {
-    return this.http.put<UserPreferences>(`${this.API_URL}/preferences`, preferences);
+    const payload = preferences.version === undefined && this.latestUserVersion !== undefined
+      ? { ...preferences, version: this.latestUserVersion }
+      : preferences;
+    return this.http.put<UserPreferences>(`${this.API_URL}/preferences`, payload)
+      .pipe(tap(saved => this.syncUserVersion(saved?.version)));
   }
 
   // Notification Settings
   /** The account's notification settings, shared and read quietly as the preferences. */
   getNotificationSettings(): Observable<UserNotificationSettings> {
     return this.sharedReads.share('notifications', () =>
-      this.http.get<UserNotificationSettings>(`${this.API_URL}/notifications`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) }));
+      this.http.get<UserNotificationSettings>(`${this.API_URL}/notifications`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) })
+        .pipe(tap(settings => this.syncUserVersion(settings?.version))));
   }
 
   updateNotificationSettings(settings: Partial<UserNotificationSettings>): Observable<UserNotificationSettings> {
-    return this.http.put<UserNotificationSettings>(`${this.API_URL}/notifications`, settings);
+    const payload = settings.version === undefined && this.latestUserVersion !== undefined
+      ? { ...settings, version: this.latestUserVersion }
+      : settings;
+    return this.http.put<UserNotificationSettings>(`${this.API_URL}/notifications`, payload)
+      .pipe(tap(saved => this.syncUserVersion(saved?.version)));
   }
 
   sendTestDigest(): Observable<void> {
@@ -102,7 +133,8 @@ export class UserManagementService {
   }
 
   unsubscribeAllEmails(): Observable<UserNotificationSettings> {
-    return this.http.post<UserNotificationSettings>(`${this.API_URL}/notifications/unsubscribe-all`, null);
+    return this.http.post<UserNotificationSettings>(`${this.API_URL}/notifications/unsubscribe-all`, null)
+      .pipe(tap(saved => this.syncUserVersion(saved?.version)));
   }
 
   // Security Management

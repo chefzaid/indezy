@@ -36,21 +36,21 @@
         <dl class="totals">
           <div class="total main">
             <dt>{{ 'activityReports.totals.worked' | translate }}</dt>
-            <dd data-total="worked">{{ view.report.workedDays | number:'1.0-1' }}</dd>
+            <dd data-total="worked">{{ view.report.workedDays | number:'1.0-1':activeLocale }}</dd>
           </div>
           @if (view.showsLocation) {
             <div class="total">
               <dt>{{ 'activityReports.totals.onsite' | translate }}</dt>
-              <dd>{{ view.report.onsiteDays | number:'1.0-1' }}</dd>
+              <dd>{{ view.report.onsiteDays | number:'1.0-1':activeLocale }}</dd>
             </div>
             <div class="total">
               <dt>{{ 'activityReports.totals.remote' | translate }}</dt>
-              <dd>{{ view.report.remoteDays | number:'1.0-1' }}</dd>
+              <dd>{{ view.report.remoteDays | number:'1.0-1':activeLocale }}</dd>
             </div>
           }
           <div class="total">
             <dt>{{ 'activityReports.totals.absence' | translate }}</dt>
-            <dd>{{ view.report.absenceDays | number:'1.0-1' }}</dd>
+            <dd>{{ view.report.absenceDays | number:'1.0-1':activeLocale }}</dd>
           </div>
           <div class="total">
             <dt>{{ 'activityReports.totals.businessDays' | translate }}</dt>

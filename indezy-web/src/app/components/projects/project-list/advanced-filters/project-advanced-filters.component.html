@@ -47,13 +47,13 @@
         <div class="filter-row">
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">
             <mat-label>{{ 'projects.client' | translate }}</mat-label>
-            <input aria-label="{{ 'projects.client' | translate }}" matInput formControlName="client" [placeholder]="'projects.clientPlaceholder' | translate">
+            <input aria-label="{{ 'projects.client' | translate }}" matInput maxlength="120" formControlName="client" [placeholder]="'projects.clientPlaceholder' | translate">
             <mat-icon matPrefix>business</mat-icon>
           </mat-form-field>
 
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field" data-filter-middleman>
             <mat-label>{{ 'projects.form.middleman' | translate }}</mat-label>
-            <input aria-label="{{ 'projects.form.middleman' | translate }}" matInput formControlName="middleman">
+            <input aria-label="{{ 'projects.form.middleman' | translate }}" matInput maxlength="120" formControlName="middleman">
             <mat-icon matPrefix>handshake</mat-icon>
           </mat-form-field>
 

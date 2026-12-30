@@ -60,6 +60,7 @@ type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
       <div class="vc-controls">
         @if (speechSupported) {
           <button mat-raised-button [color]="listening() ? 'warn' : 'primary'" type="button"
+            [attr.aria-pressed]="listening()"
             (click)="toggleDictation()" data-vc-mic>
             <mat-icon>{{ listening() ? 'stop' : 'mic' }}</mat-icon>
             {{ (listening() ? 'voiceCapture.stopDictation' : 'voiceCapture.startDictation') | translate }}

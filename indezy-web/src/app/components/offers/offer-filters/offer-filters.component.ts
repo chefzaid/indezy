@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   EventEmitter,
@@ -23,7 +24,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
-import { Subject, debounceTime, distinctUntilChanged, of, switchMap } from 'rxjs';
+import { Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap } from 'rxjs';
 import { WorkMode } from '../../../models/project.models';
 import {
   OFFER_WORK_MODES,
@@ -79,17 +80,24 @@ export class OfferFiltersComponent implements OnInit, OnChanges {
   private readonly skillPrefix$ = new Subject<string>();
   private readonly offerService = inject(OfferService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   ngOnInit(): void {
     this.typing$.pipe(debounceTime(TYPING_DELAY_MS), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.emit());
     this.skillPrefix$.pipe(
       debounceTime(250),
       distinctUntilChanged(),
-      switchMap(prefix => prefix.trim().length < 1 ? of([]) : this.offerService.skills(prefix.trim())),
+      switchMap(prefix => prefix.trim().length < 1 ? of([]) : this.offerService.skills(prefix.trim()).pipe(catchError(() => of([])))),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({
-      next: suggestions => this.skillSuggestions = suggestions.filter(s => !this.draft.skills.includes(s.value)),
-      error: () => this.skillSuggestions = []
+      next: suggestions => {
+        this.skillSuggestions = suggestions.filter(s => !this.draft.skills.includes(s.value));
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.skillSuggestions = [];
+        this.cdr.markForCheck();
+      }
     });
   }
 

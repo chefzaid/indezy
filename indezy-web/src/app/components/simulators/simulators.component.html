@@ -142,7 +142,7 @@
       <!-- Inline Business Expenses Simulator strip (usable directly on page 1) -->
       <div class="pas-strip expenses-strip" data-sim-inline-expenses-strip>
         <div class="strip-trigger-group">
-          <button mat-stroked-button type="button" (click)="toggleInlineExpenses()" data-sim-toggle-inline-expenses>
+          <button mat-stroked-button type="button" (click)="toggleInlineExpenses()" [attr.aria-expanded]="showInlineExpenses" data-sim-toggle-inline-expenses>
             <mat-icon>{{ showInlineExpenses ? 'expand_less' : 'receipt_long' }}</mat-icon>
             {{ 'simulators.expenses.inlineTitle' | translate }}
           </button>

@@ -83,6 +83,7 @@ export interface UserNotificationSettings {
   messageEmails: boolean;
   /** Whether this deployment can send emails at all; read-only. */
   emailsAvailable: boolean;
+  version?: number;
 }
 
 export interface UserPreferences {
@@ -107,6 +108,7 @@ export interface UserPreferences {
   vehicleElectric?: boolean;
   /** The dashboard's blocks in the account's order, shown or hidden. */
   dashboardWidgets?: DashboardWidget[];
+  version?: number;
 }
 
 /** The blocks of the dashboard's overview. */

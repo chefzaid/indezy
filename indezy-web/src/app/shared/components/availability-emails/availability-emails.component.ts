@@ -147,7 +147,10 @@ export class AvailabilityEmailsComponent implements OnInit {
         this.memberMissions = (page.posts ?? []).slice(0, MEMBER_MISSIONS);
         this.changes.markForCheck();
       },
-      error: () => this.memberMissions = []
+      error: () => {
+        this.memberMissions = [];
+        this.changes.markForCheck();
+      }
     });
     this.contacts.availabilityRecipients().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: recipients => {
@@ -166,21 +169,30 @@ export class AvailabilityEmailsComponent implements OnInit {
         this.loadClosestCvs();
         this.changes.markForCheck();
       },
-      error: () => this.cvProfiles = []
+      error: () => {
+        this.cvProfiles = [];
+        this.changes.markForCheck();
+      }
     });
     this.emailTemplateService?.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: templates => {
         this.emailTemplates = Array.isArray(templates) ? [...templates].sort((a, b) => a.name.localeCompare(b.name)) : [];
         this.changes.markForCheck();
       },
-      error: () => this.emailTemplates = []
+      error: () => {
+        this.emailTemplates = [];
+        this.changes.markForCheck();
+      }
     });
     this.userService?.getUserProfile().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: profile => {
         this.userProfile = profile;
         this.changes.markForCheck();
       },
-      error: () => this.userProfile = null
+      error: () => {
+        this.userProfile = null;
+        this.changes.markForCheck();
+      }
     });
     this.loadWaiting();
     this.loadCampaigns();
@@ -354,10 +366,12 @@ export class AvailabilityEmailsComponent implements OnInit {
           this.notifications.success('availabilityEmails.cancelledAll');
           this.loadWaiting();
           this.loadCampaigns();
+          this.changes.markForCheck();
         },
         error: () => {
           this.cancellingCampaigns.delete(campaign.id);
           this.notifications.error('availabilityEmails.cancelFailed');
+          this.changes.markForCheck();
         }
       });
     });

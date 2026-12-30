@@ -55,7 +55,7 @@
             <span class="legend"><i class="dot in"></i>{{ 'cashflow.chart.inflows' | translate }}</span>
             <span class="legend"><i class="dot out"></i>{{ 'cashflow.chart.outflows' | translate }}</span>
             <span class="legend"><i class="dot bal"></i>{{ 'cashflow.chart.balance' | translate }}</span>
-            <button mat-stroked-button type="button" (click)="toggleTableView()">
+            <button mat-stroked-button type="button" (click)="toggleTableView()" [attr.aria-pressed]="showTableView">
               <mat-icon>{{ showTableView ? 'show_chart' : 'table_chart' }}</mat-icon>
               {{ (showTableView ? 'cashflow.chart.showChart' : 'cashflow.chart.showTable') | translate }}
             </button>

@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, OnInit, Output, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -59,6 +60,7 @@ export class ProfilePreferencesComponent implements OnInit, LeavesUnsaved {
   preferencesForm: FormGroup;
   preferencesUnread = false;
   isUpdating = false;
+  private version?: number;
 
   constructor() {
     this.preferencesForm = this.fb.group({
@@ -93,8 +95,10 @@ export class ProfilePreferencesComponent implements OnInit, LeavesUnsaved {
     this.userManagementService.getUserPreferences().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (preferences: UserPreferences) => {
         this.preferencesUnread = false;
+        this.version = preferences.version;
         this.preferencesForm.patchValue({ ...preferences, vehicleType: preferences.vehicleType ?? 'CAR' });
         this.applyVehicleType();
+        this.preferencesForm.markAsPristine();
         this.preferencesForm.enable();
       },
       error: () => {
@@ -128,10 +132,15 @@ export class ProfilePreferencesComponent implements OnInit, LeavesUnsaved {
       return;
     }
     this.isUpdating = true;
-    const preferences: Partial<UserPreferences> = this.preferencesForm.value;
+    const version = this.userManagementService.currentUserVersion?.() ?? this.version;
+    const preferences: Partial<UserPreferences> = {
+      ...this.preferencesForm.value,
+      ...(version !== undefined ? { version } : {})
+    };
 
     this.userManagementService.updateUserPreferences(preferences).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
+      next: saved => {
+        this.version = saved?.version ?? this.version;
         this.isUpdating = false;
         this.preferencesForm.markAsPristine();
         this.notificationService.success('profile.preferencesUpdated');
@@ -156,6 +165,12 @@ export class ProfilePreferencesComponent implements OnInit, LeavesUnsaved {
       error: (error: unknown) => {
         console.error('Error updating preferences:', error);
         this.isUpdating = false;
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.notificationService.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => this.load());
+          return;
+        }
         this.notificationService.error('profile.errors.updatingPreferences');
       }
     });

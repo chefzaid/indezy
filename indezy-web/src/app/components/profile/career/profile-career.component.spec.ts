@@ -26,7 +26,8 @@ describe('ProfileCareerComponent', () => {
     career.educations.and.returnValue(of([insa]));
     dialog = jasmine.createSpyObj('MatDialog', ['open']);
     confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
-    notifications = jasmine.createSpyObj('NotificationService', ['error']);
+    notifications = jasmine.createSpyObj('NotificationService', ['error', 'errorWithAction']);
+    notifications.errorWithAction.and.returnValue(of(undefined));
     TestBed.configureTestingModule({
       imports: [ProfileCareerComponent, TranslateModule.forRoot()],
       providers: [{ provide: CareerService, useValue: career }, { provide: MatDialog, useValue: dialog },
@@ -136,5 +137,49 @@ describe('ProfileCareerComponent', () => {
     notifications.error.calls.reset();
     component.reload();
     expect(notifications.error).toHaveBeenCalledOnceWith('career.loadError');
+  });
+
+  it('forwards @Version on edit, recovers from 409 conflicts and guards double deletes', () => {
+    const { component } = create();
+    const reloadAction$ = new Subject<void>();
+    notifications.errorWithAction.and.returnValue(reloadAction$);
+    const versionedExp: Experience = { ...bank, version: 3 };
+    const versionedEdu: Education = { ...insa, version: 4 };
+    const expDetails = { employer: 'Banque', title: 'Staff', shownPublicly: true };
+    closing(expDetails);
+    career.updateExperience.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.editExperience(versionedExp);
+    expect(career.updateExperience).toHaveBeenCalledWith(1, { ...expDetails, version: 3 });
+    expect(notifications.errorWithAction).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 'common.reload', 8000);
+    career.experiences.calls.reset();
+    reloadAction$.next();
+    expect(career.experiences).toHaveBeenCalled();
+
+    const eduDetails = { school: 'INSA Lyon', shownPublicly: true };
+    closing(eduDetails);
+    career.updateEducation.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.editEducation(versionedEdu);
+    expect(career.updateEducation).toHaveBeenCalledWith(2, { ...eduDetails, version: 4 });
+    career.educations.calls.reset();
+    reloadAction$.next();
+    expect(career.educations).toHaveBeenCalled();
+
+    // Concurrent delete guard ignores a second delete while the first is pending
+    const deleteExp$ = new Subject<void>();
+    confirm.confirm.and.returnValue(of(true));
+    career.deleteExperience.and.returnValue(deleteExp$);
+    component.removeExperience(bank);
+    component.removeExperience(bank);
+    expect(career.deleteExperience).toHaveBeenCalledTimes(1);
+    deleteExp$.next();
+    deleteExp$.complete();
+
+    const deleteEdu$ = new Subject<void>();
+    career.deleteEducation.and.returnValue(deleteEdu$);
+    component.removeEducation(insa);
+    component.removeEducation(insa);
+    expect(career.deleteEducation).toHaveBeenCalledTimes(1);
+    deleteEdu$.next();
+    deleteEdu$.complete();
   });
 });

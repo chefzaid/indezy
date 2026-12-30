@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, EventEmitter, OnInit, Output, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -89,17 +90,21 @@ import { CopyService } from '../../../shared/services/copy.service';
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class InboxWatcherComponent implements OnInit {
+  /** Emitted after renewing or disabling the forwarding address so the parent Profile tab refreshes its cached User @Version. */
+  @Output() readonly userMutated = new EventEmitter<void>();
+
   private readonly ai = inject(AiService);
   private readonly copier = inject(CopyService);
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly confirm = inject(ConfirmDialogService);
+  private readonly destroyRef = inject(DestroyRef);
 
   watcher: InboxWatcher | null = null;
   busy = false;
 
   ngOnInit(): void {
-    this.ai.inboxWatcher().subscribe({ next: watcher => this.show(watcher), error: () => undefined });
+    this.ai.inboxWatcher().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: watcher => this.show(watcher), error: () => undefined });
   }
 
   /**
@@ -107,17 +112,24 @@ export class InboxWatcherComponent implements OnInit {
    * forwarding set up to it must be changed.
    */
   renewAddress(): void {
+    if (this.busy) {
+      return;
+    }
     this.confirm.confirm({ titleKey: 'inboxWatcher.renewTitle', messageKey: 'inboxWatcher.renewMessage', confirmKey: 'inboxWatcher.renew',
-      danger: true }).pipe(filter(Boolean)).subscribe(() => this.renew());
+      danger: true }).pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.renew());
   }
 
   /** Gives the member an address, or a new one in place of the previous. */
   renew(): void {
+    if (this.busy) {
+      return;
+    }
     this.busy = true;
-    this.ai.renewInboxAddress().subscribe({
+    this.ai.renewInboxAddress().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: watcher => {
         this.busy = false;
         this.show(watcher);
+        this.userMutated.emit();
       },
       error: () => {
         this.busy = false;
@@ -129,18 +141,25 @@ export class InboxWatcherComponent implements OnInit {
 
   /** Pauses/disables the inbox watcher once confirmed, stopping incoming forwards until re-enabled. */
   disableAddress(): void {
+    if (this.busy) {
+      return;
+    }
     this.confirm.confirm({
       titleKey: 'inboxWatcher.disableTitle',
       messageKey: 'inboxWatcher.disableMessage',
       confirmKey: 'inboxWatcher.disable',
       danger: true
-    }).pipe(filter(Boolean)).subscribe(() => {
+    }).pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.busy) {
+        return;
+      }
       this.busy = true;
-      this.ai.disableInboxAddress().subscribe({
+      this.ai.disableInboxAddress().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: watcher => {
           this.busy = false;
           this.notifications.success('inboxWatcher.disabled');
           this.show(watcher);
+          this.userMutated.emit();
         },
         error: () => {
           this.busy = false;
