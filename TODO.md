@@ -35,7 +35,7 @@ Fourth codebase-verified consolidation pass addressing contact-deletion FK crash
   - Fix `server.yaml` `terminationGracePeriodSeconds: 60`, exclude `/network/stream` from `IndezyApiSlow` and Grafana P95 panels, fix `.gitlab-ci.yml` Trivy cold-cache `--offline-scan` & Maven cache on release jobs, add `wait-for-db` to HA `schema-migration.yaml`, `activeDeadlineSeconds` on `database-setup-job.yaml`, `Ingress` deny on `allow-indezy-jobs-egress`, and `object-src 'none'` in `nginx.conf`.
   - Fix stale 2FA recovery codes, 32 import sections, 10 API token scopes, 15 webhook events, and Simulators/Help docs across `docs/` and EN/FR Help Center.
 
-- [ ] **Batch BF — Extended Playwright E2E & WCAG 2.2 AA Verification**
+- [x] **Batch BF — Extended Playwright E2E & WCAG 2.2 AA Verification**
   - Add Playwright E2E flows (2FA/recovery codes, Storage Quota/413 UX, Mission Delivery panels, Prospection Drip Sequences, Voice Capture, API Token Scopes) and dark+phone WCAG audits for `/profile` tabs; verify full Playwright & backend suites cleanly.
 
 ## High priority — Production Hardening, HA Concurrency, Frontend Polish & Docs Consolidation Pass 3 (2026-12-30)

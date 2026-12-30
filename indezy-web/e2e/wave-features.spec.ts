@@ -268,4 +268,149 @@ test.describe('Wave 1–5 end-to-end flows', () => {
     await expect(page.locator('[data-snapshot-form]')).toBeVisible();
     await expect(page.locator('[data-snapshot-overall]')).toHaveValue('4.3');
   });
+
+  test('Profile Security supports 2FA setup with recovery codes and scoped API token creation', async ({ page }) => {
+    await mockWorkspaceSession(page, 'en');
+    await mockWorkspaceData(page, 'en');
+    let verifiedCode: string | null = null;
+    let createdScopes: string[] = [];
+    await page.route('**/api/users/security/2fa/enable', route => route.fulfill({ json: {
+      secret: 'JBSWY3DPEHPK3PXP',
+      otpauthUri: 'otpauth://totp/Indezy:workspace%40example.test?secret=JBSWY3DPEHPK3PXP&issuer=Indezy',
+      recoveryCodes: ['ABCD-1234', 'EFGH-5678', 'IJKL-9012', 'MNOP-3456']
+    } }));
+    await page.route('**/api/users/security/2fa/verify', async route => {
+      verifiedCode = (route.request().postDataJSON() as { code: string }).code;
+      await route.fulfill({ json: true });
+    });
+    await page.route('**/api/users/api-tokens', async route => {
+      if (route.request().method() === 'POST') {
+        const body = route.request().postDataJSON() as { name: string; scopes: string[] };
+        createdScopes = body.scopes ?? [];
+        await route.fulfill({ status: 201, json: {
+          token: { id: 91, name: body.name, tokenStart: 'ind_abc', scopes: createdScopes, createdAt: '2026-12-30T09:00:00Z', lastUsedAt: null, expiresAt: null },
+          secret: 'ind_abc_full_secret_token_value'
+        } });
+      } else {
+        await route.fulfill({ json: [] });
+      }
+    });
+
+    await page.goto('/profile?tab=security');
+    await page.waitForLoadState('networkidle');
+
+    // Start 2FA setup -> QR + recovery codes rendered -> verify with 6-digit TOTP
+    await page.getByRole('button', { name: /Enable|Activer/ }).first().click();
+    await expect(page.locator('[data-two-factor-qr] svg')).toBeVisible();
+    await expect(page.locator('[data-two-factor-recovery]')).toContainText('ABCD-1234');
+    await page.locator('input[autocomplete="one-time-code"]').fill('123456');
+    await page.getByRole('button', { name: /Verify|Vérifier/ }).click();
+    await expect.poll(() => verifiedCode).toBe('123456');
+
+    // Create scoped API token (untick "everything" to expose all 10 scopes, then pick EXTENSION)
+    const tokenCard = page.locator('[data-api-tokens]');
+    await expect(tokenCard).toBeVisible();
+    await tokenCard.locator('input[formControlName="name"]').fill('Extension Sync');
+    await tokenCard.locator('[data-scope-everything] input[type="checkbox"]').click();
+    await expect(tokenCard.locator('[data-scope]')).toHaveCount(10);
+    await tokenCard.locator('[data-scope="EXTENSION"] input[type="checkbox"]').click();
+    await tokenCard.locator('button[type="submit"]').click();
+    await expect(page.locator('[data-token-secret]')).toContainText('ind_abc_full_secret_token_value');
+    expect(createdScopes).toContain('EXTENSION');
+  });
+
+  test('Profile Account renders Storage Quota usage breakdown and near-limit warning', async ({ page }) => {
+    await mockWorkspaceSession(page, 'en');
+    await mockWorkspaceData(page, 'en');
+    await page.route('**/api/users/storage', route => route.fulfill({ json: {
+      usedBytes: 440 * 1024 * 1024,
+      quotaBytes: 500 * 1024 * 1024,
+      percentUsed: 88,
+      breakdown: {
+        projectAttachments: 250 * 1024 * 1024,
+        complianceDocuments: 100 * 1024 * 1024,
+        expenseReceipts: 90 * 1024 * 1024,
+        profileCv: 0,
+        billingDocuments: 0,
+        networkFiles: 0,
+        supportAttachments: 0
+      }
+    } }));
+
+    await page.goto('/profile?tab=account');
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('[data-profile-storage]')).toBeVisible();
+    await expect(page.locator('[data-storage-warning]')).toBeVisible();
+    await expect(page.locator('[data-profile-storage]')).toContainText('440.0 MB');
+  });
+
+  test('Voice Capture Dialog parses a dictated call note and commits the proposed CRM records', async ({ page }) => {
+    await mockWorkspaceSession(page, 'en');
+    await mockWorkspaceData(page, 'en');
+    let committed = false;
+    await page.route('**/api/ai/capture-note', route => route.fulfill({ json: {
+      usedAi: false,
+      client: { matchedClientId: 3, companyName: 'Acme', city: 'Paris', isFinal: true, candidates: [{ id: 3, label: 'Acme', subtitle: 'Paris' }] },
+      contact: { matchedContactId: 2, firstName: 'Claire', lastName: 'Martin', jobTitle: 'CTO', email: 'claire@acme.test', phone: null, candidates: [] },
+      project: { enabled: true, matchedProjectId: null, role: 'Lead Java Architect', dailyRate: 720, remoteDaysPerMonth: 12, city: 'Paris', startDate: null, status: 'CONTACT' },
+      interaction: { channel: 'PHONE', direction: 'INCOMING', summary: 'Spoke with Claire at Acme for Lead Java Architect at 720 EUR.', nextActionOn: '2026-11-12', nextActionLabel: 'Follow up' }
+    } }));
+    await page.route('**/api/crm/capture-commit', async route => {
+      committed = true;
+      await route.fulfill({ json: {
+        clientId: 3, clientName: 'Acme', contactId: 2, contactName: 'Claire Martin',
+        projectId: 99, projectRole: 'Lead Java Architect', interactionId: 12, nextActionStepId: 15
+      } });
+    });
+
+    await page.goto('/dashboard');
+    await page.waitForLoadState('networkidle');
+    await page.locator('[data-voice-capture-open]').click();
+    await expect(page.locator('[data-vc-transcript]')).toBeVisible();
+    await page.locator('[data-vc-transcript]').fill('Spoke with Claire at Acme for Lead Java Architect at 720 EUR.');
+    await page.locator('[data-vc-parse]').click();
+    await expect(page.locator('[data-vc-proposal]')).toBeVisible();
+    await page.locator('[data-vc-save]').click();
+    await expect.poll(() => committed).toBe(true);
+  });
+
+  test('Won mission detail renders Wave 4–5 delivery panels (Mission Log, Subcontracting, Client Portal)', async ({ page }) => {
+    await mockWorkspaceSession(page, 'en');
+    await mockWorkspaceData(page, 'en');
+    const wonProject = {
+      id: 42, role: 'Senior Java Architect', status: 'WON', pricingKind: 'REGIE', dailyRate: 700,
+      startDate: '2026-09-01', durationInMonths: 6, clientId: 3, clientName: 'Acme', freelanceId: 1,
+      steps: [], documents: [], contractChecks: [], version: 1
+    };
+    await page.route(/\/api\/projects\/42$/, route => route.fulfill({ json: wonProject }));
+    await page.route('**/api/projects/42/mission-log', async route => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({ status: 201, json: { id: 10, projectId: 42, weekStart: '2026-11-02', summary: 'Shipped Kafka consumer', impactTags: ['Performance'], includeInCra: true, version: 0 } });
+      } else {
+        await route.fulfill({ json: [] });
+      }
+    });
+    await page.route('**/api/projects/42/portal-links', async route => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({ status: 201, json: {
+          link: { id: 5, label: 'Client Q4 Portal', active: true, showCras: true, showInvoices: true, showCompliancePack: true, showPurchaseOrders: true, allowTestimonial: false, version: 0 },
+          token: 'secret-portal-tok-42'
+        } });
+      } else {
+        await route.fulfill({ json: [] });
+      }
+    });
+
+    await page.goto('/projects/42');
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('[data-mission-log-card]')).toBeVisible();
+    await page.locator('[data-ml-summary]').fill('Shipped Kafka consumer');
+    await page.locator('[data-ml-add]').click();
+    await expect(page.locator('[data-mission-log-card]')).toContainText('Shipped Kafka consumer');
+
+    await expect(page.locator('[data-mission-portal-card]')).toBeVisible();
+    await page.locator('[data-portal-label]').fill('Client Q4 Portal');
+    await page.locator('[data-portal-create]').click();
+    await expect(page.locator('[data-portal-revealed-url]')).toContainText('secret-portal-tok-42');
+  });
 });

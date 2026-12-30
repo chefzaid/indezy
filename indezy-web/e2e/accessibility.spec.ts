@@ -27,7 +27,7 @@ async function violations(page: Page): Promise<string[]> {
 
 async function settled(page: Page): Promise<void> {
   await page.waitForLoadState('networkidle');
-  await expect(page.locator('mat-spinner, mat-progress-bar')).toHaveCount(0);
+  await expect(page.locator('mat-spinner, mat-progress-bar:not([mode="determinate"])')).toHaveCount(0);
 }
 
 for (const { language, theme, phone } of [
@@ -303,6 +303,45 @@ test('meets WCAG 2.2 AA on public booking cancel, email unsubscribe variants, an
       expect(await violations(page), `${path} (${scheme}, ${width}px)`).toEqual([]);
       if (width === 390) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${path} overflows`).toBeLessThanOrEqual(0);
+      }
+    }
+  }
+});
+
+test('meets WCAG 2.2 AA on lazy Profile tabs (Security, Preferences, Notifications, Billing, Privacy, Account)', async ({ page }) => {
+  test.setTimeout(120_000);
+  const PROFILE_TABS = ['security', 'preferences', 'notifications', 'billing', 'privacy', 'account'];
+  for (const { language, theme, phone } of [
+    { language: 'en', theme: 'light', phone: false },
+    { language: 'fr', theme: 'dark', phone: true }
+  ]) {
+    await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1280, height: 900 });
+    await mockWorkspaceSession(page, language);
+    await mockWorkspaceData(page, language);
+    await page.route('**/api/users/preferences', route => route.fulfill({ json: {
+      theme, language, inactivityDays: 14, followUpDays: 5
+    } }));
+    await page.route('**/api/users/storage', route => route.fulfill({ json: {
+      usedBytes: 425 * 1024 * 1024,
+      quotaBytes: 500 * 1024 * 1024,
+      percentUsed: 85,
+      breakdown: {
+        projectAttachments: 300 * 1024 * 1024,
+        complianceDocuments: 75 * 1024 * 1024,
+        expenseReceipts: 50 * 1024 * 1024,
+        profileCv: 0,
+        billingDocuments: 0,
+        networkFiles: 0,
+        supportAttachments: 0
+      }
+    } }));
+    for (const tab of PROFILE_TABS) {
+      await page.goto(`/profile?tab=${tab}`);
+      await settled(page);
+      await expect(page.locator('h1').first()).toBeVisible();
+      expect(await violations(page), `/profile?tab=${tab} (${language}, ${theme}${phone ? ', phone' : ''})`).toEqual([]);
+      if (phone) {
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `/profile?tab=${tab} overflows`).toBeLessThanOrEqual(0);
       }
     }
   }

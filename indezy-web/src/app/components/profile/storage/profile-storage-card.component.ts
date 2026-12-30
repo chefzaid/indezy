@@ -26,7 +26,7 @@ interface StorageCategoryRow {
             {{ 'profile.storage.usedOf' | translate: { used: formatBytes(u.usedBytes), quota: formatBytes(u.quotaBytes), percent: u.percentUsed } }}
           </strong>
         </div>
-        <mat-progress-bar mode="determinate" [value]="u.percentUsed" [color]="isNearLimit ? 'warn' : 'primary'"></mat-progress-bar>
+        <mat-progress-bar mode="determinate" [value]="u.percentUsed" [color]="isNearLimit ? 'warn' : 'primary'" [attr.aria-label]="'profile.storage.title' | translate"></mat-progress-bar>
         @if (isNearLimit) {
           <p class="storage-warning" role="alert" data-storage-warning>
             <mat-icon aria-hidden="true">warning_amber</mat-icon>
@@ -78,6 +78,10 @@ interface StorageCategoryRow {
     .storage-summary.near-limit,
     .storage-warning {
       color: #b45309;
+    }
+    :host-context(.dark-theme) .storage-summary.near-limit,
+    :host-context(.dark-theme) .storage-warning {
+      color: #fcd34d;
     }
     .storage-warning {
       display: flex;
