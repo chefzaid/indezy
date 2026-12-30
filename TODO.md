@@ -31,9 +31,10 @@ Seventh codebase-verified consolidation pass fixing the production Nginx `/index
   - Backend: extract `InvoiceDraftFactory` from `InvoiceService.java`, `WorkspaceCareerImportSections` from `WorkspaceExtendedImportRun.java`, and `AvailabilityRecipientService` from `ContactEmailService.java`.
   - Frontend: extract `SimulatorExpensesTabComponent` & `SimulatorCompareTabComponent` from `simulators.component.{ts,html}` and `BillingDocumentStyleSectionComponent` from `profile-billing.component.{ts,html}`.
 
-- [ ] **Batch BX — Extended Playwright E2E Coverage & Full Pass 7 Verification**
-  - Add `indezy-web/e2e/pass7-flows.spec.ts` covering Admin security & ops console, Public TJM Calculator (FR/EN), 2FA disable + Web Push devices + Test Digest + Unsubscribe-All, Public network email unsubscribe pages, Kept Word CV AI flows, Calendar `.ics`/renew/booking-convert, and Support ticket member lifecycle.
-  - Run solo Playwright E2E + WCAG (`--workers=2`), full frontend `lint && test:node && test:ci && build`, and full authoritative backend `mvn checkstyle:check && mvn -Dcheckstyle.skip=true verify`.
+- [x] **Batch BX — Extended Playwright E2E Coverage & Full Pass 7 Verification**
+  - Added `indezy-web/e2e/pass7-flows.spec.ts` covering Admin security & ops console, Public TJM Calculator (FR/EN), 2FA disable + Web Push devices + Test Digest + Unsubscribe-All, Public network email unsubscribe pages, Kept Word CV AI flows, Calendar `.ics`/renew/booking-convert, and Support ticket member lifecycle.
+  - Fixed two real regressions caught by full-suite verification (`extension/fill.js` camelCase split on labels breaking `LinkedIn`/`GitHub` matching, and `NetworkPostService.remove()` keeping `network_held` comments for moderator rejection) and aligned 11 legacy E2E specs with confirmation dialogs and unified routes.
+  - Verified full Playwright E2E + WCAG (`464/464`), full frontend `lint && test:node && test:ci && build` (`2,753/2,753`), and full authoritative backend `mvn checkstyle:check && mvn -Dcheckstyle.skip=true verify` (`3,032/3,032`, Checkstyle 0, SpotBugs 0, JaCoCo gates met).
 
 ## High priority — Deep Correctness, Messaging, Infra/PWA, Extension, Monolith & E2E Pass 6 (2026-12-30)
 

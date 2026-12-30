@@ -14,10 +14,10 @@ test('the burger folds the side menu to its icons, each name on hover, and unfol
   await expect(page.locator('[data-menu-toggle]')).toHaveAttribute('aria-expanded', 'false');
   await expect.poll(async () => (await menu.boundingBox())!.width).toBeLessThan(100);
   await expect(menu).toBeVisible();
-  await expect(menu.locator('a[href="/projects"] mat-icon')).toBeVisible();
-  await expect(menu.getByRole('link', { name: 'Opportunities' })).toBeVisible();
-  await menu.locator('a[href="/projects"]').hover();
-  await expect(page.locator('.mat-mdc-tooltip-show')).toHaveText('Opportunities');
+  await expect(menu.locator('a[href="/clients"] mat-icon')).toBeVisible();
+  await expect(menu.getByRole('link', { name: 'Clients' })).toBeVisible();
+  await menu.locator('a[href="/clients"]').hover();
+  await expect(page.locator('.mat-mdc-tooltip-show')).toHaveText('Clients');
   await page.screenshot({ path: test.info().outputPath('rail.png') });
   const audit = await new AxeBuilder({ page }).include('mat-sidenav').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
@@ -38,5 +38,5 @@ test('on a phone the burger still opens the menu as a drawer', async ({ page }) 
   await expect(page.locator('mat-sidenav')).toBeHidden();
   await page.locator('[data-menu-toggle]').click();
   await expect(page.locator('mat-sidenav')).toBeVisible();
-  await expect(page.locator('mat-sidenav').getByText('Opportunities')).toBeVisible();
+  await expect(page.locator('mat-sidenav').getByText('Clients')).toBeVisible();
 });

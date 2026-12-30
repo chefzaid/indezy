@@ -38,8 +38,8 @@ export function fillFields(values, cv) {
   const RULES = [
     ['email', /\b(e-?mail|courriel|mail)\b/],
     ['phone', /\b(phone|telephone|tel|mobile|portable|gsm)\b/],
-    ['linkedin', /linkedin/],
-    ['github', /github/],
+    ['linkedin', /linked\s?in/],
+    ['github', /git\s?hub/],
     ['website', /\b(website|site web|site internet|portfolio|url)\b/],
     ['company', /\b(company|entreprise|societe|organi[sz]ation)\b/],
     ['firstName', /\b(first.?name|given.?name|prenom|fname)\b/],
@@ -69,11 +69,12 @@ export function fillFields(values, cv) {
     organization: 'company'
   };
   const NON_PERSON_NAME = /\b(company|entreprise|societe|organi[sz]ation|client|employer|employeur|agency|agence|account|bank|banque|card|carte|file|fichier|project|projet|school|ecole)\b/;
+  const splitCamel = value => value ? value.replace(/([a-z\d])([A-Z])/g, '$1 $2') : '';
   const describe = field => {
     const labels = [...(field.labels ?? [])].map(label => label.textContent).join(' ');
-    return [field.name, field.id, field.placeholder, field.getAttribute('aria-label'), labels].filter(Boolean).join(' ')
+    return [splitCamel(field.name), splitCamel(field.id), field.placeholder, field.getAttribute('aria-label'), labels]
+      .filter(Boolean).join(' ')
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      .replace(/([a-z\d])([A-Z])/g, '$1 $2')
       .toLowerCase().replace(/[_\-[\]]+/g, ' ');
   };
   const formatAvailability = (isoDate, isDateInput) => {

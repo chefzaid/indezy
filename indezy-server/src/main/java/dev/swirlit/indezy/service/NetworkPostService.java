@@ -115,12 +115,6 @@ public class NetworkPostService {
     private final NetworkNotificationRepository notificationRepository;
     private final NetworkLinkPreviews previews;
     private final NetworkFileService files;
-    private dev.swirlit.indezy.repository.NetworkHeldRepository heldRepository;
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    void setHeld(dev.swirlit.indezy.repository.NetworkHeldRepository repo) {
-        this.heldRepository = repo;
-    }
 
     /** Posts the text, unless the spam score holds it for review: then nothing is published yet. */
     @Transactional
@@ -221,10 +215,8 @@ public class NetworkPostService {
         impressions.deleteByPostId(post.getId());
         dismissals.deleteByPostId(post.getId());
         files.deleteForPost(post.getId());
-        if (heldRepository != null) {
-            heldRepository.findByPostId(post.getId()).forEach(item -> files.deleteForHeld(item.getId()));
-            heldRepository.deleteByPostId(post.getId());
-        }
+        // Intentionally keep network_held comments under deleted posts so moderators can still inspect and reject spam
+        // (NetworkModerationService.release refuses publishing them with 409 Conflict).
         members.findByUserId(post.getAuthorId()).filter(author -> post.getId().equals(author.getPinnedPostId())).ifPresent(author -> {
             author.setPinnedPostId(null);
             members.save(author);

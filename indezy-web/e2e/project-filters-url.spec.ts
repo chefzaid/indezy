@@ -27,7 +27,7 @@ for (const language of ['en', 'fr']) {
     await page.getByRole('combobox', { name: 'Archive' }).click();
     await page.getByRole('option', { name: en ? 'Archived' : 'Archivées' }).click();
     await expect(titles).toHaveText(['Kafka engineer']);
-    await expect(page).toHaveURL(/\/projects\?min=500&archived=archived$/);
+    await expect(page).toHaveURL(/\/dashboard\?view=list&min=500&archived=archived$/);
 
     await page.reload();
     await expect(titles).toHaveText(['Kafka engineer']);

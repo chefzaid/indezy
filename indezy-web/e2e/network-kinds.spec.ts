@@ -186,7 +186,7 @@ test('shows the job boards\' offers matching the profile after the members\' mis
   await page.locator('[data-feed-tab-missions]').click();
   const board = page.locator('[data-feed-board]');
   await expect(board).toContainText('Sur les job boards, pour votre profil');
-  await expect(board.locator('[data-feed-board-offer="42"]')).toContainText('Job board · Free-Work');
+  await expect(board.locator('[data-feed-board-offer="42"]')).toContainText('Site d’offres · Free-Work');
   expect(asked.some(url => url.includes('matchesProfile=true'))).toBe(true);
   const audit = await new AxeBuilder({ page }).include('[data-feed-board]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);

@@ -58,6 +58,7 @@ test('moves, sources and archives several Kanban cards at once', async ({ page }
 
   await page.getByRole('checkbox', { name: 'Select "Java developer"' }).check();
   await page.getByRole('toolbar').getByRole('button', { name: 'Archive' }).click();
+  await page.getByRole('dialog').locator('button[mat-flat-button]').last().click();
   await expect.poll(() => changes.length).toBe(3);
   expect(changes[2]).toEqual({ projectIds: [41], action: 'ARCHIVE' });
   await expect(page.getByText('Java developer')).toBeHidden();

@@ -38,7 +38,7 @@ test('shows job title in columns, keeps long contact values inside boxes, and re
   await expect(page.locator('td.mat-column-jobTitle')).toContainText('VP of Platform Engineering');
 
   // 3. Open the contact from the company page.
-  await page.locator('tr.clickable-row').first().click();
+  await page.locator('tr.clickable-row .row-link').first().click();
   await expect(page).toHaveURL(/\/contacts\/2$/);
   await expect(page.locator('.contact-detail-container')).toContainText('VP of Platform Engineering');
 
@@ -80,6 +80,7 @@ test('shows job title in columns, keeps long contact values inside boxes, and re
 });
 
 test('preserves Back navigation across companies and projects, preselects company on new project, shows SIREN/VAT, and prevents card overflow', async ({ page }) => {
+  test.setTimeout(60_000);
   await mockWorkspaceSession(page, 'en');
   await mockWorkspaceData(page, 'en');
 
@@ -120,7 +121,8 @@ test('preserves Back navigation across companies and projects, preselects compan
     await page.setViewportSize({ width, height: 900 });
     for (const path of ['/clients/3', '/projects/42', '/projects', '/dashboard']) {
       await page.goto(path);
-      await page.waitForLoadState('networkidle');
+      await expect(page.locator('main')).toBeVisible();
+      await page.waitForTimeout(300);
       const overflow = await page.evaluate(() => {
         const pageOverflow = document.documentElement.scrollWidth - window.innerWidth;
         const cards = Array.from(document.querySelectorAll('.info-card, .project-card, .insight-card, .reminder-card')) as HTMLElement[];

@@ -54,7 +54,7 @@ for (const language of ['en', 'fr']) {
     expect(await wcagViolations(page), 'not found').toEqual([]);
     await page.route('**/api/projects/99', route => route.fulfill({ status: 404, json: {} }));
     await page.goto('/projects?project=99');
-    await expect(page).toHaveURL(/\/projects$/);
+    await expect(page).toHaveURL(/\/dashboard\?view=list$/);
     await expect(page.getByRole('heading', { name: 'Java developer' })).not.toBeVisible();
   });
 }

@@ -138,6 +138,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     const planned = dialog.locator('[data-scheduled-email="40"]');
     await expect(planned).toContainText('Léa Martin · Conseil Exemple');
     await planned.locator('[data-scheduled-email-cancel]').click();
+    await page.locator('mat-dialog-container').last().locator('button[mat-flat-button]').last().click();
     await expect(planned).toHaveCount(0);
   });
 }

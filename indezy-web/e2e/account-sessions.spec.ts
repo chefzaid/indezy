@@ -42,6 +42,7 @@ for (const width of [1280, 390]) {
     expect(audit.violations.map(violation => violation.id)).toEqual([]);
 
     await list.getByRole('button', { name: 'Sign out Chrome on Android' }).click();
+    await page.getByRole('dialog').locator('button[mat-flat-button]').last().click();
     await expect(list.locator('[data-session="2"]')).toHaveCount(0);
     await list.locator('[data-end-others]').click();
     await page.getByRole('dialog').getByRole('button', { name: 'Sign out everywhere else' }).click();

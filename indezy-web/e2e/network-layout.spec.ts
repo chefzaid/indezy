@@ -31,9 +31,9 @@ for (const [language, width] of [['en', 1920], ['fr', 1366], ['en', 390]] as con
     await page.goto('/network');
     // The tabs, after the search, in this order.
     const tabs = page.locator('[data-network-nav] a.nav-link');
-    await expect(tabs).toHaveCount(5);
+    await expect(tabs).toHaveCount(6);
     expect(await tabs.evaluateAll(links => links.map(link => link.getAttribute('href'))))
-      .toEqual(['/network', '/network/messages', '/network/members', '/network/communities', '/network/notifications']);
+      .toEqual(['/network', '/network/messages', '/network/members', '/network/companies', '/network/communities', '/network/notifications']);
     // Every tab in sight, a phone's too (icons, the open one named).
     for (const box of await tabs.evaluateAll(links => links.map(link => link.getBoundingClientRect().right))) {
       expect(box).toBeLessThanOrEqual(width);

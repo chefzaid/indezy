@@ -179,9 +179,11 @@ test('fills company_name/nom_entreprise with company, splits camelCase names, an
   const emailCamel = makeField({ id: 'emailAddress' });
   const portfolioCamel = makeField({ name: 'portfolioUrl' });
   const rateNumber = makeField({ name: 'dailyRate', type: 'number' });
+  const linkedinLabel = makeField({ id: 'li', name: 'li', label: 'LinkedIn profile' });
+  const githubCamel = makeField({ name: 'gitHubProfile', label: 'GitHub' });
   globalThis.document = {
     querySelectorAll: selector => selector === 'input'
-      ? [companyName, nomEntreprise, phoneCamel, emailCamel, portfolioCamel, rateNumber]
+      ? [companyName, nomEntreprise, phoneCamel, emailCamel, portfolioCamel, rateNumber, linkedinLabel, githubCamel]
       : []
   };
   try {
@@ -192,17 +194,21 @@ test('fills company_name/nom_entreprise with company, splits camelCase names, an
         company: 'Swirl SASU',
         phone: '0601020304',
         email: 'lea@example.test',
-        website: 'https://lea.dev'
+        website: 'https://lea.dev',
+        linkedin: 'https://www.linkedin.com/in/lea',
+        github: 'https://github.com/lea'
       }),
       rate: '650,5'
     }, null);
-    assert.equal(filled, 6);
+    assert.equal(filled, 8);
     assert.equal(companyName.value, 'Swirl SASU');
     assert.equal(nomEntreprise.value, 'Swirl SASU');
     assert.equal(phoneCamel.value, '0601020304');
     assert.equal(emailCamel.value, 'lea@example.test');
     assert.equal(portfolioCamel.value, 'https://lea.dev');
     assert.equal(rateNumber.value, '650.5');
+    assert.equal(linkedinLabel.value, 'https://www.linkedin.com/in/lea');
+    assert.equal(githubCamel.value, 'https://github.com/lea');
   } finally {
     delete globalThis.document;
   }

@@ -75,6 +75,7 @@ for (const [language, width] of [['en', 1280], ['fr', 390]] as const) {
     expect(messageAudit.violations.map(violation => violation.id)).toEqual([]);
     expect(asked[1]).toEqual(asked42(en));
     await page.keyboard.press('Escape');
+    await page.locator('mat-dialog-container').last().locator('button[mat-flat-button]').last().click();
     await expect(drafting).toHaveCount(0);
 
     await page.route('**/api/ai/fit', route => route.fulfill({ json: { score: 78, verdict: en ? 'A good match.' : 'Une bonne mission.',
