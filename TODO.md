@@ -28,7 +28,7 @@ Fourth codebase-verified consolidation pass addressing contact-deletion FK crash
   - Fix WCAG 2.2 AA & i18n issues (dark-mode `.neg` contrast in `Cashflow`, `role="img"` on 6 `<canvas>` charts, `aria-label` on 14 `<mat-spinner>`s, `aria-pressed` on `MarketReport`, `en.json`/`fr.json` untranslated keys & hardcoded `€/j`/`€/m`/`€/an`/`TJM:`).
   - Fix Browser Extension bugs in `options.js`, `glassdoor.js`, `background.js`, `popup.js`, and `fill.js` (+ Node tests).
 
-- [ ] **Batch BD — Frontend & Backend Monolith Decomposition**
+- [x] **Batch BD — Frontend & Backend Monolith Decomposition**
   - Decompose `availability-emails.component.ts`, `profile-billing.component.ts`, `project-form.component.ts`, `client-reviews.component.ts`, `VoiceCaptureAiService.java`, and `OfferClusteringService.java`.
 
 - [ ] **Batch BE — Infra, K8s Resilience, CI/CD, Observability & Documentation Accuracy**

@@ -22,11 +22,14 @@ import { BillingIdentity, BlockStyle, BodyBlock, DeclarationFrequency, VatRegime
   USUAL_BODY_BLOCKS } from '../../../models';
 import { BillingService, PreviewPage } from '../../../services/billing/billing.service';
 import { NotificationService } from '../../../services/notification/notification.service';
-import { billingId, compactId } from '../../../shared/utils/billing-validators';
+import { billingId } from '../../../shared/utils/billing-validators';
 import { fieldError } from '../../../shared/utils/form-errors';
 import { HelpLinkComponent } from '../../help/help-link.component';
 import { saveBlob } from '../../../shared/utils/download-file';
 import { countKey } from '../../../shared/utils/count-key';
+import { contrastOnWhite, identityToFormValues, toBillingIdentity } from './profile-billing-mapper';
+
+export { contrastOnWhite } from './profile-billing-mapper';
 
 const COMPANIES: LegalForm[] = ['EURL', 'SASU', 'SARL', 'SAS'];
 
@@ -666,53 +669,14 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
 
   /** The identity the form holds, as saved. */
   private formIdentity(): BillingIdentity {
-    const value = this.form.getRawValue();
-    return {
-      legalName: value.legalName?.trim() || null,
-      legalForm: value.legalForm,
-      siret: compactId(value.siret) || null,
-      vatExempt: !!value.vatExempt,
-      vatNumber: compactId(value.vatNumber, true) || null,
-      vatRate: value.vatRate,
-      shareCapital: this.company ? value.shareCapital : null,
-      registration: this.company ? value.registration?.trim() || null : null,
-      address: value.address?.trim() || null,
-      iban: compactId(value.iban, true) || null,
-      bic: compactId(value.bic, true) || null,
-      paymentTermDays: value.paymentTermDays,
-      invoicePrefix: value.invoicePrefix?.trim() || null,
-      latePaymentRate: value.latePaymentRate ?? null,
-      microActivity: value.microActivity ?? 'BNC_SSI',
-      incomeTaxDischarge: !!value.incomeTaxDischarge,
-      declarationFrequency: value.declarationFrequency ?? 'MONTHLY',
-      ownContributionRate: value.ownContributionRate ?? null,
-      managerPay: value.managerPay ?? null,
-      managerDividends: value.managerDividends ?? null,
-      accidentRate: value.accidentRate ?? null,
-      incomeTaxFrequency: value.incomeTaxFrequency ?? 'MONTHLY',
-      vatRegime: value.vatRegime ?? 'SIMPLIFIED',
-      quoteTerms: value.quoteTerms?.trim() || null,
-      accentColor: value.accentColor || null,
-      header: value.header?.trim() || null,
-      font: value.font ?? 'SANS',
-      theme: value.theme ?? 'SIMPLE',
-      letterheadTop: value.letterheadTop ?? null,
-      letterheadBottom: value.letterheadBottom ?? null,
-      quoteTheme: this.ownQuoteStyle ? value.quoteTheme ?? null : null,
-      quoteAccentColor: this.ownQuoteStyle ? value.quoteAccentColor || null : null,
-      bodyBlocks: this.blocks.filter(block => block !== 'SIGNATURE' || this.signature),
+    return toBillingIdentity(this.form.getRawValue(), {
+      company: this.company,
+      ownQuoteStyle: this.ownQuoteStyle,
+      blocks: this.blocks,
+      signature: this.signature,
       blockStyles: this.blockStyles,
-      footer: value.footer?.trim() || null,
-      footerCenter: value.footerCenter?.trim() || null,
-      footerRight: value.footerRight?.trim() || null,
-      pageHeaderLeft: value.pageHeaderLeft?.trim() || null,
-      pageHeaderRight: value.pageHeaderRight?.trim() || null,
-      logoPlacement: value.logoPlacement ?? 'LEFT',
-      logoSize: value.logoSize ?? 'MEDIUM',
-      invoiceNotes: value.invoiceNotes?.trim() || null,
-      quoteNotes: value.quoteNotes?.trim() || null,
-      ...(this.version !== undefined ? { version: this.version } : {})
-    };
+      version: this.version
+    });
   }
 
   private show(identity: BillingIdentity): void {
@@ -727,52 +691,6 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
     this.blocks = this.signature ? [...blocks] : [...blocks, 'SIGNATURE'];
     this.blockStyles = { ...(identity.blockStyles ?? {}) };
     this.showLogo(identity.logoId ?? null);
-    this.form.reset({
-      legalName: identity.legalName ?? '', legalForm: identity.legalForm, siret: identity.siret ?? '', vatExempt: identity.vatExempt,
-      vatNumber: identity.vatNumber ?? '', vatRate: identity.vatRate, shareCapital: identity.shareCapital,
-      registration: identity.registration ?? '', address: identity.address ?? '', iban: identity.iban ?? '', bic: identity.bic ?? '',
-      paymentTermDays: identity.paymentTermDays, invoicePrefix: identity.invoicePrefix ?? '',
-      latePaymentRate: identity.latePaymentRate ?? null,
-      microActivity: identity.microActivity ?? 'BNC_SSI',
-      incomeTaxDischarge: !!identity.incomeTaxDischarge,
-      declarationFrequency: identity.declarationFrequency ?? 'MONTHLY',
-      ownContributionRate: identity.ownContributionRate ?? null,
-      managerPay: identity.managerPay ?? null,
-      managerDividends: identity.managerDividends ?? null,
-      accidentRate: identity.accidentRate ?? null,
-      incomeTaxFrequency: identity.incomeTaxFrequency ?? 'MONTHLY',
-      vatRegime: identity.vatRegime ?? 'SIMPLIFIED',
-      quoteTerms: identity.quoteTerms ?? '',
-      accentColor: identity.accentColor ?? '',
-      header: identity.header ?? '',
-      font: identity.font ?? 'SANS',
-      theme: identity.theme ?? 'SIMPLE',
-      letterheadTop: identity.letterheadTop ?? null,
-      letterheadBottom: identity.letterheadBottom ?? null,
-      quoteTheme: identity.quoteTheme ?? null,
-      quoteAccentColor: identity.quoteAccentColor ?? '',
-      footer: identity.footer ?? '',
-      footerCenter: identity.footerCenter ?? '',
-      footerRight: identity.footerRight ?? '',
-      pageHeaderLeft: identity.pageHeaderLeft ?? '',
-      pageHeaderRight: identity.pageHeaderRight ?? '',
-      logoPlacement: identity.logoPlacement ?? 'LEFT',
-      logoSize: identity.logoSize ?? 'MEDIUM',
-      invoiceNotes: identity.invoiceNotes ?? '',
-      quoteNotes: identity.quoteNotes ?? ''
-    });
+    this.form.reset(identityToFormValues(identity));
   }
-}
-
-/** The contrast ratio of a #RRGGBB colour on white, from 1 to 21, as WCAG measures it (the server checks the same). */
-export function contrastOnWhite(hex: string): number {
-  if (!/^#[0-9a-fA-F]{6}$/.test(hex)) {
-    return 1;
-  }
-  const linear = (at: number): number => {
-    const channel = Number.parseInt(hex.substring(at, at + 2), 16) / 255;
-    return channel <= 0.04045 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4);
-  };
-  const luminance = 0.2126 * linear(1) + 0.7152 * linear(3) + 0.0722 * linear(5);
-  return 1.05 / (luminance + 0.05);
 }

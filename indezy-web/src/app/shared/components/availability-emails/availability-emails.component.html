@@ -1,0 +1,266 @@
+<details class="emails" [open]="open" (toggle)="opened($event)" data-availability-emails>
+  <summary>{{ 'availabilityEmails.title' | translate }}</summary>
+  @if (recipients === null) {
+    <mat-spinner diameter="24" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
+  } @else if (!recipients.length) {
+    <p class="hint" data-availability-emails-none>{{ 'availabilityEmails.none' | translate }}</p>
+  } @else {
+    <p class="hint">{{ 'availabilityEmails.hint' | translate }}</p>
+    <div class="recipient-controls">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="recipient-search">
+        <mat-label>{{ 'common.search' | translate }}</mat-label>
+        <mat-icon matPrefix>search</mat-icon>
+        <input matInput [(ngModel)]="recipientQuery" autocomplete="off" [placeholder]="'availabilityEmails.searchRecipients' | translate" data-availability-recipient-search>
+      </mat-form-field>
+      <button mat-button type="button" (click)="selectAllVisible()" data-availability-select-all>{{ 'availabilityEmails.selectAll' | translate }}</button>
+      <button mat-button type="button" (click)="selectNone()" [disabled]="!chosen.size" data-availability-select-none>{{ 'availabilityEmails.selectNone' | translate }}</button>
+    </div>
+    <ul class="recipients">
+      @for (recipient of shownRecipients(); track recipient.id) {
+        <li>
+          <mat-checkbox [checked]="chosen.has(recipient.id)" (change)="toggle(recipient.id)" [attr.data-availability-recipient]="recipient.id">
+            {{ recipient.name }} <span class="company">· {{ recipient.company }}
+              @if (recipient.answers) {
+                · {{ 'availabilityEmails.answers' | translate:{ count: recipient.answers } }}
+              }
+              @if (recipient.postings) {
+                · <span data-recipient-postings>{{ 'availabilityEmails.postings' | translate:{ count: recipient.postings } }}</span>
+              }
+              @if (recipient.related === false) {
+                · <span data-recipient-new>{{ 'availabilityEmails.noTieYet' | translate }}</span>
+              }
+              @if (recipient.missionEndsOn) {
+                · <span data-recipient-mission-ends>{{ 'availabilityEmails.missionEndsOn' | translate:{ date: (recipient.missionEndsOn | date:'d MMM') } }}</span>
+              }
+              @if (recipient.ratePaid) {
+                · <span data-recipient-rate-paid>{{ 'availabilityEmails.ratePaid' | translate:{ rate: recipient.ratePaid } }}</span>
+              }
+              @if (recipient.campaignOpportunities) {
+                · <span data-recipient-campaign-opportunities>{{ 'availabilityEmails.campaignOpportunities' | translate:{ count: recipient.campaignOpportunities } }}</span>
+              }
+              @if (recipient.silentCampaigns) {
+                · <span data-recipient-silent>{{ 'availabilityEmails.silentCampaigns' | translate:{ count: recipient.silentCampaigns } }}</span>
+              }
+              @if (recipient.emailBouncedAt) {
+                · <span class="bounced" [title]="recipient.emailBounceReason || ''" data-recipient-bounced>{{ 'contacts.emailBounced' | translate }}</span>
+              }
+            </span>
+          </mat-checkbox>
+          @if (chosen.has(recipient.id)) {
+            <button mat-button type="button" (click)="edit(recipient)" [attr.data-recipient-edit]="recipient.id"
+              [attr.aria-expanded]="editing === recipient.id">
+              {{ (own.has(recipient.id) ? 'availabilityEmails.edited' : 'availabilityEmails.edit') | translate }}
+            </button>
+            <button mat-button type="button" (click)="copyFor(recipient)" [attr.data-recipient-copy]="recipient.id"
+              [attr.aria-label]="'availabilityEmails.copyFor' | translate:{ name: recipient.name }">
+              {{ 'availabilityEmails.copy' | translate }}
+            </button>
+            @if (dossier && cvProfiles.length) {
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="target-cv">
+                <mat-label>{{ 'availabilityEmails.targetCv' | translate }}</mat-label>
+                <mat-select [value]="targetCv(recipient)" (selectionChange)="setTargetCv(recipient, $event.value)"
+                  [attr.data-recipient-cv]="recipient.id" [aria-label]="'availabilityEmails.targetCvFor' | translate:{ name: recipient.name }">
+                  @for (profile of cvProfiles; track profile.id) {
+                    <mat-option [value]="profile.id">{{ profile.name }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            }
+          }
+          @if (editing === recipient.id) {
+            <div class="own" [attr.data-recipient-own]="recipient.id">
+              <mat-form-field appearance="outline" class="full">
+                <mat-label>{{ 'availabilityEmails.ownBody' | translate:{ name: recipient.name } }}</mat-label>
+                <textarea matInput rows="6" maxlength="20000" [ngModel]="ownBody(recipient)" (ngModelChange)="setOwn(recipient, $event)"
+                  data-recipient-own-body></textarea>
+              </mat-form-field>
+              @if (own.has(recipient.id)) {
+                <button mat-button type="button" (click)="resetOwn(recipient)" data-recipient-own-reset>
+                  {{ 'availabilityEmails.reset' | translate }}
+                </button>
+              }
+            </div>
+          }
+        </li>
+      }
+    </ul>
+    @if (recipients.length > cap && !showAll) {
+      <button mat-button type="button" (click)="showAll = true" data-availability-emails-show-all>
+        {{ 'availabilityEmails.showAll' | translate:{ count: recipients.length } }}
+      </button>
+    }
+    @if (emailTemplates.length) {
+      <mat-form-field appearance="outline" class="full">
+        <mat-label>{{ 'emails.template' | translate }}</mat-label>
+        <mat-select [value]="selectedTemplateId" (selectionChange)="applyEmailTemplate($event.value)" data-availability-email-template>
+          <mat-option [value]="null">{{ 'availabilityEmails.defaultTemplate' | translate }}</mat-option>
+          @for (tpl of emailTemplates; track tpl.id) {
+            <mat-option [value]="tpl.id">{{ tpl.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
+    <mat-form-field appearance="outline" class="full">
+      <mat-label>{{ 'availabilityEmails.subject' | translate }}</mat-label>
+      <input matInput [(ngModel)]="subject" maxlength="200" data-availability-emails-subject>
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="full">
+      <mat-label>{{ 'availabilityEmails.body' | translate }}</mat-label>
+      <textarea matInput [(ngModel)]="body" rows="8" maxlength="20000" data-availability-emails-body></textarea>
+      <mat-hint>{{ 'availabilityEmails.variable' | translate }} · {{ availableVariablesHint }}</mat-hint>
+    </mat-form-field>
+    <mat-checkbox [(ngModel)]="dossier" data-availability-emails-dossier>{{ 'availabilityEmails.dossier' | translate }}</mat-checkbox>
+    @if (dossier && cvProfiles.length) {
+      <mat-form-field appearance="outline" class="full">
+        <mat-label>{{ 'availabilityEmails.cvProfile' | translate }}</mat-label>
+        <mat-select [(ngModel)]="cvProfileId" data-availability-emails-cv-profile>
+          <mat-option [value]="null">{{ 'availabilityEmails.closestCv' | translate }}</mat-option>
+          @for (profile of cvProfiles; track profile.id) {
+            <mat-option [value]="profile.id">{{ profile.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
+    <div class="when">
+      <mat-form-field appearance="outline">
+        <mat-label>{{ 'availabilityEmails.when' | translate }}</mat-label>
+        <mat-select [(ngModel)]="days" data-availability-emails-days>
+          <mat-option [value]="0">{{ 'availabilityEmails.now' | translate }}</mat-option>
+          @for (count of spreads; track count) {
+            <mat-option [value]="count">{{ 'availabilityEmails.over' | translate:{ count } }}</mat-option>
+          }
+        </mat-select>
+        <mat-hint>{{ (days ? 'availabilityEmails.spreadHint' : 'availabilityEmails.nowHint') | translate }}</mat-hint>
+      </mat-form-field>
+      @if (days) {
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'availabilityEmails.dailyMax' | translate }}</mat-label>
+          <input matInput type="number" min="1" max="50" [(ngModel)]="dailyMax" data-availability-emails-daily-max>
+        </mat-form-field>
+      }
+    </div>
+    <mat-checkbox [(ngModel)]="remind" data-availability-emails-remind>{{ 'availabilityEmails.remind' | translate }}</mat-checkbox>
+    @if (remind) {
+      <mat-form-field appearance="outline" class="full">
+        <mat-label>{{ 'availabilityEmails.reminderBody' | translate }}</mat-label>
+        <textarea matInput rows="4" maxlength="20000" [(ngModel)]="reminderBody" data-availability-emails-reminder-body></textarea>
+        <mat-hint>{{ 'availabilityEmails.reminderHint' | translate }}</mat-hint>
+      </mat-form-field>
+    }
+    @if (chosen.size > 100) {
+      <p class="quota-warning" role="alert" data-availability-limit-warning>
+        <mat-icon aria-hidden="true">warning</mat-icon>
+        {{ 'availabilityEmails.maxRecipientsWarning' | translate:{ count: chosen.size, max: 100 } }}
+      </p>
+    }
+    @if (!days && emailStatus && (emailStatus.sentToday + chosen.size > emailStatus.dailyMax)) {
+      <p class="quota-warning" role="alert" data-availability-quota-warning>
+        <mat-icon aria-hidden="true">warning</mat-icon>
+        {{ 'availabilityEmails.quotaWarning' | translate:{ remaining: remainingQuota, count: chosen.size, max: emailStatus.dailyMax } }}
+      </p>
+    }
+    <div class="row">
+      <button mat-stroked-button type="button" (click)="writeEach()" data-availability-emails-ai
+        [disabled]="writing || sending || !chosen.size || chosen.size > maxWritten || !body.trim()"
+        [attr.aria-describedby]="chosen.size > maxWritten ? 'availability-emails-ai-max' : null">
+        @if (writing) {
+          <mat-spinner diameter="18" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
+        } @else {
+          <mat-icon>auto_awesome</mat-icon>
+        }
+        {{ 'availabilityEmails.writeEach' | translate:{ count: chosen.size } }}
+      </button>
+      @if (chosen.size > maxWritten) {
+        <span class="hint" id="availability-emails-ai-max">{{ 'availabilityEmails.writeEachMax' | translate:{ max: maxWritten } }}</span>
+      }
+      <button mat-flat-button color="primary" type="button" (click)="send()" data-availability-emails-send
+        [disabled]="sending || !chosen.size || chosen.size > maxSelected || !subject.trim() || !body.trim()">
+        @if (sending) {
+          <mat-spinner diameter="18" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
+        } @else {
+          <mat-icon>send</mat-icon>
+        }
+        {{ countKey(days ? 'availabilityEmails.schedule' : 'availabilityEmails.send', chosen.size) | translate:{ count: chosen.size } }}
+      </button>
+    </div>
+    <app-prospection-sequence-panel [selectedContactIds]="chosenIds"></app-prospection-sequence-panel>
+  }
+  @if (memberMissions.length) {
+    <h4 class="waiting-title">{{ 'availabilityEmails.memberMissions' | translate }}</h4>
+    <ul class="waiting" data-availability-member-missions>
+      @for (post of memberMissions; track post.id) {
+        <li [attr.data-member-mission]="post.id">
+          <span>{{ post.author.firstName }} {{ post.author.lastName }} · {{ post.details?.role || post.text.slice(0, 80) }}</span>
+          <a mat-button [routerLink]="['/network/posts', post.id]" [attr.aria-label]="'availabilityEmails.memberMissionOpen' | translate:{ name: post.author.firstName }">
+            {{ 'availabilityEmails.memberMissionReply' | translate }}
+          </a>
+        </li>
+      }
+    </ul>
+  }
+  @if (campaigns.length) {
+    <h4 class="waiting-title">{{ 'availabilityEmails.campaigns' | translate }}</h4>
+    <ul class="campaigns" data-availability-campaigns>
+      @for (campaign of campaigns; track campaign.id) {
+        <li [attr.data-campaign]="campaign.id">
+          <span class="name">{{ campaign.name }} · {{ campaign.startedAt | date:'d MMM y' }}</span>
+          <span class="results">{{ 'availabilityEmails.results' | translate:{ sent: campaign.sent, answered: campaign.answered,
+            opportunities: campaign.opportunities, interviews: campaign.interviews ?? 0, won: campaign.won } }}
+            @if (campaign.interested) {
+              · <span data-campaign-interested>{{ countKey('availabilityEmails.interested', campaign.interested) | translate:{ count: campaign.interested } }}</span>
+            }
+            @if (campaign.waiting) {
+              · {{ 'availabilityEmails.stillWaiting' | translate:{ count: campaign.waiting } }}
+            }
+          </span>
+          @if (campaign.waiting) {
+            <button mat-button color="warn" type="button" (click)="cancelCampaignWaiting(campaign)" [attr.data-campaign-cancel-waiting]="campaign.id">
+              <mat-icon>cancel_schedule_send</mat-icon>{{ 'availabilityEmails.cancelCampaignWaiting' | translate }}
+            </button>
+          }
+          @if (newTargets(campaign).length) {
+            <button mat-button type="button" (click)="prospectAgain(campaign)" [attr.data-campaign-again]="campaign.id">
+              <mat-icon>replay</mat-icon>{{ 'availabilityEmails.again' | translate:{ count: newTargets(campaign).length } }}
+            </button>
+          }
+        </li>
+      }
+    </ul>
+  }
+  @if (waiting.length) {
+    <div class="waiting-header">
+      <h4 class="waiting-title">{{ 'availabilityEmails.waiting' | translate:{ count: waiting.length } }}</h4>
+      @if (waiting.length > 1) {
+        <button mat-button color="warn" type="button" (click)="cancelAllWaiting()" data-availability-cancel-all>
+          {{ 'availabilityEmails.cancelAllWaiting' | translate }}
+        </button>
+      }
+    </div>
+    <ul class="waiting" data-availability-emails-waiting>
+      @for (email of waiting; track email.id) {
+        <li [attr.data-scheduled-email]="email.id" [class.failed]="!!email.failedAt">
+          <span>{{ email.name }}@if (email.company) { · {{ email.company }} }
+            @if (email.failedAt) {
+              · <strong class="failed-badge" [title]="email.lastError || ''" data-scheduled-email-failed>{{ 'availabilityEmails.failedTag' | translate }}</strong>
+              @if (email.lastError) {
+                <span class="error-detail">({{ email.lastError }})</span>
+              }
+            } @else {
+              · {{ email.sendAt | date:'EEE d MMM, HH:mm' }}
+            }
+            @if (email.reminder) {
+              · {{ 'availabilityEmails.reminderTag' | translate }}
+            }</span>
+          <span class="waiting-actions">
+            @if (email.failedAt) {
+              <button mat-button type="button" color="primary" (click)="retryScheduled(email)" data-scheduled-email-retry>{{ 'common.retry' | translate }}</button>
+            }
+            <button mat-button type="button" (click)="cancel(email)" data-scheduled-email-cancel>
+              {{ (email.failedAt ? 'common.dismiss' : 'common.cancel') | translate }}
+            </button>
+          </span>
+        </li>
+      }
+    </ul>
+  }
+</details>

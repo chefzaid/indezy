@@ -27,7 +27,7 @@ import { Season } from '../../../models/season.models';
 import { AuthService } from '../../../services/auth/auth.service';
 import { ProjectDto, ClientDto, SourceDto, SourceType, User, ProjectStatus, LOST_REASONS, isRefusedStatus, PROJECT_STATUS_COLORS, OfferLink, DEFAULT_DAYS_PER_YEAR, DAILY_RATE_MAX, PostingImport } from '../../../models';
 import { NotificationService } from '../../../services/notification/notification.service';
-import { fromIsoDate, toIsoDate } from '../../../shared/locale/app-locale';
+import { fromIsoDate } from '../../../shared/locale/app-locale';
 import { blankToNull } from '../../../shared/utils/form-payload';
 import { trimmed } from '../../../shared/utils/trimmed-email';
 import { fieldError } from '../../../shared/utils/form-errors';
@@ -40,6 +40,7 @@ import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-cha
 import { FREE_TEXT_MAX } from '../../../shared/utils/text-limits';
 import { countFrenchBusinessDays } from '../../../shared/utils/french-holidays';
 import { BackNavigationService } from '../../../shared/services/back-navigation.service';
+import { buildPostingOfferLink, buildProjectPayload } from './project-form.util';
 
 /** The value of a client or source the offer names and the workspace does not have yet: created when the form is saved. */
 export const NEW_RECORD = -1;
@@ -425,32 +426,17 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
       this.isSubmitting = true;
       const formValue = blankToNull(this.projectForm.value);
 
-      // PUT replaces the whole project: start from the loaded project so the fields this
-      // form does not edit (documents, board position...) are sent back unchanged.
-      const projectData: ProjectDto = {
-        ...(this.loadedProject ?? {}),
-        ...formValue,
-        pricingKind: formValue.pricingKind ?? 'REGIE',
-        dailyRate: formValue.pricingKind === 'FORFAIT' ? (formValue.dailyRate ?? 0) : formValue.dailyRate,
-        fixedBudget: formValue.pricingKind === 'FORFAIT' ? formValue.fixedBudget : null,
-        // Who refused is the status: abandoned by the recruiter, withdrawn by the freelance.
-        refusedBy: undefined,
-        lostReason: isRefusedStatus(formValue.status) ? formValue.lostReason ?? undefined : undefined,
-        freelanceId: this.loadedProject?.freelanceId ?? this.currentUser?.id,
-        startDate: toIsoDate(formValue.startDate),
-        noSeason: !this.isEditMode && (formValue.seasonId === null || formValue.seasonId === undefined) ? true : undefined
-      };
-
       const linked = this.isEditMode ? undefined : this.offerLink;
       const fromOffer = linked?.offer;
       // A posting of a site the feed does not collect: saved with the client and source its draft names.
       const fromPosting = linked?.status === 'POSTING' ? linked.draft : undefined;
-      if (fromOffer || fromPosting) {
-        // Unset, the server takes the offer's publisher and site, created when missing.
-        projectData.clientId = projectData.clientId === NEW_RECORD ? undefined : projectData.clientId;
-        projectData.middlemanId = projectData.middlemanId === NEW_RECORD ? undefined : projectData.middlemanId;
-        projectData.sourceId = projectData.sourceId === NEW_RECORD ? undefined : projectData.sourceId;
-      }
+      const projectData = buildProjectPayload(formValue, {
+        loadedProject: this.loadedProject,
+        freelanceId: this.currentUser?.id,
+        isEditMode: this.isEditMode,
+        fromOfferOrPosting: Boolean(fromOffer || fromPosting),
+        newRecordSentinel: NEW_RECORD
+      });
       const postingPayload: PostingImport | undefined = fromPosting ? {
         project: projectData,
         clientName: fromPosting.clientName,
@@ -719,48 +705,11 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
       this.projectForm.markAsDirty();
       return;
     }
-    const trimName = (v: string | null | undefined): string | undefined => {
-      const cleaned = v?.trim();
-      return cleaned ? cleaned.slice(0, 200) : undefined;
-    };
-    const matchClient = (list: ClientDto[], name: string | undefined): ClientDto | undefined => {
-      if (!name) { return undefined; }
-      const lower = name.toLowerCase();
-      return list.find(c => c.companyName.trim().toLowerCase() === lower);
-    };
-
-    const company = trimName(posting.company);
-    const endClient = trimName(posting.endClient);
-    const hasBoth = Boolean(posting.companyIsIntermediary && endClient && company && endClient.toLowerCase() !== company.toLowerCase());
-
-    const clientName = (posting.companyIsIntermediary ? endClient : undefined) ?? company ?? endClient ??
-      this.translate.instant('ai.posting.unknownCompany');
-    const clientIsFinal = hasBoth ? true : (posting.companyIsIntermediary ? false : (company ? true : undefined));
-    const matchedClient = matchClient(clientIsFinal === false ? this.intermediaries : this.clients, clientName)
-      ?? matchClient([...this.clients, ...this.intermediaries], clientName);
-
-    const middlemanName = hasBoth ? company : undefined;
-    const matchedMiddleman = matchClient(this.intermediaries, middlemanName);
-
-    const summary = posting.summary?.trim();
-    const description = summary && !text.includes(summary) ? `${summary}\n\n${text}` : text;
-
-    const project = {
-      role: posting.role ?? '', description, techStack: posting.techStack.join(', '), dailyRate: posting.dailyRate ?? undefined,
-      pricingKind: posting.pricingKind ?? undefined, fixedBudget: posting.fixedBudget ?? undefined,
-      workMode: posting.workMode ?? undefined, remoteDaysPerMonth: posting.remoteDaysPerMonth ?? undefined,
-      workAddress: posting.place ?? undefined, startDate: posting.startDate ?? undefined, durationInMonths: posting.durationInMonths ?? undefined,
-      clientId: matchedClient?.id,
-      middlemanId: matchedMiddleman?.id
-    } as ProjectDto;
-    this.fillFromOffer({ status: 'POSTING', siteName: this.translate.instant('ai.posting.site'),
-      draft: {
-        project,
-        clientName,
-        ...(clientIsFinal !== undefined ? { clientIsFinal } : {}),
-        ...(middlemanName && !matchedMiddleman ? { middlemanName } : {}),
-        sourceName: this.translate.instant('ai.posting.sourceName')
-      } });
+    this.fillFromOffer(buildPostingOfferLink(posting, text, this.clients, this.intermediaries, {
+      unknownCompany: this.translate.instant('ai.posting.unknownCompany'),
+      site: this.translate.instant('ai.posting.site'),
+      sourceName: this.translate.instant('ai.posting.sourceName')
+    }));
   }
 
   /** Keeps what the offer filled in, as a new opportunity of its own. */

@@ -1,0 +1,22 @@
+.emails { margin-top: 16px; }
+summary { cursor: pointer; font-weight: 500; padding: 8px 0; }
+.hint { color: var(--app-text-muted); font-size: .875rem; }
+.recipient-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.recipient-search { flex: 1 1 200px; }
+.quota-warning { display: flex; align-items: center; gap: 6px; margin: 8px 0; color: var(--app-warning, #b26a00); font-size: .875rem; }
+.waiting-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.recipients { list-style: none; margin: 0 0 12px; padding: 0; }
+.company { color: var(--app-text-muted); }
+.full { width: 100%; }
+.own { margin: 4px 0 8px 32px; }
+.target-cv { width: 200px; max-width: 100%; margin: 4px 0 4px 8px; vertical-align: middle; }
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.when { display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 12px; }
+.when mat-form-field { flex: 1 1 200px; }
+.waiting-title { margin: 16px 0 4px; font-weight: 500; }
+.waiting { list-style: none; margin: 0; padding: 0; }
+.campaigns { list-style: none; margin: 0 0 8px; padding: 0; }
+.campaigns li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; padding: 4px 0; }
+.campaigns .results { color: var(--app-text-muted); font-size: .875rem; }
+.waiting li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+mat-spinner { display: inline-block; margin-right: 8px; }
