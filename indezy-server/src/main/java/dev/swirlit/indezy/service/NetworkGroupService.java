@@ -42,6 +42,12 @@ public class NetworkGroupService {
     private final NetworkFollowRepository followRepository;
     private final NetworkRestrictionRepository restrictions;
     private final NetworkEvents events;
+    private NetworkLimits networkLimits;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setNetworkLimits(NetworkLimits nl) {
+        this.networkLimits = nl;
+    }
 
     /** Creates a group with its name and members, each following the reader or followed by them. */
     @Transactional
@@ -64,6 +70,9 @@ public class NetworkGroupService {
     @Transactional
     public NetworkMessageDtos.Conversation addMembers(Long userId, Long groupId, NetworkMessageDtos.NewMembers request) {
         NetworkMember creator = network.requireMember(userId);
+        if (networkLimits != null) {
+            networkLimits.notSuspended(userId);
+        }
         NetworkConversation group = ownGroup(userId, groupId);
         Set<Long> present = new LinkedHashSet<>(participants.findByConversationId(groupId).stream().map(NetworkConversationMember::getUserId).toList());
         Set<Long> added = joining(creator, request.handles(), present);
@@ -76,6 +85,9 @@ public class NetworkGroupService {
     @Transactional
     public NetworkMessageDtos.Conversation rename(Long userId, Long groupId, NetworkMessageDtos.Rename request) {
         network.requireMember(userId);
+        if (networkLimits != null) {
+            networkLimits.notSuspended(userId);
+        }
         NetworkConversation group = ownGroup(userId, groupId);
         group.setTitle(request.title().strip());
         changed(groupId, List.of());

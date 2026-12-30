@@ -88,7 +88,8 @@ public class OfferWordSuggestionService {
      */
     @Transactional(readOnly = true)
     public List<OfferWordSuggestionDto> suggestions(Long freelanceId) {
-        List<String> hidden = states.findHiddenSearchTexts(freelanceId, LocalDateTime.now(clock).minusDays(DAYS), PageRequest.of(0, READ_HIDDEN));
+        List<String> hidden = states.findHiddenSearchTexts(freelanceId,
+            LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())).minusDays(DAYS), PageRequest.of(0, READ_HIDDEN));
         if (hidden.size() < HIDDEN_MIN) {
             return List.of();
         }

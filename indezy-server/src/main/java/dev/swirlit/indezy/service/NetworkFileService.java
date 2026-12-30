@@ -63,6 +63,12 @@ public class NetworkFileService {
     private final Transactions transactions;
     private dev.swirlit.indezy.repository.UserRepository users;
     private UserStorageQuotaService storageQuota;
+    private NetworkLimits limits;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setLimits(NetworkLimits networkLimits) {
+        this.limits = networkLimits;
+    }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setUsers(dev.swirlit.indezy.repository.UserRepository userRepo) {
@@ -111,7 +117,10 @@ public class NetworkFileService {
     public NetworkFileDtos.Uploaded upload(Long userId, MultipartFile upload) {
         transactions.read(() -> {
             network.requireMember(userId);
-            if (files.countByOwnerIdAndCreatedAtAfter(userId, LocalDateTime.now(clock).minusDays(1)) >= DAILY_UPLOADS) {
+            if (limits != null) {
+                limits.notSuspended(userId);
+            }
+            if (files.countByOwnerIdAndCreatedAtAfter(userId, LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())).minusDays(1)) >= DAILY_UPLOADS) {
                 throw new InvalidStateException("60 files a day at most: try again tomorrow");
             }
             return null;
@@ -301,7 +310,7 @@ public class NetworkFileService {
     @Scheduled(cron = "0 40 3 * * *", zone = "Europe/Paris")
     @Transactional
     public void dropUnattached() {
-        List<Long> stale = files.unattachedBefore(LocalDateTime.now(clock).minus(KEPT_UNATTACHED));
+        List<Long> stale = files.unattachedBefore(LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())).minus(KEPT_UNATTACHED));
         drop(stale);
         if (!stale.isEmpty()) {
             log.info("Dropped {} network files never attached", stale.size());

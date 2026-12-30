@@ -98,6 +98,8 @@ class ApiRateLimitFilterTest {
             .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC);
         assertThat(ApiRateLimitFilter.classify(request("GET", "/api/public/profiles/alice/cv.pdf", "1.2.3.4"), "/public/profiles/alice/cv.pdf"))
             .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC_HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/public/support/requests", "1.2.3.4"), "/public/support/requests"))
+            .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC_HEAVY);
         assertThat(ApiRateLimitFilter.classify(request("POST", "/api/ai/fit", "1.2.3.4"), "/ai/fit"))
             .isEqualTo(ApiRateLimitFilter.Tier.AI);
         assertThat(ApiRateLimitFilter.classify(request("POST", "/api/simulators/scenarios/1/ai-review", "1.2.3.4"), "/simulators/scenarios/1/ai-review"))

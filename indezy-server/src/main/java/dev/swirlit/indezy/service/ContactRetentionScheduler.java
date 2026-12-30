@@ -19,8 +19,6 @@ import java.time.ZoneId;
 @RequiredArgsConstructor
 public class ContactRetentionScheduler {
 
-    private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
-
     private final ContactRetentionService retention;
     private Clock clock = Clock.systemUTC();
 
@@ -33,6 +31,6 @@ public class ContactRetentionScheduler {
 
     @Scheduled(cron = "0 45 3 * * *", zone = "Europe/Paris")
     public void anonymizeDormant() {
-        retention.anonymizeDormant(LocalDateTime.now(clock.withZone(PARIS)));
+        retention.anonymizeDormant(LocalDateTime.now(clock.withZone(ZoneId.systemDefault())));
     }
 }

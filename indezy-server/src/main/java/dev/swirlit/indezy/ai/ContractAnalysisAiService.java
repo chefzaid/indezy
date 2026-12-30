@@ -189,7 +189,7 @@ public class ContractAnalysisAiService {
             }
             project.setContractChecks(new ArrayList<>(byPoint.values()));
         }
-        Project saved = projects.save(project);
+        Project saved = projects.saveAndFlush(project);
         return new ApplyResponse(projectMapper.toDto(saved), createdPo);
     }
 

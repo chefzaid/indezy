@@ -98,7 +98,7 @@ public class AdminService {
         long accounts = features.getOrDefault("accounts", 0L);
         features.remove("accounts");
         return new AdminDtos.Overview(accounts, users.countByDisabledAtIsNotNull(),
-            users.countByCreatedAtAfter(LocalDateTime.now(clock).minusDays(30)), features);
+            users.countByCreatedAtAfter(LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())).minusDays(30)), features);
     }
 
     @Transactional(readOnly = true)

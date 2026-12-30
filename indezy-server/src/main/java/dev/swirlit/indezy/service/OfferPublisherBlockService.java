@@ -76,7 +76,8 @@ public class OfferPublisherBlockService {
         Set<String> dismissed = dismissals == null ? Set.of() : new HashSet<>(dismissals.findKeys(freelanceId));
         Map<String, long[]> counts = new HashMap<>();
         Map<String, String> names = new HashMap<>();
-        for (Object[] row : states.countHiddenByPublisher(freelanceId, LocalDateTime.now(clock).minusDays(SUGGESTION_DAYS))) {
+        for (Object[] row : states.countHiddenByPublisher(freelanceId,
+            LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())).minusDays(SUGGESTION_DAYS))) {
             String name = (String) row[0];
             String key = JobOffer.companyKeyOf(name);
             if (key == null || skip.contains(key) || dismissed.contains(dismissalKey(key))) {

@@ -30,7 +30,7 @@ public final class WebhookDtos {
     }
 
     public record Webhook(Long id, String url, List<WebhookEvent> events, boolean active, int consecutiveFailures, Instant lastDeliveryAt,
-                          Integer lastStatus, LocalDateTime createdAt) {
+                          Integer lastStatus, LocalDateTime createdAt, Long version) {
         public Webhook {
             events = List.copyOf(events);
         }

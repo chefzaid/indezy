@@ -200,7 +200,8 @@ public class NetworkFeedService {
         String pattern = "%" + phrase.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
         List<Long> excluded = placeholder(excluded(userId), -1L);
         List<NetworkPostKind> kinds = filters.kinds().isEmpty() ? List.of(NetworkPostKind.values()) : filters.kinds();
-        LocalDateTime since = filters.days() == null ? SEARCH_BEGINNING : LocalDateTime.now(clock).minusDays(Math.max(1, filters.days()));
+        LocalDateTime since = filters.days() == null ? SEARCH_BEGINNING :
+            LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())).minusDays(Math.max(1, filters.days()));
         if (filters.followedOnly()) {
             List<Long> authors = placeholder(followRepository.following(userId).stream().map(member -> member.getUserId()).toList(), -1L);
             return postService.page(posts.searchFrom(pattern, authors, excluded, kinds, since, asked), userId);
@@ -241,7 +242,8 @@ public class NetworkFeedService {
         unseen.addAll(follows.locked(userId));
         Set<Long> closed = postService.closedCommunities(userId);
         Map<String, Long> counts = new HashMap<>();
-        List<NetworkPost> recent = posts.recentWithTags(LocalDateTime.now(clock).minus(TRENDING_WINDOW)).stream()
+        List<NetworkPost> recent = posts.recentWithTags(
+            LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())).minus(TRENDING_WINDOW)).stream()
             .filter(post -> post.getCommunityId() == null || !closed.contains(post.getCommunityId())).toList();
         // The authors still in the network, read together.
         Set<Long> present = postService.authorCards(recent.stream().map(NetworkPost::getAuthorId).filter(author -> !unseen.contains(author))

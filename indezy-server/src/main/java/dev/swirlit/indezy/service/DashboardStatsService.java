@@ -193,6 +193,7 @@ public class DashboardStatsService {
                 .toList();
 
         LocalDateTime now = LocalDateTime.now(clock.withZone(PARIS));
+        LocalDateTime systemNow = LocalDateTime.now(clock.withZone(ZoneId.systemDefault()));
         List<InterviewStep> upcomingSteps = inSeason(interviewStepRepository.findByFreelanceIdAndDateBetween(
             freelanceId, now, now.plusDays(DashboardReminders.UPCOMING_INTERVIEW_DAYS)), seasonId);
 
@@ -227,7 +228,7 @@ public class DashboardStatsService {
             .missionsEndingSoon(DashboardReminders.buildMissionsEndingSoon(projects, today))
             .benchPlan(DashboardReminders.buildBenchPlan(projects, today))
             .staleOpportunities(DashboardReminders.buildStaleOpportunities(
-                projects, now, inactivityDays))
+                projects, systemNow, inactivityDays))
             .upcomingRenewals(DashboardReminders.buildUpcomingRenewals(projects, today, noticePeriodInDays, this::market))
             .onThisDay(DashboardReminders.buildOnThisDay(projects, contacts, today))
             .dormantContacts(DashboardReminders.buildDormantContacts(contacts,

@@ -90,7 +90,7 @@ public class SupportService {
 
     @Transactional
     public SupportDtos.Request create(Long userId, SupportDtos.NewRequest request) {
-        if (requests.countByUserIdAndCreatedAtAfter(userId, LocalDateTime.now(clock).minusDays(1)) >= DAILY_MAX) {
+        if (requests.countByUserIdAndCreatedAtAfter(userId, LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())).minusDays(1)) >= DAILY_MAX) {
             throw new InvalidStateException("Up to " + DAILY_MAX + " requests a day: wait for an answer or add to an open one");
         }
         SupportRequest created = new SupportRequest();
@@ -117,7 +117,7 @@ public class SupportService {
         if (!visitors.tryAcquire(address, clock.instant())) {
             throw new TooManyRequestsException("Up to " + VISITOR_HOURLY_MAX + " messages an hour: try again later", Duration.ofHours(1));
         }
-        if (requests.countByUserIdIsNullAndCreatedAtAfter(LocalDateTime.now(clock).minusDays(1)) >= VISITORS_DAILY_MAX) {
+        if (requests.countByUserIdIsNullAndCreatedAtAfter(LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())).minusDays(1)) >= VISITORS_DAILY_MAX) {
             log.warn("Contact request refused: {} visitors' requests in the last day", VISITORS_DAILY_MAX);
             throw new TooManyRequestsException("Too many messages today: try again tomorrow", Duration.ofHours(1));
         }

@@ -26,7 +26,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
@@ -80,8 +79,8 @@ public class WebhookDeliveryJob {
     /** Forgets, each night, the deliveries settled more than 30 days ago. */
     @Scheduled(cron = "0 35 4 * * *", zone = "Europe/Paris")
     public void forgetOld() {
-        transaction.executeWithoutResult(status -> deliveries.deleteSettledBefore(LocalDateTime.ofInstant(clock.instant().minus(KEEP),
-            ZoneOffset.UTC)));
+        transaction.executeWithoutResult(status -> deliveries.deleteSettledBefore(
+            LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())).minus(KEEP)));
     }
 
     /** Sends the deliveries due, a batch at a time; answers how many it tried. */

@@ -37,8 +37,7 @@ public class ProfileCvService {
         this.storageQuota = quota;
     }
 
-    /** Reads and scans the CV outside any transaction, then keeps it in place of the former one. */
-    @dev.swirlit.indezy.config.RetriedOnRace
+    /** Reads and scans the CV outside any transaction, then keeps it in place of the former one (retrying once on unique-key race without re-scanning). */
     public ProfileCvDto keep(Long freelanceId, String originalName, byte[] bytes) {
         if (bytes.length == 0 || bytes.length > ProfileCv.MAX_BYTES) {
             throw new FieldRejectedException("file", "A CV of 10 MB at most");
@@ -64,21 +63,29 @@ public class ProfileCvService {
             throw new FieldRejectedException("file", MalwareScanner.refusal(signature));
         });
         String contentType = type.contentType();
-        return transactions.write(() -> {
-            ProfileCv cv = cvs.findByFreelanceId(freelanceId).orElseGet(ProfileCv::new);
-            UserStorageQuotaService quota = this.storageQuota;
-            if (quota != null) {
-                quota.checkWorkspaceQuota(freelanceId, bytes.length, cv.getId() == null ? 0L : cv.getSizeBytes());
+        for (int attempt = 0;; attempt++) {
+            try {
+                return transactions.write(() -> {
+                    ProfileCv cv = cvs.findByFreelanceId(freelanceId).orElseGet(ProfileCv::new);
+                    UserStorageQuotaService quota = this.storageQuota;
+                    if (quota != null) {
+                        quota.checkWorkspaceQuota(freelanceId, bytes.length, cv.getId() == null ? 0L : cv.getSizeBytes());
+                    }
+                    cv.setFreelanceId(freelanceId);
+                    cv.setFileName(name.length() > 200 ? name.substring(name.length() - 200) : name);
+                    cv.setContentType(contentType);
+                    cv.setSizeBytes(bytes.length);
+                    cv.setContent(bytes);
+                    ProfileCv saved = cvs.saveAndFlush(cv);
+                    log.info("Workspace {} kept a CV of {} bytes", freelanceId, bytes.length);
+                    return dto(saved);
+                });
+            } catch (org.springframework.dao.DataIntegrityViolationException race) {
+                if (attempt >= 1) {
+                    throw race;
+                }
             }
-            cv.setFreelanceId(freelanceId);
-            cv.setFileName(name.length() > 200 ? name.substring(name.length() - 200) : name);
-            cv.setContentType(contentType);
-            cv.setSizeBytes(bytes.length);
-            cv.setContent(bytes);
-            ProfileCv saved = cvs.saveAndFlush(cv);
-            log.info("Workspace {} kept a CV of {} bytes", freelanceId, bytes.length);
-            return dto(saved);
-        });
+        }
     }
 
     @Transactional(readOnly = true)

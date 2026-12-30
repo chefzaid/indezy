@@ -297,7 +297,7 @@ public class NetworkReviewService {
             .map(r -> r.getCompanyKey() + "|" + safeTrack(r).name())
             .collect(Collectors.toSet());
         LocalDate threeMonthsAgo = LocalDate.now(clock).minusMonths(3);
-        LocalDateTime sixtyDaysAgo = LocalDateTime.now(clock).minusDays(60);
+        LocalDateTime sixtyDaysAgo = LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())).minusDays(60);
 
         List<NetworkReviewDtos.ReviewNudge> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();
@@ -580,7 +580,7 @@ public class NetworkReviewService {
     }
 
     private NetworkReviewDtos.TrendSummary computeTrend(List<NetworkReview> missionReviews) {
-        return NetworkReviewStats.trend(missionReviews, LocalDateTime.now(clock).minusMonths(12));
+        return NetworkReviewStats.trend(missionReviews, LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())).minusMonths(12));
     }
 
     private static List<NetworkReviewDtos.BracketCount> computeTjmBrackets(List<NetworkReview> missionReviews) {

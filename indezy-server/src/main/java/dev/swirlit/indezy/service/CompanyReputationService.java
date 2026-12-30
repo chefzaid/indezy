@@ -453,7 +453,7 @@ public class CompanyReputationService {
     }
 
     private NetworkReviewDtos.TrendSummary trend(List<NetworkReview> missions) {
-        return NetworkReviewStats.trend(missions, LocalDateTime.now(clock).minusMonths(12));
+        return NetworkReviewStats.trend(missions, LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())).minusMonths(12));
     }
 
     private static List<NetworkReviewDtos.BracketCount> tjmBrackets(List<NetworkReview> missions) {

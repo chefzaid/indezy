@@ -236,6 +236,7 @@ public class NetworkIdeaService {
     }
 
     private void remove(NetworkIdea idea) {
+        ideas.clearMergedInto(idea.getId());
         votes.deleteByIdeaId(idea.getId());
         notifications.deleteByIdeaId(idea.getId());
         ideas.delete(idea);

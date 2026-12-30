@@ -290,7 +290,7 @@ public class ExpenseService {
     @Scheduled(cron = "0 35 3 * * *", zone = "Europe/Paris")
     @Transactional
     public void dropUnattachedReceipts() {
-        receipts.deleteUnattachedBefore(LocalDateTime.now(clock).minus(KEPT_UNATTACHED));
+        receipts.deleteUnattachedBefore(LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())).minus(KEPT_UNATTACHED));
     }
 
     /**

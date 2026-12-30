@@ -146,7 +146,7 @@ public class WebhookService implements WebhookPublisher {
         byte[] bytes = new byte[SECRET_BYTES];
         random.nextBytes(bytes);
         webhook.setSecret(HexFormat.of().formatHex(bytes));
-        Webhook saved = webhooks.save(webhook);
+        Webhook saved = webhooks.saveAndFlush(webhook);
         return new WebhookDtos.Created(toDto(saved), saved.getSecret());
     }
 
@@ -208,7 +208,7 @@ public class WebhookService implements WebhookPublisher {
 
     private static WebhookDtos.Webhook toDto(Webhook webhook) {
         return new WebhookDtos.Webhook(webhook.getId(), webhook.getUrl(), webhook.getEvents().stream().sorted().toList(), webhook.isActive(),
-            webhook.getConsecutiveFailures(), webhook.getLastDeliveryAt(), webhook.getLastStatus(), webhook.getCreatedAt());
+            webhook.getConsecutiveFailures(), webhook.getLastDeliveryAt(), webhook.getLastStatus(), webhook.getCreatedAt(), webhook.getVersion());
     }
 
     private static WebhookDtos.Delivery toDto(WebhookDelivery delivery) {

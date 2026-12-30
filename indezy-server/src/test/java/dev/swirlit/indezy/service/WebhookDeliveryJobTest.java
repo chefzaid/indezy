@@ -124,7 +124,8 @@ class WebhookDeliveryJobTest {
     @Test
     void forgetsSettledDeliveries() {
         job.forgetOld();
-        verify(deliveries).deleteSettledBefore(java.time.LocalDateTime.of(2026, 9, 27, 10, 0));
+        verify(deliveries).deleteSettledBefore(java.time.LocalDateTime.ofInstant(NOW, java.time.ZoneId.systemDefault())
+            .minusDays(30));
     }
 
     @Test

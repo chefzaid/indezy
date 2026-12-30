@@ -233,7 +233,7 @@ class ContractAnalysisAiServiceTest {
     void applyUpdatesProjectCreatesPoMergesChecksAndGuardsVersion() {
         project.setContractChecks(List.of(new ContractCheck(ContractPoint.NOTICE_PERIOD, false, "old")));
         when(projects.findById(10L)).thenReturn(Optional.of(project));
-        when(projects.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(projects.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         when(projectMapper.toDto(any())).thenReturn(new ProjectDto());
         PurchaseOrderDtos.Order poOrder = new PurchaseOrderDtos.Order(
             77L, 10L, "BC-42", LocalDate.of(2026, 3, 1), LocalDate.of(2026, 6, 30),
@@ -289,7 +289,7 @@ class ContractAnalysisAiServiceTest {
         assertThat(swapped.summary()).isEmpty();
 
         // apply() skips blank PO number, negative nonSolicitation, and null flags
-        when(projects.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(projects.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         when(projectMapper.toDto(any())).thenReturn(new ProjectDto());
         ApplyRequest noop = new ApplyRequest(
             true, new ExtractedPo("   ", null, null, null, null, null, null),
@@ -386,7 +386,7 @@ class ContractAnalysisAiServiceTest {
         project.setStartDate(null);
         project.setVersion(null);
         when(projects.findById(10L)).thenReturn(Optional.of(project));
-        when(projects.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(projects.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         when(projectMapper.toDto(any())).thenReturn(new ProjectDto());
         PurchaseOrderDtos.Order poOrder = new PurchaseOrderDtos.Order(
             88L, 10L, "BC-NOW", LocalDate.now(), null, null, null, null, List.of(), null, 0L);
@@ -459,7 +459,7 @@ class ContractAnalysisAiServiceTest {
         }
 
         // 4. apply() with explicit po.periodStart() and null po.number()
-        when(projects.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(projects.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         when(projectMapper.toDto(any())).thenReturn(new ProjectDto());
         PurchaseOrderDtos.Order created = new PurchaseOrderDtos.Order(
             99L, 10L, "BC-EXP", LocalDate.of(2026, 4, 1), null, null, null, null, List.of(), null, 0L);
@@ -514,7 +514,7 @@ class ContractAnalysisAiServiceTest {
         AnalysisResult rateOnly = ContractAnalysisAiService.deterministicAnalyze("rate.pdf", "TJM : 720 EUR.");
         assertThat(rateOnly.purchaseOrder().dailyRate()).isEqualTo(720);
 
-        when(projects.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(projects.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         when(projectMapper.toDto(any())).thenReturn(new ProjectDto());
         ApplyRequest skipPo = new ApplyRequest(
             false, new ExtractedPo("BC-SKIP", null, null, null, null, null, null),

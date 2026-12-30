@@ -1,5 +1,38 @@
 # TODO
 
+## High priority — Deep Correctness, Messaging, Infra/PWA, Extension, Monolith & E2E Pass 6 (2026-12-30)
+
+Sixth codebase-verified consolidation pass fixing `ContactEmailService` TX-across-PDF rendering, remaining `@CreatedDate`/`@LastModifiedDate` timezone cutoffs, stale `@Version` returns, `NetworkLimits.notSuspended` gaps, `POST /public/support/requests` rate-limit tier, N+1 queries & 8 hot `@Index`es, eager Micrometer counters, frontend P0 cross-conversation message misdelivery & HTTP races/disabled-form/UX/WCAG/i18n defects, production WebP `libwebp-tools` / `ngsw-config.json` / HA digest-pin / browser extension bugs, backend & frontend monolith decomposition, and remaining HTTP integration + Playwright E2E coverage (**Batches BM–BR**).
+
+- [x] **Batch BM — Backend P0 TX-Across-PDF, Remaining Timezone Mismatches, Stale `@Version`, Suspension & Rate-Limit Hardening**
+  - Move PDFBox/DOCX attachment rendering outside the DB write transaction in `ContactEmailService.sendWithAttachment()`.
+  - Align remaining `@CreatedDate`/`@LastModifiedDate` cutoffs with `ZoneId.systemDefault()` in `DashboardStatsService`, `AutopilotService`, `ProjectArchivingScheduler`, `ContactRetentionScheduler`, `WebhookDeliveryJob`, `SupportService`, `NetworkFileService`, `NetworkMeetupService`, `NetworkInvitationService`, `NetworkFeedService`, `ExpenseService`, `OfferPublisherBlockService`, `OfferWordSuggestionService`, `AdminService`, `NetworkReviewService`, and `CompanyReputationService`.
+  - Switch `save()` → `saveAndFlush()` in `ContractAnalysisAiService.apply()`, `ProspectionSequenceService.{pauseRecipient,resumeRecipient}`, and `WebhookService.rotateSecret()`; expose `Long version` on `WebhookDtos.Webhook`; clear `project_subcontractors.network_member_id` in `AccountPurge.network()` and `merged_into_id` in `NetworkIdeaService.remove()`; move ClamAV scan outside `@RetriedOnRace` in `ProfileCvService.keep()`.
+  - Enforce `NetworkLimits.notSuspended(userId)` in `NetworkInvitationService`, `NetworkFileService`, `NetworkGroupService`, and `NetworkAboutService`; classify `POST /public/support/requests` as `Tier.PUBLIC_HEAVY` in `ApiRateLimitFilter`; cap `NetworkDtos.NotificationSettings` lists with `@Size(max = 50)`.
+
+- [ ] **Batch BN — Backend N+1 Elimination, Hot `@Index`es, Eager Micrometer Counters & High-Value Integration Tests**
+  - Eliminate N+1 queries in `NetworkInvitationService.list()`, `NetworkMessageEmailService.claim()`, and `AutopilotService.{triage,prepare}()`.
+  - Add 8 hot JPA `@Index`es (`NetworkMessage` x2, `Booking` x2, `SupportRequest` x2, `WebhookDelivery`, `NetworkIdea`, `ContactInteraction`) and eagerly register `indezy.malware.scan.unavailable` and `indezy.offers.geocoding.timeouts` counters in `MalwareScanner` and `OfferMetrics`.
+  - Add HTTP integration tests covering Public Compliance Pack ZIP + file replacement, Public Profile CV PDF, Signed Public Network Files, Invoice/Quote direct email + Quote extend, Webhook rotate-secret + retry, Support multi-turn lifecycle, Admin recovery + sanctions, Simulator Tabs 3–7, SSO restore, and Testimonial import/renew.
+
+- [ ] **Batch BO — Frontend P0 Cross-Conversation Misdelivery Fix, HTTP Races, Disabled-Form Guards, UX Safety & WCAG/i18n Polish**
+  - Fix P0 cross-conversation message misdelivery & `ngOnChanges` reset in `MessageThreadComponent`; fix HTTP races/leaks in `NetworkIdeas`, `RevenueCeilings`, `Contributions`, `MemberPage`, `Invoices`, and `PublicFacturxChecker`; preserve `updated.version` in `ProjectDetailComponent.persistStatus()`; fix disabled-form `.invalid` vs `!valid` in `ProfilePreferences` & `ProfileBilling`.
+  - Add `ConfirmDialogService` confirmations & busy guards across `PushToggle`, `ProfileNetwork`, `ContactInvite`, `NetworkInvitation`, `ProjectSelectionBar`, `AvailabilityEmails`, `AdminSupport`, `BookComponent`, `TransitionPlaybookCard`, `MemberPage`, `MessageThread.take`, `ProfileCvProfiles`, `Simulators.runAiReview`, `MissionPortalPage`, `RecurringExpensesPanel`, `ForfaitTrackingCard`, and `SubcontractingCard`.
+  - Fix WCAG 2.2 AA & i18n gaps (`ContractAnalysisDialog` file input label, `MissionPortalPage` language switch `aria-label`, `PublicFacturxChecker` icon `aria-hidden` & contrast `#d97706` → `#b45309`, `--app-warning` fallbacks `#b26a00` → `#b45309`, and localized units/enums across 8 components).
+
+- [ ] **Batch BP — Infra, Container, PWA, Browser Extension & Docs/Help Drift Repair**
+  - Add `libwebp-tools` (`dwebp`) to `indezy-server/Dockerfile.runtime`; fix `indezy-web/ngsw-config.json` (2 dead URLs, 6 missing root collections, 4 binary/ICS exclusions); pin `wait-for-db` digest in `infra/overlays/ha/kustomization.yaml`.
+  - Harden browser extension (`glassdoor.js` newline-safe review count, strict Glassdoor TLD allowlist, hyphen title trim; `options.js` `'kept'` CV persistence; `fill.js` multi-token `autocomplete` + `<input type="url">`) with Node unit tests.
+  - Fix factual contradictions in `help/{en,fr}/{offers,getting-started}.md` and `docs/{deployment,owner-actions,data-model}.md`.
+
+- [ ] **Batch BQ — Backend & Frontend Monolith Decomposition**
+  - Backend: extract `InvoiceRenderingService` from `InvoiceService.java`, `ActivityReportNoticeService` from `ActivityReportService.java`, and `CvProfileTwinService` from `CvProfileService.java`.
+  - Frontend: extract `SimulatorScenariosTabComponent` & `SimulatorProjectionTabComponent` from `simulators.component.{ts,html}` and `MessageGroupHeaderComponent` from `message-thread.component.{ts,html}`.
+
+- [ ] **Batch BR — Extended Playwright E2E Coverage & Full Pass 6 Verification**
+  - Add Playwright E2E flows for Contract Analysis AI dialog, Opportunity Comparator + Offer Cluster Radar, Skill ROI Analytics card, interactive `/verify-email` / `/book/cancel` / `/emails/unsubscribe/*`, Compliance replace-file + public ZIP, Invoice/Quote email + extend, Review v2 Interview + helpful votes + AI polish, and Webhook rotate/retry + Source merge.
+  - Run solo Playwright E2E/WCAG (`--workers=2`), full authoritative backend `mvn checkstyle:check && mvn -Dcheckstyle.skip=true verify`, and full frontend `npm run lint && npm run test:node && npm run test:ci && npm run build`.
+
 ## High priority — Production Timezone, Moderation, N+1, Frontend Polish, Monolith & E2E Pass 5 (2026-12-30)
 
 Fifth codebase-verified consolidation pass fixing the production UTC vs `Europe/Paris` `@CreatedDate` timezone mismatch (post edit, message edit/delete, unread tracking), remaining stale `@Version` updates & `notSuspended` moderation gaps, TX-across-PDF rendering, N+1 queries & hot `@Index`es, orphan deletion cleanups, security/integration test gaps, frontend HTTP races / ObjectURL leak / unconfirmed destructive actions / WCAG contrast / i18n, backend & frontend monolith decomposition, documentation/help-center contradictions, and remaining Playwright E2E + Profile WCAG tab coverage (**Batches BG–BL**).

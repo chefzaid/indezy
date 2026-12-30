@@ -67,6 +67,12 @@ public class NetworkInvitationService {
     private final ResendMailer mailer;
     private final Clock clock;
     private final Transactions transactions;
+    private NetworkLimits limits;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setLimits(NetworkLimits networkLimits) {
+        this.limits = networkLimits;
+    }
 
     /** Where one of the reader's contacts stands toward the network: a member, invited, declined, or invitable. */
     @Transactional(readOnly = true)
@@ -84,6 +90,9 @@ public class NetworkInvitationService {
         }
         Invitation invitation = transactions.write(() -> {
             network.requireMember(userId);
+            if (limits != null) {
+                limits.notSuspended(userId);
+            }
             Contact contact = contact(userId, contactId);
             if (standing(userId, contact).standing() != NetworkInvitationDtos.Standing.INVITABLE) {
                 throw new InvalidStateException("This contact cannot be invited");
@@ -138,6 +147,9 @@ public class NetworkInvitationService {
         }
         Resend prepared = transactions.write(() -> {
             network.requireMember(userId);
+            if (limits != null) {
+                limits.notSuspended(userId);
+            }
             NetworkInvitation existing = invitations.findByIdAndInviterId(invitationId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
             if (existing.getJoinedAt() != null) {
@@ -259,7 +271,7 @@ public class NetworkInvitationService {
     }
 
     private long dailyCount(Long userId) {
-        LocalDateTime since = LocalDateTime.now(clock).minusDays(1);
+        LocalDateTime since = LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())).minusDays(1);
         return invitations.countByInviterIdAndCreatedAtAfter(userId, since) + invitations.countByInviterIdAndResentAtAfter(userId, since);
     }
 

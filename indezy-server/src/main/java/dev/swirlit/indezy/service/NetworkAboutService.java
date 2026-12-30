@@ -33,6 +33,12 @@ public class NetworkAboutService {
     private final UserRepository users;
     private final FreelanceRepository freelances;
     private final ProjectRepository projects;
+    private NetworkLimits limits;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setLimits(NetworkLimits networkLimits) {
+        this.limits = networkLimits;
+    }
 
     /** What the member wrote about themselves, and whether their missions show. */
     @Transactional(readOnly = true)
@@ -45,6 +51,9 @@ public class NetworkAboutService {
     @Transactional
     public NetworkDtos.About save(Long userId, NetworkDtos.About about) {
         NetworkMember member = network.requireMember(userId);
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         String text = about.about() == null ? null : about.about().strip();
         member.setAbout(text == null || text.isEmpty() ? null : text);
         member.setShowMissions(about.showMissions());

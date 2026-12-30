@@ -3,6 +3,9 @@ package dev.swirlit.indezy.repository;
 import dev.swirlit.indezy.model.NetworkIdea;
 import dev.swirlit.indezy.model.enums.NetworkIdeaStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -14,4 +17,8 @@ public interface NetworkIdeaRepository extends JpaRepository<NetworkIdea, Long> 
 
     /** How many ideas a member proposed since a moment: the daily limit. */
     long countByAuthorIdAndCreatedAtAfter(Long authorId, LocalDateTime since);
+
+    @Modifying
+    @Query("update NetworkIdea i set i.mergedIntoId = null where i.mergedIntoId = :targetId")
+    void clearMergedInto(@Param("targetId") Long targetId);
 }

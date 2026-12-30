@@ -139,7 +139,7 @@ public class NetworkMeetupService {
         if (limits != null) {
             limits.notSuspended(userId);
         }
-        if (meetups.countByOrganizerIdAndCreatedAtAfter(userId, LocalDateTime.now(clock).minusDays(1)) >= DAILY_MAX) {
+        if (meetups.countByOrganizerIdAndCreatedAtAfter(userId, LocalDateTime.now(clock.withZone(ZoneId.systemDefault())).minusDays(1)) >= DAILY_MAX) {
             throw new TooManyRequestsException("A member organizes " + DAILY_MAX + " events a day at most", Duration.ofDays(1));
         }
         NetworkMeetup meetup = new NetworkMeetup();

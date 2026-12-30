@@ -278,14 +278,15 @@ public class AutopilotService {
             return 0;
         }
         Long freelanceId = freelance.get().getId();
-        LocalDateTime now = LocalDateTime.now(clock.withZone(PARIS));
+        LocalDate today = LocalDate.now(clock.withZone(PARIS));
+        LocalDateTime draftCutoff = LocalDateTime.now(clock.withZone(ZoneId.systemDefault())).minus(DRAFT_KEPT);
         DocumentLanguage language = "fr".equalsIgnoreCase(user.getLanguagePreference()) ? DocumentLanguage.FR : DocumentLanguage.EN;
         int drafted = 0;
-        for (DashboardStatsDto.FollowUpDue due : interactions.followUpsDue(freelanceId, user.getFollowUpDays(), now.toLocalDate())) {
+        for (DashboardStatsDto.FollowUpDue due : interactions.followUpsDue(freelanceId, user.getFollowUpDays(), today)) {
             if (drafted >= MAX_DRAFTS) {
                 break;
             }
-            if (drafts.existsByFreelanceIdAndContactIdAndCreatedAtAfter(freelanceId, due.getContactId(), now.minus(DRAFT_KEPT))) {
+            if (drafts.existsByFreelanceIdAndContactIdAndCreatedAtAfter(freelanceId, due.getContactId(), draftCutoff)) {
                 continue;
             }
             MessageAiService.Draft written;

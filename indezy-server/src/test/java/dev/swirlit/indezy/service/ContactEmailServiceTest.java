@@ -66,7 +66,6 @@ class ContactEmailServiceTest {
         contact.setEmail("lea@acme.example");
         when(mailer.configured()).thenReturn(true);
         when(contacts.findById(3L)).thenReturn(Optional.of(contact));
-        when(freelances.findById(1L)).thenReturn(Optional.of(new Freelance()));
         when(interactions.countByContactFreelanceIdAndEmailSentAtAfter(eq(1L), any())).thenReturn(50L);
 
         assertThatThrownBy(() -> service.send(1L, 3L, message(false)))
@@ -102,7 +101,6 @@ class ContactEmailServiceTest {
             .hasMessageContaining("no email address");
 
         contact("lea@acme.example");
-        when(freelances.findById(1L)).thenReturn(Optional.of(new Freelance()));
         when(interactions.countByContactId(3L)).thenReturn((long) ContactInteractionService.MAX_INTERACTIONS);
         assertThatThrownBy(() -> service().send(1L, 3L, message(false))).isInstanceOf(InvalidStateException.class);
         verify(mailer, never()).send(any());
@@ -680,7 +678,6 @@ class ContactEmailServiceTest {
         ws.setId(1L);
         c1.setFreelance(ws);
         when(contacts.findById(1L)).thenReturn(Optional.of(c1));
-        when(freelances.findById(1L)).thenReturn(Optional.of(ws));
         when(interactions.countByContactFreelanceIdAndEmailSentAtAfter(eq(1L), any())).thenReturn((long) ContactEmailService.DAILY_MAX);
         assertThatThrownBy(() -> svc.send(7L, 1L, 1L, message(false)))
             .isInstanceOf(InvalidStateException.class).hasMessageContaining("50");

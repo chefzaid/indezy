@@ -205,6 +205,7 @@ class ProspectionSequenceServiceTest {
         // pause active -> PAUSED; pausing already-paused is idempotent
         Contact alice = contact(1L, "Alice", "Acme");
         when(contacts.findById(1L)).thenReturn(Optional.of(alice));
+        when(recipientRepo.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         assertThat(service.pauseRecipient(7L, 10L, 50L).status()).isEqualTo(CampaignRecipientStatus.PAUSED);
         verify(scheduledEmails).deleteByFreelanceIdAndCampaignIdAndContactId(7L, 10L, 1L);
         assertThat(service.pauseRecipient(7L, 10L, 50L).status()).isEqualTo(CampaignRecipientStatus.PAUSED);

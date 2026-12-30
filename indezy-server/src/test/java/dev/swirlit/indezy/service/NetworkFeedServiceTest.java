@@ -74,7 +74,8 @@ class NetworkFeedServiceTest {
             authors.forEach(author -> cards.put(author, author == 5L ? Optional.empty() : Optional.of(CARD)));
             return cards;
         });
-        when(posts.recentWithTags(LocalDateTime.of(2026, 11, 9, 10, 0))).thenReturn(List.of(post(2, "kafka", "java"), post(6, "kafka"),
+        when(posts.recentWithTags(LocalDateTime.ofInstant(Instant.parse("2026-11-16T10:00:00Z"),
+            java.time.ZoneId.systemDefault()).minus(NetworkFeedService.TRENDING_WINDOW))).thenReturn(List.of(post(2, "kafka", "java"), post(6, "kafka"),
             post(2, "java"), post(7, "lyon"), post(3, "rust", "rust2"), post(4, "rust"), post(5, "rust"), post(5, "go")));
 
         assertThat(service.trending(READER)).containsExactly(new NetworkDtos.TrendingTag("java", 2), new NetworkDtos.TrendingTag("kafka", 2),

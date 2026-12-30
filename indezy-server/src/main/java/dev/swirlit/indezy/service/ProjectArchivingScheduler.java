@@ -19,8 +19,6 @@ import java.time.ZoneId;
 @RequiredArgsConstructor
 public class ProjectArchivingScheduler {
 
-    private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
-
     private final ProjectArchivingService archiving;
     private Clock clock = Clock.systemUTC();
 
@@ -33,6 +31,6 @@ public class ProjectArchivingScheduler {
 
     @Scheduled(cron = "0 30 3 * * *", zone = "Europe/Paris")
     public void archiveIdle() {
-        archiving.archiveIdle(LocalDateTime.now(clock.withZone(PARIS)));
+        archiving.archiveIdle(LocalDateTime.now(clock.withZone(ZoneId.systemDefault())));
     }
 }

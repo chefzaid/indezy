@@ -199,7 +199,8 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             (write && (lower.startsWith("/public/testimonials") ||
                 lower.equals("/public/activity-reports/decision") ||
                 (lower.startsWith("/public/mission-portal/") && lower.endsWith("/decision")) ||
-                lower.startsWith("/public/booking/")));
+                lower.startsWith("/public/booking/") ||
+                lower.equals("/public/support/requests")));
     }
 
     private static boolean isHeavyApi(String lower) {

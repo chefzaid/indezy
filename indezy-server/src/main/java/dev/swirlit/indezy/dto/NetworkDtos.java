@@ -320,7 +320,8 @@ public final class NetworkDtos {
     }
 
     /** The kinds of notification turned off, and those also emailed (none given keeps them as they are). */
-    public record NotificationSettings(@NotNull List<NetworkNotificationType> off, List<NetworkNotificationType> emailed) {
+    public record NotificationSettings(@NotNull @Size(max = 50) List<NetworkNotificationType> off,
+                                       @Size(max = 50) List<NetworkNotificationType> emailed) {
 
         public NotificationSettings {
             off = off == null ? null : List.copyOf(off);

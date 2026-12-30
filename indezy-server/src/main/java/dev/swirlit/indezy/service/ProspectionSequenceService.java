@@ -145,7 +145,7 @@ public class ProspectionSequenceService {
         if (r.getStatus() == CampaignRecipientStatus.ACTIVE) {
             r.setStatus(CampaignRecipientStatus.PAUSED);
             r.setNextSendAt(null);
-            recipientRepo.save(r);
+            r = recipientRepo.saveAndFlush(r);
             scheduledEmails.deleteByFreelanceIdAndCampaignIdAndContactId(freelanceId, campaignId, r.getContactId());
         }
         return toRecipientView(r, contacts.findById(r.getContactId()).orElse(null));
@@ -158,13 +158,13 @@ public class ProspectionSequenceService {
         if (contact == null || !isContactable(contact)) {
             r.setStatus(CampaignRecipientStatus.STOPPED_DNC);
             r.setNextSendAt(null);
-            recipientRepo.save(r);
+            r = recipientRepo.saveAndFlush(r);
             return toRecipientView(r, contact);
         }
         if (r.getStatus() == CampaignRecipientStatus.PAUSED) {
             r.setStatus(CampaignRecipientStatus.ACTIVE);
             r.setNextSendAt(nextBusinessSlot(clock.instant(), 1));
-            recipientRepo.save(r);
+            r = recipientRepo.saveAndFlush(r);
         }
         return toRecipientView(r, contact);
     }

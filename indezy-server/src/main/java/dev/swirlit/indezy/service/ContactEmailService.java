@@ -402,11 +402,19 @@ public class ContactEmailService {
 
     /**
      * Sends the message with an explicit PDF/file attachment (e.g. a Factur-X invoice or quote PDF) outside any DB
-     * transaction, recording the contact exchange and rolling it back if delivery fails.
+     * transaction, recording the contact exchange and rolling it back if delivery fails. Any CV/dossier attachment is
+     * rendered outside the write transaction so PDFBox/DOCX work never holds a HikariCP connection.
      */
     public ContactInteractionDto sendWithAttachment(Long userId, Long freelanceId, Long contactId, Message message,
                                                     Email.Attachment attachment) {
-        Prepared prepared = transactions.write(() -> prepare(userId, freelanceId, contactId, message, attachment));
+        DocumentLanguage language = message.language() == null ? DocumentLanguage.FR : message.language();
+        Attached preRenderedDossier = null;
+        if (message.dossier() && userId != null) {
+            Contact validated = transactions.read(() -> validateContactCanSend(userId, freelanceId, contactId));
+            preRenderedDossier = attached(userId, freelanceId, validated, message, language);
+        }
+        Attached finalDossier = preRenderedDossier;
+        Prepared prepared = transactions.write(() -> prepare(userId, freelanceId, contactId, message, attachment, finalDossier));
         try {
             mailer.send(prepared.email());
         } catch (MailException e) {
@@ -428,7 +436,7 @@ public class ContactEmailService {
         transactions.run(() -> interactions.deleteById(prepared.interactionId()));
     }
 
-    private Prepared prepare(Long userId, Long freelanceId, Long contactId, Message message, Email.Attachment extraAttachment) {
+    private Contact validateContactCanSend(Long userId, Long freelanceId, Long contactId) {
         if (!mailer.configured()) {
             throw new InvalidStateException("Email cannot be sent from Indezy yet");
         }
@@ -450,7 +458,6 @@ public class ContactEmailService {
         if (contact.getEmail() == null || contact.getEmail().isBlank()) {
             throw new FieldRejectedException("contactId", "The contact has no email address");
         }
-        Freelance freelance = freelances.findById(freelanceId).orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
         Instant now = clock.instant();
         if (interactions.countByContactFreelanceIdAndEmailSentAtAfter(freelanceId, now.minus(Duration.ofDays(1))) >= DAILY_MAX) {
             throw new InvalidStateException("Up to " + DAILY_MAX + " emails a day go from Indezy: send this one from your mail app");
@@ -458,6 +465,18 @@ public class ContactEmailService {
         if (interactions.countByContactId(contactId) >= ContactInteractionService.MAX_INTERACTIONS) {
             throw new InvalidStateException(String.format(ErrorMessages.CONTACT_INTERACTIONS_LIMIT, ContactInteractionService.MAX_INTERACTIONS));
         }
+        // Eagerly initialize lazy client proxy inside the read transaction so off-TX asked(contact) never hits LazyInitializationException.
+        if (contact.getClient() != null) {
+            org.hibernate.Hibernate.initialize(contact.getClient());
+        }
+        return contact;
+    }
+
+    private Prepared prepare(Long userId, Long freelanceId, Long contactId, Message message, Email.Attachment extraAttachment,
+                             Attached preRenderedDossier) {
+        Contact contact = validateContactCanSend(userId, freelanceId, contactId);
+        Freelance freelance = freelances.findById(freelanceId).orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
+        Instant now = clock.instant();
         String rawSubject = message.subject().strip();
         String rawBody = message.body();
         String bookingLink = bookingLinkFor(freelanceId);
@@ -495,11 +514,11 @@ public class ContactEmailService {
         if (extraAttachment != null) {
             files.add(extraAttachment);
         }
-        if (message.dossier() && userId != null) {
-            Attached dossier = attached(userId, freelanceId, contact, message, language);
-            interaction.setCvProfileId(dossier.profileId());
-            interaction.setCvVersionId(dossier.versionId());
-            files.add(new Email.Attachment(dossier.file().fileName(), dossier.contentType(), dossier.file().content()));
+        if (preRenderedDossier != null) {
+            interaction.setCvProfileId(preRenderedDossier.profileId());
+            interaction.setCvVersionId(preRenderedDossier.versionId());
+            files.add(new Email.Attachment(preRenderedDossier.file().fileName(), preRenderedDossier.contentType(),
+                preRenderedDossier.file().content()));
         }
         if (!files.isEmpty()) {
             email = email.withAttachments(files);
@@ -565,10 +584,8 @@ public class ContactEmailService {
             return new Attached(cvVersions.file(userId, freelanceId, projectId, message.cvVersionId(), layout, format), mime, null,
                 message.cvVersionId());
         }
-        Set<String> asked = askedFor(freelanceId, contact, projectId);
-        // A profile deleted since it was chosen, or not the workspace's, gives way to the closest one. Asked beforehand: a
-        // ResourceNotFoundException thrown inside the profiles' transaction would mark this one rollback-only, the email
-        // gone out but neither recorded nor answered.
+        Set<String> asked = transactions.read(() -> askedFor(freelanceId, contact, projectId));
+        // A profile deleted since it was chosen, or not the workspace's, gives way to the closest one.
         Long chosen = cvProfileId != null && cvProfiles != null && cvProfiles.exists(freelanceId, cvProfileId) ? cvProfileId : null;
         if (chosen == null && cvProfiles != null) {
             chosen = cvProfiles.closest(userId, freelanceId, asked).map(CvProfileDtos.Profile::id).orElse(null);
