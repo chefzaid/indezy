@@ -16,7 +16,7 @@ Ninth codebase-verified consolidation pass closing the remaining 24 zero-HTTP-co
   - Protect `PENDING_REVIEW` `ForwardedExpenseDraft` receipts in `ExpenseReceiptRepository.deleteUnattachedBefore()` and clean up receipts in `RecurringExpenseService.dismissForwarded()`.
   - Enforce `NetworkLimits.notSuspended` in `NetworkPostService.{dismissPreview,refreshPreview}` & `NetworkService.join()`; add `@Size` bounds on `LoginRequest`, `TwoFactorCodeRequest`, and `PasswordChangeRequestDto`; classify 10 heavy routes as `Tier.HEAVY` and drop dead `/public/facturx` in `ApiRateLimitFilter`.
 
-- [ ] **Batch CG — Backend N+1 Elimination, 11 Hot JPA `@Index`es & Pass 9 HTTP Integration Suite**
+- [x] **Batch CG — Backend N+1 Elimination, 11 Hot JPA `@Index`es & Pass 9 HTTP Integration Suite**
   - Eliminate N+1 queries via batched `NetworkNotificationService.{notifyMany,systemMany}`, batched `PushService.notify()` (with `User::isActive` check), preloaded held review authors in `NetworkModerationService.queue()`, batched cards/participants in `NetworkConversationService.{preparePdf,export}`, and batched handles in `NetworkGroupService.joining()`.
   - Add 11 hot JPA `@Index`es on `JobOffer`, `OfferVerdict` (x2), `NetworkMessage`, `ScheduledContactEmail`, `NetworkIdea`, `NetworkHeld`, `NetworkMember` (x2), and `User` (x2).
   - Add `Pass9FlowsIntegrationTest.java` closing all 24 remaining zero-HTTP-coverage backend endpoints plus payload/RBAC assertions on `GET /admin/ai-spend` and `GET /admin/offer-sites`.

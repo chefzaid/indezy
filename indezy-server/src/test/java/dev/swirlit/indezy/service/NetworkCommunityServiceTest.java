@@ -235,7 +235,7 @@ class NetworkCommunityServiceTest {
             .isInstanceOf(AccessDeniedException.class);
         when(postService.post(eq(1L), any(), eq(6L))).thenReturn(Optional.of(postDto(50L, aliceCard)));
         assertThat(service.post(1L, "java", new NetworkCommunityDtos.NewCommunityPost("hello"))).isPresent();
-        verify(notices).notify(3L, 1L, NetworkNotificationType.COMMUNITY_POST, 50L, 6L);
+        verify(notices).notifyMany(List.of(1L, 2L, 3L), 1L, NetworkNotificationType.COMMUNITY_POST, 50L, 6L);
 
         // pinPost() validates post belongs to community, supports unpin (null), rejects non-moderator
         assertThatThrownBy(() -> service.pinPost(3L, "java", 50L)).isInstanceOf(AccessDeniedException.class);

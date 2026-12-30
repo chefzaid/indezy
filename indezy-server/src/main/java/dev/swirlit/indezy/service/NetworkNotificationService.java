@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -112,6 +113,44 @@ public class NetworkNotificationService {
         events.notice(recipientId);
     }
 
+    /** Tells many recipients of a community's activity in one batched read and save. */
+    void notifyMany(Collection<Long> recipientIds, Long actorId, NetworkNotificationType type, Long postId, Long communityId) {
+        if (recipientIds == null || recipientIds.isEmpty()) {
+            return;
+        }
+        List<Long> candidates = recipientIds.stream()
+            .filter(id -> id != null && !id.equals(actorId))
+            .distinct()
+            .toList();
+        if (candidates.isEmpty()) {
+            return;
+        }
+        Set<Long> blocked = actorId == null ? Set.of() : Set.copyOf(restrictions.blockedEitherWay(actorId));
+        List<NetworkNotification> batch = new ArrayList<>();
+        for (NetworkMember recipient : members.findByUserIdInAndActiveTrue(candidates)) {
+            Long recipientId = recipient.getUserId();
+            if (blocked.contains(recipientId) || off(recipient).contains(type)) {
+                continue;
+            }
+            if (ONCE.contains(type) && (postId == null ?
+                    notifications.existsByRecipientIdAndActorIdAndTypeAndPostIdIsNull(recipientId, actorId, type) :
+                    notifications.existsByRecipientIdAndActorIdAndTypeAndPostId(recipientId, actorId, type, postId))) {
+                continue;
+            }
+            NetworkNotification notification = new NetworkNotification();
+            notification.setRecipientId(recipientId);
+            notification.setActorId(actorId);
+            notification.setType(type);
+            notification.setPostId(postId);
+            notification.setCommunityId(communityId);
+            batch.add(notification);
+        }
+        if (!batch.isEmpty()) {
+            notifications.saveAll(batch);
+            batch.forEach(saved -> events.notice(saved.getRecipientId()));
+        }
+    }
+
     /**
      * Tells a member who voted for an idea that it moved on, unless they are away or turned the kind off; kept as by
      * themselves, since the administrators answer for Indezy, not as members.
@@ -120,14 +159,29 @@ public class NetworkNotificationService {
         system(recipientId, NetworkNotificationType.IDEA_STATUS, ideaId, null);
     }
 
+    /** Tells many voters in one batched query and insert that an idea changed status. */
+    void ideas(Collection<Long> recipientIds, Long ideaId) {
+        systemMany(recipientIds, NetworkNotificationType.IDEA_STATUS, ideaId, null);
+    }
+
     /** Tells a member who answered an event that it starts within a day, or was cancelled; kept as by themselves. */
     void meetup(Long recipientId, NetworkNotificationType type, Long meetupId) {
         system(recipientId, type, null, meetupId);
     }
 
+    /** Tells many attendees of an event in one batched query and insert. */
+    void meetups(Collection<Long> recipientIds, NetworkNotificationType type, Long meetupId) {
+        systemMany(recipientIds, type, null, meetupId);
+    }
+
     /** Tells a member watching a company that a new community review was published for it. */
     void watchedCompanyReview(Long recipientId) {
         system(recipientId, NetworkNotificationType.WATCHED_COMPANY_REVIEW, null, null);
+    }
+
+    /** Tells many members watching a company in one batched query and insert. */
+    void watchedCompanyReviews(Collection<Long> recipientIds) {
+        systemMany(recipientIds, NetworkNotificationType.WATCHED_COMPANY_REVIEW, null, null);
     }
 
     private void system(Long recipientId, NetworkNotificationType type, Long ideaId, Long meetupId) {
@@ -143,6 +197,33 @@ public class NetworkNotificationService {
         notification.setMeetupId(meetupId);
         notifications.save(notification);
         events.notice(recipientId);
+    }
+
+    private void systemMany(Collection<Long> recipientIds, NetworkNotificationType type, Long ideaId, Long meetupId) {
+        if (recipientIds == null || recipientIds.isEmpty()) {
+            return;
+        }
+        List<Long> candidates = recipientIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (candidates.isEmpty()) {
+            return;
+        }
+        List<NetworkNotification> batch = new ArrayList<>();
+        for (NetworkMember recipient : members.findByUserIdInAndActiveTrue(candidates)) {
+            if (off(recipient).contains(type)) {
+                continue;
+            }
+            NetworkNotification notification = new NetworkNotification();
+            notification.setRecipientId(recipient.getUserId());
+            notification.setActorId(recipient.getUserId());
+            notification.setType(type);
+            notification.setIdeaId(ideaId);
+            notification.setMeetupId(meetupId);
+            batch.add(notification);
+        }
+        if (!batch.isEmpty()) {
+            notifications.saveAll(batch);
+            batch.forEach(saved -> events.notice(saved.getRecipientId()));
+        }
     }
 
     /** Tells a member the moderators' decision; kept as by themselves, since no member acted. */

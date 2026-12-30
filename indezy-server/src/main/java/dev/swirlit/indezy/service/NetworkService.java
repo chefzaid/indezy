@@ -192,6 +192,39 @@ public class NetworkService {
         return members.findByUserId(userId).map(NetworkMember::getHandle);
     }
 
+    /** Handles of many accounts, by user id, read together. */
+    Map<Long, String> handles(java.util.Collection<Long> userIds) {
+        List<Long> distinct = userIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (distinct.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, String> found = new HashMap<>();
+        members.findByUserIdIn(distinct).forEach(member -> found.put(member.getUserId(), member.getHandle()));
+        return found;
+    }
+
+    /** Active members with active accounts matching the given lower-case handles, keyed by handle. */
+    Map<String, NetworkMember> activeMembersByHandle(java.util.Collection<String> handles) {
+        List<String> distinct = handles.stream().filter(Objects::nonNull).map(h -> h.toLowerCase(Locale.ROOT)).distinct().toList();
+        if (distinct.isEmpty()) {
+            return Map.of();
+        }
+        List<NetworkMember> active = members.findByHandleInAndActiveTrue(distinct);
+        if (active.isEmpty()) {
+            return Map.of();
+        }
+        Set<Long> activeUsers = new HashSet<>();
+        users.findAllById(active.stream().map(NetworkMember::getUserId).distinct().toList()).stream()
+            .filter(User::isActive).forEach(u -> activeUsers.add(u.getId()));
+        Map<String, NetworkMember> result = new HashMap<>();
+        for (NetworkMember member : active) {
+            if (activeUsers.contains(member.getUserId())) {
+                result.put(member.getHandle(), member);
+            }
+        }
+        return result;
+    }
+
     /** The member holding the handle, still in the network and with an active account; not found otherwise. */
     NetworkMember activeMember(String handle) {
         if (handle == null || handle.isBlank()) {

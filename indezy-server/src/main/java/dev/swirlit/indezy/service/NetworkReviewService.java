@@ -351,6 +351,17 @@ public class NetworkReviewService {
             .orElseThrow(() -> new ResourceNotFoundException("Review not found"));
     }
 
+    /** Raw held reviews, the oldest first, so callers can batch-preload authors before DTO mapping. */
+    @Transactional(readOnly = true)
+    List<NetworkReview> heldRows() {
+        return moderationService().heldRows();
+    }
+
+    /** Maps preloaded held reviews to moderation DTOs using a preloaded author resolver. */
+    List<NetworkReviewDtos.Held> toHeldDtos(List<NetworkReview> rows, Function<Long, NetworkModerationDtos.Party> party) {
+        return moderationService().toHeldDtos(rows, party);
+    }
+
     /** The reviews held, the oldest first, for an administrator. */
     @Transactional(readOnly = true)
     public List<NetworkReviewDtos.Held> held(Function<Long, NetworkModerationDtos.Party> party) {

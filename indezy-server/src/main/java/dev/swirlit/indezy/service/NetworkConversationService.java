@@ -278,13 +278,22 @@ public class NetworkConversationService {
             Map.of() : messageReactions.findByMessageIdIn(messageIds).stream()
                 .collect(Collectors.groupingBy(dev.swirlit.indezy.model.NetworkMessageReaction::getMessageId));
         Map<Long, NetworkMessage> byId = all.stream().collect(Collectors.toMap(NetworkMessage::getId, Function.identity()));
+        List<Long> otherSenderIds = all.stream().map(NetworkMessage::getSenderId)
+            .filter(id -> !id.equals(userId)).distinct().toList();
+        Map<Long, dev.swirlit.indezy.dto.NetworkDtos.MemberCard> preloadedCards = otherSenderIds.isEmpty() ? Map.of() :
+            network.activeCards(otherSenderIds);
         Map<Long, String> senders = new HashMap<>();
         boolean french = language == DocumentLanguage.FR;
         List<ConversationPdfRenderer.Line> lines = all.stream().map(message -> {
             NetworkMessage replied = message.getReplyToId() == null ? null : byId.get(message.getReplyToId());
             String reply = replied == null ? null : replied.isDeleted() ? "…" : NetworkConversations.excerpt(replied.getText());
-            String sender = message.getSenderId().equals(userId) ? null : senders.computeIfAbsent(message.getSenderId(), id -> shared.card(id)
-                .map(card -> (card.firstName() + " " + card.lastName()).strip()).orElse("—"));
+            String sender = message.getSenderId().equals(userId) ? null : senders.computeIfAbsent(message.getSenderId(), id -> {
+                dev.swirlit.indezy.dto.NetworkDtos.MemberCard card = preloadedCards.get(id);
+                if (card == null) {
+                    card = shared.card(id).orElse(null);
+                }
+                return card == null ? "—" : (card.firstName() + " " + card.lastName()).strip();
+            });
             List<String> attachments = message.isDeleted() ? List.of() :
                 attachedByMessage.getOrDefault(message.getId(), List.of()).stream()
                     .map(file -> file.name() + " (" + formatBytes(file.size()) + ")").toList();
@@ -303,9 +312,38 @@ public class NetworkConversationService {
     /** The messages the account sent, for its data export. */
     @Transactional(readOnly = true)
     public List<NetworkMessageDtos.Exported> export(Long userId) {
+        List<NetworkMessage> sent = messages.findBySenderIdOrderByCreatedAtAsc(userId);
+        if (sent.isEmpty()) {
+            return List.of();
+        }
+        List<Long> convIds = sent.stream().map(NetworkMessage::getConversationId).distinct().toList();
+        Map<Long, NetworkConversation> convById = conversations.findAllById(convIds).stream()
+            .collect(Collectors.toMap(NetworkConversation::getId, Function.identity()));
+        List<Long> directIds = convById.values().stream()
+            .filter(conv -> !conv.isGroup()).map(NetworkConversation::getId).toList();
+        Map<Long, Long> otherByConv = new HashMap<>();
+        if (!directIds.isEmpty()) {
+            for (NetworkConversationMember member : participants.findByConversationIdIn(directIds)) {
+                if (!member.getUserId().equals(userId)) {
+                    otherByConv.putIfAbsent(member.getConversationId(), member.getUserId());
+                }
+            }
+        }
+        Map<Long, String> otherHandles = otherByConv.isEmpty() ? Map.of() : network.handles(otherByConv.values());
         Map<Long, String> handles = new HashMap<>();
-        return messages.findBySenderIdOrderByCreatedAtAsc(userId).stream().map(message -> new NetworkMessageDtos.Exported(
-            message.getConversationId(), handles.computeIfAbsent(message.getConversationId(), id -> handle(id, userId)),
+        for (Long convId : convIds) {
+            NetworkConversation conv = convById.get(convId);
+            if (conv == null) {
+                handles.put(convId, null);
+            } else if (conv.isGroup()) {
+                handles.put(convId, conv.getTitle());
+            } else {
+                Long otherId = otherByConv.get(convId);
+                handles.put(convId, otherId == null ? null : otherHandles.get(otherId));
+            }
+        }
+        return sent.stream().map(message -> new NetworkMessageDtos.Exported(
+            message.getConversationId(), handles.get(message.getConversationId()),
             message.getText(), message.getCreatedAt(), message.isDeleted())).toList();
     }
 
@@ -329,15 +367,6 @@ public class NetworkConversationService {
             case REQUEST_SENT -> "Your message request waits for this member's answer";
             case REQUEST_RECEIVED -> "Accept this member's message request to answer it";
         };
-    }
-
-    /** Who a message went to, for the export: the other member's handle, or the group's name. */
-    private String handle(Long conversationId, Long userId) {
-        NetworkConversation conversation = conversations.findById(conversationId).orElse(null);
-        if (conversation == null || conversation.isGroup()) {
-            return conversation == null ? null : conversation.getTitle();
-        }
-        return network.handle(shared.other(conversationId, userId)).orElse(null);
     }
 
     private static String formatBytes(long bytes) {

@@ -177,8 +177,11 @@ public class NetworkMeetupService {
         NetworkMeetup meetup = editable(userId, id);
         meetup.setCancelled(true);
         meetups.saveAndFlush(meetup);
-        attendees.findByMeetupIdOrderByCreatedAtAsc(id).stream().map(NetworkMeetupAttendee::getUserId).filter(attendee -> !attendee.equals(userId))
-            .forEach(attendee -> notices.meetup(attendee, NetworkNotificationType.MEETUP_CANCELLED, id));
+        List<Long> otherAttendees = attendees.findByMeetupIdOrderByCreatedAtAsc(id).stream()
+            .map(NetworkMeetupAttendee::getUserId)
+            .filter(attendee -> !attendee.equals(userId))
+            .toList();
+        notices.meetups(otherAttendees, NetworkNotificationType.MEETUP_CANCELLED, id);
         log.info("Member {} cancelled event {}", userId, id);
         return view(userId, meetup);
     }
@@ -323,13 +326,17 @@ public class NetworkMeetupService {
             .collect(Collectors.groupingBy(NetworkMeetupAttendee::getMeetupId));
         int reminded = 0;
         for (NetworkMeetup meetup : activeDue) {
+            List<Long> dueUsers = new java.util.ArrayList<>();
             for (NetworkMeetupAttendee attendee : byMeetup.getOrDefault(meetup.getId(), List.of())) {
                 if (!Boolean.TRUE.equals(attendee.getReminded()) &&
                         (attendee.getId() == null || attendees.claimReminder(attendee.getId()) == 1)) {
                     attendee.setReminded(true);
-                    notices.meetup(attendee.getUserId(), NetworkNotificationType.MEETUP_REMINDER, meetup.getId());
+                    dueUsers.add(attendee.getUserId());
                     reminded++;
                 }
+            }
+            if (!dueUsers.isEmpty()) {
+                notices.meetups(dueUsers, NetworkNotificationType.MEETUP_REMINDER, meetup.getId());
             }
         }
         return reminded;

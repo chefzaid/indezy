@@ -110,6 +110,14 @@ class NetworkGroupServiceTest {
         when(follows.visible(creator, "bob")).thenReturn(bob);
         when(follows.visible(creator, "carol")).thenReturn(carol);
         when(follows.visible(creator, "alice")).thenReturn(creator);
+        when(follows.visibleMany(eq(creator), any())).thenAnswer(inv -> {
+            List<String> hs = inv.getArgument(1);
+            return hs.stream().map(h -> switch (h.strip().toLowerCase(java.util.Locale.ROOT)) {
+                case "bob" -> bob;
+                case "carol" -> carol;
+                default -> creator;
+            }).toList();
+        });
 
         NetworkFollow f1 = new NetworkFollow();
         f1.setFollowerId(1L);
@@ -188,7 +196,7 @@ class NetworkGroupServiceTest {
             .isInstanceOf(ResourceNotFoundException.class);
 
         // Blocked or unconnected member rejected
-        when(follows.visible(creator, "bob")).thenReturn(bob);
+        when(follows.visibleMany(creator, List.of("bob"))).thenReturn(List.of(bob));
         when(restrictions.blockedEitherWay(1L)).thenReturn(List.of(2L));
         when(followRepository.findByFollowerIdAndFollowedIdIn(eq(1L), anyCollection())).thenReturn(List.of());
         when(followRepository.findByFollowerIdInAndFollowedId(anyCollection(), eq(1L))).thenReturn(List.of());
@@ -201,17 +209,19 @@ class NetworkGroupServiceTest {
 
         // Exceeding MAX_MEMBERS (20) rejected
         List<String> handles = new ArrayList<>();
+        List<NetworkMember> batchMembers = new ArrayList<>();
         List<NetworkFollow> connections = new ArrayList<>();
         for (int i = 2; i <= NetworkGroupService.MAX_MEMBERS + 1; i++) {
             String h = "u" + i;
             handles.add(h);
             NetworkMember m = member(i, h);
-            when(follows.visible(creator, h)).thenReturn(m);
+            batchMembers.add(m);
             NetworkFollow f = new NetworkFollow();
             f.setFollowerId(1L);
             f.setFollowedId((long) i);
             connections.add(f);
         }
+        when(follows.visibleMany(creator, handles)).thenReturn(batchMembers);
         when(followRepository.findByFollowerIdAndFollowedIdIn(eq(1L), anyCollection())).thenReturn(connections);
         assertThatThrownBy(() -> service.create(1L, new NetworkMessageDtos.NewGroup("Huge", handles)))
             .isInstanceOf(InvalidStateException.class)

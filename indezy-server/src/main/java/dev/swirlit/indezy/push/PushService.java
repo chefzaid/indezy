@@ -27,7 +27,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -158,18 +157,29 @@ public class PushService {
         if (!properties.configured() || userIds.isEmpty()) {
             return;
         }
-        List<Long> recipients = List.copyOf(userIds);
-        Runnable dispatch = () -> applicationTaskExecutor.execute(() -> recipients.forEach(userId -> {
-            Optional<User> user = users.findById(userId);
-            if (user.isEmpty() || eventsOff(user.get()).contains(event)) {
+        List<Long> recipients = userIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
+        if (recipients.isEmpty()) {
+            return;
+        }
+        Runnable dispatch = () -> applicationTaskExecutor.execute(() -> {
+            Map<Long, User> eligible = new java.util.LinkedHashMap<>();
+            users.findAllById(recipients).stream()
+                .filter(User::isActive)
+                .filter(user -> !eventsOff(user).contains(event))
+                .forEach(user -> eligible.put(user.getId(), user));
+            if (eligible.isEmpty()) {
                 return;
             }
-            DocumentLanguage language = user.map(User::getLanguagePreference)
-                .map(preference -> preference != null && preference.toLowerCase(Locale.ROOT).startsWith("en") ? DocumentLanguage.EN :
-                    DocumentLanguage.FR).orElse(DocumentLanguage.FR);
-            String[] text = texts.getOrDefault(language, texts.get(DocumentLanguage.FR));
-            subscriptions.findByUserId(userId).forEach(subscription -> send(subscription, text[0], text[1], url));
-        }));
+            Map<Long, List<PushSubscription>> byUser = subscriptions.findByUserIdIn(eligible.keySet()).stream()
+                .collect(java.util.stream.Collectors.groupingBy(PushSubscription::getUserId));
+            eligible.forEach((userId, user) -> {
+                String pref = user.getLanguagePreference();
+                DocumentLanguage language = pref != null && pref.toLowerCase(Locale.ROOT).startsWith("en") ?
+                    DocumentLanguage.EN : DocumentLanguage.FR;
+                String[] text = texts.getOrDefault(language, texts.get(DocumentLanguage.FR));
+                byUser.getOrDefault(userId, List.of()).forEach(subscription -> send(subscription, text[0], text[1], url));
+            });
+        });
         if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
             org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
                 new org.springframework.transaction.support.TransactionSynchronization() {

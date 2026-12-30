@@ -72,7 +72,7 @@ class CompanyWatchServiceTest {
             .thenReturn(List.of(nullUserWatch, saved, dupWatcher, authorWatch));
 
         service.notifyWatchersOfNewReview(20L, List.of("siren:552100554"));
-        verify(notices).watchedCompanyReview(10L);
+        verify(notices).watchedCompanyReviews(java.util.Set.of(10L));
         verify(notices, never()).watchedCompanyReview(20L);
 
         // Edge cases: blank unwatch, null/empty keys notify, limit reached, key normalization fallback (null & blank), default kind

@@ -171,11 +171,11 @@ class NetworkMeetupServiceTest {
         when(meetups.findByStartsAtBetween(any(), any())).thenReturn(List.of(existing));
         when(attendees.findByMeetupIdInOrderByCreatedAtAsc(any())).thenReturn(List.of(att));
         assertThat(service.remindDue()).isEqualTo(1);
-        verify(notices).meetup(2L, NetworkNotificationType.MEETUP_REMINDER, 5L);
+        verify(notices).meetups(List.of(2L), NetworkNotificationType.MEETUP_REMINDER, 5L);
 
         // Cancel notifies attendees and blocks further attend()
         service.cancel(1L, 5L);
-        verify(notices).meetup(2L, NetworkNotificationType.MEETUP_CANCELLED, 5L);
+        verify(notices).meetups(List.of(2L), NetworkNotificationType.MEETUP_CANCELLED, 5L);
         assertThatThrownBy(() -> service.attend(2L, 5L, NetworkMeetupAttendance.GOING))
             .isInstanceOf(InvalidStateException.class);
         // Taking answer back (null) works even when cancelled

@@ -14,6 +14,8 @@ public interface NetworkRestrictionRepository extends JpaRepository<NetworkRestr
 
     Optional<NetworkRestriction> findByOwnerIdAndTargetIdAndKind(Long ownerId, Long targetId, NetworkRestrictionKind kind);
 
+    List<NetworkRestriction> findByOwnerIdInAndTargetIdAndKind(java.util.Collection<Long> ownerIds, Long targetId, NetworkRestrictionKind kind);
+
     /** The members the account mutes or blocks, still in the network, the latest first. */
     @Query("select m from NetworkRestriction r join NetworkMember m on m.userId = r.targetId " +
         "where r.ownerId = :ownerId and r.kind = :kind and m.active = true order by r.createdAt desc")

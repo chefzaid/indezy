@@ -145,10 +145,12 @@ public class NetworkModerationService {
         List<NetworkReport> open = reports.findByOutcomeIsNullOrderByCreatedAtAscIdAsc(PageRequest.of(0, SHOWN));
         List<NetworkReport> resolved = reports.findByOutcomeIsNotNullOrderByResolvedAtDescIdDesc(PageRequest.of(0, SHOWN));
         List<NetworkHeld> keptItems = held.findAllByOrderByCreatedAtAscIdAsc(PageRequest.of(0, SHOWN));
+        List<dev.swirlit.indezy.model.NetworkReview> heldReviews = reviewService.heldRows();
         Set<Long> accountIds = new HashSet<>();
         open.forEach(report -> collectAccounts(report, accountIds));
         resolved.forEach(report -> collectAccounts(report, accountIds));
         keptItems.forEach(kept -> accountIds.add(kept.getAuthorId()));
+        heldReviews.forEach(review -> accountIds.add(review.getAuthorId()));
         Map<Long, NetworkModerationDtos.Party> parties = loadParties(accountIds);
         Map<String, Long> openOnTarget = new HashMap<>();
         open.forEach(report -> openOnTarget.merge(key(report), 1L, Long::sum));
@@ -159,7 +161,7 @@ public class NetworkModerationService {
             keptItems.stream().map(kept -> new NetworkModerationDtos.Held(kept.getId(),
                 parties.computeIfAbsent(kept.getAuthorId(), this::party), kept.getPostId(), kept.getText(),
                 List.of(kept.getReasons().split(",")), kept.getCreatedAt())).toList(),
-            reviewService.held(author -> parties.computeIfAbsent(author, this::party)));
+            reviewService.toHeldDtos(heldReviews, author -> parties.computeIfAbsent(author, this::party)));
     }
 
     private static void collectAccounts(NetworkReport report, Set<Long> ids) {

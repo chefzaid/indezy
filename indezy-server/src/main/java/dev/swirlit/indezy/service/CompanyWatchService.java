@@ -96,9 +96,12 @@ public class CompanyWatchService {
         }
         Set<Long> notified = new LinkedHashSet<>();
         for (CompanyWatch w : watches.findByCompanyKeyIn(companyKeys)) {
-            if (w.getUserId() != null && !w.getUserId().equals(authorId) && notified.add(w.getUserId())) {
-                notices.watchedCompanyReview(w.getUserId());
+            if (w.getUserId() != null && !w.getUserId().equals(authorId)) {
+                notified.add(w.getUserId());
             }
+        }
+        if (!notified.isEmpty()) {
+            notices.watchedCompanyReviews(notified);
         }
     }
 

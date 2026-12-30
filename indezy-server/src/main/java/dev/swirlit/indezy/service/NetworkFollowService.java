@@ -21,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -193,6 +195,28 @@ public class NetworkFollowService {
             throw new ResourceNotFoundException(NetworkService.NOT_FOUND);
         }
         return member;
+    }
+
+    /** Batched version of {@link #visible(NetworkMember, String)} preserving order and 404 semantics for unknown/blocking handles. */
+    List<NetworkMember> visibleMany(NetworkMember viewer, List<String> handles) {
+        List<String> normalized = handles.stream().map(h -> h == null ? "" : h.strip().toLowerCase(Locale.ROOT)).toList();
+        if (normalized.stream().anyMatch(String::isEmpty)) {
+            throw new ResourceNotFoundException(NetworkService.NOT_FOUND);
+        }
+        Map<String, NetworkMember> byHandle = network.activeMembersByHandle(normalized);
+        List<NetworkMember> resolved = new java.util.ArrayList<>(normalized.size());
+        for (String handle : normalized) {
+            NetworkMember member = byHandle.get(handle);
+            if (member == null) {
+                throw new ResourceNotFoundException(NetworkService.NOT_FOUND);
+            }
+            resolved.add(member);
+        }
+        List<Long> ids = resolved.stream().map(NetworkMember::getUserId).distinct().toList();
+        if (!ids.isEmpty() && !restrictions.findByOwnerIdInAndTargetIdAndKind(ids, viewer.getUserId(), NetworkRestrictionKind.BLOCK).isEmpty()) {
+            throw new ResourceNotFoundException(NetworkService.NOT_FOUND);
+        }
+        return resolved;
     }
 
     private boolean restricted(Long ownerId, Long targetId, NetworkRestrictionKind kind) {

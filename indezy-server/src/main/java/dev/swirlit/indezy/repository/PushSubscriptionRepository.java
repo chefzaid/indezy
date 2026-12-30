@@ -5,12 +5,15 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 public interface PushSubscriptionRepository extends JpaRepository<PushSubscription, Long> {
 
     List<PushSubscription> findByUserId(Long userId);
+
+    List<PushSubscription> findByUserIdIn(Collection<Long> userIds);
 
     /** The accounts with at least one browser to tell. */
     @Query("select distinct s.userId from PushSubscription s")

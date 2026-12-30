@@ -19,7 +19,8 @@ import java.time.Instant;
     @Index(name = "idx_network_messages_conversation", columnList = "conversation_id"),
     @Index(name = "idx_network_messages_sender", columnList = "sender_id"),
     @Index(name = "idx_network_messages_conv_created", columnList = "conversation_id, created_at"),
-    @Index(name = "idx_network_messages_sender_created", columnList = "sender_id, created_at")})
+    @Index(name = "idx_network_messages_sender_created", columnList = "sender_id, created_at"),
+    @Index(name = "idx_network_messages_taken_project", columnList = "card_taken_project_id")})
 @Getter
 @Setter
 public class NetworkMessage extends BaseEntity {

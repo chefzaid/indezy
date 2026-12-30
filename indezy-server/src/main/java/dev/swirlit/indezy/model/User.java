@@ -28,7 +28,9 @@ import java.util.stream.Collectors;
     @Index(name = "idx_users_deleted_at", columnList = "deleted_at"),
     @Index(name = "idx_users_disabled_at", columnList = "disabled_at"),
     @Index(name = "idx_users_created_at", columnList = "created_at"),
-    @Index(name = "idx_users_autopilot", columnList = "autopilot")
+    @Index(name = "idx_users_autopilot", columnList = "autopilot"),
+    @Index(name = "idx_users_share_rates", columnList = "share_rates"),
+    @Index(name = "idx_users_share_esn_records", columnList = "share_esn_records")
 })
 @Getter
 @Setter

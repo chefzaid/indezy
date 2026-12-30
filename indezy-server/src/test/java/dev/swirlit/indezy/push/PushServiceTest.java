@@ -63,15 +63,43 @@ class PushServiceTest {
             new dev.swirlit.indezy.mail.MailProperties("re_x", "Indezy <noreply@swirlit.dev>", "https://indezy.example", "https://api.resend.com")));
         org.mockito.Mockito.doNothing().when(service).send(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
             org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
-        org.mockito.Mockito.when(users.findById(1L)).thenReturn(java.util.Optional.of(account(1L, "en-GB", null)));
-        org.mockito.Mockito.when(users.findById(2L)).thenReturn(java.util.Optional.of(account(2L, null, "NETWORK")));
-        org.mockito.Mockito.when(users.findById(3L)).thenReturn(java.util.Optional.of(account(3L, "fr", "MESSAGES, UNKNOWN")));
-        org.mockito.Mockito.when(users.findById(4L)).thenReturn(java.util.Optional.empty());
+        dev.swirlit.indezy.model.User u1 = account(1L, "en-GB", null);
+        dev.swirlit.indezy.model.User u2 = account(2L, null, "NETWORK");
+        dev.swirlit.indezy.model.User u3 = account(3L, "fr", "MESSAGES, UNKNOWN");
+        org.mockito.Mockito.when(users.findAllById(org.mockito.ArgumentMatchers.any()))
+            .thenAnswer(inv -> {
+                java.util.List<dev.swirlit.indezy.model.User> found = new java.util.ArrayList<>();
+                for (Long id : (Iterable<Long>) inv.getArgument(0)) {
+                    if (id == 1L) {
+                        found.add(u1);
+                    } else if (id == 2L) {
+                        found.add(u2);
+                    } else if (id == 3L) {
+                        found.add(u3);
+                    }
+                }
+                return found;
+            });
         dev.swirlit.indezy.model.PushSubscription laptop = browser(1L, "https://fcm.googleapis.com/a");
         dev.swirlit.indezy.model.PushSubscription phone = browser(1L, "https://web.push.apple.com/b");
         dev.swirlit.indezy.model.PushSubscription other = browser(3L, "https://fcm.googleapis.com/c");
-        org.mockito.Mockito.when(subscriptions.findByUserId(1L)).thenReturn(java.util.List.of(laptop, phone));
-        org.mockito.Mockito.when(subscriptions.findByUserId(3L)).thenReturn(java.util.List.of(other));
+        dev.swirlit.indezy.model.PushSubscription nullLangDev = browser(2L, "https://fcm.googleapis.com/d");
+        org.mockito.Mockito.when(subscriptions.findByUserIdIn(org.mockito.ArgumentMatchers.any()))
+            .thenAnswer(inv -> {
+                java.util.Collection<Long> ids = inv.getArgument(0);
+                java.util.List<dev.swirlit.indezy.model.PushSubscription> res = new java.util.ArrayList<>();
+                if (ids.contains(1L)) {
+                    res.add(laptop);
+                    res.add(phone);
+                }
+                if (ids.contains(2L)) {
+                    res.add(nullLangDev);
+                }
+                if (ids.contains(3L)) {
+                    res.add(other);
+                }
+                return res;
+            });
         java.util.Map<dev.swirlit.indezy.model.enums.DocumentLanguage, String[]> texts = java.util.Map.of(
             dev.swirlit.indezy.model.enums.DocumentLanguage.EN, new String[] {"New message", "Léa wrote to you"},
             dev.swirlit.indezy.model.enums.DocumentLanguage.FR, new String[] {"Nouveau message", "Léa vous a écrit"});
@@ -83,11 +111,8 @@ class PushServiceTest {
         org.mockito.Mockito.verify(service).send(phone, "New message", "Léa wrote to you", "/network/messages/7");
         org.mockito.Mockito.verify(service, org.mockito.Mockito.never()).send(org.mockito.ArgumentMatchers.eq(other),
             org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
-        org.mockito.Mockito.verify(subscriptions, org.mockito.Mockito.never()).findByUserId(4L);
 
         // An event left on reaches the French account in French; null language preference defaults to FR too.
-        dev.swirlit.indezy.model.PushSubscription nullLangDev = browser(2L, "https://fcm.googleapis.com/d");
-        org.mockito.Mockito.when(subscriptions.findByUserId(2L)).thenReturn(java.util.List.of(nullLangDev));
         service.notify(PushEvent.MESSAGES, java.util.List.of(2L), texts, "/network");
         org.mockito.Mockito.verify(service).send(nullLangDev, "Nouveau message", "Léa vous a écrit", "/network");
 
@@ -97,7 +122,7 @@ class PushServiceTest {
         PushService off = new PushService(new PushProperties(null, null), subscriptions, users, Runnable::run,
             tools.jackson.databind.json.JsonMapper.builder().build(), java.time.Clock.systemUTC(), null);
         off.notify(PushEvent.NETWORK, java.util.List.of(3L), texts, "/network");
-        org.mockito.Mockito.verify(users, org.mockito.Mockito.times(2)).findById(3L);
+        org.mockito.Mockito.verify(users, org.mockito.Mockito.times(3)).findAllById(org.mockito.ArgumentMatchers.any());
     }
 
     @Test

@@ -221,7 +221,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             (post && lower.startsWith("/network/posts/") && lower.endsWith("/preview/refresh")) ||
             (post && lower.startsWith("/projects/") && lower.contains("/activity-reports/") &&
                 (lower.endsWith("/submit") || lower.endsWith("/link"))) ||
-            (post && (lower.equals("/network/invitations") || (lower.startsWith("/network/invitations/") && lower.endsWith("/resend")))) ||
+            (post && (lower.startsWith("/network/invitations/contacts/") || (lower.startsWith("/network/invitations/") && lower.endsWith("/resend")))) ||
             (post && (lower.equals("/testimonials") || (lower.startsWith("/testimonials/") && lower.endsWith("/renew")))) ||
             (post && lower.startsWith("/projects/") && lower.endsWith("/mission-portal")) ||
             (post && lower.startsWith("/offers/sites/") && lower.endsWith("/refresh")) ||

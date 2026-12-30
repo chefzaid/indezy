@@ -266,8 +266,8 @@ public class NetworkCommunityService {
         Optional<NetworkDtos.Post> posted = postService.post(userId, request, community.getId());
         posted.ifPresent(post ->
             // Its members are told, as they choose in Profile → Network.
-            in(community.getId()).forEach(member ->
-                notices.notify(member.getUserId(), userId, NetworkNotificationType.COMMUNITY_POST, post.id(), community.getId())));
+            notices.notifyMany(in(community.getId()).stream().map(NetworkCommunityMember::getUserId).toList(),
+                userId, NetworkNotificationType.COMMUNITY_POST, post.id(), community.getId()));
         return posted;
     }
 

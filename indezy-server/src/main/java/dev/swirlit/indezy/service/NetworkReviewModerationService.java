@@ -43,16 +43,27 @@ public class NetworkReviewModerationService {
         this.companyWatches = companyWatches;
     }
 
-    /** The reviews held, the oldest first, for an administrator. */
+    /** Raw held reviews, the oldest first, so callers can batch-preload authors before DTO mapping. */
     @Transactional(readOnly = true)
-    public List<NetworkReviewDtos.Held> held(Function<Long, NetworkModerationDtos.Party> party) {
-        return reviews.findByStatusOrderByUpdatedAtAscIdAsc(NetworkReviewStatus.HELD, PageRequest.of(0, NetworkReviewService.SHOWN)).stream()
+    List<NetworkReview> heldRows() {
+        return reviews.findByStatusOrderByUpdatedAtAscIdAsc(NetworkReviewStatus.HELD, PageRequest.of(0, NetworkReviewService.SHOWN));
+    }
+
+    /** Maps preloaded held reviews to moderation DTOs using a preloaded author resolver. */
+    List<NetworkReviewDtos.Held> toHeldDtos(List<NetworkReview> rows, Function<Long, NetworkModerationDtos.Party> party) {
+        return rows.stream()
             .map(review -> new NetworkReviewDtos.Held(review.getId(), party.apply(review.getAuthorId()), review.getCompanyName(),
                 review.getKind(), NetworkReviewService.safeTrack(review), review.getPaymentRating(), review.getProcessRating(), review.getRateRating(),
                 review.getText(), review.getPros(), review.getCons(), review.getAdvice(),
                 review.getHeldReasons() == null ? List.of() : List.of(review.getHeldReasons().split(",")),
                 review.getUpdatedAt()))
             .toList();
+    }
+
+    /** The reviews held, the oldest first, for an administrator. */
+    @Transactional(readOnly = true)
+    public List<NetworkReviewDtos.Held> held(Function<Long, NetworkModerationDtos.Party> party) {
+        return toHeldDtos(heldRows(), party);
     }
 
     /** Publishes a held review, with its text/sections edited when given, or rejects it; the author is told. */

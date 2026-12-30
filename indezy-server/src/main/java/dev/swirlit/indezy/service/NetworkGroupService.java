@@ -188,8 +188,7 @@ public class NetworkGroupService {
     private Set<Long> joining(NetworkMember creator, List<String> handles, Set<Long> present) {
         Set<Long> blocked = Set.copyOf(restrictions.blockedEitherWay(creator.getUserId()));
         List<NetworkMember> candidates = new java.util.ArrayList<>();
-        for (String handle : handles) {
-            NetworkMember member = follows.visible(creator, handle.strip().toLowerCase(Locale.ROOT));
+        for (NetworkMember member : follows.visibleMany(creator, handles)) {
             if (!present.contains(member.getUserId())) {
                 candidates.add(member);
             }

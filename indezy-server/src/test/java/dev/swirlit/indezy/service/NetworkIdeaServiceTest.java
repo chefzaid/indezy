@@ -196,8 +196,7 @@ class NetworkIdeaServiceTest {
 
         when(votes.findByIdeaId(10L)).thenReturn(List.of(voteEntity(10L, 1L), voteEntity(10L, 3L)));
         service.status(99L, 10L, new NetworkIdeaDtos.StatusChange(NetworkIdeaStatus.IN_PROGRESS, "Building"));
-        verify(notices).idea(1L, 10L);
-        verify(notices).idea(3L, 10L);
+        verify(notices).ideas(List.of(1L, 3L), 10L);
 
         // merge: self rejected, duplicate merged rejected, target merged rejected, valid merge moves only unique votes
         assertThatThrownBy(() -> service.merge(99L, 10L, 10L)).isInstanceOf(InvalidStateException.class);

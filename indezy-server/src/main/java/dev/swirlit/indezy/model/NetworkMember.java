@@ -18,7 +18,11 @@ import java.time.LocalDate;
  * the profile. Leaving keeps the row, inactive, so the handle stays the member's and coming back restores the card.
  */
 @Entity
-@Table(name = "network_members", indexes = @Index(name = "idx_network_members_active", columnList = "active"))
+@Table(name = "network_members", indexes = {
+    @Index(name = "idx_network_members_active", columnList = "active"),
+    @Index(name = "idx_network_members_banned_at", columnList = "banned_at"),
+    @Index(name = "idx_network_members_suspended_until", columnList = "suspended_until")
+})
 @Getter
 @Setter
 public class NetworkMember extends BaseEntity {

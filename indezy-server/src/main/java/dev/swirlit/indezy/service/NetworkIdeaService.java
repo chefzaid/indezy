@@ -197,7 +197,7 @@ public class NetworkIdeaService {
         }
         NetworkIdea saved = ideas.saveAndFlush(idea);
         if (moved) {
-            votes.findByIdeaId(id).forEach(vote -> notices.idea(vote.getUserId(), id));
+            notices.ideas(votes.findByIdeaId(id).stream().map(NetworkIdeaVote::getUserId).toList(), id);
         }
         return view(userId, saved);
     }

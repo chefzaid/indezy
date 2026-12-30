@@ -2,6 +2,7 @@ package dev.swirlit.indezy.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
@@ -9,7 +10,12 @@ import lombok.Setter;
 
 /** What the AI made of a feed offer for a workspace: whether it fits, in one line, and its deal-breakers. Kept to be paid once. */
 @Entity
-@Table(name = "offer_ai_verdicts", uniqueConstraints = @UniqueConstraint(name = "uk_offer_ai_verdicts", columnNames = {"freelance_id", "offer_id"}))
+@Table(name = "offer_ai_verdicts",
+    uniqueConstraints = @UniqueConstraint(name = "uk_offer_ai_verdicts", columnNames = {"freelance_id", "offer_id"}),
+    indexes = {
+        @Index(name = "idx_offer_ai_verdicts_offer", columnList = "offer_id"),
+        @Index(name = "idx_offer_ai_verdicts_freelance_created", columnList = "freelance_id, created_at")
+    })
 @Getter
 @Setter
 public class OfferVerdict extends BaseEntity {

@@ -199,7 +199,7 @@ class NetworkConversationServiceTest {
         NetworkConversation group = new NetworkConversation();
         group.setId(30L);
         group.setTitle("Java Guild");
-        when(conversations.findById(30L)).thenReturn(Optional.of(group));
+        when(conversations.findAllById(List.of(30L))).thenReturn(List.of(group));
         NetworkMessage msg = new NetworkMessage();
         msg.setConversationId(30L);
         msg.setText("Hello");
@@ -421,7 +421,7 @@ class NetworkConversationServiceTest {
         NetworkMessage orphanMsg = new NetworkMessage();
         orphanMsg.setConversationId(999L);
         orphanMsg.setText("orphan");
-        when(conversations.findById(999L)).thenReturn(Optional.empty());
+        when(conversations.findAllById(List.of(999L))).thenReturn(List.of());
         when(messages.findBySenderIdOrderByCreatedAtAsc(1L)).thenReturn(List.of(orphanMsg));
         assertThat(service.export(1L)).singleElement().satisfies(e -> assertThat(e.to()).isNull());
     }
