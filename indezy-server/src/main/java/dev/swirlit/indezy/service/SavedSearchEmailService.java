@@ -117,7 +117,7 @@ public class SavedSearchEmailService {
                 search.setEmailToken(Tokens.random());
             }
         }
-        return savedSearches.toDto(search, 0);
+        return savedSearches.toDto(searches.saveAndFlush(search), 0);
     }
 
     /** An offer was opened from one of the search's emails: they are read, so the 60 days start again. */

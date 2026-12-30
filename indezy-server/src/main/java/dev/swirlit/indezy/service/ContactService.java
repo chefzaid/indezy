@@ -56,13 +56,16 @@ public class ContactService {
     private BookingRepository bookingRepository;
     private dev.swirlit.indezy.repository.ProjectSubcontractorRepository projectSubcontractorRepository;
     private dev.swirlit.indezy.repository.CampaignRecipientRepository campaignRecipientRepository;
+    private dev.swirlit.indezy.repository.ProjectRepository projectRepository;
 
     @Autowired(required = false)
     void setSubcontractingAndSequenceCleanup(
         dev.swirlit.indezy.repository.ProjectSubcontractorRepository subcontractors,
-        dev.swirlit.indezy.repository.CampaignRecipientRepository recipients) {
+        dev.swirlit.indezy.repository.CampaignRecipientRepository recipients,
+        dev.swirlit.indezy.repository.ProjectRepository projects) {
         this.projectSubcontractorRepository = subcontractors;
         this.campaignRecipientRepository = recipients;
+        this.projectRepository = projects;
     }
 
     @Autowired(required = false)
@@ -238,6 +241,10 @@ public class ContactService {
         }
         if (projectSubcontractorRepository != null) {
             projectSubcontractorRepository.clearContact(ids);
+        }
+        if (projectRepository != null) {
+            projectRepository.clearActivityValidator(ids);
+            projectRepository.clearSecondaryActivityValidator(ids);
         }
         ProspectionSequenceService sequences = this.prospectionSequences;
         if (sequences != null) {

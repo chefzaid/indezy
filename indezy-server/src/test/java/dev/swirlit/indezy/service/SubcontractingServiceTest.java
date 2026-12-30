@@ -78,6 +78,7 @@ class SubcontractingServiceTest {
             }
             return s;
         });
+        lenient().when(subcontractors.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(entries.save(any())).thenAnswer(inv -> {
             SubcontractorEntry e = inv.getArgument(0);
             if (e.getId() == null) {

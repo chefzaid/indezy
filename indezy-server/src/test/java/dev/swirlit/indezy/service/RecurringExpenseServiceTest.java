@@ -94,6 +94,7 @@ class RecurringExpenseServiceTest {
             return e;
         });
         lenient().when(recurringRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(recurringRepo.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(forwardedRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 

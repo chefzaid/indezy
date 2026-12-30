@@ -111,7 +111,7 @@ public class ForfaitTrackingService {
         m.setStatus(req.status() != null && req.status() != MilestoneStatus.INVOICED && req.status() != MilestoneStatus.PAID ?
             req.status() : MilestoneStatus.PLANNED);
         m.setSortOrder(req.sortOrder() != null ? req.sortOrder() : existing.size());
-        return toMilestoneView(milestones.save(m), m.getStatus());
+        return toMilestoneView(milestones.saveAndFlush(m), m.getStatus());
     }
 
     @Transactional
@@ -139,7 +139,7 @@ public class ForfaitTrackingService {
         if (req.sortOrder() != null) {
             m.setSortOrder(req.sortOrder());
         }
-        return toMilestoneView(milestones.save(m), m.getStatus());
+        return toMilestoneView(milestones.saveAndFlush(m), m.getStatus());
     }
 
     @Transactional
@@ -173,15 +173,19 @@ public class ForfaitTrackingService {
             desc = desc.substring(0, 300);
         }
 
+        DocumentLanguage language = project.getFreelance() != null && project.getFreelance().getEmail() != null ?
+            users.findByEmail(project.getFreelance().getEmail())
+                .map(u -> "en".equalsIgnoreCase(u.getLanguagePreference()) ? DocumentLanguage.EN : DocumentLanguage.FR)
+                .orElse(DocumentLanguage.FR) : DocumentLanguage.FR;
         InvoiceDtos.Draft draft = new InvoiceDtos.Draft(
-            billTo.getId(), project.getId(), null, null, DocumentLanguage.FR, null,
+            billTo.getId(), project.getId(), null, null, language, null,
             List.of(new InvoiceDtos.Line(desc, BigDecimal.ONE, m.getAmountHt(), vatRate)),
             InvoiceCurrency.EUR, null, null, null, null);
         InvoiceDtos.Invoice created = invoiceService.create(freelanceId, draft);
 
         m.setInvoiceId(created.id());
         m.setStatus(MilestoneStatus.INVOICED);
-        ProjectMilestone saved = milestones.save(m);
+        ProjectMilestone saved = milestones.saveAndFlush(m);
         return new DraftedMilestoneInvoice(toMilestoneView(saved, MilestoneStatus.INVOICED), created);
     }
 

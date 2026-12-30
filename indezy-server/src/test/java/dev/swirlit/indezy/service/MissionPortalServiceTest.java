@@ -137,6 +137,7 @@ class MissionPortalServiceTest {
             }
             return l;
         });
+        lenient().when(links.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
     @Test

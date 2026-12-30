@@ -41,7 +41,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 
     /** Anonymizes personal fields on bookings linked to dormant anonymized contacts. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("UPDATE Booking b SET b.name = :placeholder, b.email = '', b.company = NULL, b.message = NULL WHERE b.contactId IN :contactIds")
+    @Query("UPDATE Booking b SET b.name = :placeholder, b.email = '', b.phone = NULL, b.company = NULL, b.message = NULL " +
+        "WHERE b.contactId IN :contactIds")
     int anonymizeContacts(@Param("contactIds") Collection<Long> contactIds, @Param("placeholder") String placeholder);
 
     /** The calls booked since the given time whose email is still to send, the oldest first. */

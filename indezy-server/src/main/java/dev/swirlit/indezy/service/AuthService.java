@@ -77,23 +77,33 @@ public class AuthService {
             throw new EmailUnverifiedException();
         }
         return transactions.write(() -> {
+            // Reload the managed User inside the transaction so concurrent TOTP claims or account edits are never clobbered.
+            User managed = userRepository.findById(user.getId()).orElse(user);
+            if (!managed.isActive() && !deletion.restorable(managed)) {
+                throw new ResourceNotFoundException("Invalid email or password");
+            }
             if (twoFactor.step() != null) {
-                if (userRepository.claimTotpStep(user.getId(), twoFactor.step()) == 0) {
-                    events.record(user.getId(), AccountEventType.SIGN_IN_REFUSED, "TWO_FACTOR");
+                if (userRepository.claimTotpStep(managed.getId(), twoFactor.step()) == 0) {
+                    events.record(managed.getId(), AccountEventType.SIGN_IN_REFUSED, "TWO_FACTOR");
                     throw new ResourceNotFoundException("Invalid email or password");
                 }
-                // Keep the detached instance aligned so subsequent saves (e.g. restore / recovery) cannot overwrite last_totp_step.
-                user.setLastTotpStep(twoFactor.step());
+                managed.setLastTotpStep(twoFactor.step());
             }
             if (twoFactor.consumedRecovery()) {
-                user.setTwoFactorRecoveryCodes(twoFactor.remainingRecoveryCodes());
-                userRepository.save(user);
+                // Re-verify against the managed entity so a single recovery code cannot be consumed concurrently twice.
+                var remaining = totpService.consumeRecoveryCode(managed.getTwoFactorRecoveryCodes(), request.getTotpCode().trim());
+                if (remaining.isEmpty()) {
+                    events.record(managed.getId(), AccountEventType.SIGN_IN_REFUSED, "TWO_FACTOR");
+                    throw new ResourceNotFoundException("Invalid email or password");
+                }
+                managed.setTwoFactorRecoveryCodes(remaining.get().isEmpty() ? null : remaining.get());
+                userRepository.saveAndFlush(managed);
             }
-            offHold(user, request.getRestore());
-            Freelance freelance = ensureFreelanceProfile(user);
-            String token = sessions.open(user, SignInMethod.PASSWORD);
-            log.debug("Login successful for user ID: {}", user.getId());
-            return toLoginResponse(user, freelance.getId(), token);
+            offHold(managed, request.getRestore());
+            Freelance freelance = ensureFreelanceProfile(managed);
+            String token = sessions.open(managed, SignInMethod.PASSWORD);
+            log.debug("Login successful for user ID: {}", managed.getId());
+            return toLoginResponse(managed, freelance.getId(), token);
         });
     }
 

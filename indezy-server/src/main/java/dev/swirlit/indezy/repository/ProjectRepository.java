@@ -109,6 +109,16 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
     @Query("UPDATE Project p SET p.season = NULL WHERE p.season.id = :seasonId")
     int clearSeason(@Param("seasonId") Long seasonId);
 
+    /** Detaches primary CRA activity validator contacts before those contacts are deleted. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Project p SET p.activityValidator = NULL WHERE p.activityValidator.id IN :contactIds")
+    int clearActivityValidator(@Param("contactIds") Collection<Long> contactIds);
+
+    /** Detaches secondary CRA activity validator contacts before those contacts are deleted. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Project p SET p.secondaryActivityValidator = NULL WHERE p.secondaryActivityValidator.id IN :contactIds")
+    int clearSecondaryActivityValidator(@Param("contactIds") Collection<Long> contactIds);
+
     /** Owner workspace of the project, used by access checks without loading the entity graph. */
     @Query("SELECT p.freelance.id FROM Project p WHERE p.id = :id")
     Optional<Long> findOwnerFreelanceIdById(@Param("id") Long id);

@@ -47,4 +47,47 @@ class ImageDimensionsTest {
         byte[] truncatedPng = new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0};
         assertThatCode(() -> ImageDimensions.checkMaxPixels(truncatedPng, 1000)).doesNotThrowAnyException();
     }
+
+    @Test
+    void inspectsWebpVp8Vp8lAndVp8xHeadersWithoutDecoder() {
+        // VP8X: 10000 x 5000 = 50M pixels (> 25M limit)
+        byte[] vp8xHuge = new byte[30];
+        System.arraycopy("RIFF\0\0\0\0WEBPVP8X".getBytes(StandardCharsets.US_ASCII), 0, vp8xHuge, 0, 16);
+        int wMinus1 = 9999;
+        int hMinus1 = 4999;
+        vp8xHuge[24] = (byte) (wMinus1 & 0xFF);
+        vp8xHuge[25] = (byte) ((wMinus1 >> 8) & 0xFF);
+        vp8xHuge[26] = (byte) ((wMinus1 >> 16) & 0xFF);
+        vp8xHuge[27] = (byte) (hMinus1 & 0xFF);
+        vp8xHuge[28] = (byte) ((hMinus1 >> 8) & 0xFF);
+        vp8xHuge[29] = (byte) ((hMinus1 >> 16) & 0xFF);
+        assertThatThrownBy(() -> ImageDimensions.checkMaxPixels(vp8xHuge, ImageDimensions.MAX_PIXELS))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("too large");
+
+        // VP8L: 20 x 10 = 200 pixels
+        byte[] vp8l = new byte[25];
+        System.arraycopy("RIFF\0\0\0\0WEBPVP8L".getBytes(StandardCharsets.US_ASCII), 0, vp8l, 0, 16);
+        vp8l[20] = 0x2F;
+        int bits = (19) | (9 << 14);
+        vp8l[21] = (byte) (bits & 0xFF);
+        vp8l[22] = (byte) ((bits >>> 8) & 0xFF);
+        vp8l[23] = (byte) ((bits >>> 16) & 0xFF);
+        vp8l[24] = (byte) ((bits >>> 24) & 0xFF);
+        assertThatCode(() -> ImageDimensions.checkMaxPixels(vp8l, 200)).doesNotThrowAnyException();
+        assertThatThrownBy(() -> ImageDimensions.checkMaxPixels(vp8l, 199))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        // VP8 (lossy): 40 x 30 = 1200 pixels
+        byte[] vp8 = new byte[30];
+        System.arraycopy("RIFF\0\0\0\0WEBPVP8 ".getBytes(StandardCharsets.US_ASCII), 0, vp8, 0, 16);
+        vp8[23] = (byte) 0x9D;
+        vp8[24] = 0x01;
+        vp8[25] = 0x2A;
+        vp8[26] = 40;
+        vp8[28] = 30;
+        assertThatCode(() -> ImageDimensions.checkMaxPixels(vp8, 1200)).doesNotThrowAnyException();
+        assertThatThrownBy(() -> ImageDimensions.checkMaxPixels(vp8, 1199))
+            .isInstanceOf(IllegalArgumentException.class);
+    }
 }

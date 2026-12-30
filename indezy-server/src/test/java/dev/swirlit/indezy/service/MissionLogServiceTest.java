@@ -67,6 +67,7 @@ class MissionLogServiceTest {
             }
             return e;
         });
+        lenient().when(entries.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
     @Test

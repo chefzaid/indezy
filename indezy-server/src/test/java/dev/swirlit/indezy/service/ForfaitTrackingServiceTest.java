@@ -99,6 +99,7 @@ class ForfaitTrackingServiceTest {
             }
             return m;
         });
+        lenient().when(milestones.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(timeEntries.save(any())).thenAnswer(inv -> {
             ProjectTimeEntry e = inv.getArgument(0);
             if (e.getId() == null) {

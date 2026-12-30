@@ -107,7 +107,7 @@ public class MissionTransitionService {
         if (req.stepAlertsDone() != null) {
             plan.setStepAlertsDone(req.stepAlertsDone());
         }
-        MissionTransitionPlan saved = plans.save(plan);
+        MissionTransitionPlan saved = plans.saveAndFlush(plan);
         List<Project> wonProjects = projects.findByFreelanceId(freelanceId).stream()
             .filter(p -> p.getStatus() == ProjectStatus.WON && p.getArchivedAt() == null)
             .toList();

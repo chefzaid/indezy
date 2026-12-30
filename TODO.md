@@ -1,5 +1,43 @@
 # TODO
 
+## High priority — Deep Stability, Resilience, Security, Monolith & E2E Pass 4 (2026-12-30)
+
+Fourth codebase-verified consolidation pass addressing contact-deletion FK crashes, WebP transcoder deadlock/pixel-bomb hardening, stale optimistic-lock `@Version` updates across 7 services, GDPR `bookings.phone` retention, remaining TX-across-I/O & rate-limit gaps, backend integration coverage (all 10 API token scopes, multi-surface 413/429, extended GDPR import round-trip, webhook SSRF/3xx), frontend P0/P1 races & WCAG/i18n/extension bugs, monolith decomposition, K8s/CI/observability hardening, and Playwright E2E coverage (**Batches AZ–BF**).
+
+- [x] **Batch AZ — Backend P0 Data-Integrity, WebP Subprocess Hardening & Stale `@Version` Fixes**
+  - Clear `projects.activity_validator_id` and `projects.activity_validator_2_id` in `ContactService.cleanupContactReferences()` to prevent `500 DataIntegrityViolationException` when deleting a contact assigned as CRA validator.
+  - Parse VP8/VP8L/VP8X dimensions directly in `ImageDimensions.checkMaxPixels` and harden `ExpenseReportPdfRenderer.runTranscoder` (async stdin write + stderr drain, 25 MB stdout cap, hard 5s wall-clock deadline with `destroyForcibly()`).
+  - Use `saveAndFlush(...)` before DTO mapping in 7 services (`ForfaitTrackingService`, `SubcontractingService`, `RecurringExpenseService`, `MissionLogService`, `MissionTransitionService`, `SimulatorScenarioService`, `SavedSearchEmailService`) + flush/version check in `MissionPortalService.patch`.
+  - Clear `bookings.phone` in `BookingRepository.anonymizeContacts`, delete `campaign_recipients` in `ContactRetentionService.anonymizeDormant`, reload managed `User` before recovery-code consumption in `AuthService.login`, reject empty files in `ProfileImportController.cv`, and honor owner language in `ForfaitTrackingService.draftInvoice`.
+
+- [ ] **Batch BA — Backend P1 Moderation, Rate Limits, Mission Portal Parity, TX-Across-I/O & N+1 Fixes**
+  - Enforce `NetworkLimits.notSuspended(userId)` in `NetworkMeetupService` (`create`, `update`, `attend`, `addComment`) and `NetworkCommunityService.create`, plus comment rate limiting on `NetworkMeetupService.addComment`.
+  - Classify `/mission-log/synthesize` as `Tier.AI` and 8 heavy PDF/DOCX/PNG rendering routes as `Tier.HEAVY` in `ApiRateLimitFilter`.
+  - Align `MissionPortalService.decideCra()` with `ActivityReportService.decide()` (require non-blank rejection reason, publish webhooks, notify freelancer post-commit).
+  - Move external AI/JWKS/BCrypt/PDF/DOCX/PNG/ZIP I/O outside DB transactions (`SimulatorScenarioService`, `AuthService.loginWithKeycloak`, `AccountEmailService.reset`, `PublicProfileService.publicCvFile`, `CompliancePackService.zip` + batched doc load, `ActivityReportService`, `InvoiceService`, `QuoteService`, `MissionPortalService`, `CvVersionService`, `BillingIdentityService`).
+  - Add `@BatchSize(size = 50)` on `Project.contractChecks`, `Project.documents`, and `Quote.lines`; align `@CreatedDate` comparisons to `ZoneId.systemDefault()` in `BookingService`/`BookingNoticeService`/`AutopilotService`; project detached entities inside `transactions.read(...)` in `VoiceCaptureAiService.parse()`.
+
+- [ ] **Batch BB — Backend Security, Quota, GDPR & Webhook Integration Tests**
+  - Cover all 10 `ApiTokenScope` values in `ApiTokenIntegrationTest` & `ApiTokenScopeTest` (including `PROFILE`/`BOOKINGS`/`EXTENSION` positive + `403` isolation checks).
+  - Expand `StorageQuotaAndRateLimitIntegrationTest` across multiple upload surfaces (cumulative quota, `413`, delete reclamation) and trigger real `429 Too Many Requests` + `Retry-After`.
+  - Expand `WorkspaceImportIntegrationTest` with extended export→preview→import→idempotent round-trip + `> 20 MB` rejection, and add webhook SSRF / HTTP 3xx redirect refusal / ping `429` tests.
+
+- [ ] **Batch BC — Frontend P0/P1 Bugs, Races, Leaks, Browser Extension & WCAG/Dark-Mode/i18n Polish**
+  - Fix P0 bugs in `OfferPackComponent`, `MessageThreadComponent`, `ProjectJournalComponent`, `ExternalBenchmarksComponent`, and `ProjectFormComponent`.
+  - Fix P1 races, leaks, missing `OnChanges`, unconfirmed bulk actions, and double-submit guards across `Cashflow`, `CompanyReputationHub`, `Simulators`, `DossierButton`, `ProjectDetail` (+ child cards), `Client*`, `NetworkSide`/`OfferCard`/`CompliancePack`/`SharedCv`/`ActivityReportValidation`, `ReactionButton`/`PostComments`/`MarketReport`/`AvailabilityEmails`, `OfferFeed`/`Profile`/`AdminModeration`/`SeasonPicker`, and `ProfileBilling`.
+  - Fix WCAG 2.2 AA & i18n issues (dark-mode `.neg` contrast in `Cashflow`, `role="img"` on 6 `<canvas>` charts, `aria-label` on 14 `<mat-spinner>`s, `aria-pressed` on `MarketReport`, `en.json`/`fr.json` untranslated keys & hardcoded `€/j`/`€/m`/`€/an`/`TJM:`).
+  - Fix Browser Extension bugs in `options.js`, `glassdoor.js`, `background.js`, `popup.js`, and `fill.js` (+ Node tests).
+
+- [ ] **Batch BD — Frontend & Backend Monolith Decomposition**
+  - Decompose `availability-emails.component.ts`, `profile-billing.component.ts`, `project-form.component.ts`, `client-reviews.component.ts`, `VoiceCaptureAiService.java`, and `OfferClusteringService.java`.
+
+- [ ] **Batch BE — Infra, K8s Resilience, CI/CD, Observability & Documentation Accuracy**
+  - Fix `server.yaml` `terminationGracePeriodSeconds: 60`, exclude `/network/stream` from `IndezyApiSlow` and Grafana P95 panels, fix `.gitlab-ci.yml` Trivy cold-cache `--offline-scan` & Maven cache on release jobs, add `wait-for-db` to HA `schema-migration.yaml`, `activeDeadlineSeconds` on `database-setup-job.yaml`, `Ingress` deny on `allow-indezy-jobs-egress`, and `object-src 'none'` in `nginx.conf`.
+  - Fix stale 2FA recovery codes, 32 import sections, 10 API token scopes, 15 webhook events, and Simulators/Help docs across `docs/` and EN/FR Help Center.
+
+- [ ] **Batch BF — Extended Playwright E2E & WCAG 2.2 AA Verification**
+  - Add Playwright E2E flows (2FA/recovery codes, Storage Quota/413 UX, Mission Delivery panels, Prospection Drip Sequences, Voice Capture, API Token Scopes) and dark+phone WCAG audits for `/profile` tabs; verify full Playwright & backend suites cleanly.
+
 ## High priority — Production Hardening, HA Concurrency, Frontend Polish & Docs Consolidation Pass 3 (2026-12-30)
 
 Third deep codebase-verified consolidation pass targeting newly surfaced security/rate-limiting/token-logging defects, DB transactions held across external HTTP calls, HA multi-replica races, missing DB indexes & orphan cleanup, frontend P0/P1 bugs & monolith decomposition, and documentation/sitemap accuracy (**Batches AT–AY**).

@@ -109,7 +109,7 @@ public class MissionLogService {
         if (req.includeInCra() != null) {
             entry.setIncludeInCra(req.includeInCra());
         }
-        return toView(entries.save(entry));
+        return toView(entries.saveAndFlush(entry));
     }
 
     @Transactional

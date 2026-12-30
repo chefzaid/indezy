@@ -177,7 +177,7 @@ public class MissionPortalService {
         if (request.allowTestimonial() != null) {
             entity.setAllowTestimonial(request.allowTestimonial());
         }
-        return toDto(links.save(entity));
+        return toDto(links.saveAndFlush(entity));
     }
 
     @Transactional

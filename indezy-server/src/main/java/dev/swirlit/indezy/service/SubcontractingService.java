@@ -94,7 +94,7 @@ public class SubcontractingService {
         s.setProject(project);
         s.setFreelanceId(freelanceId);
         applySubWrite(freelanceId, s, req);
-        ProjectSubcontractor saved = subcontractors.save(s);
+        ProjectSubcontractor saved = subcontractors.saveAndFlush(s);
         return new SubcontractorView(saved.getId(), projectId, saved.getContactId(), saved.getNetworkMemberId(),
             saved.getPartnerName(), saved.getDailyCostHt(), saved.getFixedCostHt(), saved.getRole(), saved.getNotes(),
             BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP), BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
@@ -109,7 +109,7 @@ public class SubcontractingService {
             throw new OptimisticLockingFailureException("Subcontractor was modified concurrently");
         }
         applySubWrite(freelanceId, s, req);
-        ProjectSubcontractor saved = subcontractors.save(s);
+        ProjectSubcontractor saved = subcontractors.saveAndFlush(s);
         List<SubcontractorEntry> subEntries = entries.findBySubcontractorIdInOrderByEntryMonthDescIdDesc(List.of(saved.getId()));
         BigDecimal subDays = subEntries.stream().map(SubcontractorEntry::getDays)
             .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);

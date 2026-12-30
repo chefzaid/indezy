@@ -42,6 +42,12 @@ public class ContactRetentionService {
     private TestimonialRepository testimonials;
     private NetworkInvitationRepository invitations;
     private BookingRepository bookings;
+    private dev.swirlit.indezy.repository.CampaignRecipientRepository campaignRecipients;
+
+    @Autowired(required = false)
+    void setCampaignRecipientRepository(dev.swirlit.indezy.repository.CampaignRecipientRepository repo) {
+        this.campaignRecipients = repo;
+    }
 
     @Autowired(required = false)
     void setCleanupRepositories(AutopilotDraftRepository draftRepo, ScheduledContactEmailRepository scheduledRepo,
@@ -89,6 +95,9 @@ public class ContactRetentionService {
             }
             if (bookings != null) {
                 bookings.anonymizeContacts(dormant, PLACEHOLDER);
+            }
+            if (campaignRecipients != null) {
+                campaignRecipients.deleteByContactIdIn(dormant);
             }
             contacts.anonymize(dormant, PLACEHOLDER, now);
             accountEvents.record((Long) workspace[1], AccountEventType.CONTACTS_ANONYMIZED, String.valueOf(dormant.size()));

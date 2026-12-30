@@ -95,6 +95,7 @@ class SimulatorScenarioServiceTest {
             }
             return s;
         });
+        lenient().when(scenarios.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
     private SimulationResult sampleResult() {

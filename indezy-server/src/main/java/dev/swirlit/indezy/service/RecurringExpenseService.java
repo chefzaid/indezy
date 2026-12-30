@@ -95,7 +95,7 @@ public class RecurringExpenseService {
         entity.setFreelanceId(freelanceId);
         applyWrite(entity, req);
         YearMonth current = YearMonth.now(clock.withZone(PARIS));
-        return toView(recurringRepo.save(entity), current);
+        return toView(recurringRepo.saveAndFlush(entity), current);
     }
 
     @Transactional
@@ -107,7 +107,7 @@ public class RecurringExpenseService {
         validateProject(freelanceId, req.projectId());
         applyWrite(entity, req);
         YearMonth current = YearMonth.now(clock.withZone(PARIS));
-        return toView(recurringRepo.save(entity), current);
+        return toView(recurringRepo.saveAndFlush(entity), current);
     }
 
     @Transactional

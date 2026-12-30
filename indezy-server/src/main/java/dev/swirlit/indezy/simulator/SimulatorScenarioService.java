@@ -90,7 +90,7 @@ public class SimulatorScenarioService {
         SimulationScenario entity = new SimulationScenario();
         entity.setFreelanceId(freelanceId);
         apply(entity, request);
-        return toDto(scenarios.save(entity));
+        return toDto(scenarios.saveAndFlush(entity));
     }
 
     @Transactional
@@ -100,7 +100,7 @@ public class SimulatorScenarioService {
             throw new OptimisticLockingFailureException("Simulation scenario was modified concurrently");
         }
         apply(entity, request);
-        return toDto(scenarios.save(entity));
+        return toDto(scenarios.saveAndFlush(entity));
     }
 
     @Transactional

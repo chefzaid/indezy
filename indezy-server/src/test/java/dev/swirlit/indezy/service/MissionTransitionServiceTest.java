@@ -54,6 +54,7 @@ class MissionTransitionServiceTest {
         lenient().when(purchaseOrders.list(any(), any())).thenReturn(List.of());
         lenient().when(plans.findByProjectId(any())).thenReturn(Optional.empty());
         lenient().when(plans.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(plans.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
     private Project wonProject(long id, LocalDate start, LocalDate end) {

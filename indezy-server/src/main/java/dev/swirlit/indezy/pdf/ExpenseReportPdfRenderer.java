@@ -179,16 +179,52 @@ public final class ExpenseReportPdfRenderer {
         return new byte[0];
     }
 
+    private static final int MAX_TRANSCODED_BYTES = 25 * 1024 * 1024;
+    private static final long TRANSCODER_TIMEOUT_SECONDS = 5L;
+
     static byte[] runTranscoder(String[] command, byte[] input) {
         Process process = null;
         try {
-            process = new ProcessBuilder(command).redirectErrorStream(false).start();
-            try (var stdin = process.getOutputStream()) {
-                stdin.write(input);
+            process = new ProcessBuilder(command)
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start();
+            Process started = process;
+            // Write stdin on a virtual thread so large inputs cannot deadlock against a full stdout pipe.
+            Thread writer = Thread.ofVirtual().start(() -> {
+                try (var stdin = started.getOutputStream()) {
+                    stdin.write(input);
+                } catch (IOException ignored) {
+                    // Process exited or closed stdin early.
+                }
+            });
+            var outputRef = new java.util.concurrent.atomic.AtomicReference<byte[]>(new byte[0]);
+            var overflowed = new java.util.concurrent.atomic.AtomicBoolean(false);
+            Thread reader = Thread.ofVirtual().start(() -> {
+                try (var stdout = started.getInputStream()) {
+                    ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+                    byte[] chunk = new byte[8192];
+                    int read;
+                    while ((read = stdout.read(chunk)) != -1) {
+                        if (buffer.size() + read > MAX_TRANSCODED_BYTES) {
+                            overflowed.set(true);
+                            started.destroyForcibly();
+                            return;
+                        }
+                        buffer.write(chunk, 0, read);
+                    }
+                    outputRef.set(buffer.toByteArray());
+                } catch (IOException ignored) {
+                    // Stream closed on timeout or destroy.
+                }
+            });
+            boolean finished = process.waitFor(TRANSCODER_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS);
+            if (!finished || overflowed.get()) {
+                process.destroyForcibly();
+                return new byte[0];
             }
-            byte[] output = process.getInputStream().readAllBytes();
-            boolean finished = process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
-            return finished && process.exitValue() == 0 ? output : new byte[0];
+            writer.join(1000L);
+            reader.join(1000L);
+            return process.exitValue() == 0 && !overflowed.get() ? outputRef.get() : new byte[0];
         } catch (IOException | InterruptedException ignored) {
             if (ignored instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
