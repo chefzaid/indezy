@@ -34,6 +34,9 @@ public class ContractAnalysisController {
     public ContractAnalysisDtos.AnalysisResult analyze(@PathVariable Long projectId,
                                                        @RequestParam("file") MultipartFile file) throws IOException {
         Long freelanceId = accessGuard.requireWorkspace(null);
+        if (file == null || file.isEmpty() || file.getSize() > ContractAnalysisAiService.MAX_BYTES) {
+            throw new dev.swirlit.indezy.exception.FieldRejectedException("file", "File must be between 1 byte and 10 MB");
+        }
         return service.analyze(SecurityUtils.getCurrentUserId(), freelanceId, projectId,
             file.getOriginalFilename(), file.getBytes());
     }

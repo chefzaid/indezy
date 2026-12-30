@@ -174,8 +174,12 @@ public class UserController {
     @PostMapping("/notifications/test-digest")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void sendTestDigest() throws InterruptedException {
+        Long userId = SecurityUtils.getCurrentUserId();
+        if (requestLimiter != null && !requestLimiter.allow("test-digest:" + userId)) {
+            throw new TooManyRequestsException("Too many test digest requests: try again later", Duration.ofMinutes(15));
+        }
         if (weeklyDigestService != null) {
-            weeklyDigestService.sendTest(SecurityUtils.getCurrentUserId());
+            weeklyDigestService.sendTest(userId);
         }
     }
 

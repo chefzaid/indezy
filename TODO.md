@@ -1,5 +1,41 @@
 # TODO
 
+## High priority — Production Hardening, HA Concurrency, Frontend Polish & Docs Consolidation Pass 3 (2026-12-30)
+
+Third deep codebase-verified consolidation pass targeting newly surfaced security/rate-limiting/token-logging defects, DB transactions held across external HTTP calls, HA multi-replica races, missing DB indexes & orphan cleanup, frontend P0/P1 bugs & monolith decomposition, and documentation/sitemap accuracy (**Batches AT–AY**).
+
+- [x] **Batch AT — Backend P0 Security, Token-Redaction, Rate-Limiting, GDPR DNC & Upload Guards**
+  - Redact raw capability tokens from `ApiRateLimitFilter` `WARN` logs (log tier, HTTP method, and coarse route prefix only), route all 5 unthrottled AI/heavy endpoints (`/network/companies/*/ai-summary`, `/network/reviews/client/*/polish`, `/users/cv-profiles/*/translate`, `/expenses/receipts/*/reading`, `/projects/*/contract-analysis`, `/users/cv-profiles/preview`, `/public/cv-shares/dossier`, `/public/mission-portal/*/compliance/*`) to their proper tiers, rate-limit `/network/stream` opens & attach Traefik `inflight-limit`/`rate-limit` middlewares on `indezy-stream-api-ingress`, and evict stale buckets instead of globally clearing all buckets.
+  - Add per-user `AccountRequestLimiter` on `POST /users/notifications/test-digest` and `POST /push/test` (`/users/push/test`).
+  - Fix `PublicProfileController.publicCv()` to delegate to `DocumentResponses.of(...)` (UTF-8 RFC 5987 filenames, `nosniff`, sandbox CSP, `no-store`).
+  - Guard `ContractAnalysisController.analyze()` file size before `file.getBytes()` and validate PDF/DOCX magic bytes in `ContractAnalysisAiService.analyze()`.
+  - Enforce `doNotContact`, `emailComplainedAt`, and `anonymizedAt` in `ContactEmailService.prepare()`.
+  - Add `@Valid` + `@NotNull @Size(max = 200)` on `InterviewStepController.reorderSteps`, and add `Permissions-Policy "camera=(), microphone=(self), geolocation=(), payment=(), usb=()"` to `indezy-web/nginx.conf`.
+
+- [ ] **Batch AU — Backend Transaction-Across-HTTP Elimination & HA Concurrency Hardening**
+  - Remove DB transactions held across external HTTP calls in `OfferRelocation.locateStoredOffers()`, `NetworkPostService.refreshPreview()` / `NetworkLinkPreviews.forceRefresh()`, `ExternalBenchmarksService.getBenchmarks()` / `saveSnapshot()`, `CompanyReputationService.search()` / `profile()`, `NegotiationAiService.prepare()`, and `FitAiService.weigh()`.
+  - Decouple `AutopilotService.runNightly()` from holding a pinned HikariCP connection across Anthropic LLM batches (atomic per-user daily claim) and fix `AutopilotService.sendDraft()` double-send & `@Transactional` self-invocation.
+  - Harden multi-replica scheduled jobs (`ProspectionSequenceJob` per-item `OptimisticLockingFailureException` catch + bounded page query; `OfferRateBenchmarkService.refresh()` & `OfferScheduler.keyStoredOffers()` HA locks; `NetworkMeetupService.remindDue()` atomic claim; `NetworkDraftService.publishDue()` optimistic-lock handling).
+  - Defer Web Push async execution to `TransactionSynchronization.afterCommit()` centrally in `PushService.notify()` and guard `InvoiceService.fromReport()` / `QuoteService.invoice()` / `deposit()` against concurrent duplicate draft invoices.
+
+- [ ] **Batch AV — Backend DB Indexes, Orphan Cleanup, N+1 Fixes & `RacedOnce` Concurrency Tests**
+  - Add missing JPA `@Index` annotations on hot queries & scheduled scans (`AiUsage`, `NetworkPost`, `network_post_tags`, `NetworkNotification`, `Contact`, `Invoice`, `Project`, `AutopilotPack`, `AccountSession`).
+  - Fix orphan reference cleanup on entity deletion (`NetworkOpportunityCard.takenProjectId` in `ProjectService.delete()`, `ProjectSubcontractor.contactId` & `CampaignRecipient` rows in `ContactService.cleanupContactReferences()`, `NetworkReview.clientId` in `ClientService.remove()`).
+  - Fix remaining N+1 / unbounded queries (`NetworkMeetupService.list()` scoped attendee counts, `NetworkNotificationService.list()` / `NetworkNoticeEmailService.line()` batched lookups, `NetworkConversationService.pdf()` row cap, `DocumentTemplateService.upload()` parse/AV scan outside `@RetriedOnRace`).
+  - Add `RacedOnce` concurrency tests for `MissionTransitionService.update`, `CompanyWatchService.watch`, `ExternalBenchmarksService.saveSnapshot`, `NetworkReviewService.write`/`toggleHelpful`, `OfferSiteRuns`, `PushService.subscribe`, and `AuthService`.
+
+- [ ] **Batch AW — Frontend P0 Functional Bugs & P1 Race/Leak/A11y Fixes**
+  - Fix all 5 P0 frontend bugs (`ActivityReportCardComponent.loadMonth()` cancellation & busy disable, `NetworkCommunityComponent` multiline anonymize truncation, `ExpenseDialogComponent` `effectiveCar` template mismatch, `KanbanBoardComponent` `.move-card-btn` header styling, null-safe `InvoicesComponent.write()` & `PostCardComponent.topReactions()`).
+  - Fix P1 concurrent HTTP races, timer/subscription leaks, stale state, in-flight guards, dead code, and a11y/contrast defects across `NetworkFeedComponent`, `KanbanBoardComponent`, `ExpensesComponent`, `NetworkCommunityComponent`, `MemberPageComponent`, `OfferPageComponent`, `CalendarComponent`, `DashboardComponent`, `NetworkEventsComponent`, `ProjectListComponent`, `QuotesComponent`, `ContactFormComponent`, `ProfileCvImportDialogComponent`, `ComplianceComponent`, `YearlyReviewComponent`, `ActivityReportCardComponent`, and `ContactListComponent`.
+
+- [ ] **Batch AX — Frontend Monolith Decomposition (`project-list`, `invoices`, `profile-cv-import-dialog`)**
+  - Extract cohesive pure utilities/helpers from `project-list.component.ts`, `invoices.component.ts` (`invoice-list.util.ts`), and `profile-cv-import-dialog.component.ts` (external `.html`/`.scss` + `cv-import-diff.ts`), updating `coverage-sources.ts` and preserving 99%+ coverage.
+
+- [ ] **Batch AY — Documentation, Help Center & SEO Sitemap Consolidation**
+  - Fix verified stale claims in `docs/deployment.md`, `docs/data-model.md`, `docs/security.md`, and `application.yml`.
+  - Update `indezy-web/src/assets/help/{en,fr}/whats-new.md` and `account.md` (all 10 `ApiTokenScope` values + Storage Usage quota panel) with EN/FR parity.
+  - Add public SEO tool URLs (`/calculateur-tjm`, `/en/tjm-calculator`, `/verificateur-facturx`, `/en/facturx-checker`) to `scripts/prerender-help.mjs` sitemap generation and tests.
+
 ## High priority — Deep Hardening, Security, Concurrency & UX Consolidation Pass 2 (2026-12-30)
 
 Second deep codebase-verified consolidation pass targeting newly surfaced functional bugs, security/tenant-isolation/concurrency defects, frontend state/memory leaks, missing IDOR/query-count regression tests, and monolith decomposition (**Batches AN–AS**).

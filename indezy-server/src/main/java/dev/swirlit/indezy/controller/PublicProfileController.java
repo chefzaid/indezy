@@ -42,10 +42,7 @@ public class PublicProfileController {
             throw new TooManyRequestsException("Too many CV downloads: try again shortly", Duration.ofMinutes(1));
         }
         PublicProfileService.PublicCvDownload download = profiles.publicCvFile(slug);
-        org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
-        headers.setContentType(org.springframework.http.MediaType.parseMediaType(
-            download.contentType() == null ? "application/pdf" : download.contentType()));
-        headers.setContentDisposition(org.springframework.http.ContentDisposition.attachment().filename(download.fileName()).build());
-        return ResponseEntity.ok().headers(headers).body(download.content());
+        String contentType = download.contentType() == null ? "application/pdf" : download.contentType();
+        return DocumentResponses.of(download.fileName(), contentType, download.content(), false);
     }
 }

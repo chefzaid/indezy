@@ -1,10 +1,13 @@
 package dev.swirlit.indezy.push;
 
+import dev.swirlit.indezy.exception.TooManyRequestsException;
+import dev.swirlit.indezy.service.AccountRequestLimiter;
 import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,6 +28,12 @@ import java.util.Map;
 public class PushController {
 
     private final PushService push;
+    private AccountRequestLimiter requestLimiter;
+
+    @Autowired(required = false)
+    void setRequestLimiter(AccountRequestLimiter limiter) {
+        this.requestLimiter = limiter;
+    }
 
     @Operation(summary = "The VAPID public key to subscribe with", description = "Null while web push is not set up")
     @GetMapping("/push/key")
@@ -78,6 +87,10 @@ public class PushController {
     @PostMapping({"/push/test", "/users/push/test"})
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void sendTest() {
-        push.sendTest(SecurityUtils.getCurrentUserId());
+        Long userId = SecurityUtils.getCurrentUserId();
+        if (requestLimiter != null && !requestLimiter.allow("push-test:" + userId)) {
+            throw new TooManyRequestsException("Too many test push notifications: try again later", java.time.Duration.ofMinutes(15));
+        }
+        push.sendTest(userId);
     }
 }

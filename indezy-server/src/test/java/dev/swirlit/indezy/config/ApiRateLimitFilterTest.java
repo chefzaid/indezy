@@ -136,8 +136,15 @@ class ApiRateLimitFilterTest {
 
         assertThat(filter.shouldNotFilter(request("OPTIONS", "/api/projects", "1.2.3.4"))).isTrue();
         assertThat(filter.shouldNotFilter(request("GET", "/api/actuator/health", "1.2.3.4"))).isTrue();
-        assertThat(filter.shouldNotFilter(request("GET", "/api/network/stream", "1.2.3.4"))).isTrue();
+        assertThat(filter.shouldNotFilter(request("GET", "/api/network/stream", "1.2.3.4"))).isFalse();
         assertThat(filter.shouldNotFilter(request("GET", "/api/projects", "1.2.3.4"))).isFalse();
+
+        // Redact capability tokens and numeric IDs from logged paths
+        assertThat(ApiRateLimitFilter.redactPath("/public/mission-portal/secret-tok-1234567890")).isEqualTo("/public/mission-portal/...");
+        assertThat(ApiRateLimitFilter.redactPath("/public/emails/secret-tok.gif")).isEqualTo("/public/emails/...");
+        assertThat(ApiRateLimitFilter.redactPath("/projects/42/contract-analysis")).isEqualTo("/projects/...");
+        assertThat(ApiRateLimitFilter.redactPath("/")).isEqualTo("/");
+        assertThat(ApiRateLimitFilter.redactPath(null)).isEqualTo("/");
 
         ApiRateLimitFilter disabled = new ApiRateLimitFilter(clock, false, new ApiRateLimitFilter.Limits(1, 1, 1, 1, 1, 1));
         assertThat(disabled.shouldNotFilter(request("GET", "/api/projects", "1.2.3.4"))).isTrue();
@@ -166,14 +173,24 @@ class ApiRateLimitFilterTest {
             .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC);
         assertThat(ApiRateLimitFilter.classify(request("GET", "/api/public/help/guide/other", "1.2.3.4"), "/public/help/guide/other"))
             .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC);
-        for (String heavyPub : List.of("/public/compliance-packs/1", "/public/calculators/tjm", "/public/facturx/check",
-                "/public/market-report", "/public/network-files/1", "/public/help/guide/feedback")) {
+        for (String heavyPub : List.of("/public/compliance-packs/1", "/public/cv-shares/dossier",
+                "/public/mission-portal/tok-1/compliance/4", "/public/calculators/tjm", "/public/tools/facturx-check",
+                "/public/facturx/check", "/public/market-report", "/public/network-files/1", "/public/help/guide/feedback")) {
             assertThat(ApiRateLimitFilter.classify(request("GET", "/api" + heavyPub, "1.2.3.4"), heavyPub))
                 .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC_HEAVY);
         }
+        for (String aiPath : List.of("/network/companies/acme/ai-summary", "/network/reviews/client/3/polish",
+                "/users/cv-profiles/1/translate", "/expenses/receipts/5/reading", "/projects/42/contract-analysis")) {
+            MockHttpServletRequest aiReq = request("POST", "/api" + aiPath, "1.2.3.4");
+            if (aiPath.endsWith("/contract-analysis")) {
+                aiReq.setContentType("multipart/form-data; boundary=---123");
+            }
+            assertThat(ApiRateLimitFilter.classify(aiReq, aiPath))
+                .isEqualTo(ApiRateLimitFilter.Tier.AI);
+        }
         for (String heavyApi : List.of("/invoices/1/pdf", "/invoices/1/docx", "/invoices/1/zip", "/contacts/csv",
-                "/contacts/import", "/dossiers/me", "/simulators/optimize", "/simulators/sweep",
-                "/simulators/project", "/simulators/reverse")) {
+                "/contacts/import", "/dossiers/me", "/users/cv-profiles/preview", "/network/stream",
+                "/simulators/optimize", "/simulators/sweep", "/simulators/project", "/simulators/reverse")) {
             assertThat(ApiRateLimitFilter.classify(request("POST", "/api" + heavyApi, "1.2.3.4"), heavyApi))
                 .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
         }

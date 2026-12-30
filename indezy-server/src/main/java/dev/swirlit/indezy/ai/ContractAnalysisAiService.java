@@ -55,7 +55,7 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class ContractAnalysisAiService {
 
-    static final int MAX_BYTES = 10 * 1024 * 1024;
+    public static final int MAX_BYTES = 10 * 1024 * 1024;
     static final int MAX_TEXT_CHARS = 30_000;
     private static final int MAX_PDF_PAGES = 30;
     private static final long MAX_AI_TOKENS = 2200;
@@ -118,6 +118,12 @@ public class ContractAnalysisAiService {
         boolean isDocx = lower.endsWith(".docx");
         if (!isPdf && !isDocx) {
             throw new FieldRejectedException("file", "Only .pdf and .docx contracts or purchase orders are supported");
+        }
+        if (isPdf && !hasPdfMagic(content)) {
+            throw new FieldRejectedException("file", "Uploaded file is not a valid PDF document");
+        }
+        if (isDocx && !hasZipMagic(content)) {
+            throw new FieldRejectedException("file", "Uploaded file is not a valid DOCX document");
         }
         if (malwareScanner != null) {
             malwareScanner.scan(content).ifPresent(sig -> {
@@ -446,6 +452,16 @@ public class ContractAnalysisAiService {
             }
         }
         return out;
+    }
+
+    private static boolean hasPdfMagic(byte[] content) {
+        return content.length >= 5 && content[0] == '%' && content[1] == 'P' &&
+            content[2] == 'D' && content[3] == 'F' && content[4] == '-';
+    }
+
+    private static boolean hasZipMagic(byte[] content) {
+        return content.length >= 4 && content[0] == 'P' && content[1] == 'K' &&
+            content[2] == 0x03 && content[3] == 0x04;
     }
 
     private static String snippetAround(String text, String needle) {

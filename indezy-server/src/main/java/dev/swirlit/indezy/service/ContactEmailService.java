@@ -438,6 +438,15 @@ public class ContactEmailService {
         Contact contact = contacts.findById(contactId)
             .filter(found -> found.getFreelance() == null || freelanceId.equals(found.getFreelance().getId()))
             .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.CONTACT_NOT_FOUND, contactId)));
+        if (Boolean.TRUE.equals(contact.getDoNotContact())) {
+            throw new InvalidStateException("The contact asked not to be contacted");
+        }
+        if (contact.getEmailComplainedAt() != null) {
+            throw new InvalidStateException("The contact reported a previous email as spam");
+        }
+        if (contact.getAnonymizedAt() != null) {
+            throw new InvalidStateException("The contact has been anonymized");
+        }
         if (contact.getEmail() == null || contact.getEmail().isBlank()) {
             throw new FieldRejectedException("contactId", "The contact has no email address");
         }

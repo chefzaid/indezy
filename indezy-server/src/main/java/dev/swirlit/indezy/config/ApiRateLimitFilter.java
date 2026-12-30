@@ -95,7 +95,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             return true;
         }
         String path = relativePath(request);
-        return path.startsWith("/actuator") || path.equals("/network/stream");
+        return path.startsWith("/actuator");
     }
 
     @Override
@@ -113,7 +113,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
         response.setHeader("X-RateLimit-Limit", String.valueOf(decision.limit()));
         response.setHeader("X-RateLimit-Remaining", String.valueOf(decision.remaining()));
         if (!decision.allowed()) {
-            log.warn("Rate limit exceeded on tier {} for {} {}", tier, request.getMethod(), path);
+            log.warn("Rate limit exceeded on tier {} for {} {}", tier, request.getMethod(), redactPath(path));
             response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
             response.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf(RETRY_AFTER_SECONDS));
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
@@ -124,6 +124,33 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
+    /** Logs at most the first two static path segments so capability tokens in /public/... URLs never reach logs. */
+    static String redactPath(String path) {
+        if (path == null || path.isBlank() || "/".equals(path)) {
+            return "/";
+        }
+        String[] parts = path.split("/");
+        StringBuilder out = new StringBuilder();
+        int kept = 0;
+        for (String part : parts) {
+            if (part.isEmpty()) {
+                continue;
+            }
+            if (kept >= 2) {
+                out.append("/...");
+                break;
+            }
+            // Redact numeric IDs or long token-like segments even in position 2
+            if (kept == 1 && (part.matches("\\d+") || part.length() > 24 || part.contains("."))) {
+                out.append("/...");
+                break;
+            }
+            out.append('/').append(part);
+            kept++;
+        }
+        return out.isEmpty() ? "/" : out.toString();
+    }
+
     static Tier classify(HttpServletRequest request, String path) {
         String lower = path.toLowerCase(Locale.ROOT);
         if (lower.startsWith("/public/") || lower.equals("/public") || lower.startsWith("/auth/")) {
@@ -132,7 +159,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             }
             return Tier.PUBLIC;
         }
-        if (lower.startsWith("/ai/") || lower.endsWith("/ai-review")) {
+        if (isAiApi(lower)) {
             return Tier.AI;
         }
         String contentType = request.getContentType();
@@ -145,10 +172,22 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
         return Tier.GENERAL;
     }
 
+    private static boolean isAiApi(String lower) {
+        return lower.startsWith("/ai/") ||
+            lower.endsWith("/ai-review") ||
+            lower.endsWith("/ai-summary") ||
+            lower.endsWith("/contract-analysis") ||
+            (lower.startsWith("/network/reviews/client/") && lower.endsWith("/polish")) ||
+            (lower.startsWith("/users/cv-profiles/") && lower.endsWith("/translate")) ||
+            (lower.startsWith("/expenses/receipts/") && lower.endsWith("/reading"));
+    }
+
     private static boolean isHeavyPublic(String lower) {
         return lower.endsWith("/pdf") ||
             lower.endsWith("/cv.pdf") ||
             lower.startsWith("/public/compliance-packs") ||
+            lower.startsWith("/public/cv-shares/dossier") ||
+            (lower.startsWith("/public/mission-portal/") && lower.contains("/compliance/")) ||
             lower.startsWith("/public/calculators") ||
             lower.startsWith("/public/tools/facturx-check") ||
             lower.startsWith("/public/facturx") ||
@@ -165,6 +204,8 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             lower.contains("/export") ||
             lower.contains("/import") ||
             lower.startsWith("/dossiers") ||
+            lower.equals("/users/cv-profiles/preview") ||
+            lower.equals("/network/stream") ||
             lower.equals("/simulators/crossover") ||
             lower.equals("/simulators/optimize") ||
             lower.equals("/simulators/sweep") ||
@@ -209,8 +250,15 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
         Instant since = now.minus(WINDOW);
         if (buckets.size() > maxTrackedKeys) {
             buckets.values().removeIf(window -> window.expired(since));
-            if (buckets.size() > maxTrackedKeys * 2) {
-                buckets.clear();
+            if (buckets.size() > maxTrackedKeys && !buckets.containsKey(key)) {
+                // Evict only the excess oldest buckets instead of wiping every active rate-limit window globally.
+                int excess = buckets.size() - maxTrackedKeys;
+                buckets.entrySet().stream()
+                    .sorted((a, b) -> a.getValue().lastSeen().compareTo(b.getValue().lastSeen()))
+                    .limit(excess)
+                    .map(Map.Entry::getKey)
+                    .toList()
+                    .forEach(buckets::remove);
             }
         }
         Decision[] result = new Decision[1];
@@ -224,6 +272,10 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
 
     private static final class Window {
         private final Deque<Instant> times = new ArrayDeque<>();
+
+        synchronized Instant lastSeen() {
+            return times.isEmpty() ? Instant.EPOCH : times.peekLast();
+        }
 
         synchronized boolean expired(Instant since) {
             return times.isEmpty() || times.peekLast().isBefore(since);

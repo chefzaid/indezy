@@ -66,7 +66,10 @@ public class InterviewStepController {
         return interviewStepService.update(id, interviewStepDto);
     }
 
-    public record ReorderRequest(List<Long> stepIds) {
+    public record ReorderRequest(
+        @jakarta.validation.constraints.NotNull
+        @jakarta.validation.constraints.Size(max = 200)
+        List<Long> stepIds) {
         public ReorderRequest {
             stepIds = stepIds == null ? List.of() : List.copyOf(stepIds);
         }
@@ -84,7 +87,7 @@ public class InterviewStepController {
     @Operation(summary = "Reorder the interview steps of an opportunity")
     @PatchMapping("/by-project/{projectId}/reorder")
     public List<InterviewStepDto> reorderSteps(@PathVariable Long projectId,
-                                               @RequestBody ReorderRequest request) {
+                                               @Valid @RequestBody ReorderRequest request) {
         accessGuard.requireProject(projectId);
         return interviewStepService.reorder(projectId, request.stepIds());
     }
