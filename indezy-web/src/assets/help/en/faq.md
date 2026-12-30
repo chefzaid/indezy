@@ -32,7 +32,7 @@ Open **Profile → Account** and click **Export my data**: you download all your
 
 ## Can I import my data?
 
-Yes, from an Indezy export. In **Profile → Account → Import data**, choose the file (20 MB at most): a preview shows what is new, already here or left out, and nothing is saved before you click **Import**. The import brings sources, clients and ESNs, contacts, seasons, opportunities with their steps, and journal notes. The profile, activity reports, offers, templates and attachments are not imported.
+Yes, from an Indezy export. In **Profile → Account → Import data**, choose the file (20 MB at most): a preview shows what is new, already here or left out, and nothing is saved before you click **Import**. The import restores 32 workspace sections including sources, clients and ESNs, contacts, seasons, opportunities with their steps and checklists, journal notes, CV profiles, templates, saved searches, invoices, quotes, expenses, recurring expenses, simulation scenarios, unavailability periods, forfait milestones, time entries, subcontractors, mission logs and transition plans. Binary attachments and offer-feed listings are not imported.
 
 ## How do I delete my account?
 

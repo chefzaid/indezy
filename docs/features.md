@@ -14,8 +14,8 @@ interview steps; run won missions (activity reports, purchase orders, invoices);
 attention.
 
 The menu lists **Dashboard**, **Calendar**, **Offers**, **Opportunities**, **Network**, **Clients**, **Contacts**,
-**Sources**, **Year in review**, **Timesheets** (CRA), **Expenses**, **Invoices**, **Quotes**, **Documents**,
-**Archive** and **Help**, then **Admin** for administrators. The toolbar's menu button folds it to its icons, each name shown on hover, and unfolds it
+**Sources**, **Year in review**, **Timesheets** (CRA), **Expenses**, **Invoices**, **Quotes**, **Cashflow**,
+**Simulators**, **Documents**, **Archive** and **Help**, then **Admin** for administrators. The toolbar's menu button folds it to its icons, each name shown on hover, and unfolds it
 again; the browser remembers the choice. Below 1,024 pixels wide the menu is a drawer the button opens and closes.
 
 ## Presentation Page
@@ -24,8 +24,8 @@ again; the browser remembers the choice. Below 1,024 pixels wide the menu is a d
 how it works, how the data is kept (only the member sees the workspace, hosted in France on OVHcloud's servers, all of it exportable, shared links chosen one by one), and screens from a demo workspace whose people and offers are invented. Signed out,
 **Sign in** opens the login screen (password or Keycloak SSO) and **Create my account** opens registration (email confirmed first in production). Signed in, **Open the dashboard**. The page never sends a visitor to sign in, and an old
 `/?project=<id>` link still opens its opportunity. Both languages are prerendered, so search engines and link previews
-read them without JavaScript. **Questions** lists the four asked most (who it is for, the sites read, the data, the
-languages), each leading, like **Read the whole FAQ**, to the help center's FAQ in the page's language (`/aide/faq`,
+read them without JavaScript. **Questions** lists the eight asked most (who it is for, the sites read, the data, the
+languages, pricing/self-hosting, AI usage, Factur-X invoicing, and calendar sync), each leading, like **Read the whole FAQ**, to the help center's FAQ in the page's language (`/aide/faq`,
 `/en/help/faq`), which answers them: the answers live there only.
 
 The screens come from `scripts/screenshots` (`npx playwright test -c pw.screenshots.config.ts`) and the card link
@@ -95,7 +95,7 @@ in English, written as static HTML after the build (`scripts/prerender-help.mjs`
 with the article's title, summary as its description, canonical address and `hreflang` links to both languages in its
 head, and its text (headings, paragraphs, lists, tables and links, rewritten to the same language's addresses; no
 screenshots) in the page, which the app replaces once it starts. Opened at those addresses without an account, the app
-shows the help in their language. The build writes `sitemap.xml` too: the presentation page and every help page, each
+shows the help in their language. The build writes `sitemap.xml` too: the presentation page, the public SEO tools (`/calculateur-tjm` / `/en/tjm-calculator`, `/verificateur-facturx` / `/en/facturx-checker`), and all 17 help pages, each
 with its two languages.
 
 The legal texts (`/legal/notice`, `/legal/terms`, `/legal/privacy`: legal notice, terms of use, privacy policy) are
@@ -168,15 +168,18 @@ name and first characters with its last use; **Revoke** cuts it off at once.
 
 - A token only reads (`GET`, `HEAD`), with the app's workspace checks, and never reaches the account, its sessions,
   tokens or export, the admin console or sign-in (`403`).
-- **It reads** limits a token to some parts: opportunities and interviews (with seasons and templates), activity reports
-  and purchase orders, clients, contacts and sources, invoices, compliance documents, or offers. A limited token cannot
-  use what belongs to no part (the global search, the profile); a token with nothing ticked reads everything.
+- **It reads** limits a token to up to 10 scopes: opportunities and interviews (with seasons and templates), activity
+  reports and purchase orders, clients, contacts and sources, invoices, compliance documents, offers, bookings &
+  availability page, email & pipeline templates, profile/career/CVs (read-only), and browser extension (autofill & CV).
+  A limited token cannot use what belongs to no part (the global search, account settings); a token with nothing ticked
+  reads everything.
 
 ### Webhooks
 
-**Profile → Security → Webhooks** tells the freelancer's tools (Zapier, Make, n8n, a script) of the workspace's events:
-an opportunity added or moved, an activity report sent, approved or rejected, an invoice or credit note issued or paid,
-a call booked. Up to 5 per workspace, each an HTTPS address on a public host; its secret is shown once.
+**Profile → Security → Webhooks** tells the freelancer's tools (Zapier, Make, n8n, a script) of up to 15 workspace
+events: an opportunity created or moved, an activity report submitted, approved or rejected, an invoice issued, paid or
+overdue, a credit note issued, a quote sent, accepted or declined, a call booked or cancelled, and a testimonial
+received. Up to 5 per workspace, each an HTTPS address on a public host; its secret is shown once.
 
 - Each event is posted within about twenty seconds as JSON (`{ id, event, createdAt, data }`, ids and business fields,
   never a recruiter's name or email), signed in `X-Indezy-Signature: sha256=<hex HMAC-SHA256 of "<timestamp>.<body>">`
@@ -211,16 +214,17 @@ one digest a week whatever the number of servers; the email has a one-click unsu
 
 ### Data Import
 
-**Profile → Account → Import data** previews an Indezy export (up to 50 MB) section by section: sources, clients and
-ESNs, contacts, seasons, opportunities with their steps and checklists, and journal notes, each record **new**,
+**Profile → Account → Import data** previews an Indezy export (up to 20 MB) across 32 workspace sections — sources,
+clients and ESNs, contacts, seasons, opportunities with their steps and checklists, journal notes, CV profiles,
+templates, saved searches, invoices, quotes, expenses, recurring expenses, simulation scenarios, unavailability periods,
+forfait milestones, time entries, subcontractors, mission logs, transition plans, and more — each record **new**,
 **already here** or **left out** with why. **Import** saves the new ones in one go; nothing is written before.
 
 - Existing records are kept and reused, so a file imported twice adds nothing: sources, clients and seasons match by
   name (case, accents and punctuation aside), contacts by email (else name and company), opportunities by role, client
   and start date.
 - Invalid records, or records pointing outside the file, are left out. Journal notes come with the opportunities the
-  import adds, dated that day. Contacts' managers, the profile, activity reports, offers, templates, attachments,
-  exchanges and contact links are not imported.
+  import adds, dated that day. Binary attachments and offer-feed listings are not imported.
 
 ### Welcome Steps
 

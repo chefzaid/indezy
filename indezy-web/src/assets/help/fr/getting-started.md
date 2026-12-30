@@ -74,7 +74,7 @@ Pour remplir votre profil depuis votre CV ou l'archive LinkedIn, voyez [Remplir 
 3. Lisez l'aperçu : chaque élément est marqué nouveau, déjà présent ou écarté, avec la raison.
 4. Cliquez sur **Importer**. Rien n'est enregistré avant.
 
-L'import reprend les sources, clients et ESN, contacts, saisons, opportunités avec leurs étapes, et notes du journal. Il ne reprend pas le profil, les CRA ni les pièces jointes. Pour vos contacts LinkedIn, voyez l'import de contacts dans [Clients, ESN et contacts](/help/clients-contacts).
+L'import restaure votre espace sur 32 sections (sources, clients et ESN, contacts, saisons, opportunités avec leurs étapes et check-lists, notes du journal, profils CV, modèles, facturation, scénarios, frais, suivi de mission, etc.) ; les pièces jointes binaires et les annonces du flux d'offres ne sont pas importées. Pour vos contacts LinkedIn, voyez l'import de contacts dans [Clients, ESN et contacts](/help/clients-contacts).
 
 ## Votre identité de facturation
 

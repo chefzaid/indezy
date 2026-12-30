@@ -67,10 +67,14 @@ their runbooks are under [Alerts](#alerts).
 
 Request durations (`http_server_requests_seconds`) carry buckets at 100 ms, 250 ms, 500 ms, 1 s, 2 s and 5 s
 (`management.metrics.distribution.slo`), enough for a 95th percentile without a full histogram per route. The dashboard's
-**Response Time** shows the average and the 95th percentile, **Slowest Routes** the five slowest routes and **Server
-Errors by Route** the routes answering 5xx. Two more rules watch the API, the actuator left out and only with 20
-requests in 10 minutes at least: over 5 % of 5xx answers for 10 minutes (`IndezyApiErrors`), and a 95th percentile
-over a second for 15 minutes, attachments left out (`IndezyApiSlow`).
+**Response Time** shows the average and the 95th percentile, **Slowest Routes** the five slowest routes (excluding
+actuator and long-lived `/network/stream` SSE connections) and **Server Errors by Route** the routes answering 5xx.
+Seven more rules in [`infra/alerts.yaml`](../infra/alerts.yaml) (10 rules total) watch API availability, latency,
+connection-pool health, JVM memory, and malware scanning: `IndezyApiErrors` (> 5 % 5xx over 10 min with ≥ 20 requests),
+`IndezyApiSevereErrors` (> 15 % 5xx over 5 min, critical), `IndezyApiSlow` (P95 > 1 s for 15 min, excluding actuator,
+attachments and `/network/stream`), `IndezyServerDown` (critical when Prometheus cannot scrape a healthy backend pod for
+2 min), `IndezyHikariPendingConnections` (> 5 pending DB connections for 5 min), `IndezyJvmHeapHigh` (JVM heap > 85 %
+for 10 min), and `IndezyClamavUnavailable` (≥ 3 ClamAV scan failures in 15 min).
 
 Feature usage is read without following anyone. `indezy_accounts` counts the accounts, and
 `indezy_feature_workspaces{feature}` how many workspaces use each feature (opportunities, journal notes, attachments,

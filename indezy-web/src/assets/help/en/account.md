@@ -17,7 +17,7 @@ A new password signs out every other session. Forgot it? **Forgot your password?
 2. Add the secret shown to your authenticator app.
 3. Enter the 6-digit **Verification code**, then **Verify & activate**.
 
-Each time you sign in, your app gives you the code asked for. Recovery codes do not exist yet: keep your authenticator app backed up.
+Each time you sign in, your app gives you the code asked for. Indezy also generates **10 one-time recovery codes** (shown once upon activation, or regenerated any time after confirming your password): save them somewhere safe in case you lose your device.
 
 ## Sessions and account activity
 
@@ -66,7 +66,7 @@ An account holds 10 tokens at most. **Revoke** cuts access at once.
 
 ## Webhooks
 
-A webhook tells your tools (Zapier, Make, n8n, a script) about your workspace's events: an opportunity added or moved, an activity report sent, approved or rejected, an invoice issued or paid, a call booked.
+A webhook tells your tools (Zapier, Make, n8n, a script) about up to 15 workspace events: an opportunity created or moved, an activity report submitted, approved or rejected, an invoice issued, paid or overdue, a credit note issued, a quote sent, accepted or declined, a call booked or cancelled, and a testimonial received.
 
 1. Open **Profile → Security → Webhooks**.
 2. Enter the **HTTPS address** and tick the **Events**.

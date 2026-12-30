@@ -49,11 +49,11 @@ groups:
           runbook_url: https://gitlab.swirlit.dev/swirl/indezy/-/blob/main/docs/operations.md#indezyapierrors
           summary: The Indezy API answers with server errors
           description: '{{ $value | humanizePercentage }} of Indezy API requests failed with a 5xx over the last 10 minutes.'
-      # Files are sent and received at the user's connection speed: their routes are left out.
+      # Files are sent and received at the user's connection speed, and SSE streams stay open by design: leave them out.
       - alert: IndezyApiSlow
         expr: |
-          histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{namespace="apps",app="indezy-server",uri!~".*actuator.*",uri!~".*/attachments.*"}[10m]))) > 1
-          and sum(increase(http_server_requests_seconds_count{namespace="apps",app="indezy-server",uri!~".*actuator.*",uri!~".*/attachments.*"}[10m])) >= 20
+          histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{namespace="apps",app="indezy-server",uri!~".*actuator.*",uri!~".*/attachments.*",uri!~".*/network/stream.*"}[10m]))) > 1
+          and sum(increase(http_server_requests_seconds_count{namespace="apps",app="indezy-server",uri!~".*actuator.*",uri!~".*/attachments.*",uri!~".*/network/stream.*"}[10m])) >= 20
         for: 15m
         labels:
           severity: warning

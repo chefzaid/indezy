@@ -32,7 +32,7 @@ Ouvrez **Profil → Compte** et cliquez sur **Exporter mes données** : vous té
 
 ## Puis-je importer mes données ?
 
-Oui, un export Indezy. Dans **Profil → Compte → Importer des données**, choisissez le fichier (20 Mo au plus) : un aperçu montre ce qui est nouveau, déjà présent ou écarté, et rien n'est enregistré avant **Importer**. L'import reprend les sources, clients et ESN, contacts, saisons, opportunités avec leurs étapes, et notes du journal. Le profil, les CRA, les offres, les modèles et les pièces jointes ne sont pas importés.
+Oui, un export Indezy. Dans **Profil → Compte → Importer des données**, choisissez le fichier (20 Mo au plus) : un aperçu montre ce qui est nouveau, déjà présent ou écarté, et rien n'est enregistré avant **Importer**. L'import restaure 32 sections de l'espace dont les sources, clients et ESN, contacts, saisons, opportunités avec leurs étapes et check-lists, notes du journal, profils CV, modèles, recherches enregistrées, factures, devis, frais, frais récurrents, scénarios de simulation, indisponibilités, jalons forfait, temps passés, sous-traitants, journaux de mission et plans de transition. Les pièces jointes binaires et les annonces du flux d'offres ne sont pas importées.
 
 ## Comment supprimer mon compte ?
 

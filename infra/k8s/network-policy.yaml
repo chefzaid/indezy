@@ -173,7 +173,9 @@ spec:
           - indezy-db-setup
           - indezy-schema-migration
   policyTypes:
+    - Ingress
     - Egress
+  ingress: []
   egress:
     - to:
         - namespaceSelector:

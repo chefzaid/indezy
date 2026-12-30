@@ -74,7 +74,7 @@ To fill in your profile from your CV or LinkedIn's archive, see [Fill in your pr
 3. Read the preview: each record is marked new, already here or left out, with the reason.
 4. Click **Import**. Nothing is saved before.
 
-The import brings sources, clients and ESNs, contacts, seasons, opportunities with their steps, and journal notes. It does not bring the profile, activity reports or attachments. For your LinkedIn contacts, see contact import in [Clients, ESNs and contacts](/help/clients-contacts).
+The import restores your workspace across 32 sections (sources, clients and ESNs, contacts, seasons, opportunities with their steps and checklists, journal notes, CV profiles, templates, billing records, scenarios, expenses, mission ops and more); binary attachments and offer-feed listings are not imported. For your LinkedIn contacts, see contact import in [Clients, ESNs and contacts](/help/clients-contacts).
 
 ## Your billing identity
 

@@ -31,7 +31,7 @@ Fourth codebase-verified consolidation pass addressing contact-deletion FK crash
 - [x] **Batch BD — Frontend & Backend Monolith Decomposition**
   - Decompose `availability-emails.component.ts`, `profile-billing.component.ts`, `project-form.component.ts`, `client-reviews.component.ts`, `VoiceCaptureAiService.java`, and `OfferClusteringService.java`.
 
-- [ ] **Batch BE — Infra, K8s Resilience, CI/CD, Observability & Documentation Accuracy**
+- [x] **Batch BE — Infra, K8s Resilience, CI/CD, Observability & Documentation Accuracy**
   - Fix `server.yaml` `terminationGracePeriodSeconds: 60`, exclude `/network/stream` from `IndezyApiSlow` and Grafana P95 panels, fix `.gitlab-ci.yml` Trivy cold-cache `--offline-scan` & Maven cache on release jobs, add `wait-for-db` to HA `schema-migration.yaml`, `activeDeadlineSeconds` on `database-setup-job.yaml`, `Ingress` deny on `allow-indezy-jobs-egress`, and `object-src 'none'` in `nginx.conf`.
   - Fix stale 2FA recovery codes, 32 import sections, 10 API token scopes, 15 webhook events, and Simulators/Help docs across `docs/` and EN/FR Help Center.
 

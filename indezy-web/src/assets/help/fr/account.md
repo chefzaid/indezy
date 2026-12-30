@@ -17,7 +17,7 @@ Un nouveau mot de passe déconnecte toutes vos autres sessions. Oublié ? **Mot 
 2. Ajoutez le secret affiché à votre application d'authentification.
 3. Saisissez le **Code de vérification** à 6 chiffres, puis **Vérifier et activer**.
 
-À chaque connexion, votre application vous donnera le code demandé. Les codes de secours n'existent pas encore : gardez votre application d'authentification sauvegardée.
+À chaque connexion, votre application vous donnera le code demandé. Indezy génère également **10 codes de secours à usage unique** (affichés une seule fois à l'activation, ou régénérables à tout moment après confirmation de votre mot de passe) : conservez-les en lieu sûr en cas de perte de votre appareil.
 
 ## Sessions et activité du compte
 
@@ -66,7 +66,7 @@ Un compte garde 10 jetons au plus. **Révoquer** coupe l'accès aussitôt.
 
 ## Webhooks
 
-Un webhook prévient vos outils (Zapier, Make, n8n, un script) des événements de votre espace : opportunité ajoutée ou déplacée, CRA envoyé, validé ou refusé, facture émise ou payée, appel réservé.
+Un webhook prévient vos outils (Zapier, Make, n8n, un script) jusqu'à 15 événements de votre espace : opportunité créée ou déplacée, CRA envoyé, validé ou refusé, facture émise, payée ou en retard, avoir émis, devis envoyé, accepté ou refusé, appel réservé ou annulé, et recommandation reçue.
 
 1. Ouvrez **Profil → Sécurité → Webhooks**.
 2. Saisissez l'**Adresse HTTPS** et cochez les **Événements**.
