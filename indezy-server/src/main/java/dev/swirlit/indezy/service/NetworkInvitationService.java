@@ -136,9 +136,19 @@ public class NetworkInvitationService {
         network.requireMember(userId);
         java.util.List<NetworkInvitation> sent = invitations.findByInviterIdOrderByCreatedAtDescIdDesc(userId);
         java.util.Set<Long> contactIds = sent.stream().map(NetworkInvitation::getContactId).filter(Objects::nonNull).collect(Collectors.toSet());
-        java.util.Map<Long, Contact> byContact = contactIds.isEmpty() ? java.util.Map.of() :
-            contacts.findAllById(contactIds).stream().collect(Collectors.toMap(Contact::getId, contact -> contact));
-        return sent.stream().map(inv -> toSentDto(inv, inv.getContactId() == null ? null : byContact.get(inv.getContactId()))).toList();
+        Long freelanceId = users.findById(userId).flatMap(user -> freelances.findByEmail(user.getEmail()))
+            .map(freelance -> freelance.getId()).orElse(null);
+        java.util.List<Contact> loadedContacts = contactIds.isEmpty() ? java.util.List.of() :
+            (freelanceId != null ? contacts.findWithClientByIdInAndFreelanceId(contactIds, freelanceId) : contacts.findAllById(contactIds));
+        if (loadedContacts.isEmpty() && !contactIds.isEmpty() && freelanceId != null) {
+            loadedContacts = contacts.findAllById(contactIds);
+        }
+        java.util.Map<Long, Contact> byContact = loadedContacts.stream()
+            .collect(Collectors.toMap(Contact::getId, contact -> contact, (first, second) -> first));
+        java.util.Set<String> hashes = sent.stream().map(NetworkInvitation::getEmailHash).filter(Objects::nonNull).collect(Collectors.toSet());
+        java.util.Set<String> optedOut = hashes.isEmpty() ? java.util.Set.of() : optOuts.findEmailHashesByEmailHashIn(hashes);
+        return sent.stream().map(inv -> toSentDto(inv, inv.getContactId() == null ? null : byContact.get(inv.getContactId()),
+            optedOut.contains(inv.getEmailHash()))).toList();
     }
 
     /** Re-sends an unjoined invitation if the contact still has an email, is not DNC/anonymized, and has not opted out. */
@@ -280,7 +290,10 @@ public class NetworkInvitationService {
     }
 
     private NetworkInvitationDtos.SentInvitation toSentDto(NetworkInvitation invitation, Contact contact) {
-        boolean declined = optOuts.existsByEmailHash(invitation.getEmailHash());
+        return toSentDto(invitation, contact, optOuts.existsByEmailHash(invitation.getEmailHash()));
+    }
+
+    private NetworkInvitationDtos.SentInvitation toSentDto(NetworkInvitation invitation, Contact contact, boolean declined) {
         String contactName = contact != null && contact.getAnonymizedAt() == null ? contact.getFullName() : null;
         String companyName = contact != null && contact.getClient() != null ? contact.getClient().getCompanyName() : null;
         boolean canResend = invitation.getJoinedAt() == null && !declined && contact != null &&

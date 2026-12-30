@@ -18,6 +18,10 @@ public interface AutopilotPackRepository extends JpaRepository<AutopilotPack, Lo
 
     boolean existsByFreelanceIdAndOfferId(Long freelanceId, Long offerId);
 
+    @Query("select p.offerId from AutopilotPack p where p.freelanceId = :freelanceId and p.offerId in :offerIds")
+    java.util.Set<Long> findOfferIdsByFreelanceIdAndOfferIdIn(@Param("freelanceId") Long freelanceId,
+                                                              @Param("offerIds") java.util.Collection<Long> offerIds);
+
     Optional<AutopilotPack> findFirstByFreelanceIdAndOfferIdOrderByCreatedAtDesc(Long freelanceId, Long offerId);
 
     Optional<AutopilotPack> findByIdAndFreelanceId(Long id, Long freelanceId);

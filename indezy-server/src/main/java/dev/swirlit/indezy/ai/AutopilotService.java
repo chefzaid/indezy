@@ -183,11 +183,14 @@ public class AutopilotService {
         DocumentLanguage language = "fr".equalsIgnoreCase(user.getLanguagePreference()) ? DocumentLanguage.FR : DocumentLanguage.EN;
         int triaged = 0;
         List<Long> worth = new ArrayList<>();
+        java.util.Set<Long> existingVerdictOfferIds = found.isEmpty() ? java.util.Set.of() :
+            verdicts.findByFreelanceIdAndOfferIdIn(freelanceId, found.stream().map(OfferDto::id).toList()).stream()
+                .map(OfferVerdict::getOfferId).collect(Collectors.toSet());
         for (OfferDto offer : found) {
             if (triaged >= MAX_OFFERS) {
                 break;
             }
-            if (verdicts.findByFreelanceIdAndOfferId(freelanceId, offer.id()).isPresent()) {
+            if (existingVerdictOfferIds.contains(offer.id())) {
                 continue;
             }
             try {
@@ -206,12 +209,16 @@ public class AutopilotService {
 
     /** Prepares the application, by email to the ESN, of the first {@value #MAX_PACKS} offers found worth applying to. */
     private void prepare(User user, Long freelanceId, List<Long> worth, DocumentLanguage language) {
+        if (worth.isEmpty()) {
+            return;
+        }
+        java.util.Set<Long> existingPackOfferIds = packs.findOfferIdsByFreelanceIdAndOfferIdIn(freelanceId, worth);
         int prepared = 0;
         for (Long offerId : worth) {
             if (prepared >= MAX_PACKS) {
                 return;
             }
-            if (packs.existsByFreelanceIdAndOfferId(freelanceId, offerId)) {
+            if (existingPackOfferIds.contains(offerId)) {
                 continue;
             }
             ApplicationPackAiService.Draft written;

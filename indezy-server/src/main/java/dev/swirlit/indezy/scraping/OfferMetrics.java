@@ -3,6 +3,7 @@ package dev.swirlit.indezy.scraping;
 import dev.swirlit.indezy.model.OfferSiteStatus;
 import dev.swirlit.indezy.model.enums.OfferSite;
 import dev.swirlit.indezy.repository.OfferSiteStatusRepository;
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,6 +43,8 @@ public class OfferMetrics {
         this.registry = registry;
         this.statuses = statuses;
         this.clock = clock;
+        // Register eagerly at 0 so Prometheus increase() counts the very first timeout after startup.
+        Counter.builder("indezy.offers.geocoding.timeouts").register(registry);
         for (OfferSite site : OfferSite.values()) {
             gauge("indezy.offers.site.consecutive.failures", site, null, status -> status.getConsecutiveFailures());
             gauge("indezy.offers.site.last.found", site, null,

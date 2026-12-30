@@ -154,19 +154,40 @@ public class NetworkMessageEmailService {
         }
         List<NetworkMessageEmailComposer.Waiting> waiting = new ArrayList<>();
         Map<Long, LocalDateTime> previousUntil = new HashMap<>();
-        for (NetworkConversationMember participant : participants.findByUserId(userId)) {
-            if (participant.isMuted()) {
+        List<NetworkConversationMember> active = participants.findByUserId(userId).stream()
+            .filter(participant -> !participant.isMuted())
+            .toList();
+        if (active.isEmpty()) {
+            return null;
+        }
+        List<Long> activeConversationIds = active.stream().map(NetworkConversationMember::getConversationId).distinct().toList();
+        record UnreadSummary(long count, LocalDateTime latest) {
+        }
+        Map<Long, UnreadSummary> summaries = new HashMap<>();
+        List<Object[]> rows = messages.waitingSummary(activeConversationIds, userId, before, NetworkMessageRepository.BEGINNING);
+        if (rows != null) {
+            for (Object[] row : rows) {
+                summaries.put((Long) row[0], new UnreadSummary(((Number) row[1]).longValue(), (LocalDateTime) row[2]));
+            }
+        }
+        if (summaries.isEmpty()) {
+            return null;
+        }
+        Map<Long, dev.swirlit.indezy.model.NetworkConversation> convById = conversations.findAllById(summaries.keySet()).stream()
+            .collect(java.util.stream.Collectors.toMap(dev.swirlit.indezy.model.NetworkConversation::getId, c -> c));
+        for (NetworkConversationMember participant : active) {
+            UnreadSummary summary = summaries.get(participant.getConversationId());
+            if (summary == null || summary.count() == 0) {
                 continue;
             }
-            LocalDateTime after = later(participant.getLastReadAt(), participant.getEmailedUntil());
-            long count = messages.between(participant.getConversationId(), userId, after, before);
-            if (count == 0) {
+            dev.swirlit.indezy.model.NetworkConversation conversation = convById.get(participant.getConversationId());
+            if (conversation == null) {
                 continue;
             }
-            conversations.findById(participant.getConversationId()).flatMap(conversation -> shared.seen(userId, conversation)).ifPresent(seen -> {
-                waiting.add(new NetworkMessageEmailComposer.Waiting(seen.label(), count));
+            shared.seen(userId, conversation).ifPresent(seen -> {
+                waiting.add(new NetworkMessageEmailComposer.Waiting(seen.label(), summary.count()));
                 previousUntil.put(participant.getId(), participant.getEmailedUntil());
-                participant.setEmailedUntil(messages.latestBetween(participant.getConversationId(), userId, after, before));
+                participant.setEmailedUntil(summary.latest());
             });
         }
         if (waiting.isEmpty()) {
@@ -187,12 +208,5 @@ public class NetworkMessageEmailService {
         users.findById(userId).ifPresent(user -> user.setMessageEmailSentAt(claim.previousSentAt()));
         participants.findAllById(claim.previousUntil().keySet())
             .forEach(participant -> participant.setEmailedUntil(claim.previousUntil().get(participant.getId())));
-    }
-
-    private static LocalDateTime later(LocalDateTime first, LocalDateTime second) {
-        if (first == null) {
-            return second;
-        }
-        return second == null || first.isAfter(second) ? first : second;
     }
 }

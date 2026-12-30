@@ -18,7 +18,8 @@ import java.time.Instant;
 @Table(name = "webhook_deliveries", indexes = {
     @Index(name = "idx_webhook_deliveries_webhook", columnList = "webhook_id"),
     // The delivery job reads the pending ones that are due, every 20 seconds.
-    @Index(name = "idx_webhook_deliveries_due", columnList = "status, next_attempt_at")
+    @Index(name = "idx_webhook_deliveries_due", columnList = "status, next_attempt_at"),
+    @Index(name = "idx_webhook_deliveries_status_created", columnList = "status, created_at")
 })
 @Getter
 @Setter

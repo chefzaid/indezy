@@ -79,6 +79,17 @@ public interface NetworkMessageRepository extends JpaRepository<NetworkMessage, 
     LocalDateTime latestSentBetween(@Param("conversationId") Long conversationId, @Param("readerId") Long readerId,
                                     @Param("after") LocalDateTime after, @Param("before") LocalDateTime before);
 
+    /** Batched unread count and latest timestamp across a member's unmuted conversations awaiting email notification. */
+    @Query("select m.conversationId, count(m), max(m.createdAt) from NetworkMessage m, NetworkConversationMember p " +
+        "where p.conversationId = m.conversationId and p.userId = :readerId and m.conversationId in :ids " +
+        "and m.senderId <> :readerId and m.deletedAt is null and m.createdAt <= :before " +
+        "and m.createdAt > coalesce(case when p.lastReadAt is null then p.emailedUntil " +
+        "when p.emailedUntil is null then p.lastReadAt " +
+        "when p.lastReadAt >= p.emailedUntil then p.lastReadAt else p.emailedUntil end, :beginning) " +
+        "group by m.conversationId")
+    List<Object[]> waitingSummary(@Param("ids") Collection<Long> conversationIds, @Param("readerId") Long readerId,
+                                  @Param("before") LocalDateTime before, @Param("beginning") LocalDateTime beginning);
+
     long countBySenderIdAndCreatedAtAfter(Long senderId, LocalDateTime since);
 
     boolean existsByConversationIdAndSenderId(Long conversationId, Long senderId);

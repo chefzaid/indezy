@@ -357,7 +357,7 @@ class NetworkInvitationServiceTest {
         when(invitations.findByInviterIdOrderByCreatedAtDescIdDesc(1L))
             .thenReturn(List.of(iAnon, iNoEmail, iBlankEmail, iJoined, iDeclined));
         when(contacts.findAllById(any())).thenReturn(List.of(anon, noEmail, blankEmail, valid));
-        when(optOuts.existsByEmailHash(any())).thenAnswer(inv -> "h5".equals(inv.getArgument(0)));
+        when(optOuts.findEmailHashesByEmailHashIn(any())).thenReturn(java.util.Set.of("h5"));
         List<NetworkInvitationDtos.SentInvitation> listed = service.list(1L);
         assertThat(listed).hasSize(5).allSatisfy(s -> assertThat(s.canResend()).isFalse());
         assertThat(listed.getFirst().contactName()).isNull();

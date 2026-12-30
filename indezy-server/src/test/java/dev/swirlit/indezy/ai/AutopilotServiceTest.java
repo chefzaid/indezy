@@ -88,7 +88,9 @@ class AutopilotServiceTest {
     void triagesTheNewOffersThatFitWithoutAVerdictTenANightAtMost() {
         User user = member(true);
         found(14);
-        when(verdicts.findByFreelanceIdAndOfferId(9L, 2L)).thenReturn(Optional.of(new OfferVerdict()));
+        OfferVerdict existingVerdict = new OfferVerdict();
+        existingVerdict.setOfferId(2L);
+        when(verdicts.findByFreelanceIdAndOfferIdIn(eq(9L), any())).thenReturn(List.of(existingVerdict));
 
         assertThat(autopilot.run(user)).isEqualTo(AutopilotService.MAX_OFFERS);
 
@@ -139,7 +141,7 @@ class AutopilotServiceTest {
     void preparesTheApplicationOfTheFirstThreeOffersWorthApplyingTo() {
         User user = member(true);
         found(10);
-        when(packs.existsByFreelanceIdAndOfferId(9L, 4L)).thenReturn(true);
+        when(packs.findOfferIdsByFreelanceIdAndOfferIdIn(eq(9L), any())).thenReturn(java.util.Set.of(4L));
         when(applications.pack(eq(3L), eq(9L), anyLong(), eq(ApplicationPackAiService.Channel.ESN_EMAIL), eq(DocumentLanguage.FR)))
             .thenReturn(new ApplicationPackAiService.Draft("Candidature", "Bonjour,", List.of(new ApplicationPackAiService.Answer("Disponibilité", "Janvier")),
                 650, List.of()));

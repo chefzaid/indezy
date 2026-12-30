@@ -18,7 +18,11 @@ import java.time.Instant;
  * description, then the administrators' answer. A member's goes with their account.
  */
 @Entity
-@Table(name = "support_requests", indexes = @Index(name = "idx_support_requests_user", columnList = "user_id"))
+@Table(name = "support_requests", indexes = {
+    @Index(name = "idx_support_requests_user", columnList = "user_id"),
+    @Index(name = "idx_support_requests_user_created", columnList = "user_id, created_at"),
+    @Index(name = "idx_support_requests_status_created", columnList = "status, created_at")
+})
 @Getter
 @Setter
 public class SupportRequest extends BaseEntity {

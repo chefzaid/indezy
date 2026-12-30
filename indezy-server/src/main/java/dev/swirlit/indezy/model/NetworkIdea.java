@@ -15,7 +15,8 @@ import java.time.LocalDateTime;
 /** An idea for Indezy a member proposed on the ideas board, which members vote for and the administrators answer. */
 @Entity
 @Table(name = "network_ideas", indexes = {
-    @Index(name = "idx_network_ideas_author", columnList = "author_id")
+    @Index(name = "idx_network_ideas_author", columnList = "author_id"),
+    @Index(name = "idx_network_ideas_status_created", columnList = "status, created_at")
 })
 @Getter
 @Setter

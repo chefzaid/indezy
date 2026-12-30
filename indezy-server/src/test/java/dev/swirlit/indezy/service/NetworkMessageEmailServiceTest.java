@@ -178,7 +178,7 @@ class NetworkMessageEmailServiceTest {
         when(users.findById(10L)).thenReturn(Optional.of(eligible));
         when(network.isMember(10L)).thenReturn(true);
         when(participants.findByUserId(10L)).thenReturn(List.of(muted, zero));
-        when(messages.between(eq(202L), eq(10L), any(), any())).thenReturn(0L);
+        when(messages.waitingSummary(eq(List.of(202L)), eq(10L), any(), any())).thenReturn(List.of());
         assertThat(service.sendDue()).isZero();
 
         // MailException rolls back claim via giveBack; then happy path generates token & sends
@@ -188,12 +188,10 @@ class NetworkMessageEmailServiceTest {
         NetworkConversation conv2 = new NetworkConversation();
         conv2.setId(204L);
         when(participants.findByUserId(10L)).thenReturn(List.of(active, nullUntil));
-        when(messages.between(eq(203L), eq(10L), any(), any())).thenReturn(2L);
-        when(messages.between(eq(204L), eq(10L), any(), any())).thenReturn(1L);
-        when(messages.latestBetween(eq(203L), eq(10L), any(), any())).thenReturn(LocalDateTime.of(2026, 11, 10, 10, 30));
-        when(messages.latestBetween(eq(204L), eq(10L), any(), any())).thenReturn(LocalDateTime.of(2026, 11, 10, 10, 45));
-        when(conversations.findById(203L)).thenReturn(Optional.of(conv));
-        when(conversations.findById(204L)).thenReturn(Optional.of(conv2));
+        when(messages.waitingSummary(eq(List.of(203L, 204L)), eq(10L), any(), any())).thenReturn(List.of(
+            new Object[]{203L, 2L, LocalDateTime.of(2026, 11, 10, 10, 30)},
+            new Object[]{204L, 1L, LocalDateTime.of(2026, 11, 10, 10, 45)}));
+        when(conversations.findAllById(any())).thenReturn(List.of(conv, conv2));
         when(shared.seen(10L, conv)).thenReturn(Optional.of(new NetworkConversations.Seen(conv, 2L, null, null)));
         when(shared.seen(10L, conv2)).thenReturn(Optional.of(new NetworkConversations.Seen(conv2, 3L, null, null)));
         Email mail = new Email("alice@example.test", "Sub", "<p>Hi</p>", "Hi", java.util.Map.of(), "key");

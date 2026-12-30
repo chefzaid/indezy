@@ -16,7 +16,9 @@ import java.time.Instant;
     // The notices job reads the recent bookings not told yet, every minute.
     @Index(name = "idx_bookings_created", columnList = "created_at"),
     @Index(name = "idx_bookings_contact", columnList = "contact_id"),
-    @Index(name = "idx_bookings_project", columnList = "project_id")
+    @Index(name = "idx_bookings_project", columnList = "project_id"),
+    @Index(name = "idx_bookings_freelance_ends", columnList = "freelance_id, ends_at"),
+    @Index(name = "idx_bookings_notice_scan", columnList = "notice_sent_at, cancelled_at, created_at")
 })
 @Getter
 @Setter

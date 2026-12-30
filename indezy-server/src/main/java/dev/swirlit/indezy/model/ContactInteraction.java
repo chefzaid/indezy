@@ -30,7 +30,8 @@ import java.time.LocalDate;
     @Index(name = "idx_contact_interactions_project", columnList = "project_id"),
     @Index(name = "idx_contact_interactions_campaign", columnList = "campaign_id"),
     @Index(name = "idx_contact_interactions_cv_profile", columnList = "cv_profile_id"),
-    @Index(name = "idx_contact_interactions_cv_version", columnList = "cv_version_id")
+    @Index(name = "idx_contact_interactions_cv_version", columnList = "cv_version_id"),
+    @Index(name = "idx_contact_interactions_email_sent", columnList = "email_sent_at")
 })
 @Getter
 @Setter
