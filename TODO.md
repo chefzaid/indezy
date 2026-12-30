@@ -27,7 +27,7 @@ Seventh codebase-verified consolidation pass fixing the production Nginx `/index
   - Add busy guards, `takeUntilDestroyed`, `ConfirmDialogService` confirmations, `askBeforeClosing`, and `maxlength` constraints across 14 components/dialogs.
   - Fix dark-mode contrast (`ClientReviews` `button.voted`), undefined `--app-success` (`CompanyHealth`), `scope="col"` on 80 plain HTML table `<th>` headers, May budget preset chip group + formatting, and raw enum/French string i18n gaps.
 
-- [ ] **Batch BW — Backend & Frontend Monolith Decomposition**
+- [x] **Batch BW — Backend & Frontend Monolith Decomposition**
   - Backend: extract `InvoiceDraftFactory` from `InvoiceService.java`, `WorkspaceCareerImportSections` from `WorkspaceExtendedImportRun.java`, and `AvailabilityRecipientService` from `ContactEmailService.java`.
   - Frontend: extract `SimulatorExpensesTabComponent` & `SimulatorCompareTabComponent` from `simulators.component.{ts,html}` and `BillingDocumentStyleSectionComponent` from `profile-billing.component.{ts,html}`.
 

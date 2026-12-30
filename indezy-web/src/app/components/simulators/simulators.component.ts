@@ -74,27 +74,15 @@ import {
   drawSimulatorCrossoverChart,
   drawSimulatorSweepChart
 } from './simulator-charts';
+import { SimulatorCompareTabComponent } from './simulator-compare-tab.component';
+import { ExpensePeriodMode, NumericExpenseKey, SimulatorExpensesTabComponent } from './simulator-expenses-tab.component';
 import { SimulatorProjectionTabComponent } from './simulator-projection-tab.component';
 import { SimulatorScenariosTabComponent } from './simulator-scenarios-tab.component';
 
+export type { ExpensePeriodMode } from './simulator-expenses-tab.component';
 export type SimulatorView = 'compare' | 'expenses' | 'lab' | 'holding' | 'reverse' | 'projection' | 'scenarios';
 export type DisclosureTier = 'essential' | 'optimized' | 'expert';
 export type WorkRhythmMode = 'year' | 'month';
-export type ExpensePeriodMode = 'annual' | 'monthly';
-type NumericExpenseKey =
-  | 'accountant'
-  | 'bankAndInsurance'
-  | 'cfe'
-  | 'saasAndHardware'
-  | 'telecomInternetAnnual'
-  | 'officeAndCoworking'
-  | 'travelAndMeals'
-  | 'businessMealsAnnual'
-  | 'hardwareUnder500Annual'
-  | 'trainingAnnual'
-  | 'subcontracting'
-  | 'otherDeductible'
-  | 'homeOfficeUtilitiesAnnual';
 
 const VIEWS: readonly SimulatorView[] = ['compare', 'expenses', 'lab', 'holding', 'reverse', 'projection', 'scenarios'];
 
@@ -119,6 +107,8 @@ const VIEWS: readonly SimulatorView[] = ['compare', 'expenses', 'lab', 'holding'
     MatTooltipModule,
     TranslateModule,
     PageHeaderComponent,
+    SimulatorCompareTabComponent,
+    SimulatorExpensesTabComponent,
     SimulatorProjectionTabComponent,
     SimulatorScenariosTabComponent
   ],
@@ -143,9 +133,26 @@ export class SimulatorsComponent implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
 
-  @ViewChild('compareChart') compareChartRef?: ElementRef<HTMLCanvasElement>;
-  @ViewChild('crossoverChart') crossoverChartRef?: ElementRef<HTMLCanvasElement>;
+  @ViewChild(SimulatorCompareTabComponent) private compareTab?: SimulatorCompareTabComponent;
+  private compareChartOverride?: ElementRef<HTMLCanvasElement>;
+  private crossoverChartOverride?: ElementRef<HTMLCanvasElement>;
   @ViewChild('sweepChart') sweepChartRef?: ElementRef<HTMLCanvasElement>;
+
+  get compareChartRef(): ElementRef<HTMLCanvasElement> | undefined {
+    return this.compareChartOverride ?? this.compareTab?.compareChartRef;
+  }
+
+  set compareChartRef(ref: ElementRef<HTMLCanvasElement> | undefined) {
+    this.compareChartOverride = ref;
+  }
+
+  get crossoverChartRef(): ElementRef<HTMLCanvasElement> | undefined {
+    return this.crossoverChartOverride ?? this.compareTab?.crossoverChartRef;
+  }
+
+  set crossoverChartRef(ref: ElementRef<HTMLCanvasElement> | undefined) {
+    this.crossoverChartOverride = ref;
+  }
 
   readonly allStatuses = ALL_LEGAL_STATUSES;
   readonly taxZones = TAX_ZONE_REGIMES;

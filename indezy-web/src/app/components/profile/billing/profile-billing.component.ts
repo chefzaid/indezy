@@ -28,6 +28,7 @@ import { HelpLinkComponent } from '../../help/help-link.component';
 import { saveBlob } from '../../../shared/utils/download-file';
 import { countKey } from '../../../shared/utils/count-key';
 import { contrastOnWhite, identityToFormValues, toBillingIdentity } from './profile-billing-mapper';
+import { BillingDocumentStyleSectionComponent } from './billing-document-style-section.component';
 
 export { contrastOnWhite } from './profile-billing-mapper';
 
@@ -46,7 +47,7 @@ export const PREVIEW_MAX_PAGES = 6;
 @Component({
   selector: 'app-profile-billing',
   providers: [{ provide: UNSAVED_PART, useExisting: forwardRef(() => ProfileBillingComponent) }],
-  imports: [DragDropModule, HelpLinkComponent, ReactiveFormsModule, MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule, MatCheckboxModule, MatSelectModule,
+  imports: [BillingDocumentStyleSectionComponent, DragDropModule, HelpLinkComponent, ReactiveFormsModule, MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule, MatCheckboxModule, MatSelectModule,
     MatSlideToggleModule, TranslateModule],
   templateUrl: './profile-billing.component.html',
   styleUrls: ['./profile-billing.component.scss'],

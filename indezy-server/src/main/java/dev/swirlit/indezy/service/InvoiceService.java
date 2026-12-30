@@ -1,7 +1,6 @@
 package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.config.RetriedOnRace;
-import dev.swirlit.indezy.dto.ActivityReportDto;
 import dev.swirlit.indezy.dto.BillingIdentityDto;
 import dev.swirlit.indezy.dto.DashboardStatsDto;
 import dev.swirlit.indezy.dto.InvoiceDtos;
@@ -17,7 +16,6 @@ import dev.swirlit.indezy.model.InvoiceSeller;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.PurchaseOrder;
 import dev.swirlit.indezy.model.Quote;
-import dev.swirlit.indezy.model.enums.ActivityReportStatus;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.InvoiceCurrency;
 import dev.swirlit.indezy.model.enums.InvoiceKind;
@@ -43,19 +41,11 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
-import java.time.format.DateTimeFormatter;
-import java.time.format.FormatStyle;
-import java.time.format.TextStyle;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
  * A workspace's invoices (see docs/features.md#invoices): drafts written by hand or made of a month's activity report,
@@ -93,6 +83,14 @@ public class InvoiceService {
     @Autowired(required = false)
     void setActivityReportRepository(dev.swirlit.indezy.repository.ActivityReportRepository repo) {
         this.activityReportRepository = repo;
+    }
+
+    dev.swirlit.indezy.repository.ActivityReportRepository activityReportRepository() {
+        return this.activityReportRepository;
+    }
+
+    private InvoiceDraftFactory draftFactory() {
+        return new InvoiceDraftFactory(invoices, projects, freelances, activityReports, expenses, this);
     }
 
     /** The Word templates; without them, as in unit tests, Word copies take the built-in layout. */
@@ -191,24 +189,7 @@ public class InvoiceService {
      */
     @Transactional(readOnly = true)
     public List<InvoiceDtos.InvoiceableReport> invoiceableReports(Long freelanceId) {
-        Set<Long> invoiced = invoices.findByFreelanceIdOrderByCreatedAtDesc(freelanceId).stream()
-            .filter(invoice -> invoice.getStatus() != InvoiceStatus.CREDITED)
-            .map(Invoice::getActivityReportId).filter(Objects::nonNull).collect(Collectors.toSet());
-        List<ActivityReportDto> reports = activityReports.findByFreelanceId(freelanceId).stream()
-            .filter(report -> invoiceable(report) && !invoiced.contains(report.getId()))
-            .toList();
-        Map<Long, Project> missions = projects.findAllById(reports.stream().map(ActivityReportDto::getProjectId).collect(Collectors.toSet()))
-            .stream().collect(Collectors.toMap(Project::getId, Function.identity()));
-        return reports.stream()
-            .filter(report -> missions.containsKey(report.getProjectId()))
-            .map(report -> {
-                Project project = missions.get(report.getProjectId());
-                Client billed = billed(project);
-                return new InvoiceDtos.InvoiceableReport(report.getId(), project.getId(), project.getRole(),
-                    billed == null ? null : billed.getCompanyName(), report.getYear(), report.getMonth(), report.getStatus(),
-                    BigDecimal.valueOf(report.getWorkedDays()).setScale(2, RoundingMode.HALF_UP), report.getDailyRate(),
-                    report.getAmount() == null ? null : BigDecimal.valueOf(report.getAmount()).setScale(2, RoundingMode.HALF_UP));
-            }).toList();
+        return draftFactory().invoiceableReports(freelanceId);
     }
 
     /**
@@ -219,62 +200,7 @@ public class InvoiceService {
      */
     @Transactional
     public InvoiceDtos.Invoice fromReport(Long freelanceId, InvoiceDtos.FromReport request) {
-        YearMonth month = YearMonth.of(request.year(), request.month());
-        ActivityReportDto report = activityReports.getReport(request.projectId(), month);
-        if (!invoiceable(report)) {
-            throw new InvalidStateException("Only an activity report with days worked, and not rejected, can be invoiced");
-        }
-        if (activityReportRepository != null && report.getId() != null) {
-            // Serialize concurrent draft-invoice creations for the same activity report.
-            activityReportRepository.findByIdForUpdate(report.getId());
-        }
-        invoices.findFirstByActivityReportIdAndStatusNot(report.getId(), InvoiceStatus.CREDITED).ifPresent(existing -> {
-            throw new InvalidStateException("This activity report is already invoiced");
-        });
-        Project project = projects.findById(request.projectId())
-            .orElseThrow(() -> new ResourceNotFoundException("Project not found"));
-        if (project.getDailyRate() == null) {
-            throw new InvalidStateException("The mission has no daily rate to invoice");
-        }
-        Client billed = billed(project);
-        if (billed == null) {
-            throw new InvalidStateException("The mission has no client to invoice");
-        }
-        DocumentLanguage language = Objects.requireNonNullElse(billed.getActivityReportLanguage(), DocumentLanguage.FR);
-        BillingIdentityDto seller = BillingIdentityService.toDto(project.getFreelance());
-        BigDecimal vatRate = Boolean.TRUE.equals(seller.vatExempt()) ? BigDecimal.ZERO :
-            BigDecimal.valueOf(Objects.requireNonNullElse(seller.vatRate(), 20.0));
-        String period = month.getMonth().getDisplayName(TextStyle.FULL, language.locale()) + " " +
-            month.getYear();
-        String description = (language == DocumentLanguage.EN ? "Services: " : "Prestation : ") + project.getRole() + " — " + period;
-
-        Invoice invoice = new Invoice();
-        invoice.setFreelanceId(freelanceId);
-        invoice.setActivityReportId(report.getId());
-        invoice.setClientId(billed.getId());
-        invoice.setProjectId(project.getId());
-        invoice.setProjectRole(project.getRole());
-        invoice.setPeriodStart(month.atDay(1));
-        invoice.setPeriodEnd(month.atEndOfMonth());
-        invoice.setLanguage(language);
-        List<InvoiceLine> lines = new ArrayList<>(List.of(new InvoiceLine(description,
-            BigDecimal.valueOf(report.getWorkedDays()).setScale(2, RoundingMode.HALF_UP),
-            BigDecimal.valueOf(project.getDailyRate()).setScale(2, RoundingMode.HALF_UP),
-            vatRate.setScale(2, RoundingMode.HALF_UP), "DAY")));
-        List<Expense> rebilled = expenses.findToRebill(project.getId(), month.atDay(1), month.atEndOfMonth());
-        rebilled.forEach(expense -> lines.add(rebilling(expense, language, seller.vatExempt(), vatRate)));
-        invoice.setLines(lines);
-        String poNumber = activePurchaseOrderNumber(invoice, month.atDay(1));
-        invoice.setPurchaseOrderNumber(poNumber);
-        String notes = seller.invoiceNotes();
-        if (poNumber != null && (notes == null || !notes.contains(poNumber))) {
-            String poLine = (language == DocumentLanguage.EN ? "Purchase order: " : "Bon de commande : ") + poNumber;
-            notes = notes == null || notes.isBlank() ? poLine : poLine + "\n" + notes;
-        }
-        invoice.setNotes(notes);
-        Invoice saved = invoices.save(invoice);
-        rebilled.forEach(expense -> expense.setInvoiceId(saved.getId()));
-        return toDto(saved);
+        return draftFactory().fromReport(freelanceId, request);
     }
 
     /**
@@ -282,14 +208,7 @@ public class InvoiceService {
      * VAT (and recovers the expense's); its whole amount without VAT when exempt, as no VAT was recovered.
      */
     static InvoiceLine rebilling(Expense expense, DocumentLanguage language, boolean vatExempt, BigDecimal vatRate) {
-        String date = expense.getSpentOn().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(language.locale()));
-        String what = expense.getCategory().label(language) + (expense.getLabel() == null ? "" : " (" + expense.getLabel() + ")");
-        String description = language == DocumentLanguage.EN ? "Expense rebilled: " + what + ", " + date :
-            "Frais refacturés : " + what + " du " + date;
-        BigDecimal price = vatExempt ? expense.getAmount() :
-            expense.getAmount().subtract(Objects.requireNonNullElse(expense.getVat(), BigDecimal.ZERO));
-        return new InvoiceLine(description, BigDecimal.ONE.setScale(2), price.setScale(2, RoundingMode.HALF_UP),
-            vatRate.setScale(2, RoundingMode.HALF_UP), "C62");
+        return InvoiceDraftFactory.rebilling(expense, language, vatExempt, vatRate);
     }
 
     /**
@@ -298,28 +217,7 @@ public class InvoiceService {
      */
     @Transactional
     public InvoiceDtos.Invoice fromQuote(Long freelanceId, Quote quote) {
-        List<Invoice> deposits = invoices.findByQuoteId(quote.getId()).stream()
-            .filter(invoice -> invoice.isDeposit() && invoice.getStatus() != InvoiceStatus.CREDITED).toList();
-        if (deposits.stream().anyMatch(deposit -> deposit.getStatus() == InvoiceStatus.DRAFT)) {
-            throw new InvalidStateException("Issue the deposit invoice before invoicing the balance");
-        }
-        List<InvoiceLine> lines = new ArrayList<>(quote.getLines().stream()
-            .map(line -> new InvoiceLine(line.getDescription(), line.getQuantity(), line.getUnitPrice(), line.getVatRate(),
-                line.getUnitCode() == null ? "C62" : line.getUnitCode()))
-            .toList());
-        boolean english = quote.getLanguage() == DocumentLanguage.EN;
-        for (Invoice deposit : deposits) {
-            String date = deposit.getIssueDate().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(quote.getLanguage().locale()));
-            String description = english ? "Deposit invoiced, No. " + deposit.getNumber() + " of " + date :
-                "Acompte facturé N° " + deposit.getNumber() + " du " + date;
-            deposit.getLines().forEach(line -> lines.add(new InvoiceLine(description,
-                line.getQuantity().negate().setScale(2, RoundingMode.HALF_UP), line.getUnitPrice(),
-                line.getVatRate(), "C62")));
-        }
-        if (InvoiceTotals.of(lines).total().signum() <= 0) {
-            throw new InvalidStateException("The deposit already covers the full quote");
-        }
-        return toDto(invoices.save(billing(freelanceId, quote, InvoiceKind.INVOICE, lines)));
+        return draftFactory().fromQuote(freelanceId, quote);
     }
 
     /**
@@ -328,43 +226,7 @@ public class InvoiceService {
      */
     @Transactional
     public InvoiceDtos.Invoice depositFromQuote(Long freelanceId, Quote quote) {
-        Map<BigDecimal, BigDecimal> byRate = InvoiceTotals.deposit(quote.getLines(), quote.getDepositPercent());
-        boolean english = quote.getLanguage() == DocumentLanguage.EN;
-        String description = english ? quote.getDepositPercent() + "% deposit on quote No. " + quote.getNumber() :
-            "Acompte de " + quote.getDepositPercent() + " % sur le devis N° " + quote.getNumber();
-        List<InvoiceLine> lines = byRate.entrySet().stream().map(rate -> new InvoiceLine(byRate.size() == 1 ? description :
-                description + (english ? " — VAT " : " — TVA ") + rate.getKey().stripTrailingZeros().toPlainString() + " %",
-            BigDecimal.ONE.setScale(2), rate.getValue(), rate.getKey(), "C62")).toList();
-        return toDto(invoices.save(billing(freelanceId, quote, InvoiceKind.DEPOSIT, lines)));
-    }
-
-    private Invoice billing(Long freelanceId, Quote quote, InvoiceKind kind, List<InvoiceLine> lines) {
-        Invoice invoice = new Invoice();
-        invoice.setFreelanceId(freelanceId);
-        invoice.setKind(kind);
-        invoice.setQuoteId(quote.getId());
-        invoice.setQuoteNumber(quote.getNumber());
-        invoice.setClientId(quote.getClientId());
-        invoice.setProjectId(quote.getProjectId());
-        invoice.setProjectRole(quote.getProjectRole());
-        invoice.setLanguage(quote.getLanguage());
-        invoice.setCurrency(quote.getCurrency());
-        invoice.setLines(lines);
-        freelances.findById(freelanceId)
-            .map(BillingIdentityService::toDto)
-            .map(BillingIdentityDto::invoiceNotes)
-            .ifPresent(invoice::setNotes);
-        return invoice;
-    }
-
-    /** A saved month with days worked that was not rejected. */
-    private static boolean invoiceable(ActivityReportDto report) {
-        return report.getId() != null && report.getWorkedDays() > 0 && report.getStatus() != ActivityReportStatus.REJECTED;
-    }
-
-    /** Whom a mission bills: its ESN when it has one, else its client. */
-    private static Client billed(Project project) {
-        return project.getMiddleman() != null ? project.getMiddleman() : project.getClient();
+        return draftFactory().depositFromQuote(freelanceId, quote);
     }
 
     /**
@@ -373,28 +235,7 @@ public class InvoiceService {
      */
     @Transactional
     public InvoiceDtos.Invoice creditNote(Long freelanceId, Long invoiceId) {
-        Invoice original = invoice(freelanceId, invoiceId);
-        if (original.isCreditNote() || original.getStatus() == InvoiceStatus.DRAFT || original.getStatus() == InvoiceStatus.CREDITED) {
-            throw new InvalidStateException("Only an issued invoice not cancelled yet can be credited");
-        }
-        Invoice note = new Invoice();
-        note.setFreelanceId(freelanceId);
-        note.setKind(InvoiceKind.CREDIT_NOTE);
-        note.setCreditedInvoiceId(original.getId());
-        note.setCreditedNumber(original.getNumber());
-        note.setCreditedIssueDate(original.getIssueDate());
-        note.setClientId(original.getClientId());
-        note.setProjectId(original.getProjectId());
-        note.setProjectRole(original.getProjectRole());
-        note.setPeriodStart(original.getPeriodStart());
-        note.setPeriodEnd(original.getPeriodEnd());
-        note.setLanguage(original.getLanguage());
-        // In the currency, rate and VAT treatment of its invoice (so intra-EU credit notes net in DES declarations).
-        note.setCurrency(original.getCurrency());
-        note.setExchangeRate(original.getExchangeRate());
-        note.setVatTreatment(original.getVatTreatment());
-        note.setLines(original.getLines());
-        return toDto(invoices.save(note));
+        return draftFactory().creditNote(freelanceId, invoice(freelanceId, invoiceId));
     }
 
     @Transactional
@@ -583,7 +424,7 @@ public class InvoiceService {
     }
 
     /** Finds the active purchase order number for the invoice's mission and period/issue date, for Factur-X BT-13. */
-    private String activePurchaseOrderNumber(Invoice invoice, LocalDate onDate) {
+    String activePurchaseOrderNumber(Invoice invoice, LocalDate onDate) {
         if (purchaseOrders == null || invoice.getProjectId() == null) {
             return null;
         }
@@ -847,7 +688,7 @@ public class InvoiceService {
         return totals;
     }
 
-    private InvoiceDtos.Invoice toDto(Invoice invoice) {
+    InvoiceDtos.Invoice toDto(Invoice invoice) {
         return toDto(invoice, null, null);
     }
 
