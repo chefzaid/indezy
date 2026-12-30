@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.postgresql.PGConnection;
 import org.postgresql.PGNotification;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
@@ -43,12 +44,21 @@ public class NetworkEventRelay {
     private final JdbcTemplate jdbcTemplate;
     /** Spring Boot's task executor, found by this name among the executors. */
     private final TaskExecutor applicationTaskExecutor;
+    private volatile boolean enabled = true;
     private volatile boolean postgres;
     private volatile boolean running;
+
+    @Value("${indezy.realtime.enabled:true}")
+    void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+    }
 
     /** Starts listening once the application is ready, on PostgreSQL. */
     @EventListener(ApplicationReadyEvent.class)
     public void start() {
+        if (!enabled) {
+            return;
+        }
         postgres = Boolean.TRUE.equals(jdbcTemplate.execute((Connection connection) ->
             "PostgreSQL".equalsIgnoreCase(connection.getMetaData().getDatabaseProductName())));
         if (postgres && !running) {

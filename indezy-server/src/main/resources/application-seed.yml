@@ -22,5 +22,9 @@ indezy:
     # A one-off run: never archive opportunities.
     archiving-enabled: false
   offers:
-    # A one-off run: never start reading the job boards.
+    # A one-off run: never start reading the job boards or geocoding offers.
     collection-enabled: false
+    geocoding-enabled: false
+  realtime:
+    # A one-off run: never start PostgreSQL LISTEN.
+    enabled: false

@@ -40,6 +40,7 @@ async function listProfiles(address, secret, preserveSelection = false) {
     for (const option of [...cvProfile.options].slice(2)) {
       option.remove();
     }
+    cvProfile.value = '';
     return 'none';
   }
   let profiles;
@@ -52,6 +53,7 @@ async function listProfiles(address, secret, preserveSelection = false) {
       for (const option of [...cvProfile.options].slice(2)) {
         option.remove();
       }
+      cvProfile.value = '';
       return 'invalid';
     }
     if (!response.ok) {

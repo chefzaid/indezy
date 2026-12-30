@@ -967,8 +967,8 @@ due ("3 contacts wait for your follow-up", opening the dashboard); each is claim
 (`interview_steps.reminder_pushed_at`, `users.follow_ups_pushed_on`), so several replicas push it once. Every hour from 8:13 to
 20:13, the saved searches' new offers are pushed too when there are more than the account was last told of ("6 new
 offers for your saved searches", opening the feed; `users.offers_pushed_total`, claimed the same way; fewer, once the
-searches are opened, are only noted). Once push is on, each of the five (network notifications, new messages,
-interviews, follow-ups due, new offers) is turned on or off for the
+searches are opened, are only noted). Once push is on, each of the eight categories (network notifications, new messages,
+interviews, follow-ups due, new offers, bookings, activity reports, and invoices) is turned on or off for the
 account, saved at once and true in every browser it uses (`GET`/`PUT /api/push/events`, `users.push_events_off`); all are
 on until turned off. Each browser keeps its own subscription (ten per account at most: an eleventh, new or signed in until then to another
 account, is refused with 409, the switch saying so and turning the browser's subscription back off), sent to the

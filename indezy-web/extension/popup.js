@@ -108,6 +108,8 @@ addBtn.addEventListener('click', async () => {
       return;
     }
     window.close();
+  } catch {
+    status.textContent = chrome.i18n.getMessage('fillFailed');
   } finally {
     setBusy(false);
   }
@@ -125,6 +127,8 @@ fillBtn.addEventListener('click', async () => {
       return;
     }
     window.close();
+  } catch {
+    status.textContent = chrome.i18n.getMessage('fillFailed');
   } finally {
     setBusy(false);
   }

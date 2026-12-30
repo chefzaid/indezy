@@ -1,5 +1,41 @@
 # TODO
 
+## High priority — HA Relay Race, Extension, Backend TX/TZ/@Version/N+1, Frontend 409 Parity, Monoliths & E2E Pass 10 (2026-12-30)
+
+Tenth codebase-verified consolidation pass fixing the production HA `NetworkEventRelay` `SingleConnectionDataSource` race during `schema-migration`, `application-seed.yml` & Grafana latency parity, MV3 browser extension error/state edge cases, factual docs/help drift, backend TX-held JSON/CSV serialization, timezone & `@Version`/flush gaps, `AccountPurge` dangling `network_messages.card_taken_project_id`, suspension/validation/rate-limit gaps, 5 N+1 notification loops & 8 hot `@Index`es, frontend `@Version` parity for Pass 9 endpoints & 5 self-inflicted `409` traps, HTTP races/guards/WCAG/i18n, JaCoCo & Cobertura unit test gaps, backend & frontend monolith decomposition, and 11 remaining zero-E2E interactive dialogs & journeys (**Batches CK–CP**).
+
+- [x] **Batch CK — HA `NetworkEventRelay` Race, Config/Grafana, Browser Extension & Docs/Help Drift Repair**
+  - Gate `NetworkEventRelay.start()` with `indezy.realtime.enabled` (default `true`; set to `false` in `application-schema-migration.yml` & `application-seed.yml`) so the PostgreSQL `LISTEN` daemon cannot race the single `SingleConnectionDataSource` connection during `schema-migration`, with unit test coverage in `NetworkEventRelayTest`.
+  - Add `geocoding-enabled: false` to `application-seed.yml` and exclude `/attachments` from Grafana Panels 6 & 13 in `infra/k8s/observability.yaml` (matching `infra/alerts.yaml`).
+  - Harden `indezy-web/extension/{popup,options,background,fill,links}.js` (MV3 `sendMessage` catch handlers, reset `"kept"` CV on token clear/`401`/`403`, return `Boolean(tab)` on `add-to-pipeline`, support MIME-only DOCX `accept`, extract `parseContentDispositionFilename`) with Node tests in `extension/test/{links,fill}.test.mjs`.
+  - Fix factual drift in `docs/features.md` & `help/{en,fr}/network.md` (8 Web Push events vs 5), `docs/security.md` (rate-limit tiers, `AccountRequestLimiter`, rate-limited ingresses), `docs/deployment.md` (CI pipeline table), and `help/{en,fr}/shortcuts.md` (`Escape` in message threads).
+
+- [ ] **Batch CL — Backend P1 TX Boundaries, Timezones, `@Version`/Flush, Orphan Purge, Suspension, Validation & Rate Limits**
+  - Move JSON/CSV parsing & export serialization outside DB transactions in `WorkspaceImportService`, `UserDataExportService`, and `ContactImportService`.
+  - Fix timezone cutoffs/conversions in `DashboardStatsService`/`DashboardReminders` (`buildDormantContacts`, `buildBenchPlan`, `addIfAnniversary`), `CvResultsService`, `StatusSuggestions`, `DashboardAnalytics`, `YearlyReviewService`, and `AccountDeletionService.purgeOn()`.
+  - Fix stale `@Version` returns via `saveAndFlush()` in `NetworkPostService.{repostsOff,dismissPreview,refreshPreview}`, `NetworkMessageService.delete`, and `CvShareService.revoke`; wire `Long version` + `OptimisticLocks.check`/`saveAndFlush` in `SupportService`, `NetworkMeetupService.cancel`, and `NetworkIdeaService.merge`.
+  - Clear `network_messages.card_taken_project_id` in `AccountPurge.workspace()`; enforce `NetworkLimits.notSuspended(userId)` in `NetworkPipelineService.take`, `NetworkFollowRequestService.{answer,setPrivate}`, `NetworkConversationService.answer`, and `NetworkService.{setEsnSuggestions,setContactSuggestions,setOpenToWork,verify}`.
+  - Add Bean Validation bounds on `LoginRequest.{email,password}`, `InvoiceDtos.Draft.expenseIds`, `SimulatorDtos.MultiYearRequest.steps` (`@Valid`), `CashflowDtos.SimulationRequest.plannedExpenseMonth`, `NetworkReviewDtos.Draft.processTags`, `BillingIdentityDto`, `ProjectDto`, and `UserDto`; classify 10 heavy authenticated routes as `Tier.HEAVY` and `POST /public/emails/object/{token}` as `Tier.PUBLIC_HEAVY` in `ApiRateLimitFilter` (syncing `docs/security.md`).
+
+- [ ] **Batch CM — Backend N+1 Elimination, 8 Hot JPA `@Index`es & Pass 10 Backend Tests**
+  - Eliminate 5 N+1 notification/save loops in `NetworkMissionAlerts.published`, `NetworkFollowRequestService.setPrivate`, `NetworkIdeaService.merge`, `NetworkCommunityService.join`, and `NetworkInvitationService.joined`.
+  - Add 8 hot JPA `@Index`es on `AutopilotDraft` (x2), `AccountSession.revoked_at`, `CompliancePack.document_id`, `NetworkCommunityMember`, `User` weekly digest, `ScheduledContactEmail` due scan, and `JobOffer` pricing/published.
+  - Add `Pass10FlowsIntegrationTest.java` (stale-version `409 Conflict` across `NetworkPost`, `NetworkMessage`, `NetworkConversation`, `NetworkReview`, and `SupportService`) plus unit tests closing JaCoCo branch gaps in `ProspectionSequenceJob`, `NetworkNotificationService`, `NetworkGroupService`, and `ImageDimensions`.
+
+- [ ] **Batch CN — Frontend P0/P1 `@Version` Parity, Self-Inflicted 409 Fixes, Races, Guards, WCAG & Unit Tests**
+  - Wire `version` forwarding + `409` reload recovery on `NetworkPost.edit`, `NetworkMessage.edit`, `NetworkConversation.rename`, `NetworkReview.write`, `ContractAnalysisDialog.applySelected`, and `TransitionPlaybookCard.applyUpdate`.
+  - Fix self-inflicted `409` traps (`ProfilePublicPage` → `Profile` `userMutated`, `Profile` → `ProfileBilling` version sync, `NetworkPost` sub-actions `version` refresh, `MessageThread` send → rename `version` refresh, and busy guards on `ProjectList.saveReversionRate` & `OfferSavedSearches.updateFilters`).
+  - Fix HTTP races / `takeUntilDestroyed` / `ngOnChanges` in `CvVersionCompareDialog`, `MessageThread`, `NetworkCommunity`, `PostCard`, `ProfileFollowRequests`, `NetworkViewers`, `ProfileCareer`, and `Calendar`.
+  - Add `ConfirmDialogService` on `CalendarComponent.copyFeedUrl(true)`, busy guards across 8 components, `maxlength="128"` on password inputs, error banner in `PublicTjmCalculatorComponent`, WCAG 1.3.1 visually-hidden headers on 3 empty `<th>` cells, WCAG 4.1.2 `[attr.aria-pressed]` on 4 toggle groups, i18n fixes, and Karma unit tests closing Cobertura gaps (`recurring-expenses-panel` + Pass 9 `409`/guard/simulator helpers).
+
+- [ ] **Batch CO — Backend & Frontend Monolith Decomposition**
+  - Backend: extract `InvoiceIssuanceService` from `InvoiceService.java`, `CvProfileRevisionService` from `CvProfileService.java`, `ActivityReportCalendarMapper` from `ActivityReportService.java`, and `NetworkPostEngagementService` from `NetworkPostService.java`.
+  - Frontend: extract `SimulatorScenariosCoordinator` & `SimulatorChartsController` from `simulators.component.ts`, `MessageShareHelper` & `MessageGroupActionsHelper` from `message-thread.component.ts`, `ProjectInlineEntitiesHelper` from `project-form.component.ts`, and `ProjectListFilterState` from `project-list.component.ts`.
+
+- [ ] **Batch CP — Pass 10 Playwright E2E Coverage & Full Authoritative Verification**
+  - Add `indezy-web/e2e/pass10-flows.spec.ts` covering `PostingDossierDialog`, Mission Log AI synthesis, Simulators AI Fiscal Review, Multi-currency ECB Invoice Draft, Network Post author moderation + Mission Takers, CV Profile AI twin translation + Archive/Restore, Calendar `.ics` feed rotate + export, Billing Quote Terms PDF upload/remove, Availability follow-up reminders, Client Review nudges, and Profile cross-tab mutation + save without `409`.
+  - Run solo Playwright E2E + WCAG (`--workers=2`), full frontend `lint && test:node && test:ci && build`, and full authoritative backend `mvn checkstyle:check && mvn -Dcheckstyle.skip=true verify`.
+
 ## High priority — Infra/Extension, Backend TX/TZ/@Version, N+1, 100% HTTP Coverage, Frontend 409/Guards, Monolith & E2E Pass 9 (2026-12-30)
 
 Ninth codebase-verified consolidation pass closing the remaining 24 zero-HTTP-coverage backend endpoints, 10 zero-E2E routes/dialogs/journeys, K8s/HA/Nginx/CI hardening gaps, extension CV-profile persistence bugs, factual docs/help drift, backend TX-across-template-parsing, timezone & `@Version` contract gaps, pending-draft receipt purge bug, suspension/validation/rate-limit gaps, batched notification/push N+1 queries & 11 hot `@Index`es, frontend self-inflicted `/profile` 409 & 2FA recovery code blocker, Batch BZ `@Version` frontend parity, races/guards/i18n, and backend/frontend monolith extractions (**Batches CE–CJ**).

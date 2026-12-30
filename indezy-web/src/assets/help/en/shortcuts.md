@@ -55,6 +55,7 @@ These keys work while an offer of the feed has the focus: Tab to the list first 
 | --- | --- |
 | `Enter` | In a conversation, send the message |
 | `Shift + Enter` | In a conversation, start a new line |
+| `Escape` | In a conversation, stop editing or replying |
 | `↑` / `↓` then `Enter` or `Tab` | Pick a member or tag suggested after `@` or `#` in a post |
 | `↑` on **Like** | Offer the other reactions |
 | `Enter` in **Search the network** | Open all the results |

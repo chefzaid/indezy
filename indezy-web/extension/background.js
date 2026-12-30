@@ -1,4 +1,4 @@
-import { DEFAULT_BASE, addressOfForm, cvQuery, isWebPage, normalizeBase } from './links.js';
+import { DEFAULT_BASE, addressOfForm, cvQuery, isWebPage, normalizeBase, parseContentDispositionFilename } from './links.js';
 import { fillFields, valuesOf } from './fill.js';
 
 const MENU_ID = 'indezy-add-link';
@@ -99,18 +99,7 @@ async function readCv(token, posting) {
     if (!response.ok) {
       return null;
     }
-    const disposition = response.headers.get('Content-Disposition') ?? '';
-    const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
-    const plain = /filename="([^"]+)"/i.exec(disposition)?.[1];
-    let decoded = null;
-    if (encoded) {
-      try {
-        decoded = decodeURIComponent(encoded);
-      } catch {
-        decoded = null;
-      }
-    }
-    const name = decoded ?? (plain && !plain.startsWith('=?') ? plain : null);
+    const name = parseContentDispositionFilename(response.headers.get('Content-Disposition'));
     const bytes = new Uint8Array(await response.arrayBuffer());
     let binary = '';
     for (let index = 0; index < bytes.length; index += 0x8000) {
@@ -137,7 +126,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.type === 'add-to-pipeline') {
     capturePageText(message.tabId)
       .then(text => openInIndezy(message.url, message.index, true, text))
-      .then(() => sendResponse({ ok: true }))
+      .then(tab => sendResponse({ ok: Boolean(tab) }))
       .catch(() => sendResponse({ ok: false }));
     return true;
   }

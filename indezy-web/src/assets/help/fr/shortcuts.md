@@ -55,6 +55,7 @@ Ces touches agissent quand une offre du fil a le focus : tabulez d'abord jusqu'�
 | --- | --- |
 | `Entrée` | Dans une conversation, envoyer le message |
 | `Maj + Entrée` | Dans une conversation, aller à la ligne |
+| `Échap` | Dans une conversation, annuler la modification ou la réponse |
 | `↑` / `↓` puis `Entrée` ou `Tab` | Choisir un membre ou un tag proposé après `@` ou `#` dans une publication |
 | `↑` sur **J'aime** | Proposer les autres réactions |
 | `Entrée` dans **Rechercher dans le réseau** | Ouvrir tous les résultats |

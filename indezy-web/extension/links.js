@@ -111,3 +111,23 @@ export function resolveCvProfileSaveAction({
   }
   return { action: 'keep' };
 }
+
+/**
+ * Extracts a safe download filename from an HTTP {@code Content-Disposition} header, preferring RFC 5987
+ * {@code filename*=UTF-8''...}, falling back to a quoted ASCII {@code filename="..."} (ignoring RFC 2047
+ * encoded-words), and returning {@code null} when absent or malformed.
+ */
+export function parseContentDispositionFilename(disposition) {
+  const header = String(disposition ?? '');
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header)?.[1];
+  const plain = /filename="([^"]+)"/i.exec(header)?.[1];
+  let decoded = null;
+  if (encoded) {
+    try {
+      decoded = decodeURIComponent(encoded.trim());
+    } catch {
+      decoded = null;
+    }
+  }
+  return decoded || (plain && !plain.startsWith('=?') ? plain : null);
+}

@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { DEFAULT_BASE, addressOfForm, cvQuery, hostPermissionPattern, isWebPage, normalizeBase, postingQuery, POSTING_ENCODED_MAX, resolveCvProfileSaveAction } from '../links.js';
+import { DEFAULT_BASE, addressOfForm, cvQuery, hostPermissionPattern, isWebPage, normalizeBase, parseContentDispositionFilename, postingQuery, POSTING_ENCODED_MAX, resolveCvProfileSaveAction } from '../links.js';
 
 test('keeps an Indezy address over HTTPS, or a local one, without path', () => {
   assert.equal(normalizeBase(' https://indezy.example.com/ '), 'https://indezy.example.com');
@@ -84,4 +84,13 @@ test('resolves CV profile persistence across token/base changes and test-connect
     typed: '', selectedValue: 'kept', listed: false, listedForBase: '', listedForToken: '',
     normalizedBase: DEFAULT_BASE, savedBase: DEFAULT_BASE, savedToken: 'idz_old', cvChanged: false
   }), { action: 'remove' });
+});
+
+test('extracts safe filenames from RFC 5987 and quoted Content-Disposition headers', () => {
+  assert.equal(parseContentDispositionFilename("attachment; filename=\"fallback.pdf\"; filename*=UTF-8''Dossier%20L%C3%A9a.pdf"), 'Dossier Léa.pdf');
+  assert.equal(parseContentDispositionFilename('attachment; filename="cv-lead-java.docx"'), 'cv-lead-java.docx');
+  assert.equal(parseContentDispositionFilename('attachment; filename="=?UTF-8?B?Y3YucGRm?="'), null);
+  assert.equal(parseContentDispositionFilename("attachment; filename*=UTF-8''%E0%A4%A; filename=\"safe.pdf\""), 'safe.pdf');
+  assert.equal(parseContentDispositionFilename(''), null);
+  assert.equal(parseContentDispositionFilename(null), null);
 });

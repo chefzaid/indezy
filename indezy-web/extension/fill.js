@@ -93,7 +93,7 @@ export function fillFields(values, cv) {
   if (cv?.base64) {
     const fileInputs = [...document.querySelectorAll('input[type=file]')].filter(field => !field.disabled && !field.files?.length);
     const cvField = fileInputs.find(field => /\b(cv|resume|curriculum)\b/.test(describe(field))) ??
-      fileInputs.find(field => /\.(pdf|docx?)\b|application\/pdf/i.test(field.getAttribute('accept') || ''));
+      fileInputs.find(field => /\.(pdf|docx?)\b|application\/(pdf|msword|vnd\.openxmlformats-officedocument\.wordprocessingml\.document)/i.test(field.getAttribute('accept') || ''));
     if (cvField) {
       const bytes = Uint8Array.from(atob(cv.base64), character => character.charCodeAt(0));
       const transfer = new DataTransfer();

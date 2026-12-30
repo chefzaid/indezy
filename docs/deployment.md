@@ -209,12 +209,12 @@ and Edge (`*.notify.windows.com`), over the server's existing HTTPS egress.
 
 | Job | Stage | Needs | Runs | What it does |
 |---|---|---|---|---|
-| `01-build` | build | | every pipeline | required: validates the manifests and onboarding contract, packages the JAR (with SpotBugs and Checkstyle) and the production web archive |
-| `02-test: [server]` | build | | every pipeline | required: the server tests with Checkstyle, JaCoCo and SpotBugs (`mvn verify`), in forked JVMs; each test class's output goes to its surefire report |
-| `02-test: [web]` | build | | every pipeline | required: lint, the Karma unit tests and the Node tests of the extension and build scripts |
-| `02-coverage` | build | both `02-test` jobs | every pipeline | allowed to fail: the combined line coverage policy, as a JUnit result |
+| `01-build` | build | | every pipeline except reader canary and Sonar scan-only | required: validates the manifests and onboarding contract, packages the JAR (with SpotBugs and Checkstyle) and the production web archive |
+| `02-test: [server]` | build | | every pipeline except reader canary | required: the server tests with Checkstyle, JaCoCo and SpotBugs (`mvn verify`), in forked JVMs; each test class's output goes to its surefire report |
+| `02-test: [web]` | build | | every pipeline except reader canary | required: lint, the Karma unit tests and the Node tests of the extension and build scripts |
+| `02-coverage` | build | both `02-test` jobs | every pipeline except reader canary | allowed to fail: the combined line coverage policy, as a JUnit result |
 | `03-package` | build | `01-build` | every pipeline except Sonar scan-only and scheduled E2E | required: builds both runtime images with Kaniko, without pushing |
-| `01-e2e` | verify | | manual | allowed to fail: the Playwright suite, on the Angular development server |
+| `01-e2e` | verify | | automatic on scheduled E2E (`PLAYWRIGHT_SCHEDULE=true`), manual otherwise | required on scheduled E2E, allowed to fail on manual runs: the Playwright suite, on the Angular development server |
 | `02-quality` | verify | both `02-test` jobs | automatic on the default branch and in full mode, manual otherwise | allowed to fail: Sonar analysis from the test artifacts |
 | `03-security` | verify | `03-package` | automatic on merge requests, default branch and in full mode, manual otherwise | required on merge requests, default branch and in `PIPELINE_MODE=full`: Trivy scan of dependencies, IaC, secrets, and built runtime container images, failing on critical findings or detected secrets |
 | `04-reader-canary` | verify | | scheduled or web-triggered with `READER_CANARY=true` | required in canary pipelines (absent from normal pipelines): runs live job-board reader canaries against real sites |

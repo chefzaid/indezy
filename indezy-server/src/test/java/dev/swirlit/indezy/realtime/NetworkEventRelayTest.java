@@ -90,4 +90,12 @@ class NetworkEventRelayTest {
         verify(statement).execute("LISTEN " + NetworkEventRelay.CHANNEL);
         verify(statement).close();
     }
+
+    @Test
+    void skipsPostgresListenerWhenDisabled() throws Exception {
+        relay.setEnabled(false);
+        relay.start();
+        verify(jdbcTemplate, never()).execute(any(ConnectionCallback.class));
+        verify(dataSource, never()).getConnection();
+    }
 }

@@ -216,3 +216,83 @@ test('fills company_name/nom_entreprise with company, splits camelCase names, an
     delete globalThis.document;
   }
 });
+
+test('matches MIME-only DOCX dropzones, guards date/number/hidden/readOnly inputs, and disambiguates email address labels', () => {
+  const makeField = (attrs = {}) => ({
+    tagName: 'INPUT',
+    name: attrs.name ?? '',
+    id: attrs.id ?? '',
+    placeholder: attrs.placeholder ?? '',
+    value: attrs.value ?? '',
+    disabled: Boolean(attrs.disabled),
+    readOnly: Boolean(attrs.readOnly),
+    offsetParent: attrs.hidden ? null : {},
+    files: [],
+    labels: attrs.label ? [{ textContent: attrs.label }] : [],
+    getAttribute: key => attrs[key] ?? null,
+    dispatchEvent: () => true
+  });
+  const docxDropzone = makeField({ type: 'file', accept: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  const availDate = makeField({ name: 'availability', type: 'date' });
+  const birthDate = makeField({ name: 'first_name', type: 'date' });
+  const invalidNum = makeField({ name: 'dailyRate', type: 'number' });
+  const readOnlyEmail = makeField({ name: 'email', readOnly: true });
+  const prefilledEmail = makeField({ name: 'email', value: 'keep@me.test' });
+  const password = makeField({ name: 'email', type: 'password' });
+  const hiddenHidden = makeField({ name: 'city', hidden: true });
+  const fixedCity = makeField({ name: 'city', hidden: true, fixed: true });
+  const emailAddress = makeField({ label: 'Adresse e-mail' });
+  const streetAddress = makeField({ autocomplete: 'street-address', label: 'Adresse postale' });
+
+  const OriginalDataTransfer = globalThis.DataTransfer;
+  const OriginalFile = globalThis.File;
+  const OriginalGetComputedStyle = globalThis.getComputedStyle;
+  globalThis.DataTransfer = class {
+    constructor() { this._items = []; }
+    get items() { return { add: f => this._items.push(f) }; }
+    get files() { return this._items; }
+  };
+  globalThis.File = class {
+    constructor(parts, name, opts) { this.parts = parts; this.name = name; this.type = opts?.type; }
+  };
+  globalThis.getComputedStyle = el => ({ position: el === fixedCity ? 'fixed' : 'static' });
+  globalThis.document = {
+    querySelectorAll: selector => {
+      if (selector === 'input[type=file]') return [docxDropzone];
+      if (selector === 'input') {
+        return [availDate, birthDate, invalidNum, readOnlyEmail, prefilledEmail, password, hiddenHidden, fixedCity, emailAddress, streetAddress];
+      }
+      return [];
+    }
+  };
+  try {
+    const filled = fillFields({
+      ...valuesOf({
+        firstName: 'Léa',
+        email: 'lea@example.test',
+        city: 'Lyon',
+        address: '10 rue de la Paix',
+        availabilityDate: '2027-03-01'
+      }),
+      rate: 'negotiable'
+    }, { name: 'cv.docx', type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', base64: btoa('DOCX') });
+    assert.equal(filled, 5);
+    assert.equal(docxDropzone.files.length, 1);
+    assert.equal(docxDropzone.files[0].name, 'cv.docx');
+    assert.equal(availDate.value, '2027-03-01');
+    assert.equal(birthDate.value, '');
+    assert.equal(invalidNum.value, '');
+    assert.equal(readOnlyEmail.value, '');
+    assert.equal(prefilledEmail.value, 'keep@me.test');
+    assert.equal(password.value, '');
+    assert.equal(hiddenHidden.value, '');
+    assert.equal(fixedCity.value, 'Lyon');
+    assert.equal(emailAddress.value, 'lea@example.test');
+    assert.equal(streetAddress.value, '10 rue de la Paix');
+  } finally {
+    delete globalThis.document;
+    globalThis.DataTransfer = OriginalDataTransfer;
+    globalThis.File = OriginalFile;
+    globalThis.getComputedStyle = OriginalGetComputedStyle;
+  }
+});
