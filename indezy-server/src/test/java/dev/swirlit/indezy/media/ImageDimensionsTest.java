@@ -89,5 +89,31 @@ class ImageDimensionsTest {
         assertThatCode(() -> ImageDimensions.checkMaxPixels(vp8, 1200)).doesNotThrowAnyException();
         assertThatThrownBy(() -> ImageDimensions.checkMaxPixels(vp8, 1199))
             .isInstanceOf(IllegalArgumentException.class);
+
+        // Malformed / truncated / wrong-signature WebP headers return empty dimensions without throwing
+        assertThatCode(() -> ImageDimensions.checkMaxPixels("RIFF\0\0\0\0WEBP".getBytes(StandardCharsets.US_ASCII), 10))
+            .doesNotThrowAnyException();
+        assertThatCode(() -> ImageDimensions.checkMaxPixels("RIFF\0\0\0\0AVI 1234567890".getBytes(StandardCharsets.US_ASCII), 10))
+            .doesNotThrowAnyException();
+        // Truncated VP8X (< 30 bytes)
+        assertThatCode(() -> ImageDimensions.checkMaxPixels("RIFF\0\0\0\0WEBPVP8X1234".getBytes(StandardCharsets.US_ASCII), 10))
+            .doesNotThrowAnyException();
+        // VP8L with wrong signature byte (not 0x2F) & truncated VP8L
+        byte[] badVp8l = new byte[25];
+        System.arraycopy("RIFF\0\0\0\0WEBPVP8L".getBytes(StandardCharsets.US_ASCII), 0, badVp8l, 0, 16);
+        badVp8l[20] = 0x00;
+        assertThatCode(() -> ImageDimensions.checkMaxPixels(badVp8l, 10)).doesNotThrowAnyException();
+        assertThatCode(() -> ImageDimensions.checkMaxPixels("RIFF\0\0\0\0WEBPVP8L1234".getBytes(StandardCharsets.US_ASCII), 10))
+            .doesNotThrowAnyException();
+        // VP8 with wrong keyframe start code & truncated VP8
+        byte[] badVp8 = new byte[30];
+        System.arraycopy("RIFF\0\0\0\0WEBPVP8 ".getBytes(StandardCharsets.US_ASCII), 0, badVp8, 0, 16);
+        badVp8[23] = 0x00;
+        assertThatCode(() -> ImageDimensions.checkMaxPixels(badVp8, 10)).doesNotThrowAnyException();
+        assertThatCode(() -> ImageDimensions.checkMaxPixels("RIFF\0\0\0\0WEBPVP8 1234".getBytes(StandardCharsets.US_ASCII), 10))
+            .doesNotThrowAnyException();
+        // Unknown WEBP chunk type
+        assertThatCode(() -> ImageDimensions.checkMaxPixels("RIFF\0\0\0\0WEBPANIM01234567890123456789".getBytes(StandardCharsets.US_ASCII), 10))
+            .doesNotThrowAnyException();
     }
 }

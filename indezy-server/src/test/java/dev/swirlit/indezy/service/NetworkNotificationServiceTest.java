@@ -432,6 +432,51 @@ class NetworkNotificationServiceTest {
         assertThat(service.list(1L)).hasSize(4);
     }
 
+    @Test
+    void notifyManyAndSystemManyRespectEmptySelfBlockedOptOutAndOnceDeduplication() {
+        // Null, empty, and self-only lists are no-ops
+        service.notifyMany(null, 1L, NetworkNotificationType.COMMUNITY_POST, 10L, 5L);
+        service.notifyMany(List.of(), 1L, NetworkNotificationType.COMMUNITY_POST, 10L, 5L);
+        service.notifyMany(List.of(1L), 1L, NetworkNotificationType.COMMUNITY_POST, 10L, 5L);
+        service.ideas(null, 50L);
+        service.ideas(List.of(), 50L);
+        service.ideas(java.util.Arrays.asList((Long) null), 50L);
+        verify(notifications, never()).saveAll(any());
+
+        // notifyMany: filters blocked, opted-out, ONCE-deduplicated (null & non-null postId), saves remaining in batch
+        NetworkMember blocked = activeMember(2L, "blk", null, null, false);
+        NetworkMember muted = activeMember(3L, "mut", "FOLLOW_ACCEPTED", null, false);
+        NetworkMember dupOnceNull = activeMember(4L, "dup0", null, null, false);
+        NetworkMember ok = activeMember(5L, "ok", null, null, false);
+        when(restrictions.blockedEitherWay(1L)).thenReturn(List.of(2L));
+        when(members.findByUserIdInAndActiveTrue(List.of(2L, 3L, 4L, 5L))).thenReturn(List.of(blocked, muted, dupOnceNull, ok));
+        when(notifications.existsByRecipientIdAndActorIdAndTypeAndPostIdIsNull(4L, 1L, NetworkNotificationType.FOLLOW_ACCEPTED))
+            .thenReturn(true);
+        when(notifications.existsByRecipientIdAndActorIdAndTypeAndPostIdIsNull(5L, 1L, NetworkNotificationType.FOLLOW_ACCEPTED))
+            .thenReturn(false);
+
+        service.notifyMany(List.of(1L, 2L, 3L, 4L, 5L, 5L), 1L, NetworkNotificationType.FOLLOW_ACCEPTED, null, null);
+        verify(notifications).saveAll(any());
+        verify(events).notice(5L);
+        verify(events, never()).notice(2L);
+        verify(events, never()).notice(3L);
+        verify(events, never()).notice(4L);
+
+        // ONCE deduplication with non-null postId (REPOST) and null actorId
+        when(members.findByUserIdInAndActiveTrue(List.of(4L))).thenReturn(List.of(dupOnceNull));
+        when(notifications.existsByRecipientIdAndActorIdAndTypeAndPostId(4L, null, NetworkNotificationType.REPOST, 99L))
+            .thenReturn(true);
+        service.notifyMany(List.of(4L), null, NetworkNotificationType.REPOST, 99L, null);
+
+        // systemMany via ideas()/meetups()/watchedCompanyReviews() skips opted-out and notifies active
+        NetworkMember ideaMuted = activeMember(6L, "im", "IDEA_STATUS", null, false);
+        NetworkMember ideaOk = activeMember(7L, "iok", null, null, false);
+        when(members.findByUserIdInAndActiveTrue(List.of(6L, 7L))).thenReturn(List.of(ideaMuted, ideaOk));
+        service.ideas(List.of(6L, 7L, 7L), 42L);
+        verify(events).notice(7L);
+        verify(events, never()).notice(6L);
+    }
+
     private static NetworkNotification notif(Long actorId, NetworkNotificationType type, Long postId,
                                              Long communityId, Long ideaId, Long meetupId) {
         NetworkNotification n = new NetworkNotification();

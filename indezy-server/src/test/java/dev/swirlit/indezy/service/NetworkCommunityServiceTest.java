@@ -159,10 +159,10 @@ class NetworkCommunityServiceTest {
         when(memberships.findByCommunityIdAndUserId(5L, 2L)).thenReturn(Optional.of(membership(5L, 2L, false, false, true)));
         assertThatThrownBy(() -> service.join(2L, "secret")).isInstanceOf(InvalidStateException.class);
 
-        // New joiner on private community creates pending request & notifies moderator
+        // New joiner on private community creates pending request & notifies moderators in batch
         when(memberships.findByCommunityIdAndUserId(5L, 3L)).thenReturn(Optional.empty());
         service.join(3L, "secret");
-        verify(notices).notify(1L, 3L, NetworkNotificationType.COMMUNITY_REQUEST, null, 5L);
+        verify(notices).notifyMany(List.of(1L), 3L, NetworkNotificationType.COMMUNITY_REQUEST, null, 5L);
 
         // Leave promotes earliest remaining member when last moderator leaves
         NetworkCommunityMember bob = membership(5L, 2L, false, false, false);

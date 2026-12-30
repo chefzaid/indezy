@@ -108,7 +108,8 @@ public class NetworkFollowRequestService {
                 }
                 if (!toSave.isEmpty()) {
                     follows.saveAll(toSave);
-                    toSave.forEach(f -> notices.notify(f.getFollowerId(), f.getFollowedId(), NetworkNotificationType.FOLLOW_ACCEPTED, null));
+                    List<Long> approvedIds = toSave.stream().map(NetworkFollow::getFollowerId).toList();
+                    notices.notifyMany(approvedIds, userId, NetworkNotificationType.FOLLOW_ACCEPTED, null, null);
                 }
                 requests.deleteAll(waiting);
             }

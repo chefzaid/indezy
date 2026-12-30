@@ -178,8 +178,13 @@ public class NetworkCommunityService {
             if (community.isPrivate()) {
                 // A private community: a request, told to its moderators.
                 joining.setPending(true);
-                in(community.getId()).stream().filter(NetworkCommunityMember::isModerator).forEach(moderator ->
-                    notices.notify(moderator.getUserId(), userId, NetworkNotificationType.COMMUNITY_REQUEST, null, community.getId()));
+                List<Long> moderatorIds = in(community.getId()).stream()
+                    .filter(NetworkCommunityMember::isModerator)
+                    .map(NetworkCommunityMember::getUserId)
+                    .toList();
+                if (!moderatorIds.isEmpty()) {
+                    notices.notifyMany(moderatorIds, userId, NetworkNotificationType.COMMUNITY_REQUEST, null, community.getId());
+                }
             }
             memberships.save(joining);
         }

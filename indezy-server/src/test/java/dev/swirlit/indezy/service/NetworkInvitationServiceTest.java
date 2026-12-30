@@ -201,7 +201,7 @@ class NetworkInvitationServiceTest {
         assertThatThrownBy(() -> service.cancel(1L, 100L)).isInstanceOf(InvalidStateException.class);
         assertThatThrownBy(() -> service.resend(1L, 100L)).isInstanceOf(InvalidStateException.class);
 
-        // Joined event notifies inviter
+        // Joined event notifies inviters in batch
         User joinedUser = new User();
         joinedUser.setId(55L);
         joinedUser.setEmail("alice@peer.fr");
@@ -210,7 +210,8 @@ class NetworkInvitationServiceTest {
         pending.setInviterId(1L);
         when(invitations.findByEmailHashAndJoinedAtIsNull(hash)).thenReturn(List.of(pending));
         service.joined(new NetworkMemberJoined(55L));
-        verify(notices).notify(1L, 55L, NetworkNotificationType.INVITE_JOINED, null);
+        verify(notices).notifyMany(List.of(1L), 55L, NetworkNotificationType.INVITE_JOINED, null, null);
+        assertThat(pending.getJoinedAt()).isNotNull();
 
         when(invitations.findByToken("missing")).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.read("missing")).isInstanceOf(ResourceNotFoundException.class);

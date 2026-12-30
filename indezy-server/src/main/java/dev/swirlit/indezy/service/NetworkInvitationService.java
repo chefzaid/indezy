@@ -35,6 +35,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
@@ -250,11 +251,16 @@ public class NetworkInvitationService {
     /** A new member was invited: each member who invited them is told. */
     @EventListener
     public void joined(NetworkMemberJoined joined) {
-        users.findById(joined.userId()).map(User::getEmail).map(NetworkInvitationService::hash).ifPresent(hash ->
-            invitations.findByEmailHashAndJoinedAtIsNull(hash).forEach(invitation -> {
-                invitation.setJoinedAt(LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())));
-                notices.notify(invitation.getInviterId(), joined.userId(), NetworkNotificationType.INVITE_JOINED, null);
-            }));
+        users.findById(joined.userId()).map(User::getEmail).map(NetworkInvitationService::hash).ifPresent(hash -> {
+            List<NetworkInvitation> pending = invitations.findByEmailHashAndJoinedAtIsNull(hash);
+            if (pending.isEmpty()) {
+                return;
+            }
+            LocalDateTime now = LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault()));
+            pending.forEach(invitation -> invitation.setJoinedAt(now));
+            List<Long> inviterIds = pending.stream().map(NetworkInvitation::getInviterId).toList();
+            notices.notifyMany(inviterIds, joined.userId(), NetworkNotificationType.INVITE_JOINED, null, null);
+        });
     }
 
     private NetworkInvitationDtos.ContactStanding standing(Long userId, Contact contact) {

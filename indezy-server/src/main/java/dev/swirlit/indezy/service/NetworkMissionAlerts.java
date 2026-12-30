@@ -60,10 +60,14 @@ public class NetworkMissionAlerts {
             return;
         }
         java.util.Map<Long, NetworkDtos.MemberCard> cards = network.liveCards(others);
-        List<NetworkMember> told = others.stream()
+        List<Long> toldIds = others.stream()
             .filter(member -> cards.containsKey(member.getUserId()) && matches(cards.get(member.getUserId()), asked, city))
-            .limit(TOLD_MAX).toList();
-        told.forEach(member -> notices.notify(member.getUserId(), post.getAuthorId(), NetworkNotificationType.MISSION_MATCH, post.getId()));
+            .limit(TOLD_MAX)
+            .map(NetworkMember::getUserId)
+            .toList();
+        if (!toldIds.isEmpty()) {
+            notices.notifyMany(toldIds, post.getAuthorId(), NetworkNotificationType.MISSION_MATCH, post.getId(), null);
+        }
     }
 
     /** Active members who may read this mission post: scoped to followers for a private author and members for a private community. */

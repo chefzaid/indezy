@@ -12,7 +12,8 @@ import lombok.Setter;
 @Entity
 @Table(name = "network_community_members",
     uniqueConstraints = @UniqueConstraint(name = "uk_network_community_members", columnNames = {"community_id", "user_id"}), indexes = {
-    @Index(name = "idx_network_community_members_user", columnList = "user_id")
+    @Index(name = "idx_network_community_members_user", columnList = "user_id"),
+    @Index(name = "idx_network_community_members_active", columnList = "removed, pending, community_id")
 })
 @Getter
 @Setter

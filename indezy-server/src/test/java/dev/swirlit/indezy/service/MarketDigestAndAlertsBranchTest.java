@@ -145,7 +145,7 @@ class MarketDigestAndAlertsBranchTest {
         when(network.liveCards(List.of(follower))).thenReturn(Map.of(2L, matchCard));
 
         alerts.published(post);
-        verify(notices).notify(2L, 1L, NetworkNotificationType.MISSION_MATCH, 2L);
+        verify(notices).notifyMany(List.of(2L), 1L, NetworkNotificationType.MISSION_MATCH, 2L, null);
 
         author.setPrivateCard(false);
         when(communityMembers.findByCommunityIdAndRemovedFalseOrderByCreatedAtAsc(10L)).thenReturn(List.of(pendingCm));

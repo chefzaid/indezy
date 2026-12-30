@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -223,11 +224,20 @@ public class NetworkIdeaService {
             throw new InvalidStateException("A merged idea is not merged again, nor merged into");
         }
         Set<Long> already = new HashSet<>(votes.findByIdeaId(intoId).stream().map(NetworkIdeaVote::getUserId).toList());
+        List<NetworkIdeaVote> movedVotes = new ArrayList<>();
+        List<Long> movedVoters = new ArrayList<>();
         for (NetworkIdeaVote vote : votes.findByIdeaId(id)) {
             if (already.add(vote.getUserId())) {
-                vote(intoId, vote.getUserId());
-                notices.idea(vote.getUserId(), intoId);
+                NetworkIdeaVote moved = new NetworkIdeaVote();
+                moved.setIdeaId(intoId);
+                moved.setUserId(vote.getUserId());
+                movedVotes.add(moved);
+                movedVoters.add(vote.getUserId());
             }
+        }
+        if (!movedVotes.isEmpty()) {
+            votes.saveAll(movedVotes);
+            notices.ideas(movedVoters, intoId);
         }
         votes.deleteByIdeaId(id);
         duplicate.setStatus(NetworkIdeaStatus.MERGED);

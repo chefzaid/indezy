@@ -19,7 +19,8 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "account_sessions", indexes = {
     @Index(name = "idx_account_sessions_user", columnList = "user_id"),
-    @Index(name = "idx_account_sessions_expires_at", columnList = "expires_at")
+    @Index(name = "idx_account_sessions_expires_at", columnList = "expires_at"),
+    @Index(name = "idx_account_sessions_revoked_at", columnList = "revoked_at")
 })
 @Getter
 @Setter

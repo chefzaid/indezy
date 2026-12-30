@@ -227,4 +227,34 @@ class NetworkGroupServiceTest {
             .isInstanceOf(InvalidStateException.class)
             .hasMessageContaining("20");
     }
+
+    @Test
+    void purgeEmptyGroupDeletesReactionsFilesMessagesAndConversation() {
+        var msgRepo = mock(dev.swirlit.indezy.repository.NetworkMessageRepository.class);
+        var reactRepo = mock(dev.swirlit.indezy.repository.NetworkMessageReactionRepository.class);
+        var fileSvc = mock(NetworkFileService.class);
+        var netLimits = mock(NetworkLimits.class);
+        service.setConversationCleanup(msgRepo, reactRepo, fileSvc);
+        service.setNetworkLimits(netLimits);
+
+        NetworkConversation g = group(70L, 1L);
+        NetworkConversationMember m1 = membership(10L, 70L, 1L, LocalDateTime.of(2026, 6, 1, 9, 0));
+        dev.swirlit.indezy.model.NetworkMessage msg = new dev.swirlit.indezy.model.NetworkMessage();
+        msg.setId(501L);
+        when(conversations.findById(70L)).thenReturn(Optional.of(g));
+        when(participants.findByConversationIdAndUserId(70L, 1L)).thenReturn(Optional.of(m1));
+        when(participants.findByConversationId(70L)).thenReturn(List.of());
+        when(msgRepo.findByConversationIdOrderByIdAsc(70L)).thenReturn(List.of(msg));
+
+        service.leave(1L, 70L);
+
+        verify(reactRepo).deleteByMessageIdIn(List.of(501L));
+        verify(fileSvc).deleteForMessages(List.of(501L));
+        verify(msgRepo).deleteByConversationId(70L);
+        verify(conversations).delete(g);
+
+        // Empty message list skips reaction/file deletes cleanly
+        when(msgRepo.findByConversationIdOrderByIdAsc(70L)).thenReturn(List.of());
+        service.leave(1L, 70L);
+    }
 }

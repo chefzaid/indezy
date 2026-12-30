@@ -253,4 +253,78 @@ class ProspectionSequenceJobTest {
         assertThat(job.dispatchDue()).isEqualTo(1);
         assertThat(next.getStatus()).isEqualTo(CampaignRecipientStatus.COMPLETED);
     }
+
+    @Test
+    void coversDncStopUnexpectedRuntimeErrorMissingStepBookingEdgeCasesAndConcurrentAdvance() {
+        // 1) InvalidStateException containing "not to be contacted" stops recipient with STOPPED_DNC
+        CampaignRecipient dncAtSend = recipient(10L, 1, NOW.minusSeconds(60));
+        // 2) Unexpected RuntimeException leaves recipient ACTIVE for retry after lease
+        CampaignRecipient transientErr = recipient(11L, 1, NOW.minusSeconds(60));
+        // 3) No matching step marks recipient COMPLETED immediately
+        CampaignRecipient missingStep = recipient(12L, 99, NOW.minusSeconds(60));
+        // 4) Recipient already paused / future nextSendAt skipped cleanly
+        CampaignRecipient futureSlot = recipient(13L, 1, NOW.plusSeconds(600));
+        // 5) Missing owner freelance skips cleanly
+        CampaignRecipient noFreelance = recipient(14L, 1, NOW.minusSeconds(60));
+        noFreelance.setFreelanceId(999L);
+
+        when(recipients.findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(eq(CampaignRecipientStatus.ACTIVE), eq(NOW), any()))
+            .thenReturn(List.of(dncAtSend, transientErr, missingStep, futureSlot, noFreelance));
+        when(recipients.findById(10L)).thenReturn(Optional.of(dncAtSend));
+        when(recipients.findById(11L)).thenReturn(Optional.of(transientErr));
+        when(recipients.findById(12L)).thenReturn(Optional.of(missingStep));
+        when(recipients.findById(13L)).thenReturn(Optional.of(futureSlot));
+        when(recipients.findById(14L)).thenReturn(Optional.of(noFreelance));
+
+        when(contacts.findById(100L)).thenReturn(Optional.of(activeContact()));
+        when(freelances.findById(7L)).thenReturn(Optional.of(freelance()));
+        when(freelances.findById(999L)).thenReturn(Optional.empty());
+        User englishOwner = activeUser();
+        englishOwner.setLanguagePreference("en");
+        when(users.findByEmail("alice@indezy.test")).thenReturn(Optional.of(englishOwner));
+        // Own campaign email interaction does NOT trigger REPLIED
+        ContactInteraction ownEmail = new ContactInteraction();
+        ownEmail.setCampaignId(10L);
+        ownEmail.setEmailSentAt(Instant.parse("2026-10-12T10:00:00Z"));
+        ownEmail.setCreatedAt(LocalDateTime.of(2026, 10, 12, 10, 0));
+        when(interactions.findByContactIdOrderByOccurredOnDescIdDesc(100L)).thenReturn(List.of(ownEmail));
+        when(steps.findByCampaignIdOrderByStepOrderAsc(10L)).thenReturn(List.of(
+            step(1, 0, "Hello {{fullName}}", "Book here: {{bookingLink}}", true)));
+        // Disabled booking page -> activeBookingUrl returns null
+        BookingPage disabledPage = new BookingPage();
+        disabledPage.setEnabled(false);
+        disabledPage.setSlug("alice-call");
+        when(bookingPages.findByFreelanceId(7L)).thenReturn(Optional.of(disabledPage));
+
+        doThrow(new InvalidStateException("Contact asked not to be contacted"))
+            .doThrow(new IllegalStateException("SMTP timeout"))
+            .when(contactEmails).send(eq(42L), eq(7L), eq(100L), any());
+
+        assertThat(job.dispatchDue()).isZero();
+        assertThat(dncAtSend.getStatus()).isEqualTo(CampaignRecipientStatus.STOPPED_DNC);
+        assertThat(dncAtSend.getNextSendAt()).isNull();
+        assertThat(transientErr.getStatus()).isEqualTo(CampaignRecipientStatus.ACTIVE);
+        assertThat(missingStep.getStatus()).isEqualTo(CampaignRecipientStatus.COMPLETED);
+        assertThat(futureSlot.getStatus()).isEqualTo(CampaignRecipientStatus.ACTIVE);
+        assertThat(noFreelance.getStatus()).isEqualTo(CampaignRecipientStatus.ACTIVE);
+
+        // 6) Booking link already embedded via {{bookingLink}} is not duplicated; advanceAfterSend skips when status changed concurrently
+        CampaignRecipient embedded = recipient(15L, 1, NOW.minusSeconds(60));
+        CampaignRecipient pausedAfterSend = recipient(15L, 1, NOW.minusSeconds(60));
+        pausedAfterSend.setStatus(CampaignRecipientStatus.PAUSED);
+        BookingPage activePage = new BookingPage();
+        activePage.setEnabled(true);
+        activePage.setSlug("alice-call");
+        when(bookingPages.findByFreelanceId(7L)).thenReturn(Optional.of(activePage));
+        when(recipients.findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(eq(CampaignRecipientStatus.ACTIVE), eq(NOW), any()))
+            .thenReturn(List.of(embedded));
+        when(recipients.findById(15L)).thenReturn(Optional.of(embedded), Optional.of(pausedAfterSend));
+        org.mockito.Mockito.reset(contactEmails);
+
+        assertThat(job.dispatchDue()).isEqualTo(1);
+        ArgumentCaptor<ContactEmailService.Message> cap = ArgumentCaptor.forClass(ContactEmailService.Message.class);
+        verify(contactEmails).send(eq(42L), eq(7L), eq(100L), cap.capture());
+        assertThat(cap.getValue().body()).isEqualTo("Book here: https://indezy.test/book/alice-call");
+        assertThat(cap.getValue().language()).isEqualTo(dev.swirlit.indezy.model.enums.DocumentLanguage.EN);
+    }
 }
