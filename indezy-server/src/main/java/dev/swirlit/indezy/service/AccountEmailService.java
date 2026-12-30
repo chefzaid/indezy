@@ -127,28 +127,32 @@ public class AccountEmailService {
      * Sets the new password the link was sent for, within the hour: the link then works no more, every session of the
      * account ends, and a session opens here. A password reset also confirms the address it was sent to.
      */
-    @Transactional
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public User reset(String token, String password) {
-        User user = users.findByPasswordResetHash(hash(token))
-            .filter(User::isActive)
-            .filter(found -> found.getPasswordResetExpiresAt() != null && found.getPasswordResetExpiresAt().isAfter(clock.instant()))
-            .orElseThrow(() -> new FieldRejectedException("token", "This link has expired or was already used: ask for a new one"));
-        user.setPasswordHash(passwords.encode(password));
-        user.setLastPasswordChange(java.time.LocalDateTime.now(clock));
-        user.setPasswordResetHash(null);
-        user.setPasswordResetExpiresAt(null);
-        if (unverified(user)) {
-            user.setEmailVerified(true);
-            user.setEmailVerificationHash(null);
-            user.setEmailVerificationExpiresAt(null);
-        }
-        sessions.endAll(user.getId());
-        ApiTokenService tokenService = this.apiTokens;
-        if (tokenService != null) {
-            tokenService.revokeAll(user.getId());
-        }
-        events.record(user.getId(), AccountEventType.PASSWORD_RESET, null);
-        return user;
+        String tokenHash = hash(token);
+        String encoded = passwords.encode(password);
+        return transactions.write(() -> {
+            User user = users.findByPasswordResetHash(tokenHash)
+                .filter(User::isActive)
+                .filter(found -> found.getPasswordResetExpiresAt() != null && found.getPasswordResetExpiresAt().isAfter(clock.instant()))
+                .orElseThrow(() -> new FieldRejectedException("token", "This link has expired or was already used: ask for a new one"));
+            user.setPasswordHash(encoded);
+            user.setLastPasswordChange(java.time.LocalDateTime.now(clock));
+            user.setPasswordResetHash(null);
+            user.setPasswordResetExpiresAt(null);
+            if (unverified(user)) {
+                user.setEmailVerified(true);
+                user.setEmailVerificationHash(null);
+                user.setEmailVerificationExpiresAt(null);
+            }
+            sessions.endAll(user.getId());
+            ApiTokenService tokenService = this.apiTokens;
+            if (tokenService != null) {
+                tokenService.revokeAll(user.getId());
+            }
+            events.record(user.getId(), AccountEventType.PASSWORD_RESET, null);
+            return user;
+        });
     }
 
     /** What registering answers while verification is required: no session, the email said to wait in the inbox. */

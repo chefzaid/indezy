@@ -126,16 +126,17 @@ public class VoiceCaptureAiService {
             throw new FieldRejectedException("transcript", "Transcript exceeds 3000 characters");
         }
 
-        record ParseContext(List<Client> clients, List<Contact> contacts, Project project, Contact contact) {
-        }
         ParseContext ctx = transactions.read(() -> {
-            List<Client> workspaceClients = clients.findByFreelanceId(freelanceId);
-            List<Contact> workspaceContacts = contacts.findByFreelanceId(freelanceId);
-            Project contextProject = req.projectId() == null ? null : projects.findById(req.projectId())
+            List<ClientSnapshot> workspaceClients = clients.findByFreelanceId(freelanceId).stream()
+                .map(ClientSnapshot::of).toList();
+            List<ContactSnapshot> workspaceContacts = contacts.findByFreelanceId(freelanceId).stream()
+                .map(ContactSnapshot::of).toList();
+            ProjectSnapshot contextProject = req.projectId() == null ? null : projects.findById(req.projectId())
                 .filter(p -> p.getFreelance() != null && Objects.equals(p.getFreelance().getId(), freelanceId))
+                .map(ProjectSnapshot::of)
                 .orElse(null);
-            Contact contextContact = req.contactId() == null ? null : workspaceContacts.stream()
-                .filter(c -> Objects.equals(c.getId(), req.contactId()))
+            ContactSnapshot contextContact = req.contactId() == null ? null : workspaceContacts.stream()
+                .filter(c -> Objects.equals(c.id(), req.contactId()))
                 .findFirst().orElse(null);
             return new ParseContext(workspaceClients, workspaceContacts, contextProject, contextContact);
         });
@@ -346,54 +347,79 @@ public class VoiceCaptureAiService {
         return remoteDays <= 0 ? dev.swirlit.indezy.model.enums.WorkMode.ONSITE : dev.swirlit.indezy.model.enums.WorkMode.HYBRID;
     }
 
-    private ParseResponse buildProposal(boolean usedAi, Extracted ext, List<Client> allClients,
-                                        List<Contact> allContacts, Project ctxProject, Contact ctxContact) {
+    private record ClientSnapshot(Long id, String companyName, String city, Boolean isFinal) {
+        static ClientSnapshot of(Client c) {
+            return c == null ? null : new ClientSnapshot(c.getId(), c.getCompanyName(), c.getCity(), c.getIsFinal());
+        }
+    }
+
+    private record ContactSnapshot(Long id, String firstName, String lastName, String fullName, String jobTitle,
+                                   String email, String phone, ClientSnapshot client) {
+        static ContactSnapshot of(Contact c) {
+            return c == null ? null : new ContactSnapshot(c.getId(), c.getFirstName(), c.getLastName(), c.getFullName(),
+                c.getJobTitle(), c.getEmail(), c.getPhone(), ClientSnapshot.of(c.getClient()));
+        }
+    }
+
+    private record ProjectSnapshot(Long id, String role, Integer dailyRate, ClientSnapshot client, ClientSnapshot middleman) {
+        static ProjectSnapshot of(Project p) {
+            return p == null ? null : new ProjectSnapshot(p.getId(), p.getRole(), p.getDailyRate(),
+                ClientSnapshot.of(p.getClient()), ClientSnapshot.of(p.getMiddleman()));
+        }
+    }
+
+    private record ParseContext(List<ClientSnapshot> clients, List<ContactSnapshot> contacts,
+                                ProjectSnapshot project, ContactSnapshot contact) {
+    }
+
+    private ParseResponse buildProposal(boolean usedAi, Extracted ext, List<ClientSnapshot> allClients,
+                                        List<ContactSnapshot> allContacts, ProjectSnapshot ctxProject, ContactSnapshot ctxContact) {
         String foldTranscript = fold(ext.rawTranscript);
-        Client matchedClient = ctxContact != null && ctxContact.getClient() != null ? ctxContact.getClient() :
-            (ctxProject != null && ctxProject.getClient() != null ? ctxProject.getClient() :
-                (ctxProject != null && ctxProject.getMiddleman() != null ? ctxProject.getMiddleman() :
+        ClientSnapshot matchedClient = ctxContact != null && ctxContact.client() != null ? ctxContact.client() :
+            (ctxProject != null && ctxProject.client() != null ? ctxProject.client() :
+                (ctxProject != null && ctxProject.middleman() != null ? ctxProject.middleman() :
                     matchClient(ext.companyName, foldTranscript, allClients)));
         List<CandidateRef> clientCandidates = allClients.stream()
-            .sorted(Comparator.comparingInt((Client c) -> scoreClient(c, ext.companyName, foldTranscript)).reversed())
+            .sorted(Comparator.comparingInt((ClientSnapshot c) -> scoreClient(c, ext.companyName, foldTranscript)).reversed())
             .limit(MAX_CANDIDATES)
-            .map(c -> new CandidateRef(c.getId(), c.getCompanyName(), c.getCity()))
+            .map(c -> new CandidateRef(c.id(), c.companyName(), c.city()))
             .toList();
 
-        Contact matchedContact = ctxContact != null ? ctxContact :
+        ContactSnapshot matchedContact = ctxContact != null ? ctxContact :
             matchContact(ext.contactFirst, ext.contactLast, ext.contactEmail, foldTranscript, allContacts);
         List<CandidateRef> contactCandidates = allContacts.stream()
-            .sorted(Comparator.comparingInt((Contact c) ->
+            .sorted(Comparator.comparingInt((ContactSnapshot c) ->
                 scoreContact(c, ext.contactFirst, ext.contactLast, ext.contactEmail, foldTranscript)).reversed())
             .limit(MAX_CANDIDATES)
-            .map(c -> new CandidateRef(c.getId(), c.getFullName(),
-                c.getClient() != null ? c.getClient().getCompanyName() : ""))
+            .map(c -> new CandidateRef(c.id(), c.fullName(),
+                c.client() != null ? c.client().companyName() : ""))
             .toList();
 
-        if (matchedClient == null && matchedContact != null && matchedContact.getClient() != null) {
-            matchedClient = matchedContact.getClient();
+        if (matchedClient == null && matchedContact != null && matchedContact.client() != null) {
+            matchedClient = matchedContact.client();
         }
 
         ClientProposal clientProposal = new ClientProposal(
-            matchedClient != null ? matchedClient.getId() : null,
-            matchedClient != null ? matchedClient.getCompanyName() : ext.companyName,
-            matchedClient != null ? matchedClient.getCity() : ext.companyCity,
-            matchedClient != null ? matchedClient.getIsFinal() : ext.companyIsFinal,
+            matchedClient != null ? matchedClient.id() : null,
+            matchedClient != null ? matchedClient.companyName() : ext.companyName,
+            matchedClient != null ? matchedClient.city() : ext.companyCity,
+            matchedClient != null ? matchedClient.isFinal() : ext.companyIsFinal,
             clientCandidates
         );
         ContactProposal contactProposal = new ContactProposal(
-            matchedContact != null ? matchedContact.getId() : null,
-            matchedContact != null ? matchedContact.getFirstName() : ext.contactFirst,
-            matchedContact != null ? matchedContact.getLastName() : ext.contactLast,
-            matchedContact != null ? matchedContact.getJobTitle() : ext.contactJobTitle,
-            matchedContact != null ? matchedContact.getEmail() : ext.contactEmail,
-            matchedContact != null ? matchedContact.getPhone() : ext.contactPhone,
+            matchedContact != null ? matchedContact.id() : null,
+            matchedContact != null ? matchedContact.firstName() : ext.contactFirst,
+            matchedContact != null ? matchedContact.lastName() : ext.contactLast,
+            matchedContact != null ? matchedContact.jobTitle() : ext.contactJobTitle,
+            matchedContact != null ? matchedContact.email() : ext.contactEmail,
+            matchedContact != null ? matchedContact.phone() : ext.contactPhone,
             contactCandidates
         );
         ProjectProposal projectProposal = new ProjectProposal(
             ext.hasOpportunity || ctxProject != null,
-            ctxProject != null ? ctxProject.getId() : null,
-            ctxProject != null ? ctxProject.getRole() : ext.role,
-            ext.dailyRate != null ? ext.dailyRate : (ctxProject != null ? ctxProject.getDailyRate() : null),
+            ctxProject != null ? ctxProject.id() : null,
+            ctxProject != null ? ctxProject.role() : ext.role,
+            ext.dailyRate != null ? ext.dailyRate : (ctxProject != null ? ctxProject.dailyRate() : null),
             ext.remoteDaysPerMonth,
             ext.workCity != null ? ext.workCity : ext.companyCity,
             ext.startDate,
@@ -469,10 +495,10 @@ public class VoiceCaptureAiService {
             summary, nextAction, nextLabel);
     }
 
-    private static Client matchClient(String companyName, String foldTranscript, List<Client> all) {
-        Client best = null;
+    private static ClientSnapshot matchClient(String companyName, String foldTranscript, List<ClientSnapshot> all) {
+        ClientSnapshot best = null;
         int bestScore = 0;
-        for (Client c : all) {
+        for (ClientSnapshot c : all) {
             int s = scoreClient(c, companyName, foldTranscript);
             if (s > bestScore) {
                 bestScore = s;
@@ -482,8 +508,8 @@ public class VoiceCaptureAiService {
         return bestScore >= 50 ? best : null;
     }
 
-    private static int scoreClient(Client c, String extractedName, String foldTranscript) {
-        String cn = fold(c.getCompanyName());
+    private static int scoreClient(ClientSnapshot c, String extractedName, String foldTranscript) {
+        String cn = fold(c.companyName());
         if (cn.length() < 2) {
             return 0;
         }
@@ -500,10 +526,10 @@ public class VoiceCaptureAiService {
         return 0;
     }
 
-    private static Contact matchContact(String first, String last, String email, String foldTranscript, List<Contact> all) {
-        Contact best = null;
+    private static ContactSnapshot matchContact(String first, String last, String email, String foldTranscript, List<ContactSnapshot> all) {
+        ContactSnapshot best = null;
         int bestScore = 0;
-        for (Contact c : all) {
+        for (ContactSnapshot c : all) {
             int s = scoreContact(c, first, last, email, foldTranscript);
             if (s > bestScore) {
                 bestScore = s;
@@ -513,12 +539,12 @@ public class VoiceCaptureAiService {
         return bestScore >= 60 ? best : null;
     }
 
-    private static int scoreContact(Contact c, String first, String last, String email, String foldTranscript) {
-        if (email != null && c.getEmail() != null && c.getEmail().equalsIgnoreCase(email)) {
+    private static int scoreContact(ContactSnapshot c, String first, String last, String email, String foldTranscript) {
+        if (email != null && c.email() != null && c.email().equalsIgnoreCase(email)) {
             return 100;
         }
-        String fn = fold(c.getFirstName());
-        String ln = fold(c.getLastName());
+        String fn = fold(c.firstName());
+        String ln = fold(c.lastName());
         String full = (fn + " " + ln).strip();
         if (full.length() >= 4 && foldTranscript.contains(full)) {
             return 90;

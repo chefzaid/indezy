@@ -177,6 +177,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             lower.endsWith("/ai-review") ||
             lower.endsWith("/ai-summary") ||
             lower.endsWith("/contract-analysis") ||
+            lower.endsWith("/mission-log/synthesize") ||
             (lower.startsWith("/network/reviews/client/") && lower.endsWith("/polish")) ||
             (lower.startsWith("/users/cv-profiles/") && lower.endsWith("/translate")) ||
             (lower.startsWith("/expenses/receipts/") && lower.endsWith("/reading"));
@@ -201,9 +202,15 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             lower.endsWith("/docx") ||
             lower.endsWith("/zip") ||
             lower.endsWith("/csv") ||
+            lower.endsWith("/dossier") ||
+            lower.endsWith("/style-preview") ||
+            lower.endsWith("/template-preview") ||
             lower.contains("/export") ||
             lower.contains("/import") ||
             lower.startsWith("/dossiers") ||
+            lower.startsWith("/expenses/report/") ||
+            (lower.startsWith("/users/billing/templates/") && (lower.endsWith("/starter") || lower.endsWith("/example"))) ||
+            lower.equals("/application-profile/cv") ||
             lower.equals("/users/cv-profiles/preview") ||
             lower.equals("/network/stream") ||
             lower.equals("/simulators/crossover") ||

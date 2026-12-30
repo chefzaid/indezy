@@ -206,6 +206,7 @@ public class AuthService {
      * request (a second tab, the app exchanging the identity on each load) created them at the same moment.
      */
     @RetriedOnRace
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public LoginResponse loginWithKeycloak(String accessToken, Boolean restore) {
         if (accessToken == null || accessToken.isBlank()) {
             throw new BadCredentialsException("Keycloak access token is missing");
@@ -221,30 +222,35 @@ public class AuthService {
         }
 
         String normalizedEmail = email.toLowerCase(Locale.ROOT);
-        // The account of the address whatever its case, one registered with capitals included; else a new one.
-        User user = AccountLookup.byTypedEmail(userRepository, normalizedEmail).orElseGet(() -> {
-            User created = new User();
-            String givenName = identity.getClaimAsString("given_name");
-            String familyName = identity.getClaimAsString("family_name");
-            created.setFirstName(valueOrFallback(givenName, username));
-            created.setLastName(valueOrFallback(familyName, "User"));
-            created.setEmail(normalizedEmail);
-            created.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString()));
-            created.applyNewAccountDefaults();
-            return userRepository.save(created);
-        });
-        if (!user.isActive() && !deletion.restorable(user)) {
-            throw new BadCredentialsException("Invalid account");
-        }
-        if (Boolean.TRUE.equals(user.getTwoFactorEnabled()) && user.getTwoFactorSecret() != null && !hasMfaAssertion(identity)) {
-            throw new TwoFactorRequiredException();
-        }
-        offHold(user, restore);
+        boolean exists = transactions.read(() -> AccountLookup.byTypedEmail(userRepository, normalizedEmail).isPresent());
+        String initialPasswordHash = exists ? null : passwordEncoder.encode(UUID.randomUUID().toString());
+        return transactions.write(() -> {
+            // The account of the address whatever its case, one registered with capitals included; else a new one.
+            User user = AccountLookup.byTypedEmail(userRepository, normalizedEmail).orElseGet(() -> {
+                User created = new User();
+                String givenName = identity.getClaimAsString("given_name");
+                String familyName = identity.getClaimAsString("family_name");
+                created.setFirstName(valueOrFallback(givenName, username));
+                created.setLastName(valueOrFallback(familyName, "User"));
+                created.setEmail(normalizedEmail);
+                created.setPasswordHash(initialPasswordHash != null ? initialPasswordHash :
+                    passwordEncoder.encode(UUID.randomUUID().toString()));
+                created.applyNewAccountDefaults();
+                return userRepository.save(created);
+            });
+            if (!user.isActive() && !deletion.restorable(user)) {
+                throw new BadCredentialsException("Invalid account");
+            }
+            if (Boolean.TRUE.equals(user.getTwoFactorEnabled()) && user.getTwoFactorSecret() != null && !hasMfaAssertion(identity)) {
+                throw new TwoFactorRequiredException();
+            }
+            offHold(user, restore);
 
-        Freelance freelance = ensureFreelanceProfile(user);
-        // The app exchanges the Keycloak identity on every load: the session its token belongs to goes on.
-        String token = sessions.resumeOrOpen(user, SignInMethod.KEYCLOAK, SecurityUtils.getCurrentSessionId());
-        return toLoginResponse(user, freelance.getId(), token);
+            Freelance freelance = ensureFreelanceProfile(user);
+            // The app exchanges the Keycloak identity on every load: the session its token belongs to goes on.
+            String token = sessions.resumeOrOpen(user, SignInMethod.KEYCLOAK, SecurityUtils.getCurrentSessionId());
+            return toLoginResponse(user, freelance.getId(), token);
+        });
     }
 
     /** Whether the Keycloak token asserts multi-factor authentication via its standard {@code amr} or {@code acr} claims. */

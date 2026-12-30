@@ -656,14 +656,23 @@ public class InvoiceService {
         return toDto(invoice);
     }
 
+    private Transactions tx = Transactions.inline();
+
+    @Autowired(required = false)
+    void setTransactions(Transactions transactions) {
+        if (transactions != null) {
+            this.tx = transactions;
+        }
+    }
+
     /** The invoice's PDF: as issued, or, for a draft, with the seller and the client as they are now. */
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile renderPdf(Long freelanceId, Long id) {
         return render(freelanceId, id, false);
     }
 
     /** The invoice as a Word file, a copy laid out like the PDF: the invoice sent stays the PDF (Factur-X). */
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile renderDocx(Long freelanceId, Long id) {
         return render(freelanceId, id, true);
     }
@@ -673,44 +682,51 @@ public class InvoiceService {
      * quotes' own colour and layout, its notes, signature box and terms as the form sets them; the latest invoice's
      * client and lines, or a sample's before the first, numbered and dated as if issued today; saved or not.
      */
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public dev.swirlit.indezy.pdf.PagePreview stylePreview(Long freelanceId, BillingIdentityDto identity, boolean quote, int page) {
         return stylePreview(freelanceId, identity, quote, page, DocumentLanguage.FR);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public dev.swirlit.indezy.pdf.PagePreview stylePreview(Long freelanceId, BillingIdentityDto identity, boolean quote, int page,
                                                            DocumentLanguage language) {
         DocumentLanguage lang = Objects.requireNonNullElse(language, DocumentLanguage.FR);
         boolean english = lang == DocumentLanguage.EN;
-        Invoice sample = new Invoice();
-        sample.setStatus(InvoiceStatus.ISSUED);
-        sample.setLanguage(lang);
-        java.util.Optional<Invoice> latest = invoices.findFirstByFreelanceIdOrderByCreatedAtDescIdDesc(freelanceId);
-        InvoiceBuyer buyer = latest.map(invoice -> invoice.getStatus() == InvoiceStatus.DRAFT ? clients.findById(invoice.getClientId())
-            .map(InvoiceService::buyer).orElseGet(InvoiceService::sampleBuyer) : invoice.getBuyer()).orElseGet(InvoiceService::sampleBuyer);
-        BigDecimal sampleVat = Boolean.TRUE.equals(identity.vatExempt()) ? BigDecimal.ZERO :
-            BigDecimal.valueOf(Objects.requireNonNullElse(identity.vatRate(), 20.0));
-        sample.setLines(latest.map(invoice -> List.copyOf(invoice.getLines())).filter(lines -> !lines.isEmpty())
-            .orElse(List.of(new InvoiceLine(english ? "Consulting (example)" : "Prestation de conseil (exemple)",
-                BigDecimal.valueOf(5), BigDecimal.valueOf(600), sampleVat))));
-        LocalDate today = LocalDate.now(clock.withZone(PARIS));
-        sample.setNumber(Objects.requireNonNullElse(identity.invoicePrefix(), "F") + today.getYear() + "-0042");
-        sample.setIssueDate(today);
-        sample.setDueDate(today.plusDays(Objects.requireNonNullElse(identity.paymentTermDays(), 30)));
+        record PreviewInput(Invoice sample, InvoiceBuyer buyer, byte[] termsPdf) {
+        }
+        PreviewInput input = tx.read(() -> {
+            Invoice sample = new Invoice();
+            sample.setStatus(InvoiceStatus.ISSUED);
+            sample.setLanguage(lang);
+            java.util.Optional<Invoice> latest = invoices.findFirstByFreelanceIdOrderByCreatedAtDescIdDesc(freelanceId);
+            InvoiceBuyer buyer = latest.map(invoice -> invoice.getStatus() == InvoiceStatus.DRAFT ? clients.findById(invoice.getClientId())
+                .map(InvoiceService::buyer).orElseGet(InvoiceService::sampleBuyer) : invoice.getBuyer()).orElseGet(InvoiceService::sampleBuyer);
+            BigDecimal sampleVat = Boolean.TRUE.equals(identity.vatExempt()) ? BigDecimal.ZERO :
+                BigDecimal.valueOf(Objects.requireNonNullElse(identity.vatRate(), 20.0));
+            sample.setLines(latest.map(invoice -> List.copyOf(invoice.getLines())).filter(lines -> !lines.isEmpty())
+                .orElse(List.of(new InvoiceLine(english ? "Consulting (example)" : "Prestation de conseil (exemple)",
+                    BigDecimal.valueOf(5), BigDecimal.valueOf(600), sampleVat))));
+            LocalDate today = LocalDate.now(clock.withZone(PARIS));
+            sample.setNumber(Objects.requireNonNullElse(identity.invoicePrefix(), "F") + today.getYear() + "-0042");
+            sample.setIssueDate(today);
+            sample.setDueDate(today.plusDays(Objects.requireNonNullElse(identity.paymentTermDays(), 30)));
+            byte[] termsPdf = quote && quotePdf != null && identity.quoteTermsFileId() != null && termsFiles != null ?
+                termsFiles.findByIdAndFreelanceId(identity.quoteTermsFileId(), freelanceId)
+                    .map(dev.swirlit.indezy.model.DocumentTermsFile::getContent).orElse(null) : null;
+            return new PreviewInput(sample, buyer, termsPdf);
+        });
+        Invoice sample = input.sample();
+        InvoiceBuyer buyer = input.buyer();
         if (quote && quotePdf != null) {
             Quote sampleQuote = new Quote();
             sampleQuote.setLanguage(lang);
             sampleQuote.setStatus(dev.swirlit.indezy.model.enums.QuoteStatus.SENT);
-            sampleQuote.setNumber("D" + today.getYear() + "-0042");
-            sampleQuote.setIssueDate(today);
+            sampleQuote.setNumber("D" + sample.getIssueDate().getYear() + "-0042");
+            sampleQuote.setIssueDate(sample.getIssueDate());
             sampleQuote.setNotes(identity.quoteNotes());
             sampleQuote.setLines(sample.getLines());
-            byte[] termsPdf = identity.quoteTermsFileId() == null || termsFiles == null ? null :
-                termsFiles.findByIdAndFreelanceId(identity.quoteTermsFileId(), freelanceId)
-                    .map(dev.swirlit.indezy.model.DocumentTermsFile::getContent).orElse(null);
             return dev.swirlit.indezy.pdf.PagePreview.of(quotePdf.render(sampleQuote, quoteSeller(identity), buyer, identity.paymentTermDays(),
-                identity.quoteTerms(), termsPdf), page);
+                identity.quoteTerms(), input.termsPdf()), page);
         }
         sample.setNotes(identity.invoiceNotes());
         return dev.swirlit.indezy.pdf.PagePreview.of(pdf.render(sample, quote ? quoteSeller(identity) : seller(identity), buyer), page);
@@ -725,21 +741,29 @@ public class InvoiceService {
     }
 
     /** The invoices' Word template filled with the latest invoice, or with a sample one before the first. */
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile previewTemplate(Long freelanceId) {
-        byte[] template = (templates == null ? java.util.Optional.<byte[]>empty() : templates.content(freelanceId, DocumentTemplateKind.INVOICE))
-            .orElseThrow(() -> new ResourceNotFoundException("No Word template for the invoices"));
-        java.util.Optional<Invoice> latest = invoices.findFirstByFreelanceIdOrderByCreatedAtDescIdDesc(freelanceId);
-        if (latest.isPresent()) {
-            return new ActivityReportService.PdfFile("apercu-modele-facture.docx", render(freelanceId, latest.get().getId(), true).content());
+        record TemplatePreviewInput(byte[] template, Long latestId, InvoiceSeller sampleSeller) {
+        }
+        TemplatePreviewInput input = tx.read(() -> {
+            byte[] template = (templates == null ? java.util.Optional.<byte[]>empty() : templates.content(freelanceId, DocumentTemplateKind.INVOICE))
+                .orElseThrow(() -> new ResourceNotFoundException("No Word template for the invoices"));
+            java.util.Optional<Invoice> latest = invoices.findFirstByFreelanceIdOrderByCreatedAtDescIdDesc(freelanceId);
+            if (latest.isPresent()) {
+                return new TemplatePreviewInput(template, latest.get().getId(), null);
+            }
+            InvoiceSeller seller = seller(BillingIdentityService.toDto(freelances.findById(freelanceId)
+                .orElseThrow(() -> new ResourceNotFoundException("Workspace not found"))));
+            return new TemplatePreviewInput(template, null, seller);
+        });
+        if (input.latestId() != null) {
+            return new ActivityReportService.PdfFile("apercu-modele-facture.docx", render(freelanceId, input.latestId(), true).content());
         }
         Invoice sample = new Invoice();
         sample.setStatus(InvoiceStatus.DRAFT);
         sample.setLanguage(DocumentLanguage.FR);
         sample.setLines(List.of(new InvoiceLine("Prestation de conseil (exemple)", BigDecimal.valueOf(5), BigDecimal.valueOf(600), BigDecimal.valueOf(20))));
-        InvoiceSeller seller = seller(BillingIdentityService.toDto(freelances.findById(freelanceId)
-            .orElseThrow(() -> new ResourceNotFoundException("Workspace not found"))));
-        return new ActivityReportService.PdfFile("apercu-modele-facture.docx", pdf.renderDocx(sample, seller, sampleBuyer(), template));
+        return new ActivityReportService.PdfFile("apercu-modele-facture.docx", pdf.renderDocx(sample, input.sampleSeller(), sampleBuyer(), input.template()));
     }
 
     /** The client of a sample document. */
@@ -751,20 +775,27 @@ public class InvoiceService {
     }
 
     private ActivityReportService.PdfFile render(Long freelanceId, Long id, boolean word) {
-        Invoice invoice = invoice(freelanceId, id);
-        boolean draft = invoice.getStatus() == InvoiceStatus.DRAFT;
-        InvoiceSeller seller = draft ? seller(BillingIdentityService.toDto(freelances.findById(freelanceId)
-            .orElseThrow(() -> new ResourceNotFoundException("Workspace not found")))) : invoice.getSeller();
-        InvoiceBuyer buyer = draft ? clients.findById(invoice.getClientId()).map(InvoiceService::buyer).orElseGet(InvoiceBuyer::new) :
-            invoice.getBuyer();
-        boolean english = invoice.getLanguage() == DocumentLanguage.EN;
-        String name = invoice.isCreditNote() ? (english ? "credit-note" : "avoir") :
-            invoice.isDeposit() ? (english ? "deposit-invoice" : "facture-acompte") :
-                (english ? "invoice" : "facture");
-        String fileName = name + "-" + (draft ? (invoice.getLanguage() == DocumentLanguage.EN ? "draft-" : "brouillon-") + invoice.getId() :
-            invoice.getNumber()) + (word ? ".docx" : ".pdf");
-        byte[] template = word && templates != null ? templates.content(freelanceId, DocumentTemplateKind.INVOICE).orElse(null) : null;
-        return new ActivityReportService.PdfFile(fileName, word ? pdf.renderDocx(invoice, seller, buyer, template) : pdf.render(invoice, seller, buyer));
+        record RenderData(Invoice invoice, InvoiceSeller seller, InvoiceBuyer buyer, String fileName, byte[] template) {
+        }
+        RenderData data = tx.read(() -> {
+            Invoice invoice = invoice(freelanceId, id);
+            boolean draft = invoice.getStatus() == InvoiceStatus.DRAFT;
+            InvoiceSeller seller = draft ? seller(BillingIdentityService.toDto(freelances.findById(freelanceId)
+                .orElseThrow(() -> new ResourceNotFoundException("Workspace not found")))) : invoice.getSeller();
+            InvoiceBuyer buyer = draft ? clients.findById(invoice.getClientId()).map(InvoiceService::buyer).orElseGet(InvoiceBuyer::new) :
+                invoice.getBuyer();
+            boolean english = invoice.getLanguage() == DocumentLanguage.EN;
+            String name = invoice.isCreditNote() ? (english ? "credit-note" : "avoir") :
+                invoice.isDeposit() ? (english ? "deposit-invoice" : "facture-acompte") :
+                    (english ? "invoice" : "facture");
+            String fileName = name + "-" + (draft ? (invoice.getLanguage() == DocumentLanguage.EN ? "draft-" : "brouillon-") + invoice.getId() :
+                invoice.getNumber()) + (word ? ".docx" : ".pdf");
+            byte[] template = word && templates != null ? templates.content(freelanceId, DocumentTemplateKind.INVOICE).orElse(null) : null;
+            return new RenderData(invoice, seller, buyer, fileName, template);
+        });
+        return new ActivityReportService.PdfFile(data.fileName(),
+            word ? pdf.renderDocx(data.invoice(), data.seller(), data.buyer(), data.template()) :
+                pdf.render(data.invoice(), data.seller(), data.buyer()));
     }
 
     /** The invoice a credit note credits (row-locked to prevent concurrent over-crediting). */

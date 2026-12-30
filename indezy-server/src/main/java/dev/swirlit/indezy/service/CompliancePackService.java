@@ -48,6 +48,14 @@ public class CompliancePackService {
     private final ComplianceDocumentRepository documents;
     private final FreelanceRepository freelances;
     private final Clock clock;
+    private Transactions tx = Transactions.inline();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setTransactions(Transactions transactions) {
+        if (transactions != null) {
+            this.tx = transactions;
+        }
+    }
     private UserRepository users;
 
     @Autowired(required = false)
@@ -105,24 +113,22 @@ public class CompliancePackService {
         return new ComplianceDtos.PublicPack(sharedBy, pack.getRecipient(), pack.getExpiresAt(), shared);
     }
 
-    /** All documents still in the pack bundled as one ZIP archive. */
-    @Transactional(readOnly = true)
+    /** All documents still in the pack bundled as one ZIP archive, built outside the DB transaction. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public ComplianceDocumentService.StoredFile zip(String token) {
-        CompliancePack pack = valid(token);
+        List<dev.swirlit.indezy.model.ComplianceDocument> docs = tx.read(() -> {
+            CompliancePack pack = valid(token);
+            List<Long> ids = pack.getDocumentIds().stream().sorted().toList();
+            return ids.isEmpty() ? List.of() : documents.findByFreelanceIdAndIdInOrderByIdAsc(pack.getFreelanceId(), ids);
+        });
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Set<String> usedNames = new HashSet<>();
         try (ZipOutputStream zos = new ZipOutputStream(out)) {
-            for (Long docId : pack.getDocumentIds().stream().sorted().toList()) {
-                documents.findByIdAndFreelanceId(docId, pack.getFreelanceId()).ifPresent(doc -> {
-                    String entryName = uniqueEntryName(doc.getFileName(), usedNames);
-                    try {
-                        zos.putNextEntry(new ZipEntry(entryName));
-                        zos.write(doc.getContent());
-                        zos.closeEntry();
-                    } catch (IOException e) {
-                        throw new UncheckedIOException("Could not write compliance pack zip entry", e);
-                    }
-                });
+            for (dev.swirlit.indezy.model.ComplianceDocument doc : docs) {
+                String entryName = uniqueEntryName(doc.getFileName(), usedNames);
+                zos.putNextEntry(new ZipEntry(entryName));
+                zos.write(doc.getContent());
+                zos.closeEntry();
             }
         } catch (IOException e) {
             throw new UncheckedIOException("Could not build compliance pack zip", e);

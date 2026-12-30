@@ -146,10 +146,19 @@ public class CvVersionService {
         return dto(versions.saveAndFlush(version), anchors(freelanceId), null);
     }
 
+    private Transactions tx = Transactions.inline();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setTransactions(Transactions transactions) {
+        if (transactions != null) {
+            this.tx = transactions;
+        }
+    }
+
     /** The version's dossier, named or anonymized, as a PDF or a Word document, drawn from the profile's facts now. */
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile file(Long userId, Long freelanceId, Long projectId, Long id, DossierLayout layout, DossierFormat format) {
-        return render(userId, freelanceId, dto(owned(projectId, id), anchors(freelanceId), null), layout, format);
+        return renderOutsideTx(userId, freelanceId, () -> dto(owned(projectId, id), anchors(freelanceId), null), layout, format);
     }
 
     /** Whether the version is one of the opportunity's in the workspace; asked rather than thrown inside another transaction. */
@@ -183,14 +192,21 @@ public class CvVersionService {
     }
 
     /** A version of the workspace's dossier, as {@link #file} draws it. */
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile file(Long userId, Long freelanceId, Long id, DossierLayout layout, DossierFormat format) {
-        return render(userId, freelanceId, find(freelanceId, id), layout, format);
+        return renderOutsideTx(userId, freelanceId, () -> find(freelanceId, id), layout, format);
     }
 
-    private ActivityReportService.PdfFile render(Long userId, Long freelanceId, Version version, DossierLayout layout, DossierFormat format) {
-        return dossiers.render(CvRewriteAiService.applied(dossiers.dossier(userId, freelanceId, layout), version.wording()), version.language(),
-            format, profiles.defaultLook(userId, freelanceId, layout));
+    private ActivityReportService.PdfFile renderOutsideTx(Long userId, Long freelanceId, java.util.function.Supplier<Version> versionSupplier,
+                                                          DossierLayout layout, DossierFormat format) {
+        record RenderInput(DossierDto dossier, DocumentLanguage language, dev.swirlit.indezy.pdf.DossierLook look) {
+        }
+        RenderInput input = tx.read(() -> {
+            Version version = versionSupplier.get();
+            DossierDto shaped = CvRewriteAiService.applied(dossiers.dossier(userId, freelanceId, layout), version.wording());
+            return new RenderInput(shaped, version.language(), profiles.defaultLook(userId, freelanceId, layout));
+        });
+        return dossiers.render(input.dossier(), input.language(), format, input.look());
     }
 
     /** The version's wording as a review again, against the profile as it is now, to edit and keep as a new version. */

@@ -125,12 +125,14 @@ public class Project extends BaseEntity {
 
     /** The contract's points checked before signing the mission. */
     @ElementCollection
+    @org.hibernate.annotations.BatchSize(size = 50)
     @CollectionTable(name = "project_contract_checks", joinColumns = @JoinColumn(name = "project_id"),
         indexes = @jakarta.persistence.Index(name = "idx_project_contract_checks_project", columnList = "project_id"))
     @OrderColumn(name = "position")
     private List<ContractCheck> contractChecks = new ArrayList<>();
 
     @ElementCollection
+    @org.hibernate.annotations.BatchSize(size = 50)
     @CollectionTable(name = "project_documents", joinColumns = @JoinColumn(name = "project_id"),
         indexes = @Index(name = "idx_project_documents_project", columnList = "project_id"))
     @Column(name = "document_path")

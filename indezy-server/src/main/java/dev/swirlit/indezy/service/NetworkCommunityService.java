@@ -54,6 +54,12 @@ public class NetworkCommunityService {
     private final NetworkPostRepository posts;
     private final AdminService admin;
     private final NetworkNotificationService notices;
+    private NetworkLimits limits;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setLimits(NetworkLimits networkLimits) {
+        this.limits = networkLimits;
+    }
 
     /** The communities, those the reader is in first, then the largest; those whose name holds what was typed when asked. */
     @Transactional(readOnly = true)
@@ -79,6 +85,9 @@ public class NetworkCommunityService {
     @Transactional
     public NetworkCommunityDtos.Community create(Long userId, NetworkCommunityDtos.NewCommunity request) {
         network.requireMember(userId);
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         if (communities.countByCreatorId(userId) >= CREATED_MAX) {
             throw new InvalidStateException("A member creates " + CREATED_MAX + " communities at most");
         }

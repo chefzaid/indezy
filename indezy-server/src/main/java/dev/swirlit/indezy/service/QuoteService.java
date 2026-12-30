@@ -244,57 +244,81 @@ public class QuoteService {
         return quote;
     }
 
+    private Transactions tx = Transactions.inline();
+
+    @Autowired(required = false)
+    void setTransactions(Transactions transactions) {
+        if (transactions != null) {
+            this.tx = transactions;
+        }
+    }
+
     /** The quote's PDF: as sent, or, for a draft, with the seller, its payment term and the client as they are now. */
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile renderPdf(Long freelanceId, Long id) {
         return render(freelanceId, id, false);
     }
 
     /** The quote as a Word file laid out like its PDF. */
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile renderDocx(Long freelanceId, Long id) {
         return render(freelanceId, id, true);
     }
 
     /** The quotes' Word template filled with the latest quote, or with a sample one before the first. */
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile previewTemplate(Long freelanceId) {
-        byte[] template = (templates == null ? java.util.Optional.<byte[]>empty() : templates.content(freelanceId, DocumentTemplateKind.QUOTE))
-            .orElseThrow(() -> new dev.swirlit.indezy.exception.ResourceNotFoundException("No Word template for the quotes"));
-        java.util.Optional<Quote> latest = quotes.findFirstByFreelanceIdOrderByCreatedAtDescIdDesc(freelanceId);
-        if (latest.isPresent()) {
-            return new ActivityReportService.PdfFile("apercu-modele-devis.docx", render(freelanceId, latest.get().getId(), true).content());
+        record PreviewInput(byte[] template, Long latestId, BillingIdentityDto identity) {
+        }
+        PreviewInput input = tx.read(() -> {
+            byte[] template = (templates == null ? java.util.Optional.<byte[]>empty() : templates.content(freelanceId, DocumentTemplateKind.QUOTE))
+                .orElseThrow(() -> new dev.swirlit.indezy.exception.ResourceNotFoundException("No Word template for the quotes"));
+            java.util.Optional<Quote> latest = quotes.findFirstByFreelanceIdOrderByCreatedAtDescIdDesc(freelanceId);
+            if (latest.isPresent()) {
+                return new PreviewInput(template, latest.get().getId(), null);
+            }
+            return new PreviewInput(template, null, identity(freelanceId));
+        });
+        if (input.latestId() != null) {
+            return new ActivityReportService.PdfFile("apercu-modele-devis.docx", render(freelanceId, input.latestId(), true).content());
         }
         Quote sample = new Quote();
         sample.setLanguage(DocumentLanguage.FR);
         sample.setLines(List.of(new InvoiceLine("Prestation de conseil (exemple)", java.math.BigDecimal.valueOf(5), java.math.BigDecimal.valueOf(600),
             java.math.BigDecimal.valueOf(20))));
-        BillingIdentityDto identity = identity(freelanceId);
+        BillingIdentityDto identity = input.identity();
         return new ActivityReportService.PdfFile("apercu-modele-devis.docx", pdf.renderDocx(sample, InvoiceService.quoteSeller(identity),
-            InvoiceService.sampleBuyer(), identity.paymentTermDays(), identity.quoteTerms(), identity.quoteTermsFileId() != null, template));
+            InvoiceService.sampleBuyer(), identity.paymentTermDays(), identity.quoteTerms(), identity.quoteTermsFileId() != null, input.template()));
     }
 
     private ActivityReportService.PdfFile render(Long freelanceId, Long id, boolean word) {
-        Quote quote = quote(freelanceId, id);
-        boolean draft = quote.getStatus() == QuoteStatus.DRAFT;
-        BillingIdentityDto identity = draft ? identity(freelanceId) : null;
-        InvoiceSeller seller = draft ? InvoiceService.quoteSeller(identity) : quote.getSeller();
-        InvoiceBuyer buyer = draft ? clients.findById(quote.getClientId()).map(InvoiceService::buyer).orElseGet(InvoiceBuyer::new) :
-            quote.getBuyer();
-        Integer paymentTermDays = draft ? identity.paymentTermDays() : quote.getPaymentTermDays();
-        boolean english = quote.getLanguage() == DocumentLanguage.EN;
-        String fileName = (english ? "quote-" : "devis-") + (draft ? (english ? "draft-" : "brouillon-") + quote.getId() : quote.getNumber()) +
-            (word ? ".docx" : ".pdf");
-        Long termsFile = draft ? identity.quoteTermsFileId() : quote.getTermsFileId();
-        String terms = draft ? identity.quoteTerms() : quote.getTerms();
-        if (word) {
-            byte[] template = templates == null ? null : templates.content(freelanceId, DocumentTemplateKind.QUOTE).orElse(null);
-            return new ActivityReportService.PdfFile(fileName, pdf.renderDocx(quote, seller, buyer, paymentTermDays, terms, termsFile != null,
-                template));
+        record RenderData(Quote quote, InvoiceSeller seller, InvoiceBuyer buyer, Integer paymentTermDays,
+                          String terms, boolean hasTermsFile, String fileName, byte[] template, byte[] termsPdf) {
         }
-        byte[] termsPdf = termsFile == null || termsFiles == null ? null :
-            termsFiles.findByIdAndFreelanceId(termsFile, freelanceId).map(DocumentTermsFile::getContent).orElse(null);
-        return new ActivityReportService.PdfFile(fileName, pdf.render(quote, seller, buyer, paymentTermDays, terms, termsPdf));
+        RenderData data = tx.read(() -> {
+            Quote quote = quote(freelanceId, id);
+            boolean draft = quote.getStatus() == QuoteStatus.DRAFT;
+            BillingIdentityDto identity = draft ? identity(freelanceId) : null;
+            InvoiceSeller seller = draft ? InvoiceService.quoteSeller(identity) : quote.getSeller();
+            InvoiceBuyer buyer = draft ? clients.findById(quote.getClientId()).map(InvoiceService::buyer).orElseGet(InvoiceBuyer::new) :
+                quote.getBuyer();
+            Integer paymentTermDays = draft ? identity.paymentTermDays() : quote.getPaymentTermDays();
+            boolean english = quote.getLanguage() == DocumentLanguage.EN;
+            String fileName = (english ? "quote-" : "devis-") + (draft ? (english ? "draft-" : "brouillon-") + quote.getId() : quote.getNumber()) +
+                (word ? ".docx" : ".pdf");
+            Long termsFile = draft ? identity.quoteTermsFileId() : quote.getTermsFileId();
+            String terms = draft ? identity.quoteTerms() : quote.getTerms();
+            byte[] template = word && templates != null ? templates.content(freelanceId, DocumentTemplateKind.QUOTE).orElse(null) : null;
+            byte[] termsPdf = !word && termsFile != null && termsFiles != null ?
+                termsFiles.findByIdAndFreelanceId(termsFile, freelanceId).map(DocumentTermsFile::getContent).orElse(null) : null;
+            return new RenderData(quote, seller, buyer, paymentTermDays, terms, termsFile != null, fileName, template, termsPdf);
+        });
+        if (word) {
+            return new ActivityReportService.PdfFile(data.fileName(),
+                pdf.renderDocx(data.quote(), data.seller(), data.buyer(), data.paymentTermDays(), data.terms(), data.hasTermsFile(), data.template()));
+        }
+        return new ActivityReportService.PdfFile(data.fileName(),
+            pdf.render(data.quote(), data.seller(), data.buyer(), data.paymentTermDays(), data.terms(), data.termsPdf()));
     }
 
     private String nextNumber(Long freelanceId, int year) {

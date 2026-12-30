@@ -297,9 +297,17 @@ public class ActivityReportService {
 
     @Transactional(readOnly = true)
     public Optional<DecisionNotice> decisionNotice(String token) {
-        ActivityReport report = findByToken(token);
+        return toDecisionNotice(findByToken(token));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<DecisionNotice> decisionNoticeById(Long reportId) {
+        return activityReportRepository.findById(reportId).flatMap(ActivityReportService::toDecisionNotice);
+    }
+
+    private static Optional<DecisionNotice> toDecisionNotice(ActivityReport report) {
         Project project = report.getProject();
-        if (report.getStatus() != ActivityReportStatus.VALIDATED && report.getStatus() != ActivityReportStatus.REJECTED) {
+        if (project == null || (report.getStatus() != ActivityReportStatus.VALIDATED && report.getStatus() != ActivityReportStatus.REJECTED)) {
             return Optional.empty();
         }
         String freelancerEmail = project.getFreelance().getEmail();
@@ -378,15 +386,27 @@ public class ActivityReportService {
         return toDto(project, saved, true);
     }
 
-    @Transactional(readOnly = true)
+    private Transactions tx = Transactions.inline();
+
+    @Autowired(required = false)
+    void setTransactions(Transactions transactions) {
+        if (transactions != null) {
+            this.tx = transactions;
+        }
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public PdfFile renderPdf(Long projectId, YearMonth month) {
         return renderPdf(projectId, month, false);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public PdfFile renderPdf(Long projectId, YearMonth month, boolean includeMissionLog) {
-        findProject(projectId);
-        return renderPdf(requireReport(projectId, month), includeMissionLog);
+        RenderInput input = tx.read(() -> {
+            findProject(projectId);
+            return prepareRender(requireReport(projectId, month), includeMissionLog);
+        });
+        return renderPrepared(input);
     }
 
     /** The report behind a validation link, as the validator sees it. */
@@ -395,9 +415,10 @@ public class ActivityReportService {
         return toPublicDto(findByToken(token));
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public PdfFile renderPublicPdf(String token) {
-        return renderPdf(findByToken(token));
+        RenderInput input = tx.read(() -> prepareRender(findByToken(token), false));
+        return renderPrepared(input);
     }
 
     /** Records the validator's approval or rejection; a submitted report can be decided once. */
@@ -675,11 +696,10 @@ public class ActivityReportService {
         this.missionLogService = service;
     }
 
-    private PdfFile renderPdf(ActivityReport report) {
-        return renderPdf(report, false);
+    private record RenderInput(String fileName, ActivityReportDocument document, List<String> logBullets) {
     }
 
-    private PdfFile renderPdf(ActivityReport report, boolean includeMissionLog) {
+    private RenderInput prepareRender(ActivityReport report, boolean includeMissionLog) {
         Project project = report.getProject();
         List<String> logBullets = includeMissionLog && missionLogService != null ?
             missionLogService.monthlyCraBullets(project.getId(), report.getPeriod()) : List.of();
@@ -689,8 +709,17 @@ public class ActivityReportService {
             project.getRole(), report.getPeriod(), report.getDays(), report.getComment(), report.getStatus(),
             report.getValidatorName(), report.getDecidedAt(), report.getDecisionComment(),
             company(project.getFreelance(), templateOf(project).language()));
-        byte[] content = logBullets.isEmpty() ? pdfRenderer.render(document) : pdfRenderer.render(document, logBullets);
-        return new PdfFile(fileName(project, report.getPeriod()), content);
+        return new RenderInput(fileName(project, report.getPeriod()), document, logBullets);
+    }
+
+    private PdfFile renderPrepared(RenderInput input) {
+        byte[] content = input.logBullets().isEmpty() ? pdfRenderer.render(input.document()) :
+            pdfRenderer.render(input.document(), input.logBullets());
+        return new PdfFile(input.fileName(), content);
+    }
+
+    private PdfFile renderPdf(ActivityReport report) {
+        return renderPrepared(prepareRender(report, false));
     }
 
     /** The freelancer's company as the invoices print it, from the same company settings, and their email and phone. */

@@ -147,22 +147,32 @@ public class BillingIdentityService {
         return billing;
     }
 
+    private Transactions tx = Transactions.inline();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setTransactions(Transactions transactions) {
+        if (transactions != null) {
+            this.tx = transactions;
+        }
+    }
+
     /**
      * A Word template to start from, in the style the documents of that kind take today (see
      * {@link dev.swirlit.indezy.pdf.StarterTemplate}), or in one of the built-in layouts; {@code theme} null for the documents' own.
      */
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public byte[] starterTemplate(Long freelanceId, DocumentTemplateKind kind, DocumentLanguage language, DocumentTheme theme) {
-        return StarterTemplate.write(kind, language, sellerOf(freelanceId, kind), theme);
+        InvoiceSeller seller = tx.read(() -> sellerOf(freelanceId, kind));
+        return StarterTemplate.write(kind, language, seller, theme);
     }
 
     /**
      * The starter template filled with a sample document numbered and dated today, in the language given: what the
      * template becomes once uploaded, to see before editing it.
      */
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public byte[] starterExample(Long freelanceId, DocumentTemplateKind kind, DocumentLanguage language, DocumentTheme theme) {
-        BillingIdentityDto identity = toDto(freelance(freelanceId));
+        BillingIdentityDto identity = tx.read(() -> toDto(freelance(freelanceId)));
         InvoiceSeller seller = kind == DocumentTemplateKind.QUOTE ? InvoiceService.quoteSeller(identity) : InvoiceService.seller(identity);
         byte[] starter = StarterTemplate.write(kind, language, seller, theme);
         boolean english = language == DocumentLanguage.EN;

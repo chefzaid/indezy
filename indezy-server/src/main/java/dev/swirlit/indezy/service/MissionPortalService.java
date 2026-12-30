@@ -79,6 +79,9 @@ public class MissionPortalService {
     private final Clock clock;
     private UserRepository users;
     private ResendMailer mailer;
+    private WebhookService webhooks;
+    private ActivityReportEmails activityReportEmails;
+    private Transactions tx = Transactions.inline();
 
     @Value("${indezy.public-url:https://indezy.swirlit.dev}")
     private String publicUrl;
@@ -91,6 +94,15 @@ public class MissionPortalService {
     @Autowired(required = false)
     void setMailer(ResendMailer mailSender) {
         this.mailer = mailSender;
+    }
+
+    @Autowired(required = false)
+    void setDecisionHooks(WebhookService webhookService, ActivityReportEmails reportEmails, Transactions transactions) {
+        this.webhooks = webhookService;
+        this.activityReportEmails = reportEmails;
+        if (transactions != null) {
+            this.tx = transactions;
+        }
     }
 
     @Transactional(readOnly = true)
@@ -245,50 +257,76 @@ public class MissionPortalService {
         );
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile craPdf(String token, Long reportId) {
-        MissionPortalLink link = requireValidToken(token);
-        if (!link.isShowCras()) {
-            throw new ResourceNotFoundException("Not available");
+        record CraKey(Long projectId, YearMonth period) {
         }
-        ActivityReport report = reports.findById(reportId)
-            .filter(r -> r.getProject() != null && Objects.equals(r.getProject().getId(), link.getProjectId()) &&
-                r.getStatus() != ActivityReportStatus.DRAFT)
-            .orElseThrow(() -> new ResourceNotFoundException("Activity report not found"));
-        return activityReportService.renderPdf(link.getProjectId(), YearMonth.of(report.getReportYear(), report.getReportMonth()));
+        CraKey key = tx.read(() -> {
+            MissionPortalLink link = requireValidToken(token);
+            if (!link.isShowCras()) {
+                throw new ResourceNotFoundException("Not available");
+            }
+            ActivityReport report = reports.findById(reportId)
+                .filter(r -> r.getProject() != null && Objects.equals(r.getProject().getId(), link.getProjectId()) &&
+                    r.getStatus() != ActivityReportStatus.DRAFT)
+                .orElseThrow(() -> new ResourceNotFoundException("Activity report not found"));
+            return new CraKey(link.getProjectId(), YearMonth.of(report.getReportYear(), report.getReportMonth()));
+        });
+        return activityReportService.renderPdf(key.projectId(), key.period());
     }
 
-    @Transactional
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public PortalCra decideCra(String token, Long reportId, CraDecisionRequest decision) {
-        MissionPortalLink link = requireValidToken(token);
-        if (!link.isShowCras()) {
-            throw new ResourceNotFoundException("Not available");
+        String comment = blankToNull(decision.comment());
+        PortalCra result = tx.write(() -> {
+            MissionPortalLink link = requireValidToken(token);
+            if (!link.isShowCras()) {
+                throw new ResourceNotFoundException("Not available");
+            }
+            ActivityReport report = reports.findById(reportId)
+                .filter(r -> r.getProject() != null && Objects.equals(r.getProject().getId(), link.getProjectId()) &&
+                    r.getStatus() != ActivityReportStatus.DRAFT)
+                .orElseThrow(() -> new ResourceNotFoundException("Activity report not found"));
+            if (report.getStatus() != ActivityReportStatus.SUBMITTED) {
+                throw new InvalidStateException("Only submitted activity reports can be decided");
+            }
+            if (!decision.approved() && comment == null) {
+                throw new IllegalArgumentException(dev.swirlit.indezy.constants.ErrorMessages.ACTIVITY_REPORT_REJECTION_REASON_REQUIRED);
+            }
+            report.setStatus(decision.approved() ? ActivityReportStatus.VALIDATED : ActivityReportStatus.REJECTED);
+            report.setValidatorName(decision.validatorName().strip());
+            report.setDecisionComment(comment);
+            report.setDecidedAt(clock.instant());
+            ActivityReport saved = reports.save(report);
+            if (webhooks != null) {
+                webhooks.publish(link.getFreelanceId(),
+                    decision.approved() ? dev.swirlit.indezy.model.enums.WebhookEvent.ACTIVITY_REPORT_APPROVED :
+                        dev.swirlit.indezy.model.enums.WebhookEvent.ACTIVITY_REPORT_REJECTED,
+                    WebhookPayloads.report(saved));
+            }
+            return toPortalCra(saved);
+        });
+        if (activityReportEmails != null) {
+            activityReportEmails.sendDecisionByReportId(reportId);
         }
-        ActivityReport report = reports.findById(reportId)
-            .filter(r -> r.getProject() != null && Objects.equals(r.getProject().getId(), link.getProjectId()) &&
-                r.getStatus() != ActivityReportStatus.DRAFT)
-            .orElseThrow(() -> new ResourceNotFoundException("Activity report not found"));
-        if (report.getStatus() != ActivityReportStatus.SUBMITTED) {
-            throw new InvalidStateException("Only submitted activity reports can be decided");
-        }
-        report.setStatus(decision.approved() ? ActivityReportStatus.VALIDATED : ActivityReportStatus.REJECTED);
-        report.setValidatorName(decision.validatorName().strip());
-        report.setDecisionComment(blankToNull(decision.comment()));
-        report.setDecidedAt(clock.instant());
-        ActivityReport saved = reports.save(report);
-        return toPortalCra(saved);
+        return result;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile invoicePdf(String token, Long invoiceId) {
-        MissionPortalLink link = requireValidToken(token);
-        if (!link.isShowInvoices()) {
-            throw new ResourceNotFoundException("Not available");
+        record InvoiceKey(Long freelanceId, Long invoiceId) {
         }
-        Invoice inv = invoices.findByIdAndFreelanceId(invoiceId, link.getFreelanceId())
-            .filter(i -> Objects.equals(i.getProjectId(), link.getProjectId()) && i.getStatus() != InvoiceStatus.DRAFT)
-            .orElseThrow(() -> new ResourceNotFoundException("Invoice not found"));
-        return invoiceService.renderPdf(link.getFreelanceId(), inv.getId());
+        InvoiceKey key = tx.read(() -> {
+            MissionPortalLink link = requireValidToken(token);
+            if (!link.isShowInvoices()) {
+                throw new ResourceNotFoundException("Not available");
+            }
+            Invoice inv = invoices.findByIdAndFreelanceId(invoiceId, link.getFreelanceId())
+                .filter(i -> Objects.equals(i.getProjectId(), link.getProjectId()) && i.getStatus() != InvoiceStatus.DRAFT)
+                .orElseThrow(() -> new ResourceNotFoundException("Invoice not found"));
+            return new InvoiceKey(link.getFreelanceId(), inv.getId());
+        });
+        return invoiceService.renderPdf(key.freelanceId(), key.invoiceId());
     }
 
     @Transactional(readOnly = true)

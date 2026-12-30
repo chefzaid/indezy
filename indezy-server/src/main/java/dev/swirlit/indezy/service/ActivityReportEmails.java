@@ -71,20 +71,31 @@ public class ActivityReportEmails {
         if (!mailer.configured()) {
             return;
         }
-        reports.decisionNotice(token).ifPresent(notice -> {
-            String baseKey = "activity-report-decision-" + Integer.toHexString(token.hashCode()) + "-" + notice.month();
-            DocumentLanguage freelancerLang = language(notice.freelancerEmail());
-            if (notice.freelancerEmail() != null) {
-                deliver(composer.decision(notice, freelancerLang, baseKey),
-                    "the answer on an activity report of " + notice.month());
-            }
-            DocumentLanguage coValidatorLang = notice.language() != null ? notice.language() : freelancerLang;
-            List<String> others = notice.otherValidatorEmails();
-            for (int index = 0; index < others.size(); index++) {
-                deliver(composer.coValidatorDecision(notice, others.get(index), coValidatorLang, baseKey + "-co-" + (index + 1)),
-                    "the co-validator notice on an activity report of " + notice.month());
-            }
-        });
+        reports.decisionNotice(token).ifPresent(notice ->
+            deliverDecision(notice, "activity-report-decision-" + Integer.toHexString(token.hashCode()) + "-" + notice.month()));
+    }
+
+    /** Tells the freelancer (and any other designated validator) of a decision submitted via the Client Mission Portal. */
+    public void sendDecisionByReportId(Long reportId) {
+        if (!mailer.configured() || reportId == null) {
+            return;
+        }
+        reports.decisionNoticeById(reportId).ifPresent(notice ->
+            deliverDecision(notice, "activity-report-portal-decision-" + reportId + "-" + notice.month()));
+    }
+
+    private void deliverDecision(ActivityReportService.DecisionNotice notice, String baseKey) {
+        DocumentLanguage freelancerLang = language(notice.freelancerEmail());
+        if (notice.freelancerEmail() != null) {
+            deliver(composer.decision(notice, freelancerLang, baseKey),
+                "the answer on an activity report of " + notice.month());
+        }
+        DocumentLanguage coValidatorLang = notice.language() != null ? notice.language() : freelancerLang;
+        List<String> others = notice.otherValidatorEmails();
+        for (int index = 0; index < others.size(); index++) {
+            deliver(composer.coValidatorDecision(notice, others.get(index), coValidatorLang, baseKey + "-co-" + (index + 1)),
+                "the co-validator notice on an activity report of " + notice.month());
+        }
     }
 
     private boolean deliver(Email email, String what) {

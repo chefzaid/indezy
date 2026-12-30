@@ -48,6 +48,14 @@ public class PublicProfileService {
     private BookingPageRepository bookingPages;
     private CvProfileService cvProfiles;
     private ProfileCvService keptCvs;
+    private Transactions tx = Transactions.inline();
+
+    @Autowired(required = false)
+    void setTransactions(Transactions transactions) {
+        if (transactions != null) {
+            this.tx = transactions;
+        }
+    }
 
     /** Optional: when a kept CV is selected for the public profile, visitors can download it. */
     @Autowired(required = false)
@@ -176,32 +184,40 @@ public class PublicProfileService {
     }
 
     /** Renders the public CV/dossier PDF (or serves the kept CV) attached to an active public profile without writing revisions. */
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public PublicCvDownload publicCvFile(String slug) {
-        User user = users.findByPublicProfileSlug(slug.toLowerCase(Locale.ROOT))
-            .filter(owner -> owner.getPublicProfileEnabled() && owner.isActive())
-            .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
-        Freelance freelance = freelances.findByEmail(user.getEmail()).orElse(null);
-        if (freelance == null) {
-            throw new ResourceNotFoundException("No public CV attached to this profile");
+        record ResolvedCv(PublicCvDownload kept, Long userId, Long freelanceId, Long cvProfileId) {
         }
-        ProfileCvService kept = this.keptCvs;
-        if (Boolean.TRUE.equals(user.getPublicUseKeptCv()) && kept != null) {
-            dev.swirlit.indezy.model.ProfileCv cv = kept.file(freelance.getId());
-            return new PublicCvDownload(cv.getFileName(), cv.getContentType(), cv.getContent());
+        ResolvedCv resolved = tx.read(() -> {
+            User user = users.findByPublicProfileSlug(slug.toLowerCase(Locale.ROOT))
+                .filter(owner -> owner.getPublicProfileEnabled() && owner.isActive())
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
+            Freelance freelance = freelances.findByEmail(user.getEmail()).orElse(null);
+            if (freelance == null) {
+                throw new ResourceNotFoundException("No public CV attached to this profile");
+            }
+            ProfileCvService kept = this.keptCvs;
+            if (Boolean.TRUE.equals(user.getPublicUseKeptCv()) && kept != null) {
+                dev.swirlit.indezy.model.ProfileCv cv = kept.file(freelance.getId());
+                return new ResolvedCv(new PublicCvDownload(cv.getFileName(), cv.getContentType(), cv.getContent()), null, null, null);
+            }
+            CvProfileService profiles = this.cvProfiles;
+            Long cvProfileId = user.getPublicCvProfileId();
+            if (profiles == null || cvProfileId == null || !profiles.existsActive(freelance.getId(), cvProfileId)) {
+                throw new ResourceNotFoundException("No public CV attached to this profile");
+            }
+            return new ResolvedCv(null, user.getId(), freelance.getId(), cvProfileId);
+        });
+        if (resolved.kept() != null) {
+            return resolved.kept();
         }
-        CvProfileService profiles = this.cvProfiles;
-        Long cvProfileId = user.getPublicCvProfileId();
-        if (profiles == null || cvProfileId == null || !profiles.existsActive(freelance.getId(), cvProfileId)) {
-            throw new ResourceNotFoundException("No public CV attached to this profile");
-        }
-        ActivityReportService.PdfFile pdf = profiles.publicFile(user.getId(), freelance.getId(), cvProfileId,
+        ActivityReportService.PdfFile pdf = cvProfiles.publicFile(resolved.userId(), resolved.freelanceId(), resolved.cvProfileId(),
             dev.swirlit.indezy.model.enums.DossierLayout.NAMED, null, dev.swirlit.indezy.model.enums.DossierFormat.PDF);
         return new PublicCvDownload(pdf.fileName(), "application/pdf", pdf.content());
     }
 
     /** Renders the public CV/dossier PDF attached to an active public profile. */
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile publicCv(String slug) {
         PublicCvDownload file = publicCvFile(slug);
         return new ActivityReportService.PdfFile(file.fileName(), file.content());

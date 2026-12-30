@@ -236,7 +236,7 @@ public class AutopilotService {
     /** Every night, the drafts and applications older than a week go. */
     @Scheduled(cron = "0 40 5 * * *", zone = "Europe/Paris")
     public void dropOld() {
-        LocalDateTime before = LocalDateTime.now(clock.withZone(PARIS)).minus(DRAFT_KEPT);
+        LocalDateTime before = LocalDateTime.now(clock.withZone(ZoneId.systemDefault())).minus(DRAFT_KEPT);
         drafts.deleteOlderThan(before);
         packs.deleteOlderThan(before);
     }
@@ -372,7 +372,7 @@ public class AutopilotService {
     @Transactional(readOnly = true)
     public Queue queue(Long userId, Long freelanceId) {
         boolean on = users.findById(userId).map(User::getAutopilot).orElse(false);
-        LocalDateTime since = LocalDateTime.now(clock.withZone(PARIS)).minus(DAY);
+        LocalDateTime since = LocalDateTime.now(clock.withZone(ZoneId.systemDefault())).minus(DAY);
         List<OfferVerdict> recent = verdicts.findByFreelanceIdAndCreatedAtAfterOrderByCreatedAtDesc(freelanceId, since);
         Map<Long, JobOffer> byId = offers.findAllById(recent.stream().map(OfferVerdict::getOfferId).toList()).stream()
             .collect(Collectors.toMap(JobOffer::getId, Function.identity()));
@@ -383,7 +383,7 @@ public class AutopilotService {
             .sorted((one, other) -> Boolean.compare(other.goodFit(), one.goodFit()))
             .toList();
         List<AutopilotDraft> written = drafts.findByFreelanceIdAndCreatedAtAfterOrderByCreatedAtDesc(freelanceId,
-            LocalDateTime.now(clock.withZone(PARIS)).minus(DRAFT_KEPT)).stream()
+            LocalDateTime.now(clock.withZone(ZoneId.systemDefault())).minus(DRAFT_KEPT)).stream()
             .filter(draft -> draft.getSentAt() == null).toList();
         Map<Long, Contact> people = contacts.findAllById(written.stream().map(AutopilotDraft::getContactId).toList()).stream()
             .collect(Collectors.toMap(Contact::getId, Function.identity()));
@@ -399,7 +399,7 @@ public class AutopilotService {
                     draft.getBody(), draft.getCreatedAt(), Boolean.TRUE.equals(draft.getAnswer()));
             }).toList();
         List<AutopilotPack> applied = packs.findByFreelanceIdAndCreatedAtAfterOrderByCreatedAtDesc(freelanceId,
-            LocalDateTime.now(clock.withZone(PARIS)).minus(DRAFT_KEPT));
+            LocalDateTime.now(clock.withZone(ZoneId.systemDefault())).minus(DRAFT_KEPT));
         Map<Long, JobOffer> packOffers = offers.findAllById(applied.stream().map(AutopilotPack::getOfferId).toList()).stream()
             .collect(Collectors.toMap(JobOffer::getId, Function.identity()));
         List<Pack> ready = applied.stream().filter(pack -> packOffers.containsKey(pack.getOfferId()))

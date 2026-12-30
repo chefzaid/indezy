@@ -103,6 +103,7 @@ public class Quote extends BaseEntity {
     private LocalDate decidedOn;
 
     @ElementCollection(fetch = FetchType.EAGER)
+    @org.hibernate.annotations.BatchSize(size = 50)
     @CollectionTable(name = "quote_lines", joinColumns = @JoinColumn(name = "quote_id"),
         indexes = @jakarta.persistence.Index(name = "idx_quote_lines_quote", columnList = "quote_id"))
     @OrderColumn(name = "position")

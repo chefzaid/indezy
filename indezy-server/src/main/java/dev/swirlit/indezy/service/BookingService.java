@@ -431,7 +431,7 @@ public class BookingService {
     /** Five bookings an hour from one address, twenty a day for the workspace. */
     private void limit(Long freelanceId, String address) {
         Instant now = clock.instant();
-        LocalDateTime dayAgo = LocalDateTime.ofInstant(now.minus(Duration.ofDays(1)), BookingSlots.PARIS);
+        LocalDateTime dayAgo = LocalDateTime.ofInstant(now.minus(Duration.ofDays(1)), java.time.ZoneId.systemDefault());
         if (bookings.countByFreelanceIdAndCreatedAtAfter(freelanceId, dayAgo) >= PER_DAY) {
             throw new TooManyRequestsException("This link takes no more bookings today", Duration.ofHours(1));
         }

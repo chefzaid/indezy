@@ -57,7 +57,7 @@ public class BookingNoticeService {
         }
         Instant now = clock.instant();
         int sent = 0;
-        for (Long id : bookings.findIdsAwaitingNotice(LocalDateTime.ofInstant(now.minus(TRIED_FOR), BookingSlots.PARIS))) {
+        for (Long id : bookings.findIdsAwaitingNotice(LocalDateTime.ofInstant(now.minus(TRIED_FOR), java.time.ZoneId.systemDefault()))) {
             Email email = transactions.execute(status -> claim(id, now));
             if (email == null) {
                 continue;

@@ -72,10 +72,16 @@ public class NetworkMeetupService {
     private final AdminService admin;
     private final Clock clock;
     private dev.swirlit.indezy.repository.NetworkMeetupCommentRepository comments;
+    private NetworkLimits limits;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setComments(dev.swirlit.indezy.repository.NetworkMeetupCommentRepository commentRepo) {
         this.comments = commentRepo;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setLimits(NetworkLimits networkLimits) {
+        this.limits = networkLimits;
     }
 
     /** A page of events: of a scope, those naming a tag, or whose words hold what was typed; the coming ones the soonest first. */
@@ -130,6 +136,9 @@ public class NetworkMeetupService {
     @Transactional
     public NetworkMeetupDtos.Meetup create(Long userId, NetworkMeetupDtos.NewMeetup request) {
         network.requireMember(userId);
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         if (meetups.countByOrganizerIdAndCreatedAtAfter(userId, LocalDateTime.now(clock).minusDays(1)) >= DAILY_MAX) {
             throw new TooManyRequestsException("A member organizes " + DAILY_MAX + " events a day at most", Duration.ofDays(1));
         }
@@ -146,6 +155,9 @@ public class NetworkMeetupService {
     @Transactional
     public NetworkMeetupDtos.Meetup update(Long userId, Long id, NetworkMeetupDtos.NewMeetup request) {
         network.requireMember(userId);
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         NetworkMeetup meetup = editable(userId, id);
         OptimisticLocks.check(NetworkMeetup.class, id, request.version(), meetup.getVersion());
         LocalDateTime startsAt = meetup.getStartsAt();
@@ -176,6 +188,9 @@ public class NetworkMeetupService {
     @Transactional
     public NetworkMeetupDtos.Meetup attend(Long userId, Long id, NetworkMeetupAttendance status) {
         network.requireMember(userId);
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         NetworkMeetup meetup = readable(userId, id);
         if (status == null) {
             attendees.findByMeetupIdAndUserId(id, userId).ifPresent(attendees::delete);
@@ -224,9 +239,16 @@ public class NetworkMeetupService {
     @Transactional
     public NetworkMeetupDtos.Comment addComment(Long userId, Long id, NetworkMeetupDtos.NewComment request) {
         network.requireMember(userId);
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         readable(userId, id);
         if (comments == null) {
             throw new InvalidStateException("Event comments are unavailable");
+        }
+        LocalDateTime hourAgo = LocalDateTime.now(clock.withZone(ZoneId.systemDefault())).minusHours(1);
+        if (comments.countByAuthorIdAndCreatedAtAfter(userId, hourAgo) >= NetworkLimits.COMMENTS_PER_HOUR) {
+            throw new TooManyRequestsException("Too many comments this hour: try again later", Duration.ofHours(1));
         }
         dev.swirlit.indezy.model.NetworkMeetupComment comment = new dev.swirlit.indezy.model.NetworkMeetupComment();
         comment.setMeetupId(id);

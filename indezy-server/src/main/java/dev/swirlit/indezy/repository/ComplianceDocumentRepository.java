@@ -55,6 +55,8 @@ public interface ComplianceDocumentRepository extends JpaRepository<ComplianceDo
 
     Optional<ComplianceDocument> findByIdAndFreelanceId(Long id, Long freelanceId);
 
+    List<ComplianceDocument> findByFreelanceIdAndIdInOrderByIdAsc(Long freelanceId, Collection<Long> ids);
+
     long countByFreelanceId(Long freelanceId);
 
     @Query("SELECT COALESCE(SUM(d.sizeBytes), 0) FROM ComplianceDocument d WHERE d.freelanceId = :freelanceId")

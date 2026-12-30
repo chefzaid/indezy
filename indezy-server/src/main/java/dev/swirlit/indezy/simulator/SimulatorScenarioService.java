@@ -147,9 +147,18 @@ public class SimulatorScenarioService {
         return new PrefillResponse(tjm, days, annualExpenses, kmPerYear, hp, electric, legalForm, vatExempt, accidentRate);
     }
 
-    @Transactional(readOnly = true)
+    private dev.swirlit.indezy.service.Transactions tx = dev.swirlit.indezy.service.Transactions.inline();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setTransactions(dev.swirlit.indezy.service.Transactions transactions) {
+        if (transactions != null) {
+            this.tx = transactions;
+        }
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile exportPdf(Long freelanceId, Long id, DocumentLanguage language) {
-        ScenarioDto scenario = get(freelanceId, id);
+        ScenarioDto scenario = tx.read(() -> get(freelanceId, id));
         SimulationResult primary = engine.simulate(scenario.input());
         ComparisonResponse comparison = engine.compare(scenario.input(), null);
         DocumentLanguage lang = language == null ? DocumentLanguage.FR : language;
@@ -186,9 +195,9 @@ public class SimulatorScenarioService {
     }
 
     /** Optional AI fiscal review of a saved scenario, falling back cleanly to deterministic CPA prep questions when AI is off. */
-    @Transactional(readOnly = true)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public AiReviewResponse aiReview(Long userId, Long freelanceId, Long id) {
-        ScenarioDto scenario = get(freelanceId, id);
+        ScenarioDto scenario = tx.read(() -> get(freelanceId, id));
         SimulationResult primary = engine.simulate(scenario.input());
         ComparisonResponse comparison = engine.compare(scenario.input(), null);
 

@@ -10,7 +10,7 @@ Fourth codebase-verified consolidation pass addressing contact-deletion FK crash
   - Use `saveAndFlush(...)` before DTO mapping in 7 services (`ForfaitTrackingService`, `SubcontractingService`, `RecurringExpenseService`, `MissionLogService`, `MissionTransitionService`, `SimulatorScenarioService`, `SavedSearchEmailService`) + flush/version check in `MissionPortalService.patch`.
   - Clear `bookings.phone` in `BookingRepository.anonymizeContacts`, delete `campaign_recipients` in `ContactRetentionService.anonymizeDormant`, reload managed `User` before recovery-code consumption in `AuthService.login`, reject empty files in `ProfileImportController.cv`, and honor owner language in `ForfaitTrackingService.draftInvoice`.
 
-- [ ] **Batch BA — Backend P1 Moderation, Rate Limits, Mission Portal Parity, TX-Across-I/O & N+1 Fixes**
+- [x] **Batch BA — Backend P1 Moderation, Rate Limits, Mission Portal Parity, TX-Across-I/O & N+1 Fixes**
   - Enforce `NetworkLimits.notSuspended(userId)` in `NetworkMeetupService` (`create`, `update`, `attend`, `addComment`) and `NetworkCommunityService.create`, plus comment rate limiting on `NetworkMeetupService.addComment`.
   - Classify `/mission-log/synthesize` as `Tier.AI` and 8 heavy PDF/DOCX/PNG rendering routes as `Tier.HEAVY` in `ApiRateLimitFilter`.
   - Align `MissionPortalService.decideCra()` with `ActivityReportService.decide()` (require non-blank rejection reason, publish webhooks, notify freelancer post-commit).
