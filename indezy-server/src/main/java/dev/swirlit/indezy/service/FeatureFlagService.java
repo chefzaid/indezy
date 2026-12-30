@@ -59,7 +59,7 @@ public class FeatureFlagService {
             return created;
         });
         state.setEnabled(enabled);
-        states.save(state);
+        states.saveAndFlush(state);
         if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
             Map<FeatureFlag, Boolean> updated = loadStates();
             org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(

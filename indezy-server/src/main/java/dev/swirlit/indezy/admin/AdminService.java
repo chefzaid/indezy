@@ -1,7 +1,6 @@
 package dev.swirlit.indezy.admin;
 
 import dev.swirlit.indezy.config.FeatureAdoptionMetrics;
-import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.constants.ErrorMessages;
 import dev.swirlit.indezy.dto.AdminDtos;
 import dev.swirlit.indezy.dto.OfferSiteHealthDto;
@@ -244,8 +243,8 @@ public class AdminService {
         return toFeatureStates(flags.all());
     }
 
-    /** Turns a feature on or off; turned off and on again at once the first time, the second change is tried once more. */
-    @RetriedOnRace
+    /** Turns a feature on or off; {@link FeatureFlagService#set} owns the transaction and race retry. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public List<AdminDtos.FeatureState> setFeature(Long adminId, FeatureFlag flag, boolean enabled) {
         Map<FeatureFlag, Boolean> updated = flags.set(flag, enabled);
         log.info("Administrator {} turned {} {}", adminId, flag, enabled ? "on" : "off");

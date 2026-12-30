@@ -161,6 +161,9 @@ class UserControllerTest {
         AccountRequestLimiter limiter = mock(AccountRequestLimiter.class);
         ApiTokenService apiTokens = mock(ApiTokenService.class);
         controller.setSecurityDependencies(limiter, apiTokens);
+        when(limiter.allow("password:7")).thenReturn(false);
+        assertThatThrownBy(() -> controller.changePassword(pwd)).isInstanceOf(TooManyRequestsException.class);
+        when(limiter.allow("password:7")).thenReturn(true);
         assertThat(controller.changePassword(pwd)).isTrue();
         verify(apiTokens).revokeAll(7L);
 

@@ -68,6 +68,7 @@ class SequenceAndNetworkSearchBranchTest {
         active.setId(1L);
         active.setFirstName("Alice");
         active.setLastName("A");
+        active.setEmail("alice@acme.test");
         active.setClient(client);
         Contact dnc = new Contact();
         dnc.setId(2L);
