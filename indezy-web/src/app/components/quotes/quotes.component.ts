@@ -313,7 +313,7 @@ export class QuotesComponent implements OnInit {
   sendByEmail(quote: Quote): void {
     const number = quote.number ?? `#${quote.id}`;
     const en = quote.language === 'EN';
-    const locale = en ? 'en-US' : 'fr-FR';
+    const locale = en ? 'en-GB' : 'fr-FR';
     const amount = new Intl.NumberFormat(locale, { style: 'currency', currency: quote.currency ?? 'EUR' }).format(quote.total);
     const validUntil = quote.validUntil ?
       new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(`${quote.validUntil}T12:00:00`)) : '';

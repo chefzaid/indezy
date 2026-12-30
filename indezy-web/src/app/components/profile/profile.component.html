@@ -45,19 +45,19 @@
         <!-- Security Tab -->
         <mat-tab [label]="'profile.tabs.security' | translate">
           <div class="tab-content">
-            <app-profile-security></app-profile-security>
+            <app-profile-security (userMutated)="refreshProfileVersion()"></app-profile-security>
           </div>
         </mat-tab>
         <!-- Preferences Tab -->
         <mat-tab [label]="'profile.tabs.preferences' | translate">
           <div class="tab-content">
-            <app-profile-preferences></app-profile-preferences>
+            <app-profile-preferences (userMutated)="refreshProfileVersion()"></app-profile-preferences>
           </div>
         </mat-tab>
         <!-- Notifications Tab -->
         <mat-tab [label]="'profile.tabs.notifications' | translate">
           <div class="tab-content">
-            <app-profile-notifications></app-profile-notifications>
+            <app-profile-notifications (userMutated)="refreshProfileVersion()"></app-profile-notifications>
           </div>
         </mat-tab>
         <!-- Offer Feed Tab -->

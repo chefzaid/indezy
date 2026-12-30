@@ -100,7 +100,8 @@ export class ProfileWebhooksComponent implements OnInit {
     }
     this.creating = true;
     this.webhooks.create({ url: this.form.controls.url.value.trim(), events: [...this.chosen] }).pipe(
-      finalize(() => this.creating = false)
+      finalize(() => this.creating = false),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: created => {
         this.created = created;
@@ -155,7 +156,8 @@ export class ProfileWebhooksComponent implements OnInit {
     }
     this.busy.add(webhook.id);
     this.webhooks.ping(webhook.id).pipe(
-      finalize(() => this.busy.delete(webhook.id))
+      finalize(() => this.busy.delete(webhook.id)),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: () => this.notifications.success('profile.webhooks.pinged'),
       error: (error: HttpErrorResponse) => this.notifications.error(error.status === 429 ? 'profile.webhooks.tooManyTests' :
@@ -163,13 +165,22 @@ export class ProfileWebhooksComponent implements OnInit {
     });
   }
 
+  private readonly loadingDeliveries = new Set<number>();
+
   /** Shows the latest deliveries, or hides them. */
   showDeliveries(webhook: Webhook): void {
     if (this.deliveries.has(webhook.id)) {
       this.deliveries.delete(webhook.id);
       return;
     }
-    this.webhooks.deliveries(webhook.id).subscribe({
+    if (this.loadingDeliveries.has(webhook.id)) {
+      return;
+    }
+    this.loadingDeliveries.add(webhook.id);
+    this.webhooks.deliveries(webhook.id).pipe(
+      finalize(() => this.loadingDeliveries.delete(webhook.id)),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
       next: deliveries => this.deliveries.set(webhook.id, deliveries),
       error: () => this.notifications.error('profile.webhooks.loadError')
     });

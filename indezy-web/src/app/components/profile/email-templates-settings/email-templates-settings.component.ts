@@ -221,19 +221,30 @@ export class EmailTemplatesSettingsComponent implements OnInit {
     });
   }
 
+  readonly deletingIds = new Set<number>();
+
   remove(template: EmailTemplate): void {
+    if (template.id === undefined || this.deletingIds.has(template.id)) {
+      return;
+    }
+    const id = template.id;
     this.confirmDialog.confirm({
       messageKey: 'emails.settings.deleteConfirm', messageParams: { name: template.name }, danger: true
     }).subscribe(confirmed => {
-      if (!confirmed) {
+      if (!confirmed || this.deletingIds.has(id)) {
         return;
       }
-      this.templateService.delete(template.id!).subscribe({
+      this.deletingIds.add(id);
+      this.templateService.delete(id).subscribe({
         next: () => {
-          this.show(this.templates.filter(item => item.id !== template.id));
+          this.deletingIds.delete(id);
+          this.show(this.templates.filter(item => item.id !== id));
           this.notificationService.success('emails.settings.deleted');
         },
-        error: () => this.notificationService.error('emails.settings.deleteError')
+        error: () => {
+          this.deletingIds.delete(id);
+          this.notificationService.error('emails.settings.deleteError');
+        }
       });
     });
   }

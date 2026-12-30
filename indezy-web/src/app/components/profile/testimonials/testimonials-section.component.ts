@@ -131,10 +131,20 @@ export class TestimonialsSectionComponent implements OnInit {
     return mailtoLink(link.email, this.translate.instant('profile.testimonials.emailSubject'), this.translate.instant('profile.testimonials.emailBody', params));
   }
 
+  readonly busyIds = new Set<number>();
+
   setStatus(testimonial: Testimonial, status: 'APPROVED' | 'HIDDEN'): void {
+    if (this.busyIds.has(testimonial.id)) {
+      return;
+    }
+    this.busyIds.add(testimonial.id);
     this.testimonialService.setStatus(testimonial.id, status, testimonial.version).subscribe({
-      next: saved => this.show(this.testimonials.map(each => each.id === saved.id ? saved : each)),
+      next: saved => {
+        this.busyIds.delete(testimonial.id);
+        this.show(this.testimonials.map(each => each.id === saved.id ? saved : each));
+      },
       error: (error: HttpErrorResponse) => {
+        this.busyIds.delete(testimonial.id);
         if (error.status === 409) {
           this.notifications.error('errors.recordChangedMeanwhile');
           this.load();
@@ -168,13 +178,25 @@ export class TestimonialsSectionComponent implements OnInit {
   }
 
   remove(testimonial: Testimonial): void {
+    if (this.busyIds.has(testimonial.id)) {
+      return;
+    }
     this.confirm.confirm({ titleKey: 'profile.testimonials.deleteTitle', messageKey: 'profile.testimonials.deleteMessage',
       messageParams: { name: testimonial.authorName ?? testimonial.recipientName }, confirmKey: 'common.delete', danger: true }).pipe(
       filter(Boolean),
-      switchMap(() => this.testimonialService.delete(testimonial.id))
+      switchMap(() => {
+        this.busyIds.add(testimonial.id);
+        return this.testimonialService.delete(testimonial.id);
+      })
     ).subscribe({
-      next: () => this.show(this.testimonials.filter(each => each.id !== testimonial.id)),
-      error: () => this.notifications.error('profile.testimonials.deleteError')
+      next: () => {
+        this.busyIds.delete(testimonial.id);
+        this.show(this.testimonials.filter(each => each.id !== testimonial.id));
+      },
+      error: () => {
+        this.busyIds.delete(testimonial.id);
+        this.notifications.error('profile.testimonials.deleteError');
+      }
     });
   }
 

@@ -213,6 +213,7 @@ export interface NetworkDraft {
   details?: PostDetails | null;
   poll?: NewPoll | null;
   files?: NetworkFile[];
+  version?: number;
 }
 
 /** A page of posts, the newest first, and whether more follow. */
@@ -772,6 +773,7 @@ export interface NetworkIdea {
   statusChangedAt: string | null;
   /** The idea it was merged into, a duplicate. */
   mergedInto: IdeaRef | null;
+  version?: number;
 }
 
 /** A page of the ideas board, and whether the reader administers it. */

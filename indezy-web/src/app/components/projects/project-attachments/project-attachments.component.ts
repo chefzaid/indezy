@@ -162,15 +162,24 @@ export class ProjectAttachmentsComponent implements OnInit, OnChanges, OnDestroy
       return;
     }
     this.renaming = true;
-    this.attachmentService.rename(attachment.id, next).subscribe({
+    const req$ = attachment.version !== undefined
+      ? this.attachmentService.rename(attachment.id, next, attachment.version)
+      : this.attachmentService.rename(attachment.id, next);
+    req$.subscribe({
       next: updated => {
         this.renaming = false;
         this.attachments = this.attachments.map(item => item.id === updated.id ? updated : item);
         this.cancelRename();
         this.notificationService.success('projects.attachments.renamed');
       },
-      error: () => {
+      error: (error: unknown) => {
         this.renaming = false;
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.cancelRename();
+          this.notificationService.error('errors.recordChangedMeanwhile');
+          this.load();
+          return;
+        }
         this.notificationService.error('projects.attachments.renameError');
       }
     });

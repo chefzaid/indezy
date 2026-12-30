@@ -82,12 +82,16 @@ export class PipelineTemplatesSettingsComponent implements OnInit {
 
   startNew(): void {
     this.editingId = 'new';
+    this.editingVersion = undefined;
     this.formName = '';
     this.formSteps = [{ title: '', checklistText: '' }];
   }
 
+  private editingVersion: number | undefined;
+
   startEdit(template: PipelineTemplate): void {
     this.editingId = template.id;
+    this.editingVersion = template.version;
     this.formName = template.name;
     this.formSteps = template.steps.length > 0
       ? template.steps.map(step => ({ title: step.title, checklistText: (step.checklist ?? []).join('\n') }))
@@ -96,6 +100,7 @@ export class PipelineTemplatesSettingsComponent implements OnInit {
 
   cancelEdit(): void {
     this.editingId = null;
+    this.editingVersion = undefined;
     this.formName = '';
     this.formSteps = [];
   }
@@ -135,7 +140,9 @@ export class PipelineTemplatesSettingsComponent implements OnInit {
     this.saving = true;
     const request = this.editingId === 'new'
       ? this.templateService.createFromSteps(name, steps)
-      : this.templateService.update(this.editingId, name, steps);
+      : this.editingVersion !== undefined
+        ? this.templateService.update(this.editingId, name, steps, this.editingVersion)
+        : this.templateService.update(this.editingId, name, steps);
 
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
@@ -148,6 +155,12 @@ export class PipelineTemplatesSettingsComponent implements OnInit {
         this.saving = false;
         if (error.status === 409) {
           const msg = String(error.error?.message ?? '');
+          if (msg.toLowerCase().includes('changed meanwhile')) {
+            this.cancelEdit();
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.load();
+            return;
+          }
           this.notifications.error(msg.includes('50') ? 'steps.templates.limit' : 'steps.templates.nameTaken');
         } else {
           this.notifications.error('steps.templates.saveError');

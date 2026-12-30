@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, Input, Output, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
@@ -37,6 +39,9 @@ export class StepTemplatesComponent {
 
   templates: PipelineTemplate[] = [];
   loaded = false;
+  applying = false;
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
   constructor(
     private readonly templateService: PipelineTemplateService,
@@ -48,7 +53,8 @@ export class StepTemplatesComponent {
 
   /** Reads the templates each time the menu opens, the opportunity's client's and ESN's first. */
   load(): void {
-    this.templateService.list().subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.templateService.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: templates => {
         const own = new Set<number | undefined>([this.project.clientId, this.project.middlemanId].filter(id => id !== undefined));
         this.templates = [...templates].sort((a, b) =>
@@ -60,13 +66,16 @@ export class StepTemplatesComponent {
   }
 
   apply(template: PipelineTemplate): void {
+    if (this.applying) {
+      return;
+    }
     if (this.hasSteps) {
       this.confirmDialog.confirm({
         titleKey: 'steps.templates.applyConfirmTitle',
         messageKey: 'steps.templates.applyConfirm',
         messageParams: { name: template.name, count: template.steps.length },
         confirmKey: 'steps.templates.applyAdd'
-      }).subscribe(confirmed => {
+      }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
         if (confirmed) {
           this.performApply(template);
         }
@@ -77,13 +86,21 @@ export class StepTemplatesComponent {
   }
 
   private performApply(template: PipelineTemplate): void {
-    this.templateService.apply(template.id, this.project.id!).subscribe({
+    if (this.applying) {
+      return;
+    }
+    this.applying = true;
+    this.templateService.apply(template.id, this.project.id!).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: steps => {
+        this.applying = false;
         this.notificationService.successText(
           this.translate.instant(countKey('steps.templates.applied', steps.length), { count: steps.length, name: template.name }), 3000);
         this.applied.emit();
       },
-      error: () => this.notificationService.error('steps.templates.applyError')
+      error: () => {
+        this.applying = false;
+        this.notificationService.error('steps.templates.applyError');
+      }
     });
   }
 
@@ -94,6 +111,7 @@ export class StepTemplatesComponent {
   manage(): void {
     this.dialog.open(PipelineTemplatesSettingsComponent, { width: '680px', maxWidth: '95vw', autoFocus: false })
       .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.load());
   }
 
@@ -106,12 +124,12 @@ export class StepTemplatesComponent {
     }
     this.confirmDialog.confirm({
       messageKey: 'steps.templates.deleteConfirm', messageParams: { name: template.name }, danger: true
-    }).subscribe(confirmed => {
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (!confirmed || this.deletingTemplateIds.has(template.id)) {
         return;
       }
       this.deletingTemplateIds.add(template.id);
-      this.templateService.delete(template.id).subscribe({
+      this.templateService.delete(template.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.deletingTemplateIds.delete(template.id);
           this.templates = this.templates.filter(item => item.id !== template.id);

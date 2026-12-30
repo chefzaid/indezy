@@ -94,7 +94,7 @@ export type DisclosureTier = 'essential' | 'optimized' | 'expert';
             <span>
               {{ 'simulators.lab.optimizeSummary' | translate: {
                 salaryPct: (opt.optimalSalaryShare * 100 | number:'1.0-0'),
-                mode: (opt.optimalBaremeDividends ? 'Barème IR' : 'PFU 31.4%'),
+                mode: ((opt.optimalBaremeDividends ? 'simulators.lab.dividendBareme' : 'simulators.lab.dividendPfu') | translate),
                 gain: (opt.wealthGainAnnual | number:'1.0-0')
               } }}
             </span>

@@ -21,6 +21,7 @@ import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.se
 import { BookingSettingsDialogComponent } from './booking-settings-dialog.component';
 import { CopyService } from '../../../shared/services/copy.service';
 import { countKey } from '../../../shared/utils/count-key';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 import { saveBlob } from '../../../shared/utils/download-file';
 
 /** Small prompt dialog asking for an optional opportunity role when converting a booked call to a CRM opportunity. */
@@ -49,6 +50,10 @@ export class BookingConvertRoleDialogComponent {
   readonly data = inject<{ name: string; placeholder: string }>(MAT_DIALOG_DATA);
   readonly dialogRef = inject(MatDialogRef<BookingConvertRoleDialogComponent, string | undefined>);
   role = '';
+
+  constructor() {
+    askBeforeClosing(this.dialogRef, () => this.role.trim().length > 0);
+  }
 }
 
 /** The booking link under the calendar: its address to share, its settings, and the calls booked (upcoming & recent), each convertible or cancellable. */

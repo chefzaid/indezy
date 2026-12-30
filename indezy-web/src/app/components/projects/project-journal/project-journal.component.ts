@@ -233,7 +233,10 @@ export class ProjectJournalComponent implements OnChanges, OnDestroy {
       return;
     }
     this.isSavingNote = true;
-    this.projectService.updateProjectNote(this.project.id!, note.id, content).subscribe({
+    const req$ = note.version !== undefined
+      ? this.projectService.updateProjectNote(this.project.id!, note.id, content, note.version)
+      : this.projectService.updateProjectNote(this.project.id!, note.id, content);
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
         this.notes = this.notes.map(item => item.id === updated.id ? updated : item);
         this.refreshEntries();
@@ -241,9 +244,15 @@ export class ProjectJournalComponent implements OnChanges, OnDestroy {
         this.editingNoteContent = '';
         this.isSavingNote = false;
       },
-      error: () => {
-        this.notificationService.error('projects.notes.saveError');
+      error: (error: unknown) => {
         this.isSavingNote = false;
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.cancelEditNote();
+          this.notificationService.error('errors.recordChangedMeanwhile');
+          this.loadNotes();
+          return;
+        }
+        this.notificationService.error('projects.notes.saveError');
       }
     });
   }

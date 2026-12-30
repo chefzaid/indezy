@@ -12,6 +12,7 @@ export interface Community {
   privateCommunity: boolean;
   /** The reader asked to join it and waits for its moderators. */
   requested: boolean;
+  version?: number;
 }
 
 /** A community's page: the community, its moderators and whether the reader created it (who names moderators). */

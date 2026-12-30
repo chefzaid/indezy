@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, ViewChild, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, OnInit, Output, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -42,6 +42,7 @@ import { InboxWatcherComponent } from '../inbox-watcher/inbox-watcher.component'
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class ProfilePreferencesComponent implements OnInit, LeavesUnsaved {
+  @Output() readonly userMutated = new EventEmitter<void>();
   @ViewChild(AiSettingsComponent) private aiSettings?: AiSettingsComponent;
 
   readonly countKey = countKey;
@@ -134,6 +135,7 @@ export class ProfilePreferencesComponent implements OnInit, LeavesUnsaved {
         this.isUpdating = false;
         this.preferencesForm.markAsPristine();
         this.notificationService.success('profile.preferencesUpdated');
+        this.userMutated.emit();
         this.themeService.apply(preferences.theme);
         const language = preferences.language;
         if ((language === 'fr' || language === 'en') && language !== getSavedLanguage()) {

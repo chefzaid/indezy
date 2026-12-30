@@ -259,15 +259,29 @@ export class NetworkIdeasComponent implements OnInit {
   }
 
   saveEdit(idea: NetworkIdea): void {
-    if (this.editTitle.invalid || this.editDescription.invalid) {
+    if (this.editTitle.invalid || this.editDescription.invalid || this.pending.has(idea.id)) {
       return;
     }
-    this.ideasService.update(idea.id, this.editTitle.value.trim(), this.editDescription.value.trim() || null).subscribe({
+    this.pending.add(idea.id);
+    const req$ = idea.version !== undefined
+      ? this.ideasService.update(idea.id, this.editTitle.value.trim(), this.editDescription.value.trim() || null, idea.version)
+      : this.ideasService.update(idea.id, this.editTitle.value.trim(), this.editDescription.value.trim() || null);
+    req$.subscribe({
       next: saved => {
+        this.pending.delete(idea.id);
         this.editing = null;
         this.replace(saved);
       },
-      error: () => this.notifications.error('network.ideas.saveError')
+      error: (error: HttpErrorResponse) => {
+        this.pending.delete(idea.id);
+        if (error.status === 409) {
+          this.editing = null;
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.load();
+          return;
+        }
+        this.notifications.error('network.ideas.saveError');
+      }
     });
   }
 
@@ -310,15 +324,29 @@ export class NetworkIdeasComponent implements OnInit {
 
   /** An administrator's answer: a status and a word, told to those who voted when the status changes. */
   saveAnswer(idea: NetworkIdea): void {
-    if (this.answerNote.invalid) {
+    if (this.answerNote.invalid || this.pending.has(idea.id)) {
       return;
     }
-    this.ideasService.setStatus(idea.id, this.answerStatus.value, this.answerNote.value.trim() || null).subscribe({
+    this.pending.add(idea.id);
+    const req$ = idea.version !== undefined
+      ? this.ideasService.setStatus(idea.id, this.answerStatus.value, this.answerNote.value.trim() || null, idea.version)
+      : this.ideasService.setStatus(idea.id, this.answerStatus.value, this.answerNote.value.trim() || null);
+    req$.subscribe({
       next: saved => {
+        this.pending.delete(idea.id);
         this.answering = null;
         this.replace(saved);
       },
-      error: () => this.notifications.error('network.ideas.saveError')
+      error: (error: HttpErrorResponse) => {
+        this.pending.delete(idea.id);
+        if (error.status === 409) {
+          this.answering = null;
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.load();
+          return;
+        }
+        this.notifications.error('network.ideas.saveError');
+      }
     });
   }
 
@@ -344,11 +372,13 @@ export class NetworkIdeasComponent implements OnInit {
   /** Merges a duplicate into the idea whose number is given, moving its votes there. */
   saveMerge(idea: NetworkIdea): void {
     const into = this.mergeInto.value;
-    if (this.mergeInto.invalid || into === null || into === idea.id) {
+    if (this.mergeInto.invalid || into === null || into === idea.id || this.pending.has(idea.id)) {
       return;
     }
+    this.pending.add(idea.id);
     this.ideasService.merge(idea.id, into).subscribe({
       next: kept => {
+        this.pending.delete(idea.id);
         this.merging = null;
         this.ideas = (this.ideas ?? []).filter(item => item.id !== idea.id);
         if (this.focused?.id === idea.id) {
@@ -357,7 +387,10 @@ export class NetworkIdeasComponent implements OnInit {
         this.replace(kept);
         this.notifications.success('network.ideas.merged', undefined, { title: kept.title });
       },
-      error: (error: HttpErrorResponse) => this.notifications.error(error.status === 404 ? 'network.ideas.notFound' : 'network.ideas.saveError')
+      error: (error: HttpErrorResponse) => {
+        this.pending.delete(idea.id);
+        this.notifications.error(error.status === 404 ? 'network.ideas.notFound' : 'network.ideas.saveError');
+      }
     });
   }
 

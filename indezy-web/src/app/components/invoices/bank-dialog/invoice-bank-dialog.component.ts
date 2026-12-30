@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -8,7 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
-import { concatMap, from, tap, toArray } from 'rxjs';
+import { Subscription, concatMap, filter, from, tap, toArray } from 'rxjs';
 
 import { BankMatch, Invoice } from '../../../models';
 import { InvoiceService } from '../../../services/invoice/invoice.service';
@@ -107,7 +108,9 @@ export class InvoiceBankDialogComponent {
   private readonly invoices = inject(InvoiceService);
   private readonly dialog = inject(MatDialogRef<InvoiceBankDialogComponent, Invoice[]>);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly data = inject<InvoiceBankDialogData | null>(MAT_DIALOG_DATA, { optional: true });
+  private matchSub?: Subscription;
 
   readonly openInvoices: Invoice[] = this.data?.openInvoices ?? [];
   matches: BankMatch[] | null = null;
@@ -118,6 +121,19 @@ export class InvoiceBankDialogComponent {
   reading = false;
   saving = false;
   error: string | null = null;
+
+  constructor() {
+    this.dialog.disableClose = true;
+    this.dialog.backdropClick?.().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (!this.saving) {
+        this.dialog.close(this.updated);
+      }
+    });
+    this.dialog.keydownEvents?.().pipe(
+      filter(event => event.key === 'Escape' && !this.saving),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(() => this.dialog.close(this.updated));
+  }
 
   matched(): BankMatch[] {
     return (this.matches ?? []).filter(match => match.invoiceId);
@@ -172,8 +188,9 @@ export class InvoiceBankDialogComponent {
   }
 
   match(content: string): void {
+    this.matchSub?.unsubscribe();
     this.reading = true;
-    this.invoices.reconcile(content).subscribe({
+    this.matchSub = this.invoices.reconcile(content).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: matches => {
         this.reading = false;
         this.matches = matches;

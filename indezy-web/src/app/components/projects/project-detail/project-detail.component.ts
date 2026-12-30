@@ -225,7 +225,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
     if (this.project?.id) {
       const data: AiFitDialogData = { projectId: this.project.id };
       this.dialog.open<AiFitDialogComponent, AiFitDialogData, boolean>(AiFitDialogComponent,
-        { data, width: '720px', maxWidth: '95vw', autoFocus: false })?.afterClosed()?.subscribe(changed => {
+        { data, width: '720px', maxWidth: '95vw', autoFocus: false })?.afterClosed()?.pipe(takeUntil(this.destroy$)).subscribe(changed => {
         if (changed) {
           this.loadProject();
         }
@@ -238,7 +238,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
     if (this.project?.id) {
       const data: AiInterviewDialogData = { projectId: this.project.id };
       this.dialog.open<AiInterviewDialogComponent, AiInterviewDialogData, boolean>(AiInterviewDialogComponent,
-        { data, width: '720px', maxWidth: '95vw', autoFocus: false })?.afterClosed()?.subscribe(changed => {
+        { data, width: '720px', maxWidth: '95vw', autoFocus: false })?.afterClosed()?.pipe(takeUntil(this.destroy$)).subscribe(changed => {
         if (changed) {
           this.stepsCard?.loadSteps();
         }
@@ -251,7 +251,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
     if (this.project?.id) {
       const data: AiDebriefDialogData = { projectId: this.project.id, status: this.project.status, project: this.project };
       this.dialog.open<AiDebriefDialogComponent, AiDebriefDialogData, boolean>(AiDebriefDialogComponent,
-        { data, width: '720px', maxWidth: '95vw', autoFocus: 'first-tabbable' }).afterClosed().subscribe(added => {
+        { data, width: '720px', maxWidth: '95vw', autoFocus: 'first-tabbable' }).afterClosed().pipe(takeUntil(this.destroy$)).subscribe(added => {
         if (added) {
           this.loadProject();
           this.stepsCard?.loadSteps();
@@ -265,7 +265,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
     if (this.project?.id) {
       const data: AiNegotiationDialogData = { projectId: this.project.id };
       this.dialog.open<AiNegotiationDialogComponent, AiNegotiationDialogData, boolean>(AiNegotiationDialogComponent,
-        { data, width: '640px', maxWidth: '95vw', autoFocus: false })?.afterClosed()?.subscribe(changed => {
+        { data, width: '640px', maxWidth: '95vw', autoFocus: false })?.afterClosed()?.pipe(takeUntil(this.destroy$)).subscribe(changed => {
         if (changed) {
           this.loadProject();
         }
@@ -438,28 +438,36 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
     if (!this.project) { return; }
     
     const project = this.project;
+    if (this.isDeleting) {
+      return;
+    }
     this.confirmDialog.confirm({
       messageKey: 'projects.confirmDelete',
       messageParams: { name: project.role },
       danger: true
-    }).subscribe(confirmed => {
-      if (!confirmed) {
+    }).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
+      if (!confirmed || this.isDeleting) {
         return;
       }
+      this.isDeleting = true;
       this.projectService.delete(project.id!)
         .pipe(takeUntil(this.destroy$))
         .subscribe({
           next: () => {
+            this.isDeleting = false;
             this.notificationService.success('projects.deleteSuccess');
             void this.router.navigate(['/projects']);
           },
           error: (error) => {
+            this.isDeleting = false;
             console.error('Error deleting project:', error);
             this.notificationService.error('errors.deletingProject');
           }
         });
     });
   }
+
+  private isDeleting = false;
 
   // Utility methods
   getWorkModeLabel(workMode?: string): string {

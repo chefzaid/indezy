@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, OnInit, Output, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -34,6 +34,7 @@ type NoticeChannel = 'OFF' | 'APP' | 'EMAIL';
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class ProfileNotificationsComponent implements OnInit {
+  @Output() readonly userMutated = new EventEmitter<void>();
   private readonly users = inject(UserManagementService);
   private readonly networkService = inject(NetworkService);
   private readonly notifications = inject(NotificationService);
@@ -120,6 +121,7 @@ export class ProfileNotificationsComponent implements OnInit {
         this.noticesOff = saved.off;
         this.noticesEmailed = saved.emailed ?? [];
         this.notifications.success('profile.notificationsUpdated');
+        this.userMutated.emit();
       },
       error: () => this.notifications.error('profile.errors.updatingNotifications')
     });
@@ -154,6 +156,7 @@ export class ProfileNotificationsComponent implements OnInit {
           this.settings = saved;
           this.noticesEmailed = [];
           this.notifications.success('profile.notifications.unsubscribedAll');
+          this.userMutated.emit();
         },
         error: () => this.notifications.error('profile.errors.updatingNotifications')
       });
@@ -194,6 +197,7 @@ export class ProfileNotificationsComponent implements OnInit {
           }
         }
         this.notifications.success('profile.notificationsUpdated');
+        this.userMutated.emit();
       },
       error: () => {
         undo();

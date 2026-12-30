@@ -151,7 +151,7 @@ export class NetworkService {
   }
 
   updateDraft(id: number, text: string, scheduledAt: string | null, kind?: PostKind, details?: PostDetails | null,
-              poll?: NewPoll | null, files?: FileRef[]): Observable<NetworkDraft> {
+              poll?: NewPoll | null, files?: FileRef[], version?: number): Observable<NetworkDraft> {
     const body: Record<string, unknown> = { text, scheduledAt };
     if (kind) {
       body['kind'] = kind;
@@ -164,6 +164,9 @@ export class NetworkService {
     }
     if (files !== undefined) {
       body['files'] = files;
+    }
+    if (version !== undefined) {
+      body['version'] = version;
     }
     return this.http.put<NetworkDraft>(`${this.API_URL}/drafts/${id}`, body);
   }

@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Injector, OnInit, ProviderToken, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Injector, OnInit, ProviderToken, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -9,7 +10,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { documentLanguage } from '../../locale/app-locale';
-import { catchError, of } from 'rxjs';
+import { Subscription, catchError, of } from 'rxjs';
 import { AiInterview, InterviewStepDto, StepStatus } from '../../../models';
 import { AiService, aiErrorKey } from '../../../services/ai/ai.service';
 import { InterviewStepService } from '../../../services/interview-step/interview-step.service';
@@ -115,7 +116,9 @@ export class AiInterviewDialogComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly dialogRef = inject<MatDialogRef<AiInterviewDialogComponent, boolean>>(MatDialogRef, { optional: true });
+  private prepareSub?: Subscription;
 
   preparation: AiInterview | null = null;
   preparing = false;
@@ -136,8 +139,12 @@ export class AiInterviewDialogComponent implements OnInit {
 
   ngOnInit(): void {
     this.prepare();
+    this.loadOpenSteps();
+  }
+
+  private loadOpenSteps(): void {
     this.optionalService(InterviewStepService)?.getByProjectIdOrderByDate(this.data.projectId)
-      .pipe(catchError(() => of([])))
+      .pipe(catchError(() => of([])), takeUntilDestroyed(this.destroyRef))
       .subscribe(steps => {
         this.openSteps = steps.filter(s => s.id && (s.status === StepStatus.TO_PLAN || s.status === StepStatus.PLANNED));
         this.selectedStepId = this.openSteps[0]?.id ?? null;
@@ -146,9 +153,11 @@ export class AiInterviewDialogComponent implements OnInit {
   }
 
   prepare(): void {
+    this.prepareSub?.unsubscribe();
     this.preparing = true;
     this.errorKey = null;
-    this.ai.interview(this.data.projectId, documentLanguage(this.translate)).subscribe({
+    this.prepareSub = this.ai.interview(this.data.projectId, documentLanguage(this.translate))
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: preparation => {
         this.preparing = false;
         this.preparation = preparation;
@@ -208,8 +217,13 @@ export class AiInterviewDialogComponent implements OnInit {
         this.notifications.success('ai.interview.checklistAddedToast');
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.addingChecklist = false;
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.loadOpenSteps();
+          return;
+        }
         this.notifications.error('ai.interview.checklistError');
         this.changes.markForCheck();
       }

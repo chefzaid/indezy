@@ -102,17 +102,17 @@ import { AreArceComparison, ReverseTjmResult, SimulationInput, StaffRoiResult } 
             </div>
             @if (areResult; as are) {
               <div class="are-summary" data-sim-are-result>
-                <p class="winner">{{ 'simulators.reverse.recommended' | translate }}: <strong>{{ are.recommended }}</strong></p>
+                <p class="winner">{{ 'simulators.reverse.recommended' | translate }}: <strong>{{ (are.recommended === 'ARCE' ? 'simulators.reverse.optionArce' : 'simulators.reverse.optionMaintien') | translate }}</strong></p>
                 <div class="two-col">
                   <div class="mini-box">
                     <span>{{ 'simulators.reverse.maintienTotal' | translate }}</span>
                     <strong>{{ are.maintienTotalWealth | number:'1.0-0' }} €</strong>
-                    <small>ARE: {{ are.maintienAreReceived | number:'1.0-0' }} € + Tréso: {{ are.maintienCorporateRetained | number:'1.0-0' }} €</small>
+                    <small>{{ 'simulators.reverse.maintienBreakdown' | translate: { are: (are.maintienAreReceived | number:'1.0-0'), retained: (are.maintienCorporateRetained | number:'1.0-0') } }}</small>
                   </div>
                   <div class="mini-box">
                     <span>{{ 'simulators.reverse.arceTotal' | translate }}</span>
                     <strong>{{ are.arceTotalWealth | number:'1.0-0' }} €</strong>
-                    <small>Capital: {{ are.arceGrossCapital | number:'1.0-0' }} € (Reliquat: {{ are.arceReliquatRights | number:'1.0-0' }} €)</small>
+                    <small>{{ 'simulators.reverse.arceBreakdown' | translate: { capital: (are.arceGrossCapital | number:'1.0-0'), reliquat: (are.arceReliquatRights | number:'1.0-0') } }}</small>
                   </div>
                 </div>
               </div>

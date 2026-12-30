@@ -334,6 +334,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
             }
             this.isUpdating = false;
             this.notificationService.success('profile.avatarUpdated');
+            this.refreshProfileVersion();
           },
           error: (error: unknown) => {
             console.error('Error uploading avatar:', error);
@@ -346,6 +347,20 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
         this.isUpdating = false;
         this.notificationService.error('profile.errors.selectImage');
       });
+  }
+
+  /** Syncs the cached optimistic-lock version after sibling tabs or avatar uploads mutate the User row without resetting dirty form edits. */
+  refreshProfileVersion(): void {
+    this.userManagementService.getUserProfile().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: fresh => {
+        if (this.userProfile && fresh?.version !== undefined) {
+          this.userProfile = { ...this.userProfile, version: fresh.version };
+        }
+      },
+      error: () => {
+        // Non-blocking background version sync: a real conflict is still handled on save.
+      }
+    });
   }
 
   /** Center-crops an image to a square and scales it down to size x size pixels (JPEG). */

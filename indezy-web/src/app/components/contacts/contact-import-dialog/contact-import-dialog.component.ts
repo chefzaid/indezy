@@ -6,6 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
+import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 /** The longest content pasted, as the server takes it: room for a thousand contacts. */
 export const CONTACT_IMPORT_MAX = 1000000;
@@ -40,7 +41,9 @@ export class ContactImportDialogComponent {
   readonly showCompanyOptions = !!this.data?.showCompanyOptions;
   readonly contentMax = CONTACT_IMPORT_MAX;
 
-  constructor(private readonly dialogRef: MatDialogRef<ContactImportDialogComponent, string | ContactImportDialogResult>) {}
+  constructor(private readonly dialogRef: MatDialogRef<ContactImportDialogComponent, string | ContactImportDialogResult>) {
+    askBeforeClosing(this.dialogRef, () => this.content.trim().length > 0);
+  }
 
   onImport(): void {
     if (!this.content.trim()) {

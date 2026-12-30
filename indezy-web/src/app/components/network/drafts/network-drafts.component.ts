@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject, Input } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject, Input } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -37,8 +38,10 @@ export class NetworkDraftsComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly kindIcons = POST_KIND_ICONS;
+  readonly deletingIds = new Set<number>();
   drafts: NetworkDraft[] = [];
   loaded = false;
   editingId: number | null = null;
@@ -47,7 +50,11 @@ export class NetworkDraftsComponent implements OnInit {
   readonly editScheduleAt = new FormControl('', { nonNullable: true });
 
   ngOnInit(): void {
-    this.network.drafts().subscribe({
+    this.load();
+  }
+
+  private load(): void {
+    this.network.drafts().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: drafts => {
         this.drafts = drafts;
         this.loaded = true;
@@ -84,10 +91,13 @@ export class NetworkDraftsComponent implements OnInit {
     const scheduledAt = this.editScheduleAt.value ? new Date(this.editScheduleAt.value).toISOString() : null;
     this.saving = true;
     this.changes.markForCheck();
-    this.network.updateDraft(draft.id, trimmed, scheduledAt, draft.kind, draft.details, draft.poll).pipe(finalize(() => {
+    const update$ = draft.version !== undefined
+      ? this.network.updateDraft(draft.id, trimmed, scheduledAt, draft.kind, draft.details, draft.poll, undefined, draft.version)
+      : this.network.updateDraft(draft.id, trimmed, scheduledAt, draft.kind, draft.details, draft.poll);
+    update$.pipe(finalize(() => {
       this.saving = false;
       this.changes.markForCheck();
-    })).subscribe({
+    }), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
         this.drafts = this.drafts.map(item => item.id === draft.id ? updated : item);
         this.editingId = null;
@@ -95,6 +105,12 @@ export class NetworkDraftsComponent implements OnInit {
         this.changes.markForCheck();
       },
       error: (error: HttpErrorResponse) => {
+        if (error.status === 409) {
+          this.editingId = null;
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.load();
+          return;
+        }
         this.notifications.error(error.status === 400 ? 'network.drafts.scheduleError' : 'network.drafts.saveError');
       }
     });
@@ -116,7 +132,7 @@ export class NetworkDraftsComponent implements OnInit {
       draft.details?.city,
       ...(draft.poll?.choices ?? [])
     ].filter((part): part is string => !!part && part.trim().length > 0).join('\n');
-    this.confidentiality.review(checkText).subscribe(choice => {
+    this.confidentiality.review(checkText).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(choice => {
       if (!choice) {
         this.publishing.delete(draft.id);
         this.changes.markForCheck();
@@ -125,23 +141,33 @@ export class NetworkDraftsComponent implements OnInit {
       if (choice.action === 'edit') {
         const lineCount = draft.text.split('\n').length;
         const updatedText = choice.text.split('\n').slice(0, lineCount).join('\n') || draft.text;
-        this.network.updateDraft(draft.id, updatedText, draft.scheduledAt, draft.kind, draft.details, draft.poll).pipe(finalize(() => {
+        const anon$ = draft.version !== undefined
+          ? this.network.updateDraft(draft.id, updatedText, draft.scheduledAt, draft.kind, draft.details, draft.poll, undefined, draft.version)
+          : this.network.updateDraft(draft.id, updatedText, draft.scheduledAt, draft.kind, draft.details, draft.poll);
+        anon$.pipe(finalize(() => {
           this.publishing.delete(draft.id);
           this.changes.markForCheck();
-        })).subscribe({
+        }), takeUntilDestroyed(this.destroyRef)).subscribe({
           next: updated => {
             this.drafts = this.drafts.map(item => item.id === draft.id ? updated : item);
             this.notifications.success('network.confidentiality.anonymized');
             this.changes.markForCheck();
           },
-          error: () => this.notifications.error('network.drafts.saveError')
+          error: (error: HttpErrorResponse) => {
+            if (error.status === 409) {
+              this.notifications.error('errors.recordChangedMeanwhile');
+              this.load();
+              return;
+            }
+            this.notifications.error('network.drafts.saveError');
+          }
         });
         return;
       }
       this.network.publishDraft(draft.id).pipe(finalize(() => {
         this.publishing.delete(draft.id);
         this.changes.markForCheck();
-      })).subscribe({
+      }), takeUntilDestroyed(this.destroyRef)).subscribe({
         next: answer => {
           this.drafts = this.drafts.filter(item => item.id !== draft.id);
           this.notifications.success(isHeld(answer) ? 'network.feed.held' : 'network.drafts.published');
@@ -153,9 +179,17 @@ export class NetworkDraftsComponent implements OnInit {
   }
 
   remove(draft: NetworkDraft): void {
-    this.confirm.confirm({ messageKey: 'network.drafts.deleteConfirm', confirmKey: 'common.delete', danger: true }).subscribe(confirmed => {
-      if (confirmed) {
-        this.network.deleteDraft(draft.id).subscribe({
+    if (this.deletingIds.has(draft.id)) {
+      return;
+    }
+    this.confirm.confirm({ messageKey: 'network.drafts.deleteConfirm', confirmKey: 'common.delete', danger: true })
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (confirmed && !this.deletingIds.has(draft.id)) {
+        this.deletingIds.add(draft.id);
+        this.network.deleteDraft(draft.id).pipe(
+          finalize(() => this.deletingIds.delete(draft.id)),
+          takeUntilDestroyed(this.destroyRef)
+        ).subscribe({
           next: () => {
             this.drafts = this.drafts.filter(item => item.id !== draft.id);
             this.changes.markForCheck();

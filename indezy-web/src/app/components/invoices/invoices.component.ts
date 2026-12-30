@@ -16,7 +16,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, Subject, debounceTime, forkJoin, of } from 'rxjs';
+import { Observable, Subject, debounceTime, finalize, forkJoin, of } from 'rxjs';
 import { TRANSLATED_PAGINATOR } from '../../shared/i18n/translated-paginator-intl';
 
 import { BillingIdentity, CURRENCY_SYMBOLS, ClientDto, Expense, Invoice, InvoiceDraft, InvoiceableReport, ProjectDto } from '../../models';
@@ -374,24 +374,38 @@ export class InvoicesComponent implements OnInit {
     });
   }
 
+  readonly busyInvoiceIds = new Set<number>();
+
   markUnpaid(invoice: Invoice): void {
-    this.apply(this.invoiceService.setPaid(invoice.id, null), 'invoices.unpaidDone');
+    if (this.busyInvoiceIds.has(invoice.id)) {
+      return;
+    }
+    this.busyInvoiceIds.add(invoice.id);
+    this.apply(this.invoiceService.setPaid(invoice.id, null).pipe(finalize(() => this.busyInvoiceIds.delete(invoice.id))), 'invoices.unpaidDone');
   }
 
   remove(invoice: Invoice): void {
+    if (this.busyInvoiceIds.has(invoice.id)) {
+      return;
+    }
     this.confirm.confirm({ messageKey: 'invoices.deleteConfirm', confirmKey: 'common.delete', danger: true }).subscribe(confirmed => {
-      if (!confirmed) {
+      if (!confirmed || this.busyInvoiceIds.has(invoice.id)) {
         return;
       }
+      this.busyInvoiceIds.add(invoice.id);
       this.invoiceService.delete(invoice.id).subscribe({
         next: () => {
+          this.busyInvoiceIds.delete(invoice.id);
           this.invoices = this.invoices.filter(item => item.id !== invoice.id);
           this.notifications.success('invoices.deleted');
           if (invoice.activityReportId) {
             this.loadInvoiceable();
           }
         },
-        error: () => this.notifications.error('common.deleteError')
+        error: () => {
+          this.busyInvoiceIds.delete(invoice.id);
+          this.notifications.error('common.deleteError');
+        }
       });
     });
   }

@@ -11,4 +11,5 @@ export interface PipelineTemplate {
   clientId?: number;
   clientName?: string;
   steps: PipelineTemplateStep[];
+  version?: number;
 }

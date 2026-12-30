@@ -506,16 +506,25 @@ export class NetworkCommunityComponent implements OnInit {
       return;
     }
     this.savingEdit = true;
-    this.communities.update(this.slug, this.name.value.trim(), this.description.value.trim() || null, this.privateCommunity.value)
-      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const version = this.page?.community.version;
+    const update$ = version !== undefined
+      ? this.communities.update(this.slug, this.name.value.trim(), this.description.value.trim() || null, this.privateCommunity.value, version)
+      : this.communities.update(this.slug, this.name.value.trim(), this.description.value.trim() || null, this.privateCommunity.value);
+    update$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: page => {
         this.savingEdit = false;
         this.page = page;
         this.editing = false;
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.savingEdit = false;
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.editing = false;
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.reload();
+          return;
+        }
         this.notifications.error('network.communities.saveError');
       }
     });

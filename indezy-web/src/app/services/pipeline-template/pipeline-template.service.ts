@@ -33,8 +33,9 @@ export class PipelineTemplateService {
   }
 
   /** Updates a template's name and steps. */
-  update(id: number, name: string, steps: PipelineTemplateStep[]): Observable<PipelineTemplate> {
-    return this.http.put<PipelineTemplate>(`${this.API_URL}/${id}`, { name, steps }, { context: silent() });
+  update(id: number, name: string, steps: PipelineTemplateStep[], version?: number): Observable<PipelineTemplate> {
+    return this.http.put<PipelineTemplate>(`${this.API_URL}/${id}`,
+      version !== undefined ? { name, steps, version } : { name, steps }, { context: silent() });
   }
 
   /** Adds (or replaces, when {@code replace} is true) the template's steps on the opportunity; answers the steps added. */

@@ -488,6 +488,7 @@ export interface ProjectNote {
   projectId: number;
   content: string;
   createdAt: string;
+  version?: number;
 }
 
 export interface CreateProjectDto {
@@ -546,6 +547,7 @@ export interface ProjectAttachment {
   createdAt: string;
   inline: boolean;
   cvProfileId?: number | null;
+  version?: number;
 }
 
 /** An opportunity for the end client of a mission won through an ESN, while that ESN's non-solicitation clause runs. */

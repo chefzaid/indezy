@@ -32,8 +32,9 @@ export class NetworkIdeasService {
     return this.http.post<NetworkIdea>(this.url, { title, description });
   }
 
-  update(id: number, title: string, description: string | null): Observable<NetworkIdea> {
-    return this.http.put<NetworkIdea>(`${this.url}/${id}`, { title, description });
+  update(id: number, title: string, description: string | null, version?: number): Observable<NetworkIdea> {
+    return this.http.put<NetworkIdea>(`${this.url}/${id}`,
+      version !== undefined ? { title, description, version } : { title, description });
   }
 
   remove(id: number): Observable<void> {
@@ -46,8 +47,9 @@ export class NetworkIdeasService {
   }
 
   /** The administrators' answer: a status and a word. */
-  setStatus(id: number, status: IdeaStatus, note: string | null): Observable<NetworkIdea> {
-    return this.http.put<NetworkIdea>(`${this.url}/${id}/status`, { status, note });
+  setStatus(id: number, status: IdeaStatus, note: string | null, version?: number): Observable<NetworkIdea> {
+    return this.http.put<NetworkIdea>(`${this.url}/${id}/status`,
+      version !== undefined ? { status, note, version } : { status, note });
   }
 
   /** Merges a duplicate into the idea it repeats, answering the idea kept. */

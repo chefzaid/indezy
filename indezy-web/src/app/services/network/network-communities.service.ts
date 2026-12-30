@@ -31,8 +31,9 @@ export class NetworkCommunitiesService {
     return this.http.get<CommunityPage>(`${this.url}/${encodeURIComponent(slug)}`);
   }
 
-  update(slug: string, name: string, description: string | null, privateCommunity: boolean): Observable<CommunityPage> {
-    return this.http.put<CommunityPage>(`${this.url}/${encodeURIComponent(slug)}`, { name, description, privateCommunity });
+  update(slug: string, name: string, description: string | null, privateCommunity: boolean, version?: number): Observable<CommunityPage> {
+    return this.http.put<CommunityPage>(`${this.url}/${encodeURIComponent(slug)}`,
+      version !== undefined ? { name, description, privateCommunity, version } : { name, description, privateCommunity });
   }
 
   /** The members asking to join a private community, for its moderators. */

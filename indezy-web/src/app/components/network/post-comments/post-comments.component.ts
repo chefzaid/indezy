@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, EventEmitter, Input, OnInit, Output, ViewChild, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, ViewChild, inject } from '@angular/core';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -37,7 +37,7 @@ export const COMMENT_MAX = 1500;
   styleUrls: ['./post-comments.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
 })
-export class PostCommentsComponent implements OnInit {
+export class PostCommentsComponent implements OnInit, OnChanges {
   private readonly network = inject(NetworkService);
   private readonly confidentiality = inject(ConfidentialityGuardService);
   private readonly dialog = inject(MatDialog);
@@ -58,11 +58,22 @@ export class PostCommentsComponent implements OnInit {
   replyTo: NetworkComment | null = null;
   /** The comment whose like is being saved. */
   liking: number | null = null;
+  readonly busyIds = new Set<number>();
   isSending = false;
 
   ngOnInit(): void {
     // The post brings its count along: only a change made here tells it again.
     this.load(false);
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    const change = changes['post'];
+    if (change && !change.firstChange && change.previousValue?.id !== change.currentValue?.id) {
+      this.comments = [];
+      this.replyTo = null;
+      this.draft.reset('');
+      this.load(false);
+    }
   }
 
   load(recount = true): void {
@@ -142,35 +153,78 @@ export class PostCommentsComponent implements OnInit {
   }
 
   remove(comment: NetworkComment): void {
+    if (this.busyIds.has(comment.id)) {
+      return;
+    }
     this.confirm.confirm({ messageKey: 'network.post.deleteComment', confirmKey: 'common.delete', danger: true })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(confirmed => {
-        if (confirmed) {
-          this.network.deleteComment(comment.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => this.load(), error: () => this.notifications.error('common.deleteError') });
+        if (confirmed && !this.busyIds.has(comment.id)) {
+          this.busyIds.add(comment.id);
+          this.network.deleteComment(comment.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: () => {
+              this.busyIds.delete(comment.id);
+              this.load();
+            },
+            error: () => {
+              this.busyIds.delete(comment.id);
+              this.notifications.error('common.deleteError');
+            }
+          });
         }
       });
   }
 
   hide(comment: NetworkComment): void {
+    if (this.busyIds.has(comment.id)) {
+      return;
+    }
+    this.busyIds.add(comment.id);
     this.network.hideComment(comment.id, !comment.hidden).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => this.load(),
-      error: () => this.notifications.error('network.post.commentError')
+      next: () => {
+        this.busyIds.delete(comment.id);
+        this.load();
+      },
+      error: () => {
+        this.busyIds.delete(comment.id);
+        this.notifications.error('network.post.commentError');
+      }
     });
   }
 
   pin(comment: NetworkComment): void {
+    if (this.busyIds.has(comment.id)) {
+      return;
+    }
+    this.busyIds.add(comment.id);
     this.network.pinComment(this.post.id, comment.pinned ? null : comment.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => this.load(),
-      error: () => this.notifications.error('network.post.commentError')
+      next: () => {
+        this.busyIds.delete(comment.id);
+        this.load();
+      },
+      error: () => {
+        this.busyIds.delete(comment.id);
+        this.notifications.error('network.post.commentError');
+      }
     });
   }
 
   /** Marks a reply as the answer to the reader's question, or no longer. */
   markAnswer(comment: NetworkComment): void {
+    if (this.busyIds.has(comment.id)) {
+      return;
+    }
+    this.busyIds.add(comment.id);
     const answer = comment.id === this.post.answerCommentId ? null : comment.id;
     this.network.answer(this.post.id, answer).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => this.post.answerCommentId = answer,
-      error: () => this.notifications.error('network.post.commentError')
+      next: () => {
+        this.busyIds.delete(comment.id);
+        this.post.answerCommentId = answer;
+      },
+      error: () => {
+        this.busyIds.delete(comment.id);
+        this.notifications.error('network.post.commentError');
+      }
     });
   }
 

@@ -209,7 +209,7 @@ export type NumericExpenseKey =
               <div class="mini-box positive" data-sim-vehicle-result>
                 <span>{{ 'simulators.expenses.vehicleWinner' | translate }}: <strong>{{ (vc.recommended === 'IK' ? 'simulators.expenses.vehicleOptionIk' : 'simulators.expenses.vehicleOptionCompany') | translate }}</strong></span>
                 <strong>{{ 'simulators.expenses.vehicleAdvantage' | translate: { amount: (vc.annualAdvantage | number:'1.0-0') } }}</strong>
-                <small>IK: {{ vc.ikAnnualAmount | number:'1.0-0' }} € · AEN: {{ vc.companyVehicleTaxableAen | number:'1.0-0' }} € · AND: {{ vc.companyVehicleAndReintegration | number:'1.0-0' }} € · TVS: {{ vc.companyVehicleTvs | number:'1.0-0' }} €</small>
+                <small>{{ 'simulators.expenses.vehicleBreakdown' | translate: { ik: (vc.ikAnnualAmount | number:'1.0-0'), aen: (vc.companyVehicleTaxableAen | number:'1.0-0'), and: (vc.companyVehicleAndReintegration | number:'1.0-0'), tvs: (vc.companyVehicleTvs | number:'1.0-0') } }}</small>
               </div>
             }
           </mat-card-content>

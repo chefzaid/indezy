@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, ViewChild, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, OnInit, Output, ViewChild, inject } from '@angular/core';
 import { AbstractControlOptions, FormBuilder, FormGroup, FormGroupDirective, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -42,6 +42,7 @@ import { ProfileWebhooksComponent } from '../webhooks/profile-webhooks.component
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class ProfileSecurityComponent implements OnInit, LeavesUnsaved {
+  @Output() readonly userMutated = new EventEmitter<void>();
   @ViewChild('passwordFormDirective') private passwordFormDirective?: FormGroupDirective;
 
   private readonly fb = inject(FormBuilder);
@@ -117,6 +118,7 @@ export class ProfileSecurityComponent implements OnInit, LeavesUnsaved {
           this.passwordForm.reset();
         }
         this.notificationService.success('profile.passwordChanged');
+        this.userMutated.emit();
       },
       error: (error: unknown) => {
         console.error('Error changing password:', error);
@@ -145,6 +147,7 @@ export class ProfileSecurityComponent implements OnInit, LeavesUnsaved {
         this.twoFactorQr = buildQrCodeSvg(setup.otpauthUri);
         this.twoFactorCode = '';
         this.isProcessingTwoFactor = false;
+        this.userMutated.emit();
       },
       error: () => {
         this.isProcessingTwoFactor = false;
@@ -181,6 +184,7 @@ export class ProfileSecurityComponent implements OnInit, LeavesUnsaved {
           this.twoFactorQr = null;
           this.twoFactorCode = '';
           this.notificationService.success('profile.twoFactor.enabled');
+          this.userMutated.emit();
         } else {
           this.notificationService.error('profile.twoFactor.invalidCode');
         }
@@ -204,6 +208,7 @@ export class ProfileSecurityComponent implements OnInit, LeavesUnsaved {
         this.twoFactorEnabled = false;
         this.twoFactorCode = '';
         this.notificationService.success('profile.twoFactor.disabled');
+        this.userMutated.emit();
       },
       error: () => {
         this.isProcessingTwoFactor = false;

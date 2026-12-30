@@ -21,7 +21,7 @@ Ninth codebase-verified consolidation pass closing the remaining 24 zero-HTTP-co
   - Add 11 hot JPA `@Index`es on `JobOffer`, `OfferVerdict` (x2), `NetworkMessage`, `ScheduledContactEmail`, `NetworkIdea`, `NetworkHeld`, `NetworkMember` (x2), and `User` (x2).
   - Add `Pass9FlowsIntegrationTest.java` closing all 24 remaining zero-HTTP-coverage backend endpoints plus payload/RBAC assertions on `GET /admin/ai-spend` and `GET /admin/offer-sites`.
 
-- [ ] **Batch CH — Frontend P0/P1 `/profile` 409 Fix, 2FA Recovery Codes, `@Version` Wiring, Races, Guards & i18n**
+- [x] **Batch CH — Frontend P0/P1 `/profile` 409 Fix, 2FA Recovery Codes, `@Version` Wiring, Races, Guards & i18n**
   - Fix P0 self-inflicted `409` on `/profile` (`refreshProfileVersion()` + `(userMutated)` from Security/Preferences/Notifications tabs) and P0 2FA recovery code input on `ProfileAccountDeletionComponent` (`maxlength="32"`, remove `inputmode="numeric"`).
   - Wire `version` forwarding + `409` reload recovery on `ProjectNote`, `PipelineTemplate`, `NetworkDraft`, `NetworkCommunity`, `NetworkIdea`, `ProjectAttachment`, and `AiInterviewDialog.addToChecklist()`.
   - Fix `PostCommentsComponent` `ngOnChanges` + `busyIds`, `InvoiceBankDialogComponent` backdrop/Escape state loss + `matchSub` cancel, HTTP races / `takeUntilDestroyed` / busy guards / `askBeforeClosing` / `maxlength` across 15 components/dialogs, and Simulators/Quotes i18n & locale drift.
