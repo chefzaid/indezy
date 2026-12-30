@@ -4,6 +4,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 import { MissionLogService } from '../../../services/mission-log/mission-log.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { CopyService } from '../../../shared/services/copy.service';
 import { MissionLogCardComponent } from './mission-log-card.component';
 
@@ -21,6 +22,8 @@ describe('MissionLogCardComponent', () => {
       usedAi: false, entriesCount: 1, bullets: ['[K8s] Shipped Kubernetes migration'], renewalPitch: 'Strong impact'
     }));
     const notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error']);
+    const confirm = jasmine.createSpyObj<ConfirmDialogService>('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(true));
     const copier = jasmine.createSpyObj<CopyService>('CopyService', ['copy']);
 
     TestBed.configureTestingModule({
@@ -28,6 +31,7 @@ describe('MissionLogCardComponent', () => {
       providers: [
         { provide: MissionLogService, useValue: service },
         { provide: NotificationService, useValue: notifications },
+        { provide: ConfirmDialogService, useValue: confirm },
         { provide: CopyService, useValue: copier }
       ]
     });

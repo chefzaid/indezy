@@ -107,6 +107,11 @@ describe('MemberPageComponent', () => {
     component.show('followers');
     fixture.detectChanges();
     expect(element.querySelectorAll('[data-member-list="followers"] li').length).toBe(2);
+    confirm.confirm.and.returnValue(of(false));
+    (element.querySelector('[data-remove-follower="leo"]') as HTMLButtonElement).click();
+    expect(network.removeFollower).not.toHaveBeenCalled();
+
+    confirm.confirm.and.returnValue(of(true));
     network.removeFollower.and.returnValue(of(undefined));
     (element.querySelector('[data-remove-follower="leo"]') as HTMLButtonElement).click();
     expect(component.members.map(member => member.handle)).toEqual(['ines']);

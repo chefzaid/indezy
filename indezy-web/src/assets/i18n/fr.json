@@ -86,7 +86,9 @@
     "filter": "Filtrer",
     "clear": "Effacer",
     "download": "Télécharger",
-    "downloadError": "Échec du téléchargement."
+    "downloadError": "Échec du téléchargement.",
+    "eurPerYear": "€/an",
+    "eurPerKm": "€/km"
   },
   "nav": {
     "dashboard": "Tableau de bord",
@@ -5332,7 +5334,8 @@
       "aboutEmpty": "Dites aux membres qui vous êtes, ce que vous faites le mieux et ce que vous cherchez.",
       "aboutEdit": "Le rédiger",
       "missionsHeading": "Missions réalisées",
-      "missionOngoing": "aujourd’hui"
+      "missionOngoing": "aujourd’hui",
+      "removeFollowerConfirm": "Retirer {{name}} de vos abonnés ?"
     },
     "directory": {
       "title": "Membres",
@@ -6295,7 +6298,8 @@
       "discussion": "Discussion ({{count}})",
       "noComments": "Aucun commentaire pour le moment. Lancez la discussion !",
       "commentPlaceholder": "Écrire un commentaire…",
-      "postComment": "Publier"
+      "postComment": "Publier",
+      "deleteCommentConfirm": "Supprimer ce commentaire ?"
     },
     "invite": {
       "button": "Inviter sur le réseau",
@@ -6592,7 +6596,8 @@
       "saveError": "Impossible d'enregistrer l'abonnement.",
       "confirmed": "Note de frais créée pour ce mois.",
       "confirmError": "Déjà validé ce mois ou erreur lors de l'enregistrement.",
-      "deleteError": "Impossible de supprimer l'abonnement."
+      "deleteError": "Impossible de supprimer l'abonnement.",
+      "deleteConfirm": "Supprimer la dépense récurrente « {{label}} » ?"
     },
     "forwarded": {
       "bannerTitle": "{{ count }} justificatifs transférés par e-mail à valider",
@@ -6604,7 +6609,9 @@
       "confirm": "Valider la dépense",
       "dismiss": "Ignorer",
       "confirmed": "Dépense transférée ajoutée.",
-      "confirmError": "Impossible de valider la dépense transférée."
+      "confirmError": "Impossible de valider la dépense transférée.",
+      "dismissConfirm": "Ignorer ce brouillon de reçu transféré ?",
+      "rotateConfirm": "Renouveler votre adresse de transfert de reçus ? Les e-mails envoyés à l’ancienne adresse ne seront plus acceptés."
     },
     "mission": "Mission",
     "notes": "Notes",
@@ -7991,7 +7998,8 @@
       "cumPerks": "Avantages & épargne cumulés",
       "cumRetained": "Tréso conservée cumulée",
       "cumTotal": "Richesse totale cumulée",
-      "totalQuarters": "Trimestres cumulés"
+      "totalQuarters": "Trimestres cumulés",
+      "areMode": "Mode ARE"
     },
     "scenarios": {
       "saveCurrent": "Sauvegarder la simulation actuelle",
@@ -8246,7 +8254,9 @@
       "revoked": "Révoqué",
       "opens": "{{ count }} consultations",
       "rotate": "Renouveler",
-      "revoke": "Révoquer"
+      "revoke": "Révoquer",
+      "revokeConfirm": "Révoquer ce lien portail ? Les destinataires perdront immédiatement l’accès.",
+      "rotateConfirm": "Renouveler ce lien ? L’ancienne adresse cessera immédiatement de fonctionner."
     },
     "public": {
       "pageTitle": "Portail Mission",
@@ -8324,7 +8334,8 @@
     "copyForCv": "Copier les points",
     "copied": "Points d'impact copiés.",
     "copyFailed": "Impossible de copier les points.",
-    "synthError": "Impossible de synthétiser le journal."
+    "synthError": "Impossible de synthétiser le journal.",
+    "deleteConfirm": "Supprimer cette entrée du journal de mission ?"
   },
   "forfaitTracking": {
     "milestonesTitle": "Jalons de facturation forfait",
@@ -8345,7 +8356,9 @@
     "loggedDays": "Temps passé",
     "targetTjm": "TJM cible",
     "timeLogged": "Temps enregistré.",
-    "timeError": "Impossible d'enregistrer le temps."
+    "timeError": "Impossible d'enregistrer le temps.",
+    "deleteMilestoneConfirm": "Supprimer le jalon « {{title}} » ?",
+    "deleteTimeConfirm": "Supprimer cette saisie de temps ?"
   },
   "subcontracting": {
     "title": "Sous-traitance & Groupement",
@@ -8361,7 +8374,9 @@
     "logCost": "Ajouter coût",
     "partnerAdded": "Partenaire ajouté.",
     "entryAdded": "Coût partenaire enregistré.",
-    "saveError": "Impossible d'enregistrer l'entrée de sous-traitance."
+    "saveError": "Impossible d'enregistrer l'entrée de sous-traitance.",
+    "deletePartnerConfirm": "Supprimer le partenaire « {{name}} » et toutes ses saisies ?",
+    "deleteEntryConfirm": "Supprimer cette saisie de coût mensuel ?"
   },
   "prospectionSequences": {
     "title": "Séquence de relances multi-étapes",
@@ -8448,7 +8463,8 @@
       "VACATION": "Congés",
       "TRAINING": "Formation",
       "PERSONAL": "Personnel"
-    }
+    },
+    "deleteConfirm": "Supprimer cette période d’indisponibilité ?"
   },
   "skillRoi": {
     "title": "ROI Compétences & levier TJM",

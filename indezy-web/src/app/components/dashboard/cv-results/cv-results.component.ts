@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
@@ -84,6 +86,8 @@ export class CvResultsComponent implements OnInit {
 
   private readonly profiles = inject(CvProfileService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
   months: 6 | 12 = 6;
   results: CvResult[] = [];
@@ -96,7 +100,8 @@ export class CvResultsComponent implements OnInit {
 
   /** The results over the months chosen; at first, over 12 months when nothing went out in the last 6. */
   load(widen = false): void {
-    this.profiles.results(this.months).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.profiles.results(this.months).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: results => {
         const found = Array.isArray(results) ? results : [];
         if (widen && !found.length && this.months === 6) {

@@ -6,11 +6,13 @@ import { of, throwError } from 'rxjs';
 import { MilestoneSummary, ProjectMilestone } from '../../../models';
 import { ForfaitTrackingService } from '../../../services/forfait-tracking/forfait-tracking.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { ForfaitTrackingCardComponent } from './forfait-tracking-card.component';
 
 describe('ForfaitTrackingCardComponent', () => {
   let service: jasmine.SpyObj<ForfaitTrackingService>;
   let notifications: jasmine.SpyObj<NotificationService>;
+  let confirm: jasmine.SpyObj<ConfirmDialogService>;
 
   const milestone: ProjectMilestone = {
     id: 1, projectId: 5, title: 'Deposit', percentage: 30, amountHt: 3000,
@@ -35,13 +37,16 @@ describe('ForfaitTrackingCardComponent', () => {
       entries: [{ id: 2, projectId: 5, workedOn: '2026-12-23', days: 1, note: 'Kickoff' }]
     }));
     notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error']);
+    confirm = jasmine.createSpyObj<ConfirmDialogService>('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(true));
 
     TestBed.configureTestingModule({
       imports: [ForfaitTrackingCardComponent, TranslateModule.forRoot()],
       providers: [
         provideRouter([]),
         { provide: ForfaitTrackingService, useValue: service },
-        { provide: NotificationService, useValue: notifications }
+        { provide: NotificationService, useValue: notifications },
+        { provide: ConfirmDialogService, useValue: confirm }
       ]
     });
 

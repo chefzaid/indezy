@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, inject, Input } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject, Input } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
@@ -30,6 +32,11 @@ export class SavedPostsComponent implements OnInit {
   private readonly network = inject(NetworkService);
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
+  private docsSub?: Subscription;
+  loading = false;
+  loadingDocs = false;
 
   posts: NetworkPost[] = [];
   tags: string[] = [];
@@ -62,8 +69,14 @@ export class SavedPostsComponent implements OnInit {
   }
 
   loadDocuments(page: number): void {
-    this.network.savedDocuments(page).subscribe({
+    if (page > 0 && this.loadingDocs) {
+      return;
+    }
+    this.loadingDocs = true;
+    this.docsSub?.unsubscribe();
+    this.docsSub = this.network.savedDocuments(page).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: found => {
+        this.loadingDocs = false;
         this.savedDocs = page === 0 ? found.documents : [...this.savedDocs, ...found.documents];
         this.docsPage = found.page;
         this.docsMore = found.more;
@@ -71,6 +84,7 @@ export class SavedPostsComponent implements OnInit {
         this.changes.markForCheck();
       },
       error: () => {
+        this.loadingDocs = false;
         this.notifications.error('network.savedPosts.loadError');
         this.changes.markForCheck();
       }
@@ -88,11 +102,17 @@ export class SavedPostsComponent implements OnInit {
   }
 
   load(page: number): void {
+    if (page > 0 && this.loading) {
+      return;
+    }
+    this.loading = true;
     if (page === 0) {
       this.loadFailed = false;
     }
-    this.network.saved(this.tag, page).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.network.saved(this.tag, page).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: saved => {
+        this.loading = false;
         this.posts = page === 0 ? saved.page.posts : [...this.posts, ...saved.page.posts];
         this.tags = saved.tags;
         this.page = saved.page.page;
@@ -102,6 +122,7 @@ export class SavedPostsComponent implements OnInit {
         this.changes.markForCheck();
       },
       error: () => {
+        this.loading = false;
         if (page === 0) {
           this.loadFailed = true;
         }

@@ -344,7 +344,7 @@
 .deltas-list {
   li.ineligible { opacity: 0.6; }
   .delta-note { display: block; font-size: 0.75rem; opacity: 0.78; }
-  .delta-gain { font-variant-numeric: tabular-nums; color: #059669; }
+  .delta-gain { font-variant-numeric: tabular-nums; color: #047857; }
 }
 
 .scenarios-list {
@@ -380,7 +380,7 @@
 }
 
 .native-num { width: 82px; text-align: right; }
-.positive-text { color: #059669; }
+.positive-text { color: #047857; }
 .lever-apply-cell { display: flex; align-items: center; gap: 10px; flex: none; }
 .empty-note { margin: 8px 0; opacity: 0.75; }
 

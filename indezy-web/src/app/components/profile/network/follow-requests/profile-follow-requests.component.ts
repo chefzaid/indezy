@@ -41,6 +41,9 @@ export class ProfileFollowRequestsComponent implements OnInit {
 
   /** Suggests members found among the workspace's contacts (and one to them), or no longer. */
   setContactSuggestions(on: boolean): void {
+    if (this.saving) {
+      return;
+    }
     this.saving = true;
     this.network.setContactSuggestions(on).subscribe({
       next: membership => {
@@ -57,6 +60,9 @@ export class ProfileFollowRequestsComponent implements OnInit {
 
   /** Suggests members who went through the same ESNs, or no longer. */
   setEsnSuggestions(on: boolean): void {
+    if (this.saving) {
+      return;
+    }
     this.saving = true;
     this.network.setEsnSuggestions(on).subscribe({
       next: membership => {
@@ -73,6 +79,9 @@ export class ProfileFollowRequestsComponent implements OnInit {
 
   /** Turns the card private, or public again: the requests waiting are then approved. */
   setPrivate(privateCard: boolean): void {
+    if (this.saving) {
+      return;
+    }
     this.saving = true;
     this.network.setPrivate(privateCard).subscribe({
       next: membership => {

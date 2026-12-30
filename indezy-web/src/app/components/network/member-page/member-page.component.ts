@@ -366,13 +366,23 @@ export class MemberPageComponent implements OnInit {
   }
 
   removeFollower(member: MemberCard): void {
-    this.network.removeFollower(member.handle).subscribe({
-      next: () => {
-        this.members = this.members.filter(item => item.handle !== member.handle);
-        this.page = { ...this.page!, followers: this.page!.followers - 1 };
-        this.notifications.success('network.page.followerRemoved');
-      },
-      error: () => this.notifications.error('network.page.followError')
+    this.confirm.confirm({
+      messageKey: 'network.page.removeFollowerConfirm',
+      messageParams: { name: member.firstName },
+      confirmKey: 'common.delete',
+      danger: true
+    }).subscribe(confirmed => {
+      if (!confirmed) {
+        return;
+      }
+      this.network.removeFollower(member.handle).subscribe({
+        next: () => {
+          this.members = this.members.filter(item => item.handle !== member.handle);
+          this.page = { ...this.page!, followers: this.page!.followers - 1 };
+          this.notifications.success('network.page.followerRemoved');
+        },
+        error: () => this.notifications.error('network.page.followError')
+      });
     });
   }
 

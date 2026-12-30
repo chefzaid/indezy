@@ -128,7 +128,11 @@ export class SimulatorsComponent implements OnInit {
   private readonly confirm = inject(ConfirmDialogService);
   private optimizeSub?: Subscription;
   private aiReviewSub?: Subscription;
+  private areSub?: Subscription;
+  private staffSub?: Subscription;
+  private multiYearSub?: Subscription;
   private deletingScenarioIds = new Set<number>();
+  private togglingFavoriteIds = new Set<number>();
   private readonly translate = inject(TranslateService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -433,6 +437,9 @@ export class SimulatorsComponent implements OnInit {
       this.expensesSub?.unsubscribe();
       this.holdingSub?.unsubscribe();
       this.reverseSub?.unsubscribe();
+      this.areSub?.unsubscribe();
+      this.staffSub?.unsubscribe();
+      this.multiYearSub?.unsubscribe();
       this.diffSub?.unsubscribe();
     });
     this.recompute$.pipe(debounceTime(250), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
@@ -827,7 +834,8 @@ export class SimulatorsComponent implements OnInit {
       }
     };
     this.cdr.markForCheck();
-    this.api.areArce(effectiveInput, this.areHorizonMonths).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.areSub?.unsubscribe();
+    this.areSub = this.api.areArce(effectiveInput, this.areHorizonMonths).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
         this.areResult = res;
         this.loadingAre = false;
@@ -852,7 +860,8 @@ export class SimulatorsComponent implements OnInit {
       }
     };
     this.cdr.markForCheck();
-    this.api.staffRoi(effectiveInput).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.staffSub?.unsubscribe();
+    this.staffSub = this.api.staffRoi(effectiveInput).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
         this.staffRoiResult = res;
         this.loadingStaff = false;
@@ -898,7 +907,8 @@ export class SimulatorsComponent implements OnInit {
   runMultiYear(): void {
     this.loadingProjection = true;
     this.cdr.markForCheck();
-    this.api.project(this.input, this.multiYearSteps).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.multiYearSub?.unsubscribe();
+    this.multiYearSub = this.api.project(this.input, this.multiYearSteps).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
         this.multiYearResult = res;
         this.loadingProjection = false;
@@ -981,6 +991,10 @@ export class SimulatorsComponent implements OnInit {
   }
 
   toggleFavorite(scenario: SimulationScenario): void {
+    if (this.togglingFavoriteIds.has(scenario.id)) {
+      return;
+    }
+    this.togglingFavoriteIds.add(scenario.id);
     this.api.updateScenario(scenario.id, {
       name: scenario.name,
       description: scenario.description,
@@ -990,12 +1004,16 @@ export class SimulatorsComponent implements OnInit {
       version: scenario.version
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        this.togglingFavoriteIds.delete(scenario.id);
         if (this.editingScenarioId === scenario.id) {
           this.editingScenarioFavorite = !scenario.favorite;
         }
         this.loadScenarios();
       },
-      error: () => this.notifications.error('simulators.scenarios.saveError')
+      error: () => {
+        this.togglingFavoriteIds.delete(scenario.id);
+        this.notifications.error('simulators.scenarios.saveError');
+      }
     });
   }
 
@@ -1067,6 +1085,9 @@ export class SimulatorsComponent implements OnInit {
   }
 
   exportScenarioPdf(scenario: SimulationScenario): void {
+    if (this.exportingId !== null) {
+      return;
+    }
     this.exportingId = scenario.id;
     const lang = this.translate.getCurrentLang() === 'en' ? 'EN' : 'FR';
     this.cdr.markForCheck();
@@ -1085,6 +1106,9 @@ export class SimulatorsComponent implements OnInit {
   }
 
   exportScenarioCsv(scenario: SimulationScenario): void {
+    if (this.exportingId !== null) {
+      return;
+    }
     this.exportingId = scenario.id;
     this.cdr.markForCheck();
     this.api.exportCsv(scenario.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

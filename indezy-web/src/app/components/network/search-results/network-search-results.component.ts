@@ -6,7 +6,7 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
-import { Observable, catchError, distinctUntilChanged, forkJoin, map, of } from 'rxjs';
+import { Observable, Subscription, catchError, distinctUntilChanged, forkJoin, map, of } from 'rxjs';
 
 import { MemberCard, MemberDirectory, MemberSearchFilters, NetworkAvailability, NetworkPost, NetworkPosts, POST_KINDS, PostKind,
   PostSearchFilters } from '../../../models';
@@ -54,6 +54,11 @@ export class NetworkSearchResultsComponent implements OnInit {
   query = '';
   tab: SearchTab = 'all';
   loading = false;
+  loadingMoreMembers = false;
+  loadingMorePosts = false;
+  private searchSub?: Subscription;
+  private moreMembersSub?: Subscription;
+  private morePostsSub?: Subscription;
   members: MemberCard[] = [];
   membersTotal = 0;
   membersPage = 0;
@@ -136,6 +141,11 @@ export class NetworkSearchResultsComponent implements OnInit {
   }
 
   private search(): void {
+    this.searchSub?.unsubscribe();
+    this.moreMembersSub?.unsubscribe();
+    this.morePostsSub?.unsubscribe();
+    this.loadingMoreMembers = false;
+    this.loadingMorePosts = false;
     this.members = [];
     this.posts = [];
     this.tags = [];
@@ -147,11 +157,11 @@ export class NetworkSearchResultsComponent implements OnInit {
     }
     this.loading = true;
     const word = this.query.replace(/^[@#]/, '');
-    forkJoin([
+    this.searchSub = forkJoin([
       this.network.searchMembers(this.query, 0, this.memberFilters).pipe(catchError(() => this.failed<MemberDirectory | null>(null))),
       this.network.searchPosts(this.query, 0, this.postFilters).pipe(catchError(() => this.failed<NetworkPosts | null>(null))),
       /^[\p{L}\p{N}_-]+$/u.test(word) ? this.network.suggestTags(word).pipe(catchError(() => of([] as string[]))) : of([] as string[])
-    ]).subscribe(([members, posts, tags]) => {
+    ]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(([members, posts, tags]) => {
       this.loading = false;
       if (members) {
         this.takeMembers(members, false);
@@ -171,18 +181,42 @@ export class NetworkSearchResultsComponent implements OnInit {
 
   /** The next members found. */
   moreMembers(): void {
-    this.network.searchMembers(this.query, this.membersPage + 1, this.memberFilters).subscribe({
-      next: found => this.takeMembers(found, true),
-      error: () => this.notifications.error('network.search.error')
-    });
+    if (this.loadingMoreMembers) {
+      return;
+    }
+    this.loadingMoreMembers = true;
+    this.moreMembersSub?.unsubscribe();
+    this.moreMembersSub = this.network.searchMembers(this.query, this.membersPage + 1, this.memberFilters)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: found => {
+          this.loadingMoreMembers = false;
+          this.takeMembers(found, true);
+        },
+        error: () => {
+          this.loadingMoreMembers = false;
+          this.notifications.error('network.search.error');
+        }
+      });
   }
 
   /** The next posts found. */
   loadMorePosts(): void {
-    this.network.searchPosts(this.query, this.postsPage + 1, this.postFilters).subscribe({
-      next: found => this.takePosts(found, true),
-      error: () => this.notifications.error('network.search.error')
-    });
+    if (this.loadingMorePosts) {
+      return;
+    }
+    this.loadingMorePosts = true;
+    this.morePostsSub?.unsubscribe();
+    this.morePostsSub = this.network.searchPosts(this.query, this.postsPage + 1, this.postFilters)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: found => {
+          this.loadingMorePosts = false;
+          this.takePosts(found, true);
+        },
+        error: () => {
+          this.loadingMorePosts = false;
+          this.notifications.error('network.search.error');
+        }
+      });
   }
 
   get hasMoreMembers(): boolean {

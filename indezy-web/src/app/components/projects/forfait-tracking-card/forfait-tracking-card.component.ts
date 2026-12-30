@@ -14,6 +14,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { MilestoneSummary, ProjectMilestone, TimeTrackingSummary } from '../../../models';
 import { ForfaitTrackingService } from '../../../services/forfait-tracking/forfait-tracking.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 
 @Component({
   selector: 'app-forfait-tracking-card',
@@ -38,7 +39,7 @@ import { NotificationService } from '../../../services/notification/notification
               <span>{{ 'forfaitTracking.invoicedProgress' | translate:{ invoiced: (ms.invoicedHt | number:'1.0-0'), budget: (ms.fixedBudget | number:'1.0-0') } }}</span>
               <strong>{{ invoicedPct(ms) | number:'1.0-0' }} %</strong>
             </div>
-            <mat-progress-bar mode="determinate" [value]="invoicedPct(ms)"></mat-progress-bar>
+            <mat-progress-bar mode="determinate" [value]="invoicedPct(ms)" [attr.aria-label]="'forfaitTracking.milestonesTitle' | translate"></mat-progress-bar>
           </div>
 
           <div class="ft-form">
@@ -170,10 +171,12 @@ export class ForfaitTrackingCardComponent implements OnChanges {
 
   private readonly service = inject(ForfaitTrackingService);
   private readonly notifications = inject(NotificationService);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
   private msSub: Subscription | null = null;
   private timeSub: Subscription | null = null;
 
+  readonly busy = signal(false);
   readonly milestones = signal<MilestoneSummary | null>(null);
   readonly time = signal<TimeTrackingSummary | null>(null);
   readonly msTitle = signal('');
@@ -214,52 +217,100 @@ export class ForfaitTrackingCardComponent implements OnChanges {
   addMilestone(): void {
     const title = this.msTitle().trim();
     const pct = this.msPct();
-    if (!title || !pct || pct <= 0 || pct > 100) { return; }
+    if (this.busy() || !title || !pct || pct <= 0 || pct > 100) { return; }
+    this.busy.set(true);
     this.service.createMilestone(this.projectId, { title, percentage: pct, dueDate: this.msDue() || null })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
+          this.busy.set(false);
           this.msTitle.set('');
           this.notifications.success('forfaitTracking.milestoneAdded');
           this.load();
         },
-        error: () => this.notifications.error('forfaitTracking.milestoneError')
+        error: () => {
+          this.busy.set(false);
+          this.notifications.error('forfaitTracking.milestoneError');
+        }
       });
   }
 
   deleteMilestone(m: ProjectMilestone): void {
-    this.service.deleteMilestone(this.projectId, m.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => this.load(),
-      error: () => this.notifications.error('forfaitTracking.milestoneError')
+    if (this.busy()) { return; }
+    this.confirm.confirm({
+      messageKey: 'forfaitTracking.deleteMilestoneConfirm',
+      messageParams: { title: m.title },
+      confirmKey: 'common.delete',
+      danger: true
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.busy()) { return; }
+      this.busy.set(true);
+      this.service.deleteMilestone(this.projectId, m.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.load();
+        },
+        error: () => {
+          this.busy.set(false);
+          this.notifications.error('forfaitTracking.milestoneError');
+        }
+      });
     });
   }
 
   draftInvoice(m: ProjectMilestone): void {
+    if (this.busy()) { return; }
+    this.busy.set(true);
     this.service.draftInvoice(this.projectId, m.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        this.busy.set(false);
         this.notifications.success('forfaitTracking.invoiceDrafted');
         this.load();
       },
-      error: () => this.notifications.error('forfaitTracking.invoiceError')
+      error: () => {
+        this.busy.set(false);
+        this.notifications.error('forfaitTracking.invoiceError');
+      }
     });
   }
 
   quickLog(days: number): void {
+    if (this.busy()) { return; }
     const now = new Date();
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    this.busy.set(true);
     this.service.addTimeEntry(this.projectId, today, days).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        this.busy.set(false);
         this.notifications.success('forfaitTracking.timeLogged');
         this.load();
       },
-      error: () => this.notifications.error('forfaitTracking.timeError')
+      error: () => {
+        this.busy.set(false);
+        this.notifications.error('forfaitTracking.timeError');
+      }
     });
   }
 
   deleteTime(entryId: number): void {
-    this.service.deleteTimeEntry(this.projectId, entryId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => this.load(),
-      error: () => this.notifications.error('forfaitTracking.timeError')
+    if (this.busy()) { return; }
+    this.confirm.confirm({
+      messageKey: 'forfaitTracking.deleteTimeConfirm',
+      confirmKey: 'common.delete',
+      danger: true
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.busy()) { return; }
+      this.busy.set(true);
+      this.service.deleteTimeEntry(this.projectId, entryId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.load();
+        },
+        error: () => {
+          this.busy.set(false);
+          this.notifications.error('forfaitTracking.timeError');
+        }
+      });
     });
   }
 }

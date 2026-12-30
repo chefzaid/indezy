@@ -4,12 +4,14 @@ import { of, throwError } from 'rxjs';
 import { Expense, ForwardedExpenseDraft, RecurringExpense, mealDeductible2026 } from '../../../models';
 import { RecurringExpenseService } from '../../../services/expense/recurring-expense.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { CopyService } from '../../../shared/services/copy.service';
 import { RecurringExpensesPanelComponent } from './recurring-expenses-panel.component';
 
 describe('RecurringExpensesPanelComponent', () => {
   let service: jasmine.SpyObj<RecurringExpenseService>;
   let notifications: jasmine.SpyObj<NotificationService>;
+  let confirm: jasmine.SpyObj<ConfirmDialogService>;
   let copier: jasmine.SpyObj<CopyService>;
 
   const sampleRecurring: RecurringExpense = {
@@ -41,6 +43,8 @@ describe('RecurringExpensesPanelComponent', () => {
     service.forwardingAddress.and.returnValue(of({ enabled: true, address: 'expenses+abc@replies.swirlit.dev' }));
 
     notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error']);
+    confirm = jasmine.createSpyObj<ConfirmDialogService>('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(true));
     copier = jasmine.createSpyObj<CopyService>('CopyService', ['copy']);
 
     TestBed.configureTestingModule({
@@ -48,6 +52,7 @@ describe('RecurringExpensesPanelComponent', () => {
       providers: [
         { provide: RecurringExpenseService, useValue: service },
         { provide: NotificationService, useValue: notifications },
+        { provide: ConfirmDialogService, useValue: confirm },
         { provide: CopyService, useValue: copier }
       ]
     });

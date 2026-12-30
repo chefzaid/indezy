@@ -12,6 +12,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { TranslateModule } from '@ngx-translate/core';
 import { UnavailabilityService } from '../../../services/unavailability/unavailability.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { UNAVAILABILITY_KINDS, UnavailabilityKind, UnavailabilityPeriod } from '../../../models/unavailability.models';
 
 @Component({
@@ -93,7 +94,9 @@ export class UnavailabilityPanelComponent implements OnInit {
 
   private readonly service = inject(UnavailabilityService, { optional: true });
   private readonly notifications = inject(NotificationService, { optional: true });
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly deletingIds = new Set<number>();
 
   readonly kinds = UNAVAILABILITY_KINDS;
   readonly periods = signal<UnavailabilityPeriod[]>([]);
@@ -114,7 +117,7 @@ export class UnavailabilityPanelComponent implements OnInit {
   }
 
   add(): void {
-    if (!this.startDate || !this.endDate || this.endDate < this.startDate || !this.service) { return; }
+    if (this.saving() || !this.startDate || !this.endDate || this.endDate < this.startDate || !this.service) { return; }
     this.saving.set(true);
     this.service.create({
       startDate: this.startDate,
@@ -140,12 +143,25 @@ export class UnavailabilityPanelComponent implements OnInit {
   }
 
   remove(id: number): void {
-    this.service?.delete(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.periods.update(list => list.filter(p => p.id !== id));
-        this.changed.emit();
-      },
-      error: () => this.notifications?.error('errors.deleteFailed')
+    if (this.deletingIds.has(id)) { return; }
+    this.confirm.confirm({
+      messageKey: 'unavailability.deleteConfirm',
+      confirmKey: 'common.delete',
+      danger: true
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.deletingIds.has(id)) { return; }
+      this.deletingIds.add(id);
+      this.service?.delete(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.deletingIds.delete(id);
+          this.periods.update(list => list.filter(p => p.id !== id));
+          this.changed.emit();
+        },
+        error: () => {
+          this.deletingIds.delete(id);
+          this.notifications?.error('errors.deleteFailed');
+        }
+      });
     });
   }
 }

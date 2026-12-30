@@ -183,7 +183,11 @@ export class NetworkEventComponent implements OnInit {
     if (!id) {
       return;
     }
-    this.meetups.deleteComment(id, comment.id).subscribe({
+    this.confirm.confirm({
+      messageKey: 'network.events.deleteCommentConfirm',
+      confirmKey: 'common.delete',
+      danger: true
+    }).pipe(switchMap(confirmed => confirmed ? this.meetups.deleteComment(id, comment.id) : EMPTY)).subscribe({
       next: () => {
         this.comments = this.comments.filter(item => item.id !== comment.id);
         this.changes.markForCheck();

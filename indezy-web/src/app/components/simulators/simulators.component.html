@@ -26,7 +26,7 @@
     </mat-card-content>
   </mat-card>
 
-  <div class="presets-bar" aria-label="Presets">
+  <div class="presets-bar" role="group" [attr.aria-label]="'simulators.presets.title' | translate">
     <span class="presets-label">{{ 'simulators.presets.title' | translate }}</span>
     <div class="presets-chips">
       @for (preset of presets; track preset.id) {
@@ -190,7 +190,7 @@
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'simulators.expenses.businessMeals' | translate }}</mat-label>
               <input matInput type="number" min="0" step="50" [ngModel]="expVal('businessMealsAnnual')" (ngModelChange)="setExpVal('businessMealsAnnual', $event)" autocomplete="off">
-              <span matTextSuffix>{{ expensePeriodMode === 'monthly' ? '€/m' : '€/an' }}</span>
+              <span matTextSuffix>{{ (expensePeriodMode === 'monthly' ? 'common.eurPerMonth' : 'common.eurPerYear') | translate }}</span>
             </mat-form-field>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'simulators.lab.kmPerYear' | translate }}</mat-label>
@@ -202,12 +202,12 @@
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'simulators.expenses.saas' | translate }}</mat-label>
               <input matInput type="number" min="0" step="50" [ngModel]="expVal('saasAndHardware')" (ngModelChange)="setExpVal('saasAndHardware', $event)" autocomplete="off">
-              <span matTextSuffix>{{ expensePeriodMode === 'monthly' ? '€/m' : '€/an' }}</span>
+              <span matTextSuffix>{{ (expensePeriodMode === 'monthly' ? 'common.eurPerMonth' : 'common.eurPerYear') | translate }}</span>
             </mat-form-field>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'simulators.expenses.telecom' | translate }}</mat-label>
               <input matInput type="number" min="0" step="10" [ngModel]="expVal('telecomInternetAnnual')" (ngModelChange)="setExpVal('telecomInternetAnnual', $event)" autocomplete="off">
-              <span matTextSuffix>{{ expensePeriodMode === 'monthly' ? '€/m' : '€/an' }}</span>
+              <span matTextSuffix>{{ (expensePeriodMode === 'monthly' ? 'common.eurPerMonth' : 'common.eurPerYear') | translate }}</span>
             </mat-form-field>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'simulators.expenses.hwEquipment' | translate }}</mat-label>
@@ -217,37 +217,37 @@
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'simulators.expenses.accountant' | translate }}</mat-label>
               <input matInput type="number" min="0" step="100" [ngModel]="expVal('accountant')" (ngModelChange)="setExpVal('accountant', $event)" autocomplete="off">
-              <span matTextSuffix>{{ expensePeriodMode === 'monthly' ? '€/m' : '€/an' }}</span>
+              <span matTextSuffix>{{ (expensePeriodMode === 'monthly' ? 'common.eurPerMonth' : 'common.eurPerYear') | translate }}</span>
             </mat-form-field>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'simulators.expenses.bankInsurance' | translate }}</mat-label>
               <input matInput type="number" min="0" step="50" [ngModel]="expVal('bankAndInsurance')" (ngModelChange)="setExpVal('bankAndInsurance', $event)" autocomplete="off">
-              <span matTextSuffix>{{ expensePeriodMode === 'monthly' ? '€/m' : '€/an' }}</span>
+              <span matTextSuffix>{{ (expensePeriodMode === 'monthly' ? 'common.eurPerMonth' : 'common.eurPerYear') | translate }}</span>
             </mat-form-field>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'simulators.expenses.homeUtils' | translate }}</mat-label>
               <input matInput type="number" min="0" step="50" [ngModel]="expVal('homeOfficeUtilitiesAnnual')" (ngModelChange)="setExpVal('homeOfficeUtilitiesAnnual', $event)" autocomplete="off">
-              <span matTextSuffix>{{ expensePeriodMode === 'monthly' ? '€/m' : '€/an' }}</span>
+              <span matTextSuffix>{{ (expensePeriodMode === 'monthly' ? 'common.eurPerMonth' : 'common.eurPerYear') | translate }}</span>
             </mat-form-field>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'simulators.expenses.coworking' | translate }}</mat-label>
               <input matInput type="number" min="0" step="50" [ngModel]="expVal('officeAndCoworking')" (ngModelChange)="setExpVal('officeAndCoworking', $event)" autocomplete="off">
-              <span matTextSuffix>{{ expensePeriodMode === 'monthly' ? '€/m' : '€/an' }}</span>
+              <span matTextSuffix>{{ (expensePeriodMode === 'monthly' ? 'common.eurPerMonth' : 'common.eurPerYear') | translate }}</span>
             </mat-form-field>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'simulators.expenses.travel' | translate }}</mat-label>
               <input matInput type="number" min="0" step="100" [ngModel]="expVal('travelAndMeals')" (ngModelChange)="setExpVal('travelAndMeals', $event)" autocomplete="off">
-              <span matTextSuffix>{{ expensePeriodMode === 'monthly' ? '€/m' : '€/an' }}</span>
+              <span matTextSuffix>{{ (expensePeriodMode === 'monthly' ? 'common.eurPerMonth' : 'common.eurPerYear') | translate }}</span>
             </mat-form-field>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'simulators.expenses.training' | translate }}</mat-label>
               <input matInput type="number" min="0" step="200" [ngModel]="expVal('trainingAnnual')" (ngModelChange)="setExpVal('trainingAnnual', $event)" autocomplete="off">
-              <span matTextSuffix>{{ expensePeriodMode === 'monthly' ? '€/m' : '€/an' }}</span>
+              <span matTextSuffix>{{ (expensePeriodMode === 'monthly' ? 'common.eurPerMonth' : 'common.eurPerYear') | translate }}</span>
             </mat-form-field>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>{{ 'simulators.lab.mayBudget' | translate }}</mat-label>
               <input matInput type="number" min="0" step="250" [(ngModel)]="input.optimizations.mayBudgetAnnual" (ngModelChange)="setMayBudget($event)" autocomplete="off" data-sim-inline-may-budget>
-              <span matTextSuffix>€/an</span>
+              <span matTextSuffix>{{ 'common.eurPerYear' | translate }}</span>
               <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.mayBudget' | translate"
                 [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.mayBudget' | translate)"
                 (click)="$event.stopPropagation()" data-sim-tip="inlineMayBudget"><mat-icon>info_outline</mat-icon></button>
@@ -703,7 +703,7 @@
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>{{ 'simulators.expenses.businessMeals' | translate }}</mat-label>
                 <input matInput type="number" min="0" step="50" [ngModel]="expVal('businessMealsAnnual')" (ngModelChange)="setExpVal('businessMealsAnnual', $event)" autocomplete="off" data-sim-exp-business-meals>
-                <span matTextSuffix>{{ expensePeriodMode === 'monthly' ? '€/m' : '€/an' }}</span>
+                <span matTextSuffix>{{ (expensePeriodMode === 'monthly' ? 'common.eurPerMonth' : 'common.eurPerYear') | translate }}</span>
                 <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.businessMeals' | translate"
                   [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.expenses.businessMeals' | translate)"
                   (click)="$event.stopPropagation()" data-sim-tip="businessMeals"><mat-icon>info_outline</mat-icon></button>
@@ -792,12 +792,12 @@
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>{{ 'simulators.expenses.saas' | translate }}</mat-label>
                 <input matInput type="number" min="0" step="50" [ngModel]="expVal('saasAndHardware')" (ngModelChange)="setExpVal('saasAndHardware', $event)" autocomplete="off">
-                <span matTextSuffix>{{ expensePeriodMode === 'monthly' ? '€/m' : '€/an' }}</span>
+                <span matTextSuffix>{{ (expensePeriodMode === 'monthly' ? 'common.eurPerMonth' : 'common.eurPerYear') | translate }}</span>
               </mat-form-field>
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>{{ 'simulators.expenses.telecom' | translate }}</mat-label>
                 <input matInput type="number" min="0" step="10" [ngModel]="expVal('telecomInternetAnnual')" (ngModelChange)="setExpVal('telecomInternetAnnual', $event)" autocomplete="off">
-                <span matTextSuffix>{{ expensePeriodMode === 'monthly' ? '€/m' : '€/an' }}</span>
+                <span matTextSuffix>{{ (expensePeriodMode === 'monthly' ? 'common.eurPerMonth' : 'common.eurPerYear') | translate }}</span>
               </mat-form-field>
             </mat-card-content>
           </mat-card>
@@ -809,7 +809,7 @@
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>{{ 'simulators.expenses.hwUnder500' | translate }}</mat-label>
                 <input matInput type="number" min="0" step="50" [ngModel]="expVal('hardwareUnder500Annual')" (ngModelChange)="setExpVal('hardwareUnder500Annual', $event)" autocomplete="off">
-                <span matTextSuffix>{{ expensePeriodMode === 'monthly' ? '€/m' : '€/an' }}</span>
+                <span matTextSuffix>{{ (expensePeriodMode === 'monthly' ? 'common.eurPerMonth' : 'common.eurPerYear') | translate }}</span>
                 <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.hwUnder500' | translate"
                   [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.expenses.hwUnder500' | translate)"
                   (click)="$event.stopPropagation()" data-sim-tip="hwUnder500"><mat-icon>info_outline</mat-icon></button>
@@ -842,12 +842,12 @@
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.expenses.accountant' | translate }}</mat-label>
                   <input matInput type="number" min="0" step="100" [ngModel]="expVal('accountant')" (ngModelChange)="setExpVal('accountant', $event)" autocomplete="off">
-                  <span matTextSuffix>{{ expensePeriodMode === 'monthly' ? '€/m' : '€/an' }}</span>
+                  <span matTextSuffix>{{ (expensePeriodMode === 'monthly' ? 'common.eurPerMonth' : 'common.eurPerYear') | translate }}</span>
                 </mat-form-field>
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.expenses.bankInsurance' | translate }}</mat-label>
                   <input matInput type="number" min="0" step="50" [ngModel]="expVal('bankAndInsurance')" (ngModelChange)="setExpVal('bankAndInsurance', $event)" autocomplete="off">
-                  <span matTextSuffix>{{ expensePeriodMode === 'monthly' ? '€/m' : '€/an' }}</span>
+                  <span matTextSuffix>{{ (expensePeriodMode === 'monthly' ? 'common.eurPerMonth' : 'common.eurPerYear') | translate }}</span>
                 </mat-form-field>
               </div>
               <div class="two-col">
@@ -872,12 +872,12 @@
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>{{ 'simulators.expenses.coworking' | translate }}</mat-label>
                 <input matInput type="number" min="0" step="50" [ngModel]="expVal('officeAndCoworking')" (ngModelChange)="setExpVal('officeAndCoworking', $event)" autocomplete="off">
-                <span matTextSuffix>{{ expensePeriodMode === 'monthly' ? '€/m' : '€/an' }}</span>
+                <span matTextSuffix>{{ (expensePeriodMode === 'monthly' ? 'common.eurPerMonth' : 'common.eurPerYear') | translate }}</span>
               </mat-form-field>
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>{{ 'simulators.expenses.homeUtils' | translate }}</mat-label>
                 <input matInput type="number" min="0" step="50" [ngModel]="expVal('homeOfficeUtilitiesAnnual')" (ngModelChange)="setExpVal('homeOfficeUtilitiesAnnual', $event)" autocomplete="off">
-                <span matTextSuffix>{{ expensePeriodMode === 'monthly' ? '€/m' : '€/an' }}</span>
+                <span matTextSuffix>{{ (expensePeriodMode === 'monthly' ? 'common.eurPerMonth' : 'common.eurPerYear') | translate }}</span>
                 <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.homeUtils' | translate"
                   [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.expenses.homeUtils' | translate)"
                   (click)="$event.stopPropagation()" data-sim-tip="homeUtils"><mat-icon>info_outline</mat-icon></button>
@@ -885,7 +885,7 @@
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>{{ 'simulators.expenses.homeRent' | translate }}</mat-label>
                 <input matInput type="number" min="0" step="50" [(ngModel)]="input.expenses.homeOfficeRentMonthly" (ngModelChange)="scheduleRecompute()" autocomplete="off">
-                <span matTextSuffix>€/m</span>
+                <span matTextSuffix>{{ 'common.eurPerMonth' | translate }}</span>
                 <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.homeRent' | translate"
                   [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.expenses.homeRent' | translate)"
                   (click)="$event.stopPropagation()" data-sim-tip="homeRent"><mat-icon>info_outline</mat-icon></button>
@@ -902,12 +902,12 @@
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.expenses.travel' | translate }}</mat-label>
                   <input matInput type="number" min="0" step="100" [ngModel]="expVal('travelAndMeals')" (ngModelChange)="setExpVal('travelAndMeals', $event)" autocomplete="off">
-                  <span matTextSuffix>{{ expensePeriodMode === 'monthly' ? '€/m' : '€/an' }}</span>
+                  <span matTextSuffix>{{ (expensePeriodMode === 'monthly' ? 'common.eurPerMonth' : 'common.eurPerYear') | translate }}</span>
                 </mat-form-field>
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.expenses.training' | translate }}</mat-label>
                   <input matInput type="number" min="0" step="200" [ngModel]="expVal('trainingAnnual')" (ngModelChange)="setExpVal('trainingAnnual', $event)" autocomplete="off">
-                  <span matTextSuffix>{{ expensePeriodMode === 'monthly' ? '€/m' : '€/an' }}</span>
+                  <span matTextSuffix>{{ (expensePeriodMode === 'monthly' ? 'common.eurPerMonth' : 'common.eurPerYear') | translate }}</span>
                 </mat-form-field>
               </div>
               <div class="two-col">
@@ -924,12 +924,12 @@
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.expenses.subcontracting' | translate }}</mat-label>
                   <input matInput type="number" min="0" step="500" [ngModel]="expVal('subcontracting')" (ngModelChange)="setExpVal('subcontracting', $event)" autocomplete="off">
-                  <span matTextSuffix>{{ expensePeriodMode === 'monthly' ? '€/m' : '€/an' }}</span>
+                  <span matTextSuffix>{{ (expensePeriodMode === 'monthly' ? 'common.eurPerMonth' : 'common.eurPerYear') | translate }}</span>
                 </mat-form-field>
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.expenses.other' | translate }}</mat-label>
                   <input matInput type="number" min="0" step="100" [ngModel]="expVal('otherDeductible')" (ngModelChange)="setExpVal('otherDeductible', $event)" autocomplete="off">
-                  <span matTextSuffix>{{ expensePeriodMode === 'monthly' ? '€/m' : '€/an' }}</span>
+                  <span matTextSuffix>{{ (expensePeriodMode === 'monthly' ? 'common.eurPerMonth' : 'common.eurPerYear') | translate }}</span>
                 </mat-form-field>
               </div>
             </mat-card-content>
@@ -1166,7 +1166,7 @@
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.lab.mayBudget' | translate }}</mat-label>
                   <input matInput type="number" min="0" step="250" [(ngModel)]="input.optimizations.mayBudgetAnnual" (ngModelChange)="setMayBudget($event)" autocomplete="off" data-sim-may-budget>
-                  <span matTextSuffix>€/an</span>
+                  <span matTextSuffix>{{ 'common.eurPerYear' | translate }}</span>
                   <button mat-icon-button matSuffix type="button" class="info-tip-btn" [matTooltip]="'simulators.tooltips.mayBudget' | translate"
                     [attr.aria-label]="('simulators.tooltips.infoAria' | translate) + ': ' + ('simulators.lab.mayBudget' | translate)"
                     (click)="$event.stopPropagation()" data-sim-tip="mayBudget"><mat-icon>info_outline</mat-icon></button>
@@ -1174,7 +1174,7 @@
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.lab.maySaas' | translate }}</mat-label>
                   <input matInput type="number" min="0" step="5" (ngModelChange)="scheduleRecompute()" [(ngModel)]="input.optimizations.maySaasMonthly" autocomplete="off" data-sim-may-saas>
-                  <span matTextSuffix>€/m</span>
+                  <span matTextSuffix>{{ 'common.eurPerMonth' | translate }}</span>
                 </mat-form-field>
               </div>
               <div class="presets-chips">
@@ -1492,7 +1492,7 @@
                         <span class="delta-note">{{ rec.rationale }} <span class="ref">({{ rec.reference }})</span></span>
                       </div>
                       <div class="lever-apply-cell">
-                        <strong class="delta-gain">+{{ rec.estimatedNetGainAnnual | number:'1.0-0' }} €/an</strong>
+                        <strong class="delta-gain">+{{ rec.estimatedNetGainAnnual | number:'1.0-0' }} {{ 'common.eurPerYear' | translate }}</strong>
                         <button mat-stroked-button color="primary" type="button" (click)="applyRecommendedLever(rec)" [attr.data-sim-apply-lever]="rec.code">
                           {{ 'simulators.lab.applyLever' | translate }}
                         </button>
@@ -1519,7 +1519,7 @@
                         </div>
                         <span class="delta-note">{{ d.note }}</span>
                       </div>
-                      <strong class="delta-gain">+{{ d.netGainAnnual | number:'1.0-0' }} €/an</strong>
+                      <strong class="delta-gain">+{{ d.netGainAnnual | number:'1.0-0' }} {{ 'common.eurPerYear' | translate }}</strong>
                     </li>
                   }
                 </ul>
@@ -1542,7 +1542,7 @@
                       </div>
                       <span class="delta-note">{{ d.note }}</span>
                     </div>
-                    <strong class="delta-gain">+{{ d.netGainAnnual | number:'1.0-0' }} €/an</strong>
+                    <strong class="delta-gain">+{{ d.netGainAnnual | number:'1.0-0' }} {{ 'common.eurPerYear' | translate }}</strong>
                   </li>
                 }
               </ul>
@@ -1665,7 +1665,7 @@
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.reverse.targetNet' | translate }}</mat-label>
                   <input matInput type="number" min="500" max="100000" step="250" [(ngModel)]="targetNetMonthly" autocomplete="off" data-sim-target-net>
-                  <span matTextSuffix>€/mois</span>
+                  <span matTextSuffix>{{ 'common.eurPerMonth' | translate }}</span>
                 </mat-form-field>
                 <button mat-flat-button color="primary" type="button" (click)="runReverse()" [disabled]="loadingReverse" data-sim-run-reverse>
                   {{ 'simulators.recompute' | translate }}
@@ -1686,7 +1686,7 @@
                       @for (row of rev.byStatus; track row.status) {
                         <tr>
                           <td>{{ 'simulators.statuses.' + row.status | translate }}</td>
-                          <td class="num strong">{{ row.requiredTjm | number:'1.0-0' }} €/j</td>
+                          <td class="num strong">{{ row.requiredTjm | number:'1.0-0' }} {{ 'common.eurPerDay' | translate }}</td>
                           <td class="num">{{ row.requiredAnnualCaHt | number:'1.0-0' }} €</td>
                           <td class="num">{{ row.effectiveRetentionPercent | number:'1.1-1' }} %</td>
                         </tr>
@@ -1712,7 +1712,7 @@
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.reverse.areDaily' | translate }}</mat-label>
                   <input matInput type="number" min="0" step="5" [(ngModel)]="input.remuneration.areDailyAmount" autocomplete="off">
-                  <span matTextSuffix>€/j</span>
+                  <span matTextSuffix>{{ 'common.eurPerDay' | translate }}</span>
                 </mat-form-field>
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.reverse.areDays' | translate }}</mat-label>
@@ -1762,7 +1762,7 @@
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>{{ 'simulators.lab.employeeGross' | translate }}</mat-label>
                   <input matInput type="number" min="0" step="500" [(ngModel)]="input.remuneration.employeeAnnualGross" autocomplete="off">
-                  <span matTextSuffix>€/an</span>
+                  <span matTextSuffix>{{ 'common.eurPerYear' | translate }}</span>
                 </mat-form-field>
                 <button mat-flat-button color="primary" type="button" (click)="runStaffRoi()" [disabled]="loadingStaff" data-sim-run-staff>
                   {{ 'simulators.recompute' | translate }}
@@ -1771,7 +1771,7 @@
               @if (staffRoiResult; as staff) {
                 <div class="mini-box" [class.positive]="staff.netPositive" data-sim-staff-result>
                   <span>{{ 'simulators.reverse.staffNetImpact' | translate }}</span>
-                  <strong>{{ staff.netFinancialImpact > 0 ? '+' : '' }}{{ staff.netFinancialImpact | number:'1.0-0' }} €/an</strong>
+                  <strong>{{ staff.netFinancialImpact > 0 ? '+' : '' }}{{ staff.netFinancialImpact | number:'1.0-0' }} {{ 'common.eurPerYear' | translate }}</strong>
                   <small>
                     {{ 'simulators.reverse.staffBreakdown' | translate: {
                       cost: (staff.employeeTotalEmployerCost | number:'1.0-0'),
@@ -1830,9 +1830,9 @@
                     </td>
                     <td><input id="sim-step-tjm-{{ i }}" class="native-num" type="number" min="0" [(ngModel)]="step.tjm" autocomplete="off" [attr.aria-label]="'projects.form.dailyRate' | translate"></td>
                     <td><input id="sim-step-days-{{ i }}" class="native-num" type="number" min="0" max="365" [(ngModel)]="step.billedDays" autocomplete="off" [attr.aria-label]="'publicCalc.tjm.billedDays' | translate"></td>
-                    <td><mat-checkbox [(ngModel)]="step.acreEligible"></mat-checkbox></td>
+                    <td><mat-checkbox [(ngModel)]="step.acreEligible" [aria-label]="'simulators.inputs.acre' | translate"></mat-checkbox></td>
                     <td>
-                      <select class="native-select" [(ngModel)]="step.areMode" aria-label="ARE">
+                      <select class="native-select" [(ngModel)]="step.areMode" [attr.aria-label]="'simulators.projection.areMode' | translate">
                         @for (m of areModes; track m) {
                           <option [value]="m">{{ m }}</option>
                         }
@@ -1948,7 +1948,7 @@
                       </button>
                       <div>
                         <strong>{{ s.name }}</strong>
-                        <span class="sc-meta">{{ s.taxYear }} · {{ 'simulators.statuses.' + s.input.status | translate }} · {{ s.input.tjm }} €/j × {{ s.input.billedDays }} j</span>
+                        <span class="sc-meta">{{ s.taxYear }} · {{ 'simulators.statuses.' + s.input.status | translate }} · {{ s.input.tjm }} {{ 'common.eurPerDay' | translate }} × {{ s.input.billedDays }} {{ 'common.days' | translate }}</span>
                         @if (s.description) { <p class="sc-desc">{{ s.description }}</p> }
                       </div>
                     </div>

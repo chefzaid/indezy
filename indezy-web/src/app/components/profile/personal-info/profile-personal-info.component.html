@@ -214,7 +214,7 @@
         <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
           <mat-label>{{ 'profile.kmRate' | translate }}</mat-label>
           <input matInput type="number" min="0" max="5" step="0.01" formControlName="kmRate" data-km-rate>
-          <span matTextSuffix>€/km</span>
+          <span matTextSuffix>{{ 'common.eurPerKm' | translate }}</span>
           <mat-hint>{{ 'profile.kmRateHint' | translate }}</mat-hint>
           <mat-error>{{ 'profile.kmRateError' | translate }}</mat-error>
         </mat-form-field>

@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input, OnChanges, SimpleChanges, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
+import { Subscription } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -64,6 +66,8 @@ import { ClientService } from '../../../services/client/client.service';
 export class CompanyHealthComponent implements OnChanges {
   private readonly clients = inject(ClientService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
   @Input({ required: true }) clientId!: number;
   @Input() name = '';
@@ -72,7 +76,10 @@ export class CompanyHealthComponent implements OnChanges {
   health: CompanyHealth | null = null;
   loading = false;
 
-  ngOnChanges(): void {
+  ngOnChanges(changes: SimpleChanges): void {
+    if (!changes['clientId']) {
+      return;
+    }
     this.health = null;
     this.fetch(false);
   }
@@ -84,9 +91,10 @@ export class CompanyHealthComponent implements OnChanges {
   }
 
   private fetch(refresh: boolean): void {
+    this.loadSub?.unsubscribe();
     this.loading = true;
     const call = refresh ? this.clients.getHealth(this.clientId, true) : this.clients.getHealth(this.clientId);
-    call.subscribe({
+    this.loadSub = call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: health => {
         this.health = health;
         this.loading = false;

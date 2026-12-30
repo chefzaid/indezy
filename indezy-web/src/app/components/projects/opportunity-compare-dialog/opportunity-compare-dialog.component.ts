@@ -183,7 +183,7 @@ const HOURS_PER_DAY = 7;
     .compare-table .label { font-weight: 600; min-width: 150px; }
     .compare-table .num { font-variant-numeric: tabular-nums; }
     .compare-table .strong { font-weight: 600; }
-    .compare-table .best { color: #059669; }
+    .compare-table .best { color: #047857; }
     .role-link, .rep-link { font-weight: 600; text-decoration: none; color: inherit; }
     .role-link:hover, .rep-link:hover { text-decoration: underline; }
     .sub { display: block; font-size: 0.74rem; opacity: 0.72; font-weight: 400; }

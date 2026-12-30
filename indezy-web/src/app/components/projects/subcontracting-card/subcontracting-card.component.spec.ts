@@ -5,6 +5,7 @@ import { of, throwError } from 'rxjs';
 import { SubcontractingSummary } from '../../../models';
 import { SubcontractingService } from '../../../services/subcontracting/subcontracting.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { SubcontractingCardComponent } from './subcontracting-card.component';
 
 describe('SubcontractingCardComponent', () => {
@@ -26,12 +27,15 @@ describe('SubcontractingCardComponent', () => {
     }));
     service.deleteEntry.and.returnValue(of(undefined));
     const notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error']);
+    const confirm = jasmine.createSpyObj<ConfirmDialogService>('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(true));
 
     TestBed.configureTestingModule({
       imports: [SubcontractingCardComponent, TranslateModule.forRoot()],
       providers: [
         { provide: SubcontractingService, useValue: service },
-        { provide: NotificationService, useValue: notifications }
+        { provide: NotificationService, useValue: notifications },
+        { provide: ConfirmDialogService, useValue: confirm }
       ]
     });
 

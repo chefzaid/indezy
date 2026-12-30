@@ -429,6 +429,11 @@ describe('NetworkEventComponent', () => {
     expect(component.postingComment).toBeFalse();
     expect(notifications.error).toHaveBeenCalledWith('network.events.saveError');
 
+    confirm.confirm.and.returnValue(of(false));
+    component.deleteComment(comment2);
+    expect(meetups.deleteComment).not.toHaveBeenCalled();
+
+    confirm.confirm.and.returnValue(of(true));
     meetups.deleteComment.and.returnValue(of(undefined));
     component.deleteComment(comment2);
     expect(component.comments.map(c => c.id)).toEqual([9]);

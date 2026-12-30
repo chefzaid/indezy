@@ -14,6 +14,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { MissionLogEntry, MissionLogSynthesis } from '../../../models';
 import { MissionLogService } from '../../../services/mission-log/mission-log.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { CopyService } from '../../../shared/services/copy.service';
 
 @Component({
@@ -157,7 +158,9 @@ export class MissionLogCardComponent implements OnChanges {
 
   private readonly service = inject(MissionLogService);
   private readonly notifications = inject(NotificationService);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly copier = inject(CopyService);
+  private readonly deletingIds = new Set<number>();
 
   readonly loading = signal(false);
   readonly saving = signal(false);
@@ -204,7 +207,7 @@ export class MissionLogCardComponent implements OnChanges {
 
   addEntry(): void {
     const summaryText = this.summary().trim();
-    if (!summaryText || !this.weekStart()) { return; }
+    if (this.saving() || !summaryText || !this.weekStart()) { return; }
     const tags = this.tagsInput().split(',').map(s => s.trim()).filter(Boolean);
     this.saving.set(true);
     this.service.create(this.projectId, {
@@ -228,13 +231,29 @@ export class MissionLogCardComponent implements OnChanges {
   }
 
   remove(entry: MissionLogEntry): void {
-    this.service.delete(this.projectId, entry.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => this.entries.set(this.entries().filter(e => e.id !== entry.id)),
-      error: () => this.notifications.error('missionLog.deleteError')
+    if (this.deletingIds.has(entry.id)) { return; }
+    this.confirm.confirm({
+      messageKey: 'missionLog.deleteConfirm',
+      confirmKey: 'common.delete',
+      danger: true
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.deletingIds.has(entry.id)) { return; }
+      this.deletingIds.add(entry.id);
+      this.service.delete(this.projectId, entry.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.deletingIds.delete(entry.id);
+          this.entries.set(this.entries().filter(e => e.id !== entry.id));
+        },
+        error: () => {
+          this.deletingIds.delete(entry.id);
+          this.notifications.error('missionLog.deleteError');
+        }
+      });
     });
   }
 
   synthesize(): void {
+    if (this.synthesizing()) { return; }
     const id = this.projectId;
     this.synthesizing.set(true);
     this.service.synthesize(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

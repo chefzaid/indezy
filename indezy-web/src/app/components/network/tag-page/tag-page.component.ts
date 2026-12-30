@@ -58,6 +58,8 @@ export class TagPageComponent implements OnInit {
   allMissions: Record<string, unknown> = {};
   private orderSub?: Subscription;
   private moreSub?: Subscription;
+  private eventsSub?: Subscription;
+  private missionsSub?: Subscription;
   loading = true;
   loadFailed = false;
   loadingMore = false;
@@ -70,6 +72,8 @@ export class TagPageComponent implements OnInit {
         this.currentTag = tag;
         this.orderSub?.unsubscribe();
         this.moreSub?.unsubscribe();
+        this.eventsSub?.unsubscribe();
+        this.missionsSub?.unsubscribe();
         this.loading = true;
         this.loadFailed = false;
         this.loadingMore = false;
@@ -183,8 +187,9 @@ export class TagPageComponent implements OnInit {
 
   /** The coming events naming the tag, the soonest first; their failure leaves the section out. */
   private loadEvents(tag: string): void {
+    this.eventsSub?.unsubscribe();
     this.events = null;
-    this.meetups.list('UPCOMING', tag).subscribe({
+    this.eventsSub = this.meetups.list('UPCOMING', tag).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: found => {
         this.events = found.meetups.slice(0, 3);
         this.changes.markForCheck();
@@ -195,13 +200,14 @@ export class TagPageComponent implements OnInit {
 
   /** The offer feed's newest missions naming the skill, while the feed is on; its failure leaves the section out. */
   private loadMissions(tag: string): void {
+    this.missionsSub?.unsubscribe();
     if (this.capabilities.snapshot().features.OFFER_FEED !== true) {
       this.missions = null;
       return;
     }
     const query = { ...defaultOfferQuery(), skills: [tag], sort: 'NEWEST' as const, size: MISSIONS_SHOWN };
     this.allMissions = offerQueryToParams({ ...query, size: defaultOfferQuery().size });
-    this.offers.searchQuietly(query).subscribe({
+    this.missionsSub = this.offers.searchQuietly(query).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: found => {
         this.missions = found.content;
         this.changes.markForCheck();

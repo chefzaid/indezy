@@ -96,11 +96,12 @@ import { CompanyReputationService, CompanyReputationSummary } from '../../../ser
       width: 13px;
       height: 13px;
     }
-    .rep-score mat-icon { color: #f59e0b; }
+    .rep-score mat-icon { color: #b45309; }
     .rep-count { opacity: 0.72; }
-    .rep-pay.fast { color: #059669; font-weight: 600; }
+    .rep-pay.fast { color: #047857; font-weight: 600; }
     .rep-pay.slow { color: #dc2626; font-weight: 600; }
     .rep-flag { color: #dc2626; }
+    :host-context(.dark-theme) .rep-score mat-icon { color: #fbbf24; }
     :host-context(.dark-theme) .rep-pay.fast { color: #34d399; }
     :host-context(.dark-theme) .rep-pay.slow,
     :host-context(.dark-theme) .rep-flag { color: #f87171; }

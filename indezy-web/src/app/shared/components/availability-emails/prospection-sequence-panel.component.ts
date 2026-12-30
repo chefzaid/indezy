@@ -125,6 +125,7 @@ export class ProspectionSequencePanelComponent implements OnInit {
 
   readonly sequences = signal<ProspectionSequenceView[]>([]);
   readonly saving = signal(false);
+  private readonly actingRecipientIds = new Set<number>();
   readonly name = signal('');
   readonly steps = signal<SequenceStepDraft[]>([
     { stepOrder: 1, delayBusinessDays: 0, subjectTemplate: '', bodyTemplate: '', includeBookingLink: false }
@@ -190,12 +191,34 @@ export class ProspectionSequencePanelComponent implements OnInit {
   }
 
   pause(campaignId: number, rec: SequenceRecipientView): void {
+    if (this.actingRecipientIds.has(rec.id)) { return; }
+    this.actingRecipientIds.add(rec.id);
     this.service.pause(campaignId, rec.id).pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({ next: () => this.load(), error: () => this.notifications.error('prospectionSequences.actionError') });
+      .subscribe({
+        next: () => {
+          this.actingRecipientIds.delete(rec.id);
+          this.load();
+        },
+        error: () => {
+          this.actingRecipientIds.delete(rec.id);
+          this.notifications.error('prospectionSequences.actionError');
+        }
+      });
   }
 
   resume(campaignId: number, rec: SequenceRecipientView): void {
+    if (this.actingRecipientIds.has(rec.id)) { return; }
+    this.actingRecipientIds.add(rec.id);
     this.service.resume(campaignId, rec.id).pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({ next: () => this.load(), error: () => this.notifications.error('prospectionSequences.actionError') });
+      .subscribe({
+        next: () => {
+          this.actingRecipientIds.delete(rec.id);
+          this.load();
+        },
+        error: () => {
+          this.actingRecipientIds.delete(rec.id);
+          this.notifications.error('prospectionSequences.actionError');
+        }
+      });
   }
 }

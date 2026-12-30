@@ -13,6 +13,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { ProjectSubcontractor, SubcontractingSummary } from '../../../models';
 import { SubcontractingService } from '../../../services/subcontracting/subcontracting.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 
 @Component({
   selector: 'app-subcontracting-card',
@@ -137,9 +138,11 @@ export class SubcontractingCardComponent implements OnChanges {
 
   private readonly service = inject(SubcontractingService);
   private readonly notifications = inject(NotificationService);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
   private loadSub: Subscription | null = null;
 
+  readonly busy = signal(false);
   readonly summary = signal<SubcontractingSummary | null>(null);
   readonly partnerName = signal('');
   readonly partnerRole = signal('');
@@ -202,46 +205,87 @@ export class SubcontractingCardComponent implements OnChanges {
   addPartner(): void {
     const name = this.partnerName().trim();
     const cost = this.dailyCost();
-    if (!name || (cost !== null && cost < 0)) { return; }
+    if (this.busy() || !name || (cost !== null && cost < 0)) { return; }
+    this.busy.set(true);
     this.service.create(this.projectId, {
       partnerName: name, role: this.partnerRole().trim() || null, dailyCostHt: cost
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        this.busy.set(false);
         this.partnerName.set('');
         this.partnerRole.set('');
         this.dailyCost.set(null);
         this.notifications.success('subcontracting.partnerAdded');
         this.load();
       },
-      error: () => this.notifications.error('subcontracting.saveError')
+      error: () => {
+        this.busy.set(false);
+        this.notifications.error('subcontracting.saveError');
+      }
     });
   }
 
   removePartner(p: ProjectSubcontractor): void {
-    this.service.delete(this.projectId, p.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => this.load(),
-      error: () => this.notifications.error('subcontracting.saveError')
+    if (this.busy()) { return; }
+    this.confirm.confirm({
+      messageKey: 'subcontracting.deletePartnerConfirm',
+      messageParams: { name: p.partnerName },
+      confirmKey: 'common.delete',
+      danger: true
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.busy()) { return; }
+      this.busy.set(true);
+      this.service.delete(this.projectId, p.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.load();
+        },
+        error: () => {
+          this.busy.set(false);
+          this.notifications.error('subcontracting.saveError');
+        }
+      });
     });
   }
 
   addEntry(p: ProjectSubcontractor): void {
     const draft = this.partnerDraft(p.id);
-    if (!draft.month || !draft.days || draft.days <= 0) { return; }
+    if (this.busy() || !draft.month || !draft.days || draft.days <= 0) { return; }
+    this.busy.set(true);
     this.service.addEntry(this.projectId, p.id, { month: draft.month, days: draft.days, linkToExpense: draft.linkExpense })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
+          this.busy.set(false);
           this.notifications.success('subcontracting.entryAdded');
           this.load();
         },
-        error: () => this.notifications.error('subcontracting.saveError')
+        error: () => {
+          this.busy.set(false);
+          this.notifications.error('subcontracting.saveError');
+        }
       });
   }
 
   removeEntry(p: ProjectSubcontractor, entryId: number): void {
-    this.service.deleteEntry(this.projectId, p.id, entryId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => this.load(),
-      error: () => this.notifications.error('subcontracting.saveError')
+    if (this.busy()) { return; }
+    this.confirm.confirm({
+      messageKey: 'subcontracting.deleteEntryConfirm',
+      confirmKey: 'common.delete',
+      danger: true
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.busy()) { return; }
+      this.busy.set(true);
+      this.service.deleteEntry(this.projectId, p.id, entryId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.load();
+        },
+        error: () => {
+          this.busy.set(false);
+          this.notifications.error('subcontracting.saveError');
+        }
+      });
     });
   }
 }

@@ -9,7 +9,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { NgTemplateOutlet } from '@angular/common';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { TranslateModule } from '@ngx-translate/core';
-import { Observable, forkJoin, map, switchMap } from 'rxjs';
+import { Observable, Subscription, forkJoin, map, switchMap } from 'rxjs';
 
 import { MemberCard, MemberDirectory, NetworkAvailability } from '../../../models';
 import { NetworkService } from '../../../services/network/network.service';
@@ -71,6 +71,8 @@ export class MemberDirectoryComponent implements OnInit {
   directory: MemberDirectory | null = null;
   notMember = false;
   loading = false;
+  private searchSub?: Subscription;
+  private loadSub?: Subscription;
   /** The handles whose follow, request answer or conversation is on its way. */
   readonly pending = new Set<string>();
   readonly tabs = MEMBERS_TABS;
@@ -126,10 +128,12 @@ export class MemberDirectoryComponent implements OnInit {
 
   /** Reads the members of the tab open: the reader's follows, followers or requests. */
   private load(): void {
+    this.searchSub?.unsubscribe();
+    this.loadSub?.unsubscribe();
     const tab = this.tab;
     this.list = null;
     this.loading = true;
-    this.read(tab).subscribe({
+    this.loadSub = this.read(tab).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: members => {
         if (tab !== this.tab) {
           return;
@@ -142,6 +146,9 @@ export class MemberDirectoryComponent implements OnInit {
         this.changes.markForCheck();
       },
       error: (error: HttpErrorResponse) => {
+        if (tab !== this.tab) {
+          return;
+        }
         this.loading = false;
         this.list = [];
         this.notMember = error.status === 409;
@@ -184,6 +191,8 @@ export class MemberDirectoryComponent implements OnInit {
   }
 
   search(page = 0): void {
+    this.loadSub?.unsubscribe();
+    this.searchSub?.unsubscribe();
     this.loading = true;
     const raw = this.form.getRawValue();
     const trimmedQuery = raw.query.trim();
@@ -195,8 +204,11 @@ export class MemberDirectoryComponent implements OnInit {
           now: raw.now
         })
       : this.network.directory({ skill: raw.skill, city: raw.city, availability: raw.availability, remote: raw.remote, now: raw.now, page });
-    request$.subscribe({
+    this.searchSub = request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: directory => {
+        if (this.tab !== 'all') {
+          return;
+        }
         this.directory = directory;
         directory.followed.forEach(handle => this.followed.add(handle));
         directory.requested.forEach(handle => this.requested.add(handle));
@@ -205,6 +217,9 @@ export class MemberDirectoryComponent implements OnInit {
         this.changes.markForCheck();
       },
       error: (error: HttpErrorResponse) => {
+        if (this.tab !== 'all') {
+          return;
+        }
         this.loading = false;
         this.notMember = error.status === 409;
         if (!this.notMember) {

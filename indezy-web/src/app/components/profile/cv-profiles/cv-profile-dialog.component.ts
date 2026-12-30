@@ -16,7 +16,7 @@ import { CvProfileService } from '../../../services/cv-profile/cv-profile.servic
 import { NotificationService } from '../../../services/notification/notification.service';
 import { PreviewPage } from '../../../services/billing/billing.service';
 import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
-import { forkJoin, map, of, switchMap } from 'rxjs';
+import { Subscription, forkJoin, map, of, switchMap } from 'rxjs';
 
 /** A skill, mission or position a profile shows or not, in its place, with its own wording for a mission or position. */
 export interface PickRow {
@@ -212,6 +212,9 @@ export class CvProfileDialogComponent implements OnDestroy {
   previewUrls: string[] = [];
   previewPages = 0;
   private objectUrls: string[] = [];
+  private previewSub?: Subscription;
+  private sourcesSub?: Subscription;
+  private destroyed = false;
 
   /** Its dossier's pages as the profile is set now, before saving it: the first page, then the others up to {@link PREVIEW_MAX_PAGES}. */
   preview(): void {
@@ -221,13 +224,17 @@ export class CvProfileDialogComponent implements OnDestroy {
     this.previewing = true;
     const details = { ...this.details(), name: this.name.trim() || '—' };
     const layout = this.previewLayout;
-    this.profiles.preview(details, layout).pipe(switchMap(first => {
+    this.previewSub?.unsubscribe();
+    this.previewSub = this.profiles.preview(details, layout).pipe(switchMap(first => {
       const more = Array.from({ length: Math.min(first.pages, PREVIEW_MAX_PAGES) - 1 }, (_, index) => index + 2);
       return more.length ? forkJoin(more.map(page => this.profiles.preview(details, layout, page))).pipe(map(rest => [first, ...rest])) :
         of([first]);
     })).subscribe({
       next: (pages: PreviewPage[]) => {
         this.previewing = false;
+        if (this.destroyed) {
+          return;
+        }
         this.release();
         this.previewPages = pages[0].pages;
         this.objectUrls = pages.map(page => URL.createObjectURL(page.image));
@@ -236,6 +243,9 @@ export class CvProfileDialogComponent implements OnDestroy {
       },
       error: () => {
         this.previewing = false;
+        if (this.destroyed) {
+          return;
+        }
         this.notifications.error('cvProfiles.previewError');
         this.changes.markForCheck();
       }
@@ -243,6 +253,9 @@ export class CvProfileDialogComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
+    this.previewSub?.unsubscribe();
+    this.sourcesSub?.unsubscribe();
     this.release();
   }
 
@@ -273,7 +286,7 @@ export class CvProfileDialogComponent implements OnDestroy {
 
   constructor() {
     askBeforeClosing(this.dialogRef, () => !this.saving && !!this.sources && this.snapshot() !== this.initialSnapshot);
-    this.profiles.sources().subscribe({
+    this.sourcesSub = this.profiles.sources().subscribe({
       next: sources => {
         this.show(sources);
         this.initialSnapshot = this.snapshot();

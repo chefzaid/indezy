@@ -6,11 +6,13 @@ import { of, throwError } from 'rxjs';
 import { MissionPortalLink, ProjectDto } from '../../../models';
 import { MissionPortalService } from '../../../services/mission-portal/mission-portal.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { MissionPortalCardComponent } from './mission-portal-card.component';
 
 describe('MissionPortalCardComponent', () => {
   let api: jasmine.SpyObj<MissionPortalService>;
   let notifications: jasmine.SpyObj<NotificationService>;
+  let confirm: jasmine.SpyObj<ConfirmDialogService>;
 
   const baseProject: ProjectDto = {
     id: 15,
@@ -41,6 +43,8 @@ describe('MissionPortalCardComponent', () => {
   function create(project: ProjectDto = baseProject) {
     api = jasmine.createSpyObj('MissionPortalService', ['list', 'create', 'patch', 'rotate', 'revoke']);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    confirm = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(true));
     api.list.and.returnValue(of([sampleLink]));
 
     TestBed.configureTestingModule({
@@ -48,7 +52,8 @@ describe('MissionPortalCardComponent', () => {
       providers: [
         { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
         { provide: MissionPortalService, useValue: api },
-        { provide: NotificationService, useValue: notifications }
+        { provide: NotificationService, useValue: notifications },
+        { provide: ConfirmDialogService, useValue: confirm }
       ]
     });
 

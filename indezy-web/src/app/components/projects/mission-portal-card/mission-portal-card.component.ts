@@ -12,6 +12,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { MissionPortalLink, ProjectDto } from '../../../models';
 import { MissionPortalService } from '../../../services/mission-portal/mission-portal.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 
 @Component({
   selector: 'app-mission-portal-card',
@@ -127,11 +128,13 @@ export class MissionPortalCardComponent implements OnChanges {
 
   private readonly api = inject(MissionPortalService);
   private readonly notifications = inject(NotificationService);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
 
   links: MissionPortalLink[] = [];
   creating = false;
+  readonly busyLinkIds = new Set<number>();
   revealedUrl: string | null = null;
 
   newLabel = '';
@@ -177,7 +180,7 @@ export class MissionPortalCardComponent implements OnChanges {
   }
 
   createLink(): void {
-    if (!this.project?.id || !this.newLabel.trim()) {
+    if (this.creating || !this.project?.id || !this.newLabel.trim()) {
       return;
     }
     this.creating = true;
@@ -210,12 +213,17 @@ export class MissionPortalCardComponent implements OnChanges {
   }
 
   toggle(link: MissionPortalLink, field: 'showCras' | 'showInvoices' | 'showPurchaseOrders' | 'showCompliancePack', value: boolean): void {
-    if (!this.project?.id) {
+    if (!this.project?.id || this.busyLinkIds.has(link.id)) {
       return;
     }
+    this.busyLinkIds.add(link.id);
     this.api.patch(this.project.id, link.id, { [field]: value }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => this.load(),
+      next: () => {
+        this.busyLinkIds.delete(link.id);
+        this.load();
+      },
       error: () => {
+        this.busyLinkIds.delete(link.id);
         this.notifications.error('missionPortal.card.updateError');
         this.load();
       }
@@ -223,29 +231,57 @@ export class MissionPortalCardComponent implements OnChanges {
   }
 
   rotateLink(link: MissionPortalLink): void {
-    if (!this.project?.id) {
+    if (!this.project?.id || this.busyLinkIds.has(link.id)) {
       return;
     }
-    this.api.rotate(this.project.id, link.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: rotated => {
-        this.revealedUrl = this.buildPublicUrl(rotated.token);
-        this.notifications.success('missionPortal.card.rotated');
-        this.load();
-      },
-      error: () => this.notifications.error('missionPortal.card.updateError')
+    this.confirm.confirm({
+      messageKey: 'missionPortal.card.rotateConfirm',
+      confirmKey: 'missionPortal.card.rotate',
+      danger: true
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || !this.project?.id || this.busyLinkIds.has(link.id)) {
+        return;
+      }
+      this.busyLinkIds.add(link.id);
+      this.api.rotate(this.project.id, link.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: rotated => {
+          this.busyLinkIds.delete(link.id);
+          this.revealedUrl = this.buildPublicUrl(rotated.token);
+          this.notifications.success('missionPortal.card.rotated');
+          this.load();
+        },
+        error: () => {
+          this.busyLinkIds.delete(link.id);
+          this.notifications.error('missionPortal.card.updateError');
+        }
+      });
     });
   }
 
   revokeLink(link: MissionPortalLink): void {
-    if (!this.project?.id) {
+    if (!this.project?.id || this.busyLinkIds.has(link.id)) {
       return;
     }
-    this.api.revoke(this.project.id, link.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.notifications.success('missionPortal.card.revokedSuccess');
-        this.load();
-      },
-      error: () => this.notifications.error('missionPortal.card.updateError')
+    this.confirm.confirm({
+      messageKey: 'missionPortal.card.revokeConfirm',
+      confirmKey: 'missionPortal.card.revoke',
+      danger: true
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || !this.project?.id || this.busyLinkIds.has(link.id)) {
+        return;
+      }
+      this.busyLinkIds.add(link.id);
+      this.api.revoke(this.project.id, link.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.busyLinkIds.delete(link.id);
+          this.notifications.success('missionPortal.card.revokedSuccess');
+          this.load();
+        },
+        error: () => {
+          this.busyLinkIds.delete(link.id);
+          this.notifications.error('missionPortal.card.updateError');
+        }
+      });
     });
   }
 

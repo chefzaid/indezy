@@ -166,7 +166,8 @@ import { saveBlob } from '../../shared/utils/download-file';
                               <span>{{ po.consumedAmount | number:'1.0-0' }} / {{ po.amountCeiling | number:'1.0-0' }} €</span>
                             }
                           </div>
-                          <mat-progress-bar mode="determinate" [value]="poPercent(po)"></mat-progress-bar>
+                          <mat-progress-bar mode="determinate" [value]="poPercent(po)"
+                            [attr.aria-label]="('missionPortal.modules.purchaseOrders' | translate) + ' ' + po.number"></mat-progress-bar>
                         </mat-card-content>
                       </mat-card>
                     }
@@ -306,7 +307,7 @@ export class MissionPortalPageComponent implements OnInit {
   }
 
   submitDecision(reportId: number, approved: boolean): void {
-    if (!this.validatorName.trim()) {
+    if (this.deciding || !this.validatorName.trim()) {
       return;
     }
     this.deciding = true;

@@ -18,7 +18,6 @@ describe('CompanyHealthComponent', () => {
     fixture = TestBed.createComponent(CompanyHealthComponent);
     fixture.componentRef.setInput('clientId', 3);
     fixture.componentRef.setInput('name', 'Acme');
-    fixture.componentInstance.ngOnChanges();
     fixture.detectChanges();
     expect(clients.getHealth).toHaveBeenCalledWith(3);
     return fixture.nativeElement as HTMLElement;

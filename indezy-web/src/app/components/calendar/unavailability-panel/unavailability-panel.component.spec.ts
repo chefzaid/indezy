@@ -3,6 +3,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 import { UnavailabilityPanelComponent } from './unavailability-panel.component';
 import { UnavailabilityService } from '../../../services/unavailability/unavailability.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { UnavailabilityPeriod } from '../../../models/unavailability.models';
 
 describe('UnavailabilityPanelComponent', () => {
@@ -27,9 +28,15 @@ describe('UnavailabilityPanelComponent', () => {
     service.create.and.returnValue(of({ ...sample, id: 2, label: 'Conference' }));
     service.delete.and.returnValue(of(undefined));
 
+    const confirm = jasmine.createSpyObj<ConfirmDialogService>('ConfirmDialogService', ['confirm']);
+    confirm.confirm.and.returnValue(of(true));
+
     await TestBed.configureTestingModule({
       imports: [UnavailabilityPanelComponent, TranslateModule.forRoot()],
-      providers: [{ provide: UnavailabilityService, useValue: service }]
+      providers: [
+        { provide: UnavailabilityService, useValue: service },
+        { provide: ConfirmDialogService, useValue: confirm }
+      ]
     }).compileComponents();
 
     fixture = TestBed.createComponent(UnavailabilityPanelComponent);
