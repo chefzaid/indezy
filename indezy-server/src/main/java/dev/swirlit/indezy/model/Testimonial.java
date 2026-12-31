@@ -20,6 +20,7 @@ import java.time.Instant;
 @Table(name = "testimonials", indexes = {
     @Index(name = "idx_testimonials_freelance", columnList = "freelance_id"),
     @Index(name = "idx_testimonials_freelance_status", columnList = "freelance_id, status"),
+    @Index(name = "idx_testimonials_freelance_email", columnList = "freelance_id, recipient_email"),
     @Index(name = "idx_testimonials_contact", columnList = "contact_id")
 })
 @Getter

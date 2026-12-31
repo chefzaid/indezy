@@ -12,6 +12,7 @@ import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.BatchSize;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -50,5 +51,6 @@ public class PipelineTemplate extends BaseEntity {
     @CollectionTable(name = "pipeline_template_steps", joinColumns = @JoinColumn(name = "template_id"),
         indexes = @jakarta.persistence.Index(name = "idx_pipeline_template_steps_tpl", columnList = "template_id"))
     @OrderColumn(name = "position")
+    @BatchSize(size = 50)
     private List<TemplateStep> steps = new ArrayList<>();
 }

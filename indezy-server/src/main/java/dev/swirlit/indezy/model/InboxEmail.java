@@ -19,6 +19,7 @@ import lombok.Setter;
 @Entity
 @Table(name = "inbox_emails", indexes = {
     @Index(name = "idx_inbox_emails_freelance", columnList = "freelance_id"),
+    @Index(name = "idx_inbox_emails_freelance_created", columnList = "freelance_id, created_at"),
     @Index(name = "idx_inbox_emails_project", columnList = "project_id"),
     @Index(name = "idx_inbox_emails_contact", columnList = "contact_id")
 })

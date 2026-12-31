@@ -71,8 +71,10 @@ public class NetworkGroupService {
         group.setCreatedBy(userId);
         group.setTitle(request.title().strip());
         conversations.save(group);
-        add(group, userId);
-        added.forEach(member -> add(group, member));
+        Set<Long> initialMembers = new LinkedHashSet<>();
+        initialMembers.add(userId);
+        initialMembers.addAll(added);
+        addAll(group, initialMembers);
         log.info("Member {} created group {} with {} members", userId, group.getId(), added.size() + 1);
         changed(group.getId(), List.of());
         return conversationService.view(group, userId);
@@ -88,7 +90,7 @@ public class NetworkGroupService {
         NetworkConversation group = ownGroup(userId, groupId);
         Set<Long> present = new LinkedHashSet<>(participants.findByConversationId(groupId).stream().map(NetworkConversationMember::getUserId).toList());
         Set<Long> added = joining(creator, request.handles(), present);
-        added.forEach(member -> add(group, member));
+        addAll(group, added);
         changed(groupId, List.of());
         return conversationService.view(group, userId);
     }
@@ -222,10 +224,16 @@ public class NetworkGroupService {
         events.message(told, groupId);
     }
 
-    private void add(NetworkConversation group, Long userId) {
-        NetworkConversationMember participant = new NetworkConversationMember();
-        participant.setConversationId(group.getId());
-        participant.setUserId(userId);
-        participants.save(participant);
+    private void addAll(NetworkConversation group, Set<Long> userIds) {
+        if (userIds.isEmpty()) {
+            return;
+        }
+        List<NetworkConversationMember> rows = userIds.stream().map(memberId -> {
+            NetworkConversationMember participant = new NetworkConversationMember();
+            participant.setConversationId(group.getId());
+            participant.setUserId(memberId);
+            return participant;
+        }).toList();
+        participants.saveAll(rows);
     }
 }

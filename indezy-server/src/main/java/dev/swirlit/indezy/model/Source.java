@@ -8,6 +8,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.BatchSize;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -53,6 +54,7 @@ public class Source extends BaseEntity {
     private Freelance freelance;
 
     @OneToMany(mappedBy = "source", fetch = FetchType.LAZY)
+    @BatchSize(size = 50)
     private List<Project> projects = new ArrayList<>();
 
     // Custom getters and setters for collections to prevent EI_EXPOSE_REP

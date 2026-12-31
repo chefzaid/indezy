@@ -109,12 +109,13 @@ public class NetworkConversationService {
         }
         conversation.setPairKey(NetworkConversation.pairKey(userId, other.getUserId()));
         conversations.save(conversation);
-        for (Long member : List.of(userId, other.getUserId())) {
+        List<NetworkConversationMember> newParticipants = List.of(userId, other.getUserId()).stream().map(member -> {
             NetworkConversationMember participant = new NetworkConversationMember();
             participant.setConversationId(conversation.getId());
             participant.setUserId(member);
-            participants.save(participant);
-        }
+            return participant;
+        }).toList();
+        participants.saveAll(newParticipants);
         log.info("Member {} opened conversation {}", userId, conversation.getId());
         return view(conversation, userId);
     }

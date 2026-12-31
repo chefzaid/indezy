@@ -7,13 +7,16 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.BatchSize;
 
 import java.util.ArrayList;
 import java.util.List;
 
 @Entity
 @Table(name = "clients", indexes = {
-    @Index(name = "idx_clients_freelance", columnList = "freelance_id")
+    @Index(name = "idx_clients_freelance", columnList = "freelance_id"),
+    @Index(name = "idx_clients_freelance_siren", columnList = "freelance_id, siren"),
+    @Index(name = "idx_clients_freelance_final", columnList = "freelance_id, is_final")
 })
 @Getter
 @Setter
@@ -91,12 +94,15 @@ public class Client extends BaseEntity {
     private Freelance freelance;
 
     @OneToMany(mappedBy = "client", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @BatchSize(size = 50)
     private List<Project> projects = new ArrayList<>();
 
     @OneToMany(mappedBy = "middleman", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @BatchSize(size = 50)
     private List<Project> middlemanProjects = new ArrayList<>();
 
     @OneToMany(mappedBy = "client", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @BatchSize(size = 50)
     private List<Contact> contacts = new ArrayList<>();
 
     /** Coerce null to false so the non-nullable column is always populated. */

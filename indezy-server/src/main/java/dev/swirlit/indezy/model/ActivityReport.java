@@ -17,8 +17,10 @@ import java.util.List;
  * absences of one month, validated by the client or the ESN through a link sent by the freelance.
  */
 @Entity
-@Table(name = "activity_reports", uniqueConstraints = @UniqueConstraint(
-    name = "uk_activity_reports_project_month", columnNames = {"project_id", "report_year", "report_month"}))
+@Table(name = "activity_reports",
+    uniqueConstraints = @UniqueConstraint(
+        name = "uk_activity_reports_project_month", columnNames = {"project_id", "report_year", "report_month"}),
+    indexes = @Index(name = "idx_activity_reports_project_status", columnList = "project_id, status"))
 @Getter
 @Setter
 public class ActivityReport extends BaseEntity {

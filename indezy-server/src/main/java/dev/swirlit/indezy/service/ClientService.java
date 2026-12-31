@@ -217,7 +217,7 @@ public class ClientService {
                 continue;
             }
             Client client = clientRepository.findById(id).orElse(null);
-            if (client != null && !hasProjects(client)) {
+            if (client != null && (projectRepository != null || !hasProjects(client))) {
                 remove(client);
                 deleted++;
             }
