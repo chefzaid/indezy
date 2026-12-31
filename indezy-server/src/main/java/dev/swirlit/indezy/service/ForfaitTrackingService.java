@@ -155,8 +155,16 @@ public class ForfaitTrackingService {
     /** Drafts an invoice for the given milestone and links it atomically. */
     @Transactional
     public DraftedMilestoneInvoice draftInvoice(Long freelanceId, Long projectId, Long milestoneId) {
+        return draftInvoice(freelanceId, projectId, milestoneId, null);
+    }
+
+    /** Drafts an invoice for the given milestone and links it atomically, enforcing an optional optimistic-lock version. */
+    @Transactional
+    public DraftedMilestoneInvoice draftInvoice(Long freelanceId, Long projectId, Long milestoneId, Long version) {
         Project project = requireProject(freelanceId, projectId);
-        ProjectMilestone m = requireMilestone(freelanceId, projectId, milestoneId);
+        ProjectMilestone m = milestones.lockByIdAndProjectIdAndFreelanceId(milestoneId, projectId, freelanceId)
+            .orElseGet(() -> requireMilestone(freelanceId, projectId, milestoneId));
+        OptimisticLocks.check(ProjectMilestone.class, m.getId(), version, m.getVersion());
         if (hasActiveInvoice(m)) {
             throw new InvalidStateException("This milestone is already linked to an invoice");
         }

@@ -2,6 +2,7 @@ package dev.swirlit.indezy.dto;
 
 import dev.swirlit.indezy.model.FreeText;
 import dev.swirlit.indezy.util.WholeNumberDeserializer;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -32,6 +33,7 @@ public class SeasonDto {
     private String objective;
 
     @Min(value = 1, message = "Target daily rate must be positive")
+    @Max(100_000)
     @JsonDeserialize(using = WholeNumberDeserializer.class)
     private Integer targetDailyRate;
 

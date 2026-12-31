@@ -63,10 +63,16 @@ public class ContactEmailScheduleService {
     private final Clock clock;
     private final TransactionTemplate transaction;
     private UserRepository users;
+    private CvProfileService cvProfiles;
 
     @Autowired(required = false)
     void setUsers(UserRepository users) {
         this.users = users;
+    }
+
+    @Autowired(required = false)
+    void setCvProfiles(CvProfileService cvProfiles) {
+        this.cvProfiles = cvProfiles;
     }
 
     /** An email to plan: its contact, subject and body, and the CV profile it carries in place of the plan's (none for the plan's). */
@@ -115,6 +121,22 @@ public class ContactEmailScheduleService {
         }
         List<Instant> times = slots(clock.instant(), plan.emails().size(), plan.days(), plan.dailyMax());
         java.util.Map<Long, Contact> contactsById = loadWorkspaceContacts(freelanceId, plan.emails());
+        if (plan.dossier() && cvProfiles != null) {
+            java.util.Set<Long> profileIds = new java.util.HashSet<>();
+            if (plan.cvProfileId() != null) {
+                profileIds.add(plan.cvProfileId());
+            }
+            for (Draft draft : plan.emails()) {
+                if (draft.cvProfileId() != null) {
+                    profileIds.add(draft.cvProfileId());
+                }
+            }
+            for (Long profileId : profileIds) {
+                if (!cvProfiles.exists(freelanceId, profileId)) {
+                    throw new ResourceNotFoundException("CV profile not found: " + profileId);
+                }
+            }
+        }
         List<ScheduledContactEmail> batch = new ArrayList<>();
         for (int index = 0; index < plan.emails().size(); index++) {
             Draft draft = plan.emails().get(index);

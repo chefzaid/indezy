@@ -29,7 +29,7 @@ public record BillingIdentityDto(
     @Pattern(regexp = "[A-Z]{2}[0-9A-Z]{2,13}", message = "A VAT number starts with its country code") String vatNumber,
     Boolean vatExempt,
     @DecimalMin("0") @DecimalMax("30") Double vatRate,
-    @Min(0) Integer shareCapital,
+    @Min(0) @Max(1_000_000_000) Integer shareCapital,
     @Size(max = 120) String registration,
     @Size(max = 300) String address,
     @Size(max = 34) String iban,
@@ -69,7 +69,7 @@ public record BillingIdentityDto(
     /** The order of the body's blocks; the lines, mentions and notes always print, the signature box (quotes) only when listed. */
     @Size(max = 10) List<BodyBlock> bodyBlocks,
     /** The mentions' and the notes' own styles (size, alignment, frame, shading); the others keep the layout's. */
-    java.util.Map<BodyBlock, @Valid BlockStyle> blockStyles,
+    @Size(max = 10) java.util.Map<BodyBlock, @Valid BlockStyle> blockStyles,
     /** For the URSSAF contributions (docs/features.md#urssaf-contributions): a micro-entrepreneur's activity, the versement
      * libératoire, how often the revenue is declared, and the member's own rate in percent of the revenue (null for the official one). */
     dev.swirlit.indezy.model.enums.MicroActivity microActivity,

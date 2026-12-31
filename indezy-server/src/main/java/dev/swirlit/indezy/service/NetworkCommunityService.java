@@ -363,7 +363,7 @@ public class NetworkCommunityService {
         }
         target.setRemoved(true);
         target.setModerator(false);
-        memberships.save(target);
+        memberships.saveAndFlush(target);
     }
 
     /** Names a member a co-moderator, or no longer: the creator or the administrators. */
@@ -446,7 +446,7 @@ public class NetworkCommunityService {
 
     private void accept(Long moderatorId, NetworkCommunity community, NetworkCommunityMember waiting) {
         waiting.setPending(false);
-        memberships.save(waiting);
+        memberships.saveAndFlush(waiting);
         notices.notify(waiting.getUserId(), moderatorId, NetworkNotificationType.COMMUNITY_ACCEPTED, null, community.getId());
     }
 

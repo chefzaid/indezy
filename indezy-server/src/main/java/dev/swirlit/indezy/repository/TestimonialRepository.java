@@ -20,6 +20,8 @@ public interface TestimonialRepository extends JpaRepository<Testimonial, Long> 
 
     List<Testimonial> findByContactIdOrderByIdDesc(Long contactId);
 
+    List<Testimonial> findByFreelanceIdAndRecipientEmailIgnoreCaseOrderByIdDesc(Long freelanceId, String recipientEmail);
+
     Optional<Testimonial> findByIdAndFreelanceId(Long id, Long freelanceId);
 
     Optional<Testimonial> findByTokenHash(String tokenHash);
@@ -34,7 +36,20 @@ public interface TestimonialRepository extends JpaRepository<Testimonial, Long> 
     int deleteByContactIdIn(@Param("contactIds") Collection<Long> contactIds);
 
     @Modifying
+    @Query("DELETE FROM Testimonial t WHERE t.freelanceId = :freelanceId AND LOWER(t.recipientEmail) IN :emails")
+    int deleteByFreelanceIdAndEmails(@Param("freelanceId") Long freelanceId, @Param("emails") Collection<String> emails);
+
+    @Modifying
     @Query("UPDATE Testimonial t SET t.recipientName = :placeholder, t.recipientEmail = NULL, " +
-        "t.authorName = NULL, t.authorTitle = NULL WHERE t.contactId IN :contactIds")
+        "t.authorName = NULL, t.authorTitle = NULL, t.text = NULL, " +
+        "t.status = dev.swirlit.indezy.model.enums.TestimonialStatus.HIDDEN WHERE t.contactId IN :contactIds")
     int anonymizeContacts(@Param("contactIds") Collection<Long> contactIds, @Param("placeholder") String placeholder);
+
+    @Modifying
+    @Query("UPDATE Testimonial t SET t.recipientName = :placeholder, t.recipientEmail = NULL, " +
+        "t.authorName = NULL, t.authorTitle = NULL, t.text = NULL, " +
+        "t.status = dev.swirlit.indezy.model.enums.TestimonialStatus.HIDDEN " +
+        "WHERE t.freelanceId = :freelanceId AND LOWER(t.recipientEmail) IN :emails")
+    int anonymizeByEmails(@Param("freelanceId") Long freelanceId, @Param("emails") Collection<String> emails,
+                          @Param("placeholder") String placeholder);
 }

@@ -149,7 +149,7 @@ class InvoiceControllerTest {
         verify(invoices).issue(7L, 10L, null);
         controller.pay(10L, null);
         verify(invoices).pay(7L, 10L, null);
-        controller.reminded(10L);
+        controller.reminded(10L, null);
         verify(invoices).reminded(7L, 10L);
         controller.reconcile(new InvoiceDtos.Statement("date;amount"));
         verify(reconciliation).match(7L, "date;amount");

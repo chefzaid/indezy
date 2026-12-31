@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -64,8 +65,11 @@ public class ForfaitTrackingController {
     @PostMapping("/milestones/{milestoneId}/invoice")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Draft an invoice for a milestone and link it")
-    public DraftedMilestoneInvoice draftInvoice(@PathVariable Long projectId, @PathVariable Long milestoneId) {
-        return service.draftInvoice(accessGuard.requireWorkspace(null), projectId, milestoneId);
+    public DraftedMilestoneInvoice draftInvoice(@PathVariable Long projectId, @PathVariable Long milestoneId,
+                                                @RequestParam(required = false) Long version) {
+        Long freelanceId = accessGuard.requireWorkspace(null);
+        return version == null ? service.draftInvoice(freelanceId, projectId, milestoneId) :
+            service.draftInvoice(freelanceId, projectId, milestoneId, version);
     }
 
     @GetMapping("/time-entries")

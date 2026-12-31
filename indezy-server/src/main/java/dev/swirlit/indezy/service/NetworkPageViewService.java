@@ -9,6 +9,7 @@ import dev.swirlit.indezy.repository.NetworkPageViewRepository;
 import dev.swirlit.indezy.repository.NetworkRestrictionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,12 +47,25 @@ public class NetworkPageViewService {
     private final NetworkPageViewRepository views;
     private final NetworkRestrictionRepository restrictions;
     private final Clock clock;
+    private NetworkLimits limits;
+
+    @Autowired(required = false)
+    void setLimits(NetworkLimits limits) {
+        this.limits = limits;
+    }
+
+    private void requireNotSuspended(Long userId) {
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
+    }
 
     /** The viewer opened the member's page; their own page, or one hidden from them, counts nothing. */
     @RetriedOnRace
     @Transactional
     public void record(Long viewerId, String handle) {
         NetworkMember viewer = network.requireMember(viewerId);
+        requireNotSuspended(viewerId);
         NetworkMember member = follows.visible(viewer, handle);
         if (member.getUserId().equals(viewerId)) {
             return;
@@ -131,6 +145,7 @@ public class NetworkPageViewService {
     @Transactional
     public NetworkDtos.PageViews setPrivateViewing(Long userId, boolean on) {
         NetworkMember member = network.requireMember(userId);
+        requireNotSuspended(userId);
         member.setPrivateViewing(on);
         members.saveAndFlush(member);
         return viewers(userId);

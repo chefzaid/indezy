@@ -13,6 +13,7 @@ import dev.swirlit.indezy.repository.NetworkCommunityMemberRepository;
 import dev.swirlit.indezy.repository.NetworkFileRepository;
 import dev.swirlit.indezy.repository.NetworkFollowRequestRepository;
 import dev.swirlit.indezy.repository.NetworkHeldRepository;
+import dev.swirlit.indezy.repository.NetworkIdeaRepository;
 import dev.swirlit.indezy.repository.NetworkIdeaVoteRepository;
 import dev.swirlit.indezy.repository.NetworkInvitationRepository;
 import dev.swirlit.indezy.repository.NetworkMeetupAttendeeRepository;
@@ -71,6 +72,12 @@ public class NetworkDataExport {
     private NetworkReviewVoteRepository reviewVotes;
     private CompanyWatchRepository companyWatches;
     private NetworkMeetupCommentRepository meetupComments;
+    private NetworkIdeaRepository ideas;
+
+    @Autowired(required = false)
+    void setIdeas(NetworkIdeaRepository ideas) {
+        this.ideas = ideas;
+    }
 
     @Autowired(required = false)
     void setReviewVotes(NetworkReviewVoteRepository reviewVotes) {
@@ -131,13 +138,16 @@ public class NetworkDataExport {
     public record WatchedCompany(String companyKey, String companyName, String siren, NetworkReviewKind kind, LocalDateTime createdAt) {
     }
 
+    public record AuthoredIdea(Long id, String title, String body, String status, LocalDateTime createdAt) {
+    }
+
     /** All of it, in one block of the export. */
     public record Export(List<Event> eventsOrganized, List<Answer> eventsAnswered, List<MeetupComment> meetupComments,
                          List<Invitation> invitationsSent, List<Restriction> blocksAndMutes, List<Report> reportsMade,
                          List<String> followRequestsSent, List<Community> communities, List<Long> ideasVotedFor,
                          List<PollVote> pollVotes, List<MissionTaken> missionsTaken, List<Reaction> messageReactions,
                          List<Long> postsSetAside, List<Held> heldForModeration, List<Version> earlierPostVersions, List<File> files,
-                         List<Long> reviewHelpfulVotes, List<WatchedCompany> watchedCompanies) {
+                         List<Long> reviewHelpfulVotes, List<WatchedCompany> watchedCompanies, List<AuthoredIdea> ideasAuthored) {
 
         public Export {
             eventsOrganized = List.copyOf(eventsOrganized);
@@ -158,6 +168,7 @@ public class NetworkDataExport {
             files = List.copyOf(files);
             reviewHelpfulVotes = reviewHelpfulVotes == null ? List.of() : List.copyOf(reviewHelpfulVotes);
             watchedCompanies = watchedCompanies == null ? List.of() : List.copyOf(watchedCompanies);
+            ideasAuthored = ideasAuthored == null ? List.of() : List.copyOf(ideasAuthored);
         }
     }
 
@@ -201,6 +212,9 @@ public class NetworkDataExport {
                 file.getPostId(), file.getMessageId(), file.getCreatedAt())).toList(),
             reviewVotes == null ? List.of() : reviewVotes.findByUserId(userId).stream().map(vote -> vote.getReviewId()).toList(),
             companyWatches == null ? List.of() : companyWatches.findByUserIdOrderByCreatedAtDescIdDesc(userId).stream()
-                .map(w -> new WatchedCompany(w.getCompanyKey(), w.getCompanyName(), w.getSiren(), w.getKind(), w.getCreatedAt())).toList());
+                .map(w -> new WatchedCompany(w.getCompanyKey(), w.getCompanyName(), w.getSiren(), w.getKind(), w.getCreatedAt())).toList(),
+            ideas == null ? List.of() : ideas.findByAuthorIdOrderByCreatedAtAsc(userId).stream()
+                .map(idea -> new AuthoredIdea(idea.getId(), idea.getTitle(), idea.getDescription(),
+                    idea.getStatus() == null ? null : idea.getStatus().name(), idea.getCreatedAt())).toList());
     }
 }

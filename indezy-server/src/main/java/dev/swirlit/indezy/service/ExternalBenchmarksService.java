@@ -23,7 +23,6 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -122,7 +121,7 @@ public class ExternalBenchmarksService {
             entity.setReviewCount(req.reviewCount());
             entity.setSourceUrl(sourceUrl);
             entity.setNotes(req.notes() == null || req.notes().isBlank() ? null : req.notes().strip());
-            entity.setCapturedAt(LocalDateTime.now(clock.withZone(ZoneId.systemDefault())));
+            entity.setCapturedAt(LocalDateTime.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)));
             snapshots.saveAndFlush(entity);
             return null;
         });

@@ -128,7 +128,7 @@ public class AdminService {
         if (admins.isAdmin(account.getEmail())) {
             throw new InvalidStateException("An administrator's account cannot be disabled here");
         }
-        account.setDisabledAt(disabled ? LocalDateTime.now(clock.withZone(ZoneId.systemDefault())) : null);
+        account.setDisabledAt(disabled ? LocalDateTime.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)) : null);
         users.saveAndFlush(account);
         if (disabled) {
             sessions.endAll(accountId);

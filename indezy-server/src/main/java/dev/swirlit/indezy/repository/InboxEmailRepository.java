@@ -21,9 +21,16 @@ public interface InboxEmailRepository extends JpaRepository<InboxEmail, Long> {
 
     List<InboxEmail> findByContactIdOrderByCreatedAtDesc(Long contactId);
 
+    List<InboxEmail> findByFreelanceIdAndSenderIgnoreCaseOrderByCreatedAtDesc(Long freelanceId, String sender);
+
     @Modifying
     @Query("UPDATE InboxEmail e SET e.contactId = NULL, e.sender = NULL, e.subject = NULL WHERE e.contactId IN :contactIds")
     int anonymizeContacts(@Param("contactIds") Collection<Long> contactIds);
+
+    @Modifying
+    @Query("UPDATE InboxEmail e SET e.sender = NULL, e.subject = NULL " +
+        "WHERE e.freelanceId = :freelanceId AND LOWER(e.sender) IN :emails")
+    int anonymizeBySenders(@Param("freelanceId") Long freelanceId, @Param("emails") Collection<String> emails);
 
     @Modifying
     @Query("UPDATE InboxEmail e SET e.projectId = NULL WHERE e.projectId = :projectId")

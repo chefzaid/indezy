@@ -124,13 +124,53 @@ class ApiRateLimitFilterTest {
             .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
         assertThat(ApiRateLimitFilter.classify(request("POST", "/api/projects/7/portal-links/11/rotate", "1.2.3.4"), "/projects/7/portal-links/11/rotate"))
             .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
-        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/projects/7/milestones/2/draft-invoice", "1.2.3.4"), "/projects/7/milestones/2/draft-invoice"))
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/projects/7/milestones/2/invoice", "1.2.3.4"), "/projects/7/milestones/2/invoice"))
             .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
         assertThat(ApiRateLimitFilter.classify(request("POST", "/api/quotes/5/send", "1.2.3.4"), "/quotes/5/send"))
             .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/quotes/5/invoice", "1.2.3.4"), "/quotes/5/invoice"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/quotes/5/deposit", "1.2.3.4"), "/quotes/5/deposit"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
         assertThat(ApiRateLimitFilter.classify(request("POST", "/api/invoices/5/issue", "1.2.3.4"), "/invoices/5/issue"))
             .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/invoices/5/credit-note", "1.2.3.4"), "/invoices/5/credit-note"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/invoices/5/reminded", "1.2.3.4"), "/invoices/5/reminded"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/compliance-packs", "1.2.3.4"), "/compliance-packs"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/users/cv-shares", "1.2.3.4"), "/users/cv-shares"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
         assertThat(ApiRateLimitFilter.classify(request("POST", "/api/users/security/2fa/verify", "1.2.3.4"), "/users/security/2fa/verify"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/users/security/2fa/enable", "1.2.3.4"), "/users/security/2fa/enable"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/users/security/2fa/disable", "1.2.3.4"), "/users/security/2fa/disable"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/users/change-password", "1.2.3.4"), "/users/change-password"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/users/me/deletion", "1.2.3.4"), "/users/me/deletion"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/users/api-tokens", "1.2.3.4"), "/users/api-tokens"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/users/webhooks/3/rotate-secret", "1.2.3.4"), "/users/webhooks/3/rotate-secret"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/calendar/feed-token/renew", "1.2.3.4"), "/calendar/feed-token/renew"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/expenses/forwarding-address/rotate", "1.2.3.4"), "/expenses/forwarding-address/rotate"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/users/booking-page/new-link", "1.2.3.4"), "/users/booking-page/new-link"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/search", "1.2.3.4"), "/search"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/users/cv", "1.2.3.4"), "/users/cv"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/users/billing/logos/4", "1.2.3.4"), "/users/billing/logos/4"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/users/billing/letterheads/4", "1.2.3.4"), "/users/billing/letterheads/4"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/users/billing/quote-terms-files/4", "1.2.3.4"), "/users/billing/quote-terms-files/4"))
             .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
         assertThat(ApiRateLimitFilter.classify(request("POST", "/api/offers/sites/freework/refresh", "1.2.3.4"), "/offers/sites/freework/refresh"))
             .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);

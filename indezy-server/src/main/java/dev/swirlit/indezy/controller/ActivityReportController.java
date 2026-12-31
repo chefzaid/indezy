@@ -71,9 +71,12 @@ public class ActivityReportController {
         log.debug("POST /projects/{}/activity-reports/{}/{}/submit", projectId, year, month);
         accessGuard.requireProject(projectId);
         YearMonth period = YearMonth.of(year, month);
-        ActivityReportLinkDto link = activityReportService.submit(projectId, period,
-            request == null ? null : request.getValidatorContactId(),
-            request == null ? null : request.getSecondaryValidatorContactId());
+        ActivityReportLinkDto link = request != null && request.getVersion() != null ?
+            activityReportService.submit(projectId, period, request.getValidatorContactId(), request.getSecondaryValidatorContactId(),
+                request.getVersion()) :
+            activityReportService.submit(projectId, period,
+                request == null ? null : request.getValidatorContactId(),
+                request == null ? null : request.getSecondaryValidatorContactId());
         return emails.sendLink(projectId, period, link);
     }
 

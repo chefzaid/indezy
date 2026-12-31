@@ -6,6 +6,8 @@ import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -49,7 +51,7 @@ public class PushController {
 
     @Operation(summary = "Turn web push events on or off", description = "Those not named stay as they are")
     @PutMapping("/push/events")
-    public Map<PushEvent, Boolean> setEvents(@RequestBody(required = false) Map<PushEvent, Boolean> changes) {
+    public Map<PushEvent, Boolean> setEvents(@RequestBody(required = false) @Size(max = 20) Map<@NotNull PushEvent, @NotNull Boolean> changes) {
         if (changes == null) {
             throw new IllegalArgumentException("Changes are required");
         }

@@ -183,6 +183,11 @@ public class ActivityReportService {
 
     /** Locks the report and issues its validation link, optionally setting one or two designated validator contacts. */
     public ActivityReportLinkDto submit(Long projectId, YearMonth month, Long validatorContactId, Long secondaryValidatorContactId) {
+        return submit(projectId, month, validatorContactId, secondaryValidatorContactId, null);
+    }
+
+    /** Locks the report and issues its validation link, with optional validator update and optimistic-lock version check. */
+    public ActivityReportLinkDto submit(Long projectId, YearMonth month, Long validatorContactId, Long secondaryValidatorContactId, Long version) {
         Project project = findProject(projectId);
         if (validatorContactId != null) {
             applyValidators(project, validatorContactId, secondaryValidatorContactId);
@@ -190,6 +195,7 @@ public class ActivityReportService {
             applyValidators(project, project.getActivityValidator().getId(), secondaryValidatorContactId);
         }
         ActivityReport report = requireReport(projectId, month);
+        OptimisticLocks.check(ActivityReport.class, report.getId(), version, report.getVersion());
         if (!report.getStatus().isEditable()) {
             throw new InvalidStateException(ErrorMessages.ACTIVITY_REPORT_LOCKED);
         }
@@ -197,6 +203,7 @@ public class ActivityReportService {
         report.setStatus(ActivityReportStatus.SUBMITTED);
         report.setSubmittedAt(clock.instant());
         ActivityReportLinkDto link = issueLink(project, report);
+        activityReportRepository.saveAndFlush(report);
         webhooks.publish(workspaceOf(project), WebhookEvent.ACTIVITY_REPORT_SUBMITTED, WebhookPayloads.report(report));
         return link;
     }
@@ -210,6 +217,7 @@ public class ActivityReportService {
     public ActivityReportDto setValidator(Long projectId, YearMonth month, Long contactId, Long secondaryContactId) {
         Project project = findProject(projectId);
         applyValidators(project, contactId, secondaryContactId);
+        projectRepository.saveAndFlush(project);
         log.info("Set the activity report validator(s) of project {}", projectId);
         return findReport(projectId, month).map(report -> toDto(project, report, true)).orElseGet(() -> calendar(project, month, true));
     }

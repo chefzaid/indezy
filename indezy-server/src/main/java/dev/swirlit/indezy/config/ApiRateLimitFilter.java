@@ -208,6 +208,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
     }
 
     private static boolean isHeavyApi(String lower, String method) {
+        boolean get = HttpMethod.GET.matches(method);
         boolean post = HttpMethod.POST.matches(method);
         boolean patch = HttpMethod.PATCH.matches(method);
         return lower.endsWith("/pdf") ||
@@ -230,20 +231,29 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             (post && (lower.startsWith("/network/invitations/contacts/") || (lower.startsWith("/network/invitations/") && lower.endsWith("/resend")))) ||
             (post && (lower.equals("/testimonials") || (lower.startsWith("/testimonials/") && lower.endsWith("/renew")))) ||
             (post && lower.startsWith("/projects/") && (lower.contains("/portal-links") ||
-                lower.endsWith("/draft-invoice"))) ||
+                (lower.contains("/milestones/") && lower.endsWith("/invoice")))) ||
             (lower.startsWith("/projects/") && lower.contains("/interview-brief/")) ||
-            (post && lower.startsWith("/quotes/") && lower.endsWith("/send")) ||
-            (post && lower.startsWith("/invoices/") && lower.endsWith("/issue")) ||
-            (post && lower.equals("/users/security/2fa/verify")) ||
+            (post && lower.startsWith("/quotes/") && (lower.endsWith("/send") || lower.endsWith("/invoice") || lower.endsWith("/deposit"))) ||
+            (post && lower.startsWith("/invoices/") && (lower.endsWith("/issue") || lower.endsWith("/credit-note") || lower.endsWith("/reminded"))) ||
+            (post && (lower.equals("/compliance-packs") || lower.equals("/users/cv-shares"))) ||
+            (post && (lower.equals("/users/change-password") || lower.equals("/users/me/deletion") ||
+                lower.equals("/users/api-tokens") || lower.equals("/calendar/feed-token/renew") ||
+                lower.equals("/expenses/forwarding-address/rotate") || lower.equals("/users/booking-page/new-link") ||
+                lower.equals("/users/security/2fa/verify") || lower.equals("/users/security/2fa/enable") ||
+                lower.equals("/users/security/2fa/disable"))) ||
             (post && lower.startsWith("/offers/sites/") && lower.endsWith("/refresh")) ||
             (post && lower.equals("/network/membership/verification")) ||
             (lower.startsWith("/clients/") && (lower.endsWith("/health") || lower.endsWith("/external-benchmarks") ||
                 lower.endsWith("/scorecard") || lower.endsWith("/scorecard/members"))) ||
             lower.equals("/network/esn-scorecards") ||
             lower.equals("/companies/search") ||
-            (HttpMethod.GET.matches(method) && (lower.equals("/network/companies") || lower.startsWith("/network/companies/"))) ||
+            (get && (lower.equals("/search") || lower.equals("/users/cv") ||
+                lower.startsWith("/users/billing/letterheads/") || lower.startsWith("/users/billing/logos/") ||
+                lower.startsWith("/users/billing/quote-terms-files/") ||
+                lower.equals("/network/companies") || lower.startsWith("/network/companies/"))) ||
             lower.equals("/invoices/exchange-rate") ||
-            (post && lower.startsWith("/users/webhooks/") && (lower.endsWith("/ping") || lower.endsWith("/retry"))) ||
+            (post && lower.startsWith("/users/webhooks/") && (lower.endsWith("/ping") || lower.endsWith("/retry") ||
+                lower.endsWith("/rotate-secret"))) ||
             (post && lower.equals("/prospection-sequences")) ||
             lower.equals("/offers/skills-gap/trainings") ||
             lower.equals("/offers/market") ||

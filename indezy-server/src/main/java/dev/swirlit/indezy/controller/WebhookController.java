@@ -78,8 +78,9 @@ public class WebhookController {
 
     @Operation(summary = "Rotate a webhook's signing secret", description = "The new secret is returned once")
     @PostMapping("/{id}/rotate-secret")
-    public WebhookDtos.Created rotateSecret(@PathVariable Long id) {
-        return webhooks.rotateSecret(workspace(), id);
+    public WebhookDtos.Created rotateSecret(@PathVariable Long id,
+                                            @org.springframework.web.bind.annotation.RequestParam(required = false) Long version) {
+        return version == null ? webhooks.rotateSecret(workspace(), id) : webhooks.rotateSecret(workspace(), id, version);
     }
 
     private Long workspace() {

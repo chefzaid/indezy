@@ -20,7 +20,8 @@ public record ContactPersonalDataDto(String keptBy, LocalDate exportedOn, String
                                      List<ScheduledEmail> scheduledEmails, List<Draft> autopilotDrafts,
                                      List<ForwardedEmail> inboxEmails, List<Recommendation> testimonials, boolean invitedToNetwork,
                                      List<BookedCall> bookings, List<SubcontractingRecord> subcontracting,
-                                     List<PortalLinkRecord> missionPortalLinks, List<SequenceEnrollment> sequenceEnrollments) {
+                                     List<PortalLinkRecord> missionPortalLinks, List<SequenceEnrollment> sequenceEnrollments,
+                                     List<ForwardedExpenseRecord> forwardedExpenseDrafts, List<ValidatedReportRecord> validatedActivityReports) {
 
     public ContactPersonalDataDto {
         exchanges = exchanges == null ? List.of() : List.copyOf(exchanges);
@@ -33,6 +34,16 @@ public record ContactPersonalDataDto(String keptBy, LocalDate exportedOn, String
         subcontracting = subcontracting == null ? List.of() : List.copyOf(subcontracting);
         missionPortalLinks = missionPortalLinks == null ? List.of() : List.copyOf(missionPortalLinks);
         sequenceEnrollments = sequenceEnrollments == null ? List.of() : List.copyOf(sequenceEnrollments);
+        forwardedExpenseDrafts = forwardedExpenseDrafts == null ? List.of() : List.copyOf(forwardedExpenseDrafts);
+        validatedActivityReports = validatedActivityReports == null ? List.of() : List.copyOf(validatedActivityReports);
+    }
+
+    /** A forwarded expense draft whose sender email matches the contact. */
+    public record ForwardedExpenseRecord(String senderEmail, String subject, LocalDate spentOn) {
+    }
+
+    /** An activity report validated by a person matching the contact's name. */
+    public record ValidatedReportRecord(int year, int month, String validatorName, String decisionComment) {
     }
 
     /** A client mission portal link addressed to the contact's email. */

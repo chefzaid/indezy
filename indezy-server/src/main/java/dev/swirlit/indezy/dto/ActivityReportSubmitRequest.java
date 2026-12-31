@@ -12,4 +12,6 @@ public class ActivityReportSubmitRequest {
     private Long validatorContactId;
     /** Optional second validator contact with an email address. */
     private Long secondaryValidatorContactId;
+    /** Optional optimistic-lock version of the activity report being submitted. */
+    private Long version;
 }

@@ -93,6 +93,7 @@ public class CompliancePackService {
         CompliancePack pack = packs.findByIdAndFreelanceId(id, freelanceId).orElseThrow(() -> new ResourceNotFoundException("Pack not found"));
         if (pack.getRevokedAt() == null) {
             pack.setRevokedAt(clock.instant());
+            pack = packs.saveAndFlush(pack);
         }
         return toDto(pack);
     }

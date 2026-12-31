@@ -421,10 +421,20 @@ public class NetworkNotificationService {
         return new NetworkDtos.NotificationSettings(List.copyOf(off(member)), List.copyOf(emailed(member)));
     }
 
+    private NetworkLimits limits;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setLimits(NetworkLimits limits) {
+        this.limits = limits;
+    }
+
     /** Turns off the kinds named, and on the others. */
     @Transactional
     public NetworkDtos.NotificationSettings saveSettings(Long userId, NetworkDtos.NotificationSettings settings) {
         NetworkMember member = network.requireMember(userId);
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         List<NetworkNotificationType> off = settings.off() == null ? List.of() : settings.off();
         member.setNotificationsOff(off.stream().filter(type -> !MODERATION_TYPES.contains(type)).distinct().sorted()
             .map(Enum::name).collect(Collectors.joining(",")));

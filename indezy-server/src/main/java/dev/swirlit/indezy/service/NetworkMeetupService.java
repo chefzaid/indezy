@@ -290,11 +290,20 @@ public class NetworkMeetupService {
         comments.delete(comment);
     }
 
-    /** The event as an iCalendar file, for any calendar; its times in UTC. */
-    @Transactional(readOnly = true)
+    private Transactions transactions = Transactions.inline();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setTransactions(Transactions tx) {
+        this.transactions = tx == null ? Transactions.inline() : tx;
+    }
+
+    /** The event as an iCalendar file, for any calendar; its times in UTC (formatted outside any DB transaction). */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public String ics(Long userId, Long id, String appUrl) {
-        network.requireMember(userId);
-        NetworkMeetup meetup = readable(userId, id);
+        NetworkMeetup meetup = transactions.read(() -> {
+            network.requireMember(userId);
+            return readable(userId, id);
+        });
         String page = appUrl + "/network/events/" + id;
         StringBuilder ics = new StringBuilder();
         line(ics, "BEGIN:VCALENDAR");

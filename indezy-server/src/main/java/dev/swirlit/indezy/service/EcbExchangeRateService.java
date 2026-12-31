@@ -90,7 +90,7 @@ public class EcbExchangeRateService {
                 .build();
             HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (resp.statusCode() == 200 && resp.body() != null) {
-                CachedRates parsed = parseEcbXml(resp.body(), now);
+                CachedRates parsed = parseEcbXml(resp.body(), now, clock);
                 if (parsed != null) {
                     this.cached = parsed;
                     return parsed;

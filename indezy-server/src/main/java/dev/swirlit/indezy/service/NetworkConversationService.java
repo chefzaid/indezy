@@ -235,6 +235,9 @@ public class NetworkConversationService {
     @Transactional
     public NetworkMessageDtos.Conversation settings(Long userId, Long conversationId, NetworkMessageDtos.Settings settings) {
         network.requireMember(userId);
+        if (networkLimits != null) {
+            networkLimits.notSuspended(userId);
+        }
         NetworkConversationMember mine = shared.mine(userId, conversationId);
         if (settings.muted() != null) {
             mine.setMuted(settings.muted());
@@ -242,6 +245,7 @@ public class NetworkConversationService {
         if (settings.archived() != null) {
             mine.setArchived(settings.archived());
         }
+        participants.saveAndFlush(mine);
         return view(conversations.findById(conversationId).orElseThrow(), userId);
     }
 
@@ -255,6 +259,7 @@ public class NetworkConversationService {
             return view(conversation, userId);
         }
         mine.setLastReadAt(shared.now());
+        participants.saveAndFlush(mine);
         events.read(participants.findByConversationId(conversationId).stream().map(NetworkConversationMember::getUserId).toList(),
             conversationId);
         return view(conversation, userId);

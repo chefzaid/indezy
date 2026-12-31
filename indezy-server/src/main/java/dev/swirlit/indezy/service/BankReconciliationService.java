@@ -49,11 +49,17 @@ public class BankReconciliationService {
     private static final BigDecimal FX_OTHER_RATIO = new BigDecimal("0.015");
 
     private final InvoiceService invoices;
+    private Transactions transactions = Transactions.inline();
 
-    @Transactional(readOnly = true)
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setTransactions(Transactions tx) {
+        this.transactions = tx == null ? Transactions.inline() : tx;
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public List<Match> match(Long freelanceId, String statement) {
         List<BankStatementCsv.Credit> credits = BankStatementCsv.credits(statement);
-        List<InvoiceDtos.Invoice> awaiting = invoices.list(freelanceId).stream()
+        List<InvoiceDtos.Invoice> awaiting = transactions.read(() -> invoices.list(freelanceId)).stream()
             .filter(invoice -> invoice.status() == InvoiceStatus.ISSUED && invoice.kind() != InvoiceKind.CREDIT_NOTE && invoice.number() != null)
             .filter(invoice -> invoice.remainingAmount() == null || invoice.remainingAmount().signum() > 0)
             .toList();

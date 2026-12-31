@@ -1,9 +1,12 @@
 package dev.swirlit.indezy.ai;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /** The AI settings of an account. */
@@ -27,11 +30,16 @@ public final class AiDtos {
     }
 
     /** The models a member with their own key chooses for some tasks; the others keep the key's model or their own. */
-    public record TaskModels(Map<AiFeature,
-        @Pattern(regexp = "claude-(opus|sonnet|haiku)-5-5", message = "Opus, Sonnet or Haiku 5.5") String> models) {
+    public record TaskModels(@Size(max = 30) Map<@NotNull AiFeature,
+        @NotNull @Pattern(regexp = "claude-(opus|sonnet|haiku)-5-5", message = "Opus, Sonnet or Haiku 5.5") String> models) {
 
         public TaskModels {
-            models = models == null ? Map.of() : Map.copyOf(models);
+            models = models == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(models));
+        }
+
+        @Override
+        public Map<AiFeature, String> models() {
+            return Collections.unmodifiableMap(models);
         }
     }
 

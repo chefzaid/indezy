@@ -15,6 +15,9 @@ public interface NetworkIdeaRepository extends JpaRepository<NetworkIdea, Long> 
     /** The board: its latest 2,000 ideas but those of a status (the duplicates merged), the newest first. */
     List<NetworkIdea> findTop2000ByStatusNotOrderByCreatedAtDescIdDesc(NetworkIdeaStatus status);
 
+    /** Every idea proposed by a member, for the GDPR account portability export. */
+    List<NetworkIdea> findByAuthorIdOrderByCreatedAtAsc(Long authorId);
+
     /** How many ideas a member proposed since a moment: the daily limit. */
     long countByAuthorIdAndCreatedAtAfter(Long authorId, LocalDateTime since);
 

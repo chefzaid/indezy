@@ -106,7 +106,7 @@ public class ContactEmailController {
     @Operation(summary = "The CV profile an email to each contact would carry, closest to what their company asks for",
         description = "100 contacts at most; a contact without a profile to carry is left out")
     @GetMapping("/contacts/emails/cv-profiles")
-    public List<TargetCv> cvProfiles(@RequestParam @Size(max = 100) List<Long> contactIds) {
+    public List<TargetCv> cvProfiles(@RequestParam @Size(max = 100) List<@NotNull Long> contactIds) {
         accessGuard.requireContacts(contactIds);
         return emails.cvProfilesFor(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), contactIds).entrySet().stream()
             .map(entry -> new TargetCv(entry.getKey(), entry.getValue().id(), entry.getValue().name())).toList();
@@ -206,7 +206,7 @@ public class ContactEmailController {
 
     @Operation(summary = "Bulk cancel scheduled/failed emails (by ids, or all waiting when ids is omitted)")
     @DeleteMapping("/contacts/emails/scheduled")
-    public java.util.Map<String, Integer> cancelBulk(@RequestParam(required = false) List<Long> ids) {
+    public java.util.Map<String, Integer> cancelBulk(@RequestParam(required = false) @Size(max = 200) List<@NotNull Long> ids) {
         return java.util.Map.of("cancelled", schedule.cancelBulk(accessGuard.requireWorkspace(null), ids));
     }
 

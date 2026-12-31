@@ -195,6 +195,7 @@ public class BookingService {
         Booking booking = bookings.findByIdAndFreelanceId(id, freelanceId).orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
         if (booking.getCancelledAt() == null) {
             booking.setCancelledAt(clock.instant());
+            bookings.saveAndFlush(booking);
             cancelLinkedStep(booking);
             webhooks.publish(freelanceId, WebhookEvent.CALL_CANCELLED, WebhookPayloads.booking(booking));
             String freelancerName = freelancer(freelanceId);
@@ -241,6 +242,7 @@ public class BookingService {
         }
         if (booking.getCancelledAt() == null) {
             booking.setCancelledAt(clock.instant());
+            bookings.saveAndFlush(booking);
             cancelLinkedStep(booking);
             webhooks.publish(booking.getFreelanceId(), WebhookEvent.CALL_CANCELLED, WebhookPayloads.booking(booking));
             pushBooking(booking.getFreelanceId(), booking, true);

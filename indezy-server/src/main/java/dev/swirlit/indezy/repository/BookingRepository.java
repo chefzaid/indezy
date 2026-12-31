@@ -23,6 +23,9 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     /** Every call linked to a contact, for GDPR data export. */
     List<Booking> findByContactIdOrderByStartsAtAsc(Long contactId);
 
+    /** Unconverted/unlinked calls matching a contact's email in the same workspace, for GDPR data export. */
+    List<Booking> findByFreelanceIdAndEmailIgnoreCaseOrderByStartsAtAsc(Long freelanceId, String email);
+
     Optional<Booking> findByIdAndFreelanceId(Long id, Long freelanceId);
 
     Optional<Booking> findByCancelToken(String cancelToken);
@@ -44,6 +47,13 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @Query("UPDATE Booking b SET b.name = :placeholder, b.email = '', b.phone = NULL, b.company = NULL, b.message = NULL " +
         "WHERE b.contactId IN :contactIds")
     int anonymizeContacts(@Param("contactIds") Collection<Long> contactIds, @Param("placeholder") String placeholder);
+
+    /** Anonymizes personal fields on unlinked bookings matching erased/dormant contact emails in the workspace. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Booking b SET b.name = :placeholder, b.email = '', b.phone = NULL, b.company = NULL, b.message = NULL " +
+        "WHERE b.freelanceId = :freelanceId AND LOWER(b.email) IN :emails")
+    int anonymizeByEmails(@Param("freelanceId") Long freelanceId, @Param("emails") Collection<String> emails,
+                          @Param("placeholder") String placeholder);
 
     /** The calls booked since the given time whose email is still to send, the oldest first. */
     @Query("SELECT b.id FROM Booking b WHERE b.noticeSentAt IS NULL AND b.cancelledAt IS NULL AND b.createdAt > :since ORDER BY b.id")

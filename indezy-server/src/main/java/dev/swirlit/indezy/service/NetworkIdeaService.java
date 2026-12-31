@@ -242,7 +242,7 @@ public class NetworkIdeaService {
         votes.deleteByIdeaId(id);
         duplicate.setStatus(NetworkIdeaStatus.MERGED);
         duplicate.setMergedIntoId(intoId);
-        duplicate.setStatusChangedAt(LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())));
+        duplicate.setStatusChangedAt(LocalDateTime.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)));
         ideas.saveAndFlush(duplicate);
         log.info("Administrator {} merged idea {} into {}", userId, id, intoId);
         return view(userId, kept);

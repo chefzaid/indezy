@@ -163,6 +163,7 @@ public class NetworkService {
         NetworkMember member = requireMember(userId);
         notSuspended(member);
         member.setEsnSuggestions(on);
+        members.saveAndFlush(member);
         return membership(member, user(userId));
     }
 
@@ -172,6 +173,7 @@ public class NetworkService {
         NetworkMember member = requireMember(userId);
         notSuspended(member);
         member.setContactSuggestions(on);
+        members.saveAndFlush(member);
         return membership(member, user(userId));
     }
 
@@ -186,6 +188,7 @@ public class NetworkService {
         member.setAvailabilityMode(on ? NetworkAvailability.AVAILABLE : NetworkAvailability.AUTO);
         member.setAvailabilityDate(null);
         member.setShowAvailability(member.isShowAvailability() || on);
+        members.saveAndFlush(member);
         return membership(member, user(userId));
     }
 

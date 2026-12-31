@@ -1,9 +1,11 @@
 package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.model.enums.AccountEventType;
+import dev.swirlit.indezy.repository.ActivityReportRepository;
 import dev.swirlit.indezy.repository.AutopilotDraftRepository;
 import dev.swirlit.indezy.repository.BookingRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
+import dev.swirlit.indezy.repository.ForwardedExpenseDraftRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.InboxEmailRepository;
 import dev.swirlit.indezy.repository.MissionPortalLinkRepository;
@@ -48,6 +50,18 @@ public class ContactRetentionService {
     private ProjectSubcontractorRepository subcontractors;
     private MissionPortalLinkRepository missionPortalLinks;
     private dev.swirlit.indezy.repository.CampaignRecipientRepository campaignRecipients;
+    private ForwardedExpenseDraftRepository forwardedExpenseDrafts;
+    private ActivityReportRepository activityReports;
+
+    @Autowired(required = false)
+    void setForwardedExpenseDraftRepository(ForwardedExpenseDraftRepository repo) {
+        this.forwardedExpenseDrafts = repo;
+    }
+
+    @Autowired(required = false)
+    void setActivityReportRepository(ActivityReportRepository repo) {
+        this.activityReports = repo;
+    }
 
     @Autowired(required = false)
     void setCampaignRecipientRepository(dev.swirlit.indezy.repository.CampaignRecipientRepository repo) {
@@ -114,14 +128,39 @@ public class ContactRetentionService {
             if (subcontractors != null) {
                 subcontractors.anonymizeContacts(dormant, PLACEHOLDER);
             }
-            if (missionPortalLinks != null) {
-                List<String> emails = contacts.findNonBlankEmailsByIdIn(dormant).stream()
-                    .filter(email -> email != null && !email.isBlank())
-                    .map(email -> email.strip().toLowerCase(Locale.ROOT))
+            boolean needsEmails = missionPortalLinks != null || bookings != null || testimonials != null ||
+                forwardedExpenseDrafts != null || inboxEmails != null;
+            List<String> emails = needsEmails ? contacts.findNonBlankEmailsByIdIn(dormant).stream()
+                .filter(email -> email != null && !email.isBlank())
+                .map(email -> email.strip().toLowerCase(Locale.ROOT))
+                .distinct()
+                .toList() : List.of();
+            if (!emails.isEmpty()) {
+                if (missionPortalLinks != null) {
+                    missionPortalLinks.clearRecipientEmails(freelanceId, emails);
+                }
+                if (bookings != null) {
+                    bookings.anonymizeByEmails(freelanceId, emails, PLACEHOLDER);
+                }
+                if (testimonials != null) {
+                    testimonials.anonymizeByEmails(freelanceId, emails, PLACEHOLDER);
+                }
+                if (forwardedExpenseDrafts != null) {
+                    forwardedExpenseDrafts.clearSenderByEmails(freelanceId, emails);
+                }
+                if (inboxEmails != null) {
+                    inboxEmails.anonymizeBySenders(freelanceId, emails);
+                }
+            }
+            if (activityReports != null) {
+                List<String> names = contacts.findAllById(dormant).stream()
+                    .map(ContactPrivacyService::fullNameOf)
+                    .filter(name -> name != null && !name.isBlank())
+                    .map(name -> name.toLowerCase(Locale.ROOT))
                     .distinct()
                     .toList();
-                if (!emails.isEmpty()) {
-                    missionPortalLinks.clearRecipientEmails(freelanceId, emails);
+                if (!names.isEmpty()) {
+                    activityReports.anonymizeValidatorNames(freelanceId, names, PLACEHOLDER);
                 }
             }
             if (campaignRecipients != null) {

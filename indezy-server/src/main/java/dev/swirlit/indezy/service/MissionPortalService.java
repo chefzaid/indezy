@@ -198,8 +198,14 @@ public class MissionPortalService {
 
     @Transactional
     public CreatedLink rotate(Long freelanceId, Long projectId, Long id) {
+        return rotate(freelanceId, projectId, id, null);
+    }
+
+    @Transactional
+    public CreatedLink rotate(Long freelanceId, Long projectId, Long id, Long version) {
         MissionPortalLink entity = links.findByIdAndProjectIdAndFreelanceId(id, projectId, freelanceId)
             .orElseThrow(() -> new ResourceNotFoundException("Mission portal link not found"));
+        OptimisticLocks.check(MissionPortalLink.class, entity.getId(), version, entity.getVersion());
         if (entity.getRevokedAt() != null) {
             long activeCount = links.findByProjectIdAndFreelanceIdOrderByCreatedAtDescIdDesc(projectId, freelanceId).stream()
                 .filter(this::isActive).count();
@@ -215,8 +221,14 @@ public class MissionPortalService {
 
     @Transactional
     public void revoke(Long freelanceId, Long projectId, Long id) {
+        revoke(freelanceId, projectId, id, null);
+    }
+
+    @Transactional
+    public void revoke(Long freelanceId, Long projectId, Long id, Long version) {
         MissionPortalLink entity = links.findByIdAndProjectIdAndFreelanceId(id, projectId, freelanceId)
             .orElseThrow(() -> new ResourceNotFoundException("Mission portal link not found"));
+        OptimisticLocks.check(MissionPortalLink.class, entity.getId(), version, entity.getVersion());
         if (entity.getRevokedAt() == null) {
             entity.setRevokedAt(clock.instant());
             links.saveAndFlush(entity);

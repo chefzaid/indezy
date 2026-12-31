@@ -3,6 +3,8 @@ package dev.swirlit.indezy.dto;
 import dev.swirlit.indezy.model.FreeText;
 import dev.swirlit.indezy.model.enums.StepStatus;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -32,6 +34,8 @@ public class InterviewStepDto {
     private String notes;
 
     /** Explicit ordering position among steps of the same opportunity. */
+    @Min(0)
+    @Max(1000)
     private Integer position;
 
     /** The preparation checklist; a step saved without one has none. */

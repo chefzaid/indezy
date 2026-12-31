@@ -414,7 +414,7 @@ class ControllerAndRealtimeBranchTest {
             var hookSvc = mock(dev.swirlit.indezy.service.WebhookService.class);
             var hookCtrl = new WebhookController(hookSvc, accessGuard);
             hookCtrl.retryDelivery(1L, 2L);
-            hookCtrl.rotateSecret(1L);
+            hookCtrl.rotateSecret(1L, null);
             verify(hookSvc).rotateSecret(7L, 1L);
 
             var logSvc = mock(dev.swirlit.indezy.service.MissionLogService.class);

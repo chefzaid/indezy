@@ -6,9 +6,12 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /** Payloads for multi-step prospection drip sequences with auto-stop. */
@@ -47,11 +50,21 @@ public final class ProspectionSequenceDtos {
 
     public record CreateSequenceRequest(
         @NotBlank @Size(max = 200) String campaignName,
-        @NotEmpty @Size(min = 1, max = 3) List<@Valid StepWrite> steps,
-        @NotEmpty @Size(min = 1, max = 200) List<Long> contactIds) {
+        @NotEmpty @Size(min = 1, max = 3) List<@NotNull @Valid StepWrite> steps,
+        @NotEmpty @Size(min = 1, max = 200) List<@NotNull Long> contactIds) {
         public CreateSequenceRequest {
-            steps = steps == null ? List.of() : List.copyOf(steps);
-            contactIds = contactIds == null ? List.of() : List.copyOf(contactIds);
+            steps = steps == null ? List.of() : Collections.unmodifiableList(new ArrayList<>(steps));
+            contactIds = contactIds == null ? List.of() : Collections.unmodifiableList(new ArrayList<>(contactIds));
+        }
+
+        @Override
+        public List<StepWrite> steps() {
+            return Collections.unmodifiableList(steps);
+        }
+
+        @Override
+        public List<Long> contactIds() {
+            return Collections.unmodifiableList(contactIds);
         }
     }
 

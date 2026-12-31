@@ -198,7 +198,12 @@ final class InvoiceIssuanceService {
     }
 
     InvoiceDtos.Invoice reminded(Long freelanceId, Long id) {
+        return reminded(freelanceId, id, null);
+    }
+
+    InvoiceDtos.Invoice reminded(Long freelanceId, Long id, Long version) {
         Invoice invoice = service.invoice(freelanceId, id);
+        OptimisticLocks.check(Invoice.class, invoice.getId(), version, invoice.getVersion());
         LocalDate today = LocalDate.now(service.clock().withZone(PARIS));
         if (invoice.isCreditNote() || invoice.getStatus() != InvoiceStatus.ISSUED ||
                 invoice.getDueDate() == null || !invoice.getDueDate().isBefore(today)) {

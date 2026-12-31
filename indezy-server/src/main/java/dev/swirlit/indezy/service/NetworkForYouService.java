@@ -99,10 +99,20 @@ public class NetworkForYouService {
         return postService.page(new PageImpl<>(shown, PageRequest.of(Math.max(0, page), PAGE_SIZE), ranked.size()), userId);
     }
 
+    private NetworkLimits limits;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setLimits(NetworkLimits limits) {
+        this.limits = limits;
+    }
+
     /** **Not interested** in a post: hidden from For you, counting against its author and tags; or no longer. */
     @RetriedOnRace
     @Transactional
     public void dismiss(Long userId, Long postId, boolean dismissed) {
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         NetworkPost post = postService.readable(userId, postId);
         Optional<NetworkPostDismissal> known = dismissals.findByUserIdAndPostId(userId, post.getId());
         if (dismissed && known.isEmpty()) {
@@ -119,6 +129,9 @@ public class NetworkForYouService {
     @Transactional
     public void resetDismissals(Long userId) {
         network.requireMember(userId);
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         dismissals.deleteByUserId(userId);
     }
 

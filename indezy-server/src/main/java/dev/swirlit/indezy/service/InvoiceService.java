@@ -342,6 +342,12 @@ public class InvoiceService {
         return issuance().reminded(freelanceId, id);
     }
 
+    /** Records that the client was reminded of an overdue invoice today, enforcing an optional optimistic-lock version. */
+    @Transactional
+    public InvoiceDtos.Invoice reminded(Long freelanceId, Long id, Long version) {
+        return issuance().reminded(freelanceId, id, version);
+    }
+
     private Transactions tx = Transactions.inline();
     private InvoiceRenderingService rendering;
 

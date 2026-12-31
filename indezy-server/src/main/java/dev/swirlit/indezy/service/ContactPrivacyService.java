@@ -2,15 +2,20 @@ package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.dto.ContactPersonalDataDto;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
+import dev.swirlit.indezy.model.Booking;
 import dev.swirlit.indezy.model.Contact;
 import dev.swirlit.indezy.model.Freelance;
+import dev.swirlit.indezy.model.InboxEmail;
+import dev.swirlit.indezy.model.Testimonial;
 import dev.swirlit.indezy.model.enums.AccountEventType;
+import dev.swirlit.indezy.repository.ActivityReportRepository;
 import dev.swirlit.indezy.repository.AutopilotDraftRepository;
 import dev.swirlit.indezy.repository.BookingRepository;
 import dev.swirlit.indezy.repository.CampaignRecipientRepository;
 import dev.swirlit.indezy.repository.ContactInteractionRepository;
 import dev.swirlit.indezy.repository.ContactRelationRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
+import dev.swirlit.indezy.repository.ForwardedExpenseDraftRepository;
 import dev.swirlit.indezy.repository.InboxEmailRepository;
 import dev.swirlit.indezy.repository.MissionPortalLinkRepository;
 import dev.swirlit.indezy.repository.NetworkInvitationRepository;
@@ -21,12 +26,15 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -55,6 +63,24 @@ public class ContactPrivacyService {
     private ProjectSubcontractorRepository subcontractors;
     private MissionPortalLinkRepository missionPortalLinks;
     private CampaignRecipientRepository campaignRecipients;
+    private ForwardedExpenseDraftRepository forwardedExpenseDrafts;
+    private ActivityReportRepository activityReports;
+    private Transactions transactions = Transactions.inline();
+
+    @Autowired(required = false)
+    void setForwardedExpenseDraftRepository(ForwardedExpenseDraftRepository repo) {
+        this.forwardedExpenseDrafts = repo;
+    }
+
+    @Autowired(required = false)
+    void setActivityReportRepository(ActivityReportRepository repo) {
+        this.activityReports = repo;
+    }
+
+    @Autowired(required = false)
+    void setTransactions(Transactions tx) {
+        this.transactions = tx == null ? Transactions.inline() : tx;
+    }
 
     @Autowired(required = false)
     void setSupplementaryRepositories(ScheduledContactEmailRepository scheduledRepo, AutopilotDraftRepository draftRepo,
@@ -87,10 +113,19 @@ public class ContactPrivacyService {
         this.campaignRecipients = campaignRecipientRepo;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ContactPersonalDataDto personalData(Long contactId, Long userId) {
+        ContactPersonalDataDto dto = transactions.read(() -> loadPersonalData(contactId));
+        accountEvents.record(userId, AccountEventType.CONTACT_DATA_EXPORTED, "contact " + contactId);
+        return dto;
+    }
+
+    private ContactPersonalDataDto loadPersonalData(Long contactId) {
         Contact contact = contacts.findById(contactId)
             .orElseThrow(() -> new ResourceNotFoundException("Contact not found: " + contactId));
+        Long freelanceId = contact.getFreelance() == null ? null : contact.getFreelance().getId();
+        String normalizedEmail = contact.getEmail() == null || contact.getEmail().isBlank() ? null : contact.getEmail().strip();
+        String fullName = fullNameOf(contact);
         List<ContactPersonalDataDto.Exchange> exchanges = interactions.findByContactIdOrderByOccurredOnDescIdDesc(contactId).stream()
             .map(exchange -> new ContactPersonalDataDto.Exchange(exchange.getOccurredOn(), exchange.getChannel(), exchange.getDirection(),
                 exchange.getReplied(), exchange.getSummary()))
@@ -109,32 +144,19 @@ public class ContactPrivacyService {
             autopilotDrafts.findByContactIdOrderByCreatedAtDesc(contactId).stream()
                 .map(draft -> new ContactPersonalDataDto.Draft(draft.getCreatedAt(), draft.getSubject(), draft.getBody()))
                 .toList();
-        List<ContactPersonalDataDto.ForwardedEmail> forwarded = inboxEmails == null ? List.of() :
-            inboxEmails.findByContactIdOrderByCreatedAtDesc(contactId).stream()
-                .map(email -> new ContactPersonalDataDto.ForwardedEmail(email.getCreatedAt(), email.getSender(), email.getSubject()))
-                .toList();
-        List<ContactPersonalDataDto.Recommendation> recommendations = testimonials == null ? List.of() :
-            testimonials.findByContactIdOrderByIdDesc(contactId).stream()
-                .map(t -> new ContactPersonalDataDto.Recommendation(t.getStatus().name(), t.getRecipientName(), t.getRecipientEmail(),
-                    t.getAuthorName(), t.getAuthorTitle(), t.getText()))
-                .toList();
+        List<ContactPersonalDataDto.ForwardedEmail> forwarded = loadForwardedEmails(contactId, freelanceId, normalizedEmail);
+        List<ContactPersonalDataDto.Recommendation> recommendations = loadRecommendations(contactId, freelanceId, normalizedEmail);
         boolean invited = invitations != null && invitations.existsByContactId(contactId);
-        BookingRepository bookingRepo = this.bookings;
-        List<ContactPersonalDataDto.BookedCall> bookedCalls = bookingRepo == null ? List.of() :
-            bookingRepo.findByContactIdOrderByStartsAtAsc(contactId).stream()
-                .map(b -> new ContactPersonalDataDto.BookedCall(b.getStartsAt(), b.getEndsAt(), b.getCompany(), b.getMessage(), b.getCancelledAt()))
-                .toList();
+        List<ContactPersonalDataDto.BookedCall> bookedCalls = loadBookedCalls(contactId, freelanceId, normalizedEmail);
         ProjectSubcontractorRepository subcontractorRepo = this.subcontractors;
         List<ContactPersonalDataDto.SubcontractingRecord> subcontracting = subcontractorRepo == null ? List.of() :
             subcontractorRepo.findByContactIdOrderByIdAsc(contactId).stream()
                 .map(s -> new ContactPersonalDataDto.SubcontractingRecord(s.getPartnerName(), s.getRole(), s.getNotes()))
                 .toList();
         MissionPortalLinkRepository portalRepo = this.missionPortalLinks;
-        Long freelanceId = contact.getFreelance() == null ? null : contact.getFreelance().getId();
         List<ContactPersonalDataDto.PortalLinkRecord> portalLinks =
-            portalRepo == null || freelanceId == null || contact.getEmail() == null || contact.getEmail().isBlank() ?
-                List.of() :
-                portalRepo.findByFreelanceIdAndRecipientEmailIgnoreCaseOrderByIdAsc(freelanceId, contact.getEmail().strip()).stream()
+            portalRepo == null || freelanceId == null || normalizedEmail == null ? List.of() :
+                portalRepo.findByFreelanceIdAndRecipientEmailIgnoreCaseOrderByIdAsc(freelanceId, normalizedEmail).stream()
                     .map(l -> new ContactPersonalDataDto.PortalLinkRecord(
                         l.getLabel(), l.getRecipientEmail(), l.getExpiresAt(), l.getRevokedAt()))
                     .toList();
@@ -144,28 +166,103 @@ public class ContactPrivacyService {
                 .map(r -> new ContactPersonalDataDto.SequenceEnrollment(
                     r.getCampaignId(), r.getStatus() == null ? null : r.getStatus().name(), r.getCurrentStep(), r.getNextSendAt()))
                 .toList();
-        accountEvents.record(userId, AccountEventType.CONTACT_DATA_EXPORTED, "contact " + contactId);
+        ForwardedExpenseDraftRepository expenseDraftRepo = this.forwardedExpenseDrafts;
+        List<ContactPersonalDataDto.ForwardedExpenseRecord> expenseDrafts =
+            expenseDraftRepo == null || freelanceId == null || normalizedEmail == null ? List.of() :
+                expenseDraftRepo.findByFreelanceIdAndSenderEmailIgnoreCaseOrderByIdDesc(freelanceId, normalizedEmail).stream()
+                    .map(d -> new ContactPersonalDataDto.ForwardedExpenseRecord(d.getSenderEmail(), d.getSubject(), d.getSpentOn()))
+                    .toList();
+        ActivityReportRepository reportRepo = this.activityReports;
+        List<ContactPersonalDataDto.ValidatedReportRecord> validatedReports =
+            reportRepo == null || freelanceId == null || fullName == null ? List.of() :
+                reportRepo.findByProjectFreelanceIdAndValidatorNameIgnoreCaseOrderByReportYearDescReportMonthDesc(freelanceId, fullName).stream()
+                    .map(r -> new ContactPersonalDataDto.ValidatedReportRecord(
+                        r.getReportYear(), r.getReportMonth(), r.getValidatorName(), r.getDecisionComment()))
+                    .toList();
         return new ContactPersonalDataDto(keeper(contact.getFreelance()), LocalDate.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)),
             contact.getFirstName(), contact.getLastName(), contact.getJobTitle(), contact.getEmail(), contact.getPhone(),
             contact.getClient() == null ? null : contact.getClient().getCompanyName(),
             contact.getNotes(), contact.getLegalBasis(), Boolean.TRUE.equals(contact.getDoNotContact()), contact.getCreatedAt(),
             contact.getUpdatedAt(), exchanges, links, waiting, drafts, forwarded, recommendations, invited, bookedCalls,
-            subcontracting, portalLinks, sequenceEnrollments);
+            subcontracting, portalLinks, sequenceEnrollments, expenseDrafts, validatedReports);
     }
 
-    /** Erases the contact on their request: the contact, its exchanges and links go, booking/subcontractor/portal PII is scrubbed, and the request is recorded. */
+    private List<ContactPersonalDataDto.ForwardedEmail> loadForwardedEmails(Long contactId, Long freelanceId, String email) {
+        if (inboxEmails == null) {
+            return List.of();
+        }
+        Map<Long, InboxEmail> byId = new LinkedHashMap<>();
+        inboxEmails.findByContactIdOrderByCreatedAtDesc(contactId).forEach(e -> byId.put(e.getId(), e));
+        if (freelanceId != null && email != null) {
+            inboxEmails.findByFreelanceIdAndSenderIgnoreCaseOrderByCreatedAtDesc(freelanceId, email)
+                .forEach(e -> byId.putIfAbsent(e.getId(), e));
+        }
+        return byId.values().stream()
+            .map(e -> new ContactPersonalDataDto.ForwardedEmail(e.getCreatedAt(), e.getSender(), e.getSubject()))
+            .toList();
+    }
+
+    private List<ContactPersonalDataDto.Recommendation> loadRecommendations(Long contactId, Long freelanceId, String email) {
+        if (testimonials == null) {
+            return List.of();
+        }
+        Map<Long, Testimonial> byId = new LinkedHashMap<>();
+        testimonials.findByContactIdOrderByIdDesc(contactId).forEach(t -> byId.put(t.getId(), t));
+        if (freelanceId != null && email != null) {
+            testimonials.findByFreelanceIdAndRecipientEmailIgnoreCaseOrderByIdDesc(freelanceId, email)
+                .forEach(t -> byId.putIfAbsent(t.getId(), t));
+        }
+        return byId.values().stream()
+            .map(t -> new ContactPersonalDataDto.Recommendation(t.getStatus().name(), t.getRecipientName(), t.getRecipientEmail(),
+                t.getAuthorName(), t.getAuthorTitle(), t.getText()))
+            .toList();
+    }
+
+    private List<ContactPersonalDataDto.BookedCall> loadBookedCalls(Long contactId, Long freelanceId, String email) {
+        if (bookings == null) {
+            return List.of();
+        }
+        Map<Long, Booking> byId = new LinkedHashMap<>();
+        bookings.findByContactIdOrderByStartsAtAsc(contactId).forEach(b -> byId.put(b.getId(), b));
+        if (freelanceId != null && email != null) {
+            bookings.findByFreelanceIdAndEmailIgnoreCaseOrderByStartsAtAsc(freelanceId, email)
+                .forEach(b -> byId.putIfAbsent(b.getId(), b));
+        }
+        return byId.values().stream()
+            .map(b -> new ContactPersonalDataDto.BookedCall(b.getStartsAt(), b.getEndsAt(), b.getCompany(), b.getMessage(), b.getCancelledAt()))
+            .toList();
+    }
+
+    /** Erases the contact on their request: the contact, its exchanges and links go, linked and email-matched PII is scrubbed, and the request is recorded. */
     @Transactional
     public void erase(Long contactId, Long userId) {
-        MissionPortalLinkRepository portalRepo = this.missionPortalLinks;
-        if (portalRepo != null) {
-            contacts.findById(contactId).ifPresent(contact -> {
-                Long freelanceId = contact.getFreelance() == null ? null : contact.getFreelance().getId();
-                String email = contact.getEmail();
-                if (freelanceId != null && email != null && !email.isBlank()) {
-                    portalRepo.clearRecipientEmails(freelanceId, List.of(email.strip().toLowerCase(Locale.ROOT)));
+        contacts.findById(contactId).ifPresent(contact -> {
+            Long freelanceId = contact.getFreelance() == null ? null : contact.getFreelance().getId();
+            String email = contact.getEmail();
+            if (freelanceId != null && email != null && !email.isBlank()) {
+                List<String> emails = List.of(email.strip().toLowerCase(Locale.ROOT));
+                if (missionPortalLinks != null) {
+                    missionPortalLinks.clearRecipientEmails(freelanceId, emails);
                 }
-            });
-        }
+                if (bookings != null) {
+                    bookings.anonymizeByEmails(freelanceId, emails, ContactRetentionService.PLACEHOLDER);
+                }
+                if (testimonials != null) {
+                    testimonials.deleteByFreelanceIdAndEmails(freelanceId, emails);
+                }
+                if (forwardedExpenseDrafts != null) {
+                    forwardedExpenseDrafts.clearSenderByEmails(freelanceId, emails);
+                }
+                if (inboxEmails != null) {
+                    inboxEmails.anonymizeBySenders(freelanceId, emails);
+                }
+            }
+            String fullName = fullNameOf(contact);
+            if (freelanceId != null && fullName != null && activityReports != null) {
+                activityReports.anonymizeValidatorNames(freelanceId, List.of(fullName.toLowerCase(Locale.ROOT)),
+                    ContactRetentionService.PLACEHOLDER);
+            }
+        });
         BookingRepository bookingRepo = this.bookings;
         if (bookingRepo != null) {
             bookingRepo.anonymizeContacts(List.of(contactId), ContactRetentionService.PLACEHOLDER);
@@ -177,6 +274,17 @@ public class ContactPrivacyService {
         contactService.delete(contactId);
         accountEvents.record(userId, AccountEventType.CONTACT_ERASED, "contact " + contactId);
         log.info("Contact {} erased on request", contactId);
+    }
+
+    static String fullNameOf(Contact contact) {
+        if (contact == null) {
+            return null;
+        }
+        String joined = Stream.of(contact.getFirstName(), contact.getLastName())
+            .filter(part -> part != null && !part.isBlank())
+            .map(String::strip)
+            .collect(Collectors.joining(" "));
+        return joined.isBlank() ? null : joined;
     }
 
     private static String keeper(Freelance freelance) {

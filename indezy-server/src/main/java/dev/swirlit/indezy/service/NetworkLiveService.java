@@ -10,6 +10,7 @@ import dev.swirlit.indezy.repository.NetworkConversationMemberRepository;
 import dev.swirlit.indezy.repository.NetworkMemberRepository;
 import dev.swirlit.indezy.repository.NetworkRestrictionRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -33,6 +34,18 @@ public class NetworkLiveService {
     private final NetworkEventHub hub;
     private final NetworkPresence presence;
     private final NetworkEvents events;
+    private NetworkLimits limits;
+
+    @Autowired(required = false)
+    void setLimits(NetworkLimits limits) {
+        this.limits = limits;
+    }
+
+    private void requireNotSuspended(Long userId) {
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
+    }
 
     /** Opens the member's stream. */
     @Transactional(readOnly = true)
@@ -50,6 +63,7 @@ public class NetworkLiveService {
     @Transactional(readOnly = true)
     public void typing(Long userId, Long conversationId) {
         NetworkMember reader = network.requireMember(userId);
+        requireNotSuspended(userId);
         shared.mine(userId, conversationId);
         if (!reader.showsTyping()) {
             return;
@@ -76,6 +90,7 @@ public class NetworkLiveService {
     @Transactional
     public NetworkMessageDtos.Messaging saveMessaging(Long userId, NetworkMessageDtos.Messaging settings) {
         NetworkMember member = network.requireMember(userId);
+        requireNotSuspended(userId);
         if (settings.readReceipts() != null) {
             member.setReadReceipts(settings.readReceipts());
         }
@@ -88,6 +103,7 @@ public class NetworkLiveService {
         if (settings.requests() != null) {
             member.setMessageRequests(settings.requests());
         }
+        members.saveAndFlush(member);
         return view(member);
     }
 

@@ -188,7 +188,7 @@ public class NetworkInvitationService {
             }
             LocalDateTime previousResentAt = existing.getResentAt();
             existing.setToken(Tokens.random());
-            existing.setResentAt(LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())));
+            existing.setResentAt(LocalDateTime.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)));
             invitations.save(existing);
             User inviter = users.findById(userId).orElseThrow();
             DocumentLanguage language = "en".equalsIgnoreCase(inviter.getLanguagePreference()) ? DocumentLanguage.EN : DocumentLanguage.FR;
@@ -256,7 +256,7 @@ public class NetworkInvitationService {
             if (pending.isEmpty()) {
                 return;
             }
-            LocalDateTime now = LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault()));
+            LocalDateTime now = LocalDateTime.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS));
             pending.forEach(invitation -> invitation.setJoinedAt(now));
             List<Long> inviterIds = pending.stream().map(NetworkInvitation::getInviterId).toList();
             notices.notifyMany(inviterIds, joined.userId(), NetworkNotificationType.INVITE_JOINED, null, null);

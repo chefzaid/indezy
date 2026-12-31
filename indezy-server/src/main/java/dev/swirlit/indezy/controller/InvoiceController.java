@@ -234,8 +234,8 @@ public class InvoiceController {
 
     @Operation(summary = "Record that the client was reminded of an overdue invoice today")
     @PostMapping("/{id}/reminded")
-    public InvoiceDtos.Invoice reminded(@PathVariable Long id) {
-        return invoices.reminded(workspace(), id);
+    public InvoiceDtos.Invoice reminded(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        return version == null ? invoices.reminded(workspace(), id) : invoices.reminded(workspace(), id, version);
     }
 
     @Operation(summary = "Match a bank statement's credits with the invoices awaiting payment",

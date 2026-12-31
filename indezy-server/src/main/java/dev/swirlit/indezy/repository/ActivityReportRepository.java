@@ -4,9 +4,11 @@ import dev.swirlit.indezy.model.ActivityReport;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,6 +25,18 @@ public interface ActivityReportRepository extends JpaRepository<ActivityReport, 
 
     /** Every report of a workspace, for the account data export. */
     List<ActivityReport> findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(Long freelanceId);
+
+    /** Activity reports in a workspace validated by a person matching a contact's full name (for GDPR access export). */
+    List<ActivityReport> findByProjectFreelanceIdAndValidatorNameIgnoreCaseOrderByReportYearDescReportMonthDesc(
+        Long freelanceId, String validatorName);
+
+    /** Scrubs plaintext validator name and decision comments on activity reports when a validator contact is erased/anonymized. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE ActivityReport r SET r.validatorName = :placeholder, r.decisionComment = NULL " +
+        "WHERE r.project.id IN (SELECT p.id FROM Project p WHERE p.freelance.id = :freelanceId) " +
+        "AND LOWER(r.validatorName) IN :names")
+    int anonymizeValidatorNames(@Param("freelanceId") Long freelanceId, @Param("names") Collection<String> names,
+                                @Param("placeholder") String placeholder);
 
     Optional<ActivityReport> findByValidationTokenHash(String validationTokenHash);
 

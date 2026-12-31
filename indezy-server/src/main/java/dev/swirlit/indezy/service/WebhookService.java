@@ -142,7 +142,14 @@ public class WebhookService implements WebhookPublisher {
     /** Replaces the webhook's HMAC signing secret with a fresh 256-bit random hex secret, shown once. */
     @Transactional
     public WebhookDtos.Created rotateSecret(Long freelanceId, Long id) {
+        return rotateSecret(freelanceId, id, null);
+    }
+
+    /** Replaces the webhook's HMAC signing secret, enforcing an optional optimistic-lock version. */
+    @Transactional
+    public WebhookDtos.Created rotateSecret(Long freelanceId, Long id, Long version) {
         Webhook webhook = webhook(freelanceId, id);
+        OptimisticLocks.check(Webhook.class, webhook.getId(), version, webhook.getVersion());
         byte[] bytes = new byte[SECRET_BYTES];
         random.nextBytes(bytes);
         webhook.setSecret(HexFormat.of().formatHex(bytes));
