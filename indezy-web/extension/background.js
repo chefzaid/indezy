@@ -11,7 +11,7 @@ async function base() {
 
 /** Reads the main visible text of the active tab so login-walled postings can prefill Indezy's form. */
 async function capturePageText(tabId) {
-  if (!tabId) {
+  if (tabId == null || tabId < 0) {
     return '';
   }
   const [page] = await chrome.scripting.executeScript({
@@ -54,7 +54,7 @@ function tell(message) {
  * or null when nothing could be read.
  */
 async function fillForm(tab) {
-  if (!isWebPage(tab?.url)) {
+  if (tab?.id == null || tab.id < 0 || !isWebPage(tab?.url)) {
     return null;
   }
   const { token } = await chrome.storage.local.get('token');

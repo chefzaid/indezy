@@ -60,7 +60,8 @@ past that), and a field hidden from people that only robots fill in, whose messa
 The page also gives `contact@swirlit.dev`; a signed-in member is pointed to Support instead.
 **My requests** lists them, the newest first, with their status and answer (`GET /api/support/requests`). **Admin →
 Support** lists every request, open ones first, with its author's address (a visitor's marked as such), and answers it,
-closing it or not (`GET`/`PUT /api/admin/support/requests`); the member is emailed that an answer waits in the app, the
+closing it or not (`GET /api/admin/support/requests`, `PUT /api/admin/support/requests/{id}`,
+`POST /api/admin/support/requests/{id}/{close,reopen}`); the member is emailed that an answer waits in the app, the
 answer itself not in the email, while a visitor, who has no account, gets the answer itself, in the language they wrote
 in, with a link to Contact to write again. Requests go with their account and are part of the data export. An error message in the app offers
 **Report** (and stays 6 seconds), which opens Support on a problem with that error and the page it came from; pages
@@ -73,7 +74,7 @@ says it is invalid.
 **Help** in the left menu (`/help`, open with or without an account) explains how Indezy works, area by area, for
 freelancers rather than developers: getting started, the account and its data, keyboard shortcuts, the FAQ, the offer
 feed, the pipeline and opportunities, clients and contacts, the calendar, timesheets and purchase orders, quotes and
-invoices, documents, the dashboard, and the member network. Each article is a Markdown file per language
+invoices, document templates, cashflow, simulators, documents, the dashboard, the member network, and what's new. Each article is a Markdown file per language
 (`src/assets/help/<fr|en>/<slug>.md`, listed in `components/help/help-articles.ts`) with numbered steps naming the app's
 own labels and screenshots of a demo workspace (`src/assets/help/screens`, retaken with
 `npx playwright test -c pw.screenshots.config.ts help`; invented people, clients and offers). The help center lists the
@@ -93,7 +94,7 @@ in English, written as static HTML after the build (`scripts/prerender-help.mjs`
 with the article's title, summary as its description, canonical address and `hreflang` links to both languages in its
 head, and its text (headings, paragraphs, lists, tables and links, rewritten to the same language's addresses; no
 screenshots) in the page, which the app replaces once it starts. Opened at those addresses without an account, the app
-shows the help in their language. The build writes `sitemap.xml` too: the presentation page, the public SEO tools (`/calculateur-tjm` / `/en/tjm-calculator`, `/verificateur-facturx` / `/en/facturx-checker`), and all 17 help pages, each
+shows the help in their language. The build writes `sitemap.xml` too: the presentation page, the public SEO tools (`/calculateur-tjm` / `/en/tjm-calculator`, `/verificateur-facturx` / `/en/facturx-checker`), the public `/market-report`, the help index pages (`/aide` / `/en/help`), and all 17 help articles, each
 with its two languages.
 
 The legal texts (`/legal/notice`, `/legal/terms`, `/legal/privacy`: legal notice, terms of use, privacy policy) are
@@ -925,7 +926,7 @@ logged interview step or exchange) cleanly separated in both UI and averages.
   - **Defamation-Safe Review Polish (`POST /api/network/reviews/client/{clientId}/polish`, `AiFeature.REVIEW_POLISH`)**:
     1-click **Rewrite factually** action in the review editor that strips contact names, emails, phones, URLs, and
     defamation-risk accusations (*loi du 29 juillet 1881*) while preserving the freelancer's honest experience.
-  - **Company Watchlist & Alerts (`GET`/`POST`/`DELETE /api/network/companies/watchlist`, `company_watches`)**: watch
+  - **Company Watchlist & Alerts (`GET`/`POST /api/network/companies/watchlist`, `DELETE /api/network/companies/watchlist/{companyKey}`, `company_watches`)**: watch
     target companies or ESNs to receive `WATCHED_COMPANY_REVIEW` in-app alerts when new community reviews are published
     (included in GDPR export and account purge).
   - **Side-by-Side Opportunity Decision Comparator (`OpportunityCompareDialogComponent`)**: select 2–3 opportunities in
@@ -1899,8 +1900,8 @@ its XML parts, without a library. For an issued invoice it is a copy to read or 
 **Word templates** (Profile → Billing, `GET/POST/DELETE /api/users/billing/templates[/{INVOICE|QUOTE}]`) replace that layout
 with the freelancer's own: a `.docx` of 5 MB at most, without macros, checked by ClamAV, one for the invoices (credit
 notes and deposit invoices too) and one for the quotes. Its placeholders (`GET /api/users/billing/templates/placeholders`)
-are `{{document.title|number|issueDate|dueDate|period|validUntil|draft}}`, `{{seller.name|details|address|siret|vatNumber|iban|bic}}`,
-`{{client.name|details|address|siren|vatNumber}}`, `{{totals.excludingVat|vat|toPay}}`, `{{mentions}}`, `{{notes}}`,
+are `{{document.title|number|issueDate|dueDate|period|validUntil|draft|currency|exchangeRate}}`, `{{seller.name|details|address|siret|vatNumber|iban|bic}}`,
+`{{client.name|details|address|siren|vatNumber}}`, `{{totals.excludingVat|vat|toPay|excludingVatInEuros|vatInEuros|toPayInEuros}}`, `{{mentions}}`, `{{notes}}`,
 `{{acceptance}}` and `{{logo}}`, `{{invoice.…}}` and `{{quote.…}}` standing for `{{document.…}}`, and the part between
 `{{#lines}}` and `{{/lines}}` (its table row, or its paragraphs) is repeated per line with `{{line.description|quantity|unitPrice|vatRate|amount}}`;
 a part between `{{#vatExempt}}` and `{{/vatExempt}}` shows only without VAT, after `{{^vatExempt}}` only with it. The help
@@ -2507,7 +2508,7 @@ the user to delete unused files.
 - **Moderation**: the member network's reports, decided as [Member Network](#member-network) tells, alongside a list of
   currently sanctioned accounts with one-click sanction lifting (`GET /api/admin/network/sanctioned`,
   `DELETE /api/admin/network/sanctioned/{memberId}`).
-- **Support**: lists every member and visitor support request, open ones first, with replies and status management (`GET`/`PUT /api/admin/support/requests`).
+- **Support**: lists every member and visitor support request, open ones first, with replies and status management (`GET /api/admin/support/requests`, `PUT /api/admin/support/requests/{id}`, `POST /api/admin/support/requests/{id}/{close,reopen}`).
 - **Features**: turns any of the 8 runtime feature flags — **Offer feed** (`OFFER_FEED`), **Public profiles** (`PUBLIC_PROFILES`), **Data import** (`DATA_IMPORT`), **Yearly review** (`YEARLY_REVIEW`), **Member network** (`SOCIAL_NETWORK`), **AI** (`AI`), **Webhooks** (`WEBHOOKS`), or **Bookings** (`BOOKINGS`) — off or on for every account without a redeploy, within 30 seconds; a feature off leaves the menu and its API refuses requests with `403`. Each is on until turned off.
 
 ## Internationalization

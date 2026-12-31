@@ -45,7 +45,7 @@ export function fillFields(values, cv) {
     ['address', /\b(street.?address|adresse|address)\b/],
     ['city', /\b(city|ville|localite|town)\b/],
     ['skills', /\b(skills?|competences?|stack|technologies|tech.?stack)\b/],
-    ['rate', /\b(tjm|daily.?rate|day.?rate|taux journalier|rate)\b/],
+    ['rate', /\b(tjm|daily.?rate|day.?rate|taux journalier)\b|(?<!\b(?:tax|vat|tva|hourly|hour|interest|exchange|conversion|discount|commission|success|click|open|bounce|growth|flat|base|margin)\s)\brate\b/],
     ['availability', /\b(availab|disponib|start.?date|date de debut)/],
     ['title', /\b(job.?title|current.?title|position|poste|titre|headline)\b/],
     ['firstName', /\b(first.?name|given.?name|prenom|fname)\b/],
@@ -68,8 +68,14 @@ export function fillFields(values, cv) {
     'organization-title': 'title',
     organization: 'company'
   };
-  const SKIP_AUTOCOMPLETE = new Set(['username', 'current-password', 'new-password', 'one-time-code']);
-  const NON_PERSON_NAME = /\b(company|entreprise|societe|organi[sz]ation|client|employer|employeur|agency|agence|account|bank|banque|card|carte|file|fichier|project|projet|school|ecole|user|login|identifiant|domain|domaine)\b/;
+  const SKIP_AUTOCOMPLETE = new Set([
+    'username', 'current-password', 'new-password', 'one-time-code',
+    'postal-code', 'address-level1', 'address-line2', 'address-line3',
+    'country', 'country-name', 'tel-country-code', 'tel-area-code', 'tel-extension',
+    'bday', 'bday-day', 'bday-month', 'bday-year'
+  ]);
+  const NON_PERSON_NAME = /\b(company|entreprise|societe|organi[sz]ation|client|employer|employeur|agency|agence|account|bank|banque|card|carte|file|fichier|project|projet|school|ecole|user|login|identifiant|domain|domaine|country|pays)\b/;
+  const NON_CV_FILE = /\b(cover.?letter|lettre|motivation|portfolio|rib|iban|kbis|identity|identite|passport|passeport|id.?card|cni|photo|avatar|logo|invoice|facture|receipt|justificatif)\b/;
   const splitCamel = value => value ? value.replace(/([a-z\d])([A-Z])/g, '$1 $2') : '';
   const describe = field => {
     const labels = [...(field.labels ?? [])].map(label => label.textContent).join(' ');
@@ -111,7 +117,7 @@ export function fillFields(values, cv) {
     const cvField = fileInputs.find(field => {
       const accept = field.getAttribute('accept') || '';
       return /\b(cv|resume|curriculum)\b/.test(describe(field)) && (!accept || acceptsCv(accept, true));
-    }) ?? fileInputs.find(field => acceptsCv(field.getAttribute('accept') || '', false));
+    }) ?? fileInputs.find(field => !NON_CV_FILE.test(describe(field)) && acceptsCv(field.getAttribute('accept') || '', false));
     if (cvField) {
       try {
         const bytes = Uint8Array.from(atob(cv.base64), character => character.charCodeAt(0));
@@ -138,12 +144,15 @@ export function fillFields(values, cv) {
     seen.add(field);
     const isTextarea = field.tagName === 'TEXTAREA';
     const type = isTextarea ? 'textarea' : (field.getAttribute('type') || 'text').toLowerCase();
-    const isHidden = field.offsetParent === null && (() => {
-      if (typeof getComputedStyle !== 'function') {
+    const isHidden = (() => {
+      const style = typeof getComputedStyle === 'function' ? getComputedStyle(field) : null;
+      if (style && (style.display === 'none' || style.visibility === 'hidden')) {
         return true;
       }
-      const style = getComputedStyle(field);
-      return style.position !== 'fixed' || style.display === 'none' || style.visibility === 'hidden';
+      if (field.offsetParent === null) {
+        return !style || style.position !== 'fixed';
+      }
+      return false;
     })();
     if (field.disabled || field.readOnly || field.value ||
         (!isTextarea && ['password', 'file', 'hidden', 'checkbox', 'radio', 'submit', 'button', 'search', 'reset', 'image', 'range', 'color'].includes(type)) ||

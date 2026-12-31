@@ -489,3 +489,87 @@ test('prioritizes city/title/skill rules over generic name, skips webauthn/cc-* 
     globalThis.File = OriginalFile;
   }
 });
+
+test('skips visibility:hidden inputs, sub-field autocomplete tokens, cover-letter file inputs, and tax/vat/hourly rates', () => {
+  const makeField = (attrs = {}) => ({
+    tagName: 'INPUT',
+    name: attrs.name ?? '',
+    id: attrs.id ?? '',
+    placeholder: attrs.placeholder ?? '',
+    value: '',
+    disabled: false,
+    readOnly: false,
+    offsetParent: {},
+    files: [],
+    labels: attrs.label ? [{ textContent: attrs.label }] : [],
+    getAttribute: key => attrs[key] ?? null,
+    dispatchEvent: () => true
+  });
+  const invisVisibleParent = makeField({ name: 'email', id: 'invisible_email' });
+  const postalCode = makeField({ name: 'address_postal_code', autocomplete: 'postal-code' });
+  const countryName = makeField({ id: 'countryName', autocomplete: 'country-name' });
+  const plainCountryName = makeField({ id: 'countryName' });
+  const telPrefix = makeField({ type: 'tel', autocomplete: 'tel-country-code' });
+  const addressLine2 = makeField({ label: 'Complément d\'adresse', autocomplete: 'address-line2' });
+  const taxRate = makeField({ name: 'tax_rate' });
+  const vatRate = makeField({ name: 'vat_rate' });
+  const hourlyRate = makeField({ name: 'hourly_rate' });
+  const dailyRate = makeField({ name: 'daily_rate' });
+  const plainRate = makeField({ name: 'rate' });
+  const coverLetterFile = makeField({ type: 'file', name: 'cover_letter', accept: '.pdf' });
+  const ribFile = makeField({ type: 'file', name: 'rib_document', accept: '.pdf' });
+
+  const OriginalDataTransfer = globalThis.DataTransfer;
+  const OriginalFile = globalThis.File;
+  const OriginalGetComputedStyle = globalThis.getComputedStyle;
+  globalThis.DataTransfer = class {
+    constructor() { this._items = []; }
+    get items() { return { add: f => this._items.push(f) }; }
+    get files() { return this._items; }
+  };
+  globalThis.File = class {
+    constructor(parts, name, opts) { this.parts = parts; this.name = name; this.type = opts?.type; }
+  };
+  globalThis.getComputedStyle = el => ({
+    position: 'relative',
+    display: 'block',
+    visibility: el === invisVisibleParent ? 'hidden' : 'visible'
+  });
+  globalThis.document = {
+    querySelectorAll: selector => {
+      if (selector === 'input[type=file]') return [coverLetterFile, ribFile];
+      if (selector === 'input') {
+        return [invisVisibleParent, postalCode, countryName, plainCountryName, telPrefix, addressLine2, taxRate, vatRate, hourlyRate, dailyRate, plainRate];
+      }
+      return [];
+    }
+  };
+  try {
+    const filled = fillFields(
+      valuesOf({
+        firstName: 'Léa', lastName: 'Martin', email: 'lea@example.test',
+        phone: '+33600000000', address: '10 rue de la Paix', targetDailyRate: 700
+      }),
+      { name: 'cv.pdf', type: 'application/pdf', base64: btoa('%PDF') }
+    );
+    assert.equal(filled, 2);
+    assert.equal(invisVisibleParent.value, '');
+    assert.equal(postalCode.value, '');
+    assert.equal(countryName.value, '');
+    assert.equal(plainCountryName.value, '');
+    assert.equal(telPrefix.value, '');
+    assert.equal(addressLine2.value, '');
+    assert.equal(taxRate.value, '');
+    assert.equal(vatRate.value, '');
+    assert.equal(hourlyRate.value, '');
+    assert.equal(dailyRate.value, '700');
+    assert.equal(plainRate.value, '700');
+    assert.equal(coverLetterFile.files.length, 0);
+    assert.equal(ribFile.files.length, 0);
+  } finally {
+    delete globalThis.document;
+    globalThis.DataTransfer = OriginalDataTransfer;
+    globalThis.File = OriginalFile;
+    globalThis.getComputedStyle = OriginalGetComputedStyle;
+  }
+});
