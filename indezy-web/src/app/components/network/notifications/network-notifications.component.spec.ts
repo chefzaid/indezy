@@ -8,6 +8,7 @@ import { NetworkNoticesService } from '../../../services/network/network-notices
 import { NetworkEvent, NetworkStreamService } from '../../../services/network/network-stream.service';
 import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { NetworkNotificationsComponent } from './network-notifications.component';
 import en from '../../../../assets/i18n/en.json';
 import { stubNetworkNav } from '../nav/network-nav.stub';
@@ -17,6 +18,7 @@ describe('NetworkNotificationsComponent', () => {
   let network: jasmine.SpyObj<NetworkService>;
   let notices: jasmine.SpyObj<NetworkNoticesService>;
   let notifications: jasmine.SpyObj<NotificationService>;
+  let confirmDialog: jasmine.SpyObj<ConfirmDialogService>;
   let fixture: ComponentFixture<NetworkNotificationsComponent>;
   const detect = (_element: HTMLElement) => fixture.detectChanges();
   const member = (handle: string, firstName: string): MemberCard => ({ handle, firstName, lastName: 'Martin', avatar: null, headline: null,
@@ -32,10 +34,12 @@ describe('NetworkNotificationsComponent', () => {
     network.readNotifications.and.returnValue(of(undefined));
     notices = jasmine.createSpyObj('NetworkNoticesService', ['refresh']);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    confirmDialog = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    confirmDialog.confirm.and.returnValue(of(true));
     TestBed.configureTestingModule({
       imports: [NetworkNotificationsComponent, TranslateModule.forRoot()],
       providers: [provideRouter([]), { provide: NetworkService, useValue: network }, { provide: NetworkNoticesService, useValue: notices },
-        { provide: NotificationService, useValue: notifications }]
+        { provide: NotificationService, useValue: notifications }, { provide: ConfirmDialogService, useValue: confirmDialog }]
     });
     stubNetworkNav(NetworkNotificationsComponent);
     stubNetworkColumns(NetworkNotificationsComponent);

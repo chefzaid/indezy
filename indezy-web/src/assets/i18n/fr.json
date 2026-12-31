@@ -1640,6 +1640,7 @@
       "name": "Intermédiaire ou client",
       "add": "Masquer ses offres",
       "remove": "Afficher à nouveau les offres de {{publisher}}",
+      "unblockConfirm": "Afficher à nouveau les offres de {{publisher}} dans votre fil ?",
       "empty": "Aucun éditeur masqué.",
       "loadError": "Les éditeurs masqués n'ont pas pu être chargés.",
       "unblocked": "Les offres de {{publisher}} reviennent dans votre fil",
@@ -5493,7 +5494,8 @@
       "notInterestedDone": "Masquée : Pour vous montrera moins de publications comme celle-ci.",
       "undo": "Annuler",
       "refreshPreview": "Actualiser l’aperçu du lien",
-      "dismissPreview": "Retirer l’aperçu du lien"
+      "dismissPreview": "Retirer l’aperçu du lien",
+      "dismissPreviewConfirm": "Retirer l’aperçu du lien de cette publication ?"
     },
     "savedPosts": {
       "title": "Publications enregistrées",
@@ -5620,6 +5622,7 @@
       "markAllRead": "Tout marquer comme lu",
       "menu": "Plus sur cette notification",
       "dismiss": "Supprimer cette notification",
+      "dismissConfirm": "Supprimer cette notification ?",
       "turnOff": "Désactiver ce type de notification",
       "turnedOff": "Vous ne recevrez plus ces notifications. Profil → Réseau les réactive.",
       "actionError": "L’action n’a pas abouti. Réessayez.",

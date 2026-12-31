@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, LOCALE_ID, OnIni
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { resolvedLocale } from '../../../shared/locale/app-locale';
 import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { NetworkPost } from '../../../models/network.models';
 import { NetworkService } from '../../../services/network/network.service';
@@ -49,8 +50,13 @@ export class DashboardOffersComponent implements OnInit {
 
   private readonly offerService = inject(OfferService);
   private readonly network = inject(NetworkService);
+  private readonly translate = inject(TranslateService, { optional: true });
   private readonly changes = inject(ChangeDetectorRef);
   private readonly locale = inject(LOCALE_ID);
+
+  private get activeLocale(): string {
+    return resolvedLocale(this.translate, this.locale);
+  }
 
   ngOnInit(): void {
     const unseen = { ...defaultOfferQuery(), unseenOnly: true, size: SHOWN };
@@ -93,7 +99,7 @@ export class DashboardOffersComponent implements OnInit {
     if (low === null && high === null) {
       return null;
     }
-    const format = (value: number): string => value.toLocaleString(this.locale);
+    const format = (value: number): string => value.toLocaleString(this.activeLocale);
     return low !== null && high !== null && low !== high ?
       `${format(low)}–${format(high)} €` : `${format((high ?? low)!)} €`;
   }
@@ -108,7 +114,7 @@ export class DashboardOffersComponent implements OnInit {
   }
 
   rate(offer: Offer): string {
-    return offerRate(offer, this.locale);
+    return offerRate(offer, this.activeLocale);
   }
 
   place(offer: Offer): string {

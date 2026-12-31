@@ -1,7 +1,7 @@
 import { finalize } from 'rxjs';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, EventEmitter, OnInit, Output, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -29,6 +29,7 @@ export type PushUnavailable = 'browser' | 'server' | 'denied';
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class PushToggleComponent implements OnInit {
+  @Output() readonly userMutated = new EventEmitter<void>();
   private readonly push = inject(WebPushService);
   private readonly notifications = inject(NotificationService);
   private readonly confirm = inject(ConfirmDialogService);
@@ -155,6 +156,7 @@ export class PushToggleComponent implements OnInit {
         // This event only: another one's answer may come after it.
         this.events = this.events ? { ...this.events, [event]: events[event] } : events;
         this.userManagement?.syncUserVersion(null);
+        this.userMutated.emit();
         this.changes.markForCheck();
       },
       error: () => {

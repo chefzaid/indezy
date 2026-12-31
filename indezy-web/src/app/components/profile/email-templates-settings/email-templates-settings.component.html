@@ -62,7 +62,7 @@
           </div>
         }
         <div class="actions">
-          <button mat-button type="button" (click)="showPreview = !showPreview" data-email-template-preview-toggle>
+          <button mat-button type="button" (click)="showPreview = !showPreview" [attr.aria-expanded]="showPreview" data-email-template-preview-toggle>
             <mat-icon>{{ showPreview ? 'visibility_off' : 'visibility' }}</mat-icon>
             {{ (showPreview ? 'emails.settings.hidePreview' : 'emails.settings.preview') | translate }}
           </button>

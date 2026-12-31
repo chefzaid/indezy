@@ -15,6 +15,7 @@ import { NetworkStreamService } from '../../../services/network/network-stream.s
 import { NetworkService } from '../../../services/network/network.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { MemberAvatarComponent } from '../avatar/member-avatar.component';
 import { TimeAgoPipe } from '../time-ago/time-ago.pipe';
 import { NetworkNavComponent } from '../nav/network-nav.component';
@@ -60,6 +61,7 @@ export class NetworkNotificationsComponent implements OnInit {
   private readonly stream = inject(NetworkStreamService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly notifications = inject(NotificationService);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly changes = inject(ChangeDetectorRef);
 
   readonly icons = NOTICE_ICONS;
@@ -159,18 +161,29 @@ export class NetworkNotificationsComponent implements OnInit {
     if (this.busyGroupKeys.has(key)) {
       return;
     }
-    this.busyGroupKeys.add(key);
-    this.network.dismissNotification(group.type, group.postId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.busyGroupKeys.delete(key);
-        this.groups = this.groups.filter(item => item.type !== group.type || item.postId !== group.postId);
-        this.sections = NetworkNotificationsComponent.byPeriod(this.shown(), new Date());
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.busyGroupKeys.delete(key);
-        this.notifications.error('network.notices.actionError');
+    this.confirm.confirm({
+      messageKey: 'network.notices.dismissConfirm',
+      confirmKey: 'common.delete',
+      danger: true
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.busyGroupKeys.has(key)) {
+        return;
       }
+      this.busyGroupKeys.add(key);
+      this.changes.markForCheck();
+      this.network.dismissNotification(group.type, group.postId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.busyGroupKeys.delete(key);
+          this.groups = this.groups.filter(item => item.type !== group.type || item.postId !== group.postId);
+          this.sections = NetworkNotificationsComponent.byPeriod(this.shown(), new Date());
+          this.changes.markForCheck();
+        },
+        error: () => {
+          this.busyGroupKeys.delete(key);
+          this.notifications.error('network.notices.actionError');
+          this.changes.markForCheck();
+        }
+      });
     });
   }
 

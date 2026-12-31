@@ -89,7 +89,7 @@
           <div class="filter-row">
             <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field search-field">
               <mat-label>{{ 'common.search' | translate }}</mat-label>
-              <input #projectSearch aria-label="{{ 'common.search' | translate }}" matInput formControlName="searchQuery" [placeholder]="'projects.searchPlaceholder' | translate">
+              <input #projectSearch aria-label="{{ 'common.search' | translate }}" matInput maxlength="200" formControlName="searchQuery" [placeholder]="'projects.searchPlaceholder' | translate">
               <mat-icon matPrefix>search</mat-icon>
             </mat-form-field>
 

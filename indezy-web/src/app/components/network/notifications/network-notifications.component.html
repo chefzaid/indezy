@@ -113,11 +113,11 @@
               <mat-icon>more_horiz</mat-icon>
             </button>
             <mat-menu #noticeMenu="matMenu">
-              <button mat-menu-item type="button" (click)="dismiss(group)" data-notice-dismiss>
+              <button mat-menu-item type="button" [disabled]="busyGroupKeys.has(group.type + ':' + (group.postId ?? ''))" (click)="dismiss(group)" data-notice-dismiss>
                 <mat-icon>delete</mat-icon>{{ 'network.notices.dismiss' | translate }}
               </button>
               @if (!moderation(group)) {
-                <button mat-menu-item type="button" (click)="turnOff(group)" data-notice-turn-off>
+                <button mat-menu-item type="button" [disabled]="busyGroupKeys.has('off:' + group.type)" (click)="turnOff(group)" data-notice-turn-off>
                   <mat-icon>notifications_off</mat-icon>{{ 'network.notices.turnOff' | translate }}
                 </button>
               }

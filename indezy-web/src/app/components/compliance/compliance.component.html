@@ -63,7 +63,7 @@
             <button mat-menu-item type="button" (click)="download(document)"><mat-icon>download</mat-icon><span>{{ 'compliance.download' | translate }}</span></button>
             <button mat-menu-item type="button" (click)="startReplaceFile(document)" [disabled]="replacingIds.has(document.id)" data-replace-file><mat-icon>upload_file</mat-icon><span>{{ 'compliance.replaceFile' | translate }}</span></button>
             <button mat-menu-item type="button" (click)="edit(document)"><mat-icon>edit</mat-icon><span>{{ 'common.edit' | translate }}</span></button>
-            <button mat-menu-item type="button" (click)="remove(document)"><mat-icon>delete</mat-icon><span>{{ 'common.delete' | translate }}</span></button>
+            <button mat-menu-item type="button" [disabled]="removingDocIds.has(document.id)" (click)="remove(document)"><mat-icon>delete</mat-icon><span>{{ 'common.delete' | translate }}</span></button>
           </mat-menu>
         </mat-card>
       } @empty {

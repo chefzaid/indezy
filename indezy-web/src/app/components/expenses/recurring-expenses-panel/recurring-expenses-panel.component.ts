@@ -371,15 +371,24 @@ export class RecurringExpensesPanelComponent implements OnInit {
   confirmRecurring(item: RecurringExpense): void {
     if (this.busy()) { return; }
     this.busy.set(true);
-    this.service.confirmRecurring(item.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const req = item.version !== undefined
+      ? this.service.confirmRecurring(item.id, undefined, item.version)
+      : this.service.confirmRecurring(item.id);
+    req.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busy.set(false);
         this.notifications.success('expenses.recurring.confirmed');
         this.load();
         this.expenseConfirmed.emit();
       },
-      error: () => {
+      error: (error: { status?: number }) => {
         this.busy.set(false);
+        if (error?.status === 409) {
+          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => this.load());
+          return;
+        }
         this.notifications.error('expenses.recurring.confirmError');
       }
     });
@@ -424,15 +433,24 @@ export class RecurringExpensesPanelComponent implements OnInit {
     if (this.busy()) { return; }
     const amount = this.effectiveForwardedAmount(draft);
     this.busy.set(true);
-    this.service.confirmForwarded(draft.id, amount).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const req = draft.version !== undefined
+      ? this.service.confirmForwarded(draft.id, amount, draft.version)
+      : this.service.confirmForwarded(draft.id, amount);
+    req.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busy.set(false);
         this.forwarded.set(this.forwarded().filter(d => d.id !== draft.id));
         this.notifications.success('expenses.forwarded.confirmed');
         this.expenseConfirmed.emit();
       },
-      error: () => {
+      error: (error: { status?: number }) => {
         this.busy.set(false);
+        if (error?.status === 409) {
+          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => this.load());
+          return;
+        }
         this.notifications.error('expenses.forwarded.confirmError');
       }
     });
@@ -447,13 +465,22 @@ export class RecurringExpensesPanelComponent implements OnInit {
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (!confirmed || this.busy()) { return; }
       this.busy.set(true);
-      this.service.dismissForwarded(draft.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      const req = draft.version !== undefined
+        ? this.service.dismissForwarded(draft.id, draft.version)
+        : this.service.dismissForwarded(draft.id);
+      req.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.busy.set(false);
           this.forwarded.set(this.forwarded().filter(d => d.id !== draft.id));
         },
-        error: () => {
+        error: (error: { status?: number }) => {
           this.busy.set(false);
+          if (error?.status === 409) {
+            this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+              .pipe(takeUntilDestroyed(this.destroyRef))
+              .subscribe(() => this.load());
+            return;
+          }
           this.notifications.error('expenses.forwarded.dismissError');
         }
       });

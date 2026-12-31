@@ -253,7 +253,7 @@
       }
       <span class="spacer"></span>
       @if (post.comments > 0) {
-        <button type="button" class="stat" (click)="showComments = !showComments" data-comment-count>
+        <button type="button" class="stat" (click)="showComments = !showComments" [attr.aria-expanded]="showComments" data-comment-count>
           {{ 'network.post.comments' | translate: { count: post.comments } }}
         </button>
       }

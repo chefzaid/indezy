@@ -38,7 +38,7 @@ import {
   isRefusedStatus,
   Refusal
 } from '../../../models';
-import { fromIsoDate } from '../../../shared/locale/app-locale';
+import { fromIsoDate, resolvedLocale } from '../../../shared/locale/app-locale';
 import {
   KanbanRefusalDialogComponent,
   KanbanRefusalDialogData
@@ -421,10 +421,13 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
       });
   }
 
+  private refreshSub?: import('rxjs').Subscription;
+
   /** Step counters on the project come from the server; reload project after a step change. */
   refreshAfterStepChange(): void {
     if (!this.projectId) { return; }
-    this.projectService.getById(this.projectId)
+    this.refreshSub?.unsubscribe();
+    this.refreshSub = this.projectService.getById(this.projectId)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         // The step is saved: a failed reload keeps the project shown and says its figures may be stale.
@@ -510,7 +513,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
   formatDate(dateString?: string): string {
     const date = fromIsoDate(dateString);
     if (!date) { return this.translate.instant('common.notSpecified'); }
-    return formatDate(date, 'mediumDate', this.locale);
+    return formatDate(date, 'mediumDate', resolvedLocale(this.translate, this.locale));
   }
 
   onContractChecksChanged(updated: ProjectDto): void {

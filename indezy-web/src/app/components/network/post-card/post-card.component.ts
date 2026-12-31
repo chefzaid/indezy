@@ -199,10 +199,26 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
     if (this.updatingPreview) {
       return;
     }
-    this.updatingPreview = true;
-    this.network.dismissPreview(this.post.id).pipe(finalize(() => this.updatingPreview = false), takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: post => this.post = post,
-      error: () => this.notifications.error('network.post.editError')
+    this.confirm.confirm({
+      messageKey: 'network.post.dismissPreviewConfirm',
+      confirmKey: 'network.post.dismissPreview',
+      danger: true
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.updatingPreview) {
+        return;
+      }
+      this.updatingPreview = true;
+      this.cardChanges.markForCheck();
+      this.network.dismissPreview(this.post.id).pipe(
+        finalize(() => {
+          this.updatingPreview = false;
+          this.cardChanges.markForCheck();
+        }),
+        takeUntilDestroyed(this.destroyRef)
+      ).subscribe({
+        next: post => this.post = post,
+        error: () => this.notifications.error('network.post.editError')
+      });
     });
   }
 

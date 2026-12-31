@@ -126,6 +126,8 @@ describe('PushToggleComponent', () => {
     push.setEvents.and.returnValues(messages, offers);
     const off = () => ({ checked: false, source: { checked: false } }) as unknown as import('@angular/material/checkbox').MatCheckboxChange;
 
+    let mutated = 0;
+    component.userMutated.subscribe(() => mutated++);
     component.setEvent('MESSAGES', off());
     component.setEvent('OFFERS', off());
     fixture.detectChanges();
@@ -141,6 +143,7 @@ describe('PushToggleComponent', () => {
 
     expect(component.events).toEqual(jasmine.objectContaining({ MESSAGES: false, OFFERS: false }));
     expect(box('MESSAGES').disabled).toBeFalse();
+    expect(mutated).toBe(2);
   });
 
   it('hides the events while push is off in this browser', () => {

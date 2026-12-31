@@ -191,7 +191,7 @@ describe('QuotesComponent', () => {
     quoteService.send.and.returnValue(of({ ...draft, number: 'D2026-0005', status: 'SENT' }));
     closing('2026-11-14');
     component.send(draft);
-    expect(quoteService.send).toHaveBeenCalledWith(1, '2026-11-14');
+    expect(quoteService.send).toHaveBeenCalledWith(1, '2026-11-14', 4);
     expect(component.quotes.find(item => item.id === 1)?.status).toBe('SENT');
 
     quoteService.send.and.returnValue(throwError(() => refusal('Complete the billing identity before sending a quote')));

@@ -89,15 +89,15 @@ import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.se
                   </span>
                 </div>
                 <div class="l-toggles">
-                  <mat-checkbox [checked]="link.showCras" [disabled]="!link.active" (change)="toggle(link, 'showCras', $event.checked)">CRA</mat-checkbox>
-                  <mat-checkbox [checked]="link.showInvoices" [disabled]="!link.active" (change)="toggle(link, 'showInvoices', $event.checked)">{{ 'missionPortal.modules.invoices' | translate }}</mat-checkbox>
-                  <mat-checkbox [checked]="link.showPurchaseOrders" [disabled]="!link.active" (change)="toggle(link, 'showPurchaseOrders', $event.checked)">PO</mat-checkbox>
-                  <mat-checkbox [checked]="link.showCompliancePack" [disabled]="!link.active" (change)="toggle(link, 'showCompliancePack', $event.checked)">{{ 'missionPortal.modules.compliance' | translate }}</mat-checkbox>
+                  <mat-checkbox [checked]="link.showCras" [disabled]="!link.active || busyLinkIds.has(link.id)" (change)="toggle(link, 'showCras', $event.checked)">CRA</mat-checkbox>
+                  <mat-checkbox [checked]="link.showInvoices" [disabled]="!link.active || busyLinkIds.has(link.id)" (change)="toggle(link, 'showInvoices', $event.checked)">{{ 'missionPortal.modules.invoices' | translate }}</mat-checkbox>
+                  <mat-checkbox [checked]="link.showPurchaseOrders" [disabled]="!link.active || busyLinkIds.has(link.id)" (change)="toggle(link, 'showPurchaseOrders', $event.checked)">PO</mat-checkbox>
+                  <mat-checkbox [checked]="link.showCompliancePack" [disabled]="!link.active || busyLinkIds.has(link.id)" (change)="toggle(link, 'showCompliancePack', $event.checked)">{{ 'missionPortal.modules.compliance' | translate }}</mat-checkbox>
                 </div>
                 <div class="l-actions">
                   @if (link.active) {
-                    <button mat-stroked-button type="button" (click)="rotateLink(link)">{{ 'missionPortal.card.rotate' | translate }}</button>
-                    <button mat-button color="warn" type="button" (click)="revokeLink(link)">{{ 'missionPortal.card.revoke' | translate }}</button>
+                    <button mat-stroked-button type="button" [disabled]="busyLinkIds.has(link.id)" (click)="rotateLink(link)">{{ 'missionPortal.card.rotate' | translate }}</button>
+                    <button mat-button color="warn" type="button" [disabled]="busyLinkIds.has(link.id)" (click)="revokeLink(link)">{{ 'missionPortal.card.revoke' | translate }}</button>
                   }
                 </div>
               </li>
@@ -147,12 +147,14 @@ export class MissionPortalCardComponent implements OnChanges {
   sendEmail = false;
 
   private lastProjectId: number | null = null;
+  private loadSub: import('rxjs').Subscription | null = null;
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['project']) {
       const nextId = this.project?.id ?? null;
       if (nextId !== this.lastProjectId) {
         this.lastProjectId = nextId;
+        this.loadSub?.unsubscribe();
         this.revealedUrl = null;
         this.links = [];
         this.newLabel = '';
@@ -170,10 +172,14 @@ export class MissionPortalCardComponent implements OnChanges {
     if (!this.project?.id) {
       return;
     }
-    this.api.list(this.project.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const id = this.project.id;
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.api.list(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: list => {
-        this.links = list;
-        this.cdr.markForCheck();
+        if (this.project?.id === id) {
+          this.links = list;
+          this.cdr.markForCheck();
+        }
       },
       error: () => undefined
     });

@@ -130,8 +130,8 @@ export class BillingTemplatesComponent implements OnInit {
   busy = false;
 
   ngOnInit(): void {
-    this.billing.templates().subscribe({ next: templates => this.show(templates), error: () => this.show([]) });
-    this.billing.placeholders().subscribe({
+    this.billing.templates().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: templates => this.show(templates), error: () => this.show([]) });
+    this.billing.placeholders().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: placeholders => {
         this.placeholders = placeholders;
         this.changes.markForCheck();
@@ -167,7 +167,7 @@ export class BillingTemplatesComponent implements OnInit {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file) {
+    if (!file || this.busy) {
       return;
     }
     if (file.size > 5 * 1024 * 1024 || !/\.(docx|pdf)$/i.test(file.name)) {
@@ -175,7 +175,8 @@ export class BillingTemplatesComponent implements OnInit {
       return;
     }
     this.busy = true;
-    this.billing.uploadTemplate(kind, file).subscribe({
+    this.changes.markForCheck();
+    this.billing.uploadTemplate(kind, file).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: template => {
         this.busy = false;
         this.show([...this.templates.filter(each => each.kind !== kind), template]);

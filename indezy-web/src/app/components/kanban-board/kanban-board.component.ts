@@ -42,6 +42,7 @@ import { EnterOpensDirective } from '../../shared/directives/enter-opens.directi
 import { CommuteService } from '../../services/commute/commute.service';
 import { commuteDistance, commuteRange } from '../../shared/utils/trip-time';
 import { countKey } from '../../shared/utils/count-key';
+import { resolvedLocale } from '../../shared/locale/app-locale';
 
 @Component({
   selector: 'app-kanban-board',
@@ -84,9 +85,8 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
   private readonly locale = inject(LOCALE_ID);
   private readonly translate = inject(TranslateService);
   private readonly commuteService = inject(CommuteService);
-  private readonly currencyFormatter = new Intl.NumberFormat(this.locale, {
-    style: 'currency', currency: 'EUR', minimumFractionDigits: 0, maximumFractionDigits: 0
-  });
+  private formatterLocale = '';
+  private currencyFormatter?: Intl.NumberFormat;
   /** Precomputed card display metadata rebuilt when the board updates, avoiding repeated date/currency formatting during change detection. */
   cardMeta = new Map<number, {
     formattedRate: string | null;
@@ -384,6 +384,13 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   formatCurrency(amount: number): string {
+    const loc = resolvedLocale(this.translate, this.locale);
+    if (!this.currencyFormatter || this.formatterLocale !== loc) {
+      this.formatterLocale = loc;
+      this.currencyFormatter = new Intl.NumberFormat(loc, {
+        style: 'currency', currency: 'EUR', minimumFractionDigits: 0, maximumFractionDigits: 0
+      });
+    }
     return this.currencyFormatter.format(amount);
   }
 

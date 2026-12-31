@@ -17,7 +17,7 @@
       <div class="filters-section" [formGroup]="filterForm">
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-field">
           <mat-label>{{ 'common.search' | translate }}</mat-label>
-          <input matInput formControlName="searchQuery"
+          <input matInput maxlength="200" formControlName="searchQuery"
             [attr.aria-label]="'common.search' | translate"
             [placeholder]="'clients.searchPlaceholder' | translate">
           <mat-icon matPrefix>search</mat-icon>

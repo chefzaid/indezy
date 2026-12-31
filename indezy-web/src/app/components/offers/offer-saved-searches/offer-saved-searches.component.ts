@@ -70,6 +70,7 @@ export class OfferSavedSearchesComponent implements OnInit {
   toggleSuggestions(): void {
     this.showSuggestions = !this.showSuggestions;
     rememberSuggestionsClosed(!this.showSuggestions);
+    this.changes.markForCheck();
   }
 
   /** A suggestion was saved: it joins the saved searches. */
@@ -104,6 +105,7 @@ export class OfferSavedSearchesComponent implements OnInit {
   /** Shows the search's offers and marks it opened, refreshing its server-side @Version so follow-up edits never 409. */
   open(search: SavedOfferSearch): void {
     this.searches = this.searches.map(item => item.id === search.id ? { ...item, newOffers: 0 } : item);
+    this.changes.markForCheck();
     this.offerService.openSearch(search.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
         if (updated) {
@@ -159,6 +161,7 @@ export class OfferSavedSearchesComponent implements OnInit {
       return;
     }
     this.updatingSearchIds.add(search.id);
+    this.changes.markForCheck();
     const update$ = search.version !== undefined
       ? this.offerService.updateSearch(search.id, search.name, this.query, search.version)
       : this.offerService.updateSearch(search.id, search.name, this.query);

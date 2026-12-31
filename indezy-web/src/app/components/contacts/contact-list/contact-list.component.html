@@ -33,7 +33,7 @@
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-field">
             <mat-label>{{ 'contacts.searchContact' | translate }}</mat-label>
             <mat-icon matPrefix>search</mat-icon>
-            <input aria-label="{{ 'contacts.searchContact' | translate }}" matInput [(ngModel)]="searchQuery"
+            <input aria-label="{{ 'contacts.searchContact' | translate }}" matInput maxlength="200" [(ngModel)]="searchQuery"
               (input)="onSearchChange($any($event.target).value || '')"
               [placeholder]="'contacts.searchPlaceholder' | translate">
           </mat-form-field>

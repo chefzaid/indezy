@@ -79,6 +79,11 @@ export class ProfileNotificationsComponent implements OnInit {
     this.load();
   }
 
+  onChildUserMutated(): void {
+    this.load();
+    this.userMutated.emit();
+  }
+
   load(): void {
     this.loading = true;
     this.loadFailed = false;

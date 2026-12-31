@@ -291,6 +291,7 @@ test.describe('Pass 11 extended end-to-end flows', () => {
     await expect(page.locator('[data-post-preview]')).toBeVisible();
 
     await page.locator('[data-preview-dismiss]').click();
+    await page.locator('mat-dialog-container button[mat-flat-button]').click();
     await expect.poll(() => previewDismissed).toBe(true);
     await expect(page.locator('[data-post-preview]')).toHaveCount(0);
 

@@ -238,5 +238,20 @@ describe('RecurringExpensesPanelComponent', () => {
     expect(service.dismissForwarded).not.toHaveBeenCalled();
     expect(service.rotateForwardingAddress).not.toHaveBeenCalled();
     comp.busy.set(false);
+
+    // 409 conflict on confirmRecurring, confirmForwarded & dismissForwarded reloads cleanly
+    const versionedDraft = { ...sampleDraft, version: 6 };
+    service.confirmRecurring.and.returnValue(throwError(() => ({ status: 409 })));
+    comp.confirmRecurring(updated);
+    expect(service.confirmRecurring).toHaveBeenCalledWith(1, undefined, 4);
+    expect(notifications.errorWithAction).toHaveBeenCalledWith('errors.recordChangedMeanwhile', 'common.reload', 8000);
+
+    service.confirmForwarded.and.returnValue(throwError(() => ({ status: 409 })));
+    comp.confirmForwarded(versionedDraft);
+    expect(service.confirmForwarded).toHaveBeenCalledWith(10, 89.5, 6);
+
+    service.dismissForwarded.and.returnValue(throwError(() => ({ status: 409 })));
+    comp.dismissForwarded(versionedDraft);
+    expect(service.dismissForwarded).toHaveBeenCalledWith(10, 6);
   });
 });

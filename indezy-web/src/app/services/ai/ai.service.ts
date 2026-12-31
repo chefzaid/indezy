@@ -1,9 +1,10 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
-import { Observable, map } from 'rxjs';
+import { Observable, map, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AiAutopilotQueue, AiCvApproved, AiCvQuestion, AiCvRefine, AiCvReviewed, AiCvRewrite, AiCvStyle, AiSearchHit, AiApplicationPack, AiProfileImport, AiOfferBrief, AiAvailability, AiProspectionMessage, AiChatTurn, AiDebrief, AiFit, AiInterview, AiNegotiation, AiPolishTone, AiRateRequest, AiRateSuggestion, AiOfferVerdict, AiMessageDraft, AiMessageKind, AiModel, AiPosting, AiPreparedPack, AiTask, AiStatus, AiPackChannel, DocumentLanguage, InboxWatcher, KeptCvParagraph, KeptCvReview } from '../../models';
+import { UserManagementService } from '../user-management/user-management.service';
 
 /** The AI features: whether they can be used, the member's own key, and each feature. */
 @Injectable({
@@ -11,6 +12,7 @@ import { AiAutopilotQueue, AiCvApproved, AiCvQuestion, AiCvRefine, AiCvReviewed,
 })
 export class AiService {
   private readonly http = inject(HttpClient);
+  private readonly userManagement = inject(UserManagementService, { optional: true });
   private readonly API_URL = `${environment.apiUrl}/ai`;
 
   status(): Observable<AiStatus> {
@@ -51,25 +53,30 @@ export class AiService {
 
   /** A new inbox watcher address; the previous one receives nothing from then on. */
   renewInboxAddress(): Observable<InboxWatcher> {
-    return this.http.post<InboxWatcher>(`${this.API_URL}/inbox-watcher/address`, null);
+    return this.http.post<InboxWatcher>(`${this.API_URL}/inbox-watcher/address`, null)
+      .pipe(tap(() => this.userManagement?.syncUserVersion(null)));
   }
 
   /** Pauses/disables the inbox watcher by clearing its private address. */
   disableInboxAddress(): Observable<InboxWatcher> {
-    return this.http.delete<InboxWatcher>(`${this.API_URL}/inbox-watcher/address`);
+    return this.http.delete<InboxWatcher>(`${this.API_URL}/inbox-watcher/address`)
+      .pipe(tap(() => this.userManagement?.syncUserVersion(null)));
   }
 
   setKey(apiKey: string, model: AiModel | null): Observable<AiStatus> {
-    return this.http.put<AiStatus>(`${this.API_URL}/key`, { apiKey, model });
+    return this.http.put<AiStatus>(`${this.API_URL}/key`, { apiKey, model })
+      .pipe(tap(() => this.userManagement?.syncUserVersion(null)));
   }
 
   /** The models the member's own key uses for some tasks; a task left out keeps the key's model or its own. */
   setTaskModels(models: Partial<Record<AiTask, AiModel>>): Observable<AiStatus> {
-    return this.http.put<AiStatus>(`${this.API_URL}/key/models`, { models });
+    return this.http.put<AiStatus>(`${this.API_URL}/key/models`, { models })
+      .pipe(tap(() => this.userManagement?.syncUserVersion(null)));
   }
 
   removeKey(): Observable<AiStatus> {
-    return this.http.delete<AiStatus>(`${this.API_URL}/key`);
+    return this.http.delete<AiStatus>(`${this.API_URL}/key`)
+      .pipe(tap(() => this.userManagement?.syncUserVersion(null)));
   }
 
   /** The text of a posting saved as a PDF, read on the server without AI, to check before reading it. */
@@ -177,7 +184,8 @@ export class AiService {
 
   /** Writes the approved headline, summary and past positions' descriptions to the profile. */
   approveCv(approved: AiCvApproved): Observable<void> {
-    return this.http.put<void>(`${this.API_URL}/cv/profile`, approved);
+    return this.http.put<void>(`${this.API_URL}/cv/profile`, approved)
+      .pipe(tap(() => this.userManagement?.syncUserVersion(null)));
   }
 
 

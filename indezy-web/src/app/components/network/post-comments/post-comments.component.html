@@ -39,7 +39,7 @@
             </button>
           }
           @if (comment.own) {
-            <button mat-menu-item type="button" (click)="remove(comment)" data-comment-delete>
+            <button mat-menu-item type="button" [disabled]="busyIds.has(comment.id)" (click)="remove(comment)" data-comment-delete>
               <mat-icon>delete</mat-icon>{{ 'common.delete' | translate }}
             </button>
           } @else {

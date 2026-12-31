@@ -34,7 +34,7 @@
             {{ 'offers.publisher.addToCrm' | translate }}
           </a>
         }
-        <button mat-stroked-button type="button" (click)="toggleBlock()" [disabled]="busy" data-publisher-block>
+        <button mat-stroked-button type="button" (click)="toggleBlock()" [disabled]="busy" [attr.aria-pressed]="!!publisher.blockId" data-publisher-block>
           <mat-icon>{{ publisher.blockId ? 'visibility' : 'block' }}</mat-icon>
           {{ (publisher.blockId ? 'offers.publisher.unblock' : 'offers.publisher.block') | translate }}
         </button>

@@ -247,7 +247,7 @@
       [matTooltip]="(offer.saved ? 'offers.card.unsave' : 'offers.card.save') | translate">
       <mat-icon>{{ offer.saved ? 'bookmark' : 'bookmark_border' }}</mat-icon>
     </button>
-    <button mat-icon-button type="button" class="hide-button" (click)="toggleHidden.emit(offer)"
+    <button mat-icon-button type="button" class="hide-button" (click)="toggleHidden.emit(offer)" [attr.aria-pressed]="offer.hidden"
       [attr.aria-label]="(offer.hidden ? 'offers.card.unhide' : 'offers.card.hide') | translate"
       [matTooltip]="(offer.hidden ? 'offers.card.unhide' : 'offers.card.hide') | translate">
       <mat-icon>{{ offer.hidden ? 'visibility' : 'visibility_off' }}</mat-icon>

@@ -272,7 +272,7 @@ describe('InvoicesComponent', () => {
     closing('2026-10-27');
     invoiceService.issue.and.returnValue(of({ ...draft, status: 'ISSUED', number: 'F2026-0004' }));
     component.issue(draft);
-    expect(invoiceService.issue).toHaveBeenCalledWith(1, '2026-10-27');
+    expect(invoiceService.issue).toHaveBeenCalledWith(1, '2026-10-27', 2);
     expect(component.invoices.find(item => item.id === 1)?.number).toBe('F2026-0004');
 
     invoiceService.issue.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409,

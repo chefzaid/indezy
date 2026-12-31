@@ -36,13 +36,13 @@ describe('RecurringExpenseService', () => {
     expect(req.request.body).toEqual({});
     req.flush({});
 
-    service.confirmRecurring(4, '2026-10').subscribe();
+    service.confirmRecurring(4, '2026-10', 7).subscribe();
     req = http.expectOne(`${api}/recurring/4/confirm`);
-    expect(req.request.body).toEqual({ month: '2026-10' });
+    expect(req.request.body).toEqual({ month: '2026-10', version: 7 });
     req.flush({});
   });
 
-  it('manages forwarding addresses and forwarded expense drafts', () => {
+  it('manages forwarding addresses and forwarded expense drafts with version forwarding', () => {
     service.forwardingAddress().subscribe();
     const addr = http.expectOne(`${api}/forwarding-address`);
     expect(addr.request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
@@ -61,12 +61,17 @@ describe('RecurringExpenseService', () => {
     expect(req.request.body).toEqual({});
     req.flush({});
 
-    service.confirmForwarded(9, 120.5).subscribe();
+    service.confirmForwarded(9, 120.5, 3).subscribe();
     req = http.expectOne(`${api}/forwarded/9/confirm`);
-    expect(req.request.body).toEqual({ amountTtc: 120.5 });
+    expect(req.request.body).toEqual({ amountTtc: 120.5, version: 3 });
     req.flush({});
 
     service.dismissForwarded(9).subscribe();
     http.expectOne(`${api}/forwarded/9/dismiss`).flush(null);
+
+    service.dismissForwarded(9, 5).subscribe();
+    const dismissReq = http.expectOne(r => r.url === `${api}/forwarded/9/dismiss` && r.params.get('version') === '5');
+    expect(dismissReq.request.method).toBe('POST');
+    dismissReq.flush(null);
   });
 });

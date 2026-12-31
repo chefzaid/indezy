@@ -68,7 +68,7 @@ import { dashedWords } from '../../shared/utils/dashed-words';
                 }
                 {{ 'cvShares.page.word' | translate }}
               </button>
-              <button mat-stroked-button type="button" (click)="togglePreview()" [disabled]="previewLoading" data-shared-cv-preview>
+              <button mat-stroked-button type="button" (click)="togglePreview()" [disabled]="previewLoading" [attr.aria-expanded]="!!previewUrl" data-shared-cv-preview>
                 @if (previewLoading) {
                   <mat-spinner diameter="18" [attr.aria-label]="'common.loading' | translate"></mat-spinner>
                 } @else {

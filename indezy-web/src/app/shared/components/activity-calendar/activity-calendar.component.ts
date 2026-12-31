@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, LOCALE_ID, OnChanges, Output, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, EventEmitter, Input, LOCALE_ID, OnChanges, Output, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet, formatDate } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ActivityReportDay, PublicHoliday } from '../../../models/activity-report.models';
-import { fromIsoDate } from '../../locale/app-locale';
+import { fromIsoDate, resolvedLocale } from '../../locale/app-locale';
 import { dayParts, dayState, isWeekend, isWithinMission, monthWeeks } from './activity-calendar.util';
 
 /** One day of the month as shown: what was recorded, and why it is not a business day. */
@@ -48,13 +49,29 @@ export class ActivityCalendarComponent implements OnChanges {
 
   private readonly locale = inject(LOCALE_ID);
   private readonly translate = inject(TranslateService);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   weeks: (CalendarCell | null)[][] = [];
   weekdayNames: string[] = [];
 
+  constructor() {
+    this.translate.onLangChange?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.year && this.month) {
+        this.ngOnChanges();
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  private get activeLocale(): string {
+    return resolvedLocale(this.translate, this.locale);
+  }
+
   ngOnChanges(): void {
     // 2024-01-01 was a Monday.
-    this.weekdayNames = Array.from({ length: 7 }, (_, index) => formatDate(new Date(2024, 0, 1 + index), 'EEE', this.locale));
+    const locale = this.activeLocale;
+    this.weekdayNames = Array.from({ length: 7 }, (_, index) => formatDate(new Date(2024, 0, 1 + index), 'EEE', locale));
     const holidays = new Map(this.holidays.map(holiday => [holiday.date, holiday.holiday]));
     this.weeks = monthWeeks(this.year, this.month)
       .map(week => week.map(date => date ? this.cell(date, dayParts(this.days, date), holidays.get(date)) : null));
@@ -93,7 +110,7 @@ export class ActivityCalendarComponent implements OnChanges {
       holidayKey,
       off: isWeekend(date) || !!holiday,
       outsideMission,
-      description: `${formatDate(fromIsoDate(date)!, 'fullDate', this.locale)} : ${details.join(', ')}`
+      description: `${formatDate(fromIsoDate(date)!, 'fullDate', this.activeLocale)} : ${details.join(', ')}`
     };
   }
 }

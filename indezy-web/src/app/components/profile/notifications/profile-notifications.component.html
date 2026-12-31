@@ -103,6 +103,6 @@
       </div>
     }
     <mat-divider></mat-divider>
-    <app-push-toggle></app-push-toggle>
+    <app-push-toggle (userMutated)="onChildUserMutated()"></app-push-toggle>
   </mat-card-content>
 </mat-card>

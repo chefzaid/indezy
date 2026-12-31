@@ -1643,6 +1643,7 @@
       "empty": "No publisher hidden.",
       "loadError": "The hidden publishers could not be loaded.",
       "unblocked": "Offers from {{publisher}} are back in your feed",
+      "unblockConfirm": "Show offers from {{publisher}} in your feed again?",
       "sites": "Choose the job boards of your feed"
     },
     "availabilityDate": "Available from",
@@ -5493,7 +5494,8 @@
       "notInterestedDone": "Hidden: For you will show fewer posts like this one.",
       "undo": "Undo",
       "refreshPreview": "Refresh link preview",
-      "dismissPreview": "Remove link preview"
+      "dismissPreview": "Remove link preview",
+      "dismissPreviewConfirm": "Remove the link preview card from this post?"
     },
     "savedPosts": {
       "title": "Saved posts",
@@ -5620,6 +5622,7 @@
       "markAllRead": "Mark all as read",
       "menu": "More about this notification",
       "dismiss": "Delete this notification",
+      "dismissConfirm": "Delete this notification?",
       "turnOff": "Turn off notifications like this",
       "turnedOff": "You will no longer get these notifications. Profile → Network turns them back on.",
       "actionError": "That could not be done. Try again.",

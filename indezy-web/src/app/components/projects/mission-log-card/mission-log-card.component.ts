@@ -109,7 +109,7 @@ import { CopyService } from '../../../shared/services/copy.service';
                     <span class="ml-cra-pill">CRA</span>
                   }
                   <span class="ml-spacer"></span>
-                  <button mat-icon-button type="button" (click)="remove(e)"
+                  <button mat-icon-button type="button" [disabled]="deletingIds().has(e.id)" (click)="remove(e)"
                     [attr.aria-label]="'common.delete' | translate">
                     <mat-icon>delete_outline</mat-icon>
                   </button>
@@ -160,7 +160,7 @@ export class MissionLogCardComponent implements OnChanges {
   private readonly notifications = inject(NotificationService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly copier = inject(CopyService);
-  private readonly deletingIds = new Set<number>();
+  readonly deletingIds = signal<ReadonlySet<number>>(new Set());
 
   readonly loading = signal(false);
   readonly saving = signal(false);
@@ -231,21 +231,29 @@ export class MissionLogCardComponent implements OnChanges {
   }
 
   remove(entry: MissionLogEntry): void {
-    if (this.deletingIds.has(entry.id)) { return; }
+    if (this.deletingIds().has(entry.id)) { return; }
     this.confirm.confirm({
       messageKey: 'missionLog.deleteConfirm',
       confirmKey: 'common.delete',
       danger: true
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-      if (!confirmed || this.deletingIds.has(entry.id)) { return; }
-      this.deletingIds.add(entry.id);
+      if (!confirmed || this.deletingIds().has(entry.id)) { return; }
+      this.deletingIds.update(set => new Set([...set, entry.id]));
       this.service.delete(this.projectId, entry.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
-          this.deletingIds.delete(entry.id);
+          this.deletingIds.update(set => {
+            const next = new Set(set);
+            next.delete(entry.id);
+            return next;
+          });
           this.entries.set(this.entries().filter(e => e.id !== entry.id));
         },
         error: () => {
-          this.deletingIds.delete(entry.id);
+          this.deletingIds.update(set => {
+            const next = new Set(set);
+            next.delete(entry.id);
+            return next;
+          });
           this.notifications.error('missionLog.deleteError');
         }
       });

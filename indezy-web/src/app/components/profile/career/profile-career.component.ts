@@ -8,7 +8,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslateModule } from '@ngx-translate/core';
-import { Observable, filter, switchMap } from 'rxjs';
+import { Observable, Subscription, filter, switchMap } from 'rxjs';
 import { Education, EducationDetails, Experience, ExperienceDetails } from '../../../models';
 import { CareerService } from '../../../services/career/career.service';
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
@@ -57,7 +57,7 @@ import { ExperienceDialogComponent } from './experience-dialog.component';
           </button>
           <mat-menu #positionMenu="matMenu">
             <button mat-menu-item type="button" (click)="editExperience(experience)"><mat-icon>edit</mat-icon><span>{{ 'common.edit' | translate }}</span></button>
-            <button mat-menu-item type="button" (click)="removeExperience(experience)"><mat-icon>delete</mat-icon><span>{{ 'common.delete' | translate }}</span></button>
+            <button mat-menu-item type="button" [disabled]="busyExperienceIds.has(experience.id)" (click)="removeExperience(experience)"><mat-icon>delete</mat-icon><span>{{ 'common.delete' | translate }}</span></button>
           </mat-menu>
         </mat-card>
       } @empty {
@@ -88,7 +88,7 @@ import { ExperienceDialogComponent } from './experience-dialog.component';
           </button>
           <mat-menu #schoolMenu="matMenu">
             <button mat-menu-item type="button" (click)="editEducation(education)"><mat-icon>edit</mat-icon><span>{{ 'common.edit' | translate }}</span></button>
-            <button mat-menu-item type="button" (click)="removeEducation(education)"><mat-icon>delete</mat-icon><span>{{ 'common.delete' | translate }}</span></button>
+            <button mat-menu-item type="button" [disabled]="busyEducationIds.has(education.id)" (click)="removeEducation(education)"><mat-icon>delete</mat-icon><span>{{ 'common.delete' | translate }}</span></button>
           </mat-menu>
         </mat-card>
       } @empty {
@@ -120,8 +120,10 @@ export class ProfileCareerComponent implements OnInit {
 
   experiences: Experience[] = [];
   educations: Education[] = [];
-  private readonly busyExperienceIds = new Set<number>();
-  private readonly busyEducationIds = new Set<number>();
+  readonly busyExperienceIds = new Set<number>();
+  readonly busyEducationIds = new Set<number>();
+  private experiencesSub: Subscription | null = null;
+  private educationsSub: Subscription | null = null;
 
   ngOnInit(): void {
     this.reload();
@@ -130,11 +132,13 @@ export class ProfileCareerComponent implements OnInit {
 
   /** Reads both lists again, e.g. once the profile import added to them. */
   reload(): void {
-    this.career.experiences().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.experiencesSub?.unsubscribe();
+    this.experiencesSub = this.career.experiences().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: experiences => this.show(() => this.experiences = experiences),
       error: () => this.notifications.error('career.loadError')
     });
-    this.career.educations().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.educationsSub?.unsubscribe();
+    this.educationsSub = this.career.educations().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: educations => this.show(() => this.educations = educations),
       error: () => this.notifications.error('career.loadError')
     });
@@ -188,6 +192,7 @@ export class ProfileCareerComponent implements OnInit {
         return;
       }
       this.busyExperienceIds.add(experience.id);
+      this.changes.markForCheck();
       this.career.deleteExperience(experience.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.busyExperienceIds.delete(experience.id);
@@ -247,6 +252,7 @@ export class ProfileCareerComponent implements OnInit {
         return;
       }
       this.busyEducationIds.add(education.id);
+      this.changes.markForCheck();
       this.career.deleteEducation(education.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.busyEducationIds.delete(education.id);

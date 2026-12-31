@@ -10,14 +10,14 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatDialog } from '@angular/material/dialog';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { ALL_SEASONS, SeasonSelection, SeasonService } from '../../../services/season/season.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { Season } from '../../../models/season.models';
 import { SeasonDialogComponent, SeasonDialogData } from '../season-dialog/season-dialog.component';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
-import { toIsoDate } from '../../../shared/locale/app-locale';
+import { resolvedLocale, toIsoDate } from '../../../shared/locale/app-locale';
 import { countKey } from '../../../shared/utils/count-key';
 
 /**
@@ -52,6 +52,7 @@ export class SeasonPickerComponent implements OnInit, OnChanges {
   loaded = false;
 
   private readonly locale = inject(LOCALE_ID);
+  private readonly translate = inject(TranslateService, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
   private reloadSub?: Subscription;
   saving = false;
@@ -196,8 +197,9 @@ export class SeasonPickerComponent implements OnInit, OnChanges {
 
   /** "12 Sep 2026 – now" style range for a season. */
   formatRange(season: Season): string {
-    const start = formatDate(season.startDate, 'mediumDate', this.locale);
-    return season.endDate ? `${start} – ${formatDate(season.endDate, 'mediumDate', this.locale)}` : start;
+    const locale = resolvedLocale(this.translate, this.locale);
+    const start = formatDate(season.startDate, 'mediumDate', locale);
+    return season.endDate ? `${start} – ${formatDate(season.endDate, 'mediumDate', locale)}` : start;
   }
 
   private openDialog(data: SeasonDialogData): void {

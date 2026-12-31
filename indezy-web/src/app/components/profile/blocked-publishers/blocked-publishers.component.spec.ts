@@ -6,20 +6,25 @@ import fr from '../../../../assets/i18n/fr.json';
 import { OfferPublisherBlock, publisherKey } from '../../../models/offer.models';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { OfferService } from '../../../services/offer/offer.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { BlockedPublishersComponent } from './blocked-publishers.component';
 
 describe('BlockedPublishersComponent', () => {
   let service: jasmine.SpyObj<OfferService>;
   let notifications: jasmine.SpyObj<NotificationService>;
+  let confirmDialog: jasmine.SpyObj<ConfirmDialogService>;
 
   function create(result: Observable<OfferPublisherBlock[]> = of([{ id: 8, name: 'Exemple Conseil' }])):
     ComponentFixture<BlockedPublishersComponent> {
     service = jasmine.createSpyObj('OfferService', ['blockedPublishers', 'blockPublisher', 'unblockPublisher']);
     service.blockedPublishers.and.returnValue(result);
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error']);
+    confirmDialog = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    confirmDialog.confirm.and.returnValue(of(true));
     TestBed.configureTestingModule({
       imports: [BlockedPublishersComponent, TranslateModule.forRoot()],
-      providers: [provideRouter([]), { provide: OfferService, useValue: service }, { provide: NotificationService, useValue: notifications }]
+      providers: [provideRouter([]), { provide: OfferService, useValue: service },
+        { provide: NotificationService, useValue: notifications }, { provide: ConfirmDialogService, useValue: confirmDialog }]
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('fr', fr);

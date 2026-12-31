@@ -57,8 +57,9 @@ export class ActivityReportService {
   }
 
   /** Back to draft: revokes the link and clears any approval or rejection. */
-  reopen(projectId: number, year: number, month: number): Observable<ActivityReport> {
-    return this.http.post<ActivityReport>(`${this.monthUrl(projectId, year, month)}/reopen`, null);
+  reopen(projectId: number, year: number, month: number, version?: number): Observable<ActivityReport> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.post<ActivityReport>(`${this.monthUrl(projectId, year, month)}/reopen`, null, options);
   }
 
   downloadPdf(projectId: number, year: number, month: number, includeMissionLog = false): Observable<Blob> {

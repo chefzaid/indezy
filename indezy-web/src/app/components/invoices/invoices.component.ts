@@ -281,14 +281,33 @@ export class InvoicesComponent implements OnInit {
   }
 
   issue(invoice: Invoice): void {
+    if (this.busyInvoiceIds.has(invoice.id)) {
+      return;
+    }
     const today = new Date().toLocaleDateString('sv');
     const data: InvoiceDateDialogData = { titleKey: 'invoices.issueTitle', messageKey: 'invoices.issueMessage', labelKey: 'invoices.issueDate',
       confirmKey: 'invoices.issue', date: today, max: today };
-    this.dialog.open(InvoiceDateDialogComponent, { data, width: '420px', maxWidth: '95vw' }).afterClosed().subscribe((date?: string) => {
-      if (date) {
-        this.apply(this.invoiceService.issue(invoice.id, date), 'invoices.issued');
-      }
-    });
+    this.dialog.open(InvoiceDateDialogComponent, { data, width: '420px', maxWidth: '95vw' }).afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((date?: string) => {
+        if (!date || this.busyInvoiceIds.has(invoice.id)) {
+          return;
+        }
+        this.busyInvoiceIds.add(invoice.id);
+        this.cdr.markForCheck();
+        const req = invoice.version !== undefined
+          ? this.invoiceService.issue(invoice.id, date, invoice.version)
+          : this.invoiceService.issue(invoice.id, date);
+        this.apply(req, 'invoices.issued',
+          () => {
+            this.busyInvoiceIds.delete(invoice.id);
+            this.cdr.markForCheck();
+          },
+          () => {
+            this.busyInvoiceIds.delete(invoice.id);
+            this.cdr.markForCheck();
+          });
+      });
   }
 
   /** Matches a bank statement with the invoices awaiting payment, then shows those marked paid from it. */

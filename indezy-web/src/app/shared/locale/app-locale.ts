@@ -55,6 +55,15 @@ export function activeLocale(translate?: ActiveLanguageSource | null): string {
   return getAppLocale(currentLanguage(translate));
 }
 
+/** Active formatting locale reacting live to toolbar language switches, falling back to an injected LOCALE_ID when no language is set yet. */
+export function resolvedLocale(translate?: ActiveLanguageSource | null, fallbackLocale?: string): string {
+  const raw = translate?.getCurrentLang?.() || translate?.currentLang;
+  if (raw === 'en' || raw === 'fr') {
+    return getAppLocale(raw);
+  }
+  return fallbackLocale || getAppLocale();
+}
+
 /**
  * Native date adapter that also understands day-first input (dd/MM/yyyy, dd.MM.yyyy,
  * dd-MM-yyyy) for non-US locales. The stock adapter relies on Date.parse, which reads

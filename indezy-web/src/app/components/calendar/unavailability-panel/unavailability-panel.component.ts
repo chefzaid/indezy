@@ -71,7 +71,7 @@ import { UNAVAILABILITY_KINDS, UnavailabilityKind, UnavailabilityPeriod } from '
                   @if (p.label) { — {{ p.label }} }
                   ({{ p.workingDays }} {{ 'unavailability.workingDays' | translate }})
                 </span>
-                <button mat-icon-button type="button" (click)="remove(p.id)" [attr.aria-label]="'common.delete' | translate">
+                <button mat-icon-button type="button" [disabled]="deletingIds().has(p.id)" (click)="remove(p.id)" [attr.aria-label]="'common.delete' | translate">
                   <mat-icon>delete_outline</mat-icon>
                 </button>
               </li>
@@ -96,7 +96,7 @@ export class UnavailabilityPanelComponent implements OnInit {
   private readonly notifications = inject(NotificationService, { optional: true });
   private readonly confirm = inject(ConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly deletingIds = new Set<number>();
+  readonly deletingIds = signal<ReadonlySet<number>>(new Set());
 
   readonly kinds = UNAVAILABILITY_KINDS;
   readonly periods = signal<UnavailabilityPeriod[]>([]);
@@ -143,22 +143,30 @@ export class UnavailabilityPanelComponent implements OnInit {
   }
 
   remove(id: number): void {
-    if (this.deletingIds.has(id)) { return; }
+    if (this.deletingIds().has(id)) { return; }
     this.confirm.confirm({
       messageKey: 'unavailability.deleteConfirm',
       confirmKey: 'common.delete',
       danger: true
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-      if (!confirmed || this.deletingIds.has(id)) { return; }
-      this.deletingIds.add(id);
+      if (!confirmed || this.deletingIds().has(id)) { return; }
+      this.deletingIds.update(set => new Set([...set, id]));
       this.service?.delete(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
-          this.deletingIds.delete(id);
+          this.deletingIds.update(set => {
+            const next = new Set(set);
+            next.delete(id);
+            return next;
+          });
           this.periods.update(list => list.filter(p => p.id !== id));
           this.changed.emit();
         },
         error: () => {
-          this.deletingIds.delete(id);
+          this.deletingIds.update(set => {
+            const next = new Set(set);
+            next.delete(id);
+            return next;
+          });
           this.notifications?.error('errors.deleteFailed');
         }
       });

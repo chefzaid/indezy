@@ -300,14 +300,22 @@ export class QuotesComponent implements OnInit {
   }
 
   send(quote: Quote): void {
+    if (this.busyQuoteIds.has(quote.id)) {
+      return;
+    }
     const today = new Date().toLocaleDateString('sv');
     const data: InvoiceDateDialogData = { titleKey: 'quotes.sendTitle', messageKey: 'quotes.sendMessage', labelKey: 'quotes.sendDate',
       confirmKey: 'quotes.send', date: today, max: today };
-    this.dialog.open(InvoiceDateDialogComponent, { data, width: '420px', maxWidth: '95vw' }).afterClosed().subscribe((date?: string) => {
-      if (date) {
-        this.apply(this.quoteService.send(quote.id, date), 'quotes.sent');
-      }
-    });
+    this.dialog.open(InvoiceDateDialogComponent, { data, width: '420px', maxWidth: '95vw' }).afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((date?: string) => {
+        if (date) {
+          const req = quote.version !== undefined
+            ? this.quoteService.send(quote.id, date, quote.version)
+            : this.quoteService.send(quote.id, date);
+          this.applyForQuote(quote.id, req, 'quotes.sent');
+        }
+      });
   }
 
   /** Opens an email dialog that sends the finalized quote with its PDF (and terms) automatically attached. */

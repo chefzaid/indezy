@@ -131,7 +131,8 @@ export class UserManagementService {
   }
 
   sendTestDigest(): Observable<void> {
-    return this.http.post<void>(`${this.API_URL}/notifications/test-digest`, null);
+    return this.http.post<void>(`${this.API_URL}/notifications/test-digest`, null)
+      .pipe(tap(() => this.syncUserVersion(null)));
   }
 
   unsubscribeAllEmails(): Observable<UserNotificationSettings> {

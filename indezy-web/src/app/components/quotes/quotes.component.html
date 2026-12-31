@@ -42,7 +42,7 @@
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{ 'common.search' | translate }}</mat-label>
           <mat-icon matPrefix>search</mat-icon>
-          <input matInput [ngModel]="searchQuery" (ngModelChange)="onSearchInput($event)" [attr.aria-label]="'common.search' | translate" data-quote-search>
+          <input matInput maxlength="200" [ngModel]="searchQuery" (ngModelChange)="onSearchInput($event)" [attr.aria-label]="'common.search' | translate" data-quote-search>
         </mat-form-field>
         @if (years.length > 1) {
           <mat-form-field appearance="outline" subscriptSizing="dynamic">

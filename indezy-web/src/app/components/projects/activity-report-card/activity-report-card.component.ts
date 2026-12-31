@@ -37,6 +37,7 @@ import {
 import { ActivityReportService } from '../../../services/activity-report/activity-report.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+import { resolvedLocale } from '../../../shared/locale/app-locale';
 import { ActivityCalendarComponent } from '../../../shared/components/activity-calendar/activity-calendar.component';
 import {
   ABSENCE_BRUSHES,
@@ -114,6 +115,10 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   private readonly location = inject(Location);
   private readonly document = inject(DOCUMENT);
   private readonly locale = inject(LOCALE_ID);
+
+  private get activeLocale(): string {
+    return resolvedLocale(this.translate, this.locale);
+  }
   private readonly destroy$ = new Subject<void>();
   private loadMonthSub?: Subscription;
 
@@ -207,7 +212,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   linkEmail(): { subject: string; body: string } {
     return buildActivityLinkEmail(
       this.translate,
-      this.locale,
+      this.activeLocale,
       this.monthLabel,
       this.project.role,
       this.liveTotals.worked,
@@ -236,12 +241,12 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   }
 
   formatMonth(year: number, month: number): string {
-    const label = formatDate(new Date(year, month - 1, 1), 'MMMM y', this.locale);
+    const label = formatDate(new Date(year, month - 1, 1), 'MMMM y', this.activeLocale);
     return label.charAt(0).toUpperCase() + label.slice(1);
   }
 
   formatDay(isoDateTime?: string): string {
-    return isoDateTime ? formatDate(isoDateTime, 'mediumDate', this.locale) : '';
+    return isoDateTime ? formatDate(isoDateTime, 'mediumDate', this.activeLocale) : '';
   }
 
   changeMonth(delta: number): void {
@@ -392,7 +397,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
 
   reopen(): void {
     const report = this.report;
-    if (!report) {
+    if (!report || this.isBusy) {
       return;
     }
     const validated = report.status === 'VALIDATED';
@@ -401,18 +406,21 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
       messageParams: { name: report.validatorName },
       danger: validated
     }).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
-      if (!confirmed) {
+      if (!confirmed || this.isBusy) {
         return;
       }
       this.isBusy = true;
-      this.reports.reopen(this.project.id!, this.year, this.month).pipe(takeUntil(this.destroy$)).subscribe({
+      const req = report.version !== undefined
+        ? this.reports.reopen(this.project.id!, this.year, this.month, report.version)
+        : this.reports.reopen(this.project.id!, this.year, this.month);
+      req.pipe(takeUntil(this.destroy$)).subscribe({
         next: reopened => {
           this.applyReport(reopened);
           this.isBusy = false;
           this.loadSavedReports();
           this.notifications.success('activityReports.reopened', 2500);
         },
-        error: () => this.fail('activityReports.reopenError')
+        error: (error: unknown) => this.fail('activityReports.reopenError', error)
       });
     });
   }

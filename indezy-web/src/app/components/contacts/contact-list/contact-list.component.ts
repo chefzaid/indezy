@@ -30,6 +30,7 @@ import { ListSelectionBarComponent } from '../../../shared/components/list-selec
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { relativeDay } from '../../../shared/utils/relative-time';
+import { resolvedLocale } from '../../../shared/locale/app-locale';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { countKey } from '../../../shared/utils/count-key';
 import { saveBlob } from '../../../shared/utils/download-file';
@@ -419,7 +420,7 @@ export class ContactListComponent implements OnInit, OnDestroy {
 
   /** How long ago the contact's latest exchange was, in words ("il y a 3 semaines"). */
   lastContact(contact: ContactDto): string {
-    return contact.lastContactedOn ? relativeDay(contact.lastContactedOn, this.locale) : '';
+    return contact.lastContactedOn ? relativeDay(contact.lastContactedOn, resolvedLocale(this.translate, this.locale)) : '';
   }
 
   get pageIds(): (number | undefined)[] {
