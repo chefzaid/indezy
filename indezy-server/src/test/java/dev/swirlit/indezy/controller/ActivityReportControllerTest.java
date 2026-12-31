@@ -178,7 +178,7 @@ class ActivityReportControllerTest {
 
     @Test
     void reopen_ShouldAnswerTheDraft() throws Exception {
-        when(activityReportService.reopen(7L, NOVEMBER)).thenReturn(report(ActivityReportStatus.DRAFT));
+        when(activityReportService.reopen(7L, NOVEMBER, null)).thenReturn(report(ActivityReportStatus.DRAFT));
 
         mockMvc.perform(post(BASE + "/2026/11/reopen"))
             .andExpect(status().isOk())

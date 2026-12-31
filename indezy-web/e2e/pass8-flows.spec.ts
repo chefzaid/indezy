@@ -62,7 +62,8 @@ test.describe('Pass 8 extended end-to-end flows', () => {
       wonProject['version'] = 2;
       await route.fulfill({ json: wonProject });
     });
-    await page.route('**/api/projects/77/resume', async route => {
+    await page.route('**/api/projects/77/resume*', async route => {
+      expect(new URL(route.request().url()).searchParams.get('version')).toBe('2');
       resumed = true;
       wonProject['endedOn'] = null;
       wonProject['endReason'] = null;

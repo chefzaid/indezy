@@ -164,7 +164,7 @@ class ProjectBoardServiceTest extends ProjectServiceTestSupport {
         assertThat(ownedB.getBoardPosition()).isZero();
         assertThat(ownedA.getBoardPosition()).isEqualTo(1);
         assertThat(foreign.getBoardPosition()).isNull();
-        verify(projectRepository).saveAll(any());
+        verify(projectRepository).saveAllAndFlush(any());
     }
 
     @Test

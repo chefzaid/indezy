@@ -91,7 +91,7 @@ class InterviewStepControllerTest {
     @Test
     void reorderAndDownloadIcsCoverNullStepIdsAndMissingOrPresentCalendarService() {
         var nullReorder = new InterviewStepController.ReorderRequest(null);
-        assertThat(nullReorder.stepIds()).isEmpty();
+        assertThat(nullReorder.stepIds()).isNull();
         when(interviewStepService.reorder(1L, List.of(2L, 1L))).thenReturn(List.of(step));
         assertThat(interviewStepController.reorderSteps(1L, new InterviewStepController.ReorderRequest(List.of(2L, 1L))))
             .containsExactly(step);

@@ -338,7 +338,7 @@ class AutopilotServiceBranchTest {
         cNoClient.setId(7L);
         cNoClient.setFirstName("Sam");
         cNoClient.setLastName("Lee");
-        when(contacts.findAllById(any())).thenReturn(List.of(cNoClient));
+        when(contacts.findWithClientByIdInAndFreelanceId(any(), eq(20L))).thenReturn(List.of(cNoClient));
         when(interactions.recordedSince(any(), any())).thenReturn(java.util.Map.of());
 
         AutopilotPack pMissingOffer = new AutopilotPack();

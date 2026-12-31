@@ -397,8 +397,7 @@ class PdfRenderersBranchTest {
                     dev.swirlit.indezy.model.BlockStyle.Color.GREY,
                     false,
                     dev.swirlit.indezy.model.BlockStyle.Family.DOCUMENT);
-                org.springframework.test.util.ReflectionTestUtils.invokeMethod(
-                    page, "styled", "Notes", List.of("Mentions grises alignées à droite"), greyRightShaded);
+                BillingPageBlocks.styled(page, "Notes", List.of("Mentions grises alignées à droite"), greyRightShaded);
 
                 // Tall shaded+framed block exceeding page height (whole == false on L482 & L500)
                 var tallBox = new dev.swirlit.indezy.model.BlockStyle(
@@ -412,7 +411,7 @@ class PdfRenderersBranchTest {
                 for (int i = 0; i < 80; i++) {
                     manyLines.add("Ligne longue de conditions générales numéro " + i + " pour dépasser la hauteur d'une page A4.");
                 }
-                org.springframework.test.util.ReflectionTestUtils.invokeMethod(page, "styled", "CGV", manyLines, tallBox);
+                BillingPageBlocks.styled(page, "CGV", manyLines, tallBox);
             }
             assertThat(doc.getNumberOfPages()).isGreaterThan(1);
         }

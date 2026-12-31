@@ -340,9 +340,10 @@ test.describe('Pass 12 extended end-to-end flows', () => {
         await route.fulfill({ status: 204, body: '' });
       }
     });
-    await page.route('**/api/projects/1/cv-versions/71/reviewed', async route => {
+    await page.route('**/api/projects/1/cv-versions/71/reviewed*', async route => {
+      expect(new URL(route.request().url()).searchParams.get('version')).toBe('1');
       reviewed = true;
-      versions = [{ ...versions[0], changes: [] }];
+      versions = [{ ...versions[0], changes: [], version: 2 }];
       await route.fulfill({ json: versions[0] });
     });
 
