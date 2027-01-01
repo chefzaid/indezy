@@ -134,7 +134,7 @@ on load, a visitor without one stays on the login screen, and signing out of a s
 platform's session too. The
 profile page has the 11 tabs **Personal information**, **Security**, **Preferences**, **Notifications**,
 **Offer feed**, **Emails**, **Billing**, **Public profile**, **Network**, **Privacy** and **Account**, where **Export my data** downloads every piece of the
-account's data as JSON, the prospection campaigns with their results and contacts (`prospectionCampaigns`) and the emails waiting to go (`scheduledEmails`) included, the opportunities with their interview steps and checklists (`projects`), the co-optations (`projectReferrals`), the reviews of companies written (`networkReviews`) and the network's drafts (`networkDrafts`) too. What else the member did in the network goes under `networkOtherActivity` (events organized and answered, invitations sent, blocks and mutes by handle, reports made, follow requests, communities, votes, missions taken, reactions to messages, posts set aside, held for moderation or edited, files), what the AI wrote and read under `ai` (offer verdicts, the autopilot's drafts and packs, the emails forwarded to the inbox address), and the webhooks, API tokens (their name, never their secret) and CV share links each under their own key. `UserDataExportTablesTest` names, for every table holding an account's data, the export key that carries it or why it is left out (derived, technical, a file downloaded where it lives, a secret), and the few not carried yet: a table added to the account's purge and to none of them fails it.
+account's data as JSON, the prospection campaigns with their results and contacts (`prospectionCampaigns`), the emails waiting to go (`scheduledEmails`, including `body`), all retained `account_sessions` (ended/expired within 30 days included), anonymous visitor `support_requests` matching the account's email, the opportunities with their interview steps and checklists (`projects`), the co-optations (`projectReferrals`), the reviews of companies written (`networkReviews`) and the network's drafts (`networkDrafts`) too. What else the member did in the network goes under `networkOtherActivity` (events organized and answered, invitations sent, blocks and mutes by handle, reports made, follow requests, communities, votes, missions taken, reactions to messages, posts set aside, held for moderation or edited, files), what the AI wrote and read under `ai` (offer verdicts, the autopilot's drafts and packs, the emails forwarded to the inbox address), and the webhooks, API tokens (their name, never their secret) and CV share links each under their own key. `UserDataExportTablesTest` names, for every table holding an account's data, the export key that carries it or why it is left out (derived, technical, a file downloaded where it lives, a secret), and the few not carried yet: a table added to the account's purge and to none of them fails it.
 
 ### Account Deletion
 
@@ -1516,16 +1516,16 @@ data** card shows the legal basis (legitimate interest by default, consent or co
 never offered in **Email my ESN contacts**), **Download their data** (a
 JSON file of what the workspace holds about them, without other people's names) and **Erase on their request** (the
 contact goes with their exchanges, links, queued drafts, scheduled emails, campaign recipients, network invitations,
-testimonials, and linked/email-matched PII across bookings, subcontracting records, mission portal links, shared
+testimonials, and linked/email-matched PII across bookings, subcontracting records, project referrals (`referrer`, `note`), mission portal links, shared
 compliance packs, shared CV links, forwarded expense drafts, inbox watcher records, and activity report validator
-names/comments). Both requests are recorded in the account's activity by the contact's
+names/comments, plus clearing email bounce/complaint diagnostics). Both requests are recorded in the account's activity by the contact's
 number only. The `{{privacyNotice}}` email variable tells a recipient who keeps their details, why, and how to see,
 correct or erase them.
 
 **Profile → Preferences → Anonymize contacts without exchange for** sets a retention period: never, 1, 2,
 3 or 5 years (3 years for accounts created since 2026-11-21, never for older ones, as the CNIL advises for prospects). Every night at 03:45 Paris time, a contact with no exchange, change or related opportunity change for that
-long loses their name, email, phone, notes, exchange summaries, link notes, network invitations, and linked/email-matched
-PII across bookings, subcontracting records, mission portal links, shared compliance packs, shared CV links,
+long loses their name, email, phone, notes, email bounce/complaint diagnostics, exchange summaries, link notes, network invitations, and linked/email-matched
+PII across bookings, subcontracting records, project referrals (`referrer`, `note`), mission portal links, shared compliance packs, shared CV links,
 testimonials, forwarded expense drafts, inbox watcher records, and activity report validator names/comments; the
 contact and its exchanges' dates and
 channels stay, so counts and org charts keep their shape.
@@ -1790,17 +1790,18 @@ options set the Indezy address, and optionally a personal API token (kept in the
 
 **Fill this form with my Indezy profile** (from the extension toolbar popup or right-click menu) is the form co-pilot.
 The toolbar popup also offers **Add to pipeline** (which captures up to 20,000 characters of visible page text, forwarded
-via the `#posting=` URL fragment to prefill login-walled postings) and an inline **CV profile** switcher. With that token (one with no
-part ticked) it reads `GET /api/application-profile` (name, email, phone, city, LinkedIn, GitHub, website, title, target
-daily rate, availability; nothing else of the profile), then fills the page's empty fields by what each says it is
-(`autocomplete`, name, id, placeholder, label, in French or English: `extension/fill.js`), and puts the CV
-(`GET /api/application-profile/cv`: the CV profile picked in the options as `profileId` (**CV to attach to application forms**, listed from
-`GET /api/application-profile/cv-profiles`, archived ones left out; one deleted since or of another workspace is ignored), else the one
-kept on the profile, else the CV profile closest to the posting, its skills
-read in the page's first 2,000 characters sent as `posting` (the default profile without one, the download kept in the
-profile's history), else the named dossier de compétences in French) in the
-first empty file field asking for one ("CV", "résumé", "curriculum"); never a password, another file, a
-hidden, read-only or disabled field, a text area (a cover letter) or one already typed in, and never sends the form. A
+via the `#posting=` URL fragment to prefill login-walled postings), a **Glassdoor snapshot** importer on Glassdoor pages,
+and inline **CV profile**, **Layout** (`NAMED`/`ANONYMOUS`) and **Format** (`PDF`/`DOCX`) selectors. With a read-only
+personal API token (holding the dedicated **`EXTENSION`** scope) it reads `GET /api/application-profile` (name, email,
+phone, city, address, company, LinkedIn, GitHub, website, title, bio, skills, target daily rate, availability, and
+preferred language), then fills the page's empty fields — including open Shadow DOM inputs and bio/skills `<textarea>`s —
+by what each says it is (`autocomplete`, name, id, placeholder, label, `aria-labelledby`, in French or English:
+`extension/fill.js`), and attaches the CV (`GET /api/application-profile/cv`, choosing in order: explicit `kept=true`,
+the `profileId` picked in the options/popup listed from `GET /api/application-profile/cv-profiles`, the CV profile
+closest to the posting's first 2,000 characters sent as `posting`, the kept CV file when `NAMED` and matching format,
+or a generated dossier de compétences in the user's preferred language) in the first empty file field asking for a CV or
+accepting a matching PDF/DOCX/ODT dropzone upload; never a password, a cover-letter/ID/compliance file input, a
+hidden/collapsed, read-only or disabled field, or one already typed in, and never submits the form. A
 note in the page says how many fields it filled (or why it could not), and Indezy's new opportunity form for the page
 opens beside it, unfocused, to keep the application. Another Indezy than the usual one (or a local one) is reached once
 the browser allows its address, asked when the options are saved. Publishing it in the Chrome Web Store waits on a decision (TODO.md, Needs Input).

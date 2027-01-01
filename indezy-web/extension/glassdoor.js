@@ -49,6 +49,10 @@ function parseReviewCount(raw) {
     return null;
   }
   const compact = String(raw).toLowerCase().replace(/\s+/g, '').replace(',', '.');
+  const mMatch = compact.match(/^(\d+(?:\.\d+)?)m$/);
+  if (mMatch) {
+    return Math.round(Number.parseFloat(mMatch[1]) * 1_000_000);
+  }
   const kMatch = compact.match(/^(\d+(?:\.\d+)?)k$/);
   if (kMatch) {
     return Math.round(Number.parseFloat(kMatch[1]) * 1000);
@@ -71,24 +75,24 @@ export function parseGlassdoorSnapshot({ title = '', text = '', url = '' }) {
   }
   const cleanText = String(text || '').replace(/\u00a0/g, ' ');
   const cleanTitle = String(title || '').trim();
-  const prefixMatch = cleanTitle.match(/^(?:Working at|Travailler chez|Avis\s+(?:d['’]employ[ée]s|de\s+salari[ée]s)\s+chez|Avis(?:\s+sur)?)\s+([^|–—:]+)/i);
-  const suffixMatch = cleanTitle.match(/^([^|–—:]+?)(?:\s*:\s*|\s+)(?:Avis|Reviews)\b/i);
+  const prefixMatch = cleanTitle.match(/^(?:Working at|Travailler chez|Pr[ée]sentation\s+(?:de\s+|d['’])|Avis\s+(?:d['’]employ[ée]s|de\s+salari[ée]s)\s+chez|Avis(?:\s+sur)?)\s*([^|–—:]+)/i);
+  const suffixMatch = cleanTitle.match(/^([^|–—:]+?)(?:\s*:\s*(?:salaires|avis|avantages|reviews|salaries|overview)|\s+(?:Avis|Reviews))\b/i);
   const rawCompany = (prefixMatch?.[1] ?? suffixMatch?.[1] ?? '').trim();
   const companyName = rawCompany.replace(/\s+-\s+.*$/, '').trim() || null;
 
-  const overallMatch = cleanText.match(/(?:Note globale|Overall rating|\bRating\b)[^\d]{0,20}([1-5][.,]\d)/i)
-    ?? cleanText.match(/\b([1-5][.,]\d)\s*(?:\/\s*5|★)/);
+  const overallMatch = cleanText.match(/(?:Note globale|Overall rating|\bRating\b)[^\d]{0,20}([1-5](?:[.,]\d)?)\b/i)
+    ?? cleanText.match(/\b([1-5](?:[.,]\d)?)\s*(?:\/\s*5|★)/);
   const overallRating = parseRating(overallMatch?.[1]);
 
-  const recommendMatch = cleanText.match(/(\d{1,3})\s*%\s*(?:recommandent|recommend to a friend|would recommend)/i)
-    ?? cleanText.match(/(?:Recommanderait|Recommend to a friend)[^\d]{0,20}(\d{1,3})\s*%/i);
+  const recommendMatch = cleanText.match(/(\d{1,3})\s*%\s*(?:recommand(?:ent|erai(?:t|ent))|recommend to a friend|would recommend)/i)
+    ?? cleanText.match(/(?:Recommand(?:ent|erai(?:t|ent))\s+[àa]\s+un\s+ami|Recommandation|Recommanderait|Recommend to a friend)[^\d]{0,20}(\d{1,3})\s*%/i);
   const recommendPercent = parsePercent(recommendMatch?.[1]);
 
-  const ceoMatch = cleanText.match(/(\d{1,3})\s*%\s*(?:approuvent|approve of CEO)/i)
-    ?? cleanText.match(/(?:Approbation\s+(?:du|de\s+la)\s+PDG|Approve of CEO)[^\d]{0,20}(\d{1,3})\s*%/i);
+  const ceoMatch = cleanText.match(/(\d{1,3})\s*%\s*(?:approuv(?:ent|e)|approve of CEO|CEO approval)/i)
+    ?? cleanText.match(/(?:Approbation\s+(?:du|de\s+la)\s+PDG|Approuve\s+(?:le|la)\s+PDG|Approve of CEO|CEO approval)[^\d]{0,20}(\d{1,3})\s*%/i);
   const ceoApprovalPercent = parsePercent(ceoMatch?.[1]);
 
-  const countMatch = cleanText.match(/(?:^|[^\d.,])(\d+(?:[.,]\d+)?[ \t\u202f]*k|\d{1,3}(?:[ \t\u202f.,]\d{3})+|\d+)[ \t\u202f]*(?:avis|reviews)\b/i);
+  const countMatch = cleanText.match(/(?:^|[^\d.,])(\d+(?:[.,]\d+)?[ \t\u202f]*[km]|\d{1,3}(?:[ \t\u202f.,]\d{3})+|\d+)[ \t\u202f]*(?:avis|reviews)\b/i);
   const reviewCount = parseReviewCount(countMatch?.[1]);
 
   if (overallRating === null) {

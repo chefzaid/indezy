@@ -83,8 +83,15 @@ export function fillFields(values, cv) {
   const splitCamel = value => value ? value.replace(/([a-z\d])([A-Z])/g, '$1 $2') : '';
   const describe = field => {
     const labels = [...(field.labels ?? [])].map(label => label.textContent).join(' ');
+    const root = typeof field.getRootNode === 'function' ? field.getRootNode() : null;
     const labelledBy = (field.getAttribute('aria-labelledby') || '').trim().split(/\s+/).filter(Boolean)
-      .map(id => (typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById(id)?.textContent : '') || '')
+      .map(id => {
+        const inRoot = root && typeof root.getElementById === 'function' ? root.getElementById(id) : null;
+        const inDoc = !inRoot && typeof document !== 'undefined' && typeof document.getElementById === 'function'
+          ? document.getElementById(id)
+          : null;
+        return (inRoot ?? inDoc)?.textContent || '';
+      })
       .join(' ');
     return [splitCamel(field.name), splitCamel(field.id), field.placeholder, field.getAttribute('aria-label'), labelledBy, labels]
       .filter(Boolean).join(' ')
@@ -112,15 +119,19 @@ export function fillFields(values, cv) {
     return out;
   };
   let filled = 0;
-  // The CV goes to the first empty file field asking for a CV or accepting matching PDF/DOCX dropzone uploads.
+  // The CV goes to the first empty file field asking for a CV or accepting matching PDF/DOCX/ODT dropzone uploads.
   if (cv?.base64) {
-    const isWord = /wordprocessingml|msword/i.test(String(cv.type || '')) || /\.docx?$/i.test(String(cv.name || ''));
+    const isOdt = /opendocument/i.test(String(cv.type || '')) || /\.odt$/i.test(String(cv.name || ''));
+    const isWord = !isOdt && (/wordprocessingml|msword/i.test(String(cv.type || '')) || /\.docx?$/i.test(String(cv.name || '')));
     const acceptsCv = (accept, allowWildcard = false) => {
       if (!accept) {
         return false;
       }
       if (allowWildcard && /(?:^|,\s*)(?:\*\/\*|application\/\*)(?:$|,|\s)/i.test(accept)) {
         return true;
+      }
+      if (isOdt) {
+        return /\.odt\b|application\/vnd\.oasis\.opendocument\.text/i.test(accept);
       }
       return isWord
         ? /\.docx?\b|application\/(msword|vnd\.openxmlformats-officedocument\.wordprocessingml\.document)/i.test(accept)
@@ -160,7 +171,10 @@ export function fillFields(values, cv) {
     const type = isTextarea ? 'textarea' : (field.getAttribute('type') || 'text').toLowerCase();
     const isHidden = (() => {
       const style = typeof getComputedStyle === 'function' ? getComputedStyle(field) : null;
-      if (style && (style.display === 'none' || style.visibility === 'hidden')) {
+      if (style && (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse')) {
+        return true;
+      }
+      if (typeof field.checkVisibility === 'function' && !field.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true })) {
         return true;
       }
       if (field.offsetParent === null) {

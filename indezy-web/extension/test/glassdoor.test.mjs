@@ -114,6 +114,28 @@ test('extracts French and English Glassdoor summary metrics from visible text', 
     url: 'https://www.glassdoor.fr/Avis/Sopra-Steria-Avis-E99.htm'
   });
   assert.equal(frSalariesChez.companyName, 'Sopra Steria');
+
+  const frPresentation = parseGlassdoorSnapshot({
+    title: 'Présentation de Capgemini | Glassdoor',
+    text: 'Note globale 4 · 1,2 M avis · 71 % recommanderaient à un ami · Approuve la PDG : 84 %',
+    url: 'https://www.glassdoor.fr/Pr%C3%A9sentation/Capgemini.htm'
+  });
+  assert.equal(frPresentation.companyName, 'Capgemini');
+  assert.equal(frPresentation.overallRating, 4);
+  assert.equal(frPresentation.reviewCount, 1_200_000);
+  assert.equal(frPresentation.recommendPercent, 71);
+  assert.equal(frPresentation.ceoApprovalPercent, 84);
+
+  const frSalairesColon = parseGlassdoorSnapshot({
+    title: 'Capgemini : salaires, avis, avantages | Glassdoor',
+    text: '5 ★ · 1.5M reviews · Recommandation : 76 % · CEO approval: 88%',
+    url: 'https://www.glassdoor.fr/Avis/Capgemini.htm'
+  });
+  assert.equal(frSalairesColon.companyName, 'Capgemini');
+  assert.equal(frSalairesColon.overallRating, 5);
+  assert.equal(frSalairesColon.reviewCount, 1_500_000);
+  assert.equal(frSalairesColon.recommendPercent, 76);
+  assert.equal(frSalairesColon.ceoApprovalPercent, 88);
 });
 
 test('builds an Indezy import URL carrying the captured Glassdoor metrics', () => {

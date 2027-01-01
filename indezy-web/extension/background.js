@@ -104,10 +104,14 @@ async function readCv(token, posting) {
     }
     const name = parseContentDispositionFilename(response.headers.get('Content-Disposition'));
     const contentType = response.headers.get('Content-Type') ?? 'application/pdf';
-    if (!/(pdf|wordprocessingml|msword|octet-stream)/i.test(contentType)) {
+    if (!/(pdf|wordprocessingml|msword|opendocument\.text|octet-stream)/i.test(contentType)) {
       return null;
     }
-    const fallbackName = /wordprocessingml|msword/i.test(contentType) ? 'cv.docx' : 'cv.pdf';
+    const fallbackName = /opendocument/i.test(contentType)
+      ? 'cv.odt'
+      : /wordprocessingml|msword/i.test(contentType)
+        ? 'cv.docx'
+        : 'cv.pdf';
     const bytes = new Uint8Array(await response.arrayBuffer());
     if (!bytes.length) {
       return null;

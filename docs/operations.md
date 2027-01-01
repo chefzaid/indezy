@@ -71,8 +71,10 @@ routes without Micrometer truncation. The dashboard's **Response Time** shows th
 **Slowest Routes** the five slowest routes (excluding actuator, `/attachments`, `/network/stream` SSE connections, AI
 LLM calls `/ai/.*`, `/ai-(summary|review)`, `/network/reviews/client/.*/polish`, `/mission-log/synthesize`,
 `/cv-profiles/.*/translate`, ClamAV-scanned/50 MB upload & public download/ZIP/export routes `/network/files.*`,
-`/public/network-files.*`, `/compliance-documents.*`, `/public/compliance-packs.*`, `/expenses/receipts.*`,
-`/contract-analysis.*`, `/profile-import.*`, `/users/{import,export,cv}`, `/facturx-check`, and billing asset uploads)
+`/public/network-files.*`, `/compliance-documents.*`, `/public/compliance-packs.*`, `/public/mission-portal/.*/compliance/.*`,
+`/application-profile/cv`, `/public/profiles/.*/cv.pdf`, `/expenses/receipts.*`, `/contract-analysis.*`, `/profile-import.*`,
+`/users/{import,export,cv}`, `/facturx-check`, billing asset uploads, PDF style previews (`/invoices/style-preview`), and
+synchronous external-HTTP lookups (`/offers/link`, `/network/posts/.*/preview/refresh`, `/clients/.*/health`, `/companies/search`))
 and **Server Errors by Route** the routes answering 5xx (excluding actuator).
 Seven more rules in [`infra/alerts.yaml`](../infra/alerts.yaml) (10 rules total) watch API availability, latency,
 connection-pool health, JVM memory, and malware scanning: `IndezyApiErrors` (> 5 % 5xx over 10 min with ≥ 20 requests),
@@ -216,7 +218,8 @@ runbook) or a release to roll back.
 The 95th percentile of the API's requests (excluding actuator, `/attachments`,
 `/network/stream` SSE, AI LLM routes including `/ai/.*`, `ai-summary`/`ai-review`,
 review polish, mission-log synthesis, and CV translation, ClamAV-scanned uploads,
-public 50 MB/ZIP downloads, and large workspace imports/exports) stayed over a second for 15 minutes. The **Slowest Routes** panel of the
+public 50 MB/ZIP/CV downloads, PDF style previews, synchronous external-HTTP lookups (`/offers/link`, link preview refreshes,
+company directory/health checks), and large workspace imports/exports) stayed over a second for 15 minutes. The **Slowest Routes** panel of the
 **Indezy Overview** dashboard names them; the offer search under concurrent use
 is the known one (its target is 300 ms, see the TODO). Check the pod's CPU
 throttling and the database's load before scaling the Deployment.

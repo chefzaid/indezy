@@ -744,3 +744,80 @@ test('guards primary CV matcher against NON_CV_FILE, narrows url/person-name heu
     globalThis.getComputedStyle = OriginalGetComputedStyle;
   }
 });
+
+test('matches ODT kept CVs, resolves Shadow DOM aria-labelledby, and skips visibility:collapse or checkVisibility()=false', () => {
+  const makeField = (attrs = {}, extra = {}) => ({
+    tagName: 'INPUT',
+    name: attrs.name ?? '',
+    id: attrs.id ?? '',
+    placeholder: attrs.placeholder ?? '',
+    value: '',
+    disabled: false,
+    readOnly: false,
+    offsetParent: {},
+    files: [],
+    labels: [],
+    getAttribute: key => attrs[key] ?? null,
+    dispatchEvent: () => true,
+    ...extra
+  });
+  const pdfOnly = makeField({ type: 'file', name: 'cv_pdf', accept: '.pdf' });
+  const odtAccept = makeField({ type: 'file', name: 'cv_odt', accept: '.odt' });
+  const collapsedField = makeField({ name: 'phone', type: 'tel' });
+  const hiddenModalFixed = makeField({ name: 'city', offsetParent: null }, {
+    offsetParent: null,
+    checkVisibility: () => false
+  });
+  const shadowRoot = {
+    getElementById: id => id === 'shadow-lbl-city' ? { textContent: 'Ville / City' } : null,
+    querySelectorAll: selector => selector === 'input' ? [shadowCity] : []
+  };
+  const shadowCity = makeField({ id: 'loc', 'aria-labelledby': 'shadow-lbl-city' }, {
+    getRootNode: () => shadowRoot
+  });
+  const shadowHost = { shadowRoot };
+
+  const OriginalDataTransfer = globalThis.DataTransfer;
+  const OriginalFile = globalThis.File;
+  const OriginalGetComputedStyle = globalThis.getComputedStyle;
+  globalThis.DataTransfer = class {
+    constructor() { this._items = []; }
+    get items() { return { add: f => this._items.push(f) }; }
+    get files() { return this._items; }
+  };
+  globalThis.File = class {
+    constructor(parts, name, opts) { this.parts = parts; this.name = name; this.type = opts?.type; }
+  };
+  globalThis.getComputedStyle = el => {
+    if (el === collapsedField) return { position: 'static', display: 'block', visibility: 'collapse' };
+    if (el === hiddenModalFixed) return { position: 'fixed', display: 'block', visibility: 'visible' };
+    return { position: 'static', display: 'block', visibility: 'visible' };
+  };
+  globalThis.document = {
+    getElementById: () => null,
+    querySelectorAll: selector => {
+      if (selector === 'input[type=file]') return [pdfOnly, odtAccept];
+      if (selector === 'input') return [collapsedField, hiddenModalFixed];
+      if (selector === '*') return [shadowHost];
+      return [];
+    }
+  };
+  try {
+    const filled = fillFields(
+      valuesOf({ phone: '0611223344', city: 'Bordeaux' }),
+      { name: 'cv.odt', type: 'application/vnd.oasis.opendocument.text', base64: btoa('PK\x03\x04') }
+    );
+    assert.equal(filled, 2);
+    assert.equal(pdfOnly.files.length, 0);
+    assert.equal(odtAccept.files.length, 1);
+    assert.equal(odtAccept.files[0].name, 'cv.odt');
+    assert.equal(collapsedField.value, '');
+    assert.equal(hiddenModalFixed.value, '');
+    assert.equal(shadowCity.value, 'Bordeaux');
+  } finally {
+    delete globalThis.document;
+    globalThis.DataTransfer = OriginalDataTransfer;
+    globalThis.File = OriginalFile;
+    globalThis.getComputedStyle = OriginalGetComputedStyle;
+  }
+});

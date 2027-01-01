@@ -155,7 +155,7 @@ their own natural or surrogate keys instead.
 | `NetworkHeld` | `network_held` | member (by id) | when an administrator publishes or rejects it, or with its account |
 | `ProjectChatMessage` | `project_chat_messages` | project (by id) | cleared on request, with its project or its account |
 | `OfferVerdict` | `offer_ai_verdicts` | freelance (by id) and offer (by id), one each | asked again, every night once the offer is gone, or with the account |
-| `SupportRequest` | `support_requests` | account (by id) | with its account |
+| `SupportRequest` | `support_requests` | account (by id) or anonymous visitor (`visitor_email`) | with its account (including anonymous visitor rows matching `LOWER(visitor_email)`) |
 | `AiUsage` | `ai_usage` | account (by id), one per month, feature and key | with the account |
 | `PushSubscription` | `push_subscriptions` | account (by id), one per browser (`endpoint` unique) | when the browser turns push off, its push service forgets it, or with the account |
 | `NetworkReview` | `network_reviews` | member (by id), one per company and track (`company_key`, `track`: `MISSION` or `INTERVIEW`) | by its author, or with its account; a rejected or removed one stays, so it is not written again unseen |
@@ -188,7 +188,7 @@ their own natural or surrogate keys instead.
 | `NetworkIdeaVote` | `network_idea_votes` | idea and member (by id), once each | taken back, moved when its idea is merged, with its idea or the member's account |
 | `NetworkMeetup` | `network_meetups` | organizer (by id) | never by hand (cancelled instead), with its organizer's account |
 | `NetworkMeetupAttendee` | `network_meetup_attendees` | event and member (by id), once each, going or interested | taken back, with its event or the member's account |
-| `NetworkInvitation` | `network_invitations` | inviter (by id), the contact (by id) and the address as its SHA-256 | with the inviter's account |
+| `NetworkInvitation` | `network_invitations` | inviter (by id), the contact (by id) and the address as its SHA-256 | with the inviter's or invitee's account (`email_hash`), or on contact erasure/anonymization |
 | `NetworkInvitationOptOut` | `network_invitation_opt_outs` | no account: an address's SHA-256 that declined every invitation | never |
 | `NetworkNotification` | `network_notifications` | member (by id) | with its post, or the recipient's or actor's account; never otherwise, read or not |
 | `NetworkReport` | `network_reports` | member (by id), on a post, comment, message or member | never once decided (the audit trail); with the reporter's or target's account |
@@ -315,13 +315,14 @@ Deletion rules:
 - `contact_interactions.project_id` is `ON DELETE SET NULL`, and the application clears it in bulk before deleting a
   project; deleting a contact likewise clears `projects.activity_validator_id` and `projects.activity_validator_2_id`,
   and deleting an expense clears `subcontractor_entries.expense_id`.
-- An anonymized contact keeps its row and its exchanges' dates and channels, with `anonymized_at` set; erasure and
+- An anonymized contact keeps its row and its exchanges' dates and channels, with `anonymized_at` set and email
+  bounce/complaint diagnostics (`email_bounce_reason`, `email_bounced_at`, `email_complained_at`) cleared; erasure and
   dormant retention also scrub linked and email-matched PII across `bookings`, `project_subcontractors`
-  (`partner_name`, `notes`, `contact_id`), `mission_portal_links` (`recipient_email`), `compliance_packs`
-  (`recipient`), `cv_shares` (`recipient`), `testimonials` (deleted on erasure; text/status cleared & hidden on
-  dormant anonymization), `forwarded_expense_drafts`, `inbox_emails`, and `activity_reports` (`validator_name`,
-  `decision_comment`), and delete linked `autopilot_drafts`, `scheduled_contact_emails`, `campaign_recipients`, and
-  `network_invitations` (by `contact_id` and `email_hash`).
+  (`partner_name`, `notes`, `contact_id`), `project_referrals` (`referrer`, `note`), `mission_portal_links`
+  (`recipient_email`), `compliance_packs` (`recipient`), `cv_shares` (`recipient`), `testimonials` (deleted on erasure;
+  text/status cleared & hidden on dormant anonymization), `forwarded_expense_drafts`, `inbox_emails`, and
+  `activity_reports` (`validator_name`, `decision_comment`), and delete linked `autopilot_drafts`,
+  `scheduled_contact_emails`, `campaign_recipients`, and `network_invitations` (by `contact_id` and `email_hash`).
 
 ### Seasons
 

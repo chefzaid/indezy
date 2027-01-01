@@ -169,6 +169,8 @@ variables:
   rules:
     - if: '$READER_CANARY == "true"'
       when: never
+    - if: '$SONAR_SCAN_ONLY == "true"'
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH'
 
