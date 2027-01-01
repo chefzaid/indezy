@@ -24,13 +24,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -58,7 +55,6 @@ public class NetworkMeetupService {
     /** The zone the events' times are written in. */
     static final ZoneId PARIS = ZoneId.of("Europe/Paris");
     private static final Pattern TAG = Pattern.compile("[\\p{L}\\p{N}_]{1,30}");
-    private static final DateTimeFormatter ICS_TIME = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'", Locale.ROOT);
 
     /** Which events are listed: upcoming, attending, organized, or past events. */
     public enum Scope { UPCOMING, ATTENDING, ORGANIZED, PAST }
@@ -232,20 +228,7 @@ public class NetworkMeetupService {
     public List<NetworkMeetupDtos.Comment> comments(Long userId, Long id) {
         network.requireMember(userId);
         NetworkMeetup meetup = readable(userId, id);
-        if (comments == null) {
-            return List.of();
-        }
-        Set<Long> blocked = Set.copyOf(restrictions.blockedEitherWay(userId));
-        boolean canModerate = meetup.getOrganizerId().equals(userId) || admin.isAdmin(userId);
-        List<dev.swirlit.indezy.model.NetworkMeetupComment> list = comments.findByMeetupIdOrderByCreatedAtAscIdAsc(id).stream()
-            .filter(c -> !blocked.contains(c.getAuthorId())).toList();
-        Map<Long, NetworkDtos.MemberCard> cards = network.activeCards(list.stream()
-            .map(dev.swirlit.indezy.model.NetworkMeetupComment::getAuthorId).distinct().toList());
-        return list.stream()
-            .filter(c -> cards.containsKey(c.getAuthorId()))
-            .map(c -> new NetworkMeetupDtos.Comment(c.getId(), cards.get(c.getAuthorId()), c.getText(), c.getCreatedAt(),
-                canModerate || c.getAuthorId().equals(userId)))
-            .toList();
+        return NetworkMeetupIcsAndCommentHelper.comments(comments, restrictions, network, admin, userId, meetup, id);
     }
 
     /** Posts a discussion comment on an event. */
@@ -256,20 +239,7 @@ public class NetworkMeetupService {
             limits.notSuspended(userId);
         }
         readable(userId, id);
-        if (comments == null) {
-            throw new InvalidStateException("Event comments are unavailable");
-        }
-        LocalDateTime hourAgo = LocalDateTime.now(clock.withZone(ZoneId.systemDefault())).minusHours(1);
-        if (comments.countByAuthorIdAndCreatedAtAfter(userId, hourAgo) >= NetworkLimits.COMMENTS_PER_HOUR) {
-            throw new TooManyRequestsException("Too many comments this hour: try again later", Duration.ofHours(1));
-        }
-        dev.swirlit.indezy.model.NetworkMeetupComment comment = new dev.swirlit.indezy.model.NetworkMeetupComment();
-        comment.setMeetupId(id);
-        comment.setAuthorId(userId);
-        comment.setText(request.text().strip());
-        dev.swirlit.indezy.model.NetworkMeetupComment saved = comments.save(comment);
-        NetworkDtos.MemberCard author = network.activeCards(List.of(userId)).get(userId);
-        return new NetworkMeetupDtos.Comment(saved.getId(), author, saved.getText(), saved.getCreatedAt(), true);
+        return NetworkMeetupIcsAndCommentHelper.addComment(comments, network, clock, userId, id, request);
     }
 
     /** Deletes an event discussion comment (author, event organizer, or admin). */
@@ -277,21 +247,7 @@ public class NetworkMeetupService {
     public void deleteComment(Long userId, Long id, Long commentId) {
         network.requireMember(userId);
         NetworkMeetup meetup = readable(userId, id);
-        if (comments == null) {
-            throw new ResourceNotFoundException("Comment not found");
-        }
-        dev.swirlit.indezy.model.NetworkMeetupComment comment = comments.findById(commentId)
-            .filter(c -> id.equals(c.getMeetupId()))
-            .orElseThrow(() -> new ResourceNotFoundException("Comment not found"));
-        boolean isAdmin = admin.isAdmin(userId);
-        boolean allowed = comment.getAuthorId().equals(userId) || meetup.getOrganizerId().equals(userId) || isAdmin;
-        if (!allowed) {
-            throw new AccessDeniedException("Only the author, event organizer, or an administrator can delete this comment");
-        }
-        if (limits != null && !isAdmin) {
-            limits.notSuspended(userId);
-        }
-        comments.delete(comment);
+        NetworkMeetupIcsAndCommentHelper.deleteComment(comments, admin, limits, userId, meetup, id, commentId);
     }
 
     private Transactions transactions = Transactions.inline();
@@ -308,29 +264,7 @@ public class NetworkMeetupService {
             network.requireMember(userId);
             return readable(userId, id);
         });
-        String page = appUrl + "/network/events/" + id;
-        StringBuilder ics = new StringBuilder();
-        line(ics, "BEGIN:VCALENDAR");
-        line(ics, "VERSION:2.0");
-        line(ics, "PRODID:-//Indezy//Network events//FR");
-        line(ics, "METHOD:PUBLISH");
-        line(ics, "BEGIN:VEVENT");
-        line(ics, "UID:network-event-" + id + "@indezy");
-        line(ics, "DTSTAMP:" + utc(now()));
-        line(ics, "DTSTART:" + utc(meetup.getStartsAt()));
-        line(ics, "DTEND:" + utc(meetup.endsOrDefault()));
-        line(ics, "SUMMARY:" + escape(meetup.getTitle()));
-        String description = Optional.ofNullable(meetup.getDescription()).map(text -> text + "\n\n").orElse("") + page;
-        line(ics, "DESCRIPTION:" + escape(description));
-        String where = meetup.isOnline() ? meetup.getLink() : meetup.getPlace();
-        if (where != null) {
-            line(ics, "LOCATION:" + escape(where));
-        }
-        line(ics, "URL:" + (meetup.isOnline() && meetup.getLink() != null ? meetup.getLink() : page));
-        line(ics, "STATUS:" + (meetup.isCancelled() ? "CANCELLED" : "CONFIRMED"));
-        line(ics, "END:VEVENT");
-        line(ics, "END:VCALENDAR");
-        return ics.toString();
+        return NetworkMeetupIcsAndCommentHelper.renderIcs(meetup, id, appUrl, now());
     }
 
     /** Reminds those who answered the events starting within a day, once each; answers how many were reminded. */
@@ -482,33 +416,6 @@ public class NetworkMeetupService {
 
     private LocalDateTime now() {
         return LocalDateTime.now(clock.withZone(PARIS));
-    }
-
-    private static String utc(LocalDateTime paris) {
-        return paris.atZone(PARIS).withZoneSameInstant(ZoneOffset.UTC).format(ICS_TIME);
-    }
-
-    /** A content line, folded at 75 octets as RFC 5545 asks. */
-    private static void line(StringBuilder ics, String content) {
-        byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
-        int start = 0;
-        boolean first = true;
-        while (start < bytes.length) {
-            int room = first ? 75 : 74;
-            int end = Math.min(start + room, bytes.length);
-            // Never cut a UTF-8 character in two.
-            while (end < bytes.length && (bytes[end] & 0xC0) == 0x80) {
-                end--;
-            }
-            ics.append(first ? "" : " ").append(new String(bytes, start, end - start, StandardCharsets.UTF_8)).append("\r\n");
-            start = end;
-            first = false;
-        }
-    }
-
-    private static String escape(String text) {
-        return text.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,")
-            .replace("\r\n", "\\n").replace("\r", "\\n").replace("\n", "\\n");
     }
 
     private static String blankToNull(String text) {

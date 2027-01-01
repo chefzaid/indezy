@@ -8,12 +8,10 @@ import dev.swirlit.indezy.dto.ActivityReportDto;
 import dev.swirlit.indezy.dto.ActivityReportLinkDto;
 import dev.swirlit.indezy.dto.ActivityReportUpdateRequest;
 import dev.swirlit.indezy.dto.PublicActivityReportDto;
-import dev.swirlit.indezy.exception.FieldRejectedException;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.ActivityDay;
 import dev.swirlit.indezy.model.ActivityReport;
-import dev.swirlit.indezy.model.Contact;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.enums.ActivityReportStatus;
@@ -25,7 +23,6 @@ import dev.swirlit.indezy.repository.ActivityReportRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.InvoiceRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
-import dev.swirlit.indezy.util.Tokens;
 import lombok.extern.slf4j.Slf4j;
 import dev.swirlit.indezy.model.enums.WebhookEvent;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
@@ -35,11 +32,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -53,17 +48,16 @@ import java.util.Optional;
 public class ActivityReportService {
 
     static final Duration LINK_VALIDITY = Duration.ofDays(30);
-    private static final int MAX_TOKEN_LENGTH = 128;
 
-    private final ActivityReportRepository activityReportRepository;
+    final ActivityReportRepository activityReportRepository;
     private final ProjectRepository projectRepository;
     private final ContactRepository contactRepository;
     private final ActivityReportPdfRenderer pdfRenderer;
-    private final Clock clock;
-    private final ActivityReportNoticeService notices = new ActivityReportNoticeService();
-    private WebhookPublisher webhooks = WebhookPublisher.NONE;
+    final Clock clock;
+    final ActivityReportNoticeService notices = new ActivityReportNoticeService();
+    WebhookPublisher webhooks = WebhookPublisher.NONE;
     private InvoiceRepository invoiceRepository;
-    private dev.swirlit.indezy.repository.UserRepository users;
+    dev.swirlit.indezy.repository.UserRepository users;
 
     @Autowired(required = false)
     void setInvoiceRepository(InvoiceRepository invoiceRepository) {
@@ -223,16 +217,7 @@ public class ActivityReportService {
     }
 
     private void applyValidators(Project project, Long primaryId, Long secondaryId) {
-        if (primaryId == null) {
-            project.setActivityValidator(null);
-            project.setSecondaryActivityValidator(null);
-            return;
-        }
-        Contact primary = validatorContact(project, primaryId);
-        Contact secondary = secondaryId != null && !Objects.equals(secondaryId, primaryId) ?
-            validatorContact(project, secondaryId) : null;
-        project.setActivityValidator(primary);
-        project.setSecondaryActivityValidator(secondary);
+        ActivityReportValidationHelper.applyValidators(contactRepository, project, primaryId, secondaryId);
     }
 
     /** What the email asking the validator to answer says, and to whom; empty for a mission without a validator to email. */
@@ -277,17 +262,6 @@ public class ActivityReportService {
     @Transactional(readOnly = true)
     public Optional<DecisionNotice> decisionNoticeById(Long reportId) {
         return activityReportRepository.findById(reportId).flatMap(notices::toDecisionNotice);
-    }
-
-    /** One of the workspace's own contacts, with an email address to send the link to. */
-    private Contact validatorContact(Project project, Long contactId) {
-        Contact contact = contactRepository.findById(contactId)
-            .filter(found -> found.getFreelance() != null && Objects.equals(found.getFreelance().getId(), project.getFreelance().getId()))
-            .orElseThrow(() -> new FieldRejectedException("validatorContactId", ErrorMessages.ACTIVITY_REPORT_VALIDATOR_UNKNOWN));
-        if (contact.getEmail() == null || contact.getEmail().isBlank()) {
-            throw new FieldRejectedException("validatorContactId", ErrorMessages.ACTIVITY_REPORT_VALIDATOR_WITHOUT_EMAIL);
-        }
-        return contact;
     }
 
     /** Replaces the validation link of a submitted report, for instance when the first one was lost. */
@@ -364,28 +338,10 @@ public class ActivityReportService {
 
     /** Records the validator's approval or rejection; a submitted report can be decided once. */
     public PublicActivityReportDto decide(String token, ActivityReportDecisionRequest request) {
-        ActivityReport report = findByToken(token);
-        if (report.getStatus() != ActivityReportStatus.SUBMITTED) {
-            throw new InvalidStateException(ErrorMessages.ACTIVITY_REPORT_NOT_SUBMITTED);
-        }
-        boolean approved = Boolean.TRUE.equals(request.getApproved());
-        String comment = trimToNull(request.getComment());
-        if (!approved && comment == null) {
-            throw new IllegalArgumentException(ErrorMessages.ACTIVITY_REPORT_REJECTION_REASON_REQUIRED);
-        }
-        report.setStatus(approved ? ActivityReportStatus.VALIDATED : ActivityReportStatus.REJECTED);
-        report.setValidatorName(request.getValidatorName() == null ? "" : request.getValidatorName().trim());
-        report.setDecidedAt(clock.instant());
-        report.setDecisionComment(comment);
-        ActivityReport saved = activityReportRepository.saveAndFlush(report);
-        webhooks.publish(workspaceOf(saved.getProject()), approved ? WebhookEvent.ACTIVITY_REPORT_APPROVED : WebhookEvent.ACTIVITY_REPORT_REJECTED,
-            WebhookPayloads.report(saved));
-        notices.pushReportDecision(saved, approved, pushService, users);
-        log.info("Activity report {} {} through its validation link", saved.getId(), saved.getStatus());
-        return toPublicDto(saved);
+        return ActivityReportValidationHelper.decide(this, token, request);
     }
 
-    private dev.swirlit.indezy.push.PushService pushService;
+    dev.swirlit.indezy.push.PushService pushService;
 
     @Autowired(required = false)
     void setPushService(dev.swirlit.indezy.push.PushService push) {
@@ -402,54 +358,15 @@ public class ActivityReportService {
     }
 
     private Map<Long, dev.swirlit.indezy.model.Invoice> invoicesByReport(List<ActivityReport> reports) {
-        InvoiceRepository invRepo = this.invoiceRepository;
-        if (invRepo == null || reports.isEmpty()) {
-            return Map.of();
-        }
-        List<Long> ids = reports.stream().map(ActivityReport::getId).filter(Objects::nonNull).toList();
-        if (ids.isEmpty()) {
-            return Map.of();
-        }
-        Map<Long, dev.swirlit.indezy.model.Invoice> map = new java.util.HashMap<>();
-        for (dev.swirlit.indezy.model.Invoice inv : invRepo.findByActivityReportIdInAndStatusNot(ids, InvoiceStatus.CREDITED)) {
-            if (inv.getActivityReportId() != null) {
-                map.putIfAbsent(inv.getActivityReportId(), inv);
-            }
-        }
-        return map;
+        return ActivityReportValidationHelper.invoicesByReport(invoiceRepository, reports);
     }
 
     private ActivityReportLinkDto issueLink(Project project, ActivityReport report) {
-        String token = Tokens.random();
-        Instant expiresAt = clock.instant().plus(LINK_VALIDITY);
-        report.setValidationTokenHash(Tokens.sha256Hex(token));
-        report.setValidationExpiresAt(expiresAt);
-        ActivityReport saved = activityReportRepository.saveAndFlush(report);
-        log.info("Issued a validation link for activity report {} of project {}", saved.getId(), project.getId());
-        return new ActivityReportLinkDto(token, expiresAt, toDto(project, saved, true));
+        return ActivityReportValidationHelper.issueLink(activityReportRepository, clock, project, report, (p, saved) -> toDto(p, saved, true));
     }
 
     private ActivityReport findByToken(String token) {
-        if (token == null || token.isBlank() || token.length() > MAX_TOKEN_LENGTH) {
-            throw new ResourceNotFoundException(ErrorMessages.ACTIVITY_REPORT_LINK_INVALID);
-        }
-        return activityReportRepository.findByValidationTokenHash(Tokens.sha256Hex(token.trim()))
-            .filter(report -> report.getValidationExpiresAt() != null && report.getValidationExpiresAt().isAfter(clock.instant()))
-            .filter(this::ownerActive)
-            .orElseThrow(() -> new ResourceNotFoundException(ErrorMessages.ACTIVITY_REPORT_LINK_INVALID));
-    }
-
-    private boolean ownerActive(ActivityReport report) {
-        dev.swirlit.indezy.repository.UserRepository userRepo = this.users;
-        if (userRepo == null) {
-            return true;
-        }
-        if (report.getProject() == null || report.getProject().getFreelance() == null) {
-            return false;
-        }
-        return userRepo.findByEmail(report.getProject().getFreelance().getEmail())
-            .map(dev.swirlit.indezy.model.User::isActive)
-            .orElse(false);
+        return ActivityReportValidationHelper.findByToken(activityReportRepository, users, clock, token);
     }
 
     private ActivityReport newReport(Project project, YearMonth month) {
@@ -515,7 +432,7 @@ public class ActivityReportService {
     }
 
     private static String trimToNull(String text) {
-        return text == null || text.isBlank() ? null : text.trim();
+        return ActivityReportValidationHelper.trimToNull(text);
     }
 
     private static Long workspaceOf(Project project) {

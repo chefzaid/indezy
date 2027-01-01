@@ -1,9 +1,6 @@
 package dev.swirlit.indezy.ai;
 
-import dev.swirlit.indezy.controller.PdfResponses;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
-import dev.swirlit.indezy.model.enums.DossierFormat;
-import dev.swirlit.indezy.model.enums.DossierLayout;
 import dev.swirlit.indezy.model.enums.WorkMode;
 import dev.swirlit.indezy.service.AccessGuard;
 import dev.swirlit.indezy.util.SecurityUtils;
@@ -11,14 +8,13 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -32,7 +28,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Objects;
 
 /** The AI features: whether they can be used, the member's own key, and each feature. */
 @RestController
@@ -47,20 +42,16 @@ public class AiController {
     private final FitAiService fits;
     private final ChatAiService chats;
     private final OfferTriageAiService triage;
-    private final DossierAiService dossiers;
     private final RateAiService rates;
     private final AvailabilityAiService availability;
     private final ProspectionAiService prospection;
     private final NegotiationAiService negotiations;
     private final InterviewAiService interviews;
-    private final CvRewriteAiService cvRewrites;
     private final ApplicationPackAiService packs;
     private final OfferBriefAiService briefs;
     private final SemanticSearchAiService semantic;
     private final ProfileImportAiService profileImports;
     private final AccessGuard accessGuard;
-    private final AutopilotService autopilot;
-    private final dev.swirlit.indezy.service.InboxWatcherService inboxWatcher;
 
     /** A job posting pasted as text. */
     public record PostingRequest(@NotBlank @Size(max = PostingAiService.TEXT_MAX) String text) {
@@ -97,72 +88,6 @@ public class AiController {
         public String toString() {
             return "Question[]";
         }
-    }
-
-    @Operation(summary = "The offers the daily autopilot run triaged in the last day, worth applying to first, and whether it is on")
-    @GetMapping("/autopilot")
-    public AutopilotService.Queue autopilot() {
-        return autopilot.queue(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null));
-    }
-
-    @Operation(summary = "The autopilot-prepared application pack for a specific feed offer, or 204 when none exists")
-    @GetMapping("/autopilot/packs/by-offer/{offerId}")
-    public ResponseEntity<AutopilotService.Pack> autopilotPackForOffer(@PathVariable Long offerId) {
-        return autopilot.packForOffer(accessGuard.requireWorkspace(null), offerId)
-            .map(ResponseEntity::ok)
-            .orElseGet(() -> ResponseEntity.noContent().build());
-    }
-
-    @Operation(summary = "Set aside an application the autopilot prepared")
-    @DeleteMapping("/autopilot/packs/{id}")
-    public ResponseEntity<Void> dismissPack(@PathVariable Long id) {
-        autopilot.dismissPack(accessGuard.requireWorkspace(null), id);
-        return ResponseEntity.noContent().build();
-    }
-
-    /** Optional edits and delivery flags when sending an autopilot draft through Indezy. */
-    public record SendDraftRequest(@Size(max = dev.swirlit.indezy.model.AutopilotDraft.SUBJECT_MAX) String subject,
-                                   @Size(max = dev.swirlit.indezy.model.AutopilotDraft.BODY_MAX) String body,
-                                   Boolean track, Boolean copy, Boolean dossier, DocumentLanguage language) {
-        @Override
-        public String toString() {
-            return "SendDraftRequest[track=" + track + ", copy=" + copy + ", dossier=" + dossier + "]";
-        }
-    }
-
-    @Operation(summary = "Send an autopilot draft (with optional edited subject/body) and mark it SENT")
-    @PostMapping("/autopilot/drafts/{id}/send")
-    public dev.swirlit.indezy.dto.ContactInteractionDto sendDraft(@PathVariable Long id,
-                                                                  @Valid @RequestBody(required = false) SendDraftRequest request) {
-        SendDraftRequest body = request == null ? new SendDraftRequest(null, null, false, false, false, null) : request;
-        return autopilot.sendDraft(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null), id,
-            new AutopilotService.SendDraftOptions(body.subject(), body.body(), Boolean.TRUE.equals(body.track()),
-                Boolean.TRUE.equals(body.copy()), Boolean.TRUE.equals(body.dossier()), body.language()));
-    }
-
-    @Operation(summary = "Set aside a follow-up the autopilot drafted")
-    @DeleteMapping("/autopilot/drafts/{id}")
-    public ResponseEntity<Void> dismissDraft(@PathVariable Long id) {
-        autopilot.dismiss(accessGuard.requireWorkspace(null), id);
-        return ResponseEntity.noContent().build();
-    }
-
-    @Operation(summary = "The member's inbox watcher address and the emails forwarded to it lately, with what was done")
-    @GetMapping("/inbox-watcher")
-    public dev.swirlit.indezy.service.InboxWatcherService.Watcher inboxWatcher() {
-        return inboxWatcher.watcher(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null));
-    }
-
-    @Operation(summary = "Give the member a new inbox watcher address; the previous one receives nothing from then on")
-    @PostMapping("/inbox-watcher/address")
-    public dev.swirlit.indezy.service.InboxWatcherService.Watcher renewInboxAddress() {
-        return inboxWatcher.renew(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null));
-    }
-
-    @Operation(summary = "Pause/disable the inbox watcher by clearing its private address")
-    @DeleteMapping("/inbox-watcher/address")
-    public dev.swirlit.indezy.service.InboxWatcherService.Watcher disableInboxAddress() {
-        return inboxWatcher.disable(SecurityUtils.getCurrentUserId(), accessGuard.requireWorkspace(null));
     }
 
     @Operation(summary = "Whether AI can be used, through whose key, and this month's allowance")
@@ -337,140 +262,6 @@ public class AiController {
     public void clearChat(@PathVariable Long projectId) {
         accessGuard.requireProject(projectId);
         chats.clear(projectId);
-    }
-
-    @Operation(summary = "The dossier de compétences tailored to an opportunity, as a PDF",
-        description = "Its summary, skill order and mission descriptions reworded for the opportunity; named or anonymized, in French or English")
-    @PostMapping("/dossier/{projectId}")
-    public ResponseEntity<byte[]> dossier(@PathVariable Long projectId, @RequestParam(defaultValue = "NAMED") DossierLayout layout,
-                                          @RequestParam(defaultValue = "FR") DocumentLanguage language) {
-        accessGuard.requireProject(projectId);
-        Long freelanceId = accessGuard.requireWorkspace(null);
-        return PdfResponses.attachment(dossiers.pdf(SecurityUtils.getCurrentUserId(), freelanceId, projectId, layout, language));
-    }
-
-    @Operation(summary = "The dossier tailored to an opportunity, block by block before and after, to review before rendering it",
-        description = "Render the blocks kept with POST /ai/cv/pdf")
-    @PostMapping("/dossier/{projectId}/review")
-    public CvRewriteAiService.CvRewrite reviewDossier(@PathVariable Long projectId, @RequestParam(defaultValue = "FR") DocumentLanguage language,
-                                                      @RequestParam(defaultValue = "false") boolean fromFile) {
-        accessGuard.requireProject(projectId);
-        Long freelanceId = accessGuard.requireWorkspace(null);
-        return dossiers.reviewProject(SecurityUtils.getCurrentUserId(), freelanceId, projectId, language, fromFile);
-    }
-
-    @Operation(summary = "The dossier tailored to a feed offer, block by block, the offer left out of the pipeline",
-        description = "Render the blocks kept with POST /ai/cv/pdf")
-    @PostMapping("/offers/{offerId}/dossier/review")
-    public CvRewriteAiService.CvRewrite reviewOfferDossier(@PathVariable Long offerId, @RequestParam(defaultValue = "FR") DocumentLanguage language,
-                                                           @RequestParam(defaultValue = "false") boolean fromFile) {
-        Long freelanceId = accessGuard.requireWorkspace(null);
-        return dossiers.reviewOffer(SecurityUtils.getCurrentUserId(), freelanceId, offerId, language, fromFile);
-    }
-
-    @Operation(summary = "The dossier tailored to a job posting pasted as text, block by block", description = "Nothing is kept")
-    @PostMapping("/dossier/posting/review")
-    public CvRewriteAiService.CvRewrite reviewPostingDossier(@RequestParam(defaultValue = "FR") DocumentLanguage language,
-                                                             @RequestParam(defaultValue = "false") boolean fromFile,
-                                                             @Valid @RequestBody PostingRequest request) {
-        Long freelanceId = accessGuard.requireWorkspace(null);
-        return dossiers.reviewPosting(SecurityUtils.getCurrentUserId(), freelanceId, request.text(), language, fromFile);
-    }
-
-    /** One block of the CV to refine, its locked phrases kept as written. */
-    public record RefineRequest(@NotBlank @Size(max = CvRewriteAiService.REFINE_TEXT_MAX) String text,
-                                @NotNull CvRewriteAiService.Refinement refinement, @Size(max = CvRewriteAiService.FOCUS_MAX) String focus,
-                                @Size(max = CvRewriteAiService.LOCKED_MAX) List<@Size(max = CvRewriteAiService.LOCKED_LENGTH) String> locked,
-                                @Size(max = CvRewriteAiService.ANSWER_MAX) String answer, DocumentLanguage language) {
-
-        public RefineRequest {
-            locked = locked == null ? List.of() : List.copyOf(locked.stream().filter(Objects::nonNull).toList());
-        }
-    }
-
-    @Operation(summary = "Refine one block of the CV: shorter, more technical, plainer, translated, or bringing something out",
-        description = "Refused with 409 when the AI changed a locked phrase")
-    @PostMapping("/cv/refine")
-    public CvRewriteAiService.Refined refineCv(@Valid @RequestBody RefineRequest request) {
-        accessGuard.requireWorkspace(null);
-        return new CvRewriteAiService.Refined(cvRewrites.refine(SecurityUtils.getCurrentUserId(), request.text(), request.refinement(),
-            request.focus(), request.answer(), request.locked(), request.language() == null ? DocumentLanguage.FR : request.language()));
-    }
-
-    /** A block of the CV as it reads in the review. */
-    public record QuestionBlock(@NotBlank @Size(max = CvRewriteAiService.BLOCK_KEY_MAX) String key,
-                                @NotBlank @Size(max = CvRewriteAiService.REFINE_TEXT_MAX) String text) {
-    }
-
-    /** The blocks to ask impact questions on. */
-    public record QuestionsRequest(@NotEmpty @Size(max = CvRewriteAiService.QUESTION_BLOCKS_MAX) List<@Valid @NotNull QuestionBlock> blocks,
-                                   DocumentLanguage language) {
-
-        public QuestionsRequest {
-            blocks = blocks == null ? List.of() : List.copyOf(blocks.stream().filter(Objects::nonNull).toList());
-        }
-    }
-
-    @Operation(summary = "Questions on the CV's vague blocks, for the freelancer to answer with facts they know",
-        description = "At most five, one per block; the AI never suggests the answer. Weave an answer in with POST /ai/cv/refine (WEAVE)")
-    @PostMapping("/cv/questions")
-    public List<CvRewriteAiService.Question> cvQuestions(@Valid @RequestBody QuestionsRequest request) {
-        accessGuard.requireWorkspace(null);
-        return cvRewrites.questions(SecurityUtils.getCurrentUserId(), request.blocks().stream()
-            .map(block -> new CvRewriteAiService.BlockText(block.key(), block.text())).toList(),
-            request.language() == null ? DocumentLanguage.FR : request.language());
-    }
-
-    @Operation(summary = "The dossier de compétences tailored to a feed offer, as a PDF, without adding the offer to the pipeline",
-        description = "Its summary, skill order and mission descriptions reworded for the offer; named or anonymized, in French or English")
-    @PostMapping("/offers/{offerId}/dossier")
-    public ResponseEntity<byte[]> offerDossier(@PathVariable Long offerId, @RequestParam(defaultValue = "NAMED") DossierLayout layout,
-                                               @RequestParam(defaultValue = "FR") DocumentLanguage language) {
-        Long freelanceId = accessGuard.requireWorkspace(null);
-        return PdfResponses.attachment(dossiers.offerPdf(SecurityUtils.getCurrentUserId(), freelanceId, offerId, layout, language));
-    }
-
-    @Operation(summary = "The dossier de compétences tailored to a job posting pasted as text, as a PDF", description = "Nothing is kept")
-    @PostMapping("/dossier/posting")
-    public ResponseEntity<byte[]> postingDossier(@RequestParam(defaultValue = "NAMED") DossierLayout layout,
-                                                 @RequestParam(defaultValue = "FR") DocumentLanguage language,
-                                                 @Valid @RequestBody PostingRequest request) {
-        Long freelanceId = accessGuard.requireWorkspace(null);
-        return PdfResponses.attachment(dossiers.postingPdf(SecurityUtils.getCurrentUserId(), freelanceId, request.text(), layout, language));
-    }
-
-    /** What the whole CV is rewritten for: a positioning (a target role) and a style. */
-    public record CvRewriteRequest(@Size(max = CvRewriteAiService.POSITIONING_MAX) String positioning, CvRewriteAiService.Style style,
-                                   DocumentLanguage language, Boolean fromFile) {
-    }
-
-    @Operation(summary = "Rewrite the whole CV for a positioning and a style, tied to no opportunity",
-        description = "The headline, summary, skill order, won missions' and past positions' descriptions, each before and after, to review")
-    @PostMapping("/cv/rewrite")
-    public CvRewriteAiService.CvRewrite rewriteCv(@Valid @RequestBody CvRewriteRequest request) {
-        Long freelanceId = accessGuard.requireWorkspace(null);
-        return cvRewrites.rewrite(SecurityUtils.getCurrentUserId(), freelanceId, request.positioning(), request.style(),
-            request.language() == null ? DocumentLanguage.FR : request.language(), Boolean.TRUE.equals(request.fromFile()));
-    }
-
-    @Operation(summary = "The dossier de compétences with the reviewed rewriting, as a PDF or an editable Word document",
-        description = "No AI is asked; named or anonymized; format=DOCX for a .docx file")
-    @PostMapping("/cv/pdf")
-    public ResponseEntity<byte[]> rewrittenCv(@RequestParam(defaultValue = "NAMED") DossierLayout layout,
-                                              @RequestParam(defaultValue = "FR") DocumentLanguage language,
-                                              @RequestParam(defaultValue = "PDF") DossierFormat format,
-                                              @Valid @RequestBody CvRewriteAiService.Reviewed reviewed) {
-        Long freelanceId = accessGuard.requireWorkspace(null);
-        return PdfResponses.document(cvRewrites.file(SecurityUtils.getCurrentUserId(), freelanceId,
-            new CvRewriteAiService.Rendering(layout, language, format), reviewed));
-    }
-
-    @Operation(summary = "Write the approved headline, summary and past positions' descriptions to the profile")
-    @PutMapping("/cv/profile")
-    public ResponseEntity<Void> approveCv(@Valid @RequestBody CvRewriteAiService.Approved approved) {
-        Long freelanceId = accessGuard.requireWorkspace(null);
-        cvRewrites.approve(SecurityUtils.getCurrentUserId(), freelanceId, approved);
-        return ResponseEntity.noContent().build();
     }
 
     /** An opportunity being written, to suggest a rate for. */

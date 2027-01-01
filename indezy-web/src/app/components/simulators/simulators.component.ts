@@ -25,7 +25,10 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { SimulatorViewRunners, ensureSimulatorViewData, recomputeActiveSimulatorView } from './simulator-view-orchestrator.helper';
+import { SimulatorViewRunners, ensureSimulatorViewData } from './simulator-view-orchestrator.helper';
+import * as simState from './simulator-expenses-state.helper';
+import * as simInput from './simulator-input-state.helper';
+import * as simRhythm from './simulator-work-rhythm.helper';
 import {
   ALL_LEGAL_STATUSES,
   AiReviewResponse,
@@ -65,27 +68,6 @@ import {
   resolveLeverTooltipKey
 } from './simulator-presets';
 import { pureOperatingExpenses, simulatorAlertCssClass, simulatorAlertIcon } from './simulator-alerts.util';
-import {
-  appendProjectionYear,
-  computeAnnualRevenuePreview,
-  computeEstimatedDaysPerMonth,
-  computeEstimatedWeeksOff,
-  computeHardwareAmortPreview,
-  computeHouseholdParts,
-  defaultMultiYearSteps,
-  isStatusMayEligible,
-  readExpensePeriodValue,
-  removeProjectionYearAt,
-  writeExpensePeriodValue
-} from './simulator-input-state.helper';
-import {
-  applyLeverSelection,
-  applyMayBudgetToInput,
-  applyPresetToSimulation,
-  applySweetSpotToInput,
-  computeAnnualBilledDays,
-  computeDaysPerMonth
-} from './simulator-work-rhythm.helper';
 import { SimulatorEngineRunner } from './simulator-engine.runner';
 import { SimulatorScenariosCoordinator } from './simulator-scenarios.coordinator';
 import { SimulatorChartsController } from './simulator-charts.controller';
@@ -101,8 +83,6 @@ export type { ExpensePeriodMode } from './simulator-expenses-tab.component';
 export type SimulatorView = 'compare' | 'expenses' | 'lab' | 'holding' | 'reverse' | 'projection' | 'scenarios';
 export type DisclosureTier = 'essential' | 'optimized' | 'expert';
 export type WorkRhythmMode = 'year' | 'month';
-
-const VIEWS: readonly SimulatorView[] = ['compare', 'expenses', 'lab', 'holding', 'reverse', 'projection', 'scenarios'];
 
 @Component({
   selector: 'app-simulators',
@@ -179,16 +159,11 @@ export class SimulatorsComponent implements OnInit {
 
   readonly allStatuses = ALL_LEGAL_STATUSES;
   readonly taxZones = TAX_ZONE_REGIMES;
-  readonly vehicleTypes: readonly VehicleType[] = ['CAR', 'MOTORCYCLE', 'MOPED'];
-  readonly holdingOpCos: readonly LegalStatus[] = ['SASU_IS', 'EURL_IS'];
-  readonly activityYears: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8];
-  readonly areModes: readonly AreMode[] = ['NONE', 'MAINTIEN', 'ARCE'];
-  readonly objectives: readonly OptimizationObjective[] = [
-    'MAX_NET_CASH',
-    'MAX_TOTAL_WEALTH',
-    'MAX_NET_SAFE_PROTECTION',
-    'MAX_NET_UNDER_ARE'
-  ];
+  readonly vehicleTypes: readonly VehicleType[] = simState.SIMULATOR_VEHICLE_TYPES;
+  readonly holdingOpCos: readonly LegalStatus[] = simState.SIMULATOR_HOLDING_OPCOS;
+  readonly activityYears: readonly number[] = simState.SIMULATOR_ACTIVITY_YEARS;
+  readonly areModes: readonly AreMode[] = simState.SIMULATOR_ARE_MODES;
+  readonly objectives: readonly OptimizationObjective[] = simState.SIMULATOR_OBJECTIVES;
 
   readonly presets: readonly SimulatorPreset[] = SIMULATOR_PRESETS;
 
@@ -245,7 +220,7 @@ export class SimulatorsComponent implements OnInit {
 
   // Multi-Year Trajectory state
   loadingProjection = false;
-  multiYearSteps: MultiYearStep[] = defaultMultiYearSteps();
+  multiYearSteps: MultiYearStep[] = simInput.defaultMultiYearSteps();
   multiYearResult: MultiYearProjection | null = null;
 
   // Saved Scenarios, Diff & AI Review state
@@ -265,44 +240,20 @@ export class SimulatorsComponent implements OnInit {
   aiReviewScenarioName = '';
   prefilling = false;
 
-  get activeTabIndex(): number {
-    return Math.max(0, VIEWS.indexOf(this.view));
-  }
-
-  get annualRevenuePreview(): number {
-    return computeAnnualRevenuePreview(this.input);
-  }
-
-  get estimatedDaysPerMonth(): number {
-    return computeEstimatedDaysPerMonth(this.input.billedDays);
-  }
-
-  get estimatedWeeksOff(): number {
-    return computeEstimatedWeeksOff(this.input.billedDays);
-  }
-
-  get householdParts(): number {
-    return computeHouseholdParts(this.input);
-  }
-
-  get activePasSummary(): PasSummary | null {
-    return (this.view === 'lab' ? this.labResult?.pasSummary : this.inspectedResult?.pasSummary) ?? null;
-  }
-
+  get activeTabIndex(): number { return simState.resolveActiveSimulatorTabIndex(this.view); }
+  get annualRevenuePreview(): number { return simInput.computeAnnualRevenuePreview(this.input); }
+  get estimatedDaysPerMonth(): number { return simInput.computeEstimatedDaysPerMonth(this.input.billedDays); }
+  get estimatedWeeksOff(): number { return simInput.computeEstimatedWeeksOff(this.input.billedDays); }
+  get householdParts(): number { return simInput.computeHouseholdParts(this.input); }
+  get activePasSummary(): PasSummary | null { return simState.resolveActivePasSummary(this.view, this.labResult, this.inspectedResult); }
   get activeExpensesBreakdown(): ExpensesBreakdown | null {
-    return this.expensesBreakdown ?? (this.view === 'lab' ? this.labResult?.expensesBreakdown : this.inspectedResult?.expensesBreakdown) ?? null;
+    return simState.resolveActiveExpensesBreakdown(this.view, this.expensesBreakdown, this.labResult, this.inspectedResult);
   }
-
-  openView(view: SimulatorView): void {
-    this.onTabChange(Math.max(0, VIEWS.indexOf(view)));
-  }
-
-  get isMayEligible(): boolean {
-    return isStatusMayEligible(this.input.status, this.input.remuneration.hasEmployee);
-  }
+  openView(view: SimulatorView): void { this.onTabChange(simState.resolveActiveSimulatorTabIndex(view)); }
+  get isMayEligible(): boolean { return simInput.isStatusMayEligible(this.input.status, this.input.remuneration.hasEmployee); }
 
   setMayBudget(amount: number): void {
-    applyMayBudgetToInput(this.input, amount);
+    simRhythm.applyMayBudgetToInput(this.input, amount);
     this.scheduleRecompute();
   }
 
@@ -317,54 +268,38 @@ export class SimulatorsComponent implements OnInit {
   setWorkRhythmMode(mode: WorkRhythmMode): void {
     this.workRhythmMode = mode;
     if (mode === 'month') {
-      this.daysPerMonth = computeDaysPerMonth(this.input.billedDays, this.monthsPerYear);
+      this.daysPerMonth = simRhythm.computeDaysPerMonth(this.input.billedDays, this.monthsPerYear);
     }
     this.cdr.markForCheck();
   }
 
   onMonthlyRhythmChange(): void {
-    this.input.billedDays = computeAnnualBilledDays(this.daysPerMonth, this.monthsPerYear);
+    this.input.billedDays = simRhythm.computeAnnualBilledDays(this.daysPerMonth, this.monthsPerYear);
     this.scheduleRecompute();
   }
 
   onYearlyDaysChange(): void {
-    this.daysPerMonth = computeDaysPerMonth(this.input.billedDays, this.monthsPerYear);
+    this.daysPerMonth = simRhythm.computeDaysPerMonth(this.input.billedDays, this.monthsPerYear);
     this.scheduleRecompute();
   }
 
-  scheduleRecompute(): void {
-    this.recompute$.next();
-  }
-
-  alertIcon(severity: ComplianceAlert['severity']): string {
-    return simulatorAlertIcon(severity);
-  }
-
-  alertCssClass(severity: ComplianceAlert['severity']): string {
-    return simulatorAlertCssClass(severity);
-  }
-
-  get hardwareAmortPreview(): number {
-    return computeHardwareAmortPreview(this.input);
-  }
-
-  expVal(key: NumericExpenseKey): number {
-    return readExpensePeriodValue(this.input, key, this.expensePeriodMode);
-  }
+  scheduleRecompute(): void { this.recompute$.next(); }
+  alertIcon(severity: ComplianceAlert['severity']): string { return simulatorAlertIcon(severity); }
+  alertCssClass(severity: ComplianceAlert['severity']): string { return simulatorAlertCssClass(severity); }
+  get hardwareAmortPreview(): number { return simInput.computeHardwareAmortPreview(this.input); }
+  expVal(key: NumericExpenseKey): number { return simInput.readExpensePeriodValue(this.input, key, this.expensePeriodMode); }
 
   setExpVal(key: NumericExpenseKey, raw: number): void {
-    writeExpensePeriodValue(this.input, key, raw, this.expensePeriodMode);
+    simInput.writeExpensePeriodValue(this.input, key, raw, this.expensePeriodMode);
     this.scheduleRecompute();
   }
 
   /** Non-perk deductible operating expenses so the stacked chart and table never double-count perks or savings. */
-  pureOperatingExpenses(r: SimulationResult): number {
-    return pureOperatingExpenses(r);
-  }
+  pureOperatingExpenses(r: SimulationResult): number { return pureOperatingExpenses(r); }
 
   applySweetSpot(targetGross: number): void {
     const expEst = this.inspectedResult?.operatingExpenses ?? this.labResult?.operatingExpenses ?? 7800;
-    applySweetSpotToInput(this.input, this.annualRevenuePreview, expEst, targetGross);
+    simRhythm.applySweetSpotToInput(this.input, this.annualRevenuePreview, expEst, targetGross);
     this.runLab();
     this.cdr.markForCheck();
   }
@@ -395,7 +330,7 @@ export class SimulatorsComponent implements OnInit {
     });
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const requested = params.get('view') as SimulatorView | null;
-      if (requested && VIEWS.includes(requested)) {
+      if (requested && simState.SIMULATOR_VIEWS.includes(requested)) {
         this.view = requested;
       }
       this.ensureViewLoaded();
@@ -406,7 +341,7 @@ export class SimulatorsComponent implements OnInit {
   }
 
   onTabChange(index: number): void {
-    const next = VIEWS[index] ?? 'compare';
+    const next = simState.resolveSimulatorViewByIndex(index);
     this.view = next;
     void this.router.navigate([], {
       relativeTo: this.route,
@@ -434,14 +369,7 @@ export class SimulatorsComponent implements OnInit {
   }
 
   applyPreset(preset: SimulatorPreset): void {
-    this.selectedPresetId = preset.id;
-    const applied = applyPresetToSimulation(preset, this.input.taxYear, this.monthsPerYear);
-    this.input = applied.input;
-    this.daysPerMonth = applied.daysPerMonth;
-    this.optimizeResult = null;
-    this.expensesBreakdown = null;
-    this.runCompare();
-    recomputeActiveSimulatorView(this.view, this.showInlineExpenses, this.viewRunners);
+    simState.applyPresetState(this, preset, this.viewRunners);
     this.cdr.markForCheck();
   }
 
@@ -500,38 +428,19 @@ export class SimulatorsComponent implements OnInit {
   }
 
   applyRecommendedLever(lever: RecommendedLever): void {
-    const expenseChanged = applyLeverSelection(this.input, lever);
-    if (expenseChanged && (this.expensesBreakdown || this.view === 'expenses' || this.showInlineExpenses)) {
-      this.runExpenses();
-    }
+    simState.applyRecommendedLeverState(this, lever);
     this.notifications.success('simulators.lab.leverApplied');
-    this.runLab();
-    this.runCompare();
     this.cdr.markForCheck();
   }
 
-  runAutoOptimize(): void {
-    this.engineRunner.runAutoOptimize();
-  }
-
-  runHolding(): void {
-    this.engineRunner.runHolding();
-  }
-
-  runReverse(): void {
-    this.engineRunner.runReverse();
-  }
-
-  runAreArce(): void {
-    this.engineRunner.runAreArce();
-  }
-
-  runStaffRoi(): void {
-    this.engineRunner.runStaffRoi();
-  }
+  runAutoOptimize(): void { this.engineRunner.runAutoOptimize(); }
+  runHolding(): void { this.engineRunner.runHolding(); }
+  runReverse(): void { this.engineRunner.runReverse(); }
+  runAreArce(): void { this.engineRunner.runAreArce(); }
+  runStaffRoi(): void { this.engineRunner.runStaffRoi(); }
 
   addProjectionYear(): void {
-    const next = appendProjectionYear(this.multiYearSteps, this.input);
+    const next = simInput.appendProjectionYear(this.multiYearSteps, this.input);
     if (next !== this.multiYearSteps) {
       this.multiYearSteps = next;
       this.cdr.markForCheck();
@@ -539,59 +448,23 @@ export class SimulatorsComponent implements OnInit {
   }
 
   removeProjectionYear(index: number): void {
-    const next = removeProjectionYearAt(this.multiYearSteps, index);
+    const next = simInput.removeProjectionYearAt(this.multiYearSteps, index);
     if (next !== this.multiYearSteps) {
       this.multiYearSteps = next;
       this.cdr.markForCheck();
     }
   }
 
-  runMultiYear(): void {
-    this.engineRunner.runMultiYear();
-  }
-
-  loadScenarios(): void {
-    this.scenariosCoordinator.loadScenarios();
-  }
-
-  saveScenario(): void {
-    this.scenariosCoordinator.saveScenario();
-  }
-
-  loadScenarioIntoEditor(scenario: SimulationScenario): void {
-    this.scenariosCoordinator.loadScenarioIntoEditor(scenario);
-  }
-
-  toggleFavorite(scenario: SimulationScenario): void {
-    this.scenariosCoordinator.toggleFavorite(scenario);
-  }
-
-  deleteScenario(scenario: SimulationScenario): void {
-    this.scenariosCoordinator.deleteScenario(scenario);
-  }
-
-  toggleDiffSelection(id: number): void {
-    this.scenariosCoordinator.toggleDiffSelection(id);
-  }
-
-  exportScenarioPdf(scenario: SimulationScenario): void {
-    this.scenariosCoordinator.exportScenarioPdf(scenario);
-  }
-
-  exportScenarioCsv(scenario: SimulationScenario): void {
-    this.scenariosCoordinator.exportScenarioCsv(scenario);
-  }
-
-  runAiReview(scenario: SimulationScenario): void {
-    this.scenariosCoordinator.runAiReview(scenario);
-  }
-
-  statusLabel(status: LegalStatus): string {
-    return this.translate.instant(`simulators.statuses.${status}`);
-  }
-
-  /** Maps a backend optimization lever/delta code to its detailed i18n tooltip key. */
-  leverTooltipKey(code: string): string {
-    return resolveLeverTooltipKey(code);
-  }
+  runMultiYear(): void { this.engineRunner.runMultiYear(); }
+  loadScenarios(): void { this.scenariosCoordinator.loadScenarios(); }
+  saveScenario(): void { this.scenariosCoordinator.saveScenario(); }
+  loadScenarioIntoEditor(scenario: SimulationScenario): void { this.scenariosCoordinator.loadScenarioIntoEditor(scenario); }
+  toggleFavorite(scenario: SimulationScenario): void { this.scenariosCoordinator.toggleFavorite(scenario); }
+  deleteScenario(scenario: SimulationScenario): void { this.scenariosCoordinator.deleteScenario(scenario); }
+  toggleDiffSelection(id: number): void { this.scenariosCoordinator.toggleDiffSelection(id); }
+  exportScenarioPdf(scenario: SimulationScenario): void { this.scenariosCoordinator.exportScenarioPdf(scenario); }
+  exportScenarioCsv(scenario: SimulationScenario): void { this.scenariosCoordinator.exportScenarioCsv(scenario); }
+  runAiReview(scenario: SimulationScenario): void { this.scenariosCoordinator.runAiReview(scenario); }
+  statusLabel(status: LegalStatus): string { return this.translate.instant(`simulators.statuses.${status}`); }
+  leverTooltipKey(code: string): string { return resolveLeverTooltipKey(code); }
 }

@@ -45,18 +45,18 @@ public class NetworkCommunityService {
     /** How many communities a member creates at most. */
     static final int CREATED_MAX = 10;
 
-    private final NetworkService network;
-    private final NetworkPostService postService;
+    final NetworkService network;
+    final NetworkPostService postService;
     private final NetworkFeedService feed;
-    private final NetworkCommunityRepository communities;
-    private final NetworkCommunityMemberRepository memberships;
-    private final NetworkMemberRepository members;
-    private final NetworkPostRepository posts;
-    private final AdminService admin;
-    private final NetworkNotificationService notices;
+    final NetworkCommunityRepository communities;
+    final NetworkCommunityMemberRepository memberships;
+    final NetworkMemberRepository members;
+    final NetworkPostRepository posts;
+    final AdminService admin;
+    final NetworkNotificationService notices;
     private NetworkLimits limits;
-    private dev.swirlit.indezy.repository.NetworkNotificationRepository notificationRepository;
-    private dev.swirlit.indezy.repository.NetworkHeldRepository held;
+    dev.swirlit.indezy.repository.NetworkNotificationRepository notificationRepository;
+    dev.swirlit.indezy.repository.NetworkHeldRepository held;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setLimits(NetworkLimits networkLimits) {
@@ -286,38 +286,19 @@ public class NetworkCommunityService {
     /** Pins or unpins a post in a community (moderators or admins only). */
     @Transactional
     public NetworkCommunityDtos.Page pinPost(Long userId, String slug, Long postId) {
-        NetworkCommunity community = moderated(userId, slug);
-        requireNotSuspended(userId);
-        if (postId != null) {
-            posts.findById(postId).filter(found -> community.getId().equals(found.getCommunityId()))
-                .orElseThrow(() -> new ResourceNotFoundException(NetworkPostService.NOT_FOUND));
-        }
-        community.setPinnedPostId(postId);
-        communities.saveAndFlush(community);
-        return page(userId, slug);
+        return NetworkCommunityModerationHelper.pinPost(this, userId, slug, postId);
     }
 
     /** Lists members banned/removed from a community (moderators or admins only). */
     @Transactional(readOnly = true)
     public List<NetworkDtos.MemberCard> banned(Long userId, String slug) {
-        NetworkCommunity community = moderated(userId, slug);
-        List<NetworkCommunityMember> removed = memberships.findByCommunityIdAndRemovedTrueOrderByUpdatedAtDesc(community.getId());
-        Map<Long, NetworkDtos.MemberCard> cards = network.activeCards(removed.stream().map(NetworkCommunityMember::getUserId).toList());
-        return removed.stream().map(m -> cards.get(m.getUserId())).filter(java.util.Objects::nonNull).toList();
+        return NetworkCommunityModerationHelper.banned(this, userId, slug);
     }
 
     /** Unbans a previously removed member so they can rejoin the community (moderators or admins only). */
     @Transactional
     public List<NetworkDtos.MemberCard> unban(Long userId, String slug, String handle) {
-        NetworkCommunity community = moderated(userId, slug);
-        requireNotSuspended(userId);
-        NetworkMember member = members.findByHandle(Optional.ofNullable(handle).orElse("").strip().toLowerCase(java.util.Locale.ROOT))
-            .orElseThrow(() -> new ResourceNotFoundException("No such member"));
-        memberships.findByCommunityIdAndUserId(community.getId(), member.getUserId())
-            .filter(NetworkCommunityMember::isRemoved)
-            .ifPresent(memberships::delete);
-        memberships.flush();
-        return banned(userId, slug);
+        return NetworkCommunityModerationHelper.unban(this, userId, slug, handle);
     }
 
     /** The members of a community, its moderators first; empty for non-members of a private community. */
@@ -350,77 +331,35 @@ public class NetworkCommunityService {
     /** Removes a post from a community, deleting it: its moderators or the administrators. */
     @Transactional
     public void removePost(Long userId, String slug, Long postId) {
-        NetworkCommunity community = moderated(userId, slug);
-        requireNotSuspended(userId);
-        NetworkPost post = posts.findById(postId).filter(found -> community.getId().equals(found.getCommunityId()))
-            .orElseThrow(() -> new ResourceNotFoundException(NetworkPostService.NOT_FOUND));
-        postService.remove(post);
-        log.info("Member {} removed post {} from community {}", userId, postId, community.getId());
+        NetworkCommunityModerationHelper.removePost(this, userId, slug, postId);
     }
 
     /** Removes a member from a community, who cannot join it again; never its creator, and a moderator only by the creator. */
     @Transactional
     public void removeMember(Long userId, String slug, String handle) {
-        NetworkCommunity community = moderated(userId, slug);
-        requireNotSuspended(userId);
-        NetworkCommunityMember target = target(community, handle);
-        boolean creatorOrAdmin = community.getCreatorId().equals(userId) || admin.isAdmin(userId);
-        if (target.getUserId().equals(community.getCreatorId()) || target.isModerator() && !creatorOrAdmin) {
-            throw new AccessDeniedException("This member cannot be removed by this moderator");
-        }
-        target.setRemoved(true);
-        target.setModerator(false);
-        memberships.saveAndFlush(target);
+        NetworkCommunityModerationHelper.removeMember(this, userId, slug, handle);
     }
 
     /** Names a member a co-moderator, or no longer: the creator or the administrators. */
     @Transactional
     public List<NetworkCommunityDtos.CommunityMember> setModerator(Long userId, String slug, String handle, boolean moderator) {
         network.requireMember(userId);
-        NetworkCommunity community = community(slug);
-        if (!community.getCreatorId().equals(userId) && !admin.isAdmin(userId)) {
-            throw new AccessDeniedException("Only its creator names a community's moderators");
-        }
-        requireNotSuspended(userId);
-        NetworkCommunityMember target = target(community, handle);
-        if (target.getUserId().equals(community.getCreatorId())) {
-            throw new InvalidStateException("The creator moderates the community");
-        }
-        target.setModerator(moderator);
-        memberships.saveAndFlush(target);
-        if (moderator) {
-            notices.notify(target.getUserId(), userId, NetworkNotificationType.COMMUNITY_MODERATOR, null, community.getId());
-        }
-        return members(userId, slug);
+        return NetworkCommunityModerationHelper.setModerator(this, userId, slug, handle, moderator);
     }
 
     /** Deletes a community: its creator or the administrators; its posts stay, as plain posts, and its members go. */
     @Transactional
     public void delete(Long userId, String slug) {
         network.requireMember(userId);
-        NetworkCommunity community = community(slug);
-        if (!community.getCreatorId().equals(userId) && !admin.isAdmin(userId)) {
-            throw new AccessDeniedException("Only its creator deletes a community");
-        }
-        requireNotSuspended(userId);
-        posts.clearCommunity(community.getId());
-        if (held != null) {
-            held.clearCommunity(community.getId());
-        }
-        if (notificationRepository != null) {
-            notificationRepository.deleteByCommunityId(community.getId());
-        }
-        memberships.deleteByCommunityId(community.getId());
-        communities.delete(community);
-        log.info("Member {} deleted community {}", userId, community.getId());
+        NetworkCommunityModerationHelper.delete(this, userId, slug);
     }
 
-    private NetworkCommunity community(String slug) {
+    NetworkCommunity community(String slug) {
         return communities.findBySlug(Optional.ofNullable(slug).orElse("")).orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
     }
 
     /** The community, when the reader moderates it (or is an administrator); otherwise refused. */
-    private NetworkCommunity moderated(Long userId, String slug) {
+    NetworkCommunity moderated(Long userId, String slug) {
         network.requireMember(userId);
         NetworkCommunity community = community(slug);
         boolean moderator = memberships.findByCommunityIdAndUserId(community.getId(), userId)
@@ -431,7 +370,7 @@ public class NetworkCommunityService {
         return community;
     }
 
-    private NetworkCommunityMember target(NetworkCommunity community, String handle) {
+    NetworkCommunityMember target(NetworkCommunity community, String handle) {
         NetworkMember member = members.findByHandle(Optional.ofNullable(handle).orElse(""))
             .orElseThrow(() -> new ResourceNotFoundException(NetworkService.NOT_FOUND));
         return memberships.findByCommunityIdAndUserId(community.getId(), member.getUserId())
@@ -446,44 +385,24 @@ public class NetworkCommunityService {
     }
 
     /** The requests to join a community waiting for an answer, the earliest first. */
-    private List<NetworkCommunityMember> pending(Long communityId) {
+    List<NetworkCommunityMember> pending(Long communityId) {
         return memberships.findByCommunityIdAndRemovedFalseOrderByCreatedAtAsc(communityId).stream().filter(NetworkCommunityMember::isPending)
             .toList();
-    }
-
-    private void accept(Long moderatorId, NetworkCommunity community, NetworkCommunityMember waiting) {
-        waiting.setPending(false);
-        memberships.saveAndFlush(waiting);
-        notices.notify(waiting.getUserId(), moderatorId, NetworkNotificationType.COMMUNITY_ACCEPTED, null, community.getId());
     }
 
     /** The members waiting to join a private community: its moderators. */
     @Transactional(readOnly = true)
     public List<NetworkDtos.MemberCard> requests(Long userId, String slug) {
-        NetworkCommunity community = moderated(userId, slug);
-        var waiting = pending(community.getId());
-        Map<Long, NetworkDtos.MemberCard> cards = network.activeCards(waiting.stream().map(request -> request.getUserId()).toList());
-        return waiting.stream().map(request -> cards.get(request.getUserId())).filter(java.util.Objects::nonNull).toList();
+        return NetworkCommunityModerationHelper.requests(this, userId, slug);
     }
 
     /** Lets a member into a private community, who is told, or declines (untold): its moderators. */
     @Transactional
     public List<NetworkDtos.MemberCard> answer(Long userId, String slug, String handle, boolean accepted) {
-        NetworkCommunity community = moderated(userId, slug);
-        requireNotSuspended(userId);
-        NetworkMember member = members.findByHandle(Optional.ofNullable(handle).orElse(""))
-            .orElseThrow(() -> new ResourceNotFoundException(NetworkService.NOT_FOUND));
-        NetworkCommunityMember waiting = memberships.findByCommunityIdAndUserId(community.getId(), member.getUserId())
-            .filter(NetworkCommunityMember::isPending).orElseThrow(() -> new ResourceNotFoundException(NetworkService.NOT_FOUND));
-        if (accepted) {
-            accept(userId, community, waiting);
-        } else {
-            memberships.delete(waiting);
-        }
-        return requests(userId, slug);
+        return NetworkCommunityModerationHelper.answer(this, userId, slug, handle, accepted);
     }
 
-    private void requireNotSuspended(Long userId) {
+    void requireNotSuspended(Long userId) {
         if (limits != null && !admin.isAdmin(userId)) {
             limits.notSuspended(userId);
         }

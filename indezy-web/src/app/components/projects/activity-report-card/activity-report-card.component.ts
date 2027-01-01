@@ -25,7 +25,6 @@ import { Observable, Subject, Subscription, of, switchMap, takeUntil } from 'rxj
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { InvoiceService } from '../../../services/invoice/invoice.service';
-import { invoiceErrorKey } from '../../invoices/invoice-errors';
 
 import {
   ACTIVITY_REPORT_STATUS_COLORS,
@@ -38,40 +37,15 @@ import { ActivityReportService } from '../../../services/activity-report/activit
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { resolvedLocale } from '../../../shared/locale/app-locale';
-import {
-  buildActivityReportPdfFilename,
-  buildActivityReportUpdate,
-  formatActivityValidatorNames,
-  isActivityReportEditable,
-  mergeActivityReportValidator
-} from './activity-report-lifecycle.helper';
+import * as lifecycle from './activity-report-lifecycle.helper';
+import * as reportActions from './activity-report-actions.helper';
 import { ActivityCalendarComponent } from '../../../shared/components/activity-calendar/activity-calendar.component';
-import {
-  ABSENCE_BRUSHES,
-  DayBrush,
-  WORK_BRUSHES,
-  applyBrush,
-  fillBusinessDays,
-  totals
-} from '../../../shared/components/activity-calendar/activity-calendar.util';
-import { saveBlob } from '../../../shared/utils/download-file';
+import { ABSENCE_BRUSHES, DayBrush, WORK_BRUSHES, applyBrush, fillBusinessDays, totals } from '../../../shared/components/activity-calendar/activity-calendar.util';
 import { ClientEmailDialogComponent } from '../../../shared/components/client-email-dialog/client-email-dialog.component';
 import { CopyService } from '../../../shared/services/copy.service';
 import { keepTallestHeight } from '../../../shared/utils/keep-tallest-height';
-import {
-  ActivityValidatorChoice,
-  ActivityValidatorDialogComponent,
-  ActivityValidatorDialogData
-} from './activity-validator-dialog.component';
-import {
-  buildActivityClientEmailData,
-  buildActivityLinkEmail,
-  buildActivityLinkMailto,
-  buildActivityRoleSlug,
-  buildActivityValidationUrl,
-  buildActivityValidatorDialogData,
-  computeActivityInitialMonth
-} from './activity-report-validator.helper';
+import { ActivityValidatorChoice, ActivityValidatorDialogComponent, ActivityValidatorDialogData } from './activity-validator-dialog.component';
+import * as validatorHelper from './activity-report-validator.helper';
 
 const BRUSH_ICONS: Record<DayBrush, string> = {
   WORKED: 'work',
@@ -176,74 +150,35 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     this.destroy$.complete();
   }
 
-  /** Whether the brush records a day worked, saying where or not. */
-  get workBrush(): boolean {
-    return WORK_BRUSHES.includes(this.brush);
-  }
+  get workBrush(): boolean { return WORK_BRUSHES.includes(this.brush); }
+  get absenceBrush(): boolean { return ABSENCE_BRUSHES.includes(this.brush); }
+  get isInvoiced(): boolean { return !!this.report?.invoiceId; }
+  get isForfaitWithoutRate(): boolean { return this.project.pricingKind === 'FORFAIT' && !this.project.dailyRate; }
+  get editable(): boolean { return lifecycle.isActivityReportEditable(this.report); }
+  get monthLabel(): string { return this.formatMonth(this.year, this.month); }
+  get liveTotals(): ReturnType<typeof totals> { return totals(this.days); }
+  get liveAmount(): number | undefined { return this.report?.dailyRate ? this.liveTotals.worked * this.report.dailyRate : undefined; }
+  get templateOwner(): string | undefined { return this.project.middlemanName || this.project.clientName; }
 
-  get absenceBrush(): boolean {
-    return ABSENCE_BRUSHES.includes(this.brush);
-  }
-
-  get isInvoiced(): boolean {
-    return !!this.report?.invoiceId;
-  }
-
-  get isForfaitWithoutRate(): boolean {
-    return this.project.pricingKind === 'FORFAIT' && !this.project.dailyRate;
-  }
-
-  get editable(): boolean {
-    return isActivityReportEditable(this.report);
-  }
-
-  get monthLabel(): string {
-    return this.formatMonth(this.year, this.month);
-  }
-
-  /** Totals of the days on screen, saved or not. */
-  get liveTotals(): ReturnType<typeof totals> {
-    return totals(this.days);
-  }
-
-  get liveAmount(): number | undefined {
-    return this.report?.dailyRate ? this.liveTotals.worked * this.report.dailyRate : undefined;
-  }
-
-  /** The client whose template prints the PDF: the ESN when the mission has one. */
-  get templateOwner(): string | undefined {
-    return this.project.middlemanName || this.project.clientName;
-  }
-
-  /** The email sending the month's validation link: its month, mission, days worked and the link. */
   linkEmail(): { subject: string; body: string } {
-    return buildActivityLinkEmail(
-      this.translate,
-      this.activeLocale,
-      this.monthLabel,
-      this.project.role,
-      this.liveTotals.worked,
-      this.link
+    return validatorHelper.buildActivityLinkEmail(
+      this.translate, this.activeLocale, this.monthLabel, this.project.role, this.liveTotals.worked, this.link
     );
   }
 
   get mailtoHref(): string {
     const { subject, body } = this.linkEmail();
-    return buildActivityLinkMailto(subject, body);
+    return validatorHelper.buildActivityLinkMailto(subject, body);
   }
 
-  /** Who approves the month: the ESN when the mission has one, else the client. */
-  get approverId(): number | undefined {
-    return this.project.middlemanId ?? this.project.clientId;
-  }
+  get approverId(): number | undefined { return this.project.middlemanId ?? this.project.clientId; }
 
-  /** Emails the validation link to one of the approver's contacts, greeted by name and signed. */
   emailLink(): void {
     const approverId = this.approverId;
     if (!approverId || !this.link) {
       return;
     }
-    const data = buildActivityClientEmailData(this.translate, approverId, this.project.id ?? null, this.linkEmail());
+    const data = validatorHelper.buildActivityClientEmailData(this.translate, approverId, this.project.id ?? null, this.linkEmail());
     this.dialog.open(ClientEmailDialogComponent, { data, width: '640px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
   }
 
@@ -308,15 +243,8 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     });
   }
 
-  /** Designated validator names for the card summary (1 or 2 contacts). */
-  get validatorNames(): string {
-    return formatActivityValidatorNames(this.report);
-  }
+  get validatorNames(): string { return lifecycle.formatActivityValidatorNames(this.report); }
 
-  /**
-   * Sends the month for validation, to the mission's designated validator(s); a mission without one asks first, or to
-   * send without an email, the link then shown to pass on.
-   */
   submit(): void {
     if (this.isBusy || this.isLoading) {
       return;
@@ -332,22 +260,14 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     });
   }
 
-  /** Chooses, changes or clears who validates the mission's reports (1 or 2 contacts), kept for the months to come. */
   chooseValidator(): void {
     this.askValidator(false).pipe(
-      switchMap(choice => choice
-        ? (choice.contactId === null
-          ? this.reports.setValidator(this.project.id!, this.year, this.month, null, null)
-          : (choice.secondaryContactId !== undefined
-            ? this.reports.setValidator(this.project.id!, this.year, this.month, choice.contactId, choice.secondaryContactId)
-            : this.reports.setValidator(this.project.id!, this.year, this.month, choice.contactId)))
-        : of(null)),
+      switchMap(choice => choice ? reportActions.requestSetActivityValidator(this.reports, this.project.id!, this.year, this.month, choice) : of(null)),
       takeUntil(this.destroy$)
     ).subscribe({
       next: month => {
         if (month && this.report) {
-          // The days being recorded stay as they are.
-          this.report = mergeActivityReportValidator(this.report, month);
+          this.report = lifecycle.mergeActivityReportValidator(this.report, month);
           this.notifications.success('activityReports.validator.saved');
         }
       },
@@ -356,7 +276,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   }
 
   private askValidator(sending: boolean): Observable<ActivityValidatorChoice | undefined> {
-    const data = buildActivityValidatorDialogData(this.project, this.report, sending);
+    const data = validatorHelper.buildActivityValidatorDialogData(this.project, this.report, sending);
     return this.dialog.open<ActivityValidatorDialogComponent, ActivityValidatorDialogData, ActivityValidatorChoice>(
       ActivityValidatorDialogComponent, { data, width: '600px', maxWidth: '95vw', autoFocus: 'first-tabbable' }).afterClosed();
   }
@@ -365,15 +285,10 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     this.isBusy = true;
     this.saveChanges()
       .pipe(
-        switchMap(saved => {
-          const version = saved?.version ?? this.report?.version;
-          if (version !== undefined) {
-            return this.reports.submit(this.project.id!, this.year, this.month, validatorContactId, secondaryValidatorContactId, version);
-          }
-          return secondaryValidatorContactId
-            ? this.reports.submit(this.project.id!, this.year, this.month, validatorContactId, secondaryValidatorContactId)
-            : this.reports.submit(this.project.id!, this.year, this.month, validatorContactId);
-        }),
+        switchMap(saved => reportActions.requestSubmitActivityReport(
+          this.reports, this.project.id!, this.year, this.month,
+          validatorContactId, secondaryValidatorContactId, saved?.version ?? this.report?.version
+        )),
         takeUntil(this.destroy$)
       )
       .subscribe({
@@ -407,32 +322,25 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     if (!report || this.isBusy) {
       return;
     }
-    const validated = report.status === 'VALIDATED';
-    this.confirmDialog.confirm({
-      messageKey: validated ? 'activityReports.reopenValidatedConfirm' : 'activityReports.reopenConfirm',
-      messageParams: { name: report.validatorName },
-      danger: validated
-    }).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
+    this.confirmDialog.confirm(reportActions.buildReopenConfirmDialogConfig(report)).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
       if (!confirmed || this.isBusy) {
         return;
       }
       this.isBusy = true;
-      const req = report.version !== undefined
-        ? this.reports.reopen(this.project.id!, this.year, this.month, report.version)
-        : this.reports.reopen(this.project.id!, this.year, this.month);
-      req.pipe(takeUntil(this.destroy$)).subscribe({
-        next: reopened => {
-          this.applyReport(reopened);
-          this.isBusy = false;
-          this.loadSavedReports();
-          this.notifications.success('activityReports.reopened', 2500);
-        },
-        error: (error: unknown) => this.fail('activityReports.reopenError', error)
-      });
+      reportActions.requestReopenActivityReport(this.reports, this.project.id!, this.year, this.month, report.version)
+        .pipe(takeUntil(this.destroy$))
+        .subscribe({
+          next: reopened => {
+            this.applyReport(reopened);
+            this.isBusy = false;
+            this.loadSavedReports();
+            this.notifications.success('activityReports.reopened', 2500);
+          },
+          error: (error: unknown) => this.fail('activityReports.reopenError', error)
+        });
     });
   }
 
-  /** Drafts the invoice of the month's days worked (saving dirty changes first), then opens the invoices. */
   invoice(): void {
     if (this.isBusy) {
       return;
@@ -440,7 +348,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     this.isBusy = true;
     this.saveChanges()
       .pipe(
-        switchMap(() => this.invoices.fromReport(this.project.id!, this.year, this.month)),
+        switchMap(() => reportActions.requestInvoiceFromReport(this.invoices, this.project.id!, this.year, this.month)),
         takeUntil(this.destroy$)
       )
       .subscribe({
@@ -451,17 +359,11 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
         },
         error: (error: HttpErrorResponse) => {
           this.isBusy = false;
-          const key = invoiceErrorKey(error, 'activityReports.invoiceError');
-          if (key === 'errors.recordChangedMeanwhile') {
+          reportActions.handleActivityInvoiceError(error, this.notifications, this.router, () => {
             this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
               .pipe(takeUntil(this.destroy$))
               .subscribe(() => this.loadMonth());
-            return;
-          }
-          this.notifications.error(key);
-          if (key === 'invoices.errors.alreadyInvoiced') {
-            void this.router.navigate(['/invoices']);
-          }
+          });
         }
       });
   }
@@ -473,23 +375,19 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     this.isBusy = true;
     this.saveChanges()
       .pipe(
-        switchMap(() => this.includeMissionLogInPdf
-          ? this.reports.downloadPdf(this.project.id!, this.year, this.month, true)
-          : this.reports.downloadPdf(this.project.id!, this.year, this.month)),
+        switchMap(() => reportActions.requestDownloadActivityReportPdf(this.reports, this.project.id!, this.year, this.month, this.includeMissionLogInPdf)),
         takeUntil(this.destroy$)
       )
       .subscribe({
         next: blob => {
           this.isBusy = false;
-          saveBlob(blob, buildActivityReportPdfFilename(this.year, this.month, this.project.role));
+          reportActions.saveActivityPdfBlob(blob, this.year, this.month, this.project.role);
         },
         error: (error: unknown) => this.fail('activityReports.pdfError', error)
       });
   }
 
-  private roleSlug(role?: string | null): string {
-    return buildActivityRoleSlug(role);
-  }
+  private roleSlug(role?: string | null): string { return validatorHelper.buildActivityRoleSlug(role); }
 
   private loadMonth(): void {
     this.loadMonthSub?.unsubscribe();
@@ -516,12 +414,11 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     });
   }
 
-  /** Saves the month when it has unsaved changes, answering the saved report. */
   private saveChanges(): Observable<ActivityReport> {
     if (!this.dirty && this.report?.id) {
       return of(this.report);
     }
-    const update = buildActivityReportUpdate(this.comment, this.days, this.report?.version);
+    const update = lifecycle.buildActivityReportUpdate(this.comment, this.days, this.report?.version);
     return this.reports.save(this.project.id!, this.year, this.month, update).pipe(
       switchMap(saved => {
         this.applyReport(saved);
@@ -533,19 +430,14 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
 
   private showLink(link: ActivityReportLink): void {
     this.applyReport(link.report);
-    this.link = buildActivityValidationUrl(this.location, this.document.baseURI, link.token);
+    this.link = validatorHelper.buildActivityValidationUrl(this.location, this.document.baseURI, link.token);
     this.linkExpiresAt = link.expiresAt;
     this.emailedTo = link.emailedTo;
     this.isBusy = false;
     this.loadSavedReports();
   }
 
-  private applyReport(report: ActivityReport): void {
-    this.report = report;
-    this.days = [...report.days];
-    this.comment = report.comment ?? '';
-    this.dirty = false;
-  }
+  private applyReport(report: ActivityReport): void { reportActions.applyReportToState(this, report); }
 
   private fail(messageKey: string, error?: unknown): void {
     this.isBusy = false;
@@ -559,13 +451,8 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   }
 
   private confirmDiscard(): Observable<boolean> {
-    return this.dirty
-      ? this.confirmDialog.confirm({ messageKey: 'activityReports.discardConfirm', danger: true })
-      : of(true);
+    return reportActions.confirmDiscardActivityChanges(this.dirty, this.confirmDialog) ?? of(true);
   }
 
-  /** The current month, kept within the mission when its dates are known. */
-  private initialMonth(): { year: number; month: number } {
-    return computeActivityInitialMonth(this.project);
-  }
+  private initialMonth(): { year: number; month: number } { return validatorHelper.computeActivityInitialMonth(this.project); }
 }

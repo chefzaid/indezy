@@ -14,7 +14,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MentionsDirective } from '../mentions/mentions.directive';
 
-import { NetworkPost, NetworkPostVersion, POST_EDIT_WINDOW, Poll, PostDetails, PostLiker, PostStats, Reaction } from '../../../models';
+import { NetworkPost, NetworkPostVersion, Poll, PostDetails, PostLiker, PostStats, Reaction } from '../../../models';
 import { PostImpressionsService } from '../../../services/network/post-impressions.service';
 import { SendPostDialogComponent } from '../send-post/send-post-dialog.component';
 import { ReactionButtonComponent } from './reaction-button.component';
@@ -31,17 +31,8 @@ import { TimeAgoPipe } from '../time-ago/time-ago.pipe';
 import { POST_KIND_ICONS, PostKindFieldsComponent } from '../post-kind/post-kind-fields.component';
 import { Subscription, finalize } from 'rxjs';
 import { countKey } from '../../../shared/utils/count-key';
-import {
-  POST_URL_CHECK,
-  PostSegment,
-  buildPostReviewPayload,
-  extractAnonymizedPostBody,
-  formatPostRate,
-  pollChoiceShare,
-  postReactionEmoji,
-  segments,
-  topPostReactions
-} from './post-card-actions.helper';
+import * as postActions from './post-card-actions.helper';
+import * as postEngage from './post-card-poll-and-engagement.helper';
 
 export { segments } from './post-card-actions.helper';
 export type { PostSegment } from './post-card-actions.helper';
@@ -106,24 +97,10 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
   /** The post's earlier texts, once asked for. */
   versions: NetworkPostVersion[] | null = null;
 
-  /** The reader's own post, in the 15 minutes after it was posted. */
-  get editable(): boolean {
-    return this.post.own && Date.now() - Date.parse(this.post.createdAt) < POST_EDIT_WINDOW;
-  }
-
-  /** Whether the post has structured details that can be edited alongside its text. */
-  get hasEditableDetails(): boolean {
-    return this.post.kind === 'MISSION' || this.post.kind === 'AVAILABLE';
-  }
-
-  /** Whether the post's text contains a URL eligible for link preview fetching. */
-  get hasLink(): boolean {
-    return POST_URL_CHECK.test(this.post.text ?? '');
-  }
-
-  startEditing(): void {
-    this.editing = new FormControl(this.post.text, { nonNullable: true, validators: [Validators.required, Validators.maxLength(3000)] });
-  }
+  get editable(): boolean { return postEngage.isPostEditableWithinWindow(this.post); }
+  get hasEditableDetails(): boolean { return postEngage.hasEditablePostDetails(this.post); }
+  get hasLink(): boolean { return postEngage.hasPostPreviewLink(this.post); }
+  startEditing(): void { this.editing = new FormControl(this.post.text, { nonNullable: true, validators: [Validators.required, Validators.maxLength(3000)] }); }
 
   private savingEdit = false;
   private bookmarking = false;
@@ -141,7 +118,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
     }
     this.savingEdit = true;
     const details = this.hasEditableDetails && this.editKindFields ? this.editKindFields.facts() : undefined;
-    const reviewText = buildPostReviewPayload(text, details ?? null);
+    const reviewText = postActions.buildPostReviewPayload(text, details ?? null);
     this.confidentiality.review(reviewText).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(choice => {
       if (!choice) {
         this.savingEdit = false;
@@ -149,45 +126,29 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
       }
       if (choice.action === 'edit') {
         this.savingEdit = false;
-        this.editing?.setValue(extractAnonymizedPostBody(text, choice.text));
+        this.editing?.setValue(postActions.extractAnonymizedPostBody(text, choice.text));
         this.notifications.success('network.confidentiality.anonymized');
         return;
       }
-      const req$ = this.post.version !== undefined
-        ? this.network.editPost(this.post.id, text, details, this.post.version)
-        : this.network.editPost(this.post.id, text, details);
-      req$.pipe(finalize(() => this.savingEdit = false), takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: post => {
-          this.post = post;
-          this.editing = null;
-          this.versions = null;
-        },
-        error: (error: HttpErrorResponse) => {
-          if (error.status === 409) {
-            const msg = String(error.error?.message ?? '');
-            if (msg.startsWith('A post can only be') || msg === '') {
-              this.notifications.error('network.post.editTooLate');
-              return;
-            }
-            this.notifications.error('errors.recordChangedMeanwhile');
-            this.refreshPost(true);
-            return;
-          }
-          this.notifications.error('network.post.editError');
-        }
-      });
+      postEngage.requestEditPost(this.network, this.post, text, details)
+        .pipe(finalize(() => this.savingEdit = false), takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: post => {
+            this.post = post;
+            this.editing = null;
+            this.versions = null;
+          },
+          error: (error: HttpErrorResponse) => postEngage.handleEditPostError(error, this.notifications, () => this.refreshPost(true))
+        });
     });
   }
 
-  /** Refreshes the post from the server (version-only after author sub-actions, or full reload after a 409 conflict). */
   refreshPost(full = false): void {
     this.network.onePost(this.post.id, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: fresh => {
+        this.post = postEngage.mergeRefreshedPost(this.post, fresh, full);
         if (full) {
-          this.post = fresh;
           this.editing = null;
-        } else if (fresh.version !== undefined) {
-          this.post = { ...this.post, version: fresh.version };
         }
         this.cardChanges.markForCheck();
       },
@@ -199,21 +160,14 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
     if (this.updatingPreview) {
       return;
     }
-    this.confirm.confirm({
-      messageKey: 'network.post.dismissPreviewConfirm',
-      confirmKey: 'network.post.dismissPreview',
-      danger: true
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+    postEngage.confirmDismissPreview(this.confirm).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (!confirmed || this.updatingPreview) {
         return;
       }
       this.updatingPreview = true;
       this.cardChanges.markForCheck();
       this.network.dismissPreview(this.post.id).pipe(
-        finalize(() => {
-          this.updatingPreview = false;
-          this.cardChanges.markForCheck();
-        }),
+        finalize(() => { this.updatingPreview = false; this.cardChanges.markForCheck(); }),
         takeUntilDestroyed(this.destroyRef)
       ).subscribe({
         next: post => this.post = post,
@@ -233,9 +187,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  reactionEmoji(reaction?: Reaction): string {
-    return postReactionEmoji(reaction);
-  }
+  reactionEmoji(reaction?: Reaction): string { return postActions.postReactionEmoji(reaction); }
 
   /** Shows the post's earlier texts, or hides them. */
   toggleVersions(): void {
@@ -263,11 +215,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: () => {
-        this.post = {
-          ...this.post,
-          commentsClosed: closed,
-          ...(this.post.version !== undefined ? { version: this.post.version + 1 } : {})
-        };
+        this.post = postEngage.applyPostCommentsClosedPatch(this.post, closed);
       },
       error: () => this.notifications.error('network.post.commentError')
     });
@@ -301,10 +249,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  /** The emoji of the most frequent reactions, three at most. */
-  topReactions(): string[] {
-    return topPostReactions(this.post);
-  }
+  topReactions(): string[] { return postActions.topPostReactions(this.post); }
 
   /** Shows who likes the post, or hides the list. */
   showLikers(): void {
@@ -362,8 +307,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
         this.notifications.success('network.post.repostedDone');
         this.reposted.emit(repost);
       },
-      error: (error: HttpErrorResponse) => this.notifications.error(error.status === 409 ? 'network.post.repostsOffError' :
-        error.status === 429 ? 'network.feed.tooManyPosts' : 'network.post.editError')
+      error: (error: HttpErrorResponse) => this.notifications.error(postEngage.resolveRepostErrorKey(error))
     });
   }
 
@@ -382,46 +326,15 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  get parts(): PostSegment[] {
-    return segments(this.post.text);
-  }
-
-  segmentsOf(text: string | null | undefined): PostSegment[] {
-    return text ? segments(text) : [];
-  }
-
-  textOf(part: PostSegment): string | null {
-    return 'text' in part ? part.text : null;
-  }
-
-  urlOf(part: PostSegment): string | null {
-    return 'url' in part ? part.url : null;
-  }
-
-  handleOf(part: PostSegment): string | null {
-    return 'handle' in part ? part.handle : null;
-  }
-
-  tagOf(part: PostSegment): string | null {
-    return 'tag' in part ? part.tag : null;
-  }
-
-  /** Copies the address of the post's own page, to share it. */
-  copyLink(): void {
-    const link = `${window.location.origin}/network/posts/${this.post.id}`;
-    navigator.clipboard.writeText(link).then(() => this.notifications.success('network.post.linkCopied'),
-      () => this.notifications.error('network.post.linkCopyError'));
-  }
-
-  /** Reports another member's post to the moderators. */
-  report(): void {
-    ReportDialogComponent.open(this.dialog, { target: 'posts', id: this.post.id }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
-  }
-
-  /** The daily rate range as read: "600–700 €", "from 600 €", "up to 700 €". */
-  rate(facts: PostDetails): string {
-    return formatPostRate(facts, this.translate);
-  }
+  get parts(): postActions.PostSegment[] { return postActions.segments(this.post.text); }
+  segmentsOf(text: string | null | undefined): postActions.PostSegment[] { return text ? postActions.segments(text) : []; }
+  textOf(part: postActions.PostSegment): string | null { return 'text' in part ? part.text : null; }
+  urlOf(part: postActions.PostSegment): string | null { return 'url' in part ? part.url : null; }
+  handleOf(part: postActions.PostSegment): string | null { return 'handle' in part ? part.handle : null; }
+  tagOf(part: postActions.PostSegment): string | null { return 'tag' in part ? part.tag : null; }
+  copyLink(): void { postEngage.copyPostPermalink(this.post.id, this.notifications); }
+  report(): void { ReportDialogComponent.open(this.dialog, { target: 'posts', id: this.post.id }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(); }
+  rate(facts: PostDetails): string { return postActions.formatPostRate(facts, this.translate); }
 
   /** Votes for a choice of the poll, or changes the vote. */
   vote(choice: number): void {
@@ -459,16 +372,11 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  /** Closes the author's own poll early, once confirmed. */
   closePoll(): void {
     if (this.isVoting) {
       return;
     }
-    this.confirm.confirm({
-      messageKey: 'network.poll.closeConfirm',
-      confirmKey: 'network.poll.closeEarly',
-      danger: true
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+    postEngage.confirmClosePoll(this.confirm).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (!confirmed || this.isVoting) {
         return;
       }
@@ -486,10 +394,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  /** The share of the votes a choice has, in whole percents. */
-  share(poll: Poll, index: number): number {
-    return pollChoiceShare(poll, index);
-  }
+  share(poll: Poll, index: number): number { return postActions.pollChoiceShare(poll, index); }
 
   /** Counts the post shown to its reader once half of it is in view (an author's own posts aside), for its author's analytics. */
   ngAfterViewInit(): void {
@@ -555,7 +460,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
   send(): void {
     SendPostDialogComponent.open(this.dialog, this.post).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(sent => {
       if (sent) {
-        this.notifications.success(sent === 1 ? 'network.send.doneOne' : 'network.send.done', undefined, { count: sent });
+        this.notifications.success(postEngage.resolvePostSendSuccessKey(sent), undefined, { count: sent });
       }
     });
   }

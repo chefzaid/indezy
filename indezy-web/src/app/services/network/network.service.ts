@@ -6,6 +6,7 @@ import { environment } from '../../../environments/environment';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { ShownTestimonial } from '../../models/testimonial.models';
 import { SharedReads } from '../shared-reads/shared-reads.service';
+import * as graphApi from './network-member-graph.api';
 import {
   ConfidentialMatch, DirectorySearch, FileRef, HeldForReview, MemberCard, MemberDirectory, MemberPage, MemberSuggestion,
   NetworkAvailabilitySetting, NetworkComment, NetworkDraft, NetworkFields, NetworkMembership, NetworkNotificationType, NetworkPost,
@@ -27,6 +28,10 @@ export class NetworkService {
   private readonly http = inject(HttpClient);
   private readonly sharedReads = inject(SharedReads);
   private readonly API_URL = `${environment.apiUrl}/network`;
+
+  private get ctx(): graphApi.NetworkApiContext {
+    return { http: this.http, sharedReads: this.sharedReads, apiUrl: this.API_URL };
+  }
 
   /** The account's membership, read quietly: each caller says itself what failed, or falls back. */
   membership(): Observable<NetworkMembership> {
@@ -401,178 +406,45 @@ export class NetworkService {
       { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
   }
 
-  /** The network's search for members: every word typed names them (name, handle, skill, city or headline), 20 a page. */
-  /** Members found; silent where they are only suggested as one types. */
   searchMembers(typed: string, page = 0, filters: MemberSearchFilters = {}, silent = false): Observable<MemberDirectory> {
-    let params = new HttpParams().set('q', typed).set('page', page);
-    if (filters.city) {
-      params = params.set('city', filters.city);
-    }
-    if (filters.availability) {
-      params = params.set('availability', filters.availability);
-    }
-    if (filters.remote) {
-      params = params.set('remote', true);
-    }
-    if (filters.now) {
-      params = params.set('now', true);
-    }
-    return this.http.get<MemberDirectory>(`${this.API_URL}/search/members`, { params, context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
+    return graphApi.searchNetworkMembers(this.ctx, typed, page, filters, silent);
   }
-
-  /** The network's search for posts: those holding what was typed, case aside, the newest first, 20 a page. */
   searchPosts(typed: string, page = 0, filters: PostSearchFilters = {}): Observable<NetworkPosts> {
-    let params = new HttpParams().set('q', typed).set('page', page);
-    (filters.kinds ?? []).forEach(kind => params = params.append('kind', kind));
-    if (filters.days) {
-      params = params.set('days', filters.days);
-    }
-    if (filters.followed) {
-      params = params.set('followed', true);
-    }
-    return this.http.get<NetworkPosts>(`${this.API_URL}/search/posts`, { params });
+    return graphApi.searchNetworkPosts(this.ctx, typed, page, filters);
   }
-
-  /** The members found by a skill, a city, an availability or remote work, 20 a page. */
-  directory(search: DirectorySearch): Observable<MemberDirectory> {
-    let params = new HttpParams().set('page', search.page ?? 0);
-    for (const key of ['skill', 'city', 'availability', 'remote'] as const) {
-      const value = search[key];
-      if (value !== null && value !== undefined && value !== '') {
-        params = params.set(key, String(value).trim());
-      }
-    }
-    if (search.now) {
-      params = params.set('now', true);
-    }
-    return this.http.get<MemberDirectory>(`${this.API_URL}/members`, { params });
-  }
-
-  notifications(): Observable<NotificationGroup[]> {
-    return this.http.get<NotificationGroup[]>(`${this.API_URL}/notifications`);
-  }
-
-  /** How many notifications are unread, for the badge counted in the background: its failures untold. */
-  unreadNotifications(): Observable<{ unread: number }> {
-    return this.http.get<{ unread: number }>(`${this.API_URL}/notifications/unread`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
-  }
-
-  /** Deletes a group of the reader's notifications: those of a kind about a post, or about none. */
+  directory(search: DirectorySearch): Observable<MemberDirectory> { return graphApi.queryNetworkDirectory(this.ctx, search); }
+  notifications(): Observable<NotificationGroup[]> { return graphApi.fetchNetworkNotifications(this.ctx); }
+  unreadNotifications(): Observable<{ unread: number }> { return graphApi.fetchUnreadNetworkNotifications(this.ctx); }
   dismissNotification(type: NetworkNotificationType, postId: number | null): Observable<void> {
-    let params = new HttpParams().set('type', type);
-    if (postId !== null) {
-      params = params.set('postId', postId);
-    }
-    return this.http.delete<void>(`${this.API_URL}/notifications`, { params });
+    return graphApi.dismissNetworkNotification(this.ctx, type, postId);
   }
-
-  readNotifications(): Observable<void> {
-    return this.http.post<void>(`${this.API_URL}/notifications/read`, null);
-  }
-
-  /** The kinds of notification turned off, and those also emailed. */
-  notificationSettings(): Observable<NoticeSettings> {
-    // Read beside the page's own content by callers that handle a failure themselves.
-    return this.http.get<NoticeSettings>(`${this.API_URL}/notifications/settings`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
-  }
-
-  /** Turns kinds off, and chooses those also emailed (left as they are when none are given). */
+  readNotifications(): Observable<void> { return graphApi.markNetworkNotificationsRead(this.ctx); }
+  notificationSettings(): Observable<NoticeSettings> { return graphApi.fetchNotificationSettings(this.ctx); }
   saveNotificationSettings(off: NetworkNotificationType[], emailed?: NetworkNotificationType[]): Observable<NoticeSettings> {
-    return this.http.put<NoticeSettings>(`${this.API_URL}/notifications/settings`, emailed === undefined ? { off } : { off, emailed });
+    return graphApi.updateNotificationSettings(this.ctx, off, emailed);
   }
-
-  /** Members to follow, each with its reason. */
-  suggestions(silent = false): Observable<MemberSuggestion[]> {
-    return this.http.get<MemberSuggestion[]>(`${this.API_URL}/suggestions`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
-  }
-
-  member(handle: string): Observable<MemberCard> {
-    return this.http.get<MemberCard>(`${this.member$(handle)}`);
-  }
-
-  page(handle: string): Observable<MemberPage> {
-    // The member's page and the cards showing the reader beside it ask at once: one request.
-    return this.sharedReads.share(`page:${handle}`, () => this.http.get<MemberPage>(`${this.member$(handle)}/page`));
-  }
-
-  follow(handle: string): Observable<MemberPage> {
-    return this.http.put<MemberPage>(`${this.member$(handle)}/follow`, null);
-  }
-
-  unfollow(handle: string): Observable<MemberPage> {
-    return this.http.delete<MemberPage>(`${this.member$(handle)}/follow`);
-  }
-
-  followers(handle: string): Observable<MemberCard[]> {
-    return this.http.get<MemberCard[]>(`${this.member$(handle)}/followers`);
-  }
-
-  following(handle: string): Observable<MemberCard[]> {
-    return this.http.get<MemberCard[]>(`${this.member$(handle)}/following`);
-  }
-
-  /** Mutes a member, or no longer. */
-  mute(handle: string, muted: boolean): Observable<MemberPage> {
-    const url = `${this.member$(handle)}/mute`;
-    return muted ? this.http.put<MemberPage>(url, null) : this.http.delete<MemberPage>(url);
-  }
-
-  /** Blocks a member, or no longer. */
-  block(handle: string, blocked: boolean): Observable<MemberPage> {
-    const url = `${this.member$(handle)}/block`;
-    return blocked ? this.http.put<MemberPage>(url, null) : this.http.delete<MemberPage>(url);
-  }
-
-  restrictions(): Observable<NetworkRestrictions> {
-    // Read beside the page's own content by callers that handle a failure themselves.
-    return this.http.get<NetworkRestrictions>(`${this.API_URL}/restrictions`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
-  }
-
-  /** Stops a member following the viewer. */
-  removeFollower(handle: string): Observable<void> {
-    return this.http.delete<void>(`${this.API_URL}/followers/${encodeURIComponent(handle)}`);
-  }
-
-  /** Reports a post, a comment (by id) or a member (by handle) to the moderators. */
+  suggestions(silent = false): Observable<MemberSuggestion[]> { return graphApi.fetchMemberSuggestions(this.ctx, silent); }
+  member(handle: string): Observable<MemberCard> { return graphApi.fetchMemberCard(this.ctx, handle); }
+  page(handle: string): Observable<MemberPage> { return graphApi.fetchMemberPage(this.ctx, handle); }
+  follow(handle: string): Observable<MemberPage> { return graphApi.followNetworkMember(this.ctx, handle); }
+  unfollow(handle: string): Observable<MemberPage> { return graphApi.unfollowNetworkMember(this.ctx, handle); }
+  followers(handle: string): Observable<MemberCard[]> { return graphApi.fetchFollowers(this.ctx, handle); }
+  following(handle: string): Observable<MemberCard[]> { return graphApi.fetchFollowing(this.ctx, handle); }
+  mute(handle: string, muted: boolean): Observable<MemberPage> { return graphApi.setMemberMuted(this.ctx, handle, muted); }
+  block(handle: string, blocked: boolean): Observable<MemberPage> { return graphApi.setMemberBlocked(this.ctx, handle, blocked); }
+  restrictions(): Observable<NetworkRestrictions> { return graphApi.fetchNetworkRestrictions(this.ctx); }
+  removeFollower(handle: string): Observable<void> { return graphApi.removeNetworkFollower(this.ctx, handle); }
   report(target: ReportTarget, id: number | string, reason: ReportReason, details: string | null): Observable<void> {
-    return this.http.post<void>(`${this.API_URL}/${target}/${encodeURIComponent(String(id))}/report`, { reason, details });
+    return graphApi.reportNetworkTarget(this.ctx, target, id, reason, details);
   }
-
-  /** The workspace's client, ESN and contact names found in a text before it goes out. */
-  /** What the text names of the workspace's confidential data, before it goes out; a failure is not told, the text going as it is. */
-  checkConfidentiality(text: string): Observable<ConfidentialMatch[]> {
-    return this.http.post<ConfidentialMatch[]>(`${this.API_URL}/confidentiality`, { text }, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
-  }
-
-  /** Suggests members who went through the same ESNs, or no longer; only between members who both allow it. */
-  setEsnSuggestions(on: boolean): Observable<NetworkMembership> {
-    return this.http.put<NetworkMembership>(`${this.API_URL}/membership/esn-suggestions`, null, { params: new HttpParams().set('on', on) });
-  }
-
-  /** Suggestions by workspace contacts (matched on the sign-in address), both ways. */
-  setContactSuggestions(on: boolean): Observable<NetworkMembership> {
-    return this.http.put<NetworkMembership>(`${this.API_URL}/membership/contact-suggestions`, null, { params: new HttpParams().set('on', on) });
-  }
-
-  /** Turns the member's card private, or public again, approving every request waiting. */
-  setPrivate(privateCard: boolean): Observable<NetworkMembership> {
-    return this.http.put<NetworkMembership>(`${this.API_URL}/membership/private`, null, { params: new HttpParams().set('private', privateCard) });
-  }
-
-  /** The members asking to follow the member; silent, its failure told by the caller, when only counted in the background. */
-  followRequests(silent = false): Observable<MemberCard[]> {
-    return this.http.get<MemberCard[]>(`${this.API_URL}/follow-requests`, { context: new HttpContext().set(SILENT_HTTP_ERRORS, silent) });
-  }
-
-  /** The members the member asked to follow, waiting for their answer, the latest asked first. */
-  sentFollowRequests(): Observable<MemberCard[]> {
-    return this.http.get<MemberCard[]>(`${this.API_URL}/follow-requests/sent`);
-  }
-
-  /** Approves a member's request to follow, or declines it; answers the requests left. */
+  checkConfidentiality(text: string): Observable<ConfidentialMatch[]> { return graphApi.checkNetworkConfidentiality(this.ctx, text); }
+  setEsnSuggestions(on: boolean): Observable<NetworkMembership> { return graphApi.updateEsnSuggestions(this.ctx, on); }
+  setContactSuggestions(on: boolean): Observable<NetworkMembership> { return graphApi.updateContactSuggestions(this.ctx, on); }
+  setPrivate(privateCard: boolean): Observable<NetworkMembership> { return graphApi.updatePrivateCard(this.ctx, privateCard); }
+  followRequests(silent = false): Observable<MemberCard[]> { return graphApi.fetchFollowRequests(this.ctx, silent); }
+  sentFollowRequests(): Observable<MemberCard[]> { return graphApi.fetchSentFollowRequests(this.ctx); }
   answerFollowRequest(handle: string, approve: boolean): Observable<MemberCard[]> {
-    const url = `${this.API_URL}/follow-requests/${encodeURIComponent(handle)}`;
-    return approve ? this.http.put<MemberCard[]>(url, null) : this.http.delete<MemberCard[]>(url);
+    return graphApi.respondToFollowRequest(this.ctx, handle, approve);
   }
 
   private member$(handle: string): string {

@@ -18,7 +18,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -46,7 +45,7 @@ public class CvProfileService {
     private final dev.swirlit.indezy.repository.JobOfferRepository offers;
     private final dev.swirlit.indezy.repository.UserRepository users;
     final Transactions transactions;
-    private final CvProfileTwinService twins = new CvProfileTwinService();
+    final CvProfileTwinService twins = new CvProfileTwinService();
     private dev.swirlit.indezy.repository.ProjectRepository projectRepository;
     private dev.swirlit.indezy.repository.ScheduledContactEmailRepository scheduledEmails;
 
@@ -68,16 +67,7 @@ public class CvProfileService {
     /** The profiles, each with what changed in the facts it relies on since its wording was last saved or reviewed. */
     @Transactional(readOnly = true)
     public List<CvProfileDtos.Profile> listChecked(Long userId, Long freelanceId) {
-        List<CvProfile> kept = profiles.findByFreelanceIdOrdered(freelanceId);
-        if (kept.isEmpty()) {
-            return List.of();
-        }
-        CvProfileDtos.Facts now = facts(userId, freelanceId);
-        return kept.stream().map(profile -> {
-            CvProfileDtos.Profile dto = dto(profile);
-            return profile.getFacts() == null ? dto :
-                dto.with(changes(CvProfileMatchingAndTwinHelper.readFacts(profile.getFacts()), now, dto));
-        }).toList();
+        return CvProfileFactsHelper.listChecked(profiles, dossiers, career, userId, freelanceId);
     }
 
     /** The wording reviewed against the facts as they are now: the profile is in step again. */
@@ -191,52 +181,13 @@ public class CvProfileService {
     /** A copy of the profile, named "… (copy)", to change on its own: not the default, without a twin. */
     @Transactional
     public CvProfileDtos.Profile duplicate(Long userId, Long freelanceId, Long id) {
-        CvProfile source = owned(freelanceId, id);
-        if (profiles.countByFreelanceIdAndArchivedFalse(freelanceId) >= PROFILES_MAX) {
-            throw new InvalidStateException(LIMIT_REACHED);
-        }
-        CvProfile copy = new CvProfile();
-        copy.setFreelanceId(freelanceId);
-        copy.setDefaultProfile(profiles.findFirstByFreelanceIdAndDefaultProfileTrue(freelanceId).isEmpty());
-        String suffix = " (copy)";
-        copy.setName(source.getName().length() + suffix.length() > CvProfile.NAME_MAX ? source.getName() : source.getName() + suffix);
-        copy.setLanguage(source.getLanguage());
-        copy.setHeadline(source.getHeadline());
-        copy.setSummary(source.getSummary());
-        copy.setSkills(source.getSkills());
-        copy.setMissions(source.getMissions());
-        copy.setPositions(source.getPositions());
-        copy.setStyle(source.getStyle());
-        copy.setAccent(source.getAccent());
-        copy.setPhoto(source.getPhoto());
-        copy.setAvailability(source.getAvailability());
-        copy.setDailyRate(source.getDailyRate());
-        copy.setShowEducation(source.getShowEducation());
-        copy.setShowCertifications(source.getShowCertifications());
-        copy.setShowLanguages(source.getShowLanguages());
-        copy.setShowSummary(source.getShowSummary());
-        stamp(copy, facts(userId, freelanceId));
-        return dto(profiles.save(copy));
+        return CvProfileFactsHelper.duplicate(profiles, dossiers, career, userId, freelanceId, owned(freelanceId, id));
     }
 
     /** Reorders the workspace's CV profiles according to {@code orderedIds}; unlisted profiles keep their relative order after. */
     @Transactional
     public List<CvProfileDtos.Profile> reorder(Long freelanceId, List<Long> orderedIds) {
-        List<CvProfile> existing = profiles.findByFreelanceIdOrdered(freelanceId);
-        Map<Long, CvProfile> byId = new LinkedHashMap<>();
-        existing.forEach(profile -> byId.put(profile.getId(), profile));
-        int position = 0;
-        for (Long id : orderedIds) {
-            CvProfile profile = byId.remove(id);
-            if (profile != null) {
-                profile.setDisplayOrder(position++);
-            }
-        }
-        for (CvProfile remaining : byId.values()) {
-            remaining.setDisplayOrder(position++);
-        }
-        profiles.saveAllAndFlush(existing);
-        return profiles.findByFreelanceIdOrdered(freelanceId).stream().map(CvProfileService::dto).toList();
+        return CvProfileFactsHelper.reorder(profiles, freelanceId, orderedIds);
     }
 
     /** The default active CV profile's look (style, accent, photo) for consistent rendering of CV versions; plain without one. */
@@ -400,19 +351,7 @@ public class CvProfileService {
      */
     @Transactional
     public CvProfileDtos.Profile saveTwin(Long userId, Long freelanceId, Long id, Map<String, String> translated) {
-        CvProfile source = owned(freelanceId, id);
-        DocumentLanguage language = source.getLanguage() == DocumentLanguage.EN ? DocumentLanguage.FR : DocumentLanguage.EN;
-        CvProfile twin = twins.prepareTwin(source, freelanceId, language, profiles);
-        if (twin.getId() != null) {
-            keep(twin, CvProfileRevision.Kind.TRANSLATION, null);
-        }
-        List<Long> positionIds = career.experiences(freelanceId).stream().map(CareerDtos.Experience::id).toList();
-        twins.applyTranslation(source, twin, language, translated, dossiers.missionIds(freelanceId), positionIds);
-        stamp(twin, facts(userId, freelanceId));
-        twin = profiles.saveAndFlush(twin);
-        twin.setTwinId(source.getId());
-        source.setTwinId(twin.getId());
-        return dto(profiles.saveAndFlush(twin));
+        return CvProfileFactsHelper.saveTwin(this, userId, freelanceId, owned(freelanceId, id), translated);
     }
 
     /**
@@ -455,7 +394,7 @@ public class CvProfileService {
         return CvProfileMatchingAndTwinHelper.details(profile);
     }
 
-    private void keep(CvProfile profile, CvProfileRevision.Kind kind, CvProfileDtos.Details next) {
+    void keep(CvProfile profile, CvProfileRevision.Kind kind, CvProfileDtos.Details next) {
         revisionService().keep(profile, kind, next);
     }
 

@@ -52,9 +52,11 @@ class AiControllerTest {
     private final AutopilotService autopilot = mock(AutopilotService.class);
     private final InboxWatcherService inboxWatcher = mock(InboxWatcherService.class);
 
-    private final AiController controller = new AiController(ai, postings, messages, fits, chats, triage, dossiers,
-        rates, availability, prospection, negotiations, interviews, cvRewrites, packs, briefs, semantic,
-        profileImports, accessGuard, autopilot, inboxWatcher);
+    private final AiController controller = new AiController(ai, postings, messages, fits, chats, triage,
+        rates, availability, prospection, negotiations, interviews, packs, briefs, semantic,
+        profileImports, accessGuard);
+    private final AiAutopilotController autopilotController = new AiAutopilotController(accessGuard, autopilot, inboxWatcher);
+    private final AiCvController cvController = new AiCvController(dossiers, cvRewrites, accessGuard);
 
     @BeforeEach
     void setUp() {
@@ -69,26 +71,26 @@ class AiControllerTest {
 
     @Test
     void delegatesAutopilotInboxKeysSearchPostingAndUploadValidation() throws Exception {
-        controller.autopilot();
+        autopilotController.autopilot();
         verify(autopilot).queue(7L, 10L);
 
         AutopilotService.Pack pack = mock(AutopilotService.Pack.class);
         when(autopilot.packForOffer(10L, 1L)).thenReturn(Optional.of(pack));
         when(autopilot.packForOffer(10L, 2L)).thenReturn(Optional.empty());
-        assertThat(controller.autopilotPackForOffer(1L).getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(controller.autopilotPackForOffer(2L).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
-        assertThat(controller.dismissPack(3L).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(autopilotController.autopilotPackForOffer(1L).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(autopilotController.autopilotPackForOffer(2L).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(autopilotController.dismissPack(3L).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
 
         when(autopilot.sendDraft(eq(7L), eq(10L), eq(4L), any())).thenReturn(mock(ContactInteractionDto.class));
-        controller.sendDraft(4L, null);
-        AiController.SendDraftRequest sdr = new AiController.SendDraftRequest("Sub", "Body", true, true, true, DocumentLanguage.EN);
+        autopilotController.sendDraft(4L, null);
+        AiAutopilotController.SendDraftRequest sdr = new AiAutopilotController.SendDraftRequest("Sub", "Body", true, true, true, DocumentLanguage.EN);
         assertThat(sdr.toString()).doesNotContain("Body");
-        controller.sendDraft(4L, sdr);
-        assertThat(controller.dismissDraft(4L).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        autopilotController.sendDraft(4L, sdr);
+        assertThat(autopilotController.dismissDraft(4L).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
 
-        controller.inboxWatcher();
-        controller.renewInboxAddress();
-        controller.disableInboxAddress();
+        autopilotController.inboxWatcher();
+        autopilotController.renewInboxAddress();
+        autopilotController.disableInboxAddress();
         controller.status();
         controller.setKey(mock(AiDtos.OwnKey.class));
         controller.setTaskModels(mock(AiDtos.TaskModels.class));
@@ -163,24 +165,24 @@ class AiControllerTest {
         when(dossiers.offerPdf(7L, 10L, 2L, DossierLayout.NAMED, DocumentLanguage.FR)).thenReturn(pdf);
         when(dossiers.postingPdf(7L, 10L, "p", DossierLayout.NAMED, DocumentLanguage.FR)).thenReturn(pdf);
         when(cvRewrites.file(eq(7L), eq(10L), any(), any())).thenReturn(pdf);
-        assertThat(controller.dossier(1L, DossierLayout.NAMED, DocumentLanguage.FR).getBody()).containsExactly(1);
-        controller.reviewDossier(1L, DocumentLanguage.FR, false);
-        controller.reviewOfferDossier(2L, DocumentLanguage.FR, false);
-        controller.reviewPostingDossier(DocumentLanguage.FR, false, new AiController.PostingRequest("p"));
-        assertThat(controller.offerDossier(2L, DossierLayout.NAMED, DocumentLanguage.FR).getBody()).containsExactly(1);
-        assertThat(controller.postingDossier(DossierLayout.NAMED, DocumentLanguage.FR, new AiController.PostingRequest("p")).getBody())
+        assertThat(cvController.dossier(1L, DossierLayout.NAMED, DocumentLanguage.FR).getBody()).containsExactly(1);
+        cvController.reviewDossier(1L, DocumentLanguage.FR, false);
+        cvController.reviewOfferDossier(2L, DocumentLanguage.FR, false);
+        cvController.reviewPostingDossier(DocumentLanguage.FR, false, new AiController.PostingRequest("p"));
+        assertThat(cvController.offerDossier(2L, DossierLayout.NAMED, DocumentLanguage.FR).getBody()).containsExactly(1);
+        assertThat(cvController.postingDossier(DossierLayout.NAMED, DocumentLanguage.FR, new AiController.PostingRequest("p")).getBody())
             .containsExactly(1);
 
-        controller.refineCv(new AiController.RefineRequest("txt", CvRewriteAiService.Refinement.SHORTER, null, null, null, null));
-        controller.refineCv(new AiController.RefineRequest("txt", CvRewriteAiService.Refinement.SHORTER, null, List.of("a"), null, DocumentLanguage.EN));
-        controller.cvQuestions(new AiController.QuestionsRequest(null, null));
-        controller.cvQuestions(new AiController.QuestionsRequest(List.of(new AiController.QuestionBlock("k", "t")), DocumentLanguage.EN));
+        cvController.refineCv(new AiCvController.RefineRequest("txt", CvRewriteAiService.Refinement.SHORTER, null, null, null, null));
+        cvController.refineCv(new AiCvController.RefineRequest("txt", CvRewriteAiService.Refinement.SHORTER, null, List.of("a"), null, DocumentLanguage.EN));
+        cvController.cvQuestions(new AiCvController.QuestionsRequest(null, null));
+        cvController.cvQuestions(new AiCvController.QuestionsRequest(List.of(new AiCvController.QuestionBlock("k", "t")), DocumentLanguage.EN));
 
-        controller.rewriteCv(new AiController.CvRewriteRequest("Lead", CvRewriteAiService.Style.CONCISE, null, true));
-        controller.rewriteCv(new AiController.CvRewriteRequest("Lead", CvRewriteAiService.Style.CONCISE, DocumentLanguage.EN, false));
-        assertThat(controller.rewrittenCv(DossierLayout.NAMED, DocumentLanguage.FR, DossierFormat.PDF,
+        cvController.rewriteCv(new AiCvController.CvRewriteRequest("Lead", CvRewriteAiService.Style.CONCISE, null, true));
+        cvController.rewriteCv(new AiCvController.CvRewriteRequest("Lead", CvRewriteAiService.Style.CONCISE, DocumentLanguage.EN, false));
+        assertThat(cvController.rewrittenCv(DossierLayout.NAMED, DocumentLanguage.FR, DossierFormat.PDF,
             mock(CvRewriteAiService.Reviewed.class)).getBody()).containsExactly(1);
-        assertThat(controller.approveCv(mock(CvRewriteAiService.Approved.class)).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(cvController.approveCv(mock(CvRewriteAiService.Approved.class)).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
 
         AiController.RateRequest rr = new AiController.RateRequest("Lead", "Java", WorkMode.HYBRID, 2, "Paris", 6, "secret", null);
         assertThat(rr.toString()).doesNotContain("secret");

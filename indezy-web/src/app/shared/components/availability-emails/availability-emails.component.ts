@@ -27,20 +27,10 @@ import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { CopyService } from '../../services/copy.service';
 import { countKey } from '../../utils/count-key';
 import { EMAIL_VARIABLES } from '../../utils/email-template';
-import { filterAvailabilityRecipients, personaliseAvailabilityText } from './availability-email.util';
-import {
-  addVisibleRecipientsUpToCap,
-  buildReminderEmailItems,
-  composeDefaultAvailabilityDraft,
-  computeRemainingDailyQuota,
-  findNewCampaignTargets,
-  selectProspectAgainTargets
-} from './availability-recipients.helper';
-import {
-  buildScheduledEmailsPayload,
-  resolveWrittenEmail,
-  summarizeDeliveryResults
-} from './availability-delivery.helper';
+import { filterAvailabilityRecipients } from './availability-email.util';
+import * as availPersonal from './availability-personalisation.helper';
+import * as availRecipients from './availability-recipients.helper';
+import * as availDelivery from './availability-delivery.helper';
 import { AvailabilityWaitingQueueComponent } from './availability-waiting-queue.component';
 import { ProspectionSequencePanelComponent } from './prospection-sequence-panel.component';
 
@@ -189,7 +179,7 @@ export class AvailabilityEmailsComponent implements OnInit {
     });
     this.emailTemplateService?.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: templates => {
-        this.emailTemplates = Array.isArray(templates) ? [...templates].sort((a, b) => a.name.localeCompare(b.name)) : [];
+        this.emailTemplates = availPersonal.findSortedEmailTemplates(templates);
         this.changes.markForCheck();
       },
       error: () => {
@@ -229,12 +219,11 @@ export class AvailabilityEmailsComponent implements OnInit {
 
   /** Each listed contact's closest CV profile, 100 at a time, once both the contacts and the profiles are in. */
   private loadClosestCvs(): void {
-    const ids = (this.recipients ?? []).map(recipient => recipient.id).filter(id => !this.closestCv.has(id));
-    if (!this.cvProfiles.length || !ids.length) {
+    if (!this.cvProfiles.length) {
       return;
     }
-    for (let start = 0; start < ids.length; start += TARGETS_AT_ONCE) {
-      this.contacts.targetCvProfiles(ids.slice(start, start + TARGETS_AT_ONCE)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    for (const batch of availPersonal.partitionMissingClosestCvIds(this.recipients, this.closestCv, TARGETS_AT_ONCE)) {
+      this.contacts.targetCvProfiles(batch).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: targets => {
           (Array.isArray(targets) ? targets : []).forEach(target => this.closestCv.set(target.contactId, target.id));
           this.changes.markForCheck();
@@ -244,14 +233,10 @@ export class AvailabilityEmailsComponent implements OnInit {
     }
   }
 
-  /** The CV profile the email to the contact carries: chosen for them, else for all, else the closest to their company's asks. */
   targetCv(recipient: AvailabilityRecipient): number | null {
-    return this.targetCvs.get(recipient.id) ?? this.cvProfileId ?? this.closestCv.get(recipient.id) ?? null;
+    return availPersonal.resolveTargetCvProfileId(recipient.id, this.targetCvs, this.cvProfileId, this.closestCv);
   }
-
-  setTargetCv(recipient: AvailabilityRecipient, profileId: number): void {
-    this.targetCvs.set(recipient.id, profileId);
-  }
+  setTargetCv(recipient: AvailabilityRecipient, profileId: number): void { this.targetCvs.set(recipient.id, profileId); }
 
   loadCampaigns(): void {
     this.contacts.campaigns().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -263,53 +248,29 @@ export class AvailabilityEmailsComponent implements OnInit {
     });
   }
 
-  /** The contacts listed today that the campaign did not write to. */
   newTargets(campaign: ProspectionCampaign): AvailabilityRecipient[] {
-    return findNewCampaignTargets(this.recipients, campaign);
+    return availRecipients.findNewCampaignTargets(this.recipients, campaign);
   }
 
-  /**
-   * Starts again from a campaign: its subject, and every contact listed today that it did not write to ticked, but for
-   * those {@link SILENT_LIMIT} campaigns or more wrote to without an answer (left for the user to tick).
-   */
   prospectAgain(campaign: ProspectionCampaign): void {
     const targets = this.newTargets(campaign);
-    const { selectedCount, leftOutCount } = selectProspectAgainTargets(targets, this.chosen, SILENT_LIMIT);
+    const { selectedCount, leftOutCount } = availRecipients.selectProspectAgainTargets(targets, this.chosen, SILENT_LIMIT);
     this.subject = campaign.name;
     this.notifications.info(leftOutCount ? 'availabilityEmails.againReadyLeftOut' : 'availabilityEmails.againReady', 6000,
       leftOutCount ? { count: selectedCount, left: leftOutCount } : { count: selectedCount });
   }
 
-  /** A new campaign for this sending, named after its subject; none (the emails still go) when it cannot be started. */
   private campaign(): Observable<number | null> {
     return this.contacts.startCampaign(this.subject.trim()).pipe(map(campaign => campaign.id), catchError(() => of(null)));
   }
 
-  private loadWaiting(): void {
-    this.waitingQueue.load();
-  }
+  private loadWaiting(): void { this.waitingQueue.load(); }
+  cancel(email: ScheduledEmail): void { this.waitingQueue.cancel(email); }
+  retryScheduled(email: ScheduledEmail): void { this.waitingQueue.retryScheduled(email); }
+  opened(event: Event): void { if ((event.target as HTMLDetailsElement).open && !this.body) { this.write(); } }
 
-  /** Cancels a waiting email or dismisses a failed one. */
-  cancel(email: ScheduledEmail): void {
-    this.waitingQueue.cancel(email);
-  }
-
-  /** Re-queues a failed scheduled email to be tried again shortly. */
-  retryScheduled(email: ScheduledEmail): void {
-    this.waitingQueue.retryScheduled(email);
-  }
-
-  /** Writes the subject and the message once, as the section opens, from the announcement if written. */
-  opened(event: Event): void {
-    if (!(event.target as HTMLDetailsElement).open || this.body) {
-      return;
-    }
-    this.write();
-  }
-
-  /** Writes the subject, the message and the reminder from the availability date and the network post. */
   private write(): void {
-    const draft = composeDefaultAvailabilityDraft({
+    const draft = availRecipients.composeDefaultAvailabilityDraft({
       language: this.language,
       availableFrom: this.availableFrom,
       text: this.text,
@@ -322,28 +283,11 @@ export class AvailabilityEmailsComponent implements OnInit {
     this.changes.markForCheck();
   }
 
-  get remainingQuota(): number {
-    return computeRemainingDailyQuota(this.emailStatus);
-  }
-
-  /** Filtered recipients matching the optional search box. */
-  filteredRecipients(): AvailabilityRecipient[] {
-    return filterAvailabilityRecipients(this.recipients, this.recipientQuery);
-  }
-
-  selectAllVisible(): void {
-    addVisibleRecipientsUpToCap(this.filteredRecipients(), this.chosen, TARGETS_AT_ONCE);
-    this.changes.markForCheck();
-  }
-
-  selectNone(): void {
-    this.chosen.clear();
-    this.changes.markForCheck();
-  }
-
-  cancelAllWaiting(): void {
-    this.waitingQueue.cancelAllWaiting();
-  }
+  get remainingQuota(): number { return availRecipients.computeRemainingDailyQuota(this.emailStatus); }
+  filteredRecipients(): AvailabilityRecipient[] { return filterAvailabilityRecipients(this.recipients, this.recipientQuery); }
+  selectAllVisible(): void { availRecipients.addVisibleRecipientsUpToCap(this.filteredRecipients(), this.chosen, TARGETS_AT_ONCE); this.changes.markForCheck(); }
+  selectNone(): void { this.chosen.clear(); this.changes.markForCheck(); }
+  cancelAllWaiting(): void { this.waitingQueue.cancelAllWaiting(); }
 
   private readonly cancellingCampaigns = new Set<number>();
 
@@ -410,7 +354,7 @@ export class AvailabilityEmailsComponent implements OnInit {
       takeUntilDestroyed(this.destroyRef)
     ).subscribe(results => {
       this.sending = false;
-      const { sent, failedNames } = summarizeDeliveryResults(results);
+      const { sent, failedNames } = availDelivery.summarizeDeliveryResults(results);
       this.planReminders(campaign, sent);
       sent.forEach(recipient => {
         this.chosen.delete(recipient.id);
@@ -433,7 +377,7 @@ export class AvailabilityEmailsComponent implements OnInit {
 
   /** Plans one email each over the working days chosen; nothing is planned when the server refuses. */
   private schedule(recipients: AvailabilityRecipient[], campaignId: number | null): void {
-    const payload = buildScheduledEmailsPayload({
+    const payload = availDelivery.buildScheduledEmailsPayload({
       recipients, dossier: this.dossier, targetCvs: this.targetCvs, cvProfileId: this.cvProfileId,
       language: this.language, days: this.days, dailyMax: this.dailyMax, campaignId,
       written: recipient => this.written(recipient)
@@ -468,7 +412,7 @@ export class AvailabilityEmailsComponent implements OnInit {
     if (!this.remind || campaignId === null || !recipients.length || !this.reminderBody.trim()) {
       return;
     }
-    const items = buildReminderEmailItems(
+    const items = availRecipients.buildReminderEmailItems(
       recipients,
       this.language,
       this.subject.trim(),
@@ -485,34 +429,17 @@ export class AvailabilityEmailsComponent implements OnInit {
     });
   }
 
-  /** Copies a contact's message as it would go, to send it another way (a LinkedIn message, a candidate portal). */
-  copyFor(recipient: AvailabilityRecipient): void {
-    this.copier.copy(this.written(recipient).body, 'availabilityEmails.copied');
-  }
-
-  /** Opens or closes the message of one contact, written from the shared one until changed. */
-  edit(recipient: AvailabilityRecipient): void {
-    this.editing = this.editing === recipient.id ? null : recipient.id;
-  }
-
-  /** The list shows the likeliest this many contacts first; **Show all** lists the others. */
+  copyFor(recipient: AvailabilityRecipient): void { this.copier.copy(this.written(recipient).body, 'availabilityEmails.copied'); }
+  edit(recipient: AvailabilityRecipient): void { this.editing = this.editing === recipient.id ? null : recipient.id; }
   readonly cap = 20;
   showAll = false;
-
   shownRecipients(): AvailabilityRecipient[] {
-    const all = this.filteredRecipients();
-    return this.showAll || this.recipientQuery.trim() ? all : all.slice(0, this.cap);
+    return availPersonal.sliceVisibleRecipients(this.filteredRecipients(), this.showAll, this.recipientQuery, this.cap);
   }
-
-  /** At most this many contacts get their own message written by AI at once. */
   readonly maxWritten = 20;
   readonly maxSelected = TARGETS_AT_ONCE;
   writing = false;
 
-  /**
-   * Writes each ticked contact's own message with AI from the shared one: kept as their own message, to read with
-   * **Edit** before sending; nothing is sent.
-   */
   writeEach(): void {
     const ids = [...this.chosen];
     if (this.writing || this.sending || !ids.length || ids.length > this.maxWritten || !this.body.trim()) {
@@ -534,35 +461,20 @@ export class AvailabilityEmailsComponent implements OnInit {
     });
   }
 
-  ownBody(recipient: AvailabilityRecipient): string {
-    return this.own.get(recipient.id) ?? this.personalise(this.body, recipient);
-  }
+  ownBody(recipient: AvailabilityRecipient): string { return this.own.get(recipient.id) ?? this.personalise(this.body, recipient); }
+  setOwn(recipient: AvailabilityRecipient, body: string): void { availPersonal.updateOwnRecipientBody(this.own, recipient.id, body); }
+  resetOwn(recipient: AvailabilityRecipient): void { this.own.delete(recipient.id); }
 
-  setOwn(recipient: AvailabilityRecipient, body: string): void {
-    if (!body.trim()) {
-      this.own.delete(recipient.id);
-      return;
-    }
-    this.own.set(recipient.id, body);
-  }
-
-  resetOwn(recipient: AvailabilityRecipient): void {
-    this.own.delete(recipient.id);
-  }
-
-  /** The subject and message for one contact: its own message if written, else the shared one with its details in place. */
   private written(recipient: AvailabilityRecipient): { subject: string; body: string } {
-    return resolveWrittenEmail(recipient, this.subject, this.body, this.own, (text, r) => this.personalise(text, r));
+    return availDelivery.resolveWrittenEmail(recipient, this.subject, this.body, this.own, (text, r) => this.personalise(text, r));
   }
 
-  /** Replaces `{{mission}}` plus all standard `EMAIL_VARIABLES` using `fillTemplate()`. */
   private personalise(text: string, recipient: AvailabilityRecipient): string {
-    return personaliseAvailabilityText(text, recipient, {
+    return availPersonal.personaliseRecipientText(text, recipient, {
       language: this.language,
       availableFrom: this.availableFrom,
       userProfile: this.userProfile,
       bookingPage: this.bookingPage,
-      origin: globalThis.location.origin,
       translate: this.translate
     });
   }
