@@ -38,6 +38,13 @@ import { ActivityReportService } from '../../../services/activity-report/activit
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { resolvedLocale } from '../../../shared/locale/app-locale';
+import {
+  buildActivityReportPdfFilename,
+  buildActivityReportUpdate,
+  formatActivityValidatorNames,
+  isActivityReportEditable,
+  mergeActivityReportValidator
+} from './activity-report-lifecycle.helper';
 import { ActivityCalendarComponent } from '../../../shared/components/activity-calendar/activity-calendar.component';
 import {
   ABSENCE_BRUSHES,
@@ -187,7 +194,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   }
 
   get editable(): boolean {
-    return !this.isInvoiced && (this.report?.status === 'DRAFT' || this.report?.status === 'REJECTED');
+    return isActivityReportEditable(this.report);
   }
 
   get monthLabel(): string {
@@ -303,7 +310,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
 
   /** Designated validator names for the card summary (1 or 2 contacts). */
   get validatorNames(): string {
-    return [this.report?.validatorContactName, this.report?.secondaryValidatorContactName].filter(Boolean).join(', ');
+    return formatActivityValidatorNames(this.report);
   }
 
   /**
@@ -340,13 +347,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
       next: month => {
         if (month && this.report) {
           // The days being recorded stay as they are.
-          this.report = {
-            ...this.report,
-            validatorContactId: month.validatorContactId,
-            validatorContactName: month.validatorContactName,
-            secondaryValidatorContactId: month.secondaryValidatorContactId,
-            secondaryValidatorContactName: month.secondaryValidatorContactName
-          };
+          this.report = mergeActivityReportValidator(this.report, month);
           this.notifications.success('activityReports.validator.saved');
         }
       },
@@ -463,7 +464,6 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     if (this.isBusy) {
       return;
     }
-    const month = String(this.month).padStart(2, '0');
     this.isBusy = true;
     this.saveChanges()
       .pipe(
@@ -475,8 +475,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
       .subscribe({
         next: blob => {
           this.isBusy = false;
-          const slug = this.roleSlug(this.project.role);
-          saveBlob(blob, `CRA-${this.year}-${month}${slug ? `-${slug}` : ''}.pdf`);
+          saveBlob(blob, buildActivityReportPdfFilename(this.year, this.month, this.project.role));
         },
         error: (error: unknown) => this.fail('activityReports.pdfError', error)
       });
@@ -516,11 +515,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     if (!this.dirty && this.report?.id) {
       return of(this.report);
     }
-    const update = {
-      comment: this.comment.trim() || undefined,
-      days: this.days,
-      ...(this.report?.version !== undefined ? { version: this.report.version } : {})
-    };
+    const update = buildActivityReportUpdate(this.comment, this.days, this.report?.version);
     return this.reports.save(this.project.id!, this.year, this.month, update).pipe(
       switchMap(saved => {
         this.applyReport(saved);

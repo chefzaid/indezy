@@ -26,6 +26,13 @@ import {
   hasActiveMissionFilters,
   parseFeedUrlState
 } from './network-feed-mission-filter.helper';
+import {
+  buildFeedConfidentialityReview,
+  extractAnonymizedFeedDraft,
+  feedDraftErrorKey,
+  feedPostErrorKey,
+  resolveFeedScheduleIso
+} from './network-feed-composer.helper';
 import { CapabilitiesService } from '../../../services/admin/capabilities.service';
 import { NetworkService } from '../../../services/network/network.service';
 import { ConfidentialityGuardService } from '../confidentiality/confidentiality-guard.service';
@@ -454,20 +461,15 @@ export class NetworkFeedComponent implements OnInit {
       return;
     }
     this.isPosting = true;
-    const facts = this.kindFields?.facts() ?? null;
-    const poll = this.kindFields?.poll() ?? null;
-    const extras = [facts?.role, facts?.client, facts?.city, ...(poll?.choices ?? [])]
-      .filter((part): part is string => !!part && part.trim().length > 0);
-    const reviewText = extras.length ? `${text}\n${extras.join('\n')}` : text;
+    const { reviewText, hasExtras } = buildFeedConfidentialityReview(text, this.kindFields?.facts() ?? null, this.kindFields?.poll() ?? null);
     this.confidentiality.review(reviewText).subscribe(choice => {
       if (choice?.action === 'publish') {
-        this.postNow(extras.length ? text : choice.text);
+        this.postNow(hasExtras ? text : choice.text);
         return;
       }
       this.isPosting = false;
       if (choice) {
-        const lineCount = text.split('\n').length;
-        this.draft.setValue(extras.length ? (choice.text.split('\n').slice(0, lineCount).join('\n') || text) : choice.text);
+        this.draft.setValue(extractAnonymizedFeedDraft(text, choice.text, hasExtras));
         this.notifications.success('network.confidentiality.anonymized');
       }
     });
@@ -493,7 +495,7 @@ export class NetworkFeedComponent implements OnInit {
       },
       error: (error: HttpErrorResponse) => {
         this.isPosting = false;
-        this.notifications.error(error.status === 429 ? 'network.feed.tooManyPosts' : 'network.feed.postError');
+        this.notifications.error(feedPostErrorKey(error.status));
       }
     });
   }
@@ -507,7 +509,7 @@ export class NetworkFeedComponent implements OnInit {
     if (!text || this.isPosting || (this.kindFields && !this.kindFields.valid) || (this.filePicker && !this.filePicker.valid)) {
       return;
     }
-    const at = this.scheduleAt.value ? new Date(this.scheduleAt.value).toISOString() : null;
+    const at = resolveFeedScheduleIso(this.scheduleAt.value);
     this.isPosting = true;
     const kind = this.kindFields?.kind.value ?? 'POST';
     const facts = this.kindFields?.facts() ?? null;
@@ -529,8 +531,7 @@ export class NetworkFeedComponent implements OnInit {
       },
       error: (error: HttpErrorResponse) => {
         this.isPosting = false;
-        this.notifications.error(error.status === 400 ? 'network.drafts.scheduleError' :
-          error.status === 409 ? 'network.drafts.limit' : 'network.drafts.saveError');
+        this.notifications.error(feedDraftErrorKey(error.status));
       }
     });
   }

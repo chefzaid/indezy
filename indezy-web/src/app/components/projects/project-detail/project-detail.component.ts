@@ -26,7 +26,14 @@ import { NetworkShare, ShareToNetworkComponent } from '../../network/share/share
 import { milestoneShare, projectShare } from '../../network/share/network-shares';
 
 import { ProjectService } from '../../../services/project/project.service';
-import { missionLastDay } from '../../../services/project/project-filter.util';
+import {
+  buildProjectRatingStars,
+  computeNonSolicitationEndDate,
+  computeProjectTotalRevenue,
+  mergeProjectContractChecks,
+  mergeProjectStatusUpdate,
+  resolveProjectWorkModeKey
+} from './project-detail-actions.helper';
 import {
   DEFAULT_DAYS_PER_YEAR,
   OfferMatch,
@@ -397,13 +404,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (updated) => {
-          this.project = {
-            ...this.project!,
-            status: updated.status,
-            refusedBy: updated.refusedBy,
-            lostReason: updated.lostReason,
-            ...(updated.version !== undefined ? { version: updated.version } : {})
-          };
+          this.project = mergeProjectStatusUpdate(this.project!, updated);
           this.isUpdatingStatus = false;
           this.notificationService.success('projects.detail.statusUpdated', 2500, {
             status: this.translate.instant('projects.statuses.' + updated.status)
@@ -483,20 +484,11 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
 
   // Utility methods
   getWorkModeLabel(workMode?: string): string {
-    switch (workMode) {
-      case 'REMOTE': return this.translate.instant('projects.workModes.remote');
-      case 'ONSITE': return this.translate.instant('projects.workModes.onsite');
-      case 'HYBRID': return this.translate.instant('projects.workModes.hybrid');
-      default: return this.translate.instant('common.notSpecified');
-    }
+    return this.translate.instant(resolveProjectWorkModeKey(workMode));
   }
 
   getRatingStars(rating?: number): string[] {
-    const stars = [];
-    for (let i = 1; i <= 5; i++) {
-      stars.push(i <= (rating ?? 0) ? 'star' : 'star_border');
-    }
-    return stars;
+    return buildProjectRatingStars(rating);
   }
 
   readonly refused = isRefusedStatus;
@@ -518,36 +510,17 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
 
   onContractChecksChanged(updated: ProjectDto): void {
     if (this.project) {
-      this.project = {
-        ...this.project,
-        ...updated,
-        contractChecks: updated.contractChecks ?? this.project.contractChecks,
-        version: updated.version ?? this.project.version
-      };
+      this.project = mergeProjectContractChecks(this.project, updated);
     }
   }
 
   /** Computed expiry date (ISO yyyy-MM-dd) of the mission's non-solicitation clause when its last day is known. */
   nonSolicitationEndsOn(): string | null {
-    const months = this.project?.nonSolicitationMonths;
-    const last = this.project ? missionLastDay(this.project) : undefined;
-    if (!months || !last) {
-      return null;
-    }
-    const [y, m, d] = last.split('-').map(Number);
-    const target = new Date(Date.UTC(y, m - 1 + months, 1));
-    const maxDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
-    target.setUTCDate(Math.min(d, maxDay));
-    return target.toISOString().slice(0, 10);
+    return computeNonSolicitationEndDate(this.project);
   }
 
   calculateTotalRevenue(): number {
-    if (this.project?.pricingKind === 'FORFAIT' && this.project?.fixedBudget !== null && this.project?.fixedBudget !== undefined) {
-      return this.project.fixedBudget;
-    }
-    if (!this.project?.dailyRate || !this.project?.durationInMonths) { return 0; }
-    const daysPerMonth = (this.project.daysPerYear ?? DEFAULT_DAYS_PER_YEAR) / 12;
-    return this.project.dailyRate * daysPerMonth * this.project.durationInMonths;
+    return computeProjectTotalRevenue(this.project, DEFAULT_DAYS_PER_YEAR);
   }
 
 }

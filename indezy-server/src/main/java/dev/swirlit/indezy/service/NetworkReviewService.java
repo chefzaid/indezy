@@ -34,11 +34,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -155,50 +153,11 @@ public class NetworkReviewService {
                                              NetworkReviewTrack trackFilter, boolean verifiedOnly, String sort) {
         network.requireMember(userId);
         Client client = client(freelanceId, clientId);
-        List<String> keys = lookupKeys(client);
-        List<NetworkReview> rawShown = keys.size() == 1 ?
-            reviews.findByCompanyKeyAndStatusOrderByUpdatedAtDescIdDesc(keys.getFirst(), NetworkReviewStatus.PUBLISHED) :
-            reviews.findByCompanyKeyInAndStatusOrderByUpdatedAtDescIdDesc(keys, NetworkReviewStatus.PUBLISHED);
-        List<NetworkReview> allUnique = NetworkReviewMapper.deduplicateByAuthorAndTrack(rawShown);
-
-        List<NetworkReview> missionReviews = allUnique.stream().filter(r -> safeTrack(r) == NetworkReviewTrack.MISSION).toList();
-        List<NetworkReview> interviewReviews = allUnique.stream().filter(r -> safeTrack(r) == NetworkReviewTrack.INTERVIEW).toList();
-
-        NetworkReviewMapper.VoteIndex votes = loadVotes(allUnique, userId);
-        List<NetworkReview> visible = allUnique.stream()
-            .filter(r -> trackFilter == null || safeTrack(r) == trackFilter)
-            .filter(r -> !verifiedOnly || r.isVerifiedBilling())
-            .sorted(NetworkReviewMapper.comparator(sort, votes.counts()))
-            .toList();
-
-        Optional<NetworkReview> mineMission = findMine(userId, keys, NetworkReviewTrack.MISSION);
-        Optional<NetworkReview> mineInterview = findMine(userId, keys, NetworkReviewTrack.INTERVIEW);
-
-        NetworkReviewDtos.MissionAverages missionAvg = NetworkReviewStats.missionAverages(missionReviews);
-        NetworkReviewDtos.InterviewAverages interviewAvg = NetworkReviewStats.interviewAverages(interviewReviews);
-        NetworkReviewDtos.TrendSummary trend = computeTrend(missionReviews);
-        List<NetworkReviewDtos.BracketCount> brackets = NetworkReviewStats.tjmBrackets(missionReviews, TJM_K_ANONYMITY);
-        int verifiedCount = (int) allUnique.stream().filter(NetworkReview::isVerifiedBilling).count();
-
-        return new NetworkReviewDtos.Company(
-            client.getCompanyName(),
-            kind(client),
-            allUnique.size(),
-            missionAvg.payment(),
-            missionAvg.process(),
-            missionAvg.rate(),
-            visible.stream().map(r -> NetworkReviewMapper.toDto(r, userId, votes)).toList(),
-            mineMission.map(NetworkReviewMapper::mine).orElse(null),
-            worked(freelanceId, clientId),
-            interviewed(freelanceId, clientId),
-            mineInterview.map(NetworkReviewMapper::mine).orElse(null),
-            missionReviews.size(),
-            interviewReviews.size(),
-            verifiedCount,
-            missionAvg,
-            interviewAvg,
-            trend,
-            brackets);
+        LocalDateTime cutoff = LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())).minusMonths(12);
+        NetworkReviewQueryHelper.CompanyContext ctx = new NetworkReviewQueryHelper.CompanyContext(
+            userId, client, kind(client), worked(freelanceId, clientId), interviewed(freelanceId, clientId),
+            trackFilter, verifiedOnly, sort, cutoff, TJM_K_ANONYMITY);
+        return NetworkReviewQueryHelper.assembleCompany(ctx, lookupKeys(client), reviews, reviewVotes);
     }
 
     /**
@@ -395,16 +354,7 @@ public class NetworkReviewService {
     }
 
     private Optional<NetworkReview> findMine(Long userId, List<String> keys, NetworkReviewTrack track) {
-        Optional<NetworkReview> found = keys.size() == 1 ?
-            reviews.findByAuthorIdAndCompanyKeyAndTrack(userId, keys.getFirst(), track) :
-            reviews.findFirstByAuthorIdAndCompanyKeyInAndTrack(userId, keys, track);
-        if (found.isPresent() || track != NetworkReviewTrack.MISSION) {
-            return found;
-        }
-        // Fallback for legacy unit-test mocks that only stubbed the pre-track findByAuthorIdAndCompanyKey* methods.
-        return keys.size() == 1 ?
-            reviews.findByAuthorIdAndCompanyKey(userId, keys.getFirst()).filter(r -> safeTrack(r) == NetworkReviewTrack.MISSION) :
-            reviews.findFirstByAuthorIdAndCompanyKeyIn(userId, keys).filter(r -> safeTrack(r) == NetworkReviewTrack.MISSION);
+        return NetworkReviewQueryHelper.findMine(userId, keys, track, reviews);
     }
 
     private boolean hasVerifiedBilling(Long freelanceId, Long clientId) {
@@ -417,29 +367,6 @@ public class NetworkReviewService {
         return networkMembers != null && networkMembers.findByUserId(userId)
             .map(m -> m.getVerifiedSiret() != null && !m.getVerifiedSiret().isBlank())
             .orElse(false);
-    }
-
-    private NetworkReviewMapper.VoteIndex loadVotes(List<NetworkReview> shown, Long userId) {
-        if (reviewVotes == null || shown.isEmpty()) {
-            return new NetworkReviewMapper.VoteIndex(Map.of(), Set.of());
-        }
-        List<Long> ids = shown.stream().map(NetworkReview::getId).filter(Objects::nonNull).toList();
-        if (ids.isEmpty()) {
-            return new NetworkReviewMapper.VoteIndex(Map.of(), Set.of());
-        }
-        Map<Long, Long> counts = new HashMap<>();
-        Set<Long> mine = new HashSet<>();
-        for (NetworkReviewVote vote : reviewVotes.findByReviewIdIn(ids)) {
-            counts.merge(vote.getReviewId(), 1L, Long::sum);
-            if (userId.equals(vote.getUserId())) {
-                mine.add(vote.getReviewId());
-            }
-        }
-        return new NetworkReviewMapper.VoteIndex(counts, mine);
-    }
-
-    private NetworkReviewDtos.TrendSummary computeTrend(List<NetworkReview> missionReviews) {
-        return NetworkReviewStats.trend(missionReviews, LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())).minusMonths(12));
     }
 
     private static String nameKey(Client client) {

@@ -25,6 +25,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { SimulatorViewRunners, ensureSimulatorViewData, recomputeActiveSimulatorView } from './simulator-view-orchestrator.helper';
 import {
   ALL_LEGAL_STATUSES,
   AiReviewResponse,
@@ -416,26 +417,20 @@ export class SimulatorsComponent implements OnInit {
     this.ensureViewLoaded();
   }
 
+  private get viewRunners(): SimulatorViewRunners {
+    return {
+      runExpenses: (): void => this.runExpenses(),
+      runLab: (): void => this.runLab(),
+      runHolding: (): void => this.runHolding(),
+      runReverse: (): void => this.runReverse(),
+      runAreArce: (): void => this.runAreArce(),
+      runStaffRoi: (): void => this.runStaffRoi(),
+      runMultiYear: (): void => this.runMultiYear()
+    };
+  }
+
   private ensureViewLoaded(): void {
-    if (this.view === 'expenses' && !this.expensesBreakdown) {
-      this.runExpenses();
-    } else if (this.view === 'lab' && !this.labResult) {
-      this.runLab();
-    } else if (this.view === 'holding' && !this.holdingResult) {
-      this.runHolding();
-    } else if (this.view === 'reverse') {
-      if (!this.reverseResult) {
-        this.runReverse();
-      }
-      if (!this.areResult) {
-        this.runAreArce();
-      }
-      if (!this.staffRoiResult) {
-        this.runStaffRoi();
-      }
-    } else if (this.view === 'projection' && !this.multiYearResult) {
-      this.runMultiYear();
-    }
+    ensureSimulatorViewData(this.view, this, this.viewRunners);
   }
 
   applyPreset(preset: SimulatorPreset): void {
@@ -446,18 +441,7 @@ export class SimulatorsComponent implements OnInit {
     this.optimizeResult = null;
     this.expensesBreakdown = null;
     this.runCompare();
-    if (this.view === 'expenses' || this.showInlineExpenses) {
-      this.runExpenses();
-    }
-    if (this.view === 'lab') {
-      this.runLab();
-    } else if (this.view === 'holding') {
-      this.runHolding();
-    } else if (this.view === 'reverse') {
-      this.runReverse();
-      this.runAreArce();
-      this.runStaffRoi();
-    }
+    recomputeActiveSimulatorView(this.view, this.showInlineExpenses, this.viewRunners);
     this.cdr.markForCheck();
   }
 

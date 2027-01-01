@@ -36,6 +36,11 @@ import {
   findNewCampaignTargets,
   selectProspectAgainTargets
 } from './availability-recipients.helper';
+import {
+  buildScheduledEmailsPayload,
+  resolveWrittenEmail,
+  summarizeDeliveryResults
+} from './availability-delivery.helper';
 import { AvailabilityWaitingQueueComponent } from './availability-waiting-queue.component';
 import { ProspectionSequencePanelComponent } from './prospection-sequence-panel.component';
 
@@ -405,18 +410,17 @@ export class AvailabilityEmailsComponent implements OnInit {
       takeUntilDestroyed(this.destroyRef)
     ).subscribe(results => {
       this.sending = false;
-      const sent = results.filter(result => result.sent);
-      this.planReminders(campaign, sent.map(result => result.recipient));
-      sent.forEach(result => {
-        this.chosen.delete(result.recipient.id);
-        this.own.delete(result.recipient.id);
+      const { sent, failedNames } = summarizeDeliveryResults(results);
+      this.planReminders(campaign, sent);
+      sent.forEach(recipient => {
+        this.chosen.delete(recipient.id);
+        this.own.delete(recipient.id);
       });
-      const failed = results.filter(result => !result.sent).map(result => result.recipient.name);
       if (sent.length) {
         this.notifications.success(countKey('availabilityEmails.sent', sent.length), 4000, { count: sent.length });
       }
-      if (failed.length) {
-        this.notifications.error('availabilityEmails.failed', 8000, { names: failed.join(', ') });
+      if (failedNames.length) {
+        this.notifications.error('availabilityEmails.failed', 8000, { names: failedNames.join(', ') });
       }
       this.contacts.emailStatus?.()?.pipe(catchError(() => of(this.emailStatus)), takeUntilDestroyed(this.destroyRef)).subscribe(status => {
         this.emailStatus = status;
@@ -429,12 +433,12 @@ export class AvailabilityEmailsComponent implements OnInit {
 
   /** Plans one email each over the working days chosen; nothing is planned when the server refuses. */
   private schedule(recipients: AvailabilityRecipient[], campaignId: number | null): void {
-    const dailyMax = Math.min(50, Math.max(1, Math.round(Number(this.dailyMax) || 1)));
-    this.contacts.scheduleEmails({
-      emails: recipients.map(recipient => ({ contactId: recipient.id, ...this.written(recipient),
-        ...(this.dossier && this.targetCvs.has(recipient.id) ? { cvProfileId: this.targetCvs.get(recipient.id) } : {}) })),
-      dossier: this.dossier, language: this.language, days: this.days, dailyMax, campaignId, cvProfileId: this.dossier ? this.cvProfileId : null
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const payload = buildScheduledEmailsPayload({
+      recipients, dossier: this.dossier, targetCvs: this.targetCvs, cvProfileId: this.cvProfileId,
+      language: this.language, days: this.days, dailyMax: this.dailyMax, campaignId,
+      written: recipient => this.written(recipient)
+    });
+    this.contacts.scheduleEmails(payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: planned => {
         this.sending = false;
         recipients.forEach(recipient => {
@@ -548,11 +552,7 @@ export class AvailabilityEmailsComponent implements OnInit {
 
   /** The subject and message for one contact: its own message if written, else the shared one with its details in place. */
   private written(recipient: AvailabilityRecipient): { subject: string; body: string } {
-    const own = this.own.get(recipient.id);
-    return {
-      subject: this.personalise(this.subject.trim(), recipient),
-      body: own?.trim() ? own : this.personalise(this.body, recipient)
-    };
+    return resolveWrittenEmail(recipient, this.subject, this.body, this.own, (text, r) => this.personalise(text, r));
   }
 
   /** Replaces `{{mission}}` plus all standard `EMAIL_VARIABLES` using `fillTemplate()`. */

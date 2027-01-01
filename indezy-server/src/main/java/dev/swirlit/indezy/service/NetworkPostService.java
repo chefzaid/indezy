@@ -15,7 +15,6 @@ import dev.swirlit.indezy.model.NetworkCommunity;
 import dev.swirlit.indezy.model.NetworkCommunityMember;
 import dev.swirlit.indezy.model.NetworkPost;
 import dev.swirlit.indezy.model.NetworkPostDetails;
-import dev.swirlit.indezy.model.NetworkPostVersion;
 import dev.swirlit.indezy.model.NetworkTagFollow;
 import dev.swirlit.indezy.model.enums.NetworkNotificationType;
 import dev.swirlit.indezy.model.enums.NetworkPostKind;
@@ -49,14 +48,11 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -76,7 +72,7 @@ public class NetworkPostService {
     static final Duration EDIT_WINDOW = Duration.ofMinutes(15);
     static final int MAX_TAGS = 10;
     /** A #tag: a letter or digit, then up to 39 letters, digits, dashes or underscores, not inside a word. */
-    private static final Pattern TAG = Pattern.compile("(?<![\\p{L}\\p{N}_#])#([\\p{L}\\p{N}][\\p{L}\\p{N}_-]{0,39})");
+    static final Pattern TAG = Pattern.compile("(?<![\\p{L}\\p{N}_#])#([\\p{L}\\p{N}][\\p{L}\\p{N}_-]{0,39})");
 
     private final NetworkService network;
     private final NetworkFollowService follows;
@@ -448,40 +444,8 @@ public class NetworkPostService {
             limits.notSuspended(userId);
         }
         NetworkPost post = ownPost(userId, postId);
-        OptimisticLocks.check(post, request.version());
-        if (post.getCreatedAt().atZone(java.time.ZoneId.systemDefault()).toInstant().plus(EDIT_WINDOW).isBefore(clock.instant())) {
-            throw new InvalidStateException("A post can only be edited in the 15 minutes after it is posted");
-        }
-        String previousText = post.getText();
-        String text = request.text().strip();
-        boolean textChanged = !text.equals(previousText);
-        boolean detailsChanged = false;
-        NetworkPostDetails updatedDetails = null;
-        if (request.details() != null && (post.getKind() == NetworkPostKind.MISSION || post.getKind() == NetworkPostKind.AVAILABLE)) {
-            updatedDetails = NetworkPostKinds.details(post.getKind(), request.details());
-            detailsChanged = !Objects.equals(NetworkPostKinds.toDto(post.getDetails()), NetworkPostKinds.toDto(updatedDetails));
-        }
-        if (textChanged || detailsChanged) {
-            if (textChanged) {
-                NetworkPostVersion version = new NetworkPostVersion();
-                version.setPostId(postId);
-                version.setText(previousText);
-                versions.save(version);
-                boolean linkChanged = !NetworkLinkPreviews.firstLink(previousText).equals(NetworkLinkPreviews.firstLink(text));
-                post.setText(text);
-                post.setTags(tags(text));
-                if (linkChanged) {
-                    post.setPreviewDismissed(false);
-                }
-                previews.refresh(post);
-                notices.newMentions(previousText, text, userId, postId, post.getCommunityId());
-            }
-            if (detailsChanged) {
-                post.setDetails(updatedDetails);
-            }
-            post.setEditedAt(clock.instant());
-            posts.saveAndFlush(post);
-        }
+        NetworkPostLifecycleHelper.applyEdit(post, userId, request,
+            new NetworkPostLifecycleHelper.EditDeps(EDIT_WINDOW, clock, versions, previews, notices, posts));
         return reread(post, userId);
     }
 
@@ -541,11 +505,6 @@ public class NetworkPostService {
 
     /** The #tags the text names, lower-case, each once and at most {@value #MAX_TAGS}. */
     static Set<String> tags(String text) {
-        Set<String> tags = new LinkedHashSet<>();
-        Matcher matcher = TAG.matcher(text);
-        while (matcher.find() && tags.size() < MAX_TAGS) {
-            tags.add(matcher.group(1).toLowerCase(Locale.ROOT));
-        }
-        return tags;
+        return NetworkPostLifecycleHelper.tags(text, TAG, MAX_TAGS);
     }
 }
