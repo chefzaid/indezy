@@ -573,3 +573,92 @@ test('skips visibility:hidden inputs, sub-field autocomplete tokens, cover-lette
     globalThis.getComputedStyle = OriginalGetComputedStyle;
   }
 });
+
+test('skips temporal inputs, extended autocomplete sub-fields, non-TJM rates, and French compliance file inputs', () => {
+  const makeField = (attrs = {}) => ({
+    tagName: 'INPUT',
+    name: attrs.name ?? '',
+    id: attrs.id ?? '',
+    placeholder: attrs.placeholder ?? '',
+    value: '',
+    disabled: false,
+    readOnly: false,
+    offsetParent: {},
+    files: [],
+    labels: [],
+    getAttribute: key => attrs[key] ?? null,
+    dispatchEvent: () => true
+  });
+  const monthInput = makeField({ type: 'month', name: 'start_date' });
+  const weekInput = makeField({ type: 'week', name: 'availability' });
+  const timeInput = makeField({ type: 'time', name: 'availability' });
+  const dtInput = makeField({ type: 'datetime-local', name: 'availability' });
+  const honorific = makeField({ name: 'title', autocomplete: 'honorific-prefix' });
+  const middleName = makeField({ name: 'middle_name', autocomplete: 'additional-name' });
+  const nick = makeField({ name: 'nick_name', autocomplete: 'nickname' });
+  const addrLine1 = makeField({ name: 'line1', autocomplete: 'address-line1' });
+  const rateCurrency = makeField({ name: 'rate_currency' });
+  const rateUnit = makeField({ name: 'rate_unit' });
+  const annualRate = makeField({ name: 'annual_rate' });
+  const monthlyRate = makeField({ name: 'monthly_rate' });
+  const salaryRate = makeField({ name: 'salary_rate' });
+  const urssafFile = makeField({ type: 'file', name: 'attestation_urssaf', accept: '.pdf' });
+  const rcProFile = makeField({ type: 'file', name: 'rc_pro_insurance', accept: '.pdf' });
+  const diplomaFile = makeField({ type: 'file', name: 'diplome_master', accept: '.pdf' });
+
+  const OriginalDataTransfer = globalThis.DataTransfer;
+  const OriginalFile = globalThis.File;
+  const OriginalGetComputedStyle = globalThis.getComputedStyle;
+  globalThis.DataTransfer = class {
+    constructor() { this._items = []; }
+    get items() { return { add: f => this._items.push(f) }; }
+    get files() { return this._items; }
+  };
+  globalThis.File = class {
+    constructor(parts, name, opts) { this.parts = parts; this.name = name; this.type = opts?.type; }
+  };
+  globalThis.getComputedStyle = () => ({ position: 'relative', display: 'block', visibility: 'visible' });
+  globalThis.document = {
+    querySelectorAll: selector => {
+      if (selector === 'input[type=file]') return [urssafFile, rcProFile, diplomaFile];
+      if (selector === 'input') {
+        return [
+          monthInput, weekInput, timeInput, dtInput, honorific, middleName, nick,
+          addrLine1, rateCurrency, rateUnit, annualRate, monthlyRate, salaryRate
+        ];
+      }
+      return [];
+    }
+  };
+  try {
+    const filled = fillFields(
+      valuesOf({
+        firstName: 'Léa', lastName: 'Martin', headline: 'Lead Java',
+        address: '10 rue de la Paix', targetDailyRate: 700, availabilityDate: '2027-03-01'
+      }),
+      { name: 'cv.pdf', type: 'application/pdf', base64: btoa('%PDF') }
+    );
+    assert.equal(filled, 1);
+    assert.equal(addrLine1.value, '10 rue de la Paix');
+    assert.equal(monthInput.value, '');
+    assert.equal(weekInput.value, '');
+    assert.equal(timeInput.value, '');
+    assert.equal(dtInput.value, '');
+    assert.equal(honorific.value, '');
+    assert.equal(middleName.value, '');
+    assert.equal(nick.value, '');
+    assert.equal(rateCurrency.value, '');
+    assert.equal(rateUnit.value, '');
+    assert.equal(annualRate.value, '');
+    assert.equal(monthlyRate.value, '');
+    assert.equal(salaryRate.value, '');
+    assert.equal(urssafFile.files.length, 0);
+    assert.equal(rcProFile.files.length, 0);
+    assert.equal(diplomaFile.files.length, 0);
+  } finally {
+    delete globalThis.document;
+    globalThis.DataTransfer = OriginalDataTransfer;
+    globalThis.File = OriginalFile;
+    globalThis.getComputedStyle = OriginalGetComputedStyle;
+  }
+});

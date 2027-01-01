@@ -251,7 +251,9 @@ The member network (`/api/network`) is on unless an administrator turns it off (
   found), never themselves, and once while the report is open; the report keeps the text as it read, so the audit
   trail survives the removal, and its details and the moderator's note leave the logs;
 - the moderation queue (`/api/admin/network/reports`) answers administrators only (`403` otherwise); a suspended member
-  is refused posting, commenting, reposting, following and reporting with `409` until the suspension ends, and a banned
+  is refused all network write actions (posting, commenting, reposting, following, messaging/typing/settings,
+  communities, meetups, ideas, bookmarks, tag follows, company watches, profile/privacy toggles, SIRET verification,
+  pipeline takes, for-you dismissals, and reporting) with `409` until the suspension ends, and a banned
   account is out of the network and refused joining again; each sanction is recorded in the account's activity log
   (`NETWORK_SANCTIONED`);
 - posts, comments and messages are plain text: the page shows them as text nodes, `@handle` and `#tag` as links it builds, never
@@ -263,7 +265,8 @@ The member network (`/api/network`) is on unless an administrator turns it off (
 - deleting a post deletes its likes, comments (with their likes), earlier texts, saves and notifications, and deleting a
   comment its replies and their likes; the account export holds the membership, the posts and what the account did
   (`networkActivity`: its comments, the posts and comments it liked, the posts it saved, the members and tags it
-  follows), and the messages it sent (`networkMessagesSent`, with the recipient's handle).
+  follows, communities, follow requests sent, authored ideas `ideasAuthored` and idea votes `ideasVotedFor`, review
+  helpful votes, and watched companies), and the messages it sent (`networkMessagesSent`, with the recipient's handle).
 - the network's files are kept in the database ([ADR 0013](./adr/0013-network-files-in-postgresql.md)) and checked on
   upload, their type read from their content, never from the name or what the browser says: images (PNG, JPEG, GIF)
   are decoded (refused beyond 50 million pixels, so that a small file cannot unpack into a huge picture), turned upright
@@ -593,9 +596,13 @@ nothing). For form filling, the user may optionally store a read-only personal A
 
 Contacts are other people's personal data, kept by the freelancer as controller. Each records its legal basis; on a
 contact's request the freelancer downloads what is held about them (served as an attachment with `Cache-Control:
-no-store`, without the names of the people they work with) or erases them with their exchanges and links. Both are
+no-store`, without the names of the people they work with) or erases them with their exchanges, links, queued drafts,
+scheduled emails, campaign recipients, testimonials, and matching PII across bookings, subcontracting records, mission
+portal links, forwarded expense drafts, inbox watcher entries, and activity report validator names/comments. Both are
 recorded in the account's activity by the contact's number only. An account may set a retention period after which
-dormant contacts are anonymized every night (their identity, notes, exchange summaries and link notes cleared). Contact DTOs keep their `toString` to the id, so
+dormant contacts are anonymized every night (clearing identity, notes, exchange summaries, link notes, and the same
+linked/email-matched PII across bookings, subcontracting, mission portals, testimonials, forwarded receipts, inbox
+watcher entries, and activity reports). Contact DTOs keep their `toString` to the id, so
 request logs never carry a person.
 
 ## Booking Link

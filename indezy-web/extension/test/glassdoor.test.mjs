@@ -85,6 +85,20 @@ test('extracts French and English Glassdoor summary metrics from visible text', 
   });
   assert.equal(groupedCount.overallRating, 3.9);
   assert.equal(groupedCount.reviewCount, 12500);
+
+  const frPrefixNoSur = parseGlassdoorSnapshot({
+    title: 'Avis Capgemini | Glassdoor',
+    text: 'Note globale 3,8 ★ · 450 avis',
+    url: 'https://www.glassdoor.fr/Avis/Capgemini-Avis-E3803.htm'
+  });
+  assert.equal(frPrefixNoSur.companyName, 'Capgemini');
+
+  const frColonSuffix = parseGlassdoorSnapshot({
+    title: 'Capgemini : avis des employés | Glassdoor',
+    text: 'Note globale 3,8 ★ · 450 avis',
+    url: 'https://www.glassdoor.fr/Avis/Capgemini-Avis-E3803.htm'
+  });
+  assert.equal(frColonSuffix.companyName, 'Capgemini');
 });
 
 test('builds an Indezy import URL carrying the captured Glassdoor metrics', () => {

@@ -13,7 +13,7 @@
 
 The form's **Billing** section keeps the SIREN and VAT number printed on your invoices. The **Activity report template** section sets the PDF of this client's activity reports: title, **Layout**, **PDF language**, on site and remote split, footer note (see [Timesheets and purchase orders](/help/activity-reports)).
 
-> **Tip:** the list filters as you type, by words, type and city. A client still linked to missions cannot be deleted, and deleting a client deletes its contacts.
+> **Tip:** the list filters as you type, by words, type and city. A client still linked to missions, invoices, or quotes cannot be deleted, and deleting a client deletes its contacts.
 
 ## Your record with a company
 
@@ -95,9 +95,9 @@ You are responsible for your contacts' data; Indezy keeps it on your behalf. A c
 - **Why you keep their details**: **Legitimate interest** (the default), **Consent** or **Contract**;
 - **Asked not to be contacted**, ticked on their form when they object to prospecting: they are never offered in **Email my ESN contacts** again;
 - **Download their data**: a JSON file of what your workspace holds about them;
-- **Erase on their request**: the contact goes, with their exchanges and links.
+- **Erase on their request**: the contact goes, with their exchanges, links, queued drafts, scheduled emails, campaign recipients, testimonials, and matching details across bookings, subcontracting records, mission portal links, forwarded receipts, inbox watcher entries, and activity report validator names/comments.
 
-In **Profile → Preferences**, **Anonymize contacts without exchange for** sets a retention period: **Never**, 1, 2, 3 or 5 years (3 years for new accounts, as the CNIL advises for prospects). Every night, a contact with no exchange or change for that long loses their name, email, phone and notes; the dates and channels of their exchanges stay, so your statistics keep their shape.
+In **Profile → Preferences**, **Anonymize contacts without exchange for** sets a retention period: **Never**, 1, 2, 3 or 5 years (3 years for new accounts, as the CNIL advises for prospects). Every night, a contact with no exchange or change for that long loses their name, email, phone, notes, and matching details across bookings, subcontracting records, mission portal links, testimonials, forwarded receipts, inbox watcher entries, and activity report validator names/comments; the dates and channels of their exchanges stay, so your statistics keep their shape.
 
 > **Tip:** the `{{privacyNotice}}` variable of [email templates](/help/documents) tells the recipient who keeps their details and how to see, correct or erase them.
 

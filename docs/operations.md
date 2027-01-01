@@ -66,14 +66,16 @@ when more than 20 lookups to `geo.api.gouv.fr` fail in an hour (`IndezyGeocoding
 their runbooks are under [Alerts](#alerts).
 
 Request durations (`http_server_requests_seconds`) carry buckets at 100 ms, 250 ms, 500 ms, 1 s, 2 s and 5 s
-(`management.metrics.distribution.slo`), enough for a 95th percentile without a full histogram per route. The dashboard's
-**Response Time** shows the average and the 95th percentile, **Slowest Routes** the five slowest routes (excluding
-actuator, `/attachments`, and long-lived `/network/stream` SSE connections) and **Server Errors by Route** the routes
-answering 5xx (excluding actuator).
+(`management.metrics.distribution.slo`), with `management.metrics.web.server.max-uri-tags: 1000` covering all API
+routes without Micrometer truncation. The dashboard's **Response Time** shows the average and the 95th percentile,
+**Slowest Routes** the five slowest routes (excluding actuator, `/attachments`, `/network/stream` SSE connections, AI
+LLM calls `/ai/.*`, ClamAV-scanned/50 MB upload & export routes `/network/files.*`, `/compliance-documents.*`,
+`/expenses/receipts.*`, `/contract-analysis.*`, `/profile-import.*`, `/users/{import,export,cv}`, `/facturx-check`, and
+billing asset uploads) and **Server Errors by Route** the routes answering 5xx (excluding actuator).
 Seven more rules in [`infra/alerts.yaml`](../infra/alerts.yaml) (10 rules total) watch API availability, latency,
 connection-pool health, JVM memory, and malware scanning: `IndezyApiErrors` (> 5 % 5xx over 10 min with ≥ 20 requests),
-`IndezyApiSevereErrors` (> 15 % 5xx over 5 min, critical), `IndezyApiSlow` (P95 > 1 s for 15 min, excluding actuator,
-attachments and `/network/stream`), `IndezyServerDown` (critical when Prometheus cannot scrape a healthy backend pod for
+`IndezyApiSevereErrors` (> 15 % 5xx over 5 min, critical), `IndezyApiSlow` (P95 > 1 s for 15 min, using the same
+exclusion list as Response Time and Slowest Routes), `IndezyServerDown` (critical when Prometheus cannot scrape a healthy backend pod for
 2 min), `IndezyHikariPendingConnections` (> 5 pending DB connections for 5 min), `IndezyJvmHeapHigh` (JVM heap > 85 %
 for 10 min), and `IndezyClamavUnavailable` (≥ 3 ClamAV scan failures in 15 min).
 
@@ -209,8 +211,9 @@ runbook) or a release to roll back.
 
 ### IndezyApiSlow
 
-The 95th percentile of the API's requests (attachments, the actuator and
-`/network/stream` left out) stayed over a second for 15 minutes. The **Slowest Routes** panel of the
+The 95th percentile of the API's requests (excluding actuator, `/attachments`,
+`/network/stream` SSE, AI LLM `/ai/.*`, ClamAV-scanned uploads, and large
+workspace imports/exports) stayed over a second for 15 minutes. The **Slowest Routes** panel of the
 **Indezy Overview** dashboard names them; the offer search under concurrent use
 is the known one (its target is 300 ms, see the TODO). Check the pod's CPU
 throttling and the database's load before scaling the Deployment.

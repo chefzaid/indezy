@@ -161,6 +161,11 @@ management:
         readiness:
           include: readinessState,db
   metrics:
+    web:
+      server:
+        # The API exposes ~780 distinct Spring MVC path templates; lift the default 100-tag cap so Micrometer
+        # never silently drops http.server.requests series (which would blind Prometheus alerts & Grafana panels).
+        max-uri-tags: 1000
     tags:
       application: ${spring.application.name}
     distribution:

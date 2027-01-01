@@ -68,6 +68,12 @@ async function listProfiles(address, secret, preserveSelection = false, clearOnU
     if (seq !== listSeq) {
       return 'stale';
     }
+    if (!Array.isArray(profiles)) {
+      if (clearOnUnreachable) {
+        clearDynamicProfiles();
+      }
+      return 'unreachable';
+    }
   } catch {
     if (clearOnUnreachable) {
       clearDynamicProfiles();

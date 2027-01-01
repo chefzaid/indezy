@@ -103,7 +103,7 @@ To import:
 2. Read the preview: each record is new, already here or left out (with the reason).
 3. Click **Import**: nothing is saved before.
 
-The import brings sources, clients and ESNs, contacts, seasons, opportunities with their steps, journal notes, CV profiles, scenarios, recurring expenses, unavailability periods, forfait milestones, time entries, subcontractors, mission logs, and transition plans. Importing the same file twice adds nothing. Binary attachments and offers are not imported.
+The import restores all 32 structured workspace sections: profile & billing identity, sources, clients and ESNs, contacts, exchanges and relations, seasons, opportunities with their steps, journal notes, referrals, activity reports, purchase orders, invoices, quotes, expenses, recurring expenses, unavailability periods, experiences, education, trainings, testimonials, CV profiles, saved searches, email & pipeline templates, simulator scenarios, forfait milestones, time entries, subcontractors, mission logs, and transition plans. Importing the same file twice adds nothing. Binary attachments and offers are not imported.
 
 ## Storage quota
 

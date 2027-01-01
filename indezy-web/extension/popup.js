@@ -17,7 +17,7 @@ const cvFormatSelect = document.getElementById('cv-format');
 const status = document.getElementById('status');
 
 const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
-const webPage = isWebPage(activeTab?.url);
+const webPage = activeTab?.id != null && activeTab.id >= 0 && isWebPage(activeTab?.url);
 if (!webPage) {
   addBtn.disabled = true;
   fillBtn.disabled = true;
@@ -145,17 +145,20 @@ if (token) {
       signal: AbortSignal.timeout(8000)
     });
     if (response.ok) {
-      for (const profile of await response.json()) {
-        cvSelect.add(new Option(chrome.i18n.getMessage('optionsCvLanguage', [profile.name, profile.language]), String(profile.id)));
+      const profiles = await response.json();
+      if (Array.isArray(profiles)) {
+        for (const profile of profiles) {
+          cvSelect.add(new Option(chrome.i18n.getMessage('optionsCvLanguage', [profile.name, profile.language]), String(profile.id)));
+        }
+        const savedChoice = cvProfileId === 'kept' ? 'kept' : String(cvProfileId ?? '');
+        const hasSaved = [...cvSelect.options].some(option => option.value === savedChoice);
+        cvSelect.value = hasSaved ? savedChoice : '';
+        if (!hasSaved && cvProfileId !== undefined && cvProfileId !== null && cvProfileId !== '' && cvProfileId !== 'kept') {
+          await chrome.storage.local.remove('cvProfileId');
+        }
+        syncCvOptions();
+        cvSection.hidden = false;
       }
-      const savedChoice = cvProfileId === 'kept' ? 'kept' : String(cvProfileId ?? '');
-      const hasSaved = [...cvSelect.options].some(option => option.value === savedChoice);
-      cvSelect.value = hasSaved ? savedChoice : '';
-      if (!hasSaved && cvProfileId !== undefined && cvProfileId !== null && cvProfileId !== '' && cvProfileId !== 'kept') {
-        await chrome.storage.local.remove('cvProfileId');
-      }
-      syncCvOptions();
-      cvSection.hidden = false;
     } else if (response.status === 401 || response.status === 403) {
       tokenValid = false;
       fillBtn.disabled = true;

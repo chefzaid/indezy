@@ -245,8 +245,9 @@ Deletion rules:
   comes back with the same card, and a banned one cannot. A scheduled draft waits while its author is away.
 - An account deleted after its 30 days on hold takes its network rows with it: its card, posts with everything under
   them, comments, reactions, follows both ways, requests, mutes and blocks both ways, notifications it got or caused,
-  reports it made or drew, drafts, held posts and files. The conversations and the messages it sent, with their files,
-  stay for the other side, from a former member.
+  reports it made or drew, drafts, held posts and files; surviving group conversations transfer `created_by` ownership
+  to the earliest remaining member, and `network_messages.card_taken_project_id` references to purged projects are
+  cleared. The conversations and the messages it sent, with their files, stay for the other side, from a former member.
 - Files never attached to a post, a message or a held post are dropped every night a day after upload.
 - `network_members.pinned_post_id` names the member's own post pinned on their page, cleared when that post is deleted;
   `about` and `show_missions` hold their About section and whether their won missions are listed (read from the
@@ -315,8 +316,11 @@ Deletion rules:
   project; deleting a contact likewise clears `projects.activity_validator_id` and `projects.activity_validator_2_id`,
   and deleting an expense clears `subcontractor_entries.expense_id`.
 - An anonymized contact keeps its row and its exchanges' dates and channels, with `anonymized_at` set; erasure and
-  dormant retention also anonymize linked `bookings` contact fields and scrub PII from `project_subcontractors`
-  (`partner_name`, `notes`, `contact_id`) and `mission_portal_links` (`recipient_email`).
+  dormant retention also scrub linked and email-matched PII across `bookings`, `project_subcontractors`
+  (`partner_name`, `notes`, `contact_id`), `mission_portal_links` (`recipient_email`), `testimonials` (deleted on
+  erasure; text/status cleared & hidden on dormant anonymization), `forwarded_expense_drafts`, `inbox_emails`, and
+  `activity_reports` (`validator_name`, `decision_comment`), and delete linked `autopilot_drafts`,
+  `scheduled_contact_emails`, and `campaign_recipients`.
 
 ### Seasons
 

@@ -71,8 +71,8 @@ export function parseGlassdoorSnapshot({ title = '', text = '', url = '' }) {
   }
   const cleanText = String(text || '').replace(/\u00a0/g, ' ');
   const cleanTitle = String(title || '').trim();
-  const prefixMatch = cleanTitle.match(/^(?:Working at|Travailler chez|Avis sur)\s+([^|–—:]+)/i);
-  const suffixMatch = cleanTitle.match(/^([^|–—:]+?)\s+(?:Avis|Reviews)\b/i);
+  const prefixMatch = cleanTitle.match(/^(?:Working at|Travailler chez|Avis(?:\s+sur)?)\s+([^|–—:]+)/i);
+  const suffixMatch = cleanTitle.match(/^([^|–—:]+?)(?:\s*:\s*|\s+)(?:Avis|Reviews)\b/i);
   const rawCompany = (prefixMatch?.[1] ?? suffixMatch?.[1] ?? '').trim();
   const companyName = rawCompany.replace(/\s+-\s+.*$/, '').trim() || null;
 

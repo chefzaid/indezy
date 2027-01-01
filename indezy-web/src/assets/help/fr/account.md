@@ -103,7 +103,7 @@ Pour importer :
 2. Lisez l'aperçu : chaque élément est nouveau, déjà présent ou écarté (avec la raison).
 3. Cliquez sur **Importer** : rien n'est enregistré avant.
 
-L'import reprend les sources, clients et ESN, contacts, saisons, opportunités avec leurs étapes, notes du journal, profils CV, scénarios, frais récurrents, indisponibilités, jalons forfait, temps passés, sous-traitants, journaux de mission et plans de transition. Importer deux fois le même fichier n'ajoute rien. Les pièces jointes binaires et les offres ne sont pas importées.
+L'import restaure les 32 sections structurées de votre espace : profil et identité de facturation, sources, clients et ESN, contacts, échanges et relations, saisons, opportunités avec leurs étapes, notes du journal, recommandations, CRA, bons de commande, factures, devis, notes de frais, frais récurrents, indisponibilités, expériences, formations, diplômes, témoignages, profils CV, recherches enregistrées, modèles d'e-mails et de parcours, scénarios de simulation, jalons forfait, temps passés, sous-traitants, journaux de mission et plans de transition. Importer deux fois le même fichier n'ajoute rien. Les pièces jointes binaires et les offres ne sont pas importées.
 
 ## Quota de stockage
 

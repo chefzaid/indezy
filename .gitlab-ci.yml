@@ -324,7 +324,7 @@ variables:
       policy: pull-push
   script:
     - mkdir -p security-reports
-    - trivy fs --include-dev-deps --scanners vuln,misconfig,secret --skip-dirs '**/.git' --skip-dirs '**/.cache' --skip-dirs '**/node_modules' --skip-dirs '**/target' --skip-dirs '**/dist' --skip-dirs '**/coverage' --skip-dirs '**/image-tars' --format json --output security-reports/trivy.json .
+    - trivy fs --include-dev-deps --scanners vuln,misconfig,secret --skip-dirs '**/.git' --skip-dirs '**/.cache' --skip-dirs '**/node_modules' --skip-dirs '**/target' --skip-dirs '**/dist' --skip-dirs '**/coverage' --skip-dirs '**/image-tars' --skip-dirs '**/security-reports' --format json --output security-reports/trivy.json .
     - trivy convert --scanners vuln,misconfig,secret --format sarif --output security-reports/trivy.sarif security-reports/trivy.json
     - trivy convert --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --format table security-reports/trivy.json
     - trivy image --input image-tars/indezy-server.tar --ignore-unfixed --format json --output security-reports/trivy-image-server.json
@@ -332,7 +332,7 @@ variables:
     - |
       status=0
       trivy convert --severity CRITICAL --format table --exit-code 1 security-reports/trivy.json || status=1
-      trivy fs --offline-scan --scanners secret --skip-dirs '**/.git' --skip-dirs '**/.cache' --skip-dirs '**/node_modules' --skip-dirs '**/target' --skip-dirs '**/dist' --skip-dirs '**/coverage' --skip-dirs '**/image-tars' --format table --exit-code 1 . || status=1
+      trivy fs --offline-scan --scanners secret --skip-dirs '**/.git' --skip-dirs '**/.cache' --skip-dirs '**/node_modules' --skip-dirs '**/target' --skip-dirs '**/dist' --skip-dirs '**/coverage' --skip-dirs '**/image-tars' --skip-dirs '**/security-reports' --format table --exit-code 1 . || status=1
       trivy convert --severity CRITICAL --format table --exit-code 1 security-reports/trivy-image-server.json || status=1
       trivy convert --severity CRITICAL --format table --exit-code 1 security-reports/trivy-image-web.json || status=1
       exit "$status"

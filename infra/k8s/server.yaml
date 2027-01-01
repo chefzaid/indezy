@@ -237,7 +237,7 @@ spec:
       volumes:
         - name: tmp
           emptyDir:
-            sizeLimit: 256Mi
+            sizeLimit: 512Mi
 
 ---
 apiVersion: v1

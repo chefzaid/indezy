@@ -29,7 +29,7 @@ The public endpoint is `https://indezy.swirlit.dev`. Application resources run i
 | `indezy-ingress` | `/` | `indezy-web` | `indezy-inflight-limit`, `indezy-rate-limit` |
 | `indezy-api-ingress` | `/api` | `indezy-server` | `indezy-inflight-limit`, `indezy-rate-limit`, `indezy-upload-limit` |
 | `indezy-stream-api-ingress` | `/api/network/stream` | `indezy-server` | `indezy-inflight-limit`, `indezy-rate-limit` (skips `indezy-upload-limit` to avoid SSE buffering) |
-| `indezy-sso-api-ingress` | `/api/auth/sso` | `indezy-server` | `indezy-inflight-limit`, `indezy-rate-limit`, `indezy-sso` ForwardAuth, `indezy-upload-limit` |
+| `indezy-sso-api-ingress` | `/api/auth/sso` | `indezy-server` | `indezy-inflight-limit`, `indezy-rate-limit`, `indezy-sso` ForwardAuth |
 | `indezy-public-api-ingress` | `/api/public` | `indezy-server` | `indezy-inflight-limit`, `indezy-public-rate-limit`, `indezy-upload-limit` |
 
 The API authenticates each request with Indezy's own token, so members with a password sign in on Indezy's login screen

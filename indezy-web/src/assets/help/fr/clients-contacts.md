@@ -13,7 +13,7 @@
 
 La section **Facturation** du formulaire garde le SIREN et le numéro de TVA imprimés sur vos factures. La section **Modèle de compte rendu d'activité (CRA)** règle le PDF des CRA de ce client : titre, **Mise en page**, **Langue du PDF**, distinction sur site et télétravail, note de bas de page (voir [CRA et bons de commande](/help/activity-reports)).
 
-> **Astuce :** la liste se filtre au fil de la frappe par mots, type et ville. Un client encore lié à des missions ne peut pas être supprimé, et supprimer un client supprime ses contacts.
+> **Astuce :** la liste se filtre au fil de la frappe par mots, type et ville. Un client encore lié à des missions, factures ou devis ne peut pas être supprimé, et supprimer un client supprime ses contacts.
 
 ## Votre historique avec une société
 
@@ -95,9 +95,9 @@ Vous êtes responsable des données de vos contacts ; Indezy les garde pour vous
 - **Pourquoi vous gardez ses coordonnées** : **Intérêt légitime** (par défaut), **Consentement** ou **Contrat** ;
 - **A demandé à ne pas être contacté**, à cocher sur sa fiche quand la personne s'oppose à la prospection : elle n'est plus jamais proposée dans **Écrire à mes contacts ESN** ;
 - **Télécharger ses données** : un fichier JSON de ce que votre espace garde sur lui ;
-- **Effacer à sa demande** : le contact disparaît avec ses échanges et ses liens.
+- **Effacer à sa demande** : le contact disparaît avec ses échanges, ses liens, ses brouillons en attente, e-mails programmés, destinataires de campagnes, témoignages et données associées dans les réservations, la sous-traitance, les portails mission, les frais transférés, la veille boîte mail et les noms/commentaires de validation de CRA.
 
-Dans **Profil → Préférences**, **Anonymiser les contacts sans échange depuis** fixe une durée de conservation : **Jamais**, 1, 2, 3 ou 5 ans (3 ans pour les nouveaux comptes, comme le conseille la CNIL pour les prospects). Chaque nuit, un contact resté sans échange ni modification aussi longtemps perd son nom, son e-mail, son téléphone et ses notes ; les dates et canaux des échanges restent, pour garder vos statistiques.
+Dans **Profil → Préférences**, **Anonymiser les contacts sans échange depuis** fixe une durée de conservation : **Jamais**, 1, 2, 3 ou 5 ans (3 ans pour les nouveaux comptes, comme le conseille la CNIL pour les prospects). Chaque nuit, un contact resté sans échange ni modification aussi longtemps perd son nom, son e-mail, son téléphone, ses notes ainsi que ses coordonnées associées dans les réservations, la sous-traitance, les portails mission, les témoignages, les frais transférés, la veille boîte mail et les noms/commentaires de validation de CRA ; les dates et canaux des échanges restent, pour garder vos statistiques.
 
 > **Astuce :** la variable `{{privacyNotice}}` des [modèles d'e-mails](/help/documents) explique au destinataire qui garde ses coordonnées et comment les consulter, corriger ou effacer.
 
