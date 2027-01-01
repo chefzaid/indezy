@@ -5,6 +5,7 @@ import { SwPush } from '@angular/service-worker';
 import { firstValueFrom, of } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
+import { UserManagementService } from '../user-management/user-management.service';
 import { WebPushService } from './web-push.service';
 
 describe('WebPushService', () => {
@@ -70,14 +71,18 @@ describe('WebPushService', () => {
     await service.disable();
   });
 
-  it('turns pushed events on or off, those not named left as they were', () => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+  it('turns pushed events on or off, those not named left as they were, and invalidates cached User @Version', () => {
+    const users = jasmine.createSpyObj<UserManagementService>('UserManagementService', ['syncUserVersion']);
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: UserManagementService, useValue: users }]
+    });
     const service = TestBed.inject(WebPushService);
     const http = TestBed.inject(HttpTestingController);
     service.setEvents({ INTERVIEWS: false } as never).subscribe();
     const changed = http.expectOne(call => call.url.endsWith('/push/events') && call.method === 'PUT');
     expect(changed.request.body).toEqual({ INTERVIEWS: false });
     changed.flush({});
+    expect(users.syncUserVersion).toHaveBeenCalledWith(null);
 
     service.events().subscribe();
     http.expectOne(call => call.url.endsWith('/push/events') && call.method === 'GET').flush({});

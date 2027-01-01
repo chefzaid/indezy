@@ -98,7 +98,7 @@ const SENIORITIES = ['JUNIOR', 'CONFIRMED', 'SENIOR', 'EXPERT'];
               <div class="filters">
                 <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">
                   <mat-label>{{ 'marketReport.searchSkill' | translate }}</mat-label>
-                  <input matInput [(ngModel)]="skillFilter" [placeholder]="'marketReport.searchSkillHint' | translate" data-market-report-skill-search>
+                  <input matInput maxlength="100" [(ngModel)]="skillFilter" [placeholder]="'marketReport.searchSkillHint' | translate" data-market-report-skill-search>
                 </mat-form-field>
                 @if (report.regions.length) {
                   <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">

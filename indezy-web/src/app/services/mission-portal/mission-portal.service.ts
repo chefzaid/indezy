@@ -27,12 +27,14 @@ export class MissionPortalService {
     return this.http.patch<MissionPortalLink>(`${this.api}/projects/${projectId}/portal-links/${id}`, request);
   }
 
-  rotate(projectId: number, id: number): Observable<CreatedMissionPortalLink> {
-    return this.http.post<CreatedMissionPortalLink>(`${this.api}/projects/${projectId}/portal-links/${id}/rotate`, null);
+  rotate(projectId: number, id: number, version?: number): Observable<CreatedMissionPortalLink> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.post<CreatedMissionPortalLink>(`${this.api}/projects/${projectId}/portal-links/${id}/rotate`, null, options);
   }
 
-  revoke(projectId: number, id: number): Observable<void> {
-    return this.http.delete<void>(`${this.api}/projects/${projectId}/portal-links/${id}`);
+  revoke(projectId: number, id: number, version?: number): Observable<void> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.delete<void>(`${this.api}/projects/${projectId}/portal-links/${id}`, options);
   }
 
   openPublic(token: string): Observable<PublicMissionPortal> {

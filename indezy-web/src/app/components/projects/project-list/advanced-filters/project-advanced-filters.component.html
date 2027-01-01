@@ -119,7 +119,7 @@
 
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">
             <mat-label>{{ 'projects.freeSearch' | translate }}</mat-label>
-            <input aria-label="{{ 'projects.freeSearch' | translate }}" matInput formControlName="techStack" [placeholder]="'projects.freeSearchPlaceholder' | translate">
+            <input aria-label="{{ 'projects.freeSearch' | translate }}" matInput maxlength="200" formControlName="techStack" [placeholder]="'projects.freeSearchPlaceholder' | translate">
             <mat-icon matPrefix>code</mat-icon>
           </mat-form-field>
         </div>

@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, LOCALE_ID, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { OfferLeftOutKind, OfferLeftOutSite } from '../../../models/offer.models';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { OfferService } from '../../../services/offer/offer.service';
 import { relativeTime } from '../../../shared/utils/relative-time';
+import { resolvedLocale } from '../../../shared/locale/app-locale';
 
 const GROUPS: OfferLeftOutKind[] = ['VISIT', 'MATCHING', 'FIXED_PRICE', 'PERMANENT'];
 
@@ -28,7 +29,8 @@ export class OfferSitesToVisitComponent {
   private readonly offerService = inject(OfferService);
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
-  private readonly locale = inject(LOCALE_ID);
+  private readonly translate = inject(TranslateService, { optional: true });
+  private readonly fallbackLocale = inject(LOCALE_ID);
 
   /** Every site Indezy does not read; those left out are not shown here. */
   @Input({ required: true }) set sites(sites: OfferLeftOutSite[]) {
@@ -36,7 +38,7 @@ export class OfferSitesToVisitComponent {
   }
 
   when(moment: string): string {
-    return relativeTime(moment, this.locale);
+    return relativeTime(moment, resolvedLocale(this.translate, this.fallbackLocale));
   }
 
   /** The site's link was followed: that is a visit. */

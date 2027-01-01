@@ -24,6 +24,7 @@ import { relativeDay, relativeTime } from '../../../shared/utils/relative-time';
 import { isMatchedSkill, offerBudget, offerDurationKey, offerPlace, offerRate, offerRemoteKey, offerSkillsMatchedFirst } from '../../../shared/utils/offer-format';
 import { tripRange } from '../../../shared/utils/trip-time';
 import { countKey } from '../../../shared/utils/count-key';
+import { resolvedLocale } from '../../../shared/locale/app-locale';
 
 /** Skills shown before the rest collapse into "+n". */
 const VISIBLE_SKILLS = 8;
@@ -76,12 +77,15 @@ export class OfferCardComponent implements OnChanges {
   @ViewChild('noteInput') private noteInput?: ElementRef<HTMLTextAreaElement>;
   @ViewChild('moreButton', { read: ElementRef }) private moreButton?: ElementRef<HTMLElement>;
 
-  private readonly locale = inject(LOCALE_ID);
-  private readonly euroFormat = new Intl.NumberFormat(this.locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+  private readonly fallbackLocale = inject(LOCALE_ID);
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly share = inject(OfferShareService);
   private readonly dialog = inject(MatDialog, { optional: true });
+
+  private get activeLocale(): string {
+    return resolvedLocale(this.translate, this.fallbackLocale);
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['offer'] && this.offer?.id !== this.lastOfferId) {
@@ -146,7 +150,7 @@ export class OfferCardComponent implements OnChanges {
 
   /** "today", "3 days ago": when the workspace applied. */
   get appliedAgo(): string {
-    return this.offer.application ? relativeDay(this.offer.application.appliedOn, this.locale) : '';
+    return this.offer.application ? relativeDay(this.offer.application.appliedOn, this.activeLocale) : '';
   }
 
   /** "Applied by email on Oct 18, 2026". */
@@ -156,11 +160,11 @@ export class OfferCardComponent implements OnChanges {
       return '';
     }
     return this.translate.instant(`offers.card.appliedVia.${application.via}`,
-      { date: formatDate(application.appliedOn, 'mediumDate', this.locale) });
+      { date: formatDate(application.appliedOn, 'mediumDate', this.activeLocale) });
   }
 
   get published(): string {
-    return relativeTime(this.offer.publishedAt, this.locale);
+    return relativeTime(this.offer.publishedAt, this.activeLocale);
   }
 
   /** Translation key explaining how the publication date was obtained. */
@@ -170,12 +174,12 @@ export class OfferCardComponent implements OnChanges {
 
   /** "550 € – 650 €", "≤ 600 €", "≥ 500 €" per day, or empty when the offer states no rate. */
   get rate(): string {
-    return offerRate(this.offer, this.locale);
+    return offerRate(this.offer, this.activeLocale);
   }
 
   /** "1 000 € – 5 000 €" total fixed-price project budget, or empty when none is stated. */
   get budget(): string {
-    return offerBudget(this.offer, this.locale);
+    return offerBudget(this.offer, this.activeLocale);
   }
 
   get isForfait(): boolean {
@@ -224,7 +228,7 @@ export class OfferCardComponent implements OnChanges {
       return '';
     }
     // The server sends both ends of the spread, or neither when no intermediary states a rate.
-    const rates = spread.rateMax ? offerRate({ rateMin: spread.rateMin, rateMax: spread.rateMax }, this.locale) : '';
+    const rates = spread.rateMax ? offerRate({ rateMin: spread.rateMin, rateMax: spread.rateMax }, this.activeLocale) : '';
     return this.translate.instant(rates ? 'offers.card.spreadRates' : 'offers.card.spread', { count: spread.publishers, rates });
   }
 
@@ -233,7 +237,7 @@ export class OfferCardComponent implements OnChanges {
     const history = this.offer.history;
     const parts: string[] = [];
     if (history?.changes?.length) {
-      parts.push(describeOfferChange(history.changes[0], this.translate, this.locale));
+      parts.push(describeOfferChange(history.changes[0], this.translate, this.activeLocale));
     }
     if (history?.publishedTimes) {
       parts.push(this.translate.instant(countKey('offers.history.published', history.publishedTimes), { count: history.publishedTimes }));
@@ -244,7 +248,7 @@ export class OfferCardComponent implements OnChanges {
   /** Why taking this offer may breach a non-solicitation clause, and until when. */
   clauseDetails(relation: { clauseEsn?: string; clauseUntil?: string }): string {
     return relation.clauseUntil ?
-      this.translate.instant('offers.card.clauseUntil', { esn: relation.clauseEsn, date: formatDate(relation.clauseUntil, 'mediumDate', this.locale) }) :
+      this.translate.instant('offers.card.clauseUntil', { esn: relation.clauseEsn, date: formatDate(relation.clauseUntil, 'mediumDate', this.activeLocale) }) :
       this.translate.instant('offers.card.clauseOpen', { esn: relation.clauseEsn });
   }
 
@@ -270,9 +274,10 @@ export class OfferCardComponent implements OnChanges {
     if (!market) {
       return '';
     }
+    const euroFormat = new Intl.NumberFormat(this.activeLocale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
     return this.translate.instant('offers.card.market.hint', {
       offers: market.offers, skill: market.skill, where: this.marketWhere,
-      median: this.euroFormat.format(market.median)
+      median: euroFormat.format(market.median)
     });
   }
 

@@ -6,9 +6,9 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { SavedOfferSearch, SavedSearchEmailFrequency, SavedSearchEmailsUpdate } from '../../../models/offer.models';
-import { getSavedLanguage } from '../../../shared/locale/app-locale';
+import { getSavedLanguage, resolvedLocale } from '../../../shared/locale/app-locale';
 import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 export interface SavedSearchEmailsDialogData {
@@ -31,7 +31,8 @@ const DEFAULT_HOUR = 8;
 })
 export class SavedSearchEmailsDialogComponent {
   private readonly dialogRef = inject<MatDialogRef<SavedSearchEmailsDialogComponent, SavedSearchEmailsUpdate>>(MatDialogRef);
-  private readonly locale = inject(LOCALE_ID);
+  private readonly translate = inject(TranslateService, { optional: true });
+  private readonly fallbackLocale = inject(LOCALE_ID);
   readonly search = inject<SavedSearchEmailsDialogData>(MAT_DIALOG_DATA).search;
   readonly hours = Array.from({ length: 24 }, (_, hour) => hour);
   frequency: SavedSearchEmailFrequency = this.search.emails.frequency;
@@ -45,7 +46,9 @@ export class SavedSearchEmailsDialogComponent {
   /** When sending stopped after 60 days of emails left unopened, while they are still off. */
   get stoppedOn(): string | null {
     const stopped = this.search.emails.stoppedAt;
-    return stopped && this.search.emails.frequency === 'OFF' ? formatDate(stopped, 'longDate', this.locale) : null;
+    return stopped && this.search.emails.frequency === 'OFF'
+      ? formatDate(stopped, 'longDate', resolvedLocale(this.translate, this.fallbackLocale))
+      : null;
   }
 
   /** Emails can only be turned on when the server sends them; turning them off always works. */

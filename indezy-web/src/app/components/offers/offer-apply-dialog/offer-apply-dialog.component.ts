@@ -10,9 +10,9 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { APPLICATION_CHANNELS, ApplicationChannel, Offer, OfferApplicationRequest } from '../../../models/offer.models';
-import { toIsoDate } from '../../../shared/locale/app-locale';
+import { resolvedLocale, toIsoDate } from '../../../shared/locale/app-locale';
 import { askBeforeClosing } from '../../../shared/guards/ask-before-closing';
 
 export interface OfferApplyDialogData {
@@ -41,7 +41,8 @@ export class OfferApplyDialogComponent {
   readonly today = startOfDay(new Date());
 
   private readonly dialogRef: MatDialogRef<OfferApplyDialogComponent, OfferApplicationRequest> = inject(MatDialogRef);
-  private readonly locale = inject(LOCALE_ID);
+  private readonly fallbackLocale = inject(LOCALE_ID);
+  private readonly translate = inject(TranslateService, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
   readonly form = inject(FormBuilder).nonNullable.group({
@@ -74,7 +75,7 @@ export class OfferApplyDialogComponent {
     day.setDate(day.getDate() + followUpInDays);
     const tomorrow = new Date(this.today);
     tomorrow.setDate(tomorrow.getDate() + 1);
-    return formatDate(day > this.today ? day : tomorrow, 'fullDate', this.locale);
+    return formatDate(day > this.today ? day : tomorrow, 'fullDate', resolvedLocale(this.translate, this.fallbackLocale));
   }
 
   submit(): void {

@@ -8,11 +8,12 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { OfferPublisher } from '../../../models/offer.models';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { OfferService } from '../../../services/offer/offer.service';
 import { offerBudget, offerRate } from '../../../shared/utils/offer-format';
+import { resolvedLocale } from '../../../shared/locale/app-locale';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { CompanyReputationBadgeComponent } from '../../../shared/components/company-reputation-badge/company-reputation-badge.component';
 import { BackNavigationService } from '../../../shared/services/back-navigation.service';
@@ -50,9 +51,13 @@ export class OfferPublisherComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly backNavigation = inject(BackNavigationService);
   private readonly confirm = inject(ConfirmDialogService);
-  private readonly locale = inject(LOCALE_ID);
-  private readonly euroFormat = new Intl.NumberFormat(this.locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+  private readonly translate = inject(TranslateService, { optional: true });
+  private readonly fallbackLocale = inject(LOCALE_ID);
   private name = '';
+
+  private get activeLocale(): string {
+    return resolvedLocale(this.translate, this.fallbackLocale);
+  }
 
   ngOnInit(): void {
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
@@ -89,13 +94,13 @@ export class OfferPublisherComponent implements OnInit {
 
   rate(offer: { rateMin?: number; rateMax?: number; pricingKind?: string; budgetMin?: number; budgetMax?: number; budgetCurrency?: string }): string {
     if (offer.pricingKind === 'FORFAIT') {
-      return offerBudget(offer, this.locale);
+      return offerBudget(offer, this.activeLocale);
     }
-    return offerRate(offer, this.locale);
+    return offerRate(offer, this.activeLocale);
   }
 
   euros(value: number): string {
-    return this.euroFormat.format(value);
+    return new Intl.NumberFormat(this.activeLocale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(value);
   }
 
   /** Keeps its offers out of the feed, or brings them back. */

@@ -2751,6 +2751,8 @@
     "actions": "Actions sur la saison",
     "edit": "Modifier la saison",
     "close": "Clôturer la saison",
+    "closeTitle": "Clôturer cette saison ?",
+    "closeConfirm": "La saison « {{name}} » sera marquée comme clôturée afin que les nouvelles opportunités n’y soient plus rattachées. Vous pourrez la rouvrir à tout moment.",
     "reopen": "Rouvrir la saison",
     "delete": "Supprimer la saison",
     "deleteTitle": "Supprimer la saison ?",

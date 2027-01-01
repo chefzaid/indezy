@@ -93,7 +93,7 @@
               </span>
             </div>
             @if (pack.active) {
-              <button mat-stroked-button color="warn" type="button" (click)="revoke(pack)" data-revoke>{{ 'compliance.revoke' | translate }}</button>
+              <button mat-stroked-button color="warn" type="button" [disabled]="revokingPackIds.has(pack.id)" (click)="revoke(pack)" data-revoke>{{ 'compliance.revoke' | translate }}</button>
             }
           </mat-card>
         }

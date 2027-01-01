@@ -1,4 +1,5 @@
 import { DecimalPipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnChanges, SimpleChanges, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
@@ -265,14 +266,22 @@ export class ForfaitTrackingCardComponent implements OnChanges {
   draftInvoice(m: ProjectMilestone): void {
     if (this.busy()) { return; }
     this.busy.set(true);
-    this.service.draftInvoice(this.projectId, m.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const req$ = m.version !== undefined
+      ? this.service.draftInvoice(this.projectId, m.id, m.version)
+      : this.service.draftInvoice(this.projectId, m.id);
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busy.set(false);
         this.notifications.success('forfaitTracking.invoiceDrafted');
         this.load();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.busy.set(false);
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.load();
+          return;
+        }
         this.notifications.error('forfaitTracking.invoiceError');
       }
     });

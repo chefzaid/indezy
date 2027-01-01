@@ -71,14 +71,14 @@
         <fieldset class="brushes" [attr.aria-labelledby]="'activity-brush-label-' + project.id">
           <span class="brush-label" [id]="'activity-brush-label-' + project.id">{{ 'activityReports.brushLabel' | translate }}</span>
           <div class="brush-buttons">
-            <button mat-stroked-button type="button" class="brush" [class.chosen]="workBrush" [matMenuTriggerFor]="workMenu"
+            <button mat-stroked-button type="button" class="brush" [class.chosen]="workBrush" [attr.aria-pressed]="workBrush" [matMenuTriggerFor]="workMenu"
               data-brush-kind="worked">
               <mat-icon>{{ brushIcons[workBrush ? brush : 'WORKED'] }}</mat-icon>
               {{ 'activityReports.kinds.worked' | translate }}@if (brush === 'ONSITE' || brush === 'REMOTE') { · {{ 'activityReports.brushes.' + brush | translate }}}
               @if (workBrush) { <span class="cdk-visually-hidden"> ({{ 'common.active' | translate }})</span> }
               <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
             </button>
-            <button mat-stroked-button type="button" class="brush" [class.chosen]="absenceBrush" [matMenuTriggerFor]="absenceMenu"
+            <button mat-stroked-button type="button" class="brush" [class.chosen]="absenceBrush" [attr.aria-pressed]="absenceBrush" [matMenuTriggerFor]="absenceMenu"
               data-brush-kind="absence">
               <mat-icon>{{ brushIcons.ABSENCE }}</mat-icon>
               {{ 'activityReports.kinds.absence' | translate }}@if (brush === 'HALF_ABSENCE') { · {{ 'activityReports.brushes.HALF_ABSENCE' | translate }}}

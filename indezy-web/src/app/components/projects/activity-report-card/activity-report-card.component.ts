@@ -365,9 +365,15 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     this.isBusy = true;
     this.saveChanges()
       .pipe(
-        switchMap(() => secondaryValidatorContactId
-          ? this.reports.submit(this.project.id!, this.year, this.month, validatorContactId, secondaryValidatorContactId)
-          : this.reports.submit(this.project.id!, this.year, this.month, validatorContactId)),
+        switchMap(saved => {
+          const version = saved?.version ?? this.report?.version;
+          if (version !== undefined) {
+            return this.reports.submit(this.project.id!, this.year, this.month, validatorContactId, secondaryValidatorContactId, version);
+          }
+          return secondaryValidatorContactId
+            ? this.reports.submit(this.project.id!, this.year, this.month, validatorContactId, secondaryValidatorContactId)
+            : this.reports.submit(this.project.id!, this.year, this.month, validatorContactId);
+        }),
         takeUntil(this.destroy$)
       )
       .subscribe({

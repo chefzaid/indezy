@@ -117,6 +117,7 @@
                     <mat-error>{{ getFieldError('clientId') }}</mat-error>
                   </mat-form-field>
                   <button mat-icon-button type="button" class="inline-add-btn" (click)="openInlineClient('client')"
+                    [attr.aria-expanded]="addingClientTarget === 'client'"
                     [matTooltip]="'projects.form.inlineNewClient' | translate" [attr.aria-label]="'projects.form.inlineNewClient' | translate"
                     data-inline-add-client>
                     <mat-icon>{{ addingClientTarget === 'client' ? 'close' : 'add' }}</mat-icon>
@@ -136,6 +137,7 @@
                     </mat-select>
                   </mat-form-field>
                   <button mat-icon-button type="button" class="inline-add-btn" (click)="openInlineClient('middleman')"
+                    [attr.aria-expanded]="addingClientTarget === 'middleman'"
                     [matTooltip]="'projects.form.inlineNewEsn' | translate" [attr.aria-label]="'projects.form.inlineNewEsn' | translate"
                     data-inline-add-middleman>
                     <mat-icon>{{ addingClientTarget === 'middleman' ? 'close' : 'add' }}</mat-icon>

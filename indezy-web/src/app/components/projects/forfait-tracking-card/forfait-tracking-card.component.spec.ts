@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { SimpleChange } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -103,6 +104,13 @@ describe('ForfaitTrackingCardComponent', () => {
     comp.draftInvoice(milestone);
     expect(service.draftInvoice).toHaveBeenCalledWith(5, 1);
     expect(notifications.success).toHaveBeenCalledWith('forfaitTracking.invoiceDrafted');
+
+    service.draftInvoice.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    const listBefore = service.listMilestones.calls.count();
+    comp.draftInvoice({ ...milestone, version: 3 });
+    expect(service.draftInvoice).toHaveBeenCalledWith(5, 1, 3);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+    expect(service.listMilestones.calls.count()).toBeGreaterThan(listBefore);
 
     service.draftInvoice.and.returnValue(throwError(() => new Error('fail')));
     comp.draftInvoice(milestone);

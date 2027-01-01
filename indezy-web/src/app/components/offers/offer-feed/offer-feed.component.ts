@@ -36,6 +36,7 @@ import { NotificationService } from '../../../services/notification/notification
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { dropOffers, patchOffers } from '../../../services/offer/offer-page';
 import { relativeTime } from '../../../shared/utils/relative-time';
+import { resolvedLocale } from '../../../shared/locale/app-locale';
 import { OfferCardComponent } from '../offer-card/offer-card.component';
 import { OfferSelectionBarComponent } from '../offer-selection-bar/offer-selection-bar.component';
 import { OfferBulkActions, OfferPageHost } from './offer-bulk-actions';
@@ -95,7 +96,7 @@ export class OfferFeedComponent implements OnInit, OfferPageHost, OfferActionsHo
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly locale = inject(LOCALE_ID);
+  private readonly fallbackLocale = inject(LOCALE_ID);
   private readonly dialog = inject(MatDialog);
   private readonly translate = inject(TranslateService);
   /** The offers picked for an action on several at once. */
@@ -179,7 +180,7 @@ export class OfferFeedComponent implements OnInit, OfferPageHost, OfferActionsHo
   get lastUpdate(): string | null {
     const times = this.sites.map(site => site.lastSuccessAt).filter((time): time is string => !!time)
       .sort((a, b) => Date.parse(a) - Date.parse(b));
-    return times.length ? relativeTime(times[times.length - 1], this.locale) : null;
+    return times.length ? relativeTime(times[times.length - 1], resolvedLocale(this.translate, this.fallbackLocale)) : null;
   }
 
   /** Reads what the freelancer looks for into the feed's filters with AI, and says what it could not filter on. */

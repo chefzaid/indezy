@@ -90,7 +90,7 @@
                 </a>
                 <time class="comment-when" [attr.datetime]="comment.createdAt">{{ comment.createdAt | date: 'short' }}</time>
                 @if (comment.own || meetup.editable) {
-                  <button mat-icon-button type="button" class="comment-delete" (click)="deleteComment(comment)"
+                  <button mat-icon-button type="button" class="comment-delete" [disabled]="deletingCommentIds.has(comment.id)" (click)="deleteComment(comment)"
                     [attr.aria-label]="'common.delete' | translate" [attr.data-event-comment-delete]="comment.id">
                     <mat-icon>delete</mat-icon>
                   </button>

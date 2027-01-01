@@ -8,7 +8,7 @@
   <mat-form-field appearance="outline" class="filter" subscriptSizing="dynamic">
     <mat-icon matPrefix>search</mat-icon>
     <mat-label>{{ 'network.send.filter' | translate }}</mat-label>
-    <input matInput [formControl]="filter" data-send-filter>
+    <input matInput maxlength="100" [formControl]="filter" data-send-filter>
   </mat-form-field>
   @if (targets === null) {
     <p class="hint" role="status">{{ 'common.loading' | translate }}</p>

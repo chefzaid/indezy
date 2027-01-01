@@ -199,7 +199,7 @@ export class ClientEmailDialogComponent implements OnInit {
         }
         this.data.sent().subscribe({
           next: answer => this.dialogRef?.close(answer ?? true),
-          error: () => this.dialogRef?.close(true)
+          error: (err: unknown) => this.dialogRef?.close(err instanceof HttpErrorResponse && err.status === 409 ? 'conflict' : true)
         });
       },
       error: (error: HttpErrorResponse) => {

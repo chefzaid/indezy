@@ -670,4 +670,62 @@ describe('InvoicesComponent', () => {
     (component as unknown as { expenseService: unknown }).expenseService = null;
     component['loadExpenseYears']();
   });
+
+  it('handles remind 409 conflict reload, forwards versions on issue/pay/unpay, and respects busy guards', () => {
+    const component = create().componentInstance;
+    const versionedIssued = { ...issued, version: 5 };
+    const versionedPaid = { ...paid, version: 6 };
+
+    // remind() conflict reloads list and shows error
+    closing('conflict');
+    invoiceService.list.calls.reset();
+    component.remind({ ...issued, overdue: true });
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+    expect(invoiceService.list).toHaveBeenCalled();
+
+    // busy guards on issue, markUnpaid, remove, creditNote
+    component.busyInvoiceIds.add(draft.id);
+    dialog.open.calls.reset();
+    component.issue(draft);
+    component.remove(draft);
+    expect(dialog.open).not.toHaveBeenCalled();
+    component.busyInvoiceIds.delete(draft.id);
+
+    component.busyInvoiceIds.add(paid.id);
+    invoiceService.setPaid.calls.reset();
+    component.markUnpaid(paid);
+    expect(invoiceService.setPaid).not.toHaveBeenCalled();
+    component.busyInvoiceIds.delete(paid.id);
+
+    component.creatingCreditNote = true;
+    invoiceService.creditNote.calls.reset();
+    component.creditNote(issued);
+    expect(invoiceService.creditNote).not.toHaveBeenCalled();
+    component.creatingCreditNote = false;
+
+    // versioned markPaid (string, object with amount, object without amount) & versioned markUnpaid
+    invoiceService.setPaid.and.returnValue(of(versionedPaid));
+    closing('2026-10-26');
+    component.markPaid(versionedIssued);
+    expect(invoiceService.setPaid).toHaveBeenCalledWith(2, '2026-10-26', undefined, 5);
+
+    closing({ date: '2026-10-26', amount: 500 });
+    component.markPaid(versionedIssued);
+    expect(invoiceService.setPaid).toHaveBeenCalledWith(2, '2026-10-26', 500, 5);
+
+    closing({ date: '2026-10-26', amount: null });
+    component.markPaid(versionedIssued);
+    expect(invoiceService.setPaid).toHaveBeenCalledWith(2, '2026-10-26', undefined, 5);
+
+    invoiceService.setPaid.and.returnValue(of(versionedIssued));
+    component.markUnpaid(versionedPaid);
+    expect(invoiceService.setPaid).toHaveBeenCalledWith(4, null, undefined, 6);
+
+    // issue without version
+    const unversionedDraft = { ...draft, version: undefined };
+    closing('2026-10-27');
+    invoiceService.issue.and.returnValue(of({ ...unversionedDraft, status: 'ISSUED' as const }));
+    component.issue(unversionedDraft);
+    expect(invoiceService.issue).toHaveBeenCalledWith(1, '2026-10-27');
+  });
 });

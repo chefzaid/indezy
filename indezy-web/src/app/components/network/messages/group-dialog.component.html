@@ -9,7 +9,7 @@
   <p class="hint">{{ (request.direct ? 'network.messages.newHint' : 'network.groups.hint') | translate: { room: request.room } }}</p>
   <mat-form-field appearance="outline" class="full" subscriptSizing="dynamic">
     <mat-label>{{ 'network.groups.filter' | translate }}</mat-label>
-    <input matInput [formControl]="filter" data-group-filter>
+    <input matInput maxlength="100" [formControl]="filter" data-group-filter>
   </mat-form-field>
   @if (followers === null) {
     <p class="hint" role="status">{{ 'common.loading' | translate }}</p>

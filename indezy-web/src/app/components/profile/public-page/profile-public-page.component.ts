@@ -149,7 +149,10 @@ export class ProfilePublicPageComponent implements OnInit, OnDestroy {
     }
     this.isSaving = true;
     const useKeptCv = cvProfileId === this.keptCvSentinel;
-    const version = this.optionalService(UserManagementService)?.currentUserVersion?.() ?? this.version;
+    const userSvc = this.optionalService(UserManagementService);
+    const version = userSvc?.resolveUserVersion
+      ? userSvc.resolveUserVersion(this.version)
+      : (userSvc?.currentUserVersion?.() ?? this.version);
     const base = useKeptCv
       ? { enabled, slug: chosen || null, cvProfileId: null, useKeptCv: true }
       : { enabled, slug: chosen || null, cvProfileId: cvProfileId ?? null };

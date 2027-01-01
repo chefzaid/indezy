@@ -239,16 +239,19 @@ export class ExpensesComponent implements OnInit {
     this.openingDialog = true;
     // The profile's car prices the mileage allowances; without it, the dialog says to set it.
     const car = this.userManagement.getUserPreferences().pipe(catchError(() => of(null)));
-    forkJoin({ projects: this.projectService.getByFreelanceId(freelanceId), preferences: car }).subscribe({
+    forkJoin({ projects: this.projectService.getByFreelanceId(freelanceId), preferences: car })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: ({ projects, preferences }) => {
         this.openingDialog = false;
+        this.cdr.markForCheck();
         const horsepower = preferences?.vehicleHorsepower ?? null;
         const type = preferences?.vehicleType ?? 'CAR';
         const data: ExpenseDialogData = { projects: projects.filter(project => project.status === ProjectStatus.WON || project.id === expense?.projectId),
           expense, draft: written, receipt: writtenReceipt, spentOn: expense ? undefined : this.newExpenseDay(),
           car: hasVehicle(type, horsepower) ? { type, horsepower, electric: !!preferences?.vehicleElectric } : null, yearExpenses: this.expenses };
         const ref = this.dialog.open(ExpenseDialogComponent, { data, width: '560px', maxWidth: '95vw', autoFocus: false });
-        ref.afterClosed().subscribe((draft?: ExpenseDraft) => {
+        ref.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((draft?: ExpenseDraft) => {
           if (draft) {
             // Refused or not saved, the dialog opens again with what was written, its receipt too; saved, its month is shown.
             const receipt = ref.componentInstance?.receipt;
@@ -276,15 +279,17 @@ export class ExpensesComponent implements OnInit {
   }
 
   remove(expense: Expense): void {
-    this.confirm.confirm({ messageKey: 'expenses.deleteConfirm', confirmKey: 'common.delete', danger: true }).subscribe(confirmed => {
-      if (confirmed) {
-        this.apply(this.expenseService.delete(expense.id), 'expenses.deleted');
-      }
-    });
+    this.confirm.confirm({ messageKey: 'expenses.deleteConfirm', confirmKey: 'common.delete', danger: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(confirmed => {
+        if (confirmed) {
+          this.apply(this.expenseService.delete(expense.id), 'expenses.deleted');
+        }
+      });
   }
 
   private apply(request: Observable<unknown>, successKey: string, failed?: (error: HttpErrorResponse) => void, spentOn?: string): void {
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.notifications.success(successKey);
         if (spentOn) {

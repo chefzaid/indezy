@@ -2,8 +2,9 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { SwPush } from '@angular/service-worker';
-import { Observable, firstValueFrom, map, of } from 'rxjs';
+import { Observable, firstValueFrom, map, of, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { UserManagementService } from '../user-management/user-management.service';
 
 /** What web push tells: network notifications, messages, interviews, follow-ups, offers, bookings, CRAs, invoices. */
 export type PushEvent = 'NETWORK' | 'MESSAGES' | 'INTERVIEWS' | 'FOLLOW_UPS' | 'OFFERS' | 'BOOKINGS' | 'ACTIVITY_REPORTS' | 'INVOICES';
@@ -23,6 +24,7 @@ export class WebPushService {
   private readonly http = inject(HttpClient);
   /** Absent without the service worker (development, tests). */
   private readonly swPush = inject(SwPush, { optional: true });
+  private readonly users = inject(UserManagementService, { optional: true });
   private readonly API_URL = `${environment.apiUrl}/push`;
 
   /** Whether this browser runs the app's service worker and can receive pushes. */
@@ -42,7 +44,8 @@ export class WebPushService {
 
   /** Turns events on or off, those not named left as they were. */
   setEvents(changes: Partial<Record<PushEvent, boolean>>): Observable<Record<PushEvent, boolean>> {
-    return this.http.put<Record<PushEvent, boolean>>(`${this.API_URL}/events`, changes);
+    return this.http.put<Record<PushEvent, boolean>>(`${this.API_URL}/events`, changes)
+      .pipe(tap(() => this.users?.syncUserVersion?.(null)));
   }
 
   /** The server's VAPID public key; null while web push is not set up. */

@@ -25,6 +25,7 @@ import { OfferVerdictComponent } from '../offer-verdict/offer-verdict.component'
 import { CompanyReputationBadgeComponent } from '../../../shared/components/company-reputation-badge/company-reputation-badge.component';
 import { TranslatedTitleStrategy } from '../../../shared/services/translated-title.strategy';
 import { BackNavigationService } from '../../../shared/services/back-navigation.service';
+import { resolvedLocale } from '../../../shared/locale/app-locale';
 
 /**
  * One offer's own page (`/offers/{id}`, see docs/features.md#offer-page): its full description, facts, copies and match,
@@ -58,7 +59,7 @@ export class OfferPageComponent implements OnInit, OfferActionsHost {
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly translate = inject(TranslateService);
-  private readonly locale = inject(LOCALE_ID);
+  private readonly fallbackLocale = inject(LOCALE_ID);
   private readonly backNavigation = inject(BackNavigationService);
   readonly actions = new OfferActions(this, this.offerService, this.notifications, inject(MatDialog), this.translate, inject(ConfirmDialogService));
   private id?: number;
@@ -123,7 +124,7 @@ export class OfferPageComponent implements OnInit, OfferActionsHost {
   }
 
   describe(change: OfferChange): string {
-    return describeOfferChange(change, this.translate, this.locale);
+    return describeOfferChange(change, this.translate, resolvedLocale(this.translate, this.fallbackLocale));
   }
 
   siblingRateLabel(s: OfferClusterSibling): string {

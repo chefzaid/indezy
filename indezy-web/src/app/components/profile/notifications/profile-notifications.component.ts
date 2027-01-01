@@ -141,7 +141,10 @@ export class ProfileNotificationsComponent implements OnInit {
     }
     this.sendingTestDigest = true;
     this.users.sendTestDigest().pipe(finalize(() => this.sendingTestDigest = false), takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => this.notifications.success('profile.notifications.testDigestSent'),
+      next: () => {
+        this.notifications.success('profile.notifications.testDigestSent');
+        this.onChildUserMutated();
+      },
       error: () => this.notifications.error('profile.notifications.testDigestError')
     });
   }
@@ -190,7 +193,9 @@ export class ProfileNotificationsComponent implements OnInit {
   private save(update: Partial<UserNotificationSettings>, undo: () => void, which?: Switch): void {
     const keys = Object.keys(update) as (keyof UserNotificationSettings)[];
     const before = this.settings;
-    const version = this.users.currentUserVersion?.() ?? this.settings?.version;
+    const version = this.users.resolveUserVersion
+      ? this.users.resolveUserVersion(this.settings?.version)
+      : (this.users.currentUserVersion?.() ?? this.settings?.version);
     const payload = version !== undefined ? { ...update, version } : update;
     keys.forEach(key => this.saving.add(key));
     this.users.updateNotificationSettings(payload).pipe(

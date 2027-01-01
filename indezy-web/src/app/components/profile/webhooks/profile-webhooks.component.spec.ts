@@ -273,11 +273,18 @@ describe('ProfileWebhooksComponent', () => {
     expect(service.rotateSecret).not.toHaveBeenCalled();
     component.busy.delete(1);
 
-    const rotatedWebhook = webhook(1, { url: 'https://hooks.example.com/1' });
+    const rotatedWebhook = webhook(1, { url: 'https://hooks.example.com/1', version: 4 });
     service.rotateSecret.and.returnValue(of({ webhook: rotatedWebhook, secret: 'c'.repeat(64) }));
-    component.rotateSecret(component.list[0]);
+    component.rotateSecret({ ...component.list[0], version: 3 });
+    expect(service.rotateSecret).toHaveBeenCalledWith(1, 3);
     expect(component.created?.secret).toBe('c'.repeat(64));
     expect(notifications.success).toHaveBeenCalledWith('profile.webhooks.rotated');
+
+    service.rotateSecret.and.returnValue(failure(409));
+    const listBefore = service.list.calls.count();
+    component.rotateSecret(component.list[0]);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+    expect(service.list.calls.count()).toBeGreaterThan(listBefore);
 
     service.rotateSecret.and.returnValue(failure(500));
     component.rotateSecret(component.list[0]);

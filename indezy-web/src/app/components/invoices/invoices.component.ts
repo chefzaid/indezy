@@ -236,7 +236,7 @@ export class InvoicesComponent implements OnInit {
           defaultNotes: !invoice && !draft ? this.billing?.invoiceNotes ?? null : null,
           rebillableExpenses: invoice?.kind === 'CREDIT_NOTE' ? [] : this.rebillableExpenses };
         this.dialog.open(InvoiceDraftDialogComponent, { data, width: '760px', maxWidth: '95vw', autoFocus: false })
-          .afterClosed().subscribe((draft?: InvoiceDraft) => {
+          .afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((draft?: InvoiceDraft) => {
             if (draft) {
               this.saveDraft(invoice, draft);
             }
@@ -256,13 +256,13 @@ export class InvoicesComponent implements OnInit {
       return;
     }
     this.openingDialog = true;
-    this.invoiceService.invoiceableReports().subscribe({
+    this.invoiceService.invoiceableReports().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: reports => {
         this.openingDialog = false;
         this.toInvoice = reports;
         this.cdr.markForCheck();
         this.dialog.open(InvoiceReportDialogComponent, { data: reports, width: '640px', maxWidth: '95vw', autoFocus: false })
-          .afterClosed().subscribe((report?: InvoiceableReport) => {
+          .afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((report?: InvoiceableReport) => {
             if (report) {
               this.apply(this.invoiceService.fromReport(report.projectId, report.year, report.month), 'invoices.fromReportCreated',
                 () => {
@@ -316,7 +316,7 @@ export class InvoicesComponent implements OnInit {
       openInvoices: this.invoices.filter(inv => inv.status === 'ISSUED' && inv.kind !== 'CREDIT_NOTE' && !!inv.number)
     };
     this.dialog.open(InvoiceBankDialogComponent, { data, width: '680px', maxWidth: '95vw', autoFocus: false })
-      .afterClosed().subscribe((paid?: Invoice[]) => {
+      .afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((paid?: Invoice[]) => {
         if (paid?.length) {
           const byId = new Map(paid.map(invoice => [invoice.id, invoice]));
           this.invoices = this.invoices.map(item => byId.get(item.id) ?? item);
@@ -331,10 +331,16 @@ export class InvoicesComponent implements OnInit {
   remind(invoice: Invoice): void {
     this.dialog.open<ClientEmailDialogComponent, ClientEmailDialogData, unknown>(ClientEmailDialogComponent,
       { data: paymentReminder(invoice, this.translate, this.invoiceService), width: '640px', maxWidth: '95vw', autoFocus: 'first-tabbable' })
-      .afterClosed().subscribe(result => {
+      .afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(result => {
+        if (result === 'conflict') {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.reload();
+          return;
+        }
         if (result && typeof result === 'object') {
           const reminded = result as Invoice;
           this.invoices = this.invoices.map(kept => kept.id === reminded.id ? reminded : kept);
+          this.cdr.markForCheck();
         }
       });
   }
@@ -359,6 +365,7 @@ export class InvoicesComponent implements OnInit {
       amountLabelKey: 'invoices.paidAmount', amountHintKey: 'invoices.paidAmountHint', amount: remaining, maxAmount: remaining,
       currencySymbol: this.symbol(invoice) };
     this.dialog.open(InvoiceDateDialogComponent, { data, width: '420px', maxWidth: '95vw' }).afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((result?: string | InvoicePaymentDialogResult) => {
         if (!result) {
           return;
@@ -382,7 +389,7 @@ export class InvoicesComponent implements OnInit {
       });
   }
 
-  private creatingCreditNote = false;
+  creatingCreditNote = false;
 
   /** Drafts a credit note of an issued invoice, then opens it to reduce for a partial credit. */
   creditNote(invoice: Invoice): void {
@@ -426,13 +433,15 @@ export class InvoicesComponent implements OnInit {
     if (this.busyInvoiceIds.has(invoice.id)) {
       return;
     }
-    this.confirm.confirm({ messageKey: 'invoices.deleteConfirm', confirmKey: 'common.delete', danger: true }).subscribe(confirmed => {
+    this.confirm.confirm({ messageKey: 'invoices.deleteConfirm', confirmKey: 'common.delete', danger: true })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(confirmed => {
       if (!confirmed || this.busyInvoiceIds.has(invoice.id)) {
         return;
       }
       this.busyInvoiceIds.add(invoice.id);
       this.cdr.markForCheck();
-      this.invoiceService.delete(invoice.id).subscribe({
+      this.invoiceService.delete(invoice.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.busyInvoiceIds.delete(invoice.id);
           this.invoices = this.invoices.filter(item => item.id !== invoice.id);
@@ -479,13 +488,13 @@ export class InvoicesComponent implements OnInit {
   private reload(): void {
     const freelanceId = this.auth.getUser()?.id;
     if (freelanceId) {
-      this.invoiceService.list(freelanceId).subscribe({ next: invoices => this.invoices = invoices, error: () => undefined });
+      this.invoiceService.list(freelanceId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: invoices => this.invoices = invoices, error: () => undefined });
     }
   }
 
   /** A deleted draft of a report frees the month, so the count is read again; it stays as it was when it cannot be. */
   private loadInvoiceable(): void {
-    this.invoiceService.invoiceableReports(true).subscribe({
+    this.invoiceService.invoiceableReports(true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: reports => {
         this.toInvoice = reports;
         this.cdr.markForCheck();
@@ -499,7 +508,7 @@ export class InvoicesComponent implements OnInit {
     if (!this.expenseService || typeof this.expenseService.list !== 'function') {
       return;
     }
-    this.expenseService.list(undefined, true).subscribe({
+    this.expenseService.list(undefined, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: expenses => {
         this.expenseYears = [...new Set(expenses.map(e => Number((e.spentOn ?? '').slice(0, 4))).filter(y => y > 0))];
         this.rebillableExpenses = expenses.filter(e => e.rebillable && !e.invoiceId);
@@ -511,7 +520,7 @@ export class InvoicesComponent implements OnInit {
 
   /** Shows the invoice as the server answered, first in the list when new; a refusal says why when the server does. */
   private apply(request: Observable<Invoice>, successKey: string, saved?: () => void, failed?: (error: HttpErrorResponse) => void): void {
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: invoice => {
         const known = this.invoices.some(item => item.id === invoice.id);
         this.invoices = known ? this.invoices.map(item => item.id === invoice.id ? invoice : item) : [invoice, ...this.invoices];

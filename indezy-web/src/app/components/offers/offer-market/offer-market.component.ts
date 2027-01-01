@@ -13,6 +13,7 @@ import { OfferService } from '../../../services/offer/offer.service';
 import { OfferBarChartComponent } from '../offer-bar-chart/offer-bar-chart.component';
 import { OfferSkillsGapComponent } from '../offer-skills-gap/offer-skills-gap.component';
 import { OfferMarketTrendsComponent } from '../offer-market-trends/offer-market-trends.component';
+import { resolvedLocale } from '../../../shared/locale/app-locale';
 
 type RemotePart = 'remote' | 'hybrid' | 'onsite' | 'unstated';
 
@@ -59,12 +60,17 @@ export class OfferMarketComponent implements OnChanges {
   private readonly offerService = inject(OfferService);
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
-  private readonly locale = inject(LOCALE_ID);
-  private readonly number = new Intl.NumberFormat(this.locale, { maximumFractionDigits: 1 });
-  private readonly euros = new Intl.NumberFormat(this.locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }) as RangeFormat;
-  private readonly dayFormat = new Intl.DateTimeFormat(this.locale, { day: 'numeric', month: 'short' });
+  private readonly fallbackLocale = inject(LOCALE_ID);
   private readonly query$ = new Subject<OfferQuery>();
   private filtersKey?: string;
+
+  private get activeLocale(): string {
+    return resolvedLocale(this.translate, this.fallbackLocale);
+  }
+
+  private euroFormatter(): RangeFormat {
+    return new Intl.NumberFormat(this.activeLocale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }) as RangeFormat;
+  }
 
   constructor() {
     this.query$.pipe(
@@ -80,6 +86,12 @@ export class OfferMarketComponent implements OnChanges {
       this.failed = market === null;
       this.loading = false;
       this.changes.markForCheck();
+    });
+    this.translate.onLangChange?.pipe(takeUntilDestroyed()).subscribe(() => {
+      if (this.view) {
+        this.view = this.present(this.view.market);
+        this.changes.markForCheck();
+      }
     });
   }
 
@@ -106,16 +118,16 @@ export class OfferMarketComponent implements OnChanges {
   }
 
   formatEuros(amount: number | null | undefined): string {
-    return absent(amount) ? '–' : this.euros.format(amount);
+    return absent(amount) ? '–' : this.euroFormatter().format(amount);
   }
 
   /** Two amounts as the locale writes a range: "€520 – €680", "520–680 €". */
   formatEuroRange(from: number | null | undefined, to: number | null | undefined): string {
-    return absent(from) || absent(to) ? '–' : this.euros.formatRange(from, to);
+    return absent(from) || absent(to) ? '–' : this.euroFormatter().formatRange(from, to);
   }
 
   formatNumber(value: number): string {
-    return this.number.format(value);
+    return new Intl.NumberFormat(this.activeLocale, { maximumFractionDigits: 1 }).format(value);
   }
 
   /** A bar's length against the first (largest) of its ranking. */
@@ -133,7 +145,8 @@ export class OfferMarketComponent implements OnChanges {
     const target = market.rates.target;
     const targetBin = absent(target) ? -1 : market.rateBins.findIndex(bin => (absent(bin.from) || target >= bin.from) &&
       (absent(bin.to) || target < bin.to));
-    const dayLabels = market.perDay.map(day => this.dayFormat.format(this.localDate(day.day)));
+    const dayFormat = new Intl.DateTimeFormat(this.activeLocale, { day: 'numeric', month: 'short' });
+    const dayLabels = market.perDay.map(day => dayFormat.format(this.localDate(day.day)));
     return {
       market,
       statedShare: market.offers ? Math.round(100 * market.rates.stated / market.offers) : 0,

@@ -26,9 +26,10 @@ export class ForfaitTrackingService {
     return this.http.delete<void>(`${this.api}/projects/${projectId}/milestones/${milestoneId}`);
   }
 
-  draftInvoice(projectId: number, milestoneId: number): Observable<{ milestone: ProjectMilestone; invoice: { id: number } }> {
+  draftInvoice(projectId: number, milestoneId: number, version?: number): Observable<{ milestone: ProjectMilestone; invoice: { id: number } }> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
     return this.http.post<{ milestone: ProjectMilestone; invoice: { id: number } }>(
-      `${this.api}/projects/${projectId}/milestones/${milestoneId}/invoice`, {});
+      `${this.api}/projects/${projectId}/milestones/${milestoneId}/invoice`, {}, options);
   }
 
   listTimeEntries(projectId: number): Observable<TimeTrackingSummary> {

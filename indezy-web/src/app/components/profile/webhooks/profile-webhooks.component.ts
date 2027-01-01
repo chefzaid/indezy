@@ -247,7 +247,8 @@ export class ProfileWebhooksComponent implements OnInit {
     }
     this.busy.add(webhook.id);
     this.webhooks.retryDelivery(webhook.id, delivery.id).pipe(
-      finalize(() => this.busy.delete(webhook.id))
+      finalize(() => this.busy.delete(webhook.id)),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: updated => {
         const list = this.deliveries.get(webhook.id);
@@ -261,26 +262,40 @@ export class ProfileWebhooksComponent implements OnInit {
   }
 
   rotateSecret(webhook: Webhook): void {
+    if (this.busy.has(webhook.id)) {
+      return;
+    }
     this.confirm.confirm({
       titleKey: 'profile.webhooks.rotateTitle',
       messageKey: 'profile.webhooks.rotateMessage',
       messageParams: { url: webhook.url },
       confirmKey: 'profile.webhooks.rotateSecret',
       danger: true
-    }).subscribe(confirmed => {
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (!confirmed || this.busy.has(webhook.id)) {
         return;
       }
       this.busy.add(webhook.id);
-      this.webhooks.rotateSecret(webhook.id).pipe(
-        finalize(() => this.busy.delete(webhook.id))
+      const req$ = webhook.version !== undefined
+        ? this.webhooks.rotateSecret(webhook.id, webhook.version)
+        : this.webhooks.rotateSecret(webhook.id);
+      req$.pipe(
+        finalize(() => this.busy.delete(webhook.id)),
+        takeUntilDestroyed(this.destroyRef)
       ).subscribe({
         next: rotated => {
           this.created = rotated;
           this.list = this.list.map(item => item.id === rotated.webhook.id ? rotated.webhook : item);
           this.notifications.success('profile.webhooks.rotated');
         },
-        error: () => this.notifications.error('profile.webhooks.rotateError')
+        error: (error: unknown) => {
+          if (error instanceof HttpErrorResponse && error.status === 409) {
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.loadList();
+            return;
+          }
+          this.notifications.error('profile.webhooks.rotateError');
+        }
       });
     });
   }

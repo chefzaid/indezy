@@ -349,7 +349,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
         }
         const before = this.widgets;
         this.widgets = arranged;
-        const version = this.users.currentUserVersion?.() ?? this.preferences?.version;
+        const version = this.users.resolveUserVersion
+          ? this.users.resolveUserVersion(this.preferences?.version)
+          : (this.users.currentUserVersion?.() ?? this.preferences?.version);
         const payload = version !== undefined ? { dashboardWidgets: arranged, version } : { dashboardWidgets: arranged };
         // The layout alone: preferences read as the dashboard opened would undo a theme changed since.
         this.users.updateUserPreferences(payload).subscribe({

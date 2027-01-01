@@ -391,7 +391,7 @@ export class QuotesComponent implements OnInit {
     this.applyForQuote(quote.id, req$, 'quotes.extended');
   }
 
-  private billingInFlight = false;
+  billingInFlight = false;
 
   /** Drafts the final invoice of an accepted quote, less its issued deposit, then opens the invoices to review and issue it. */
   invoice(quote: Quote): void {

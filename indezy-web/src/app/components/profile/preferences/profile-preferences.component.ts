@@ -127,12 +127,20 @@ export class ProfilePreferencesComponent implements OnInit, LeavesUnsaved {
     horsepower.updateValueAndValidity();
   }
 
+  /** Drops stale local preference version when child AI/Inbox widgets mutate the User row. */
+  onChildUserMutated(): void {
+    this.version = undefined;
+    this.userMutated.emit();
+  }
+
   onUpdatePreferences(): void {
     if (this.isUpdating || !this.preferencesForm.valid) {
       return;
     }
     this.isUpdating = true;
-    const version = this.userManagementService.currentUserVersion?.() ?? this.version;
+    const version = this.userManagementService.resolveUserVersion
+      ? this.userManagementService.resolveUserVersion(this.version)
+      : (this.userManagementService.currentUserVersion?.() ?? this.version);
     const preferences: Partial<UserPreferences> = {
       ...this.preferencesForm.value,
       ...(version !== undefined ? { version } : {})

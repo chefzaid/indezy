@@ -12,6 +12,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
+import { Subscription } from 'rxjs';
 import { ReceivedSupportRequest, SUPPORT_KINDS, SupportAttachment, SupportKind } from '../../models';
 import { NotificationService } from '../../services/notification/notification.service';
 import { SupportService } from '../../services/support/support.service';
@@ -152,6 +153,7 @@ export class AdminSupportComponent implements OnInit {
   private readonly confirm = inject(ConfirmDialogService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
   readonly kinds: SupportKind[] = SUPPORT_KINDS;
   requests: ReceivedSupportRequest[] = [];
@@ -180,9 +182,10 @@ export class AdminSupportComponent implements OnInit {
   }
 
   load(): void {
+    this.loadSub?.unsubscribe();
     this.loading = true;
     this.loadFailed = false;
-    this.support.received().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.loadSub = this.support.received().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: requests => {
         this.requests = requests;
         this.loading = false;

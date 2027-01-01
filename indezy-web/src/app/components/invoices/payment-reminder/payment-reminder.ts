@@ -60,6 +60,8 @@ export function paymentReminder(invoice: Invoice, translate: TranslateService, i
     language: invoice.language,
     write: (firstName, signature) => reminderText(invoice, firstName, signature),
     prefer: ACCOUNTS,
-    sent: () => invoices.reminded(invoice.id)
+    sent: () => invoice.version !== undefined
+      ? invoices.reminded(invoice.id, invoice.version)
+      : invoices.reminded(invoice.id)
   };
 }

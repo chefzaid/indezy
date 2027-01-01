@@ -9,6 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule } from '@ngx-translate/core';
+import { Subscription } from 'rxjs';
 import {
   ExpenseCategory, ExpenseFrequency, ForwardedExpenseDraft, ForwardingAddress, RecurringExpense
 } from '../../../models';
@@ -216,6 +217,8 @@ export class RecurringExpensesPanelComponent implements OnInit {
   private readonly confirm = inject(ConfirmDialogService);
   private readonly copier = inject(CopyService);
   private readonly destroyRef = inject(DestroyRef);
+  private loadRecurringSub?: Subscription;
+  private loadForwardedSub?: Subscription;
 
   readonly busy = signal(false);
   readonly expanded = signal(false);
@@ -248,6 +251,7 @@ export class RecurringExpensesPanelComponent implements OnInit {
       },
       error: () => undefined
     });
+    this.service.forwardingAddress().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: addr => this.forwarding.set(addr), error: () => undefined });
     this.load();
   }
 
@@ -269,9 +273,10 @@ export class RecurringExpensesPanelComponent implements OnInit {
   }
 
   load(): void {
-    this.service.listRecurring().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: rows => this.recurring.set(rows), error: () => undefined });
-    this.service.listForwarded().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: rows => this.forwarded.set(rows), error: () => undefined });
-    this.service.forwardingAddress().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: addr => this.forwarding.set(addr), error: () => undefined });
+    this.loadRecurringSub?.unsubscribe();
+    this.loadForwardedSub?.unsubscribe();
+    this.loadRecurringSub = this.service.listRecurring().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: rows => this.recurring.set(rows), error: () => undefined });
+    this.loadForwardedSub = this.service.listForwarded().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: rows => this.forwarded.set(rows), error: () => undefined });
   }
 
   private normalizedDay(): number {

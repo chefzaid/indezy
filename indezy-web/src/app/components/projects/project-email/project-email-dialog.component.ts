@@ -11,7 +11,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { documentLanguage } from '../../../shared/locale/app-locale';
+import { documentLanguage, resolvedLocale } from '../../../shared/locale/app-locale';
 import { catchError, forkJoin, map, Observable, of, OperatorFunction } from 'rxjs';
 
 import { BookingPage, ContactDto, CvProfile, CvVersion, EmailTemplate, ProfileCv, ProjectDto } from '../../../models';
@@ -357,6 +357,7 @@ export class ProjectEmailDialogComponent implements OnInit {
       ? `${globalThis.location.origin}/p/${profile.publicProfileSlug}` : undefined;
     const bookingLink = this.bookingPage?.settings.enabled && this.bookingPage.slug
       ? `${globalThis.location.origin}/book/${this.bookingPage.slug}` : undefined;
+    const activeLocale = resolvedLocale(this.translate, this.locale);
     return {
       firstName: contact?.firstName,
       lastName: contact?.lastName,
@@ -364,9 +365,9 @@ export class ProjectEmailDialogComponent implements OnInit {
       endClient: this.project.clientName,
       role: this.project.role,
       rate: this.project.pricingKind === 'FORFAIT' && this.project.fixedBudget
-        ? `${formatNumber(this.project.fixedBudget, this.locale, '1.0-0')} €`
-        : this.project.dailyRate ? `${formatNumber(this.project.dailyRate, this.locale, '1.0-0')} €` : undefined,
-      availability: profile?.availabilityDate ? formatDate(profile.availabilityDate, 'longDate', this.locale) : undefined,
+        ? `${formatNumber(this.project.fixedBudget, activeLocale, '1.0-0')} €`
+        : this.project.dailyRate ? `${formatNumber(this.project.dailyRate, activeLocale, '1.0-0')} €` : undefined,
+      availability: profile?.availabilityDate ? formatDate(profile.availabilityDate, 'longDate', activeLocale) : undefined,
       myName: profile ? `${profile.firstName ?? ''} ${profile.lastName ?? ''}` : undefined,
       myPhone: profile?.phone,
       myEmail: profile?.email,

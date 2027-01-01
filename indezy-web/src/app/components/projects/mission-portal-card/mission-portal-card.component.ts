@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input, OnChanges, SimpleChanges, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -257,15 +258,23 @@ export class MissionPortalCardComponent implements OnChanges {
       }
       this.busyLinkIds.add(link.id);
       this.cdr.markForCheck();
-      this.api.rotate(this.project.id, link.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      const req$ = link.version !== undefined
+        ? this.api.rotate(this.project.id, link.id, link.version)
+        : this.api.rotate(this.project.id, link.id);
+      req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: rotated => {
           this.busyLinkIds.delete(link.id);
           this.revealedUrl = this.buildPublicUrl(rotated.token);
           this.notifications.success('missionPortal.card.rotated');
           this.load();
         },
-        error: () => {
+        error: (error: unknown) => {
           this.busyLinkIds.delete(link.id);
+          if (error instanceof HttpErrorResponse && error.status === 409) {
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.load();
+            return;
+          }
           this.notifications.error('missionPortal.card.updateError');
           this.cdr.markForCheck();
         }
@@ -287,14 +296,22 @@ export class MissionPortalCardComponent implements OnChanges {
       }
       this.busyLinkIds.add(link.id);
       this.cdr.markForCheck();
-      this.api.revoke(this.project.id, link.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      const req$ = link.version !== undefined
+        ? this.api.revoke(this.project.id, link.id, link.version)
+        : this.api.revoke(this.project.id, link.id);
+      req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.busyLinkIds.delete(link.id);
           this.notifications.success('missionPortal.card.revokedSuccess');
           this.load();
         },
-        error: () => {
+        error: (error: unknown) => {
           this.busyLinkIds.delete(link.id);
+          if (error instanceof HttpErrorResponse && error.status === 409) {
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.load();
+            return;
+          }
           this.notifications.error('missionPortal.card.updateError');
           this.cdr.markForCheck();
         }

@@ -38,10 +38,19 @@ export class ActivityReportService {
   }
 
   /** Locks the report and answers its validation link token, shown once. One or two contacts given become the mission's validators. */
-  submit(projectId: number, year: number, month: number, validatorContactId?: number, secondaryValidatorContactId?: number): Observable<ActivityReportLink> {
-    const body = validatorContactId
-      ? { validatorContactId, ...(secondaryValidatorContactId ? { secondaryValidatorContactId } : {}) }
-      : null;
+  submit(projectId: number, year: number, month: number, validatorContactId?: number,
+         secondaryValidatorContactId?: number, version?: number): Observable<ActivityReportLink> {
+    const bodyObj: Record<string, number> = {};
+    if (validatorContactId) {
+      bodyObj['validatorContactId'] = validatorContactId;
+      if (secondaryValidatorContactId) {
+        bodyObj['secondaryValidatorContactId'] = secondaryValidatorContactId;
+      }
+    }
+    if (version !== undefined) {
+      bodyObj['version'] = version;
+    }
+    const body = Object.keys(bodyObj).length > 0 ? bodyObj : null;
     return this.http.post<ActivityReportLink>(`${this.monthUrl(projectId, year, month)}/submit`, body);
   }
 

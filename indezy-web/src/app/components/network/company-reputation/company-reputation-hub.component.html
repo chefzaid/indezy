@@ -244,7 +244,7 @@
         <div class="search-row">
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-input">
             <mat-label>{{ 'network.companies.searchLabel' | translate }}</mat-label>
-            <input matInput type="search" [(ngModel)]="query" (keyup.enter)="runSearch()"
+            <input matInput type="search" maxlength="120" [(ngModel)]="query" (keyup.enter)="runSearch()"
               [placeholder]="'network.companies.searchPlaceholder' | translate" data-hub-search>
             <mat-icon matPrefix>search</mat-icon>
           </mat-form-field>

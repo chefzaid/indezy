@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { SimpleChange } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
@@ -136,8 +137,15 @@ describe('MissionPortalCardComponent', () => {
 
     api.rotate.and.returnValue(of({ link: sampleLink, token: 'rotated-tok' }));
     comp.rotateLink(sampleLink);
+    expect(api.rotate).toHaveBeenCalledWith(15, 101, 1);
     expect(comp.revealedUrl).toContain('/mission-portal/rotated-tok');
     expect(notifications.success).toHaveBeenCalledWith('missionPortal.card.rotated');
+
+    api.rotate.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    const listBeforeRotate = api.list.calls.count();
+    comp.rotateLink(sampleLink);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+    expect(api.list.calls.count()).toBeGreaterThan(listBeforeRotate);
 
     api.rotate.and.returnValue(throwError(() => new Error('fail')));
     comp.rotateLink(sampleLink);
@@ -145,8 +153,14 @@ describe('MissionPortalCardComponent', () => {
 
     api.revoke.and.returnValue(of(undefined));
     comp.revokeLink(sampleLink);
-    expect(api.revoke).toHaveBeenCalledWith(15, 101);
+    expect(api.revoke).toHaveBeenCalledWith(15, 101, 1);
     expect(notifications.success).toHaveBeenCalledWith('missionPortal.card.revokedSuccess');
+
+    api.revoke.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    const listBeforeRevoke = api.list.calls.count();
+    comp.revokeLink(sampleLink);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+    expect(api.list.calls.count()).toBeGreaterThan(listBeforeRevoke);
 
     api.revoke.and.returnValue(throwError(() => new Error('fail')));
     comp.revokeLink(sampleLink);

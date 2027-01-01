@@ -74,7 +74,12 @@ describe('ClientEmailDialogComponent', () => {
     sent.and.returnValue(of(undefined));
     component.send();
     expect(dialogRef.close).toHaveBeenCalledWith(true);
+    dialogRef.close.calls.reset();
     sent.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.send();
+    expect(dialogRef.close).toHaveBeenCalledWith('conflict');
+    dialogRef.close.calls.reset();
+    sent.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
     component.send();
     expect(dialogRef.close).toHaveBeenCalledWith(true);
 

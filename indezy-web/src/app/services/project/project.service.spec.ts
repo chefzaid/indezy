@@ -129,4 +129,33 @@ describe('ProjectService', () => {
     service.getDashboardStats(1, 5).subscribe();
     expect(http.expectOne(call => call.url.endsWith('/projects/stats/dashboard/1')).request.params.get('seasonId')).toBe('5');
   });
+
+  it('forwards optional optimistic-lock versions on lifecycle, favorite, archive and checklist mutations', () => {
+    service.updateStatus(3, 'WON' as never, undefined, 2).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/projects/3/status')).request.params.get('version')).toBe('2');
+
+    service.toggleFavorite(3, 4).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/projects/3/favorite')).request.params.get('version')).toBe('4');
+
+    service.endMission(3, '2026-10-31', 'Done', 5).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/projects/3/end')).request.body)
+      .toEqual({ endedOn: '2026-10-31', reason: 'Done', version: 5 });
+
+    service.resumeMission(3, 6).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/projects/3/resume')).request.params.get('version')).toBe('6');
+
+    service.archive(3, 7).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/projects/3/archive')).request.params.get('version')).toBe('7');
+
+    service.restore(3, 8).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/projects/3/restore')).request.params.get('version')).toBe('8');
+
+    service.replaceContractChecks(3, [{ label: 'Kbis', done: true }] as never, 9).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/projects/3/contract-checks')).request.body)
+      .toEqual({ checks: [{ label: 'Kbis', done: true }], version: 9 });
+
+    service.updateProjectNote(3, 8, 'Updated', 10).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/projects/3/notes/8')).request.body)
+      .toEqual({ content: 'Updated', version: 10 });
+  });
 });

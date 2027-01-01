@@ -83,7 +83,9 @@ export class AiSettingsComponent implements OnInit {
       return;
     }
     const on = event.checked;
-    const version = this.users.currentUserVersion?.() ?? this.preferencesVersion;
+    const version = this.users.resolveUserVersion
+      ? this.users.resolveUserVersion(this.preferencesVersion)
+      : (this.users.currentUserVersion?.() ?? this.preferencesVersion);
     const payload = version !== undefined ? { autopilot: on, version } : { autopilot: on };
     this.savingAutopilot = true;
     this.users.updateUserPreferences(payload).pipe(
@@ -133,7 +135,9 @@ export class AiSettingsComponent implements OnInit {
     this.ai.setKey(apiKey.trim(), model).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: status => {
         this.resetAfterSubmit(this.keyForm, { apiKey: '', model });
+        this.preferencesVersion = undefined;
         this.show(status);
+        this.userMutated.emit();
         this.notifications.success('ai.settings.keySaved');
       },
       error: (error: HttpErrorResponse) => {
@@ -158,7 +162,9 @@ export class AiSettingsComponent implements OnInit {
     this.saving = true;
     this.ai.setTaskModels(chosen).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: status => {
+        this.preferencesVersion = undefined;
         this.show(status);
+        this.userMutated.emit();
         this.notifications.success('ai.settings.taskModelSaved');
       },
       error: (error: HttpErrorResponse) => {
@@ -179,7 +185,9 @@ export class AiSettingsComponent implements OnInit {
     this.saving = true;
     this.ai.removeKey().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: status => {
+        this.preferencesVersion = undefined;
         this.show(status);
+        this.userMutated.emit();
         this.notifications.success('ai.settings.keyRemoved');
       },
       error: (error: HttpErrorResponse) => {

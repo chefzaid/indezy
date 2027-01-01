@@ -20,7 +20,7 @@ import { pureOperatingExpenses, simulatorAlertCssClass, simulatorAlertIcon } fro
     <div class="tab-panel" data-sim-tab-compare>
       <div class="section-toolbar">
         <div class="toolbar-actions">
-          <button mat-stroked-button type="button" (click)="toggleAllStatuses.emit()" [attr.aria-pressed]="showAllStatuses" data-sim-toggle-statuses>
+          <button mat-stroked-button type="button" (click)="toggleAllStatuses.emit()" [attr.aria-expanded]="showAllStatuses" data-sim-toggle-statuses>
             <mat-icon>{{ showAllStatuses ? 'unfold_less' : 'unfold_more' }}</mat-icon>
             {{ (showAllStatuses ? 'simulators.compare.showCore' : 'simulators.compare.showAll') | translate }}
           </button>

@@ -1,5 +1,5 @@
 import {
-  AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, Input, LOCALE_ID, NgZone,
+  AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, Input, LOCALE_ID, NgZone,
   OnChanges, OnDestroy, ViewChild, inject
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
@@ -8,7 +8,7 @@ import { Chart } from 'chart.js';
 import { DailyRateRange } from '../../../models';
 import { applyChartTheme, themeColor } from '../../../shared/charts/chart-theme';
 import { registerAppCharts } from '../../../shared/charts/register-charts';
-import { activeLocale } from '../../../shared/locale/app-locale';
+import { resolvedLocale } from '../../../shared/locale/app-locale';
 import { ThemeService } from '../../../shared/theme/theme.service';
 
 registerAppCharts();
@@ -27,13 +27,14 @@ export class DailyRateChartComponent implements AfterViewInit, OnChanges, OnDest
   private readonly translate = inject(TranslateService);
   private readonly zone = inject(NgZone);
   private readonly theme = inject(ThemeService);
-  private locale = inject(LOCALE_ID);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly fallbackLocale = inject(LOCALE_ID);
   private chart?: Chart;
   private themeSub?: Subscription;
   private langSub?: Subscription;
 
   private formatCurrency(amount: number): string {
-    return new Intl.NumberFormat(this.locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(amount);
+    return new Intl.NumberFormat(resolvedLocale(this.translate, this.fallbackLocale), { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(amount);
   }
 
   get description(): string {
@@ -46,8 +47,8 @@ export class DailyRateChartComponent implements AfterViewInit, OnChanges, OnDest
     this.render();
     this.themeSub = this.theme.isDark$?.pipe(skip(1)).subscribe(() => this.render());
     this.langSub = this.translate.onLangChange?.subscribe(() => {
-      this.locale = activeLocale(this.translate);
       this.render();
+      this.cdr.markForCheck();
     });
   }
 

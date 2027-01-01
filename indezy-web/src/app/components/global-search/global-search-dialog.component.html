@@ -1,6 +1,6 @@
 <div class="search-box">
   <mat-icon aria-hidden="true">search</mat-icon>
-  <input class="search-input" [formControl]="query" cdkFocusInitial role="combobox" aria-autocomplete="list"
+  <input class="search-input" maxlength="200" [formControl]="query" cdkFocusInitial role="combobox" aria-autocomplete="list"
     aria-controls="global-search-results" [attr.aria-expanded]="options.length > 0"
     [attr.aria-activedescendant]="options.length ? 'global-search-option-' + active : null"
     [attr.aria-label]="'globalSearch.label' | translate" [placeholder]="'globalSearch.placeholder' | translate"

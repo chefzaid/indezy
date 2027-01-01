@@ -35,6 +35,8 @@ export class UserManagementService {
   private readonly API_URL = `${environment.apiUrl}/users`;
   /** Latest known optimistic-lock version of the backing User row, shared across profile tabs, preferences, notifications, public profile & dashboard. */
   private latestUserVersion?: number;
+  /** Set when a non-version-returning endpoint mutates User so callers do not fall back to a known-stale local version. */
+  private userVersionInvalidated = false;
 
   constructor(private readonly http: HttpClient, private readonly sharedReads: SharedReads) {}
 
@@ -43,12 +45,22 @@ export class UserManagementService {
     return this.latestUserVersion;
   }
 
-  /** Records the latest User @Version returned by any User-backed endpoint (null clears it). */
+  /**
+   * Resolves the safest User @Version to send: returns `undefined` after an invalidating mutation until a fresh
+   * User version is observed, preventing components from falling back to a stale cached local version.
+   */
+  resolveUserVersion(localFallback?: number): number | undefined {
+    return this.userVersionInvalidated ? undefined : (this.latestUserVersion ?? localFallback);
+  }
+
+  /** Records the latest User @Version returned by any User-backed endpoint (null invalidates stale local versions). */
   syncUserVersion(version?: number | null): void {
     if (version === null) {
       this.latestUserVersion = undefined;
+      this.userVersionInvalidated = true;
     } else if (typeof version === 'number') {
       this.latestUserVersion = version;
+      this.userVersionInvalidated = false;
     }
   }
 

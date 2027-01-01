@@ -115,27 +115,37 @@ export class SeasonPickerComponent implements OnInit, OnChanges {
     if (!season?.id || this.saving) {
       return;
     }
-    this.saving = true;
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const lastDay = toIsoDate(yesterday)!;
-    const endDate = lastDay < season.startDate ? season.startDate : lastDay;
-    this.seasonService.update(season.id, { ...season, endDate, closed: true }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.saving = false;
-        this.notificationService.success('seasons.closedSuccess');
-        this.reload(String(season.id));
-      },
-      error: (error: HttpErrorResponse) => {
-        this.saving = false;
-        // Changed meanwhile elsewhere: said so, and the seasons read again as saved.
-        if (error.status === 409) {
-          this.notificationService.error('errors.recordChangedMeanwhile', 8000);
-          this.reload(String(season.id));
-        } else {
-          this.notificationService.error('seasons.saveError');
-        }
+    this.confirmDialog.confirm({
+      titleKey: 'seasons.closeTitle',
+      messageKey: 'seasons.closeConfirm',
+      messageParams: { name: season.name },
+      confirmKey: 'seasons.close'
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.saving) {
+        return;
       }
+      this.saving = true;
+      const yesterday = new Date();
+      yesterday.setDate(yesterday.getDate() - 1);
+      const lastDay = toIsoDate(yesterday)!;
+      const endDate = lastDay < season.startDate ? season.startDate : lastDay;
+      this.seasonService.update(season.id!, { ...season, endDate, closed: true }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.saving = false;
+          this.notificationService.success('seasons.closedSuccess');
+          this.reload(String(season.id));
+        },
+        error: (error: HttpErrorResponse) => {
+          this.saving = false;
+          // Changed meanwhile elsewhere: said so, and the seasons read again as saved.
+          if (error.status === 409) {
+            this.notificationService.error('errors.recordChangedMeanwhile', 8000);
+            this.reload(String(season.id));
+          } else {
+            this.notificationService.error('seasons.saveError');
+          }
+        }
+      });
     });
   }
 

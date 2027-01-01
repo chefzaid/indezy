@@ -9,6 +9,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, catchError, of, switchMap, tap } from 'rxjs';
 import { OfferTrend, OfferTrendNight } from '../../../models/offer.models';
 import { OfferService } from '../../../services/offer/offer.service';
+import { resolvedLocale } from '../../../shared/locale/app-locale';
 
 /** A row of the trends table: a figure now and its change over each span. */
 interface TrendRow {
@@ -56,13 +57,20 @@ export class OfferMarketTrendsComponent implements OnChanges {
   private readonly offerService = inject(OfferService);
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
-  private readonly locale = inject(LOCALE_ID);
-  private readonly euros = new Intl.NumberFormat(this.locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
-  private readonly dayFormat = new Intl.DateTimeFormat(this.locale, { day: 'numeric', month: 'short' });
+  private readonly fallbackLocale = inject(LOCALE_ID);
   private readonly load$ = new Subject<{ skill?: string; region?: string }>();
   private chosenSkill?: string;
 
+  private get activeLocale(): string {
+    return resolvedLocale(this.translate, this.fallbackLocale);
+  }
+
+  private formatEuros(value: number): string {
+    return new Intl.NumberFormat(this.activeLocale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(value);
+  }
+
   constructor() {
+    const destroyRef = inject(DestroyRef);
     this.load$.pipe(
       tap(() => {
         this.loading = true;
@@ -70,13 +78,19 @@ export class OfferMarketTrendsComponent implements OnChanges {
         this.changes.markForCheck();
       }),
       switchMap(({ skill, region }) => this.offerService.marketTrends(skill, region).pipe(catchError(() => of(null)))),
-      takeUntilDestroyed(inject(DestroyRef))
+      takeUntilDestroyed(destroyRef)
     ).subscribe(trend => {
       this.trend = trend;
       this.failed = trend === null;
       this.loading = false;
       this.present(trend);
       this.changes.markForCheck();
+    });
+    this.translate.onLangChange?.pipe(takeUntilDestroyed(destroyRef)).subscribe(() => {
+      if (this.trend) {
+        this.present(this.trend);
+        this.changes.markForCheck();
+      }
     });
   }
 
@@ -117,9 +131,9 @@ export class OfferMarketTrendsComponent implements OnChanges {
     const changes = trend.changes ?? [];
     this.spans = changes.map(change => change.days);
     this.rows = [
-      { label: this.translate.instant('offers.trends.median'), now: this.euros.format(latest.median),
+      { label: this.translate.instant('offers.trends.median'), now: this.formatEuros(latest.median),
         changes: changes.map(change => this.change(change.medianPercent)) },
-      { label: this.translate.instant('offers.trends.offers'), now: new Intl.NumberFormat(this.locale).format(latest.offers),
+      { label: this.translate.instant('offers.trends.offers'), now: new Intl.NumberFormat(this.activeLocale).format(latest.offers),
         changes: changes.map(change => this.change(change.offersPercent)) }
     ];
     this.chart = this.buildChart(trend.nights ?? []);
@@ -147,8 +161,8 @@ export class OfferMarketTrendsComponent implements OnChanges {
     return {
       points,
       areaPoints,
-      minLabel: this.euros.format(min),
-      maxLabel: this.euros.format(max),
+      minLabel: this.formatEuros(min),
+      maxLabel: this.formatEuros(max),
       startLabel: this.formatDay(nights[0].day),
       endLabel: this.formatDay(nights[nights.length - 1].day),
       count: nights.length
@@ -157,7 +171,7 @@ export class OfferMarketTrendsComponent implements OnChanges {
 
   private formatDay(day: string): string {
     const [year, month, date] = day.split('-').map(Number);
-    return this.dayFormat.format(new Date(year, month - 1, date));
+    return new Intl.DateTimeFormat(this.activeLocale, { day: 'numeric', month: 'short' }).format(new Date(year, month - 1, date));
   }
 
   private change(percent: number | undefined): TrendRow['changes'][number] {

@@ -22,8 +22,9 @@ export class InvoiceService {
   }
 
   /** Records that the client was reminded of an overdue invoice today. */
-  reminded(id: number): Observable<Invoice> {
-    return this.http.post<Invoice>(`${this.API_URL}/${id}/reminded`, null);
+  reminded(id: number, version?: number): Observable<Invoice> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.post<Invoice>(`${this.API_URL}/${id}/reminded`, null, options);
   }
 
   /** One of the workspace's invoices. */

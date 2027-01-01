@@ -2751,6 +2751,8 @@
     "actions": "Season actions",
     "edit": "Edit season",
     "close": "Close season",
+    "closeTitle": "Close this season?",
+    "closeConfirm": "The season \"{{name}}\" will be marked as closed so new opportunities no longer join it. You can reopen it at any time.",
     "reopen": "Reopen season",
     "delete": "Delete season",
     "deleteTitle": "Delete this season?",

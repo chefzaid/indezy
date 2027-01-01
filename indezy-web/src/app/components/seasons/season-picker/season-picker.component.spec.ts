@@ -239,23 +239,40 @@ describe('SeasonPickerComponent', () => {
       expect(confirmDialog.confirm).not.toHaveBeenCalled();
     });
 
-    it('closes a running season on the eve of today', async () => {
+    it('closes a running season on the eve of today once confirmed', async () => {
       create();
+      confirmDialog.confirm.and.returnValue(of(true));
       seasons.update.and.returnValue(of({ ...autumn, endDate: 'yesterday' }));
       const yesterday = new Date();
       yesterday.setDate(yesterday.getDate() - 1);
 
       (await openMenu())[1].click();
 
+      expect(confirmDialog.confirm).toHaveBeenCalledWith({
+        titleKey: 'seasons.closeTitle',
+        messageKey: 'seasons.closeConfirm',
+        messageParams: { name: 'Autumn search' },
+        confirmKey: 'seasons.close'
+      });
       expect(seasons.update).toHaveBeenCalledWith(3, { ...autumn, endDate: toIsoDate(yesterday)!, closed: true });
       expect(notifications.success).toHaveBeenCalledWith('seasons.closedSuccess');
       expect(seasons.getByFreelanceId).toHaveBeenCalledTimes(2);
       expect(emitted).toEqual([autumn, autumn]);
     });
 
+    it('keeps a running season open when closing is not confirmed', () => {
+      create();
+      confirmDialog.confirm.and.returnValue(of(false));
+
+      component.closeSelected();
+
+      expect(seasons.update).not.toHaveBeenCalled();
+    });
+
     it('ends a season started today on its first day', () => {
       const today = toIsoDate(new Date())!;
       create(of([{ ...autumn, startDate: today }]));
+      confirmDialog.confirm.and.returnValue(of(true));
       seasons.update.and.returnValue(of(autumn));
 
       component.closeSelected();
@@ -265,6 +282,7 @@ describe('SeasonPickerComponent', () => {
 
     it('reports a season that cannot be closed', () => {
       create();
+      confirmDialog.confirm.and.returnValue(of(true));
       seasons.update.and.returnValue(throwError(() => new Error('offline')));
 
       component.closeSelected();
@@ -275,6 +293,7 @@ describe('SeasonPickerComponent', () => {
 
     it('reads the seasons again when the season changed meanwhile in another tab', () => {
       create();
+      confirmDialog.confirm.and.returnValue(of(true));
       seasons.update.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
 
       component.closeSelected();

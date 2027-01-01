@@ -6,12 +6,13 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subscription, interval } from 'rxjs';
 import { OfferSiteHealth, OfferSiteHealthEntry } from '../../../models/offer.models';
 import { OfferService } from '../../../services/offer/offer.service';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { relativeTime } from '../../../shared/utils/relative-time';
+import { resolvedLocale } from '../../../shared/locale/app-locale';
 import { OfferSitesToVisitComponent } from '../offer-sites-to-visit/offer-sites-to-visit.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 
@@ -47,11 +48,15 @@ export class OfferSitesComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly locale = inject(LOCALE_ID);
-  private readonly number = new Intl.NumberFormat(this.locale);
+  private readonly translate = inject(TranslateService, { optional: true });
+  private readonly fallbackLocale = inject(LOCALE_ID);
   private now = Date.now();
   private runningPoll?: Subscription;
   private loadSub?: Subscription;
+
+  private get activeLocale(): string {
+    return resolvedLocale(this.translate, this.fallbackLocale);
+  }
 
   ngOnInit(): void {
     this.load();
@@ -113,11 +118,11 @@ export class OfferSitesComponent implements OnInit {
   }
 
   when(moment: string | null | undefined): string | null {
-    return moment ? relativeTime(moment, this.locale, new Date(this.now)) : null;
+    return moment ? relativeTime(moment, this.activeLocale, new Date(this.now)) : null;
   }
 
   formatNumber(value: number): string {
-    return this.number.format(value);
+    return new Intl.NumberFormat(this.activeLocale).format(value);
   }
 
   isDue(site: OfferSiteHealthEntry): boolean {

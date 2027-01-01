@@ -16,7 +16,10 @@ describe('DailyRateChartComponent', () => {
     translate.setTranslation('en', {
       dashboard: { charts: { dailyRateDistribution: 'Daily rate distribution', projects: 'Projects' } }
     });
-    translate.use('en');
+    translate.setTranslation('fr', {
+      dashboard: { charts: { dailyRateDistribution: 'Distribution TJM', projects: 'Projets' } }
+    });
+    translate.use(locale.startsWith('fr') ? 'fr' : 'en');
     fixture = TestBed.createComponent(DailyRateChartComponent);
   }
 

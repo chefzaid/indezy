@@ -585,7 +585,7 @@ describe('ActivityReportCardComponent', () => {
     open.and.returnValue({ afterClosed: () => of({ contactId: 12, secondaryContactId: 14 }) } as MatDialogRef<unknown>);
     component.submit();
     expect(service.save).toHaveBeenCalledWith(42, 2026, 11, jasmine.objectContaining({ version: 3 }));
-    expect(service.submit).toHaveBeenCalledWith(42, 2026, 11, 12, 14);
+    expect(service.submit).toHaveBeenCalledWith(42, 2026, 11, 12, 14, 4);
 
     // 409 conflict on save reloads month
     service.getReport.calls.reset();

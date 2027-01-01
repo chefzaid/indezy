@@ -15,6 +15,7 @@ import { offerQueryFromSaved } from '../../../services/offer/offer-query';
 import { describeOfferSearch, offerSearchName } from '../../../services/offer/offer-search-describe';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { SaveSearchDialogComponent, SaveSearchDialogData } from '../save-search-dialog/save-search-dialog.component';
+import { resolvedLocale } from '../../../shared/locale/app-locale';
 
 /** A suggestion as the list shows it: its filters in words. */
 export interface ShownSuggestion {
@@ -50,7 +51,7 @@ export class OfferSearchSuggestionsComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly notifications = inject(NotificationService);
   private readonly translate = inject(TranslateService);
-  private readonly locale = inject(LOCALE_ID);
+  private readonly fallbackLocale = inject(LOCALE_ID);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -121,7 +122,7 @@ export class OfferSearchSuggestionsComponent implements OnInit {
 
   private toShown(suggestion: OfferSearchSuggestion): ShownSuggestion {
     const query = offerQueryFromSaved(suggestion.filters);
-    const parts = describeOfferSearch(query, suggestion.place, this.translate, this.locale);
+    const parts = describeOfferSearch(query, suggestion.place, this.translate, resolvedLocale(this.translate, this.fallbackLocale));
     return { suggestion, query, parts, name: offerSearchName(parts) };
   }
 }

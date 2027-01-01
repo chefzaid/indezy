@@ -18,7 +18,7 @@ import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.se
 import { ConfidentialityGuardService } from '../confidentiality/confidentiality-guard.service';
 import { NetworkNavComponent } from '../nav/network-nav.component';
 import { POST_KIND_ICONS } from '../post-kind/post-kind-fields.component';
-import { finalize } from 'rxjs';
+import { finalize, Subscription } from 'rxjs';
 
 /** The reader's drafts (`/network/drafts`): the scheduled ones first, each to edit, reschedule, publish now or delete. */
 @Component({
@@ -39,6 +39,7 @@ export class NetworkDraftsComponent implements OnInit {
   private readonly confirm = inject(ConfirmDialogService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
   readonly kindIcons = POST_KIND_ICONS;
   readonly deletingIds = new Set<number>();
@@ -54,7 +55,8 @@ export class NetworkDraftsComponent implements OnInit {
   }
 
   private load(): void {
-    this.network.drafts().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.network.drafts().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: drafts => {
         this.drafts = drafts;
         this.loaded = true;

@@ -151,5 +151,17 @@ describe('UserManagementService', () => {
     service.disableTwoFactor('123456').subscribe();
     http.expectOne(call => call.method === 'POST' && call.url.endsWith('/users/security/2fa/disable')).flush(true);
     expect(service.currentUserVersion()).toBeUndefined();
+    expect(service.resolveUserVersion(13)).toBeUndefined();
+
+    service.syncUserVersion(14);
+    expect(service.resolveUserVersion(13)).toBe(14);
+  });
+
+  it('uses localFallback in resolveUserVersion only before an invalidation', () => {
+    expect(service.resolveUserVersion(5)).toBe(5);
+    service.syncUserVersion(null);
+    expect(service.resolveUserVersion(5)).toBeUndefined();
+    service.syncUserVersion(8);
+    expect(service.resolveUserVersion(5)).toBe(8);
   });
 });

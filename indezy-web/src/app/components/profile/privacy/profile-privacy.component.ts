@@ -147,7 +147,10 @@ export class ProfilePrivacyComponent implements OnInit {
   }
 
   private save(key: Switch, on: boolean): Observable<unknown> {
-    const version = this.users.currentUserVersion?.() ?? this.preferences?.version ?? this.emails?.version;
+    const localVersion = this.preferences?.version ?? this.emails?.version;
+    const version = this.users.resolveUserVersion
+      ? this.users.resolveUserVersion(localVersion)
+      : (this.users.currentUserVersion?.() ?? localVersion);
     const withVersion = <T extends object>(payload: T): T & { version?: number } =>
       version !== undefined ? { ...payload, version } : payload;
     switch (key) {
