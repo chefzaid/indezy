@@ -82,7 +82,7 @@
                   [matTooltip]="'common.edit' | translate" [attr.aria-label]="'common.edit' | translate" data-edit-pipeline-template>
                   <mat-icon>edit</mat-icon>
                 </button>
-                <button mat-icon-button type="button" color="warn" (click)="remove(template)"
+                <button mat-icon-button type="button" color="warn" [disabled]="deletingIds.has(template.id)" (click)="remove(template)"
                   [matTooltip]="'common.delete' | translate" [attr.aria-label]="'steps.templates.delete' | translate:{ name: template.name }">
                   <mat-icon>delete_outline</mat-icon>
                 </button>

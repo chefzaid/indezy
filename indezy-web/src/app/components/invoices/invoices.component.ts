@@ -16,7 +16,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, Subject, debounceTime, finalize, forkJoin, of } from 'rxjs';
+import { Observable, Subject, Subscription, debounceTime, finalize, forkJoin, of } from 'rxjs';
 import { TRANSLATED_PAGINATOR } from '../../shared/i18n/translated-paginator-intl';
 
 import { BillingIdentity, CURRENCY_SYMBOLS, ClientDto, Expense, Invoice, InvoiceDraft, InvoiceableReport, ProjectDto } from '../../models';
@@ -231,6 +231,7 @@ export class InvoicesComponent implements OnInit {
       .subscribe({
       next: ({ clients, projects }) => {
         this.openingDialog = false;
+        this.cdr.markForCheck();
         const data: InvoiceDraftDialogData = { clients: this.sorted(clients), projects, invoice, draft,
           vatRate: this.billing?.vatExempt === false ? this.billing.vatRate ?? 20 : 0,
           defaultNotes: !invoice && !draft ? this.billing?.invoiceNotes ?? null : null,
@@ -397,16 +398,23 @@ export class InvoicesComponent implements OnInit {
       return;
     }
     this.creatingCreditNote = true;
-    this.invoiceService.creditNote(invoice.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const req$ = invoice.version !== undefined
+      ? this.invoiceService.creditNote(invoice.id, invoice.version)
+      : this.invoiceService.creditNote(invoice.id);
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: note => {
         this.creatingCreditNote = false;
         this.invoices = [note, ...this.invoices];
         this.notifications.success('invoices.creditNoteCreated');
+        this.cdr.markForCheck();
         this.write(note);
       },
       error: (error: HttpErrorResponse) => {
         this.creatingCreditNote = false;
         this.notifications.error(invoiceErrorKey(error, 'invoices.saveError'));
+        if (error.status === 409) {
+          this.reload();
+        }
         this.cdr.markForCheck();
       }
     });
@@ -461,7 +469,9 @@ export class InvoicesComponent implements OnInit {
   }
 
   download(invoice: Invoice, word = false): void {
-    (word ? this.invoiceService.downloadDocx(invoice.id) : this.invoiceService.downloadPdf(invoice.id)).subscribe({
+    (word ? this.invoiceService.downloadDocx(invoice.id) : this.invoiceService.downloadPdf(invoice.id))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: blob => saveBlob(blob, `${invoiceFileName(invoice)}-${invoice.number ?? 'draft-' + invoice.id}.${word ? copyExtension(blob) : 'pdf'}`),
       error: () => this.notifications.error(word ? 'invoices.wordError' : 'invoices.pdfError')
     });
@@ -470,12 +480,16 @@ export class InvoicesComponent implements OnInit {
   exportYear(year: number, format: AccountingExportFormat): void {
     const english = this.translate.getCurrentLang() === 'en';
     const siren = (this.billing?.siret?.replace(/\D/g, '') ?? '').slice(0, 9);
-    this.invoiceService.exportYear(year, format, english ? 'EN' : 'FR').subscribe({
+    this.invoiceService.exportYear(year, format, english ? 'EN' : 'FR')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: blob => saveBlob(blob, format === 'FEC' ? `${siren}FEC${year}1231.txt` :
         `${english ? 'invoices' : 'factures'}-${year}.csv`),
       error: () => this.notifications.error('invoices.exportError')
     });
   }
+
+  private reloadSub?: Subscription;
 
   private saveDraft(invoice: Invoice | undefined, draft: InvoiceDraft): void {
     const request = invoice ? this.invoiceService.update(invoice.id, { ...draft, version: invoice.version }) : this.invoiceService.create(draft);
@@ -488,7 +502,14 @@ export class InvoicesComponent implements OnInit {
   private reload(): void {
     const freelanceId = this.auth.getUser()?.id;
     if (freelanceId) {
-      this.invoiceService.list(freelanceId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: invoices => this.invoices = invoices, error: () => undefined });
+      this.reloadSub?.unsubscribe();
+      this.reloadSub = this.invoiceService.list(freelanceId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: invoices => {
+          this.invoices = invoices;
+          this.cdr.markForCheck();
+        },
+        error: () => undefined
+      });
     }
   }
 

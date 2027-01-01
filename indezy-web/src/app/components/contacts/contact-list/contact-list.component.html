@@ -206,7 +206,8 @@
               </td>
             </ng-container>
             <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-            <tr mat-row *matRowDef="let row; columns: displayedColumns;" class="contact-row" (click)="onView(row)"></tr>
+            <tr mat-row *matRowDef="let row; columns: displayedColumns;" class="contact-row" tabindex="0"
+              (click)="onView(row)" (keydown.enter)="onView(row)" (keydown.space)="$event.preventDefault(); onView(row)"></tr>
           </table>
           } @else {
             <div class="no-data">

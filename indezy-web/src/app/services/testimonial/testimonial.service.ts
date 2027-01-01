@@ -32,8 +32,9 @@ export class TestimonialService {
     return this.http.put<Testimonial>(`${this.url}/${id}/status`, version === undefined ? { status } : { status, version });
   }
 
-  renew(id: number): Observable<TestimonialLink> {
-    return this.http.post<TestimonialLink>(`${this.url}/${id}/renew`, null);
+  renew(id: number, version?: number): Observable<TestimonialLink> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.post<TestimonialLink>(`${this.url}/${id}/renew`, null, options);
   }
 
   delete(id: number): Observable<void> {

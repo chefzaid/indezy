@@ -145,6 +145,15 @@ describe('CvShareDialogComponent', () => {
     service.list.and.returnValue(throwError(() => new Error('down')));
     component['load']();
     expect(notifications.error).toHaveBeenCalledWith('cvShares.loadError');
+
+    // Versioned share revoke passes version and reloads on 409 conflict
+    const versionedShare: CvShare = { ...SHARE, id: 15, version: 6 };
+    service.list.and.returnValue(of([versionedShare]));
+    confirmDialog.confirm.and.returnValue(of(true));
+    service.revoke.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.revoke(versionedShare);
+    expect(service.revoke).toHaveBeenCalledWith(15, 6);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
   });
 
   it('wires askBeforeClosing when MatDialogRef is provided and ignores concurrent share clicks', () => {

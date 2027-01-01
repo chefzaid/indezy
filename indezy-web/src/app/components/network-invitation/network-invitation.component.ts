@@ -9,6 +9,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { PublicNetworkInvitation } from '../../models';
+import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { NetworkInvitationsService } from '../../services/network/network-invitations.service';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
@@ -28,6 +29,7 @@ import { LoadFailedComponent } from '../../shared/components/load-failed/load-fa
 export class NetworkInvitationComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly invitations = inject(NetworkInvitationsService);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -64,23 +66,34 @@ export class NetworkInvitationComponent implements OnInit {
     });
   }
 
-  /** Never to be invited to the network again. */
+  /** Never to be invited to the network again (confirmed because the block is permanent). */
   decline(): void {
     if (this.sending) {
       return;
     }
-    this.sending = true;
-    this.failed = false;
-    this.invitations.decline(this.token).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: view => {
-        this.sending = false;
-        this.show(view);
-      },
-      error: () => {
-        this.sending = false;
-        this.failed = true;
-        this.changes.markForCheck();
+    this.confirm.confirm({
+      titleKey: 'networkInvitation.declineTitle',
+      messageKey: 'networkInvitation.declineConfirm',
+      confirmKey: 'networkInvitation.decline',
+      danger: true
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (!confirmed || this.sending) {
+        return;
       }
+      this.sending = true;
+      this.failed = false;
+      this.changes.markForCheck();
+      this.invitations.decline(this.token).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: view => {
+          this.sending = false;
+          this.show(view);
+        },
+        error: () => {
+          this.sending = false;
+          this.failed = true;
+          this.changes.markForCheck();
+        }
+      });
     });
   }
 

@@ -104,7 +104,7 @@ export class BookingLinkComponent implements OnInit {
   }
 
   private loadPage(): void {
-    this.bookingService.page().subscribe({
+    this.bookingService.page().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: page => this.page = page,
       error: () => this.notifications.error('booking.loadError')
     });
@@ -177,23 +177,31 @@ export class BookingLinkComponent implements OnInit {
         return;
       }
       this.cancellingIds.add(call.id);
-      this.bookingService.cancel(call.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      const req$ = call.version !== undefined
+        ? this.bookingService.cancel(call.id, call.version)
+        : this.bookingService.cancel(call.id);
+      req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: cancelled => {
           this.cancellingIds.delete(call.id);
           this.calls = this.calls.map(item => item.id === cancelled.id ? cancelled : item);
           this.notifications.success('booking.cancelled');
           this.changed.emit();
         },
-        error: () => {
+        error: (error: unknown) => {
           this.cancellingIds.delete(call.id);
-          this.notifications.error('booking.saveError');
+          if ((error as { status?: number })?.status === 409) {
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.reload();
+          } else {
+            this.notifications.error('booking.saveError');
+          }
         }
       });
     });
   }
 
   downloadIcs(call: Booking): void {
-    this.bookingService.downloadBookingIcs(call.id).subscribe({
+    this.bookingService.downloadBookingIcs(call.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blob => saveBlob(blob, `booking-${call.id}.ics`),
       error: () => this.notifications.error('calendar.exportError')
     });
@@ -209,7 +217,7 @@ export class BookingLinkComponent implements OnInit {
       this.dialog.open<BookingConvertRoleDialogComponent, { name: string; placeholder: string }, string | undefined>(
         BookingConvertRoleDialogComponent,
         { width: '440px', maxWidth: '95vw', data: { name: call.name, placeholder } }
-      ).afterClosed().subscribe(role => {
+      ).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(role => {
         if (role === undefined) {
           return;
         }
@@ -222,7 +230,7 @@ export class BookingLinkComponent implements OnInit {
 
   private runConvert(call: Booking, createProject: boolean, projectRole: string | null): void {
     this.converting.add(call.id);
-    this.bookingService.convert(call.id, createProject, projectRole).subscribe({
+    this.bookingService.convert(call.id, createProject, projectRole).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: result => {
         this.converting.delete(call.id);
         this.calls = this.calls.map(item => item.id === call.id ?

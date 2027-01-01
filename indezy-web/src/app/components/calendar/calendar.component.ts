@@ -96,7 +96,7 @@ export class CalendarComponent implements OnInit {
   private bookingsFailed = false;
   private stepsSub?: Subscription;
   private bookingsSub?: Subscription;
-  private readonly cancellingBookings = new Set<number>();
+  readonly cancellingBookings = new Set<number>();
   private copyingFeed = false;
 
   load(): void {
@@ -258,7 +258,10 @@ export class CalendarComponent implements OnInit {
         return;
       }
       this.cancellingBookings.add(booking.id);
-      this.bookingService.cancel(booking.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      const req$ = booking.version !== undefined
+        ? this.bookingService.cancel(booking.id, booking.version)
+        : this.bookingService.cancel(booking.id);
+      req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: cancelled => {
           this.cancellingBookings.delete(booking.id);
           this.bookings = this.bookings.map(item => item.id === cancelled.id ? cancelled : item);
@@ -266,9 +269,15 @@ export class CalendarComponent implements OnInit {
           this.layout();
           this.bookingLink?.reload();
         },
-        error: () => {
+        error: (error: unknown) => {
           this.cancellingBookings.delete(booking.id);
-          this.notificationService.error('booking.saveError');
+          if ((error as { status?: number })?.status === 409) {
+            this.notificationService.error('errors.recordChangedMeanwhile');
+            this.load();
+            this.bookingLink?.reload();
+          } else {
+            this.notificationService.error('booking.saveError');
+          }
         }
       });
     });

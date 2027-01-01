@@ -32,8 +32,9 @@ export class BookingService {
     return this.sharedReads.share('bookings', () => this.http.get<Booking[]>(`${this.API_URL}/bookings`));
   }
 
-  cancel(id: number): Observable<Booking> {
-    return this.http.post<Booking>(`${this.API_URL}/bookings/${id}/cancel`, null);
+  cancel(id: number, version?: number): Observable<Booking> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.post<Booking>(`${this.API_URL}/bookings/${id}/cancel`, null, options);
   }
 
   /** Creates or links a CRM contact (and optionally a pipeline opportunity) from a booked call. */

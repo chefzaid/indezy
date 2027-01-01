@@ -96,6 +96,7 @@ export interface CvShare {
   openCount: number;
   downloadCount: number;
   lastOpenedAt: string | null;
+  version?: number;
 }
 
 /** A link just made, with its token shown this once. */

@@ -305,9 +305,12 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
       return;
     }
     this.isBusy = true;
-    this.reports.renewLink(this.project.id!, this.year, this.month).pipe(takeUntil(this.destroy$)).subscribe({
+    const req$ = this.report?.version !== undefined
+      ? this.reports.renewLink(this.project.id!, this.year, this.month, this.report.version)
+      : this.reports.renewLink(this.project.id!, this.year, this.month);
+    req$.pipe(takeUntil(this.destroy$)).subscribe({
       next: link => this.showLink(link),
-      error: () => this.fail('activityReports.link.renewError')
+      error: (error: unknown) => this.fail('activityReports.link.renewError', error)
     });
   }
 

@@ -25,7 +25,8 @@ export class PublicProfileService {
     const version = this.users?.resolveUserVersion
       ? this.users.resolveUserVersion(settings.version)
       : (settings.version ?? this.users?.currentUserVersion?.());
-    const payload = version !== undefined ? { ...settings, version } : settings;
+    const { version: _stale, ...rest } = settings;
+    const payload: PublicProfileSettings = version !== undefined ? { ...rest, version } : rest;
     return this.http.put<PublicProfileSettings>(`${this.API_URL}/users/public-profile`, payload)
       .pipe(tap(saved => this.users?.syncUserVersion?.(saved?.version)));
   }

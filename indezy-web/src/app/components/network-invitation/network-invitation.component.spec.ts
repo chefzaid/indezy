@@ -4,19 +4,24 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 
+import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { NetworkInvitationsService } from '../../services/network/network-invitations.service';
 import en from '../../../assets/i18n/en.json';
 import { NetworkInvitationComponent } from './network-invitation.component';
 
 describe('NetworkInvitationComponent', () => {
   let invitations: jasmine.SpyObj<NetworkInvitationsService>;
+  let confirmDialog: jasmine.SpyObj<ConfirmDialogService>;
   let detect: () => void;
 
   function create(fragment: string | null, read = of({ inviter: 'Alice Martin', declined: false })): HTMLElement {
     invitations = jasmine.createSpyObj('NetworkInvitationsService', ['read', 'decline']);
+    confirmDialog = jasmine.createSpyObj('ConfirmDialogService', ['confirm']);
+    confirmDialog.confirm.and.returnValue(of(true));
     invitations.read.and.returnValue(read);
     TestBed.configureTestingModule({ imports: [NetworkInvitationComponent, TranslateModule.forRoot()],
       providers: [provideRouter([]), { provide: ActivatedRoute, useValue: { snapshot: { fragment } } },
+        { provide: ConfirmDialogService, useValue: confirmDialog },
         { provide: NetworkInvitationsService, useValue: invitations }] });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', en);

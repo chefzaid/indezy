@@ -89,8 +89,9 @@ export class InvoiceService {
     return this.http.post<Invoice>(`${this.API_URL}/from-report`, { projectId, year, month });
   }
 
-  creditNote(invoiceId: number): Observable<Invoice> {
-    return this.http.post<Invoice>(`${this.API_URL}/${invoiceId}/credit-note`, null);
+  creditNote(invoiceId: number, version?: number): Observable<Invoice> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.post<Invoice>(`${this.API_URL}/${invoiceId}/credit-note`, null, options);
   }
 
   update(id: number, draft: InvoiceDraft): Observable<Invoice> {

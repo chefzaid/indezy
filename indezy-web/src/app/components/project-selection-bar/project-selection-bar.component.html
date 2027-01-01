@@ -45,7 +45,7 @@
       {{ 'kanban.selection.tagApply' | translate }}
     </button>
   } @else {
-    <button mat-stroked-button type="button" (click)="startTagging()" [disabled]="busy">
+    <button mat-stroked-button type="button" (click)="startTagging()" [disabled]="busy" [attr.aria-expanded]="tagging">
       <mat-icon>sell</mat-icon>
       {{ 'kanban.selection.tag' | translate }}
     </button>

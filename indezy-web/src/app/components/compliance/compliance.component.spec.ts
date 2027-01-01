@@ -248,5 +248,13 @@ describe('ComplianceComponent', () => {
     component.startReplaceFile(versioned);
     expect(dialog.open.calls.count()).toBe(beforeCalls);
     component.replacingIds.delete(1);
+
+    // Versioned pack revoke passes version and reloads on 409 conflict
+    const versionedPack = { ...component.packs[0], version: 9 };
+    confirm.confirm.and.returnValue(of(true));
+    service.revoke.and.returnValue(failure(409));
+    component.revoke(versionedPack);
+    expect(service.revoke).toHaveBeenCalledWith(versionedPack.id, 9);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
   });
 });

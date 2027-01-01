@@ -164,4 +164,18 @@ describe('UserManagementService', () => {
     service.syncUserVersion(8);
     expect(service.resolveUserVersion(5)).toBe(8);
   });
+
+  it('strips stale caller version after invalidation and upgrades to latestUserVersion when newer', () => {
+    service.syncUserVersion(null);
+    service.updateUserProfile({ firstName: 'Ada', version: 3 }).subscribe();
+    const stripped = http.expectOne(call => call.method === 'PUT' && call.url.endsWith('/users/profile'));
+    expect(stripped.request.body).toEqual({ firstName: 'Ada' });
+    expect('version' in stripped.request.body).toBeFalse();
+    stripped.flush({ id: 1, firstName: 'Ada', version: 10 });
+
+    service.updateUserPreferences({ theme: 'dark', version: 3 }).subscribe();
+    const upgraded = http.expectOne(call => call.method === 'PUT' && call.url.endsWith('/users/preferences'));
+    expect(upgraded.request.body).toEqual({ theme: 'dark', version: 10 });
+    upgraded.flush({ theme: 'dark', version: 11 });
+  });
 });

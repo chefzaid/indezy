@@ -195,20 +195,27 @@ export class MessengerDockComponent implements OnInit {
   }
 
   /** Opens or starts a direct conversation with a searched member right from the dock. */
+  openingConversation = false;
+
   startConversation(member: MemberCard): void {
-    if (typeof this.api.open !== 'function') {
+    if (typeof this.api.open !== 'function' || this.openingConversation) {
       return;
     }
-    this.api.open(member.handle).subscribe({
+    this.openingConversation = true;
+    this.api.open(member.handle).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: conversation => {
+        this.openingConversation = false;
         this.composingNew = false;
         this.memberQuery.setValue('', { emitEvent: false });
         this.foundMembers = [];
         this.changed(conversation);
         this.openChat(conversation.id);
+        this.changes.markForCheck();
       },
       error: (error: HttpErrorResponse) => {
+        this.openingConversation = false;
         this.notifications?.error(error.status === 429 ? 'network.messages.tooManyNew' : 'network.messages.openError');
+        this.changes.markForCheck();
       }
     });
   }

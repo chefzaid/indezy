@@ -9,6 +9,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { Subscription } from 'rxjs';
 import { UserManagementService } from '../../services/user-management/user-management.service';
 import { AuthService } from '../../services/auth/auth.service';
 import { UserProfile } from '../../models/user-management.models';
@@ -354,9 +355,12 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
       });
   }
 
+  private versionSyncSub?: Subscription;
+
   /** Syncs the cached optimistic-lock version after sibling tabs or avatar uploads mutate the User row without resetting dirty form edits. */
   refreshProfileVersion(): void {
-    this.userManagementService.getUserProfile().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.versionSyncSub?.unsubscribe();
+    this.versionSyncSub = this.userManagementService.getUserProfile().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: fresh => {
         if (this.userProfile && fresh?.version !== undefined) {
           this.userProfile = { ...this.userProfile, version: fresh.version };

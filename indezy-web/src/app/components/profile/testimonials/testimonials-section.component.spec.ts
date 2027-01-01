@@ -148,6 +148,11 @@ describe('TestimonialsSectionComponent', () => {
     component.renew(expired);
     expect(notifications.error).toHaveBeenCalledWith('profile.testimonials.askLimit');
 
+    testimonials.renew.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'Record changed meanwhile' } })));
+    component.renew({ ...expired, version: 4 });
+    expect(testimonials.renew).toHaveBeenCalledWith(expired.id, 4);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+
     testimonials.renew.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
     component.renew(expired);
     expect(notifications.error).toHaveBeenCalledWith('profile.testimonials.renewError');

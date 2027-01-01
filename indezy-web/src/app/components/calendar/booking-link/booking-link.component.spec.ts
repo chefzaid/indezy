@@ -205,6 +205,14 @@ describe('BookingLinkComponent', () => {
     }));
     expect(service.convert).toHaveBeenCalledWith(88, true, null);
     expect(component.calls.find(c => c.id === 88)?.projectId).toBe(77);
+
+    // Versioned booking cancel passes version and reloads on 409 conflict
+    const versionedCall: Booking = { ...call, id: 91, version: 5 };
+    confirm.confirm.and.returnValue(of(true));
+    service.cancel.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.cancel(versionedCall);
+    expect(service.cancel).toHaveBeenCalledWith(91, 5);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
   });
 
   it('prompts for an optional opportunity role in BookingConvertRoleDialogComponent', () => {

@@ -46,7 +46,7 @@
               <mat-menu #manage="matMenu">
                 <button mat-menu-item type="button" (click)="startEditing()" data-community-edit><mat-icon>edit</mat-icon>{{ 'network.communities.edit' | translate }}</button>
                 @if (current.creator) {
-                  <button mat-menu-item type="button" (click)="deleteCommunity()" data-community-delete><mat-icon>delete</mat-icon>{{ 'network.communities.delete' | translate }}</button>
+                  <button mat-menu-item type="button" [disabled]="deletingCommunity" (click)="deleteCommunity()" data-community-delete><mat-icon>delete</mat-icon>{{ 'network.communities.delete' | translate }}</button>
                 }
               </mat-menu>
             }
@@ -65,7 +65,7 @@
               </span>
             }
             <button mat-flat-button color="primary" type="button" class="membership" [class.joined]="current.community.joined || current.community.requested"
-              (click)="toggleMembership()" [attr.aria-pressed]="current.community.joined || current.community.requested" data-community-membership>
+              [disabled]="togglingMembership" (click)="toggleMembership()" [attr.aria-pressed]="current.community.joined || current.community.requested" data-community-membership>
               {{ (current.community.joined ? 'network.communities.leave' : current.community.requested ? 'network.communities.withdraw' :
                 current.community.privateCommunity ? 'network.communities.ask' : 'network.communities.join') | translate }}
             </button>

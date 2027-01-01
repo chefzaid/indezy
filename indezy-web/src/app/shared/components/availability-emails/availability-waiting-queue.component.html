@@ -2,7 +2,7 @@
   <div class="waiting-header">
     <h4 class="waiting-title">{{ 'availabilityEmails.waiting' | translate:{ count: waiting.length } }}</h4>
     @if (waiting.length > 1) {
-      <button mat-button color="warn" type="button" (click)="cancelAllWaiting()" data-availability-cancel-all>
+      <button mat-button color="warn" type="button" [disabled]="cancellingAll" (click)="cancelAllWaiting()" data-availability-cancel-all>
         {{ 'availabilityEmails.cancelAllWaiting' | translate }}
       </button>
     }

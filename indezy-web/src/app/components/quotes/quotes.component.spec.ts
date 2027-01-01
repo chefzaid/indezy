@@ -467,5 +467,17 @@ describe('QuotesComponent', () => {
     quoteService.downloadPdf.and.returnValue(of(new Blob(['%PDF'])));
     component.download({ ...draft, language: 'EN' });
     expect(link.download).toBe('quote-draft-1.pdf');
+
+    // versioned invoice() & deposit() pass version and reload on 409 conflict
+    const versionedAccepted = { ...accepted, version: 7 };
+    const listBefore = quoteService.list.calls.count();
+    quoteService.invoice.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'changed meanwhile' } })));
+    component.invoice(versionedAccepted);
+    expect(quoteService.invoice).toHaveBeenCalledWith(versionedAccepted.id, 7);
+    expect(quoteService.list.calls.count()).toBeGreaterThan(listBefore);
+
+    quoteService.deposit.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'changed meanwhile' } })));
+    component.deposit(versionedAccepted);
+    expect(quoteService.deposit).toHaveBeenCalledWith(versionedAccepted.id, 7);
   });
 });

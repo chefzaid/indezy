@@ -71,8 +71,9 @@ export class ComplianceService {
     return this.http.post<CreatedCompliancePack>(`${this.API_URL}/compliance-packs`, request);
   }
 
-  revoke(id: number): Observable<CompliancePack> {
-    return this.http.post<CompliancePack>(`${this.API_URL}/compliance-packs/${id}/revoke`, null);
+  revoke(id: number, version?: number): Observable<CompliancePack> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.post<CompliancePack>(`${this.API_URL}/compliance-packs/${id}/revoke`, null, options);
   }
 
   /** The pack a link opens; the page tells a failure itself. */

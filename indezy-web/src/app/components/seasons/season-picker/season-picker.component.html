@@ -40,18 +40,18 @@
         <span>{{ 'seasons.edit' | translate }}</span>
       </button>
       @if (canClose(selectedSeason)) {
-        <button mat-menu-item (click)="closeSelected()">
+        <button mat-menu-item [disabled]="saving" (click)="closeSelected()">
           <mat-icon>sports_score</mat-icon>
           <span>{{ 'seasons.close' | translate }}</span>
         </button>
       }
       @if (canReopen(selectedSeason)) {
-        <button mat-menu-item (click)="reopenSelected()">
+        <button mat-menu-item [disabled]="saving" (click)="reopenSelected()">
           <mat-icon>replay</mat-icon>
           <span>{{ 'seasons.reopen' | translate }}</span>
         </button>
       }
-      <button mat-menu-item (click)="deleteSelected()">
+      <button mat-menu-item [disabled]="saving" (click)="deleteSelected()">
         <mat-icon>delete</mat-icon>
         <span>{{ 'seasons.delete' | translate }}</span>
       </button>

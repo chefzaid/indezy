@@ -209,6 +209,7 @@ export class MissionPortalCardComponent implements OnChanges {
         this.sendEmail = false;
         this.revealedUrl = this.buildPublicUrl(created.token);
         this.notifications.success('missionPortal.card.created');
+        this.cdr.markForCheck();
         this.load();
       },
       error: () => {

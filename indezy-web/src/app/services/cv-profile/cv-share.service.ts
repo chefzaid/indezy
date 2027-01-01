@@ -25,8 +25,11 @@ export class CvShareService {
   }
 
   /** The dialog says itself that the link could not be revoked. */
-  revoke(id: number): Observable<CvShare> {
-    return this.http.put<CvShare>(`${this.url}/users/cv-shares/${id}/revoke`, null, { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) });
+  revoke(id: number, version?: number): Observable<CvShare> {
+    const options = version !== undefined
+      ? { context: new HttpContext().set(SILENT_HTTP_ERRORS, true), params: { version: String(version) } }
+      : { context: new HttpContext().set(SILENT_HTTP_ERRORS, true) };
+    return this.http.put<CvShare>(`${this.url}/users/cv-shares/${id}/revoke`, null, options);
   }
 
   /** Removes a revoked or expired link from the workspace history. */

@@ -55,13 +55,15 @@ export class QuoteService {
   }
 
   /** The draft deposit invoice of an accepted quote that asks one. */
-  deposit(id: number): Observable<Invoice> {
-    return this.http.post<Invoice>(`${this.API_URL}/${id}/deposit`, null, { context: silent() });
+  deposit(id: number, version?: number): Observable<Invoice> {
+    const options = version !== undefined ? { context: silent(), params: { version: String(version) } } : { context: silent() };
+    return this.http.post<Invoice>(`${this.API_URL}/${id}/deposit`, null, options);
   }
 
   /** A draft invoice of an accepted quote, less its issued deposit. */
-  invoice(id: number): Observable<Invoice> {
-    return this.http.post<Invoice>(`${this.API_URL}/${id}/invoice`, null, { context: silent() });
+  invoice(id: number, version?: number): Observable<Invoice> {
+    const options = version !== undefined ? { context: silent(), params: { version: String(version) } } : { context: silent() };
+    return this.http.post<Invoice>(`${this.API_URL}/${id}/invoice`, null, options);
   }
 
   downloadPdf(id: number): Observable<Blob> {

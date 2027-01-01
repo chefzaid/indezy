@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, ViewChild, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, ViewChild, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -9,7 +10,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { filter, switchMap } from 'rxjs';
+import { Subscription, filter, switchMap } from 'rxjs';
 
 import { ContactDto, Testimonial } from '../../../models';
 import { ContactService } from '../../../services/contact/contact.service';
@@ -52,6 +53,8 @@ export class TestimonialsSectionComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly notifications = inject(NotificationService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
   /** A contact, or an external person: their first and last names and the email their link goes to. */
   readonly form = inject(FormBuilder).nonNullable.group({
@@ -71,7 +74,7 @@ export class TestimonialsSectionComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
-    this.contactService.getForCurrentFreelance().subscribe({
+    this.contactService.getForCurrentFreelance().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: contacts => {
         this.contacts = contacts;
         this.changes.markForCheck();
@@ -81,7 +84,8 @@ export class TestimonialsSectionComponent implements OnInit {
   }
 
   private load(): void {
-    this.testimonialService.list().subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.testimonialService.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: testimonials => this.show(testimonials),
       error: () => this.notifications.error('profile.testimonials.loadError')
     });
@@ -161,7 +165,10 @@ export class TestimonialsSectionComponent implements OnInit {
     }
     this.renewingId = testimonial.id;
     this.changes.markForCheck();
-    this.testimonialService.renew(testimonial.id).subscribe({
+    const req$ = testimonial.version !== undefined
+      ? this.testimonialService.renew(testimonial.id, testimonial.version)
+      : this.testimonialService.renew(testimonial.id);
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: link => {
         this.renewingId = null;
         this.asked = { recipient: link.testimonial.recipientName, url: `${globalThis.location.origin}/testimonial#${link.token}`,
@@ -171,7 +178,13 @@ export class TestimonialsSectionComponent implements OnInit {
       },
       error: (error: HttpErrorResponse) => {
         this.renewingId = null;
-        this.notifications.error(error.status === 409 ? 'profile.testimonials.askLimit' : 'profile.testimonials.renewError');
+        const msg = String(error.error?.message ?? '').toLowerCase();
+        if (error.status === 409 && (msg.includes('meanwhile') || msg.includes('concurrent') || msg.includes('optimistic') || msg.includes('version'))) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.load();
+        } else {
+          this.notifications.error(error.status === 409 ? 'profile.testimonials.askLimit' : 'profile.testimonials.renewError');
+        }
         this.changes.markForCheck();
       }
     });

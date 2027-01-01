@@ -276,14 +276,17 @@ export class QuotesComponent implements OnInit {
       return;
     }
     this.openingDialog = true;
-    forkJoin({ clients: this.clientService.getForCurrentFreelance(), projects: this.projectService.getByFreelanceId(freelanceId) }).subscribe({
+    forkJoin({ clients: this.clientService.getForCurrentFreelance(), projects: this.projectService.getByFreelanceId(freelanceId) })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: ({ clients, projects }) => {
         this.openingDialog = false;
+        this.cdr.markForCheck();
         const data: InvoiceDraftDialogData = { clients: this.sorted(clients), projects, quote, quoteDraft: written, forQuote: true,
           vatRate: this.billing?.vatExempt === false ? this.billing.vatRate ?? 20 : 0,
           defaultNotes: !quote && !written ? this.billing?.quoteNotes ?? null : null };
         this.dialog.open(InvoiceDraftDialogComponent, { data, width: '760px', maxWidth: '95vw', autoFocus: false })
-          .afterClosed().subscribe((draft?: QuoteDraft) => {
+          .afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((draft?: QuoteDraft) => {
             if (draft) {
               // Refused or not saved, the dialog opens again with what was written; saved meanwhile elsewhere, the list is read again.
               this.apply(quote ? this.quoteService.update(quote.id, { ...draft, version: quote.version }) : this.quoteService.create(draft),
@@ -395,12 +398,14 @@ export class QuotesComponent implements OnInit {
 
   /** Drafts the final invoice of an accepted quote, less its issued deposit, then opens the invoices to review and issue it. */
   invoice(quote: Quote): void {
-    this.bill(this.quoteService.invoice(quote.id), invoice => ({ ...quote, invoiceId: invoice.id }), 'quotes.invoiced');
+    const req$ = quote.version !== undefined ? this.quoteService.invoice(quote.id, quote.version) : this.quoteService.invoice(quote.id);
+    this.bill(req$, invoice => ({ ...quote, invoiceId: invoice.id }), 'quotes.invoiced');
   }
 
   /** Drafts the deposit invoice of an accepted quote, then opens the invoices to issue it. */
   deposit(quote: Quote): void {
-    this.bill(this.quoteService.deposit(quote.id), invoice => ({ ...quote, depositInvoiceId: invoice.id }), 'quotes.depositInvoiced');
+    const req$ = quote.version !== undefined ? this.quoteService.deposit(quote.id, quote.version) : this.quoteService.deposit(quote.id);
+    this.bill(req$, invoice => ({ ...quote, depositInvoiceId: invoice.id }), 'quotes.depositInvoiced');
   }
 
   private bill(request: Observable<Invoice>, billed: (invoice: Invoice) => Quote, successKey: string): void {
@@ -414,11 +419,15 @@ export class QuotesComponent implements OnInit {
         const changed = billed(invoice);
         this.quotes = this.quotes.map(item => item.id === changed.id ? changed : item);
         this.notifications.success(successKey);
+        this.cdr.markForCheck();
         void this.router.navigate(['/invoices']);
       },
       error: (error: HttpErrorResponse) => {
         this.billingInFlight = false;
         this.notifications.error(quoteErrorKey(error, 'quotes.saveError'));
+        if (error.status === 409) {
+          this.reload();
+        }
         this.cdr.markForCheck();
       }
     });

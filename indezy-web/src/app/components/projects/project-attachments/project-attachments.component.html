@@ -55,7 +55,7 @@
             <mat-icon>download</mat-icon>
           </button>
         }
-        <button mat-icon-button type="button" (click)="remove(attachment)"
+        <button mat-icon-button type="button" [disabled]="deletingAttachmentIds.has(attachment.id)" (click)="remove(attachment)"
           [matTooltip]="'projects.attachments.delete' | translate:{ name: attachment.fileName }"
           [attr.aria-label]="'projects.attachments.delete' | translate:{ name: attachment.fileName }">
           <mat-icon>delete_outline</mat-icon>

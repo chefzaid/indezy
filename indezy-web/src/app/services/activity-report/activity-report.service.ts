@@ -61,8 +61,9 @@ export class ActivityReportService {
   }
 
   /** Replaces the link of a submitted report; the previous one stops working. */
-  renewLink(projectId: number, year: number, month: number): Observable<ActivityReportLink> {
-    return this.http.post<ActivityReportLink>(`${this.monthUrl(projectId, year, month)}/link`, null);
+  renewLink(projectId: number, year: number, month: number, version?: number): Observable<ActivityReportLink> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.post<ActivityReportLink>(`${this.monthUrl(projectId, year, month)}/link`, null, options);
   }
 
   /** Back to draft: revokes the link and clears any approval or rejection. */

@@ -103,6 +103,7 @@ export class AuthService {
     if (!response.token) {
       return;
     }
+    this.userManagement?.syncUserVersion(null);
     this.setToken(response.token);
     this.setUser(response.user);
     this.currentUserSubject.next(response.user);
@@ -114,6 +115,7 @@ export class AuthService {
     void this.endSession(this.getToken());
     const throughSso = localStorage.getItem(this.SIGN_IN_KEY) === 'sso';
     this.clearSessionStorage();
+    this.userManagement?.syncUserVersion(null);
     this.currentUserSubject.next(null);
     // Signed in through Keycloak, the platform's session ends too; with a password, the login screen is enough.
     if (keycloak && throughSso) {

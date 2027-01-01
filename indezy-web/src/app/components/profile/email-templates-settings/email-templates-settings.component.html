@@ -19,7 +19,7 @@
           <button mat-icon-button type="button" (click)="edit(template)" [attr.aria-label]="'emails.settings.edit' | translate:{ name: template.name }">
             <mat-icon>edit</mat-icon>
           </button>
-          <button mat-icon-button type="button" (click)="remove(template)" [attr.aria-label]="'emails.settings.delete' | translate:{ name: template.name }">
+          <button mat-icon-button type="button" [disabled]="deletingIds.has(template.id)" (click)="remove(template)" [attr.aria-label]="'emails.settings.delete' | translate:{ name: template.name }">
             <mat-icon>delete_outline</mat-icon>
           </button>
         </div>

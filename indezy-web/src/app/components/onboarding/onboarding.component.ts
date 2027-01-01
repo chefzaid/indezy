@@ -193,6 +193,7 @@ export class OnboardingComponent implements OnInit, OnDestroy, LeavesUnsaved {
     const update: Partial<UserProfile> = {
       ...this.profile,
       ...this.imported,
+      version: this.users.resolveUserVersion ? this.users.resolveUserVersion(this.profile.version) : this.profile.version,
       firstName: about.firstName.trim(),
       lastName: about.lastName.trim(),
       position: about.position.trim() || undefined,

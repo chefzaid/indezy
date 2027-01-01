@@ -727,5 +727,12 @@ describe('InvoicesComponent', () => {
     invoiceService.issue.and.returnValue(of({ ...unversionedDraft, status: 'ISSUED' as const }));
     component.issue(unversionedDraft);
     expect(invoiceService.issue).toHaveBeenCalledWith(1, '2026-10-27');
+
+    // versioned creditNote passes version and reloads on 409 conflict
+    const listBefore = invoiceService.list.calls.count();
+    invoiceService.creditNote.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'changed meanwhile' } })));
+    component.creditNote(versionedIssued);
+    expect(invoiceService.creditNote).toHaveBeenCalledWith(2, 5);
+    expect(invoiceService.list.calls.count()).toBeGreaterThan(listBefore);
   });
 });

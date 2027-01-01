@@ -42,6 +42,7 @@ test('reads an invitation without an account and declines every invitation', asy
   const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa', 'best-practice']).analyze();
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
   await page.locator('[data-invitation-decline]').click();
+  await page.locator('mat-dialog-container mat-dialog-actions button').last().click();
   await expect(page.locator('[data-invitation-declined]')).toBeVisible();
   expect(declined).toBe(true);
   await expect.poll(() => tokens).toEqual(['tok', 'tok']);

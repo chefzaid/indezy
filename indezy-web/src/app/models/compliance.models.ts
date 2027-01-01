@@ -44,6 +44,7 @@ export interface CompliancePack {
   active: boolean;
   openCount: number;
   lastOpenedAt: string | null;
+  version?: number;
 }
 
 export interface CompliancePackRequest {

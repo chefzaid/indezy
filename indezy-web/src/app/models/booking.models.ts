@@ -40,6 +40,7 @@ export interface Booking {
   cancelledAt: string | null;
   contactId?: number | null;
   projectId?: number | null;
+  version?: number;
 }
 
 /** What the link shows a recruiter. */

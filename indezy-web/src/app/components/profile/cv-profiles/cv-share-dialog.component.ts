@@ -225,14 +225,23 @@ export class CvShareDialogComponent {
       danger: true }).subscribe(confirmed => {
       if (confirmed && !this.busyShareIds.has(share.id)) {
         this.busyShareIds.add(share.id);
-        this.service.revoke(share.id).subscribe({
+        const req$ = share.version !== undefined
+          ? this.service.revoke(share.id, share.version)
+          : this.service.revoke(share.id);
+        req$.subscribe({
           next: () => {
             this.busyShareIds.delete(share.id);
             this.load();
           },
-          error: () => {
+          error: (error: unknown) => {
             this.busyShareIds.delete(share.id);
-            this.notifications.error('cvShares.revokeError');
+            if ((error as { status?: number })?.status === 409) {
+              this.notifications.error('errors.recordChangedMeanwhile');
+              this.load();
+            } else {
+              this.notifications.error('cvShares.revokeError');
+            }
+            this.changes.markForCheck();
           }
         });
       }

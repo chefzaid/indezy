@@ -9,7 +9,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, forkJoin } from 'rxjs';
+import { Observable, Subscription, forkJoin } from 'rxjs';
 
 import { ComplianceDocument, CompliancePack, CompliancePackRequest } from '../../models';
 import { ComplianceService } from '../../services/compliance/compliance.service';
@@ -69,10 +69,15 @@ export class ComplianceComponent implements OnInit {
     this.load();
   }
 
+  private loadSub?: Subscription;
+
   load(): void {
     this.loading = true;
     this.loadFailed = false;
-    forkJoin({ documents: this.compliance.list(), packs: this.compliance.packs() }).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = forkJoin({ documents: this.compliance.list(), packs: this.compliance.packs() })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: ({ documents, packs }) => {
         this.documents = documents;
         this.packs = packs;
@@ -245,15 +250,23 @@ export class ComplianceComponent implements OnInit {
           return;
         }
         this.revokingPackIds.add(pack.id);
-        this.compliance.revoke(pack.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        const req$ = pack.version !== undefined
+          ? this.compliance.revoke(pack.id, pack.version)
+          : this.compliance.revoke(pack.id);
+        req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
           next: revoked => {
             this.revokingPackIds.delete(pack.id);
             this.packs = this.packs.map(item => item.id === revoked.id ? revoked : item);
             this.notifications.success('compliance.revoked');
           },
-          error: () => {
+          error: (error: unknown) => {
             this.revokingPackIds.delete(pack.id);
-            this.notifications.error('compliance.revokeError');
+            if ((error as { status?: number })?.status === 409) {
+              this.notifications.error('errors.recordChangedMeanwhile');
+              this.load();
+            } else {
+              this.notifications.error('compliance.revokeError');
+            }
           }
         });
       });

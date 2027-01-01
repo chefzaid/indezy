@@ -190,7 +190,8 @@
               </td>
             </ng-container>
             <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-            <tr mat-row *matRowDef="let row; columns: displayedColumns;" class="client-row" (click)="openClient(row)"></tr>
+            <tr mat-row *matRowDef="let row; columns: displayedColumns;" class="client-row" tabindex="0"
+              (click)="openClient(row)" (keydown.enter)="openClient(row)" (keydown.space)="$event.preventDefault(); openClient(row)"></tr>
           </table>
         </div>
         @if (filteredClients.length > pageSizeOptions[0]) {

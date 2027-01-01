@@ -6399,6 +6399,8 @@
     "register": "Create my account",
     "login": "I already have an account",
     "decline": "Never invite me again",
+    "declineTitle": "Block future network invitations?",
+    "declineConfirm": "No Indezy member will be able to send you a network invitation again.",
     "error": "Your choice could not be saved: try again.",
     "declinedTitle": "Noted",
     "declinedMessage": "No member can invite you to the Indezy network any more.",

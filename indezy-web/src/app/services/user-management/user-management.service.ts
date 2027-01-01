@@ -72,9 +72,9 @@ export class UserManagementService {
   }
 
   updateUserProfile(profile: Partial<UserProfile>): Observable<UserProfile> {
-    const payload = profile.version === undefined && this.latestUserVersion !== undefined
-      ? { ...profile, version: this.latestUserVersion }
-      : profile;
+    const resolved = this.resolveUserVersion(profile.version);
+    const { version: _stale, ...rest } = profile;
+    const payload: Partial<UserProfile> = resolved !== undefined ? { ...rest, version: resolved } : rest;
     return this.http.put<UserProfile>(`${this.API_URL}/profile`, payload)
       .pipe(tap(saved => this.syncUserVersion(saved?.version)));
   }
@@ -119,9 +119,9 @@ export class UserManagementService {
   }
 
   updateUserPreferences(preferences: Partial<UserPreferences>): Observable<UserPreferences> {
-    const payload = preferences.version === undefined && this.latestUserVersion !== undefined
-      ? { ...preferences, version: this.latestUserVersion }
-      : preferences;
+    const resolved = this.resolveUserVersion(preferences.version);
+    const { version: _stale, ...rest } = preferences;
+    const payload: Partial<UserPreferences> = resolved !== undefined ? { ...rest, version: resolved } : rest;
     return this.http.put<UserPreferences>(`${this.API_URL}/preferences`, payload)
       .pipe(tap(saved => this.syncUserVersion(saved?.version)));
   }
@@ -135,9 +135,9 @@ export class UserManagementService {
   }
 
   updateNotificationSettings(settings: Partial<UserNotificationSettings>): Observable<UserNotificationSettings> {
-    const payload = settings.version === undefined && this.latestUserVersion !== undefined
-      ? { ...settings, version: this.latestUserVersion }
-      : settings;
+    const resolved = this.resolveUserVersion(settings.version);
+    const { version: _stale, ...rest } = settings;
+    const payload: Partial<UserNotificationSettings> = resolved !== undefined ? { ...rest, version: resolved } : rest;
     return this.http.put<UserNotificationSettings>(`${this.API_URL}/notifications`, payload)
       .pipe(tap(saved => this.syncUserVersion(saved?.version)));
   }

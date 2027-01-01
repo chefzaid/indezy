@@ -34,7 +34,7 @@
       }
       <div class="journal-actions">
         @if (!recording) {
-          <button mat-stroked-button type="button" class="record-exchange" (click)="startRecording()">
+          <button mat-stroked-button type="button" class="record-exchange" (click)="startRecording()" [attr.aria-expanded]="recording">
             <mat-icon>forum</mat-icon>
             {{ 'projects.journal.recordExchange' | translate }}
           </button>
@@ -137,7 +137,7 @@
                       <mat-icon>edit</mat-icon>
                     </button>
                   }
-                  <button mat-icon-button color="warn" class="journal-delete"
+                  <button mat-icon-button color="warn" class="journal-delete" [disabled]="deletingNoteIds.has(entry.note.id)"
                           [attr.aria-label]="'common.delete' | translate" (click)="deleteNote(entry.note.id)">
                     <mat-icon>delete</mat-icon>
                   </button>
@@ -180,7 +180,8 @@
                             (click)="startEditExchange(entry.exchange)" data-journal-exchange-edit>
                       <mat-icon>edit</mat-icon>
                     </button>
-                    <button mat-icon-button type="button" color="warn" [attr.aria-label]="'common.delete' | translate"
+                    <button mat-icon-button type="button" color="warn" [disabled]="deletingExchangeIds.has(entry.exchange.id!)"
+                            [attr.aria-label]="'common.delete' | translate"
                             (click)="deleteExchange(entry.exchange)" data-journal-exchange-delete>
                       <mat-icon>delete</mat-icon>
                     </button>

@@ -142,7 +142,7 @@
                 [matTooltip]="'calendar.downloadIcs' | translate" [attr.aria-label]="'calendar.downloadIcs' | translate" data-calendar-booking-ics>
                 <mat-icon>event</mat-icon>
               </button>
-              <button mat-button color="warn" type="button" (click)="cancelBooking(booking)" data-calendar-booking-cancel>
+              <button mat-button color="warn" type="button" [disabled]="cancellingBookings.has(booking.id)" (click)="cancelBooking(booking)" data-calendar-booking-cancel>
                 {{ 'booking.cancelCall' | translate }}
               </button>
             </div>
@@ -207,7 +207,7 @@
                 [matTooltip]="'calendar.downloadIcs' | translate" [attr.aria-label]="'calendar.downloadIcs' | translate">
                 <mat-icon>event</mat-icon>
               </button>
-              <button mat-button color="warn" type="button" (click)="cancelBooking(booking)">
+              <button mat-button color="warn" type="button" [disabled]="cancellingBookings.has(booking.id)" (click)="cancelBooking(booking)">
                 {{ 'booking.cancelCall' | translate }}
               </button>
             </div>
