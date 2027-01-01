@@ -6,17 +6,10 @@ import dev.swirlit.indezy.dto.NetworkDtos;
 import dev.swirlit.indezy.dto.NetworkFileDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
-import dev.swirlit.indezy.model.NetworkBookmark;
 import dev.swirlit.indezy.model.NetworkComment;
-import dev.swirlit.indezy.model.NetworkCommentLike;
-import dev.swirlit.indezy.model.NetworkLike;
 import dev.swirlit.indezy.model.NetworkMember;
-import dev.swirlit.indezy.model.NetworkCommunity;
-import dev.swirlit.indezy.model.NetworkCommunityMember;
 import dev.swirlit.indezy.model.NetworkPost;
 import dev.swirlit.indezy.model.NetworkPostDetails;
-import dev.swirlit.indezy.model.NetworkTagFollow;
-import dev.swirlit.indezy.model.enums.NetworkNotificationType;
 import dev.swirlit.indezy.model.enums.NetworkPostKind;
 import dev.swirlit.indezy.model.enums.NetworkReaction;
 import dev.swirlit.indezy.repository.NetworkBookmarkRepository;
@@ -39,22 +32,17 @@ import dev.swirlit.indezy.repository.NetworkTagFollowRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 /**
  * Members' posts (see docs/features.md#member-network): text with the #tags it names, read in the home feed (the
@@ -174,6 +162,30 @@ public class NetworkPostService {
 
     NetworkFileService filesService() {
         return files;
+    }
+
+    NetworkMemberRepository membersRepo() {
+        return members;
+    }
+
+    NetworkCommentLikeRepository commentLikesRepo() {
+        return commentLikes;
+    }
+
+    NetworkFollowRepository followRepo() {
+        return followRepository;
+    }
+
+    NetworkTagFollowRepository tagFollowsRepo() {
+        return tagFollows;
+    }
+
+    NetworkCommunityMemberRepository communityMembersRepo() {
+        return communityMembers;
+    }
+
+    AdminService adminService() {
+        return admin;
     }
 
     /** Posts the text, unless the spam score holds it for review: then nothing is published yet. */
@@ -301,37 +313,19 @@ public class NetworkPostService {
     /** A member's posts, for the members their page shows to; none of a private card to a member not following it. */
     @Transactional(readOnly = true)
     public NetworkDtos.Posts memberPosts(Long viewerId, String handle, int page) {
-        NetworkMember member = follows.visible(network.requireMember(viewerId), handle);
-        if (follows.locked(viewerId).contains(member.getUserId())) {
-            return new NetworkDtos.Posts(List.of(), Math.max(0, page), false);
-        }
-        Set<Long> closed = closedCommunities(viewerId);
-        PageRequest asked = PageRequest.of(Math.max(0, page), PAGE_SIZE);
-        if (closed.isEmpty()) {
-            return page(posts.findByAuthorIdInOrderByCreatedAtDescIdDesc(List.of(member.getUserId()), asked), viewerId);
-        }
-        return page(posts.byAuthorExcludingCommunities(member.getUserId(), closed, asked), viewerId);
+        return NetworkPostQueryHelper.memberPosts(this, viewerId, handle, page);
     }
 
     /** Every post of the account, the newest first, for its data export (without the author card: it is the account's). */
     @Transactional(readOnly = true)
     public List<NetworkDtos.Post> export(Long userId) {
-        return posts.findByAuthorIdInOrderByCreatedAtDescIdDesc(List.of(userId), Pageable.unpaged()).stream()
-            .map(post -> NetworkPostPageAssembler.toDto(post, null, userId, List.of(), NetworkPostPageAssembler.Seen.NOTHING)).toList();
+        return NetworkPostQueryHelper.export(this, userId);
     }
 
     /** What the account did on the network beyond its posts, for its data export. */
     @Transactional(readOnly = true)
     public NetworkDtos.Activity activity(Long userId) {
-        return new NetworkDtos.Activity(
-            comments.findByAuthorIdOrderByCreatedAtAsc(userId).stream()
-                .map(comment -> new NetworkDtos.ExportedComment(comment.getPostId(), comment.getParentId(), comment.getText(), comment.getCreatedAt()))
-                .toList(),
-            likes.findByUserIdOrderByCreatedAtAsc(userId).stream().map(NetworkLike::getPostId).toList(),
-            commentLikes.findByUserIdOrderByCreatedAtAsc(userId).stream().map(NetworkCommentLike::getCommentId).toList(),
-            bookmarks.findByUserIdOrderByCreatedAtDescIdDesc(userId).stream().map(NetworkBookmark::getPostId).toList(),
-            followRepository.following(userId).stream().map(NetworkMember::getHandle).toList(),
-            tagFollows.findByUserIdOrderByTagAsc(userId).stream().map(NetworkTagFollow::getTag).toList());
+        return NetworkPostQueryHelper.activity(this, userId);
     }
 
     NetworkDtos.Posts page(Page<NetworkPost> found, Long readerId) {
@@ -350,16 +344,12 @@ public class NetworkPostService {
 
     /** The author's card while they are in the network; their posts are hidden while they are away. */
     Optional<NetworkDtos.MemberCard> authorCard(Long authorId) {
-        return members.findByUserId(authorId).filter(NetworkMember::isActive).flatMap(network::liveCard);
+        return NetworkPostQueryHelper.authorCard(this, authorId);
     }
 
     /** As {@link #authorCard} for many authors, read together: none for an author no longer an active member. */
     Map<Long, Optional<NetworkDtos.MemberCard>> authorCards(Collection<Long> authorIds) {
-        List<Long> distinct = authorIds.stream().filter(Objects::nonNull).distinct().toList();
-        Map<Long, NetworkDtos.MemberCard> live = distinct.isEmpty() ? Map.of() : network.liveCards(members.findByUserIdInAndActiveTrue(distinct));
-        Map<Long, Optional<NetworkDtos.MemberCard>> cards = new HashMap<>();
-        distinct.forEach(authorId -> cards.put(authorId, Optional.ofNullable(live.get(authorId))));
-        return cards;
+        return NetworkPostQueryHelper.authorCards(this, authorIds);
     }
 
     /**
@@ -368,21 +358,7 @@ public class NetworkPostService {
      */
     @Transactional
     public NetworkDtos.Post repost(Long userId, Long postId, NetworkDtos.NewRepost request) {
-        NetworkPost read = readable(userId, postId);
-        NetworkPost original = read.getRepostOfId() == null ? read : readable(userId, read.getRepostOfId());
-        if (original.isRepostsOff()) {
-            throw new InvalidStateException("Its author turned reposts off for this post");
-        }
-        limits.post(userId);
-        NetworkPost repost = new NetworkPost();
-        repost.setAuthorId(userId);
-        repost.setRepostOfId(original.getId());
-        repost.setText(request.text() == null ? "" : request.text().strip());
-        repost.setTags(tags(repost.getText()));
-        posts.save(repost);
-        notices.notify(original.getAuthorId(), userId, NetworkNotificationType.REPOST, original.getId());
-        notices.mentions(repost.getText(), userId, repost.getId());
-        return reread(repost, userId);
+        return NetworkPostQueryHelper.repost(this, userId, postId, request);
     }
 
     /** Turns reposts of the reader's own post off, or on again. */
@@ -403,13 +379,7 @@ public class NetworkPostService {
 
     /** The private communities the reader is not in (an administrator is in every one): their posts are not theirs to read. */
     Set<Long> closedCommunities(Long readerId) {
-        List<NetworkCommunity> closed = communities.findByPrivateCommunityTrue();
-        if (closed.isEmpty() || admin.isAdmin(readerId)) {
-            return Set.of();
-        }
-        Set<Long> in = communityMembers.findByUserIdAndRemovedFalse(readerId).stream().filter(membership -> !membership.isPending())
-            .map(NetworkCommunityMember::getCommunityId).collect(Collectors.toSet());
-        return closed.stream().map(NetworkCommunity::getId).filter(id -> !in.contains(id)).collect(Collectors.toSet());
+        return NetworkPostQueryHelper.closedCommunities(this, readerId);
     }
 
     /** Saves a post the reader can read to their private list, or takes it off. */
@@ -493,14 +463,7 @@ public class NetworkPostService {
 
     /** A post the reader can read: its author in the network, neither blocking the other, nor private to them; not found otherwise. */
     NetworkPost readable(Long userId, Long postId) {
-        network.requireMember(userId);
-        NetworkPost post = posts.findById(postId).orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
-        if (authorCard(post.getAuthorId()).isEmpty() || restrictions.blockedEitherWay(userId).contains(post.getAuthorId()) ||
-            follows.locked(userId).contains(post.getAuthorId()) ||
-            post.getCommunityId() != null && closedCommunities(userId).contains(post.getCommunityId())) {
-            throw new ResourceNotFoundException(NOT_FOUND);
-        }
-        return post;
+        return NetworkPostQueryHelper.readable(this, userId, postId);
     }
 
     /** The #tags the text names, lower-case, each once and at most {@value #MAX_TAGS}. */

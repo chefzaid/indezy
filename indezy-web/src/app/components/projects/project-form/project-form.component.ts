@@ -13,7 +13,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { Subject, catchError, forkJoin, of, switchMap, takeUntil } from 'rxjs';
+import { Subject, forkJoin, switchMap, takeUntil } from 'rxjs';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { HttpErrorResponse } from '@angular/common/http';
@@ -38,7 +38,6 @@ import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-cha
 import { FREE_TEXT_MAX } from '../../../shared/utils/text-limits';
 import { countFrenchBusinessDays } from '../../../shared/utils/french-holidays';
 import { BackNavigationService } from '../../../shared/services/back-navigation.service';
-import { buildProjectPayload } from './project-form.util';
 import {
   applyPricingKindValidators,
   buildProjectContactFormGroup,
@@ -46,9 +45,15 @@ import {
   clearHiddenWorkModeFields,
   syncLostReasonForStatus
 } from './project-form-controls.helper';
-import { buildPostingImportPayload, buildProjectFormPatch } from './project-posting-prefill.helper';
+import { buildProjectFormPatch } from './project-posting-prefill.helper';
 import { ProjectInlineEntitiesHelper } from './project-inline-entities.helper';
 import { ProjectFormOfferPrefillHelper } from './project-form-offer-prefill.helper';
+import {
+  attachOptionalRecruiterContact,
+  parsePositiveIntParam,
+  partitionReferenceEntities,
+  resolveProjectSaveOperation
+} from './project-form-submission.helper';
 
 /** The value of a client or source the offer names and the workspace does not have yet: created when the form is saved. */
 export const NEW_RECORD = -1;
@@ -239,11 +244,13 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
     });
 
     if (!this.isEditMode) {
-      if (queryClientId && Number.isInteger(+queryClientId) && +queryClientId > 0) {
-        this.projectForm.patchValue({ clientId: +queryClientId });
+      const clientId = parsePositiveIntParam(queryClientId);
+      if (clientId) {
+        this.projectForm.patchValue({ clientId });
       }
-      if (queryMiddlemanId && Number.isInteger(+queryMiddlemanId) && +queryMiddlemanId > 0) {
-        this.projectForm.patchValue({ middlemanId: +queryMiddlemanId });
+      const middlemanId = parsePositiveIntParam(queryMiddlemanId);
+      if (middlemanId) {
+        this.projectForm.patchValue({ middlemanId });
       }
     }
   }
@@ -290,10 +297,10 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: ({ clients, sources, seasons }) => {
-          const byName = (a: ClientDto, b: ClientDto): number => a.companyName.localeCompare(b.companyName);
-          this.clients = clients.filter(client => client.isFinal !== false).sort(byName);
-          this.intermediaries = clients.filter(client => client.isFinal === false).sort(byName);
-          this.sources = [...sources].sort((a, b) => a.name.localeCompare(b.name));
+          const partitioned = partitionReferenceEntities(clients, sources);
+          this.clients = partitioned.clients;
+          this.intermediaries = partitioned.intermediaries;
+          this.sources = partitioned.sources;
           this.seasons = seasons;
           // A new opportunity joins the running season unless another one (or "No season") was picked.
           const seasonControl = this.projectForm.get('seasonId');
@@ -351,73 +358,35 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
     }
     if (this.projectForm.valid && !this.isSubmitting) {
       this.isSubmitting = true;
-      const formValue = blankToNull(this.projectForm.value);
-
-      const linked = this.isEditMode ? undefined : this.offerLink;
-      const fromOffer = linked?.offer;
-      // A posting of a site the feed does not collect: saved with the client and source its draft names.
-      const fromPosting = linked?.status === 'POSTING' ? linked.draft : undefined;
-      const projectData = buildProjectPayload(formValue, {
-        loadedProject: this.loadedProject,
-        freelanceId: this.currentUser?.id,
+      const { operation, projectData, fromOfferOrPosting } = resolveProjectSaveOperation({
         isEditMode: this.isEditMode,
-        fromOfferOrPosting: Boolean(fromOffer || fromPosting),
-        newRecordSentinel: NEW_RECORD
-      });
-      const postingPayload = fromPosting
-        ? buildPostingImportPayload(fromPosting, projectData, {
-          newClientIsFinal: this.newClientIsFinal,
-          newMiddlemanName: this.newMiddlemanName
-        })
-        : undefined;
-      const operation = this.isEditMode
-        ? this.projectService.update(this.projectId!, projectData)
-        : fromOffer ? this.offerService.importOffer(fromOffer.id, projectData)
-          : postingPayload ? this.offerService.importPosting(postingPayload)
-            : this.projectService.create(projectData);
+        projectId: this.projectId,
+        freelanceId: this.currentUser?.id,
+        loadedProject: this.loadedProject,
+        offerLink: this.offerLink,
+        newClientIsFinal: this.newClientIsFinal,
+        newMiddlemanName: this.newMiddlemanName,
+        newRecordSentinel: NEW_RECORD,
+        formValue: blankToNull(this.projectForm.value)
+      }, this.projectService, this.offerService);
 
       operation.pipe(
-        switchMap((saved) => {
-          const contactFirstName = (this.contactForm.get('firstName')?.value as string | null | undefined)?.trim();
-          const targetClientId = saved?.middlemanId ?? saved?.clientId ?? projectData.middlemanId ?? projectData.clientId;
-          if (!this.isEditMode && this.showContactSection && this.contactService && contactFirstName && this.contactForm.valid && targetClientId && targetClientId > 0) {
-            const c = blankToNull(this.contactForm.value);
-            return this.contactService.create({
-              firstName: contactFirstName,
-              lastName: c.lastName ?? undefined,
-              email: c.email ?? undefined,
-              phone: c.phone ?? undefined,
-              jobTitle: c.jobTitle ?? undefined,
-              clientId: targetClientId
-            }).pipe(
-              catchError((err) => {
-                console.error('Error creating recruiter contact:', err);
-                this.notificationService.error('projects.form.contactCreateError');
-                return of(null);
-              }),
-              switchMap(() => of(saved))
-            );
-          }
-          return of(saved);
-        }),
+        switchMap(saved => attachOptionalRecruiterContact(
+          saved, projectData, this.isEditMode, this.showContactSection,
+          this.contactForm, this.contactService, this.notificationService
+        )),
         takeUntil(this.destroy$)
       ).subscribe({
         next: (saved) => {
           this.notificationService.success(this.isEditMode ? 'projects.updateSuccess' : 'projects.createSuccess');
           const savedId = saved?.id ?? this.projectId;
           this.saved = true;
-          if (savedId) {
-            this.backNavigation.leaveForm(['/projects', savedId], `/projects/${savedId}`);
-          } else {
-            this.backNavigation.leaveForm(['/projects'], '/projects');
-          }
+          this.backNavigation.leaveForm(savedId ? ['/projects', savedId] : ['/projects'], savedId ? `/projects/${savedId}` : '/projects');
         },
         error: (error: HttpErrorResponse) => {
           console.error('Error saving project:', error);
-          const inPipeline = (fromOffer || fromPosting) && error?.status === 409;
-          // Changed meanwhile (in another tab, on another device): reloaded, the change is made on what is saved now.
-          const changedMeanwhile = this.isEditMode && error?.status === 409;
-          if (changedMeanwhile) {
+          const inPipeline = fromOfferOrPosting && error?.status === 409;
+          if (this.isEditMode && error?.status === 409) {
             this.notificationService.errorWithAction('errors.projectChangedMeanwhile', 'common.reload', 8000)
               .pipe(takeUntil(this.destroy$))
               .subscribe(() => {

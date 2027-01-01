@@ -19,7 +19,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, Subject, Subscription, debounceTime, finalize, forkJoin, of } from 'rxjs';
 import { TRANSLATED_PAGINATOR } from '../../shared/i18n/translated-paginator-intl';
 
-import { BillingIdentity, CURRENCY_SYMBOLS, ClientDto, Expense, Invoice, InvoiceDraft, InvoiceableReport, ProjectDto } from '../../models';
+import { BillingIdentity, CURRENCY_SYMBOLS, Expense, Invoice, InvoiceDraft, InvoiceableReport, ProjectDto } from '../../models';
 import { AuthService } from '../../services/auth/auth.service';
 import { ExpenseService } from '../../services/expense/expense.service';
 import { BillingService } from '../../services/billing/billing.service';
@@ -28,28 +28,41 @@ import { AccountingExportFormat, InvoiceService } from '../../services/invoice/i
 import { NotificationService } from '../../services/notification/notification.service';
 import { ProjectService } from '../../services/project/project.service';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
-import { copyExtension, saveBlob } from '../../shared/utils/download-file';
+import { saveBlob } from '../../shared/utils/download-file';
 import { changedMeanwhile, invoiceErrorKey } from './invoice-errors';
 import {
+  buildInvoiceDraftDialogData,
+  buildIssueDialogData,
+  buildMarkPaidDialogData,
+  formatInvoiceDownloadName,
+  formatInvoiceExportName,
+  mergePaidInvoices,
+  mergeUpdatedInvoice,
+  openInvoiceBankDialog,
+  openInvoiceDateDialog,
+  openInvoiceDraftDialog,
+  openInvoiceEmailDialog,
+  openInvoiceReminderDialog,
+  openInvoiceReportDialog,
+  resolveCreditNoteRequest,
+  resolveIssueRequest,
+  resolvePaidRequest,
+  resolveUnpaidRequest,
+  summarizeInvoiceExpenses
+} from './invoice-actions.helper';
+import {
   InvoiceFilter,
-  buildInvoiceEmailData,
   collectInvoiceFacets,
   computeInvoicesDue,
   duplicateInvoiceDraft,
   filterInvoices,
-  invoiceFileName,
   isForeignInvoice
 } from './invoice-list.util';
 import { ClientSharesComponent } from './client-shares/client-shares.component';
 import { RevenueCeilingsComponent } from './revenue-ceilings/revenue-ceilings.component';
 import { ContributionsComponent } from './contributions/contributions.component';
 import { TaxCalendarComponent } from './tax-calendar/tax-calendar.component';
-import { InvoiceBankDialogComponent, InvoiceBankDialogData } from './bank-dialog/invoice-bank-dialog.component';
-import { InvoiceDateDialogComponent, InvoiceDateDialogData, InvoicePaymentDialogResult } from './date-dialog/invoice-date-dialog.component';
-import { InvoiceDraftDialogComponent, InvoiceDraftDialogData } from './draft-dialog/invoice-draft-dialog.component';
-import { ClientEmailDialogComponent, ClientEmailDialogData } from '../../shared/components/client-email-dialog/client-email-dialog.component';
-import { paymentReminder } from './payment-reminder/payment-reminder';
-import { InvoiceReportDialogComponent } from './report-dialog/invoice-report-dialog.component';
+import { InvoicePaymentDialogResult } from './date-dialog/invoice-date-dialog.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { countKey } from '../../shared/utils/count-key';
@@ -232,16 +245,12 @@ export class InvoicesComponent implements OnInit {
       next: ({ clients, projects }) => {
         this.openingDialog = false;
         this.cdr.markForCheck();
-        const data: InvoiceDraftDialogData = { clients: this.sorted(clients), projects, invoice, draft,
-          vatRate: this.billing?.vatExempt === false ? this.billing.vatRate ?? 20 : 0,
-          defaultNotes: !invoice && !draft ? this.billing?.invoiceNotes ?? null : null,
-          rebillableExpenses: invoice?.kind === 'CREDIT_NOTE' ? [] : this.rebillableExpenses };
-        this.dialog.open(InvoiceDraftDialogComponent, { data, width: '760px', maxWidth: '95vw', autoFocus: false })
-          .afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((draft?: InvoiceDraft) => {
-            if (draft) {
-              this.saveDraft(invoice, draft);
-            }
-          });
+        const data = buildInvoiceDraftDialogData(clients, projects, this.billing, this.rebillableExpenses, invoice, draft);
+        openInvoiceDraftDialog(this.dialog, data).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(savedDraft => {
+          if (savedDraft) {
+            this.saveDraft(invoice, savedDraft);
+          }
+        });
       },
       error: () => {
         this.openingDialog = false;
@@ -262,16 +271,14 @@ export class InvoicesComponent implements OnInit {
         this.openingDialog = false;
         this.toInvoice = reports;
         this.cdr.markForCheck();
-        this.dialog.open(InvoiceReportDialogComponent, { data: reports, width: '640px', maxWidth: '95vw', autoFocus: false })
-          .afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((report?: InvoiceableReport) => {
-            if (report) {
-              this.apply(this.invoiceService.fromReport(report.projectId, report.year, report.month), 'invoices.fromReportCreated',
-                () => {
-                  this.toInvoice = this.toInvoice.filter(item => item.reportId !== report.reportId);
-                  this.cdr.markForCheck();
-                });
-            }
-          });
+        openInvoiceReportDialog(this.dialog, reports).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(report => {
+          if (report) {
+            this.apply(this.invoiceService.fromReport(report.projectId, report.year, report.month), 'invoices.fromReportCreated', () => {
+              this.toInvoice = this.toInvoice.filter(item => item.reportId !== report.reportId);
+              this.cdr.markForCheck();
+            });
+          }
+        });
       },
       error: () => {
         this.openingDialog = false;
@@ -285,54 +292,38 @@ export class InvoicesComponent implements OnInit {
     if (this.busyInvoiceIds.has(invoice.id)) {
       return;
     }
-    const today = new Date().toLocaleDateString('sv');
-    const data: InvoiceDateDialogData = { titleKey: 'invoices.issueTitle', messageKey: 'invoices.issueMessage', labelKey: 'invoices.issueDate',
-      confirmKey: 'invoices.issue', date: today, max: today };
-    this.dialog.open(InvoiceDateDialogComponent, { data, width: '420px', maxWidth: '95vw' }).afterClosed()
+    openInvoiceDateDialog<string>(this.dialog, buildIssueDialogData(new Date().toLocaleDateString('sv')))
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((date?: string) => {
+      .subscribe(date => {
         if (!date || this.busyInvoiceIds.has(invoice.id)) {
           return;
         }
         this.busyInvoiceIds.add(invoice.id);
         this.cdr.markForCheck();
-        const req = invoice.version !== undefined
-          ? this.invoiceService.issue(invoice.id, date, invoice.version)
-          : this.invoiceService.issue(invoice.id, date);
-        this.apply(req, 'invoices.issued',
-          () => {
-            this.busyInvoiceIds.delete(invoice.id);
-            this.cdr.markForCheck();
-          },
-          () => {
-            this.busyInvoiceIds.delete(invoice.id);
-            this.cdr.markForCheck();
-          });
+        const clearBusy = (): void => {
+          this.busyInvoiceIds.delete(invoice.id);
+          this.cdr.markForCheck();
+        };
+        this.apply(resolveIssueRequest(this.invoiceService, invoice, date), 'invoices.issued', clearBusy, clearBusy);
       });
   }
 
   /** Matches a bank statement with the invoices awaiting payment, then shows those marked paid from it. */
   matchStatement(): void {
-    const data: InvoiceBankDialogData = {
-      openInvoices: this.invoices.filter(inv => inv.status === 'ISSUED' && inv.kind !== 'CREDIT_NOTE' && !!inv.number)
-    };
-    this.dialog.open(InvoiceBankDialogComponent, { data, width: '680px', maxWidth: '95vw', autoFocus: false })
-      .afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((paid?: Invoice[]) => {
-        if (paid?.length) {
-          const byId = new Map(paid.map(invoice => [invoice.id, invoice]));
-          this.invoices = this.invoices.map(item => byId.get(item.id) ?? item);
-          this.taxRefreshKey++;
-          this.notifications.success(countKey('invoices.bank.done', paid.length), 4000, { count: paid.length });
-          this.cdr.markForCheck();
-        }
-      });
+    openInvoiceBankDialog(this.dialog, this.invoices).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(paid => {
+      if (paid?.length) {
+        this.invoices = mergePaidInvoices(this.invoices, paid);
+        this.taxRefreshKey++;
+        this.notifications.success(countKey('invoices.bank.done', paid.length), 4000, { count: paid.length });
+        this.cdr.markForCheck();
+      }
+    });
   }
 
   /** Opens the payment reminder of an overdue invoice, for one of its client's contacts. */
   remind(invoice: Invoice): void {
-    this.dialog.open<ClientEmailDialogComponent, ClientEmailDialogData, unknown>(ClientEmailDialogComponent,
-      { data: paymentReminder(invoice, this.translate, this.invoiceService), width: '640px', maxWidth: '95vw', autoFocus: 'first-tabbable' })
-      .afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(result => {
+    openInvoiceReminderDialog(this.dialog, invoice, this.translate, this.invoiceService)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(result => {
         if (result === 'conflict') {
           this.notifications.error('errors.recordChangedMeanwhile');
           this.reload();
@@ -348,9 +339,7 @@ export class InvoicesComponent implements OnInit {
 
   /** Opens a prefilled email dialog to send an issued invoice, deposit invoice, or credit note to one of its client's contacts. */
   sendByEmail(invoice: Invoice): void {
-    const data = buildInvoiceEmailData(invoice, this.translate, this.invoiceService);
-    this.dialog.open<ClientEmailDialogComponent, ClientEmailDialogData, unknown>(ClientEmailDialogComponent,
-      { data, width: '640px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
+    openInvoiceEmailDialog(this.dialog, invoice, this.translate, this.invoiceService);
   }
 
   /** Opens a new invoice draft prefilled from an existing invoice (preserving exchange rate, shifting period +1 month, stripping deposit deductions). */
@@ -359,35 +348,14 @@ export class InvoicesComponent implements OnInit {
   }
 
   markPaid(invoice: Invoice): void {
-    const today = new Date().toLocaleDateString('sv');
-    const remaining = invoice.remainingAmount ?? invoice.total;
-    const data: InvoiceDateDialogData = { titleKey: 'invoices.paidTitle', messageKey: 'invoices.paidMessage',
-      messageParams: { number: invoice.number }, labelKey: 'invoices.paidOn', confirmKey: 'invoices.markPaid', date: today, max: today,
-      amountLabelKey: 'invoices.paidAmount', amountHintKey: 'invoices.paidAmountHint', amount: remaining, maxAmount: remaining,
-      currencySymbol: this.symbol(invoice) };
-    this.dialog.open(InvoiceDateDialogComponent, { data, width: '420px', maxWidth: '95vw' }).afterClosed()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((result?: string | InvoicePaymentDialogResult) => {
-        if (!result) {
-          return;
-        }
-        if (typeof result === 'string') {
-          const req$ = invoice.version !== undefined
-            ? this.invoiceService.setPaid(invoice.id, result, undefined, invoice.version)
-            : this.invoiceService.setPaid(invoice.id, result);
-          this.apply(req$, 'invoices.paidDone');
-        } else if (result.amount !== null && result.amount !== undefined) {
-          const req$ = invoice.version !== undefined
-            ? this.invoiceService.setPaid(invoice.id, result.date, result.amount, invoice.version)
-            : this.invoiceService.setPaid(invoice.id, result.date, result.amount);
-          this.apply(req$, 'invoices.paidDone');
-        } else {
-          const req$ = invoice.version !== undefined
-            ? this.invoiceService.setPaid(invoice.id, result.date, undefined, invoice.version)
-            : this.invoiceService.setPaid(invoice.id, result.date);
-          this.apply(req$, 'invoices.paidDone');
-        }
-      });
+    openInvoiceDateDialog<string | InvoicePaymentDialogResult>(
+      this.dialog,
+      buildMarkPaidDialogData(invoice, new Date().toLocaleDateString('sv'), this.symbol(invoice))
+    ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(result => {
+      if (result) {
+        this.apply(resolvePaidRequest(this.invoiceService, invoice, result), 'invoices.paidDone');
+      }
+    });
   }
 
   creatingCreditNote = false;
@@ -398,10 +366,7 @@ export class InvoicesComponent implements OnInit {
       return;
     }
     this.creatingCreditNote = true;
-    const req$ = invoice.version !== undefined
-      ? this.invoiceService.creditNote(invoice.id, invoice.version)
-      : this.invoiceService.creditNote(invoice.id);
-    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    resolveCreditNoteRequest(this.invoiceService, invoice).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: note => {
         this.creatingCreditNote = false;
         this.invoices = [note, ...this.invoices];
@@ -428,10 +393,7 @@ export class InvoicesComponent implements OnInit {
     }
     this.busyInvoiceIds.add(invoice.id);
     this.cdr.markForCheck();
-    const unpaid$ = invoice.version !== undefined
-      ? this.invoiceService.setPaid(invoice.id, null, undefined, invoice.version)
-      : this.invoiceService.setPaid(invoice.id, null);
-    this.apply(unpaid$.pipe(finalize(() => {
+    this.apply(resolveUnpaidRequest(this.invoiceService, invoice).pipe(finalize(() => {
       this.busyInvoiceIds.delete(invoice.id);
       this.cdr.markForCheck();
     })), 'invoices.unpaidDone');
@@ -472,19 +434,17 @@ export class InvoicesComponent implements OnInit {
     (word ? this.invoiceService.downloadDocx(invoice.id) : this.invoiceService.downloadPdf(invoice.id))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-      next: blob => saveBlob(blob, `${invoiceFileName(invoice)}-${invoice.number ?? 'draft-' + invoice.id}.${word ? copyExtension(blob) : 'pdf'}`),
+      next: blob => saveBlob(blob, formatInvoiceDownloadName(invoice, word, blob)),
       error: () => this.notifications.error(word ? 'invoices.wordError' : 'invoices.pdfError')
     });
   }
 
   exportYear(year: number, format: AccountingExportFormat): void {
     const english = this.translate.getCurrentLang() === 'en';
-    const siren = (this.billing?.siret?.replace(/\D/g, '') ?? '').slice(0, 9);
     this.invoiceService.exportYear(year, format, english ? 'EN' : 'FR')
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-      next: blob => saveBlob(blob, format === 'FEC' ? `${siren}FEC${year}1231.txt` :
-        `${english ? 'invoices' : 'factures'}-${year}.csv`),
+      next: blob => saveBlob(blob, formatInvoiceExportName(format, year, english, this.billing?.siret)),
       error: () => this.notifications.error('invoices.exportError')
     });
   }
@@ -531,8 +491,9 @@ export class InvoicesComponent implements OnInit {
     }
     this.expenseService.list(undefined, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: expenses => {
-        this.expenseYears = [...new Set(expenses.map(e => Number((e.spentOn ?? '').slice(0, 4))).filter(y => y > 0))];
-        this.rebillableExpenses = expenses.filter(e => e.rebillable && !e.invoiceId);
+        const summary = summarizeInvoiceExpenses(expenses);
+        this.expenseYears = summary.expenseYears;
+        this.rebillableExpenses = summary.rebillableExpenses;
         this.recompute();
       },
       error: () => undefined
@@ -543,8 +504,7 @@ export class InvoicesComponent implements OnInit {
   private apply(request: Observable<Invoice>, successKey: string, saved?: () => void, failed?: (error: HttpErrorResponse) => void): void {
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: invoice => {
-        const known = this.invoices.some(item => item.id === invoice.id);
-        this.invoices = known ? this.invoices.map(item => item.id === invoice.id ? invoice : item) : [invoice, ...this.invoices];
+        this.invoices = mergeUpdatedInvoice(this.invoices, invoice);
         if (invoice.kind === 'CREDIT_NOTE' && invoice.creditedInvoiceId && invoice.status !== 'DRAFT') {
           this.reload();
         }
@@ -567,10 +527,6 @@ export class InvoicesComponent implements OnInit {
   private projects(): Observable<ProjectDto[]> {
     const user = this.auth.getUser();
     return user?.id ? this.projectService.getByFreelanceId(user.id) : of([]);
-  }
-
-  private sorted(clients: ClientDto[]): ClientDto[] {
-    return [...clients].sort((a, b) => a.companyName.localeCompare(b.companyName));
   }
 
   /** The symbol of the invoice's currency. */

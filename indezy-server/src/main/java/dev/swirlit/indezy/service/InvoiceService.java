@@ -25,7 +25,6 @@ import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.repository.PurchaseOrderRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,10 +33,8 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 /**
  * A workspace's invoices (see docs/features.md#invoices): drafts written by hand or made of a month's activity report,
@@ -78,8 +75,12 @@ public class InvoiceService {
         return this.activityReportRepository;
     }
 
-    private InvoiceDraftFactory draftFactory() {
+    InvoiceDraftFactory draftFactory() {
         return new InvoiceDraftFactory(invoices, projects, freelances, activityReports, expenses, this);
+    }
+
+    ProjectRepository projectsRepo() {
+        return projects;
     }
 
     private InvoiceIssuanceService issuance() {
@@ -162,17 +163,7 @@ public class InvoiceService {
 
     @Transactional(readOnly = true)
     public List<InvoiceDtos.Invoice> list(Long freelanceId) {
-        List<Invoice> found = invoices.findByFreelanceIdOrderByCreatedAtDesc(freelanceId);
-        // The drafts name their client as it is now: the names read at once, not one invoice at a time.
-        Map<Long, String> names = new java.util.HashMap<>();
-        clients.findAllById(found.stream().filter(invoice -> invoice.getBuyer() == null || invoice.getBuyer().getName() == null)
-            .map(Invoice::getClientId).filter(Objects::nonNull).distinct().toList())
-            .forEach(client -> names.put(client.getId(), client.getCompanyName()));
-        List<Long> creditableIds = found.stream()
-            .filter(invoice -> !invoice.isCreditNote() && invoice.getStatus() != InvoiceStatus.DRAFT)
-            .map(Invoice::getId).toList();
-        Map<Long, BigDecimal> credited = creditedTotals(creditableIds);
-        return found.stream().map(invoice -> toDto(invoice, names, credited)).toList();
+        return InvoiceLifecycleHelper.list(this, freelanceId);
     }
 
     @Transactional(readOnly = true)
@@ -186,38 +177,13 @@ public class InvoiceService {
      */
     @Transactional(readOnly = true)
     public List<DashboardStatsDto.OverdueInvoice> overdue(Long freelanceId) {
-        LocalDate today = LocalDate.now(clock.withZone(PARIS));
-        List<Invoice> overdue = invoices.findByFreelanceIdAndStatusAndDueDateBeforeOrderByDueDateAsc(freelanceId, InvoiceStatus.ISSUED, today)
-            .stream().filter(invoice -> !invoice.isCreditNote()).toList();
-        Map<Long, BigDecimal> credited = creditedTotals(overdue.stream().map(Invoice::getId).toList());
-        return overdue.stream()
-            .map(invoice -> {
-                BigDecimal due = InvoiceTotals.of(invoice.getLines()).total()
-                    .subtract(credited.getOrDefault(invoice.getId(), BigDecimal.ZERO))
-                    .subtract(Objects.requireNonNullElse(invoice.getPaidAmount(), BigDecimal.ZERO))
-                    .max(BigDecimal.ZERO);
-                return new DashboardStatsDto.OverdueInvoice(invoice.getId(), invoice.getNumber(),
-                    invoice.getBuyer() != null ? invoice.getBuyer().getName() : null,
-                    inEuros(invoice, due), invoice.getDueDate(),
-                    ChronoUnit.DAYS.between(invoice.getDueDate(), today), invoice.getRemindedOn());
-            })
-            .filter(item -> item.getTotal().signum() > 0)
-            .toList();
+        return InvoiceLifecycleHelper.overdue(this, freelanceId);
     }
 
     /** A draft written by hand, for one of the workspace's clients (and missions, when named). */
     @Transactional
     public InvoiceDtos.Invoice create(Long freelanceId, InvoiceDtos.Draft draft) {
-        Invoice invoice = new Invoice();
-        invoice.setFreelanceId(freelanceId);
-        write(invoice, draft);
-        // Only fill default notes when the caller omitted notes (null), not when intentionally cleared ("").
-        if (draft.notes() == null) {
-            invoice.setNotes(freelances.findById(freelanceId).map(BillingIdentityService::toDto).map(BillingIdentityDto::invoiceNotes).orElse(null));
-        }
-        Invoice saved = invoices.save(invoice);
-        attachExpenses(freelanceId, saved, draft.expenseIds());
-        return toDto(saved);
+        return InvoiceLifecycleHelper.create(this, freelanceId, draft);
     }
 
     /**
@@ -278,41 +244,17 @@ public class InvoiceService {
     /** Drafts a credit note with a pessimistic lock and optional optimistic-lock version check. */
     @Transactional
     public InvoiceDtos.Invoice creditNote(Long freelanceId, Long invoiceId, Long version) {
-        Invoice original = invoices.lockByIdAndFreelanceId(invoiceId, freelanceId)
-            .or(() -> invoices.findByIdAndFreelanceId(invoiceId, freelanceId))
-            .orElseThrow(() -> new ResourceNotFoundException("Invoice not found"));
-        OptimisticLocks.check(Invoice.class, invoiceId, version, original.getVersion());
-        return draftFactory().creditNote(freelanceId, original);
+        return InvoiceLifecycleHelper.creditNote(this, freelanceId, invoiceId, version);
     }
 
     @Transactional
     public InvoiceDtos.Invoice update(Long freelanceId, Long id, InvoiceDtos.Draft draft) {
-        Invoice invoice = draft(freelanceId, id);
-        if (draft.version() != null && !draft.version().equals(invoice.getVersion())) {
-            throw new ObjectOptimisticLockingFailureException(Invoice.class, id);
-        }
-        Long previousProjectId = invoice.getProjectId();
-        write(invoice, draft);
-        if (draft.expenseIds() != null || (previousProjectId != null && !Objects.equals(previousProjectId, invoice.getProjectId()))) {
-            expenses.release(invoice.getId());
-        }
-        Invoice saved = invoices.saveAndFlush(invoice);
-        attachExpenses(freelanceId, saved, draft.expenseIds());
-        return toDto(saved);
-    }
-
-    /** Links selected unbilled rebillable expenses from any month/project onto this draft invoice in one batch read. */
-    private void attachExpenses(Long freelanceId, Invoice saved, List<Long> expenseIds) {
-        InvoiceMapperHelper.attachExpenses(expenses, freelanceId, saved, expenseIds);
+        return InvoiceLifecycleHelper.update(this, freelanceId, id, draft);
     }
 
     @Transactional
     public void delete(Long freelanceId, Long id) {
-        invoices.delete(draft(freelanceId, id));
-        expenses.release(id);
-        if (projectMilestones != null) {
-            projectMilestones.releaseInvoice(id);
-        }
+        InvoiceLifecycleHelper.delete(this, freelanceId, id);
     }
 
     /**
@@ -438,10 +380,6 @@ public class InvoiceService {
             .map(note -> InvoiceTotals.of(note.getLines()).total()).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    private void write(Invoice invoice, InvoiceDtos.Draft draft) {
-        InvoiceMapperHelper.writeDraft(invoice, draft, clients, projects);
-    }
-
     /** The lines as written, trimmed and to the cent; a quantity of zero bills nothing and is refused. */
     static List<InvoiceLine> lines(List<InvoiceDtos.Line> lines) {
         return InvoiceMapperHelper.lines(lines);
@@ -472,17 +410,12 @@ public class InvoiceService {
         return InvoiceRenderingService.buyer(client);
     }
 
-    /** Batch-loads issued credit note totals keyed by credited invoice ID in one query. */
-    private Map<Long, BigDecimal> creditedTotals(List<Long> invoiceIds) {
-        return InvoiceMapperHelper.creditedTotals(invoices, invoiceIds);
-    }
-
     InvoiceDtos.Invoice toDto(Invoice invoice) {
         return toDto(invoice, null, null);
     }
 
     /** The invoice as the pages show it, its client's name and credit note totals taken from maps when read beforehand. */
-    private InvoiceDtos.Invoice toDto(Invoice invoice, Map<Long, String> names, Map<Long, BigDecimal> credited) {
+    InvoiceDtos.Invoice toDto(Invoice invoice, Map<Long, String> names, Map<Long, BigDecimal> credited) {
         return InvoiceMapperHelper.toDto(invoice, names, credited, clients, this::creditedTotal, LocalDate.now(clock.withZone(PARIS)));
     }
 
@@ -490,11 +423,6 @@ public class InvoiceService {
     @Transactional(readOnly = true)
     public InvoiceDtos.DesSummary desSummary(Long freelanceId, int year, int month) {
         return InvoiceDesCalculator.summarize(invoices.findByFreelanceIdOrderByCreatedAtDesc(freelanceId), year, month);
-    }
-
-    /** An amount of the invoice's currency in euros, at its rate. */
-    private static BigDecimal inEuros(Invoice invoice, BigDecimal amount) {
-        return InvoiceDesCalculator.inEuros(invoice, amount);
     }
 
     /** The interest and indemnity an overdue invoice is owed today, on what is left to pay of it. */

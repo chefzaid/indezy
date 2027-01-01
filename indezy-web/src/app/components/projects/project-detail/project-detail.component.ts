@@ -35,13 +35,25 @@ import {
   resolveProjectWorkModeKey
 } from './project-detail-actions.helper';
 import {
+  confirmAndDeleteProject,
+  normalizeProjectMatch,
+  openProjectAiDebriefDialog,
+  openProjectAiFitDialog,
+  openProjectAiInterviewDialog,
+  openProjectAiMessageDialog,
+  openProjectAiNegotiationDialog,
+  openProjectProspectDialog,
+  openProjectReminderEmailDialog,
+  openProjectRenameTagDialog,
+  resolveProjectStatusUpdateRequest
+} from './project-detail-ai-and-steps.helper';
+import {
   DEFAULT_DAYS_PER_YEAR,
   OfferMatch,
   PROJECT_STATUS_COLORS,
   PROJECT_STATUS_ICONS,
   ProjectDto,
   ProjectStatus,
-  AiMessageKind,
   isRefusedStatus,
   Refusal
 } from '../../../models';
@@ -54,15 +66,12 @@ import { MissionEndActionComponent } from '../mission-end-action/mission-end-act
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { MatDialog } from '@angular/material/dialog';
-import { AiAvailabilityDialogComponent } from '../../../shared/components/ai-availability-dialog/ai-availability-dialog.component';
 import { parseTechTags, skillMatchScore } from '../../../shared/utils/skill-match';
 import { UserManagementService } from '../../../services/user-management/user-management.service';
 import { AuthService } from '../../../services/auth/auth.service';
-import { RenameTagDialogComponent, RenameTagResult } from '../rename-tag-dialog/rename-tag-dialog.component';
 import { ProjectJournalComponent } from '../project-journal/project-journal.component';
 import { ProjectArchiveActionComponent } from '../project-archive-action/project-archive-action.component';
 import { ProjectEmailButtonComponent } from '../project-email/project-email-button.component';
-import { ProjectEmailDialogComponent } from '../project-email/project-email-dialog.component';
 import { ProjectStepsCardComponent } from './project-steps-card/project-steps-card.component';
 
 import { PaymentDelayComponent } from '../../../shared/components/payment-delay/payment-delay.component';
@@ -71,11 +80,6 @@ import { ContractChecklistComponent } from './contract-checklist/contract-checkl
 import { NonSolicitationNoticeComponent } from './non-solicitation-notice/non-solicitation-notice.component';
 import { CompanyHealthComponent } from '../../../shared/components/company-health/company-health.component';
 import { CompanyReputationBadgeComponent } from '../../../shared/components/company-reputation-badge/company-reputation-badge.component';
-import { AiMessageDialogComponent, AiMessageDialogData } from '../../../shared/components/ai-message-dialog/ai-message-dialog.component';
-import { AiFitDialogComponent, AiFitDialogData } from '../../../shared/components/ai-fit-dialog/ai-fit-dialog.component';
-import { AiInterviewDialogComponent, AiInterviewDialogData } from '../../../shared/components/ai-interview-dialog/ai-interview-dialog.component';
-import { AiDebriefDialogComponent, AiDebriefDialogData } from '../../../shared/components/ai-debrief-dialog/ai-debrief-dialog.component';
-import { AiNegotiationDialogComponent, AiNegotiationDialogData } from '../../../shared/components/ai-negotiation-dialog/ai-negotiation-dialog.component';
 import { DossierButtonComponent } from '../../profile/dossier-button/dossier-button.component';
 import { OfferPackComponent } from '../../offers/offer-pack/offer-pack.component';
 import { CvVersionsComponent } from '../cv-versions/cv-versions.component';
@@ -207,32 +211,15 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
     if (tags.length === 0 || !freelanceId) {
       return;
     }
-    this.dialog.open(RenameTagDialogComponent, { data: { tags }, width: '440px', maxWidth: '95vw', autoFocus: false })
-      .afterClosed()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe((result: RenameTagResult | undefined) => {
-        if (!result) {
-          return;
-        }
-        this.projectService.renameTag(freelanceId, result.from, result.to)
-          .pipe(takeUntil(this.destroy$))
-          .subscribe({
-            next: count => {
-              this.notificationService.success(countKey('projects.skills.renameSuccess', count), 3000, { count });
-              this.loadProject();
-            },
-            error: (error: HttpErrorResponse) =>
-              this.notificationService.error(error.status === 400 ? 'projects.skills.renameRefused' : 'projects.skills.renameError')
-          });
-      });
+    openProjectRenameTagDialog(
+      this.dialog, this.projectService, this.notificationService, this.destroy$, freelanceId, tags, () => this.loadProject()
+    );
   }
 
   /** Opens the AI analysis of how well this opportunity fits the profile. */
   weighFit(): void {
     if (this.project?.id) {
-      const data: AiFitDialogData = { projectId: this.project.id };
-      this.dialog.open<AiFitDialogComponent, AiFitDialogData, boolean>(AiFitDialogComponent,
-        { data, width: '720px', maxWidth: '95vw', autoFocus: false })?.afterClosed()?.pipe(takeUntil(this.destroy$)).subscribe(changed => {
+      openProjectAiFitDialog(this.dialog, this.project.id)?.afterClosed()?.pipe(takeUntil(this.destroy$)).subscribe(changed => {
         if (changed) {
           this.loadProject();
         }
@@ -243,9 +230,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
   /** Opens the AI preparation of this opportunity's next interview. */
   prepareInterview(): void {
     if (this.project?.id) {
-      const data: AiInterviewDialogData = { projectId: this.project.id };
-      this.dialog.open<AiInterviewDialogComponent, AiInterviewDialogData, boolean>(AiInterviewDialogComponent,
-        { data, width: '720px', maxWidth: '95vw', autoFocus: false })?.afterClosed()?.pipe(takeUntil(this.destroy$)).subscribe(changed => {
+      openProjectAiInterviewDialog(this.dialog, this.project.id)?.afterClosed()?.pipe(takeUntil(this.destroy$)).subscribe(changed => {
         if (changed) {
           this.stepsCard?.loadSteps();
         }
@@ -256,9 +241,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
   /** Opens the AI debrief of an interview: what comes next, the steps read again once the next round was added. */
   debriefInterview(): void {
     if (this.project?.id) {
-      const data: AiDebriefDialogData = { projectId: this.project.id, status: this.project.status, project: this.project };
-      this.dialog.open<AiDebriefDialogComponent, AiDebriefDialogData, boolean>(AiDebriefDialogComponent,
-        { data, width: '720px', maxWidth: '95vw', autoFocus: 'first-tabbable' }).afterClosed().pipe(takeUntil(this.destroy$)).subscribe(added => {
+      openProjectAiDebriefDialog(this.dialog, this.project).afterClosed().pipe(takeUntil(this.destroy$)).subscribe(added => {
         if (added) {
           this.loadProject();
           this.stepsCard?.loadSteps();
@@ -270,9 +253,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
   /** Opens the AI preparation of this opportunity's rate negotiation. */
   prepareNegotiation(): void {
     if (this.project?.id) {
-      const data: AiNegotiationDialogData = { projectId: this.project.id };
-      this.dialog.open<AiNegotiationDialogComponent, AiNegotiationDialogData, boolean>(AiNegotiationDialogComponent,
-        { data, width: '640px', maxWidth: '95vw', autoFocus: false })?.afterClosed()?.pipe(takeUntil(this.destroy$)).subscribe(changed => {
+      openProjectAiNegotiationDialog(this.dialog, this.project.id)?.afterClosed()?.pipe(takeUntil(this.destroy$)).subscribe(changed => {
         if (changed) {
           this.loadProject();
         }
@@ -282,14 +263,9 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
 
   /** Opens the AI drafter of a message about this opportunity, the kind chosen from its stage. */
   draftMessage(): void {
-    const project = this.project;
-    if (!project?.id) {
-      return;
+    if (this.project?.id) {
+      openProjectAiMessageDialog(this.dialog, this.project);
     }
-    const kind: AiMessageKind = project.status === ProjectStatus.CONTACT ? 'APPLICATION' :
-      isRefusedStatus(project.status) ? 'DECLINE' : 'FOLLOW_UP';
-    const data: AiMessageDialogData = { projectId: project.id, kind };
-    this.dialog.open(AiMessageDialogComponent, { data, width: '720px', maxWidth: '95vw', autoFocus: false });
   }
 
   ngOnInit(): void {
@@ -329,7 +305,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
             // A reminder's link (the rate review before a renewal) opens the email on its template once, then clears the URL param.
             const emailTemplate = this.route.snapshot.queryParamMap.get('email');
             if (emailTemplate) {
-              this.dialog.open(ProjectEmailDialogComponent, { data: { ...project, emailTemplate }, width: '640px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
+              openProjectReminderEmailDialog(this.dialog, project, emailTemplate);
               void this.router.navigate([], { relativeTo: this.route, queryParams: { email: null }, queryParamsHandling: 'merge', replaceUrl: true });
             }
           } else {
@@ -364,7 +340,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
       .subscribe({
         next: (match) => {
           if (this.projectId === id) {
-            this.projectMatch = match && typeof match.score === 'number' && Array.isArray(match.skills) ? match : null;
+            this.projectMatch = normalizeProjectMatch(match);
           }
         },
         error: () => {
@@ -394,13 +370,8 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
   }
 
   private persistStatus(status: ProjectStatus, refusal?: Refusal): void {
-    const projectId = this.project!.id!;
     this.isUpdatingStatus = true;
-    const version = this.project!.version;
-    const request$ = version !== undefined
-      ? this.projectService.updateStatus(projectId, status, refusal, version)
-      : this.projectService.updateStatus(projectId, status, refusal);
-    request$
+    resolveProjectStatusUpdateRequest(this.projectService, this.project!, status, refusal)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (updated) => {
@@ -449,35 +420,11 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
 
   onDelete(): void {
     if (!this.project) { return; }
-    
-    const project = this.project;
-    if (this.isDeleting) {
-      return;
-    }
-    this.confirmDialog.confirm({
-      messageKey: 'projects.confirmDelete',
-      messageParams: { name: project.role },
-      danger: true
-    }).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
-      if (!confirmed || this.isDeleting) {
-        return;
-      }
-      this.isDeleting = true;
-      this.projectService.delete(project.id!)
-        .pipe(takeUntil(this.destroy$))
-        .subscribe({
-          next: () => {
-            this.isDeleting = false;
-            this.notificationService.success('projects.deleteSuccess');
-            void this.router.navigate(['/projects']);
-          },
-          error: (error) => {
-            this.isDeleting = false;
-            console.error('Error deleting project:', error);
-            this.notificationService.error('errors.deletingProject');
-          }
-        });
-    });
+    confirmAndDeleteProject(
+      this.confirmDialog, this.projectService, this.notificationService, this.destroy$,
+      this.project, () => this.isDeleting, deleting => { this.isDeleting = deleting; },
+      () => { void this.router.navigate(['/projects']); }
+    );
   }
 
   isDeleting = false;
@@ -495,7 +442,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
 
   /** Turned down: the prospection emails to the ESN contacts open at once, to find the next mission. */
   prospect(): void {
-    this.dialog.open(AiAvailabilityDialogComponent, { width: '720px', maxWidth: '95vw', autoFocus: false, data: { prospect: true } });
+    openProjectProspectDialog(this.dialog);
   }
 
   getStatusColor(status?: ProjectStatus): string {

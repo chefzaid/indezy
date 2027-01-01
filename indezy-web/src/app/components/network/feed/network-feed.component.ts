@@ -33,11 +33,22 @@ import {
   feedPostErrorKey,
   resolveFeedScheduleIso
 } from './network-feed-composer.helper';
+import {
+  collectUnmatchedMissionIds,
+  confirmAndDeleteFeedPost,
+  confirmAndResetForYouDismissals,
+  dismissFeedPostWithUndo,
+  followSuggestedMember,
+  preferredFeedScrollBehavior,
+  readAndClearSharedDraft,
+  resolveCreateDraftRequest,
+  resolveFeedPageRequest
+} from './network-feed-stream.helper';
 import { CapabilitiesService } from '../../../services/admin/capabilities.service';
 import { NetworkService } from '../../../services/network/network.service';
 import { ConfidentialityGuardService } from '../confidentiality/confidentiality-guard.service';
 import { PostKindFieldsComponent } from '../post-kind/post-kind-fields.component';
-import { NetworkShare, SHARE_STATE } from '../share/share-to-network.component';
+import { NetworkShare } from '../share/share-to-network.component';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { FilePickerComponent } from '../files/file-picker.component';
@@ -156,29 +167,14 @@ export class NetworkFeedComponent implements OnInit {
 
   /** Resets all For you "Not interested" dismissals and reloads the For you feed. */
   resetDismissed(): void {
-    if (this.resettingDismissed) {
-      return;
-    }
-    this.confirm.confirm({
-      messageKey: 'network.feed.resetDismissedConfirm',
-      confirmKey: 'common.confirm'
-    }).subscribe(confirmed => {
-      if (!confirmed || this.resettingDismissed) {
-        return;
-      }
-      this.resettingDismissed = true;
-      this.network.resetForYouDismissals().subscribe({
-        next: () => {
-          this.resettingDismissed = false;
-          this.notifications.success('network.feed.dismissalsReset');
-          this.load(0);
-        },
-        error: () => {
-          this.resettingDismissed = false;
-          this.notifications.error('network.feed.postError');
-        }
-      });
-    });
+    confirmAndResetForYouDismissals(
+      this.confirm,
+      this.network,
+      this.notifications,
+      () => this.resettingDismissed,
+      busy => { this.resettingDismissed = busy; },
+      () => this.load(0)
+    );
   }
 
   /** Why a member is suggested, in words. */
@@ -199,8 +195,7 @@ export class NetworkFeedComponent implements OnInit {
 
   /** Fills the composer with what another page shared, to read again before publishing. */
   private prefill(): void {
-    const state = history.state as Record<string, unknown> | null;
-    const share = state?.[SHARE_STATE] as NetworkShare | undefined;
+    const share = readAndClearSharedDraft();
     if (!share) {
       return;
     }
@@ -209,7 +204,6 @@ export class NetworkFeedComponent implements OnInit {
     if (NetworkFeedComponent.onPhone()) {
       this.openComposer();
     }
-    history.replaceState({ ...state, [SHARE_STATE]: null }, '');
   }
 
   /** Whether the screen is a phone's, where the composer opens full screen. */
@@ -234,42 +228,22 @@ export class NetworkFeedComponent implements OnInit {
 
   /** Follows a suggested member, who leaves the suggestions, and reads the feed again with their posts. */
   follow(suggestion: MemberSuggestion): void {
-    const handle = suggestion.card.handle;
-    if (this.followingHandles.has(handle)) {
-      return;
-    }
-    this.followingHandles.add(handle);
-    this.network.follow(handle).subscribe({
-      next: () => {
-        this.followingHandles.delete(handle);
-        this.suggestions = this.suggestions.filter(item => item !== suggestion);
-        this.load(0);
-      },
-      error: (error: HttpErrorResponse) => {
-        this.followingHandles.delete(handle);
-        this.notifications.error(error.status === 429 ? 'network.page.tooManyFollows' : 'network.page.followError');
-      }
+    followSuggestedMember(this.network, this.notifications, this.followingHandles, suggestion, () => {
+      this.suggestions = this.suggestions.filter(item => item !== suggestion);
+      this.load(0);
     });
   }
 
   /** **Not interested**: the post leaves For you at once, **Undo** bringing it back where it was. */
   notInterested(post: NetworkPost): void {
-    const at = this.posts.indexOf(post);
-    this.network.notInterested(post.id, true).subscribe({
-      next: () => {
-        this.posts = this.posts.filter(item => item !== post);
-        this.notifications.successWithAction('network.post.notInterestedDone', 'network.post.undo').subscribe(() =>
-          this.network.notInterested(post.id, false).subscribe({
-            next: () => {
-              const posts = [...this.posts];
-              posts.splice(Math.max(0, at), 0, post);
-              this.posts = posts;
-            },
-            error: () => this.notifications.error('network.feed.postError')
-          }));
-      },
-      error: () => this.notifications.error('network.feed.postError')
-    });
+    dismissFeedPostWithUndo(
+      this.network,
+      this.notifications,
+      post,
+      this.posts.indexOf(post),
+      () => this.posts,
+      posts => { this.posts = posts; }
+    );
   }
 
   /** The **Missions** tab's filters; changed, the tab is read again from its first page. */
@@ -306,7 +280,7 @@ export class NetworkFeedComponent implements OnInit {
 
   /** Reads how the missions just shown fit the profile. */
   private loadMatches(shown: NetworkPost[]): void {
-    const ids = shown.filter(post => post.kind === 'MISSION' && !(post.id in this.matches)).map(post => post.id);
+    const ids = collectUnmatchedMissionIds(shown, this.matches);
     if (!ids.length) {
       return;
     }
@@ -403,8 +377,7 @@ export class NetworkFeedComponent implements OnInit {
   showNewer(): void {
     this.newer = 0;
     this.load(0);
-    const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    this.feedTop?.nativeElement.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+    this.feedTop?.nativeElement.scrollIntoView({ behavior: preferredFeedScrollBehavior(), block: 'start' });
   }
 
   load(page: number): void {
@@ -418,11 +391,7 @@ export class NetworkFeedComponent implements OnInit {
     if (activeTab === 'missions' && page === 0) {
       this.loadBoardOffers();
     }
-    const req$ = activeTab === 'forYou'
-      ? this.network.forYou(page)
-      : activeTab === 'missions'
-        ? this.network.missions(page, this.missionFilters.getRawValue())
-        : this.network.feed(page);
+    const req$ = resolveFeedPageRequest(this.network, activeTab, page, this.missionFilters.getRawValue());
     this.feedSub = req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: found => {
         if (this.tab !== activeTab) {
@@ -511,13 +480,15 @@ export class NetworkFeedComponent implements OnInit {
     }
     const at = resolveFeedScheduleIso(this.scheduleAt.value);
     this.isPosting = true;
-    const kind = this.kindFields?.kind.value ?? 'POST';
-    const facts = this.kindFields?.facts() ?? null;
-    const poll = this.kindFields?.poll() ?? null;
-    const refs = this.filePicker?.refs() ?? [];
-    const save$ = kind === 'POST' && !facts && !poll && refs.length === 0
-      ? this.network.createDraft(text, at)
-      : this.network.createDraft(text, at, kind, facts, poll, refs);
+    const save$ = resolveCreateDraftRequest(
+      this.network,
+      text,
+      at,
+      this.kindFields?.kind.value ?? 'POST',
+      this.kindFields?.facts() ?? null,
+      this.kindFields?.poll() ?? null,
+      this.filePicker?.refs() ?? []
+    );
     save$.subscribe({
       next: () => {
         this.isPosting = false;
@@ -537,17 +508,8 @@ export class NetworkFeedComponent implements OnInit {
   }
 
   remove(post: NetworkPost): void {
-    this.confirm.confirm({ messageKey: 'network.feed.deleteConfirm', confirmKey: 'common.delete', danger: true }).subscribe(confirmed => {
-      if (!confirmed) {
-        return;
-      }
-      this.network.deletePost(post.id).subscribe({
-        next: () => {
-          this.posts = this.posts.filter(item => item.id !== post.id);
-          this.notifications.success('network.feed.deleted');
-        },
-        error: () => this.notifications.error('common.deleteError')
-      });
+    confirmAndDeleteFeedPost(this.confirm, this.network, this.notifications, post, () => {
+      this.posts = this.posts.filter(item => item.id !== post.id);
     });
   }
 }

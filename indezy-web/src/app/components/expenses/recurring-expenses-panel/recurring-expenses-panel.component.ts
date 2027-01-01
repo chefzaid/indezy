@@ -18,8 +18,17 @@ import { RecurringExpenseService } from '../../../services/expense/recurring-exp
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { CopyService } from '../../../shared/services/copy.service';
-
-const VAT_RATES = [0, 5.5, 10, 20];
+import {
+  COMMON_EXPENSE_CATEGORIES,
+  VAT_RATES,
+  buildRecurringExpensePayload,
+  defaultExpenseVatRate,
+  effectiveForwardedDraftAmount,
+  handleRecurringConflictOrError,
+  resolveConfirmForwardedRequest,
+  resolveConfirmRecurringRequest,
+  resolveDismissForwardedRequest
+} from './forwarded-expense-drafts.helper';
 
 @Component({
   selector: 'app-recurring-expenses-panel',
@@ -237,9 +246,7 @@ export class RecurringExpensesPanelComponent implements OnInit {
   readonly dayOfMonth = signal<number>(1);
 
   readonly vatRates = VAT_RATES;
-  readonly commonCategories: ExpenseCategory[] = [
-    'SOFTWARE', 'PHONE_INTERNET', 'COWORKING', 'BANK_FEES', 'INSURANCE', 'FEES', 'PUBLIC_TRANSPORT', 'OTHER'
-  ];
+  readonly commonCategories: ExpenseCategory[] = COMMON_EXPENSE_CATEGORIES;
 
   ngOnInit(): void {
     this.billing?.identity?.().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -256,13 +263,7 @@ export class RecurringExpensesPanelComponent implements OnInit {
   }
 
   defaultVatFor(cat: ExpenseCategory): number {
-    if (this.vatExempt() || cat === 'BANK_FEES' || cat === 'INSURANCE') {
-      return 0;
-    }
-    if (cat === 'PUBLIC_TRANSPORT') {
-      return 10;
-    }
-    return 20;
+    return defaultExpenseVatRate(this.vatExempt(), cat);
   }
 
   onCategoryChange(cat: ExpenseCategory): void {
@@ -279,27 +280,14 @@ export class RecurringExpensesPanelComponent implements OnInit {
     this.loadForwardedSub = this.service.listForwarded().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: rows => this.forwarded.set(rows), error: () => undefined });
   }
 
-  private normalizedDay(): number {
-    const raw = Number(this.dayOfMonth());
-    if (!Number.isFinite(raw)) {
-      return 1;
-    }
-    return Math.min(28, Math.max(1, Math.round(raw)));
-  }
-
   addRecurring(): void {
     const lbl = this.label().trim();
     const amt = this.amountTtc();
     if (this.busy() || !lbl || !amt || amt <= 0) { return; }
     this.busy.set(true);
-    this.service.createRecurring({
-      label: lbl,
-      category: this.category(),
-      amountTtc: amt,
-      vatRate: this.vatRate(),
-      frequency: this.frequency(),
-      dayOfMonth: this.normalizedDay()
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.service.createRecurring(buildRecurringExpensePayload(
+      lbl, this.category(), amt, this.vatRate(), this.frequency(), this.dayOfMonth()
+    )).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: created => {
         this.busy.set(false);
         this.recurring.set([created, ...this.recurring()]);
@@ -336,15 +324,9 @@ export class RecurringExpensesPanelComponent implements OnInit {
     const amt = this.amountTtc();
     if (this.busy() || id === null || !lbl || !amt || amt <= 0) { return; }
     this.busy.set(true);
-    this.service.updateRecurring(id, {
-      label: lbl,
-      category: this.category(),
-      amountTtc: amt,
-      vatRate: this.vatRate(),
-      frequency: this.frequency(),
-      dayOfMonth: this.normalizedDay(),
-      ...(this.editingVersion !== undefined ? { version: this.editingVersion } : {})
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.service.updateRecurring(id, buildRecurringExpensePayload(
+      lbl, this.category(), amt, this.vatRate(), this.frequency(), this.dayOfMonth(), this.editingVersion
+    )).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
         this.busy.set(false);
         this.recurring.set(this.recurring().map(r => r.id === id ? updated : r));
@@ -353,13 +335,7 @@ export class RecurringExpensesPanelComponent implements OnInit {
       },
       error: (error: { status?: number }) => {
         this.busy.set(false);
-        if (error?.status === 409) {
-          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(() => this.load());
-          return;
-        }
-        this.notifications.error('expenses.recurring.saveError');
+        handleRecurringConflictOrError(error, this.notifications, this.destroyRef, 'expenses.recurring.saveError', () => this.load());
       }
     });
   }
@@ -376,10 +352,7 @@ export class RecurringExpensesPanelComponent implements OnInit {
   confirmRecurring(item: RecurringExpense): void {
     if (this.busy()) { return; }
     this.busy.set(true);
-    const req = item.version !== undefined
-      ? this.service.confirmRecurring(item.id, undefined, item.version)
-      : this.service.confirmRecurring(item.id);
-    req.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    resolveConfirmRecurringRequest(this.service, item).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busy.set(false);
         this.notifications.success('expenses.recurring.confirmed');
@@ -388,13 +361,7 @@ export class RecurringExpensesPanelComponent implements OnInit {
       },
       error: (error: { status?: number }) => {
         this.busy.set(false);
-        if (error?.status === 409) {
-          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(() => this.load());
-          return;
-        }
-        this.notifications.error('expenses.recurring.confirmError');
+        handleRecurringConflictOrError(error, this.notifications, this.destroyRef, 'expenses.recurring.confirmError', () => this.load());
       }
     });
   }
@@ -430,18 +397,14 @@ export class RecurringExpensesPanelComponent implements OnInit {
   }
 
   effectiveForwardedAmount(draft: ForwardedExpenseDraft): number | undefined {
-    const val = draft.amountTtc ?? this.forwardedAmounts()[draft.id] ?? null;
-    return val && val > 0 ? val : undefined;
+    return effectiveForwardedDraftAmount(draft, this.forwardedAmounts());
   }
 
   confirmForwarded(draft: ForwardedExpenseDraft): void {
     if (this.busy()) { return; }
     const amount = this.effectiveForwardedAmount(draft);
     this.busy.set(true);
-    const req = draft.version !== undefined
-      ? this.service.confirmForwarded(draft.id, amount, draft.version)
-      : this.service.confirmForwarded(draft.id, amount);
-    req.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    resolveConfirmForwardedRequest(this.service, draft, amount).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busy.set(false);
         this.forwarded.set(this.forwarded().filter(d => d.id !== draft.id));
@@ -450,13 +413,7 @@ export class RecurringExpensesPanelComponent implements OnInit {
       },
       error: (error: { status?: number }) => {
         this.busy.set(false);
-        if (error?.status === 409) {
-          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(() => this.load());
-          return;
-        }
-        this.notifications.error('expenses.forwarded.confirmError');
+        handleRecurringConflictOrError(error, this.notifications, this.destroyRef, 'expenses.forwarded.confirmError', () => this.load());
       }
     });
   }
@@ -470,23 +427,14 @@ export class RecurringExpensesPanelComponent implements OnInit {
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (!confirmed || this.busy()) { return; }
       this.busy.set(true);
-      const req = draft.version !== undefined
-        ? this.service.dismissForwarded(draft.id, draft.version)
-        : this.service.dismissForwarded(draft.id);
-      req.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      resolveDismissForwardedRequest(this.service, draft).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.busy.set(false);
           this.forwarded.set(this.forwarded().filter(d => d.id !== draft.id));
         },
         error: (error: { status?: number }) => {
           this.busy.set(false);
-          if (error?.status === 409) {
-            this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
-              .pipe(takeUntilDestroyed(this.destroyRef))
-              .subscribe(() => this.load());
-            return;
-          }
-          this.notifications.error('expenses.forwarded.dismissError');
+          handleRecurringConflictOrError(error, this.notifications, this.destroyRef, 'expenses.forwarded.dismissError', () => this.load());
         }
       });
     });

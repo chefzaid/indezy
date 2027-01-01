@@ -29,7 +29,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
-import java.util.TreeMap;
 import java.util.function.Function;
 
 /**
@@ -150,7 +149,7 @@ public class DashboardStatsService {
             .filter(p -> p.getStatus() != null && p.getStatus().isRefused() && p.getLostReason() != null)
             .forEach(p -> lostReasonsBreakdown.merge(p.getLostReason().name(), 1L, Long::sum));
 
-        List<DashboardStatsDto.DailyRateRange> dailyRateRanges = buildDailyRateRanges(projects);
+        List<DashboardStatsDto.DailyRateRange> dailyRateRanges = DashboardStatsMetricsHelper.buildDailyRateRanges(projects);
 
         // Accepted missions only: what they are worth over their whole period, and what they still bring from today.
         // Today in France, as invoices and activity reports are dated, whatever the container's zone.
@@ -241,12 +240,12 @@ public class DashboardStatsService {
             .expiringDocuments(complianceDocumentService.expiring(freelanceId))
             .trainingFundingDue(trainings == null ? List.of() : trainings.fundingDue(freelanceId))
             .expiringCertifications(trainings == null ? List.of() : trainings.expiringCertifications(freelanceId))
-            .taxReminders(buildTaxReminders(freelanceId, today))
-            .upcomingBookings(buildUpcomingBookings(freelanceId))
-            .expiringQuotes(buildExpiringQuotes(freelanceId, today))
-            .unsubmittedReports(buildUnsubmittedReports(freelanceId, missions, today))
-            .pendingTestimonials(buildPendingTestimonials(freelanceId))
-            .ytdFinancials(buildYtdFinancials(freelanceId, today.getYear()))
+            .taxReminders(DashboardStatsMetricsHelper.buildTaxReminders(contributionService, taxCalendarService, freelanceId, today))
+            .upcomingBookings(DashboardStatsMetricsHelper.buildUpcomingBookings(bookingRepository, clock, freelanceId))
+            .expiringQuotes(DashboardStatsMetricsHelper.buildExpiringQuotes(quoteRepository, clientRepository, freelanceId, today))
+            .unsubmittedReports(DashboardStatsMetricsHelper.buildUnsubmittedReports(activityReportRepository, freelanceId, missions, today))
+            .pendingTestimonials(DashboardStatsMetricsHelper.buildPendingTestimonials(testimonialRepository, freelanceId))
+            .ytdFinancials(DashboardStatsMetricsHelper.buildYtdFinancials(invoiceRepository, expenseRepository, freelanceId, today.getYear()))
             .skillTrends(DashboardAnalytics.buildSkillTrends(projects))
             .processDurations(DashboardAnalytics.buildProcessDurations(projects, signatures))
             .trends(DashboardTrends.build(projects, heatmapSteps, signatures, today))
@@ -285,201 +284,9 @@ public class DashboardStatsService {
             .toList();
     }
 
-    private static boolean hasPositiveDailyRate(Project project) {
+    static boolean hasPositiveDailyRate(Project project) {
         return project.getPricingKind() != dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT &&
             project.getDailyRate() != null && project.getDailyRate() > 0;
-    }
-
-    /** Collects TO_DECLARE URSSAF periods and tax calendar deadlines falling within the next 30 days. */
-    private List<DashboardStatsDto.TaxReminder> buildTaxReminders(Long freelanceId, LocalDate today) {
-        java.util.ArrayList<DashboardStatsDto.TaxReminder> reminders = new java.util.ArrayList<>();
-        if (contributionService != null) {
-            List<Integer> years = today.getMonthValue() == 1 ? List.of(today.getYear() - 1, today.getYear()) : List.of(today.getYear());
-            for (int year : years) {
-                ContributionService.Estimate estimate = contributionService.estimate(freelanceId, year);
-                for (ContributionService.Period period : estimate.periods()) {
-                    if (period.state() == ContributionService.PeriodState.TO_DECLARE) {
-                        String label = period.from().toString() + ".." + period.to().toString();
-                        reminders.add(new DashboardStatsDto.TaxReminder("URSSAF", period.dueOn(), false, period.contributions(), label));
-                    }
-                }
-            }
-        }
-        if (taxCalendarService != null) {
-            LocalDate horizon = today.plusDays(30);
-            for (TaxCalendarService.Deadline deadline : taxCalendarService.upcoming(freelanceId)) {
-                if (!deadline.dueOn().isAfter(horizon)) {
-                    String label = deadline.covers() == null ? null : deadline.covers().toString();
-                    reminders.add(new DashboardStatsDto.TaxReminder(deadline.kind().name(), deadline.dueOn(), deadline.monthOnly(),
-                        deadline.amount(), label));
-                }
-            }
-        }
-        reminders.sort(java.util.Comparator.comparing(DashboardStatsDto.TaxReminder::getDueOn));
-        return reminders;
-    }
-
-    private List<DashboardStatsDto.UpcomingBooking> buildUpcomingBookings(Long freelanceId) {
-        if (bookingRepository == null) {
-            return List.of();
-        }
-        java.time.Instant now = clock.instant();
-        java.time.Instant until = now.plus(DashboardReminders.UPCOMING_INTERVIEW_DAYS, java.time.temporal.ChronoUnit.DAYS);
-        return bookingRepository.findByFreelanceIdAndEndsAtAfterOrderByStartsAtAsc(freelanceId, now).stream()
-            .filter(booking -> booking.getCancelledAt() == null && booking.getStartsAt() != null && !booking.getStartsAt().isAfter(until))
-            .map(booking -> new DashboardStatsDto.UpcomingBooking(
-                booking.getId(), booking.getName(), booking.getCompany(), booking.getStartsAt(),
-                booking.getContactId(), booking.getProjectId()))
-            .toList();
-    }
-
-    private List<DashboardStatsDto.ExpiringQuote> buildExpiringQuotes(Long freelanceId, LocalDate today) {
-        if (quoteRepository == null) {
-            return List.of();
-        }
-        Map<Long, String> clientNames = new java.util.HashMap<>();
-        if (clientRepository != null) {
-            clientRepository.findByFreelanceId(freelanceId).forEach(c -> {
-                if (c.getId() != null) {
-                    clientNames.put(c.getId(), c.getCompanyName());
-                }
-            });
-        }
-        LocalDate horizon = today.plusDays(14);
-        LocalDate earliest = today.minusDays(30);
-        return quoteRepository.findByFreelanceIdOrderByCreatedAtDesc(freelanceId).stream()
-            .filter(quote -> quote.getStatus() == dev.swirlit.indezy.model.enums.QuoteStatus.SENT &&
-                quote.getValidUntil() != null && !quote.getValidUntil().isAfter(horizon) && !quote.getValidUntil().isBefore(earliest))
-            .sorted(java.util.Comparator.comparing(dev.swirlit.indezy.model.Quote::getValidUntil))
-            .map(quote -> {
-                java.math.BigDecimal total = InvoiceTotals.of(quote.getLines()).total();
-                long daysLeft = java.time.temporal.ChronoUnit.DAYS.between(today, quote.getValidUntil());
-                String buyerName = quote.getBuyer() != null && quote.getBuyer().getName() != null ?
-                    quote.getBuyer().getName() : clientNames.get(quote.getClientId());
-                return new DashboardStatsDto.ExpiringQuote(quote.getId(), quote.getNumber(),
-                    buyerName, total, quote.getValidUntil(), daysLeft);
-            })
-            .toList();
-    }
-
-    private List<DashboardStatsDto.UnsubmittedReport> buildUnsubmittedReports(Long freelanceId, List<Project> missions, LocalDate today) {
-        if (activityReportRepository == null || missions.isEmpty()) {
-            return List.of();
-        }
-        java.time.YearMonth prev = java.time.YearMonth.from(today).minusMonths(1);
-        LocalDate monthStart = prev.atDay(1);
-        LocalDate monthEnd = prev.atEndOfMonth();
-        Map<Long, dev.swirlit.indezy.model.ActivityReport> byProject = new java.util.HashMap<>();
-        activityReportRepository.findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(freelanceId).stream()
-            .filter(r -> r.getProject() != null && r.getReportYear() == prev.getYear() && r.getReportMonth() == prev.getMonthValue())
-            .forEach(r -> byProject.put(r.getProject().getId(), r));
-        java.util.ArrayList<DashboardStatsDto.UnsubmittedReport> missing = new java.util.ArrayList<>();
-        for (Project project : missions) {
-            if (project.getArchivedAt() != null || project.getPricingKind() == dev.swirlit.indezy.model.enums.OfferPricingKind.FORFAIT) {
-                continue;
-            }
-            if (project.getStartDate() == null || project.getStartDate().isAfter(monthEnd)) {
-                continue;
-            }
-            LocalDate last = project.lastDay();
-            if (last != null && last.isBefore(monthStart)) {
-                continue;
-            }
-            dev.swirlit.indezy.model.ActivityReport existing = byProject.get(project.getId());
-            if (existing == null || existing.getStatus().isEditable()) {
-                missing.add(new DashboardStatsDto.UnsubmittedReport(
-                    project.getId(), project.getRole(),
-                    project.getClient() == null ? null : project.getClient().getCompanyName(),
-                    prev.getYear(), prev.getMonthValue(), existing != null));
-            }
-        }
-        return missing;
-    }
-
-    private List<DashboardStatsDto.PendingTestimonial> buildPendingTestimonials(Long freelanceId) {
-        if (testimonialRepository == null) {
-            return List.of();
-        }
-        return testimonialRepository.findByFreelanceIdAndStatusOrderByReceivedAtDesc(
-                freelanceId, dev.swirlit.indezy.model.enums.TestimonialStatus.RECEIVED).stream()
-            .map(t -> new DashboardStatsDto.PendingTestimonial(t.getId(), t.getAuthorName(), t.getAuthorTitle(), t.getReceivedAt()))
-            .toList();
-    }
-
-    private DashboardStatsDto.YtdFinancials buildYtdFinancials(Long freelanceId, int year) {
-        if (invoiceRepository == null && expenseRepository == null) {
-            return null;
-        }
-        java.math.BigDecimal invoicedHt = java.math.BigDecimal.ZERO;
-        java.math.BigDecimal paidTtc = java.math.BigDecimal.ZERO;
-        java.math.BigDecimal unpaidTtc = java.math.BigDecimal.ZERO;
-        java.math.BigDecimal creditNotesHt = java.math.BigDecimal.ZERO;
-        if (invoiceRepository != null) {
-            List<dev.swirlit.indezy.model.Invoice> allInvoices = invoiceRepository.findByFreelanceIdOrderByCreatedAtDesc(freelanceId);
-            Map<Long, java.math.BigDecimal> creditedTtcByOriginal = new java.util.HashMap<>();
-            for (dev.swirlit.indezy.model.Invoice inv : allInvoices) {
-                if (inv.getStatus() != dev.swirlit.indezy.model.enums.InvoiceStatus.DRAFT &&
-                        inv.isCreditNote() && inv.getCreditedInvoiceId() != null) {
-                    InvoiceTotals noteTotals = InvoiceTotals.inEuros(inv);
-                    if (noteTotals == null) {
-                        noteTotals = InvoiceTotals.of(inv.getLines());
-                    }
-                    creditedTtcByOriginal.merge(inv.getCreditedInvoiceId(), noteTotals.total(), java.math.BigDecimal::add);
-                }
-            }
-            for (dev.swirlit.indezy.model.Invoice invoice : allInvoices) {
-                if (invoice.getStatus() == dev.swirlit.indezy.model.enums.InvoiceStatus.DRAFT ||
-                    invoice.getIssueDate() == null || invoice.getIssueDate().getYear() != year) {
-                    continue;
-                }
-                InvoiceTotals totals = InvoiceTotals.inEuros(invoice);
-                if (totals == null) {
-                    totals = InvoiceTotals.of(invoice.getLines());
-                }
-                if (invoice.getKind() == dev.swirlit.indezy.model.enums.InvoiceKind.CREDIT_NOTE) {
-                    creditNotesHt = creditNotesHt.add(totals.excludingVat());
-                    invoicedHt = invoicedHt.subtract(totals.excludingVat());
-                } else {
-                    invoicedHt = invoicedHt.add(totals.excludingVat());
-                    java.math.BigDecimal creditedTtc = invoice.getId() == null ? java.math.BigDecimal.ZERO :
-                        creditedTtcByOriginal.getOrDefault(invoice.getId(), java.math.BigDecimal.ZERO);
-                    java.math.BigDecimal netTtc = totals.total().subtract(creditedTtc).max(java.math.BigDecimal.ZERO);
-                    if (invoice.getStatus() == dev.swirlit.indezy.model.enums.InvoiceStatus.PAID) {
-                        paidTtc = paidTtc.add(netTtc);
-                    } else if (invoice.getStatus() == dev.swirlit.indezy.model.enums.InvoiceStatus.ISSUED) {
-                        java.math.BigDecimal rawPaid = invoice.getPaidAmount() == null ? java.math.BigDecimal.ZERO : invoice.getPaidAmount();
-                        java.math.BigDecimal paidEur = invoice.getCurrency() == dev.swirlit.indezy.model.enums.InvoiceCurrency.EUR ||
-                            invoice.getExchangeRate() == null ? rawPaid : InvoiceTotals.euros(rawPaid, invoice.getExchangeRate());
-                        paidTtc = paidTtc.add(paidEur.min(netTtc));
-                        unpaidTtc = unpaidTtc.add(netTtc.subtract(paidEur).max(java.math.BigDecimal.ZERO));
-                    }
-                }
-            }
-        }
-        java.math.BigDecimal expensesTtc = java.math.BigDecimal.ZERO;
-        if (expenseRepository != null) {
-            for (dev.swirlit.indezy.model.Expense expense : expenseRepository.findByFreelanceIdOrderBySpentOnDescIdDesc(freelanceId)) {
-                if (expense.getSpentOn() != null && expense.getSpentOn().getYear() == year && expense.getAmount() != null) {
-                    expensesTtc = expensesTtc.add(expense.getAmount());
-                }
-            }
-        }
-        return new DashboardStatsDto.YtdFinancials(year, invoicedHt, paidTtc, unpaidTtc, creditNotesHt, expensesTtc);
-    }
-
-    private List<DashboardStatsDto.DailyRateRange> buildDailyRateRanges(List<Project> projects) {
-        Map<Integer, Long> counts = new TreeMap<>();
-        for (Project project : projects) {
-            if (hasPositiveDailyRate(project)) {
-                counts.merge(project.getDailyRate(), 1L, Long::sum);
-            }
-        }
-        return counts.entrySet().stream()
-            .map(entry -> DashboardStatsDto.DailyRateRange.builder()
-                .label(entry.getKey().toString())
-                .count(entry.getValue())
-                .build())
-            .toList();
     }
 
     /** Optional: without the training record, no funding request is pointed out. */

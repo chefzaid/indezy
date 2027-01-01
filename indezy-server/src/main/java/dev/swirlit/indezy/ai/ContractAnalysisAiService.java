@@ -17,33 +17,25 @@ import dev.swirlit.indezy.media.MalwareScanner;
 import dev.swirlit.indezy.model.ContractCheck;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.enums.ContractPoint;
-import dev.swirlit.indezy.pdf.DocxParagraphs;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.service.PurchaseOrderService;
 import dev.swirlit.indezy.service.Transactions;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.pdfbox.Loader;
-import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
-import org.apache.pdfbox.text.PDFTextStripper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -57,7 +49,6 @@ public class ContractAnalysisAiService {
 
     public static final int MAX_BYTES = 10 * 1024 * 1024;
     static final int MAX_TEXT_CHARS = 30_000;
-    private static final int MAX_PDF_PAGES = 30;
     private static final long MAX_AI_TOKENS = 2200;
 
     private static final String SYSTEM_PROMPT = """
@@ -81,8 +72,6 @@ public class ContractAnalysisAiService {
         "(?iu)(?:paiement|r[èe]glement|facture\\s+payable|d[ée]lai\\s+de\\s+paiement)[^\\d]{0,40}(\\d{2,3})\\s*jours?");
     private static final Pattern NON_SOLICIT_MONTHS = Pattern.compile(
         "(?iu)(?:non[-\\s]?sollicitation|non[-\\s]?d[ée]bauchage|non[-\\s]?concurrence)[^\\d]{0,60}(\\d{1,2})\\s*mois");
-    private static final Pattern FR_DATE = Pattern.compile("\\b(\\d{2})/(\\d{2})/((?:20)\\d{2})\\b");
-    private static final Pattern ISO_DATE = Pattern.compile("\\b((?:20)\\d{2}-\\d{2}-\\d{2})\\b");
 
     private final ProjectRepository projects;
     private final PurchaseOrderService purchaseOrders;
@@ -119,10 +108,10 @@ public class ContractAnalysisAiService {
         if (!isPdf && !isDocx) {
             throw new FieldRejectedException("file", "Only .pdf and .docx contracts or purchase orders are supported");
         }
-        if (isPdf && !hasPdfMagic(content)) {
+        if (isPdf && !ContractDocumentExtractor.hasPdfMagic(content)) {
             throw new FieldRejectedException("file", "Uploaded file is not a valid PDF document");
         }
-        if (isDocx && !hasZipMagic(content)) {
+        if (isDocx && !ContractDocumentExtractor.hasZipMagic(content)) {
             throw new FieldRejectedException("file", "Uploaded file is not a valid DOCX document");
         }
         if (malwareScanner != null) {
@@ -139,9 +128,9 @@ public class ContractAnalysisAiService {
         if (ai != null && userId != null && ai.status(userId).available()) {
             try {
                 AiReading reading = ai.structured(userId, AiFeature.CONTRACT_ANALYSIS, SYSTEM_PROMPT,
-                    "<contract>\n" + sanitizeForXml(text) + "\n</contract>", AiReading.class,
+                    "<contract>\n" + ContractDocumentExtractor.sanitizeForXml(text) + "\n</contract>", AiReading.class,
                     MAX_AI_TOKENS, OutputConfig.Effort.MEDIUM);
-                return mapAiReading(safeName, reading);
+                return ContractDocumentExtractor.mapAiReading(safeName, reading);
             } catch (RuntimeException ex) {
                 if (ex instanceof IllegalStateException ise && TransactionSynchronizationManager.isActualTransactionActive()) {
                     throw ise;
@@ -207,13 +196,13 @@ public class ContractAnalysisAiService {
         String normalized = text.replace('\u00a0', ' ');
         String lower = normalized.toLowerCase(Locale.ROOT);
 
-        String poNum = firstGroup(PO_NUMBER, normalized);
-        BigDecimal days = parseDecimal(firstGroup(DAYS_CEILING, normalized));
-        Integer rate = parseInt(firstGroup(DAILY_RATE, normalized));
-        Integer payDays = parseInt(firstGroup(PAYMENT_DAYS, normalized));
-        Integer nonSolicit = parseInt(firstGroup(NON_SOLICIT_MONTHS, normalized));
+        String poNum = ContractDocumentExtractor.firstGroup(PO_NUMBER, normalized);
+        BigDecimal days = ContractDocumentExtractor.parseDecimal(ContractDocumentExtractor.firstGroup(DAYS_CEILING, normalized));
+        Integer rate = ContractDocumentExtractor.parseInt(ContractDocumentExtractor.firstGroup(DAILY_RATE, normalized));
+        Integer payDays = ContractDocumentExtractor.parseInt(ContractDocumentExtractor.firstGroup(PAYMENT_DAYS, normalized));
+        Integer nonSolicit = ContractDocumentExtractor.parseInt(ContractDocumentExtractor.firstGroup(NON_SOLICIT_MONTHS, normalized));
 
-        List<LocalDate> dates = extractDates(normalized);
+        List<LocalDate> dates = ContractDocumentExtractor.extractDates(normalized);
         LocalDate start = dates.isEmpty() ? null : dates.getFirst();
         LocalDate end = dates.size() >= 2 ? dates.get(1) : null;
         if (start != null && end != null && end.isBefore(start)) {
@@ -335,41 +324,11 @@ public class ContractAnalysisAiService {
     }
 
     static String extractPdf(byte[] content) {
-        try (PDDocument doc = Loader.loadPDF(content)) {
-            if (doc.isEncrypted()) {
-                throw new FieldRejectedException("file", "This PDF is password-protected: upload an unlocked copy");
-            }
-            PDFTextStripper stripper = new PDFTextStripper();
-            stripper.setEndPage(MAX_PDF_PAGES);
-            String text = stripper.getText(doc).replace("\r", "").strip();
-            if (text.isBlank()) {
-                throw new FieldRejectedException("file", "This PDF contains no extractable text (it appears to be a scanned image)");
-            }
-            return text;
-        } catch (InvalidPasswordException e) {
-            throw new FieldRejectedException("file", "This PDF is password-protected: upload an unlocked copy");
-        } catch (IOException e) {
-            throw new FieldRejectedException("file", "Could not read PDF content");
-        }
+        return ContractDocumentExtractor.extractPdf(content);
     }
 
     static String extractDocx(byte[] content) {
-        try {
-            String text = DocxParagraphs.read(content).stream()
-                .map(String::strip)
-                .filter(s -> !s.isEmpty())
-                .reduce((a, b) -> a + "\n" + b)
-                .orElse("");
-            if (text.isBlank()) {
-                throw new FieldRejectedException("file", "This DOCX document contains no readable text");
-            }
-            return text;
-        } catch (RuntimeException e) {
-            if (e instanceof FieldRejectedException fre) {
-                throw fre;
-            }
-            throw new FieldRejectedException("file", "Could not read DOCX content");
-        }
+        return ContractDocumentExtractor.extractDocx(content);
     }
 
     private Project requireProject(Long freelanceId, Long projectId) {
@@ -378,109 +337,8 @@ public class ContractAnalysisAiService {
             .orElseThrow(() -> new ResourceNotFoundException("Project not found"));
     }
 
-    private static String sanitizeForXml(String raw) {
-        return raw.replace("</contract>", "[/contract]");
-    }
-
-    private static AnalysisResult mapAiReading(String fileName, AiReading r) {
-        LocalDate periodStart = parseIso(r.periodStart());
-        LocalDate periodEnd = parseIso(r.periodEnd());
-        if (periodStart != null && periodEnd != null && periodEnd.isBefore(periodStart)) {
-            LocalDate tmp = periodStart;
-            periodStart = periodEnd;
-            periodEnd = tmp;
-        }
-        ExtractedPo po = r.poNumber() != null || r.dayCeiling() != null || r.amountCeiling() != null ||
-                r.dailyRate() != null || r.paymentTermDays() != null || periodStart != null ?
-            new ExtractedPo(r.poNumber(), periodStart, periodEnd,
-                r.dayCeiling(), r.amountCeiling(), r.dailyRate(), r.paymentTermDays()) : null;
-        List<Finding> findings = r.findings() == null ? List.of() : r.findings().stream()
-            .filter(f -> f.point() != null && f.severity() != null)
-            .toList();
-        return new AnalysisResult(fileName, true, po, r.nonSolicitationMonths(), parseIso(r.missionEndDate()),
-            findings, r.summary() != null ? r.summary() : "");
-    }
-
-    private static String firstGroup(Pattern pattern, String text) {
-        Matcher m = pattern.matcher(text);
-        return m.find() ? m.group(1).strip() : null;
-    }
-
-    private static Integer parseInt(String raw) {
-        if (raw == null) {
-            return null;
-        }
-        try {
-            return Integer.parseInt(raw.replaceAll("\\s+", ""));
-        } catch (NumberFormatException ex) {
-            return null;
-        }
-    }
-
-    private static BigDecimal parseDecimal(String raw) {
-        if (raw == null) {
-            return null;
-        }
-        try {
-            return new BigDecimal(raw.strip().replace(',', '.'));
-        } catch (NumberFormatException ex) {
-            return null;
-        }
-    }
-
-    private static LocalDate parseIso(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        try {
-            return LocalDate.parse(raw.strip());
-        } catch (RuntimeException ex) {
-            return null;
-        }
-    }
-
-    private static List<LocalDate> extractDates(String text) {
-        List<LocalDate> out = new ArrayList<>();
-        Matcher iso = ISO_DATE.matcher(text);
-        while (iso.find() && out.size() < 4) {
-            LocalDate d = parseIso(iso.group(1));
-            if (d != null) {
-                out.add(d);
-            }
-        }
-        if (out.isEmpty()) {
-            DateTimeFormatter fr = DateTimeFormatter.ofPattern("dd/MM/uuuu")
-                .withResolverStyle(java.time.format.ResolverStyle.STRICT);
-            Matcher m = FR_DATE.matcher(text);
-            while (m.find() && out.size() < 4) {
-                try {
-                    out.add(LocalDate.parse(m.group(0), fr));
-                } catch (RuntimeException ignored) {
-                    // skip invalid calendar dates
-                }
-            }
-        }
-        return out;
-    }
-
-    private static boolean hasPdfMagic(byte[] content) {
-        return content.length >= 5 && content[0] == '%' && content[1] == 'P' &&
-            content[2] == 'D' && content[3] == 'F' && content[4] == '-';
-    }
-
-    private static boolean hasZipMagic(byte[] content) {
-        return content.length >= 4 && content[0] == 'P' && content[1] == 'K' &&
-            content[2] == 0x03 && content[3] == 0x04;
-    }
-
     private static String snippetAround(String text, String needle) {
-        int idx = text.toLowerCase(Locale.ROOT).indexOf(needle.toLowerCase(Locale.ROOT));
-        if (idx < 0) {
-            return "";
-        }
-        int from = Math.max(0, idx - 60);
-        int to = Math.min(text.length(), idx + needle.length() + 100);
-        return text.substring(from, to).replaceAll("\\s+", " ").strip();
+        return ContractDocumentExtractor.snippetAround(text, needle);
     }
 
     public record AiReading(

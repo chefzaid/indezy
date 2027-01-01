@@ -3,7 +3,6 @@ package dev.swirlit.indezy.service;
 import dev.swirlit.indezy.admin.AdminService;
 import dev.swirlit.indezy.dto.NetworkDtos;
 import dev.swirlit.indezy.model.NetworkCommunity;
-import dev.swirlit.indezy.model.NetworkCommunityMember;
 import dev.swirlit.indezy.model.NetworkMember;
 import dev.swirlit.indezy.model.NetworkNotification;
 import dev.swirlit.indezy.model.enums.NetworkNotificationType;
@@ -19,7 +18,6 @@ import dev.swirlit.indezy.repository.NetworkRestrictionRepository;
 import dev.swirlit.indezy.realtime.NetworkEvents;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,10 +25,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.EnumSet;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -51,8 +47,6 @@ public class NetworkNotificationService {
     static final int GROUPS_SHOWN = 30;
     static final int ACTORS_SHOWN = 3;
     static final int MAX_MENTIONS = 10;
-    /** The start of the post a notification is about: enough to tell which, on one line, every notification the same height. */
-    private static final int EXCERPT = 120;
     /** An @handle not inside a word or an address. */
     private static final Pattern MENTION = Pattern.compile("(?<![\\p{L}\\p{N}_@.])@([a-z][a-z0-9_]{2,29})");
     /** Kinds told once per member and post (or once per member for a follow), whatever happens after. */
@@ -83,6 +77,50 @@ public class NetworkNotificationService {
         this.communityMembers = cmRepo;
         this.followRepository = fRepo;
         this.admin = adminService;
+    }
+
+    NetworkCommunityRepository communitiesRepo() {
+        return communities;
+    }
+
+    NetworkIdeaRepository ideasRepo() {
+        return ideas;
+    }
+
+    NetworkMeetupRepository meetupsRepo() {
+        return meetups;
+    }
+
+    NetworkService networkService() {
+        return network;
+    }
+
+    NetworkMemberRepository membersRepo() {
+        return members;
+    }
+
+    NetworkNotificationRepository notificationsRepo() {
+        return notifications;
+    }
+
+    NetworkRestrictionRepository restrictionsRepo() {
+        return restrictions;
+    }
+
+    NetworkPostRepository postsRepo() {
+        return posts;
+    }
+
+    NetworkCommunityMemberRepository communityMembersRepo() {
+        return communityMembers;
+    }
+
+    NetworkFollowRepository followRepo() {
+        return followRepository;
+    }
+
+    AdminService adminService() {
+        return admin;
     }
 
     /** Tells the recipient, unless it is the actor, they are away or turned the kind off, or a block stands between them. */
@@ -320,76 +358,7 @@ public class NetworkNotificationService {
     /** The member's notifications, grouped, the newest group first; those of members away or blocked either way left out. */
     @Transactional(readOnly = true)
     public List<NetworkDtos.NotificationGroup> list(Long userId) {
-        network.requireMember(userId);
-        Set<Long> blocked = Set.copyOf(restrictions.blockedEitherWay(userId));
-        Map<String, List<NetworkNotification>> groups = new LinkedHashMap<>();
-        for (NetworkNotification notification : notifications.findByRecipientIdOrderByCreatedAtDescIdDesc(userId, PageRequest.of(0, READ_BACK))) {
-            if (!blocked.contains(notification.getActorId())) {
-                groups.computeIfAbsent(notification.getType() + ":" + notification.getPostId() + ":" + notification.getCommunityId() + ":" +
-                    notification.getIdeaId() + ":" + notification.getMeetupId() + ":" + notification.isRead(), key -> new ArrayList<>()).add(notification);
-            }
-        }
-        // The actors' cards and the posts' excerpts read together, not one group at a time.
-        Map<Long, NetworkDtos.MemberCard> cards = network.activeCards(groups.values().stream().flatMap(List::stream)
-            .map(NetworkNotification::getActorId).toList());
-        Map<Long, String> excerpts = new LinkedHashMap<>();
-        Set<Long> closed = closedCommunities(userId);
-        List<dev.swirlit.indezy.model.NetworkPost> referencedPosts = posts.findAllById(groups.values().stream()
-            .map(List::getFirst).map(NetworkNotification::getPostId).filter(Objects::nonNull).distinct().toList());
-        Set<Long> lockedAuthors = lockedAuthorsFor(userId, referencedPosts);
-        referencedPosts.forEach(post -> {
-            boolean hidden = blocked.contains(post.getAuthorId()) || lockedAuthors.contains(post.getAuthorId()) ||
-                (post.getCommunityId() != null && closed.contains(post.getCommunityId()));
-            if (!hidden) {
-                excerpts.put(post.getId(), excerpt(post.getText()));
-            }
-        });
-        // Preload referenced ideas, meetups, and communities in single batched IN queries instead of per-group N+1 lookups.
-        List<Long> ideaIds = groups.values().stream().map(List::getFirst)
-            .filter(n -> n.getType() == NetworkNotificationType.IDEA_STATUS && n.getIdeaId() != null)
-            .map(NetworkNotification::getIdeaId).distinct().toList();
-        Map<Long, NetworkDtos.IdeaRef> ideaRefs = new LinkedHashMap<>();
-        if (!ideaIds.isEmpty()) {
-            ideas.findAllById(ideaIds).forEach(found ->
-                ideaRefs.put(found.getId(), new NetworkDtos.IdeaRef(found.getId(), found.getTitle(), found.getStatus())));
-        }
-        List<Long> meetupIds = groups.values().stream().map(List::getFirst)
-            .map(NetworkNotification::getMeetupId).filter(Objects::nonNull).distinct().toList();
-        Map<Long, NetworkDtos.MeetupRef> meetupRefs = new LinkedHashMap<>();
-        if (!meetupIds.isEmpty()) {
-            meetups.findAllById(meetupIds).forEach(found ->
-                meetupRefs.put(found.getId(), new NetworkDtos.MeetupRef(found.getId(), found.getTitle(), found.getStartsAt())));
-        }
-        List<Long> communityIds = groups.values().stream().map(List::getFirst)
-            .map(NetworkNotification::getCommunityId).filter(Objects::nonNull).distinct().toList();
-        Map<Long, NetworkDtos.CommunityRef> places = new LinkedHashMap<>();
-        if (!communityIds.isEmpty()) {
-            communities.findAllById(communityIds).forEach(found ->
-                places.put(found.getId(), new NetworkDtos.CommunityRef(found.getSlug(), found.getName())));
-        }
-        return groups.values().stream().map(group -> {
-            NetworkNotification latest = group.getFirst();
-            if (latest.getType() == NetworkNotificationType.IDEA_STATUS) {
-                NetworkDtos.IdeaRef idea = latest.getIdeaId() == null ? null : ideaRefs.get(latest.getIdeaId());
-                return idea == null ? null : new NetworkDtos.NotificationGroup(latest.getType(), null, null, List.of(), group.size(),
-                    latest.getCreatedAt(), latest.isRead(), null, idea, null);
-            }
-            if (latest.getMeetupId() != null) {
-                NetworkDtos.MeetupRef meetup = meetupRefs.get(latest.getMeetupId());
-                return meetup == null ? null : new NetworkDtos.NotificationGroup(latest.getType(), null, null, List.of(), group.size(),
-                    latest.getCreatedAt(), latest.isRead(), null, null, meetup);
-            }
-            if (MODERATION_TYPES.contains(latest.getType())) {
-                return new NetworkDtos.NotificationGroup(latest.getType(), null, null, List.of(), group.size(), latest.getCreatedAt(),
-                    latest.isRead());
-            }
-            List<NetworkDtos.MemberCard> actors = group.stream().map(NetworkNotification::getActorId).distinct()
-                .map(cards::get).filter(Objects::nonNull).toList();
-            String excerpt = latest.getPostId() == null ? null : excerpts.get(latest.getPostId());
-            NetworkDtos.CommunityRef place = latest.getCommunityId() == null ? null : places.get(latest.getCommunityId());
-            return actors.isEmpty() ? null : new NetworkDtos.NotificationGroup(latest.getType(), latest.getPostId(), excerpt,
-                actors.stream().limit(ACTORS_SHOWN).toList(), actors.size(), latest.getCreatedAt(), latest.isRead(), place, null, null);
-        }).filter(Objects::nonNull).limit(GROUPS_SHOWN).toList();
+        return NetworkNotificationAssembler.list(this, userId);
     }
 
     @Transactional(readOnly = true)
@@ -466,45 +435,5 @@ public class NetworkNotificationService {
                 .forEach(name -> types.add(NetworkNotificationType.valueOf(name)));
         }
         return types;
-    }
-
-    private Set<Long> lockedAuthorsFor(Long viewerId, List<dev.swirlit.indezy.model.NetworkPost> referencedPosts) {
-        NetworkFollowRepository fRepo = this.followRepository;
-        if (fRepo == null || referencedPosts.isEmpty()) {
-            return Set.of();
-        }
-        List<Long> authorIds = referencedPosts.stream().map(dev.swirlit.indezy.model.NetworkPost::getAuthorId)
-            .filter(id -> id != null && !id.equals(viewerId)).distinct().toList();
-        if (authorIds.isEmpty()) {
-            return Set.of();
-        }
-        List<Long> privateAuthors = members.findByUserIdInAndActiveTrue(authorIds).stream()
-            .filter(member -> Boolean.TRUE.equals(member.getPrivateCard()))
-            .map(NetworkMember::getUserId).toList();
-        if (privateAuthors.isEmpty()) {
-            return Set.of();
-        }
-        Set<Long> followed = fRepo.findByFollowerIdAndFollowedIdIn(viewerId, privateAuthors).stream()
-            .map(dev.swirlit.indezy.model.NetworkFollow::getFollowedId).collect(Collectors.toSet());
-        return privateAuthors.stream().filter(id -> !followed.contains(id)).collect(Collectors.toSet());
-    }
-
-    private Set<Long> closedCommunities(Long userId) {
-        NetworkCommunityMemberRepository cmRepo = this.communityMembers;
-        AdminService adminService = this.admin;
-        if (cmRepo == null || (adminService != null && adminService.isAdmin(userId))) {
-            return Set.of();
-        }
-        List<NetworkCommunity> priv = communities.findByPrivateCommunityTrue();
-        if (priv.isEmpty()) {
-            return Set.of();
-        }
-        Set<Long> in = cmRepo.findByUserIdAndRemovedFalse(userId).stream()
-            .filter(m -> !m.isPending()).map(NetworkCommunityMember::getCommunityId).collect(Collectors.toSet());
-        return priv.stream().map(NetworkCommunity::getId).filter(id -> !in.contains(id)).collect(Collectors.toSet());
-    }
-
-    private static String excerpt(String text) {
-        return text == null ? null : text.length() > EXCERPT ? text.substring(0, EXCERPT - 1) + "…" : text;
     }
 }
