@@ -50,12 +50,6 @@ public class AccountDeletionService {
     private final TransactionTemplate transactions;
     private final Clock clock;
     private dev.swirlit.indezy.service.ApiTokenService apiTokens;
-    private dev.swirlit.indezy.service.Transactions tx = dev.swirlit.indezy.service.Transactions.inline();
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    void setTx(dev.swirlit.indezy.service.Transactions tx) {
-        this.tx = tx == null ? dev.swirlit.indezy.service.Transactions.inline() : tx;
-    }
     private PasswordEncoder passwords;
     private TotpService totp;
     private AccountSessionRepository sessionRepository;
@@ -142,16 +136,17 @@ public class AccountDeletionService {
         return held.purgeOn();
     }
 
-    /** Takes the account off hold, as it was. */
-    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    /** Takes the account off hold inside the caller's transaction; call {@link #recordRestored(Long)} after commit. */
+    @Transactional
     public void restore(User user) {
-        tx.write(() -> {
-            user.setDeletedAt(null);
-            users.save(user);
-            return null;
-        });
-        events.record(user.getId(), AccountEventType.ACCOUNT_RESTORED, null);
+        user.setDeletedAt(null);
+        users.save(user);
         log.info("Account {} restored from its hold", user.getId());
+    }
+
+    /** Records the {@link AccountEventType#ACCOUNT_RESTORED} audit event outside any active write transaction. */
+    public void recordRestored(Long userId) {
+        events.record(userId, AccountEventType.ACCOUNT_RESTORED, null);
     }
 
     /** Deletes for good, every night, the accounts on hold for 30 days, each in its own transaction; answers how many. */

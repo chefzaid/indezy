@@ -561,7 +561,7 @@ test.describe('Pass 12 extended end-to-end flows', () => {
         ]
       })
     );
-    await page.route('**/api/projects/1/portal-links/55/rotate', async route => {
+    await page.route('**/api/projects/1/portal-links/55/rotate*', async route => {
       portalRotated = true;
       await route.fulfill({
         json: {

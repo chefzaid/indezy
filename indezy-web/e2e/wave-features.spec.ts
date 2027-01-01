@@ -591,7 +591,7 @@ test.describe('Wave 1–5 end-to-end flows', () => {
         await route.fulfill({ json: { fixedBudget: 30000, invoicedHt: 0, remainingHt: 30000, milestones } });
       }
     });
-    await page.route('**/api/projects/42/milestones/601/invoice', async route => {
+    await page.route('**/api/projects/42/milestones/601/invoice*', async route => {
       draftedInvoice = true;
       await route.fulfill({ json: { milestone: { id: 601, title: 'Kickoff Deposit', percentage: 30, amountHt: 9000, status: 'INVOICED', invoiceId: 999, version: 1 }, invoice: { id: 999 } } });
     });

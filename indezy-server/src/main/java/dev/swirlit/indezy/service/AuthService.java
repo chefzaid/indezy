@@ -76,7 +76,9 @@ public class AuthService {
         if (AccountEmailService.unverified(user)) {
             throw new EmailUnverifiedException();
         }
-        return transactions.write(() -> {
+        record LoginOutcome(LoginResponse response, Long restoredUserId) {
+        }
+        LoginOutcome outcome = transactions.write(() -> {
             // Reload the managed User inside the transaction so concurrent TOTP claims or account edits are never clobbered.
             User managed = userRepository.findById(user.getId()).orElse(user);
             if (!managed.isActive() && !deletion.restorable(managed)) {
@@ -99,12 +101,16 @@ public class AuthService {
                 managed.setTwoFactorRecoveryCodes(remaining.get().isEmpty() ? null : remaining.get());
                 userRepository.saveAndFlush(managed);
             }
-            offHold(managed, request.getRestore());
+            boolean restored = offHold(managed, request.getRestore());
             Freelance freelance = ensureFreelanceProfile(managed);
             String token = sessions.open(managed, SignInMethod.PASSWORD);
             log.debug("Login successful for user ID: {}", managed.getId());
-            return toLoginResponse(managed, freelance.getId(), token);
+            return new LoginOutcome(toLoginResponse(managed, freelance.getId(), token), restored ? managed.getId() : null);
         });
+        if (outcome.restoredUserId() != null) {
+            deletion.recordRestored(outcome.restoredUserId());
+        }
+        return outcome.response();
     }
 
     private record TwoFactorCheck(Long step, boolean consumedRecovery, String remainingRecoveryCodes) {
@@ -173,10 +179,13 @@ public class AuthService {
 
     /** Signs in through the email confirmation link. */
     @RetriedOnRace
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public LoginResponse verifyEmail(String token) {
         AccountEmailService.Verified verified = accountEmails.verify(token);
-        User user = userRepository.findById(verified.userId()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
-        return toLoginResponse(user, ensureFreelanceProfile(user).getId(), verified.session());
+        return transactions.write(() -> {
+            User user = userRepository.findById(verified.userId()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+            return toLoginResponse(user, ensureFreelanceProfile(user).getId(), verified.session());
+        });
     }
 
     /** Signs in with the new password set from the reset link, unless 2FA requires a full sign-in. */
@@ -193,14 +202,15 @@ public class AuthService {
     }
 
     /** An account on hold is restored when asked, and otherwise told it is on hold, with the day it goes. */
-    private void offHold(User user, Boolean restore) {
+    private boolean offHold(User user, Boolean restore) {
         if (user.getDeletedAt() == null) {
-            return;
+            return false;
         }
         if (!Boolean.TRUE.equals(restore)) {
             throw new AccountOnHoldException(AccountDeletionService.purgeOn(user));
         }
         deletion.restore(user);
+        return true;
     }
 
     /**
@@ -226,7 +236,9 @@ public class AuthService {
         String normalizedEmail = email.toLowerCase(Locale.ROOT);
         boolean exists = transactions.read(() -> AccountLookup.byTypedEmail(userRepository, normalizedEmail).isPresent());
         String initialPasswordHash = exists ? null : passwordEncoder.encode(UUID.randomUUID().toString());
-        return transactions.write(() -> {
+        record KeycloakOutcome(LoginResponse response, Long restoredUserId) {
+        }
+        KeycloakOutcome outcome = transactions.write(() -> {
             // The account of the address whatever its case, one registered with capitals included; else a new one.
             User user = AccountLookup.byTypedEmail(userRepository, normalizedEmail).orElseGet(() -> {
                 User created = new User();
@@ -246,13 +258,17 @@ public class AuthService {
             if (Boolean.TRUE.equals(user.getTwoFactorEnabled()) && user.getTwoFactorSecret() != null && !hasMfaAssertion(identity)) {
                 throw new TwoFactorRequiredException();
             }
-            offHold(user, restore);
+            boolean restored = offHold(user, restore);
 
             Freelance freelance = ensureFreelanceProfile(user);
             // The app exchanges the Keycloak identity on every load: the session its token belongs to goes on.
             String token = sessions.resumeOrOpen(user, SignInMethod.KEYCLOAK, SecurityUtils.getCurrentSessionId());
-            return toLoginResponse(user, freelance.getId(), token);
+            return new KeycloakOutcome(toLoginResponse(user, freelance.getId(), token), restored ? user.getId() : null);
         });
+        if (outcome.restoredUserId() != null) {
+            deletion.recordRestored(outcome.restoredUserId());
+        }
+        return outcome.response();
     }
 
     /** Whether the Keycloak token asserts multi-factor authentication via its standard {@code amr} or {@code acr} claims. */

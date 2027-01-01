@@ -854,7 +854,7 @@ test.describe('Pass 11 extended end-to-end flows', () => {
       }
     }));
     await page.route('**/api/projects/1/portal-links', route => route.fulfill({ json: portalLinks }));
-    await page.route('**/api/projects/1/portal-links/55', async route => {
+    await page.route('**/api/projects/1/portal-links/55*', async route => {
       if (route.request().method() === 'PATCH') {
         patchPayload = route.request().postDataJSON() as Record<string, unknown>;
         portalLinks = [{ ...portalLinks[0], ...patchPayload, version: 3 }];
@@ -1015,9 +1015,10 @@ test.describe('Pass 11 extended end-to-end flows', () => {
     await page.locator('mat-dialog-container button[mat-flat-button]').click();
     await expect.poll(() => updatedSeasonName).toBe('2026 Q4 Hunt');
 
-    // Close season
+    // Close season (with confirmation dialog)
     await page.locator('app-season-picker button[aria-haspopup="menu"]').click();
     await page.locator('button[mat-menu-item] mat-icon', { hasText: 'sports_score' }).locator('..').click();
+    await page.locator('mat-dialog-container button[mat-flat-button]').click();
     await expect.poll(() => closedSeason).toBe(true);
 
     // Delete season

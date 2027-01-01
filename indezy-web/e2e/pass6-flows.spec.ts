@@ -406,7 +406,7 @@ test.describe('Pass 6 extended end-to-end flows', () => {
     };
 
     await page.route('**/api/users/webhooks', route => route.fulfill({ json: [webhook] }));
-    await page.route('**/api/users/webhooks/7/rotate-secret', async route => {
+    await page.route('**/api/users/webhooks/7/rotate-secret*', async route => {
       rotated = true;
       await route.fulfill({ json: { webhook: { ...webhook, version: 2 }, secret: 'whsec_rotated_64chars_example' } });
     });
