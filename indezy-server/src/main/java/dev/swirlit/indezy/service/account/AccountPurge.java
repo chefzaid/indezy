@@ -158,7 +158,12 @@ public class AccountPurge {
         rows += jdbc.update("DELETE FROM network_meetup_attendees WHERE meetup_id IN " + meetups, u);
         rows += jdbc.update("DELETE FROM network_notifications WHERE meetup_id IN " + meetups, u);
         rows += jdbc.update("DELETE FROM network_meetups WHERE organizer_id = ?", u);
-        rows += jdbc.update("DELETE FROM network_invitations WHERE inviter_id = ?", u);
+        if (email != null && !email.isBlank()) {
+            rows += jdbc.update("DELETE FROM network_invitations WHERE inviter_id = ? OR email_hash = ?",
+                u, dev.swirlit.indezy.service.NetworkInvitationService.hash(email));
+        } else {
+            rows += jdbc.update("DELETE FROM network_invitations WHERE inviter_id = ?", u);
+        }
         rows += jdbc.update("DELETE FROM network_notifications WHERE recipient_id = ? OR actor_id = ?", u, u);
         // The ideas proposed stay for those who voted for them, from a former member.
         rows += jdbc.update("UPDATE network_ideas SET author_id = NULL WHERE author_id = ?", u);

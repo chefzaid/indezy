@@ -12,6 +12,7 @@ import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.InboxEmailRepository;
 import dev.swirlit.indezy.repository.MissionPortalLinkRepository;
 import dev.swirlit.indezy.repository.NetworkInvitationRepository;
+import dev.swirlit.indezy.repository.ProjectReferralRepository;
 import dev.swirlit.indezy.repository.ProjectSubcontractorRepository;
 import dev.swirlit.indezy.repository.ScheduledContactEmailRepository;
 import dev.swirlit.indezy.repository.TestimonialRepository;
@@ -22,7 +23,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Stream;
@@ -58,7 +61,13 @@ public class ContactRetentionService {
     private ActivityReportRepository activityReports;
     private CompliancePackRepository compliancePacks;
     private CvShareRepository cvShares;
+    private ProjectReferralRepository referrals;
     private Transactions transactions = Transactions.inline();
+
+    @Autowired(required = false)
+    void setProjectReferralRepository(ProjectReferralRepository referralRepo) {
+        this.referrals = referralRepo;
+    }
 
     @Autowired(required = false)
     void setRecipientRepositories(CompliancePackRepository packRepo, CvShareRepository shareRepo) {
@@ -134,7 +143,9 @@ public class ContactRetentionService {
     }
 
     private int anonymizeWorkspace(Long freelanceId, Long userId, LocalDateTime before, LocalDateTime now) {
-        List<Long> dormant = contacts.findDormant(freelanceId, before, before.toLocalDate());
+        LocalDate beforeDay = before.atZone(ZoneId.systemDefault())
+            .withZoneSameInstant(dev.swirlit.indezy.scraping.FrenchDates.PARIS).toLocalDate();
+        List<Long> dormant = contacts.findDormant(freelanceId, before, beforeDay);
         if (dormant.isEmpty()) {
             return 0;
         }
@@ -163,7 +174,7 @@ public class ContactRetentionService {
         }
         boolean needsEmails = missionPortalLinks != null || bookings != null || testimonials != null ||
             forwardedExpenseDrafts != null || inboxEmails != null || invitations != null ||
-            compliancePacks != null || cvShares != null;
+            compliancePacks != null || cvShares != null || referrals != null;
         List<String> emails = needsEmails ? contacts.findNonBlankEmailsByIdIn(dormant).stream()
             .filter(email -> email != null && !email.isBlank())
             .map(email -> email.strip().toLowerCase(Locale.ROOT))
@@ -190,17 +201,22 @@ public class ContactRetentionService {
                 invitations.deleteByInviterIdAndEmailHashIn(userId, hashes);
             }
         }
-        boolean needsNames = activityReports != null || compliancePacks != null || cvShares != null;
+        boolean needsNames = activityReports != null || subcontractors != null || compliancePacks != null || cvShares != null || referrals != null;
         List<String> names = needsNames ? contacts.findAllById(dormant).stream()
             .map(ContactPrivacyService::fullNameOf)
             .filter(name -> name != null && !name.isBlank())
             .map(name -> name.toLowerCase(Locale.ROOT))
             .distinct()
             .toList() : List.of();
-        if (activityReports != null && !names.isEmpty()) {
-            activityReports.anonymizeValidatorNames(freelanceId, names, PLACEHOLDER);
+        if (!names.isEmpty()) {
+            if (activityReports != null) {
+                activityReports.anonymizeValidatorNames(freelanceId, names, PLACEHOLDER);
+            }
+            if (subcontractors != null) {
+                subcontractors.anonymizeByPartnerNames(freelanceId, names, PLACEHOLDER);
+            }
         }
-        if (compliancePacks != null || cvShares != null) {
+        if (compliancePacks != null || cvShares != null || referrals != null) {
             List<String> recipientTokens = Stream.concat(emails.stream(), names.stream()).distinct().toList();
             if (!recipientTokens.isEmpty()) {
                 if (compliancePacks != null) {
@@ -208,6 +224,9 @@ public class ContactRetentionService {
                 }
                 if (cvShares != null) {
                     cvShares.anonymizeRecipients(freelanceId, recipientTokens, PLACEHOLDER);
+                }
+                if (referrals != null) {
+                    referrals.anonymizeReferrers(freelanceId, recipientTokens, PLACEHOLDER);
                 }
             }
         }

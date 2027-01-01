@@ -75,6 +75,12 @@ public class NetworkModerationService {
     private final Clock clock;
     private final NetworkFileService files;
     private final NetworkReviewService reviewService;
+    private Transactions transactions = Transactions.inline();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setTransactions(Transactions tx) {
+        this.transactions = tx == null ? Transactions.inline() : tx;
+    }
 
     @Transactional
     public void reportPost(Long userId, Long postId, NetworkModerationDtos.NewReport request) {
@@ -253,24 +259,35 @@ public class NetworkModerationService {
     }
 
     /** Unbans a banned member or lifts an active suspension, returning the remaining sanctioned members. */
-    @Transactional
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public List<NetworkModerationDtos.SanctionedMember> liftSanction(Long adminId, Long accountId) {
-        NetworkMember member = members.findByUserId(accountId)
-            .orElseThrow(() -> new ResourceNotFoundException("Network member not found"));
-        member.setBannedAt(null);
-        member.setSuspendedUntil(null);
-        member.setActive(true);
-        members.saveAndFlush(member);
+        List<NetworkModerationDtos.SanctionedMember> result = transactions.write(() -> {
+            NetworkMember member = members.findByUserId(accountId)
+                .orElseThrow(() -> new ResourceNotFoundException("Network member not found"));
+            member.setBannedAt(null);
+            member.setSuspendedUntil(null);
+            member.setActive(true);
+            members.saveAndFlush(member);
+            return sanctioned();
+        });
         events.record(accountId, AccountEventType.NETWORK_SANCTIONED, "LIFTED");
         log.info("Administrator {} lifted network sanction on account {}", adminId, accountId);
-        return sanctioned();
+        return result;
     }
 
     /** Publishes a held review, edited or not, or rejects it; it leaves the queue either way. */
-    @Transactional
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public NetworkModerationDtos.Queue releaseReview(Long adminId, Long reviewId, NetworkReviewDtos.Release release) {
-        reviewService.release(adminId, reviewId, release);
-        return queue();
+        record ReviewReleaseOutcome(NetworkModerationDtos.Queue queue, Long rejectedAuthorId) {
+        }
+        ReviewReleaseOutcome outcome = transactions.write(() -> {
+            Long rejectedAuthorId = reviewService.release(adminId, reviewId, release);
+            return new ReviewReleaseOutcome(queue(), rejectedAuthorId);
+        });
+        if (outcome.rejectedAuthorId() != null) {
+            events.record(outcome.rejectedAuthorId(), AccountEventType.NETWORK_SANCTIONED, NetworkReportOutcome.REMOVED.name());
+        }
+        return outcome.queue();
     }
 
     /**
@@ -278,60 +295,76 @@ public class NetworkModerationService {
      * either way it leaves the queue. One that can no longer be published (its author or its post gone, the comments
      * closed) is refused: reject it.
      */
-    @Transactional
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public NetworkModerationDtos.Queue release(Long adminId, Long heldId, boolean publish) {
-        NetworkHeld kept = held.findById(heldId).orElseThrow(() -> new ResourceNotFoundException("Nothing held with this id"));
-        if (publish) {
-            try {
-                if (kept.getPostId() == null) {
-                    files.release(kept.getId(), postService.publish(kept.getAuthorId(), kept.getText(), kept.getCommunityId()).id());
-                } else {
-                    commentService.publish(kept.getAuthorId(), kept.getPostId(), kept.getParentId(), kept.getText());
-                }
-            } catch (ResourceNotFoundException | InvalidStateException | IllegalArgumentException e) {
-                throw new InvalidStateException("It can no longer be published: reject it");
-            }
-        } else {
-            files.deleteForHeld(kept.getId());
-            notices.moderation(kept.getAuthorId(), NetworkNotificationType.CONTENT_REMOVED);
-            events.record(kept.getAuthorId(), AccountEventType.NETWORK_SANCTIONED, NetworkReportOutcome.REMOVED.name());
+        record HeldOutcome(NetworkModerationDtos.Queue queue, Long authorId, boolean rejected) {
         }
-        held.delete(kept);
-        log.info("Administrator {} {} held {} of member {}", adminId, publish ? "published" : "rejected", heldId, kept.getAuthorId());
-        return queue();
+        HeldOutcome outcome = transactions.write(() -> {
+            NetworkHeld kept = held.findById(heldId).orElseThrow(() -> new ResourceNotFoundException("Nothing held with this id"));
+            if (publish) {
+                try {
+                    if (kept.getPostId() == null) {
+                        files.release(kept.getId(), postService.publish(kept.getAuthorId(), kept.getText(), kept.getCommunityId()).id());
+                    } else {
+                        commentService.publish(kept.getAuthorId(), kept.getPostId(), kept.getParentId(), kept.getText());
+                    }
+                } catch (ResourceNotFoundException | InvalidStateException | IllegalArgumentException e) {
+                    throw new InvalidStateException("It can no longer be published: reject it");
+                }
+            } else {
+                files.deleteForHeld(kept.getId());
+                notices.moderation(kept.getAuthorId(), NetworkNotificationType.CONTENT_REMOVED);
+            }
+            held.delete(kept);
+            return new HeldOutcome(queue(), kept.getAuthorId(), !publish);
+        });
+        if (outcome.rejected()) {
+            events.record(outcome.authorId(), AccountEventType.NETWORK_SANCTIONED, NetworkReportOutcome.REMOVED.name());
+        }
+        log.info("Administrator {} {} held {} of member {}", adminId, publish ? "published" : "rejected", heldId, outcome.authorId());
+        return outcome.queue();
     }
 
     /**
      * Decides an open report, and every open report of the same target with it: removes the post or the comment, warns,
      * suspends or bans its author, as decided, telling them; each reporter is told whether the moderators acted.
      */
-    @Transactional
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public NetworkModerationDtos.Queue decide(Long adminId, Long reportId, NetworkModerationDtos.Decision decision) {
-        NetworkReport report = reports.findById(reportId).filter(found -> found.getOutcome() == null)
-            .orElseThrow(() -> new ResourceNotFoundException("No open report with this id"));
-        NetworkReportOutcome outcome = decision.outcome();
-        if (outcome == NetworkReportOutcome.REMOVED && report.getTargetType() == NetworkReportTarget.MEMBER) {
-            throw new InvalidStateException("A member cannot be removed: suspend or ban them");
+        record DecisionOutcome(NetworkModerationDtos.Queue queue, Long sanctionedAuthorId, NetworkReportOutcome outcome,
+                               NetworkReportTarget targetType, Long targetId, int count) {
         }
-        apply(report, outcome, decision.days() == null ? DEFAULT_SUSPENSION_DAYS : decision.days());
-        String note = decision.note() == null || decision.note().isBlank() ? null : decision.note().strip();
-        List<NetworkReport> decided = reports.findByTargetTypeAndTargetIdAndOutcomeIsNull(report.getTargetType(), report.getTargetId());
-        decided.forEach(each -> {
-            each.setOutcome(outcome);
-            each.setResolvedBy(adminId);
-            each.setResolvedAt(clock.instant());
-            each.setNote(note);
+        DecisionOutcome result = transactions.write(() -> {
+            NetworkReport report = reports.findById(reportId).filter(found -> found.getOutcome() == null)
+                .orElseThrow(() -> new ResourceNotFoundException("No open report with this id"));
+            NetworkReportOutcome outcome = decision.outcome();
+            if (outcome == NetworkReportOutcome.REMOVED && report.getTargetType() == NetworkReportTarget.MEMBER) {
+                throw new InvalidStateException("A member cannot be removed: suspend or ban them");
+            }
+            Long sanctionedAuthor = apply(report, outcome, decision.days() == null ? DEFAULT_SUSPENSION_DAYS : decision.days());
+            String note = decision.note() == null || decision.note().isBlank() ? null : decision.note().strip();
+            List<NetworkReport> decided = reports.findByTargetTypeAndTargetIdAndOutcomeIsNull(report.getTargetType(), report.getTargetId());
+            decided.forEach(each -> {
+                each.setOutcome(outcome);
+                each.setResolvedBy(adminId);
+                each.setResolvedAt(clock.instant());
+                each.setNote(note);
+            });
+            decided.stream().map(NetworkReport::getReporterId).distinct().forEach(reporter -> notices.moderation(reporter,
+                outcome == NetworkReportOutcome.DISMISSED ? NetworkNotificationType.REPORT_DISMISSED : NetworkNotificationType.REPORT_ACTED));
+            return new DecisionOutcome(queue(), sanctionedAuthor, outcome, report.getTargetType(), report.getTargetId(), decided.size());
         });
-        decided.stream().map(NetworkReport::getReporterId).distinct().forEach(reporter -> notices.moderation(reporter,
-            outcome == NetworkReportOutcome.DISMISSED ? NetworkNotificationType.REPORT_DISMISSED : NetworkNotificationType.REPORT_ACTED));
-        log.info("Administrator {} decided {} on {} {} ({} reports)", adminId, outcome, report.getTargetType(), report.getTargetId(),
-            decided.size());
-        return queue();
+        if (result.sanctionedAuthorId() != null) {
+            events.record(result.sanctionedAuthorId(), AccountEventType.NETWORK_SANCTIONED, result.outcome().name());
+        }
+        log.info("Administrator {} decided {} on {} {} ({} reports)", adminId, result.outcome(), result.targetType(), result.targetId(),
+            result.count());
+        return result.queue();
     }
 
-    private void apply(NetworkReport report, NetworkReportOutcome outcome, int days) {
+    private Long apply(NetworkReport report, NetworkReportOutcome outcome, int days) {
         if (outcome == NetworkReportOutcome.DISMISSED) {
-            return;
+            return null;
         }
         Long author = report.getTargetUserId();
         switch (outcome) {
@@ -358,7 +391,7 @@ public class NetworkModerationService {
                 member.setBannedAt(clock.instant());
             });
         }
-        events.record(author, AccountEventType.NETWORK_SANCTIONED, outcome.name());
+        return author;
     }
 
     private static String key(NetworkReport report) {

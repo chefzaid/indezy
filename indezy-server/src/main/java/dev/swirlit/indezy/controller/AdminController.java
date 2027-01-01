@@ -73,34 +73,34 @@ public class AdminController {
     @Operation(summary = "Disable an account: it can no longer sign in and its tokens stop working",
         description = "409 for an administrator's account")
     @PostMapping("/accounts/{id}/disable")
-    public AdminDtos.Account disable(@PathVariable Long id) {
+    public AdminDtos.Account disable(@PathVariable Long id, @RequestParam(required = false) Long version) {
         Long adminId = SecurityUtils.getCurrentUserId();
         admin.requireAdmin(adminId);
-        return admin.setDisabled(adminId, id, true);
+        return version == null ? admin.setDisabled(adminId, id, true) : admin.setDisabled(adminId, id, true, version);
     }
 
     @Operation(summary = "Enable a disabled account again")
     @PostMapping("/accounts/{id}/enable")
-    public AdminDtos.Account enable(@PathVariable Long id) {
+    public AdminDtos.Account enable(@PathVariable Long id, @RequestParam(required = false) Long version) {
         Long adminId = SecurityUtils.getCurrentUserId();
         admin.requireAdmin(adminId);
-        return admin.setDisabled(adminId, id, false);
+        return version == null ? admin.setDisabled(adminId, id, false) : admin.setDisabled(adminId, id, false, version);
     }
 
     @Operation(summary = "Revoke all active sessions of an account (force sign-out)")
     @PostMapping("/accounts/{id}/sign-out")
-    public AdminDtos.Account forceSignOut(@PathVariable Long id) {
+    public AdminDtos.Account forceSignOut(@PathVariable Long id, @RequestParam(required = false) Long version) {
         Long adminId = SecurityUtils.getCurrentUserId();
         admin.requireAdmin(adminId);
-        return admin.forceSignOut(adminId, id);
+        return version == null ? admin.forceSignOut(adminId, id) : admin.forceSignOut(adminId, id, version);
     }
 
     @Operation(summary = "Reset two-factor authentication (TOTP & recovery codes) for an account")
     @PostMapping("/accounts/{id}/reset-2fa")
-    public AdminDtos.Account resetTwoFactor(@PathVariable Long id) {
+    public AdminDtos.Account resetTwoFactor(@PathVariable Long id, @RequestParam(required = false) Long version) {
         Long adminId = SecurityUtils.getCurrentUserId();
         admin.requireAdmin(adminId);
-        return admin.resetTwoFactor(adminId, id);
+        return version == null ? admin.resetTwoFactor(adminId, id) : admin.resetTwoFactor(adminId, id, version);
     }
 
     @Operation(summary = "Resend the email verification link for an unverified account")

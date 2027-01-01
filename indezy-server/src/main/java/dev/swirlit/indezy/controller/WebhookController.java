@@ -72,8 +72,11 @@ public class WebhookController {
     @Operation(summary = "Re-queue a failed webhook delivery for immediate retry")
     @PostMapping("/{id}/deliveries/{deliveryId}/retry")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public WebhookDtos.Delivery retryDelivery(@PathVariable Long id, @PathVariable Long deliveryId) {
-        return webhooks.retryDelivery(workspace(), id, deliveryId);
+    public WebhookDtos.Delivery retryDelivery(@PathVariable Long id, @PathVariable Long deliveryId,
+                                              @org.springframework.web.bind.annotation.RequestParam(required = false) Long version) {
+        return version == null ?
+            webhooks.retryDelivery(workspace(), id, deliveryId) :
+            webhooks.retryDelivery(workspace(), id, deliveryId, version);
     }
 
     @Operation(summary = "Rotate a webhook's signing secret", description = "The new secret is returned once")

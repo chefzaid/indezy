@@ -107,7 +107,10 @@ public final class BookingDtos {
     }
 
     /** Options when turning a booked call into a CRM contact (and optionally a pipeline opportunity). */
-    public record ConvertRequest(boolean createProject, @Size(max = 255) String projectRole) {
+    public record ConvertRequest(boolean createProject, @Size(max = 255) String projectRole, Long version) {
+        public ConvertRequest(boolean createProject, String projectRole) {
+            this(createProject, projectRole, null);
+        }
     }
 
     /** Identifiers of the CRM records created or linked from a booking. */

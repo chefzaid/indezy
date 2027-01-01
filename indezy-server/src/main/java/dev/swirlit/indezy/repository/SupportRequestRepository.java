@@ -13,6 +13,8 @@ public interface SupportRequestRepository extends JpaRepository<SupportRequest, 
 
     List<SupportRequest> findByUserIdOrderByCreatedAtDesc(Long userId);
 
+    List<SupportRequest> findByUserIdIsNullAndVisitorEmailIgnoreCaseOrderByCreatedAtDesc(String visitorEmail);
+
     long countByUserIdAndCreatedAtAfter(Long userId, LocalDateTime since);
 
     /** The visitors' requests sent since then, from the Contact page. */

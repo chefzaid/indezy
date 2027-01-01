@@ -6,6 +6,7 @@ import dev.swirlit.indezy.model.Booking;
 import dev.swirlit.indezy.model.Contact;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.InboxEmail;
+import dev.swirlit.indezy.model.ProjectSubcontractor;
 import dev.swirlit.indezy.model.Testimonial;
 import dev.swirlit.indezy.model.enums.AccountEventType;
 import dev.swirlit.indezy.repository.ActivityReportRepository;
@@ -21,6 +22,7 @@ import dev.swirlit.indezy.repository.ForwardedExpenseDraftRepository;
 import dev.swirlit.indezy.repository.InboxEmailRepository;
 import dev.swirlit.indezy.repository.MissionPortalLinkRepository;
 import dev.swirlit.indezy.repository.NetworkInvitationRepository;
+import dev.swirlit.indezy.repository.ProjectReferralRepository;
 import dev.swirlit.indezy.repository.ProjectSubcontractorRepository;
 import dev.swirlit.indezy.repository.ScheduledContactEmailRepository;
 import dev.swirlit.indezy.repository.TestimonialRepository;
@@ -69,7 +71,13 @@ public class ContactPrivacyService {
     private ActivityReportRepository activityReports;
     private CompliancePackRepository compliancePacks;
     private CvShareRepository cvShares;
+    private ProjectReferralRepository referrals;
     private Transactions transactions = Transactions.inline();
+
+    @Autowired(required = false)
+    void setProjectReferralRepository(ProjectReferralRepository referralRepo) {
+        this.referrals = referralRepo;
+    }
 
     @Autowired(required = false)
     void setRecipientRepositories(CompliancePackRepository packRepo, CvShareRepository shareRepo) {
@@ -158,11 +166,7 @@ public class ContactPrivacyService {
         List<ContactPersonalDataDto.Recommendation> recommendations = loadRecommendations(contactId, freelanceId, normalizedEmail);
         boolean invited = invitations != null && invitations.existsByContactId(contactId);
         List<ContactPersonalDataDto.BookedCall> bookedCalls = loadBookedCalls(contactId, freelanceId, normalizedEmail);
-        ProjectSubcontractorRepository subcontractorRepo = this.subcontractors;
-        List<ContactPersonalDataDto.SubcontractingRecord> subcontracting = subcontractorRepo == null ? List.of() :
-            subcontractorRepo.findByContactIdOrderByIdAsc(contactId).stream()
-                .map(s -> new ContactPersonalDataDto.SubcontractingRecord(s.getPartnerName(), s.getRole(), s.getNotes()))
-                .toList();
+        List<ContactPersonalDataDto.SubcontractingRecord> subcontracting = loadSubcontracting(contactId, freelanceId, fullName);
         MissionPortalLinkRepository portalRepo = this.missionPortalLinks;
         List<ContactPersonalDataDto.PortalLinkRecord> portalLinks =
             portalRepo == null || freelanceId == null || normalizedEmail == null ? List.of() :
@@ -204,12 +208,36 @@ public class ContactPrivacyService {
                     .map(s -> new ContactPersonalDataDto.CvShareRecord(
                         s.getRecipient(), s.getCreatedAt(), s.getExpiresAt(), s.getRevokedAt()))
                     .toList();
+        ProjectReferralRepository referralRepo = this.referrals;
+        List<ContactPersonalDataDto.ReferralRecord> referralRecords =
+            referralRepo == null || freelanceId == null || recipientTokens.isEmpty() ? List.of() :
+                referralRepo.findByFreelanceIdAndReferrerLowerIn(freelanceId, recipientTokens).stream()
+                    .map(r -> new ContactPersonalDataDto.ReferralRecord(
+                        r.getReferrer(), r.getDirection() == null ? null : r.getDirection().name(),
+                        r.getStatus() == null ? null : r.getStatus().name(), r.getNote()))
+                    .toList();
         return new ContactPersonalDataDto(keeper(contact.getFreelance()), LocalDate.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)),
             contact.getFirstName(), contact.getLastName(), contact.getJobTitle(), contact.getEmail(), contact.getPhone(),
             contact.getClient() == null ? null : contact.getClient().getCompanyName(),
             contact.getNotes(), contact.getLegalBasis(), Boolean.TRUE.equals(contact.getDoNotContact()), contact.getCreatedAt(),
             contact.getUpdatedAt(), exchanges, links, waiting, drafts, forwarded, recommendations, invited, bookedCalls,
-            subcontracting, portalLinks, sequenceEnrollments, expenseDrafts, validatedReports, packs, shares);
+            subcontracting, portalLinks, sequenceEnrollments, expenseDrafts, validatedReports, packs, shares, referralRecords);
+    }
+
+    private List<ContactPersonalDataDto.SubcontractingRecord> loadSubcontracting(Long contactId, Long freelanceId, String fullName) {
+        ProjectSubcontractorRepository subcontractorRepo = this.subcontractors;
+        if (subcontractorRepo == null) {
+            return List.of();
+        }
+        Map<Long, ProjectSubcontractor> byId = new LinkedHashMap<>();
+        subcontractorRepo.findByContactIdOrderByIdAsc(contactId).forEach(s -> byId.put(s.getId(), s));
+        if (freelanceId != null && fullName != null) {
+            subcontractorRepo.findByFreelanceIdAndPartnerNameIgnoreCaseOrderByIdAsc(freelanceId, fullName)
+                .forEach(s -> byId.putIfAbsent(s.getId(), s));
+        }
+        return byId.values().stream()
+            .map(s -> new ContactPersonalDataDto.SubcontractingRecord(s.getPartnerName(), s.getRole(), s.getNotes()))
+            .toList();
     }
 
     private List<ContactPersonalDataDto.ForwardedEmail> loadForwardedEmails(Long contactId, Long freelanceId, String email) {
@@ -288,9 +316,14 @@ public class ContactPrivacyService {
                     }
                 }
                 String fullName = fullNameOf(contact);
-                if (freelanceId != null && fullName != null && activityReports != null) {
-                    activityReports.anonymizeValidatorNames(freelanceId, List.of(fullName.toLowerCase(Locale.ROOT)),
-                        ContactRetentionService.PLACEHOLDER);
+                if (freelanceId != null && fullName != null) {
+                    List<String> names = List.of(fullName.toLowerCase(Locale.ROOT));
+                    if (activityReports != null) {
+                        activityReports.anonymizeValidatorNames(freelanceId, names, ContactRetentionService.PLACEHOLDER);
+                    }
+                    if (subcontractors != null) {
+                        subcontractors.anonymizeByPartnerNames(freelanceId, names, ContactRetentionService.PLACEHOLDER);
+                    }
                 }
                 List<String> tokens = recipientTokens(normalizedEmail, fullName);
                 if (freelanceId != null && !tokens.isEmpty()) {
@@ -299,6 +332,9 @@ public class ContactPrivacyService {
                     }
                     if (cvShares != null) {
                         cvShares.anonymizeRecipients(freelanceId, tokens, ContactRetentionService.PLACEHOLDER);
+                    }
+                    if (referrals != null) {
+                        referrals.anonymizeReferrers(freelanceId, tokens, ContactRetentionService.PLACEHOLDER);
                     }
                 }
             });

@@ -23,6 +23,8 @@ public interface AccountSessionRepository extends JpaRepository<AccountSession, 
 
     List<AccountSession> findByUserIdAndRevokedAtIsNullAndExpiresAtAfter(Long userId, LocalDateTime now);
 
+    List<AccountSession> findByUserIdOrderByCreatedAtDesc(Long userId);
+
     Optional<AccountSession> findByIdAndUserId(Long id, Long userId);
 
     /** Ends every open session of the account but {@code keepId} (-1 keeps none); answers how many ended. */

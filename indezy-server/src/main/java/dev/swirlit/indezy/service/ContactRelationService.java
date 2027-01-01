@@ -62,7 +62,7 @@ public class ContactRelationService {
         });
         String note = request.note() == null ? "" : request.note().strip();
         relation.setNote(note.isEmpty() ? null : note);
-        return toDto(relations.save(relation), contactId);
+        return toDto(relations.saveAndFlush(relation), contactId);
     }
 
     public void unlink(Long contactId, Long otherId) {

@@ -329,12 +329,12 @@ public final class NetworkDtos {
     }
 
     /** The kinds of notification turned off, and those also emailed (none given keeps them as they are). */
-    public record NotificationSettings(@NotNull @Size(max = 50) List<NetworkNotificationType> off,
-                                       @Size(max = 50) List<NetworkNotificationType> emailed) {
+    public record NotificationSettings(@NotNull @Size(max = 50) List<@NotNull NetworkNotificationType> off,
+                                       @Size(max = 50) List<@NotNull NetworkNotificationType> emailed) {
 
         public NotificationSettings {
-            off = off == null ? null : List.copyOf(off);
-            emailed = emailed == null ? null : List.copyOf(emailed);
+            off = off == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(off));
+            emailed = emailed == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(emailed));
         }
     }
 

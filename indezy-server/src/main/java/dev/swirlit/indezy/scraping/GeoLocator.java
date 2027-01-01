@@ -78,7 +78,8 @@ public class GeoLocator {
     @Autowired
     public GeoLocator(GeoPlaceRepository places, OfferProperties properties, OfferMetrics metrics, PlatformTransactionManager manager,
                       @Qualifier("applicationTaskExecutor") TaskExecutor executor) {
-        this(places, properties, HttpClient.newBuilder().connectTimeout(TIMEOUT).build(), Clock.systemUTC(), metrics);
+        this(places, properties, HttpClient.newBuilder().connectTimeout(TIMEOUT).followRedirects(HttpClient.Redirect.NEVER).build(),
+            Clock.systemUTC(), metrics);
         this.keeping = new TransactionTemplate(manager);
         this.keeping.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.background = executor;

@@ -66,11 +66,12 @@ public class NetworkReviewModerationService {
         return toHeldDtos(heldRows(), party);
     }
 
-    /** Publishes a held review, with its text/sections edited when given, or rejects it; the author is told. */
+    /** Publishes a held review, with its text/sections edited when given, or rejects it; returns the rejected author id (or null if published). */
     @Transactional
-    public void release(Long adminId, Long reviewId, NetworkReviewDtos.Release release) {
+    public Long release(Long adminId, Long reviewId, NetworkReviewDtos.Release release) {
         NetworkReview review = reviews.findById(reviewId).filter(found -> found.getStatus() == NetworkReviewStatus.HELD)
             .orElseThrow(() -> new ResourceNotFoundException("No held review with this id"));
+        Long rejectedAuthorId = null;
         if (release.publish()) {
             if (release.text() != null && !release.text().isBlank()) {
                 review.setText(release.text().strip());
@@ -98,11 +99,15 @@ public class NetworkReviewModerationService {
         } else {
             review.setStatus(NetworkReviewStatus.REJECTED);
             notices.moderation(review.getAuthorId(), NetworkNotificationType.REVIEW_REJECTED);
-            events.record(review.getAuthorId(), AccountEventType.NETWORK_SANCTIONED, NetworkReportOutcome.REMOVED.name());
+            rejectedAuthorId = review.getAuthorId();
+            if (!org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()) {
+                events.record(rejectedAuthorId, AccountEventType.NETWORK_SANCTIONED, NetworkReportOutcome.REMOVED.name());
+            }
         }
         review.setHeldReasons(null);
         log.info("Administrator {} {} review {} of member {}", adminId, release.publish() ? "published" : "rejected", reviewId,
             review.getAuthorId());
+        return rejectedAuthorId;
     }
 
     /** The name of the company a review is about, for the reports dashboard. */

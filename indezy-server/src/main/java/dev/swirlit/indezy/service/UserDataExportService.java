@@ -229,7 +229,7 @@ public class UserDataExportService {
         export.put("contactInteractions", contactInteractionService.export(freelanceId));
         export.put("contactRelations", contactRelationService.export(freelanceId));
         export.put("prospectionCampaigns", prospectionCampaignService.export(freelanceId));
-        export.put("scheduledEmails", contactEmailScheduleService.waiting(freelanceId));
+        export.put("scheduledEmails", contactEmailScheduleService.export(freelanceId));
         export.put("sources", sourceService.findByFreelanceId(freelanceId));
         export.put("activityReports", activityReportService.findByFreelanceId(freelanceId));
         export.put("purchaseOrders", purchaseOrderService.export(freelanceId));
@@ -354,11 +354,11 @@ public class UserDataExportService {
     }
 
     private void exportAccountMetadata(Long userId, Map<String, Object> export) {
-        export.put("sessions", accountSessionService.list(userId, null));
+        export.put("sessions", accountSessionService.export(userId));
         // Their secrets are not: shown once, when each was made.
         export.put("apiTokens", apiTokenService.list(userId));
         export.put("accountActivity", accountEventService.export(userId));
-        export.put("supportRequests", supportService.mine(userId));
+        export.put("supportRequests", supportService.exportForUser(userId));
         var pushRepo = this.pushSubscriptions;
         if (pushRepo != null) {
             export.put("pushSubscriptions", pushRepo.findByUserId(userId).stream()

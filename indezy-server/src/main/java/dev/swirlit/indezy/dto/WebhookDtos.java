@@ -19,9 +19,10 @@ public final class WebhookDtos {
     }
 
     /** An HTTPS address and the events it is told of. */
-    public record Write(@NotBlank @Size(max = 500) String url, @NotEmpty Set<@NotNull WebhookEvent> events, Boolean active, Long version) {
+    public record Write(@NotBlank @Size(max = 500) String url, @NotEmpty @Size(max = 50) Set<@NotNull WebhookEvent> events,
+                        Boolean active, Long version) {
         public Write {
-            events = events == null ? null : Set.copyOf(events);
+            events = events == null ? null : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(events));
         }
 
         public Write(String url, Set<WebhookEvent> events, Boolean active) {
@@ -45,6 +46,6 @@ public final class WebhookDtos {
     }
 
     public record Delivery(Long id, WebhookEvent event, WebhookDeliveryStatus status, int attempts, Instant nextAttemptAt,
-                           Instant lastAttemptAt, Integer responseStatus, String error, LocalDateTime createdAt) {
+                           Instant lastAttemptAt, Integer responseStatus, String error, LocalDateTime createdAt, Long version) {
     }
 }

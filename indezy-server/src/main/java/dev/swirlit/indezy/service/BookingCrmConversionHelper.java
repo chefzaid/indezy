@@ -62,8 +62,10 @@ final class BookingCrmConversionHelper {
 
     static BookingDtos.ConvertResult convertToCrm(Dependencies deps, Long freelanceId, Long bookingId,
                                                   BookingDtos.ConvertRequest request, DocumentLanguage lang) {
-        Booking booking = deps.bookings().findByIdAndFreelanceId(bookingId, freelanceId)
+        Booking booking = deps.bookings().lockByIdAndFreelanceId(bookingId, freelanceId)
+            .or(() -> deps.bookings().findByIdAndFreelanceId(bookingId, freelanceId))
             .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+        OptimisticLocks.check(Booking.class, bookingId, request == null ? null : request.version(), booking.getVersion());
         if (deps.clients() == null || deps.contacts() == null || deps.projectService() == null) {
             throw new IllegalStateException("CRM repositories not configured");
         }

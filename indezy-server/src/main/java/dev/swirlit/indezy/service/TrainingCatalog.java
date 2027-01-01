@@ -65,8 +65,13 @@ public class TrainingCatalog {
     }
 
     @Autowired
+    public TrainingCatalog(OfferProperties properties, Clock clock) {
+        this(HttpClient.newBuilder().connectTimeout(TIMEOUT).followRedirects(HttpClient.Redirect.NEVER).build(),
+            clock, properties.userAgent());
+    }
+
     public TrainingCatalog(OfferProperties properties) {
-        this(HttpClient.newBuilder().connectTimeout(TIMEOUT).build(), Clock.systemUTC(), properties.userAgent());
+        this(properties, Clock.systemUTC());
     }
 
     TrainingCatalog(HttpClient http, Clock clock, String userAgent) {

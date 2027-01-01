@@ -10,4 +10,5 @@ public class ActivityReportValidatorRequest {
 
     private Long contactId;
     private Long secondaryContactId;
+    private Long version;
 }

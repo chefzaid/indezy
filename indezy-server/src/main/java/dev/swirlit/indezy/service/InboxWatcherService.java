@@ -141,7 +141,7 @@ public class InboxWatcherService {
         byte[] bytes = new byte[TOKEN_BYTES];
         RANDOM.nextBytes(bytes);
         user.setInboxToken(HexFormat.of().formatHex(bytes));
-        users.save(user);
+        users.saveAndFlush(user);
         return watcher(userId, freelanceId);
     }
 
@@ -150,7 +150,7 @@ public class InboxWatcherService {
     public Watcher disable(Long userId, Long freelanceId) {
         User user = users.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
         user.setInboxToken(null);
-        users.save(user);
+        users.saveAndFlush(user);
         return watcher(userId, freelanceId);
     }
 

@@ -218,8 +218,11 @@ public class ContactEmailController {
 
     @Operation(summary = "Retry a failed scheduled email")
     @PostMapping("/contacts/emails/scheduled/{id}/retry")
-    public ContactEmailScheduleService.Waiting retryScheduled(@PathVariable Long id) {
-        return schedule.retryFailed(accessGuard.requireWorkspace(null), id);
+    public ContactEmailScheduleService.Waiting retryScheduled(@PathVariable Long id,
+                                                              @RequestParam(required = false) Long version) {
+        return version == null ?
+            schedule.retryFailed(accessGuard.requireWorkspace(null), id) :
+            schedule.retryFailed(accessGuard.requireWorkspace(null), id, version);
     }
 
     @Operation(summary = "Resend's webhook for an answer to an email sent from Indezy",

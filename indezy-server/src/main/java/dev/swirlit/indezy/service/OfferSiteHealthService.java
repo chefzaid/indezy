@@ -166,7 +166,7 @@ public class OfferSiteHealthService {
             return created;
         });
         visit.setVisitedAt(clock.instant());
-        visits.save(visit);
+        visits.saveAndFlush(visit);
         return new OfferBoardVisitDto(site, visit.getVisitedAt());
     }
 

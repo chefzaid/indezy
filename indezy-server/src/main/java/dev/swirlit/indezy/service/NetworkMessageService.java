@@ -155,6 +155,9 @@ public class NetworkMessageService {
     /** Deletes the reader's own message for both sides within 15 minutes of sending it; "Message deleted" stays. */
     @Transactional
     public NetworkMessageDtos.Message delete(Long userId, Long messageId) {
+        if (networkLimits != null) {
+            networkLimits.notSuspended(userId);
+        }
         NetworkMessage message = ownInWindow(userId, messageId, "deleted");
         message.setText("");
         message.setCard(null);

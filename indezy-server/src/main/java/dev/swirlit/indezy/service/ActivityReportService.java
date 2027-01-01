@@ -209,7 +209,13 @@ public class ActivityReportService {
 
     /** Chooses, changes or forgets one or two contacts designated to validate the mission's reports. */
     public ActivityReportDto setValidator(Long projectId, YearMonth month, Long contactId, Long secondaryContactId) {
+        return setValidator(projectId, month, contactId, secondaryContactId, null);
+    }
+
+    /** Chooses, changes or forgets mission activity report validators, enforcing an optional optimistic-lock version. */
+    public ActivityReportDto setValidator(Long projectId, YearMonth month, Long contactId, Long secondaryContactId, Long version) {
         Project project = findProject(projectId);
+        OptimisticLocks.check(Project.class, projectId, version, project.getVersion());
         applyValidators(project, contactId, secondaryContactId);
         projectRepository.saveAndFlush(project);
         log.info("Set the activity report validator(s) of project {}", projectId);

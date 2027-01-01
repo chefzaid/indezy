@@ -108,7 +108,7 @@ class ContactEmailControllerTest {
         assertThat(controller.cancelBulk(List.of(1L, 2L))).containsEntry("cancelled", 2);
         when(schedule.cancelCampaign(1L, 5L)).thenReturn(3);
         assertThat(controller.cancelCampaign(5L)).containsEntry("cancelled", 3);
-        controller.retryScheduled(9L);
+        controller.retryScheduled(9L, null);
         verify(schedule).retryFailed(1L, 9L);
     }
 

@@ -247,8 +247,8 @@ class ControllerAndRealtimeBranchTest {
             AdminController adminCtrl = new AdminController(adminSvc, mock(dev.swirlit.indezy.service.HelpFeedbackService.class));
             adminCtrl.aiSpend("2026-11");
             adminCtrl.offerSites();
-            adminCtrl.forceSignOut(5L);
-            adminCtrl.resetTwoFactor(5L);
+            adminCtrl.forceSignOut(5L, null);
+            adminCtrl.resetTwoFactor(5L, null);
             adminCtrl.resendVerification(5L);
             verify(adminSvc).resendVerification(99L, 5L);
 
@@ -413,7 +413,7 @@ class ControllerAndRealtimeBranchTest {
 
             var hookSvc = mock(dev.swirlit.indezy.service.WebhookService.class);
             var hookCtrl = new WebhookController(hookSvc, accessGuard);
-            hookCtrl.retryDelivery(1L, 2L);
+            hookCtrl.retryDelivery(1L, 2L, null);
             hookCtrl.rotateSecret(1L, null);
             verify(hookSvc).rotateSecret(7L, 1L);
 

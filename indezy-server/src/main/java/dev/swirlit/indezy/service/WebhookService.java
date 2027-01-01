@@ -124,10 +124,17 @@ public class WebhookService implements WebhookPublisher {
     /** Re-queues a failed delivery for immediate retry. */
     @Transactional
     public WebhookDtos.Delivery retryDelivery(Long freelanceId, Long webhookId, Long deliveryId) {
+        return retryDelivery(freelanceId, webhookId, deliveryId, null);
+    }
+
+    /** Re-queues a failed delivery for immediate retry, enforcing an optional optimistic-lock version. */
+    @Transactional
+    public WebhookDtos.Delivery retryDelivery(Long freelanceId, Long webhookId, Long deliveryId, Long version) {
         Webhook webhook = webhook(freelanceId, webhookId);
         WebhookDelivery delivery = deliveries.findById(deliveryId)
             .filter(d -> webhook.getId().equals(d.getWebhookId()))
             .orElseThrow(() -> new ResourceNotFoundException("Webhook delivery not found"));
+        OptimisticLocks.check(WebhookDelivery.class, deliveryId, version, delivery.getVersion());
         if (delivery.getStatus() != dev.swirlit.indezy.model.enums.WebhookDeliveryStatus.FAILED) {
             throw new InvalidStateException("Only a failed delivery can be retried");
         }
@@ -220,6 +227,7 @@ public class WebhookService implements WebhookPublisher {
 
     private static WebhookDtos.Delivery toDto(WebhookDelivery delivery) {
         return new WebhookDtos.Delivery(delivery.getId(), delivery.getEvent(), delivery.getStatus(), delivery.getAttempts(),
-            delivery.getNextAttemptAt(), delivery.getLastAttemptAt(), delivery.getResponseStatus(), delivery.getError(), delivery.getCreatedAt());
+            delivery.getNextAttemptAt(), delivery.getLastAttemptAt(), delivery.getResponseStatus(), delivery.getError(),
+            delivery.getCreatedAt(), delivery.getVersion());
     }
 }

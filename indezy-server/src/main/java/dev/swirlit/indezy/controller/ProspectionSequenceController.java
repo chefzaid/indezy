@@ -51,13 +51,19 @@ public class ProspectionSequenceController {
 
     @PostMapping("/{campaignId}/recipients/{recipientId}/pause")
     @Operation(summary = "Pause follow-ups for one recipient")
-    public RecipientView pause(@PathVariable Long campaignId, @PathVariable Long recipientId) {
-        return service.pauseRecipient(accessGuard.requireWorkspace(null), campaignId, recipientId);
+    public RecipientView pause(@PathVariable Long campaignId, @PathVariable Long recipientId,
+                               @org.springframework.web.bind.annotation.RequestParam(required = false) Long version) {
+        return version == null ?
+            service.pauseRecipient(accessGuard.requireWorkspace(null), campaignId, recipientId) :
+            service.pauseRecipient(accessGuard.requireWorkspace(null), campaignId, recipientId, version);
     }
 
     @PostMapping("/{campaignId}/recipients/{recipientId}/resume")
     @Operation(summary = "Resume follow-ups for a paused recipient")
-    public RecipientView resume(@PathVariable Long campaignId, @PathVariable Long recipientId) {
-        return service.resumeRecipient(accessGuard.requireWorkspace(null), campaignId, recipientId);
+    public RecipientView resume(@PathVariable Long campaignId, @PathVariable Long recipientId,
+                                @org.springframework.web.bind.annotation.RequestParam(required = false) Long version) {
+        return version == null ?
+            service.resumeRecipient(accessGuard.requireWorkspace(null), campaignId, recipientId) :
+            service.resumeRecipient(accessGuard.requireWorkspace(null), campaignId, recipientId, version);
     }
 }

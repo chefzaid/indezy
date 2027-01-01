@@ -28,6 +28,10 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 
     Optional<Booking> findByIdAndFreelanceId(Long id, Long freelanceId);
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM Booking b WHERE b.id = :id AND b.freelanceId = :freelanceId")
+    Optional<Booking> lockByIdAndFreelanceId(@Param("id") Long id, @Param("freelanceId") Long freelanceId);
+
     Optional<Booking> findByCancelToken(String cancelToken);
 
     long countByFreelanceIdAndCreatedAtAfter(Long freelanceId, LocalDateTime after);

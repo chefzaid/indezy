@@ -62,7 +62,7 @@ public interface ContactRepository extends JpaRepository<Contact, Long> {
     /** Clears what identifies the contacts, keeping them (and their exchanges' dates and channels) for the counts. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE Contact c SET c.firstName = :placeholder, c.lastName = NULL, c.jobTitle = NULL, c.email = NULL, c.phone = NULL, " +
-        "c.notes = NULL, c.anonymizedAt = :now WHERE c.id IN :ids")
+        "c.notes = NULL, c.emailBounceReason = NULL, c.emailBouncedAt = NULL, c.emailComplainedAt = NULL, c.anonymizedAt = :now WHERE c.id IN :ids")
     int anonymize(@Param("ids") Collection<Long> ids, @Param("placeholder") String placeholder, @Param("now") LocalDateTime now);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)

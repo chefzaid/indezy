@@ -103,11 +103,17 @@ public class ContactEmailScheduleService {
 
     /** An email waiting to go (or failed after retries): to whom, about what, when, and any failure details. */
     public record Waiting(Long id, Long contactId, String name, String company, String subject, Instant sendAt, boolean reminder,
-                          Instant failedAt, String lastError) {
+                          Instant failedAt, String lastError, Long version) {
 
         public Waiting(Long id, Long contactId, String name, String company, String subject, Instant sendAt, boolean reminder) {
-            this(id, contactId, name, company, subject, sendAt, reminder, null, null);
+            this(id, contactId, name, company, subject, sendAt, reminder, null, null, null);
         }
+    }
+
+    /** Full scheduled email representation for the GDPR account export (including the authored body text). */
+    public record ExportedWaiting(Long id, Long contactId, String name, String company, String subject, String body,
+                                  boolean dossier, DocumentLanguage language, Instant sendAt, boolean reminder,
+                                  Instant failedAt, String lastError) {
     }
 
     /** Plans the emails, the first soonest; the times they go, in order. */
@@ -166,6 +172,17 @@ public class ContactEmailScheduleService {
         return scheduled.findWaiting(freelanceId).stream().map(ContactEmailScheduleService::toWaiting).toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<ExportedWaiting> export(Long freelanceId) {
+        return scheduled.findWaiting(freelanceId).stream().map(email -> {
+            Contact contact = email.getContact();
+            return new ExportedWaiting(email.getId(), contact.getId(), contact.getFullName(),
+                contact.getClient() == null ? null : contact.getClient().getCompanyName(),
+                email.getSubject(), email.getBody(), email.isDossier(), email.getLanguage(),
+                email.getSendAt(), Boolean.TRUE.equals(email.getReminder()), email.getFailedAt(), email.getLastError());
+        }).toList();
+    }
+
     @Transactional
     public void cancel(Long freelanceId, Long id) {
         scheduled.delete(scheduled.findByIdAndFreelanceId(id, freelanceId)
@@ -190,8 +207,15 @@ public class ContactEmailScheduleService {
     /** Re-queues a permanently failed scheduled email to be tried again shortly. */
     @Transactional
     public Waiting retryFailed(Long freelanceId, Long id) {
+        return retryFailed(freelanceId, id, null);
+    }
+
+    /** Re-queues a permanently failed scheduled email, enforcing an optional optimistic-lock version. */
+    @Transactional
+    public Waiting retryFailed(Long freelanceId, Long id, Long version) {
         ScheduledContactEmail email = scheduled.findByIdAndFreelanceId(id, freelanceId)
             .orElseThrow(() -> new ResourceNotFoundException("Scheduled email not found with id: " + id));
+        OptimisticLocks.check(ScheduledContactEmail.class, id, version, email.getVersion());
         if (email.getFailedAt() == null) {
             throw new InvalidStateException("Only a failed scheduled email can be retried");
         }
@@ -394,6 +418,6 @@ public class ContactEmailScheduleService {
         Contact contact = email.getContact();
         return new Waiting(email.getId(), contact.getId(), contact.getFullName(),
             contact.getClient() == null ? null : contact.getClient().getCompanyName(), email.getSubject(), email.getSendAt(),
-            Boolean.TRUE.equals(email.getReminder()), email.getFailedAt(), email.getLastError());
+            Boolean.TRUE.equals(email.getReminder()), email.getFailedAt(), email.getLastError(), email.getVersion());
     }
 }

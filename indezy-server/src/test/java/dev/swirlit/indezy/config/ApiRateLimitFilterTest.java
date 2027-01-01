@@ -90,6 +90,28 @@ class ApiRateLimitFilterTest {
     }
 
     @Test
+    void classifiesPass16PromotedTiers() {
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/auth/sso", "1.2.3.4"), "/auth/sso"))
+            .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC_HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/sources/3/merge", "1.2.3.4"), "/sources/3/merge"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("PUT", "/api/network/ideas/4/merge", "1.2.3.4"), "/network/ideas/4/merge"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/bookings/5/convert", "1.2.3.4"), "/bookings/5/convert"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/users/sessions/end-others", "1.2.3.4"), "/users/sessions/end-others"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/admin/accounts/9/disable", "1.2.3.4"), "/admin/accounts/9/disable"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/admin/accounts/9/reset-2fa", "1.2.3.4"), "/admin/accounts/9/reset-2fa"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/invoices/5/duplicate", "1.2.3.4"), "/invoices/5/duplicate"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/users/cv-profiles/2/history/8/restore", "1.2.3.4"), "/users/cv-profiles/2/history/8/restore"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+    }
+
+    @Test
     void classifiesAllTiersAndKeysAuthenticatedUsersSeparately() throws Exception {
         MutableClock clock = new MutableClock(Instant.parse("2026-06-01T10:00:00Z"));
         ApiRateLimitFilter filter = new ApiRateLimitFilter(clock, true, new ApiRateLimitFilter.Limits(5, 2, 5, 2, 2, 1));
@@ -353,7 +375,7 @@ class ApiRateLimitFilterTest {
         assertThat(ApiRateLimitFilter.classify(request("POST", "/api/auth/password/forgot", "1.2.3.4"), "/auth/password/forgot"))
             .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC_HEAVY);
         assertThat(ApiRateLimitFilter.classify(request("GET", "/api/auth/sso", "1.2.3.4"), "/auth/sso"))
-            .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC);
+            .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC_HEAVY);
         assertThat(ApiRateLimitFilter.classify(request("GET", "/api/support/requests/5/attachments/2", "1.2.3.4"), "/support/requests/5/attachments/2"))
             .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
         assertThat(ApiRateLimitFilter.classify(request("GET", "/api/network/search/posts", "1.2.3.4"), "/network/search/posts"))

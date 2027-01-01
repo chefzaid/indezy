@@ -58,7 +58,7 @@ public class EcbExchangeRateService {
             @Value("${indezy.ecb.rates-url:https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml}") String feedUrl) {
         this.clock = clock;
         this.feedUrl = feedUrl;
-        this.http = HttpClient.newBuilder().connectTimeout(HTTP_TIMEOUT).build();
+        this.http = HttpClient.newBuilder().connectTimeout(HTTP_TIMEOUT).followRedirects(HttpClient.Redirect.NEVER).build();
     }
 
     public ExchangeRateQuote quote(InvoiceCurrency currency, LocalDate requestedDate) {

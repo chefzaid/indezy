@@ -22,7 +22,8 @@ public record ContactPersonalDataDto(String keptBy, LocalDate exportedOn, String
                                      List<BookedCall> bookings, List<SubcontractingRecord> subcontracting,
                                      List<PortalLinkRecord> missionPortalLinks, List<SequenceEnrollment> sequenceEnrollments,
                                      List<ForwardedExpenseRecord> forwardedExpenseDrafts, List<ValidatedReportRecord> validatedActivityReports,
-                                     List<CompliancePackRecord> compliancePacks, List<CvShareRecord> cvShares) {
+                                     List<CompliancePackRecord> compliancePacks, List<CvShareRecord> cvShares,
+                                     List<ReferralRecord> referrals) {
 
     public ContactPersonalDataDto {
         exchanges = exchanges == null ? List.of() : List.copyOf(exchanges);
@@ -39,6 +40,11 @@ public record ContactPersonalDataDto(String keptBy, LocalDate exportedOn, String
         validatedActivityReports = validatedActivityReports == null ? List.of() : List.copyOf(validatedActivityReports);
         compliancePacks = compliancePacks == null ? List.of() : List.copyOf(compliancePacks);
         cvShares = cvShares == null ? List.of() : List.copyOf(cvShares);
+        referrals = referrals == null ? List.of() : List.copyOf(referrals);
+    }
+
+    /** A mission co-optation / referral matching the contact's full name or email. */
+    public record ReferralRecord(String referrer, String direction, String status, String note) {
     }
 
     /** A compliance document pack addressed to a recipient matching the contact's email or full name. */

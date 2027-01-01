@@ -56,11 +56,6 @@ public class OfferApplicationService {
     private final Clock clock;
 
     @Autowired
-    public OfferApplicationService(OfferStateService offerStates, OfferImportService importService, JobOfferStateRepository states,
-                                   InterviewStepService steps) {
-        this(offerStates, importService, states, steps, Clock.system(ZONE));
-    }
-
     OfferApplicationService(OfferStateService offerStates, OfferImportService importService, JobOfferStateRepository states,
                             InterviewStepService steps, Clock clock) {
         this.offerStates = offerStates;
@@ -68,6 +63,11 @@ public class OfferApplicationService {
         this.states = states;
         this.steps = steps;
         this.clock = clock;
+    }
+
+    public OfferApplicationService(OfferStateService offerStates, OfferImportService importService, JobOfferStateRepository states,
+                                   InterviewStepService steps) {
+        this(offerStates, importService, states, steps, Clock.system(ZONE));
     }
 
     @dev.swirlit.indezy.config.RetriedOnRace

@@ -131,8 +131,15 @@ public class AdminService {
     /** Disables or enables again an account; an administrator's own account and other administrators' stay as they are. */
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public AdminDtos.Account setDisabled(Long adminId, Long accountId, boolean disabled) {
+        return setDisabled(adminId, accountId, disabled, null);
+    }
+
+    /** Disables or enables again an account, enforcing an optional optimistic-lock version. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    public AdminDtos.Account setDisabled(Long adminId, Long accountId, boolean disabled, Long version) {
         AdminDtos.Account result = transactions.write(() -> {
             User account = requireAccount(accountId);
+            dev.swirlit.indezy.service.OptimisticLocks.check(User.class, accountId, version, account.getVersion());
             if (admins.isAdmin(account.getEmail())) {
                 throw new InvalidStateException("An administrator's account cannot be disabled here");
             }
@@ -154,8 +161,15 @@ public class AdminService {
     /** Revokes all active sessions for the account so it must sign in again. */
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public AdminDtos.Account forceSignOut(Long adminId, Long accountId) {
+        return forceSignOut(adminId, accountId, null);
+    }
+
+    /** Revokes all active sessions for the account, enforcing an optional optimistic-lock version. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    public AdminDtos.Account forceSignOut(Long adminId, Long accountId, Long version) {
         AdminDtos.Account result = transactions.write(() -> {
             User account = requireAccount(accountId);
+            dev.swirlit.indezy.service.OptimisticLocks.check(User.class, accountId, version, account.getVersion());
             sessions.endAll(accountId);
             return toDto(account, lastLoginOf(accountId));
         });
@@ -167,8 +181,15 @@ public class AdminService {
     /** Resets TOTP two-factor authentication (secret, enabled flag, recovery codes) for an account locked out of 2FA. */
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public AdminDtos.Account resetTwoFactor(Long adminId, Long accountId) {
+        return resetTwoFactor(adminId, accountId, null);
+    }
+
+    /** Resets TOTP two-factor authentication for an account, enforcing an optional optimistic-lock version. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    public AdminDtos.Account resetTwoFactor(Long adminId, Long accountId, Long version) {
         AdminDtos.Account result = transactions.write(() -> {
             User account = requireAccount(accountId);
+            dev.swirlit.indezy.service.OptimisticLocks.check(User.class, accountId, version, account.getVersion());
             account.setTwoFactorEnabled(false);
             account.setTwoFactorSecret(null);
             account.setTwoFactorRecoveryCodes(null);
@@ -306,6 +327,6 @@ public class AdminService {
     private AdminDtos.Account toDto(User user, LocalDateTime lastLoginAt) {
         return new AdminDtos.Account(user.getId(), user.getEmail(), user.getFirstName(), user.getLastName(), user.getCreatedAt(),
             user.getDisabledAt(), user.getDeletedAt() != null, admins.isAdmin(user.getEmail()),
-            !Boolean.FALSE.equals(user.getEmailVerified()), Boolean.TRUE.equals(user.getTwoFactorEnabled()), lastLoginAt);
+            !Boolean.FALSE.equals(user.getEmailVerified()), Boolean.TRUE.equals(user.getTwoFactorEnabled()), lastLoginAt, user.getVersion());
     }
 }

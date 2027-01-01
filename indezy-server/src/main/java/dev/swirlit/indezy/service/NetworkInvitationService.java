@@ -322,7 +322,7 @@ public class NetworkInvitationService {
     }
 
     /** The SHA-256 of an address, lower-case, in hexadecimal. */
-    static String hash(String email) {
+    public static String hash(String email) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(email.strip().toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);

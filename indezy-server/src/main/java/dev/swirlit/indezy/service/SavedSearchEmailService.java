@@ -77,11 +77,6 @@ public class SavedSearchEmailService {
     }
 
     @Autowired
-    public SavedSearchEmailService(SavedOfferSearchRepository searches, SavedOfferSearchService savedSearches, OfferSearchService offerSearch,
-                                   SavedSearchEmailComposer composer, ResendMailer mailer, TransactionTemplate transactions) {
-        this(searches, savedSearches, offerSearch, composer, mailer, transactions, Clock.systemUTC());
-    }
-
     SavedSearchEmailService(SavedOfferSearchRepository searches, SavedOfferSearchService savedSearches, OfferSearchService offerSearch,
                             SavedSearchEmailComposer composer, ResendMailer mailer, TransactionTemplate transactions, Clock clock) {
         this.searches = searches;
@@ -91,6 +86,11 @@ public class SavedSearchEmailService {
         this.mailer = mailer;
         this.transactions = transactions;
         this.clock = clock;
+    }
+
+    public SavedSearchEmailService(SavedOfferSearchRepository searches, SavedOfferSearchService savedSearches, OfferSearchService offerSearch,
+                                   SavedSearchEmailComposer composer, ResendMailer mailer, TransactionTemplate transactions) {
+        this(searches, savedSearches, offerSearch, composer, mailer, transactions, Clock.systemUTC());
     }
 
     /**

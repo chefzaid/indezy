@@ -197,8 +197,8 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             lower.startsWith("/public/market-report") ||
             lower.startsWith("/public/network-files") ||
             (lower.startsWith("/public/help/") && lower.endsWith("/feedback")) ||
-            (write && (lower.startsWith("/auth/") ||
-                lower.startsWith("/public/testimonials") ||
+            lower.startsWith("/auth/") ||
+            (write && (lower.startsWith("/public/testimonials") ||
                 lower.equals("/public/activity-reports/decision") ||
                 (lower.startsWith("/public/mission-portal/") && lower.endsWith("/decision")) ||
                 lower.startsWith("/public/booking/") ||
@@ -211,6 +211,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
     private static boolean isHeavyApi(String lower, String method) {
         boolean get = HttpMethod.GET.matches(method);
         boolean post = HttpMethod.POST.matches(method);
+        boolean put = HttpMethod.PUT.matches(method);
         boolean patch = HttpMethod.PATCH.matches(method);
         return lower.endsWith("/pdf") ||
             lower.endsWith("/docx") ||
@@ -238,10 +239,16 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             (post && lower.startsWith("/invoices/") && (lower.endsWith("/issue") || lower.endsWith("/credit-note") || lower.endsWith("/reminded"))) ||
             (post && (lower.equals("/compliance-packs") || lower.equals("/users/cv-shares"))) ||
             (post && (lower.equals("/users/change-password") || lower.equals("/users/me/deletion") ||
-                lower.equals("/users/api-tokens") || lower.equals("/calendar/feed-token/renew") ||
+                lower.equals("/users/api-tokens") || lower.equals("/users/sessions/end-others") ||
+                lower.equals("/calendar/feed-token/renew") ||
                 lower.equals("/expenses/forwarding-address/rotate") || lower.equals("/users/booking-page/new-link") ||
                 lower.equals("/users/security/2fa/verify") || lower.equals("/users/security/2fa/enable") ||
                 lower.equals("/users/security/2fa/disable"))) ||
+            (post && lower.startsWith("/sources/") && lower.endsWith("/merge")) ||
+            (put && lower.startsWith("/network/ideas/") && lower.endsWith("/merge")) ||
+            (post && ((lower.startsWith("/invoices/") || lower.startsWith("/quotes/") ||
+                lower.startsWith("/users/cv-profiles/")) && lower.endsWith("/duplicate"))) ||
+            (post && lower.startsWith("/users/cv-profiles/") && lower.endsWith("/restore")) ||
             (post && lower.startsWith("/offers/sites/") && lower.endsWith("/refresh")) ||
             (post && lower.equals("/network/membership/verification")) ||
             (lower.startsWith("/clients/") && (lower.endsWith("/health") || lower.endsWith("/external-benchmarks") ||
@@ -267,7 +274,9 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
                 (lower.startsWith("/contacts/emails/scheduled/") && lower.endsWith("/retry")))) ||
             (post && (lower.equals("/users/notifications/test-digest") || lower.equals("/push/test") ||
                 lower.equals("/users/push/test") || lower.equals("/support/requests") ||
-                (lower.startsWith("/admin/accounts/") && lower.endsWith("/resend-verification")))) ||
+                (lower.startsWith("/admin/accounts/") && (lower.endsWith("/resend-verification") ||
+                    lower.endsWith("/disable") || lower.endsWith("/enable") ||
+                    lower.endsWith("/sign-out") || lower.endsWith("/reset-2fa"))))) ||
             (lower.startsWith("/contacts/") && (lower.endsWith("/personal-data") || (post && lower.endsWith("/erase")))) ||
             (lower.startsWith("/users/cv-profiles/") && lower.endsWith("/audit")) ||
             (post && (lower.equals("/clients/bulk-delete") || lower.equals("/contacts/bulk-delete") || lower.equals("/sources/bulk-delete"))) ||
@@ -279,7 +288,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             lower.equals("/network/benchmark") ||
             lower.equals("/analytics/skill-roi") ||
             lower.startsWith("/projects/review/") ||
-            (post && lower.startsWith("/bookings/") && lower.endsWith("/cancel")) ||
+            (post && lower.startsWith("/bookings/") && (lower.endsWith("/cancel") || lower.endsWith("/convert"))) ||
             (post && lower.equals("/invoices/reconciliation")) ||
             lower.equals("/users/billing/templates") ||
             lower.startsWith("/commute/") ||

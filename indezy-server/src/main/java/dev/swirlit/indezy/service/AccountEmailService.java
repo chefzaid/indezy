@@ -110,6 +110,7 @@ public class AccountEmailService {
             return new Verified(user.getId(), sessions.open(user, dev.swirlit.indezy.model.enums.SignInMethod.EMAIL_LINK));
         });
         events.record(verified.userId(), AccountEventType.EMAIL_VERIFIED, null);
+        sessions.recordSignedIn(verified.userId(), dev.swirlit.indezy.model.enums.SignInMethod.EMAIL_LINK);
         return verified;
     }
 

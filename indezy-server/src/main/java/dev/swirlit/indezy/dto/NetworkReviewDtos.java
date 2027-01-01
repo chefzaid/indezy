@@ -45,7 +45,7 @@ public final class NetworkReviewDtos {
         @Min(1) @Max(5) Integer contractFairnessRating,
         @Min(1) @Max(5) Integer communicationRating,
         @Min(1) @Max(5) Integer technicalRelevanceRating,
-        @Size(max = 20) List<ReviewProcessTag> processTags,
+        @Size(max = 20) List<@jakarta.validation.constraints.NotNull ReviewProcessTag> processTags,
         @Size(max = NetworkReview.SECTION_MAX) String pros,
         @Size(max = NetworkReview.SECTION_MAX) String cons,
         @Size(max = NetworkReview.SECTION_MAX) String advice,
@@ -57,7 +57,12 @@ public final class NetworkReviewDtos {
         Long version) {
 
         public Draft {
-            processTags = processTags == null ? List.of() : List.copyOf(processTags);
+            processTags = processTags == null ? List.of() : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(processTags));
+        }
+
+        @Override
+        public List<ReviewProcessTag> processTags() {
+            return java.util.Collections.unmodifiableList(processTags);
         }
 
         /** Backward-compatible 4-argument constructor for Mission track reviews. */

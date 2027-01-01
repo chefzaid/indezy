@@ -143,7 +143,13 @@ public class ProspectionSequenceService {
 
     @Transactional
     public RecipientView pauseRecipient(Long freelanceId, Long campaignId, Long recipientId) {
+        return pauseRecipient(freelanceId, campaignId, recipientId, null);
+    }
+
+    @Transactional
+    public RecipientView pauseRecipient(Long freelanceId, Long campaignId, Long recipientId, Long version) {
         CampaignRecipient r = requireRecipient(freelanceId, campaignId, recipientId);
+        OptimisticLocks.check(CampaignRecipient.class, recipientId, version, r.getVersion());
         if (r.getStatus() == CampaignRecipientStatus.ACTIVE) {
             r.setStatus(CampaignRecipientStatus.PAUSED);
             r.setNextSendAt(null);
@@ -155,7 +161,13 @@ public class ProspectionSequenceService {
 
     @Transactional
     public RecipientView resumeRecipient(Long freelanceId, Long campaignId, Long recipientId) {
+        return resumeRecipient(freelanceId, campaignId, recipientId, null);
+    }
+
+    @Transactional
+    public RecipientView resumeRecipient(Long freelanceId, Long campaignId, Long recipientId, Long version) {
         CampaignRecipient r = requireRecipient(freelanceId, campaignId, recipientId);
+        OptimisticLocks.check(CampaignRecipient.class, recipientId, version, r.getVersion());
         Contact contact = contacts.findById(r.getContactId()).orElse(null);
         if (contact == null || !isContactable(contact)) {
             r.setStatus(CampaignRecipientStatus.STOPPED_DNC);

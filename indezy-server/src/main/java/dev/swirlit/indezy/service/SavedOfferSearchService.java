@@ -46,11 +46,6 @@ public class SavedOfferSearchService {
     private final Clock clock;
 
     @Autowired
-    public SavedOfferSearchService(SavedOfferSearchRepository searches, JobOfferRepository offers, FreelanceRepository freelances,
-                                   OfferSearchService offerSearch, MailProperties mail) {
-        this(searches, offers, freelances, offerSearch, mail, Clock.systemUTC());
-    }
-
     SavedOfferSearchService(SavedOfferSearchRepository searches, JobOfferRepository offers, FreelanceRepository freelances,
                             OfferSearchService offerSearch, MailProperties mail, Clock clock) {
         this.searches = searches;
@@ -59,6 +54,11 @@ public class SavedOfferSearchService {
         this.offerSearch = offerSearch;
         this.mail = mail;
         this.clock = clock;
+    }
+
+    public SavedOfferSearchService(SavedOfferSearchRepository searches, JobOfferRepository offers, FreelanceRepository freelances,
+                                   OfferSearchService offerSearch, MailProperties mail) {
+        this(searches, offers, freelances, offerSearch, mail, Clock.systemUTC());
     }
 
     /** The workspace's saved searches by name, each with its new offers. */

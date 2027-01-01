@@ -16,6 +16,11 @@ public final class AccountSecurityDtos {
                           LocalDateTime expiresAt, boolean current) {
     }
 
+    /** Full retained session record for GDPR data-portability export (includes revoked and expired sessions). */
+    public record ExportedSession(Long id, SignInMethod method, String device, LocalDateTime createdAt, LocalDateTime lastSeenAt,
+                                  LocalDateTime expiresAt, LocalDateTime revokedAt) {
+    }
+
     public record Event(Long id, AccountEventType type, String detail, String device, LocalDateTime occurredAt) {
     }
 

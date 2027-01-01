@@ -12,9 +12,12 @@ import dev.swirlit.indezy.util.JwtUtil;
 import dev.swirlit.indezy.util.RequestDevice;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -46,8 +49,14 @@ public class AccountSessionService {
     private final AccountEventService events;
     private final JwtUtil jwtUtil;
     private final Clock clock;
+    private Transactions transactions = Transactions.inline();
 
-    /** Opens a session for the account and answers its token. */
+    @Autowired(required = false)
+    void setTransactions(Transactions tx) {
+        this.transactions = tx == null ? Transactions.inline() : tx;
+    }
+
+    /** Opens a session for the account and answers its token. Call {@link #recordSignedIn(Long, SignInMethod)} after commit when called inside an active transaction. */
     @Transactional
     public String open(User user, SignInMethod method) {
         LocalDateTime now = LocalDateTime.now(clock);
@@ -59,8 +68,15 @@ public class AccountSessionService {
         session.setLastSeenAt(now);
         session.setExpiresAt(now.plus(jwtUtil.lifetime()));
         sessions.save(session);
-        events.record(user.getId(), AccountEventType.SIGNED_IN, method.name());
+        if (!TransactionSynchronizationManager.isActualTransactionActive()) {
+            events.record(user.getId(), AccountEventType.SIGNED_IN, method.name());
+        }
         return jwtUtil.generateToken(user.getEmail(), user.getId(), session.getSessionKey());
+    }
+
+    /** Records the {@link AccountEventType#SIGNED_IN} audit event outside any active write transaction. */
+    public void recordSignedIn(Long userId, SignInMethod method) {
+        events.record(userId, AccountEventType.SIGNED_IN, method.name());
     }
 
     /**
@@ -107,21 +123,32 @@ public class AccountSessionService {
             .toList();
     }
 
-    /** Ends one of the account's sessions: signing out when it is the current one. */
-    @Transactional
-    public void end(Long userId, Long sessionId, Long currentId) {
-        AccountSession session = sessions.findByIdAndUserId(sessionId, userId)
-            .filter(found -> found.getRevokedAt() == null)
-            .orElseThrow(() -> new ResourceNotFoundException("Session not found"));
-        session.setRevokedAt(LocalDateTime.now(clock));
-        events.record(userId, Objects.equals(sessionId, currentId) ? AccountEventType.SIGNED_OUT : AccountEventType.SESSION_REVOKED,
-            session.getDevice());
+    /** All retained sessions (active, revoked, and expired) for the GDPR data-portability export. */
+    @Transactional(readOnly = true)
+    public List<AccountSecurityDtos.ExportedSession> export(Long userId) {
+        return sessions.findByUserIdOrderByCreatedAtDesc(userId).stream()
+            .map(session -> new AccountSecurityDtos.ExportedSession(session.getId(), session.getMethod(), session.getDevice(),
+                session.getCreatedAt(), session.getLastSeenAt(), session.getExpiresAt(), session.getRevokedAt()))
+            .toList();
     }
 
-    /** Ends every other session of the account, recording how many ended. */
-    @Transactional
+    /** Ends one of the account's sessions: signing out when it is the current one, recording the event after commit. */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public void end(Long userId, Long sessionId, Long currentId) {
+        String device = transactions.write(() -> {
+            AccountSession session = sessions.findByIdAndUserId(sessionId, userId)
+                .filter(found -> found.getRevokedAt() == null)
+                .orElseThrow(() -> new ResourceNotFoundException("Session not found"));
+            session.setRevokedAt(LocalDateTime.now(clock));
+            return session.getDevice();
+        });
+        events.record(userId, Objects.equals(sessionId, currentId) ? AccountEventType.SIGNED_OUT : AccountEventType.SESSION_REVOKED, device);
+    }
+
+    /** Ends every other session of the account, recording how many ended strictly after commit. */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public int endOthers(Long userId, Long currentId) {
-        int ended = sessions.revokeAll(userId, currentId == null ? NONE : currentId, LocalDateTime.now(clock));
+        int ended = transactions.write(() -> sessions.revokeAll(userId, currentId == null ? NONE : currentId, LocalDateTime.now(clock)));
         if (ended > 0) {
             events.record(userId, AccountEventType.OTHER_SESSIONS_REVOKED, Integer.toString(ended));
         }

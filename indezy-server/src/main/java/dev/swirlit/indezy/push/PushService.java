@@ -240,7 +240,7 @@ public class PushService {
             }
         });
         user.setPushEventsOff(off.isEmpty() ? null : off.stream().map(Enum::name).sorted().collect(java.util.stream.Collectors.joining(",")));
-        users.save(user);
+        users.saveAndFlush(user);
         return events(userId);
     }
 

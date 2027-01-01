@@ -54,8 +54,13 @@ public class CompanyHealthService {
     private String bodaccUrl;
 
     @Autowired
+    public CompanyHealthService(CompanyDirectory directory, OfferProperties properties, Clock clock) {
+        this(directory, HttpClient.newBuilder().connectTimeout(TIMEOUT).followRedirects(HttpClient.Redirect.NEVER).build(),
+            clock, properties.userAgent());
+    }
+
     public CompanyHealthService(CompanyDirectory directory, OfferProperties properties) {
-        this(directory, HttpClient.newBuilder().connectTimeout(TIMEOUT).build(), Clock.systemUTC(), properties.userAgent());
+        this(directory, properties, Clock.systemUTC());
     }
 
     CompanyHealthService(CompanyDirectory directory, HttpClient http, Clock clock, String userAgent) {

@@ -22,7 +22,7 @@ public final class AdminDtos {
 
     public record Account(Long id, String email, String firstName, String lastName, LocalDateTime createdAt,
                           LocalDateTime disabledAt, boolean deleted, boolean admin,
-                          boolean emailVerified, boolean twoFactorEnabled, LocalDateTime lastLoginAt) {
+                          boolean emailVerified, boolean twoFactorEnabled, LocalDateTime lastLoginAt, Long version) {
 
         // Spring MVC logs bodies through toString at DEBUG: the id only (see docs/security.md).
         @Override

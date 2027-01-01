@@ -100,9 +100,13 @@ public class ActivityReportController {
                                           @Valid @RequestBody(required = false) ActivityReportValidatorRequest request) {
         log.debug("PUT /projects/{}/activity-reports/{}/{}/validator", projectId, year, month);
         accessGuard.requireProject(projectId);
-        return activityReportService.setValidator(projectId, YearMonth.of(year, month),
-            request == null ? null : request.getContactId(),
-            request == null ? null : request.getSecondaryContactId());
+        Long version = request == null ? null : request.getVersion();
+        return version == null ?
+            activityReportService.setValidator(projectId, YearMonth.of(year, month),
+                request == null ? null : request.getContactId(),
+                request == null ? null : request.getSecondaryContactId()) :
+            activityReportService.setValidator(projectId, YearMonth.of(year, month),
+                request.getContactId(), request.getSecondaryContactId(), version);
     }
 
     @Operation(summary = "Reopen a report", description = "Back to draft: revokes the link and clears any approval or rejection")

@@ -76,7 +76,7 @@ public class AuthService {
         if (AccountEmailService.unverified(user)) {
             throw new EmailUnverifiedException();
         }
-        record LoginOutcome(LoginResponse response, Long restoredUserId) {
+        record LoginOutcome(LoginResponse response, Long userId, Long restoredUserId, boolean twoFactorRefused) {
         }
         LoginOutcome outcome = transactions.write(() -> {
             // Reload the managed User inside the transaction so concurrent TOTP claims or account edits are never clobbered.
@@ -86,8 +86,7 @@ public class AuthService {
             }
             if (twoFactor.step() != null) {
                 if (userRepository.claimTotpStep(managed.getId(), twoFactor.step()) == 0) {
-                    events.record(managed.getId(), AccountEventType.SIGN_IN_REFUSED, "TWO_FACTOR");
-                    throw new ResourceNotFoundException("Invalid email or password");
+                    return new LoginOutcome(null, managed.getId(), null, true);
                 }
                 managed.setLastTotpStep(twoFactor.step());
             }
@@ -95,8 +94,7 @@ public class AuthService {
                 // Re-verify against the managed entity so a single recovery code cannot be consumed concurrently twice.
                 var remaining = totpService.consumeRecoveryCode(managed.getTwoFactorRecoveryCodes(), request.getTotpCode().trim());
                 if (remaining.isEmpty()) {
-                    events.record(managed.getId(), AccountEventType.SIGN_IN_REFUSED, "TWO_FACTOR");
-                    throw new ResourceNotFoundException("Invalid email or password");
+                    return new LoginOutcome(null, managed.getId(), null, true);
                 }
                 managed.setTwoFactorRecoveryCodes(remaining.get().isEmpty() ? null : remaining.get());
                 userRepository.saveAndFlush(managed);
@@ -105,11 +103,16 @@ public class AuthService {
             Freelance freelance = ensureFreelanceProfile(managed);
             String token = sessions.open(managed, SignInMethod.PASSWORD);
             log.debug("Login successful for user ID: {}", managed.getId());
-            return new LoginOutcome(toLoginResponse(managed, freelance.getId(), token), restored ? managed.getId() : null);
+            return new LoginOutcome(toLoginResponse(managed, freelance.getId(), token), managed.getId(), restored ? managed.getId() : null, false);
         });
+        if (outcome.twoFactorRefused()) {
+            events.record(outcome.userId(), AccountEventType.SIGN_IN_REFUSED, "TWO_FACTOR");
+            throw new ResourceNotFoundException("Invalid email or password");
+        }
         if (outcome.restoredUserId() != null) {
             deletion.recordRestored(outcome.restoredUserId());
         }
+        sessions.recordSignedIn(outcome.userId(), SignInMethod.PASSWORD);
         return outcome.response();
     }
 
@@ -173,6 +176,7 @@ public class AuthService {
             accountEmails.deliver(registered.link());
             return AccountEmailService.awaitingVerification();
         }
+        sessions.recordSignedIn(registered.user().getId(), SignInMethod.REGISTRATION);
         log.debug("Registration successful for user ID: {}", registered.user().getId());
         return toLoginResponse(registered.user(), registered.freelanceId(), registered.token());
     }
@@ -197,8 +201,10 @@ public class AuthService {
                 (Boolean.TRUE.equals(user.getTwoFactorEnabled()) && user.getTwoFactorSecret() != null)) {
             return new LoginResponse();
         }
-        return transactions.write(() -> toLoginResponse(user, ensureFreelanceProfile(user).getId(),
+        LoginResponse response = transactions.write(() -> toLoginResponse(user, ensureFreelanceProfile(user).getId(),
             sessions.open(user, SignInMethod.EMAIL_LINK)));
+        sessions.recordSignedIn(user.getId(), SignInMethod.EMAIL_LINK);
+        return response;
     }
 
     /** An account on hold is restored when asked, and otherwise told it is on hold, with the day it goes. */
@@ -236,7 +242,8 @@ public class AuthService {
         String normalizedEmail = email.toLowerCase(Locale.ROOT);
         boolean exists = transactions.read(() -> AccountLookup.byTypedEmail(userRepository, normalizedEmail).isPresent());
         String initialPasswordHash = exists ? null : passwordEncoder.encode(UUID.randomUUID().toString());
-        record KeycloakOutcome(LoginResponse response, Long restoredUserId) {
+        Long currentSessionId = SecurityUtils.getCurrentSessionId();
+        record KeycloakOutcome(LoginResponse response, Long userId, Long restoredUserId) {
         }
         KeycloakOutcome outcome = transactions.write(() -> {
             // The account of the address whatever its case, one registered with capitals included; else a new one.
@@ -262,11 +269,14 @@ public class AuthService {
 
             Freelance freelance = ensureFreelanceProfile(user);
             // The app exchanges the Keycloak identity on every load: the session its token belongs to goes on.
-            String token = sessions.resumeOrOpen(user, SignInMethod.KEYCLOAK, SecurityUtils.getCurrentSessionId());
-            return new KeycloakOutcome(toLoginResponse(user, freelance.getId(), token), restored ? user.getId() : null);
+            String token = sessions.resumeOrOpen(user, SignInMethod.KEYCLOAK, currentSessionId);
+            return new KeycloakOutcome(toLoginResponse(user, freelance.getId(), token), user.getId(), restored ? user.getId() : null);
         });
         if (outcome.restoredUserId() != null) {
             deletion.recordRestored(outcome.restoredUserId());
+        }
+        if (currentSessionId == null) {
+            sessions.recordSignedIn(outcome.userId(), SignInMethod.KEYCLOAK);
         }
         return outcome.response();
     }

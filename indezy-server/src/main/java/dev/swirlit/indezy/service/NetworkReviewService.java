@@ -324,10 +324,10 @@ public class NetworkReviewService {
         return moderationService().held(party);
     }
 
-    /** Publishes a held review, with its text/sections edited when given, or rejects it; the author is told. */
+    /** Publishes a held review, with its text/sections edited when given, or rejects it; returns rejected author id or null. */
     @Transactional
-    public void release(Long adminId, Long reviewId, NetworkReviewDtos.Release release) {
-        moderationService().release(adminId, reviewId, release);
+    public Long release(Long adminId, Long reviewId, NetworkReviewDtos.Release release) {
+        return moderationService().release(adminId, reviewId, release);
     }
 
     /** The name of the company a review is about, for the reports dashboard. */

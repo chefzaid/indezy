@@ -100,7 +100,7 @@ public class UserService {
             if (userDto.getIncomeTaxRate() != null) {
                 freelance.setIncomeTaxRate(userDto.getIncomeTaxRate());
             }
-            freelances.save(freelance);
+            freelances.saveAndFlush(freelance);
             profile.setAvailabilityDate(freelance.getAvailabilityDate());
             profile.setReversionRate(freelance.getReversionRate());
             profile.setIncomeTaxRate(freelance.getIncomeTaxRate());
@@ -148,7 +148,7 @@ public class UserService {
             User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.USER_NOT_FOUND, userId)));
             user.setAvatarImage(avatarUrl);
-            userRepository.save(user);
+            userRepository.saveAndFlush(user);
         });
         return avatarUrl;
     }
@@ -179,7 +179,7 @@ public class UserService {
                 .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.USER_NOT_FOUND, userId)));
             current.setPasswordHash(passwordHash);
             current.setLastPasswordChange(LocalDateTime.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)));
-            userRepository.save(current);
+            userRepository.saveAndFlush(current);
         });
         return true;
     }
@@ -275,7 +275,7 @@ public class UserService {
         user.setTwoFactorEnabled(false);
         user.setLastTotpStep(null);
         user.setTwoFactorRecoveryCodes(totpService.encodeRecoveryCodes(recoveryCodes));
-        userRepository.save(user);
+        userRepository.saveAndFlush(user);
 
         String otpauthUri = totpService.buildProvisioningUri(secret, user.getEmail(), TWO_FACTOR_ISSUER);
         return new TwoFactorSetupDto(secret, otpauthUri, recoveryCodes == null ? java.util.List.of() : recoveryCodes);
@@ -293,7 +293,7 @@ public class UserService {
         }
         user.setTwoFactorEnabled(true);
         user.setLastTotpStep(matched.getAsLong());
-        userRepository.save(user);
+        userRepository.saveAndFlush(user);
         return true;
     }
 
@@ -317,7 +317,7 @@ public class UserService {
         user.setTwoFactorSecret(null);
         user.setLastTotpStep(null);
         user.setTwoFactorRecoveryCodes(null);
-        userRepository.save(user);
+        userRepository.saveAndFlush(user);
 
         return true;
     }

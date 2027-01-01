@@ -141,6 +141,24 @@ public class SupportService {
             thread.getOrDefault(request.getId(), List.of()))).toList();
     }
 
+    /** Account GDPR data export: includes both account-linked requests and anonymous visitor tickets matching the user's email. */
+    @Transactional(readOnly = true)
+    public List<SupportDtos.Request> exportForUser(Long userId) {
+        Map<Long, SupportRequest> byId = new java.util.LinkedHashMap<>();
+        requests.findByUserIdOrderByCreatedAtDesc(userId).forEach(r -> byId.put(r.getId(), r));
+        users.findById(userId)
+            .map(User::getEmail)
+            .filter(email -> email != null && !email.isBlank())
+            .ifPresent(email -> requests.findByUserIdIsNullAndVisitorEmailIgnoreCaseOrderByCreatedAtDesc(email.strip())
+                .forEach(r -> byId.putIfAbsent(r.getId(), r)));
+        List<SupportRequest> found = List.copyOf(byId.values());
+        Map<Long, List<SupportDtos.Attachment>> files = filesOf(found);
+        Map<Long, List<SupportDtos.Message>> thread = messagesOf(found);
+        return found.stream().map(request -> toDto(request,
+            files.getOrDefault(request.getId(), List.of()),
+            thread.getOrDefault(request.getId(), List.of()))).toList();
+    }
+
     @Transactional(readOnly = true)
     public List<SupportDtos.Received> received(Long adminId) {
         return received(adminId, null, null);

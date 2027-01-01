@@ -121,6 +121,7 @@ public class ContactInteractionService {
      */
     public ContactInteractionDto sortAnswer(Long contactId, Long id, AnswerSortDto request) {
         ContactInteraction answer = find(contactId, id);
+        OptimisticLocks.check(ContactInteraction.class, id, request.version(), answer.getVersion());
         if (answer.getDirection() != InteractionDirection.INCOMING) {
             throw new FieldRejectedException("replyKind", ErrorMessages.CONTACT_INTERACTION_NOT_ANSWER);
         }

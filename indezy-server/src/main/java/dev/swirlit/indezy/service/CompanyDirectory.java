@@ -77,8 +77,13 @@ public class CompanyDirectory {
     private String egaproUrl = "https://egapro.travail.gouv.fr/api";
 
     @Autowired
+    public CompanyDirectory(OfferProperties properties, Clock clock) {
+        this(HttpClient.newBuilder().connectTimeout(TIMEOUT).followRedirects(HttpClient.Redirect.NEVER).build(),
+            clock, properties.userAgent());
+    }
+
     public CompanyDirectory(OfferProperties properties) {
-        this(HttpClient.newBuilder().connectTimeout(TIMEOUT).build(), Clock.systemUTC(), properties.userAgent());
+        this(properties, Clock.systemUTC());
     }
 
     CompanyDirectory(HttpClient http, Clock clock, String userAgent) {

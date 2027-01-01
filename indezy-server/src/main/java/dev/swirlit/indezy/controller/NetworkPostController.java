@@ -351,7 +351,8 @@ public class NetworkPostController {
     @Operation(summary = "How the missions of these ids fit the viewer's profile, scored as the feed's offers",
         description = "By post id; empty when the profile names no skills; at most 100 ids")
     @GetMapping("/feed/missions/matches")
-    public java.util.Map<Long, dev.swirlit.indezy.dto.OfferMatchDto> missionMatches(@RequestParam List<Long> ids) {
+    public java.util.Map<Long, dev.swirlit.indezy.dto.OfferMatchDto> missionMatches(
+            @RequestParam @Size(max = 100) List<@jakarta.validation.constraints.NotNull Long> ids) {
         Long workspace = workspaceOrNull();
         return workspace == null ? java.util.Map.of() : feed.missionMatches(SecurityUtils.getCurrentUserId(), workspace, ids);
     }
@@ -434,7 +435,8 @@ public class NetworkPostController {
         "the newest first, 20 a page; nothing under two characters")
     @GetMapping("/search/posts")
     public NetworkDtos.Posts searchPosts(@RequestParam(defaultValue = "") @Size(max = 100) String q, @RequestParam(defaultValue = "0") int page,
-                                         @RequestParam(required = false) List<NetworkPostKind> kind, @RequestParam(required = false) @Min(1) @Max(3650) Integer days,
+                                         @RequestParam(required = false) @Size(max = 20) List<@jakarta.validation.constraints.NotNull NetworkPostKind> kind,
+                                         @RequestParam(required = false) @Min(1) @Max(3650) Integer days,
                                          @RequestParam(defaultValue = "false") boolean followed) {
         return feed.search(SecurityUtils.getCurrentUserId(), q, page, new NetworkFeedService.PostFilters(kind, days, followed));
     }

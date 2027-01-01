@@ -135,6 +135,7 @@ public class NetworkFollowService {
     @RetriedOnRace
     @Transactional
     public NetworkDtos.MemberPage mute(Long viewerId, String handle, boolean muted) {
+        limits.notSuspended(viewerId);
         return restrict(viewerId, handle, NetworkRestrictionKind.MUTE, muted);
     }
 

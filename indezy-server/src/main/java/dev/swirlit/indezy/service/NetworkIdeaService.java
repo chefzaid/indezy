@@ -147,6 +147,9 @@ public class NetworkIdeaService {
         network.requireMember(userId);
         NetworkIdea idea = idea(id);
         boolean administrator = admin.isAdmin(userId);
+        if (!administrator && limits != null) {
+            limits.notSuspended(userId);
+        }
         if (!administrator && !userId.equals(idea.getAuthorId())) {
             throw new AccessDeniedException("Only its author or the administrators delete an idea");
         }
