@@ -68,7 +68,8 @@ public interface ContactRepository extends JpaRepository<Contact, Long> {
     int anonymize(@Param("ids") Collection<Long> ids, @Param("placeholder") String placeholder, @Param("now") LocalDateTime now);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("UPDATE ContactInteraction i SET i.summary = NULL WHERE i.contact.id IN :ids")
+    @Query("UPDATE ContactInteraction i SET i.summary = NULL, i.emailToken = NULL, i.objectionToken = NULL, " +
+        "i.replyToken = NULL, i.inboundEmailId = NULL WHERE i.contact.id IN :ids")
     int clearExchangeSummaries(@Param("ids") Collection<Long> ids);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)

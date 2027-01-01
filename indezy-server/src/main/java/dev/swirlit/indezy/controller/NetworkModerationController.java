@@ -99,10 +99,11 @@ public class NetworkModerationController {
 
     @Operation(summary = "Publish or reject a post or a comment the spam score held")
     @PutMapping("/admin/network/held/{id}")
-    public NetworkModerationDtos.Queue release(@PathVariable Long id, @RequestParam boolean publish) {
+    public NetworkModerationDtos.Queue release(@PathVariable Long id, @RequestParam boolean publish,
+                                               @RequestParam(required = false) Long version) {
         Long adminId = SecurityUtils.getCurrentUserId();
         admin.requireAdmin(adminId);
-        return moderation.release(adminId, id, publish);
+        return moderation.release(adminId, id, publish, version);
     }
 
     @Operation(summary = "Network members currently banned or under an active suspension")

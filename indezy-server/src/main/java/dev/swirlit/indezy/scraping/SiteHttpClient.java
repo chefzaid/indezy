@@ -68,13 +68,17 @@ public class SiteHttpClient {
     private final Map<String, CachedRobots> robots = new ConcurrentHashMap<>();
     private final Map<String, Instant> lastRequests = new ConcurrentHashMap<>();
 
-    @Autowired
     public SiteHttpClient(OfferProperties properties) {
+        this(properties, Clock.systemUTC());
+    }
+
+    @Autowired
+    SiteHttpClient(OfferProperties properties, Clock clock) {
         this(properties, HttpClient.newBuilder()
                 .connectTimeout(CONNECT_TIMEOUT)
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .build(),
-            Clock.systemUTC(), duration -> Thread.sleep(duration.toMillis()));
+            clock, duration -> Thread.sleep(duration.toMillis()));
     }
 
     SiteHttpClient(OfferProperties properties, HttpClient http, Clock clock, Sleeper sleeper) {

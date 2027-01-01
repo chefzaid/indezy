@@ -28,6 +28,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/network/companies")
 @RequiredArgsConstructor
+@org.springframework.validation.annotation.Validated
 @Tag(name = "Company reputation hub", description = "Searchable 360° reputation profiles, leaderboards, watchlist, AI consensus, and CRM import")
 public class CompanyReputationController {
 
@@ -39,7 +40,7 @@ public class CompanyReputationController {
     @Operation(summary = "Search companies and ESNs across community reviews, ESN scorecards, and INSEE Sirene")
     @GetMapping
     public List<CompanyReputationDtos.CompanySummary> search(
-        @RequestParam(required = false) String q,
+        @RequestParam(required = false) @jakarta.validation.constraints.Size(max = 200) String q,
         @RequestParam(required = false) NetworkReviewKind kind,
         @RequestParam(required = false) Double minRating,
         @RequestParam(required = false) Integer maxPaymentDays,
@@ -55,8 +56,8 @@ public class CompanyReputationController {
 
     @Operation(summary = "Compact reputation badge lookup by company name and/or SIREN")
     @GetMapping("/lookup")
-    public CompanyReputationDtos.CompanySummary lookup(@RequestParam(required = false) String name,
-                                                       @RequestParam(required = false) String siren) {
+    public CompanyReputationDtos.CompanySummary lookup(@RequestParam(required = false) @jakarta.validation.constraints.Size(max = 200) String name,
+                                                       @RequestParam(required = false) @jakarta.validation.constraints.Size(max = 20) String siren) {
         return service.lookup(SecurityUtils.getCurrentUserId(), workspace(), name, siren);
     }
 

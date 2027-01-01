@@ -201,7 +201,8 @@ public class ContactRetentionService {
                 invitations.deleteByInviterIdAndEmailHashIn(userId, hashes);
             }
         }
-        boolean needsNames = activityReports != null || subcontractors != null || compliancePacks != null || cvShares != null || referrals != null;
+        boolean needsNames = activityReports != null || subcontractors != null || testimonials != null ||
+            compliancePacks != null || cvShares != null || referrals != null;
         List<String> names = needsNames ? contacts.findAllById(dormant).stream()
             .map(ContactPrivacyService::fullNameOf)
             .filter(name -> name != null && !name.isBlank())
@@ -214,6 +215,9 @@ public class ContactRetentionService {
             }
             if (subcontractors != null) {
                 subcontractors.anonymizeByPartnerNames(freelanceId, names, PLACEHOLDER);
+            }
+            if (testimonials != null) {
+                testimonials.anonymizeByNames(freelanceId, names, PLACEHOLDER);
             }
         }
         if (compliancePacks != null || cvShares != null || referrals != null) {

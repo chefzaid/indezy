@@ -370,6 +370,9 @@ public class NetworkNotificationService {
     @Transactional
     public void markRead(Long userId) {
         network.requireMember(userId);
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         notifications.markRead(userId);
     }
 
@@ -377,6 +380,9 @@ public class NetworkNotificationService {
     @Transactional
     public void dismiss(Long userId, NetworkNotificationType type, Long postId) {
         network.requireMember(userId);
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         if (postId == null) {
             notifications.dismissWithoutPost(userId, type);
         } else {

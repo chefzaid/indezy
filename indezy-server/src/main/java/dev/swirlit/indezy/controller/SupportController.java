@@ -9,10 +9,12 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,6 +30,7 @@ import java.util.List;
 
 /** Support requests: a member's own, a visitor's from the Contact page, and the administrators' list and answers. */
 @RestController
+@Validated
 @RequiredArgsConstructor
 @Tag(name = "Support", description = "Requests to support sent from the app, and their answers")
 public class SupportController {
@@ -88,7 +91,7 @@ public class SupportController {
     public ResponseEntity<List<SupportDtos.Received>> received(@RequestParam(required = false) Integer page,
                                                                @RequestParam(required = false) Integer size,
                                                                @RequestParam(required = false) dev.swirlit.indezy.model.SupportRequest.Kind kind,
-                                                               @RequestParam(required = false) String q) {
+                                                               @RequestParam(required = false) @Size(max = 200) String q) {
         var pageRequest = OptionalPagination.pageRequest(page, size);
         if (pageRequest != null && kind == null && (q == null || q.isBlank())) {
             return OptionalPagination.page(support.received(SecurityUtils.getCurrentUserId(), pageRequest));

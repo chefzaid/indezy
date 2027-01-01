@@ -8,7 +8,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -62,17 +62,24 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
     private final int maxTrackedKeys;
     private final Map<String, Window> buckets = new ConcurrentHashMap<>();
 
-    @Autowired
     public ApiRateLimitFilter(
-            @Value("${indezy.rate-limit.enabled:true}") boolean enabled,
-            @Value("${indezy.rate-limit.public-per-minute:120}") int publicPerMinute,
-            @Value("${indezy.rate-limit.public-heavy-per-minute:20}") int publicHeavyPerMinute,
-            @Value("${indezy.rate-limit.api-per-minute:300}") int apiPerMinute,
-            @Value("${indezy.rate-limit.heavy-per-minute:30}") int heavyPerMinute,
-            @Value("${indezy.rate-limit.upload-per-minute:20}") int uploadPerMinute,
-            @Value("${indezy.rate-limit.ai-per-minute:15}") int aiPerMinute) {
+            boolean enabled, int publicPerMinute, int publicHeavyPerMinute, int apiPerMinute,
+            int heavyPerMinute, int uploadPerMinute, int aiPerMinute) {
         this(Clock.systemUTC(), enabled,
             new Limits(publicPerMinute, publicHeavyPerMinute, apiPerMinute, heavyPerMinute, uploadPerMinute, aiPerMinute));
+    }
+
+    @Autowired
+    ApiRateLimitFilter(Clock clock, Environment env) {
+        this(clock == null ? Clock.systemUTC() : clock,
+            env.getProperty("indezy.rate-limit.enabled", Boolean.class, true),
+            new Limits(
+                env.getProperty("indezy.rate-limit.public-per-minute", Integer.class, 120),
+                env.getProperty("indezy.rate-limit.public-heavy-per-minute", Integer.class, 20),
+                env.getProperty("indezy.rate-limit.api-per-minute", Integer.class, 300),
+                env.getProperty("indezy.rate-limit.heavy-per-minute", Integer.class, 30),
+                env.getProperty("indezy.rate-limit.upload-per-minute", Integer.class, 20),
+                env.getProperty("indezy.rate-limit.ai-per-minute", Integer.class, 15)));
     }
 
     ApiRateLimitFilter(Clock clock, boolean enabled, Limits limits) {
@@ -229,15 +236,23 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             (post && lower.startsWith("/contacts/") && lower.endsWith("/emails")) ||
             (post && lower.startsWith("/network/posts/") && lower.endsWith("/preview/refresh")) ||
             (post && lower.startsWith("/projects/") && lower.contains("/activity-reports/") &&
-                (lower.endsWith("/submit") || lower.endsWith("/link"))) ||
+                (lower.endsWith("/submit") || lower.endsWith("/link") || lower.endsWith("/reopen"))) ||
             (post && (lower.startsWith("/network/invitations/contacts/") || (lower.startsWith("/network/invitations/") && lower.endsWith("/resend")))) ||
             (post && (lower.equals("/testimonials") || (lower.startsWith("/testimonials/") && lower.endsWith("/renew")))) ||
             (post && lower.startsWith("/projects/") && (lower.contains("/portal-links") ||
                 (lower.contains("/milestones/") && lower.endsWith("/invoice")))) ||
             (lower.startsWith("/projects/") && lower.contains("/interview-brief/")) ||
             (post && lower.startsWith("/quotes/") && (lower.endsWith("/send") || lower.endsWith("/invoice") || lower.endsWith("/deposit"))) ||
-            (post && lower.startsWith("/invoices/") && (lower.endsWith("/issue") || lower.endsWith("/credit-note") || lower.endsWith("/reminded"))) ||
-            (post && (lower.equals("/compliance-packs") || lower.equals("/users/cv-shares"))) ||
+            (post && lower.startsWith("/invoices/") && (lower.endsWith("/issue") || lower.endsWith("/credit-note") || lower.endsWith("/reminded") ||
+                lower.equals("/invoices/from-report"))) ||
+            (post && (lower.equals("/compliance-packs") || lower.equals("/users/cv-shares") ||
+                (lower.startsWith("/compliance-packs/") && lower.endsWith("/revoke")))) ||
+            (put && lower.startsWith("/users/cv-shares/") && lower.endsWith("/revoke")) ||
+            (post && lower.equals("/offers/link")) ||
+            (put && lower.equals("/offers/states")) ||
+            (get && (lower.equals("/offers/skills-gap") || lower.startsWith("/projects/stats/dashboard/"))) ||
+            ((post || put) && (lower.equals("/users/webhooks") || (lower.startsWith("/users/webhooks/") && !lower.contains("/deliveries")))) ||
+            (post && lower.startsWith("/network/") && lower.endsWith("/report")) ||
             (post && (lower.equals("/users/change-password") || lower.equals("/users/me/deletion") ||
                 lower.equals("/users/api-tokens") || lower.equals("/users/sessions/end-others") ||
                 lower.equals("/calendar/feed-token/renew") ||

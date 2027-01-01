@@ -166,7 +166,7 @@ public class NetworkModerationService {
             reports.countByOutcomeIsNull(),
             keptItems.stream().map(kept -> new NetworkModerationDtos.Held(kept.getId(),
                 parties.computeIfAbsent(kept.getAuthorId(), this::party), kept.getPostId(), kept.getText(),
-                List.of(kept.getReasons().split(",")), kept.getCreatedAt())).toList(),
+                List.of(kept.getReasons().split(",")), kept.getCreatedAt(), kept.getVersion())).toList(),
             reviewService.toHeldDtos(heldReviews, author -> parties.computeIfAbsent(author, this::party)));
     }
 
@@ -297,10 +297,17 @@ public class NetworkModerationService {
      */
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public NetworkModerationDtos.Queue release(Long adminId, Long heldId, boolean publish) {
+        return release(adminId, heldId, publish, null);
+    }
+
+    /** Publishes or rejects a held item, enforcing an optional optimistic-lock version. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    public NetworkModerationDtos.Queue release(Long adminId, Long heldId, boolean publish, Long version) {
         record HeldOutcome(NetworkModerationDtos.Queue queue, Long authorId, boolean rejected) {
         }
         HeldOutcome outcome = transactions.write(() -> {
             NetworkHeld kept = held.findById(heldId).orElseThrow(() -> new ResourceNotFoundException("Nothing held with this id"));
+            OptimisticLocks.check(NetworkHeld.class, heldId, version, kept.getVersion());
             if (publish) {
                 try {
                     if (kept.getPostId() == null) {
@@ -337,6 +344,7 @@ public class NetworkModerationService {
         DecisionOutcome result = transactions.write(() -> {
             NetworkReport report = reports.findById(reportId).filter(found -> found.getOutcome() == null)
                 .orElseThrow(() -> new ResourceNotFoundException("No open report with this id"));
+            OptimisticLocks.check(NetworkReport.class, reportId, decision.version(), report.getVersion());
             NetworkReportOutcome outcome = decision.outcome();
             if (outcome == NetworkReportOutcome.REMOVED && report.getTargetType() == NetworkReportTarget.MEMBER) {
                 throw new InvalidStateException("A member cannot be removed: suspend or ban them");
@@ -403,7 +411,7 @@ public class NetworkModerationService {
             parties.computeIfAbsent(report.getTargetUserId(), this::party), report.getExcerpt(), report.getReason(), report.getDetails(),
             parties.computeIfAbsent(report.getReporterId(), this::party), report.getCreatedAt(), openOnTarget, report.getOutcome(),
             report.getResolvedBy() == null ? null : parties.computeIfAbsent(report.getResolvedBy(), this::party), report.getResolvedAt(),
-            report.getNote());
+            report.getNote(), report.getVersion());
     }
 
     private NetworkModerationDtos.Party party(Long accountId) {

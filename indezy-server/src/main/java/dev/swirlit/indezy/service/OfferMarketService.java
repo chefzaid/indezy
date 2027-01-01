@@ -68,11 +68,11 @@ public class OfferMarketService {
     private final Clock clock;
     private final ExpiringCache<Key, OfferMarketDto> snapshots = new ExpiringCache<>(KEEP_FOR, MAX_SNAPSHOTS);
 
-    @Autowired
     public OfferMarketService(OfferMarketQueries queries, OfferSearchService search) {
         this(queries, search, Clock.systemUTC());
     }
 
+    @Autowired
     OfferMarketService(OfferMarketQueries queries, OfferSearchService search, Clock clock) {
         this.queries = queries;
         this.search = search;

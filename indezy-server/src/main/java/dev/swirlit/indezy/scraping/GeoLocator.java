@@ -75,11 +75,16 @@ public class GeoLocator {
     private volatile Instant communesPausedUntil = Instant.MIN;
     private volatile Instant addressesPausedUntil = Instant.MIN;
 
-    @Autowired
     public GeoLocator(GeoPlaceRepository places, OfferProperties properties, OfferMetrics metrics, PlatformTransactionManager manager,
                       @Qualifier("applicationTaskExecutor") TaskExecutor executor) {
+        this(places, properties, metrics, manager, executor, Clock.systemUTC());
+    }
+
+    @Autowired
+    GeoLocator(GeoPlaceRepository places, OfferProperties properties, OfferMetrics metrics, PlatformTransactionManager manager,
+               @Qualifier("applicationTaskExecutor") TaskExecutor executor, Clock clock) {
         this(places, properties, HttpClient.newBuilder().connectTimeout(TIMEOUT).followRedirects(HttpClient.Redirect.NEVER).build(),
-            Clock.systemUTC(), metrics);
+            clock, metrics);
         this.keeping = new TransactionTemplate(manager);
         this.keeping.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.background = executor;

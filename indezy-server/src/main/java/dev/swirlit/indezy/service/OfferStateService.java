@@ -33,11 +33,11 @@ public class OfferStateService {
     private final FreelanceRepository freelances;
     private final Clock clock;
 
-    @Autowired
     public OfferStateService(JobOfferRepository offers, JobOfferStateRepository states, FreelanceRepository freelances) {
         this(offers, states, freelances, Clock.systemUTC());
     }
 
+    @Autowired
     OfferStateService(JobOfferRepository offers, JobOfferStateRepository states, FreelanceRepository freelances, Clock clock) {
         this.offers = offers;
         this.states = states;
@@ -69,7 +69,7 @@ public class OfferStateService {
                 state.setNote(request.note());
             }
         }
-        return OfferStateDto.merged(offerId, states.saveAll(group).stream().map(OfferStateService::toDto).toList());
+        return OfferStateDto.merged(offerId, states.saveAllAndFlush(group).stream().map(OfferStateService::toDto).toList());
     }
 
     /** The workspace's state of the offer, then of each of its copies, created (not yet saved) where it never acted. */

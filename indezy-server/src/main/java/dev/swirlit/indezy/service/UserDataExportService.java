@@ -256,6 +256,7 @@ public class UserDataExportService {
         export.put("projectAttachments", projectAttachmentService.export(freelanceId));
         export.put("emailTemplates", emailTemplateService.list(freelanceId));
         export.put("webhooks", webhookService.list(freelanceId));
+        export.put("webhookDeliveries", webhookService.exportDeliveries(freelanceId));
         export.put("cvShares", cvShareService.list(freelanceId));
         export.put("ai", aiDataExport.export(freelanceId));
         var simulatorService = this.simulatorScenarioService;

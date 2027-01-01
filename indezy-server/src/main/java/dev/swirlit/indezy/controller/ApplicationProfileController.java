@@ -17,8 +17,10 @@ import dev.swirlit.indezy.util.SecurityUtils;
 import dev.swirlit.indezy.util.SkillNames;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -36,6 +38,7 @@ import java.util.stream.Collectors;
  * posting, else the kept CV, else the dossier), read with a scoped {@code EXTENSION} API token.
  */
 @RestController
+@Validated
 @RequiredArgsConstructor
 @Tag(name = "Profile", description = "The account's profile")
 public class ApplicationProfileController {
@@ -114,7 +117,7 @@ public class ApplicationProfileController {
     @GetMapping("/application-profile/cv")
     public ResponseEntity<byte[]> cv(
             @RequestParam(required = false) Long profileId,
-            @RequestParam(required = false) String posting,
+            @RequestParam(required = false) @Size(max = 20_000) String posting,
             @RequestParam(defaultValue = "NAMED") DossierLayout layout,
             @RequestParam(defaultValue = "PDF") DossierFormat format,
             @RequestParam(defaultValue = "false") boolean kept) {

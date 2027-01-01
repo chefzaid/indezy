@@ -18,6 +18,9 @@ public interface NetworkPageViewRepository extends JpaRepository<NetworkPageView
     /** The views of a member's page since a time, the latest first. */
     List<NetworkPageView> findByMemberIdAndViewedAtAfterOrderByViewedAtDesc(Long memberId, LocalDateTime since);
 
+    /** The pages this account viewed, the latest first, for GDPR data export. */
+    List<NetworkPageView> findByViewerIdOrderByViewedAtDesc(Long viewerId);
+
     @Modifying
     @Query("delete from NetworkPageView v where v.viewedAt < :before")
     int deleteViewedBefore(@Param("before") LocalDateTime before);

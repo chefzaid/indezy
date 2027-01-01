@@ -121,6 +121,18 @@ public class WebhookService implements WebhookPublisher {
             .map(WebhookService::toDto).toList();
     }
 
+    /** Retained delivery logs across all workspace webhooks, for GDPR data export. */
+    @Transactional(readOnly = true)
+    public List<WebhookDtos.Delivery> exportDeliveries(Long freelanceId) {
+        List<Long> ids = webhooks.findByFreelanceIdOrderByIdAsc(freelanceId).stream()
+            .map(Webhook::getId).toList();
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return deliveries.findByWebhookIdInOrderByIdDesc(ids).stream()
+            .map(WebhookService::toDto).toList();
+    }
+
     /** Re-queues a failed delivery for immediate retry. */
     @Transactional
     public WebhookDtos.Delivery retryDelivery(Long freelanceId, Long webhookId, Long deliveryId) {

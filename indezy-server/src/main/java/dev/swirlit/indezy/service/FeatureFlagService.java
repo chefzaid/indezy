@@ -28,11 +28,11 @@ public class FeatureFlagService {
     private volatile Map<FeatureFlag, Boolean> snapshot = Map.of();
     private volatile Instant readAt = Instant.MIN;
 
-    @Autowired
     public FeatureFlagService(FeatureFlagStateRepository states) {
         this(states, Clock.systemUTC());
     }
 
+    @Autowired
     FeatureFlagService(FeatureFlagStateRepository states, Clock clock) {
         this.states = states;
         this.clock = clock;

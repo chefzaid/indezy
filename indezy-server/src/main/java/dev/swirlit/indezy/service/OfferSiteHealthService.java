@@ -58,12 +58,12 @@ public class OfferSiteHealthService {
         this.marketService = market;
     }
 
-    @Autowired
     public OfferSiteHealthService(OfferSiteStatusRepository statuses, JobOfferRepository offers, OfferSiteExclusionRepository exclusions,
                                   FreelanceRepository freelances, OfferBoardVisitRepository visits, OfferProperties properties) {
         this(statuses, offers, exclusions, freelances, visits, properties, Clock.systemUTC());
     }
 
+    @Autowired
     OfferSiteHealthService(OfferSiteStatusRepository statuses, JobOfferRepository offers, OfferSiteExclusionRepository exclusions,
                            FreelanceRepository freelances, OfferBoardVisitRepository visits, OfferProperties properties, Clock clock) {
         this.statuses = statuses;

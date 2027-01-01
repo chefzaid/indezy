@@ -48,7 +48,7 @@ public class AdminController {
 
     @Operation(summary = "Monthly AI spend breakdown across features and top accounts")
     @GetMapping("/ai-spend")
-    public AdminDtos.AiSpendSummary aiSpend(@RequestParam(required = false) String month) {
+    public AdminDtos.AiSpendSummary aiSpend(@RequestParam(required = false) @Size(max = 20) String month) {
         admin.requireAdmin(SecurityUtils.getCurrentUserId());
         return admin.aiSpend(month);
     }
@@ -64,7 +64,7 @@ public class AdminController {
     @Operation(summary = "Accounts whose email or name holds the text, optionally filtered by status, newest first, 20 a page")
     @GetMapping("/accounts")
     public AdminDtos.AccountPage accounts(@RequestParam(required = false) @Size(max = 120) String query,
-                                          @RequestParam(required = false) String status,
+                                          @RequestParam(required = false) @Size(max = 30) String status,
                                           @RequestParam(defaultValue = "0") int page) {
         admin.requireAdmin(SecurityUtils.getCurrentUserId());
         return admin.accounts(query, status, page);

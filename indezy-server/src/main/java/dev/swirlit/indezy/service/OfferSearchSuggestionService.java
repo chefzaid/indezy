@@ -78,13 +78,13 @@ public class OfferSearchSuggestionService {
     private final Clock clock;
     private final Map<Long, Found> found = new ConcurrentHashMap<>();
 
-    @Autowired
     public OfferSearchSuggestionService(OfferSearchService offerSearch, FreelanceRepository freelances, ProjectRepository projects,
                                         JobOfferRepository offers, SavedOfferSearchRepository savedSearches,
                                         OfferSuggestionDismissalRepository dismissals) {
         this(offerSearch, freelances, projects, offers, savedSearches, dismissals, Clock.systemUTC());
     }
 
+    @Autowired
     OfferSearchSuggestionService(OfferSearchService offerSearch, FreelanceRepository freelances, ProjectRepository projects,
                                  JobOfferRepository offers, SavedOfferSearchRepository savedSearches,
                                  OfferSuggestionDismissalRepository dismissals, Clock clock) {

@@ -133,12 +133,12 @@ public class ContactPrivacyService {
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ContactPersonalDataDto personalData(Long contactId, Long userId) {
-        ContactPersonalDataDto dto = transactions.read(() -> loadPersonalData(contactId));
+        ContactPersonalDataDto dto = transactions.read(() -> loadPersonalData(contactId, userId));
         accountEvents.record(userId, AccountEventType.CONTACT_DATA_EXPORTED, "contact " + contactId);
         return dto;
     }
 
-    private ContactPersonalDataDto loadPersonalData(Long contactId) {
+    private ContactPersonalDataDto loadPersonalData(Long contactId, Long userId) {
         Contact contact = contacts.findById(contactId)
             .orElseThrow(() -> new ResourceNotFoundException("Contact not found: " + contactId));
         Long freelanceId = contact.getFreelance() == null ? null : contact.getFreelance().getId();
@@ -163,8 +163,10 @@ public class ContactPrivacyService {
                 .map(draft -> new ContactPersonalDataDto.Draft(draft.getCreatedAt(), draft.getSubject(), draft.getBody()))
                 .toList();
         List<ContactPersonalDataDto.ForwardedEmail> forwarded = loadForwardedEmails(contactId, freelanceId, normalizedEmail);
-        List<ContactPersonalDataDto.Recommendation> recommendations = loadRecommendations(contactId, freelanceId, normalizedEmail);
-        boolean invited = invitations != null && invitations.existsByContactId(contactId);
+        List<ContactPersonalDataDto.Recommendation> recommendations = loadRecommendations(contactId, freelanceId, normalizedEmail, fullName);
+        boolean invited = invitations != null && (invitations.existsByContactId(contactId) ||
+            (userId != null && normalizedEmail != null &&
+                invitations.findFirstByInviterIdAndEmailHash(userId, NetworkInvitationService.hash(normalizedEmail)).isPresent()));
         List<ContactPersonalDataDto.BookedCall> bookedCalls = loadBookedCalls(contactId, freelanceId, normalizedEmail);
         List<ContactPersonalDataDto.SubcontractingRecord> subcontracting = loadSubcontracting(contactId, freelanceId, fullName);
         MissionPortalLinkRepository portalRepo = this.missionPortalLinks;
@@ -255,7 +257,8 @@ public class ContactPrivacyService {
             .toList();
     }
 
-    private List<ContactPersonalDataDto.Recommendation> loadRecommendations(Long contactId, Long freelanceId, String email) {
+    private List<ContactPersonalDataDto.Recommendation> loadRecommendations(Long contactId, Long freelanceId,
+                                                                            String email, String fullName) {
         if (testimonials == null) {
             return List.of();
         }
@@ -263,6 +266,10 @@ public class ContactPrivacyService {
         testimonials.findByContactIdOrderByIdDesc(contactId).forEach(t -> byId.put(t.getId(), t));
         if (freelanceId != null && email != null) {
             testimonials.findByFreelanceIdAndRecipientEmailIgnoreCaseOrderByIdDesc(freelanceId, email)
+                .forEach(t -> byId.putIfAbsent(t.getId(), t));
+        }
+        if (freelanceId != null && fullName != null) {
+            testimonials.findByFreelanceIdAndNameLowerIn(freelanceId, List.of(fullName.toLowerCase(Locale.ROOT)))
                 .forEach(t -> byId.putIfAbsent(t.getId(), t));
         }
         return byId.values().stream()
@@ -282,7 +289,8 @@ public class ContactPrivacyService {
                 .forEach(b -> byId.putIfAbsent(b.getId(), b));
         }
         return byId.values().stream()
-            .map(b -> new ContactPersonalDataDto.BookedCall(b.getStartsAt(), b.getEndsAt(), b.getCompany(), b.getMessage(), b.getCancelledAt()))
+            .map(b -> new ContactPersonalDataDto.BookedCall(
+                b.getStartsAt(), b.getEndsAt(), b.getCompany(), b.getPhone(), b.getMessage(), b.getCancelledAt()))
             .toList();
     }
 
@@ -323,6 +331,9 @@ public class ContactPrivacyService {
                     }
                     if (subcontractors != null) {
                         subcontractors.anonymizeByPartnerNames(freelanceId, names, ContactRetentionService.PLACEHOLDER);
+                    }
+                    if (testimonials != null) {
+                        testimonials.deleteByFreelanceIdAndNames(freelanceId, names);
                     }
                 }
                 List<String> tokens = recipientTokens(normalizedEmail, fullName);

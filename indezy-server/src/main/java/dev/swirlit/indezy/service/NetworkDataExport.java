@@ -10,6 +10,8 @@ import dev.swirlit.indezy.model.enums.NetworkRestrictionKind;
 import dev.swirlit.indezy.model.enums.NetworkReviewKind;
 import dev.swirlit.indezy.repository.CompanyWatchRepository;
 import dev.swirlit.indezy.repository.NetworkCommunityMemberRepository;
+import dev.swirlit.indezy.repository.NetworkConversationMemberRepository;
+import dev.swirlit.indezy.repository.NetworkConversationRepository;
 import dev.swirlit.indezy.repository.NetworkFileRepository;
 import dev.swirlit.indezy.repository.NetworkFollowRequestRepository;
 import dev.swirlit.indezy.repository.NetworkHeldRepository;
@@ -22,6 +24,7 @@ import dev.swirlit.indezy.repository.NetworkMeetupRepository;
 import dev.swirlit.indezy.repository.NetworkMemberRepository;
 import dev.swirlit.indezy.repository.NetworkMessageReactionRepository;
 import dev.swirlit.indezy.repository.NetworkMissionTakeRepository;
+import dev.swirlit.indezy.repository.NetworkPageViewRepository;
 import dev.swirlit.indezy.repository.NetworkPollVoteRepository;
 import dev.swirlit.indezy.repository.NetworkPostDismissalRepository;
 import dev.swirlit.indezy.repository.NetworkPostRepository;
@@ -73,6 +76,24 @@ public class NetworkDataExport {
     private CompanyWatchRepository companyWatches;
     private NetworkMeetupCommentRepository meetupComments;
     private NetworkIdeaRepository ideas;
+    private NetworkPageViewRepository pageViews;
+    private NetworkConversationMemberRepository conversationMembers;
+    private NetworkConversationRepository conversations;
+
+    @Autowired(required = false)
+    void setPageViews(NetworkPageViewRepository pageViews) {
+        this.pageViews = pageViews;
+    }
+
+    @Autowired(required = false)
+    void setConversationMembers(NetworkConversationMemberRepository conversationMembers) {
+        this.conversationMembers = conversationMembers;
+    }
+
+    @Autowired(required = false)
+    void setConversations(NetworkConversationRepository conversations) {
+        this.conversations = conversations;
+    }
 
     @Autowired(required = false)
     void setIdeas(NetworkIdeaRepository ideas) {
@@ -141,13 +162,20 @@ public class NetworkDataExport {
     public record AuthoredIdea(Long id, String title, String body, String status, LocalDateTime createdAt) {
     }
 
+    public record PageVisit(String memberHandle, LocalDateTime viewedAt, boolean privateVisit) {
+    }
+
+    public record ConversationMembership(Long conversationId, String groupTitle, boolean muted, boolean archived, LocalDateTime lastReadAt) {
+    }
+
     /** All of it, in one block of the export. */
     public record Export(List<Event> eventsOrganized, List<Answer> eventsAnswered, List<MeetupComment> meetupComments,
                          List<Invitation> invitationsSent, List<Restriction> blocksAndMutes, List<Report> reportsMade,
                          List<String> followRequestsSent, List<Community> communities, List<Long> ideasVotedFor,
                          List<PollVote> pollVotes, List<MissionTaken> missionsTaken, List<Reaction> messageReactions,
                          List<Long> postsSetAside, List<Held> heldForModeration, List<Version> earlierPostVersions, List<File> files,
-                         List<Long> reviewHelpfulVotes, List<WatchedCompany> watchedCompanies, List<AuthoredIdea> ideasAuthored) {
+                         List<Long> reviewHelpfulVotes, List<WatchedCompany> watchedCompanies, List<AuthoredIdea> ideasAuthored,
+                         List<PageVisit> pagesViewed, List<ConversationMembership> conversationMemberships) {
 
         public Export {
             eventsOrganized = List.copyOf(eventsOrganized);
@@ -169,6 +197,8 @@ public class NetworkDataExport {
             reviewHelpfulVotes = reviewHelpfulVotes == null ? List.of() : List.copyOf(reviewHelpfulVotes);
             watchedCompanies = watchedCompanies == null ? List.of() : List.copyOf(watchedCompanies);
             ideasAuthored = ideasAuthored == null ? List.of() : List.copyOf(ideasAuthored);
+            pagesViewed = pagesViewed == null ? List.of() : List.copyOf(pagesViewed);
+            conversationMemberships = conversationMemberships == null ? List.of() : List.copyOf(conversationMemberships);
         }
     }
 
@@ -179,9 +209,29 @@ public class NetworkDataExport {
         restricted.forEach(restriction -> others.add(restriction.getTargetId()));
         var requested = followRequests.findByRequesterIdOrderByCreatedAtDescIdDesc(userId);
         requested.forEach(request -> others.add(request.getMemberId()));
+        var viewed = pageViews == null ? List.<dev.swirlit.indezy.model.NetworkPageView>of() :
+            pageViews.findByViewerIdOrderByViewedAtDesc(userId);
+        viewed.forEach(v -> others.add(v.getMemberId()));
         Map<Long, String> handles = new HashMap<>();
         if (!others.isEmpty()) {
             members.findByUserIdIn(others).forEach(member -> handles.put(member.getUserId(), member.getHandle()));
+        }
+        List<ConversationMembership> memberships = List.of();
+        if (conversationMembers != null) {
+            var rows = conversationMembers.findByUserId(userId);
+            Map<Long, String> groupTitles = new HashMap<>();
+            if (conversations != null && !rows.isEmpty()) {
+                List<Long> convIds = rows.stream().map(dev.swirlit.indezy.model.NetworkConversationMember::getConversationId).distinct().toList();
+                conversations.findAllById(convIds).forEach(c -> {
+                    if (c.getTitle() != null) {
+                        groupTitles.put(c.getId(), c.getTitle());
+                    }
+                });
+            }
+            memberships = rows.stream()
+                .map(m -> new ConversationMembership(m.getConversationId(), groupTitles.get(m.getConversationId()),
+                    m.isMuted(), m.isArchived(), m.getLastReadAt()))
+                .toList();
         }
         List<Long> ownPosts = posts.findByAuthorIdInOrderByCreatedAtDescIdDesc(List.of(userId), Pageable.unpaged()).stream()
             .map(NetworkPost::getId).toList();
@@ -215,6 +265,8 @@ public class NetworkDataExport {
                 .map(w -> new WatchedCompany(w.getCompanyKey(), w.getCompanyName(), w.getSiren(), w.getKind(), w.getCreatedAt())).toList(),
             ideas == null ? List.of() : ideas.findByAuthorIdOrderByCreatedAtAsc(userId).stream()
                 .map(idea -> new AuthoredIdea(idea.getId(), idea.getTitle(), idea.getDescription(),
-                    idea.getStatus() == null ? null : idea.getStatus().name(), idea.getCreatedAt())).toList());
+                    idea.getStatus() == null ? null : idea.getStatus().name(), idea.getCreatedAt())).toList(),
+            viewed.stream().map(v -> new PageVisit(handles.get(v.getMemberId()), v.getViewedAt(), Boolean.TRUE.equals(v.getPrivateVisit()))).toList(),
+            memberships);
     }
 }

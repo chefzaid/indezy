@@ -214,6 +214,9 @@ public class NetworkReviewService {
     @Transactional
     public void delete(Long userId, Long freelanceId, Long clientId, NetworkReviewTrack track) {
         network.requireMember(userId);
+        if (networkLimits != null) {
+            networkLimits.notSuspended(userId);
+        }
         Client client = client(freelanceId, clientId);
         NetworkReviewTrack resolved = track == null ? NetworkReviewTrack.MISSION : track;
         List<String> keys = lookupKeys(client);

@@ -53,7 +53,12 @@ public final class CvProfileDtos {
     public record OrderRequest(@NotNull @Size(max = 50) List<@NotNull Long> ids) {
 
         public OrderRequest {
-            ids = ids == null ? List.of() : List.copyOf(ids);
+            ids = ids == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(ids));
+        }
+
+        @Override
+        public List<Long> ids() {
+            return ids == null ? null : java.util.Collections.unmodifiableList(ids);
         }
     }
 

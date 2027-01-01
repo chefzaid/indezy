@@ -178,7 +178,14 @@ public class BookingService {
     /** A new address for the link; the old one stops working. */
     @Transactional
     public BookingDtos.Page renewLink(Long freelanceId) {
+        return renewLink(freelanceId, null);
+    }
+
+    /** A new address for the link, enforcing an optional optimistic-lock version. */
+    @Transactional
+    public BookingDtos.Page renewLink(Long freelanceId, Long version) {
         BookingPage page = pages.findByFreelanceId(freelanceId).orElseThrow(() -> new ResourceNotFoundException("Booking link not found"));
+        OptimisticLocks.check(BookingPage.class, page.getId(), version, page.getVersion());
         page.setSlug(newSlug());
         return toDto(pages.saveAndFlush(page));
     }

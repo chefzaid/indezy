@@ -38,12 +38,12 @@ public class OfferRetention {
     private final OfferProperties properties;
     private final Clock clock;
 
-    @Autowired
     public OfferRetention(JobOfferRepository offers, JobOfferStateRepository states, OfferSkipRepository skips, OfferChangeRepository changes,
                           OfferAppearanceRepository appearances, OfferProperties properties) {
         this(offers, states, skips, changes, appearances, properties, Clock.systemUTC());
     }
 
+    @Autowired
     OfferRetention(JobOfferRepository offers, JobOfferStateRepository states, OfferSkipRepository skips, OfferChangeRepository changes,
                    OfferAppearanceRepository appearances, OfferProperties properties, Clock clock) {
         this.offers = offers;

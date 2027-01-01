@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 public interface WebhookDeliveryRepository extends JpaRepository<WebhookDelivery, Long> {
@@ -20,6 +21,9 @@ public interface WebhookDeliveryRepository extends JpaRepository<WebhookDelivery
 
     /** A webhook's latest deliveries, the newest first. */
     List<WebhookDelivery> findByWebhookIdOrderByIdDesc(Long webhookId, Pageable page);
+
+    /** All retained deliveries for a workspace's webhooks, newest first, for GDPR data export. */
+    List<WebhookDelivery> findByWebhookIdInOrderByIdDesc(Collection<Long> webhookIds);
 
     @Modifying
     @Query("DELETE FROM WebhookDelivery d WHERE d.webhookId = :webhookId")

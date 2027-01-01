@@ -73,10 +73,17 @@ public class NetworkPollService {
     /** Closes the author's own poll early so results become final immediately. */
     @Transactional
     public NetworkDtos.Post closeEarly(Long userId, Long postId) {
+        return closeEarly(userId, postId, null);
+    }
+
+    /** Closes the author's own poll early, enforcing an optional optimistic-lock version. */
+    @Transactional
+    public NetworkDtos.Post closeEarly(Long userId, Long postId, Long version) {
         if (limits != null) {
             limits.notSuspended(userId);
         }
         NetworkPost post = posts.ownPost(userId, postId);
+        OptimisticLocks.check(NetworkPost.class, postId, version, post.getVersion());
         if (post.getKind() != NetworkPostKind.POLL) {
             throw new InvalidStateException("Only a poll can be closed");
         }

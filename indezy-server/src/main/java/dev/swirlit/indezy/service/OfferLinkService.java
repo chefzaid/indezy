@@ -46,10 +46,15 @@ public class OfferLinkService {
     record Postings(PostingReader reader, OfferNormalizer normalizer) {
     }
 
-    @Autowired
     public OfferLinkService(OfferLinkReader reader, OfferStateService offerStates, OfferImportService importService, OfferSearchService search,
                             PostingReader postingReader, OfferNormalizer normalizer) {
         this(reader, offerStates, importService, search, new Postings(postingReader, normalizer), Clock.systemUTC());
+    }
+
+    @Autowired
+    OfferLinkService(OfferLinkReader reader, OfferStateService offerStates, OfferImportService importService, OfferSearchService search,
+                     PostingReader postingReader, OfferNormalizer normalizer, Clock clock) {
+        this(reader, offerStates, importService, search, new Postings(postingReader, normalizer), clock);
     }
 
     OfferLinkService(OfferLinkReader reader, OfferStateService offerStates, OfferImportService importService, OfferSearchService search,

@@ -44,8 +44,8 @@ public class BookingController {
 
     @Operation(summary = "Give the booking link a new address; the old one stops working")
     @PostMapping("/users/booking-page/new-link")
-    public BookingDtos.Page renewLink() {
-        return bookings.renewLink(workspace());
+    public BookingDtos.Page renewLink(@RequestParam(required = false) Long version) {
+        return bookings.renewLink(workspace(), version);
     }
 
     @Operation(summary = "The calls of the last 30 days and to come")

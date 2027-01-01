@@ -112,6 +112,35 @@ class ApiRateLimitFilterTest {
     }
 
     @Test
+    void classifiesPass17PromotedTiers() {
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/offers/link", "1.2.3.4"), "/offers/link"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/users/webhooks", "1.2.3.4"), "/users/webhooks"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("PUT", "/api/users/webhooks/4", "1.2.3.4"), "/users/webhooks/4"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/projects/stats/dashboard/1", "1.2.3.4"), "/projects/stats/dashboard/1"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/offers/skills-gap", "1.2.3.4"), "/offers/skills-gap"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("PUT", "/api/offers/states", "1.2.3.4"), "/offers/states"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/invoices/from-report", "1.2.3.4"), "/invoices/from-report"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/projects/7/activity-reports/2026/4/reopen", "1.2.3.4"),
+            "/projects/7/activity-reports/2026/4/reopen"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/compliance-packs/9/revoke", "1.2.3.4"), "/compliance-packs/9/revoke"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("PUT", "/api/users/cv-shares/9/revoke", "1.2.3.4"), "/users/cv-shares/9/revoke"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/network/posts/5/report", "1.2.3.4"), "/network/posts/5/report"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/network/comments/5/report", "1.2.3.4"), "/network/comments/5/report"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+    }
+
+    @Test
     void classifiesAllTiersAndKeysAuthenticatedUsersSeparately() throws Exception {
         MutableClock clock = new MutableClock(Instant.parse("2026-06-01T10:00:00Z"));
         ApiRateLimitFilter filter = new ApiRateLimitFilter(clock, true, new ApiRateLimitFilter.Limits(5, 2, 5, 2, 2, 1));

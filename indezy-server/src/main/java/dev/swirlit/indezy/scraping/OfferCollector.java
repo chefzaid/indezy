@@ -39,12 +39,12 @@ public class OfferCollector {
     private final OfferProperties properties;
     private final Clock clock;
 
-    @Autowired
     public OfferCollector(List<OfferReader> readers, SiteHttpClient http, OfferNormalizer normalizer,
                           OfferStore store, OfferSiteRuns runs, OfferProperties properties) {
         this(readers, http, normalizer, store, runs, properties, Clock.systemUTC());
     }
 
+    @Autowired
     OfferCollector(List<OfferReader> readers, SiteHttpClient http, OfferNormalizer normalizer, OfferStore store,
                    OfferSiteRuns runs, OfferProperties properties, Clock clock) {
         readers.forEach(reader -> this.readers.put(reader.site(), reader));

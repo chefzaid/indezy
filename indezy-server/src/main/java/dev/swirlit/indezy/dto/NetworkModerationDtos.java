@@ -42,7 +42,7 @@ public final class NetworkModerationDtos {
     /** A report, open or decided, with how many open reports name the same target. */
     public record Report(Long id, NetworkReportTarget targetType, Long targetId, Party target, String excerpt, NetworkReportReason reason,
                          String details, Party reporter, LocalDateTime createdAt, long openOnTarget, NetworkReportOutcome outcome,
-                         Party resolvedBy, Instant resolvedAt, String note) {
+                         Party resolvedBy, Instant resolvedAt, String note, Long version) {
 
         @Override
         public String toString() {
@@ -62,7 +62,7 @@ public final class NetworkModerationDtos {
     }
 
     /** A post, or a comment under a post, the spam score held, with why. */
-    public record Held(Long id, Party author, Long postId, String text, List<String> reasons, LocalDateTime createdAt) {
+    public record Held(Long id, Party author, Long postId, String text, List<String> reasons, LocalDateTime createdAt, Long version) {
 
         public Held {
             reasons = List.copyOf(reasons);
@@ -76,7 +76,11 @@ public final class NetworkModerationDtos {
 
     /** The moderator's decision, applied to every open report on the same target; the days for a suspension. */
     public record Decision(@NotNull NetworkReportOutcome outcome, @Size(max = NetworkReport.NOTE_MAX) String note,
-                           @Min(1) @Max(90) Integer days) {
+                           @Min(1) @Max(90) Integer days, Long version) {
+
+        public Decision(NetworkReportOutcome outcome, String note, Integer days) {
+            this(outcome, note, days, null);
+        }
 
         @Override
         public String toString() {

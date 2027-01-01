@@ -477,7 +477,7 @@ class ControllerAndRealtimeBranchTest {
             postCtrl.dismissPreview(1L);
             postCtrl.refreshPreview(1L);
             postCtrl.retractVote(1L);
-            postCtrl.closePoll(1L);
+            postCtrl.closePoll(1L, null);
             postCtrl.savedDocuments(0);
             postCtrl.resetForYouDismissals();
             assertThat((Object) org.springframework.test.util.ReflectionTestUtils.invokeMethod(postCtrl, "workspaceOrNull")).isNull();

@@ -52,12 +52,12 @@ public class OfferLinkReader {
     private final JobOfferRepository offers;
     private final Clock clock;
 
-    @Autowired
     public OfferLinkReader(List<OfferReader> readers, OfferCollector collector, OfferSiteRefresher refresher,
                            OfferSiteStatusRepository statuses, OfferProperties properties, JobOfferRepository offers) {
         this(readers, collector, refresher, statuses, properties, offers, Clock.systemUTC());
     }
 
+    @Autowired
     OfferLinkReader(List<OfferReader> readers, OfferCollector collector, OfferSiteRefresher refresher, OfferSiteStatusRepository statuses,
                     OfferProperties properties, JobOfferRepository offers, Clock clock) {
         this.readers = readers;

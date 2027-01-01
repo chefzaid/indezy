@@ -30,11 +30,11 @@ public class FeatureAdoptionMetrics {
     private volatile Map<String, Long> counts = Map.of();
     private volatile Instant countedAt = Instant.MIN;
 
-    @Autowired
     public FeatureAdoptionMetrics(MeterRegistry registry, JdbcTemplate jdbc) {
         this(registry, jdbc, Clock.systemUTC());
     }
 
+    @Autowired
     FeatureAdoptionMetrics(MeterRegistry registry, JdbcTemplate jdbc, Clock clock) {
         this.jdbc = jdbc;
         this.clock = clock;

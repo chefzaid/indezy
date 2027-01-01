@@ -54,7 +54,8 @@ class UserDataExportTablesTest {
         entry("pipeline_template_steps", "pipelineTemplates"), entry("project_attachments", "projectAttachments"),
         entry("email_templates", "emailTemplates"), entry("account_sessions", "sessions"), entry("account_events", "accountActivity"),
         entry("support_requests", "supportRequests"), entry("support_messages", "supportRequests"), entry("api_tokens", "apiTokens"), entry("api_token_scopes", "apiTokens"),
-        entry("webhooks", "webhooks"), entry("webhook_events", "webhooks"), entry("cv_shares", "cvShares"),
+        entry("webhooks", "webhooks"), entry("webhook_events", "webhooks"), entry("webhook_deliveries", "webhookDeliveries"),
+        entry("cv_shares", "cvShares"),
         entry("network_meetups", "networkOtherActivity"), entry("network_meetup_attendees", "networkOtherActivity"),
         entry("network_meetup_comments", "networkOtherActivity"),
         entry("network_invitations", "networkOtherActivity"), entry("network_restrictions", "networkOtherActivity"),
@@ -63,7 +64,8 @@ class UserDataExportTablesTest {
         entry("network_poll_votes", "networkOtherActivity"), entry("network_mission_takes", "networkOtherActivity"),
         entry("network_message_reactions", "networkOtherActivity"), entry("network_post_dismissals", "networkOtherActivity"),
         entry("network_held", "networkOtherActivity"), entry("network_post_versions", "networkOtherActivity"),
-        entry("network_files", "networkOtherActivity"), entry("network_notifications", "networkNotifications"),
+        entry("network_files", "networkOtherActivity"), entry("network_page_views", "networkOtherActivity"),
+        entry("network_notifications", "networkNotifications"),
         entry("push_subscriptions", "pushSubscriptions"), entry("ai_usage", "aiUsage"),
         entry("document_templates", "documentTemplates"), entry("document_logos", "brandingFiles"),
         entry("document_font_files", "brandingFiles"), entry("document_letterheads", "brandingFiles"),
@@ -74,10 +76,8 @@ class UserDataExportTablesTest {
     static final Map<String, String> LEFT_OUT = Map.ofEntries(
         entry("invoice_counters", "derived: the next numbers, read off the invoices"), entry("quote_counters", "derived: the next numbers"),
         entry("network_post_impressions", "technical: which posts were shown, for For you"),
-        entry("network_page_views", "about others: who viewed the member's page, read on the page"),
         entry("network_file_contents", "files: downloaded from their post"), entry("support_attachments", "files: downloaded from the request"),
-        entry("project_documents", "files: downloaded from their opportunity"),
-        entry("webhook_deliveries", "technical: the deliveries' log"));
+        entry("project_documents", "files: downloaded from their opportunity"));
 
     /** The tables the export does not carry yet: to add, then to move to {@link #EXPORTED}. */
     static final Set<String> NOT_YET = Set.of();

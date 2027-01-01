@@ -46,16 +46,16 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @Query("UPDATE Booking b SET b.projectId = NULL WHERE b.projectId = :projectId")
     int clearProject(@Param("projectId") Long projectId);
 
-    /** Anonymizes personal fields on bookings linked to dormant anonymized contacts. */
+    /** Anonymizes personal fields and revokes public cancel tokens on bookings linked to dormant/erased contacts. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("UPDATE Booking b SET b.name = :placeholder, b.email = '', b.phone = NULL, b.company = NULL, b.message = NULL " +
-        "WHERE b.contactId IN :contactIds")
+    @Query("UPDATE Booking b SET b.name = :placeholder, b.email = '', b.phone = NULL, b.company = NULL, b.message = NULL, " +
+        "b.cancelToken = NULL, b.contactId = NULL WHERE b.contactId IN :contactIds")
     int anonymizeContacts(@Param("contactIds") Collection<Long> contactIds, @Param("placeholder") String placeholder);
 
-    /** Anonymizes personal fields on unlinked bookings matching erased/dormant contact emails in the workspace. */
+    /** Anonymizes personal fields and revokes public cancel tokens on unlinked bookings matching erased/dormant emails. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("UPDATE Booking b SET b.name = :placeholder, b.email = '', b.phone = NULL, b.company = NULL, b.message = NULL " +
-        "WHERE b.freelanceId = :freelanceId AND LOWER(b.email) IN :emails")
+    @Query("UPDATE Booking b SET b.name = :placeholder, b.email = '', b.phone = NULL, b.company = NULL, b.message = NULL, " +
+        "b.cancelToken = NULL, b.contactId = NULL WHERE b.freelanceId = :freelanceId AND LOWER(b.email) IN :emails")
     int anonymizeByEmails(@Param("freelanceId") Long freelanceId, @Param("emails") Collection<String> emails,
                           @Param("placeholder") String placeholder);
 

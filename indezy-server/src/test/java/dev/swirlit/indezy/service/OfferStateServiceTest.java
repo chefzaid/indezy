@@ -47,6 +47,7 @@ class OfferStateServiceTest {
         offer.setUrl("https://www.lehibou.com/annonce/7");
         when(states.save(any(JobOfferState.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(states.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(states.saveAllAndFlush(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @Test

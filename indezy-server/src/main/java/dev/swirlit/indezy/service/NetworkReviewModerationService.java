@@ -56,7 +56,7 @@ public class NetworkReviewModerationService {
                 review.getKind(), NetworkReviewService.safeTrack(review), review.getPaymentRating(), review.getProcessRating(), review.getRateRating(),
                 review.getText(), review.getPros(), review.getCons(), review.getAdvice(),
                 review.getHeldReasons() == null ? List.of() : List.of(review.getHeldReasons().split(",")),
-                review.getUpdatedAt()))
+                review.getUpdatedAt(), review.getVersion()))
             .toList();
     }
 
@@ -71,6 +71,7 @@ public class NetworkReviewModerationService {
     public Long release(Long adminId, Long reviewId, NetworkReviewDtos.Release release) {
         NetworkReview review = reviews.findById(reviewId).filter(found -> found.getStatus() == NetworkReviewStatus.HELD)
             .orElseThrow(() -> new ResourceNotFoundException("No held review with this id"));
+        OptimisticLocks.check(NetworkReview.class, reviewId, release.version(), review.getVersion());
         Long rejectedAuthorId = null;
         if (release.publish()) {
             if (release.text() != null && !release.text().isBlank()) {

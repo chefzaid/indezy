@@ -111,8 +111,9 @@ public class NetworkPostController {
 
     @Operation(summary = "Turn reposts of one's own post off, or on again")
     @PutMapping("/posts/{id}/reposts-off")
-    public NetworkDtos.Post repostsOff(@PathVariable Long id, @RequestParam boolean off) {
-        return posts.repostsOff(SecurityUtils.getCurrentUserId(), id, off);
+    public NetworkDtos.Post repostsOff(@PathVariable Long id, @RequestParam boolean off,
+                                       @RequestParam(required = false) Long version) {
+        return posts.repostsOff(SecurityUtils.getCurrentUserId(), id, off, version);
     }
 
     @Operation(summary = "One's drafts, the scheduled ones first by their time")
@@ -223,15 +224,17 @@ public class NetworkPostController {
     @Operation(summary = "Hide a comment under one's own post, or show it again")
     @PutMapping("/comments/{id}/hidden")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void hideComment(@PathVariable Long id, @RequestParam boolean hidden) {
-        comments.hide(SecurityUtils.getCurrentUserId(), id, hidden);
+    public void hideComment(@PathVariable Long id, @RequestParam boolean hidden,
+                            @RequestParam(required = false) Long version) {
+        comments.hide(SecurityUtils.getCurrentUserId(), id, hidden, version);
     }
 
     @Operation(summary = "Close the comments of one's own post, or open them again")
     @PutMapping("/posts/{id}/comments-closed")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void closeComments(@PathVariable Long id, @RequestParam boolean closed) {
-        comments.close(SecurityUtils.getCurrentUserId(), id, closed);
+    public void closeComments(@PathVariable Long id, @RequestParam boolean closed,
+                              @RequestParam(required = false) Long version) {
+        comments.close(SecurityUtils.getCurrentUserId(), id, closed, version);
     }
 
     @Operation(summary = "Add a mission passed on to one's pipeline", description = "Once; named lets its author see who took it")
@@ -261,22 +264,24 @@ public class NetworkPostController {
 
     @Operation(summary = "Close one's own poll early")
     @PostMapping("/posts/{id}/poll/close")
-    public NetworkDtos.Post closePoll(@PathVariable Long id) {
-        return pollVotes.closeEarly(SecurityUtils.getCurrentUserId(), id);
+    public NetworkDtos.Post closePoll(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        return pollVotes.closeEarly(SecurityUtils.getCurrentUserId(), id, version);
     }
 
     @Operation(summary = "Pick a comment under one's own question as its answer", description = "None (no commentId) to clear it")
     @PutMapping("/posts/{id}/answer")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void answer(@PathVariable Long id, @RequestParam(required = false) Long commentId) {
-        comments.answer(SecurityUtils.getCurrentUserId(), id, commentId);
+    public void answer(@PathVariable Long id, @RequestParam(required = false) Long commentId,
+                       @RequestParam(required = false) Long version) {
+        comments.answer(SecurityUtils.getCurrentUserId(), id, commentId, version);
     }
 
     @Operation(summary = "Pin a comment of one's own post above the others, or none")
     @PutMapping("/posts/{id}/pinned-comment")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void pinComment(@PathVariable Long id, @RequestParam(required = false) Long commentId) {
-        comments.pin(SecurityUtils.getCurrentUserId(), id, commentId);
+    public void pinComment(@PathVariable Long id, @RequestParam(required = false) Long commentId,
+                           @RequestParam(required = false) Long version) {
+        comments.pin(SecurityUtils.getCurrentUserId(), id, commentId, version);
     }
 
     @Operation(summary = "Save a post to one's private list")

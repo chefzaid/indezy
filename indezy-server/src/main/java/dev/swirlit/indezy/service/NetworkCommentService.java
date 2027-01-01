@@ -141,6 +141,9 @@ public class NetworkCommentService {
     @Transactional
     public void delete(Long readerId, Long commentId) {
         network.requireMember(readerId);
+        if (limits != null) {
+            limits.notSuspended(readerId);
+        }
         NetworkComment comment = comments.findById(commentId).filter(found -> found.getAuthorId().equals(readerId))
             .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
         remove(comment);
@@ -167,41 +170,73 @@ public class NetworkCommentService {
     /** Hides a comment under the reader's own post, or shows it again. */
     @Transactional
     public void hide(Long readerId, Long commentId, boolean hidden) {
+        hide(readerId, commentId, hidden, null);
+    }
+
+    /** Hides a comment under the reader's own post, or shows it again, with an optional optimistic-lock version. */
+    @Transactional
+    public void hide(Long readerId, Long commentId, boolean hidden, Long version) {
         network.requireMember(readerId);
         limits.notSuspended(readerId);
         NetworkComment comment = comments.findById(commentId)
             .filter(found -> postRepository.findByIdAndAuthorId(found.getPostId(), readerId).isPresent())
             .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
+        OptimisticLocks.check(NetworkComment.class, commentId, version, comment.getVersion());
         comment.setHidden(hidden);
+        comments.saveAndFlush(comment);
     }
 
     /** Closes the comments of the reader's own post, or opens them again. */
     @Transactional
     public void close(Long readerId, Long postId, boolean closed) {
+        close(readerId, postId, closed, null);
+    }
+
+    /** Closes the comments of the reader's own post, or opens them again, with an optional optimistic-lock version. */
+    @Transactional
+    public void close(Long readerId, Long postId, boolean closed, Long version) {
         network.requireMember(readerId);
         limits.notSuspended(readerId);
-        own(readerId, postId).setCommentsClosed(closed);
+        NetworkPost post = own(readerId, postId);
+        OptimisticLocks.check(NetworkPost.class, postId, version, post.getVersion());
+        post.setCommentsClosed(closed);
+        postRepository.saveAndFlush(post);
     }
 
     /** Pins a comment under the reader's own post above the others, or none. */
     @Transactional
     public void pin(Long readerId, Long postId, Long commentId) {
+        pin(readerId, postId, commentId, null);
+    }
+
+    /** Pins a comment under the reader's own post above the others, or none, with an optional optimistic-lock version. */
+    @Transactional
+    public void pin(Long readerId, Long postId, Long commentId, Long version) {
         network.requireMember(readerId);
         limits.notSuspended(readerId);
         NetworkPost post = own(readerId, postId);
+        OptimisticLocks.check(NetworkPost.class, postId, version, post.getVersion());
         if (commentId != null) {
             comments.findById(commentId).filter(comment -> comment.getPostId().equals(postId) && comment.getParentId() == null)
                 .orElseThrow(() -> new IllegalArgumentException("Only a comment under the post itself can be pinned"));
         }
         post.setPinnedCommentId(commentId);
+        postRepository.saveAndFlush(post);
     }
 
     /** Picks a comment under the reader's own question as its answer, or none: the question then reads as answered. */
     @Transactional
     public void answer(Long readerId, Long postId, Long commentId) {
+        answer(readerId, postId, commentId, null);
+    }
+
+    /** Picks a comment under the reader's own question as its answer, enforcing an optional optimistic-lock version. */
+    @Transactional
+    public void answer(Long readerId, Long postId, Long commentId, Long version) {
         network.requireMember(readerId);
         limits.notSuspended(readerId);
         NetworkPost post = own(readerId, postId);
+        OptimisticLocks.check(NetworkPost.class, postId, version, post.getVersion());
         if (post.getKind() != NetworkPostKind.QUESTION) {
             throw new InvalidStateException("Only a question has an answer");
         }
@@ -210,6 +245,7 @@ public class NetworkCommentService {
                 .orElseThrow(() -> new IllegalArgumentException("The answer is a comment under the question itself"));
         }
         post.setAnswerCommentId(commentId);
+        postRepository.saveAndFlush(post);
     }
 
     private NetworkPost own(Long readerId, Long postId) {

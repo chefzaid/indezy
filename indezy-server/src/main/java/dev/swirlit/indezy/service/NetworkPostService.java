@@ -260,6 +260,9 @@ public class NetworkPostService {
     @Transactional
     public void delete(Long userId, Long postId) {
         network.requireMember(userId);
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         remove(posts.findByIdAndAuthorId(postId, userId).orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND)));
     }
 
@@ -364,9 +367,16 @@ public class NetworkPostService {
     /** Turns reposts of the reader's own post off, or on again. */
     @Transactional
     public NetworkDtos.Post repostsOff(Long userId, Long postId, boolean off) {
+        return repostsOff(userId, postId, off, null);
+    }
+
+    /** Turns reposts of the reader's own post off, or on again, enforcing an optional optimistic-lock version. */
+    @Transactional
+    public NetworkDtos.Post repostsOff(Long userId, Long postId, boolean off, Long version) {
         network.requireMember(userId);
         limits.notSuspended(userId);
         NetworkPost post = posts.findByIdAndAuthorId(postId, userId).orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
+        OptimisticLocks.check(NetworkPost.class, postId, version, post.getVersion());
         post.setRepostsOff(off);
         posts.saveAndFlush(post);
         return reread(post, userId);

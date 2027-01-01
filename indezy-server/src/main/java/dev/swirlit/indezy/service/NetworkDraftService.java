@@ -120,6 +120,9 @@ public class NetworkDraftService {
     @Transactional
     public void delete(Long userId, Long id) {
         network.requireMember(userId);
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         NetworkDraft draft = own(userId, id);
         if (files != null) {
             files.deleteForDraft(draft.getId());

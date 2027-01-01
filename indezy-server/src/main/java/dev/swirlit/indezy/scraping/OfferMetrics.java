@@ -34,11 +34,11 @@ public class OfferMetrics {
     private volatile Map<OfferSite, OfferSiteStatus> snapshot = Map.of();
     private volatile Instant snapshotAt = Instant.MIN;
 
-    @Autowired
     public OfferMetrics(MeterRegistry registry, OfferSiteStatusRepository statuses) {
         this(registry, statuses, Clock.systemUTC());
     }
 
+    @Autowired
     OfferMetrics(MeterRegistry registry, OfferSiteStatusRepository statuses, Clock clock) {
         this.registry = registry;
         this.statuses = statuses;

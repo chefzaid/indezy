@@ -33,14 +33,14 @@ public class OfferSiteRefresher {
     private final TaskExecutor executor;
     private final Clock clock;
 
-    @Autowired
     public OfferSiteRefresher(OfferSiteRuns runs, OfferSiteStatusRepository statuses, OfferCollector collector, OfferProperties properties,
                               @Qualifier("applicationTaskExecutor") TaskExecutor executor) {
         this(runs, statuses, collector, properties, executor, Clock.systemUTC());
     }
 
+    @Autowired
     OfferSiteRefresher(OfferSiteRuns runs, OfferSiteStatusRepository statuses, OfferCollector collector, OfferProperties properties,
-                       TaskExecutor executor, Clock clock) {
+                       @Qualifier("applicationTaskExecutor") TaskExecutor executor, Clock clock) {
         this.runs = runs;
         this.statuses = statuses;
         this.collector = collector;

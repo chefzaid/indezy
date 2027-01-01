@@ -258,7 +258,7 @@ public final class NetworkReviewDtos {
     public record Held(Long id, NetworkModerationDtos.Party author, String companyName, NetworkReviewKind kind,
                        NetworkReviewTrack track, Integer paymentRating, int processRating, int rateRating,
                        String text, String pros, String cons, String advice,
-                       List<String> reasons, LocalDateTime createdAt) {
+                       List<String> reasons, LocalDateTime createdAt, Long version) {
 
         public Held {
             reasons = reasons == null ? List.of() : List.copyOf(reasons);
@@ -275,10 +275,15 @@ public final class NetworkReviewDtos {
                           @Size(max = NetworkReview.TEXT_MAX) String text,
                           @Size(max = NetworkReview.SECTION_MAX) String pros,
                           @Size(max = NetworkReview.SECTION_MAX) String cons,
-                          @Size(max = NetworkReview.SECTION_MAX) String advice) {
+                          @Size(max = NetworkReview.SECTION_MAX) String advice,
+                          Long version) {
 
         public Release(boolean publish, String text) {
-            this(publish, text, null, null, null);
+            this(publish, text, null, null, null, null);
+        }
+
+        public Release(boolean publish, String text, String pros, String cons, String advice) {
+            this(publish, text, pros, cons, advice, null);
         }
 
         @Override

@@ -157,7 +157,7 @@ class DtoBranchCoverageTest {
         assertThat(company.reviews()).isEmpty();
         assertThat(company.tjmBrackets()).isEmpty();
 
-        var held = new NetworkReviewDtos.Held(1L, null, "Acme", null, null, null, 4, 4, "txt", null, null, null, null, null);
+        var held = new NetworkReviewDtos.Held(1L, null, "Acme", null, null, null, 4, 4, "txt", null, null, null, null, null, null);
         assertThat(held.reasons()).isEmpty();
         assertThat(held.toString()).contains("Held[id=1");
 
@@ -177,7 +177,8 @@ class DtoBranchCoverageTest {
         assertThat(brief.cvs()).isEmpty();
         assertThat(brief.peerInsights()).isEmpty();
 
-        assertThat(new CvProfileDtos.OrderRequest(null).ids()).isEmpty();
+        assertThat(new CvProfileDtos.OrderRequest(null).ids()).isNull();
+        assertThat(new CvProfileDtos.OrderRequest(List.of(1L, 2L)).ids()).containsExactly(1L, 2L);
         var facts = new CvProfileDtos.Facts(null, null, null);
         assertThat(facts.skills()).isEmpty();
         assertThat(facts.certifications()).isEmpty();

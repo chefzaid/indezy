@@ -183,6 +183,10 @@ public class NetworkFileService {
     /** Drops one of the member's files not attached yet; one attached, another's or an unknown one is not found. */
     @Transactional
     public void discard(Long userId, Long fileId) {
+        network.requireMember(userId);
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         NetworkFile file = files.findById(fileId).filter(found -> found.getOwnerId().equals(userId) && !found.isAttached())
             .orElseThrow(() -> new ResourceNotFoundException("No such file"));
         drop(List.of(file.getId()));

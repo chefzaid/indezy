@@ -218,6 +218,9 @@ public class NetworkInvitationService {
     @Transactional
     public void cancel(Long userId, Long invitationId) {
         network.requireMember(userId);
+        if (limits != null) {
+            limits.notSuspended(userId);
+        }
         NetworkInvitation existing = invitations.findByIdAndInviterId(invitationId, userId)
             .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
         if (existing.getJoinedAt() != null) {

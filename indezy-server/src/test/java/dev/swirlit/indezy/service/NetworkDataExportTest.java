@@ -62,15 +62,17 @@ class NetworkDataExportTest {
             members, meetups, attendees, invitations, restrictions, reports, followRequests,
             communities, ideaVotes, pollVotes, missionTakes, reactions, dismissals, held, posts, versions, files);
 
-        // Compact constructor null guards for meetupComments, reviewHelpfulVotes, watchedCompanies & ideasAuthored
+        // Compact constructor null guards for meetupComments, reviewHelpfulVotes, watchedCompanies, ideasAuthored, pagesViewed & conversationMemberships
         var nullExtras = new NetworkDataExport.Export(
             List.of(), List.of(), null, List.of(), List.of(), List.of(), List.of(), List.of(),
             List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-            null, null, null);
+            null, null, null, null, null);
         assertThat(nullExtras.meetupComments()).isEmpty();
         assertThat(nullExtras.reviewHelpfulVotes()).isEmpty();
         assertThat(nullExtras.watchedCompanies()).isEmpty();
         assertThat(nullExtras.ideasAuthored()).isEmpty();
+        assertThat(nullExtras.pagesViewed()).isEmpty();
+        assertThat(nullExtras.conversationMemberships()).isEmpty();
 
         // Non-empty restrictions & followRequests + null optional reviewVotes/companyWatches repos
         NetworkRestriction r = new NetworkRestriction();

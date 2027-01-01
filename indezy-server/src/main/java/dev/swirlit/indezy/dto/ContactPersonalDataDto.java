@@ -76,7 +76,7 @@ public record ContactPersonalDataDto(String keptBy, LocalDate exportedOn, String
     }
 
     /** A call booked by or linked to the contact. */
-    public record BookedCall(Instant startsAt, Instant endsAt, String company, String message, Instant cancelledAt) {
+    public record BookedCall(Instant startsAt, Instant endsAt, String company, String phone, String message, Instant cancelledAt) {
     }
 
     /** One exchange with the contact. */

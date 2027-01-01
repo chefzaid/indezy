@@ -21,7 +21,7 @@ import dev.swirlit.indezy.util.ExpiringCache;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -135,10 +135,13 @@ public class CommuteService {
         this.transactions = transactions;
     }
 
-    /** Google's Distance Matrix given 5 seconds to answer the connection and 15 to send its trips: never a request held. */
+    /** Google's Distance Matrix given 5 seconds to answer the connection and 15 to send its trips: never a request held or redirected. */
     private static MatrixClient timedRestClient() {
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(Duration.ofSeconds(5));
+        java.net.http.HttpClient http = java.net.http.HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(5))
+            .followRedirects(java.net.http.HttpClient.Redirect.NEVER)
+            .build();
+        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(http);
         factory.setReadTimeout(Duration.ofSeconds(15));
         RestClient client = RestClient.builder().requestFactory(factory).build();
         return uri -> client.get().uri(uri).retrieve().body(JsonNode.class);

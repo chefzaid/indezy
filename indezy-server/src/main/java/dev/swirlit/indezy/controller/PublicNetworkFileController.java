@@ -3,12 +3,14 @@ package dev.swirlit.indezy.controller;
 import dev.swirlit.indezy.service.NetworkFileService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,6 +24,7 @@ import java.time.Duration;
 @RestController
 @RequestMapping("/public/network-files")
 @RequiredArgsConstructor
+@Validated
 @Tag(name = "Network files", description = "Images and documents of posts and messages")
 public class PublicNetworkFileController {
 
@@ -30,7 +33,7 @@ public class PublicNetworkFileController {
     @Operation(summary = "A file of the network through its signed address", description = "404 when the address is wrong or expired")
     @GetMapping("/{id}/{variant}")
     public ResponseEntity<byte[]> serve(@PathVariable Long id, @PathVariable String variant, @RequestParam("e") long expires,
-                                        @RequestParam("s") String signature) {
+                                        @RequestParam("s") @Size(max = 128) String signature) {
         NetworkFileService.Served served = files.serve(id, variant, expires, signature);
         ContentDisposition disposition = (served.inline() ? ContentDisposition.inline() : ContentDisposition.attachment())
             .filename(served.name(), StandardCharsets.UTF_8).build();
