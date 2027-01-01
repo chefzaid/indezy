@@ -418,6 +418,7 @@ test('marks the notifications read, deletes one and turns a kind off', async ({ 
   expect(audit.violations.map(violation => violation.id)).toEqual([]);
   await page.locator('[data-notice="MENTION"] [data-notice-menu]').click();
   await page.locator('[data-notice-dismiss]').click();
+  await page.locator('mat-dialog-container button[mat-flat-button]').click();
   await expect(page.locator('[data-notice="MENTION"]')).toHaveCount(0);
   await expect.poll(() => dismissed).toEqual(['?type=MENTION&postId=4']);
   await page.locator('[data-notice="FOLLOW"] [data-notice-menu]').click();

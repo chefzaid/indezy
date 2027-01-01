@@ -59,8 +59,8 @@
 </div>
 
 <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="shownOrigin!" [cdkConnectedOverlayOpen]="!!shown && !!shownOrigin"
-  [cdkConnectedOverlayPositions]="positions" [cdkConnectedOverlayPush]="true" (overlayOutsideClick)="pinned && close()"
-  (detach)="close()">
+  [cdkConnectedOverlayPositions]="positions" [cdkConnectedOverlayPush]="true" [cdkConnectedOverlayViewportMargin]="8"
+  (overlayOutsideClick)="pinned && close()" (detach)="close()">
   @if (shown; as day) {
     <section class="heatmap-card" [attr.role]="pinned ? 'dialog' : 'tooltip'" [attr.aria-label]="day.ariaLabel" data-heatmap-card
       [cdkTrapFocus]="pinned" [cdkTrapFocusAutoCapture]="pinned" (keydown.escape)="closeAndFocus()">

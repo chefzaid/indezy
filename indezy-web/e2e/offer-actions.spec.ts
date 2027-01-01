@@ -47,6 +47,7 @@ test('hides a publisher from an offer and shows it again from the profile (en)',
   await page.getByRole('button', { name: 'Hide its offers' }).click();
   await expect(page.locator('[data-block="Acme"]')).toBeVisible();
   await page.getByRole('button', { name: 'Show offers from Exemple Conseil again' }).click();
+  await page.getByRole('dialog').locator('button[mat-flat-button]').click();
   await expect(page.locator('[data-block="Exemple Conseil"]')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Choose the job boards of your feed' })).toHaveAttribute('href', '/offers/sites');
   await expect.poll(() => calls).toEqual(['block Exemple Conseil', 'block Acme', 'unblock 8']);

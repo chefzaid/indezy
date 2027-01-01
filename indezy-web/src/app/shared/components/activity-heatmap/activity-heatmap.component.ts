@@ -90,7 +90,11 @@ export class ActivityHeatmapComponent implements OnChanges {
 
   readonly positions: ConnectedPosition[] = [
     { originX: 'center', originY: 'top', overlayX: 'center', overlayY: 'bottom', offsetY: -10 },
+    { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -10 },
+    { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -10 },
     { originX: 'center', originY: 'bottom', overlayX: 'center', overlayY: 'top', offsetY: 10 },
+    { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 10 },
+    { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 10 },
     { originX: 'end', originY: 'center', overlayX: 'start', overlayY: 'center', offsetX: 10 },
     { originX: 'start', originY: 'center', overlayX: 'end', overlayY: 'center', offsetX: -10 }
   ];

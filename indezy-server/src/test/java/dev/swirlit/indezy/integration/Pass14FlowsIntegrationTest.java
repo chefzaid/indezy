@@ -26,7 +26,6 @@ import org.springframework.http.ResponseEntity;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -277,11 +276,10 @@ class Pass14FlowsIntegrationTest extends TwoAccountsIntegrationTest {
         assertThat(foreignSchedule.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
 
         // 7) Pass 14 Bean Validation bounds return 400 cleanly
-        ArrayList<Long> nullReorder = new ArrayList<>();
-        nullReorder.add(projectId);
-        nullReorder.add(null);
+        List<Long> oversizedReorder = java.util.stream.LongStream.rangeClosed(1,
+            dev.swirlit.indezy.service.ProjectService.KANBAN_REORDER_MAX + 1L).boxed().toList();
         assertThat(call(alice, HttpMethod.PUT, "/projects/kanban/" + alice.freelanceId() + "/reorder",
-            nullReorder, String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+            oversizedReorder, String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
 
         Map<String, Object> nullTaskModelMap = new HashMap<>();
         nullTaskModelMap.put("CHAT", null);

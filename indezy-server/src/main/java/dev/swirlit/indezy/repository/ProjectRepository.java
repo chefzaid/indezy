@@ -15,6 +15,7 @@ import java.util.Optional;
 
 public interface ProjectRepository extends JpaRepository<Project, Long> {
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"client", "middleman", "source", "season"})
     List<Project> findByFreelanceId(Long freelanceId);
 
     /** Loads a workspace's projects with client, middleman, source, and season fetched in one query for CSV exports. */

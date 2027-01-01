@@ -193,7 +193,8 @@ test.describe('Pass 12 extended end-to-end flows', () => {
 
     await page.route('**/api/projects/1', route => route.fulfill({ json: wonProject }));
     await page.route(/\/api\/projects\/1\/activity-reports\/\d{4}\/\d{1,2}$/, route => route.fulfill({ json: report }));
-    await page.route(/\/api\/projects\/1\/activity-reports\/\d{4}\/\d{1,2}\/reopen$/, async route => {
+    await page.route(/\/api\/projects\/1\/activity-reports\/\d{4}\/\d{1,2}\/reopen(\?.*)?$/, async route => {
+      expect(new URL(route.request().url()).searchParams.get('version')).toBe('2');
       reopened = true;
       report = { ...report, status: 'DRAFT', version: 3 };
       await route.fulfill({ json: report });
