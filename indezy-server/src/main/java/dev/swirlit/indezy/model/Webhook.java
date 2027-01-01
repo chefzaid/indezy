@@ -26,7 +26,8 @@ import java.util.Set;
  */
 @Entity
 @Table(name = "webhooks", indexes = {
-    @Index(name = "idx_webhooks_freelance", columnList = "freelance_id")
+    @Index(name = "idx_webhooks_freelance", columnList = "freelance_id"),
+    @Index(name = "idx_webhooks_freelance_active", columnList = "freelance_id, active")
 })
 @Getter
 @Setter
@@ -45,6 +46,7 @@ public class Webhook extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @ElementCollection(fetch = FetchType.EAGER)
+    @org.hibernate.annotations.BatchSize(size = 50)
     @CollectionTable(name = "webhook_events", joinColumns = @JoinColumn(name = "webhook_id"),
         indexes = @jakarta.persistence.Index(name = "idx_webhook_events_webhook", columnList = "webhook_id"))
     @Column(name = "event", nullable = false, length = 40)

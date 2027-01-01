@@ -28,4 +28,9 @@ public interface PipelineTemplateRepository extends JpaRepository<PipelineTempla
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE PipelineTemplate t SET t.client = null WHERE t.client.id = :clientId")
     int detachClient(@Param("clientId") Long clientId);
+
+    /** Batch-detaches templates of deleted clients in a single UPDATE statement. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE PipelineTemplate t SET t.client = null WHERE t.client.id IN :clientIds")
+    int detachClients(@Param("clientIds") java.util.Collection<Long> clientIds);
 }

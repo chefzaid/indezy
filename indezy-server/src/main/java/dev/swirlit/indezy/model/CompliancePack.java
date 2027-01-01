@@ -21,7 +21,9 @@ import java.util.Set;
  */
 @Entity
 @Table(name = "compliance_packs", indexes = {
-    @Index(name = "idx_compliance_packs_freelance", columnList = "freelance_id")
+    @Index(name = "idx_compliance_packs_freelance", columnList = "freelance_id"),
+    @Index(name = "idx_compliance_packs_freelance_created", columnList = "freelance_id, created_at"),
+    @Index(name = "idx_compliance_packs_freelance_recipient", columnList = "freelance_id, recipient")
 })
 @Getter
 @Setter
@@ -51,6 +53,7 @@ public class CompliancePack extends BaseEntity {
     private Instant lastOpenedAt;
 
     @ElementCollection(fetch = FetchType.EAGER)
+    @org.hibernate.annotations.BatchSize(size = 50)
     @CollectionTable(name = "compliance_pack_documents", joinColumns = @JoinColumn(name = "pack_id"), indexes = {
         @Index(name = "idx_compliance_pack_docs_pack", columnList = "pack_id"),
         @Index(name = "idx_compliance_pack_docs_document", columnList = "document_id")

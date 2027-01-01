@@ -110,6 +110,7 @@ public class NetworkPost extends BaseEntity {
     }
 
     @ElementCollection(fetch = FetchType.EAGER)
+    @org.hibernate.annotations.BatchSize(size = 50)
     @CollectionTable(name = "network_post_tags", joinColumns = @JoinColumn(name = "post_id"),
         indexes = {
             @jakarta.persistence.Index(name = "idx_network_post_tags_post", columnList = "post_id"),

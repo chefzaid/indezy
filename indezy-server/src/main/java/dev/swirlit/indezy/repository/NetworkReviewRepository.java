@@ -38,4 +38,8 @@ public interface NetworkReviewRepository extends JpaRepository<NetworkReview, Lo
     @Modifying
     @Query("UPDATE NetworkReview r SET r.clientId = NULL WHERE r.clientId = :clientId")
     int clearClient(@Param("clientId") Long clientId);
+
+    @Modifying
+    @Query("UPDATE NetworkReview r SET r.clientId = NULL WHERE r.clientId IN :clientIds")
+    int clearClients(@Param("clientIds") Collection<Long> clientIds);
 }

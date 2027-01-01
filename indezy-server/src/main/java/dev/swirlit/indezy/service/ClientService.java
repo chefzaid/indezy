@@ -210,17 +210,45 @@ public class ClientService {
                 blockedByFinancialDocs.addAll(middlemanProjects);
             }
         }
-        int deleted = 0;
-        // One at a time: detaching a client from the pipeline templates clears the persistence context.
-        for (Long id : uniqueIds) {
-            if (blockedByFinancialDocs.contains(id)) {
-                continue;
+        List<Long> candidateIds = uniqueIds.stream()
+            .filter(id -> !blockedByFinancialDocs.contains(id))
+            .toList();
+        List<Client> loaded = candidateIds.isEmpty() ? List.of() : clientRepository.findAllById(candidateIds);
+        if (loaded.isEmpty() && !candidateIds.isEmpty()) {
+            loaded = candidateIds.stream()
+                .map(clientRepository::findById)
+                .flatMap(java.util.Optional::stream)
+                .toList();
+        }
+        List<Client> eligible = loaded.stream()
+            .filter(client -> projectRepository != null || !hasProjects(client))
+            .toList();
+        int deleted = eligible.size();
+        if (!eligible.isEmpty()) {
+            List<Long> eligibleIds = eligible.stream().map(Client::getId).toList();
+            List<Long> contactIds = contactRepository.findIdsByClientIdIn(eligibleIds);
+            if (contactIds == null || contactIds.isEmpty()) {
+                contactIds = eligible.stream()
+                    .flatMap(client -> client.getContacts().stream())
+                    .map(Contact::getId)
+                    .toList();
             }
-            Client client = clientRepository.findById(id).orElse(null);
-            if (client != null && (projectRepository != null || !hasProjects(client))) {
-                remove(client);
-                deleted++;
+            if (!contactIds.isEmpty()) {
+                ContactService contacts = this.contactService;
+                if (contacts != null) {
+                    contacts.cleanupContactReferences(contactIds);
+                }
+                contactRepository.clearManager(contactIds);
             }
+            if (externalSnapshots != null) {
+                externalSnapshots.deleteByClientIdIn(eligibleIds);
+            }
+            if (networkReviews != null) {
+                networkReviews.clearClients(eligibleIds);
+            }
+            pipelineTemplateRepository.detachClients(eligibleIds);
+            List<Client> toDelete = clientRepository.findAllById(eligibleIds);
+            clientRepository.deleteAll(toDelete.isEmpty() ? eligible : toDelete);
         }
         log.info("Bulk deleted {} of {} clients", deleted, uniqueIds.size());
         return new BulkDeleteResult(deleted, uniqueIds.size() - deleted);

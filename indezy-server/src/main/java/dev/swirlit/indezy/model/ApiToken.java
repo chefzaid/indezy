@@ -24,7 +24,10 @@ import java.util.Set;
  * once, when created.
  */
 @Entity
-@Table(name = "api_tokens", indexes = @Index(name = "idx_api_tokens_user", columnList = "user_id"))
+@Table(name = "api_tokens", indexes = {
+    @Index(name = "idx_api_tokens_user", columnList = "user_id"),
+    @Index(name = "idx_api_tokens_user_revoked", columnList = "user_id, revoked_at")
+})
 @Getter
 @Setter
 public class ApiToken extends BaseEntity {
@@ -54,6 +57,7 @@ public class ApiToken extends BaseEntity {
     /** The parts of the workspace the token reads; none for all of it. */
     @Enumerated(EnumType.STRING)
     @ElementCollection(fetch = FetchType.EAGER)
+    @org.hibernate.annotations.BatchSize(size = 50)
     @CollectionTable(name = "api_token_scopes", joinColumns = @JoinColumn(name = "token_id"),
         indexes = @jakarta.persistence.Index(name = "idx_api_token_scopes_token", columnList = "token_id"))
     @Column(name = "scope", nullable = false, length = 30)

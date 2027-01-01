@@ -53,6 +53,7 @@ public class BookingPage extends BaseEntity {
     private String location;
 
     @ElementCollection(fetch = FetchType.EAGER)
+    @org.hibernate.annotations.BatchSize(size = 50)
     @CollectionTable(name = "booking_windows", joinColumns = @JoinColumn(name = "page_id"),
         indexes = @Index(name = "idx_booking_windows_page", columnList = "page_id"))
     private List<BookingWindow> windows = new ArrayList<>();

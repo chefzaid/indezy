@@ -149,8 +149,15 @@ public class NetworkCommunityService {
         if (request.privateCommunity() != null) {
             community.setPrivateCommunity(request.privateCommunity());
             if (!request.privateCommunity()) {
-                // Opened: every request waiting is let in.
-                pending(community.getId()).forEach(waiting -> accept(userId, community, waiting));
+                // Opened: every request waiting is let in as one batch.
+                List<NetworkCommunityMember> waiting = pending(community.getId());
+                if (!waiting.isEmpty()) {
+                    waiting.forEach(member -> member.setPending(false));
+                    memberships.saveAllAndFlush(waiting);
+                    notices.notifyMany(
+                        waiting.stream().map(NetworkCommunityMember::getUserId).toList(),
+                        userId, NetworkNotificationType.COMMUNITY_ACCEPTED, null, community.getId());
+                }
             }
         }
         communities.saveAndFlush(community);

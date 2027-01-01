@@ -144,7 +144,7 @@ class NetworkCommunityServiceTest {
         NetworkCommunityDtos.Page opened = service.update(1L, "secret", new NetworkCommunityDtos.NewCommunity("Open Now", "hello", false));
         assertThat(opened.community().privateCommunity()).isFalse();
         assertThat(waiting.isPending()).isFalse();
-        verify(notices).notify(2L, 1L, NetworkNotificationType.COMMUNITY_ACCEPTED, null, 5L);
+        verify(notices).notifyMany(List.of(2L), 1L, NetworkNotificationType.COMMUNITY_ACCEPTED, null, 5L);
     }
 
     @Test
