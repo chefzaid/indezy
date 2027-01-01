@@ -30,6 +30,7 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
 
     List<Project> findByFreelanceIdIn(java.util.Collection<Long> freelanceIds);
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"freelance", "client"})
     List<Project> findByFreelanceIdInAndStatus(java.util.Collection<Long> freelanceIds, dev.swirlit.indezy.model.enums.ProjectStatus status);
 
     /** The tech stacks and daily rates of the opportunities added since {@code since} or won: what searches are suggested from. */
@@ -61,11 +62,13 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
         "and p.refusedBy is null and p.lostReason in :reasons")
     int setRefusedByWhereUnsaid(@Param("refusedBy") RefusedBy refusedBy, @Param("reasons") Collection<LostReason> reasons);
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"client", "middleman", "source", "season"})
     List<Project> findByFreelanceIdAndSeasonId(Long freelanceId, Long seasonId);
 
     long countBySeasonId(Long seasonId);
 
     /** The workspace's opportunities at a status, e.g. its won missions. */
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"client", "middleman"})
     List<Project> findByFreelanceIdAndStatus(Long freelanceId, dev.swirlit.indezy.model.enums.ProjectStatus status);
 
     /** The names of the clients of the workspace's missions signed through an ESN: end clients to spot in offers. */

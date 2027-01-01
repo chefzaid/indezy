@@ -28,7 +28,10 @@ import java.time.LocalDateTime;
 @Entity
 @EntityListeners(AuditingEntityListener.class)
 @Table(name = "company_watches",
-    indexes = @Index(name = "idx_company_watch_key", columnList = "company_key"),
+    indexes = {
+        @Index(name = "idx_company_watch_key", columnList = "company_key"),
+        @Index(name = "idx_company_watch_user_created", columnList = "user_id, created_at")
+    },
     uniqueConstraints = @UniqueConstraint(name = "uk_company_watch_user_key", columnNames = {"user_id", "company_key"}))
 @Getter
 @Setter

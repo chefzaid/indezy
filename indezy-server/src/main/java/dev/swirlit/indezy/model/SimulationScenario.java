@@ -10,7 +10,8 @@ import lombok.Setter;
 /** Saved freelance financial / legal-status simulation scenario owned by a workspace. */
 @Entity
 @Table(name = "simulation_scenarios", indexes = {
-    @Index(name = "idx_simulation_scenarios_freelance", columnList = "freelance_id")
+    @Index(name = "idx_simulation_scenarios_freelance", columnList = "freelance_id"),
+    @Index(name = "idx_simulation_scenarios_freelance_fav_updated", columnList = "freelance_id, is_favorite, updated_at")
 })
 @Getter
 @Setter

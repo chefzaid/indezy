@@ -18,6 +18,7 @@ import lombok.Setter;
 @Entity
 @Table(name = "cv_versions", indexes = {
     @Index(name = "idx_cv_versions_project", columnList = "project_id"),
+    @Index(name = "idx_cv_versions_project_created", columnList = "project_id, created_at"),
     @Index(name = "idx_cv_versions_freelance", columnList = "freelance_id")
 })
 @Getter

@@ -6,6 +6,7 @@ import dev.swirlit.indezy.service.GlobalSearchService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
+import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -138,6 +139,8 @@ class ApiRateLimitFilterTest {
             .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
         assertThat(ApiRateLimitFilter.classify(request("POST", "/api/network/comments/5/report", "1.2.3.4"), "/network/comments/5/report"))
             .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(new ApiRateLimitFilter(null, new MockEnvironment().withProperty("indezy.rate-limit.enabled", "true")))
+            .isNotNull();
     }
 
     @Test

@@ -20,7 +20,8 @@ import java.time.LocalDateTime;
 @Table(name = "external_company_snapshots",
     indexes = {
         @Index(name = "idx_ext_snapshots_freelance", columnList = "freelance_id"),
-        @Index(name = "idx_ext_snapshots_client", columnList = "client_id")
+        @Index(name = "idx_ext_snapshots_client", columnList = "client_id"),
+        @Index(name = "idx_ext_snapshots_freelance_client_captured", columnList = "freelance_id, client_id, captured_at")
     },
     uniqueConstraints = @UniqueConstraint(name = "uk_ext_snapshots_freelance_client_source",
         columnNames = {"freelance_id", "client_id", "source"}))

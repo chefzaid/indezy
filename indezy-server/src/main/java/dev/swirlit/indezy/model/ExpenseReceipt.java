@@ -20,6 +20,7 @@ import org.hibernate.type.SqlTypes;
 @Entity
 @Table(name = "expense_receipts", indexes = {
     @Index(name = "idx_expense_receipts_freelance", columnList = "freelance_id"),
+    @Index(name = "idx_expense_receipts_freelance_expense", columnList = "freelance_id, expense_id"),
     @Index(name = "idx_expense_receipts_created_at", columnList = "created_at")
 }, uniqueConstraints = @UniqueConstraint(name = "uk_expense_receipts_expense", columnNames = "expense_id"))
 @Getter

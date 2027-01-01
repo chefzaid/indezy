@@ -22,6 +22,7 @@ import java.time.LocalDate;
 @Entity
 @Table(name = "subcontractor_entries", indexes = {
     @Index(name = "idx_subcontractor_entries_sub", columnList = "subcontractor_id"),
+    @Index(name = "idx_subcontractor_entries_sub_month", columnList = "subcontractor_id, entry_month"),
     @Index(name = "idx_subcontractor_entries_freelance", columnList = "freelance_id"),
     @Index(name = "idx_subcontractor_entries_expense", columnList = "expense_id")
 })

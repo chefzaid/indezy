@@ -2,6 +2,7 @@ package dev.swirlit.indezy.repository;
 
 import dev.swirlit.indezy.model.ScheduledContactEmail;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -22,6 +23,7 @@ public interface ScheduledContactEmailRepository extends JpaRepository<Scheduled
     long countByFreelanceIdAndFailedAtIsNull(Long freelanceId);
 
     /** The emails of these campaigns still waiting to go. */
+    @EntityGraph(attributePaths = {"contact", "contact.client"})
     List<ScheduledContactEmail> findByCampaignIdIn(java.util.Collection<Long> campaignIds);
 
     Optional<ScheduledContactEmail> findByIdAndFreelanceId(Long id, Long freelanceId);

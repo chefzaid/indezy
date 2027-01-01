@@ -21,6 +21,8 @@ import java.time.Instant;
     @Index(name = "idx_testimonials_freelance", columnList = "freelance_id"),
     @Index(name = "idx_testimonials_freelance_status", columnList = "freelance_id, status"),
     @Index(name = "idx_testimonials_freelance_email", columnList = "freelance_id, recipient_email"),
+    @Index(name = "idx_testimonials_freelance_recipient_name", columnList = "freelance_id, recipient_name"),
+    @Index(name = "idx_testimonials_freelance_author_name", columnList = "freelance_id, author_name"),
     @Index(name = "idx_testimonials_contact", columnList = "contact_id")
 })
 @Getter

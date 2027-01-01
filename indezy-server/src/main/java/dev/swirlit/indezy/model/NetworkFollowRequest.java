@@ -11,7 +11,10 @@ import lombok.Setter;
 /** A member asking to follow a member whose card is private, until that member approves or declines. */
 @Entity
 @Table(name = "network_follow_requests",
-    indexes = @Index(name = "idx_network_follow_requests_member", columnList = "member_id"),
+    indexes = {
+        @Index(name = "idx_network_follow_requests_member", columnList = "member_id"),
+        @Index(name = "idx_network_follow_requests_member_created", columnList = "member_id, created_at")
+    },
     uniqueConstraints = @UniqueConstraint(name = "uk_network_follow_requests", columnNames = {"requester_id", "member_id"}))
 @Getter
 @Setter
