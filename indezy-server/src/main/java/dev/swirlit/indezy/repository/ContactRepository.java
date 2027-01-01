@@ -14,8 +14,10 @@ import java.util.List;
 
 public interface ContactRepository extends JpaRepository<Contact, Long> {
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"client", "manager"})
     List<Contact> findByFreelanceId(Long freelanceId);
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"client", "manager"})
     List<Contact> findByClientId(Long clientId);
 
     @Query("SELECT c.id FROM Contact c WHERE c.client.id IN :clientIds")

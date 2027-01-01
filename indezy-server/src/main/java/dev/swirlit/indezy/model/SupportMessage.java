@@ -15,7 +15,10 @@ import java.time.Instant;
  * One message in a support request's conversation thread, sent either by the member or an administrator.
  */
 @Entity
-@Table(name = "support_messages", indexes = @Index(name = "idx_support_messages_request", columnList = "request_id"))
+@Table(name = "support_messages", indexes = {
+    @Index(name = "idx_support_messages_request", columnList = "request_id"),
+    @Index(name = "idx_support_messages_request_sent", columnList = "request_id, sent_at")
+})
 @Getter
 @Setter
 public class SupportMessage extends BaseEntity {

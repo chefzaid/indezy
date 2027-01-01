@@ -22,6 +22,7 @@ public interface ContactInteractionRepository extends JpaRepository<ContactInter
         LocalDate getLastOn();
     }
 
+    @EntityGraph(attributePaths = {"contact", "project"})
     List<ContactInteraction> findByContactIdOrderByOccurredOnDescIdDesc(Long contactId);
 
     List<ContactInteraction> findByContactIdInOrderByOccurredOnDescIdDesc(Collection<Long> contactIds);
@@ -37,6 +38,7 @@ public interface ContactInteractionRepository extends JpaRepository<ContactInter
         return byContact;
     }
 
+    @EntityGraph(attributePaths = {"contact", "project"})
     List<ContactInteraction> findByContactFreelanceIdOrderByContactIdAscOccurredOnDescIdDesc(Long freelanceId);
 
     /** All interactions of a workspace in a date window (used by the activity heatmap). */

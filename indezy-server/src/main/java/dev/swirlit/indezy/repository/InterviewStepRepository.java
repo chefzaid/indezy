@@ -34,10 +34,10 @@ public interface InterviewStepRepository extends JpaRepository<InterviewStep, Lo
         "CASE WHEN s.position IS NULL THEN 1 ELSE 0 END ASC, s.position ASC, s.id ASC")
     List<InterviewStep> findByProjectIdOrderByDate(@Param("projectId") Long projectId);
 
-    @Query("SELECT s FROM InterviewStep s WHERE s.project.freelance.id = :freelanceId AND s.date BETWEEN :startDate AND :endDate")
+    @Query("SELECT s FROM InterviewStep s JOIN FETCH s.project p WHERE p.freelance.id = :freelanceId AND s.date BETWEEN :startDate AND :endDate")
     List<InterviewStep> findByFreelanceIdAndDateBetween(@Param("freelanceId") Long freelanceId, @Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
 
-    @Query("SELECT s FROM InterviewStep s WHERE s.project.freelance.id = :freelanceId AND (:status IS NULL OR s.status = :status)")
+    @Query("SELECT s FROM InterviewStep s JOIN FETCH s.project p WHERE p.freelance.id = :freelanceId AND (:status IS NULL OR s.status = :status)")
     List<InterviewStep> findByFreelanceIdAndStatus(@Param("freelanceId") Long freelanceId, @Param("status") StepStatus status);
 
     @Query("SELECT s FROM InterviewStep s JOIN FETCH s.project p LEFT JOIN FETCH p.client WHERE p.freelance.id = :freelanceId AND s.date IS NOT NULL ORDER BY s.date ASC")

@@ -37,9 +37,11 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
         "and (p.createdAt >= :since or p.status = dev.swirlit.indezy.model.enums.ProjectStatus.WON)")
     List<Object[]> findRecentStacksAndRates(@Param("freelanceId") Long freelanceId, @Param("since") LocalDateTime since);
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"client", "middleman", "source", "season"})
     List<Project> findByClientId(Long clientId);
 
     /** A company's opportunities: those it is the client of, and those it is the intermediary (ESN) of. */
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"client", "middleman", "source", "season"})
     List<Project> findByClientIdOrMiddlemanId(Long clientId, Long middlemanId);
 
     /** The opportunities with a company, as their client or their ESN, with steps fetched to avoid N+1 loads. */

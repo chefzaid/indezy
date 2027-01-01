@@ -24,6 +24,7 @@ public interface JobOfferStateRepository extends JpaRepository<JobOfferState, Lo
         "where s.freelance.id = :freelanceId and o.id in :offerIds")
     List<OfferStateDto> findStates(@Param("freelanceId") Long freelanceId, @Param("offerIds") Collection<Long> offerIds);
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"offer", "importedProject"})
     List<JobOfferState> findByFreelanceId(Long freelanceId);
 
     /** The offers, with their missions' copy groups, whose note in the workspace contains {@code pattern} (a {@code LIKE}). */

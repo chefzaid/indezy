@@ -18,7 +18,8 @@ import java.time.LocalDate;
 /** A mission's co-optation: who referred it, and the bonus paid for it (see docs/features.md#co-optation). */
 @Entity
 @Table(name = "project_referrals", indexes = {
-    @Index(name = "idx_project_referrals_project", columnList = "project_id")
+    @Index(name = "idx_project_referrals_project", columnList = "project_id"),
+    @Index(name = "idx_project_referrals_referrer", columnList = "referrer")
 })
 @Getter
 @Setter

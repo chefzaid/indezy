@@ -12,6 +12,7 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Lo
     List<PurchaseOrder> findByProjectIdOrderByIdAsc(Long projectId);
 
     /** Every order and amendment of a workspace, for its alerts and the account data export. */
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"project"})
     List<PurchaseOrder> findByProjectFreelanceIdOrderByIdAsc(Long freelanceId);
 
     Optional<PurchaseOrder> findByIdAndProjectFreelanceId(Long id, Long freelanceId);

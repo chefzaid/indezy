@@ -22,7 +22,8 @@ import java.time.LocalDate;
 @Entity
 @Table(name = "project_time_entries", indexes = {
     @Index(name = "idx_project_time_entries_project_date", columnList = "project_id, worked_on"),
-    @Index(name = "idx_project_time_entries_freelance", columnList = "freelance_id")
+    @Index(name = "idx_project_time_entries_freelance", columnList = "freelance_id"),
+    @Index(name = "idx_project_time_entries_freelance_worked", columnList = "freelance_id, worked_on")
 })
 @Getter
 @Setter

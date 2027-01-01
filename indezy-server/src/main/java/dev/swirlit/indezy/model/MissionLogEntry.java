@@ -28,7 +28,8 @@ import java.util.List;
 @Entity
 @Table(name = "mission_log_entries", indexes = {
     @Index(name = "idx_mission_log_project_week", columnList = "project_id, week_start"),
-    @Index(name = "idx_mission_log_freelance", columnList = "freelance_id")
+    @Index(name = "idx_mission_log_freelance", columnList = "freelance_id"),
+    @Index(name = "idx_mission_log_entries_freelance_week", columnList = "freelance_id, week_start")
 })
 @Getter
 @Setter

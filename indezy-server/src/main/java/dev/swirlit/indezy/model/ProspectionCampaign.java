@@ -12,7 +12,10 @@ import lombok.Setter;
  * to it, so its results (answers, opportunities, missions won) are read from them.
  */
 @Entity
-@Table(name = "prospection_campaigns", indexes = @Index(name = "idx_prospection_campaigns_freelance", columnList = "freelance_id"))
+@Table(name = "prospection_campaigns", indexes = {
+    @Index(name = "idx_prospection_campaigns_freelance", columnList = "freelance_id"),
+    @Index(name = "idx_prospection_campaigns_freelance_created", columnList = "freelance_id, created_at")
+})
 @Getter
 @Setter
 public class ProspectionCampaign extends BaseEntity {

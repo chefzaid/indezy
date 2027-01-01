@@ -21,7 +21,8 @@ import java.time.Instant;
 @Table(name = "support_requests", indexes = {
     @Index(name = "idx_support_requests_user", columnList = "user_id"),
     @Index(name = "idx_support_requests_user_created", columnList = "user_id, created_at"),
-    @Index(name = "idx_support_requests_status_created", columnList = "status, created_at")
+    @Index(name = "idx_support_requests_status_created", columnList = "status, created_at"),
+    @Index(name = "idx_support_requests_visitor_email", columnList = "visitor_email")
 })
 @Getter
 @Setter
