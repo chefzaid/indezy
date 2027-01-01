@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,6 +26,7 @@ import java.util.Map;
 
 /** Web push for the account's browsers: the key to subscribe with, device management, event toggles, and test push. */
 @RestController
+@Validated
 @RequiredArgsConstructor
 @Tag(name = "Web push", description = "Notifications pushed to the browsers that accepted them")
 public class PushController {

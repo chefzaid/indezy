@@ -85,7 +85,7 @@ public class AccountPurge {
             return 0;
         }
         Long freelanceId = jdbc.query("SELECT id FROM freelances WHERE LOWER(email) = LOWER(?)", rs -> rs.next() ? rs.getLong(1) : null, email);
-        int rows = network(userId);
+        int rows = network(userId, email);
         if (freelanceId != null) {
             rows += workspace(freelanceId);
         }
@@ -94,7 +94,7 @@ public class AccountPurge {
         return rows;
     }
 
-    private int network(Long u) {
+    private int network(Long u, String email) {
         int rows = 0;
         // Others' posts no longer answer or pin the account's comments or any replies deleted with them.
         rows += jdbc.update("UPDATE network_posts SET answer_comment_id = NULL WHERE id IN " + COMMENTED_POSTS +
@@ -125,9 +125,10 @@ public class AccountPurge {
         rows += jdbc.update("DELETE FROM company_watches WHERE user_id = ?", u);
         rows += jdbc.update("DELETE FROM push_subscriptions WHERE user_id = ?", u);
         rows += jdbc.update("DELETE FROM ai_usage WHERE user_id = ?", u);
-        rows += jdbc.update("DELETE FROM support_messages WHERE request_id IN (SELECT id FROM support_requests WHERE user_id = ?)", u);
-        rows += jdbc.update("DELETE FROM support_attachments WHERE request_id IN (SELECT id FROM support_requests WHERE user_id = ?)", u);
-        rows += jdbc.update("DELETE FROM support_requests WHERE user_id = ?", u);
+        String supportReqs = "(SELECT id FROM support_requests WHERE user_id = ? OR (user_id IS NULL AND LOWER(visitor_email) = LOWER(?)))";
+        rows += jdbc.update("DELETE FROM support_messages WHERE request_id IN " + supportReqs, u, email);
+        rows += jdbc.update("DELETE FROM support_attachments WHERE request_id IN " + supportReqs, u, email);
+        rows += jdbc.update("DELETE FROM support_requests WHERE user_id = ? OR (user_id IS NULL AND LOWER(visitor_email) = LOWER(?))", u, email);
         rows += jdbc.update("UPDATE network_communities SET pinned_post_id = NULL WHERE pinned_post_id IN " + POSTS, u);
         rows += jdbc.update("DELETE FROM network_posts WHERE author_id = ?", u);
         for (String table : List.of("network_likes", "network_comment_likes", "network_mission_takes",

@@ -133,7 +133,7 @@ class ActivityReportControllerTest {
         ActivityReportLinkDto link = new ActivityReportLinkDto("token-value", Instant.parse("2026-12-03T10:00:00Z"),
             report(ActivityReportStatus.SUBMITTED));
         when(activityReportService.submit(7L, NOVEMBER, null, null)).thenReturn(link);
-        when(activityReportService.renewLink(7L, NOVEMBER)).thenReturn(link);
+        when(activityReportService.renewLink(7L, NOVEMBER, null)).thenReturn(link);
 
         mockMvc.perform(post(BASE + "/2026/11/submit"))
             .andExpect(status().isOk())

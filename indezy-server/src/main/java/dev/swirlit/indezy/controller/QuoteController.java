@@ -119,15 +119,15 @@ public class QuoteController {
     @Operation(summary = "Draft the invoice of an accepted quote")
     @PostMapping("/{id}/invoice")
     @ResponseStatus(HttpStatus.CREATED)
-    public InvoiceDtos.Invoice invoice(@PathVariable Long id) {
-        return quotes.invoice(workspace(), id);
+    public InvoiceDtos.Invoice invoice(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        return quotes.invoice(workspace(), id, version);
     }
 
     @Operation(summary = "Draft the deposit invoice of an accepted quote that asks one")
     @PostMapping("/{id}/deposit")
     @ResponseStatus(HttpStatus.CREATED)
-    public InvoiceDtos.Invoice deposit(@PathVariable Long id) {
-        return quotes.deposit(workspace(), id);
+    public InvoiceDtos.Invoice deposit(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        return quotes.deposit(workspace(), id, version);
     }
 
     @Operation(summary = "The quote as a PDF")

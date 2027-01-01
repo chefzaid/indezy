@@ -183,8 +183,8 @@ public class InvoiceController {
     @Operation(summary = "Draft a credit note of an issued invoice")
     @PostMapping("/{id}/credit-note")
     @ResponseStatus(HttpStatus.CREATED)
-    public InvoiceDtos.Invoice creditNote(@PathVariable Long id) {
-        return invoices.creditNote(workspace(), id);
+    public InvoiceDtos.Invoice creditNote(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        return invoices.creditNote(workspace(), id, version);
     }
 
     @Operation(summary = "Change a draft")

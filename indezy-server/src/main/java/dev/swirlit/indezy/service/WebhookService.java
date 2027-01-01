@@ -136,7 +136,7 @@ public class WebhookService implements WebhookPublisher {
         delivery.setNextAttemptAt(clock.instant());
         delivery.setError(null);
         delivery.setResponseStatus(null);
-        return toDto(deliveries.save(delivery));
+        return toDto(deliveries.saveAndFlush(delivery));
     }
 
     /** Replaces the webhook's HMAC signing secret with a fresh 256-bit random hex secret, shown once. */

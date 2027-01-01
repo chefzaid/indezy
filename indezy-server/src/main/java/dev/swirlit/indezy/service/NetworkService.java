@@ -115,7 +115,7 @@ public class NetworkService {
         member.setAvailabilityMode(availability.mode());
         boolean dated = availability.mode() == NetworkAvailability.AVAILABLE || availability.mode() == NetworkAvailability.ON_MISSION;
         member.setAvailabilityDate(dated ? availability.date() : null);
-        NetworkMember saved = members.save(member);
+        NetworkMember saved = members.saveAndFlush(member);
         if (first) {
             publisher.publishEvent(new NetworkMemberJoined(userId));
         }

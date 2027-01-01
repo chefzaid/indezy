@@ -4,7 +4,9 @@ import dev.swirlit.indezy.model.enums.AccountEventType;
 import dev.swirlit.indezy.repository.ActivityReportRepository;
 import dev.swirlit.indezy.repository.AutopilotDraftRepository;
 import dev.swirlit.indezy.repository.BookingRepository;
+import dev.swirlit.indezy.repository.CompliancePackRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
+import dev.swirlit.indezy.repository.CvShareRepository;
 import dev.swirlit.indezy.repository.ForwardedExpenseDraftRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.InboxEmailRepository;
@@ -17,11 +19,13 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Stream;
 
 /**
  * Anonymizes the contacts dormant beyond their account's retention period (see docs/features.md#contact-privacy), for
@@ -52,6 +56,20 @@ public class ContactRetentionService {
     private dev.swirlit.indezy.repository.CampaignRecipientRepository campaignRecipients;
     private ForwardedExpenseDraftRepository forwardedExpenseDrafts;
     private ActivityReportRepository activityReports;
+    private CompliancePackRepository compliancePacks;
+    private CvShareRepository cvShares;
+    private Transactions transactions = Transactions.inline();
+
+    @Autowired(required = false)
+    void setRecipientRepositories(CompliancePackRepository packRepo, CvShareRepository shareRepo) {
+        this.compliancePacks = packRepo;
+        this.cvShares = shareRepo;
+    }
+
+    @Autowired(required = false)
+    void setTransactions(Transactions tx) {
+        this.transactions = tx == null ? Transactions.inline() : tx;
+    }
 
     @Autowired(required = false)
     void setForwardedExpenseDraftRepository(ForwardedExpenseDraftRepository repo) {
@@ -95,84 +113,108 @@ public class ContactRetentionService {
     }
 
     /** Anonymizes every opted-in workspace's dormant contacts as of {@code now}; how many it anonymized. */
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public int anonymizeDormant(LocalDateTime now) {
         int anonymized = 0;
-        for (Object[] workspace : freelances.findContactRetentionWorkspaces()) {
+        List<Object[]> workspaces = transactions.read(freelances::findContactRetentionWorkspaces);
+        for (Object[] workspace : workspaces) {
             Long freelanceId = (Long) workspace[0];
+            Long userId = (Long) workspace[1];
             LocalDateTime before = now.minusYears((Integer) workspace[2]);
-            List<Long> dormant = contacts.findDormant(freelanceId, before, before.toLocalDate());
-            if (dormant.isEmpty()) {
-                continue;
+            int count = transactions.write(() -> anonymizeWorkspace(freelanceId, userId, before, now));
+            if (count > 0) {
+                accountEvents.record(userId, AccountEventType.CONTACTS_ANONYMIZED, String.valueOf(count));
+                anonymized += count;
             }
-            contacts.clearExchangeSummaries(dormant);
-            contacts.clearLinkNotes(dormant);
-            if (autopilotDrafts != null) {
-                autopilotDrafts.deleteByContactIdIn(dormant);
-            }
-            if (scheduledEmails != null) {
-                scheduledEmails.deleteByContactIdIn(dormant);
-            }
-            if (inboxEmails != null) {
-                inboxEmails.anonymizeContacts(dormant);
-            }
-            if (testimonials != null) {
-                testimonials.anonymizeContacts(dormant, PLACEHOLDER);
-            }
-            if (invitations != null) {
-                invitations.clearContact(dormant);
-            }
-            if (bookings != null) {
-                bookings.anonymizeContacts(dormant, PLACEHOLDER);
-            }
-            if (subcontractors != null) {
-                subcontractors.anonymizeContacts(dormant, PLACEHOLDER);
-            }
-            boolean needsEmails = missionPortalLinks != null || bookings != null || testimonials != null ||
-                forwardedExpenseDrafts != null || inboxEmails != null;
-            List<String> emails = needsEmails ? contacts.findNonBlankEmailsByIdIn(dormant).stream()
-                .filter(email -> email != null && !email.isBlank())
-                .map(email -> email.strip().toLowerCase(Locale.ROOT))
-                .distinct()
-                .toList() : List.of();
-            if (!emails.isEmpty()) {
-                if (missionPortalLinks != null) {
-                    missionPortalLinks.clearRecipientEmails(freelanceId, emails);
-                }
-                if (bookings != null) {
-                    bookings.anonymizeByEmails(freelanceId, emails, PLACEHOLDER);
-                }
-                if (testimonials != null) {
-                    testimonials.anonymizeByEmails(freelanceId, emails, PLACEHOLDER);
-                }
-                if (forwardedExpenseDrafts != null) {
-                    forwardedExpenseDrafts.clearSenderByEmails(freelanceId, emails);
-                }
-                if (inboxEmails != null) {
-                    inboxEmails.anonymizeBySenders(freelanceId, emails);
-                }
-            }
-            if (activityReports != null) {
-                List<String> names = contacts.findAllById(dormant).stream()
-                    .map(ContactPrivacyService::fullNameOf)
-                    .filter(name -> name != null && !name.isBlank())
-                    .map(name -> name.toLowerCase(Locale.ROOT))
-                    .distinct()
-                    .toList();
-                if (!names.isEmpty()) {
-                    activityReports.anonymizeValidatorNames(freelanceId, names, PLACEHOLDER);
-                }
-            }
-            if (campaignRecipients != null) {
-                campaignRecipients.deleteByContactIdIn(dormant);
-            }
-            contacts.anonymize(dormant, PLACEHOLDER, now);
-            accountEvents.record((Long) workspace[1], AccountEventType.CONTACTS_ANONYMIZED, String.valueOf(dormant.size()));
-            anonymized += dormant.size();
         }
         if (anonymized > 0) {
             log.info("Anonymized {} dormant contacts", anonymized);
         }
         return anonymized;
+    }
+
+    private int anonymizeWorkspace(Long freelanceId, Long userId, LocalDateTime before, LocalDateTime now) {
+        List<Long> dormant = contacts.findDormant(freelanceId, before, before.toLocalDate());
+        if (dormant.isEmpty()) {
+            return 0;
+        }
+        contacts.clearExchangeSummaries(dormant);
+        contacts.clearLinkNotes(dormant);
+        if (autopilotDrafts != null) {
+            autopilotDrafts.deleteByContactIdIn(dormant);
+        }
+        if (scheduledEmails != null) {
+            scheduledEmails.deleteByContactIdIn(dormant);
+        }
+        if (inboxEmails != null) {
+            inboxEmails.anonymizeContacts(dormant);
+        }
+        if (testimonials != null) {
+            testimonials.anonymizeContacts(dormant, PLACEHOLDER);
+        }
+        if (invitations != null) {
+            invitations.deleteByContactIdIn(dormant);
+        }
+        if (bookings != null) {
+            bookings.anonymizeContacts(dormant, PLACEHOLDER);
+        }
+        if (subcontractors != null) {
+            subcontractors.anonymizeContacts(dormant, PLACEHOLDER);
+        }
+        boolean needsEmails = missionPortalLinks != null || bookings != null || testimonials != null ||
+            forwardedExpenseDrafts != null || inboxEmails != null || invitations != null ||
+            compliancePacks != null || cvShares != null;
+        List<String> emails = needsEmails ? contacts.findNonBlankEmailsByIdIn(dormant).stream()
+            .filter(email -> email != null && !email.isBlank())
+            .map(email -> email.strip().toLowerCase(Locale.ROOT))
+            .distinct()
+            .toList() : List.of();
+        if (!emails.isEmpty()) {
+            if (missionPortalLinks != null) {
+                missionPortalLinks.clearRecipientEmails(freelanceId, emails);
+            }
+            if (bookings != null) {
+                bookings.anonymizeByEmails(freelanceId, emails, PLACEHOLDER);
+            }
+            if (testimonials != null) {
+                testimonials.anonymizeByEmails(freelanceId, emails, PLACEHOLDER);
+            }
+            if (forwardedExpenseDrafts != null) {
+                forwardedExpenseDrafts.clearSenderByEmails(freelanceId, emails);
+            }
+            if (inboxEmails != null) {
+                inboxEmails.anonymizeBySenders(freelanceId, emails);
+            }
+            if (invitations != null && userId != null) {
+                List<String> hashes = emails.stream().map(NetworkInvitationService::hash).distinct().toList();
+                invitations.deleteByInviterIdAndEmailHashIn(userId, hashes);
+            }
+        }
+        boolean needsNames = activityReports != null || compliancePacks != null || cvShares != null;
+        List<String> names = needsNames ? contacts.findAllById(dormant).stream()
+            .map(ContactPrivacyService::fullNameOf)
+            .filter(name -> name != null && !name.isBlank())
+            .map(name -> name.toLowerCase(Locale.ROOT))
+            .distinct()
+            .toList() : List.of();
+        if (activityReports != null && !names.isEmpty()) {
+            activityReports.anonymizeValidatorNames(freelanceId, names, PLACEHOLDER);
+        }
+        if (compliancePacks != null || cvShares != null) {
+            List<String> recipientTokens = Stream.concat(emails.stream(), names.stream()).distinct().toList();
+            if (!recipientTokens.isEmpty()) {
+                if (compliancePacks != null) {
+                    compliancePacks.anonymizeRecipients(freelanceId, recipientTokens, PLACEHOLDER);
+                }
+                if (cvShares != null) {
+                    cvShares.anonymizeRecipients(freelanceId, recipientTokens, PLACEHOLDER);
+                }
+            }
+        }
+        if (campaignRecipients != null) {
+            campaignRecipients.deleteByContactIdIn(dormant);
+        }
+        contacts.anonymize(dormant, PLACEHOLDER, now);
+        return dormant.size();
     }
 }

@@ -192,7 +192,14 @@ public class BookingService {
 
     @Transactional
     public BookingDtos.Booking cancel(Long freelanceId, Long id) {
+        return cancel(freelanceId, id, null);
+    }
+
+    /** Cancels a booked call with optional optimistic-lock version check. */
+    @Transactional
+    public BookingDtos.Booking cancel(Long freelanceId, Long id, Long version) {
         Booking booking = bookings.findByIdAndFreelanceId(id, freelanceId).orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+        OptimisticLocks.check(Booking.class, id, version, booking.getVersion());
         if (booking.getCancelledAt() == null) {
             booking.setCancelledAt(clock.instant());
             bookings.saveAndFlush(booking);
@@ -487,6 +494,6 @@ public class BookingService {
     private static BookingDtos.Booking toDto(Booking booking) {
         return new BookingDtos.Booking(booking.getId(), booking.getStartsAt(), booking.getEndsAt(), booking.getName(), booking.getEmail(),
             booking.getCompany(), booking.getMessage(), booking.getCancelledAt(), booking.getContactId(), booking.getProjectId(),
-            booking.getPhone());
+            booking.getPhone(), booking.getVersion());
     }
 }

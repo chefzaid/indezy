@@ -197,7 +197,8 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             lower.startsWith("/public/market-report") ||
             lower.startsWith("/public/network-files") ||
             (lower.startsWith("/public/help/") && lower.endsWith("/feedback")) ||
-            (write && (lower.startsWith("/public/testimonials") ||
+            (write && (lower.startsWith("/auth/") ||
+                lower.startsWith("/public/testimonials") ||
                 lower.equals("/public/activity-reports/decision") ||
                 (lower.startsWith("/public/mission-portal/") && lower.endsWith("/decision")) ||
                 lower.startsWith("/public/booking/") ||
@@ -250,7 +251,11 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             (get && (lower.equals("/search") || lower.equals("/users/cv") ||
                 lower.startsWith("/users/billing/letterheads/") || lower.startsWith("/users/billing/logos/") ||
                 lower.startsWith("/users/billing/quote-terms-files/") ||
-                lower.equals("/network/companies") || lower.startsWith("/network/companies/"))) ||
+                lower.equals("/network/companies") || lower.startsWith("/network/companies/") ||
+                lower.equals("/network/search/posts") || lower.equals("/network/search/members") ||
+                lower.equals("/network/conversations/search") ||
+                lower.equals("/network/feed/for-you") || lower.equals("/network/feed/missions/matches") ||
+                (lower.startsWith("/support/requests/") && lower.contains("/attachments/")))) ||
             lower.equals("/invoices/exchange-rate") ||
             (post && lower.startsWith("/users/webhooks/") && (lower.endsWith("/ping") || lower.endsWith("/retry") ||
                 lower.endsWith("/rotate-secret"))) ||

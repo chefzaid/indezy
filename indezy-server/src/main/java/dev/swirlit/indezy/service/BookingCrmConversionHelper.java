@@ -147,7 +147,7 @@ final class BookingCrmConversionHelper {
             interaction.setProject(linkedProject);
             deps.interactions().save(interaction);
         }
-        deps.bookings().save(booking);
+        deps.bookings().saveAndFlush(booking);
         return new BookingDtos.ConvertResult(client.getId(), contact.getId(), projectId);
     }
 

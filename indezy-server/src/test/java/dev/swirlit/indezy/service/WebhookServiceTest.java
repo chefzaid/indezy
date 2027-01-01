@@ -173,7 +173,7 @@ class WebhookServiceTest {
         failed.setStatus(dev.swirlit.indezy.model.enums.WebhookDeliveryStatus.FAILED);
         failed.setAttempts(6);
         when(deliveries.findById(11L)).thenReturn(Optional.of(failed));
-        when(deliveries.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(deliveries.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         assertThat(service.retryDelivery(7L, 3L, 11L).status())
             .isEqualTo(dev.swirlit.indezy.model.enums.WebhookDeliveryStatus.PENDING);
         assertThat(failed.getAttempts()).isZero();

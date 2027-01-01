@@ -139,8 +139,8 @@ class InvoiceControllerTest {
         controller.fromReport(fromReport);
         verify(accessGuard).requireProject(3L);
         verify(invoices).fromReport(7L, fromReport);
-        controller.creditNote(10L);
-        verify(invoices).creditNote(7L, 10L);
+        controller.creditNote(10L, null);
+        verify(invoices).creditNote(7L, 10L, null);
         controller.update(10L, draft);
         verify(invoices).update(7L, 10L, draft);
         controller.delete(10L);

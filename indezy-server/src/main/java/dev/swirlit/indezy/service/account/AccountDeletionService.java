@@ -50,6 +50,12 @@ public class AccountDeletionService {
     private final TransactionTemplate transactions;
     private final Clock clock;
     private dev.swirlit.indezy.service.ApiTokenService apiTokens;
+    private dev.swirlit.indezy.service.Transactions tx = dev.swirlit.indezy.service.Transactions.inline();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setTx(dev.swirlit.indezy.service.Transactions tx) {
+        this.tx = tx == null ? dev.swirlit.indezy.service.Transactions.inline() : tx;
+    }
     private PasswordEncoder passwords;
     private TotpService totp;
     private AccountSessionRepository sessionRepository;
@@ -128,19 +134,22 @@ public class AccountDeletionService {
                 tokenService.revokeAll(userId);
             }
             LocalDate purgeOn = purgeOn(user);
-            events.record(userId, AccountEventType.ACCOUNT_DELETION_REQUESTED, purgeOn.toString());
             log.info("Account {} asked for its deletion: on hold until {}, {} sessions ended", userId, purgeOn, ended);
             return new Held(user, purgeOn);
         });
+        events.record(userId, AccountEventType.ACCOUNT_DELETION_REQUESTED, held.purgeOn().toString());
         notify(held.user(), held.purgeOn());
         return held.purgeOn();
     }
 
     /** Takes the account off hold, as it was. */
-    @Transactional
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public void restore(User user) {
-        user.setDeletedAt(null);
-        users.save(user);
+        tx.write(() -> {
+            user.setDeletedAt(null);
+            users.save(user);
+            return null;
+        });
         events.record(user.getId(), AccountEventType.ACCOUNT_RESTORED, null);
         log.info("Account {} restored from its hold", user.getId());
     }

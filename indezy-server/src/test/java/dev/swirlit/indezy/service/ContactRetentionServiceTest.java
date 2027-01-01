@@ -69,7 +69,7 @@ class ContactRetentionServiceTest {
         verify(scheduled).deleteByContactIdIn(List.of(100L, 101L));
         verify(inbox).anonymizeContacts(List.of(100L, 101L));
         verify(testimonials).anonymizeContacts(List.of(100L, 101L), ContactRetentionService.PLACEHOLDER);
-        verify(invitations).clearContact(List.of(100L, 101L));
+        verify(invitations).deleteByContactIdIn(List.of(100L, 101L));
         verify(bookings).anonymizeContacts(List.of(100L, 101L), ContactRetentionService.PLACEHOLDER);
     }
 }

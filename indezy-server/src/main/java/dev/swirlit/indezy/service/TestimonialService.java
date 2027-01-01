@@ -166,7 +166,14 @@ public class TestimonialService {
     /** Renews an unanswered testimonial request: rotates the token and extends expiration by 30 days. */
     @Transactional
     public TestimonialDtos.Link renew(Long freelanceId, Long id) {
+        return renew(freelanceId, id, null);
+    }
+
+    /** Renews an unanswered testimonial request with optional optimistic-lock version check. */
+    @Transactional
+    public TestimonialDtos.Link renew(Long freelanceId, Long id, Long version) {
         Testimonial testimonial = owned(freelanceId, id);
+        OptimisticLocks.check(Testimonial.class, id, version, testimonial.getVersion());
         if (testimonial.getStatus() != TestimonialStatus.REQUESTED) {
             throw new InvalidStateException("Only a pending testimonial request can be renewed");
         }

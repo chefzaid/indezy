@@ -21,7 +21,8 @@ public record ContactPersonalDataDto(String keptBy, LocalDate exportedOn, String
                                      List<ForwardedEmail> inboxEmails, List<Recommendation> testimonials, boolean invitedToNetwork,
                                      List<BookedCall> bookings, List<SubcontractingRecord> subcontracting,
                                      List<PortalLinkRecord> missionPortalLinks, List<SequenceEnrollment> sequenceEnrollments,
-                                     List<ForwardedExpenseRecord> forwardedExpenseDrafts, List<ValidatedReportRecord> validatedActivityReports) {
+                                     List<ForwardedExpenseRecord> forwardedExpenseDrafts, List<ValidatedReportRecord> validatedActivityReports,
+                                     List<CompliancePackRecord> compliancePacks, List<CvShareRecord> cvShares) {
 
     public ContactPersonalDataDto {
         exchanges = exchanges == null ? List.of() : List.copyOf(exchanges);
@@ -36,6 +37,16 @@ public record ContactPersonalDataDto(String keptBy, LocalDate exportedOn, String
         sequenceEnrollments = sequenceEnrollments == null ? List.of() : List.copyOf(sequenceEnrollments);
         forwardedExpenseDrafts = forwardedExpenseDrafts == null ? List.of() : List.copyOf(forwardedExpenseDrafts);
         validatedActivityReports = validatedActivityReports == null ? List.of() : List.copyOf(validatedActivityReports);
+        compliancePacks = compliancePacks == null ? List.of() : List.copyOf(compliancePacks);
+        cvShares = cvShares == null ? List.of() : List.copyOf(cvShares);
+    }
+
+    /** A compliance document pack addressed to a recipient matching the contact's email or full name. */
+    public record CompliancePackRecord(String recipient, LocalDateTime createdAt, Instant expiresAt, Instant revokedAt) {
+    }
+
+    /** A shared CV link addressed to a recipient matching the contact's email or full name. */
+    public record CvShareRecord(String recipient, LocalDateTime createdAt, Instant expiresAt, Instant revokedAt) {
     }
 
     /** A forwarded expense draft whose sender email matches the contact. */

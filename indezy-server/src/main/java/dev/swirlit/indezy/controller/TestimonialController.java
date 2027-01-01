@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -55,9 +56,9 @@ public class TestimonialController {
 
     @Operation(summary = "Renew a pending testimonial request", description = "Rotates its link token, extends validity by 30 days, and re-emails when an address is known")
     @PostMapping("/testimonials/{id}/renew")
-    public TestimonialDtos.Link renew(@PathVariable Long id) {
+    public TestimonialDtos.Link renew(@PathVariable Long id, @RequestParam(required = false) Long version) {
         Long freelanceId = workspace();
-        TestimonialDtos.Link renewed = testimonials.renew(freelanceId, id);
+        TestimonialDtos.Link renewed = testimonials.renew(freelanceId, id, version);
         return emails.send(freelanceId, renewed, "-renew-" + renewed.testimonial().expiresAt().toEpochMilli());
     }
 

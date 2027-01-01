@@ -254,6 +254,9 @@ public class NetworkConversationService {
     @Transactional
     public NetworkMessageDtos.Conversation read(Long userId, Long conversationId) {
         network.requireMember(userId);
+        if (networkLimits != null) {
+            networkLimits.notSuspended(userId);
+        }
         NetworkConversationMember mine = shared.mine(userId, conversationId);
         NetworkConversation conversation = conversations.findById(conversationId).orElseThrow();
         if (conversation.getRequestStatus() == NetworkMessageRequestStatus.PENDING) {

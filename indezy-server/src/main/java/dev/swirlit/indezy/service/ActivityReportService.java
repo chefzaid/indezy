@@ -292,8 +292,14 @@ public class ActivityReportService {
 
     /** Replaces the validation link of a submitted report, for instance when the first one was lost. */
     public ActivityReportLinkDto renewLink(Long projectId, YearMonth month) {
+        return renewLink(projectId, month, null);
+    }
+
+    /** Replaces the validation link of a submitted report with optional optimistic-lock version check. */
+    public ActivityReportLinkDto renewLink(Long projectId, YearMonth month, Long version) {
         Project project = findProject(projectId);
         ActivityReport report = requireReport(projectId, month);
+        OptimisticLocks.check(ActivityReport.class, report.getId(), version, report.getVersion());
         if (report.getStatus() != ActivityReportStatus.SUBMITTED) {
             throw new InvalidStateException(ErrorMessages.ACTIVITY_REPORT_NOT_SUBMITTED);
         }

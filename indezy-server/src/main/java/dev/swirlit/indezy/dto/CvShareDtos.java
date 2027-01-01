@@ -30,7 +30,7 @@ public final class CvShareDtos {
      */
     public record Share(Long id, Long profileId, String profileName, String recipient, DossierLayout layout, LocalDateTime createdAt,
                         Instant expiresAt, Instant revokedAt, boolean active, int openCount, int downloadCount, Instant lastOpenedAt,
-                        Long versionId, Long projectId) {
+                        Long versionId, Long projectId, Long version) {
     }
 
     /** A link just made: its token, shown this once. */

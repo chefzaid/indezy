@@ -141,7 +141,7 @@ class NetworkServiceTest {
         when(users.findById(1L)).thenReturn(Optional.of(u));
         when(members.findByHandle("alice_m")).thenReturn(Optional.empty());
         when(members.findByUserId(1L)).thenReturn(Optional.empty());
-        when(members.save(any())).thenAnswer(inv -> {
+        when(members.saveAndFlush(any())).thenAnswer(inv -> {
             NetworkMember m = inv.getArgument(0);
             if (m.getId() == null) {
                 m.setId(50L);

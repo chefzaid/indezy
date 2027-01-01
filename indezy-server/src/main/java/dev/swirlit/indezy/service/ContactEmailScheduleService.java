@@ -200,7 +200,7 @@ public class ContactEmailScheduleService {
         email.setAttempts(0);
         email.setClaimedAt(null);
         email.setSendAt(clock.instant().plus(Duration.ofMinutes(1)));
-        return toWaiting(scheduled.save(email));
+        return toWaiting(scheduled.saveAndFlush(email));
     }
 
     /** Sends, every minute, the emails whose time came, each taken by one replica only. */

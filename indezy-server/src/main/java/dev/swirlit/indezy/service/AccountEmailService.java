@@ -96,17 +96,21 @@ public class AccountEmailService {
     }
 
     /** Confirms the address the link was sent to and opens a session; the link works once within 24 hours. */
-    @Transactional
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public Verified verify(String token) {
-        User user = users.findByEmailVerificationHash(hash(token))
-            .filter(User::isActive)
-            .filter(found -> found.getEmailVerificationExpiresAt() == null || found.getEmailVerificationExpiresAt().isAfter(clock.instant()))
-            .orElseThrow(() -> new FieldRejectedException("token", "This link was already used or is not valid"));
-        user.setEmailVerified(true);
-        user.setEmailVerificationHash(null);
-        user.setEmailVerificationExpiresAt(null);
-        events.record(user.getId(), AccountEventType.EMAIL_VERIFIED, null);
-        return new Verified(user.getId(), sessions.open(user, dev.swirlit.indezy.model.enums.SignInMethod.EMAIL_LINK));
+        String tokenHash = hash(token);
+        Verified verified = transactions.write(() -> {
+            User user = users.findByEmailVerificationHash(tokenHash)
+                .filter(User::isActive)
+                .filter(found -> found.getEmailVerificationExpiresAt() == null || found.getEmailVerificationExpiresAt().isAfter(clock.instant()))
+                .orElseThrow(() -> new FieldRejectedException("token", "This link was already used or is not valid"));
+            user.setEmailVerified(true);
+            user.setEmailVerificationHash(null);
+            user.setEmailVerificationExpiresAt(null);
+            return new Verified(user.getId(), sessions.open(user, dev.swirlit.indezy.model.enums.SignInMethod.EMAIL_LINK));
+        });
+        events.record(verified.userId(), AccountEventType.EMAIL_VERIFIED, null);
+        return verified;
     }
 
     /**
@@ -131,7 +135,7 @@ public class AccountEmailService {
     public User reset(String token, String password) {
         String tokenHash = hash(token);
         String encoded = passwords.encode(password);
-        return transactions.write(() -> {
+        User updated = transactions.write(() -> {
             User user = users.findByPasswordResetHash(tokenHash)
                 .filter(User::isActive)
                 .filter(found -> found.getPasswordResetExpiresAt() != null && found.getPasswordResetExpiresAt().isAfter(clock.instant()))
@@ -150,9 +154,10 @@ public class AccountEmailService {
             if (tokenService != null) {
                 tokenService.revokeAll(user.getId());
             }
-            events.record(user.getId(), AccountEventType.PASSWORD_RESET, null);
             return user;
         });
+        events.record(updated.getId(), AccountEventType.PASSWORD_RESET, null);
+        return updated;
     }
 
     /** What registering answers while verification is required: no session, the email said to wait in the inbox. */

@@ -112,7 +112,14 @@ public class CvShareService {
     /** Closes a link for good; a revoked link stays listed. */
     @Transactional
     public CvShareDtos.Share revoke(Long freelanceId, Long id) {
+        return revoke(freelanceId, id, null);
+    }
+
+    /** Closes a CV share link for good with optional optimistic-lock version check. */
+    @Transactional
+    public CvShareDtos.Share revoke(Long freelanceId, Long id, Long version) {
         CvShare share = shares.findByIdAndFreelanceId(id, freelanceId).orElseThrow(() -> new ResourceNotFoundException("Link not found"));
+        OptimisticLocks.check(CvShare.class, id, version, share.getVersion());
         if (share.getRevokedAt() == null) {
             share.setRevokedAt(clock.instant());
             shares.saveAndFlush(share);
@@ -240,6 +247,6 @@ public class CvShareService {
         String name = share.getVersionId() == null ? names.profiles().get(share.getProfileId()) : version == null ? null : version.label();
         return new CvShareDtos.Share(share.getId(), share.getProfileId(), name, share.getRecipient(), share.getLayout(),
             share.getCreatedAt(), share.getExpiresAt(), share.getRevokedAt(), active, share.getOpenCount(), share.getDownloadCount(),
-            share.getLastOpenedAt(), share.getVersionId(), version == null ? null : version.projectId());
+            share.getLastOpenedAt(), share.getVersionId(), version == null ? null : version.projectId(), share.getVersion());
     }
 }

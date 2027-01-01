@@ -209,6 +209,8 @@ class ContactEmailScheduleServiceTest {
         stored.setFailedAt(Instant.parse("2026-11-20T14:00:00Z"));
         stored.setLastError("500");
         stored.setAttempts(5);
+        org.mockito.Mockito.when(scheduledRepo.saveAndFlush(org.mockito.ArgumentMatchers.any()))
+            .thenAnswer(inv -> inv.getArgument(0));
         assertThat(svc.retryFailed(9L, 55L).failedAt()).isNull();
         assertThat(stored.getAttempts()).isZero();
 

@@ -9,7 +9,9 @@ import dev.swirlit.indezy.repository.ApiTokenRepository;
 import dev.swirlit.indezy.util.Tokens;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -37,41 +39,53 @@ public class ApiTokenService {
     private final ApiTokenRepository tokens;
     private final AccountEventService events;
     private final Clock clock;
+    private Transactions transactions = Transactions.inline();
+
+    @Autowired(required = false)
+    void setTransactions(Transactions tx) {
+        this.transactions = tx == null ? Transactions.inline() : tx;
+    }
 
     @Transactional(readOnly = true)
     public List<ApiTokenDtos.Token> list(Long userId) {
         return tokens.findByUserIdAndRevokedAtIsNullOrderByCreatedAtDesc(userId).stream().map(ApiTokenService::toDto).toList();
     }
 
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ApiTokenDtos.Created create(Long userId, ApiTokenDtos.Create request) {
         Integer days = request.expiresInDays();
         if (days != null && !LIFETIMES.contains(days)) {
             throw new IllegalArgumentException("A token lasts 30, 90 or 365 days, or does not expire");
         }
-        if (tokens.countByUserIdAndRevokedAtIsNull(userId) >= MAX_TOKENS) {
-            throw new InvalidStateException("An account has " + MAX_TOKENS + " API tokens at most: revoke one first");
-        }
         String secret = PREFIX + Tokens.random();
-        ApiToken token = new ApiToken();
-        token.setUserId(userId);
-        token.setName(request.name().strip());
-        token.setTokenHash(Tokens.sha256Hex(secret));
-        token.setTokenStart(secret.substring(0, TOKEN_START_LENGTH));
-        token.setExpiresAt(days == null ? null : LocalDateTime.now(clock).plusDays(days));
-        token.setScopes(request.scopes());
-        tokens.save(token);
-        events.record(userId, AccountEventType.API_TOKEN_CREATED, token.getName());
-        log.info("Account {} created API token {}", userId, token.getId());
-        return new ApiTokenDtos.Created(toDto(token), secret);
+        ApiToken saved = transactions.write(() -> {
+            if (tokens.countByUserIdAndRevokedAtIsNull(userId) >= MAX_TOKENS) {
+                throw new InvalidStateException("An account has " + MAX_TOKENS + " API tokens at most: revoke one first");
+            }
+            ApiToken token = new ApiToken();
+            token.setUserId(userId);
+            token.setName(request.name().strip());
+            token.setTokenHash(Tokens.sha256Hex(secret));
+            token.setTokenStart(secret.substring(0, TOKEN_START_LENGTH));
+            token.setExpiresAt(days == null ? null : LocalDateTime.now(clock).plusDays(days));
+            token.setScopes(request.scopes());
+            tokens.save(token);
+            return token;
+        });
+        events.record(userId, AccountEventType.API_TOKEN_CREATED, saved.getName());
+        log.info("Account {} created API token {}", userId, saved.getId());
+        return new ApiTokenDtos.Created(toDto(saved), secret);
     }
 
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void revoke(Long userId, Long tokenId) {
-        ApiToken token = tokens.findByIdAndUserIdAndRevokedAtIsNull(tokenId, userId)
-            .orElseThrow(() -> new ResourceNotFoundException("API token not found"));
-        token.setRevokedAt(LocalDateTime.now(clock));
-        events.record(userId, AccountEventType.API_TOKEN_REVOKED, token.getName());
+        String name = transactions.write(() -> {
+            ApiToken token = tokens.findByIdAndUserIdAndRevokedAtIsNull(tokenId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("API token not found"));
+            token.setRevokedAt(LocalDateTime.now(clock));
+            return token.getName();
+        });
+        events.record(userId, AccountEventType.API_TOKEN_REVOKED, name);
         log.info("Account {} revoked API token {}", userId, tokenId);
     }
 

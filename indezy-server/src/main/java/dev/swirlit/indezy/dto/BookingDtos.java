@@ -87,7 +87,7 @@ public final class BookingDtos {
 
     /** A call as the freelancer sees it. */
     public record Booking(Long id, Instant startsAt, Instant endsAt, String name, String email, String company, String message,
-                          Instant cancelledAt, Long contactId, Long projectId, String phone) {
+                          Instant cancelledAt, Long contactId, Long projectId, String phone, Long version) {
         @Override
         public String toString() {
             return "Booking[" + id + "]";

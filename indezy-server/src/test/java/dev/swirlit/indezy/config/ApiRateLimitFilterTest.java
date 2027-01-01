@@ -268,7 +268,7 @@ class ApiRateLimitFilterTest {
         assertThat(ApiRateLimitFilter.classify(request("GET", "/api/public", "1.2.3.4"), "/public"))
             .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC);
         assertThat(ApiRateLimitFilter.classify(request("POST", "/api/auth/login", "1.2.3.4"), "/auth/login"))
-            .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC);
+            .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC_HEAVY);
         assertThat(ApiRateLimitFilter.classify(request("GET", "/api/public/help/guide/other", "1.2.3.4"), "/public/help/guide/other"))
             .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC);
         for (String heavyPub : List.of("/public/compliance-packs/1", "/public/cv-shares/dossier",
@@ -342,6 +342,30 @@ class ApiRateLimitFilterTest {
         MockHttpServletResponse afterEvict = new MockHttpServletResponse();
         bounded.doFilter(request("GET", "/api/projects", "10.0.0.9"), afterEvict, new MockFilterChain());
         assertThat(afterEvict.getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void classifiesAuthWritesAndPass15HeavyRoutes() {
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/auth/login", "1.2.3.4"), "/auth/login"))
+            .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC_HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/auth/register", "1.2.3.4"), "/auth/register"))
+            .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC_HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("POST", "/api/auth/password/forgot", "1.2.3.4"), "/auth/password/forgot"))
+            .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC_HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/auth/sso", "1.2.3.4"), "/auth/sso"))
+            .isEqualTo(ApiRateLimitFilter.Tier.PUBLIC);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/support/requests/5/attachments/2", "1.2.3.4"), "/support/requests/5/attachments/2"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/network/search/posts", "1.2.3.4"), "/network/search/posts"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/network/search/members", "1.2.3.4"), "/network/search/members"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/network/conversations/search", "1.2.3.4"), "/network/conversations/search"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/network/feed/for-you", "1.2.3.4"), "/network/feed/for-you"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/network/feed/missions/matches", "1.2.3.4"), "/network/feed/missions/matches"))
+            .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
     }
 
     private static MockHttpServletRequest request(String method, String uri, String remoteAddr) {

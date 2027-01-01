@@ -228,14 +228,28 @@ public class QuoteService {
      */
     @Transactional
     public InvoiceDtos.Invoice invoice(Long freelanceId, Long id) {
+        return invoice(freelanceId, id, null);
+    }
+
+    /** Drafts the final invoice of an accepted quote with optional optimistic-lock version check. */
+    @Transactional
+    public InvoiceDtos.Invoice invoice(Long freelanceId, Long id, Long version) {
         Quote quote = billable(freelanceId, id);
+        OptimisticLocks.check(quote, version);
         return invoices.fromQuote(freelanceId, quote);
     }
 
     /** The draft deposit invoice of an accepted quote that asks one, once, before its final invoice. */
     @Transactional
     public InvoiceDtos.Invoice deposit(Long freelanceId, Long id) {
+        return deposit(freelanceId, id, null);
+    }
+
+    /** Drafts the deposit invoice of an accepted quote with optional optimistic-lock version check. */
+    @Transactional
+    public InvoiceDtos.Invoice deposit(Long freelanceId, Long id, Long version) {
         Quote quote = billable(freelanceId, id);
+        OptimisticLocks.check(quote, version);
         if (quote.getDepositPercent() == null) {
             throw new InvalidStateException("The quote asks no deposit");
         }

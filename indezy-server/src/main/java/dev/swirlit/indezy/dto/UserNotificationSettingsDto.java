@@ -1,6 +1,8 @@
 package dev.swirlit.indezy.dto;
 
 import dev.swirlit.indezy.model.enums.DigestSection;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.util.Set;
@@ -11,7 +13,8 @@ public class UserNotificationSettingsDto {
     /** The weekly digest, by email on Mondays. */
     private Boolean weeklyReports;
     /** The digest's sections kept; the others are left out. */
-    private Set<DigestSection> weeklyDigestSections;
+    @Size(max = 20)
+    private Set<@NotNull DigestSection> weeklyDigestSections;
     /** An email for each call a recruiter books through the booking link. */
     private Boolean bookingEmails;
     /** An email when member network messages stay unread for an hour. */

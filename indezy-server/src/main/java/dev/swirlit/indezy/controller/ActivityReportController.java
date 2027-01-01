@@ -84,11 +84,12 @@ public class ActivityReportController {
         description = "Replaces the link of a submitted report; the old one stops working, and the validator is emailed the new one")
     @PostMapping("/{year}/{month}/link")
     public ActivityReportLinkDto renewLink(@PathVariable Long projectId, @PathVariable @Min(2000) @Max(2100) int year,
-                                           @PathVariable @Min(1) @Max(12) int month) {
+                                           @PathVariable @Min(1) @Max(12) int month,
+                                           @RequestParam(required = false) Long version) {
         log.debug("POST /projects/{}/activity-reports/{}/{}/link", projectId, year, month);
         accessGuard.requireProject(projectId);
         YearMonth period = YearMonth.of(year, month);
-        return emails.sendLink(projectId, period, activityReportService.renewLink(projectId, period));
+        return emails.sendLink(projectId, period, activityReportService.renewLink(projectId, period, version));
     }
 
     @Operation(summary = "Choose who validates the reports",

@@ -63,6 +63,12 @@ public class AdminService {
     private ApiTokenService apiTokens;
     private AccountSessionRepository sessionRepository;
     private AccountEmailService accountEmails;
+    private dev.swirlit.indezy.service.Transactions transactions = dev.swirlit.indezy.service.Transactions.inline();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setTransactions(dev.swirlit.indezy.service.Transactions tx) {
+        this.transactions = tx == null ? dev.swirlit.indezy.service.Transactions.inline() : tx;
+    }
     private AiUsageRepository aiUsage;
     private OfferSiteHealthService offerSiteHealth;
 
@@ -123,44 +129,56 @@ public class AdminService {
     }
 
     /** Disables or enables again an account; an administrator's own account and other administrators' stay as they are. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public AdminDtos.Account setDisabled(Long adminId, Long accountId, boolean disabled) {
-        User account = requireAccount(accountId);
-        if (admins.isAdmin(account.getEmail())) {
-            throw new InvalidStateException("An administrator's account cannot be disabled here");
-        }
-        account.setDisabledAt(disabled ? LocalDateTime.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)) : null);
-        users.saveAndFlush(account);
-        if (disabled) {
-            sessions.endAll(accountId);
-            if (apiTokens != null) {
-                apiTokens.revokeAll(accountId);
+        AdminDtos.Account result = transactions.write(() -> {
+            User account = requireAccount(accountId);
+            if (admins.isAdmin(account.getEmail())) {
+                throw new InvalidStateException("An administrator's account cannot be disabled here");
             }
-        }
+            account.setDisabledAt(disabled ? LocalDateTime.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)) : null);
+            users.saveAndFlush(account);
+            if (disabled) {
+                sessions.endAll(accountId);
+                if (apiTokens != null) {
+                    apiTokens.revokeAll(accountId);
+                }
+            }
+            return toDto(account, lastLoginOf(accountId));
+        });
         events.record(accountId, disabled ? AccountEventType.ACCOUNT_DISABLED : AccountEventType.ACCOUNT_ENABLED, null);
         log.info("Administrator {} {} account {}", adminId, disabled ? "disabled" : "enabled", accountId);
-        return toDto(account, lastLoginOf(accountId));
+        return result;
     }
 
     /** Revokes all active sessions for the account so it must sign in again. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public AdminDtos.Account forceSignOut(Long adminId, Long accountId) {
-        User account = requireAccount(accountId);
-        sessions.endAll(accountId);
+        AdminDtos.Account result = transactions.write(() -> {
+            User account = requireAccount(accountId);
+            sessions.endAll(accountId);
+            return toDto(account, lastLoginOf(accountId));
+        });
         events.record(accountId, AccountEventType.SESSION_REVOKED, null);
         log.info("Administrator {} forced sign-out for account {}", adminId, accountId);
-        return toDto(account, lastLoginOf(accountId));
+        return result;
     }
 
     /** Resets TOTP two-factor authentication (secret, enabled flag, recovery codes) for an account locked out of 2FA. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     public AdminDtos.Account resetTwoFactor(Long adminId, Long accountId) {
-        User account = requireAccount(accountId);
-        account.setTwoFactorEnabled(false);
-        account.setTwoFactorSecret(null);
-        account.setTwoFactorRecoveryCodes(null);
-        account.setLastTotpStep(null);
-        users.save(account);
+        AdminDtos.Account result = transactions.write(() -> {
+            User account = requireAccount(accountId);
+            account.setTwoFactorEnabled(false);
+            account.setTwoFactorSecret(null);
+            account.setTwoFactorRecoveryCodes(null);
+            account.setLastTotpStep(null);
+            users.saveAndFlush(account);
+            return toDto(account, lastLoginOf(accountId));
+        });
         events.record(accountId, AccountEventType.TWO_FACTOR_DISABLED, null);
         log.info("Administrator {} reset 2FA for account {}", adminId, accountId);
-        return toDto(account, lastLoginOf(accountId));
+        return result;
     }
 
     /** Triggers a fresh email verification link for an unverified account outside any open DB transaction. */

@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -55,8 +56,8 @@ public class BookingController {
 
     @Operation(summary = "Cancel a call")
     @PostMapping("/bookings/{id}/cancel")
-    public BookingDtos.Booking cancel(@PathVariable Long id) {
-        return bookings.cancel(workspace(), id);
+    public BookingDtos.Booking cancel(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        return bookings.cancel(workspace(), id, version);
     }
 
     @Operation(summary = "Download a booked call as an .ics calendar invite")

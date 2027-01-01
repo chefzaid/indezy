@@ -44,7 +44,7 @@ public final class ComplianceDtos {
     }
 
     public record Pack(Long id, String recipient, List<Long> documentIds, LocalDateTime createdAt, Instant expiresAt, Instant revokedAt,
-                       boolean active, int openCount, Instant lastOpenedAt) {
+                       boolean active, int openCount, Instant lastOpenedAt, Long version) {
         public Pack {
             documentIds = List.copyOf(documentIds);
         }

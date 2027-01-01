@@ -90,7 +90,14 @@ public class CompliancePackService {
     /** Closes a pack's link for good; a revoked pack stays listed. */
     @Transactional
     public ComplianceDtos.Pack revoke(Long freelanceId, Long id) {
+        return revoke(freelanceId, id, null);
+    }
+
+    /** Closes a pack's link for good with optional optimistic-lock version check. */
+    @Transactional
+    public ComplianceDtos.Pack revoke(Long freelanceId, Long id, Long version) {
         CompliancePack pack = packs.findByIdAndFreelanceId(id, freelanceId).orElseThrow(() -> new ResourceNotFoundException("Pack not found"));
+        OptimisticLocks.check(CompliancePack.class, id, version, pack.getVersion());
         if (pack.getRevokedAt() == null) {
             pack.setRevokedAt(clock.instant());
             pack = packs.saveAndFlush(pack);
@@ -191,7 +198,7 @@ public class CompliancePackService {
     private ComplianceDtos.Pack toDto(CompliancePack pack) {
         boolean active = pack.getRevokedAt() == null && pack.getExpiresAt().isAfter(clock.instant());
         return new ComplianceDtos.Pack(pack.getId(), pack.getRecipient(), pack.getDocumentIds().stream().sorted().toList(), pack.getCreatedAt(),
-            pack.getExpiresAt(), pack.getRevokedAt(), active, pack.getOpenCount(), pack.getLastOpenedAt());
+            pack.getExpiresAt(), pack.getRevokedAt(), active, pack.getOpenCount(), pack.getLastOpenedAt(), pack.getVersion());
     }
 
     /** The billing identity's legal name, or else the workspace's name. */

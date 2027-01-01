@@ -105,8 +105,8 @@ public class ComplianceController {
 
     @Operation(summary = "Close a link for good")
     @PostMapping("/compliance-packs/{id}/revoke")
-    public ComplianceDtos.Pack revoke(@PathVariable Long id) {
-        return packs.revoke(workspace(), id);
+    public ComplianceDtos.Pack revoke(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        return packs.revoke(workspace(), id, version);
     }
 
     private Long workspace() {

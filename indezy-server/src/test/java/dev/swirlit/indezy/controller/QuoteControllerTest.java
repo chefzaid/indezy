@@ -99,10 +99,10 @@ class QuoteControllerTest {
         QuoteDtos.Decision dec = mock(QuoteDtos.Decision.class);
         controller.decide(10L, dec);
         verify(quotes).decide(7L, 10L, dec);
-        when(quotes.invoice(7L, 10L)).thenReturn(mock(InvoiceDtos.Invoice.class));
-        assertThat(controller.invoice(10L)).isNotNull();
-        when(quotes.deposit(7L, 10L)).thenReturn(mock(InvoiceDtos.Invoice.class));
-        assertThat(controller.deposit(10L)).isNotNull();
+        when(quotes.invoice(7L, 10L, null)).thenReturn(mock(InvoiceDtos.Invoice.class));
+        assertThat(controller.invoice(10L, null)).isNotNull();
+        when(quotes.deposit(7L, 10L, null)).thenReturn(mock(InvoiceDtos.Invoice.class));
+        assertThat(controller.deposit(10L, null)).isNotNull();
         assertThat(controller.pdf(10L).getBody()).containsExactly(1, 2);
         when(quotes.previewTemplate(7L)).thenReturn(new ActivityReportService.PdfFile("preview.docx", new byte[] {3}));
         assertThat(controller.templatePreview().getBody()).containsExactly(3);

@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -44,8 +45,8 @@ public class CvShareController {
 
     @Operation(summary = "Close a link for good", description = "It stays listed, revoked")
     @PutMapping("/users/cv-shares/{id}/revoke")
-    public CvShareDtos.Share revoke(@PathVariable Long id) {
-        return shares.revoke(accessGuard.requireWorkspace(null), id);
+    public CvShareDtos.Share revoke(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        return shares.revoke(accessGuard.requireWorkspace(null), id, version);
     }
 
     @Operation(summary = "Delete a revoked or expired link from history")

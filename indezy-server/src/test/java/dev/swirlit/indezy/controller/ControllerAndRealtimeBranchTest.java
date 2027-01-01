@@ -370,10 +370,10 @@ class ControllerAndRealtimeBranchTest {
             var testiRec = mock(dev.swirlit.indezy.dto.TestimonialDtos.Testimonial.class);
             when(testiRec.expiresAt()).thenReturn(java.time.Instant.ofEpochMilli(12345L));
             var renewed = new dev.swirlit.indezy.dto.TestimonialDtos.Link("t", testiRec, false);
-            when(testiSvc.renew(7L, 5L)).thenReturn(renewed);
+            when(testiSvc.renew(7L, 5L, null)).thenReturn(renewed);
             var testiCtrl = new TestimonialController(testiSvc, testiEmails, accessGuard);
             testiCtrl.importRecommendation(null);
-            testiCtrl.renew(5L);
+            testiCtrl.renew(5L, null);
             verify(testiEmails).send(7L, renewed, "-renew-12345");
 
             // PublicCompliancePackController.zip

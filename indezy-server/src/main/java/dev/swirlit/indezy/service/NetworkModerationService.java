@@ -260,7 +260,7 @@ public class NetworkModerationService {
         member.setBannedAt(null);
         member.setSuspendedUntil(null);
         member.setActive(true);
-        members.save(member);
+        members.saveAndFlush(member);
         events.record(accountId, AccountEventType.NETWORK_SANCTIONED, "LIFTED");
         log.info("Administrator {} lifted network sanction on account {}", adminId, accountId);
         return sanctioned();

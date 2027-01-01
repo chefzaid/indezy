@@ -58,7 +58,10 @@ public class PushService {
     private final JsonMapper json;
     private final Clock clock;
     private final MailProperties mail;
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(TIMEOUT).build();
+    private final HttpClient http = HttpClient.newBuilder()
+        .connectTimeout(TIMEOUT)
+        .followRedirects(HttpClient.Redirect.NEVER)
+        .build();
 
     /** Whether browsers can be told: the VAPID keys are set. */
     public boolean available() {

@@ -7,7 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
-
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,6 +18,16 @@ public interface CvShareRepository extends JpaRepository<CvShare, Long> {
     Optional<CvShare> findByIdAndFreelanceId(Long id, Long freelanceId);
 
     Optional<CvShare> findByTokenHash(String tokenHash);
+
+    @Query("SELECT s FROM CvShare s WHERE s.freelanceId = :freelanceId AND LOWER(s.recipient) IN :recipients ORDER BY s.createdAt DESC, s.id DESC")
+    List<CvShare> findByFreelanceIdAndRecipientLowerIn(@Param("freelanceId") Long freelanceId,
+                                                       @Param("recipients") Collection<String> recipients);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE CvShare s SET s.recipient = :placeholder WHERE s.freelanceId = :freelanceId AND LOWER(s.recipient) IN :recipients")
+    int anonymizeRecipients(@Param("freelanceId") Long freelanceId,
+                            @Param("recipients") Collection<String> recipients,
+                            @Param("placeholder") String placeholder);
 
     void deleteByProfileId(Long profileId);
 

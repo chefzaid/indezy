@@ -272,7 +272,17 @@ public class InvoiceService {
      */
     @Transactional
     public InvoiceDtos.Invoice creditNote(Long freelanceId, Long invoiceId) {
-        return draftFactory().creditNote(freelanceId, invoice(freelanceId, invoiceId));
+        return creditNote(freelanceId, invoiceId, null);
+    }
+
+    /** Drafts a credit note with a pessimistic lock and optional optimistic-lock version check. */
+    @Transactional
+    public InvoiceDtos.Invoice creditNote(Long freelanceId, Long invoiceId, Long version) {
+        Invoice original = invoices.lockByIdAndFreelanceId(invoiceId, freelanceId)
+            .or(() -> invoices.findByIdAndFreelanceId(invoiceId, freelanceId))
+            .orElseThrow(() -> new ResourceNotFoundException("Invoice not found"));
+        OptimisticLocks.check(Invoice.class, invoiceId, version, original.getVersion());
+        return draftFactory().creditNote(freelanceId, original);
     }
 
     @Transactional

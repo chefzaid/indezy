@@ -283,9 +283,13 @@ public class NetworkMeetupService {
         dev.swirlit.indezy.model.NetworkMeetupComment comment = comments.findById(commentId)
             .filter(c -> id.equals(c.getMeetupId()))
             .orElseThrow(() -> new ResourceNotFoundException("Comment not found"));
-        boolean allowed = comment.getAuthorId().equals(userId) || meetup.getOrganizerId().equals(userId) || admin.isAdmin(userId);
+        boolean isAdmin = admin.isAdmin(userId);
+        boolean allowed = comment.getAuthorId().equals(userId) || meetup.getOrganizerId().equals(userId) || isAdmin;
         if (!allowed) {
             throw new AccessDeniedException("Only the author, event organizer, or an administrator can delete this comment");
+        }
+        if (limits != null && !isAdmin) {
+            limits.notSuspended(userId);
         }
         comments.delete(comment);
     }

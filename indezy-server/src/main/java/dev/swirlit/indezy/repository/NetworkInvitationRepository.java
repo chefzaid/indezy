@@ -40,4 +40,8 @@ public interface NetworkInvitationRepository extends JpaRepository<NetworkInvita
     @Modifying
     @Query("DELETE FROM NetworkInvitation i WHERE i.contactId IN :contactIds")
     int deleteByContactIdIn(@Param("contactIds") Collection<Long> contactIds);
+
+    @Modifying
+    @Query("DELETE FROM NetworkInvitation i WHERE i.inviterId = :inviterId AND i.emailHash IN :emailHashes")
+    int deleteByInviterIdAndEmailHashIn(@Param("inviterId") Long inviterId, @Param("emailHashes") Collection<String> emailHashes);
 }
