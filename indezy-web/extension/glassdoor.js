@@ -71,7 +71,7 @@ export function parseGlassdoorSnapshot({ title = '', text = '', url = '' }) {
   }
   const cleanText = String(text || '').replace(/\u00a0/g, ' ');
   const cleanTitle = String(title || '').trim();
-  const prefixMatch = cleanTitle.match(/^(?:Working at|Travailler chez|Avis(?:\s+sur)?)\s+([^|–—:]+)/i);
+  const prefixMatch = cleanTitle.match(/^(?:Working at|Travailler chez|Avis\s+(?:d['’]employ[ée]s|de\s+salari[ée]s)\s+chez|Avis(?:\s+sur)?)\s+([^|–—:]+)/i);
   const suffixMatch = cleanTitle.match(/^([^|–—:]+?)(?:\s*:\s*|\s+)(?:Avis|Reviews)\b/i);
   const rawCompany = (prefixMatch?.[1] ?? suffixMatch?.[1] ?? '').trim();
   const companyName = rawCompany.replace(/\s+-\s+.*$/, '').trim() || null;
@@ -85,7 +85,7 @@ export function parseGlassdoorSnapshot({ title = '', text = '', url = '' }) {
   const recommendPercent = parsePercent(recommendMatch?.[1]);
 
   const ceoMatch = cleanText.match(/(\d{1,3})\s*%\s*(?:approuvent|approve of CEO)/i)
-    ?? cleanText.match(/(?:Approbation du PDG|Approve of CEO)[^\d]{0,20}(\d{1,3})\s*%/i);
+    ?? cleanText.match(/(?:Approbation\s+(?:du|de\s+la)\s+PDG|Approve of CEO)[^\d]{0,20}(\d{1,3})\s*%/i);
   const ceoApprovalPercent = parsePercent(ceoMatch?.[1]);
 
   const countMatch = cleanText.match(/(?:^|[^\d.,])(\d+(?:[.,]\d+)?[ \t\u202f]*k|\d{1,3}(?:[ \t\u202f.,]\d{3})+|\d+)[ \t\u202f]*(?:avis|reviews)\b/i);

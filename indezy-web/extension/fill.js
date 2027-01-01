@@ -40,7 +40,7 @@ export function fillFields(values, cv) {
     ['phone', /\b(phone|telephone|tel|mobile|portable|gsm)\b/],
     ['linkedin', /linked\s?in/],
     ['github', /git\s?hub/],
-    ['website', /\b(website|site web|site internet|portfolio|url)\b/],
+    ['website', /\b(website|site web|site internet|portfolio)\b|(?<!\b(?:twitter|x|facebook|instagram|tiktok|youtube|company|entreprise|job|offer|offre|photo|avatar|image|logo|video|calendar|booking|meeting|profile|linkedin|github)\s)\burl\b/],
     ['company', /\b(company|entreprise|societe|organi[sz]ation)\b/],
     ['address', /\b(street.?address|adresse|address)\b/],
     ['city', /\b(city|ville|localite|town)\b/],
@@ -77,7 +77,8 @@ export function fillFields(values, cv) {
     'tel-national', 'tel-local', 'tel-local-prefix', 'tel-local-suffix',
     'bday', 'bday-day', 'bday-month', 'bday-year'
   ]);
-  const NON_PERSON_NAME = /\b(company|entreprise|societe|organi[sz]ation|client|employer|employeur|agency|agence|account|bank|banque|card|carte|file|fichier|project|projet|school|ecole|user|login|identifiant|domain|domaine|country|pays)\b/;
+  const NON_PERSON_NAME = /\b(company|entreprise|societe|organi[sz]ation|client|employer|employeur|agency|agence|account|bank|banque|card|carte|file|fichier|project|projet|school|ecole|user|login|identifiant|domain|domaine|country|pays|street|rue|voie|region|departe?ment|state|brand|business|commercial|legal|trade|reference|referee|manager|recruiter|emergency|middle|maiden)\b/;
+  const NON_PERSONAL_URL = /\b(twitter|facebook|instagram|tiktok|youtube|company|entreprise|job|offer|offre|photo|avatar|image|logo|video|calendar|booking|meeting)\b/;
   const NON_CV_FILE = /\b(cover.?letter|lettre|motivation|portfolio|rib|iban|kbis|identity|identite|passport|passeport|id.?card|cni|photo|avatar|logo|invoice|facture|receipt|justificatif|attestation|urssaf|rc.?pro|insurance|assurance|contract|contrat|nda|diplom[ae]|certificat[e]?|transcript|releve)\b/;
   const splitCamel = value => value ? value.replace(/([a-z\d])([A-Z])/g, '$1 $2') : '';
   const describe = field => {
@@ -101,6 +102,15 @@ export function fillFields(values, cv) {
     }
     return isoDate;
   };
+  const collectElements = (root, selector) => {
+    const out = [...(root?.querySelectorAll?.(selector) ?? [])];
+    for (const host of root?.querySelectorAll?.('*') ?? []) {
+      if (host?.shadowRoot) {
+        out.push(...collectElements(host.shadowRoot, selector));
+      }
+    }
+    return out;
+  };
   let filled = 0;
   // The CV goes to the first empty file field asking for a CV or accepting matching PDF/DOCX dropzone uploads.
   if (cv?.base64) {
@@ -116,10 +126,11 @@ export function fillFields(values, cv) {
         ? /\.docx?\b|application\/(msword|vnd\.openxmlformats-officedocument\.wordprocessingml\.document)/i.test(accept)
         : /\.pdf\b|application\/pdf/i.test(accept);
     };
-    const fileInputs = [...document.querySelectorAll('input[type=file]')].filter(field => !field.disabled && !field.files?.length);
+    const fileInputs = collectElements(document, 'input[type=file]').filter(field => !field.disabled && !field.files?.length);
     const cvField = fileInputs.find(field => {
       const accept = field.getAttribute('accept') || '';
-      return /\b(cv|resume|curriculum)\b/.test(describe(field)) && (!accept || acceptsCv(accept, true));
+      const text = describe(field);
+      return /\b(cv|resume|curriculum)\b/.test(text) && !NON_CV_FILE.test(text) && (!accept || acceptsCv(accept, true));
     }) ?? fileInputs.find(field => !NON_CV_FILE.test(describe(field)) && acceptsCv(field.getAttribute('accept') || '', false));
     if (cvField) {
       try {
@@ -136,8 +147,8 @@ export function fillFields(values, cv) {
     }
   }
   const elements = [
-    ...document.querySelectorAll('input'),
-    ...document.querySelectorAll('textarea')
+    ...collectElements(document, 'input'),
+    ...collectElements(document, 'textarea')
   ];
   const seen = new Set();
   for (const field of elements) {
@@ -178,9 +189,12 @@ export function fillFields(values, cv) {
         kind = ruleKind;
       } else {
         kind = auto ?? (type === 'email' ? 'email' : type === 'tel' ? 'phone'
-          : ruleKind ?? (type === 'url' ? 'website' : undefined));
+          : ruleKind ?? (type === 'url' && !NON_PERSONAL_URL.test(text) ? 'website' : undefined));
       }
       if ((kind === 'fullName' || kind === 'lastName') && !auto && NON_PERSON_NAME.test(text)) {
+        kind = undefined;
+      }
+      if (kind === 'website' && !auto && NON_PERSONAL_URL.test(text)) {
         kind = undefined;
       }
       if (kind === 'address' && /\b(e-?mail|courriel|mail)\b/.test(text)) {
@@ -192,6 +206,9 @@ export function fillFields(values, cv) {
       continue;
     }
     if (type === 'date' && kind !== 'availability') {
+      continue;
+    }
+    if (type === 'url' && kind !== 'website' && kind !== 'linkedin' && kind !== 'github') {
       continue;
     }
     if (kind === 'availability') {

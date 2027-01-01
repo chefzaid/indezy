@@ -69,9 +69,11 @@ Request durations (`http_server_requests_seconds`) carry buckets at 100 ms, 250 
 (`management.metrics.distribution.slo`), with `management.metrics.web.server.max-uri-tags: 1000` covering all API
 routes without Micrometer truncation. The dashboard's **Response Time** shows the average and the 95th percentile,
 **Slowest Routes** the five slowest routes (excluding actuator, `/attachments`, `/network/stream` SSE connections, AI
-LLM calls `/ai/.*`, ClamAV-scanned/50 MB upload & export routes `/network/files.*`, `/compliance-documents.*`,
-`/expenses/receipts.*`, `/contract-analysis.*`, `/profile-import.*`, `/users/{import,export,cv}`, `/facturx-check`, and
-billing asset uploads) and **Server Errors by Route** the routes answering 5xx (excluding actuator).
+LLM calls `/ai/.*`, `/ai-(summary|review)`, `/network/reviews/client/.*/polish`, `/mission-log/synthesize`,
+`/cv-profiles/.*/translate`, ClamAV-scanned/50 MB upload & public download/ZIP/export routes `/network/files.*`,
+`/public/network-files.*`, `/compliance-documents.*`, `/public/compliance-packs.*`, `/expenses/receipts.*`,
+`/contract-analysis.*`, `/profile-import.*`, `/users/{import,export,cv}`, `/facturx-check`, and billing asset uploads)
+and **Server Errors by Route** the routes answering 5xx (excluding actuator).
 Seven more rules in [`infra/alerts.yaml`](../infra/alerts.yaml) (10 rules total) watch API availability, latency,
 connection-pool health, JVM memory, and malware scanning: `IndezyApiErrors` (> 5 % 5xx over 10 min with ≥ 20 requests),
 `IndezyApiSevereErrors` (> 15 % 5xx over 5 min, critical), `IndezyApiSlow` (P95 > 1 s for 15 min, using the same
@@ -212,8 +214,9 @@ runbook) or a release to roll back.
 ### IndezyApiSlow
 
 The 95th percentile of the API's requests (excluding actuator, `/attachments`,
-`/network/stream` SSE, AI LLM `/ai/.*`, ClamAV-scanned uploads, and large
-workspace imports/exports) stayed over a second for 15 minutes. The **Slowest Routes** panel of the
+`/network/stream` SSE, AI LLM routes including `/ai/.*`, `ai-summary`/`ai-review`,
+review polish, mission-log synthesis, and CV translation, ClamAV-scanned uploads,
+public 50 MB/ZIP downloads, and large workspace imports/exports) stayed over a second for 15 minutes. The **Slowest Routes** panel of the
 **Indezy Overview** dashboard names them; the offer search under concurrent use
 is the known one (its target is 300 ms, see the TODO). Check the pod's CPU
 throttling and the database's load before scaling the Deployment.

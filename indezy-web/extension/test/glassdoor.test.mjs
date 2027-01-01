@@ -99,6 +99,21 @@ test('extracts French and English Glassdoor summary metrics from visible text', 
     url: 'https://www.glassdoor.fr/Avis/Capgemini-Avis-E3803.htm'
   });
   assert.equal(frColonSuffix.companyName, 'Capgemini');
+
+  const frEmployeesChez = parseGlassdoorSnapshot({
+    title: "Avis d'employés chez Capgemini | Glassdoor",
+    text: 'Note globale 3,9 ★ · 500 avis · Approbation de la PDG : 79 %',
+    url: 'https://www.glassdoor.fr/Avis/Capgemini-Avis-E3803.htm'
+  });
+  assert.equal(frEmployeesChez.companyName, 'Capgemini');
+  assert.equal(frEmployeesChez.ceoApprovalPercent, 79);
+
+  const frSalariesChez = parseGlassdoorSnapshot({
+    title: 'Avis de salariés chez Sopra Steria | Glassdoor',
+    text: 'Note globale 3,6 ★ · 1 200 avis',
+    url: 'https://www.glassdoor.fr/Avis/Sopra-Steria-Avis-E99.htm'
+  });
+  assert.equal(frSalariesChez.companyName, 'Sopra Steria');
 });
 
 test('builds an Indezy import URL carrying the captured Glassdoor metrics', () => {

@@ -1515,17 +1515,19 @@ data** card shows the legal basis (legitimate interest by default, consent or co
 (`doNotContact`, ticked on the contact's form when they object to prospecting, in their data download; such a contact is
 never offered in **Email my ESN contacts**), **Download their data** (a
 JSON file of what the workspace holds about them, without other people's names) and **Erase on their request** (the
-contact goes with their exchanges, links, queued drafts, scheduled emails, campaign recipients, testimonials, and
-linked/email-matched PII across bookings, subcontracting records, mission portal links, forwarded expense drafts, inbox
-watcher records, and activity report validator names/comments). Both requests are recorded in the account's activity by the contact's
+contact goes with their exchanges, links, queued drafts, scheduled emails, campaign recipients, network invitations,
+testimonials, and linked/email-matched PII across bookings, subcontracting records, mission portal links, shared
+compliance packs, shared CV links, forwarded expense drafts, inbox watcher records, and activity report validator
+names/comments). Both requests are recorded in the account's activity by the contact's
 number only. The `{{privacyNotice}}` email variable tells a recipient who keeps their details, why, and how to see,
 correct or erase them.
 
 **Profile → Preferences → Anonymize contacts without exchange for** sets a retention period: never, 1, 2,
 3 or 5 years (3 years for accounts created since 2026-11-21, never for older ones, as the CNIL advises for prospects). Every night at 03:45 Paris time, a contact with no exchange, change or related opportunity change for that
-long loses their name, email, phone, notes, exchange summaries, link notes, and linked/email-matched PII across
-bookings, subcontracting records, mission portal links, testimonials, forwarded expense drafts, inbox watcher records,
-and activity report validator names/comments; the contact and its exchanges' dates and
+long loses their name, email, phone, notes, exchange summaries, link notes, network invitations, and linked/email-matched
+PII across bookings, subcontracting records, mission portal links, shared compliance packs, shared CV links,
+testimonials, forwarded expense drafts, inbox watcher records, and activity report validator names/comments; the
+contact and its exchanges' dates and
 channels stay, so counts and org charts keep their shape.
 
 ## Sources

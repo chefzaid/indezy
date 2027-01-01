@@ -75,6 +75,9 @@ async function listProfiles(address, secret, preserveSelection = false, clearOnU
       return 'unreachable';
     }
   } catch {
+    if (seq !== listSeq) {
+      return 'stale';
+    }
     if (clearOnUnreachable) {
       clearDynamicProfiles();
     }

@@ -377,7 +377,7 @@ Indezy stores personal and commercially sensitive information:
 
 Account deletion and data portability:
 
-- an account deletes itself (`POST /api/users/me/deletion`, confirming with its typed email address, `currentPassword` for local non-SSO sessions, and a TOTP or one-time recovery code when 2FA is enabled; `AccountDeletionService`): `User.deletedAt` is set, every session and personal API token ends at once (its tokens stop working) and the account is on hold for 30 days, hidden from the network and its public profile, an email telling the day it goes; signing in during the hold answers `409` (`accountOnHold`, `purgeOn`) only once the password (and two-factor code) or the Keycloak identity is checked, so it tells nothing to someone without the credentials, and signing in with `restore` takes it off hold; after 30 days `AccountPurge` deletes every row the account and its workspace hold, table by table in one transaction (a test fails when a table of the schema is neither purged nor named as shared), except the messages it sent and their files, kept for the members it wrote to; a disabled account is never purged; the identity in Keycloak is not removed by Indezy
+- an account deletes itself (`POST /api/users/me/deletion`, confirming with its typed email address, `currentPassword` for local non-SSO sessions, and a TOTP or one-time recovery code when 2FA is enabled; `AccountDeletionService`): `User.deletedAt` is set, every session and personal API token ends at once (its tokens stop working) and the account is on hold for 30 days, hidden from the network and its public profile, an email telling the day it goes; signing in during the hold answers `409` (`accountOnHold`, `purgeOn`) only once the password (and two-factor code) or the Keycloak identity is checked, so it tells nothing to someone without the credentials, and signing in with `restore` takes it off hold; after 30 days `AccountPurge` deletes every row the account and its workspace hold, table by table in one transaction (including anonymous visitor `support_requests` matching `LOWER(visitor_email)` with their messages and attachments; a test fails when a table of the schema is neither purged nor named as shared), except the messages it sent and their files, kept for the members it wrote to; a disabled account is never purged; the identity in Keycloak is not removed by Indezy
 - `GET /api/users/export` returns a GDPR data-portability export (`UserDataExportService`): a JSON document with the user's profile plus every project, client, contact, source and activity report they own, downloaded as an attachment, with dates in ISO-8601. It holds every other table of the account's data as well (from the opportunities' journal notes and files to the invoices, the CV profiles and the network's posts and messages sent), listed in [Features](./features.md#authentication-and-account-access); `UserDataExportTablesTest` fails on a table of an account's data left out.
 - `GET /api/public/profiles/{slug}` is read without a token, like every `/api/public` path (the ingress lets it past the SSO): it answers only profiles their owner turned on, the same `404` for a hidden profile and an unknown address, no email, phone, address or workspace record, and only `http(s)` links, so a `javascript:` link saved on the profile is never served. Its `toString` prints nothing about the person.
 - `POST /api/users/import/preview` and `POST /api/users/import` bring an export into the signed-in account's own workspace only, whatever ids or workspace the file names: every record is created afresh under the caller's workspace through the same services and validation as the API, references are remapped to the records just created or matched, and the upload is capped at 20 MB (`WorkspaceImportService.MAX_BYTES`). The report lists records by name, and its `toString` (logged at DEBUG) prints statuses only. The profile comes from the signed-in account and every other section from its workspace, found through the account's email like every other resource (`AccessGuard`), never from the account id: account and workspace ids are numbered separately.
@@ -597,12 +597,14 @@ nothing). For form filling, the user may optionally store a read-only personal A
 Contacts are other people's personal data, kept by the freelancer as controller. Each records its legal basis; on a
 contact's request the freelancer downloads what is held about them (served as an attachment with `Cache-Control:
 no-store`, without the names of the people they work with) or erases them with their exchanges, links, queued drafts,
-scheduled emails, campaign recipients, testimonials, and matching PII across bookings, subcontracting records, mission
-portal links, forwarded expense drafts, inbox watcher entries, and activity report validator names/comments. Both are
+scheduled emails, campaign recipients, network invitations (by contact id and email hash), testimonials, and matching PII
+across bookings, subcontracting records, mission portal links, shared compliance packs, shared CV links, forwarded
+expense drafts, inbox watcher entries, and activity report validator names/comments. Both are
 recorded in the account's activity by the contact's number only. An account may set a retention period after which
-dormant contacts are anonymized every night (clearing identity, notes, exchange summaries, link notes, and the same
-linked/email-matched PII across bookings, subcontracting, mission portals, testimonials, forwarded receipts, inbox
-watcher entries, and activity reports). Contact DTOs keep their `toString` to the id, so
+dormant contacts are anonymized every night (clearing identity, notes, exchange summaries, link notes, purging network
+invitations, and scrubbing the same linked/email-matched PII across bookings, subcontracting, mission portals, shared
+compliance packs, shared CV links, testimonials, forwarded receipts, inbox watcher entries, and activity reports).
+Contact DTOs keep their `toString` to the id, so
 request logs never carry a person.
 
 ## Booking Link
@@ -668,8 +670,10 @@ The service worker keeps the latest answers of the main read endpoints in the br
 (`ngsw-config.json`, data group `workspace-reads`), so the app reads them offline. It keeps no download (PDF, export,
 file, compliance document), no session, API token or account export, nothing of the admin console or of the public
 pages, and no write. Signing out deletes that data group's caches (`clearOfflineData`) and clears user-scoped
-`localStorage` keys (`USER_STORAGE_KEYS`: recent network searches, dismissed reminders, declined offer suggestions,
-selected season), so another person on the same browser cannot read workspace traces; a browser left signed in keeps
+`localStorage` keys (`USER_STORAGE_KEYS` and `USER_STORAGE_PREFIXES`: cashflow starting balance & per-year balances,
+recent network searches, dismissed status suggestions & review nudges, declined offer block/word suggestions, offer
+market/suggestions UI state, dashboard view, answered help-feedback flags, and selected season), so another person on
+the same browser cannot read workspace traces; a browser left signed in keeps
 them, like the pages it shows.
 
 ## Webhooks

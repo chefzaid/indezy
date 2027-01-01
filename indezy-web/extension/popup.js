@@ -108,7 +108,7 @@ optionsBtn.addEventListener('click', () => {
   chrome.runtime.openOptionsPage();
 });
 
-if (glassdoorBtn && activeTab?.id != null && isGlassdoorUrl(activeTab?.url)) {
+if (glassdoorBtn && webPage && isGlassdoorUrl(activeTab.url)) {
   glassdoorBtn.hidden = false;
   glassdoorBtn.addEventListener('click', async () => {
     if (pending) {

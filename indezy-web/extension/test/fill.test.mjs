@@ -662,3 +662,85 @@ test('skips temporal inputs, extended autocomplete sub-fields, non-TJM rates, an
     globalThis.getComputedStyle = OriginalGetComputedStyle;
   }
 });
+
+test('guards primary CV matcher against NON_CV_FILE, narrows url/person-name heuristics, and traverses open shadow roots', () => {
+  const makeField = (attrs = {}) => ({
+    tagName: 'INPUT',
+    name: attrs.name ?? '',
+    id: attrs.id ?? '',
+    placeholder: attrs.placeholder ?? '',
+    value: '',
+    disabled: false,
+    readOnly: false,
+    offsetParent: {},
+    files: [],
+    labels: [],
+    getAttribute: key => attrs[key] ?? null,
+    dispatchEvent: () => true
+  });
+  const cvCoverLetterFile = makeField({ type: 'file', name: 'cv_cover_letter', accept: '.pdf' });
+  const cvPhotoFile = makeField({ type: 'file', name: 'cv_photo' });
+  const realShadowCv = makeField({ type: 'file', name: 'resume_upload', accept: '.pdf' });
+  const twitterUrl = makeField({ name: 'twitter_url', type: 'url' });
+  const companyUrl = makeField({ name: 'company_url', type: 'url' });
+  const personalUrl = makeField({ name: 'personal_url', type: 'url' });
+  const streetName = makeField({ name: 'street_name' });
+  const managerName = makeField({ name: 'manager_name' });
+  const referenceName = makeField({ name: 'reference_name' });
+  const shadowEmail = makeField({ name: 'email', type: 'email' });
+
+  const shadowRoot = {
+    querySelectorAll: selector => {
+      if (selector === 'input[type=file]') return [realShadowCv];
+      if (selector === 'input') return [shadowEmail];
+      return [];
+    }
+  };
+  const shadowHost = { shadowRoot };
+
+  const OriginalDataTransfer = globalThis.DataTransfer;
+  const OriginalFile = globalThis.File;
+  const OriginalGetComputedStyle = globalThis.getComputedStyle;
+  globalThis.DataTransfer = class {
+    constructor() { this._items = []; }
+    get items() { return { add: f => this._items.push(f) }; }
+    get files() { return this._items; }
+  };
+  globalThis.File = class {
+    constructor(parts, name, opts) { this.parts = parts; this.name = name; this.type = opts?.type; }
+  };
+  globalThis.getComputedStyle = () => ({ position: 'relative', display: 'block', visibility: 'visible' });
+  globalThis.document = {
+    querySelectorAll: selector => {
+      if (selector === 'input[type=file]') return [cvCoverLetterFile, cvPhotoFile];
+      if (selector === 'input') return [twitterUrl, companyUrl, personalUrl, streetName, managerName, referenceName];
+      if (selector === '*') return [shadowHost];
+      return [];
+    }
+  };
+  try {
+    const filled = fillFields(
+      valuesOf({
+        firstName: 'Léa', lastName: 'Martin', email: 'lea@shadow.test', website: 'https://lea.dev'
+      }),
+      { name: 'cv.pdf', type: 'application/pdf', base64: btoa('%PDF') }
+    );
+    assert.equal(filled, 3);
+    assert.equal(cvCoverLetterFile.files.length, 0);
+    assert.equal(cvPhotoFile.files.length, 0);
+    assert.equal(realShadowCv.files.length, 1);
+    assert.equal(realShadowCv.files[0].name, 'cv.pdf');
+    assert.equal(shadowEmail.value, 'lea@shadow.test');
+    assert.equal(personalUrl.value, 'https://lea.dev');
+    assert.equal(twitterUrl.value, '');
+    assert.equal(companyUrl.value, '');
+    assert.equal(streetName.value, '');
+    assert.equal(managerName.value, '');
+    assert.equal(referenceName.value, '');
+  } finally {
+    delete globalThis.document;
+    globalThis.DataTransfer = OriginalDataTransfer;
+    globalThis.File = OriginalFile;
+    globalThis.getComputedStyle = OriginalGetComputedStyle;
+  }
+});

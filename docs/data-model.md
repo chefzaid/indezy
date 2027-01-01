@@ -317,10 +317,11 @@ Deletion rules:
   and deleting an expense clears `subcontractor_entries.expense_id`.
 - An anonymized contact keeps its row and its exchanges' dates and channels, with `anonymized_at` set; erasure and
   dormant retention also scrub linked and email-matched PII across `bookings`, `project_subcontractors`
-  (`partner_name`, `notes`, `contact_id`), `mission_portal_links` (`recipient_email`), `testimonials` (deleted on
-  erasure; text/status cleared & hidden on dormant anonymization), `forwarded_expense_drafts`, `inbox_emails`, and
-  `activity_reports` (`validator_name`, `decision_comment`), and delete linked `autopilot_drafts`,
-  `scheduled_contact_emails`, and `campaign_recipients`.
+  (`partner_name`, `notes`, `contact_id`), `mission_portal_links` (`recipient_email`), `compliance_packs`
+  (`recipient`), `cv_shares` (`recipient`), `testimonials` (deleted on erasure; text/status cleared & hidden on
+  dormant anonymization), `forwarded_expense_drafts`, `inbox_emails`, and `activity_reports` (`validator_name`,
+  `decision_comment`), and delete linked `autopilot_drafts`, `scheduled_contact_emails`, `campaign_recipients`, and
+  `network_invitations` (by `contact_id` and `email_hash`).
 
 ### Seasons
 
