@@ -142,11 +142,11 @@ public class ProjectDto {
 
     /** The contract's points checked before signing; written through {@code PUT /projects/{id}/contract-checks} only. */
     @Size(max = 100)
-    private List<@jakarta.validation.Valid ContractCheckDto> contractChecks;
+    private List<ContractCheckDto> contractChecks;
 
     // Interview steps (only populated when explicitly requested)
     @Size(max = 100)
-    private List<@jakarta.validation.Valid InterviewStepDto> steps;
+    private List<InterviewStepDto> steps;
 
     // Custom getters and setters for collections to prevent EI_EXPOSE_REP
     public List<String> getDocuments() {

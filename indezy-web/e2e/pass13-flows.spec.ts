@@ -399,7 +399,7 @@ test.describe('Pass 13 extended end-to-end flows', () => {
         ]
       })
     );
-    await page.route('**/api/testimonials/31/renew', async route => {
+    await page.route('**/api/testimonials/31/renew*', async route => {
       renewed = true;
       await route.fulfill({
         json: {

@@ -146,7 +146,7 @@ class UserServiceTest {
         assertThat(result).isTrue();
         assertThat(testUser.getPasswordHash()).isEqualTo("newHash");
         assertThat(testUser.getLastPasswordChange()).isNotNull();
-        verify(userRepository).save(testUser);
+        verify(userRepository).saveAndFlush(testUser);
     }
 
     @Test
@@ -234,7 +234,7 @@ class UserServiceTest {
         assertThat(setup.getOtpauthUri()).startsWith("otpauth://totp/Indezy:");
         assertThat(testUser.getTwoFactorSecret()).isEqualTo(setup.getSecret());
         assertThat(testUser.getTwoFactorEnabled()).isFalse();
-        verify(userRepository).save(testUser);
+        verify(userRepository).saveAndFlush(testUser);
     }
 
     @Test
@@ -247,7 +247,7 @@ class UserServiceTest {
 
         assertThat(result).isTrue();
         assertThat(testUser.getTwoFactorEnabled()).isTrue();
-        verify(userRepository).save(testUser);
+        verify(userRepository).saveAndFlush(testUser);
     }
 
     @Test
@@ -310,7 +310,7 @@ class UserServiceTest {
 
         assertThat(avatar).startsWith("data:image/png;base64,");
         assertThat(testUser.getAvatarImage()).isEqualTo(avatar);
-        verify(userRepository).save(testUser);
+        verify(userRepository).saveAndFlush(testUser);
     }
 
     @Test
@@ -391,7 +391,6 @@ class UserServiceTest {
         UserPreferencesDto prefs = new UserPreferencesDto();
         prefs.setDashboardWidgets(java.util.List.of(
             new dev.swirlit.indezy.dto.DashboardWidgetDto(dev.swirlit.indezy.model.enums.DashboardWidget.values()[0], true)));
-        when(userRepository.save(testUser)).thenReturn(testUser);
         when(userMapper.toPreferencesDto(testUser)).thenReturn(prefs);
         userService.updateUserPreferences(1L, prefs);
         assertThat(testUser.getDashboardLayout()).isNotBlank();

@@ -176,7 +176,8 @@ class Batch30aServiceBranchTest {
         ReflectionTestUtils.setField(notifSvc, "followRepository", mock(NetworkFollowRepository.class));
         NetworkPost anonPost = new NetworkPost();
         anonPost.setAuthorId(null);
-        assertThat((Set<?>) ReflectionTestUtils.invokeMethod(notifSvc, "lockedAuthorsFor", 5L, List.of(anonPost))).isEmpty();
+        assertThat((Set<?>) ReflectionTestUtils.invokeMethod(
+            NetworkNotificationAssembler.class, "lockedAuthorsFor", notifSvc, 5L, List.of(anonPost))).isEmpty();
 
         // NetworkIdeaService.list: more ideas than page size sets hasMore = true
         NetworkIdeaRepository ideaRepo = mock(NetworkIdeaRepository.class);

@@ -95,10 +95,9 @@ class Batch29aAiAndServiceTest {
         String extracted = ContractAnalysisAiService.extractDocx(docxBytes);
         assertThat(extracted).contains("Premier paragraphe").contains("\n");
 
-        assertThat((Object) ReflectionTestUtils.invokeMethod(ContractAnalysisAiService.class, "parseInt", "abc")).isNull();
-        assertThat((Object) ReflectionTestUtils.invokeMethod(ContractAnalysisAiService.class, "parseDecimal", "abc")).isNull();
-        assertThat((String) ReflectionTestUtils.invokeMethod(ContractAnalysisAiService.class, "snippetAround", "Hello world", "missing"))
-            .isEmpty();
+        assertThat(ContractDocumentExtractor.parseInt("abc")).isNull();
+        assertThat(ContractDocumentExtractor.parseDecimal("abc")).isNull();
+        assertThat(ContractDocumentExtractor.snippetAround("Hello world", "missing")).isEmpty();
 
         // KeptCvAiService: Kept.toString() & reviewOffer()
         assertThat(new KeptCvAiService.Kept(2, "old", "new").toString()).isEqualTo("Kept[number=2]");
