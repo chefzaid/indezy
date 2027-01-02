@@ -64,8 +64,8 @@ public class NetworkIdeaController {
     @Operation(summary = "Delete an idea", description = "Its author while it is open and only they voted for it, or the administrators")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        ideas.delete(SecurityUtils.getCurrentUserId(), id);
+    public void delete(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        ideas.delete(SecurityUtils.getCurrentUserId(), id, version);
     }
 
     @Operation(summary = "Vote for an idea", description = "409 for one done, declined or merged")

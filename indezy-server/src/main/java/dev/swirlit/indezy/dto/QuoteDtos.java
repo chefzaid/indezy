@@ -32,6 +32,11 @@ public final class QuoteDtos {
         public Quote {
             lines = lines == null ? List.of() : List.copyOf(lines);
         }
+
+        @Override
+        public String toString() {
+            return "Quote[id=" + id + ", status=" + status + ", version=" + version + "]";
+        }
     }
 
     /** A draft: the client, optionally its mission, the language, how long it holds, the deposit asked, notes, lines and currency. */

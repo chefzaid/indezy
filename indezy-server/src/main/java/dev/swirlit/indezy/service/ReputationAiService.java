@@ -161,11 +161,16 @@ public class ReputationAiService {
         return deterministicBrief(profile, glassdoor.orElse(null));
     }
 
+    record PolishContext(String companyName, List<String> contactNames) {
+        @Override
+        public String toString() {
+            return "PolishContext[contacts=" + (contactNames == null ? 0 : contactNames.size()) + "]";
+        }
+    }
+
     /** Rewrites a draft company review factually so it avoids PII, contact names, insults, and defamation risk. */
     public NetworkReviewDtos.PolishResponse polish(Long userId, Long freelanceId, Long clientId,
                                                    NetworkReviewDtos.PolishRequest request) {
-        record PolishContext(String companyName, List<String> contactNames) {
-        }
         PolishContext ctx = transactions.read(() -> {
             network.requireMember(userId);
             Client client = clients.findById(clientId)

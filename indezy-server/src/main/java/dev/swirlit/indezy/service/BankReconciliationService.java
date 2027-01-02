@@ -40,6 +40,10 @@ public class BankReconciliationService {
     /** A credit of the statement, with the invoice it pays when one is found (and why), else none. */
     public record Match(LocalDate date, String label, BigDecimal amount, Long invoiceId, String invoiceNumber, String clientName,
                         Reason reason) {
+        @Override
+        public String toString() {
+            return "Match[date=" + date + ", invoiceId=" + invoiceId + ", reason=" + reason + "]";
+        }
     }
 
     /** Maximum FX / wire-fee tolerance for foreign-currency invoices matched by exact invoice number. */

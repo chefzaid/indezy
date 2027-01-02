@@ -181,7 +181,13 @@ public class ExpenseService {
 
     @Transactional
     public void delete(Long freelanceId, Long id) {
+        delete(freelanceId, id, null);
+    }
+
+    @Transactional
+    public void delete(Long freelanceId, Long id, Long version) {
         Expense expense = unbilled(expense(freelanceId, id));
+        OptimisticLocks.check(expense, version);
         if (subcontractorEntries != null) {
             subcontractorEntries.clearExpenseId(id);
         }

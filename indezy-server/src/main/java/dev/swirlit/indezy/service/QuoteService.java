@@ -131,7 +131,14 @@ public class QuoteService {
 
     @Transactional
     public void delete(Long freelanceId, Long id) {
-        quotes.delete(draft(freelanceId, id));
+        delete(freelanceId, id, null);
+    }
+
+    @Transactional
+    public void delete(Long freelanceId, Long id, Long version) {
+        Quote quote = draft(freelanceId, id);
+        OptimisticLocks.check(quote, version);
+        quotes.delete(quote);
     }
 
     /**

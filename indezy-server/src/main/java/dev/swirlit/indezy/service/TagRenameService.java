@@ -91,7 +91,7 @@ public class TagRenameService {
                 change.getKey().setTechStack(change.getValue());
                 toSave.add(change.getKey());
             }
-            projectRepository.saveAll(toSave);
+            projectRepository.saveAllAndFlush(toSave);
         }
         if (!experienceChanges.isEmpty()) {
             List<ProfileExperience> toSave = new ArrayList<>(experienceChanges.size());
@@ -99,7 +99,7 @@ public class TagRenameService {
                 change.getKey().setStack(change.getValue());
                 toSave.add(change.getKey());
             }
-            profileExperienceRepository.saveAll(toSave);
+            profileExperienceRepository.saveAllAndFlush(toSave);
         }
         propagateToProfile(freelanceId, fromTag, toTag);
         propagateToCvProfiles(freelanceId, fromTag, toTag);
@@ -180,7 +180,7 @@ public class TagRenameService {
             }
         }
         if (!modified.isEmpty()) {
-            cvProfileRepository.saveAll(modified);
+            cvProfileRepository.saveAllAndFlush(modified);
         }
     }
 
@@ -206,7 +206,7 @@ public class TagRenameService {
             }
         }
         if (!modified.isEmpty()) {
-            savedOfferSearchRepository.saveAll(modified);
+            savedOfferSearchRepository.saveAllAndFlush(modified);
         }
     }
 }

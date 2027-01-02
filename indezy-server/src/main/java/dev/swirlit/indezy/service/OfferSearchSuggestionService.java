@@ -148,7 +148,9 @@ public class OfferSearchSuggestionService {
         if (dismissals.existsByFreelanceIdAndSuggestionKey(freelanceId, key)) {
             return;
         }
-        List<OfferSuggestionDismissal> kept = dismissals.findByFreelanceIdOrderByDismissedAtAsc(freelanceId);
+        List<OfferSuggestionDismissal> kept = dismissals.findByFreelanceIdOrderByDismissedAtAsc(freelanceId).stream()
+            .filter(entry -> !isNonSearchKey(entry.getSuggestionKey()))
+            .toList();
         if (kept.size() >= MAX_DISMISSALS) {
             dismissals.deleteAll(kept.subList(0, kept.size() - MAX_DISMISSALS + 1));
         }
@@ -166,8 +168,49 @@ public class OfferSearchSuggestionService {
     @Transactional(readOnly = true)
     public List<OfferSuggestionDismissalDto> export(Long freelanceId) {
         return dismissals.findByFreelanceIdOrderByDismissedAtAsc(freelanceId).stream()
-            .map(dismissal -> new OfferSuggestionDismissalDto(read(dismissal.getFilters()), dismissal.getDismissedAt()))
+            .map(OfferSearchSuggestionService::toExportDto)
             .toList();
+    }
+
+    private static boolean isNonSearchKey(String key) {
+        return key != null && (key.startsWith("wrd:") || key.startsWith("blk:"));
+    }
+
+    private static OfferSuggestionDismissalDto toExportDto(OfferSuggestionDismissal dismissal) {
+        String key = dismissal.getSuggestionKey();
+        String raw = dismissal.getFilters();
+        if (key != null && key.startsWith("wrd:")) {
+            return new OfferSuggestionDismissalDto("word", readField(raw, "word"), null, dismissal.getDismissedAt());
+        }
+        if (key != null && key.startsWith("blk:")) {
+            return new OfferSuggestionDismissalDto("blockPublisher", readField(raw, "blockPublisher"), null, dismissal.getDismissedAt());
+        }
+        OfferSearchRequest filters = readLenient(raw);
+        return new OfferSuggestionDismissalDto("search", null, filters, dismissal.getDismissedAt());
+    }
+
+    private static String readField(String raw, String field) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            JsonNode node = JSON.readTree(raw);
+            JsonNode value = node.get(field);
+            return value != null && !value.isNull() ? value.asString() : raw;
+        } catch (RuntimeException ignored) {
+            return raw;
+        }
+    }
+
+    private static OfferSearchRequest readLenient(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return JSON.readValue(raw, OfferSearchRequest.class);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
     }
 
     /**

@@ -36,8 +36,8 @@ public class NetworkCommunity extends BaseEntity {
     @Column(name = "private_community")
     private Boolean privateCommunity;
 
-    /** The member who created it, its first moderator. */
-    @Column(name = "creator_id", nullable = false)
+    /** The member who created it, its first moderator (cleared if the creator's account is purged). */
+    @Column(name = "creator_id")
     private Long creatorId;
 
     /** Optional post pinned to the top of the community feed by its moderators. */

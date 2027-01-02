@@ -144,6 +144,12 @@ public class NetworkIdeaService {
     /** Deletes an idea: its author while it is open and no one else voted for it, or the administrators. */
     @Transactional
     public void delete(Long userId, Long id) {
+        delete(userId, id, null);
+    }
+
+    /** Deletes an idea with optional optimistic-lock version check. */
+    @Transactional
+    public void delete(Long userId, Long id, Long version) {
         network.requireMember(userId);
         NetworkIdea idea = idea(id);
         boolean administrator = admin.isAdmin(userId);
@@ -156,6 +162,7 @@ public class NetworkIdeaService {
         if (!administrator && (idea.getStatus() != NetworkIdeaStatus.OPEN || votes.findByIdeaId(id).stream().anyMatch(vote -> !vote.getUserId().equals(userId)))) {
             throw new InvalidStateException("An idea others voted for, or answered, stays");
         }
+        OptimisticLocks.check(idea, version);
         remove(idea);
     }
 

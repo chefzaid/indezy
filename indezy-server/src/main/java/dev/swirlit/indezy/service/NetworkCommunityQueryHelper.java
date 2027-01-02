@@ -56,7 +56,7 @@ final class NetworkCommunityQueryHelper {
         boolean administrator = service.admin.isAdmin(userId);
         return new NetworkCommunityDtos.Page(new NetworkCommunityDtos.Community(summary.slug(), summary.name(), summary.description(),
             summary.members(), summary.joined(), summary.moderator() || administrator, summary.privateCommunity(), summary.requested(),
-            summary.version()), moderators, community.getCreatorId().equals(userId) || administrator, community.getPinnedPostId());
+            summary.version()), moderators, Objects.equals(community.getCreatorId(), userId) || administrator, community.getPinnedPostId());
     }
 
     static NetworkDtos.Posts posts(NetworkCommunityService service, Long userId, String slug, int page, String q) {

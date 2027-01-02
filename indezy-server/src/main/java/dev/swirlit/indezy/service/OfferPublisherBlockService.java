@@ -17,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -40,6 +41,7 @@ public class OfferPublisherBlockService {
     static final int SUGGESTION_HIDDEN_MIN = 5;
     static final int SUGGESTION_DAYS = 30;
     private static final int SUGGESTIONS_MAX = 3;
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final OfferPublisherBlockRepository blocks;
     private final FreelanceRepository freelances;
@@ -106,7 +108,7 @@ public class OfferPublisherBlockService {
             OfferSuggestionDismissal entry = new OfferSuggestionDismissal();
             entry.setFreelance(freelances.getReferenceById(freelanceId));
             entry.setSuggestionKey(dKey);
-            entry.setFilters("{\"blockPublisher\":\"" + name.strip().replace("\"", "\\\"") + "\"}");
+            entry.setFilters(JSON.writeValueAsString(Map.of("blockPublisher", name.strip())));
             entry.setDismissedAt(clock.instant());
             dismissals.save(entry);
         }

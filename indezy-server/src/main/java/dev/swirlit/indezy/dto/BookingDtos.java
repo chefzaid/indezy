@@ -65,6 +65,11 @@ public final class BookingDtos {
         public PublicPage(String freelancer, String title, int durationMinutes, String timeZone, List<Day> days) {
             this(freelancer, title, durationMinutes, timeZone, days, null);
         }
+
+        @Override
+        public String toString() {
+            return "PublicPage[durationMinutes=" + durationMinutes + ", days=" + days.size() + "]";
+        }
     }
 
     /** A recruiter's booking. */

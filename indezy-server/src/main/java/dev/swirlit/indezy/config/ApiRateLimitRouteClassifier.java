@@ -130,8 +130,10 @@ final class ApiRateLimitRouteClassifier {
             (lower.startsWith("/projects/") && lower.contains("/interview-brief/")) ||
             (post && lower.startsWith("/quotes/") && (lower.endsWith("/send") || lower.endsWith("/invoice") ||
                 lower.endsWith("/deposit") || lower.endsWith("/extend"))) ||
+            (put && lower.startsWith("/quotes/") && lower.endsWith("/decision")) ||
             (post && lower.startsWith("/invoices/") && (lower.endsWith("/issue") || lower.endsWith("/credit-note") || lower.endsWith("/reminded") ||
                 lower.equals("/invoices/from-report"))) ||
+            (put && lower.startsWith("/invoices/") && lower.endsWith("/payment")) ||
             (post && (lower.equals("/compliance-packs") || lower.equals("/users/cv-shares") ||
                 (lower.startsWith("/compliance-packs/") && lower.endsWith("/revoke")))) ||
             (put && lower.startsWith("/users/cv-shares/") && lower.endsWith("/revoke")) ||
@@ -213,6 +215,7 @@ final class ApiRateLimitRouteClassifier {
 
     private static boolean isHeavyNetworkMutation(String lower, boolean post, boolean put, boolean delete) {
         return (post && (lower.equals("/network/posts") ||
+                lower.equals("/network/drafts") ||
                 lower.equals("/network/posts/impressions") ||
                 (lower.startsWith("/network/posts/") && (lower.endsWith("/reposts") || lower.endsWith("/comments") || lower.endsWith("/poll/close"))) ||
                 (lower.startsWith("/network/communities/") && lower.endsWith("/posts")) ||
@@ -227,11 +230,18 @@ final class ApiRateLimitRouteClassifier {
                 lower.equals("/network/confidentiality") ||
                 lower.equals("/network/notifications/read") ||
                 lower.equals("/network/companies/watchlist") ||
+                (lower.startsWith("/network/reviews/") && lower.endsWith("/helpful")) ||
+                (lower.startsWith("/network/members/") && lower.endsWith("/views")) ||
                 lower.equals("/push/subscriptions") ||
                 lower.equals("/push/subscriptions/remove"))) ||
-            (put && ((lower.startsWith("/network/communities/") && (lower.contains("/pin/") || lower.contains("/requests/"))) ||
+            (put && ((lower.startsWith("/network/communities/") && (lower.contains("/pin/") || lower.contains("/requests/") ||
+                    lower.endsWith("/membership"))) ||
                 (lower.startsWith("/network/posts/") && (lower.endsWith("/comments-closed") || lower.endsWith("/pinned-comment") ||
-                    lower.endsWith("/reposts-off") || lower.endsWith("/vote"))) ||
+                    lower.endsWith("/reposts-off") || lower.endsWith("/vote") || lower.endsWith("/like") ||
+                    lower.endsWith("/bookmark") || lower.endsWith("/pin") || lower.endsWith("/answer"))) ||
+                (lower.startsWith("/network/comments/") && (lower.endsWith("/hidden") || lower.endsWith("/like"))) ||
+                (lower.startsWith("/network/events/") && lower.endsWith("/attendance")) ||
+                (lower.startsWith("/network/tags/") && lower.endsWith("/follow")) ||
                 (lower.startsWith("/network/ideas/") && lower.endsWith("/vote")) ||
                 (lower.startsWith("/network/messages/") && lower.endsWith("/reaction")) ||
                 (lower.startsWith("/network/conversations/") && lower.endsWith("/request")) ||
@@ -243,7 +253,10 @@ final class ApiRateLimitRouteClassifier {
                 lower.equals("/network/feed/for-you/dismissals") ||
                 lower.startsWith("/network/followers/") ||
                 lower.startsWith("/network/companies/watchlist/") ||
-                (lower.startsWith("/network/posts/") && lower.endsWith("/vote")) ||
+                lower.startsWith("/network/posts/") ||
+                lower.startsWith("/network/comments/") ||
+                lower.startsWith("/network/reviews/client/") ||
+                (lower.startsWith("/network/tags/") && lower.endsWith("/follow")) ||
                 (lower.startsWith("/network/ideas/") && lower.endsWith("/vote")) ||
                 (lower.startsWith("/network/messages/") && lower.endsWith("/reaction")) ||
                 (lower.startsWith("/network/conversations/") && lower.endsWith("/request")) ||
@@ -272,9 +285,11 @@ final class ApiRateLimitRouteClassifier {
             (lower.startsWith("/network/members/") && (lower.endsWith("/followers") || lower.endsWith("/following"))) ||
             lower.equals("/network/activity") ||
             lower.equals("/network/feed") ||
+            lower.equals("/network/feed/newer") ||
             lower.equals("/network/feed/missions") ||
             lower.equals("/network/members") ||
             lower.equals("/network/tags/trending") ||
+            lower.equals("/network/tags/suggest") ||
             lower.equals("/network/suggestions") ||
             lower.equals("/network/reviews/nudges") ||
             lower.equals("/invoices/payment-delays") ||
@@ -287,6 +302,7 @@ final class ApiRateLimitRouteClassifier {
             lower.equals("/projects/transition-plans/active") ||
             lower.startsWith("/projects/referrals/") ||
             lower.startsWith("/projects/kanban/") ||
+            (lower.startsWith("/projects/") && lower.endsWith("/match")) ||
             lower.startsWith("/expenses/summary/");
     }
 

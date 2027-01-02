@@ -6,6 +6,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 import java.math.BigDecimal;
 
@@ -20,8 +21,11 @@ import java.math.BigDecimal;
 public class CommuteInfoDto {
     private Long projectId;
     private String projectRole;
+    @ToString.Exclude
     private String clientName;
+    @ToString.Exclude
     private String origin;
+    @ToString.Exclude
     private String destination;
     private TravelMode travelMode;
     private Integer durationInSeconds;

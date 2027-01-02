@@ -73,8 +73,8 @@ public class QuoteController {
     @Operation(summary = "Delete a draft")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        quotes.delete(workspace(), id);
+    public void delete(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        quotes.delete(workspace(), id, version);
     }
 
     @Operation(summary = "Send a draft with the next quote number of the year")

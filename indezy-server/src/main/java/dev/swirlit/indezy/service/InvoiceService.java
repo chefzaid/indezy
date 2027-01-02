@@ -254,7 +254,12 @@ public class InvoiceService {
 
     @Transactional
     public void delete(Long freelanceId, Long id) {
-        InvoiceLifecycleHelper.delete(this, freelanceId, id);
+        delete(freelanceId, id, null);
+    }
+
+    @Transactional
+    public void delete(Long freelanceId, Long id, Long version) {
+        InvoiceLifecycleHelper.delete(this, freelanceId, id, version);
     }
 
     /**

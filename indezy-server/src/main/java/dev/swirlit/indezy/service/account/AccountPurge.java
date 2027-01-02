@@ -140,6 +140,16 @@ public class AccountPurge {
             "network_members")) {
             rows += jdbc.update("DELETE FROM " + table + " WHERE user_id = ?", u);
         }
+        // Clear creator_id on surviving communities and promote the earliest active remaining member if a community lost its last moderator.
+        rows += jdbc.update("UPDATE network_communities SET creator_id = NULL WHERE creator_id = ?", u);
+        rows += jdbc.update("UPDATE network_community_members SET moderator = TRUE WHERE id IN (" +
+            "SELECT m1.id FROM network_community_members m1 " +
+            "WHERE m1.removed = FALSE AND (m1.pending IS NULL OR m1.pending = FALSE) " +
+            "AND NOT EXISTS (SELECT 1 FROM network_community_members mod WHERE mod.community_id = m1.community_id " +
+                "AND mod.removed = FALSE AND (mod.pending IS NULL OR mod.pending = FALSE) AND mod.moderator = TRUE) " +
+            "AND m1.id = (SELECT m2.id FROM network_community_members m2 " +
+                "WHERE m2.community_id = m1.community_id AND m2.removed = FALSE AND (m2.pending IS NULL OR m2.pending = FALSE) " +
+                "ORDER BY m2.created_at ASC, m2.id ASC LIMIT 1))");
         // A conversation whose last member this was goes, with its messages, their reactions and files: kept for no one.
         String orphans = "(SELECT c.id FROM network_conversations c WHERE NOT EXISTS " +
             "(SELECT 1 FROM network_conversation_members m WHERE m.conversation_id = c.id))";

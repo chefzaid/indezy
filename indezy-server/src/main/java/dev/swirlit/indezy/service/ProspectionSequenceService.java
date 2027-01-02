@@ -202,7 +202,7 @@ public class ProspectionSequenceService {
             r.setStatus(reason);
             r.setNextSendAt(null);
         }
-        recipientRepo.saveAll(active);
+        recipientRepo.saveAllAndFlush(active);
         scheduledEmails.deleteByContactIdAndCampaignIdIn(contactId, campaignIds);
         return active.size();
     }
@@ -230,7 +230,7 @@ public class ProspectionSequenceService {
             r.setStatus(reason);
             r.setNextSendAt(null);
         }
-        recipientRepo.saveAll(active);
+        recipientRepo.saveAllAndFlush(active);
         scheduledEmails.deleteByContactIdInAndCampaignIdIn(stoppedContactIds, campaignIds);
         return active.size();
     }

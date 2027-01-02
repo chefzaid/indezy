@@ -209,6 +209,12 @@ public class NetworkReviewService {
     /** Deletes the member's review on the specified track ({@code MISSION} or {@code INTERVIEW}). */
     @Transactional
     public void delete(Long userId, Long freelanceId, Long clientId, NetworkReviewTrack track) {
+        delete(userId, freelanceId, clientId, track, null);
+    }
+
+    /** Deletes the member's review on the specified track with optional optimistic-lock version check. */
+    @Transactional
+    public void delete(Long userId, Long freelanceId, Long clientId, NetworkReviewTrack track, Long version) {
         network.requireMember(userId);
         if (networkLimits != null) {
             networkLimits.notSuspended(userId);
@@ -222,6 +228,7 @@ public class NetworkReviewService {
             // Kept, so a removed review cannot be written again under the same company.
             throw new InvalidStateException("The moderators removed your review of this company");
         }
+        OptimisticLocks.check(review, version);
         if (reviewVotes != null && review.getId() != null) {
             reviewVotes.deleteByReviewId(review.getId());
         }

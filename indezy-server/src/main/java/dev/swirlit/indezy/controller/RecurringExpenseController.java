@@ -14,8 +14,11 @@ import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,6 +37,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/expenses")
 @RequiredArgsConstructor
+@Validated
 @Tag(name = "Expenses Automation", description = "Recurring expenses, email-to-expense forwarding and meal allowances")
 public class RecurringExpenseController {
 
@@ -110,7 +114,7 @@ public class RecurringExpenseController {
 
     @GetMapping("/meal-allowance")
     @Operation(summary = "Calculate official 2026 French deductible share for a solo meal receipt")
-    public MealAllowanceBreakdown mealAllowance(@RequestParam BigDecimal amount) {
+    public MealAllowanceBreakdown mealAllowance(@RequestParam @DecimalMin("0") @DecimalMax("100000") BigDecimal amount) {
         return service.mealAllowance(amount);
     }
 }

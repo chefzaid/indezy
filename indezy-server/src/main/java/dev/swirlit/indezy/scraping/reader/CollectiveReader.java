@@ -30,6 +30,10 @@ public class CollectiveReader implements OfferReader {
     static final String OFFER_URL = "https://www.collective.work/jobs/fr/";
 
     private record Location(String postalCode, String city, String country) {
+        @Override
+        public String toString() {
+            return "Location[country=" + country + "]";
+        }
     }
 
     @Override

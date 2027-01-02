@@ -13,6 +13,11 @@ public record PipelineTemplateDto(Long id, String name, Long clientId, String cl
         this(id, name, clientId, clientName, steps, null);
     }
 
+    @Override
+    public String toString() {
+        return "PipelineTemplateDto[id=" + id + ", clientId=" + clientId + ", steps=" + steps.size() + "]";
+    }
+
     /** One step of the process, with the preparation items it starts with. */
     public record Step(String title, List<String> checklist) {
 

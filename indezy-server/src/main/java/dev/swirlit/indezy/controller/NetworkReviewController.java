@@ -58,8 +58,9 @@ public class NetworkReviewController {
     @DeleteMapping("/client/{clientId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long clientId,
-                       @RequestParam(defaultValue = "MISSION") NetworkReviewTrack track) {
-        reviews.delete(SecurityUtils.getCurrentUserId(), workspace(), clientId, track);
+                       @RequestParam(defaultValue = "MISSION") NetworkReviewTrack track,
+                       @RequestParam(required = false) Long version) {
+        reviews.delete(SecurityUtils.getCurrentUserId(), workspace(), clientId, track, version);
     }
 
     @Operation(summary = "Toggle the member's helpful vote on a published review")

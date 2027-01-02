@@ -30,6 +30,10 @@ public final class ProjectReferralDtos {
      * (those days at its daily rate), and the bonus that comes of it (none without a bonus).
      */
     public record View(Long projectId, String role, String clientName, Referral referral, double workedDays, BigDecimal earned, BigDecimal bonus) {
+        @Override
+        public String toString() {
+            return "View[projectId=" + projectId + ", workedDays=" + workedDays + "]";
+        }
     }
 
     /** The account's co-optations, and the bonuses still to pay and to receive (not paid yet). */

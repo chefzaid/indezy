@@ -140,11 +140,19 @@ public class NetworkPostService {
     /** Deletes the reader's own post; another member's, like an unknown one, is not found. */
     @Transactional
     public void delete(Long userId, Long postId) {
+        delete(userId, postId, null);
+    }
+
+    /** Deletes the reader's own post with optional optimistic-lock version check. */
+    @Transactional
+    public void delete(Long userId, Long postId, Long version) {
         network.requireMember(userId);
         if (limits != null) {
             limits.notSuspended(userId);
         }
-        remove(posts.findByIdAndAuthorId(postId, userId).orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND)));
+        NetworkPost post = posts.findByIdAndAuthorId(postId, userId).orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
+        OptimisticLocks.check(post, version);
+        remove(post);
     }
 
     /** Pins one of the reader's own posts at the top of their page (replacing the one pinned), or unpins it. */

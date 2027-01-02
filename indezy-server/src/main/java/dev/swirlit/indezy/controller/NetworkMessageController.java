@@ -122,7 +122,8 @@ public class NetworkMessageController {
 
     @Operation(summary = "A conversation with 30 of its messages before the given one (the latest with none), the oldest first")
     @GetMapping("/conversations/{id}")
-    public NetworkMessageDtos.Thread thread(@PathVariable Long id, @RequestParam(required = false) Long before) {
+    public NetworkMessageDtos.Thread thread(@PathVariable Long id,
+                                            @RequestParam(required = false) @jakarta.validation.constraints.Min(1) Long before) {
         return messages.thread(SecurityUtils.getCurrentUserId(), id, before);
     }
 

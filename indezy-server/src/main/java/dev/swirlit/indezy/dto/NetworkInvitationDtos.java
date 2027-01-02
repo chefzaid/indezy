@@ -48,5 +48,9 @@ public final class NetworkInvitationDtos {
 
     /** An invitation as the person invited reads it from its link: who invites, and whether they declined. */
     public record PublicInvitation(String inviter, boolean declined) {
+        @Override
+        public String toString() {
+            return "PublicInvitation[declined=" + declined + "]";
+        }
     }
 }

@@ -149,8 +149,9 @@ public class NetworkCommunityController {
     @Operation(summary = "A community's members, its moderators first")
     @GetMapping("/{slug}/members")
     public ResponseEntity<List<NetworkCommunityDtos.CommunityMember>> members(@PathVariable @Size(max = 80) String slug,
-                                                                              @RequestParam(required = false) Integer page,
-                                                                              @RequestParam(required = false) Integer size) {
+                                                                              @RequestParam(required = false) @jakarta.validation.constraints.Min(0) Integer page,
+                                                                              @RequestParam(required = false) @jakarta.validation.constraints.Min(1)
+                                                                              @jakarta.validation.constraints.Max(OptionalPagination.MAX_SIZE) Integer size) {
         return OptionalPagination.slice(communities.members(SecurityUtils.getCurrentUserId(), slug), page, size);
     }
 

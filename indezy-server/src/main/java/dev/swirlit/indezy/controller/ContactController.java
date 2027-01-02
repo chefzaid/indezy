@@ -26,6 +26,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/contacts")
 @RequiredArgsConstructor
+@org.springframework.validation.annotation.Validated
 @Tag(name = "Contacts", description = "People at clients and ESNs")
 public class ContactController {
 
@@ -37,8 +38,9 @@ public class ContactController {
     @Operation(summary = "List the contacts of a workspace")
     @GetMapping("/by-freelance/{freelanceId}")
     public ResponseEntity<List<ContactDto>> getContactsByFreelanceId(@PathVariable Long freelanceId,
-                                                                     @RequestParam(required = false) Integer page,
-                                                                     @RequestParam(required = false) Integer size) {
+                                                                     @RequestParam(required = false) @jakarta.validation.constraints.Min(0) Integer page,
+                                                                     @RequestParam(required = false) @jakarta.validation.constraints.Min(1)
+                                                                     @jakarta.validation.constraints.Max(OptionalPagination.MAX_SIZE) Integer size) {
         accessGuard.requireFreelance(freelanceId);
         return OptionalPagination.slice(contactService.findByFreelanceId(freelanceId), page, size);
     }

@@ -49,8 +49,8 @@ public class ExpenseController {
     @Operation(summary = "The workspace's expenses of a year, or all of them, the latest first")
     @GetMapping
     public ResponseEntity<List<ExpenseDtos.Expense>> list(@RequestParam(required = false) @Min(2000) @Max(2100) Integer year,
-                                                          @RequestParam(required = false) Integer page,
-                                                          @RequestParam(required = false) Integer size) {
+                                                          @RequestParam(required = false) @Min(0) Integer page,
+                                                          @RequestParam(required = false) @Min(1) @Max(OptionalPagination.MAX_SIZE) Integer size) {
         return OptionalPagination.slice(expenses.list(workspace(), year), page, size);
     }
 
@@ -117,8 +117,8 @@ public class ExpenseController {
     @Operation(summary = "Delete an expense")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        expenses.delete(workspace(), id);
+    public void delete(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        expenses.delete(workspace(), id, version);
     }
 
     private Long workspace() {

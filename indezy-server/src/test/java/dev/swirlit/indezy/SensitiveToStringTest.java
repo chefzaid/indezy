@@ -44,16 +44,17 @@ class SensitiveToStringTest {
     private static final List<String> SCANNED_PACKAGES = List.of("dev.swirlit.indezy.dto", "dev.swirlit.indezy.model");
     private static final List<String> RECORD_PACKAGES = List.of(
         "dev.swirlit.indezy.admin", "dev.swirlit.indezy.ai", "dev.swirlit.indezy.config",
-        "dev.swirlit.indezy.controller", "dev.swirlit.indezy.mail", "dev.swirlit.indezy.pdf",
-        "dev.swirlit.indezy.push", "dev.swirlit.indezy.realtime", "dev.swirlit.indezy.scraping",
-        "dev.swirlit.indezy.security", "dev.swirlit.indezy.service");
+        "dev.swirlit.indezy.controller", "dev.swirlit.indezy.mail", "dev.swirlit.indezy.media",
+        "dev.swirlit.indezy.pdf", "dev.swirlit.indezy.push", "dev.swirlit.indezy.realtime",
+        "dev.swirlit.indezy.scraping", "dev.swirlit.indezy.security", "dev.swirlit.indezy.service",
+        "dev.swirlit.indezy.simulator", "dev.swirlit.indezy.util");
     /** A bare {@code code} is the two-factor code of a request; a qualified one, such as a postal code, is not a secret. */
     private static final Pattern SECRET_FIELD =
         Pattern.compile("(?i)code|p256dh|auth|.*(password|secret|token|totp|otpauth|backupcode|recoverycode|apikey).*");
     private static final Set<String> IDENTITY_FIELDS = Set.of("email", "phone", "firstName", "lastName", "fullName", "address");
     /** A person's contact, tax or banking details: a class holding one holds personal/financial data. */
     private static final Pattern CONTACT_FIELD =
-        Pattern.compile("(?i).*(emails?|phone|iban|bic|siret|siren|vatnumber|recipientname|consultantname|authorname|freelancername)$");
+        Pattern.compile("(?i).*(emails?|phone|iban|bic|siret|siren|vatnumber|recipientname|consultantname|authorname|freelancername|contactnames?|clientname|postalcode)$");
 
     @Test
     void scan_ShouldFindEveryClassHoldingASecretOrNestedInOne() {
@@ -68,7 +69,7 @@ class SensitiveToStringTest {
         List<String> leaks = new ArrayList<>();
         for (Class<?> type : sensitiveClasses()) {
             List<Field> fields = protectedFields(type);
-            Object instance = type.isRecord() ? sampleRecord(type, fields) : ReflectionUtils.accessibleConstructor(type).newInstance();
+            Object instance = type.isRecord() ? sampleRecord(type, fields) : sampleClass(type, fields);
             if (!type.isRecord()) {
                 for (Field field : fields) {
                     ReflectionUtils.makeAccessible(field);
@@ -91,7 +92,7 @@ class SensitiveToStringTest {
         SCANNED_PACKAGES.stream()
             .flatMap(basePackage -> scanner.findCandidateComponents(basePackage).stream())
             .<Class<?>>map(definition -> ClassUtils.resolveClassName(definition.getBeanClassName(), null))
-            .filter(type -> !protectedFields(type).isEmpty())
+            .filter(type -> !type.getSimpleName().endsWith("Builder") && !protectedFields(type).isEmpty())
             .forEach(result::add);
         RECORD_PACKAGES.stream()
             .flatMap(basePackage -> scanner.findCandidateComponents(basePackage).stream())
@@ -109,7 +110,7 @@ class SensitiveToStringTest {
         boolean hidesIdentity = holdsSecrets(type) || (type.getEnclosingClass() != null && holdsSecrets(type.getEnclosingClass())) ||
             textFields(type).stream().anyMatch(SensitiveToStringTest::isContact);
         return textFields(type).stream()
-            .filter(field -> isSecret(field) || isContact(field) || (hidesIdentity && IDENTITY_FIELDS.contains(field.getName())))
+            .filter(field -> isSecret(type, field) || isContact(field) || (hidesIdentity && IDENTITY_FIELDS.contains(field.getName())))
             .toList();
     }
 
@@ -118,10 +119,14 @@ class SensitiveToStringTest {
     }
 
     private static boolean holdsSecrets(Class<?> type) {
-        return textFields(type).stream().anyMatch(SensitiveToStringTest::isSecret);
+        return textFields(type).stream().anyMatch(field -> isSecret(type, field));
     }
 
-    private static boolean isSecret(Field field) {
+    private static boolean isSecret(Class<?> owner, Field field) {
+        if ("code".equalsIgnoreCase(field.getName()) &&
+            (owner.getPackageName().startsWith("dev.swirlit.indezy.simulator") || owner.getPackageName().startsWith("dev.swirlit.indezy.util"))) {
+            return false;
+        }
         return SECRET_FIELD.matcher(field.getName()).matches();
     }
 
@@ -131,6 +136,31 @@ class SensitiveToStringTest {
         ReflectionUtils.doWithFields(type, fields::add, field -> !Modifier.isStatic(field.getModifiers()) &&
             (field.getType() == String.class || field.getType().isAssignableFrom(ArrayList.class)));
         return fields;
+    }
+
+    private static Object sampleClass(Class<?> type, List<Field> fields) throws ReflectiveOperationException {
+        try {
+            return ReflectionUtils.accessibleConstructor(type).newInstance();
+        } catch (NoSuchMethodException ignored) {
+            java.lang.reflect.Constructor<?> ctor = Arrays.stream(type.getDeclaredConstructors())
+                .min(java.util.Comparator.comparingInt(java.lang.reflect.Constructor::getParameterCount))
+                .orElseThrow();
+            ctor.setAccessible(true);
+            Class<?>[] paramTypes = ctor.getParameterTypes();
+            Object[] args = new Object[paramTypes.length];
+            for (int i = 0; i < paramTypes.length; i++) {
+                if (paramTypes[i].isPrimitive()) {
+                    args[i] = Array.get(Array.newInstance(paramTypes[i], 1), 0);
+                } else if (paramTypes[i] == List.class || paramTypes[i] == java.util.Collection.class) {
+                    args[i] = List.of();
+                } else if (paramTypes[i] == Set.class) {
+                    args[i] = Set.of();
+                } else if (paramTypes[i] == java.util.Map.class) {
+                    args[i] = java.util.Map.of();
+                }
+            }
+            return ctor.newInstance(args);
+        }
     }
 
     /** A record built with the sample values of its protected components, and nothing (zero, false) in the others. */

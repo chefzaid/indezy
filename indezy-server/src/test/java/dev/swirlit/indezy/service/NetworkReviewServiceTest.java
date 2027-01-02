@@ -167,7 +167,7 @@ class NetworkReviewServiceTest {
         when(reviews.findByCompanyKey("siren:552100554")).thenReturn(List.of(existing2));
         service.migrateNameKeyToSiren(client);
         assertThat(legacy1.getCompanyKey()).isEqualTo("siren:552100554");
-        verify(reviews).saveAll(List.of(legacy1));
+        verify(reviews).saveAllAndFlush(List.of(legacy1));
 
         // readable, held, release (publish with edited text & reject), companyName, remove, export
         NetworkReview held = new NetworkReview();

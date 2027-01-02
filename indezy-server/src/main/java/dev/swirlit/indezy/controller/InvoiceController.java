@@ -91,8 +91,8 @@ public class InvoiceController {
     @Operation(summary = "The workspace's invoices, newest first")
     @GetMapping("/by-freelance/{freelanceId}")
     public ResponseEntity<List<InvoiceDtos.Invoice>> list(@PathVariable Long freelanceId,
-                                                          @RequestParam(required = false) Integer page,
-                                                          @RequestParam(required = false) Integer size) {
+                                                          @RequestParam(required = false) @Min(0) Integer page,
+                                                          @RequestParam(required = false) @Min(1) @Max(OptionalPagination.MAX_SIZE) Integer size) {
         accessGuard.requireFreelance(freelanceId);
         return OptionalPagination.slice(invoices.list(freelanceId), page, size);
     }
@@ -197,8 +197,8 @@ public class InvoiceController {
     @Operation(summary = "Delete a draft")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        invoices.delete(workspace(), id);
+    public void delete(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        invoices.delete(workspace(), id, version);
     }
 
     @Operation(summary = "Issue a draft with the next number of the year")

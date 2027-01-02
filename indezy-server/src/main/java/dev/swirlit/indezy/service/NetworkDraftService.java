@@ -119,11 +119,17 @@ public class NetworkDraftService {
 
     @Transactional
     public void delete(Long userId, Long id) {
+        delete(userId, id, null);
+    }
+
+    @Transactional
+    public void delete(Long userId, Long id, Long version) {
         network.requireMember(userId);
         if (limits != null) {
             limits.notSuspended(userId);
         }
         NetworkDraft draft = own(userId, id);
+        OptimisticLocks.check(draft, version);
         if (files != null) {
             files.deleteForDraft(draft.getId());
         }
@@ -133,7 +139,14 @@ public class NetworkDraftService {
     /** Publishes a draft now, preserving its kind, details, poll and files; none when the spam score holds it for review. */
     @Transactional
     public Optional<NetworkDtos.Post> publish(Long userId, Long id) {
+        return publish(userId, id, null);
+    }
+
+    /** Publishes a draft now with optional optimistic-lock version check. */
+    @Transactional
+    public Optional<NetworkDtos.Post> publish(Long userId, Long id, Long version) {
         NetworkDraft draft = own(userId, id);
+        OptimisticLocks.check(draft, version);
         List<NetworkFileDtos.Ref> attached = files == null ? null : files.detachForDraft(draft.getId());
         NetworkDtos.NewPost newPost = new NetworkDtos.NewPost(draft.getText(), draft.getKind(),
             NetworkPostKinds.toDto(draft.getDetails()), pollOf(draft), attached);

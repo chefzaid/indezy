@@ -93,4 +93,9 @@ public record OfferDto(
     /** Compact AI verdict badge shown on offer feed cards. */
     public record VerdictSummary(boolean goodFit, String verdict, boolean stale) {
     }
+
+    @Override
+    public String toString() {
+        return "OfferDto[id=" + id + ", site=" + site + "]";
+    }
 }

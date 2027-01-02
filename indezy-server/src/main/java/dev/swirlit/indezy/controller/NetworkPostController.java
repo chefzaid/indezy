@@ -125,21 +125,21 @@ public class NetworkPostController {
     @Operation(summary = "Delete a draft")
     @DeleteMapping("/drafts/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteDraft(@PathVariable Long id) {
-        drafts.delete(SecurityUtils.getCurrentUserId(), id);
+    public void deleteDraft(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        drafts.delete(SecurityUtils.getCurrentUserId(), id, version);
     }
 
     @Operation(summary = "Publish a draft now", description = "202 when the spam score holds it for review")
     @PostMapping("/drafts/{id}/publish")
-    public ResponseEntity<Object> publishDraft(@PathVariable Long id) {
-        return createdOrHeld(drafts.publish(SecurityUtils.getCurrentUserId(), id));
+    public ResponseEntity<Object> publishDraft(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        return createdOrHeld(drafts.publish(SecurityUtils.getCurrentUserId(), id, version));
     }
 
     @Operation(summary = "Delete one's own post")
     @DeleteMapping("/posts/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deletePost(@PathVariable Long id) {
-        posts.delete(SecurityUtils.getCurrentUserId(), id);
+    public void deletePost(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        posts.delete(SecurityUtils.getCurrentUserId(), id, version);
     }
 
     @Operation(summary = "React to a post: like it, or another reaction; a member reacts once, the latest reaction kept")

@@ -44,7 +44,7 @@ class OfferRelocationTest {
         relocation.setTransactions(dev.swirlit.indezy.service.Transactions.inline());
 
         assertThat(relocation.locateStoredOffers(0L)).isEqualTo(12L);
-        verify(offers).saveAll(List.of(located));
+        verify(offers).saveAllAndFlush(List.of(located));
     }
 
     private static JobOffer offer(long id) {

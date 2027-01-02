@@ -9,4 +9,8 @@ import java.time.LocalDate;
  */
 public record NonSolicitationDto(Long projectId, Long missionId, String missionRole, String middlemanName, String clientName,
                                  int months, LocalDate endsOn) {
+    @Override
+    public String toString() {
+        return "NonSolicitationDto[projectId=" + projectId + ", missionId=" + missionId + ", months=" + months + "]";
+    }
 }

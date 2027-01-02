@@ -68,8 +68,9 @@ public class ProjectController {
     @Operation(summary = "List the projects of a workspace")
     @GetMapping("/by-freelance/{freelanceId}")
     public ResponseEntity<List<ProjectDto>> getProjectsByFreelanceId(@PathVariable Long freelanceId,
-                                                                     @RequestParam(required = false) Integer page,
-                                                                     @RequestParam(required = false) Integer size) {
+                                                                     @RequestParam(required = false) @jakarta.validation.constraints.Min(0) Integer page,
+                                                                     @RequestParam(required = false) @jakarta.validation.constraints.Min(1)
+                                                                     @jakarta.validation.constraints.Max(OptionalPagination.MAX_SIZE) Integer size) {
         accessGuard.requireFreelance(freelanceId);
         return OptionalPagination.slice(projectService.findByFreelanceId(freelanceId), page, size);
     }

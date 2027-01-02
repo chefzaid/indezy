@@ -107,7 +107,7 @@ public class ProjectBulkService {
         Map<Long, ProjectStatus> before = new HashMap<>();
         projects.forEach(project -> before.put(project.getId(), project.getStatus()));
         projects.forEach(change);
-        projectRepository.saveAll(projects);
+        projectRepository.saveAllAndFlush(projects);
         projects.forEach(project -> projectService.publishStatusChange(project, before.get(project.getId())));
         log.info("Bulk {} on {} projects", action, projects.size());
         return projects.size();
@@ -115,16 +115,19 @@ public class ProjectBulkService {
 
     /** Adds {@code tag} to the tech stacks that lack it and have room for it; returns how many changed. */
     private int addTag(List<Long> projectIds, String tag) {
-        int changed = 0;
+        List<Project> changed = new ArrayList<>();
         for (Project project : projectRepository.findAllById(projectIds)) {
             String tagged = withTag(project.getTechStack(), tag);
             if (!tagged.equals(project.getTechStack()) && tagged.length() <= Project.TECH_STACK_MAX) {
                 project.setTechStack(tagged);
-                changed++;
+                changed.add(project);
             }
         }
-        log.info("Bulk TAG on {} projects", changed);
-        return changed;
+        if (!changed.isEmpty()) {
+            projectRepository.saveAllAndFlush(changed);
+        }
+        log.info("Bulk TAG on {} projects", changed.size());
+        return changed.size();
     }
 
     /** {@code techStack} ("Java, Spring") with {@code tag} at its end, unless it already names that skill, however spelled. */

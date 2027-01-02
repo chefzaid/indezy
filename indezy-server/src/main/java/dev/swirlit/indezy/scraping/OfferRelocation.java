@@ -46,7 +46,7 @@ public class OfferRelocation {
             .toList();
         if (!located.isEmpty()) {
             transactions.write(() -> {
-                offers.saveAll(located);
+                offers.saveAllAndFlush(located);
                 return null;
             });
         }

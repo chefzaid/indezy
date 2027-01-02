@@ -54,6 +54,10 @@ public class AvailabilityAiService {
 
     /** The two posts, and the day they announce. */
     public record Announcement(String linkedin, String network, LocalDate availableFrom) {
+        @Override
+        public String toString() {
+            return "Announcement[availableFrom=" + availableFrom + "]";
+        }
     }
 
     /** What the AI answers. */

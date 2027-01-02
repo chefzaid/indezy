@@ -202,6 +202,7 @@ public class DashboardStatsDto {
     public static class MissionEndingSoon {
         private Long projectId;
         private String role;
+        @lombok.ToString.Exclude
         private String clientName;
         private LocalDate endDate;
         private long daysUntilEnd;
@@ -219,6 +220,7 @@ public class DashboardStatsDto {
     public static class UpcomingRenewal {
         private Long projectId;
         private String role;
+        @lombok.ToString.Exclude
         private String clientName;
         private LocalDate renewalDate;
         private long daysUntilRenewal;
@@ -256,7 +258,9 @@ public class DashboardStatsDto {
     @AllArgsConstructor
     public static class DormantContact {
         private Long id;
+        @lombok.ToString.Exclude
         private String name;
+        @lombok.ToString.Exclude
         private String clientName;
         private long monthsSinceActivity;
     }
@@ -269,6 +273,7 @@ public class DashboardStatsDto {
     public static class OverdueInvoice {
         private Long invoiceId;
         private String number;
+        @lombok.ToString.Exclude
         private String clientName;
         private BigDecimal total;
         private LocalDate dueDate;
@@ -340,6 +345,7 @@ public class DashboardStatsDto {
         private Long projectId;
         private Long interactionId;
         private String role;
+        @lombok.ToString.Exclude
         private String clientName;
         private ProjectStatus status;
         private ProjectStatus suggested;
@@ -353,7 +359,9 @@ public class DashboardStatsDto {
     @AllArgsConstructor
     public static class FollowUpDue {
         private Long contactId;
+        @lombok.ToString.Exclude
         private String name;
+        @lombok.ToString.Exclude
         private String clientName;
         private InteractionChannel channel;
         private LocalDate sentOn;
@@ -440,6 +448,7 @@ public class DashboardStatsDto {
     public static class StaleOpportunity {
         private Long projectId;
         private String role;
+        @lombok.ToString.Exclude
         private String clientName;
         private String status;
         private long daysSinceActivity;
@@ -454,6 +463,7 @@ public class DashboardStatsDto {
         private Long projectId;
         private String title;
         private String role;
+        @lombok.ToString.Exclude
         private String clientName;
         private LocalDateTime date;
     }
@@ -483,10 +493,18 @@ public class DashboardStatsDto {
 
     /** A sent quote approaching or just past its validity date. */
     public record ExpiringQuote(Long quoteId, String number, String clientName, BigDecimal total, LocalDate validUntil, long daysLeft) {
+        @Override
+        public String toString() {
+            return "ExpiringQuote[quoteId=" + quoteId + ", daysLeft=" + daysLeft + "]";
+        }
     }
 
     /** An active mission whose previous month's activity report is still missing or in draft. */
     public record UnsubmittedReport(Long projectId, String role, String clientName, int year, int month, boolean draft) {
+        @Override
+        public String toString() {
+            return "UnsubmittedReport[projectId=" + projectId + ", year=" + year + ", month=" + month + ", draft=" + draft + "]";
+        }
     }
 
     /** A received client/colleague testimonial waiting for approval. */

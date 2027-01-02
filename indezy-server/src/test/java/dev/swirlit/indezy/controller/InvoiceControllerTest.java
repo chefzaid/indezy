@@ -143,8 +143,8 @@ class InvoiceControllerTest {
         verify(invoices).creditNote(7L, 10L, null);
         controller.update(10L, draft);
         verify(invoices).update(7L, 10L, draft);
-        controller.delete(10L);
-        verify(invoices).delete(7L, 10L);
+        controller.delete(10L, null);
+        verify(invoices).delete(7L, 10L, null);
         controller.issue(10L, null);
         verify(invoices).issue(7L, 10L, null);
         controller.pay(10L, null);

@@ -90,8 +90,8 @@ class QuoteControllerTest {
         verify(quotes).create(7L, draft);
         controller.update(10L, draft);
         verify(quotes).update(7L, 10L, draft);
-        controller.delete(10L);
-        verify(quotes).delete(7L, 10L);
+        controller.delete(10L, null);
+        verify(quotes).delete(7L, 10L, null);
         controller.send(10L, null);
         verify(quotes).send(7L, 10L, null);
         controller.extend(10L, 15, null);

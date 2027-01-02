@@ -268,9 +268,7 @@ class ApiRateLimitFilterTest {
         assertThat(ApiRateLimitFilter.redactPath("/public/" + "a".repeat(25))).isEqualTo("/public/...");
         assertThat(ApiRateLimitFilter.classify(request("GET", "/api/network/events", "1.2.3.4"), "/network/events"))
             .isEqualTo(ApiRateLimitFilter.Tier.GENERAL);
-        assertThat(ApiRateLimitFilter.classify(request("PUT", "/api/network/posts/4/like", "1.2.3.4"), "/network/posts/4/like"))
-            .isEqualTo(ApiRateLimitFilter.Tier.GENERAL);
-        assertThat(ApiRateLimitFilter.classify(request("DELETE", "/api/network/posts/4/like", "1.2.3.4"), "/network/posts/4/like"))
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/network/posts/4/likes", "1.2.3.4"), "/network/posts/4/likes"))
             .isEqualTo(ApiRateLimitFilter.Tier.GENERAL);
     }
 
@@ -357,6 +355,35 @@ class ApiRateLimitFilterTest {
         assertThat(ApiRateLimitFilter.redactPath("/")).isEqualTo("/");
         assertThat(ApiRateLimitFilter.redactPath("/a/12345")).isEqualTo("/a/...");
         assertThat(ApiRateLimitFilter.redactPath("/a/b")).isEqualTo("/a/b");
+    }
+
+    @Test
+    void classifiesPass24PromotedTiers() {
+        for (String heavyPost : List.of("/network/drafts", "/network/reviews/9/helpful", "/network/members/alice/views")) {
+            assertThat(ApiRateLimitFilter.classify(request("POST", "/api" + heavyPost, "1.2.3.4"), heavyPost))
+                .as("POST %s", heavyPost)
+                .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        }
+        for (String heavyPut : List.of("/network/comments/4/hidden", "/network/comments/4/like",
+                "/network/posts/9/like", "/network/posts/9/bookmark", "/network/posts/9/pin", "/network/posts/9/answer",
+                "/network/communities/java/membership", "/network/events/3/attendance", "/network/tags/java/follow",
+                "/quotes/5/decision", "/invoices/5/payment")) {
+            assertThat(ApiRateLimitFilter.classify(request("PUT", "/api" + heavyPut, "1.2.3.4"), heavyPut))
+                .as("PUT %s", heavyPut)
+                .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        }
+        for (String heavyDelete : List.of("/network/comments/4", "/network/comments/4/like",
+                "/network/posts/9", "/network/posts/9/like", "/network/posts/9/bookmark", "/network/posts/9/pin",
+                "/network/reviews/client/12", "/network/tags/java/follow")) {
+            assertThat(ApiRateLimitFilter.classify(request("DELETE", "/api" + heavyDelete, "1.2.3.4"), heavyDelete))
+                .as("DELETE %s", heavyDelete)
+                .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        }
+        for (String heavyGet : List.of("/network/feed/newer", "/network/tags/suggest", "/projects/7/match")) {
+            assertThat(ApiRateLimitFilter.classify(request("GET", "/api" + heavyGet, "1.2.3.4"), heavyGet))
+                .as("GET %s", heavyGet)
+                .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        }
     }
 
     @Test

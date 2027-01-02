@@ -71,8 +71,8 @@ final class NetworkCommunityModerationHelper {
         service.requireNotSuspended(userId);
         NetworkCommunityMember target = service.target(community, handle);
         OptimisticLocks.check(NetworkCommunityMember.class, target.getId(), version, target.getVersion());
-        boolean creatorOrAdmin = community.getCreatorId().equals(userId) || service.admin.isAdmin(userId);
-        if (target.getUserId().equals(community.getCreatorId()) || target.isModerator() && !creatorOrAdmin) {
+        boolean creatorOrAdmin = Objects.equals(community.getCreatorId(), userId) || service.admin.isAdmin(userId);
+        if (Objects.equals(target.getUserId(), community.getCreatorId()) || target.isModerator() && !creatorOrAdmin) {
             throw new AccessDeniedException("This member cannot be removed by this moderator");
         }
         target.setRemoved(true);
@@ -83,13 +83,13 @@ final class NetworkCommunityModerationHelper {
     static List<NetworkCommunityDtos.CommunityMember> setModerator(NetworkCommunityService service, Long userId, String slug,
                                                                    String handle, boolean moderator, Long version) {
         NetworkCommunity community = service.community(slug);
-        if (!community.getCreatorId().equals(userId) && !service.admin.isAdmin(userId)) {
+        if (!Objects.equals(community.getCreatorId(), userId) && !service.admin.isAdmin(userId)) {
             throw new AccessDeniedException("Only its creator names a community's moderators");
         }
         service.requireNotSuspended(userId);
         NetworkCommunityMember target = service.target(community, handle);
         OptimisticLocks.check(NetworkCommunityMember.class, target.getId(), version, target.getVersion());
-        if (target.getUserId().equals(community.getCreatorId())) {
+        if (Objects.equals(target.getUserId(), community.getCreatorId())) {
             throw new InvalidStateException("The creator moderates the community");
         }
         target.setModerator(moderator);
@@ -102,7 +102,7 @@ final class NetworkCommunityModerationHelper {
 
     static void delete(NetworkCommunityService service, Long userId, String slug) {
         NetworkCommunity community = service.community(slug);
-        if (!community.getCreatorId().equals(userId) && !service.admin.isAdmin(userId)) {
+        if (!Objects.equals(community.getCreatorId(), userId) && !service.admin.isAdmin(userId)) {
             throw new AccessDeniedException("Only its creator deletes a community");
         }
         service.requireNotSuspended(userId);

@@ -57,6 +57,11 @@ public final class InvoiceDtos {
         public Invoice {
             lines = lines == null ? List.of() : List.copyOf(lines);
         }
+
+        @Override
+        public String toString() {
+            return "Invoice[id=" + id + ", kind=" + kind + ", status=" + status + ", version=" + version + "]";
+        }
     }
 
     /**
@@ -98,6 +103,10 @@ public final class InvoiceDtos {
      */
     public record InvoiceableReport(Long reportId, Long projectId, String projectRole, String clientName, int year, int month,
                                     ActivityReportStatus status, BigDecimal workedDays, Integer dailyRate, BigDecimal amount) {
+        @Override
+        public String toString() {
+            return "InvoiceableReport[reportId=" + reportId + ", projectId=" + projectId + ", year=" + year + ", month=" + month + "]";
+        }
     }
 
     /** A draft made of a month's activity report: the mission and the month. */

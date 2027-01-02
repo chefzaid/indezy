@@ -133,6 +133,10 @@ public class NetworkDataExport {
     }
 
     public record Restriction(String handle, NetworkRestrictionKind kind) {
+        @Override
+        public String toString() {
+            return "Restriction[kind=" + kind + "]";
+        }
     }
 
     public record Report(NetworkReportTarget targetType, Long targetId, NetworkReportReason reason, String details, NetworkReportOutcome outcome,
@@ -177,6 +181,10 @@ public class NetworkDataExport {
     }
 
     public record PageVisit(String memberHandle, LocalDateTime viewedAt, boolean privateVisit) {
+        @Override
+        public String toString() {
+            return "PageVisit[viewedAt=" + viewedAt + ", privateVisit=" + privateVisit + "]";
+        }
     }
 
     public record ConversationMembership(Long conversationId, String groupTitle, boolean muted, boolean archived, LocalDateTime lastReadAt) {

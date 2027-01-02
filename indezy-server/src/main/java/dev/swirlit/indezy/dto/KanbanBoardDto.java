@@ -1,6 +1,7 @@
 package dev.swirlit.indezy.dto;
 
 import lombok.Data;
+import lombok.ToString;
 
 import java.util.List;
 import java.util.Map;
@@ -16,6 +17,7 @@ public class KanbanBoardDto {
         private Long projectId;
         private String role;
         private String status;
+        @ToString.Exclude
         private String clientName;
         private String middlemanName;
         /** Its place of work, else its client's city. */

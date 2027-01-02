@@ -167,6 +167,11 @@ public final class MissionPortalDtos {
             purchaseOrders = purchaseOrders == null ? List.of() : List.copyOf(purchaseOrders);
             complianceDocuments = complianceDocuments == null ? List.of() : List.copyOf(complianceDocuments);
         }
+
+        @Override
+        public String toString() {
+            return "PublicPortal[cras=" + cras.size() + ", invoices=" + invoices.size() + "]";
+        }
     }
 
     public record CraDecisionRequest(

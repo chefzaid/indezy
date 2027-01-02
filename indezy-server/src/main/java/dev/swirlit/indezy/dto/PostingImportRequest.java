@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
+import lombok.ToString;
 
 /**
  * A posting read from a site the feed does not collect, added to the pipeline as the project form corrected its draft:
@@ -21,6 +22,7 @@ public class PostingImportRequest {
 
     @NotBlank
     @Size(max = 200)
+    @ToString.Exclude
     private String clientName;
 
     /** Whether a newly created client is a final client (true) or an ESN/intermediary (false/null). */

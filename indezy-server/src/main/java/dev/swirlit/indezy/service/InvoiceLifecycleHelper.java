@@ -103,8 +103,10 @@ final class InvoiceLifecycleHelper {
         return service.toDto(saved);
     }
 
-    static void delete(InvoiceService service, Long freelanceId, Long id) {
-        service.invoicesRepo().delete(service.draft(freelanceId, id));
+    static void delete(InvoiceService service, Long freelanceId, Long id, Long version) {
+        Invoice invoice = service.draft(freelanceId, id);
+        OptimisticLocks.check(invoice, version);
+        service.invoicesRepo().delete(invoice);
         service.expensesRepo().release(id);
         if (service.projectMilestonesRepo() != null) {
             service.projectMilestonesRepo().releaseInvoice(id);

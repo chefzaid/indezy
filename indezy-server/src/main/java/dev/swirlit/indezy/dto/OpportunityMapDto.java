@@ -44,6 +44,11 @@ public record OpportunityMapDto(Point home, List<Pin> pins, int unplaced) {
             this(projectId, role, clientName, null, status, null, OfferPricingKind.REGIE, null, null, null, null,
                 place, latitude, longitude, null, null);
         }
+
+        @Override
+        public String toString() {
+            return "Pin[projectId=" + projectId + ", status=" + status + "]";
+        }
     }
 
     // Spring MVC logs bodies through toString at DEBUG: no address.

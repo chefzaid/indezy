@@ -136,7 +136,9 @@ public class SeasonService {
         List<Project> projects = projectRepository.findUnassignedCreatedBetween(
             season.getFreelance().getId(), from, to);
         projects.forEach(project -> project.setSeason(season));
-        projectRepository.saveAll(projects);
+        if (!projects.isEmpty()) {
+            projectRepository.saveAllAndFlush(projects);
+        }
         return projects.size();
     }
 

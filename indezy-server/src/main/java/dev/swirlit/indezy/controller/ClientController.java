@@ -23,6 +23,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/clients")
 @RequiredArgsConstructor
+@org.springframework.validation.annotation.Validated
 @Tag(name = "Clients", description = "Final clients and intermediaries (ESNs)")
 public class ClientController {
 
@@ -35,8 +36,9 @@ public class ClientController {
     @Operation(summary = "List the clients of a workspace")
     @GetMapping("/by-freelance/{freelanceId}")
     public ResponseEntity<List<ClientDto>> getClientsByFreelanceId(@PathVariable Long freelanceId,
-                                                                   @RequestParam(required = false) Integer page,
-                                                                   @RequestParam(required = false) Integer size) {
+                                                                   @RequestParam(required = false) @jakarta.validation.constraints.Min(0) Integer page,
+                                                                   @RequestParam(required = false) @jakarta.validation.constraints.Min(1)
+                                                                   @jakarta.validation.constraints.Max(OptionalPagination.MAX_SIZE) Integer size) {
         accessGuard.requireFreelance(freelanceId);
         return OptionalPagination.slice(clientService.findByFreelanceId(freelanceId), page, size);
     }

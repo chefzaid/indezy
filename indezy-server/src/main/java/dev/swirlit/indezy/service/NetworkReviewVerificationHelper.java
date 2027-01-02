@@ -94,7 +94,7 @@ final class NetworkReviewVerificationHelper {
             }
         }
         if (!toMigrate.isEmpty()) {
-            reviews.saveAll(toMigrate);
+            reviews.saveAllAndFlush(toMigrate);
         }
     }
 }

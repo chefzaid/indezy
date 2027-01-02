@@ -199,16 +199,18 @@ public class NetworkController {
     @Operation(summary = "The members, still in the network, who follow a member")
     @GetMapping("/members/{handle}/followers")
     public ResponseEntity<List<NetworkDtos.MemberCard>> followers(@PathVariable @Size(max = 60) String handle,
-                                                                  @RequestParam(required = false) Integer page,
-                                                                  @RequestParam(required = false) Integer size) {
+                                                                  @RequestParam(required = false) @jakarta.validation.constraints.Min(0) Integer page,
+                                                                  @RequestParam(required = false) @jakarta.validation.constraints.Min(1)
+                                                                  @jakarta.validation.constraints.Max(OptionalPagination.MAX_SIZE) Integer size) {
         return OptionalPagination.slice(follows.followers(SecurityUtils.getCurrentUserId(), handle), page, size);
     }
 
     @Operation(summary = "The members, still in the network, a member follows")
     @GetMapping("/members/{handle}/following")
     public ResponseEntity<List<NetworkDtos.MemberCard>> following(@PathVariable @Size(max = 60) String handle,
-                                                                  @RequestParam(required = false) Integer page,
-                                                                  @RequestParam(required = false) Integer size) {
+                                                                  @RequestParam(required = false) @jakarta.validation.constraints.Min(0) Integer page,
+                                                                  @RequestParam(required = false) @jakarta.validation.constraints.Min(1)
+                                                                  @jakarta.validation.constraints.Max(OptionalPagination.MAX_SIZE) Integer size) {
         return OptionalPagination.slice(follows.following(SecurityUtils.getCurrentUserId(), handle), page, size);
     }
 
@@ -244,8 +246,9 @@ public class NetworkController {
 
     @Operation(summary = "The viewer's notifications, grouped, the newest first")
     @GetMapping("/notifications")
-    public ResponseEntity<List<NetworkDtos.NotificationGroup>> notifications(@RequestParam(required = false) Integer page,
-                                                                             @RequestParam(required = false) Integer size) {
+    public ResponseEntity<List<NetworkDtos.NotificationGroup>> notifications(@RequestParam(required = false) @jakarta.validation.constraints.Min(0) Integer page,
+                                                                             @RequestParam(required = false) @jakarta.validation.constraints.Min(1)
+                                                                             @jakarta.validation.constraints.Max(OptionalPagination.MAX_SIZE) Integer size) {
         return OptionalPagination.slice(notices.list(SecurityUtils.getCurrentUserId()), page, size);
     }
 

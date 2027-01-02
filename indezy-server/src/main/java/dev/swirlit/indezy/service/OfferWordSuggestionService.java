@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -39,6 +40,7 @@ public class OfferWordSuggestionService {
     private static final int READ_HIDDEN = 500;
     private static final int READ_KEPT = 500;
     private static final int SUGGESTIONS_MAX = 2;
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     /**
      * Each sector's words, folded as offers' search text is, each read as the filter reads it: anywhere in the text.
@@ -120,7 +122,7 @@ public class OfferWordSuggestionService {
             OfferSuggestionDismissal entry = new OfferSuggestionDismissal();
             entry.setFreelance(freelances.getReferenceById(freelanceId));
             entry.setSuggestionKey(dKey);
-            entry.setFilters("{\"word\":\"" + word.strip().replace("\"", "\\\"") + "\"}");
+            entry.setFilters(JSON.writeValueAsString(Map.of("word", word.strip())));
             entry.setDismissedAt(clock.instant());
             dismissals.save(entry);
         }

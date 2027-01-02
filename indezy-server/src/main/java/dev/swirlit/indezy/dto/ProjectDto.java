@@ -124,6 +124,7 @@ public class ProjectDto {
     // Related entities
     private Long freelanceId;
     private Long clientId;
+    @ToString.Exclude
     private String clientName;
     private Long middlemanId;
     private String middlemanName;
