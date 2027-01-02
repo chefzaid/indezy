@@ -908,19 +908,19 @@ test.describe('Pass 15 extended end-to-end flows', () => {
     await page.route('**/api/invoices/style-preview*', route =>
       route.fulfill({ status: 200, contentType: 'image/png', headers: { 'X-Preview-Pages': '1' }, body: ONE_PX_PNG })
     );
-    await page.route('**/api/users/billing/logo', async route => {
+    await page.route('**/api/users/billing/logo*', async route => {
       if (route.request().method() === 'DELETE') {
         logoRemoved = true;
         await route.fulfill({ json: billingPayload() });
       }
     });
-    await page.route('**/api/users/billing/letterhead', async route => {
+    await page.route('**/api/users/billing/letterhead*', async route => {
       if (route.request().method() === 'DELETE') {
         letterheadRemoved = true;
         await route.fulfill({ json: billingPayload() });
       }
     });
-    await page.route('**/api/users/billing/font', async route => {
+    await page.route('**/api/users/billing/font*', async route => {
       if (route.request().method() === 'DELETE') {
         fontRemoved = true;
         await route.fulfill({ json: billingPayload() });

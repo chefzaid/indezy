@@ -338,7 +338,7 @@
         [version]="version"
         (versionChanged)="onAssetVersionChanged($event)"
         (fontChanged)="onAssetFontChanged($event)"
-        (reloadRequested)="syncVersion()">
+        (reloadRequested)="syncVersion(true)">
       </app-billing-assets-section>
       @if (previewUrls.length) {
         <figure class="style-preview" data-billing-preview [attr.aria-busy]="previewing">

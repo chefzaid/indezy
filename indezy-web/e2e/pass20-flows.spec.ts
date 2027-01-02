@@ -359,7 +359,7 @@ test.describe('Pass 20 extended end-to-end flows', () => {
     await page.goto('/projects');
     await expect(page.locator('[data-project-id="42"]')).toBeVisible();
 
-    await page.locator('.results-summary mat-checkbox input[type="checkbox"]').check({ force: true });
+    await page.locator('.results-summary mat-checkbox').click();
     await expect(page.locator('[data-bulk-season]')).toBeVisible();
 
     await page.locator('[data-bulk-season]').click();

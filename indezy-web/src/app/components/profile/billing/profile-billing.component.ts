@@ -156,14 +156,16 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   }
 
   /** Syncs the cached optimistic-lock version after sibling Profile tabs mutate the User row without resetting dirty form edits. */
-  syncVersion(): void {
+  syncVersion(syncAssets = false): void {
     this.syncVersionSub?.unsubscribe();
     this.syncVersionSub = this.billing.identity().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: identity => {
         if (identity?.version !== undefined) {
           this.version = identity.version;
         }
-        this.assets?.syncFromIdentity(identity);
+        if (syncAssets) {
+          this.assets?.syncFromIdentity(identity);
+        }
       },
       error: () => undefined
     });

@@ -212,7 +212,7 @@ class Batch30aServiceBranchTest {
             "{\"to\":[\"bob@example.com\"],\"bounce\":{\"message\":\"" + longMsg + "\"}}");
         ReflectionTestUtils.invokeMethod(inbound, "recordDeliveryProblem", "email.bounced", data);
         assertThat(c.getEmailBounceReason()).hasSize(255);
-        verify(contactRepo).saveAndFlush(c);
+        verify(contactRepo).saveAllAndFlush(List.of(c));
 
         // SavedSearchEmailService.claim: active user with emailVerified == false returns null
         SavedOfferSearchRepository searchRepo = mock(SavedOfferSearchRepository.class);

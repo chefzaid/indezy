@@ -83,6 +83,7 @@ class PublicProfileServiceBranchTest {
         when(users.findById(1L)).thenReturn(Optional.of(user));
         when(users.findByPublicProfileSlug("taken")).thenReturn(Optional.of(other));
         when(users.findByPublicProfileSlug("zaid")).thenReturn(Optional.of(user));
+        when(users.findWithProfileByPublicProfileSlug("zaid")).thenReturn(Optional.of(user));
         when(freelances.findByEmail("z@ex.com")).thenReturn(Optional.of(freelance));
         when(users.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
 
@@ -174,6 +175,7 @@ class PublicProfileServiceBranchTest {
         user.setAvatar("https://cdn.example/avatar.png");
         when(users.findById(1L)).thenReturn(Optional.of(user));
         when(users.findByPublicProfileSlug("zaid")).thenReturn(Optional.of(user));
+        when(users.findWithProfileByPublicProfileSlug("zaid")).thenReturn(Optional.of(user));
         when(users.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         when(freelances.findByEmail("z@ex.com")).thenReturn(Optional.empty());
 
@@ -256,6 +258,7 @@ class PublicProfileServiceBranchTest {
         f.setId(10L);
         when(users.findById(1L)).thenReturn(Optional.of(user));
         when(users.findByPublicProfileSlug("zaid")).thenReturn(Optional.of(user));
+        when(users.findWithProfileByPublicProfileSlug("zaid")).thenReturn(Optional.of(user));
         when(users.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         when(freelances.findByEmail("z@ex.com")).thenReturn(Optional.of(f));
 

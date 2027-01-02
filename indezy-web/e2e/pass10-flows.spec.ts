@@ -307,9 +307,19 @@ test.describe('Pass 10 extended end-to-end flows', () => {
     let uploaded = false;
     let removed = false;
     await page.route('**/api/users/billing', route => route.fulfill({
-      json: { complete: true, legalName: 'Indezy SASU', legalForm: 'SASU', vatExempt: false, vatRate: 20, paymentTermDays: 30, invoicePrefix: 'F', version: 2 }
+      json: {
+        complete: true,
+        legalName: 'Indezy SASU',
+        legalForm: 'SASU',
+        vatExempt: false,
+        vatRate: 20,
+        paymentTermDays: 30,
+        invoicePrefix: 'F',
+        quoteTermsFileId: uploaded && !removed ? 88 : null,
+        version: removed ? 4 : uploaded ? 3 : 2
+      }
     }));
-    await page.route('**/api/users/billing/quote-terms-file', async route => {
+    await page.route('**/api/users/billing/quote-terms-file*', async route => {
       if (route.request().method() === 'POST') {
         uploaded = true;
         await route.fulfill({ json: { complete: true, legalName: 'Indezy SASU', legalForm: 'SASU', vatExempt: false, vatRate: 20, paymentTermDays: 30, invoicePrefix: 'F', quoteTermsFileId: 88, version: 3 } });
