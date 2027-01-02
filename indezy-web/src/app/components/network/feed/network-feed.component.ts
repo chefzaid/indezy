@@ -43,6 +43,7 @@ import {
   loadFeedPage,
   publishFeedComposerPost
 } from './network-feed-missions.helper';
+import { buildFeedComposerHost, buildFeedStreamHost } from './network-feed-hosts.helper';
 import { CapabilitiesService } from '../../../services/admin/capabilities.service';
 import { NetworkService } from '../../../services/network/network.service';
 import { ConfidentialityGuardService } from '../confidentiality/confidentiality-guard.service';
@@ -350,56 +351,14 @@ export class NetworkFeedComponent implements OnInit {
   }
 
   private streamHost(): FeedStreamHost {
-    const component = this;
-    return {
-      network: this.network,
-      notifications: this.notifications,
-      changes: this.changes,
-      destroyRef: this.destroyRef,
-      get tab(): FeedTab { return component.tab; },
-      missionFilterValues: () => this.missionFilters.getRawValue(),
-      get posts(): NetworkPost[] { return component.posts; },
-      set posts(value: NetworkPost[]) { component.posts = value; },
-      get page(): number { return component.page; },
-      set page(value: number) { component.page = value; },
-      get more(): boolean { return component.more; },
-      set more(value: boolean) { component.more = value; },
-      get loading(): boolean { return component.loading; },
-      set loading(value: boolean) { component.loading = value; },
-      get loadFailed(): boolean { return component.loadFailed; },
-      set loadFailed(value: boolean) { component.loadFailed = value; },
-      get loadingMore(): boolean { return component.loadingMore; },
-      set loadingMore(value: boolean) { component.loadingMore = value; },
-      get notMember(): boolean { return component.notMember; },
-      set notMember(value: boolean) { component.notMember = value; },
-      get newer(): number { return component.newer; },
-      set newer(value: number) { component.newer = value; },
-      get feedSub(): import('rxjs').Subscription | undefined { return component.feedSub; },
-      set feedSub(value: import('rxjs').Subscription | undefined) { component.feedSub = value; },
-      get newerSub(): import('rxjs').Subscription | undefined { return component.newerSub; },
-      set newerSub(value: import('rxjs').Subscription | undefined) { component.newerSub = value; },
+    return buildFeedStreamHost(this as unknown as Parameters<typeof buildFeedStreamHost>[0], {
       loadBoardOffers: () => this.loadBoardOffers(),
       loadMatches: shown => this.loadMatches(shown)
-    };
+    });
   }
 
   private composerHost(): FeedComposerHost {
-    const component = this;
-    return {
-      confidentiality: this.confidentiality,
-      network: this.network,
-      notifications: this.notifications,
-      draft: this.draft,
-      scheduleAt: this.scheduleAt,
-      kindFields: this.kindFields,
-      filePicker: this.filePicker,
-      get isPosting(): boolean { return component.isPosting; },
-      set isPosting(value: boolean) { component.isPosting = value; },
-      get scheduling(): boolean { return component.scheduling; },
-      set scheduling(value: boolean) { component.scheduling = value; },
-      prependPost: (post: NetworkPost): void => { this.posts = [post, ...this.posts]; },
-      closeComposer: () => this.closeComposer()
-    };
+    return buildFeedComposerHost(this as unknown as Parameters<typeof buildFeedComposerHost>[0]);
   }
 
   /** Asks whether newer posts reached the Following tab, while the page is seen. */

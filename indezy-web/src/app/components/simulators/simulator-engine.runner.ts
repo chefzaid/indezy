@@ -23,7 +23,14 @@ import {
 } from '../../models';
 import { NotificationService } from '../../services/notification/notification.service';
 import { SimulatorService } from '../../services/simulator/simulator.service';
-import { mapWorkspaceLegalForm } from './simulator-presets';
+import {
+  runAreArceSimulation,
+  runHoldingSimulation,
+  runMultiYearSimulation,
+  runReverseSimulation,
+  runStaffRoiSimulation,
+  runWorkspacePrefill
+} from './simulator-advanced-runners.helper';
 import type { SimulatorView } from './simulators.component';
 
 export interface SimulatorEngineHost {
@@ -105,50 +112,10 @@ export class SimulatorEngineRunner {
   }
 
   prefillFromWorkspace(): void {
-    this.host.prefilling = true;
-    this.host.cdr.markForCheck();
-    this.host.api.prefill().pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
-      next: p => {
-        this.host.prefilling = false;
-        const hasWorkspaceExpenses = (p.annualExpenses || 0) > 0;
-        this.host.input = {
-          ...this.host.input,
-          tjm: p.tjm || this.host.input.tjm,
-          billedDays: p.billedDays || this.host.input.billedDays,
-          vatOptIn: !p.vatExempt,
-          status: mapWorkspaceLegalForm(p.legalForm) ?? this.host.input.status,
-          expenses: {
-            ...this.host.input.expenses,
-            accountant: hasWorkspaceExpenses ? 0 : this.host.input.expenses.accountant,
-            bankAndInsurance: hasWorkspaceExpenses ? 0 : this.host.input.expenses.bankAndInsurance,
-            cfe: hasWorkspaceExpenses ? 0 : this.host.input.expenses.cfe,
-            saasAndHardware: hasWorkspaceExpenses ? 0 : this.host.input.expenses.saasAndHardware,
-            travelAndMeals: hasWorkspaceExpenses ? 0 : this.host.input.expenses.travelAndMeals,
-            otherDeductible: p.annualExpenses || this.host.input.expenses.otherDeductible,
-            kmPerYear: p.kmPerYear || 0,
-            vehicleHorsepower: p.vehicleHorsepower || 5,
-            vehicleElectric: p.vehicleElectric
-          },
-          remuneration: {
-            ...this.host.input.remuneration,
-            accidentWorkRate: p.accidentWorkRate || 1.0
-          }
-        };
-        this.host.daysPerMonth = Math.max(
-          0,
-          Math.min(31, Math.round((this.host.input.billedDays || 0) / Math.max(1, this.host.monthsPerYear)))
-        );
-        this.host.notifications.success('simulators.prefillSuccess');
-        this.runCompare();
-        if (this.host.view === 'lab') {
-          this.runLab();
-        }
-        this.host.cdr.markForCheck();
-      },
-      error: () => {
-        this.host.prefilling = false;
-        this.host.notifications.error('simulators.prefillError');
-        this.host.cdr.markForCheck();
+    runWorkspacePrefill(this.host, () => {
+      this.runCompare();
+      if (this.host.view === 'lab') {
+        this.runLab();
       }
     });
   }
@@ -318,116 +285,27 @@ export class SimulatorEngineRunner {
   }
 
   runHolding(): void {
-    this.host.loadingHolding = true;
-    this.host.cdr.markForCheck();
     this.holdingSub?.unsubscribe();
-    this.holdingSub = this.host.api.holding(this.host.input).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
-      next: res => {
-        this.host.holdingResult = res;
-        this.host.loadingHolding = false;
-        this.host.cdr.markForCheck();
-      },
-      error: () => {
-        this.host.loadingHolding = false;
-        this.host.notifications.error('simulators.computeError');
-        this.host.cdr.markForCheck();
-      }
-    });
+    this.holdingSub = runHoldingSimulation(this.host);
   }
 
   runReverse(): void {
-    this.host.loadingReverse = true;
-    this.host.cdr.markForCheck();
     this.reverseSub?.unsubscribe();
-    this.reverseSub = this.host.api.reverse(this.host.input, this.host.targetNetMonthly)
-      .pipe(takeUntilDestroyed(this.host.destroyRef))
-      .subscribe({
-        next: res => {
-          this.host.reverseResult = res;
-          this.host.loadingReverse = false;
-          this.host.cdr.markForCheck();
-        },
-        error: () => {
-          this.host.loadingReverse = false;
-          this.host.notifications.error('simulators.computeError');
-          this.host.cdr.markForCheck();
-        }
-      });
+    this.reverseSub = runReverseSimulation(this.host);
   }
 
   runAreArce(): void {
-    this.host.loadingAre = true;
-    const effectiveInput: SimulationInput = {
-      ...this.host.input,
-      remuneration: {
-        ...this.host.input.remuneration,
-        areDailyAmount: this.host.input.remuneration.areDailyAmount > 0 ? this.host.input.remuneration.areDailyAmount : 75,
-        areRemainingDays: this.host.input.remuneration.areRemainingDays > 0 ? this.host.input.remuneration.areRemainingDays : 540
-      }
-    };
-    this.host.cdr.markForCheck();
     this.areSub?.unsubscribe();
-    this.areSub = this.host.api.areArce(effectiveInput, this.host.areHorizonMonths)
-      .pipe(takeUntilDestroyed(this.host.destroyRef))
-      .subscribe({
-        next: res => {
-          this.host.areResult = res;
-          this.host.loadingAre = false;
-          this.host.cdr.markForCheck();
-        },
-        error: () => {
-          this.host.loadingAre = false;
-          this.host.notifications.error('simulators.computeError');
-          this.host.cdr.markForCheck();
-        }
-      });
+    this.areSub = runAreArceSimulation(this.host);
   }
 
   runStaffRoi(): void {
-    this.host.loadingStaff = true;
-    const effectiveInput: SimulationInput = {
-      ...this.host.input,
-      remuneration: {
-        ...this.host.input.remuneration,
-        hasEmployee: true,
-        employeeAnnualGross: this.host.input.remuneration.employeeAnnualGross > 0
-          ? this.host.input.remuneration.employeeAnnualGross
-          : 6000
-      }
-    };
-    this.host.cdr.markForCheck();
     this.staffSub?.unsubscribe();
-    this.staffSub = this.host.api.staffRoi(effectiveInput).pipe(takeUntilDestroyed(this.host.destroyRef)).subscribe({
-      next: res => {
-        this.host.staffRoiResult = res;
-        this.host.loadingStaff = false;
-        this.host.cdr.markForCheck();
-      },
-      error: () => {
-        this.host.loadingStaff = false;
-        this.host.notifications.error('simulators.computeError');
-        this.host.cdr.markForCheck();
-      }
-    });
+    this.staffSub = runStaffRoiSimulation(this.host);
   }
 
   runMultiYear(): void {
-    this.host.loadingProjection = true;
-    this.host.cdr.markForCheck();
     this.multiYearSub?.unsubscribe();
-    this.multiYearSub = this.host.api.project(this.host.input, this.host.multiYearSteps)
-      .pipe(takeUntilDestroyed(this.host.destroyRef))
-      .subscribe({
-        next: res => {
-          this.host.multiYearResult = res;
-          this.host.loadingProjection = false;
-          this.host.cdr.markForCheck();
-        },
-        error: () => {
-          this.host.loadingProjection = false;
-          this.host.notifications.error('simulators.computeError');
-          this.host.cdr.markForCheck();
-        }
-      });
+    this.multiYearSub = runMultiYearSimulation(this.host);
   }
 }

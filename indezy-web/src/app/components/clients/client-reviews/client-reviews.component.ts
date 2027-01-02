@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnChanges, Simpl
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
@@ -33,6 +33,16 @@ import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.se
 import { ReportDialogComponent } from '../../network/report-dialog/report-dialog.component';
 import { countKey } from '../../../shared/utils/count-key';
 import { buildCompanyReviewDraft, hasExtraReviewAxes, reviewToFormValues } from './client-review-draft.util';
+import {
+  ClientReviewsActionHost,
+  createClientReviewForm,
+  dismissReviewNudge,
+  getActiveNudgeTrack,
+  runPolishClientReview,
+  runRemoveClientReview,
+  runSaveClientReview,
+  runToggleReviewHelpful
+} from './client-reviews-form-and-actions.helper';
 
 export type ReviewRating =
   | 'paymentRating'
@@ -90,7 +100,6 @@ export const TJM_BRACKETS = ['<450', '450-550', '550-650', '650-750', '750-850',
 export class ClientReviewsComponent implements OnChanges {
   /** The translation key for a count: its singular for one ({@link countKey}). */
   readonly countKey = countKey;
-  private static readonly NUDGE_DISMISS_PREFIX = 'indezy.reviewNudge.dismissed.';
 
   @Input({ required: true }) clientId!: number;
 
@@ -150,31 +159,7 @@ export class ClientReviewsComponent implements OnChanges {
   votingReviewId: number | null = null;
   selectedTags = new Set<ReviewProcessTag>();
 
-  readonly form = this.fb.group({
-    paymentRating: [null as number | null],
-    processRating: [null as number | null, Validators.required],
-    rateRating: [null as number | null, Validators.required],
-    wouldWorkAgain: [null as boolean | null],
-    communicationRating: [null as number | null],
-    technicalRelevanceRating: [null as number | null],
-    engineeringCultureRating: [null as number | null],
-    techStackAutonomyRating: [null as number | null],
-    remoteRealityRating: [null as number | null],
-    renewalFriendlinessRating: [null as number | null],
-    marginTransparencyRating: [null as number | null],
-    adminSmoothnessRating: [null as number | null],
-    accountManagerRating: [null as number | null],
-    contractFairnessRating: [null as number | null],
-    text: ['', [Validators.required, Validators.minLength(20), Validators.maxLength(2000)]],
-    pros: ['', [Validators.maxLength(1000)]],
-    cons: ['', [Validators.maxLength(1000)]],
-    advice: ['', [Validators.maxLength(1000)]],
-    missionYear: [null as number | null],
-    missionQuarter: [null as number | null],
-    pricingKind: ['' as string | null],
-    workMode: ['' as string | null],
-    tjmBracket: ['' as string | null]
-  });
+  readonly form = createClientReviewForm(this.fb);
 
   get enabled(): boolean {
     return this.capabilities.snapshot().features.SOCIAL_NETWORK === true;
@@ -185,16 +170,7 @@ export class ClientReviewsComponent implements OnChanges {
   }
 
   get activeNudgeTrack(): ReviewTrack | null {
-    if (!this.company || this.writing) {
-      return null;
-    }
-    if (this.company.canReview && !this.company.mine && !this.isNudgeDismissed('MISSION')) {
-      return 'MISSION';
-    }
-    if (this.company.canReviewInterview && !this.company.mineInterview && !this.isNudgeDismissed('INTERVIEW')) {
-      return 'INTERVIEW';
-    }
-    return null;
+    return getActiveNudgeTrack(this.company, this.writing, this.clientId);
   }
 
   get interviewTagEntries(): { tag: ReviewProcessTag; count: number }[] {
@@ -290,93 +266,24 @@ export class ClientReviewsComponent implements OnChanges {
     }
   }
 
+  private actionHost(): ClientReviewsActionHost {
+    return this as unknown as ClientReviewsActionHost;
+  }
+
   save(): void {
-    const value = this.form.getRawValue();
-    const missingTrackRatings = this.writingTrack === 'MISSION'
-      ? value.paymentRating === null
-      : (value.communicationRating === null || value.technicalRelevanceRating === null);
-    if (this.form.invalid || missingTrackRatings || this.saving) {
-      this.form.markAllAsTouched();
-      return;
-    }
-    const draft = this.buildDraft(value);
-    this.saving = true;
-    this.reviewService.write(this.clientId, draft).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: company => {
-        this.saving = false;
-        this.writing = false;
-        this.show(company);
-        const savedMine = this.writingTrack === 'INTERVIEW' ? company.mineInterview : company.mine;
-        this.notifications.success(savedMine?.status === 'HELD' ? 'clients.reviews.held' : 'clients.reviews.published');
-        if (this.trackFilter !== null || this.verifiedOnly || this.sort !== 'NEWEST') {
-          this.loadCompany();
-        }
-      },
-      error: (error: HttpErrorResponse) => {
-        this.saving = false;
-        if (error.status === 409) {
-          this.writing = false;
-          this.notifications.error('errors.recordChangedMeanwhile');
-          this.loadCompany();
-          return;
-        }
-        this.notifications.error('clients.reviews.saveError');
-      }
-    });
+    runSaveClientReview(this.actionHost(), this.reviewService, this.notifications, this.destroyRef);
   }
 
   remove(track: ReviewTrack = 'MISSION'): void {
-    if (this.removingTracks.has(track)) {
-      return;
-    }
-    this.confirm.confirm({ messageKey: 'clients.reviews.deleteConfirm', confirmKey: 'common.delete', danger: true })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(confirmed => {
-        if (!confirmed || this.removingTracks.has(track)) {
-          return;
-        }
-        this.removingTracks.add(track);
-        const req$ = track === 'INTERVIEW'
-          ? this.reviewService.delete(this.clientId, 'INTERVIEW')
-          : this.reviewService.delete(this.clientId);
-        req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-          next: () => {
-            this.removingTracks.delete(track);
-            this.notifications.success('clients.reviews.deleted');
-            this.loadCompany();
-          },
-          error: () => {
-            this.removingTracks.delete(track);
-            this.notifications.error('common.deleteError');
-          }
-        });
-      });
+    runRemoveClientReview(this.actionHost(), this.confirm, this.reviewService, this.notifications, this.destroyRef, track);
   }
 
   toggleHelpful(review: CompanyReview): void {
-    if (review.mine || this.votingReviewId === review.id) {
-      return;
-    }
-    this.votingReviewId = review.id;
-    this.reviewService.toggleHelpful(review.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: result => {
-        review.helpfulCount = result.helpfulCount;
-        review.helpfulVotedByMe = result.votedByMe;
-        this.votingReviewId = null;
-      },
-      error: () => {
-        this.votingReviewId = null;
-        this.notifications.error('clients.reviews.voteError');
-      }
-    });
+    runToggleReviewHelpful(this.actionHost(), this.reviewService, this.notifications, this.destroyRef, review);
   }
 
   dismissNudge(track: ReviewTrack): void {
-    try {
-      localStorage.setItem(`${ClientReviewsComponent.NUDGE_DISMISS_PREFIX}${this.clientId}.${track}`, '1');
-    } catch {
-      // Storage unavailable (private mode).
-    }
+    dismissReviewNudge(this.clientId, track);
   }
 
   report(review: CompanyReview): void {
@@ -384,54 +291,15 @@ export class ClientReviewsComponent implements OnChanges {
   }
 
   polishDraft(): void {
-    const rawText = (this.form.controls.text.value ?? '').trim();
-    if (!rawText || this.polishing) {
-      return;
-    }
-    this.polishing = true;
-    this.reviewService.polish(this.clientId, {
-      text: rawText,
-      pros: this.form.controls.pros.value?.trim() || null,
-      cons: this.form.controls.cons.value?.trim() || null,
-      advice: this.form.controls.advice.value?.trim() || null
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: res => {
-        this.form.patchValue({
-          text: res.text,
-          pros: res.pros ?? '',
-          cons: res.cons ?? '',
-          advice: res.advice ?? ''
-        });
-        this.polishing = false;
-        if (res.detectedReasons?.length) {
-          this.notifications.success('clients.reviews.polishedWithReasons', undefined, {
-            reasons: this.heldFor(res.detectedReasons)
-          });
-        } else {
-          this.notifications.success('clients.reviews.polished');
-        }
-      },
-      error: () => {
-        this.polishing = false;
-        this.notifications.error('clients.reviews.polishError');
-      }
-    });
+    runPolishClientReview(this.actionHost(), this.reviewService, this.notifications, this.destroyRef);
   }
 
-  private isNudgeDismissed(track: ReviewTrack): boolean {
-    try {
-      return localStorage.getItem(`${ClientReviewsComponent.NUDGE_DISMISS_PREFIX}${this.clientId}.${track}`) === '1';
-    } catch {
-      return false;
-    }
-  }
-
-  private buildDraft(value: ReturnType<ClientReviewsComponent['form']['getRawValue']>): CompanyReviewDraft {
+  buildDraft(value: ReturnType<ClientReviewsComponent['form']['getRawValue']>): CompanyReviewDraft {
     const mine = this.writingTrack === 'INTERVIEW' ? this.company?.mineInterview : this.company?.mine;
     return buildCompanyReviewDraft(value, this.writingTrack, this.selectedTags, mine?.version);
   }
 
-  private show(company: CompanyReviews): void {
+  show(company: CompanyReviews): void {
     this.company = company;
     this.notMember = false;
   }

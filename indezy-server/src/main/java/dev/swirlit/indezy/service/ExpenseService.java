@@ -1,10 +1,8 @@
 package dev.swirlit.indezy.service;
 
-import dev.swirlit.indezy.constants.ErrorMessages;
 import dev.swirlit.indezy.dto.ExpenseDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
-import dev.swirlit.indezy.media.ImageDimensions;
 import dev.swirlit.indezy.media.MalwareScanner;
 import dev.swirlit.indezy.model.Expense;
 import dev.swirlit.indezy.model.ExpenseReceipt;
@@ -19,7 +17,6 @@ import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.repository.UserRepository;
 import dev.swirlit.indezy.tax.KilometreScale;
-import dev.swirlit.indezy.util.AttachmentTypes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -37,7 +34,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -60,7 +56,6 @@ public class ExpenseService {
     static final int MAX_UNATTACHED_RECEIPTS = 20;
     /** How long a receipt no expense took is kept. */
     static final Duration KEPT_UNATTACHED = Duration.ofDays(1);
-    private static final Set<String> RECEIPT_TYPES = Set.of("application/pdf", "image/png", "image/jpeg", "image/webp");
 
     private final ExpenseRepository expenses;
     private MalwareScanner scanner;
@@ -96,7 +91,7 @@ public class ExpenseService {
             expenses.findByFreelanceIdAndSpentOnBetweenOrderBySpentOnDescIdDesc(freelanceId, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31));
         Map<Long, ExpenseDtos.Receipt> byExpense = found.isEmpty() ? Map.of() :
             receipts.findSummariesByExpenseIdIn(found.stream().map(Expense::getId).toList()).stream()
-                .collect(Collectors.toMap(ExpenseReceiptRepository.Summary::getExpenseId, ExpenseService::toDto, (first, second) -> first));
+                .collect(Collectors.toMap(ExpenseReceiptRepository.Summary::getExpenseId, ExpenseReceiptHelper::toDto, (first, second) -> first));
         return found.stream().map(expense -> toDto(expense, byExpense.get(expense.getId()))).toList();
     }
 
@@ -220,48 +215,7 @@ public class ExpenseService {
      * expense takes it, at most {@value #MAX_UNATTACHED_RECEIPTS} waiting.
      */
     public ExpenseDtos.Receipt uploadReceipt(Long freelanceId, MultipartFile file) throws IOException {
-        if (file == null || file.isEmpty()) {
-            throw new IllegalArgumentException(ErrorMessages.ATTACHMENT_EMPTY);
-        }
-        if (file.getSize() > ExpenseReceipt.MAX_BYTES) {
-            throw new IllegalArgumentException("A receipt is 10 MB at most");
-        }
-        byte[] content = file.getBytes();
-        String name = ProjectAttachmentService.fileName(file.getOriginalFilename());
-        AttachmentTypes.Type type = AttachmentTypes.detect(name, content).filter(found -> RECEIPT_TYPES.contains(found.contentType()))
-            .orElseThrow(() -> new IllegalArgumentException("A receipt is a PDF, PNG, JPEG or WebP file"));
-        if (type.contentType().startsWith("image/")) {
-            ImageDimensions.checkMaxPixels(content, ImageDimensions.MAX_PIXELS);
-        } else if ("application/pdf".equals(type.contentType())) {
-            ProjectAttachmentService.rejectScriptedPdf(content);
-        }
-        MalwareScanner malware = this.scanner;
-        if (malware != null) {
-            malware.scan(content).ifPresent(signature -> {
-                throw new IllegalArgumentException(MalwareScanner.refusal(signature));
-            });
-        }
-        Transactions tx = this.transactions;
-        return tx == null ? persistReceipt(freelanceId, name, type, content) :
-            tx.write(() -> persistReceipt(freelanceId, name, type, content));
-    }
-
-    private ExpenseDtos.Receipt persistReceipt(Long freelanceId, String name, AttachmentTypes.Type type, byte[] content) {
-        if (receipts.countByFreelanceIdAndExpenseIdIsNull(freelanceId) >= MAX_UNATTACHED_RECEIPTS) {
-            throw new InvalidStateException("Save the expenses of the receipts already added first");
-        }
-        UserStorageQuotaService quota = this.storageQuota;
-        if (quota != null) {
-            quota.checkWorkspaceQuota(freelanceId, content.length, 0L);
-        }
-        ExpenseReceipt receipt = new ExpenseReceipt();
-        receipt.setFreelanceId(freelanceId);
-        receipt.setFileName(name);
-        receipt.setContentType(type.contentType());
-        receipt.setSizeBytes(content.length);
-        receipt.setContent(content);
-        ExpenseReceipt saved = receipts.save(receipt);
-        return new ExpenseDtos.Receipt(saved.getId(), name, type.contentType(), content.length);
+        return ExpenseReceiptHelper.uploadReceipt(freelanceId, file, receipts, scanner, transactions, storageQuota);
     }
 
     /** A receipt of the workspace, with its content. */
@@ -277,33 +231,12 @@ public class ExpenseService {
         receipts.deleteUnattachedBefore(LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())).minus(KEPT_UNATTACHED));
     }
 
-    /**
-     * The receipt a draft names, the workspace's and free or already this expense's; none only for a mileage allowance,
-     * computed rather than paid.
-     */
     private ExpenseDtos.Receipt receiptFor(Long freelanceId, Long expenseId, ExpenseDtos.Draft draft) {
-        if (draft.receiptId() == null) {
-            if (draft.category() != ExpenseCategory.MILEAGE) {
-                throw new IllegalArgumentException("A receipt is required, except for a mileage allowance");
-            }
-            return null;
-        }
-        return receipts.findSummary(draft.receiptId(), freelanceId)
-            .filter(found -> found.getExpenseId() == null || found.getExpenseId().equals(expenseId))
-            .map(ExpenseService::toDto)
-            .orElseThrow(() -> new ResourceNotFoundException("Receipt not found"));
+        return ExpenseReceiptHelper.receiptFor(receipts, freelanceId, expenseId, draft);
     }
 
-    /** The expense's receipt is this one, the one it replaces deleted. */
     private void attach(Long expenseId, ExpenseDtos.Receipt receipt) {
-        if (receipt == null) {
-            receipts.deleteOfExpense(expenseId);
-            return;
-        }
-        receipts.deleteOthersOf(expenseId, receipt.id());
-        if (receipts.attach(receipt.id(), expenseId) == 0) {
-            throw new InvalidStateException("Receipt is already attached to another expense");
-        }
+        ExpenseReceiptHelper.attach(receipts, expenseId, receipt);
     }
 
     /** The year's totals by month and category, and what they change in the net income under the workspace's status. */
@@ -435,9 +368,5 @@ public class ExpenseService {
             expense.getVat(), expense.getVatRate(), expense.getProjectId(), expense.getProjectRole(), expense.getNotes(), receipt,
             expense.isRebillable(), expense.getInvoiceId(), expense.getDistanceKm(), expense.getVehicleHorsepower(), expense.isVehicleElectric(),
             expense.vehicleTypeOrCar(), expense.getVersion());
-    }
-
-    private static ExpenseDtos.Receipt toDto(ExpenseReceiptRepository.Summary receipt) {
-        return new ExpenseDtos.Receipt(receipt.getId(), receipt.getFileName(), receipt.getContentType(), receipt.getSizeBytes());
     }
 }

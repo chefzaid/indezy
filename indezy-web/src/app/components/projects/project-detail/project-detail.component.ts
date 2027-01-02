@@ -9,7 +9,7 @@ import { TransitionPlaybookCardComponent } from '../transition-playbook-card/tra
 import { ReferralCardComponent } from '../referral-card/referral-card.component';
 import { ProjectLinkComponent } from '../../../shared/components/project-link/project-link.component';
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, HostListener, LOCALE_ID, Injector, ViewChild, inject } from '@angular/core';
-import { CommonModule, formatDate } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
@@ -34,14 +34,15 @@ import {
 } from './project-detail-actions.helper';
 import {
   confirmAndDeleteProject,
-  openProjectAiDebriefDialog,
-  openProjectAiFitDialog,
-  openProjectAiInterviewDialog,
-  openProjectAiMessageDialog,
-  openProjectAiNegotiationDialog,
   openProjectProspectDialog,
   openProjectRenameTagDialog
 } from './project-detail-ai-and-steps.helper';
+import {
+  buildProjectDetailHost,
+  formatProjectDetailDate,
+  handleProjectStatusChange,
+  runProjectAiDialog
+} from './project-detail-view.helper';
 import {
   ProjectDetailHost,
   runLoadProjectDetail,
@@ -59,11 +60,6 @@ import {
   isRefusedStatus,
   Refusal
 } from '../../../models';
-import { fromIsoDate, resolvedLocale } from '../../../shared/locale/app-locale';
-import {
-  KanbanRefusalDialogComponent,
-  KanbanRefusalDialogData
-} from '../../kanban-refusal-dialog/kanban-refusal-dialog.component';
 import { MissionEndActionComponent } from '../mission-end-action/mission-end-action.component';
 import { NotificationService } from '../../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
@@ -226,55 +222,25 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
   }
 
   /** Opens the AI analysis of how well this opportunity fits the profile. */
-  weighFit(): void {
-    if (this.project?.id) {
-      openProjectAiFitDialog(this.dialog, this.project.id)?.afterClosed()?.pipe(takeUntil(this.destroy$)).subscribe(changed => {
-        if (changed) {
-          this.loadProject();
-        }
-      });
-    }
-  }
+  weighFit(): void { this.openAiDialog('fit'); }
 
   /** Opens the AI preparation of this opportunity's next interview. */
-  prepareInterview(): void {
-    if (this.project?.id) {
-      openProjectAiInterviewDialog(this.dialog, this.project.id)?.afterClosed()?.pipe(takeUntil(this.destroy$)).subscribe(changed => {
-        if (changed) {
-          this.stepsCard?.loadSteps();
-        }
-      });
-    }
-  }
+  prepareInterview(): void { this.openAiDialog('interview'); }
 
   /** Opens the AI debrief of an interview: what comes next, the steps read again once the next round was added. */
-  debriefInterview(): void {
-    if (this.project?.id) {
-      openProjectAiDebriefDialog(this.dialog, this.project).afterClosed().pipe(takeUntil(this.destroy$)).subscribe(added => {
-        if (added) {
-          this.loadProject();
-          this.stepsCard?.loadSteps();
-        }
-      });
-    }
-  }
+  debriefInterview(): void { this.openAiDialog('debrief'); }
 
   /** Opens the AI preparation of this opportunity's rate negotiation. */
-  prepareNegotiation(): void {
-    if (this.project?.id) {
-      openProjectAiNegotiationDialog(this.dialog, this.project.id)?.afterClosed()?.pipe(takeUntil(this.destroy$)).subscribe(changed => {
-        if (changed) {
-          this.loadProject();
-        }
-      });
-    }
-  }
+  prepareNegotiation(): void { this.openAiDialog('negotiation'); }
 
   /** Opens the AI drafter of a message about this opportunity, the kind chosen from its stage. */
-  draftMessage(): void {
-    if (this.project?.id) {
-      openProjectAiMessageDialog(this.dialog, this.project);
-    }
+  draftMessage(): void { this.openAiDialog('message'); }
+
+  private openAiDialog(kind: 'fit' | 'interview' | 'debrief' | 'negotiation' | 'message'): void {
+    runProjectAiDialog(kind, this.dialog, this.project, this.destroy$, {
+      onReloadProject: () => this.loadProject(),
+      onReloadSteps: () => this.stepsCard?.loadSteps()
+    });
   }
 
   ngOnInit(): void {
@@ -293,24 +259,11 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
   }
 
   private detailHost(): ProjectDetailHost {
-    const self = this;
-    const host: ProjectDetailHost = {
-      get project(): ProjectDto | undefined { return self.project; },
-      set project(v: ProjectDto | undefined) { self.project = v; },
-      get projectId(): number | undefined { return self.projectId; },
-      get projectMatch(): OfferMatch | null { return self.projectMatch; },
-      set projectMatch(v: OfferMatch | null) { self.projectMatch = v; },
-      get showApplicationPack(): boolean { return self.showApplicationPack; },
-      set showApplicationPack(v: boolean) { self.showApplicationPack = v; },
-      get isLoading(): boolean { return self.isLoading; },
-      set isLoading(v: boolean) { self.isLoading = v; },
-      get isUpdatingStatus(): boolean { return self.isUpdatingStatus; },
-      set isUpdatingStatus(v: boolean) { self.isUpdatingStatus = v; },
-      openStatusMenu: () => self.statusTrigger?.openMenu(),
-      loadProject: () => self.loadProject(),
-      loadProjectMatch: () => self.loadProjectMatch()
-    };
-    return host;
+    return buildProjectDetailHost(this, {
+      openStatusMenu: () => this.statusTrigger?.openMenu(),
+      loadProject: () => this.loadProject(),
+      loadProjectMatch: () => this.loadProjectMatch()
+    });
   }
 
   private loadProject(): void {
@@ -338,20 +291,8 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
 
   /** Moves the opportunity to another pipeline stage, asking why when it is abandoned or withdrawn. */
   changeStatus(status: ProjectStatus): void {
-    if (!this.project?.id || status === this.project.status || this.isUpdatingStatus) { return; }
-    if (status !== ProjectStatus.LOST && status !== ProjectStatus.WITHDRAWN) {
-      this.persistStatus(status);
-      return;
-    }
-    const dialogData: KanbanRefusalDialogData = { role: this.project.role, status };
-    KanbanRefusalDialogComponent.open(this.dialog, dialogData)
-      .afterClosed()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe((refusal?: Refusal) => {
-        if (refusal) {
-          this.persistStatus(status, refusal);
-        }
-      });
+    handleProjectStatusChange(this.project, status, this.isUpdatingStatus, this.dialog, this.destroy$,
+      (next, refusal) => this.persistStatus(next, refusal));
   }
 
   private persistStatus(status: ProjectStatus, refusal?: Refusal): void {
@@ -410,9 +351,7 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
   }
 
   formatDate(dateString?: string): string {
-    const date = fromIsoDate(dateString);
-    if (!date) { return this.translate.instant('common.notSpecified'); }
-    return formatDate(date, 'mediumDate', resolvedLocale(this.translate, this.locale));
+    return formatProjectDetailDate(dateString, this.translate, this.locale);
   }
 
   onContractChecksChanged(updated: ProjectDto): void {
