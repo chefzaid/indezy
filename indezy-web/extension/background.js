@@ -1,4 +1,4 @@
-import { DEFAULT_BASE, addressOfForm, cvQuery, isWebPage, normalizeBase, normalizeMimeType, parseContentDispositionFilename } from './links.js';
+import { DEFAULT_BASE, addressOfForm, cvQuery, isWebPage, normalizeBase, parseContentDispositionFilename, resolveCvMimeType } from './links.js';
 import { fillFields, valuesOf } from './fill.js';
 
 const MENU_ID = 'indezy-add-link';
@@ -91,8 +91,9 @@ async function fillForm(tab) {
 }
 
 /**
- * The CV the form takes (the CV profile picked in the options, else the one kept in Indezy, else the CV profile closest to
- * the posting, else the dossier de compétences), Base64 for the page; null when it cannot be read.
+ * The CV the form takes (the kept CV when explicitly chosen, else the CV profile picked in the options, else the CV
+ * profile closest to the posting, else the kept CV, else the dossier de compétences), Base64 for the page; null when it
+ * cannot be read.
  */
 async function readCv(token, posting) {
   try {
@@ -103,8 +104,8 @@ async function readCv(token, posting) {
       return null;
     }
     const name = parseContentDispositionFilename(response.headers.get('Content-Disposition'));
-    const contentType = normalizeMimeType(response.headers.get('Content-Type'));
-    if (!/(pdf|wordprocessingml|msword|opendocument\.text|octet-stream)/i.test(contentType)) {
+    const contentType = resolveCvMimeType(response.headers.get('Content-Type'), name);
+    if (!contentType) {
       return null;
     }
     const fallbackName = /opendocument/i.test(contentType)

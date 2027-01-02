@@ -45,7 +45,7 @@ export function fillFields(values, cv) {
     ['address', /\b(street.?address|adresse|address)\b/],
     ['city', /\b(city|ville|localite|town)\b/],
     ['skills', /\b(skills?|competences?|stack|technologies|tech.?stack)\b/],
-    ['rate', /\b(tjm|daily.?rate|day.?rate|taux journalier)\b|(?<!\b(?:tax|vat|tva|hourly|hour|annual|monthly|weekly|salary|overtime|markup|interest|exchange|conversion|discount|commission|success|click|open|bounce|growth|flat|base|margin)\s)\brate\b(?!\s+(?:currency|unit|type|period|mode|card|sheet|plan|table|code)\b)/],
+    ['rate', /\b(tjm|daily.?rate|day.?rate|taux journalier)\b(?!\s+(?:currency|devise|unit|unite|type|period|periode|mode|card|sheet|plan|table|code)\b)|(?<!\b(?:tax|vat|tva|hourly|hour|annual|monthly|weekly|salary|overtime|markup|interest|exchange|conversion|discount|commission|success|click|open|bounce|growth|flat|base|margin)\s)\brate\b(?!\s+(?:currency|devise|unit|unite|type|period|periode|mode|card|sheet|plan|table|code|per\s+(?:hour|heure|month|mois|year|an|week|semaine))\b)/],
     ['availability', /\b(availab|disponib|start.?date|date de debut)/],
     ['title', /\b(job.?title|current.?title|position|poste|titre|headline)\b/],
     ['firstName', /\b(first.?name|given.?name|prenom|fname)\b/],
@@ -77,8 +77,8 @@ export function fillFields(values, cv) {
     'tel-national', 'tel-local', 'tel-local-prefix', 'tel-local-suffix',
     'bday', 'bday-day', 'bday-month', 'bday-year'
   ]);
-  const NON_PERSON_NAME = /\b(company|entreprise|societe|organi[sz]ation|client|employer|employeur|agency|agence|account|bank|banque|card|carte|file|fichier|project|projet|school|ecole|user|login|identifiant|domain|domaine|country|pays|street|rue|voie|region|departe?ment|state|brand|business|commercial|legal|trade|reference|referee|manager|recruiter|emergency|middle|maiden)\b/;
-  const THIRD_PARTY_CONTACT = /\b(manager|recruiter|reference|referee|emergency|employer|employeur)\b/;
+  const NON_PERSON_NAME = /\b(company|entreprise|societe|organi[sz]ation|client|employer|employeur|agency|agence|account|bank|banque|card|carte|file|fichier|project|projet|school|ecole|user|login|identifiant|domain|domaine|country|pays|street|rue|voie|region|departe?ment|state|brand|business|commercial|legal|trade|reference|referee|manager|recruiter|recruteur|emergency|urgence|responsable|referent|middle|maiden|jeune fille|naissance)\b/;
+  const THIRD_PARTY_CONTACT = /\b(manager|recruiter|recruteur|reference|referee|emergency|urgence|responsable|referent|employer|employeur)\b/;
   const NON_PERSONAL_URL = /\b(twitter|facebook|instagram|tiktok|youtube|company|entreprise|job|offer|offre|photo|avatar|image|logo|video|calendar|booking|meeting)\b/;
   const NON_CV_FILE = /\b(cover.?letter|lettre|motivation|portfolio|rib|iban|kbis|identity|identite|passport|passeport|id.?card|cni|photo|avatar|logo|invoice|facture|receipt|justificatif|attestation|urssaf|rc.?pro|insurance|assurance|contract|contrat|nda|diplom[ae]|certificat[e]?|transcript|releve)\b/;
   const isDisabled = field => Boolean(field.disabled || (typeof field.matches === 'function' && field.matches(':disabled')));
@@ -207,17 +207,17 @@ export function fillFields(values, cv) {
         kind = auto ?? (type === 'email' ? 'email' : type === 'tel' ? 'phone'
           : ruleKind ?? (type === 'url' && !NON_PERSONAL_URL.test(text) ? 'website' : undefined));
       }
+      if (kind === 'address' && /\b(e-?mail|courriel|mail)\b/.test(text)) {
+        kind = 'email';
+      }
       if ((kind === 'fullName' || kind === 'lastName' || kind === 'firstName') && !auto && NON_PERSON_NAME.test(text)) {
         kind = undefined;
       }
-      if ((kind === 'email' || kind === 'phone') && !auto && THIRD_PARTY_CONTACT.test(text)) {
+      if ((kind === 'email' || kind === 'phone') && (!auto || auto === 'address') && THIRD_PARTY_CONTACT.test(text)) {
         kind = undefined;
       }
       if (kind === 'website' && !auto && NON_PERSONAL_URL.test(text)) {
         kind = undefined;
-      }
-      if (kind === 'address' && /\b(e-?mail|courriel|mail)\b/.test(text)) {
-        kind = 'email';
       }
     }
     let value = kind ? values[kind] : undefined;

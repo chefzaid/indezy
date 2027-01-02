@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { DEFAULT_BASE, addressOfForm, cvQuery, hostPermissionPattern, isWebPage, normalizeBase, normalizeMimeType, parseContentDispositionFilename, postingQuery, POSTING_ENCODED_MAX, resolveCvProfileSaveAction } from '../links.js';
+import { DEFAULT_BASE, addressOfForm, cvQuery, hostPermissionPattern, isWebPage, normalizeBase, normalizeMimeType, parseContentDispositionFilename, postingQuery, POSTING_ENCODED_MAX, resolveCvMimeType, resolveCvProfileSaveAction } from '../links.js';
 
 test('keeps an Indezy address over HTTPS, or a local one, without path', () => {
   assert.equal(normalizeBase(' https://indezy.example.com/ '), 'https://indezy.example.com');
@@ -99,9 +99,18 @@ test('extracts safe filenames from RFC 5987 and quoted Content-Disposition heade
   assert.equal(parseContentDispositionFilename(null), null);
 });
 
-test('strips MIME type parameters for CV attachment File objects', () => {
+test('strips MIME type parameters and resolves validated CV MIME types', () => {
   assert.equal(normalizeMimeType('application/pdf; charset=binary'), 'application/pdf');
   assert.equal(normalizeMimeType('Application/Vnd.Oasis.OpenDocument.Text; charset=utf-8'), 'application/vnd.oasis.opendocument.text');
   assert.equal(normalizeMimeType(''), 'application/pdf');
   assert.equal(normalizeMimeType(null), 'application/pdf');
+
+  assert.equal(resolveCvMimeType('application/octet-stream', 'cv.docx'), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  assert.equal(resolveCvMimeType('application/octet-stream; charset=binary', 'dossier.odt'), 'application/vnd.oasis.opendocument.text');
+  assert.equal(resolveCvMimeType('application/octet-stream', 'cv.pdf'), 'application/pdf');
+  assert.equal(resolveCvMimeType('application/pdf; charset=binary', 'cv.pdf'), 'application/pdf');
+  assert.equal(resolveCvMimeType('', 'cv.docx'), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  assert.equal(resolveCvMimeType('', null), null);
+  assert.equal(resolveCvMimeType('text/html; charset=utf-8', 'cv.pdf'), null);
+  assert.equal(resolveCvMimeType('application/json', 'cv.pdf'), null);
 });

@@ -212,7 +212,7 @@ and Edge (`*.notify.windows.com`), over the server's existing HTTPS egress.
 | `01-build` | build | | every pipeline except reader canary and Sonar scan-only | required: validates the manifests and onboarding contract, packages the JAR (with SpotBugs and Checkstyle) and the production web archive |
 | `02-test: [server]` | build | | every pipeline except reader canary | required: the server tests with Checkstyle, JaCoCo and SpotBugs (`mvn verify`), in forked JVMs; each test class's output goes to its surefire report |
 | `02-test: [web]` | build | | every pipeline except reader canary | required: lint, the Karma unit tests and the Node tests of the extension and build scripts |
-| `02-coverage` | build | both `02-test` jobs | every pipeline except reader canary | allowed to fail: the combined line coverage policy, as a JUnit result |
+| `02-coverage` | build | both `02-test` jobs | every pipeline except reader canary and Sonar scan-only | allowed to fail: the combined line coverage policy, as a JUnit result |
 | `03-package` | build | `01-build` | every pipeline except Sonar scan-only and scheduled E2E | required: builds both runtime images with Kaniko, without pushing |
 | `01-e2e` | verify | | automatic on scheduled E2E (`PLAYWRIGHT_SCHEDULE=true`), manual otherwise | required on scheduled E2E, allowed to fail on manual runs: the Playwright suite, on the Angular development server |
 | `02-quality` | verify | both `02-test` jobs | automatic on the default branch and in full mode, manual otherwise | allowed to fail: Sonar analysis from the test artifacts |
@@ -255,7 +255,7 @@ Kaniko, in `03-package` and `01-release` (`infra/scripts/ci-container-build.sh`)
 
 ### Automatic Sonar analysis
 
-`.sonar-auto.json` declares the contract the platform uses to request a scan when analysis is missing or older than 24 hours: a default-branch pipeline with `SONAR_SCAN_ONLY=true`, which runs only the two `02-test` jobs, `02-coverage` and `02-quality`. The platform provisions the Sonar project and the masked `SONAR_TOKEN`. A submission failure fails the quality job visibly, without affecting delivery.
+`.sonar-auto.json` declares the contract the platform uses to request a scan when analysis is missing or older than 24 hours: a default-branch pipeline with `SONAR_SCAN_ONLY=true`, which runs only the two `02-test` jobs and `02-quality`. The platform provisions the Sonar project and the masked `SONAR_TOKEN`. A submission failure fails the quality job visibly, without affecting delivery.
 
 ## Add or reconfigure this repository
 

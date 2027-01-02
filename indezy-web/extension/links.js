@@ -153,3 +153,31 @@ export function normalizeMimeType(header) {
   const bare = String(header ?? '').split(';')[0].trim().toLowerCase();
   return bare || 'application/pdf';
 }
+
+const CV_MIME_BY_EXTENSION = {
+  pdf: 'application/pdf',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  doc: 'application/msword',
+  odt: 'application/vnd.oasis.opendocument.text'
+};
+
+/**
+ * Resolves a validated CV document MIME type from the response {@code Content-Type} and optional filename:
+ * strips parameters, upgrades {@code application/octet-stream} (or empty header with a known CV extension) to the
+ * canonical document MIME type, and returns {@code null} for non-document or unverified empty responses.
+ */
+export function resolveCvMimeType(contentTypeHeader, filename) {
+  const bare = String(contentTypeHeader ?? '').split(';')[0].trim().toLowerCase();
+  const ext = /\.([a-z0-9]+)$/i.exec(String(filename ?? '').trim())?.[1]?.toLowerCase() ?? '';
+  const inferred = CV_MIME_BY_EXTENSION[ext] ?? null;
+  if (!bare) {
+    return inferred;
+  }
+  if (bare === 'application/octet-stream') {
+    return inferred ?? bare;
+  }
+  if (/(pdf|wordprocessingml|msword|opendocument\.text)/i.test(bare)) {
+    return bare;
+  }
+  return null;
+}

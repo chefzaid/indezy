@@ -769,12 +769,12 @@ follow** and sends a request, told to them and listed under **Requests to follow
 follows, and is told) or **Decline** (untold); **Request sent** withdraws it. The card stays visible to members, but its
 posts reach only its followers. Turning the card public again approves every request waiting.
 
-**Report** (a post's or a comment's menu, or a member's page) sends it to the moderators with a reason (spam,
+**Report** (a post's, comment's, message's, or company review's menu, or a member's page) sends it to the moderators with a reason (spam,
 harassment, hate, misleading, confidential information, impersonation, something else) and, if wanted, a few words,
 once while the report is open; the member reported is not told who reported them. In **Admin → Moderation** an
 administrator reads the open reports, the oldest first, with the text as it read and how many reports name the same
 target, and **dismisses**, **warns**, **removes** the post or the comment, **suspends** (1 to 90 days, 7 by default:
-no posting, commenting, reposting, following or reporting meanwhile) or **bans** (the membership ends and the account
+all network write actions — posting, commenting, reposting, following/unfollowing/blocking, messaging, communities, meetups, ideas, bookmarks, company watches, deletions, analytics impressions, and reporting — are refused meanwhile) or **bans** (the membership ends and the account
 cannot join again). The decision falls on every open report of the same target; the author is told of a warning, a
 removal or a suspension, and each reporter whether the moderators acted, in their notifications. Decided reports stay,
 with the moderator's note, under **Latest decisions**, and a sanction is in the account's activity log. A post or a
@@ -1514,19 +1514,19 @@ The freelancer is the controller of their contacts' personal data; Indezy keeps 
 data** card shows the legal basis (legitimate interest by default, consent or contract), **Asked not to be contacted**
 (`doNotContact`, ticked on the contact's form when they object to prospecting, in their data download; such a contact is
 never offered in **Email my ESN contacts**), **Download their data** (a
-JSON file of what the workspace holds about them, without other people's names — including email-only network invitations, name-matched unlinked/imported testimonials, and booked calls with phone numbers) and **Erase on their request** (the
+JSON file of what the workspace holds about them, without other people's names — including email-only network invitations, name-matched unlinked/imported testimonials, and linked/email-matched/name-matched booked calls with name, email, and phone) and **Erase on their request** (the
 contact goes with their exchanges, links, queued drafts, scheduled emails, campaign recipients, network invitations,
-linked/email-matched/name-matched testimonials, and linked/email-matched PII across bookings (clearing `cancelToken` and `contactId`), subcontracting records, project referrals (`referrer`, `note`), mission portal links, shared
-compliance packs, shared CV links, forwarded expense drafts, inbox watcher records, and activity report validator
-names/comments, plus clearing email bounce/complaint diagnostics). Both requests are recorded in the account's activity by the contact's
+linked/email-matched/name-matched testimonials, and linked/email-matched/name-matched PII across bookings (clearing `cancelToken` and `contactId`), subcontracting records, project referrals (`referrer`, `note`), mission portal links, shared
+compliance packs, shared CV links, forwarded expense drafts, inbox watcher records (clearing `contactId`), and activity report validator
+names/comments + project CRA validator references, plus clearing email bounce/complaint diagnostics). Both requests are recorded in the account's activity by the contact's
 number only. The `{{privacyNotice}}` email variable tells a recipient who keeps their details, why, and how to see,
 correct or erase them.
 
 **Profile → Preferences → Anonymize contacts without exchange for** sets a retention period: never, 1, 2,
 3 or 5 years (3 years for accounts created since 2026-11-21, never for older ones, as the CNIL advises for prospects). Every night at 03:45 Paris time, a contact with no exchange, change or related opportunity change for that
-long loses their name, email, phone, notes, email bounce/complaint diagnostics, exchange summaries and email/objection/reply/inbound tokens, link notes, network invitations, and linked/email-matched/name-matched
+long loses their name, email, phone, notes, email bounce/complaint diagnostics, exchange summaries and email/objection/reply/inbound tokens, link notes, project CRA validator references, network invitations, and linked/email-matched/name-matched
 PII across bookings (including `cancelToken` and `contactId`), subcontracting records, project referrals (`referrer`, `note`), mission portal links, shared compliance packs, shared CV links,
-testimonials, forwarded expense drafts, inbox watcher records, and activity report validator names/comments; the
+testimonials (clearing `tokenHash` and `contactId`), forwarded expense drafts, inbox watcher records (clearing `contactId`), and activity report validator names/comments; the
 contact and its exchanges' dates and
 channels stay, so counts and org charts keep their shape.
 

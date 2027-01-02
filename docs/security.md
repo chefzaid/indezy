@@ -251,10 +251,10 @@ The member network (`/api/network`) is on unless an administrator turns it off (
   found), never themselves, and once while the report is open; the report keeps the text as it read, so the audit
   trail survives the removal, and its details and the moderator's note leave the logs;
 - the moderation queue (`/api/admin/network/reports`) answers administrators only (`403` otherwise); a suspended member
-  is refused all network write actions (posting, commenting, reposting, following, messaging/typing/settings,
-  communities, meetups, ideas, bookmarks, tag follows, company watches, profile/privacy toggles, SIRET verification,
+  is refused all network write actions (posting, commenting, reposting, following/unfollowing/removing followers/blocking, messaging/typing/settings,
+  communities, meetups, ideas, bookmarks/unsaving, tag follows, company watches/unwatching, profile/privacy toggles, SIRET verification,
   pipeline takes, for-you dismissals, deleting posts/comments/reviews/drafts, discarding uploaded files, cancelling
-  network invitations, marking/dismissing notifications, and reporting) with `409` until the suspension ends, and a banned
+  network invitations, marking/dismissing notifications, recording analytics impressions, and reporting) with `409` until the suspension ends, and a banned
   account is out of the network and refused joining again; each sanction is recorded in the account's activity log
   (`NETWORK_SANCTIONED`);
 - posts, comments and messages are plain text: the page shows them as text nodes, `@handle` and `#tag` as links it builds, never
@@ -433,7 +433,7 @@ Spring MVC logs each request and response body at `DEBUG` through its `toString`
 - the `User` and `Freelance` entities, which hold the password hash and the two-factor secret, generate no `toString`
 - JSON serialization is unchanged: the excluded fields are still read from requests and returned in responses
 
-`SensitiveToStringTest` scans the `dto` and `model` packages and fails when a class holding a field named like a password (or its hash), a secret, a token, a two-factor code (a bare `code` included), a backup code or an API key prints it, when such a class, or a class nested in one, prints the email or a name, or when a class holding an email or a phone prints a name, the email, the phone or the address. `UserManagementIntegrationTest` verifies and disables two-factor authentication over HTTP with these bodies logged at `DEBUG`, and checks that the log of each request shows `TwoFactorCodeRequest()` without the code.
+`SensitiveToStringTest` scans the `dto` and `model` packages and fails when a class holding a field named like a password (or its hash), a secret, a token, a two-factor code (a bare `code` included), a backup code or an API key prints it, when such a class, or a class nested in one, prints the email or a name, or when a class holding an email, phone, IBAN, or BIC (`*Email`, `*Phone`, `*Iban`, `*Bic`, including nested records in `TestimonialDtos`, `MissionPortalDtos`, and `ContactPersonalDataDto`) prints a name, email, phone, IBAN, BIC, or address. `UserManagementIntegrationTest` verifies and disables two-factor authentication over HTTP with these bodies logged at `DEBUG`, and checks that the log of each request shows `TwoFactorCodeRequest()` without the code.
 
 ## External APIs
 

@@ -73,8 +73,8 @@ LLM calls `/ai/.*`, `/ai-(summary|review)`, `/network/reviews/client/.*/polish`,
 `/cv-profiles/.*/translate`, ClamAV-scanned/50 MB upload & public download/ZIP/export routes `/network/files.*`,
 `/public/network-files.*`, `/compliance-documents.*`, `/public/compliance-packs.*`, `/public/mission-portal/.*/compliance/.*`,
 `/application-profile/cv`, `/public/profiles/.*/cv.pdf`, `/expenses/receipts.*`, `/contract-analysis.*`, `/profile-import.*`,
-`/users/{import,export,cv}`, `/facturx-check`, billing asset uploads, PDF/DOCX/dossier/template-preview/FEC-export/document-email routes (`/(pdf|docx|dossier)`, `/(invoices|quotes)/(template-preview|export/.*|.*/email)`, `/contacts/.*/emails`, `/users/notifications/test-digest`, `/invoices/style-preview`, `/cv-profiles/preview`), and
-synchronous external-HTTP lookups (`/offers/link`, `/offers/skills-gap/trainings`, `/network/posts/.*/preview/refresh`, `/network/companies.*`, `/network/membership/verification`, `/commute/.*`, `/clients/.*/external-benchmarks`, `/clients/.*/health`, `/companies/search`))
+`/users/{import,export,cv,avatar}`, `/facturx-check`, billing asset uploads, PDF/DOCX/CSV/dossier/template-preview/FEC-export/document-email routes (`/(pdf|docx|dossier)`, `/expenses/report/.*`, `/export/csv.*`, `/(invoices|quotes)/(template-preview|export/.*|.*/email)`, `/contacts/.*/emails`, `/users/notifications/test-digest`, `/invoices/style-preview`, `/cv-profiles/preview`), synchronous outbound/inbound email routes (`/public/emails/inbound`, `/network/invitations/.*/resend`, `/testimonials/.*/renew`, `/activity-reports/.*/(submit|link)`, `/bookings/.*/cancel`, `/auth/(verify-email/resend|password/forgot)`, `/admin/accounts/.*/resend-verification`, `/public/support/requests`, `/users/me/deletion`), and
+synchronous external-HTTP lookups (`/offers/link`, `/offers/skills-gap/trainings`, `/invoices/exchange-rate`, `/network/posts/.*/preview/refresh`, `/network/companies.*`, `/network/membership/verification`, `/commute/.*`, `/clients/.*/external-benchmarks`, `/clients/.*/health`, `/companies/search`))
 and **Server Errors by Route** the routes answering 5xx (excluding actuator).
 Seven more rules in [`infra/alerts.yaml`](../infra/alerts.yaml) (10 rules total) watch API availability, latency,
 connection-pool health, JVM memory, and malware scanning: `IndezyApiErrors` (> 5 % 5xx over 10 min with ≥ 20 requests),
@@ -218,7 +218,7 @@ runbook) or a release to roll back.
 The 95th percentile of the API's requests (excluding actuator, `/attachments`,
 `/network/stream` SSE, AI LLM routes including `/ai/.*`, `ai-summary`/`ai-review`,
 review polish, mission-log synthesis, and CV translation, ClamAV-scanned uploads,
-public 50 MB/ZIP/CV downloads, PDF/DOCX/dossier/template-preview/FEC-export/document-email routes, synchronous external-HTTP lookups (`/offers/link`, CPF trainings, link preview refreshes,
+public 50 MB/ZIP/CV downloads, PDF/DOCX/CSV/dossier/template-preview/FEC-export/expense-report/avatar routes, synchronous inbound/outbound email routes, synchronous external-HTTP lookups (`/offers/link`, ECB exchange rates, CPF trainings, link preview refreshes,
 commute/map calculations, external benchmarks, SIRET verification, company reputation/directory/health checks), and large workspace imports/exports) stayed over a second for 15 minutes. The **Slowest Routes** panel of the
 **Indezy Overview** dashboard names them; the offer search under concurrent use
 is the known one (its target is 300 ms, see the TODO). Check the pod's CPU

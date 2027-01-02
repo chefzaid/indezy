@@ -906,3 +906,52 @@ test('dispatches composed input events in Shadow DOM, guards third-party firstNa
     globalThis.File = OriginalFile;
   }
 });
+
+test('guards French third-party contacts, address-email ordering, TJM metadata fields, and rate_per_* fields', () => {
+  const makeField = (attrs = {}) => ({
+    tagName: 'INPUT',
+    name: attrs.name ?? '',
+    id: attrs.id ?? '',
+    placeholder: attrs.placeholder ?? '',
+    value: '',
+    disabled: false,
+    readOnly: false,
+    offsetParent: {},
+    files: [],
+    labels: attrs.label ? [{ textContent: attrs.label }] : [],
+    getAttribute: key => attrs[key] ?? null,
+    dispatchEvent: () => true
+  });
+  const nomRecruteur = makeField({ label: 'Nom du recruteur' });
+  const nomJeuneFille = makeField({ label: 'Nom de jeune fille' });
+  const emailRecruteur = makeField({ label: 'Adresse email du recruteur' });
+  const telUrgence = makeField({ type: 'tel', label: "Téléphone d'urgence" });
+  const emailResponsable = makeField({ label: 'Email du responsable' });
+  const tjmDevise = makeField({ name: 'tjm_devise' });
+  const dailyRateCurrency = makeField({ name: 'daily_rate_currency' });
+  const ratePerHour = makeField({ name: 'rate_per_hour' });
+  const realTjm = makeField({ name: 'tjm' });
+  const realEmail = makeField({ label: 'Adresse email' });
+
+  globalThis.document = {
+    querySelectorAll: selector => selector === 'input'
+      ? [nomRecruteur, nomJeuneFille, emailRecruteur, telUrgence, emailResponsable, tjmDevise, dailyRateCurrency, ratePerHour, realTjm, realEmail]
+      : []
+  };
+  try {
+    const filled = fillFields(valuesOf({ lastName: 'Martin', email: 'lea@example.test', phone: '0601020304', targetDailyRate: 650 }));
+    assert.equal(filled, 2);
+    assert.equal(realTjm.value, '650');
+    assert.equal(realEmail.value, 'lea@example.test');
+    assert.equal(nomRecruteur.value, '');
+    assert.equal(nomJeuneFille.value, '');
+    assert.equal(emailRecruteur.value, '');
+    assert.equal(telUrgence.value, '');
+    assert.equal(emailResponsable.value, '');
+    assert.equal(tjmDevise.value, '');
+    assert.equal(dailyRateCurrency.value, '');
+    assert.equal(ratePerHour.value, '');
+  } finally {
+    delete globalThis.document;
+  }
+});

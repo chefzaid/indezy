@@ -169,6 +169,31 @@ test('extracts French and English Glassdoor summary metrics from visible text', 
     url: 'https://www.glassdoor.fr/Salaires/Zenika.htm'
   });
   assert.equal(frSalairesSuffix.companyName, 'Zenika');
+
+  const trailingDashAndCeo = parseGlassdoorSnapshot({
+    title: 'Capgemini - Avis | Glassdoor',
+    text: '3,9 sur 5 · 79 % des employés approuvent le PDG · 1 review',
+    url: 'https://www.glassdoor.fr/Avis/Capgemini.htm'
+  });
+  assert.equal(trailingDashAndCeo.companyName, 'Capgemini');
+  assert.equal(trailingDashAndCeo.ceoApprovalPercent, 79);
+  assert.equal(trailingDashAndCeo.reviewCount, 1);
+
+  const salairesChezAndCeoEn = parseGlassdoorSnapshot({
+    title: 'Salaires chez Alan | Glassdoor',
+    text: '4.5 out of 5 · 82% of employees approve of CEO · 45 reviews',
+    url: 'https://www.glassdoor.fr/Salaires/Alan.htm'
+  });
+  assert.equal(salairesChezAndCeoEn.companyName, 'Alan');
+  assert.equal(salairesChezAndCeoEn.ceoApprovalPercent, 82);
+
+  const enInterviews = parseGlassdoorSnapshot({
+    title: 'Stripe Interviews | Glassdoor',
+    text: 'Overall rating 4.1 · Approbation du DG : 85 % · 120 reviews',
+    url: 'https://www.glassdoor.com/Interview/Stripe.htm'
+  });
+  assert.equal(enInterviews.companyName, 'Stripe');
+  assert.equal(enInterviews.ceoApprovalPercent, 85);
 });
 
 test('builds an Indezy import URL carrying the captured Glassdoor metrics', () => {

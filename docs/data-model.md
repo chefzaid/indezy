@@ -115,7 +115,7 @@ their own natural or surrogate keys instead.
 | `ComplianceDocument` | `compliance_documents` | freelance (by id) | by hand |
 | `CompliancePack` | `compliance_packs`, `compliance_pack_documents` | freelance (by id) | never: revoked or expired links stay listed |
 | `BookingPage` | `booking_pages`, `booking_windows` | freelance (by id), one each | never |
-| `Booking` | `bookings` | freelance (by id) | never: cancelling sets `cancelled_at`; contact erasure or dormant anonymization scrubs visitor PII (`visitorName`, `visitorEmail`, `visitorCompany`, `visitorPhone`, `message`, `cancelToken`, `contactId`) |
+| `Booking` | `bookings` | freelance (by id) | never: cancelling sets `cancelled_at`; contact erasure or dormant anonymization scrubs linked, email-matched, and name-matched visitor PII (`name`, `email`, `company`, `phone`, `message`, `cancelToken`, `contactId`) |
 | `Webhook` | `webhooks`, `webhook_events` | freelance (by id) | by hand |
 | `WebhookDelivery` | `webhook_deliveries` | webhook (by id) | 30 days after it settles, or with its webhook |
 | `AccountSession` | `account_sessions` | user (by id) | nightly, 30 days after it ended or expired |
@@ -313,14 +313,14 @@ Deletion rules:
 - `contact_relations` stores each pair once, lower contact id first, unique on (`first_contact_id`,
   `second_contact_id`).
 - `contact_interactions.project_id` is `ON DELETE SET NULL`, and the application clears it in bulk before deleting a
-  project; deleting a contact likewise clears `projects.activity_validator_id` and `projects.activity_validator_2_id`,
+  project; deleting or dormant-anonymizing a contact likewise clears `projects.activity_validator_id` and `projects.activity_validator_2_id`,
   and deleting an expense clears `subcontractor_entries.expense_id`.
 - An anonymized contact keeps its row and its exchanges' dates and channels, with `anonymized_at` set and email
   bounce/complaint diagnostics (`email_bounce_reason`, `email_bounced_at`, `email_complained_at`) cleared; erasure and
-  dormant retention also scrub linked and email-matched PII across `bookings`, `project_subcontractors`
+  dormant retention also scrub linked, email-matched, and name-matched PII across `bookings`, `project_subcontractors`
   (`partner_name`, `notes`, `contact_id`), `project_referrals` (`referrer`, `note`), `mission_portal_links`
   (`recipient_email`), `compliance_packs` (`recipient`), `cv_shares` (`recipient`), `testimonials` (deleted on erasure;
-  text/status cleared & hidden on dormant anonymization), `forwarded_expense_drafts`, `inbox_emails`, and
+  text/status/`token_hash`/`contact_id` cleared & hidden on dormant anonymization), `forwarded_expense_drafts`, `inbox_emails` (`contact_id` cleared alongside sender/subject), and
   `activity_reports` (`validator_name`, `decision_comment`), and delete linked `autopilot_drafts`,
   `scheduled_contact_emails`, `campaign_recipients`, and `network_invitations` (by `contact_id` and `email_hash`).
 
