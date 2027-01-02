@@ -77,6 +77,11 @@ public record ContactPersonalDataDto(String keptBy, LocalDate exportedOn, String
 
     /** A call booked by or linked to the contact. */
     public record BookedCall(Instant startsAt, Instant endsAt, String company, String phone, String message, Instant cancelledAt) {
+        @Override
+        public String toString() {
+            // Personal phone/message kept out of logs.
+            return "BookedCall[" + startsAt + "]";
+        }
     }
 
     /** One exchange with the contact. */
