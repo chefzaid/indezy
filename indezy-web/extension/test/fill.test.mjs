@@ -821,3 +821,88 @@ test('matches ODT kept CVs, resolves Shadow DOM aria-labelledby, and skips visib
     globalThis.getComputedStyle = OriginalGetComputedStyle;
   }
 });
+
+test('dispatches composed input events in Shadow DOM, guards third-party firstName/email/tel, and skips fieldset-disabled inputs', () => {
+  const dispatched = [];
+  const makeField = (attrs = {}, extra = {}) => ({
+    tagName: 'INPUT',
+    name: attrs.name ?? '',
+    id: attrs.id ?? '',
+    placeholder: attrs.placeholder ?? '',
+    value: '',
+    disabled: false,
+    readOnly: false,
+    offsetParent: {},
+    files: [],
+    labels: [],
+    getAttribute: key => attrs[key] ?? null,
+    dispatchEvent: ev => { dispatched.push({ name: attrs.name ?? attrs.id, type: ev.type, bubbles: ev.bubbles, composed: ev.composed }); return true; },
+    ...extra
+  });
+  const shadowCv = makeField({ type: 'file', name: 'cv', accept: '.pdf' });
+  const shadowFirstName = makeField({ name: 'first_name' });
+  const managerFirstName = makeField({ name: 'manager_first_name' });
+  const recruiterFirstName = makeField({ name: 'recruiter_first_name' });
+  const referenceEmail = makeField({ type: 'email', name: 'reference_email' });
+  const emergencyPhone = makeField({ type: 'tel', name: 'emergency_phone' });
+  const contactEmail = makeField({ type: 'email', name: 'contact_email' });
+  const applicantPhone = makeField({ type: 'tel', name: 'phone' });
+  const fieldsetDisabledText = makeField({ name: 'city' }, { matches: sel => sel === ':disabled' });
+  const fieldsetDisabledFile = makeField({ type: 'file', name: 'resume', accept: '.pdf' }, { matches: sel => sel === ':disabled' });
+
+  const shadowRoot = {
+    querySelectorAll: selector => {
+      if (selector === 'input[type=file]') return [shadowCv];
+      if (selector === 'input') return [shadowFirstName];
+      return [];
+    }
+  };
+  const shadowHost = { shadowRoot };
+
+  const OriginalDataTransfer = globalThis.DataTransfer;
+  const OriginalFile = globalThis.File;
+  globalThis.DataTransfer = class {
+    constructor() { this._items = []; }
+    get items() { return { add: f => this._items.push(f) }; }
+    get files() { return this._items; }
+  };
+  globalThis.File = class {
+    constructor(parts, name, opts) { this.parts = parts; this.name = name; this.type = opts?.type; }
+  };
+  globalThis.document = {
+    querySelectorAll: selector => {
+      if (selector === 'input[type=file]') return [fieldsetDisabledFile];
+      if (selector === 'input') return [managerFirstName, recruiterFirstName, referenceEmail, emergencyPhone, contactEmail, applicantPhone, fieldsetDisabledText];
+      if (selector === '*') return [shadowHost];
+      return [];
+    }
+  };
+  try {
+    const filled = fillFields(
+      valuesOf({ firstName: 'Alice', email: 'alice@example.test', phone: '0601020304', city: 'Lyon' }),
+      { name: 'cv.pdf', type: 'application/pdf', base64: btoa('%PDF-1.4') }
+    );
+    assert.equal(filled, 4);
+    assert.equal(shadowCv.files.length, 1);
+    assert.equal(shadowFirstName.value, 'Alice');
+    assert.equal(contactEmail.value, 'alice@example.test');
+    assert.equal(applicantPhone.value, '0601020304');
+    assert.equal(managerFirstName.value, '');
+    assert.equal(recruiterFirstName.value, '');
+    assert.equal(referenceEmail.value, '');
+    assert.equal(emergencyPhone.value, '');
+    assert.equal(fieldsetDisabledText.value, '');
+    assert.equal(fieldsetDisabledFile.files.length, 0);
+
+    const cvInputEvent = dispatched.find(e => e.name === 'cv' && e.type === 'input');
+    const textInputEvent = dispatched.find(e => e.name === 'first_name' && e.type === 'input');
+    assert.equal(cvInputEvent?.bubbles, true);
+    assert.equal(cvInputEvent?.composed, true);
+    assert.equal(textInputEvent?.bubbles, true);
+    assert.equal(textInputEvent?.composed, true);
+  } finally {
+    delete globalThis.document;
+    globalThis.DataTransfer = OriginalDataTransfer;
+    globalThis.File = OriginalFile;
+  }
+});

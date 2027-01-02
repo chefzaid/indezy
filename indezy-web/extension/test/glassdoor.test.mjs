@@ -136,6 +136,39 @@ test('extracts French and English Glassdoor summary metrics from visible text', 
   assert.equal(frSalairesColon.reviewCount, 1_500_000);
   assert.equal(frSalairesColon.recommendPercent, 76);
   assert.equal(frSalairesColon.ceoApprovalPercent, 88);
+
+  const frSurAndTwoDecimals = parseGlassdoorSnapshot({
+    title: "Avis de salariés sur Capgemini | Glassdoor",
+    text: '4,25 sur 5 · 78 % des employés recommanderaient · 320 avis',
+    url: 'https://www.glassdoor.fr/Avis/Capgemini.htm'
+  });
+  assert.equal(frSurAndTwoDecimals.companyName, 'Capgemini');
+  assert.equal(frSurAndTwoDecimals.overallRating, 4.3);
+  assert.equal(frSurAndTwoDecimals.recommendPercent, 78);
+
+  const frEntreprisePrefix = parseGlassdoorSnapshot({
+    title: "Avis sur l'entreprise Doctolib | Glassdoor",
+    text: '3.75 out of 5 · 82% of employees would recommend · 900 reviews',
+    url: 'https://www.glassdoor.fr/Avis/Doctolib.htm'
+  });
+  assert.equal(frEntreprisePrefix.companyName, 'Doctolib');
+  assert.equal(frEntreprisePrefix.overallRating, 3.8);
+  assert.equal(frEntreprisePrefix.recommendPercent, 82);
+
+  const enOverviewSuffix = parseGlassdoorSnapshot({
+    title: 'Datadog Overview | Glassdoor',
+    text: 'Overall rating 4.15 · 640 reviews',
+    url: 'https://www.glassdoor.com/Overview/Datadog.htm'
+  });
+  assert.equal(enOverviewSuffix.companyName, 'Datadog');
+  assert.equal(enOverviewSuffix.overallRating, 4.2);
+
+  const frSalairesSuffix = parseGlassdoorSnapshot({
+    title: 'Zenika Salaires | Glassdoor',
+    text: '4,4 sur 5 · 210 avis',
+    url: 'https://www.glassdoor.fr/Salaires/Zenika.htm'
+  });
+  assert.equal(frSalairesSuffix.companyName, 'Zenika');
 });
 
 test('builds an Indezy import URL carrying the captured Glassdoor metrics', () => {

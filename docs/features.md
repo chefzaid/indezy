@@ -134,7 +134,7 @@ on load, a visitor without one stays on the login screen, and signing out of a s
 platform's session too. The
 profile page has the 11 tabs **Personal information**, **Security**, **Preferences**, **Notifications**,
 **Offer feed**, **Emails**, **Billing**, **Public profile**, **Network**, **Privacy** and **Account**, where **Export my data** downloads every piece of the
-account's data as JSON, the prospection campaigns with their results and contacts (`prospectionCampaigns`), the emails waiting to go (`scheduledEmails`, including `body`), all retained `account_sessions` (ended/expired within 30 days included), anonymous visitor `support_requests` matching the account's email, the opportunities with their interview steps and checklists (`projects`), the co-optations (`projectReferrals`), the reviews of companies written (`networkReviews`) and the network's drafts (`networkDrafts`) too. What else the member did in the network goes under `networkOtherActivity` (events organized and answered, invitations sent, blocks and mutes by handle, reports made, follow requests, communities, votes, missions taken, reactions to messages, posts set aside, held for moderation or edited, files), what the AI wrote and read under `ai` (offer verdicts, the autopilot's drafts and packs, the emails forwarded to the inbox address), and the webhooks, API tokens (their name, never their secret) and CV share links each under their own key. `UserDataExportTablesTest` names, for every table holding an account's data, the export key that carries it or why it is left out (derived, technical, a file downloaded where it lives, a secret), and the few not carried yet: a table added to the account's purge and to none of them fails it.
+account's data as JSON, the prospection campaigns with their results and contacts (`prospectionCampaigns`), the emails waiting to go (`scheduledEmails`, including `body`), all retained `account_sessions` (ended/expired within 30 days included), anonymous visitor `support_requests` matching the account's email, the opportunities with their interview steps and checklists (`projects`), the co-optations (`projectReferrals`), the reviews of companies written (`networkReviews`) and the network's drafts (`networkDrafts`) too. What else the member did in the network goes under `networkOtherActivity` (events organized and answered, meetup comments, invitations sent, blocks and mutes by handle, reports made, follow requests, communities, authored ideas, idea and poll votes, review helpful votes, watched companies, missions taken, reactions to messages, posts set aside, held for moderation or edited, files, viewed member pages `pagesViewed`, and conversation memberships `conversationMemberships`), what the AI wrote and read under `ai` (offer verdicts, the autopilot's drafts and packs, the emails forwarded to the inbox address), and the webhooks, webhook deliveries (`webhookDeliveries`), API tokens (their name, never their secret) and CV share links each under their own key. `UserDataExportTablesTest` names, for every table holding an account's data, the export key that carries it or why it is left out (derived, technical, a file downloaded where it lives, a secret), and the few not carried yet: a table added to the account's purge and to none of them fails it.
 
 ### Account Deletion
 
@@ -1514,9 +1514,9 @@ The freelancer is the controller of their contacts' personal data; Indezy keeps 
 data** card shows the legal basis (legitimate interest by default, consent or contract), **Asked not to be contacted**
 (`doNotContact`, ticked on the contact's form when they object to prospecting, in their data download; such a contact is
 never offered in **Email my ESN contacts**), **Download their data** (a
-JSON file of what the workspace holds about them, without other people's names) and **Erase on their request** (the
+JSON file of what the workspace holds about them, without other people's names — including email-only network invitations, name-matched unlinked/imported testimonials, and booked calls with phone numbers) and **Erase on their request** (the
 contact goes with their exchanges, links, queued drafts, scheduled emails, campaign recipients, network invitations,
-testimonials, and linked/email-matched PII across bookings, subcontracting records, project referrals (`referrer`, `note`), mission portal links, shared
+linked/email-matched/name-matched testimonials, and linked/email-matched PII across bookings (clearing `cancelToken` and `contactId`), subcontracting records, project referrals (`referrer`, `note`), mission portal links, shared
 compliance packs, shared CV links, forwarded expense drafts, inbox watcher records, and activity report validator
 names/comments, plus clearing email bounce/complaint diagnostics). Both requests are recorded in the account's activity by the contact's
 number only. The `{{privacyNotice}}` email variable tells a recipient who keeps their details, why, and how to see,
@@ -1524,8 +1524,8 @@ correct or erase them.
 
 **Profile → Preferences → Anonymize contacts without exchange for** sets a retention period: never, 1, 2,
 3 or 5 years (3 years for accounts created since 2026-11-21, never for older ones, as the CNIL advises for prospects). Every night at 03:45 Paris time, a contact with no exchange, change or related opportunity change for that
-long loses their name, email, phone, notes, email bounce/complaint diagnostics, exchange summaries, link notes, network invitations, and linked/email-matched
-PII across bookings, subcontracting records, project referrals (`referrer`, `note`), mission portal links, shared compliance packs, shared CV links,
+long loses their name, email, phone, notes, email bounce/complaint diagnostics, exchange summaries and email/objection/reply/inbound tokens, link notes, network invitations, and linked/email-matched/name-matched
+PII across bookings (including `cancelToken` and `contactId`), subcontracting records, project referrals (`referrer`, `note`), mission portal links, shared compliance packs, shared CV links,
 testimonials, forwarded expense drafts, inbox watcher records, and activity report validator names/comments; the
 contact and its exchanges' dates and
 channels stay, so counts and org charts keep their shape.
@@ -1804,7 +1804,7 @@ accepting a matching PDF/DOCX/ODT dropzone upload; never a password, a cover-let
 hidden/collapsed, read-only or disabled field, or one already typed in, and never submits the form. A
 note in the page says how many fields it filled (or why it could not), and Indezy's new opportunity form for the page
 opens beside it, unfocused, to keep the application. Another Indezy than the usual one (or a local one) is reached once
-the browser allows its address, asked when the options are saved. Publishing it in the Chrome Web Store waits on a decision (TODO.md, Needs Input).
+the browser allows its address, asked when the options are saved. Publishing it in the Chrome Web Store waits on a decision (TODO.md, Parked / Deferred Decisions).
 
 ## Monthly Activity Reports (CRA)
 

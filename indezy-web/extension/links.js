@@ -144,3 +144,12 @@ export function parseContentDispositionFilename(disposition) {
     .trim();
   return sanitized || null;
 }
+
+/**
+ * Strips parameters (e.g. {@code ; charset=binary}) from a {@code Content-Type} header so ATS MIME validators checking
+ * {@code file.type === 'application/pdf'} accept the attached CV.
+ */
+export function normalizeMimeType(header) {
+  const bare = String(header ?? '').split(';')[0].trim().toLowerCase();
+  return bare || 'application/pdf';
+}

@@ -78,8 +78,10 @@ export function fillFields(values, cv) {
     'bday', 'bday-day', 'bday-month', 'bday-year'
   ]);
   const NON_PERSON_NAME = /\b(company|entreprise|societe|organi[sz]ation|client|employer|employeur|agency|agence|account|bank|banque|card|carte|file|fichier|project|projet|school|ecole|user|login|identifiant|domain|domaine|country|pays|street|rue|voie|region|departe?ment|state|brand|business|commercial|legal|trade|reference|referee|manager|recruiter|emergency|middle|maiden)\b/;
+  const THIRD_PARTY_CONTACT = /\b(manager|recruiter|reference|referee|emergency|employer|employeur)\b/;
   const NON_PERSONAL_URL = /\b(twitter|facebook|instagram|tiktok|youtube|company|entreprise|job|offer|offre|photo|avatar|image|logo|video|calendar|booking|meeting)\b/;
   const NON_CV_FILE = /\b(cover.?letter|lettre|motivation|portfolio|rib|iban|kbis|identity|identite|passport|passeport|id.?card|cni|photo|avatar|logo|invoice|facture|receipt|justificatif|attestation|urssaf|rc.?pro|insurance|assurance|contract|contrat|nda|diplom[ae]|certificat[e]?|transcript|releve)\b/;
+  const isDisabled = field => Boolean(field.disabled || (typeof field.matches === 'function' && field.matches(':disabled')));
   const splitCamel = value => value ? value.replace(/([a-z\d])([A-Z])/g, '$1 $2') : '';
   const describe = field => {
     const labels = [...(field.labels ?? [])].map(label => label.textContent).join(' ');
@@ -137,7 +139,7 @@ export function fillFields(values, cv) {
         ? /\.docx?\b|application\/(msword|vnd\.openxmlformats-officedocument\.wordprocessingml\.document)/i.test(accept)
         : /\.pdf\b|application\/pdf/i.test(accept);
     };
-    const fileInputs = collectElements(document, 'input[type=file]').filter(field => !field.disabled && !field.files?.length);
+    const fileInputs = collectElements(document, 'input[type=file]').filter(field => !isDisabled(field) && !field.files?.length);
     const cvField = fileInputs.find(field => {
       const accept = field.getAttribute('accept') || '';
       const text = describe(field);
@@ -149,7 +151,7 @@ export function fillFields(values, cv) {
         const transfer = new DataTransfer();
         transfer.items.add(new File([bytes], cv.name, { type: cv.type }));
         cvField.files = transfer.files;
-        cvField.dispatchEvent(new Event('input', { bubbles: true }));
+        cvField.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
         cvField.dispatchEvent(new Event('change', { bubbles: true }));
         filled++;
       } catch {
@@ -182,7 +184,7 @@ export function fillFields(values, cv) {
       }
       return false;
     })();
-    if (field.disabled || field.readOnly || field.value ||
+    if (isDisabled(field) || field.readOnly || field.value ||
         (!isTextarea && ['password', 'file', 'hidden', 'checkbox', 'radio', 'submit', 'button', 'search', 'reset', 'image', 'range', 'color', 'month', 'week', 'time', 'datetime-local'].includes(type)) ||
         isHidden) {
       continue;
@@ -205,7 +207,10 @@ export function fillFields(values, cv) {
         kind = auto ?? (type === 'email' ? 'email' : type === 'tel' ? 'phone'
           : ruleKind ?? (type === 'url' && !NON_PERSONAL_URL.test(text) ? 'website' : undefined));
       }
-      if ((kind === 'fullName' || kind === 'lastName') && !auto && NON_PERSON_NAME.test(text)) {
+      if ((kind === 'fullName' || kind === 'lastName' || kind === 'firstName') && !auto && NON_PERSON_NAME.test(text)) {
+        kind = undefined;
+      }
+      if ((kind === 'email' || kind === 'phone') && !auto && THIRD_PARTY_CONTACT.test(text)) {
         kind = undefined;
       }
       if (kind === 'website' && !auto && NON_PERSONAL_URL.test(text)) {
@@ -241,7 +246,7 @@ export function fillFields(values, cv) {
     } else {
       field.value = value;
     }
-    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
     field.dispatchEvent(new Event('change', { bubbles: true }));
     filled++;
   }

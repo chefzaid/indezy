@@ -117,7 +117,7 @@ Sur la fiche d'un contact, **Inviter sur le réseau** lui envoie un e-mail de vo
 - **Carte privée** (**Accepter qui me suit**, dans Profil → Réseau) : vous approuvez chaque abonné, et seuls eux lisent vos publications.
 - **Masquer**, depuis la page d'un membre, cache ses publications sans cesser de le suivre.
 - **Bloquer** coupe les abonnements dans les deux sens et lui cache votre page. Il n'est pas prévenu.
-- **Signaler** (menu d'une publication, d'un commentaire, d'un message ou d'un membre) envoie le contenu aux modérateurs avec un motif. La personne signalée ne sait pas qui l'a signalée.
+- **Signaler** (menu d'une publication, d'un commentaire, d'un message, d'un avis entreprise ou d'un membre) envoie le contenu aux modérateurs avec un motif. La personne signalée ne sait pas qui l'a signalée.
 - **Navigation privée**, dans l'onglet **Visiteurs** de votre page, vous fait consulter les pages sans être nommé.
 
 **Profil → Réseau** liste les membres masqués et bloqués, pour revenir en arrière.

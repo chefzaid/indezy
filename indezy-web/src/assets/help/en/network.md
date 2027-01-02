@@ -117,7 +117,7 @@ On a contact's page, **Invite to the network** emails them an invitation from yo
 - **Private card** (**Approve who follows me**, in Profile → Network): you approve each follower, and only they read your posts.
 - **Mute**, from a member's page, hides their posts while you keep following them.
 - **Block** ends the follows both ways and hides your page from them. They are not told.
-- **Report** (a post's, comment's, message's or member's menu) sends it to the moderators with a reason. The member reported never learns who reported them.
+- **Report** (a post's, comment's, message's, company review's or member's menu) sends it to the moderators with a reason. The member reported never learns who reported them.
 - **Browse privately**, in the **Viewers** tab of your page, lets you open pages without being named.
 
 **Profile → Network** lists the members you muted and blocked, to undo it.

@@ -1,4 +1,4 @@
-import { DEFAULT_BASE, addressOfForm, cvQuery, isWebPage, normalizeBase, parseContentDispositionFilename } from './links.js';
+import { DEFAULT_BASE, addressOfForm, cvQuery, isWebPage, normalizeBase, normalizeMimeType, parseContentDispositionFilename } from './links.js';
 import { fillFields, valuesOf } from './fill.js';
 
 const MENU_ID = 'indezy-add-link';
@@ -103,7 +103,7 @@ async function readCv(token, posting) {
       return null;
     }
     const name = parseContentDispositionFilename(response.headers.get('Content-Disposition'));
-    const contentType = response.headers.get('Content-Type') ?? 'application/pdf';
+    const contentType = normalizeMimeType(response.headers.get('Content-Type'));
     if (!/(pdf|wordprocessingml|msword|opendocument\.text|octet-stream)/i.test(contentType)) {
       return null;
     }

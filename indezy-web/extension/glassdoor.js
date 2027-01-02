@@ -75,16 +75,16 @@ export function parseGlassdoorSnapshot({ title = '', text = '', url = '' }) {
   }
   const cleanText = String(text || '').replace(/\u00a0/g, ' ');
   const cleanTitle = String(title || '').trim();
-  const prefixMatch = cleanTitle.match(/^(?:Working at|Travailler chez|Pr[ée]sentation\s+(?:de\s+|d['’])|Avis\s+(?:d['’]employ[ée]s|de\s+salari[ée]s)\s+chez|Avis(?:\s+sur)?)\s*([^|–—:]+)/i);
-  const suffixMatch = cleanTitle.match(/^([^|–—:]+?)(?:\s*:\s*(?:salaires|avis|avantages|reviews|salaries|overview)|\s+(?:Avis|Reviews))\b/i);
+  const prefixMatch = cleanTitle.match(/^(?:Working at|Travailler chez|Pr[ée]sentation\s+(?:de\s+|d['’])|Avis\s+(?:d['’]employ[ée]s|de\s+salari[ée]s)\s+(?:chez|sur)|Avis(?:\s+sur(?:\s+l['’]entreprise)?)?)\s*([^|–—:]+)/i);
+  const suffixMatch = cleanTitle.match(/^([^|–—:]+?)(?:\s*:\s*(?:salaires|avis|avantages|reviews|salaries|overview)|\s+(?:Avis|Reviews|Overview|Salaries|Pr[ée]sentation|Salaires))\b/i);
   const rawCompany = (prefixMatch?.[1] ?? suffixMatch?.[1] ?? '').trim();
   const companyName = rawCompany.replace(/\s+-\s+.*$/, '').trim() || null;
 
-  const overallMatch = cleanText.match(/(?:Note globale|Overall rating|\bRating\b)[^\d]{0,20}([1-5](?:[.,]\d)?)\b/i)
-    ?? cleanText.match(/\b([1-5](?:[.,]\d)?)\s*(?:\/\s*5|★)/);
+  const overallMatch = cleanText.match(/(?:Note globale|Overall rating|\bRating\b)[^\d]{0,20}([1-5](?:[.,]\d{1,2})?)\b/i)
+    ?? cleanText.match(/\b([1-5](?:[.,]\d{1,2})?)\s*(?:\/\s*5|sur\s+5|out\s+of\s+5|★)/i);
   const overallRating = parseRating(overallMatch?.[1]);
 
-  const recommendMatch = cleanText.match(/(\d{1,3})\s*%\s*(?:recommand(?:ent|erai(?:t|ent))|recommend to a friend|would recommend)/i)
+  const recommendMatch = cleanText.match(/(\d{1,3})\s*%\s*(?:(?:des\s+(?:employ[ée]s|salari[ée]s)\s+)?recommand(?:ent|erai(?:t|ent))|(?:of\s+employees\s+)?(?:would\s+)?recommend(?:\s+to\s+a\s+friend)?)/i)
     ?? cleanText.match(/(?:Recommand(?:ent|erai(?:t|ent))\s+[àa]\s+un\s+ami|Recommandation|Recommanderait|Recommend to a friend)[^\d]{0,20}(\d{1,3})\s*%/i);
   const recommendPercent = parsePercent(recommendMatch?.[1]);
 

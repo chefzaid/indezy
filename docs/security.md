@@ -253,7 +253,8 @@ The member network (`/api/network`) is on unless an administrator turns it off (
 - the moderation queue (`/api/admin/network/reports`) answers administrators only (`403` otherwise); a suspended member
   is refused all network write actions (posting, commenting, reposting, following, messaging/typing/settings,
   communities, meetups, ideas, bookmarks, tag follows, company watches, profile/privacy toggles, SIRET verification,
-  pipeline takes, for-you dismissals, and reporting) with `409` until the suspension ends, and a banned
+  pipeline takes, for-you dismissals, deleting posts/comments/reviews/drafts, discarding uploaded files, cancelling
+  network invitations, marking/dismissing notifications, and reporting) with `409` until the suspension ends, and a banned
   account is out of the network and refused joining again; each sanction is recorded in the account's activity log
   (`NETWORK_SANCTIONED`);
 - posts, comments and messages are plain text: the page shows them as text nodes, `@handle` and `#tag` as links it builds, never

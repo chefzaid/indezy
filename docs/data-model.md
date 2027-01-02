@@ -115,7 +115,7 @@ their own natural or surrogate keys instead.
 | `ComplianceDocument` | `compliance_documents` | freelance (by id) | by hand |
 | `CompliancePack` | `compliance_packs`, `compliance_pack_documents` | freelance (by id) | never: revoked or expired links stay listed |
 | `BookingPage` | `booking_pages`, `booking_windows` | freelance (by id), one each | never |
-| `Booking` | `bookings` | freelance (by id) | never: cancelling sets `cancelled_at` |
+| `Booking` | `bookings` | freelance (by id) | never: cancelling sets `cancelled_at`; contact erasure or dormant anonymization scrubs visitor PII (`visitorName`, `visitorEmail`, `visitorCompany`, `visitorPhone`, `message`, `cancelToken`, `contactId`) |
 | `Webhook` | `webhooks`, `webhook_events` | freelance (by id) | by hand |
 | `WebhookDelivery` | `webhook_deliveries` | webhook (by id) | 30 days after it settles, or with its webhook |
 | `AccountSession` | `account_sessions` | user (by id) | nightly, 30 days after it ended or expired |
@@ -196,7 +196,7 @@ their own natural or surrogate keys instead.
 | `NetworkConversationMember` | `network_conversation_members` | conversation and member (by id) | on leaving a group, or with its account |
 | `NetworkMessage` | `network_messages` (embeds `NetworkOpportunityCard` and `NetworkLinkPreview`) | conversation and sender (by id) | never: deleting within 15 minutes, or by the moderators, empties it and sets `deleted_at`; kept with its sender's account |
 | `NetworkMessageReaction` | `network_message_reactions` | member and message (by id) | by hand, when its message is deleted, or with its account |
-| `Testimonial` | `testimonials` | freelance (by id); a contact (by id) or an external person by name and email, asked through a hashed one-time link | by hand, with its contact, or with its account; an expired request stays |
+| `Testimonial` | `testimonials` | freelance (by id); a contact (by id) or an external person by name and email, asked through a hashed one-time link | by hand, with its contact (or matched by email/`recipientName`/`authorName` on erasure/dormant anonymization), or with its account; an expired request stays |
 
 Element collections (`user_skills`, `interview_step_checklist`, `invoice_lines`, `booking_windows`...) hold simple
 values owned by one row and go with it. Use them for owned scalar lists; use an entity when values need identity,

@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { DEFAULT_BASE, addressOfForm, cvQuery, hostPermissionPattern, isWebPage, normalizeBase, parseContentDispositionFilename, postingQuery, POSTING_ENCODED_MAX, resolveCvProfileSaveAction } from '../links.js';
+import { DEFAULT_BASE, addressOfForm, cvQuery, hostPermissionPattern, isWebPage, normalizeBase, normalizeMimeType, parseContentDispositionFilename, postingQuery, POSTING_ENCODED_MAX, resolveCvProfileSaveAction } from '../links.js';
 
 test('keeps an Indezy address over HTTPS, or a local one, without path', () => {
   assert.equal(normalizeBase(' https://indezy.example.com/ '), 'https://indezy.example.com');
@@ -97,4 +97,11 @@ test('extracts safe filenames from RFC 5987 and quoted Content-Disposition heade
   assert.equal(parseContentDispositionFilename("attachment; filename*=UTF-8''%E0%A4%A; filename=\"safe.pdf\""), 'safe.pdf');
   assert.equal(parseContentDispositionFilename(''), null);
   assert.equal(parseContentDispositionFilename(null), null);
+});
+
+test('strips MIME type parameters for CV attachment File objects', () => {
+  assert.equal(normalizeMimeType('application/pdf; charset=binary'), 'application/pdf');
+  assert.equal(normalizeMimeType('Application/Vnd.Oasis.OpenDocument.Text; charset=utf-8'), 'application/vnd.oasis.opendocument.text');
+  assert.equal(normalizeMimeType(''), 'application/pdf');
+  assert.equal(normalizeMimeType(null), 'application/pdf');
 });
