@@ -42,7 +42,7 @@ A page open when its session ends (signed out from another device, or expired) t
 - **New offers**: **Count new offers next to Offers in the menu**.
 - **Notifications on this device**: turn on **Web Push** browser notifications (up to 10 devices per account) for instant alerts across all 8 categories: network activity, messages, interviews, follow-ups, matching offers, booked calls, activity reports, and invoices.
 
-Reminders of interviews, follow-ups and opportunities gone quiet always show on the dashboard. Each saved search sets its own emails (see [Offers](/help/offers)). Network notifications are set kind by kind in **Profile → Network** (see [Network](/help/network)). Every email has a one-click unsubscribe link.
+Reminders of interviews, follow-ups and opportunities gone quiet always show on the dashboard. Each saved search sets its own emails (see [Offers](/help/offers)). Network notifications can be configured kind by kind directly here in **Profile → Notifications** as well as in **Profile → Network** (see [Network](/help/network)). Every email has a one-click unsubscribe link.
 
 ## Privacy: all your consents
 

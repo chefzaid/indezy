@@ -462,7 +462,7 @@ off the public profile, and the profile's lists show them at once. Each record a
 another fails (the profile holding 100 positions or schools says so), the dialog stays open and trying again adds only
 those still missing, never one twice.
 
-Without AI (none set up, the allowance spent, the provider down), the CV goes to `POST /api/users/profile-import/cv` (both `/profile-import/cv` and `/profile-import/linkedin` scan uploads with ClamAV when `INDEZY_CLAMAV_HOST` is configured),
+Without AI (none set up, the allowance spent, the provider down), the CV goes to `POST /api/users/profile-import/cv` (both `/api/users/profile-import/cv` and `/api/users/profile-import/linkedin` scan uploads with ClamAV when `INDEZY_CLAMAV_HOST` is configured),
 read by `CvTextReader` from its text: the phone, links and town (after a postal code, or before ", France") by their
 patterns; the name and title from the first lines; the sections by their usual headings in French and English
 ("Profil", "Compétences", "Expérience professionnelle", "Formation", "Langues", "Certifications"); each position by its

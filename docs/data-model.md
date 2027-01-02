@@ -68,8 +68,8 @@ their own natural or surrogate keys instead.
 
 | Entity | Tables | Owned by | Deleted |
 | --- | --- | --- | --- |
-| `User` | `users`, `user_skills`, `user_skill_details`, `user_languages` | the account itself | never: `deleted_at` marks a soft-deleted account, `disabled_at` one an administrator disabled |
-| `Freelance` | `freelances` | the account with the same email | never by the app; its mapping cascades to its projects, clients, contacts and sources |
+| `User` | `users`, `user_skills`, `user_skill_details`, `user_languages` | the account itself | hard-deleted by nightly `AccountPurge` after the 30-day `deleted_at` hold (`disabled_at` marks an administrator-disabled account) |
+| `Freelance` | `freelances` | the account with the same email | hard-deleted by `AccountPurge` alongside its `User` after the 30-day hold; its mapping cascades to its projects, clients, contacts and sources |
 | `Project` | `projects`, `project_documents`, `project_contract_checks` | freelance | by hand or in bulk (see [Ownership Rules](#ownership-rules)) |
 | `InterviewStep` | `interview_steps`, `interview_step_checklist` | project | by hand, or with its project (cascade) |
 | `ProjectNote` | `project_notes` | project | by hand, or with its project |

@@ -144,3 +144,13 @@ test('strips MIME type parameters and resolves validated CV MIME types', () => {
   assert.equal(resolveCvMimeType('text/html; charset=utf-8', 'cv.pdf'), null);
   assert.equal(resolveCvMimeType('application/json', 'cv.pdf'), null);
 });
+
+test('handles parameterized MIME types, empty stems, trailing dots, and escaped quotes in CV filenames', () => {
+  assert.equal(
+    ensureCvFilename('cv.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document; charset=binary'),
+    'cv.docx'
+  );
+  assert.equal(ensureCvFilename('.docx', 'application/pdf'), 'cv.pdf');
+  assert.equal(ensureCvFilename('Jean..docx', 'application/pdf'), 'Jean.pdf');
+  assert.equal(parseContentDispositionFilename('attachment; filename="cv \\"2026\\".pdf"'), 'cv "2026".pdf');
+});

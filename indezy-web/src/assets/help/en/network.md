@@ -77,7 +77,7 @@ You start 20 new conversations or groups a day at most and send 10 message reque
 
 The **Notifications** tab tells you who followed you, reacted, commented, mentioned you or reposted. Filter by **Unread**, **Mentions**, **Comments and replies**, **Reactions and reposts** or **Follows**, then **Mark all as read**. A notification's menu deletes it or turns its kind off.
 
-In **Profile → Network**, each kind is set to **Off**, **In the app** or **Email too** (one grouped email, at most every three hours). Emails for messages unread for an hour are set in **Profile → Notifications** (see [Account](/help/account)).
+In **Profile → Notifications** (and in **Profile → Network**), each kind is set to **Off**, **In the app** or **Email too** (one grouped email, at most every three hours). Emails for messages unread for an hour are set in **Profile → Notifications** (see [Account](/help/account)).
 
 In **Profile → Notifications**, **Notifications on this device** pushes your notifications, new messages, an interview starting within the hour and, on weekday mornings, the follow-ups due to the browser you are in, even with Indezy closed, once the browser allows it. Turn it on in each browser you use, ten at most: to add another, turn it off in one first; a muted conversation sends none. Below it, untick what you do not want pushed: network notifications, new messages, interviews, follow-ups, saved searches' new offers (at most hourly), bookings, activity reports, or invoices.
 

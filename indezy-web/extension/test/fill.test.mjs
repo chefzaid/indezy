@@ -1140,3 +1140,76 @@ test('guards third-party company, period/currency rates, project start dates, no
     delete globalThis.document;
   }
 });
+
+test('guards type="tel" non-phone fields, company linkedin/github, billing/shipping/fax autocomplete, budget availability, and billing/client emails', () => {
+  const makeField = (attrs = {}) => ({
+    tagName: 'INPUT',
+    type: attrs.type ?? 'text',
+    name: attrs.name ?? '',
+    id: attrs.id ?? '',
+    placeholder: attrs.placeholder ?? '',
+    value: '',
+    disabled: false,
+    readOnly: false,
+    offsetParent: {},
+    files: [],
+    labels: attrs.label ? [{ textContent: attrs.label }] : [],
+    getAttribute: key => attrs[key] ?? null,
+    dispatchEvent: () => true
+  });
+  const tjmTel = makeField({ type: 'tel', name: 'tjm', placeholder: 'TJM souhaité' });
+  const siretTel = makeField({ type: 'tel', name: 'siret' });
+  const postalTel = makeField({ type: 'tel', name: 'postal_code' });
+  const faxTel = makeField({ type: 'tel', name: 'fax' });
+  const companyLinkedin = makeField({ type: 'url', name: 'company_linkedin' });
+  const recruiterLinkedin = makeField({ name: 'recruiter_linkedin', label: 'LinkedIn du recruteur' });
+  const companyGithub = makeField({ type: 'url', name: 'company_github' });
+  const billingAddr = makeField({ name: 'addr', autocomplete: 'billing street-address' });
+  const shippingCity = makeField({ name: 'city', autocomplete: 'shipping address-level2' });
+  const faxAuto = makeField({ type: 'tel', name: 'contact', autocomplete: 'fax tel' });
+  const availBudget = makeField({ name: 'available_budget', placeholder: 'Available budget' });
+  const billingEmail = makeField({ type: 'email', name: 'billing_email', label: 'Email de facturation' });
+  const clientEmail = makeField({ type: 'email', name: 'client_email', label: 'Client email' });
+  const personalPhone = makeField({ type: 'tel', name: 'mobile' });
+  const personalLinkedin = makeField({ type: 'url', name: 'linkedin_profile' });
+  const personalEmail = makeField({ type: 'email', name: 'work_email' });
+
+  globalThis.document = {
+    querySelectorAll: selector => {
+      if (selector === 'input') {
+        return [
+          tjmTel, siretTel, postalTel, faxTel, companyLinkedin, recruiterLinkedin, companyGithub,
+          billingAddr, shippingCity, faxAuto, availBudget, billingEmail, clientEmail,
+          personalPhone, personalLinkedin, personalEmail
+        ];
+      }
+      return [];
+    }
+  };
+  try {
+    const filled = fillFields(valuesOf({
+      phone: '+33612345678', targetDailyRate: 750, linkedin: 'https://linkedin.com/in/jean',
+      github: 'https://github.com/jean', address: '10 rue de Paris', city: 'Lyon',
+      availabilityDate: '2027-03-01', email: 'jean@dupont.fr'
+    }));
+    assert.equal(filled, 4);
+    assert.equal(tjmTel.value, '750');
+    assert.equal(siretTel.value, '');
+    assert.equal(postalTel.value, '');
+    assert.equal(faxTel.value, '');
+    assert.equal(companyLinkedin.value, '');
+    assert.equal(recruiterLinkedin.value, '');
+    assert.equal(companyGithub.value, '');
+    assert.equal(billingAddr.value, '');
+    assert.equal(shippingCity.value, '');
+    assert.equal(faxAuto.value, '');
+    assert.equal(availBudget.value, '');
+    assert.equal(billingEmail.value, '');
+    assert.equal(clientEmail.value, '');
+    assert.equal(personalPhone.value, '+33612345678');
+    assert.equal(personalLinkedin.value, 'https://linkedin.com/in/jean');
+    assert.equal(personalEmail.value, 'jean@dupont.fr');
+  } finally {
+    delete globalThis.document;
+  }
+});

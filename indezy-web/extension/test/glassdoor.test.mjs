@@ -288,6 +288,32 @@ test('extracts French and English Glassdoor summary metrics from visible text', 
   assert.equal(frAvisDesEmployes.overallRating, 4.1);
   assert.equal(frAvisDesEmployes.reviewCount, 850);
 
+  const enEmployeeReviewsFor = parseGlassdoorSnapshot({
+    title: 'Employee Reviews for Acme Corp | Glassdoor',
+    text: '4.2 stars · 1,234 Glassdoor reviews',
+    url: 'https://www.glassdoor.com/Reviews/Acme-Corp.htm'
+  });
+  assert.equal(enEmployeeReviewsFor.companyName, 'Acme Corp');
+  assert.equal(enEmployeeReviewsFor.overallRating, 4.2);
+  assert.equal(enEmployeeReviewsFor.reviewCount, 1234);
+
+  const enSalariesAt = parseGlassdoorSnapshot({
+    title: 'Salaries at Capgemini | Glassdoor',
+    text: 'Note: 4,2 étoiles · 85 % approuvent le télétravail',
+    url: 'https://www.glassdoor.com/Salary/Capgemini.htm'
+  });
+  assert.equal(enSalariesAt.companyName, 'Capgemini');
+  assert.equal(enSalariesAt.overallRating, 4.2);
+  assert.equal(enSalariesAt.ceoApprovalPercent, null);
+
+  const frSurLaSociete = parseGlassdoorSnapshot({
+    title: 'Avis sur la société Sopra Steria | Glassdoor',
+    text: '3,9 étoiles · 500 avis',
+    url: 'https://www.glassdoor.fr/Avis/Sopra-Steria.htm'
+  });
+  assert.equal(frSurLaSociete.companyName, 'Sopra Steria');
+  assert.equal(frSurLaSociete.overallRating, 3.9);
+
   const merged = mergeGlassdoorSnapshots(
     { source: 'GLASSDOOR', companyName: null, overallRating: 4.1, recommendPercent: null, ceoApprovalPercent: null, reviewCount: null, sourceUrl: 'https://www.glassdoor.com/Overview/Acme.htm' },
     { source: 'GLASSDOOR', companyName: 'Acme', overallRating: 3.9, recommendPercent: 81, ceoApprovalPercent: 88, reviewCount: 540, sourceUrl: 'https://www.glassdoor.com/Overview/Acme.htm' }

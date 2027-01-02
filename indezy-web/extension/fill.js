@@ -72,6 +72,7 @@ export function fillFields(values, cv) {
   };
   const SKIP_AUTOCOMPLETE = new Set([
     'username', 'current-password', 'new-password', 'one-time-code',
+    'fax', 'pager',
     'honorific-prefix', 'honorific-suffix', 'additional-name', 'nickname', 'sex', 'language', 'impp', 'photo',
     'postal-code', 'address-level1', 'address-level3', 'address-level4', 'address-line2', 'address-line3',
     'country', 'country-name', 'tel-country-code', 'tel-area-code', 'tel-extension',
@@ -82,8 +83,11 @@ export function fillFields(values, cv) {
   const NON_PERSONAL_LOCATION = /\b(company|entreprise|societe|organi[sz]ation|client|employer|employeur|agency|agence|office|bureau|work|travail|mission|project|projet|site|campus|branch|filiale|billing|facturation|shipping|livraison|delivery|headquarters|siege|ip|mac|wallet|web|url|server|serveur|host|hote|btc|eth|crypto|dns|network|reseau)\b/;
   const NON_PERSONAL_TITLE = /\b(mission|project|projet|offer|offre|document|doc|file|fichier|article|post|page|book|livre|course|formation|civilit[ey]|salutation|honorific|prefix|courtesy|courtoisie|m\.?\/?mme|mr\.?\/?ms|company|entreprise|client|ticket|issue|subject|objet)\b/;
   const THIRD_PARTY_CONTACT = /\b(manager|recruiter|recruteur|reference|referee|emergency|urgence|responsable|referent|employer|employeur)\b/;
+  const NON_PERSONAL_CONTACT = /\b(billing|facturation|client|cliente|company|entreprise|societe|accounting|comptabilite|support|hr|rh|invoices?|factures?)\b/;
+  const NON_PERSONAL_SOCIAL = /\b(company|entreprise|societe|organi[sz]ation|client|employer|employeur|agency|agence|recruiter|recruteur|manager|reference|referee)\b/;
+  const NON_PERSONAL_PHONE = /\b(fax|telecopie|siret|siren|tva|vat|iban|bic|postal|zip|code.?postal|cp|naf|ape|tjm|rate|budget|salary|salaire|amount|montant)\b/;
   const NON_PERSONAL_COMPANY = /\b(client|cliente|target|cible|agency|agence|recruiter|recruteur|previous|former|past|precedente?|ancienne?|employer|employeur|partner|partenaire|customer|prospect|vendor|supplier|fournisseur|intermediaire|esn|ssii)\b/;
-  const NON_PERSONAL_AVAILABILITY = /\b(project|projet|mission|offer|offre|job|contract|contrat|education|formation|school|ecole|study|etude|experience|employment|emploi|course|degree|diplom[ae]|internship|stage|billing|facturation|invoice|facture|warranty|garantie|campaign|campagne)\b/;
+  const NON_PERSONAL_AVAILABILITY = /\b(project|projet|mission|offer|offre|job|contract|contrat|education|formation|school|ecole|study|etude|experience|employment|emploi|course|degree|diplom[ae]|internship|stage|billing|facturation|invoice|facture|warranty|garantie|campaign|campagne|budget|spots?|seats?|slots?|places?|balance|solde|credit|stock|amount|montant|funds?|fonds|hours?|heures?|days?|jours?|status|statut|notes?|comments?|commentaires?)\b/;
   const NON_PERSONAL_SKILLS = /\b(required|requis(?:es?)?|wanted|recherchee?s?|expected|attendue?s?|desired|souhaitee?s?|mandatory|obligatoire|job|offer|offre|mission|position|poste|role)\b/;
   const NON_PERSONAL_URL = /\b(twitter|x|facebook|instagram|tiktok|youtube|company|entreprise|employer|employeur|client|agency|agence|school|ecole|recruiter|recruteur|job|offer|offre|photo|avatar|image|logo|video|calendar|calendly|booking|meeting|cv|resume|curriculum|gitlab|dribbble|behance|stackoverflow|mastodon|bluesky|threads|webhook|callback|api)\b/;
   const NON_CV_FILE = /\b(cover.?letter|lettre|motivation|portfolio|rib|iban|kbis|identity|identite|passport|passeport|id.?card|cni|photo|avatar|logo|invoice|facture|receipt|justificatif|attestation|urssaf|rc.?pro|insurance|assurance|contract|contrat|nda|diplom[ae]|certificat[e]?|transcript|releve)\b/;
@@ -221,8 +225,9 @@ export function fillFields(values, cv) {
       if (auto === 'website' && (ruleKind === 'linkedin' || ruleKind === 'github')) {
         kind = ruleKind;
       } else {
-        kind = auto ?? (type === 'email' ? 'email' : type === 'tel' ? 'phone'
-          : ruleKind ?? (type === 'url' && !NON_PERSONAL_URL.test(text) ? 'website' : undefined));
+        kind = auto ?? (type === 'email' ? 'email'
+          : ruleKind ?? (type === 'tel' && !NON_PERSONAL_PHONE.test(text) ? 'phone'
+            : type === 'url' && !NON_PERSONAL_URL.test(text) ? 'website' : undefined));
       }
       if (kind === 'address' && /\b(e-?mail|courriel|mail)\b/.test(text)) {
         kind = 'email';
@@ -233,7 +238,9 @@ export function fillFields(values, cv) {
       if (kind === 'company' && !auto && (NON_PERSONAL_COMPANY.test(text) || THIRD_PARTY_CONTACT.test(text))) {
         kind = undefined;
       }
-      if ((kind === 'address' || kind === 'city') && !auto && (NON_PERSONAL_LOCATION.test(text) || THIRD_PARTY_CONTACT.test(text))) {
+      if ((kind === 'address' || kind === 'city') &&
+          (autoTokens.includes('billing') || autoTokens.includes('shipping') ||
+            (!auto && (NON_PERSONAL_LOCATION.test(text) || THIRD_PARTY_CONTACT.test(text))))) {
         kind = undefined;
       }
       if (kind === 'title' && !auto && (NON_PERSONAL_TITLE.test(text) || THIRD_PARTY_CONTACT.test(text))) {
@@ -245,7 +252,11 @@ export function fillFields(values, cv) {
       if (kind === 'skills' && !auto && NON_PERSONAL_SKILLS.test(text)) {
         kind = undefined;
       }
-      if ((kind === 'email' || kind === 'phone') && (!auto || auto === 'address') && THIRD_PARTY_CONTACT.test(text)) {
+      if ((kind === 'email' || kind === 'phone') && (!auto || auto === 'address') &&
+          (THIRD_PARTY_CONTACT.test(text) || NON_PERSONAL_CONTACT.test(text) || (kind === 'phone' && NON_PERSONAL_PHONE.test(text)))) {
+        kind = undefined;
+      }
+      if ((kind === 'linkedin' || kind === 'github') && !auto && NON_PERSONAL_SOCIAL.test(text)) {
         kind = undefined;
       }
       if (kind === 'website' && !auto && NON_PERSONAL_URL.test(text)) {

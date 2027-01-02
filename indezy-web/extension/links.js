@@ -121,7 +121,8 @@ export function resolveCvProfileSaveAction({
 export function parseContentDispositionFilename(disposition) {
   const header = String(disposition ?? '');
   const encoded = /(?:^|[;\s])filename\*=UTF-8'[^']*'([^;]+)/i.exec(header)?.[1];
-  const quoted = /(?:^|[;\s])filename="([^"]+)"/i.exec(header)?.[1];
+  const quotedRaw = /(?:^|[;\s])filename="((?:\\.|[^"\\])+)"/i.exec(header)?.[1];
+  const quoted = quotedRaw ? quotedRaw.replace(/\\(.)/g, '$1') : undefined;
   const unquoted = /(?:^|[;\s])filename=([^;\s"]+)/i.exec(header)?.[1];
   const plain = quoted ?? unquoted;
   let decoded = null;
@@ -178,7 +179,7 @@ export const MAX_CV_BYTES = 15 * 1024 * 1024;
  * never reject extensionless headers like {@code filename="Mon CV"}).
  */
 export function ensureCvFilename(name, contentType) {
-  const mime = String(contentType ?? '').toLowerCase();
+  const mime = String(contentType ?? '').split(';')[0].trim().toLowerCase();
   const ext = CV_EXTENSION_BY_MIME[mime] ?? 'pdf';
   const clean = String(name ?? '').trim().replace(/\.+$/, '');
   if (!clean) {
@@ -186,10 +187,12 @@ export function ensureCvFilename(name, contentType) {
   }
   const existingExt = /\.([a-z0-9]+)$/i.exec(clean)?.[1]?.toLowerCase() ?? '';
   if (existingExt && CV_MIME_BY_EXTENSION[existingExt] === mime) {
-    return clean;
+    const stem = clean.slice(0, -(existingExt.length + 1)).replace(/\.+$/, '');
+    return `${stem || 'cv'}.${existingExt}`;
   }
   if (existingExt && Object.hasOwn(CV_MIME_BY_EXTENSION, existingExt)) {
-    return `${clean.slice(0, -(existingExt.length + 1))}.${ext}`;
+    const stem = clean.slice(0, -(existingExt.length + 1)).replace(/\.+$/, '');
+    return `${stem || 'cv'}.${ext}`;
   }
   return `${clean}.${ext}`;
 }

@@ -151,7 +151,8 @@ testBtn.addEventListener('click', async () => {
       }
     }
     const credentialsChanged = normalized !== savedBase || typed !== savedToken;
-    const verification = await listProfiles(normalized, typed, true, credentialsChanged);
+    const preserveSelection = !credentialsChanged || cvProfile.value === 'kept' || cvProfile.value === '';
+    const verification = await listProfiles(normalized, typed, preserveSelection, credentialsChanged);
     if (verification === 'ok') {
       status.classList.remove('error');
       status.textContent = chrome.i18n.getMessage('optionsTestOk');

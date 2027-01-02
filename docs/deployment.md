@@ -37,7 +37,7 @@ The API authenticates each request with Indezy's own token, so members with a pa
 `indezy-sso` Middleware, which sends requests to the shared Keycloak OAuth2 Proxy, preserves login return URLs and backend
 `401`s and forwards the signed access token, guards **Continue with SSO**'s exchange (`/api/auth/sso`). Actuator health
 probes and Prometheus metrics listen on the internal management port `8081` (never routed through Traefik), and
-Swagger/OpenAPI docs are disabled in the `kubernetes` profile. `/api/public` skips it: shared links are opened by people without an account, and each request is authorized by its own token (see [Security](./security.md#activity-report-validation-links)). Traefik prefers the longer path. The same file owns the 52 MiB request-body limit and the `indezy-backend` ServersTransport (120 seconds for response headers). TLS uses the cluster's `swirlit-dev-tls` Secret; connection timeouts and HTTP-to-HTTPS redirects are platform settings. `indezy-ingress` publishes Indezy in the Homepage `Applications - PROD` group.
+Swagger/OpenAPI docs are disabled in the `kubernetes` profile (`INDEZY_API_DOCS_ENABLED=false`, `INDEZY_SWAGGER_UI_ENABLED=false`). `/api/public` skips it: shared links are opened by people without an account, and each request is authorized by its own token (see [Security](./security.md#activity-report-validation-links)). Traefik prefers the longer path. The same file owns the 52 MiB request-body limit and the `indezy-backend` ServersTransport (120 seconds for response headers). TLS uses the cluster's `swirlit-dev-tls` Secret; connection timeouts and HTTP-to-HTTPS redirects are platform settings. `indezy-ingress` publishes Indezy in the Homepage `Applications - PROD` group.
 
 The Keycloak issuer, internal JWKS URI and required audience live in `infra/k8s/server.yaml`; identity-provider secrets stay platform-owned.
 
@@ -76,7 +76,8 @@ Onboarding generates missing `apps/indezy/runtime` fields (24 random bytes for t
 The server scans uploaded documents, compliance papers, kept CVs (`/api/users/cv`), billing logos (`/api/users/billing/logo`),
 billing fonts (`/api/users/billing/font`), letterheads (`/api/users/billing/letterhead`), templates (`/api/users/billing/templates`),
 quote terms PDFs (`/api/users/billing/quote-terms-file`), receipt and project-attachment images, profile/LinkedIn CV imports
-(`/api/profile-import/{cv,linkedin}`), AI profile/posting PDFs (`/api/ai/profile-import`, `/api/ai/posting/pdf`),
+(`/api/users/profile-import/{cv,linkedin}`), AI profile/posting PDFs (`/api/ai/profile-import`, `/api/ai/posting/pdf`),
+contract-analysis uploads (`/api/projects/*/contract-analysis`), public Factur-X checker PDFs (`/api/public/tools/facturx-check`),
 profile avatars (`/api/users/avatar`), and workspace JSON imports (`/api/users/import{,/preview}`) with the platform's
 ClamAV, which swirl-cloud runs in `infra` (`k8s/platform/clamav.yaml` there). The `kubernetes` profile calls
 `clamav.infra.svc.cluster.local:3310` (`INDEZY_CLAMAV_HOST`, `INDEZY_CLAMAV_PORT` to change it), and the server's

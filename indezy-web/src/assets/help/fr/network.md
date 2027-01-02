@@ -77,7 +77,7 @@ Vous ouvrez 20 nouvelles conversations ou groupes par jour au plus et envoyez 10
 
 L'onglet **Notifications** dit qui vous suit, réagit, commente, vous mentionne ou republie. Filtrez par **Non lues**, **Mentions**, **Commentaires et réponses**, **Réactions et partages** ou **Abonnements**, puis **Tout marquer comme lu**. Le menu d'une notification la supprime ou désactive ce type.
 
-Dans **Profil → Réseau**, chaque type se règle sur **Désactivé**, **Dans l'appli** ou **E-mail aussi** (un seul e-mail regroupé, au plus toutes les trois heures). Les messages non lus depuis une heure se règlent dans **Profil → Notifications** (voir [Compte](/help/account)).
+Dans **Profil → Notifications** (ainsi que dans **Profil → Réseau**), chaque type se règle sur **Désactivé**, **Dans l'appli** ou **E-mail aussi** (un seul e-mail regroupé, au plus toutes les trois heures). Les messages non lus depuis une heure se règlent dans **Profil → Notifications** (voir [Compte](/help/account)).
 
 Dans **Profil → Notifications**, **Notifications sur cet appareil** envoie vos notifications, vos nouveaux messages, un entretien qui commence dans l'heure et, les matins de semaine, les relances à faire au navigateur où vous êtes, même Indezy fermé, une fois que le navigateur l'autorise. Activez-les dans chaque navigateur que vous utilisez, dix au plus : pour en ajouter un autre, désactivez-les d'abord dans l'un d'eux ; une conversation masquée n'en envoie aucune. En dessous, décochez ce que vous ne voulez pas recevoir : notifications du réseau, nouveaux messages, entretiens, relances, nouvelles offres de vos recherches enregistrées (au plus une fois par heure), réservations, CRA ou factures.
 

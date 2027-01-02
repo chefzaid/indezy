@@ -42,7 +42,7 @@ Une page ouverte quand sa session prend fin (déconnectée depuis un autre appar
 - **Nouvelles offres** : **Compter les nouvelles offres à côté d'Offres dans le menu**.
 - **Notifications sur cet appareil** : activez les notifications **Push web** du navigateur (jusqu'à 10 appareils par compte) pour recevoir en direct les alertes des 8 catégories : activité du réseau, messages, entretiens, relances, offres correspondantes, appels réservés, CRA et factures.
 
-Les rappels d'entretiens, de relances et d'opportunités sans nouvelles s'affichent toujours sur le tableau de bord. Chaque recherche enregistrée règle ses propres e-mails (voir [Offres](/help/offers)). Les notifications du réseau se règlent type par type dans **Profil → Réseau** (voir [Réseau](/help/network)). Chaque e-mail contient un lien de désinscription en un clic.
+Les rappels d'entretiens, de relances et d'opportunités sans nouvelles s'affichent toujours sur le tableau de bord. Chaque recherche enregistrée règle ses propres e-mails (voir [Offres](/help/offers)). Les notifications du réseau se règlent type par type directement ici dans **Profil → Notifications** ainsi que dans **Profil → Réseau** (voir [Réseau](/help/network)). Chaque e-mail contient un lien de désinscription en un clic.
 
 ## Confidentialité : tous vos consentements
 
