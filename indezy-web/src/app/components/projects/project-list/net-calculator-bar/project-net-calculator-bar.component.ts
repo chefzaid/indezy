@@ -36,7 +36,7 @@ import { TranslateModule } from '@ngx-translate/core';
               (change)="incomeTaxRateChange.emit($any($event.target).valueAsNumber)">
             <span matTextSuffix>%</span>
           </mat-form-field>
-          <button mat-icon-button color="primary" (click)="save.emit()"
+          <button mat-icon-button type="button" color="primary" (click)="save.emit()" [disabled]="saving"
             [matTooltip]="'projects.reversion.saveTooltip' | translate" [attr.aria-label]="'projects.reversion.saveTooltip' | translate">
             <mat-icon>save</mat-icon>
           </button>
@@ -60,6 +60,7 @@ export class ProjectNetCalculatorBarComponent {
   @Input() socialChargesRate = 45;
   @Input() knownChargesRate = false;
   @Input() dirty = false;
+  @Input() saving = false;
 
   @Output() readonly reversionRateChange = new EventEmitter<number>();
   @Output() readonly incomeTaxRateChange = new EventEmitter<number>();

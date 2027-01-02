@@ -105,11 +105,14 @@ export class AdminAccountsComponent implements OnInit, OnDestroy {
       confirmKey: disabling ? 'admin.disable' : 'admin.enable',
       danger: disabling
     }).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
-      if (!confirmed) {
+      if (!confirmed || this.toggling.has(account.id)) {
         return;
       }
       this.toggling.add(account.id);
-      this.admin.setDisabled(account.id, disabling).pipe(
+      const req$ = account.version !== undefined
+        ? this.admin.setDisabled(account.id, disabling, account.version)
+        : this.admin.setDisabled(account.id, disabling);
+      req$.pipe(
         finalize(() => this.toggling.delete(account.id)),
         takeUntil(this.destroy$)
       ).subscribe({
@@ -117,7 +120,14 @@ export class AdminAccountsComponent implements OnInit, OnDestroy {
           this.replaceAccount(saved);
           this.notifications.success(disabling ? 'admin.disabledDone' : 'admin.enabledDone');
         },
-        error: () => this.notifications.error('admin.saveError')
+        error: (err: unknown) => {
+          if ((err as { status?: number })?.status === 409) {
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.reload();
+          } else {
+            this.notifications.error('admin.saveError');
+          }
+        }
       });
     });
   }
@@ -137,7 +147,10 @@ export class AdminAccountsComponent implements OnInit, OnDestroy {
         return;
       }
       this.toggling.add(account.id);
-      this.admin.forceSignOut(account.id).pipe(
+      const req$ = account.version !== undefined
+        ? this.admin.forceSignOut(account.id, account.version)
+        : this.admin.forceSignOut(account.id);
+      req$.pipe(
         finalize(() => this.toggling.delete(account.id)),
         takeUntil(this.destroy$)
       ).subscribe({
@@ -145,7 +158,14 @@ export class AdminAccountsComponent implements OnInit, OnDestroy {
           this.replaceAccount(saved);
           this.notifications.success('admin.signedOutDone');
         },
-        error: () => this.notifications.error('admin.saveError')
+        error: (err: unknown) => {
+          if ((err as { status?: number })?.status === 409) {
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.reload();
+          } else {
+            this.notifications.error('admin.saveError');
+          }
+        }
       });
     });
   }
@@ -161,11 +181,14 @@ export class AdminAccountsComponent implements OnInit, OnDestroy {
       confirmKey: 'admin.reset2fa',
       danger: true
     }).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
-      if (!confirmed) {
+      if (!confirmed || this.toggling.has(account.id)) {
         return;
       }
       this.toggling.add(account.id);
-      this.admin.resetTwoFactor(account.id).pipe(
+      const req$ = account.version !== undefined
+        ? this.admin.resetTwoFactor(account.id, account.version)
+        : this.admin.resetTwoFactor(account.id);
+      req$.pipe(
         finalize(() => this.toggling.delete(account.id)),
         takeUntil(this.destroy$)
       ).subscribe({
@@ -173,7 +196,14 @@ export class AdminAccountsComponent implements OnInit, OnDestroy {
           this.replaceAccount(saved);
           this.notifications.success('admin.reset2faDone');
         },
-        error: () => this.notifications.error('admin.saveError')
+        error: (err: unknown) => {
+          if ((err as { status?: number })?.status === 409) {
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.reload();
+          } else {
+            this.notifications.error('admin.saveError');
+          }
+        }
       });
     });
   }

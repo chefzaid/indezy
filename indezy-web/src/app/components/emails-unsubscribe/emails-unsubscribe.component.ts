@@ -12,6 +12,7 @@ import { environment } from '../../../environments/environment';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
 import { PublicSavedSearchEmails } from '../../models/offer.models';
 import { OfferService } from '../../services/offer/offer.service';
+import { UserManagementService } from '../../services/user-management/user-management.service';
 import { PublicPageHeaderComponent } from '../../shared/components/public-page-header/public-page-header.component';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 
@@ -40,6 +41,7 @@ export class EmailsUnsubscribeComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly http = inject(HttpClient);
   private readonly offers = inject(OfferService);
+  private readonly userManagement = inject(UserManagementService, { optional: true });
   private readonly changes = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -114,6 +116,7 @@ export class EmailsUnsubscribeComponent implements OnInit {
     call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: result => {
         this.sending = false;
+        this.userManagement?.syncUserVersion(null);
         if (this.kind === 'saved-search') {
           this.show(result as PublicSavedSearchEmails);
         } else {
@@ -142,6 +145,7 @@ export class EmailsUnsubscribeComponent implements OnInit {
     this.http.post(url, null, this.tokenOptions(false)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: result => {
         this.sending = false;
+        this.userManagement?.syncUserVersion(null);
         this.allStopped = true;
         this.subscribed = false;
         if (this.kind === 'saved-search') {

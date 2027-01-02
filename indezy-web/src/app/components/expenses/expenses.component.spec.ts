@@ -135,10 +135,11 @@ describe('ExpensesComponent', () => {
   it('starts a new expense today in this month, on the first of an earlier one', () => {
     const fixture = create();
     const component = fixture.componentInstance;
+    const now = new Date();
     dialog.open.and.returnValue({ afterClosed: () => of(undefined) } as MatDialogRef<unknown>);
     component.write();
-    expect((dialog.open.calls.mostRecent().args[1] as { data: { spentOn: string } }).data.spentOn).toBe(today.toLocaleDateString('sv'));
-    const earlier = new Date(year, month - 1, 1);
+    expect((dialog.open.calls.mostRecent().args[1] as { data: { spentOn: string } }).data.spentOn).toBe(now.toLocaleDateString('sv'));
+    const earlier = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     component.changeMonth(-1);
     component.write();
     expect((dialog.open.calls.mostRecent().args[1] as { data: { spentOn: string } }).data.spentOn).toBe(earlier.toLocaleDateString('sv'));

@@ -36,6 +36,7 @@ export interface AdminAccount {
   emailVerified?: boolean;
   twoFactorEnabled?: boolean;
   lastLoginAt?: string | null;
+  version?: number;
 }
 
 export interface AdminAccountPage {

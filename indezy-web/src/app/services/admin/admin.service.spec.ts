@@ -93,5 +93,12 @@ describe('AdminService', () => {
     expect(http.expectOne(c => c.url.endsWith('/admin/network/sanctioned')).request.context.get(SILENT_HTTP_ERRORS)).toBeTrue();
     service.liftSanction(9).subscribe();
     expect(http.expectOne(c => c.url.endsWith('/admin/network/sanctioned/9')).request.method).toBe('DELETE');
+
+    service.setDisabled(1, true, 4).subscribe();
+    expect(http.expectOne(c => c.url.endsWith('/admin/accounts/1/disable') && c.params.get('version') === '4').request.method).toBe('POST');
+    service.forceSignOut(1, 5).subscribe();
+    expect(http.expectOne(c => c.url.endsWith('/admin/accounts/1/sign-out') && c.params.get('version') === '5').request.method).toBe('POST');
+    service.resetTwoFactor(1, 6).subscribe();
+    expect(http.expectOne(c => c.url.endsWith('/admin/accounts/1/reset-2fa') && c.params.get('version') === '6').request.method).toBe('POST');
   });
 });

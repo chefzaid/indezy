@@ -44,7 +44,7 @@
             </div>
             <app-mission-end-action [project]="mission" (changed)="onChanged($event)"></app-mission-end-action>
           </div>
-          <app-activity-report-card [project]="mission"></app-activity-report-card>
+          <app-activity-report-card [project]="mission" (projectChanged)="load()"></app-activity-report-card>
         </section>
       } @empty {
         <div class="empty" data-no-active-mission>

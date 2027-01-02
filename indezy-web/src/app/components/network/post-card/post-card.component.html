@@ -69,14 +69,14 @@
             <mat-icon>refresh</mat-icon>{{ 'network.post.refreshPreview' | translate }}
           </button>
         }
-        <button mat-menu-item type="button" (click)="togglePin()" data-post-pin>
+        <button mat-menu-item type="button" (click)="togglePin()" [disabled]="togglingPin" data-post-pin>
           <mat-icon>{{ pinned ? 'push_pin' : 'keep' }}</mat-icon>{{ (pinned ? 'network.post.unpin' : 'network.post.pin') | translate }}
         </button>
-        <button mat-menu-item type="button" (click)="toggleRepostsOff()" data-post-reposts-off>
+        <button mat-menu-item type="button" (click)="toggleRepostsOff()" [disabled]="togglingRepostsOff" data-post-reposts-off>
           <mat-icon>{{ post.repostsOff ? 'repeat' : 'repeat_one' }}</mat-icon>
           {{ (post.repostsOff ? 'network.post.repostsOn' : 'network.post.repostsOff') | translate }}
         </button>
-        <button mat-menu-item type="button" (click)="toggleClosed()" data-post-close-comments>
+        <button mat-menu-item type="button" (click)="toggleClosed()" [disabled]="togglingClosed" data-post-close-comments>
           <mat-icon>{{ post.commentsClosed ? 'chat' : 'speaker_notes_off' }}</mat-icon>
           {{ (post.commentsClosed ? 'network.post.open' : 'network.post.close') | translate }}
         </button>
@@ -98,7 +98,7 @@
       }
       <div class="actions">
         <button mat-button type="button" (click)="editing = null">{{ 'network.post.cancel' | translate }}</button>
-        <button mat-flat-button color="primary" type="submit" [disabled]="!editing.value.trim() || (editKindFields && !editKindFields.valid)" data-post-edit-save>{{ 'common.save' | translate }}</button>
+        <button mat-flat-button color="primary" type="submit" [disabled]="savingEdit || !editing.value.trim() || (editKindFields && !editKindFields.valid)" data-post-edit-save>{{ 'common.save' | translate }}</button>
       </div>
     </form>
   } @else if (post.text) {

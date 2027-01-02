@@ -188,8 +188,12 @@ export class NetworkDraftsComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (confirmed && !this.deletingIds.has(draft.id)) {
         this.deletingIds.add(draft.id);
+        this.changes.markForCheck();
         this.network.deleteDraft(draft.id).pipe(
-          finalize(() => this.deletingIds.delete(draft.id)),
+          finalize(() => {
+            this.deletingIds.delete(draft.id);
+            this.changes.markForCheck();
+          }),
           takeUntilDestroyed(this.destroyRef)
         ).subscribe({
           next: () => {

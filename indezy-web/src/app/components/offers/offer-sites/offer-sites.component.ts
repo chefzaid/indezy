@@ -147,7 +147,7 @@ export class OfferSitesComponent implements OnInit {
     const excluded = !included;
     this.saving.add(site.site);
     this.patch(site.site, { excluded });
-    this.offerService.setSiteExcluded(site.site, excluded).subscribe({
+    this.offerService.setSiteExcluded(site.site, excluded).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.saving.delete(site.site);
         this.notifications.success(excluded ? 'offers.sites.notifications.excluded' : 'offers.sites.notifications.included', 3000,
@@ -165,7 +165,7 @@ export class OfferSitesComponent implements OnInit {
   refresh(site: OfferSiteHealthEntry): void {
     this.refreshing.add(site.site);
     this.changes.markForCheck();
-    this.offerService.refreshSite(site.site).subscribe({
+    this.offerService.refreshSite(site.site).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: answer => {
         this.refreshing.delete(site.site);
         this.patch(site.site, { refreshAvailableAt: answer.refreshAvailableAt });

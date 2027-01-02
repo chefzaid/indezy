@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, OnInit, Output, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -83,6 +84,8 @@ export class BookingLinkComponent implements OnInit {
   converting = new Set<number>();
   renewing = false;
   readonly cancellingIds = new Set<number>();
+  private loadPageSub?: Subscription;
+  private loadCallsSub?: Subscription;
 
   get url(): string | null {
     return this.page?.slug ? `${globalThis.location.origin}/book/${this.page.slug}` : null;
@@ -104,7 +107,8 @@ export class BookingLinkComponent implements OnInit {
   }
 
   private loadPage(): void {
-    this.bookingService.page().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.loadPageSub?.unsubscribe();
+    this.loadPageSub = this.bookingService.page().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: page => this.page = page,
       error: () => this.notifications.error('booking.loadError')
     });
@@ -114,12 +118,12 @@ export class BookingLinkComponent implements OnInit {
     const version = this.page?.settings.version;
     this.dialog.open<BookingSettingsDialogComponent, BookingSettings, BookingSettings>(BookingSettingsDialogComponent, {
       data: this.page!.settings, width: '620px', maxWidth: '95vw'
-    }).afterClosed().subscribe(settings => {
+    }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(settings => {
       if (!settings) {
         return;
       }
       const payload: BookingSettings = version !== undefined ? { ...settings, version } : settings;
-      this.bookingService.save(payload).subscribe({
+      this.bookingService.save(payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: page => {
           this.page = page;
           this.notifications.success('booking.saved');
@@ -127,6 +131,7 @@ export class BookingLinkComponent implements OnInit {
         error: (error: HttpErrorResponse) => {
           if (error.status === 409) {
             this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+              .pipe(takeUntilDestroyed(this.destroyRef))
               .subscribe(() => this.loadPage());
             return;
           }
@@ -153,15 +158,24 @@ export class BookingLinkComponent implements OnInit {
           return;
         }
         this.renewing = true;
-        this.bookingService.renewLink().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        const pageVersion = this.page?.settings.version;
+        const req$ = pageVersion !== undefined
+          ? this.bookingService.renewLink(pageVersion)
+          : this.bookingService.renewLink();
+        req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
           next: page => {
             this.renewing = false;
             this.page = page;
             this.notifications.success('booking.renewed');
           },
-          error: () => {
+          error: (error: unknown) => {
             this.renewing = false;
-            this.notifications.error('booking.saveError');
+            if ((error as { status?: number })?.status === 409) {
+              this.notifications.error('errors.recordChangedMeanwhile');
+              this.loadPage();
+            } else {
+              this.notifications.error('booking.saveError');
+            }
           }
         });
       });
@@ -230,17 +244,26 @@ export class BookingLinkComponent implements OnInit {
 
   private runConvert(call: Booking, createProject: boolean, projectRole: string | null): void {
     this.converting.add(call.id);
-    this.bookingService.convert(call.id, createProject, projectRole).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const req$ = call.version !== undefined
+      ? this.bookingService.convert(call.id, createProject, projectRole, call.version)
+      : this.bookingService.convert(call.id, createProject, projectRole);
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: result => {
         this.converting.delete(call.id);
         this.calls = this.calls.map(item => item.id === call.id ?
           { ...item, contactId: result.contactId, projectId: result.projectId ?? item.projectId } : item);
         this.notifications.success(result.projectId ? 'booking.convertedWithProject' : 'booking.convertedContact');
+        this.loadCalls();
         this.changed.emit();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.converting.delete(call.id);
-        this.notifications.error('booking.convertError');
+        if ((error as { status?: number })?.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.loadCalls();
+        } else {
+          this.notifications.error('booking.convertError');
+        }
       }
     });
   }
@@ -260,7 +283,8 @@ export class BookingLinkComponent implements OnInit {
   }
 
   private loadCalls(): void {
-    this.bookingService.list().subscribe({
+    this.loadCallsSub?.unsubscribe();
+    this.loadCallsSub = this.bookingService.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: calls => this.calls = calls,
       error: () => this.notifications.error('booking.loadError')
     });

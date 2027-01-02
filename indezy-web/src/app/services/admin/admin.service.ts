@@ -1,8 +1,9 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { SILENT_HTTP_ERRORS } from '../../interceptors/error.interceptor';
+import { UserManagementService } from '../user-management/user-management.service';
 import {
   AdminAccount, AdminAccountPage, AdminAccountStatus, AdminOverview, AiSpendSummary, FeatureFlag, FeatureState,
   HelpFeedbackTotals, ModerationQueue, OfferSiteHealth, ReportOutcome, ReportsDashboard, SanctionedMember
@@ -14,6 +15,7 @@ import {
 })
 export class AdminService {
   private readonly API_URL = `${environment.apiUrl}/admin`;
+  private readonly userManagement = inject(UserManagementService, { optional: true });
 
   constructor(private readonly http: HttpClient) {}
 
@@ -29,20 +31,25 @@ export class AdminService {
     return this.http.get<AdminAccountPage>(`${this.API_URL}/accounts`, { params });
   }
 
-  setDisabled(id: number, disabled: boolean): Observable<AdminAccount> {
-    return this.http.post<AdminAccount>(`${this.API_URL}/accounts/${id}/${disabled ? 'disable' : 'enable'}`, null);
+  setDisabled(id: number, disabled: boolean, version?: number): Observable<AdminAccount> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.post<AdminAccount>(`${this.API_URL}/accounts/${id}/${disabled ? 'disable' : 'enable'}`, null, options);
   }
 
-  forceSignOut(id: number): Observable<AdminAccount> {
-    return this.http.post<AdminAccount>(`${this.API_URL}/accounts/${id}/sign-out`, null);
+  forceSignOut(id: number, version?: number): Observable<AdminAccount> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.post<AdminAccount>(`${this.API_URL}/accounts/${id}/sign-out`, null, options);
   }
 
-  resetTwoFactor(id: number): Observable<AdminAccount> {
-    return this.http.post<AdminAccount>(`${this.API_URL}/accounts/${id}/reset-2fa`, null);
+  resetTwoFactor(id: number, version?: number): Observable<AdminAccount> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.post<AdminAccount>(`${this.API_URL}/accounts/${id}/reset-2fa`, null, options)
+      .pipe(tap(() => this.userManagement?.syncUserVersion(null)));
   }
 
   resendVerification(id: number): Observable<void> {
-    return this.http.post<void>(`${this.API_URL}/accounts/${id}/resend-verification`, null);
+    return this.http.post<void>(`${this.API_URL}/accounts/${id}/resend-verification`, null)
+      .pipe(tap(() => this.userManagement?.syncUserVersion(null)));
   }
 
   /** How the help articles' readers answered Was this helpful? in the last 90 days, the most answered first. */

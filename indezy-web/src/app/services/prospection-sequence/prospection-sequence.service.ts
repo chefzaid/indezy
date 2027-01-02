@@ -18,11 +18,13 @@ export class ProspectionSequenceService {
     return this.http.post<ProspectionSequenceView>(this.api, { campaignName, steps, contactIds });
   }
 
-  pause(campaignId: number, recipientId: number): Observable<SequenceRecipientView> {
-    return this.http.post<SequenceRecipientView>(`${this.api}/${campaignId}/recipients/${recipientId}/pause`, {});
+  pause(campaignId: number, recipientId: number, version?: number): Observable<SequenceRecipientView> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.post<SequenceRecipientView>(`${this.api}/${campaignId}/recipients/${recipientId}/pause`, {}, options);
   }
 
-  resume(campaignId: number, recipientId: number): Observable<SequenceRecipientView> {
-    return this.http.post<SequenceRecipientView>(`${this.api}/${campaignId}/recipients/${recipientId}/resume`, {});
+  resume(campaignId: number, recipientId: number, version?: number): Observable<SequenceRecipientView> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.post<SequenceRecipientView>(`${this.api}/${campaignId}/recipients/${recipientId}/resume`, {}, options);
   }
 }

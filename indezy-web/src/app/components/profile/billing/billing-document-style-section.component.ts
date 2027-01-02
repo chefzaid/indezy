@@ -39,7 +39,7 @@ import { TranslateModule } from '@ngx-translate/core';
           <mat-icon>image</mat-icon>{{ (logoId ? 'profile.billing.logoReplace' : 'profile.billing.logoUpload') | translate }}
         </button>
         @if (logoId) {
-          <button mat-button type="button" (click)="logoRemove.emit()" data-billing-logo-remove>{{ 'profile.billing.logoRemove' | translate }}</button>
+          <button mat-button type="button" (click)="logoRemove.emit()" [disabled]="removingFile" data-billing-logo-remove>{{ 'profile.billing.logoRemove' | translate }}</button>
         }
         <span class="hint">{{ 'profile.billing.logoHint' | translate }}</span>
         @if (logoId) {
@@ -83,12 +83,12 @@ import { TranslateModule } from '@ngx-translate/core';
       <div class="terms-file" data-billing-letterhead>
         <input #letterheadInput type="file" hidden accept="application/pdf" (change)="letterheadUpload.emit($event)" data-billing-letterhead-file
           [attr.aria-label]="'profile.billing.letterheadUpload' | translate">
-        <button mat-stroked-button type="button" (click)="letterheadInput.click()" data-billing-letterhead-upload>
+        <button mat-stroked-button type="button" (click)="letterheadInput.click()" [disabled]="uploadingLetterhead" data-billing-letterhead-upload>
           <mat-icon>wallpaper</mat-icon>{{ (letterheadId ? 'profile.billing.letterheadReplace' : 'profile.billing.letterheadUpload') | translate }}
         </button>
         @if (letterheadId) {
           <button mat-button type="button" (click)="letterheadOpen.emit()" data-billing-letterhead-open>{{ 'profile.billing.termsFileOpen' | translate }}</button>
-          <button mat-button type="button" (click)="letterheadRemove.emit()" data-billing-letterhead-remove>{{ 'profile.billing.logoRemove' | translate }}</button>
+          <button mat-button type="button" (click)="letterheadRemove.emit()" [disabled]="removingFile" data-billing-letterhead-remove>{{ 'profile.billing.logoRemove' | translate }}</button>
         }
         <span class="hint">{{ 'profile.billing.letterheadHint' | translate }}</span>
       </div>
@@ -114,7 +114,7 @@ import { TranslateModule } from '@ngx-translate/core';
           <mat-icon>font_download</mat-icon>{{ (fontFamily ? 'profile.billing.fontReplace' : 'profile.billing.fontUpload') | translate }}
         </button>
         @if (fontFamily) {
-          <button mat-button type="button" (click)="fontRemove.emit()" data-billing-font-remove>{{ 'profile.billing.logoRemove' | translate }}</button>
+          <button mat-button type="button" (click)="fontRemove.emit()" [disabled]="removingFile" data-billing-font-remove>{{ 'profile.billing.logoRemove' | translate }}</button>
         }
         <span class="hint">{{ 'profile.billing.fontHint' | translate }}</span>
       </div>
@@ -208,6 +208,8 @@ export class BillingDocumentStyleSectionComponent {
   @Input() uploadingLogo = false;
   @Input() fontFamily: string | null = null;
   @Input() uploadingFont = false;
+  @Input() uploadingLetterhead = false;
+  @Input() removingFile = false;
   @Input() letterheadId: number | null = null;
   @Input() accentTooPale = false;
   @Input() ownQuoteStyle = false;

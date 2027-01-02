@@ -28,7 +28,7 @@
             <mat-slide-toggle [formControl]="privateCommunity" data-community-edit-private>{{ 'network.communities.private' | translate }}</mat-slide-toggle>
             <div class="actions">
               <button mat-button type="button" (click)="editing = false">{{ 'common.cancel' | translate }}</button>
-              <button mat-flat-button color="primary" type="submit" [disabled]="name.invalid" data-community-save>{{ 'common.save' | translate }}</button>
+              <button mat-flat-button color="primary" type="submit" [disabled]="savingEdit || name.invalid || description.invalid" data-community-save>{{ 'common.save' | translate }}</button>
             </div>
           </form>
         } @else {

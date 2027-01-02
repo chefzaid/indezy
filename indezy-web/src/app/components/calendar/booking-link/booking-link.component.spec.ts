@@ -167,6 +167,7 @@ describe('BookingLinkComponent', () => {
     const changed = spyOn(component.changed, 'emit');
     const pending = new Subject<{ clientId: number; contactId: number; projectId: number | null }>();
     service.convert.and.returnValue(pending);
+    service.list.and.returnValue(of([{ ...call, contactId: 20, version: 2 }, past]));
     component.convert(call, false);
     component.convert(call, false);
     expect(service.convert).toHaveBeenCalledTimes(1);
@@ -197,6 +198,7 @@ describe('BookingLinkComponent', () => {
     expect(component.openDaysCount).toBe(0);
     const noCompanyCall: Booking = { ...call, id: 88, company: '   ', projectId: 77 };
     component.calls = [past, noCompanyCall];
+    service.list.and.returnValue(of([past, { ...noCompanyCall, contactId: 33, version: 2 }]));
     dialog.open.and.returnValue({ afterClosed: () => of('') } as never);
     service.convert.and.returnValue(of({ clientId: 10, contactId: 33, projectId: null }));
     component.convert(noCompanyCall, true);
@@ -206,12 +208,26 @@ describe('BookingLinkComponent', () => {
     expect(service.convert).toHaveBeenCalledWith(88, true, null);
     expect(component.calls.find(c => c.id === 88)?.projectId).toBe(77);
 
-    // Versioned booking cancel passes version and reloads on 409 conflict
+    // Versioned booking convert passes version and reloads on 409 conflict
     const versionedCall: Booking = { ...call, id: 91, version: 5 };
+    service.convert.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.convert(versionedCall, false);
+    expect(service.convert).toHaveBeenCalledWith(91, false, null, 5);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+
+    // Versioned booking cancel passes version and reloads on 409 conflict
     confirm.confirm.and.returnValue(of(true));
     service.cancel.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
     component.cancel(versionedCall);
     expect(service.cancel).toHaveBeenCalledWith(91, 5);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+
+    // Versioned booking page renewLink passes version and reloads on 409 conflict
+    component.page = { slug: 'alice', settings: { enabled: true, title: 'Call', durationMinutes: 30, bufferMinutes: 0,
+      minNoticeHours: 2, maxDaysAhead: 30, windows: [], version: 4 } };
+    service.renewLink.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    component.renew();
+    expect(service.renewLink).toHaveBeenCalledWith(4);
     expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
   });
 

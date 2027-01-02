@@ -16,7 +16,7 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { Observable, Subject, debounceTime, forkJoin } from 'rxjs';
+import { Observable, Subject, Subscription, debounceTime, forkJoin } from 'rxjs';
 import { TRANSLATED_PAGINATOR } from '../../shared/i18n/translated-paginator-intl';
 
 import { BillingIdentity, CURRENCY_SYMBOLS, ClientDto, Invoice, Quote, QuoteDraft } from '../../models';
@@ -70,6 +70,8 @@ export class QuotesComponent implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly searchInput$ = new Subject<string>();
   private openingDialog = false;
+  private loadSub?: Subscription;
+  private reloadSub?: Subscription;
 
   readonly filters: QuoteFilter[] = ['ALL', 'DRAFT', 'SENT', 'EXPIRED', 'ACCEPTED', 'REFUSED'];
   private _filter: QuoteFilter = 'ALL';
@@ -212,10 +214,11 @@ export class QuotesComponent implements OnInit {
   }
 
   load(): void {
+    this.loadSub?.unsubscribe();
     this.loading = true;
     this.loadFailed = false;
     this.cdr.markForCheck();
-    forkJoin({ quotes: this.quoteService.list(), billing: this.billingService.identity() })
+    this.loadSub = forkJoin({ quotes: this.quoteService.list(), billing: this.billingService.identity() })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
       next: ({ quotes, billing }) => {
@@ -472,7 +475,8 @@ export class QuotesComponent implements OnInit {
   /** Shows the quote as the server answered, first in the list when new; a refusal says why when the server does. */
   /** The quotes read again, as another tab left them; they stay as they were when they cannot be. */
   private reload(): void {
-    this.quoteService.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: quotes => this.quotes = quotes, error: () => undefined });
+    this.reloadSub?.unsubscribe();
+    this.reloadSub = this.quoteService.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: quotes => this.quotes = quotes, error: () => undefined });
   }
 
   private applyForQuote(quoteId: number, request: Observable<Quote>, successKey: string): void {

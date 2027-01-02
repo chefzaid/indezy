@@ -126,6 +126,7 @@ export class TransitionPlaybookCardComponent implements OnChanges {
   }
 
   private loadPlan(): void {
+    this.loadSub?.unsubscribe();
     const id = this.projectId;
     this.loadSub = this.service.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (p) => {

@@ -246,7 +246,10 @@ export class ProfileWebhooksComponent implements OnInit {
       return;
     }
     this.busy.add(webhook.id);
-    this.webhooks.retryDelivery(webhook.id, delivery.id).pipe(
+    const req$ = delivery.version !== undefined
+      ? this.webhooks.retryDelivery(webhook.id, delivery.id, delivery.version)
+      : this.webhooks.retryDelivery(webhook.id, delivery.id);
+    req$.pipe(
       finalize(() => this.busy.delete(webhook.id)),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({
@@ -257,7 +260,15 @@ export class ProfileWebhooksComponent implements OnInit {
         }
         this.notifications.success('profile.webhooks.retried');
       },
-      error: () => this.notifications.error('profile.webhooks.retryError')
+      error: (err: unknown) => {
+        if ((err as { status?: number })?.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.deliveries.delete(webhook.id);
+          this.showDeliveries(webhook);
+        } else {
+          this.notifications.error('profile.webhooks.retryError');
+        }
+      }
     });
   }
 

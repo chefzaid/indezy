@@ -13,7 +13,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { catchError, concatMap, from, map, of, toArray } from 'rxjs';
+import { Subscription, catchError, concatMap, from, map, of, toArray } from 'rxjs';
 import { SUPPORT_FILES_MAX, SUPPORT_FILE_MAX_BYTES, SUPPORT_KINDS, SupportAttachment, SupportKind, SupportRequest } from '../../models';
 import { NotificationService } from '../../services/notification/notification.service';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
@@ -83,6 +83,7 @@ export class SupportComponent implements OnInit, LeavesUnsaved {
   context = '';
   private pageParam: string | null = null;
   private error: string | null = null;
+  private loadSub?: Subscription;
 
   ngOnInit(): void {
     this.applyQueryParams(this.route.snapshot?.queryParamMap);
@@ -208,6 +209,7 @@ export class SupportComponent implements OnInit, LeavesUnsaved {
       return;
     }
     this.replying.add(request.id);
+    this.changes.markForCheck();
     const req$ = request.version !== undefined
       ? this.support.reply(request.id, body, request.version)
       : this.support.reply(request.id, body);
@@ -271,10 +273,11 @@ export class SupportComponent implements OnInit, LeavesUnsaved {
   }
 
   load(): void {
+    this.loadSub?.unsubscribe();
     this.loading = true;
     this.loadFailed = false;
     this.changes.markForCheck();
-    this.support.mine().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.loadSub = this.support.mine().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: requests => {
         this.requests = requests;
         this.loading = false;

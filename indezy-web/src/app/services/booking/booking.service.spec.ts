@@ -22,6 +22,8 @@ describe('BookingService', () => {
     expect(http.expectOne(c => c.url.endsWith('/users/booking-page')).request.method).toBe('PUT');
     service.renewLink().subscribe();
     expect(http.expectOne(c => c.url.endsWith('/users/booking-page/new-link')).request.method).toBe('POST');
+    service.renewLink(2).subscribe();
+    expect(http.expectOne(c => c.url.endsWith('/users/booking-page/new-link') && c.params.get('version') === '2').request.method).toBe('POST');
     service.list().subscribe();
     http.expectOne(c => c.url.endsWith('/bookings')).flush([]);
     service.cancel(5).subscribe();
@@ -31,6 +33,8 @@ describe('BookingService', () => {
     expect(http.expectOne(c => c.url.endsWith('/bookings/5/convert')).request.body).toEqual({ createProject: false, projectRole: null });
     service.convert(5, true, 'Lead Java').subscribe();
     expect(http.expectOne(c => c.url.endsWith('/bookings/5/convert')).request.body).toEqual({ createProject: true, projectRole: 'Lead Java' });
+    service.convert(5, true, 'Lead Java', 4).subscribe();
+    expect(http.expectOne(c => c.url.endsWith('/bookings/5/convert')).request.body).toEqual({ createProject: true, projectRole: 'Lead Java', version: 4 });
 
     service.downloadBookingIcs(5).subscribe();
     expect(http.expectOne(c => c.url.endsWith('/bookings/5/ics')).request.responseType).toBe('blob');

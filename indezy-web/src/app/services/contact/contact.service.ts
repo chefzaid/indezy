@@ -147,8 +147,9 @@ export class ContactService {
     return this.http.delete<{ cancelled: number }>(`${this.API_URL}/emails/scheduled/campaign/${campaignId}`);
   }
 
-  retryScheduledEmail(id: number): Observable<ScheduledEmail> {
-    return this.http.post<ScheduledEmail>(`${this.API_URL}/emails/scheduled/${id}/retry`, null);
+  retryScheduledEmail(id: number, version?: number): Observable<ScheduledEmail> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.post<ScheduledEmail>(`${this.API_URL}/emails/scheduled/${id}/retry`, null, options);
   }
 
   /** Emails a contact through Indezy; the exchange it is recorded as. */
@@ -171,8 +172,9 @@ export class ContactService {
   }
 
   /** Sorts an answer received in place of the AI; a "not now" one without a day is written back to three months later. */
-  sortAnswer(contactId: number, id: number, replyKind: ReplyKind, writeBackOn: string | null): Observable<ContactInteraction> {
-    return this.http.put<ContactInteraction>(`${this.API_URL}/${contactId}/interactions/${id}/answer`, { replyKind, writeBackOn });
+  sortAnswer(contactId: number, id: number, replyKind: ReplyKind, writeBackOn: string | null, version?: number): Observable<ContactInteraction> {
+    const body = version !== undefined ? { replyKind, writeBackOn, version } : { replyKind, writeBackOn };
+    return this.http.put<ContactInteraction>(`${this.API_URL}/${contactId}/interactions/${id}/answer`, body);
   }
 
   updateInteraction(contactId: number, id: number, interaction: ContactInteraction): Observable<ContactInteraction> {

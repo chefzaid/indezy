@@ -223,7 +223,10 @@ export class CalendarComponent implements OnInit {
 
   private runConvertBooking(booking: Booking, createProject: boolean, projectRole: string | null): void {
     this.converting.add(booking.id);
-    this.bookingService.convert(booking.id, createProject, projectRole).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const req$ = booking.version !== undefined
+      ? this.bookingService.convert(booking.id, createProject, projectRole, booking.version)
+      : this.bookingService.convert(booking.id, createProject, projectRole);
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: result => {
         this.converting.delete(booking.id);
         this.bookings = this.bookings.map(item => item.id === booking.id
@@ -231,13 +234,17 @@ export class CalendarComponent implements OnInit {
         this.notificationService.success(result.projectId ? 'booking.convertedWithProject' : 'booking.convertedContact');
         this.layout();
         this.bookingLink?.reload();
-        if (createProject) {
-          this.load();
-        }
+        this.load();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.converting.delete(booking.id);
-        this.notificationService.error('booking.convertError');
+        if ((error as { status?: number })?.status === 409) {
+          this.notificationService.error('errors.recordChangedMeanwhile');
+          this.load();
+          this.bookingLink?.reload();
+        } else {
+          this.notificationService.error('booking.convertError');
+        }
       }
     });
   }

@@ -193,15 +193,23 @@ export class ProspectionSequencePanelComponent implements OnInit {
   pause(campaignId: number, rec: SequenceRecipientView): void {
     if (this.actingRecipientIds().has(rec.id)) { return; }
     this.setActing(rec.id, true);
-    this.service.pause(campaignId, rec.id).pipe(takeUntilDestroyed(this.destroyRef))
+    const req$ = rec.version !== undefined
+      ? this.service.pause(campaignId, rec.id, rec.version)
+      : this.service.pause(campaignId, rec.id);
+    req$.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.setActing(rec.id, false);
           this.load();
         },
-        error: () => {
+        error: (err: unknown) => {
           this.setActing(rec.id, false);
-          this.notifications.error('prospectionSequences.actionError');
+          if ((err as { status?: number })?.status === 409) {
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.load();
+          } else {
+            this.notifications.error('prospectionSequences.actionError');
+          }
         }
       });
   }
@@ -209,15 +217,23 @@ export class ProspectionSequencePanelComponent implements OnInit {
   resume(campaignId: number, rec: SequenceRecipientView): void {
     if (this.actingRecipientIds().has(rec.id)) { return; }
     this.setActing(rec.id, true);
-    this.service.resume(campaignId, rec.id).pipe(takeUntilDestroyed(this.destroyRef))
+    const req$ = rec.version !== undefined
+      ? this.service.resume(campaignId, rec.id, rec.version)
+      : this.service.resume(campaignId, rec.id);
+    req$.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.setActing(rec.id, false);
           this.load();
         },
-        error: () => {
+        error: (err: unknown) => {
           this.setActing(rec.id, false);
-          this.notifications.error('prospectionSequences.actionError');
+          if ((err as { status?: number })?.status === 409) {
+            this.notifications.error('errors.recordChangedMeanwhile');
+            this.load();
+          } else {
+            this.notifications.error('prospectionSequences.actionError');
+          }
         }
       });
   }

@@ -65,14 +65,14 @@ export class PushToggleComponent implements OnInit {
       this.on = subscribed;
       this.changes.markForCheck();
     });
-    this.push.events().subscribe({
+    this.push.events().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: events => {
         this.events = events;
         this.changes.markForCheck();
       },
       error: () => undefined
     });
-    this.push.key().subscribe({
+    this.push.key().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: key => {
         this.publicKey = key;
         if (!key) {
@@ -88,7 +88,7 @@ export class PushToggleComponent implements OnInit {
   }
 
   private loadDevices(): void {
-    this.push.subscriptions?.().subscribe({
+    this.push.subscriptions?.().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: devices => {
         this.devices = devices;
         this.changes.markForCheck();
@@ -116,7 +116,8 @@ export class PushToggleComponent implements OnInit {
         finalize(() => {
           this.removingDevices.delete(device.id);
           this.changes.markForCheck();
-        })
+        }),
+        takeUntilDestroyed(this.destroyRef)
       ).subscribe({
         next: () => {
           this.devices = this.devices.filter(d => d.id !== device.id);
@@ -136,7 +137,8 @@ export class PushToggleComponent implements OnInit {
       finalize(() => {
         this.testing = false;
         this.changes.markForCheck();
-      })
+      }),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: () => this.notifications.success('profile.push.testSent'),
       error: () => this.notifications.error('profile.push.testError')
@@ -150,7 +152,8 @@ export class PushToggleComponent implements OnInit {
       finalize(() => {
         this.savingEvents.delete(event);
         this.changes.markForCheck();
-      })
+      }),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: events => {
         // This event only: another one's answer may come after it.

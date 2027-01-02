@@ -1,4 +1,5 @@
-import { Component, OnInit, ChangeDetectorRef, ViewChild, ElementRef, OnDestroy, ChangeDetectionStrategy, NgZone, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, ChangeDetectorRef, ViewChild, ElementRef, OnDestroy, ChangeDetectionStrategy, NgZone, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
@@ -162,6 +163,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   private chartTimer: ReturnType<typeof setTimeout> | null = null;
   private destroyed = false;
+  private readonly destroyRef = inject(DestroyRef);
 
   ngOnDestroy(): void {
     this.destroyed = true;
@@ -343,7 +345,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   /** Lets the account arrange the overview's blocks, then saves the layout alone (the other preferences as the server has them). */
   customize(): void {
     this.dialog.open(DashboardCustomizeDialogComponent, { data: this.widgets, width: '480px', maxWidth: '95vw', autoFocus: false })
-      .afterClosed().subscribe((arranged: DashboardWidget[] | undefined) => {
+      .afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((arranged: DashboardWidget[] | undefined) => {
         if (!arranged) {
           return;
         }
@@ -354,7 +356,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
           : (this.users.currentUserVersion?.() ?? this.preferences?.version);
         const payload = version !== undefined ? { dashboardWidgets: arranged, version } : { dashboardWidgets: arranged };
         // The layout alone: preferences read as the dashboard opened would undo a theme changed since.
-        this.users.updateUserPreferences(payload).subscribe({
+        this.users.updateUserPreferences(payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
           next: saved => {
             this.preferences = saved;
             this.notifications.success('dashboard.widgets.saved');
@@ -364,7 +366,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
             const status = (error as { status?: number } | null)?.status;
             if (status === 409) {
               this.notifications.error('errors.recordChangedMeanwhile');
-              this.users.getUserPreferences().subscribe({ next: prefs => this.preferences = prefs, error: () => undefined });
+              this.users.getUserPreferences().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: prefs => this.preferences = prefs, error: () => undefined });
             } else {
               this.notifications.error('dashboard.widgets.saveError');
             }

@@ -195,6 +195,10 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
     this.loadProject();
   }
 
+  onProjectChanged(): void {
+    this.loadProject();
+  }
+
   private loadUserSkills(): void {
     this.userManagementService.getUserProfile(true)
       .pipe(takeUntil(this.destroy$))

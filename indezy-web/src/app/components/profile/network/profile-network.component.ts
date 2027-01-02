@@ -176,10 +176,13 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
     const emailed = this.noticesEmailed.filter(item => item !== type);
     this.savingChannels.add(type);
     this.network.saveNotificationSettings(channel === 'OFF' ? [...off, type] : off, channel === 'EMAIL' ? [...emailed, type] : emailed)
-      .pipe(finalize(() => {
-        this.savingChannels.delete(type);
-        this.changes.markForCheck();
-      }))
+      .pipe(
+        finalize(() => {
+          this.savingChannels.delete(type);
+          this.changes.markForCheck();
+        }),
+        takeUntil(this.destroy$)
+      )
       .subscribe({
         next: settings => {
           this.noticesOff = settings.off;
@@ -290,11 +293,12 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
 
   leave(): void {
     this.confirm.confirm({ messageKey: 'profile.network.leaveConfirm', confirmKey: 'profile.network.leave', danger: true })
+      .pipe(takeUntil(this.destroy$))
       .subscribe(confirmed => {
         if (!confirmed) {
           return;
         }
-        this.network.leave().subscribe({
+        this.network.leave().pipe(takeUntil(this.destroy$)).subscribe({
           next: () => {
             this.membership = { ...this.membership!, joined: false, card: null };
             this.notifications.success('profile.network.left');
@@ -338,7 +342,8 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
       finalize(() => {
         this.savingMessaging.delete(key);
         this.changes.markForCheck();
-      })
+      }),
+      takeUntil(this.destroy$)
     ).subscribe({
       next: settings => {
         // This switch only: another one's answer may come after it.
@@ -413,7 +418,7 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
     this.invitationsApi.resend(inv.id).pipe(finalize(() => {
       this.busyInvitations.delete(inv.id);
       this.changes.markForCheck();
-    })).subscribe({
+    }), takeUntil(this.destroy$)).subscribe({
       next: updated => {
         this.sentInvitations = (this.sentInvitations ?? []).map(item => item.id === inv.id ? updated : item);
         this.notifications.success('network.invite.resent');
@@ -440,7 +445,7 @@ export class ProfileNetworkComponent implements OnInit, OnDestroy {
       this.invitationsApi.cancel(inv.id).pipe(finalize(() => {
         this.busyInvitations.delete(inv.id);
         this.changes.markForCheck();
-      })).subscribe({
+      }), takeUntil(this.destroy$)).subscribe({
         next: () => {
           this.sentInvitations = (this.sentInvitations ?? []).filter(item => item.id !== inv.id);
           this.notifications.success('network.invite.cancelled');

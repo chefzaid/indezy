@@ -214,7 +214,10 @@ export class ContactInteractionsComponent implements OnChanges {
     }
     const before = interaction.replyKind;
     this.busyInteractionIds.add(interaction.id);
-    this.contactService.sortAnswer(this.contactId, interaction.id, kind, writeBackOn).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const req$ = interaction.version !== undefined
+      ? this.contactService.sortAnswer(this.contactId, interaction.id, kind, writeBackOn, interaction.version)
+      : this.contactService.sortAnswer(this.contactId, interaction.id, kind, writeBackOn);
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: sorted => {
         this.busyInteractionIds.delete(interaction.id!);
         if (this.history) {
@@ -225,9 +228,14 @@ export class ContactInteractionsComponent implements OnChanges {
         }
         this.notificationService.success('contacts.interactions.sorted');
       },
-      error: () => {
+      error: (err: unknown) => {
         this.busyInteractionIds.delete(interaction.id!);
-        this.notificationService.error('contacts.interactions.sortError');
+        if ((err as { status?: number })?.status === 409) {
+          this.notificationService.error('errors.recordChangedMeanwhile');
+          this.load();
+        } else {
+          this.notificationService.error('contacts.interactions.sortError');
+        }
       }
     });
   }

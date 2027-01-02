@@ -77,5 +77,17 @@ describe('ProspectionSequencePanelComponent', () => {
     comp.pause(7, rec);
     comp.resume(7, rec);
     comp.load();
+
+    // Versioned pause & resume pass version and reload on 409 conflict
+    const versionedRec = { ...rec, version: 3 };
+    service.list.and.returnValue(of([]));
+    service.pause.and.returnValue(throwError(() => ({ status: 409 })));
+    comp.pause(7, versionedRec);
+    expect(service.pause).toHaveBeenCalledWith(7, 11, 3);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+
+    service.resume.and.returnValue(throwError(() => ({ status: 409 })));
+    comp.resume(7, versionedRec);
+    expect(service.resume).toHaveBeenCalledWith(7, 11, 3);
   });
 });

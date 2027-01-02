@@ -86,12 +86,14 @@ export class AuthService {
 
   /** Sends the confirmation link again (the answer is the same whether the address has an account or not). */
   resendVerification(email: string): Observable<void> {
-    return this.http.post<void>(`${this.API_URL}/verify-email/resend`, { email });
+    return this.http.post<void>(`${this.API_URL}/verify-email/resend`, { email })
+      .pipe(tap(() => this.userManagement?.syncUserVersion(null)));
   }
 
   /** Sends a link to set a new password (the answer is the same whether the address has an account or not). */
   forgotPassword(email: string): Observable<void> {
-    return this.http.post<void>(`${this.API_URL}/password/forgot`, { email });
+    return this.http.post<void>(`${this.API_URL}/password/forgot`, { email })
+      .pipe(tap(() => this.userManagement?.syncUserVersion(null)));
   }
 
   /** Sets the new password from the reset link, and signs in. */

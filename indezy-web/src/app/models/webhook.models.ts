@@ -42,4 +42,5 @@ export interface WebhookDelivery {
   responseStatus: number | null;
   error: string | null;
   createdAt: string;
+  version?: number;
 }

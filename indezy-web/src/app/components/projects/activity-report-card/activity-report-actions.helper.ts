@@ -33,10 +33,16 @@ export function requestSetActivityValidator(
   projectId: number,
   year: number,
   month: number,
-  choice: ActivityValidatorChoice
+  choice: ActivityValidatorChoice,
+  version?: number
 ): Observable<ActivityReport> {
   if (choice.contactId === null) {
-    return reports.setValidator(projectId, year, month, null, null);
+    return version !== undefined
+      ? reports.setValidator(projectId, year, month, null, null, version)
+      : reports.setValidator(projectId, year, month, null, null);
+  }
+  if (version !== undefined) {
+    return reports.setValidator(projectId, year, month, choice.contactId, choice.secondaryContactId, version);
   }
   return choice.secondaryContactId !== undefined
     ? reports.setValidator(projectId, year, month, choice.contactId, choice.secondaryContactId)

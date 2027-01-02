@@ -40,7 +40,13 @@ describe('WebhookService', () => {
     service.retryDelivery(2, 11).subscribe();
     expect(http.expectOne(`${api}/2/deliveries/11/retry`).request.method).toBe('POST');
 
+    service.retryDelivery(2, 11, 7).subscribe();
+    expect(http.expectOne(`${api}/2/deliveries/11/retry?version=7`).request.method).toBe('POST');
+
     service.rotateSecret(2).subscribe();
     expect(http.expectOne(`${api}/2/rotate-secret`).request.method).toBe('POST');
+
+    service.rotateSecret(2, 8).subscribe();
+    expect(http.expectOne(`${api}/2/rotate-secret?version=8`).request.method).toBe('POST');
   });
 });

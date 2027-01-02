@@ -98,6 +98,8 @@ export class InvoicesComponent implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly searchInput$ = new Subject<string>();
   private openingDialog = false;
+  private loadInvoiceableSub?: Subscription;
+  private loadExpenseYearsSub?: Subscription;
 
   readonly filters: InvoiceFilter[] = ['ALL', 'DRAFT', 'ISSUED', 'OVERDUE', 'PAID', 'CREDITED', 'CREDIT_NOTE'];
   private _filter: InvoiceFilter = 'ALL';
@@ -475,7 +477,8 @@ export class InvoicesComponent implements OnInit {
 
   /** A deleted draft of a report frees the month, so the count is read again; it stays as it was when it cannot be. */
   private loadInvoiceable(): void {
-    this.invoiceService.invoiceableReports(true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.loadInvoiceableSub?.unsubscribe();
+    this.loadInvoiceableSub = this.invoiceService.invoiceableReports(true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: reports => {
         this.toInvoice = reports;
         this.cdr.markForCheck();
@@ -489,7 +492,8 @@ export class InvoicesComponent implements OnInit {
     if (!this.expenseService || typeof this.expenseService.list !== 'function') {
       return;
     }
-    this.expenseService.list(undefined, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.loadExpenseYearsSub?.unsubscribe();
+    this.loadExpenseYearsSub = this.expenseService.list(undefined, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: expenses => {
         const summary = summarizeInvoiceExpenses(expenses);
         this.expenseYears = summary.expenseYears;

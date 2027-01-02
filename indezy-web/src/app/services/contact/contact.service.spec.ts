@@ -182,6 +182,13 @@ describe('ContactService', () => {
       .toEqual({ otherId: 6, note: 'Manager' });
     service.unlink(5, 6).subscribe();
     http.expectOne(call => call.url.endsWith('/contacts/5/relations/6') && call.method === 'DELETE').flush(null);
+
+    service.sortAnswer(5, 10, 'INTERESTED', null, 4).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/contacts/5/interactions/10/answer') && call.method === 'PUT').request.body)
+      .toEqual({ replyKind: 'INTERESTED', writeBackOn: null, version: 4 });
+    service.retryScheduledEmail(9, 2).subscribe();
+    expect(http.expectOne(call => call.url.endsWith('/contacts/emails/scheduled/9/retry') && call.params.get('version') === '2').request.method)
+      .toBe('POST');
     http.verify();
   });
 });

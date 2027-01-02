@@ -213,11 +213,11 @@ export class ComplianceComponent implements OnInit {
   share(): void {
     this.dialog.open<ComplianceShareDialogComponent, ComplianceShareDialogData, CompliancePackRequest>(ComplianceShareDialogComponent, {
       data: { documents: this.documents }, width: '520px', maxWidth: '95vw'
-    }).afterClosed().subscribe(request => {
+    }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(request => {
       if (!request) {
         return;
       }
-      this.compliance.share(request).subscribe({
+      this.compliance.share(request).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: created => {
           this.packs = [created.pack, ...this.packs];
           this.sharedLink = { recipient: created.pack.recipient, url: `${globalThis.location.origin}/documents-pack#${created.token}` };

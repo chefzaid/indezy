@@ -60,6 +60,11 @@ describe('ActivityReportService', () => {
     expect(rVal2.request.body).toEqual({ contactId: 11, secondaryContactId: null });
     rVal2.flush({});
 
+    service.setValidator(7, 2026, 5, 11, 12, 3).subscribe();
+    const rVal3 = http.expectOne(req => req.url.endsWith('/projects/7/activity-reports/2026/5/validator') && req.method === 'PUT');
+    expect(rVal3.request.body).toEqual({ contactId: 11, secondaryContactId: 12, version: 3 });
+    rVal3.flush({});
+
     service.renewLink(7, 2026, 5).subscribe();
     http.expectOne(req => req.url.endsWith('/projects/7/activity-reports/2026/5/link') && req.method === 'POST').flush({});
 

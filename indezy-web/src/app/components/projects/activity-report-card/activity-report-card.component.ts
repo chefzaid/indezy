@@ -1,10 +1,12 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  EventEmitter,
   Input,
   LOCALE_ID,
   OnChanges,
   OnDestroy,
+  Output,
   SimpleChanges,
   inject
 } from '@angular/core';
@@ -84,6 +86,7 @@ const BRUSH_ICONS: Record<DayBrush, string> = {
 })
 export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   @Input({ required: true }) project!: ProjectDto;
+  @Output() readonly projectChanged = new EventEmitter<void>();
 
   private readonly reports = inject(ActivityReportService);
   private readonly invoices = inject(InvoiceService);
@@ -253,7 +256,7 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
       this.send();
       return;
     }
-    this.askValidator(true).subscribe(choice => {
+    this.askValidator(true).pipe(takeUntil(this.destroy$)).subscribe(choice => {
       if (choice) {
         this.send(choice.contactId ?? undefined, choice.secondaryContactId ?? undefined);
       }
@@ -262,16 +265,30 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
 
   chooseValidator(): void {
     this.askValidator(false).pipe(
-      switchMap(choice => choice ? reportActions.requestSetActivityValidator(this.reports, this.project.id!, this.year, this.month, choice) : of(null)),
+      switchMap(choice => choice
+        ? reportActions.requestSetActivityValidator(this.reports, this.project.id!, this.year, this.month, choice, this.project.version)
+        : of(null)),
       takeUntil(this.destroy$)
     ).subscribe({
       next: month => {
         if (month && this.report) {
           this.report = lifecycle.mergeActivityReportValidator(this.report, month);
           this.notifications.success('activityReports.validator.saved');
+          this.projectChanged.emit();
         }
       },
-      error: () => this.notifications.error('activityReports.validator.saveError')
+      error: (error: unknown) => {
+        if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .pipe(takeUntil(this.destroy$))
+            .subscribe(() => {
+              this.projectChanged.emit();
+              this.loadMonth();
+            });
+          return;
+        }
+        this.notifications.error('activityReports.validator.saveError');
+      }
     });
   }
 

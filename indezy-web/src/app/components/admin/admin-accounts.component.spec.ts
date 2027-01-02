@@ -202,5 +202,21 @@ describe('AdminAccountsComponent', () => {
     const nameless = { ...alice, firstName: undefined, lastName: undefined } as unknown as AdminAccount;
     component.toggle(nameless);
     expect(confirm.confirm).toHaveBeenCalledWith(jasmine.objectContaining({ messageParams: { name: 'alice@example.com' } }));
+
+    // Versioned admin account mutations pass version and reload on 409 conflict
+    const versioned: AdminAccount = { ...alice, version: 3 };
+    confirm.confirm.and.returnValue(of(true));
+    admin.setDisabled.and.returnValue(throwError(() => ({ status: 409 })));
+    component.toggle(versioned);
+    expect(admin.setDisabled).toHaveBeenCalledWith(1, true, 3);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+
+    admin.forceSignOut.and.returnValue(throwError(() => ({ status: 409 })));
+    component.forceSignOut(versioned);
+    expect(admin.forceSignOut).toHaveBeenCalledWith(1, 3);
+
+    admin.resetTwoFactor.and.returnValue(throwError(() => ({ status: 409 })));
+    component.resetTwoFactor(versioned);
+    expect(admin.resetTwoFactor).toHaveBeenCalledWith(1, 3);
   }));
 });

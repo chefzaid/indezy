@@ -101,6 +101,14 @@ describe('AvailabilityWaitingQueueComponent', () => {
     pending$.complete();
     expect(component.waiting[0].failedAt).toBeNull();
     expect(notifications.success).toHaveBeenCalledWith('availabilityEmails.retried');
+
+    // Versioned retry passes version and reloads on 409 conflict
+    const versionedFailed: ScheduledEmail = { ...failed, version: 2 };
+    contacts.scheduledEmails.and.returnValue(of([]));
+    contacts.retryScheduledEmail.and.returnValue(throwError(() => ({ status: 409 })));
+    component.retryScheduled(versionedFailed);
+    expect(contacts.retryScheduledEmail).toHaveBeenCalledWith(failed.id, 2);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
   });
 
   it('cancels all waiting emails, emits campaignsChanged, handles errors and guards double clicks', () => {

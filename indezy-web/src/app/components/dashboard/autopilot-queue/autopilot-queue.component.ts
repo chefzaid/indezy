@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Injector, OnInit, ProviderToken, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Injector, OnInit, ProviderToken, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -228,6 +229,7 @@ export class AutopilotQueueComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** The drafts being sent, their button disabled meanwhile. */
   readonly sending = new Set<number>();
@@ -246,7 +248,7 @@ export class AutopilotQueueComponent implements OnInit {
   queue: AiAutopilotQueue | null = null;
 
   ngOnInit(): void {
-    this.ai.autopilot().subscribe({
+    this.ai.autopilot().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: queue => {
         this.queue = Array.isArray(queue?.offers) ? queue : null;
         this.changes.markForCheck();
@@ -293,7 +295,8 @@ export class AutopilotQueueComponent implements OnInit {
         return;
       }
       this.dismissingPacks.add(pack.id);
-      this.ai.dismissPack(pack.id).subscribe({
+      this.changes.markForCheck();
+      this.ai.dismissPack(pack.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.dismissingPacks.delete(pack.id);
           if (this.queue) {
@@ -317,7 +320,7 @@ export class AutopilotQueueComponent implements OnInit {
       messageKey: 'dashboard.autopilot.dismissPackConfirm',
       confirmKey: 'dashboard.autopilot.dismiss',
       danger: true
-    }).subscribe(confirmed => {
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (confirmed) {
         run();
       }
@@ -349,7 +352,8 @@ export class AutopilotQueueComponent implements OnInit {
       switchMap(project => (project?.id && projects && noteLines
         ? projects.addProjectNote(project.id, noteLines).pipe(catchError(() => of(null)), map(() => project))
         : of(project))),
-      switchMap(project => this.ai.dismissPack(pack.id).pipe(catchError(() => of(undefined)), map(() => project)))
+      switchMap(project => this.ai.dismissPack(pack.id).pipe(catchError(() => of(undefined)), map(() => project))),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: project => {
         this.importingPacks.delete(pack.id);
@@ -390,7 +394,8 @@ export class AutopilotQueueComponent implements OnInit {
         track: false,
         copy: false,
         language: documentLanguage(this.translate)
-      }))
+      })),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: () => {
         this.sending.delete(draft.id);
@@ -425,7 +430,7 @@ export class AutopilotQueueComponent implements OnInit {
     };
     this.dialog.open<ClientEmailDialogComponent, ClientEmailDialogData, unknown>(ClientEmailDialogComponent,
       { data, width: '640px', maxWidth: '95vw', autoFocus: 'first-tabbable' })
-      .afterClosed().subscribe(sent => {
+      .afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(sent => {
         if (sent && this.queue) {
           this.queue = { ...this.queue, drafts: this.drafts.filter(kept => kept.id !== draft.id) };
           this.changes.markForCheck();
@@ -450,7 +455,8 @@ export class AutopilotQueueComponent implements OnInit {
         this.dismissingDrafts.add(draft.id);
         this.changes.markForCheck();
       }),
-      switchMap(() => this.ai.dismissDraft(draft.id))
+      switchMap(() => this.ai.dismissDraft(draft.id)),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: () => {
         this.dismissingDrafts.delete(draft.id);

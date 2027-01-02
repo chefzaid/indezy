@@ -158,6 +158,8 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   set termsFileId(id: number | null) { this.assets.termsFileId = id; }
   get fontFamily(): string | null { return this.assets.fontFamily; }
   get uploadingFont(): boolean { return this.assets.uploadingFont; }
+  get uploadingLetterhead(): boolean { return this.assets.uploadingLetterhead; }
+  get removingFile(): boolean { return this.assets.removingFile; }
   get letterheadId(): number | null { return this.assets.letterheadId; }
   set letterheadId(id: number | null) { this.assets.letterheadId = id; }
 

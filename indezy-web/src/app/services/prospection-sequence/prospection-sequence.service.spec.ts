@@ -37,7 +37,13 @@ describe('ProspectionSequenceService', () => {
     service.pause(1, 12).subscribe();
     expect(http.expectOne(`${api}/1/recipients/12/pause`).request.method).toBe('POST');
 
+    service.pause(1, 12, 4).subscribe();
+    expect(http.expectOne(`${api}/1/recipients/12/pause?version=4`).request.method).toBe('POST');
+
     service.resume(1, 12).subscribe();
     expect(http.expectOne(`${api}/1/recipients/12/resume`).request.method).toBe('POST');
+
+    service.resume(1, 12, 5).subscribe();
+    expect(http.expectOne(`${api}/1/recipients/12/resume?version=5`).request.method).toBe('POST');
   });
 });

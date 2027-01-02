@@ -23,8 +23,9 @@ export class BookingService {
     return this.http.put<BookingPage>(`${this.API_URL}/users/booking-page`, settings);
   }
 
-  renewLink(): Observable<BookingPage> {
-    return this.http.post<BookingPage>(`${this.API_URL}/users/booking-page/new-link`, null);
+  renewLink(version?: number): Observable<BookingPage> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.post<BookingPage>(`${this.API_URL}/users/booking-page/new-link`, null, options);
   }
 
   list(): Observable<Booking[]> {
@@ -38,9 +39,11 @@ export class BookingService {
   }
 
   /** Creates or links a CRM contact (and optionally a pipeline opportunity) from a booked call. */
-  convert(id: number, createProject = false, projectRole?: string | null): Observable<BookingConvertResult> {
-    return this.http.post<BookingConvertResult>(`${this.API_URL}/bookings/${id}/convert`,
-      { createProject, projectRole: projectRole ?? null });
+  convert(id: number, createProject = false, projectRole?: string | null, version?: number): Observable<BookingConvertResult> {
+    const body = version !== undefined
+      ? { createProject, projectRole: projectRole ?? null, version }
+      : { createProject, projectRole: projectRole ?? null };
+    return this.http.post<BookingConvertResult>(`${this.API_URL}/bookings/${id}/convert`, body);
   }
 
   /** Downloads a single booked call as an authenticated .ics calendar invite. */

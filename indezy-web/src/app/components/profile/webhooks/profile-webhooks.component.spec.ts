@@ -262,6 +262,13 @@ describe('ProfileWebhooksComponent', () => {
     component.retryDelivery(component.list[0], failedDelivery);
     expect(notifications.error).toHaveBeenCalledWith('profile.webhooks.retryError');
 
+    // Versioned delivery retry passes version and reloads deliveries on 409 conflict
+    service.deliveries.and.returnValue(of([failedDelivery]));
+    service.retryDelivery.and.returnValue(failure(409));
+    component.retryDelivery(component.list[0], { ...failedDelivery, version: 6 });
+    expect(service.retryDelivery).toHaveBeenCalledWith(1, failedDelivery.id, 6);
+    expect(notifications.error).toHaveBeenCalledWith('errors.recordChangedMeanwhile');
+
     // Rotate secret: cancel, busy guard, success, error
     confirm.confirm.and.returnValue(of(false));
     component.rotateSecret(component.list[0]);

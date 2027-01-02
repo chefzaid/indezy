@@ -210,11 +210,14 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
     this.career?.reload();
   }
 
+  private loadProfileSub?: Subscription;
+
   loadUserProfile(): void {
+    this.loadProfileSub?.unsubscribe();
     this.isLoading = true;
     this.loadFailed = false;
 
-    this.userManagementService.getUserProfile().subscribe({
+    this.loadProfileSub = this.userManagementService.getUserProfile().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (profile: UserProfile) => {
         this.userProfile = profile;
         this.populateForms(profile);
@@ -282,7 +285,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
     };
 
     const before = this.userProfile;
-    this.userManagementService.updateUserProfile(updatedProfile).subscribe({
+    this.userManagementService.updateUserProfile(updatedProfile).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (profile: UserProfile) => {
         this.userProfile = profile;
         this.authService.updateCurrentUser?.({ firstName: profile.firstName, lastName: profile.lastName });
@@ -293,6 +296,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
         if (suggestionInputsChanged(before, profile)) {
           // What the offer feed's searches are suggested from changed: offer to see them.
           this.notificationService.successWithAction('profile.updateSuccessSuggestions', 'profile.seeSuggestions', 8000)
+            .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(() => this.router.navigate(['/offers'], { state: { openSuggestions: true } }));
         } else {
           this.notificationService.success('profile.updateSuccess');
@@ -303,6 +307,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
         this.isUpdating = false;
         if (error instanceof HttpErrorResponse && error.status === 409) {
           this.notificationService.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
+            .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(() => this.loadUserProfile());
           return;
         }
@@ -333,7 +338,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
     this.isUpdating = true;
     ProfileComponent.downscaleImage(file, ProfileComponent.AVATAR_SIZE)
       .then(blob => {
-        this.userManagementService.uploadAvatar(blob).subscribe({
+        this.userManagementService.uploadAvatar(blob).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
           next: (avatarUrl: string) => {
             if (this.userProfile) {
               this.userProfile = { ...this.userProfile, avatar: avatarUrl };
@@ -410,7 +415,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
       return;
     }
     this.isExporting = true;
-    this.userManagementService.exportUserData().subscribe({
+    this.userManagementService.exportUserData().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (blob: Blob) => {
         this.isExporting = false;
         saveBlob(blob, 'indezy-user-data.json');

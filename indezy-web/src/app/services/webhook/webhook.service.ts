@@ -37,8 +37,9 @@ export class WebhookService {
     return this.http.get<WebhookDelivery[]>(`${this.API_URL}/${id}/deliveries`);
   }
 
-  retryDelivery(webhookId: number, deliveryId: number): Observable<WebhookDelivery> {
-    return this.http.post<WebhookDelivery>(`${this.API_URL}/${webhookId}/deliveries/${deliveryId}/retry`, null);
+  retryDelivery(webhookId: number, deliveryId: number, version?: number): Observable<WebhookDelivery> {
+    const options = version !== undefined ? { params: { version: String(version) } } : {};
+    return this.http.post<WebhookDelivery>(`${this.API_URL}/${webhookId}/deliveries/${deliveryId}/retry`, null, options);
   }
 
   rotateSecret(id: number, version?: number): Observable<CreatedWebhook> {

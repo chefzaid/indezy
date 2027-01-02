@@ -102,11 +102,11 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
   get hasLink(): boolean { return postEngage.hasPostPreviewLink(this.post); }
   startEditing(): void { this.editing = new FormControl(this.post.text, { nonNullable: true, validators: [Validators.required, Validators.maxLength(3000)] }); }
 
-  private savingEdit = false;
+  savingEdit = false;
   private bookmarking = false;
-  private togglingClosed = false;
-  private togglingRepostsOff = false;
-  private togglingPin = false;
+  togglingClosed = false;
+  togglingRepostsOff = false;
+  togglingPin = false;
 
   saveEdit(): void {
     const text = this.editing?.value.trim();

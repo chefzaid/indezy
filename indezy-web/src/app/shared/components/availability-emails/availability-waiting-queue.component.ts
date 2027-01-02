@@ -79,16 +79,24 @@ export class AvailabilityWaitingQueueComponent {
     }
     this.busyEmails.add(email.id);
     this.changes.markForCheck();
-    this.contacts.retryScheduledEmail(email.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const req$ = email.version !== undefined
+      ? this.contacts.retryScheduledEmail(email.id, email.version)
+      : this.contacts.retryScheduledEmail(email.id);
+    req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
         this.busyEmails.delete(email.id);
         this.waiting = this.waiting.map(other => other.id === email.id ? updated : other);
         this.notifications.success('availabilityEmails.retried');
         this.changes.markForCheck();
       },
-      error: () => {
+      error: (err: unknown) => {
         this.busyEmails.delete(email.id);
-        this.notifications.error('availabilityEmails.retryFailed');
+        if ((err as { status?: number })?.status === 409) {
+          this.notifications.error('errors.recordChangedMeanwhile');
+          this.load();
+        } else {
+          this.notifications.error('availabilityEmails.retryFailed');
+        }
         this.changes.markForCheck();
       }
     });

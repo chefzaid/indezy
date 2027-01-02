@@ -8,7 +8,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { TranslateModule } from '@ngx-translate/core';
-import { filter } from 'rxjs';
+import { Subscription, filter } from 'rxjs';
 import { DocumentLanguage, ProfileCv } from '../../../models';
 import { AiService, keptCvErrorKey } from '../../../services/ai/ai.service';
 import { NotificationService } from '../../../services/notification/notification.service';
@@ -89,6 +89,7 @@ export class ProfileCvCardComponent implements OnInit {
   cv: ProfileCv | null = null;
   busy = false;
   readonly languages: DocumentLanguage[] = ['EN', 'FR'];
+  private reloadSub?: Subscription;
 
   /** Whether the kept CV is a Word document, which the AI can translate in its own layout. */
   get word(): boolean {
@@ -102,7 +103,7 @@ export class ProfileCvCardComponent implements OnInit {
     }
     this.busy = true;
     this.changes.markForCheck();
-    this.ai.translateKeptCv(language).subscribe({
+    this.ai.translateKeptCv(language).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: review => {
         this.busy = false;
         this.changes.markForCheck();
@@ -123,7 +124,8 @@ export class ProfileCvCardComponent implements OnInit {
   }
 
   reload(): void {
-    this.cvs.info().subscribe({
+    this.reloadSub?.unsubscribe();
+    this.reloadSub = this.cvs.info().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: cv => this.show(cv),
       error: () => this.show(null)
     });
@@ -133,11 +135,12 @@ export class ProfileCvCardComponent implements OnInit {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file) {
+    if (!file || this.busy) {
       return;
     }
     this.busy = true;
-    this.cvs.keep(file).subscribe({
+    this.changes.markForCheck();
+    this.cvs.keep(file).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: cv => {
         this.busy = false;
         this.notifications.success('profileCv.kept');
@@ -153,7 +156,7 @@ export class ProfileCvCardComponent implements OnInit {
 
   download(): void {
     const name = this.cv?.fileName ?? 'cv.pdf';
-    this.cvs.download().subscribe({
+    this.cvs.download().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blob => saveBlob(blob, name),
       error: () => this.notifications.error('profileCv.downloadError')
     });

@@ -169,6 +169,7 @@ export interface ScheduledEmail {
   failedAt?: string | null;
   /** Short error message recorded when sending failed. */
   lastError?: string | null;
+  version?: number;
 }
 
 /** A contact of an ESN the workspace worked with or heard from, who has an address; those who answered most first. */

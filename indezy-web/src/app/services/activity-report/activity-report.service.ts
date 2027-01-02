@@ -55,8 +55,10 @@ export class ActivityReportService {
   }
 
   /** Chooses or changes who validates the mission's reports (1 or 2 designated contacts); the month as it now reads. */
-  setValidator(projectId: number, year: number, month: number, contactId: number | null, secondaryContactId?: number | null): Observable<ActivityReport> {
-    const body = secondaryContactId !== undefined ? { contactId, secondaryContactId } : { contactId };
+  setValidator(projectId: number, year: number, month: number, contactId: number | null, secondaryContactId?: number | null,
+               version?: number): Observable<ActivityReport> {
+    const base = secondaryContactId !== undefined ? { contactId, secondaryContactId } : { contactId };
+    const body = version !== undefined ? { ...base, version } : base;
     return this.http.put<ActivityReport>(`${this.monthUrl(projectId, year, month)}/validator`, body);
   }
 

@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -138,7 +140,9 @@ export class CvShareDialogComponent {
   private readonly copier = inject(CopyService);
   private readonly translate = inject(TranslateService);
   private readonly changes = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly dialogRef = inject(MatDialogRef<CvShareDialogComponent>, { optional: true });
+  private loadSub?: Subscription;
   readonly data = inject<CvShareData>(MAT_DIALOG_DATA);
 
   readonly dayChoices = [3, 7, 14, 30];
@@ -160,7 +164,8 @@ export class CvShareDialogComponent {
   }
 
   private load(): void {
-    this.service.list().subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.service.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: shares => {
         const cv = this.data.cv;
         this.shares = shares.filter(share => 'profileId' in cv ? share.profileId === cv.profileId : share.versionId === cv.versionId);
@@ -177,7 +182,7 @@ export class CvShareDialogComponent {
     }
     this.sharing = true;
     this.leak = null;
-    this.service.create(this.data.cv, recipient, this.layout, this.days).subscribe({
+    this.service.create(this.data.cv, recipient, this.layout, this.days).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: created => {
         this.sharing = false;
         this.link = { recipient: created.share.recipient, url: `${globalThis.location.origin}/shared-cv#${created.token}` };
@@ -222,13 +227,13 @@ export class CvShareDialogComponent {
       return;
     }
     this.confirm.confirm({ messageKey: 'cvShares.revokeConfirm', messageParams: { recipient: share.recipient }, confirmKey: 'cvShares.revoke',
-      danger: true }).subscribe(confirmed => {
+      danger: true }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (confirmed && !this.busyShareIds.has(share.id)) {
         this.busyShareIds.add(share.id);
         const req$ = share.version !== undefined
           ? this.service.revoke(share.id, share.version)
           : this.service.revoke(share.id);
-        req$.subscribe({
+        req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
           next: () => {
             this.busyShareIds.delete(share.id);
             this.load();
@@ -254,10 +259,10 @@ export class CvShareDialogComponent {
       return;
     }
     this.confirm.confirm({ messageKey: 'cvShares.deleteConfirm', messageParams: { recipient: share.recipient }, confirmKey: 'common.delete',
-      danger: true }).subscribe(confirmed => {
+      danger: true }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (confirmed && !this.busyShareIds.has(share.id)) {
         this.busyShareIds.add(share.id);
-        this.service.delete(share.id).subscribe({
+        this.service.delete(share.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
           next: () => {
             this.busyShareIds.delete(share.id);
             this.load();
