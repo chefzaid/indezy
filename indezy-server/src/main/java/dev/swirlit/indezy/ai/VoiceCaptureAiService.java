@@ -13,17 +13,9 @@ import dev.swirlit.indezy.dto.VoiceCaptureDtos.ParseRequest;
 import dev.swirlit.indezy.dto.VoiceCaptureDtos.ParseResponse;
 import dev.swirlit.indezy.dto.VoiceCaptureDtos.ProjectProposal;
 import dev.swirlit.indezy.exception.FieldRejectedException;
-import dev.swirlit.indezy.exception.ResourceNotFoundException;
-import dev.swirlit.indezy.model.Client;
-import dev.swirlit.indezy.model.Contact;
-import dev.swirlit.indezy.model.ContactInteraction;
-import dev.swirlit.indezy.model.Freelance;
-import dev.swirlit.indezy.model.InterviewStep;
-import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.enums.InteractionChannel;
 import dev.swirlit.indezy.model.enums.InteractionDirection;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
-import dev.swirlit.indezy.model.enums.StepStatus;
 import dev.swirlit.indezy.repository.ClientRepository;
 import dev.swirlit.indezy.repository.ContactInteractionRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
@@ -48,7 +40,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
-import static dev.swirlit.indezy.ai.VoiceCaptureDeterministicParser.blankToNull;
 import static dev.swirlit.indezy.ai.VoiceCaptureDeterministicParser.fold;
 import static dev.swirlit.indezy.ai.VoiceCaptureDeterministicParser.fromAi;
 import static dev.swirlit.indezy.ai.VoiceCaptureDeterministicParser.matchClient;
@@ -65,7 +56,7 @@ import static dev.swirlit.indezy.ai.VoiceCaptureDeterministicParser.scoreContact
 @RequiredArgsConstructor
 public class VoiceCaptureAiService {
 
-    private static final java.time.ZoneId PARIS = java.time.ZoneId.of("Europe/Paris");
+    static final java.time.ZoneId PARIS = java.time.ZoneId.of("Europe/Paris");
     private static final long MAX_AI_TOKENS = 1200;
     private static final int MAX_CANDIDATES = 5;
 
@@ -82,14 +73,14 @@ public class VoiceCaptureAiService {
         Return null for fields not mentioned.
         """;
 
-    private final ClientRepository clients;
-    private final ContactRepository contacts;
-    private final ProjectRepository projects;
-    private final ContactInteractionRepository interactions;
-    private final InterviewStepRepository steps;
-    private final FreelanceRepository freelances;
+    final ClientRepository clients;
+    final ContactRepository contacts;
+    final ProjectRepository projects;
+    final ContactInteractionRepository interactions;
+    final InterviewStepRepository steps;
+    final FreelanceRepository freelances;
     private AiService ai;
-    private dev.swirlit.indezy.service.ProjectService projectService;
+    dev.swirlit.indezy.service.ProjectService projectService;
     private Transactions transactions = Transactions.inline();
 
     @Autowired(required = false)
@@ -155,7 +146,7 @@ public class VoiceCaptureAiService {
         return buildProposal(usedAi, extracted, ctx.clients(), ctx.contacts(), ctx.project(), ctx.contact());
     }
 
-    private Clock clock = Clock.systemUTC();
+    Clock clock = Clock.systemUTC();
 
     @Autowired(required = false)
     void setClock(Clock clock) {
@@ -173,185 +164,7 @@ public class VoiceCaptureAiService {
     /** Atomically persists the user-confirmed CRM entities in one transaction, enforcing an optional version on an updated project. */
     @Transactional
     public CommitResponse commit(Long freelanceId, CommitRequest req, Long projectVersion) {
-        Freelance freelance = freelances.findById(freelanceId)
-            .orElseThrow(() -> new ResourceNotFoundException("Freelance workspace not found"));
-
-        Client resolvedClient = resolveOrCreateClient(freelance, req);
-        Contact resolvedContact = resolveOrCreateContact(freelance, resolvedClient, req);
-        Project resolvedProject = resolveOrCreateProject(freelance, resolvedClient, req, projectVersion);
-
-        Long interactionId = null;
-        if (req.logInteraction() && resolvedContact != null) {
-            ContactInteraction interaction = new ContactInteraction();
-            interaction.setContact(resolvedContact);
-            interaction.setProject(resolvedProject);
-            interaction.setOccurredOn(LocalDate.now(clock.withZone(PARIS)));
-            interaction.setChannel(req.channel() != null ? req.channel() : InteractionChannel.PHONE);
-            interaction.setDirection(req.direction() != null ? req.direction() : InteractionDirection.INCOMING);
-            String summary = blankToNull(req.summary());
-            if (req.nextActionOn() != null && resolvedProject == null) {
-                String prefix = "[Follow-up " + req.nextActionOn() + "] ";
-                summary = summary == null ? prefix.strip() : prefix + summary;
-            }
-            if (summary != null && summary.length() > ContactInteraction.SUMMARY_MAX) {
-                summary = summary.substring(0, ContactInteraction.SUMMARY_MAX);
-            }
-            interaction.setSummary(summary);
-            interactionId = interactions.save(interaction).getId();
-        }
-
-        Long stepId = null;
-        if (req.nextActionOn() != null && resolvedProject != null) {
-            InterviewStep step = new InterviewStep();
-            step.setProject(resolvedProject);
-            step.setTitle(blankToNull(req.nextActionLabel()) != null ? req.nextActionLabel().strip() : "Relance / Follow-up");
-            step.setDate(req.nextActionOn().atTime(9, 0));
-            step.setStatus(StepStatus.PLANNED);
-            step.setNotes(blankToNull(req.summary()));
-            stepId = steps.save(step).getId();
-        }
-
-        return new CommitResponse(
-            resolvedClient != null ? resolvedClient.getId() : null,
-            resolvedClient != null ? resolvedClient.getCompanyName() : null,
-            resolvedContact != null ? resolvedContact.getId() : null,
-            resolvedContact != null ? resolvedContact.getFullName() : null,
-            resolvedProject != null ? resolvedProject.getId() : null,
-            resolvedProject != null ? resolvedProject.getRole() : null,
-            interactionId,
-            stepId
-        );
-    }
-
-    private Client resolveOrCreateClient(Freelance freelance, CommitRequest req) {
-        if (req.existingClientId() != null) {
-            return clients.findById(req.existingClientId())
-                .filter(c -> c.getFreelance() != null && Objects.equals(c.getFreelance().getId(), freelance.getId()))
-                .orElseThrow(() -> new ResourceNotFoundException("Client not found"));
-        }
-        if (req.existingContactId() != null && !req.includeClient()) {
-            return contacts.findById(req.existingContactId())
-                .filter(c -> c.getFreelance() != null && Objects.equals(c.getFreelance().getId(), freelance.getId()))
-                .map(Contact::getClient)
-                .orElse(null);
-        }
-        if (!req.includeClient() && !req.includeContact() && !req.includeProject()) {
-            return null;
-        }
-        String name = blankToNull(req.companyName());
-        if (name == null) {
-            return null;
-        }
-        return clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(freelance.getId(), name)
-            .orElseGet(() -> {
-                Client c = new Client();
-                c.setFreelance(freelance);
-                c.setCompanyName(name);
-                c.setCity(blankToNull(req.companyCity()) != null ? req.companyCity().strip() :
-                    (blankToNull(req.workCity()) != null ? req.workCity().strip() : "France"));
-                c.setIsFinal(req.companyIsFinal());
-                return clients.save(c);
-            });
-    }
-
-    private Contact resolveOrCreateContact(Freelance freelance, Client client, CommitRequest req) {
-        if (req.existingContactId() != null) {
-            return contacts.findById(req.existingContactId())
-                .filter(c -> c.getFreelance() != null && Objects.equals(c.getFreelance().getId(), freelance.getId()))
-                .orElseThrow(() -> new ResourceNotFoundException("Contact not found"));
-        }
-        if (!req.includeContact()) {
-            return null;
-        }
-        String first = blankToNull(req.firstName());
-        if (first == null) {
-            return null;
-        }
-        if (client == null) {
-            throw new FieldRejectedException("companyName", "A client company is required to create a contact");
-        }
-        Contact c = new Contact();
-        c.setFreelance(freelance);
-        c.setClient(client);
-        c.setFirstName(first);
-        c.setLastName(blankToNull(req.lastName()));
-        c.setJobTitle(blankToNull(req.jobTitle()));
-        c.setEmail(blankToNull(req.email()));
-        c.setPhone(blankToNull(req.phone()));
-        return contacts.save(c);
-    }
-
-    private Project resolveOrCreateProject(Freelance freelance, Client client, CommitRequest req, Long projectVersion) {
-        if (req.existingProjectId() != null) {
-            Project p = projects.findById(req.existingProjectId())
-                .filter(x -> x.getFreelance() != null && Objects.equals(x.getFreelance().getId(), freelance.getId()))
-                .orElseThrow(() -> new ResourceNotFoundException("Project not found"));
-            if (req.includeProject()) {
-                dev.swirlit.indezy.service.OptimisticLocks.check(Project.class, p.getId(), projectVersion, p.getVersion());
-                if (req.dailyRate() != null && req.dailyRate() >= 0) {
-                    p.setDailyRate(req.dailyRate());
-                }
-                if (req.status() != null) {
-                    p.setStatus(req.status());
-                    p.clearOtherOutcomes();
-                }
-                return projects.saveAndFlush(p);
-            }
-            return p;
-        }
-        if (!req.includeProject()) {
-            return null;
-        }
-        String role = blankToNull(req.role());
-        if (role == null) {
-            throw new FieldRejectedException("role", "An opportunity role is required");
-        }
-        if (client == null) {
-            throw new FieldRejectedException("companyName", "A client company is required to create an opportunity");
-        }
-        dev.swirlit.indezy.model.enums.WorkMode workMode = deriveWorkMode(req.remoteDaysPerMonth());
-        ProjectStatus status = req.status() != null ? req.status() : ProjectStatus.CONTACT;
-        int rate = req.dailyRate() != null && req.dailyRate() >= 0 ? req.dailyRate() : 0;
-        if (projectService != null) {
-            dev.swirlit.indezy.dto.ProjectDto dto = new dev.swirlit.indezy.dto.ProjectDto();
-            dto.setFreelanceId(freelance.getId());
-            dto.setClientId(client.getId());
-            dto.setRole(role);
-            dto.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE);
-            dto.setDailyRate(rate);
-            dto.setWorkMode(workMode);
-            dto.setRemoteDaysPerMonth(req.remoteDaysPerMonth());
-            dto.setWorkAddress(blankToNull(req.workCity()));
-            dto.setStartDate(req.startDate());
-            dto.setStatus(status);
-            dto.setNotes(blankToNull(req.summary()));
-            dev.swirlit.indezy.dto.ProjectDto created = projectService.create(dto);
-            return projects.findById(created.getId()).orElseThrow(() -> new ResourceNotFoundException("Project not found"));
-        }
-        Project p = new Project();
-        p.setFreelance(freelance);
-        p.setClient(client);
-        p.setRole(role);
-        p.setPricingKind(dev.swirlit.indezy.model.enums.OfferPricingKind.REGIE);
-        p.setDailyRate(rate);
-        p.setWorkMode(workMode);
-        p.setRemoteDaysPerMonth(req.remoteDaysPerMonth());
-        p.setWorkAddress(blankToNull(req.workCity()));
-        p.setStartDate(req.startDate());
-        p.setStatus(status);
-        p.setNotes(blankToNull(req.summary()));
-        p.clearOtherOutcomes();
-        return projects.save(p);
-    }
-
-    private static dev.swirlit.indezy.model.enums.WorkMode deriveWorkMode(Integer remoteDays) {
-        if (remoteDays == null) {
-            return null;
-        }
-        if (remoteDays >= 20) {
-            return dev.swirlit.indezy.model.enums.WorkMode.REMOTE;
-        }
-        return remoteDays <= 0 ? dev.swirlit.indezy.model.enums.WorkMode.ONSITE : dev.swirlit.indezy.model.enums.WorkMode.HYBRID;
+        return VoiceCaptureCrmCommitHelper.commit(this, freelanceId, req, projectVersion);
     }
 
     private record ParseContext(List<ClientSnapshot> clients, List<ContactSnapshot> contacts,

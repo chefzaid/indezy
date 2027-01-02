@@ -2,7 +2,6 @@ package dev.swirlit.indezy.service;
 
 import dev.swirlit.indezy.admin.AdminService;
 import dev.swirlit.indezy.dto.NetworkDtos;
-import dev.swirlit.indezy.model.NetworkCommunity;
 import dev.swirlit.indezy.model.NetworkMember;
 import dev.swirlit.indezy.model.NetworkNotification;
 import dev.swirlit.indezy.model.enums.NetworkNotificationType;
@@ -25,13 +24,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.EnumSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -46,9 +42,7 @@ public class NetworkNotificationService {
     static final int READ_BACK = 200;
     static final int GROUPS_SHOWN = 30;
     static final int ACTORS_SHOWN = 3;
-    static final int MAX_MENTIONS = 10;
-    /** An @handle not inside a word or an address. */
-    private static final Pattern MENTION = Pattern.compile("(?<![\\p{L}\\p{N}_@.])@([a-z][a-z0-9_]{2,29})");
+    static final int MAX_MENTIONS = NetworkMentionNotificationHelper.MAX_MENTIONS;
     /** Kinds told once per member and post (or once per member for a follow), whatever happens after. */
     private static final Set<NetworkNotificationType> ONCE = EnumSet.of(NetworkNotificationType.FOLLOW, NetworkNotificationType.FOLLOW_REQUEST,
         NetworkNotificationType.FOLLOW_ACCEPTED, NetworkNotificationType.LIKE,
@@ -293,66 +287,16 @@ public class NetworkNotificationService {
      * (active members of a private community, and approved followers of a private author).
      */
     void mentions(String text, Long actorId, Long postId, Long communityId) {
-        notifyMentions(extractMentions(text), actorId, postId, communityId);
+        NetworkMentionNotificationHelper.mentions(this, text, actorId, postId, communityId);
     }
 
     /** Tells only members whose @handle was newly added in an edited post. */
     void newMentions(String previousText, String nextText, Long actorId, Long postId, Long communityId) {
-        Set<String> added = new LinkedHashSet<>(extractMentions(nextText));
-        added.removeAll(extractMentions(previousText));
-        if (!added.isEmpty()) {
-            notifyMentions(added, actorId, postId, communityId);
-        }
+        NetworkMentionNotificationHelper.newMentions(this, previousText, nextText, actorId, postId, communityId);
     }
 
     static Set<String> extractMentions(String text) {
-        Set<String> handles = new LinkedHashSet<>();
-        if (text == null || text.isBlank()) {
-            return handles;
-        }
-        Matcher matcher = MENTION.matcher(text);
-        while (matcher.find() && handles.size() < MAX_MENTIONS) {
-            handles.add(matcher.group(1));
-        }
-        return handles;
-    }
-
-    private void notifyMentions(Set<String> handles, Long actorId, Long postId, Long communityId) {
-        if (handles.isEmpty()) {
-            return;
-        }
-        List<NetworkMember> mentioned = members.findByHandleInAndActiveTrue(handles);
-        if (mentioned.isEmpty()) {
-            return;
-        }
-        boolean privateCommunity = communityId != null && communities.findById(communityId).map(NetworkCommunity::isPrivate).orElse(false);
-        boolean privateAuthor = members.findByUserId(actorId).map(member -> Boolean.TRUE.equals(member.getPrivateCard())).orElse(false);
-        NetworkCommunityMemberRepository cmRepo = this.communityMembers;
-        NetworkFollowRepository fRepo = this.followRepository;
-        AdminService adminService = this.admin;
-        List<Long> recipientIds = mentioned.stream().map(NetworkMember::getUserId).distinct().toList();
-        Set<Long> inCommunityIds = privateCommunity && cmRepo != null ?
-            cmRepo.findByCommunityIdAndUserIdIn(communityId, recipientIds).stream()
-                .filter(m -> !m.isRemoved() && !m.isPending())
-                .map(dev.swirlit.indezy.model.NetworkCommunityMember::getUserId)
-                .collect(Collectors.toSet()) :
-            Set.of();
-        Set<Long> followerIds = privateAuthor && fRepo != null ?
-            fRepo.findByFollowerIdInAndFollowedId(recipientIds, actorId).stream()
-                .map(dev.swirlit.indezy.model.NetworkFollow::getFollowerId)
-                .collect(Collectors.toSet()) :
-            Set.of();
-        for (NetworkMember member : mentioned) {
-            Long recipientId = member.getUserId();
-            if (privateCommunity && cmRepo != null && (adminService == null || !adminService.isAdmin(recipientId)) &&
-                    !inCommunityIds.contains(recipientId)) {
-                continue;
-            }
-            if (privateAuthor && fRepo != null && !recipientId.equals(actorId) && !followerIds.contains(recipientId)) {
-                continue;
-            }
-            notify(recipientId, actorId, NetworkNotificationType.MENTION, postId);
-        }
+        return NetworkMentionNotificationHelper.extractMentions(text);
     }
 
     /** The member's notifications, grouped, the newest group first; those of members away or blocked either way left out. */

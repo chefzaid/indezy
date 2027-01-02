@@ -3,7 +3,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
@@ -16,10 +15,10 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { Observable, Subject, Subscription, debounceTime, forkJoin } from 'rxjs';
+import { Subject, Subscription, debounceTime, forkJoin } from 'rxjs';
 import { TRANSLATED_PAGINATOR } from '../../shared/i18n/translated-paginator-intl';
 
-import { BillingIdentity, CURRENCY_SYMBOLS, ClientDto, Invoice, Quote, QuoteDraft } from '../../models';
+import { BillingIdentity, CURRENCY_SYMBOLS, ClientDto, Quote, QuoteDraft } from '../../models';
 import { AuthService } from '../../services/auth/auth.service';
 import { BillingService } from '../../services/billing/billing.service';
 import { ClientService } from '../../services/client/client.service';
@@ -29,11 +28,8 @@ import { QuoteService } from '../../services/quote/quote.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
-import { saveBlob } from '../../shared/utils/download-file';
-import { InvoiceDateDialogComponent, InvoiceDateDialogData } from '../invoices/date-dialog/invoice-date-dialog.component';
 import { InvoiceDraftDialogComponent, InvoiceDraftDialogData } from '../invoices/draft-dialog/invoice-draft-dialog.component';
 import { changedMeanwhile } from '../invoices/invoice-errors';
-import { quoteErrorKey } from './quote-errors';
 import { ClientEmailDialogComponent, ClientEmailDialogData } from '../../shared/components/client-email-dialog/client-email-dialog.component';
 import { quoteFollowUp } from './quote-follow-up';
 import {
@@ -41,9 +37,9 @@ import {
   buildProjectQuoteDraft,
   buildQuoteEmailDialogData,
   computeQuoteFacets,
-  filterQuotes,
-  formatQuoteDownloadName
+  filterQuotes
 } from './quote-list.util';
+import { QuoteLifecycleActionsHelper } from './quote-lifecycle-actions.helper';
 import { countKey } from '../../shared/utils/count-key';
 
 export type QuoteFilter = 'ALL' | 'DRAFT' | 'SENT' | 'EXPIRED' | 'ACCEPTED' | 'REFUSED';
@@ -62,19 +58,20 @@ export class QuotesComponent implements OnInit {
   /** The translation key for a count: its singular for one ({@link countKey}). */
   readonly countKey = countKey;
 
-  private readonly quoteService = inject(QuoteService);
+  readonly quoteService = inject(QuoteService);
   private readonly billingService = inject(BillingService);
   private readonly clientService = inject(ClientService);
   private readonly projectService = inject(ProjectService);
   private readonly auth = inject(AuthService);
-  private readonly dialog = inject(MatDialog);
+  readonly dialog = inject(MatDialog);
   private readonly translate = inject(TranslateService);
-  private readonly confirm = inject(ConfirmDialogService);
-  private readonly notifications = inject(NotificationService);
-  private readonly router = inject(Router);
+  readonly confirm = inject(ConfirmDialogService);
+  readonly notifications = inject(NotificationService);
+  readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly cdr = inject(ChangeDetectorRef);
+  readonly destroyRef = inject(DestroyRef);
+  readonly cdr = inject(ChangeDetectorRef);
+  private readonly lifecycle = new QuoteLifecycleActionsHelper(this);
   private readonly searchInput$ = new Subject<string>();
   private openingDialog = false;
   private loadSub?: Subscription;
@@ -250,7 +247,7 @@ export class QuotesComponent implements OnInit {
           .afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((draft?: QuoteDraft) => {
             if (draft) {
               // Refused or not saved, the dialog opens again with what was written; saved meanwhile elsewhere, the list is read again.
-              this.apply(quote ? this.quoteService.update(quote.id, { ...draft, version: quote.version }) : this.quoteService.create(draft),
+              this.lifecycle.apply(quote ? this.quoteService.update(quote.id, { ...draft, version: quote.version }) : this.quoteService.create(draft),
                 quote ? 'quotes.saved' : 'quotes.created', error => changedMeanwhile(error) ? this.reload() : this.write(quote, draft));
             }
           });
@@ -263,24 +260,7 @@ export class QuotesComponent implements OnInit {
     });
   }
 
-  send(quote: Quote): void {
-    if (this.busyQuoteIds.has(quote.id)) {
-      return;
-    }
-    const today = new Date().toLocaleDateString('sv');
-    const data: InvoiceDateDialogData = { titleKey: 'quotes.sendTitle', messageKey: 'quotes.sendMessage', labelKey: 'quotes.sendDate',
-      confirmKey: 'quotes.send', date: today, max: today };
-    this.dialog.open(InvoiceDateDialogComponent, { data, width: '420px', maxWidth: '95vw' }).afterClosed()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((date?: string) => {
-        if (date) {
-          const req = quote.version !== undefined
-            ? this.quoteService.send(quote.id, date, quote.version)
-            : this.quoteService.send(quote.id, date);
-          this.applyForQuote(quote.id, req, 'quotes.sent');
-        }
-      });
-  }
+  send(quote: Quote): void { this.lifecycle.send(quote); }
 
   /** Opens an email dialog that sends the finalized quote with its PDF (and terms) automatically attached. */
   sendByEmail(quote: Quote): void {
@@ -295,123 +275,25 @@ export class QuotesComponent implements OnInit {
   }
 
   readonly busyQuoteIds = new Set<number>();
-
-  decide(quote: Quote, accepted: boolean): void {
-    if (this.busyQuoteIds.has(quote.id)) {
-      return;
-    }
-    const callDecide = (value: boolean): Observable<Quote> => quote.version !== undefined
-      ? this.quoteService.decide(quote.id, value, quote.version)
-      : this.quoteService.decide(quote.id, value);
-    if (accepted && quote.expired) {
-      this.confirm.confirm({ messageKey: 'quotes.acceptExpiredConfirm', confirmKey: 'quotes.accept' })
-        .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-          if (confirmed) {
-            this.applyForQuote(quote.id, callDecide(true), 'quotes.acceptedDone');
-          }
-        });
-      return;
-    }
-    if (!accepted) {
-      this.confirm.confirm({ messageKey: 'quotes.refuseConfirm', confirmKey: 'quotes.refuse', danger: true })
-        .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-          if (confirmed) {
-            this.applyForQuote(quote.id, callDecide(false), 'quotes.refusedDone');
-          }
-        });
-      return;
-    }
-    this.applyForQuote(quote.id, callDecide(true), 'quotes.acceptedDone');
-  }
-
-  /** Extends an expired or sent quote's validity from today. */
-  extend(quote: Quote): void {
-    if (this.busyQuoteIds.has(quote.id)) {
-      return;
-    }
-    const req$ = quote.version !== undefined
-      ? this.quoteService.extend(quote.id, undefined, quote.version)
-      : this.quoteService.extend(quote.id);
-    this.applyForQuote(quote.id, req$, 'quotes.extended');
-  }
-
   billingInFlight = false;
 
+  decide(quote: Quote, accepted: boolean): void { this.lifecycle.decide(quote, accepted); }
+
+  /** Extends an expired or sent quote's validity from today. */
+  extend(quote: Quote): void { this.lifecycle.extend(quote); }
+
   /** Drafts the final invoice of an accepted quote, less its issued deposit, then opens the invoices to review and issue it. */
-  invoice(quote: Quote): void {
-    const req$ = quote.version !== undefined ? this.quoteService.invoice(quote.id, quote.version) : this.quoteService.invoice(quote.id);
-    this.bill(req$, invoice => ({ ...quote, invoiceId: invoice.id }), 'quotes.invoiced');
-  }
+  invoice(quote: Quote): void { this.lifecycle.invoice(quote); }
 
   /** Drafts the deposit invoice of an accepted quote, then opens the invoices to issue it. */
-  deposit(quote: Quote): void {
-    const req$ = quote.version !== undefined ? this.quoteService.deposit(quote.id, quote.version) : this.quoteService.deposit(quote.id);
-    this.bill(req$, invoice => ({ ...quote, depositInvoiceId: invoice.id }), 'quotes.depositInvoiced');
-  }
+  deposit(quote: Quote): void { this.lifecycle.deposit(quote); }
 
-  private bill(request: Observable<Invoice>, billed: (invoice: Invoice) => Quote, successKey: string): void {
-    if (this.billingInFlight) {
-      return;
-    }
-    this.billingInFlight = true;
-    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: invoice => {
-        this.billingInFlight = false;
-        const changed = billed(invoice);
-        this.quotes = this.quotes.map(item => item.id === changed.id ? changed : item);
-        this.notifications.success(successKey);
-        this.cdr.markForCheck();
-        void this.router.navigate(['/invoices']);
-      },
-      error: (error: HttpErrorResponse) => {
-        this.billingInFlight = false;
-        this.notifications.error(quoteErrorKey(error, 'quotes.saveError'));
-        if (error.status === 409) {
-          this.reload();
-        }
-        this.cdr.markForCheck();
-      }
-    });
-  }
+  remove(quote: Quote): void { this.lifecycle.remove(quote); }
 
-  remove(quote: Quote): void {
-    if (this.busyQuoteIds.has(quote.id)) {
-      return;
-    }
-    this.confirm.confirm({ messageKey: 'quotes.deleteConfirm', confirmKey: 'common.delete', danger: true })
-      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-        if (!confirmed || this.busyQuoteIds.has(quote.id)) {
-          return;
-        }
-        this.busyQuoteIds.add(quote.id);
-        this.cdr.markForCheck();
-        this.quoteService.delete(quote.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-          next: () => {
-            this.busyQuoteIds.delete(quote.id);
-            this.quotes = this.quotes.filter(item => item.id !== quote.id);
-            this.notifications.success('quotes.deleted');
-            this.cdr.markForCheck();
-          },
-          error: () => {
-            this.busyQuoteIds.delete(quote.id);
-            this.notifications.error('common.deleteError');
-            this.cdr.markForCheck();
-          }
-        });
-      });
-  }
+  download(quote: Quote, word = false): void { this.lifecycle.download(quote, word); }
 
-  download(quote: Quote, word = false): void {
-    (word ? this.quoteService.downloadDocx(quote.id) : this.quoteService.downloadPdf(quote.id))
-      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: blob => saveBlob(blob, formatQuoteDownloadName(quote, word, blob)),
-        error: () => this.notifications.error(word ? 'invoices.wordError' : 'quotes.pdfError')
-      });
-  }
-
-  /** Shows the quote as the server answered, first in the list when new; a refusal says why when the server does. */
   /** The quotes read again, as another tab left them; they stay as they were when they cannot be. */
-  private reload(): void {
+  reload(): void {
     this.reloadSub?.unsubscribe();
     this.reloadSub = this.quoteService.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: quotes => {
@@ -419,47 +301,6 @@ export class QuotesComponent implements OnInit {
         this.cdr.markForCheck();
       },
       error: () => undefined
-    });
-  }
-
-  private applyForQuote(quoteId: number, request: Observable<Quote>, successKey: string): void {
-    if (this.busyQuoteIds.has(quoteId)) {
-      return;
-    }
-    this.busyQuoteIds.add(quoteId);
-    this.cdr.markForCheck();
-    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: quote => {
-        this.busyQuoteIds.delete(quoteId);
-        const known = this.quotes.some(item => item.id === quote.id);
-        this.quotes = known ? this.quotes.map(item => item.id === quote.id ? quote : item) : [quote, ...this.quotes];
-        this.notifications.success(successKey);
-        this.cdr.markForCheck();
-      },
-      error: (error: HttpErrorResponse) => {
-        this.busyQuoteIds.delete(quoteId);
-        this.notifications.error(quoteErrorKey(error, 'quotes.saveError'));
-        if (changedMeanwhile(error)) {
-          this.reload();
-        }
-        this.cdr.markForCheck();
-      }
-    });
-  }
-
-  private apply(request: Observable<Quote>, successKey: string, failed?: (error: HttpErrorResponse) => void): void {
-    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: quote => {
-        const known = this.quotes.some(item => item.id === quote.id);
-        this.quotes = known ? this.quotes.map(item => item.id === quote.id ? quote : item) : [quote, ...this.quotes];
-        this.notifications.success(successKey);
-        this.cdr.markForCheck();
-      },
-      error: (error: HttpErrorResponse) => {
-        this.notifications.error(quoteErrorKey(error, 'quotes.saveError'));
-        failed?.(error);
-        this.cdr.markForCheck();
-      }
     });
   }
 

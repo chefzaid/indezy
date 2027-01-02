@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, OnDestroy, OnInit, Output, ViewChild, inject, forwardRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -16,11 +16,10 @@ import { UNSAVED_PART } from '../../../shared/guards/unsaved-changes.guard';
 
 
 
-import { BillingIdentity, BlockStyle, BodyBlock, DeclarationFrequency, VatRegime, LEGAL_FORMS, LegalForm, MICRO_ACTIVITIES, MicroActivity, STYLED_BLOCKS,
-  USUAL_BODY_BLOCKS } from '../../../models';
+import { BillingIdentity, BlockStyle, BodyBlock, LEGAL_FORMS, MICRO_ACTIVITIES, STYLED_BLOCKS,
+  USUAL_BODY_BLOCKS, VatRegime } from '../../../models';
 import { BillingService } from '../../../services/billing/billing.service';
 import { NotificationService } from '../../../services/notification/notification.service';
-import { billingId } from '../../../shared/utils/billing-validators';
 import { fieldError } from '../../../shared/utils/form-errors';
 import { HelpLinkComponent } from '../../help/help-link.component';
 import { countKey } from '../../../shared/utils/count-key';
@@ -37,10 +36,9 @@ import {
 } from './billing-design-and-preview.helper';
 import { BillingAssetsSectionComponent } from './billing-assets-section.component';
 import { BillingDocumentStyleSectionComponent } from './billing-document-style-section.component';
+import { createBillingIdentityForm, hasIncomeTaxInstalments, isCompanyLegalForm } from './billing-form-factory';
 
 export { contrastOnWhite } from './profile-billing-mapper';
-
-const COMPANIES: LegalForm[] = ['EURL', 'SASU', 'SARL', 'SAS'];
 
 /** The fields of the header and footer zones, which take placeholders. */
 type ZoneControl = 'footer' | 'footerCenter' | 'footerRight' | 'pageHeaderLeft' | 'pageHeaderRight';
@@ -77,49 +75,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   readonly legalForms = LEGAL_FORMS;
   readonly microActivities = MICRO_ACTIVITIES;
   readonly vatRegimes: VatRegime[] = ['SIMPLIFIED', 'NORMAL_MONTHLY', 'NORMAL_QUARTERLY'];
-  readonly form = inject(FormBuilder).group({
-    legalName: ['', [Validators.maxLength(120)]],
-    legalForm: [null as LegalForm | null],
-    siret: ['', [billingId('siret')]],
-    vatExempt: [true],
-    vatNumber: ['', [billingId('vatNumber')]],
-    vatRate: [20 as number | null, [Validators.min(0), Validators.max(30)]],
-    shareCapital: [null as number | null, [Validators.min(0)]],
-    registration: ['', [Validators.maxLength(120)]],
-    address: ['', [Validators.maxLength(300)]],
-    iban: ['', [billingId('iban')]],
-    bic: ['', [billingId('bic')]],
-    paymentTermDays: [30 as number | null, [Validators.min(0), Validators.max(60)]],
-    invoicePrefix: ['F', [Validators.pattern(/^[A-Za-z0-9-]{0,10}$/)]],
-    latePaymentRate: [null as number | null, [Validators.min(0), Validators.max(100)]],
-    microActivity: ['BNC_SSI' as MicroActivity],
-    incomeTaxDischarge: [false],
-    declarationFrequency: ['MONTHLY' as DeclarationFrequency],
-    ownContributionRate: [null as number | null, [Validators.min(0), Validators.max(100)]],
-    managerPay: [null as number | null, [Validators.min(0), Validators.max(10_000_000)]],
-    managerDividends: [null as number | null, [Validators.min(0), Validators.max(10_000_000)]],
-    accidentRate: [null as number | null, [Validators.min(0), Validators.max(20)]],
-    incomeTaxFrequency: ['MONTHLY' as DeclarationFrequency],
-    vatRegime: ['SIMPLIFIED' as VatRegime],
-    quoteTerms: ['', Validators.maxLength(20000)],
-    accentColor: [''],
-    header: ['', Validators.maxLength(150)],
-    font: ['SANS' as 'SANS' | 'SERIF' | 'CUSTOM'],
-    theme: ['SIMPLE' as 'SIMPLE' | 'MODERN' | 'CLASSIC'],
-    quoteTheme: [null as 'SIMPLE' | 'MODERN' | 'CLASSIC' | null],
-    quoteAccentColor: [''],
-    letterheadTop: [null as number | null, [Validators.min(0), Validators.max(120)]],
-    letterheadBottom: [null as number | null, [Validators.min(0), Validators.max(120)]],
-    footer: ['', Validators.maxLength(200)],
-    footerCenter: ['', Validators.maxLength(200)],
-    footerRight: ['', Validators.maxLength(200)],
-    pageHeaderLeft: ['', Validators.maxLength(200)],
-    pageHeaderRight: ['', Validators.maxLength(200)],
-    logoPlacement: ['LEFT' as 'LEFT' | 'CENTER' | 'RIGHT'],
-    logoSize: ['MEDIUM' as 'SMALL' | 'MEDIUM' | 'LARGE'],
-    invoiceNotes: ['', Validators.maxLength(2000)],
-    quoteNotes: ['', Validators.maxLength(2000)]
-  });
+  readonly form = createBillingIdentityForm(inject(FormBuilder));
   complete = false;
   saving = false;
   /** Whether the billing identity could not be read: its form stays locked, saved empty it would clear it. */
@@ -128,7 +84,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   private version?: number;
 
   get company(): boolean {
-    return COMPANIES.includes(this.form.controls.legalForm.value as LegalForm);
+    return isCompanyLegalForm(this.form.controls.legalForm.value);
   }
 
   get micro(): boolean {
@@ -152,8 +108,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
 
   /** Whether the income tax on the activity is paid in instalments: a micro-entreprise or an EI, without the versement libératoire. */
   get incomeTaxInstalments(): boolean {
-    const form = this.form.controls.legalForm.value;
-    return (form === 'MICRO_ENTREPRISE' || form === 'EI') && !this.form.controls.incomeTaxDischarge.value;
+    return hasIncomeTaxInstalments(this.form.controls.legalForm.value, this.form.controls.incomeTaxDischarge.value);
   }
 
   get portage(): boolean {

@@ -1,6 +1,6 @@
 import { Component, DestroyRef, ElementRef, Injector, Input, OnInit, ViewChild, afterNextRender, inject, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subscription, debounce, of, timer } from 'rxjs';
+import { Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -35,9 +35,6 @@ import { SourceService } from '../../../services/source/source.service';
 import { Season } from '../../../models/season.models';
 import { SourceDto } from '../../../models/source.models';
 import {
-  ProjectFilterValues
-} from '../../../services/project/project-filter.util';
-import {
   PROJECT_DURATION_OPTIONS,
   PROJECT_SORT_OPTIONS,
   PROJECT_STATUS_OPTIONS,
@@ -49,7 +46,6 @@ import { TravelMode, CommuteInfoDto } from '../../../models/commute.models';
 import { KeyboardShortcutsService } from '../../../shared/shortcuts/keyboard-shortcuts.service';
 import { IdSelection } from '../../../shared/utils/id-selection';
 import { countKey } from '../../../shared/utils/count-key';
-import { filtersFromParams, filtersToParams } from '../../../services/project/project-filter-url';
 import { ProjectSelectionBarComponent } from '../../project-selection-bar/project-selection-bar.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { CardCommute } from './project-list-commutes';
@@ -72,6 +68,13 @@ import {
   exportProjectsYearlySummary,
   openProjectListRenameTagDialog
 } from './project-list-actions.helper';
+import {
+  applyProjectListFilters,
+  clearProjectListFilters,
+  handleProjectListPageChange,
+  setupProjectListFilters,
+  updateProjectListPage
+} from './project-list-filters-and-pagination.helper';
 
 @Component({
   providers: [TRANSLATED_PAGINATOR],
@@ -137,7 +140,7 @@ export class ProjectListComponent implements OnInit {
   private readonly shortcuts = inject(KeyboardShortcutsService);
   private readonly skillNamesService = inject(SkillNamesService);
   private readonly dialog = inject(MatDialog);
-  private skillNames: SkillNames = SkillNames.NONE;
+  skillNames: SkillNames = SkillNames.NONE;
   projects: ProjectDto[] = [];
   filteredProjects: ProjectDto[] = [];
   /** The slice of filteredProjects shown on the current page. */
@@ -195,8 +198,8 @@ export class ProjectListComponent implements OnInit {
   private readonly seasonService = inject(SeasonService);
   private readonly sourceService = inject(SourceService);
   readonly invoiceService = inject(InvoiceService);
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
+  readonly route = inject(ActivatedRoute);
+  readonly router = inject(Router);
   private readonly commuteReversion = new ProjectCommuteReversionHelper(this);
 
   constructor(
@@ -290,56 +293,23 @@ export class ProjectListComponent implements OnInit {
 
   /** Starts from the filters in the address, and keeps the address in step so the view can be bookmarked. */
   setupFilters(): void {
-    const initial = filtersFromParams(this.route.snapshot.queryParamMap);
-    if (this.embedded && this._externalSeasonId !== undefined && initial.season === undefined) {
-      initial.season = this._externalSeasonId ?? '';
-    }
-    this.filterForm.patchValue(initial, { emitEvent: false });
-    let previousQuery = this.filterForm.value.searchQuery ?? '';
-    this.filterForm.valueChanges
-      .pipe(
-        debounce(filters => {
-          const query = filters?.searchQuery ?? '';
-          const queryChanged = query !== previousQuery;
-          previousQuery = query;
-          return queryChanged && query !== '' ? timer(150) : of(null);
-        }),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe(filters => {
-        this.applyFilters();
-        const params = this.embedded ? { view: 'list', ...filtersToParams(filters) } : filtersToParams(filters);
-        void this.router.navigate([], { relativeTo: this.route, queryParams: params, replaceUrl: true });
-      });
+    setupProjectListFilters(this, this._externalSeasonId);
   }
 
   applyFilters(): void {
-    const filters: ProjectFilterValues = this.filterForm.value;
-    this.filteredProjects = ProjectListFilterState.computeFiltered(this.projects, filters, this.skillNames, this.commuteData);
-    this.pageIndex = 0;
-    this.updatePage();
+    applyProjectListFilters(this);
   }
 
   clearFilters(): void {
-    this.filterForm.reset({
-      sortBy: 'startDate',
-      sortOrder: 'desc',
-      selectedTechStack: [],
-      isFavorite: false,
-      season: this.embedded ? (this.externalSeasonId ?? null) : null
-    });
+    clearProjectListFilters(this);
   }
 
   onPageChange(event: PageEvent): void {
-    this.pageIndex = event.pageIndex;
-    this.pageSize = event.pageSize;
-    this.updatePage();
+    handleProjectListPageChange(this, event);
   }
 
   private updatePage(): void {
-    const slice = ProjectListFilterState.slicePage(this.filteredProjects, this.pageIndex, this.pageSize);
-    this.pageIndex = slice.pageIndex;
-    this.pagedProjects = slice.paged;
+    updateProjectListPage(this);
   }
 
   toggleFilters(): void {

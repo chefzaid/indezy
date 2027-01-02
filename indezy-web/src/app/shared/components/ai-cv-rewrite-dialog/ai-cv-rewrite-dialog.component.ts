@@ -26,10 +26,22 @@ import { ProfileCvService } from '../../../services/profile-cv/profile-cv.servic
 import { CvProfileService } from '../../../services/cv-profile/cv-profile.service';
 import { CvVersionService } from '../../../services/cv-profile/cv-version.service';
 import { saveBlob } from '../../utils/download-file';
-import { DiffSegment, changed, wordDiff } from '../../utils/word-diff';
-import { newFacts } from '../../utils/fact-check';
+import { DiffSegment } from '../../utils/word-diff';
 import { askBeforeClosing } from '../../guards/ask-before-closing';
 import { KeptCvReviewDialogComponent } from '../kept-cv-review-dialog/kept-cv-review-dialog.component';
+import {
+  ReviewBlock,
+  askReviewBlockQuestions,
+  buildReviewBlocks,
+  buildReviewedWording,
+  computeBlockFacts,
+  computeBlockSegments,
+  keptBlockItems,
+  keptBlockText,
+  refineReviewBlock
+} from './ai-cv-rewrite-blocks.helper';
+
+export type { ReviewBlock } from './ai-cv-rewrite-blocks.helper';
 
 /** The longest positioning asked for, as the server reads it. */
 export const POSITIONING_MAX = 120;
@@ -49,29 +61,6 @@ export interface CvReviewData {
   versionLabel?: string;
   /** Each dossier downloaded from the review, as the file saved, with the wording and language it was drawn with. */
   made?: (file: File, wording: AiCvReviewed, language: DocumentLanguage) => void;
-}
-
-/** A block being reviewed: kept or not, its wording as edited, locked against refinements or not. */
-export interface ReviewBlock {
-  key: string;
-  label: string;
-  params?: Record<string, string>;
-  before: string | null;
-  text: string;
-  keep: boolean;
-  locked: boolean;
-  refining: boolean;
-  refinable: boolean;
-  multiline: boolean;
-  max: number;
-  item?: AiCvItem;
-  /** The diff last shown, for the text it was computed from. */
-  shown?: { text: string; segments: DiffSegment[] };
-  /** The new facts last checked, for the text they were found in. */
-  checked?: { text: string; facts: string[] };
-  /** The AI's impact question on the block, and the freelancer's answer to weave in. */
-  question?: string;
-  answer?: string;
 }
 
 /**
@@ -196,32 +185,15 @@ export class AiCvRewriteDialogComponent {
   /** Each block the AI changed, kept, its wording ready to edit; the ones it left as they were are not shown. */
   private show(rewrite: AiCvRewrite): void {
     this.rewrite = rewrite;
-    const block = (key: string, label: string, before: string | null, after: string, options: Partial<ReviewBlock>): ReviewBlock => ({
-      key, label, before, text: after, keep: changed(before, after), locked: false, refining: false, refinable: true,
-      multiline: true, max: 600, ...options });
-    const items = (list: AiCvItem[], kind: 'mission' | 'position'): ReviewBlock[] => list
-      .filter((item): item is AiCvItem & { after: string } => !!item.after && changed(item.before, item.after))
-      .map(item => block(`${kind}-${item.number}`, `ai.cv.${kind}`, item.before, item.after, { params: { title: item.title ?? '' }, item }));
-    this.blocks = [
-      ...(changed(rewrite.headline.before, rewrite.headline.after) && rewrite.headline.after ?
-        [block('headline', 'ai.cv.headline', rewrite.headline.before, rewrite.headline.after, { refinable: false, multiline: false, max: 120 })] : []),
-      ...(changed(rewrite.summary.before, rewrite.summary.after) && rewrite.summary.after ?
-        [block('summary', 'ai.cv.summary', rewrite.summary.before, rewrite.summary.after, { max: 900 })] : []),
-      ...items(rewrite.missions, 'mission'),
-      ...items(rewrite.positions, 'position')
-    ];
-    this.keepSkills = rewrite.skills.join() !== rewrite.skillsBefore.join();
-    this.source = [rewrite.headline.before, rewrite.summary.before, ...rewrite.skillsBefore,
-      ...[...rewrite.missions, ...rewrite.positions].flatMap(item => [item.title, item.before, item.stack]), rewrite.fileText]
-      .filter((text): text is string => !!text).join('. ');
+    const built = buildReviewBlocks(rewrite);
+    this.blocks = built.blocks;
+    this.keepSkills = built.keepSkills;
+    this.source = built.source;
   }
 
   /** The numbers and names the block now states that the profile does not. */
   facts(block: ReviewBlock): string[] {
-    if (block.checked?.text !== block.text) {
-      block.checked = { text: block.text, facts: newFacts(block.text, this.source) };
-    }
-    return block.checked.facts;
+    return computeBlockFacts(block, this.source);
   }
 
   /** The kept blocks stating something the profile does not, to check before downloading. */
@@ -231,33 +203,7 @@ export class AiCvRewriteDialogComponent {
 
   /** Asks the AI what the vague kept blocks leave out, one question each, for the freelancer to answer. */
   askQuestions(): void {
-    const blocks = this.blocks.filter(block => block.keep && !block.locked && block.text.trim())
-      .map(block => ({ key: block.key, text: block.text.trim() }));
-    if (!blocks.length || this.asking) {
-      return;
-    }
-    this.asking = true;
-    this.ai.cvQuestions(blocks, this.language).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: questions => {
-        this.asking = false;
-        for (const { key, question } of questions) {
-          const block = this.blocks.find(candidate => candidate.key === key);
-          if (block) {
-            block.question = question;
-            block.answer = '';
-          }
-        }
-        if (!questions.length) {
-          this.notifications.success('ai.cv.noQuestions');
-        }
-        this.changes.markForCheck();
-      },
-      error: (error: HttpErrorResponse) => {
-        this.asking = false;
-        this.notifications.error(aiErrorKey(error));
-        this.changes.markForCheck();
-      }
-    });
+    askReviewBlockQuestions(this as never);
   }
 
   /** The freelancer's answer woven into the block; the question is then done. */
@@ -270,10 +216,7 @@ export class AiCvRewriteDialogComponent {
 
   /** The words changed between the block as it was and as it reads now. */
   segments(block: ReviewBlock): DiffSegment[] {
-    if (block.shown?.text !== block.text) {
-      block.shown = { text: block.text, segments: wordDiff(block.before, block.text) };
-    }
-    return block.shown.segments;
+    return computeBlockSegments(block);
   }
 
   addPhrase(event: MatChipInputEvent): void {
@@ -290,38 +233,15 @@ export class AiCvRewriteDialogComponent {
 
   /** One block refined as asked, the locked phrases kept; a block locked is never sent. */
   refine(block: ReviewBlock, refinement: AiCvRefinement, answer: string | null = null): void {
-    const text = block.text.trim();
-    if (block.locked || !block.keep || !text || block.refining) {
-      return;
-    }
-    block.refining = true;
-    this.ai.refineCv({ text, refinement, focus: refinement === 'HIGHLIGHT' ? this.focus.trim() || null : null,
-      ...(answer ? { answer } : {}), locked: this.lockedPhrases, language: this.language }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: ({ text: refined }) => {
-        block.refining = false;
-        block.text = refined.slice(0, block.max);
-        if (answer) {
-          block.question = undefined;
-          block.answer = undefined;
-        }
-        this.changes.markForCheck();
-      },
-      error: (error: HttpErrorResponse) => {
-        block.refining = false;
-        this.notifications.error(aiErrorKey(error));
-        this.changes.markForCheck();
-      }
-    });
+    refineReviewBlock(this as never, block, refinement, answer);
   }
 
   private kept(key: string): string | null {
-    const block = this.blocks.find(candidate => candidate.key === key);
-    return block?.keep ? block.text.trim() || null : null;
+    return keptBlockText(this.blocks, key);
   }
 
   private keptItems(kind: 'mission' | 'position'): { block: ReviewBlock; item: AiCvItem; description: string }[] {
-    return this.blocks.filter(block => block.item && block.key.startsWith(kind + '-') && block.keep && block.text.trim())
-      .map(block => ({ block, item: block.item!, description: block.text.trim() }));
+    return keptBlockItems(this.blocks, kind);
   }
 
   /** The dossier as reviewed, the blocks left out as the profile says. */
@@ -431,13 +351,7 @@ export class AiCvRewriteDialogComponent {
 
   /** The wording kept, as the dossier is drawn from it. */
   private reviewed(): AiCvReviewed {
-    return {
-      headline: this.kept('headline'),
-      summary: this.kept('summary'),
-      skills: this.keepSkills && this.rewrite ? this.rewrite.skills : [],
-      missions: this.keptItems('mission').map(({ item, description }) => ({ number: item.number, description })),
-      positions: this.keptItems('position').map(({ item, description }) => ({ number: item.number, description }))
-    };
+    return buildReviewedWording(this.blocks, this.keepSkills, this.rewrite);
   }
 
   /** Keeps the wording as reviewed with the opportunity, dated, to download again later. */

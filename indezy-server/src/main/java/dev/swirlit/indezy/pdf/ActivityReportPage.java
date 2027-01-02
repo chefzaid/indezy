@@ -1,27 +1,16 @@
 package dev.swirlit.indezy.pdf;
 
-import dev.swirlit.indezy.model.ActivityDay;
-import dev.swirlit.indezy.model.enums.ActivityDayPeriod;
 import dev.swirlit.indezy.model.enums.ActivityDayType;
 import dev.swirlit.indezy.model.enums.ActivityReportLayout;
-import dev.swirlit.indezy.model.enums.ActivityReportStatus;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.PublicHoliday;
 import dev.swirlit.indezy.util.FrenchPublicHolidays;
 
 import java.io.IOException;
-import java.text.NumberFormat;
 import java.time.LocalDate;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
-import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.SortedMap;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -30,7 +19,6 @@ import java.util.stream.Collectors;
  */
 final class ActivityReportPage {
 
-    private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
     private static final float TITLE = 18;
     private static final float BODY = 9.5f;
     private static final float SMALL = 8;
@@ -45,9 +33,8 @@ final class ActivityReportPage {
     private final ActivityReportDocument report;
     private final ActivityReportTemplate template;
     private final DocumentLanguage language;
-    private final Locale locale;
-    private final Map<LocalDate, List<ActivityDay>> days;
     private final SortedMap<LocalDate, PublicHoliday> holidays;
+    private final ActivityReportDayFormatter fmt;
     /** The company's logo; null for none. */
     private final byte[] logo;
     private final List<String> missionLogBullets;
@@ -57,9 +44,8 @@ final class ActivityReportPage {
         this.report = report;
         this.template = report.template();
         this.language = template.language();
-        this.locale = language.locale();
-        this.days = report.daysByDate();
         this.holidays = FrenchPublicHolidays.in(report.month());
+        this.fmt = new ActivityReportDayFormatter(language, template.showsLocation(), report.daysByDate(), holidays);
         this.logo = logo == null ? null : logo.clone();
         this.missionLogBullets = missionLogBullets == null ? List.of() : List.copyOf(missionLogBullets);
     }
@@ -70,8 +56,7 @@ final class ActivityReportPage {
     }
 
     String monthTitle() {
-        String month = report.month().getMonth().getDisplayName(TextStyle.FULL_STANDALONE, locale);
-        return capitalize(month) + " " + report.month().getYear();
+        return fmt.monthTitle(report.month());
     }
 
     void write() throws IOException {
@@ -122,7 +107,7 @@ final class ActivityReportPage {
         rows.add(new String[] {ActivityReportLabel.CONSULTANT.in(language), report.consultantName()});
         rows.add(new String[] {ActivityReportLabel.CLIENT.in(language), report.clientName()});
         rows.add(new String[] {ActivityReportLabel.PERIOD.in(language), ActivityReportLabel.PERIOD_RANGE.format(language,
-            date(report.month().atDay(1)), date(report.month().atEndOfMonth()))});
+            fmt.date(report.month().atDay(1)), fmt.date(report.month().atEndOfMonth()))});
         if (report.middlemanName() != null) {
             rows.add(new String[] {ActivityReportLabel.INTERMEDIARY.in(language), report.middlemanName()});
         }
@@ -158,17 +143,10 @@ final class ActivityReportPage {
             }
             writer.moveDown(DAY_ROW);
             float baseline = writer.cursor();
-            if (isOff(date)) {
+            if (fmt.isOff(date)) {
                 writer.shade(writer.left(), baseline - 4, writer.width(), DAY_ROW);
             }
-            List<ActivityDay> parts = parts(date);
-            double worked = worked(parts);
-            List<String> cells = new ArrayList<>(List.of(date(date), capitalize(weekday(date, TextStyle.FULL)),
-                worked > 0 ? number(worked) : ""));
-            if (template.showsLocation()) {
-                cells.add(places(parts, this::locationLabel, " / "));
-            }
-            cells.add(remark(date, parts));
+            List<String> cells = fmt.dailyRow(date);
             float x = writer.left() + 4;
             for (int column = 0; column < cells.size(); column++) {
                 float cellWidth = column < widths.length ? widths[column] : writer.right() - x;
@@ -211,10 +189,10 @@ final class ActivityReportPage {
         for (int index = 0; index < dates.size(); index++) {
             LocalDate date = dates.get(index);
             float x = writer.left() + GRID_LABEL + index * cell;
-            if (isOff(date)) {
+            if (fmt.isOff(date)) {
                 writer.shade(x, top - height, cell, height);
             }
-            List<String> values = gridColumn(date);
+            List<String> values = fmt.gridColumn(date);
             for (int row = 0; row < values.size(); row++) {
                 writer.textCentered(x + cell / 2, top - (row + 1) * GRID_ROW + 5, values.get(row), row == 0, SMALL);
             }
@@ -234,34 +212,16 @@ final class ActivityReportPage {
         writer.paragraph(legend, false, SMALL, writer.width());
         if (!holidays.isEmpty()) {
             String names = holidays.entrySet().stream()
-                .map(entry -> date(entry.getKey()) + " " + ActivityReportLabel.holidayName(entry.getValue(), language))
+                .map(entry -> fmt.date(entry.getKey()) + " " + ActivityReportLabel.holidayName(entry.getValue(), language))
                 .collect(Collectors.joining(", "));
             writer.paragraph(ActivityReportLabel.HOLIDAYS_OF_MONTH.format(language, names), false, SMALL, writer.width());
         }
     }
 
-    /** One day of the grid: its number, weekday initial, worked share, location code (when shown) and absence. */
-    private List<String> gridColumn(LocalDate date) {
-        List<ActivityDay> parts = parts(date);
-        double worked = worked(parts);
-        double absent = absent(parts);
-        String workedCell = worked > 0 ? number(worked) : "";
-        if (worked == 0 && holidays.containsKey(date)) {
-            workedCell = ActivityReportLabel.GRID_HOLIDAY_CODE.in(language);
-        }
-        List<String> values = new ArrayList<>(List.of(String.valueOf(date.getDayOfMonth()), weekday(date, TextStyle.NARROW),
-            workedCell));
-        if (template.showsLocation()) {
-            values.add(places(parts, this::locationCode, "/"));
-        }
-        values.add(absent > 0 ? number(absent) : "");
-        return values;
-    }
-
     private void totals() throws IOException {
         writer.ensureSpace(ROW * 4);
         writer.moveDown(ROW + 6);
-        String worked = ActivityReportLabel.WORKED_TOTAL.format(language, number(report.workedDays()));
+        String worked = ActivityReportLabel.WORKED_TOTAL.format(language, fmt.number(report.workedDays()));
         writer.text(writer.left(), writer.cursor(), worked, true, 10);
         // The split of the days that say where they were worked; when generic worked days also exist, say so rather than hiding them.
         double onsite = report.daysOf(ActivityDayType.ONSITE);
@@ -269,13 +229,13 @@ final class ActivityReportPage {
         if (template.showsLocation() && onsite + remote > 0) {
             double unspecified = report.daysOf(ActivityDayType.WORKED);
             String split = unspecified > 0 ?
-                ActivityReportLabel.WORKED_SPLIT_PARTIAL.format(language, number(onsite), number(remote), number(unspecified)) :
-                ActivityReportLabel.WORKED_SPLIT.format(language, number(onsite), number(remote));
+                ActivityReportLabel.WORKED_SPLIT_PARTIAL.format(language, fmt.number(onsite), fmt.number(remote), fmt.number(unspecified)) :
+                ActivityReportLabel.WORKED_SPLIT.format(language, fmt.number(onsite), fmt.number(remote));
             writer.text(writer.left() + writer.textWidth(worked, true, 10) + 6, writer.cursor(), split, false, 10);
         }
         writer.moveDown(ROW);
         writer.text(writer.left(), writer.cursor(),
-            ActivityReportLabel.ABSENCE_TOTAL.format(language, number(report.daysOf(ActivityDayType.ABSENCE))), false, 10);
+            ActivityReportLabel.ABSENCE_TOTAL.format(language, fmt.number(report.daysOf(ActivityDayType.ABSENCE))), false, 10);
         writer.moveDown(ROW);
         writer.text(writer.left(), writer.cursor(),
             ActivityReportLabel.BUSINESS_DAYS.format(language, FrenchPublicHolidays.businessDays(report.month())), false, 10);
@@ -318,7 +278,7 @@ final class ActivityReportPage {
         writer.text(writer.left() + 8, top - 15, ActivityReportLabel.CONSULTANT_SIGNATURE.in(language), true, 10);
         writer.text(writer.left() + 8, top - 30, writer.ellipsize(report.consultantName(), false, BODY, boxWidth - 16), false, BODY);
         writer.text(clientX + 8, top - 15, ActivityReportLabel.CLIENT_SIGNATURE.in(language), true, 10);
-        List<String> decision = decisionLines(boxWidth - 16);
+        List<String> decision = fmt.decisionLines(writer, report, BODY, boxWidth - 16);
         if (decision.isEmpty()) {
             writer.text(clientX + 8, bottom + 8, ActivityReportLabel.SIGNATURE_HINT.in(language), false, SMALL);
         }
@@ -328,31 +288,6 @@ final class ActivityReportPage {
         writer.moveDown(SIGNATURE_HEIGHT);
     }
 
-    /** Who approved or rejected the report, when (Paris time) and why, wrapped into the signature box. */
-    private List<String> decisionLines(float maxWidth) throws IOException {
-        boolean decided = report.status() == ActivityReportStatus.VALIDATED || report.status() == ActivityReportStatus.REJECTED;
-        if (!decided || report.decidedAt() == null) {
-            return List.of();
-        }
-        boolean validated = report.status() == ActivityReportStatus.VALIDATED;
-        ZonedDateTime decidedAt = report.decidedAt().atZone(PARIS);
-        List<String> lines = new ArrayList<>();
-        lines.add(writer.ellipsize((validated ? ActivityReportLabel.VALIDATED_BY : ActivityReportLabel.REJECTED_BY)
-            .format(language, report.validatorName()), true, BODY, maxWidth));
-        lines.add(ActivityReportLabel.DECIDED_AT.format(language, date(decidedAt.toLocalDate()),
-            decidedAt.format(DateTimeFormatter.ofPattern("HH:mm"))));
-        if (report.decisionComment() != null) {
-            String note = (validated ? ActivityReportLabel.VALIDATOR_COMMENT : ActivityReportLabel.REASON)
-                .format(language, report.decisionComment());
-            List<String> wrapped = writer.wrap(note, false, BODY, maxWidth);
-            lines.add(wrapped.get(0));
-            if (wrapped.size() > 1) {
-                lines.add(writer.ellipsize(String.join(" ", wrapped.subList(1, wrapped.size())), false, BODY, maxWidth));
-            }
-        }
-        return lines;
-    }
-
     private void footer() throws IOException {
         if (template.footer() == null) {
             return;
@@ -360,91 +295,5 @@ final class ActivityReportPage {
         writer.ensureSpace(ROW * 2);
         writer.moveDown(8);
         writer.paragraph(template.footer(), false, SMALL, writer.width());
-    }
-
-    /** A day's entries: its full day, or its morning and afternoon; none for a day not recorded. */
-    private List<ActivityDay> parts(LocalDate date) {
-        return days.getOrDefault(date, List.of());
-    }
-
-    private static double worked(List<ActivityDay> parts) {
-        return parts.stream().mapToDouble(ActivityDay::getWorkedDuration).sum();
-    }
-
-    private static double absent(List<ActivityDay> parts) {
-        return parts.stream().filter(part -> part.getType() == ActivityDayType.ABSENCE).mapToDouble(ActivityDay::getDuration).sum();
-    }
-
-    /** Where the day's worked entries were, each place once: "Sur site / Télétravail" for a morning and an afternoon. */
-    private static String places(List<ActivityDay> parts, Function<ActivityDayType, String> name, String separator) {
-        return parts.stream().filter(part -> part.getType().isWorked()).map(part -> name.apply(part.getType()))
-            .filter(place -> !place.isEmpty()).distinct().collect(Collectors.joining(separator));
-    }
-
-    private String remark(LocalDate date, List<ActivityDay> parts) {
-        List<String> notes = new ArrayList<>(2);
-        double absent = absent(parts);
-        if (absent > 0) {
-            if (absent < 1) {
-                ActivityDayPeriod half = parts.stream()
-                    .filter(part -> part.getType() == ActivityDayType.ABSENCE)
-                    .map(ActivityDay::getHalf)
-                    .filter(period -> period != null)
-                    .findFirst().orElse(null);
-                if (half != null) {
-                    String periodLabel = (half == ActivityDayPeriod.MORNING ?
-                        ActivityReportLabel.HALF_DAY_MORNING : ActivityReportLabel.HALF_DAY_AFTERNOON).in(language);
-                    notes.add(ActivityReportLabel.HALF_DAY_ABSENCE_PERIOD.format(language, periodLabel));
-                } else {
-                    notes.add(ActivityReportLabel.HALF_DAY_ABSENCE.in(language));
-                }
-            } else {
-                notes.add(ActivityReportLabel.ABSENCE.in(language));
-            }
-        }
-        PublicHoliday holiday = holidays.get(date);
-        if (holiday != null) {
-            notes.add(ActivityReportLabel.HOLIDAY.format(language, ActivityReportLabel.holidayName(holiday, language)));
-        }
-        return String.join(" · ", notes);
-    }
-
-    private boolean isOff(LocalDate date) {
-        return FrenchPublicHolidays.isWeekend(date) || holidays.containsKey(date);
-    }
-
-    /** Where the day was worked, or nothing for a day that does not say. */
-    private String locationLabel(ActivityDayType type) {
-        return switch (type) {
-            case ONSITE -> ActivityReportLabel.ONSITE.in(language);
-            case REMOTE -> ActivityReportLabel.REMOTE.in(language);
-            default -> "";
-        };
-    }
-
-    private String locationCode(ActivityDayType type) {
-        return switch (type) {
-            case ONSITE -> ActivityReportLabel.GRID_ONSITE_CODE.in(language);
-            case REMOTE -> ActivityReportLabel.GRID_REMOTE_CODE.in(language);
-            default -> "";
-        };
-    }
-
-    private String weekday(LocalDate date, TextStyle style) {
-        return date.getDayOfWeek().getDisplayName(style, locale);
-    }
-
-    private String date(LocalDate date) {
-        return date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy", locale));
-    }
-
-    private String number(double value) {
-        NumberFormat format = NumberFormat.getNumberInstance(locale);
-        format.setMaximumFractionDigits(1);
-        return format.format(value);
-    }
-
-    private String capitalize(String text) {
-        return text.substring(0, 1).toUpperCase(locale) + text.substring(1);
     }
 }

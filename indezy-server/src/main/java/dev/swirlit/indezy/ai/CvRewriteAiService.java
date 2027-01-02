@@ -4,7 +4,6 @@ import com.anthropic.models.messages.OutputConfig;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import dev.swirlit.indezy.dto.CareerDtos;
 import dev.swirlit.indezy.dto.DossierDto;
-import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.ProfileCv;
 import dev.swirlit.indezy.model.User;
@@ -26,10 +25,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 /**
  * The whole CV rewritten for a positioning and a style, tied to no opportunity (see docs/features.md#ai-features): the
@@ -61,19 +57,6 @@ public class CvRewriteAiService {
     public static final int QUESTIONS_MAX = 5;
     public static final int QUESTION_BLOCKS_MAX = 30;
     public static final int BLOCK_KEY_MAX = 40;
-    private static final int QUESTION_MAX = 300;
-    private static final String QUESTIONS_SYSTEM = """
-        You read blocks of a French freelance IT consultant's CV (dossier de compétences) and find the vague ones: a claim
-        without its scale, a result without its measure, a migration without what it changed. For at most five of them, ask
-        the freelancer one short question each that would let them add a fact they know (how many users, services or
-        people, what gain in time, cost or latency, what scope), only about what the block states. Never suggest a figure
-        or an answer. Ask in the language asked, plainly. Skip blocks that are already precise.""";
-    private static final long REFINE_TOKENS = 2_000;
-    private static final String REFINE_SYSTEM = """
-        You refine one block of a French freelance IT consultant's CV (dossier de compétences) as asked. Reword only what the
-        block says: never add a skill, a tool, a figure, a client, a date, a responsibility or a result that is not written in
-        it, or in the freelancer's answer when one is given. Keep every phrase given as locked exactly as written. Write in the language asked, in the third person or without a
-        subject as French dossiers do, plainly, without superlatives. Answer with the block's new text only.""";
     private static final String SYSTEM = """
         You rewrite a French freelance IT consultant's whole CV (dossier de compétences) for the positioning and the style
         asked, tied to no mission in particular. Reword only what the CV says: never add a skill, a tool, a figure, a client,
@@ -250,22 +233,7 @@ public class CvRewriteAiService {
      * with facts they know; the AI never suggests the answer.
      */
     public List<Question> questions(Long userId, List<BlockText> blocks, DocumentLanguage language) {
-        List<BlockText> given = blocks.stream().filter(block -> block != null && block.key() != null && block.text() != null && !block.text().isBlank())
-            .limit(QUESTION_BLOCKS_MAX).toList();
-        if (given.isEmpty()) {
-            return List.of();
-        }
-        StringBuilder context = new StringBuilder("Answer in ").append(language == DocumentLanguage.EN ? "English" : "French").append(".\n");
-        given.forEach(block -> context.append("<block key=\"").append(block.key().strip()).append("\">\n").append(block.text().strip())
-            .append("\n</block>\n"));
-        Questions asked = ai.structured(userId, AiFeature.DOSSIER, QUESTIONS_SYSTEM, context.toString(), Questions.class, REFINE_TOKENS,
-            OutputConfig.Effort.LOW);
-        Set<String> keys = given.stream().map(block -> block.key().strip()).collect(Collectors.toSet());
-        Map<String, Question> byKey = new LinkedHashMap<>();
-        asked.questions().stream().filter(question -> question.key() != null && keys.contains(question.key().strip()))
-            .map(question -> new Question(question.key().strip(), cut(clean(question.question()), QUESTION_MAX)))
-            .filter(question -> question.question() != null).forEach(question -> byKey.putIfAbsent(question.key(), question));
-        return byKey.values().stream().limit(QUESTIONS_MAX).toList();
+        return new CvRewritePromptAndRefinementHelper(ai).questions(userId, blocks, language);
     }
 
     /** The block refined. */
@@ -283,42 +251,11 @@ public class CvRewriteAiService {
     /** As above, {@code answer} the freelancer's answer to an impact question, woven in for {@link Refinement#WEAVE}. */
     public String refine(Long userId, String text, Refinement refinement, String focus, String answer, List<String> locked,
                          DocumentLanguage language) {
-        List<String> kept = locked == null ? List.of() : locked.stream().filter(Objects::nonNull).map(String::strip)
-            .filter(phrase -> !phrase.isEmpty() && phrase.length() <= LOCKED_LENGTH && text.contains(phrase)).distinct().limit(LOCKED_MAX).toList();
-        String context = refineContext(text, refinement, focus, kept, language);
-        String told = Objects.toString(answer, "").strip();
-        if (refinement == Refinement.WEAVE && !told.isEmpty()) {
-            context += "<answer>\n" + told.substring(0, Math.min(told.length(), ANSWER_MAX)) + "\n</answer>\n";
-        }
-        Refined refined = ai.structured(userId, AiFeature.DOSSIER, REFINE_SYSTEM, context,
-            Refined.class, REFINE_TOKENS, OutputConfig.Effort.LOW);
-        String result = cut(clean(refined.text()), REFINE_TEXT_MAX);
-        if (result == null || kept.stream().anyMatch(phrase -> !result.contains(phrase))) {
-            throw new InvalidStateException("The AI changed a locked phrase: refine the block again or edit it by hand");
-        }
-        return result;
+        return new CvRewritePromptAndRefinementHelper(ai).refine(userId, text, refinement, focus, answer, locked, language);
     }
 
     static String refineContext(String text, Refinement refinement, String focus, List<String> locked, DocumentLanguage language) {
-        String english = language == DocumentLanguage.EN ? "English" : "French";
-        String target = Objects.toString(focus, "").strip();
-        String asked = switch (refinement == null ? Refinement.SHORTER : refinement) {
-            case SHORTER -> "Make it shorter, keeping the facts that matter most.";
-            case TECHNICAL -> "Make it more technical: bring out the stacks, architecture and practices it names.";
-            case PLAIN -> "Use less jargon: plain words a non-technical client understands.";
-            case TRANSLATE -> "Translate it into " + english + ", keeping its meaning and its technical terms.";
-            case WEAVE -> "Weave the freelancer's answer below into the block, plainly, adding nothing else.";
-            case HIGHLIGHT -> "Bring out " + (target.isEmpty() ? "what matters most" : target.substring(0, Math.min(target.length(), FOCUS_MAX))) +
-                ", only where the block states it.";
-        };
-        StringBuilder context = new StringBuilder("Answer in ").append(english).append(".\n").append(asked).append("\n<block>\n")
-            .append(text.strip()).append("\n</block>\n");
-        if (!locked.isEmpty()) {
-            context.append("<locked>\n");
-            locked.forEach(phrase -> context.append("- ").append(phrase).append('\n'));
-            context.append("</locked>\n");
-        }
-        return context.toString();
+        return CvRewritePromptAndRefinementHelper.refineContext(text, refinement, focus, locked, language);
     }
 
     /**
@@ -447,13 +384,5 @@ public class CvRewriteAiService {
 
     private static String cleanCut(String text, int max) {
         return CvRewritePromptHelper.cut(CvRewritePromptHelper.clean(text), max);
-    }
-
-    private static String clean(String text) {
-        return CvRewritePromptHelper.clean(text);
-    }
-
-    private static String cut(String text, int max) {
-        return CvRewritePromptHelper.cut(text, max);
     }
 }

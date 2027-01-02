@@ -28,7 +28,6 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { SimulatorViewRunners, ensureSimulatorViewData } from './simulator-view-orchestrator.helper';
 import * as simState from './simulator-expenses-state.helper';
 import * as simInput from './simulator-input-state.helper';
-import * as simRhythm from './simulator-work-rhythm.helper';
 import {
   ALL_LEGAL_STATUSES,
   AiReviewResponse,
@@ -71,6 +70,7 @@ import { pureOperatingExpenses, simulatorAlertCssClass, simulatorAlertIcon } fro
 import { SimulatorEngineRunner } from './simulator-engine.runner';
 import { SimulatorScenariosCoordinator } from './simulator-scenarios.coordinator';
 import { SimulatorChartsController } from './simulator-charts.controller';
+import { SimulatorControlsHelper } from './simulator-controls.helper';
 import { SimulatorCompareTabComponent } from './simulator-compare-tab.component';
 import { ExpensePeriodMode, NumericExpenseKey, SimulatorExpensesTabComponent } from './simulator-expenses-tab.component';
 import { SimulatorLabTabComponent } from './simulator-lab-tab.component';
@@ -119,13 +119,14 @@ export class SimulatorsComponent implements OnInit {
   readonly notifications = inject(NotificationService);
   readonly confirm = inject(ConfirmDialogService);
   readonly translate = inject(TranslateService);
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
+  readonly route = inject(ActivatedRoute);
+  readonly router = inject(Router);
   readonly cdr = inject(ChangeDetectorRef);
   readonly destroyRef = inject(DestroyRef);
   private readonly engineRunner = new SimulatorEngineRunner(this);
   private readonly scenariosCoordinator = new SimulatorScenariosCoordinator(this);
   private readonly chartsController = new SimulatorChartsController(this);
+  private readonly controls = new SimulatorControlsHelper(this);
 
   @ViewChild(SimulatorCompareTabComponent) private compareTab?: SimulatorCompareTabComponent;
   @ViewChild(SimulatorLabTabComponent) private labTab?: SimulatorLabTabComponent;
@@ -252,57 +253,22 @@ export class SimulatorsComponent implements OnInit {
   openView(view: SimulatorView): void { this.onTabChange(simState.resolveActiveSimulatorTabIndex(view)); }
   get isMayEligible(): boolean { return simInput.isStatusMayEligible(this.input.status, this.input.remuneration.hasEmployee); }
 
-  setMayBudget(amount: number): void {
-    simRhythm.applyMayBudgetToInput(this.input, amount);
-    this.scheduleRecompute();
-  }
-
-  toggleInlineExpenses(): void {
-    this.showInlineExpenses = !this.showInlineExpenses;
-    if (this.showInlineExpenses && !this.expensesBreakdown) {
-      this.runExpenses();
-    }
-    this.cdr.markForCheck();
-  }
-
-  setWorkRhythmMode(mode: WorkRhythmMode): void {
-    this.workRhythmMode = mode;
-    if (mode === 'month') {
-      this.daysPerMonth = simRhythm.computeDaysPerMonth(this.input.billedDays, this.monthsPerYear);
-    }
-    this.cdr.markForCheck();
-  }
-
-  onMonthlyRhythmChange(): void {
-    this.input.billedDays = simRhythm.computeAnnualBilledDays(this.daysPerMonth, this.monthsPerYear);
-    this.scheduleRecompute();
-  }
-
-  onYearlyDaysChange(): void {
-    this.daysPerMonth = simRhythm.computeDaysPerMonth(this.input.billedDays, this.monthsPerYear);
-    this.scheduleRecompute();
-  }
-
+  setMayBudget(amount: number): void { this.controls.setMayBudget(amount); }
+  toggleInlineExpenses(): void { this.controls.toggleInlineExpenses(); }
+  setWorkRhythmMode(mode: WorkRhythmMode): void { this.controls.setWorkRhythmMode(mode); }
+  onMonthlyRhythmChange(): void { this.controls.onMonthlyRhythmChange(); }
+  onYearlyDaysChange(): void { this.controls.onYearlyDaysChange(); }
   scheduleRecompute(): void { this.recompute$.next(); }
   alertIcon(severity: ComplianceAlert['severity']): string { return simulatorAlertIcon(severity); }
   alertCssClass(severity: ComplianceAlert['severity']): string { return simulatorAlertCssClass(severity); }
   get hardwareAmortPreview(): number { return simInput.computeHardwareAmortPreview(this.input); }
   expVal(key: NumericExpenseKey): number { return simInput.readExpensePeriodValue(this.input, key, this.expensePeriodMode); }
-
-  setExpVal(key: NumericExpenseKey, raw: number): void {
-    simInput.writeExpensePeriodValue(this.input, key, raw, this.expensePeriodMode);
-    this.scheduleRecompute();
-  }
+  setExpVal(key: NumericExpenseKey, raw: number): void { this.controls.setExpVal(key, raw); }
 
   /** Non-perk deductible operating expenses so the stacked chart and table never double-count perks or savings. */
   pureOperatingExpenses(r: SimulationResult): number { return pureOperatingExpenses(r); }
 
-  applySweetSpot(targetGross: number): void {
-    const expEst = this.inspectedResult?.operatingExpenses ?? this.labResult?.operatingExpenses ?? 7800;
-    simRhythm.applySweetSpotToInput(this.input, this.annualRevenuePreview, expEst, targetGross);
-    this.runLab();
-    this.cdr.markForCheck();
-  }
+  applySweetSpot(targetGross: number): void { this.controls.applySweetSpot(targetGross); }
 
   runExpenses(): void {
     this.engineRunner.runExpenses();
@@ -340,17 +306,7 @@ export class SimulatorsComponent implements OnInit {
     this.loadScenarios();
   }
 
-  onTabChange(index: number): void {
-    const next = simState.resolveSimulatorViewByIndex(index);
-    this.view = next;
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { view: next },
-      queryParamsHandling: 'merge',
-      replaceUrl: true
-    });
-    this.ensureViewLoaded();
-  }
+  onTabChange(index: number): void { this.controls.onTabChange(index); }
 
   private get viewRunners(): SimulatorViewRunners {
     return {
@@ -364,96 +320,30 @@ export class SimulatorsComponent implements OnInit {
     };
   }
 
-  private ensureViewLoaded(): void {
+  ensureViewLoaded(): void {
     ensureSimulatorViewData(this.view, this, this.viewRunners);
   }
 
-  applyPreset(preset: SimulatorPreset): void {
-    simState.applyPresetState(this, preset, this.viewRunners);
-    this.cdr.markForCheck();
-  }
-
-  prefillFromWorkspace(): void {
-    this.engineRunner.prefillFromWorkspace();
-  }
-
-  runCompare(): void {
-    this.engineRunner.runCompare();
-  }
-
-  toggleChartTable(): void {
-    this.showChartTable = !this.showChartTable;
-    this.cdr.markForCheck();
-    if (!this.showChartTable) {
-      this.scheduleChartsRedraw();
-    }
-  }
-
-  scheduleChartsRedraw(): void {
-    this.chartsController.scheduleRedraw();
-  }
-
-  inspectRow(result: SimulationResult): void {
-    this.inspectedResult = result;
-    this.cdr.markForCheck();
-  }
-
-  toggleAllStatuses(): void {
-    this.showAllStatuses = !this.showAllStatuses;
-    this.runCompare();
-  }
-
-  runLab(): void {
-    this.engineRunner.runLab();
-  }
-
-  runLevers(): void {
-    this.engineRunner.runLevers();
-  }
-
-  runSweep(): void {
-    this.engineRunner.runSweep();
-  }
-
-  toggleCrossover(): void {
-    this.showCrossover = !this.showCrossover;
-    if (this.showCrossover) {
-      this.runCrossover();
-    }
-    this.cdr.markForCheck();
-  }
-
-  runCrossover(): void {
-    this.engineRunner.runCrossover();
-  }
-
-  applyRecommendedLever(lever: RecommendedLever): void {
-    simState.applyRecommendedLeverState(this, lever);
-    this.notifications.success('simulators.lab.leverApplied');
-    this.cdr.markForCheck();
-  }
-
+  applyPreset(preset: SimulatorPreset): void { this.controls.applyPreset(preset, this.viewRunners); }
+  prefillFromWorkspace(): void { this.engineRunner.prefillFromWorkspace(); }
+  runCompare(): void { this.engineRunner.runCompare(); }
+  toggleChartTable(): void { this.controls.toggleChartTable(); }
+  scheduleChartsRedraw(): void { this.chartsController.scheduleRedraw(); }
+  inspectRow(result: SimulationResult): void { this.controls.inspectRow(result); }
+  toggleAllStatuses(): void { this.controls.toggleAllStatuses(); }
+  runLab(): void { this.engineRunner.runLab(); }
+  runLevers(): void { this.engineRunner.runLevers(); }
+  runSweep(): void { this.engineRunner.runSweep(); }
+  toggleCrossover(): void { this.controls.toggleCrossover(); }
+  runCrossover(): void { this.engineRunner.runCrossover(); }
+  applyRecommendedLever(lever: RecommendedLever): void { this.controls.applyRecommendedLever(lever); }
   runAutoOptimize(): void { this.engineRunner.runAutoOptimize(); }
   runHolding(): void { this.engineRunner.runHolding(); }
   runReverse(): void { this.engineRunner.runReverse(); }
   runAreArce(): void { this.engineRunner.runAreArce(); }
   runStaffRoi(): void { this.engineRunner.runStaffRoi(); }
-
-  addProjectionYear(): void {
-    const next = simInput.appendProjectionYear(this.multiYearSteps, this.input);
-    if (next !== this.multiYearSteps) {
-      this.multiYearSteps = next;
-      this.cdr.markForCheck();
-    }
-  }
-
-  removeProjectionYear(index: number): void {
-    const next = simInput.removeProjectionYearAt(this.multiYearSteps, index);
-    if (next !== this.multiYearSteps) {
-      this.multiYearSteps = next;
-      this.cdr.markForCheck();
-    }
-  }
+  addProjectionYear(): void { this.controls.addProjectionYear(); }
+  removeProjectionYear(index: number): void { this.controls.removeProjectionYear(index); }
 
   runMultiYear(): void { this.engineRunner.runMultiYear(); }
   loadScenarios(): void { this.scenariosCoordinator.loadScenarios(); }
