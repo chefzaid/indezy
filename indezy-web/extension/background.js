@@ -110,9 +110,11 @@ async function readCv(token, posting) {
     }
     const fallbackName = /opendocument/i.test(contentType)
       ? 'cv.odt'
-      : /wordprocessingml|msword/i.test(contentType)
+      : /wordprocessingml/i.test(contentType)
         ? 'cv.docx'
-        : 'cv.pdf';
+        : /msword/i.test(contentType)
+          ? 'cv.doc'
+          : 'cv.pdf';
     const bytes = new Uint8Array(await response.arrayBuffer());
     if (!bytes.length) {
       return null;

@@ -119,13 +119,16 @@ if (glassdoorBtn && webPage && isGlassdoorUrl(activeTab.url)) {
       const [frame] = await chrome.scripting.executeScript({
         target: { tabId: activeTab.id },
         func: () => {
-          const main = document.querySelector('main, [role="main"]')?.innerText?.trim() ?? '';
-          const text = main.length >= 120 ? main : (document.body?.innerText ?? '');
-          return { title: document.title, text: text.slice(0, 30000) };
+          const mainText = (document.querySelector('main, [role="main"]')?.innerText?.trim() ?? '').slice(0, 30000);
+          const bodyText = (document.body?.innerText ?? '').slice(0, 30000);
+          return { title: document.title, mainText, bodyText };
         }
       });
       const result = frame?.result;
-      const snapshot = parseGlassdoorSnapshot({ title: result?.title, text: result?.text, url: activeTab.url });
+      const snapshot = (result?.mainText
+        ? parseGlassdoorSnapshot({ title: result?.title, text: result.mainText, url: activeTab.url })
+        : null)
+        ?? parseGlassdoorSnapshot({ title: result?.title, text: result?.bodyText, url: activeTab.url });
       if (!snapshot) {
         status.textContent = chrome.i18n.getMessage('popupGlassdoorNotFound');
         return;

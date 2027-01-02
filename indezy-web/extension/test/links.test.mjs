@@ -108,6 +108,10 @@ test('strips MIME type parameters and resolves validated CV MIME types', () => {
   assert.equal(resolveCvMimeType('application/octet-stream', 'cv.docx'), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   assert.equal(resolveCvMimeType('application/octet-stream; charset=binary', 'dossier.odt'), 'application/vnd.oasis.opendocument.text');
   assert.equal(resolveCvMimeType('application/octet-stream', 'cv.pdf'), 'application/pdf');
+  assert.equal(resolveCvMimeType('application/octet-stream', 'cv.doc'), 'application/msword');
+  assert.equal(resolveCvMimeType('application/octet-stream', 'evil.html'), null);
+  assert.equal(resolveCvMimeType('application/octet-stream', null), null);
+  assert.equal(resolveCvMimeType('text/pdf-error', null), null);
   assert.equal(resolveCvMimeType('application/pdf; charset=binary', 'cv.pdf'), 'application/pdf');
   assert.equal(resolveCvMimeType('', 'cv.docx'), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   assert.equal(resolveCvMimeType('', null), null);

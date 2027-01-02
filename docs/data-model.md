@@ -103,7 +103,7 @@ their own natural or surrogate keys instead.
 | `CvProfile` | `cv_profiles` | freelance (by id) | by hand, or with its account |
 | `CvProfileRevision` | `cv_profile_revisions` | CV profile (by id) | with its CV profile |
 | `CvVersion` | `cv_versions` | project (by id) | by hand, or with its project |
-| `CvShare` | `cv_shares` | freelance (by id) | never: revoked or expired links stay listed; with its account |
+| `CvShare` | `cv_shares` | freelance (by id) | by hand once revoked, expired, or its CV profile is archived (active links must be revoked first); with its account |
 | `ProspectionCampaign` | `prospection_campaigns` | freelance (by id) | with its account |
 | `ScheduledContactEmail` | `scheduled_contact_emails` | freelance (by id) | by hand while queued, or with its account |
 | `AutopilotDraft` | `autopilot_drafts` | freelance (by id) | dismissed by hand, after a week, or with its account |

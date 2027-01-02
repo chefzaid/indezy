@@ -955,3 +955,67 @@ test('guards French third-party contacts, address-email ordering, TJM metadata f
     delete globalThis.document;
   }
 });
+
+test('guards third-party bio textareas, broadens NON_PERSONAL_URL, honors textarea autocomplete skips, and splits .doc vs .docx', () => {
+  const makeField = (attrs = {}) => ({
+    tagName: attrs.tagName ?? 'INPUT',
+    name: attrs.name ?? '',
+    id: attrs.id ?? '',
+    placeholder: attrs.placeholder ?? '',
+    value: '',
+    disabled: false,
+    readOnly: false,
+    offsetParent: {},
+    files: [],
+    labels: attrs.label ? [{ textContent: attrs.label }] : [],
+    getAttribute: key => attrs[key] ?? null,
+    dispatchEvent: () => true
+  });
+  const companyDesc = makeField({ tagName: 'TEXTAREA', name: 'company_description', label: 'Company description' });
+  const jobDesc = makeField({ tagName: 'TEXTAREA', name: 'job_description', label: 'Job description' });
+  const personalBio = makeField({ tagName: 'TEXTAREA', name: 'presentation', label: 'Bio / presentation' });
+  const xUrl = makeField({ type: 'url', name: 'x_url' });
+  const employerSite = makeField({ type: 'url', name: 'employer_website' });
+  const mySite = makeField({ type: 'url', name: 'portfolio_url' });
+  const docxOnly = makeField({ type: 'file', name: 'cv', accept: '.docx' });
+  const docOnly = makeField({ type: 'file', name: 'cv_legacy', accept: '.doc' });
+
+  const OriginalDataTransfer = globalThis.DataTransfer;
+  const OriginalFile = globalThis.File;
+  globalThis.DataTransfer = class {
+    constructor() { this._items = []; }
+    get items() { return { add: f => this._items.push(f) }; }
+    get files() { return this._items; }
+  };
+  globalThis.File = class {
+    constructor(parts, name, opts) { this.parts = parts; this.name = name; this.type = opts?.type; }
+  };
+  globalThis.document = {
+    querySelectorAll: selector => {
+      if (selector === 'input[type=file]') return [docxOnly, docOnly];
+      if (selector === 'input') return [xUrl, employerSite, mySite];
+      if (selector === 'textarea') return [companyDesc, jobDesc, personalBio];
+      return [];
+    }
+  };
+  try {
+    const filled = fillFields(
+      valuesOf({ bio: 'Staff Java architect', website: 'https://lea.dev' }),
+      { name: 'legacy.doc', type: 'application/msword', base64: btoa('DOC') }
+    );
+    assert.equal(filled, 3);
+    assert.equal(companyDesc.value, '');
+    assert.equal(jobDesc.value, '');
+    assert.equal(personalBio.value, 'Staff Java architect');
+    assert.equal(xUrl.value, '');
+    assert.equal(employerSite.value, '');
+    assert.equal(mySite.value, 'https://lea.dev');
+    assert.equal(docxOnly.files.length, 0);
+    assert.equal(docOnly.files.length, 1);
+    assert.equal(docOnly.files[0].name, 'legacy.doc');
+  } finally {
+    delete globalThis.document;
+    globalThis.DataTransfer = OriginalDataTransfer;
+    globalThis.File = OriginalFile;
+  }
+});

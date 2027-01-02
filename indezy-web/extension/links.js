@@ -161,23 +161,19 @@ const CV_MIME_BY_EXTENSION = {
   odt: 'application/vnd.oasis.opendocument.text'
 };
 
+const ALLOWED_CV_MIMES = new Set(Object.values(CV_MIME_BY_EXTENSION));
+
 /**
  * Resolves a validated CV document MIME type from the response {@code Content-Type} and optional filename:
- * strips parameters, upgrades {@code application/octet-stream} (or empty header with a known CV extension) to the
- * canonical document MIME type, and returns {@code null} for non-document or unverified empty responses.
+ * strips parameters, upgrades {@code application/octet-stream} (or empty header) only when a known CV extension is
+ * present, and accepts only canonical {@code application/*} CV document MIME types.
  */
 export function resolveCvMimeType(contentTypeHeader, filename) {
   const bare = String(contentTypeHeader ?? '').split(';')[0].trim().toLowerCase();
   const ext = /\.([a-z0-9]+)$/i.exec(String(filename ?? '').trim())?.[1]?.toLowerCase() ?? '';
   const inferred = CV_MIME_BY_EXTENSION[ext] ?? null;
-  if (!bare) {
+  if (!bare || bare === 'application/octet-stream') {
     return inferred;
   }
-  if (bare === 'application/octet-stream') {
-    return inferred ?? bare;
-  }
-  if (/(pdf|wordprocessingml|msword|opendocument\.text)/i.test(bare)) {
-    return bare;
-  }
-  return null;
+  return ALLOWED_CV_MIMES.has(bare) ? bare : null;
 }

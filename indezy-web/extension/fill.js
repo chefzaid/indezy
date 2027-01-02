@@ -56,6 +56,7 @@ export function fillFields(values, cv) {
     ['skills', /\b(skills?|competences?|stack|technologies|tech.?stack)\b/],
     ['bio', /\b(bio|about|summary|resume|presentation|profil|cover.?letter|lettre|motivation|message|experience|description)\b/]
   ];
+  const NON_PERSONAL_BIO = /\b(company|entreprise|societe|job|offer|offre|mission|project|projet|role|poste|client|employer|employeur|agency|agence|error|bug|issue|problem|probleme|incident|ticket)\b/;
   const AUTOCOMPLETE = {
     'given-name': 'firstName',
     'family-name': 'lastName',
@@ -79,7 +80,7 @@ export function fillFields(values, cv) {
   ]);
   const NON_PERSON_NAME = /\b(company|entreprise|societe|organi[sz]ation|client|employer|employeur|agency|agence|account|bank|banque|card|carte|file|fichier|project|projet|school|ecole|user|login|identifiant|domain|domaine|country|pays|street|rue|voie|region|departe?ment|state|brand|business|commercial|legal|trade|reference|referee|manager|recruiter|recruteur|emergency|urgence|responsable|referent|middle|maiden|jeune fille|naissance)\b/;
   const THIRD_PARTY_CONTACT = /\b(manager|recruiter|recruteur|reference|referee|emergency|urgence|responsable|referent|employer|employeur)\b/;
-  const NON_PERSONAL_URL = /\b(twitter|facebook|instagram|tiktok|youtube|company|entreprise|job|offer|offre|photo|avatar|image|logo|video|calendar|booking|meeting)\b/;
+  const NON_PERSONAL_URL = /\b(twitter|x|facebook|instagram|tiktok|youtube|company|entreprise|employer|employeur|client|agency|agence|school|ecole|recruiter|recruteur|job|offer|offre|photo|avatar|image|logo|video|calendar|calendly|booking|meeting)\b/;
   const NON_CV_FILE = /\b(cover.?letter|lettre|motivation|portfolio|rib|iban|kbis|identity|identite|passport|passeport|id.?card|cni|photo|avatar|logo|invoice|facture|receipt|justificatif|attestation|urssaf|rc.?pro|insurance|assurance|contract|contrat|nda|diplom[ae]|certificat[e]?|transcript|releve)\b/;
   const isDisabled = field => Boolean(field.disabled || (typeof field.matches === 'function' && field.matches(':disabled')));
   const splitCamel = value => value ? value.replace(/([a-z\d])([A-Z])/g, '$1 $2') : '';
@@ -124,7 +125,8 @@ export function fillFields(values, cv) {
   // The CV goes to the first empty file field asking for a CV or accepting matching PDF/DOCX/ODT dropzone uploads.
   if (cv?.base64) {
     const isOdt = /opendocument/i.test(String(cv.type || '')) || /\.odt$/i.test(String(cv.name || ''));
-    const isWord = !isOdt && (/wordprocessingml|msword/i.test(String(cv.type || '')) || /\.docx?$/i.test(String(cv.name || '')));
+    const isDocx = !isOdt && (/wordprocessingml/i.test(String(cv.type || '')) || /\.docx$/i.test(String(cv.name || '')));
+    const isDoc = !isOdt && !isDocx && (/msword/i.test(String(cv.type || '')) || /\.doc$/i.test(String(cv.name || '')));
     const acceptsCv = (accept, allowWildcard = false) => {
       if (!accept) {
         return false;
@@ -135,9 +137,13 @@ export function fillFields(values, cv) {
       if (isOdt) {
         return /\.odt\b|application\/vnd\.oasis\.opendocument\.text/i.test(accept);
       }
-      return isWord
-        ? /\.docx?\b|application\/(msword|vnd\.openxmlformats-officedocument\.wordprocessingml\.document)/i.test(accept)
-        : /\.pdf\b|application\/pdf/i.test(accept);
+      if (isDocx) {
+        return /\.docx\b|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document/i.test(accept);
+      }
+      if (isDoc) {
+        return /\.doc\b|application\/msword\b/i.test(accept);
+      }
+      return /\.pdf\b|application\/pdf/i.test(accept);
     };
     const fileInputs = collectElements(document, 'input[type=file]').filter(field => !isDisabled(field) && !field.files?.length);
     const cvField = fileInputs.find(field => {
@@ -190,14 +196,17 @@ export function fillFields(values, cv) {
       continue;
     }
     const text = describe(field);
+    const autoTokens = (field.getAttribute('autocomplete') || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (autoTokens.some(token => SKIP_AUTOCOMPLETE.has(token) || token.startsWith('cc-'))) {
+      continue;
+    }
     let kind;
     if (isTextarea) {
       kind = TEXTAREA_RULES.find(([, pattern]) => pattern.test(text))?.[0];
-    } else {
-      const autoTokens = (field.getAttribute('autocomplete') || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
-      if (autoTokens.some(token => SKIP_AUTOCOMPLETE.has(token) || token.startsWith('cc-'))) {
-        continue;
+      if (kind === 'bio' && NON_PERSONAL_BIO.test(text) && !/\b(bio|cover.?letter|lettre|motivation|presentation|profil)\b/.test(text)) {
+        kind = undefined;
       }
+    } else {
       const autoAttr = [...autoTokens].reverse().find(token => token !== 'webauthn' && Object.hasOwn(AUTOCOMPLETE, token)) || '';
       const auto = AUTOCOMPLETE[autoAttr];
       const ruleKind = RULES.find(([, pattern]) => pattern.test(text))?.[0];

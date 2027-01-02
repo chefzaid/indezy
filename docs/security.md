@@ -252,7 +252,7 @@ The member network (`/api/network`) is on unless an administrator turns it off (
   trail survives the removal, and its details and the moderator's note leave the logs;
 - the moderation queue (`/api/admin/network/reports`) answers administrators only (`403` otherwise); a suspended member
   is refused all network write actions (posting, commenting, reposting, following/unfollowing/removing followers/blocking, messaging/typing/settings,
-  communities, meetups, ideas, bookmarks/unsaving, tag follows, company watches/unwatching, profile/privacy toggles, SIRET verification,
+  communities (including leaving communities and leaving group conversations), meetups, ideas, bookmarks/unsaving, tag follows, company watches/unwatching, profile/privacy toggles, SIRET verification,
   pipeline takes, for-you dismissals, deleting posts/comments/reviews/drafts, discarding uploaded files, cancelling
   network invitations, marking/dismissing notifications, recording analytics impressions, and reporting) with `409` until the suspension ends, and a banned
   account is out of the network and refused joining again; each sanction is recorded in the account's activity log
@@ -264,10 +264,13 @@ The member network (`/api/network`) is on unless an administrator turns it off (
   description kept as text and no image;
 - the verification sends the billing SIRET alone to the public registry, read afresh;
 - deleting a post deletes its likes, comments (with their likes), earlier texts, saves and notifications, and deleting a
-  comment its replies and their likes; the account export holds the membership, the posts and what the account did
-  (`networkActivity`: its comments, the posts and comments it liked, the posts it saved, the members and tags it
-  follows, communities, follow requests sent, authored ideas `ideasAuthored` and idea votes `ideasVotedFor`, review
-  helpful votes, and watched companies), and the messages it sent (`networkMessagesSent`, with the recipient's handle).
+  comment its replies and their likes; the account export holds the membership, the posts, `networkActivity` (its
+  comments, the posts and comments it liked, the posts it saved, and the members and tags it follows),
+  `networkOtherActivity` (events/meetups, invitations, restrictions, reports, follow requests sent, communities
+  including removed memberships, authored ideas `ideasAuthored` and idea votes `ideasVotedFor`, poll votes, missions
+  taken, message reactions, dismissed For-You posts, held items, earlier post versions, uploaded files, review helpful
+  votes, watched companies, pages viewed `pagesViewed`, and conversation memberships `conversationMemberships`), and
+  the messages it sent (`networkMessagesSent`, with the recipient's handle).
 - the network's files are kept in the database ([ADR 0013](./adr/0013-network-files-in-postgresql.md)) and checked on
   upload, their type read from their content, never from the name or what the browser says: images (PNG, JPEG, GIF)
   are decoded (refused beyond 50 million pixels, so that a small file cannot unpack into a huge picture), turned upright
@@ -591,7 +594,9 @@ of visible page text truncated to 2,000 chars / 6,000 encoded chars in the URL f
 server and proxy logs; `?from=link&url=` applies the same SSRF guard and hourly limit as a pasted link and creates
 nothing). For form filling, the user may optionally store a read-only personal API token in `chrome.storage.local`
 (never synced) so the extension can call `/api/application-profile`, `/api/application-profile/cv`, and
-`/api/application-profile/cv-profiles` and inject `fill.js` into the active tab on demand.
+`/api/application-profile/cv-profiles` and inject `fill.js` into the active tab on demand. On Glassdoor company pages,
+the popup also offers a user-initiated **Glassdoor snapshot** capture (`glassdoor.js`) that parses visible page metrics
+and opens `/clients?gdRating=...` to prefill the workspace's external benchmark snapshot.
 
 ## Contacts' Data
 

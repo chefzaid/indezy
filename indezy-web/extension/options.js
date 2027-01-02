@@ -101,8 +101,9 @@ async function listProfiles(address, secret, preserveSelection = false, clearOnU
   if (seq !== listSeq) {
     return 'stale';
   }
-  const hasStored = [...cvProfile.options].some(option => option.value === String(cvProfileId));
-  if (!hasStored && /^\d+$/.test(String(cvProfileId ?? '')) && address === savedBase && secret === savedToken) {
+  const sameAccount = address === savedBase && secret === savedToken;
+  const hasStored = sameAccount && [...cvProfile.options].some(option => option.value === String(cvProfileId));
+  if (sameAccount && !hasStored && /^\d+$/.test(String(cvProfileId ?? ''))) {
     await chrome.storage.local.remove('cvProfileId');
   }
   cvProfile.value = hasStored ? String(cvProfileId) : '';

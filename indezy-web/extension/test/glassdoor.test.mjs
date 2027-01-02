@@ -194,6 +194,40 @@ test('extracts French and English Glassdoor summary metrics from visible text', 
   });
   assert.equal(enInterviews.companyName, 'Stripe');
   assert.equal(enInterviews.ceoApprovalPercent, 85);
+
+  const frDeAndPlusCount = parseGlassdoorSnapshot({
+    title: 'Avis de Capgemini | Glassdoor',
+    text: "Note globale 3,8 ★ · 500+ avis · 85 % d'approbation du PDG",
+    url: 'https://www.glassdoor.fr/Avis/Capgemini.htm'
+  });
+  assert.equal(frDeAndPlusCount.companyName, 'Capgemini');
+  assert.equal(frDeAndPlusCount.reviewCount, 500);
+  assert.equal(frDeAndPlusCount.ceoApprovalPercent, 85);
+
+  const frApostrophe = parseGlassdoorSnapshot({
+    title: "Avis d'Atos | Glassdoor",
+    text: 'Overall rating (120 reviews): 4.2',
+    url: 'https://www.glassdoor.fr/Avis/Atos.htm'
+  });
+  assert.equal(frApostrophe.companyName, 'Atos');
+  assert.equal(frApostrophe.overallRating, 4.2);
+  assert.equal(frApostrophe.reviewCount, 120);
+
+  const enPlusK = parseGlassdoorSnapshot({
+    title: 'Doctolib | Glassdoor',
+    text: 'Overall rating 4.0 · 1.2K+ reviews',
+    url: 'https://www.glassdoor.com/Overview/Doctolib.htm'
+  });
+  assert.equal(enPlusK.companyName, 'Doctolib');
+  assert.equal(enPlusK.reviewCount, 1200);
+
+  const frEntretiensAndFallback = parseGlassdoorSnapshot({
+    title: 'Entretiens chez Octo | Glassdoor',
+    text: 'Note globale 4,3 · 10k+ avis',
+    url: 'https://www.glassdoor.fr/Entretiens/Octo.htm'
+  });
+  assert.equal(frEntretiensAndFallback.companyName, 'Octo');
+  assert.equal(frEntretiensAndFallback.reviewCount, 10000);
 });
 
 test('builds an Indezy import URL carrying the captured Glassdoor metrics', () => {
