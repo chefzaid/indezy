@@ -3,15 +3,12 @@ package dev.swirlit.indezy.service;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.Contact;
-import dev.swirlit.indezy.model.ContactInteraction;
 import dev.swirlit.indezy.model.ScheduledContactEmail;
-import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.repository.ContactInteractionRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.ScheduledContactEmailRepository;
 import dev.swirlit.indezy.repository.UserRepository;
-import dev.swirlit.indezy.util.FrenchPublicHolidays;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,12 +21,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Emails to contacts sent later from Indezy, spread over working days (see docs/features.md#emails-sent-from-indezy):
@@ -53,7 +51,6 @@ public class ContactEmailScheduleService {
     static final int ATTEMPTS_MAX = 5;
     /** A replica that took an email this long ago and did not send it stopped: another may take it. */
     private static final Duration STALE = Duration.ofMinutes(10);
-    private static final Duration RETRY = Duration.ofHours(1);
     private static final int BATCH = 20;
 
     private final ScheduledContactEmailRepository scheduled;
@@ -141,26 +138,9 @@ public class ContactEmailScheduleService {
             throw new InvalidStateException("Up to " + WAITING_MAX + " emails wait to go at a time");
         }
         List<Instant> times = slots(clock.instant(), plan.emails().size(), plan.days(), plan.dailyMax());
-        java.util.Map<Long, Contact> contactsById = loadWorkspaceContacts(freelanceId, plan.emails());
-        if (plan.dossier() && cvProfiles != null) {
-            java.util.Set<Long> profileIds = new java.util.HashSet<>();
-            if (plan.cvProfileId() != null) {
-                profileIds.add(plan.cvProfileId());
-            }
-            for (Draft draft : plan.emails()) {
-                if (draft.cvProfileId() != null) {
-                    profileIds.add(draft.cvProfileId());
-                }
-            }
-            if (!profileIds.isEmpty()) {
-                java.util.Set<Long> found = cvProfiles.existingIds(freelanceId, profileIds);
-                for (Long profileId : profileIds) {
-                    if (!found.contains(profileId)) {
-                        throw new ResourceNotFoundException("CV profile not found: " + profileId);
-                    }
-                }
-            }
-        }
+        Map<Long, Contact> contactsById = ContactEmailScheduleSlotAndDispatchHelper.loadWorkspaceContacts(
+            contacts, freelanceId, plan.emails());
+        ContactEmailScheduleSlotAndDispatchHelper.validateCvProfiles(cvProfiles, freelanceId, plan);
         List<ScheduledContactEmail> batch = new ArrayList<>();
         for (int index = 0; index < plan.emails().size(); index++) {
             Draft draft = plan.emails().get(index);
@@ -182,12 +162,12 @@ public class ContactEmailScheduleService {
             batch.add(email);
         }
         List<ScheduledContactEmail> saved = scheduled.saveAllAndFlush(batch);
-        return saved.stream().map(ContactEmailScheduleService::toWaiting).toList();
+        return saved.stream().map(ContactEmailScheduleSlotAndDispatchHelper::toWaiting).toList();
     }
 
     @Transactional(readOnly = true)
     public List<Waiting> waiting(Long freelanceId) {
-        return scheduled.findWaiting(freelanceId).stream().map(ContactEmailScheduleService::toWaiting).toList();
+        return scheduled.findWaiting(freelanceId).stream().map(ContactEmailScheduleSlotAndDispatchHelper::toWaiting).toList();
     }
 
     @Transactional(readOnly = true)
@@ -209,7 +189,7 @@ public class ContactEmailScheduleService {
 
     /** Cancels selected scheduled/failed emails (or all waiting emails for the workspace when {@code ids} is empty). */
     @Transactional
-    public int cancelBulk(Long freelanceId, java.util.Collection<Long> ids) {
+    public int cancelBulk(Long freelanceId, Collection<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return scheduled.deleteByFreelanceId(freelanceId);
         }
@@ -242,7 +222,7 @@ public class ContactEmailScheduleService {
         email.setAttempts(0);
         email.setClaimedAt(null);
         email.setSendAt(clock.instant().plus(Duration.ofMinutes(1)));
-        return toWaiting(scheduled.saveAndFlush(email));
+        return ContactEmailScheduleSlotAndDispatchHelper.toWaiting(scheduled.saveAndFlush(email));
     }
 
     /** Sends, every minute, the emails whose time came, each taken by one replica only. */
@@ -260,14 +240,14 @@ public class ContactEmailScheduleService {
         if (claimedIds.isEmpty()) {
             return;
         }
-        // Batch-preload all claimed emails, active owners, and contact exchanges in one transaction before sending outside TX.
-        java.util.Map<Long, Due> prepared = transaction.execute(status -> loadDueBatch(claimedIds));
+        Map<Long, ContactEmailScheduleSlotAndDispatchHelper.Due> prepared = transaction.execute(
+            status -> ContactEmailScheduleSlotAndDispatchHelper.loadDueBatch(scheduled, users, interactions, claimedIds));
         if (prepared == null) {
-            prepared = java.util.Map.of();
+            prepared = Map.of();
         }
         for (Long id : claimedIds) {
             try {
-                Due due = prepared.get(id);
+                ContactEmailScheduleSlotAndDispatchHelper.Due due = prepared.get(id);
                 if (due != null) {
                     emails.send(due.userId(), due.freelanceId(), due.contactId(), due.message());
                 }
@@ -275,74 +255,10 @@ public class ContactEmailScheduleService {
             } catch (RuntimeException e) {
                 log.debug("Scheduled email {} not sent: {}", id, e.getClass().getSimpleName());
                 String reason = e.getMessage() != null && !e.getMessage().isBlank() ? e.getMessage() : e.getClass().getSimpleName();
-                transaction.executeWithoutResult(status -> retry(id, e instanceof InvalidStateException, reason));
+                transaction.executeWithoutResult(
+                    status -> ContactEmailScheduleSlotAndDispatchHelper.retry(scheduled, clock, id, e instanceof InvalidStateException, reason));
             }
         }
-    }
-
-    /** A planned email to send now. */
-    private record Due(Long userId, Long freelanceId, Long contactId, ContactEmailService.Message message) {
-    }
-
-    /** Batch-evaluates all claimed scheduled emails, dropping any whose contact was in touch since or opted out. */
-    private java.util.Map<Long, Due> loadDueBatch(List<Long> ids) {
-        List<ScheduledContactEmail> batch = scheduled.findWithContactByIdIn(ids);
-        if (batch.isEmpty()) {
-            return java.util.Map.of();
-        }
-        java.util.Set<Long> activeUserIds = null;
-        if (users != null) {
-            java.util.Set<Long> userIds = batch.stream()
-                .map(ScheduledContactEmail::getUserId)
-                .filter(java.util.Objects::nonNull)
-                .collect(java.util.stream.Collectors.toSet());
-            activeUserIds = new java.util.HashSet<>();
-            if (!userIds.isEmpty()) {
-                for (User user : users.findAllById(userIds)) {
-                    if (user.isActive()) {
-                        activeUserIds.add(user.getId());
-                    }
-                }
-            }
-        }
-        java.util.Set<Long> contactIds = batch.stream()
-            .map(ScheduledContactEmail::getContact)
-            .filter(java.util.Objects::nonNull)
-            .map(Contact::getId)
-            .filter(java.util.Objects::nonNull)
-            .collect(java.util.stream.Collectors.toSet());
-        java.util.Map<Long, List<ContactInteraction>> exchangesByContact = contactIds.isEmpty() ?
-            java.util.Map.of() :
-            interactions.exchangesOf(contactIds);
-        java.util.Map<Long, Due> result = new java.util.HashMap<>();
-        for (ScheduledContactEmail email : batch) {
-            if (activeUserIds != null && email.getUserId() != null && !activeUserIds.contains(email.getUserId())) {
-                continue;
-            }
-            Contact contact = email.getContact();
-            if (contact == null) {
-                continue;
-            }
-            List<ContactInteraction> exchanges = exchangesByContact.getOrDefault(contact.getId(), List.of());
-            boolean reminder = Boolean.TRUE.equals(email.getReminder());
-            // A reminder follows its campaign's first email: that email does not count as being in touch, and without it nothing goes.
-            boolean inTouch = exchanges.stream().filter(exchange -> !reminder || !ofCampaign(exchange, email.getCampaignId()))
-                .map(ContactInteraction::getCreatedAt)
-                .anyMatch(created -> created != null && email.getCreatedAt() != null && created.isAfter(email.getCreatedAt()));
-            boolean first = !reminder || exchanges.stream().anyMatch(exchange -> ofCampaign(exchange, email.getCampaignId()));
-            if (Boolean.TRUE.equals(contact.getDoNotContact()) || inTouch || !first || contact.getAnonymizedAt() != null) {
-                continue;
-            }
-            result.put(email.getId(), new Due(email.getUserId(), email.getFreelanceId(), contact.getId(),
-                new ContactEmailService.Message(null, email.getSubject(), email.getBody(), false, false,
-                    email.getLanguage(), email.isDossier(), email.getCampaignId(), email.getCvProfileId(), null,
-                    null, null, false)));
-        }
-        return result;
-    }
-
-    private static boolean ofCampaign(ContactInteraction exchange, Long campaignId) {
-        return campaignId != null && campaignId.equals(exchange.getCampaignId()) && exchange.getEmailSentAt() != null;
     }
 
     /** A campaign's reminders go this many working days after its first email. */
@@ -359,10 +275,12 @@ public class ContactEmailScheduleService {
             throw new InvalidStateException("Up to " + WAITING_MAX + " emails wait to go at a time");
         }
         Instant now = clock.instant();
-        java.util.Map<Long, Instant> firstAt = new java.util.HashMap<>();
+        Map<Long, Instant> firstAt = new HashMap<>();
         scheduled.findByCampaignIdIn(List.of(campaignId)).stream().filter(waiting -> !Boolean.TRUE.equals(waiting.getReminder()))
-            .forEach(waiting -> firstAt.merge(waiting.getContact().getId(), waiting.getSendAt(), (one, other) -> one.isBefore(other) ? one : other));
-        java.util.Map<Long, Contact> contactsById = loadWorkspaceContacts(freelanceId, reminders);
+            .forEach(waiting -> firstAt.merge(waiting.getContact().getId(), waiting.getSendAt(),
+                (one, other) -> one.isBefore(other) ? one : other));
+        Map<Long, Contact> contactsById = ContactEmailScheduleSlotAndDispatchHelper.loadWorkspaceContacts(
+            contacts, freelanceId, reminders);
         List<ScheduledContactEmail> batch = new ArrayList<>();
         for (Draft draft : reminders) {
             Contact contact = contactsById.get(draft.contactId());
@@ -383,102 +301,16 @@ public class ContactEmailScheduleService {
             batch.add(email);
         }
         List<ScheduledContactEmail> saved = scheduled.saveAllAndFlush(batch);
-        return saved.stream().map(ContactEmailScheduleService::toWaiting).toList();
-    }
-
-    private java.util.Map<Long, Contact> loadWorkspaceContacts(Long freelanceId, List<Draft> drafts) {
-        List<Long> ids = drafts.stream().map(Draft::contactId).filter(java.util.Objects::nonNull).distinct().toList();
-        java.util.Map<Long, Contact> result = new java.util.HashMap<>();
-        if (ids.isEmpty()) {
-            return result;
-        }
-        for (Contact found : contacts.findWithClientByIdInAndFreelanceId(ids, freelanceId)) {
-            if (found.getFreelance() != null && freelanceId.equals(found.getFreelance().getId())) {
-                result.put(found.getId(), found);
-            }
-        }
-        return result;
+        return saved.stream().map(ContactEmailScheduleSlotAndDispatchHelper::toWaiting).toList();
     }
 
     /** The same time of day {@code days} working days later, kept within working hours. */
     static Instant afterWorkingDays(Instant from, int days) {
-        ZonedDateTime at = from.atZone(PARIS);
-        LocalDate day = at.toLocalDate();
-        int left = days;
-        while (left > 0) {
-            day = day.plusDays(1);
-            if (working(day)) {
-                left--;
-            }
-        }
-        LocalTime time = at.toLocalTime();
-        LocalTime kept = time.isBefore(OPENS) ? OPENS : time.isAfter(CLOSES) ? CLOSES.minusHours(1) : time;
-        return day.atTime(kept).atZone(PARIS).withNano(0).toInstant();
+        return ContactEmailScheduleSlotAndDispatchHelper.afterWorkingDays(from, days);
     }
 
-    /** Tries again later, or marks the email permanently failed after {@value #ATTEMPTS_MAX} tries instead of silently deleting it. */
-    private void retry(Long id, boolean refused, String errorMessage) {
-        scheduled.findById(id).ifPresent(email -> {
-            String clipped = errorMessage.length() > 500 ? errorMessage.substring(0, 500) : errorMessage;
-            Instant now = clock.instant();
-            if (email.getAttempts() + 1 >= ATTEMPTS_MAX) {
-                email.setAttempts(ATTEMPTS_MAX);
-                email.setClaimedAt(null);
-                email.setFailedAt(now);
-                email.setLastError(clipped);
-                return;
-            }
-            email.setAttempts(email.getAttempts() + 1);
-            email.setClaimedAt(null);
-            email.setLastError(clipped);
-            email.setSendAt(refused ? nextMorning(now) : now.plus(RETRY));
-        });
-    }
-
-    /**
-     * The times {@code count} emails go from {@code now}: over {@code days} working days at most from the first, as
-     * evenly as the daily cap allows (more days when it does not), within working hours, the first of today not before
-     * {@link #FIRST_DELAY}.
-     */
+    /** The times {@code count} emails go from {@code now} across working days within working hours. */
     static List<Instant> slots(Instant now, int count, int days, int dailyMax) {
-        int perDay = Math.min(dailyMax, Math.max(1, (count + days - 1) / days));
-        List<Instant> times = new ArrayList<>();
-        ZonedDateTime earliest = now.plus(FIRST_DELAY).atZone(PARIS);
-        LocalDate day = earliest.toLocalDate();
-        while (times.size() < count) {
-            if (working(day)) {
-                ZonedDateTime opens = day.atTime(OPENS).atZone(PARIS);
-                ZonedDateTime start = opens.isAfter(earliest) ? opens : earliest;
-                ZonedDateTime end = day.atTime(CLOSES).atZone(PARIS);
-                if (start.isBefore(end)) {
-                    int today = Math.min(perDay, count - times.size());
-                    long gap = Duration.between(start, end).toSeconds() / today;
-                    for (int index = 0; index < today; index++) {
-                        times.add(start.plusSeconds(gap * index).withNano(0).toInstant());
-                    }
-                }
-            }
-            day = day.plusDays(1);
-        }
-        return times;
-    }
-
-    private static Instant nextMorning(Instant now) {
-        LocalDate day = now.atZone(PARIS).toLocalDate().plusDays(1);
-        while (!working(day)) {
-            day = day.plusDays(1);
-        }
-        return day.atTime(OPENS).atZone(PARIS).toInstant();
-    }
-
-    private static boolean working(LocalDate day) {
-        return !FrenchPublicHolidays.isWeekend(day) && !FrenchPublicHolidays.of(day.getYear()).containsKey(day);
-    }
-
-    private static Waiting toWaiting(ScheduledContactEmail email) {
-        Contact contact = email.getContact();
-        return new Waiting(email.getId(), contact.getId(), contact.getFullName(),
-            contact.getClient() == null ? null : contact.getClient().getCompanyName(), email.getSubject(), email.getSendAt(),
-            Boolean.TRUE.equals(email.getReminder()), email.getFailedAt(), email.getLastError(), email.getVersion());
+        return ContactEmailScheduleSlotAndDispatchHelper.slots(now, count, days, dailyMax);
     }
 }

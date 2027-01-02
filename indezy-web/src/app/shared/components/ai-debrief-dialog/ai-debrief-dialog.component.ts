@@ -20,6 +20,11 @@ import { ProjectService } from '../../../services/project/project.service';
 import { DictationService } from '../../services/dictation.service';
 import { CopyService } from '../../services/copy.service';
 import { askBeforeClosing } from '../../guards/ask-before-closing';
+import {
+  buildRoundChecklist,
+  formatDebriefMarkdownNote,
+  resolveSuggestedDebriefMove
+} from './ai-debrief-dialog.helper';
 
 /** The longest debrief read, as the server reads it. */
 export const DEBRIEF_MAX = 4000;
@@ -32,14 +37,6 @@ export interface AiDebriefDialogData {
   status?: ProjectStatus;
 }
 
-/** The stage an outcome moves the opportunity to, from the stages it may come from. */
-const MOVES: Record<AiDebrief['outcome'], { to: ProjectStatus; from: ProjectStatus[] } | null> = {
-  NEXT_ROUND: { to: ProjectStatus.INTERVIEW, from: [ProjectStatus.CONTACT] },
-  OFFER: { to: ProjectStatus.OFFER, from: [ProjectStatus.CONTACT, ProjectStatus.INTERVIEW] },
-  REJECTED: { to: ProjectStatus.LOST, from: [ProjectStatus.CONTACT, ProjectStatus.INTERVIEW, ProjectStatus.OFFER] },
-  WAITING: null
-};
-
 /**
  * Turns the debrief of an interview into what comes next with AI (see docs/features.md#ai-features): its likely
  * outcome, the next round added as a step to plan when one was announced, the next steps, and a thank-you message to
@@ -50,125 +47,8 @@ const MOVES: Record<AiDebrief['outcome'], { to: ProjectStatus; from: ProjectStat
   selector: 'app-ai-debrief-dialog',
   imports: [ReactiveFormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule,
     MatProgressSpinnerModule, TranslateModule],
-  template: `
-    <h2 mat-dialog-title>{{ 'ai.debrief.title' | translate }}</h2>
-    <mat-dialog-content>
-      @if (reading) {
-        <div class="busy"><mat-spinner diameter="28" [attr.aria-label]="'ai.debrief.busy' | translate"></mat-spinner></div>
-      } @else if (debrief; as debrief) {
-        <section data-ai-debrief>
-          <p class="outcome" [attr.data-ai-debrief-outcome]="debrief.outcome">
-            <mat-icon aria-hidden="true">{{ icons[debrief.outcome] }}</mat-icon>{{ 'ai.debrief.outcomes.' + debrief.outcome | translate }}
-            @if (debrief.reason) {
-              <span class="reason" data-ai-debrief-reason>· {{ 'projects.lostReason.' + debrief.reason | translate }}</span>
-            }
-          </p>
-          @if (move(); as to) {
-            <div class="round">
-              <button mat-stroked-button type="button" (click)="moveTo(to)" [disabled]="moving || moved" data-ai-debrief-move>
-                <mat-icon>{{ moved ? 'check' : 'swap_horiz' }}</mat-icon>
-                {{ (moved ? 'ai.debrief.moved' : 'dashboard.suggestions.move') | translate:{ status: ('projects.statuses.' + to | translate) } }}
-              </button>
-            </div>
-          }
-          @if (finishableStep; as step) {
-            <div class="round" data-ai-debrief-finish-step>
-              <span>{{ 'ai.debrief.finishStep' | translate:{ title: step.title } }}</span>
-              <button mat-stroked-button type="button" (click)="markStep(step, StepStatus.VALIDATED)" [disabled]="updatingStep || stepUpdated" data-ai-debrief-validate-step>
-                <mat-icon>check_circle</mat-icon>{{ 'ai.debrief.markValidated' | translate }}
-              </button>
-              <button mat-stroked-button color="warn" type="button" (click)="markStep(step, StepStatus.FAILED)" [disabled]="updatingStep || stepUpdated" data-ai-debrief-fail-step>
-                <mat-icon>cancel</mat-icon>{{ 'ai.debrief.markFailed' | translate }}
-              </button>
-            </div>
-          }
-          @if (debrief.nextRound; as round) {
-            <div class="round">
-              <span>{{ 'ai.debrief.nextRound' | translate:{ round } }}</span>
-              <button mat-stroked-button type="button" (click)="addRound(round)" [disabled]="roundAdded || adding" data-ai-debrief-round>
-                <mat-icon>event</mat-icon>{{ (roundAdded ? 'ai.debrief.roundAdded' : 'ai.debrief.addRound') | translate }}
-              </button>
-            </div>
-          }
-          @if (debrief.nextSteps.length) {
-            <h3>{{ 'ai.debrief.nextSteps' | translate }}</h3>
-            <ul data-ai-debrief-steps>
-              @for (step of debrief.nextSteps; track $index) {
-                <li>{{ step }}</li>
-              }
-            </ul>
-          }
-          @if (debrief.thankYouBody) {
-            <h3>{{ 'ai.debrief.thankYou' | translate }}</h3>
-            <p class="subject"><strong>{{ debrief.thankYouSubject }}</strong></p>
-            <p class="body" data-ai-debrief-thanks>{{ debrief.thankYouBody }}</p>
-            <div class="thanks-actions">
-              @if (data.project) {
-                <button mat-stroked-button type="button" (click)="writeThanks()" data-ai-debrief-write>
-                  <mat-icon>mail</mat-icon>{{ 'ai.debrief.write' | translate }}
-                </button>
-              }
-              <button mat-stroked-button type="button" (click)="copyThanks()" data-ai-debrief-copy>
-                <mat-icon>content_copy</mat-icon>{{ 'ai.debrief.copy' | translate }}
-              </button>
-            </div>
-          }
-          <p class="disclaimer">{{ 'ai.disclaimer' | translate }}</p>
-        </section>
-      } @else {
-        <p class="intro">{{ 'ai.debrief.intro' | translate }}</p>
-        <mat-form-field appearance="outline" class="notes">
-          <mat-label>{{ 'ai.debrief.notes' | translate }}</mat-label>
-          <textarea matInput [formControl]="notes" rows="7" [maxlength]="max" data-ai-debrief-notes></textarea>
-          <mat-hint align="end">{{ notes.value.length }} / {{ max }}</mat-hint>
-        </mat-form-field>
-        @if (dictating) {
-          <p class="hearing" role="status" data-ai-debrief-hearing>
-            <mat-icon aria-hidden="true">graphic_eq</mat-icon>{{ hearing || ('projects.notes.listening' | translate) }}
-          </p>
-        }
-        @if (canDictate) {
-          <button mat-stroked-button type="button" (click)="toggleDictation()" [attr.aria-pressed]="dictating" data-ai-debrief-dictate>
-            <mat-icon>{{ dictating ? 'stop_circle' : 'mic' }}</mat-icon>
-            {{ (dictating ? 'projects.notes.stopDictation' : 'projects.notes.dictate') | translate }}
-          </button>
-        }
-        @if (errorKey) {
-          <p class="error" role="alert">{{ errorKey | translate }}</p>
-        }
-      }
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button mat-button type="button" (click)="close()">{{ 'common.close' | translate }}</button>
-      @if (debrief) {
-        <button mat-button type="button" (click)="edit()" data-ai-debrief-edit>{{ 'ai.debrief.edit' | translate }}</button>
-        <button mat-stroked-button type="button" (click)="keepAsNote()" [disabled]="keeping" data-ai-debrief-note>
-          {{ 'ai.debrief.keep' | translate }}
-        </button>
-      } @else {
-        <button mat-flat-button color="primary" type="button" (click)="read()" [disabled]="notes.invalid || reading" data-ai-debrief-read>
-          {{ 'ai.debrief.read' | translate }}
-        </button>
-      }
-    </mat-dialog-actions>
-  `,
-  styles: [`
-    .busy { display: flex; justify-content: center; padding: 24px; }
-    .notes { width: 100%; }
-    .hearing { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; color: var(--app-text-muted); font-style: italic; }
-    .intro { margin: 0 0 12px; color: var(--app-text-muted); }
-    .outcome { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; font-weight: 500; }
-    .reason { font-weight: 400; color: var(--app-text-muted); }
-    .round { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
-    h3 { margin: 16px 0 4px; font-size: 1rem; }
-    ul { margin: 0 0 8px; padding-left: 20px; }
-    li { margin-bottom: 4px; }
-    .subject { margin: 0 0 4px; }
-    .body { white-space: pre-line; overflow-wrap: anywhere; margin: 0 0 8px; }
-    .thanks-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-    .disclaimer { margin: 12px 0 0; color: var(--app-text-muted); font-size: .8125rem; }
-    .error { color: var(--app-danger); }
-  `],
+  templateUrl: './ai-debrief-dialog.component.html',
+  styleUrls: ['./ai-debrief-dialog.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class AiDebriefDialogComponent implements OnInit, OnDestroy {
@@ -289,9 +169,7 @@ export class AiDebriefDialogComponent implements OnInit, OnDestroy {
 
   /** The stage the outcome moves the opportunity to, when it is at one it may come from. */
   move(): ProjectStatus | null {
-    const move = this.debrief ? MOVES[this.debrief.outcome] : null;
-    const status = this.data.status;
-    return move && status && move.from.includes(status) ? move.to : null;
+    return resolveSuggestedDebriefMove(this.debrief, this.data.status);
   }
 
   /** Moves the opportunity to the stage the outcome points to; turned down, it is abandoned for the reason guessed. */
@@ -351,11 +229,7 @@ export class AiDebriefDialogComponent implements OnInit, OnDestroy {
       return;
     }
     this.adding = true;
-    const checklist = (this.debrief?.nextSteps ?? [])
-      .map(item => item.trim().slice(0, 200))
-      .filter(Boolean)
-      .slice(0, 20)
-      .map(label => ({ label, done: false }));
+    const checklist = buildRoundChecklist(this.debrief?.nextSteps);
     const payload = checklist.length
       ? { projectId: this.data.projectId, title: round, status: StepStatus.TO_PLAN, checklist }
       : { projectId: this.data.projectId, title: round, status: StepStatus.TO_PLAN };
@@ -396,11 +270,7 @@ export class AiDebriefDialogComponent implements OnInit, OnDestroy {
     if (!debrief || this.keeping) {
       return;
     }
-    const t = (key: string, params?: Record<string, unknown>): string => this.translate.instant(`ai.debrief.${key}`, params);
-    const note = [`## ${t('title')}`, this.notes.value.trim(), `**${t('outcomes.' + debrief.outcome)}**`,
-      ...(debrief.nextRound ? [t('nextRound', { round: debrief.nextRound })] : []),
-      ...(debrief.nextSteps.length ? [`### ${t('nextSteps')}`, debrief.nextSteps.map(step => `- [ ] ${step}`).join('\n')] : []),
-      ...(debrief.thankYouBody ? [`### ${t('thankYou')}`, `**${debrief.thankYouSubject}**`, debrief.thankYouBody] : [])].join('\n\n');
+    const note = formatDebriefMarkdownNote(this.translate, this.notes.value, debrief);
     this.keeping = true;
     this.projects.addProjectNote(this.data.projectId, note).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {

@@ -1,0 +1,100 @@
+<h2 mat-dialog-title>{{ 'ai.debrief.title' | translate }}</h2>
+<mat-dialog-content>
+  @if (reading) {
+    <div class="busy"><mat-spinner diameter="28" [attr.aria-label]="'ai.debrief.busy' | translate"></mat-spinner></div>
+  } @else if (debrief; as debrief) {
+    <section data-ai-debrief>
+      <p class="outcome" [attr.data-ai-debrief-outcome]="debrief.outcome">
+        <mat-icon aria-hidden="true">{{ icons[debrief.outcome] }}</mat-icon>{{ 'ai.debrief.outcomes.' + debrief.outcome | translate }}
+        @if (debrief.reason) {
+          <span class="reason" data-ai-debrief-reason>· {{ 'projects.lostReason.' + debrief.reason | translate }}</span>
+        }
+      </p>
+      @if (move(); as to) {
+        <div class="round">
+          <button mat-stroked-button type="button" (click)="moveTo(to)" [disabled]="moving || moved" data-ai-debrief-move>
+            <mat-icon>{{ moved ? 'check' : 'swap_horiz' }}</mat-icon>
+            {{ (moved ? 'ai.debrief.moved' : 'dashboard.suggestions.move') | translate:{ status: ('projects.statuses.' + to | translate) } }}
+          </button>
+        </div>
+      }
+      @if (finishableStep; as step) {
+        <div class="round" data-ai-debrief-finish-step>
+          <span>{{ 'ai.debrief.finishStep' | translate:{ title: step.title } }}</span>
+          <button mat-stroked-button type="button" (click)="markStep(step, StepStatus.VALIDATED)" [disabled]="updatingStep || stepUpdated" data-ai-debrief-validate-step>
+            <mat-icon>check_circle</mat-icon>{{ 'ai.debrief.markValidated' | translate }}
+          </button>
+          <button mat-stroked-button color="warn" type="button" (click)="markStep(step, StepStatus.FAILED)" [disabled]="updatingStep || stepUpdated" data-ai-debrief-fail-step>
+            <mat-icon>cancel</mat-icon>{{ 'ai.debrief.markFailed' | translate }}
+          </button>
+        </div>
+      }
+      @if (debrief.nextRound; as round) {
+        <div class="round">
+          <span>{{ 'ai.debrief.nextRound' | translate:{ round } }}</span>
+          <button mat-stroked-button type="button" (click)="addRound(round)" [disabled]="roundAdded || adding" data-ai-debrief-round>
+            <mat-icon>event</mat-icon>{{ (roundAdded ? 'ai.debrief.roundAdded' : 'ai.debrief.addRound') | translate }}
+          </button>
+        </div>
+      }
+      @if (debrief.nextSteps.length) {
+        <h3>{{ 'ai.debrief.nextSteps' | translate }}</h3>
+        <ul data-ai-debrief-steps>
+          @for (step of debrief.nextSteps; track $index) {
+            <li>{{ step }}</li>
+          }
+        </ul>
+      }
+      @if (debrief.thankYouBody) {
+        <h3>{{ 'ai.debrief.thankYou' | translate }}</h3>
+        <p class="subject"><strong>{{ debrief.thankYouSubject }}</strong></p>
+        <p class="body" data-ai-debrief-thanks>{{ debrief.thankYouBody }}</p>
+        <div class="thanks-actions">
+          @if (data.project) {
+            <button mat-stroked-button type="button" (click)="writeThanks()" data-ai-debrief-write>
+              <mat-icon>mail</mat-icon>{{ 'ai.debrief.write' | translate }}
+            </button>
+          }
+          <button mat-stroked-button type="button" (click)="copyThanks()" data-ai-debrief-copy>
+            <mat-icon>content_copy</mat-icon>{{ 'ai.debrief.copy' | translate }}
+          </button>
+        </div>
+      }
+      <p class="disclaimer">{{ 'ai.disclaimer' | translate }}</p>
+    </section>
+  } @else {
+    <p class="intro">{{ 'ai.debrief.intro' | translate }}</p>
+    <mat-form-field appearance="outline" class="notes">
+      <mat-label>{{ 'ai.debrief.notes' | translate }}</mat-label>
+      <textarea matInput [formControl]="notes" rows="7" [maxlength]="max" data-ai-debrief-notes></textarea>
+      <mat-hint align="end">{{ notes.value.length }} / {{ max }}</mat-hint>
+    </mat-form-field>
+    @if (dictating) {
+      <p class="hearing" role="status" data-ai-debrief-hearing>
+        <mat-icon aria-hidden="true">graphic_eq</mat-icon>{{ hearing || ('projects.notes.listening' | translate) }}
+      </p>
+    }
+    @if (canDictate) {
+      <button mat-stroked-button type="button" (click)="toggleDictation()" [attr.aria-pressed]="dictating" data-ai-debrief-dictate>
+        <mat-icon>{{ dictating ? 'stop_circle' : 'mic' }}</mat-icon>
+        {{ (dictating ? 'projects.notes.stopDictation' : 'projects.notes.dictate') | translate }}
+      </button>
+    }
+    @if (errorKey) {
+      <p class="error" role="alert">{{ errorKey | translate }}</p>
+    }
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" (click)="close()">{{ 'common.close' | translate }}</button>
+  @if (debrief) {
+    <button mat-button type="button" (click)="edit()" data-ai-debrief-edit>{{ 'ai.debrief.edit' | translate }}</button>
+    <button mat-stroked-button type="button" (click)="keepAsNote()" [disabled]="keeping" data-ai-debrief-note>
+      {{ 'ai.debrief.keep' | translate }}
+    </button>
+  } @else {
+    <button mat-flat-button color="primary" type="button" (click)="read()" [disabled]="notes.invalid || reading" data-ai-debrief-read>
+      {{ 'ai.debrief.read' | translate }}
+    </button>
+  }
+</mat-dialog-actions>

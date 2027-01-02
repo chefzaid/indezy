@@ -1,52 +1,39 @@
 package dev.swirlit.indezy.service;
 
-import dev.swirlit.indezy.model.enums.DossierFormat;
-import dev.swirlit.indezy.dto.CvProfileDtos;
-import dev.swirlit.indezy.constants.ErrorMessages;
 import dev.swirlit.indezy.dto.ContactInteractionDto;
-import dev.swirlit.indezy.exception.FieldRejectedException;
-import dev.swirlit.indezy.exception.InvalidStateException;
+import dev.swirlit.indezy.dto.CvProfileDtos;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.exception.ServiceUnavailableException;
 import dev.swirlit.indezy.mail.ContactEmailComposer;
 import dev.swirlit.indezy.mail.Email;
 import dev.swirlit.indezy.mail.MailException;
+import dev.swirlit.indezy.mail.MailProperties;
 import dev.swirlit.indezy.mail.ResendMailer;
 import dev.swirlit.indezy.model.Contact;
-import dev.swirlit.indezy.model.ContactInteraction;
-import dev.swirlit.indezy.model.Freelance;
-import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
+import dev.swirlit.indezy.model.enums.DossierFormat;
 import dev.swirlit.indezy.model.enums.DossierLayout;
-import dev.swirlit.indezy.model.enums.InteractionChannel;
-import dev.swirlit.indezy.model.enums.InteractionDirection;
 import dev.swirlit.indezy.repository.BookingPageRepository;
 import dev.swirlit.indezy.repository.ContactInteractionRepository;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.JobOfferRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
-import java.util.ArrayList;
-import java.util.Optional;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * Emails a contact for the freelancer through Indezy (see docs/features.md#emails-sent-from-indezy), recorded as an
@@ -66,7 +53,6 @@ public class ContactEmailService {
     static final Duration SCAN_DELAY = Duration.ofSeconds(30);
     /** Opens stop being counted this long after sending. */
     static final Duration TRACKED_FOR = Duration.ofDays(30);
-    private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
 
     private final ResendMailer mailer;
     private final ContactEmailComposer composer;
@@ -118,7 +104,7 @@ public class ContactEmailService {
      */
     public record Recipient(Long id, String firstName, String name, String company, String email, int answers, LocalDate lastContactedOn,
                             int postings, String mission, int silentCampaigns, int campaignOpportunities, Integer ratePaid,
-                            LocalDate missionEndsOn, boolean related, java.time.LocalDateTime emailBouncedAt, String emailBounceReason) {
+                            LocalDate missionEndsOn, boolean related, LocalDateTime emailBouncedAt, String emailBounceReason) {
 
         @Override
         public String toString() {
@@ -137,9 +123,7 @@ public class ContactEmailService {
     static final int ENDING_DAYS = 84;
 
     private JobOfferRepository offers;
-
-    private dev.swirlit.indezy.mail.MailProperties mailProperties;
-
+    private MailProperties mailProperties;
     private BookingPageRepository bookingPages;
 
     @Autowired(required = false)
@@ -149,7 +133,7 @@ public class ContactEmailService {
 
     /** Where answers come back to; without it, they go straight to the freelancer. */
     @Autowired(required = false)
-    void setMailProperties(dev.swirlit.indezy.mail.MailProperties properties) {
+    void setMailProperties(MailProperties properties) {
         this.mailProperties = properties;
     }
 
@@ -218,15 +202,6 @@ public class ContactEmailService {
         return send(null, freelanceId, contactId, message);
     }
 
-    /** An email ready to go, recorded in the contact's exchanges, with the copy its sender asked for. */
-    private record Prepared(Email email, Long interactionId, ContactInteractionDto dto, Email copy) {
-
-        @Override
-        public String toString() {
-            return "Prepared[interactionId=" + interactionId + "]";
-        }
-    }
-
     /**
      * Sends the message, with the dossier de compétences of {@code userId}'s profile attached when asked. The exchange is
      * recorded, then the email goes outside any transaction, so Resend's answer time holds no connection; an email that
@@ -244,13 +219,16 @@ public class ContactEmailService {
     public ContactInteractionDto sendWithAttachment(Long userId, Long freelanceId, Long contactId, Message message,
                                                     Email.Attachment attachment) {
         DocumentLanguage language = message.language() == null ? DocumentLanguage.FR : message.language();
+        ContactEmailDeliveryHelper.Dependencies deps = deliveryDeps();
         ContactEmailAttachmentResolver.Attached preRenderedDossier = null;
         if (message.dossier() && userId != null) {
-            Contact validated = transactions.read(() -> validateContactCanSend(userId, freelanceId, contactId));
+            Contact validated = transactions.read(() -> ContactEmailDeliveryHelper.validateContactCanSend(
+                deps, userId, freelanceId, contactId));
             preRenderedDossier = attached(userId, freelanceId, validated, message, language);
         }
         ContactEmailAttachmentResolver.Attached finalDossier = preRenderedDossier;
-        Prepared prepared = transactions.write(() -> prepare(userId, freelanceId, contactId, message, attachment, finalDossier));
+        ContactEmailDeliveryHelper.Prepared prepared = transactions.write(() -> ContactEmailDeliveryHelper.prepare(
+            deps, userId, freelanceId, contactId, message, attachment, finalDossier));
         try {
             mailer.send(prepared.email());
         } catch (MailException e) {
@@ -268,108 +246,13 @@ public class ContactEmailService {
         return prepared.dto();
     }
 
-    private void forget(Prepared prepared) {
+    private void forget(ContactEmailDeliveryHelper.Prepared prepared) {
         transactions.run(() -> interactions.deleteById(prepared.interactionId()));
     }
 
-    private Contact validateContactCanSend(Long userId, Long freelanceId, Long contactId) {
-        if (!mailer.configured()) {
-            throw new InvalidStateException("Email cannot be sent from Indezy yet");
-        }
-        if (users != null && userId != null && users.findById(userId).filter(User::isActive).isEmpty()) {
-            throw new InvalidStateException("Account is not active");
-        }
-        Contact contact = contacts.findById(contactId)
-            .filter(found -> found.getFreelance() == null || freelanceId.equals(found.getFreelance().getId()))
-            .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.CONTACT_NOT_FOUND, contactId)));
-        if (Boolean.TRUE.equals(contact.getDoNotContact())) {
-            throw new InvalidStateException("The contact asked not to be contacted");
-        }
-        if (contact.getEmailComplainedAt() != null) {
-            throw new InvalidStateException("The contact reported a previous email as spam");
-        }
-        if (contact.getAnonymizedAt() != null) {
-            throw new InvalidStateException("The contact has been anonymized");
-        }
-        if (contact.getEmail() == null || contact.getEmail().isBlank()) {
-            throw new FieldRejectedException("contactId", "The contact has no email address");
-        }
-        Instant now = clock.instant();
-        if (interactions.countByContactFreelanceIdAndEmailSentAtAfter(freelanceId, now.minus(Duration.ofDays(1))) >= DAILY_MAX) {
-            throw new InvalidStateException("Up to " + DAILY_MAX + " emails a day go from Indezy: send this one from your mail app");
-        }
-        if (interactions.countByContactId(contactId) >= ContactInteractionService.MAX_INTERACTIONS) {
-            throw new InvalidStateException(String.format(ErrorMessages.CONTACT_INTERACTIONS_LIMIT, ContactInteractionService.MAX_INTERACTIONS));
-        }
-        // Eagerly initialize lazy client proxy inside the read transaction so off-TX asked(contact) never hits LazyInitializationException.
-        if (contact.getClient() != null) {
-            org.hibernate.Hibernate.initialize(contact.getClient());
-        }
-        return contact;
-    }
-
-    private Prepared prepare(Long userId, Long freelanceId, Long contactId, Message message, Email.Attachment extraAttachment,
-                             ContactEmailAttachmentResolver.Attached preRenderedDossier) {
-        Contact contact = validateContactCanSend(userId, freelanceId, contactId);
-        Freelance freelance = freelances.findById(freelanceId).orElseThrow(() -> new ResourceNotFoundException("Workspace not found"));
-        Instant now = clock.instant();
-        String rawSubject = message.subject().strip();
-        String rawBody = message.body();
-        String bookingLink = bookingLinkFor(freelanceId);
-        String subject = substituteBookingLink(rawSubject, bookingLink);
-        String body = substituteBookingLink(rawBody, bookingLink);
-        ContactInteraction interaction = new ContactInteraction();
-        interaction.setContact(contact);
-        interaction.setOccurredOn(LocalDate.now(clock.withZone(PARIS)));
-        interaction.setChannel(InteractionChannel.EMAIL);
-        interaction.setDirection(InteractionDirection.OUTGOING);
-        interaction.setSummary(subject.length() > ContactInteraction.SUMMARY_MAX ? subject.substring(0, ContactInteraction.SUMMARY_MAX) : subject);
-        interaction.setProject(message.projectId() == null ? null : projects.findById(message.projectId())
-            .filter(project -> project.getFreelance() != null && freelanceId.equals(project.getFreelance().getId()))
-            .orElse(null));
-        interaction.setEmailSentAt(now);
-        interaction.setEmailToken(message.track() ? ContactEmailTrackingHelper.token() : null);
-        interaction.setEmailOpens(0);
-        interaction.setCampaignId(message.campaignId());
-        interaction.setObjectionToken(message.campaignId() == null ? null : ContactEmailTrackingHelper.token());
-        // Answers come back through Indezy when a reply address is set up: the exchange is marked answered, the answer forwarded.
-        boolean replies = mailProperties != null && mailProperties.replies() &&
-            mailProperties.replyDomain() != null && !mailProperties.replyDomain().isBlank();
-        interaction.setReplyToken(replies ? ContactEmailTrackingHelper.replyToken() : null);
-        interactions.save(interaction);
-
-        String sender = Stream.of(freelance.getFirstName(), freelance.getLastName()).filter(Objects::nonNull).map(String::strip)
-            .filter(part -> !part.isEmpty()).collect(Collectors.joining(" "));
-        String name = sender.isEmpty() ? "Indezy" : sender;
-        DocumentLanguage language = message.language() == null ? DocumentLanguage.FR : message.language();
-        String key = "contact-email-" + UUID.randomUUID();
-        String replyTo = replies ? "reply+" + interaction.getReplyToken() + "@" + mailProperties.replyDomain().strip() : freelance.getEmail();
-        Email email = composer.compose(contact.getEmail().strip(), subject, body, new ContactEmailComposer.Sender(name,
-            replyTo), language, new ContactEmailComposer.Delivery(interaction.getEmailToken(), key, interaction.getObjectionToken()));
-        List<Email.Attachment> files = new ArrayList<>();
-        if (extraAttachment != null) {
-            files.add(extraAttachment);
-        }
-        if (preRenderedDossier != null) {
-            interaction.setCvProfileId(preRenderedDossier.profileId());
-            interaction.setCvVersionId(preRenderedDossier.versionId());
-            files.add(new Email.Attachment(preRenderedDossier.file().fileName(), preRenderedDossier.contentType(),
-                preRenderedDossier.file().content()));
-        }
-        if (!files.isEmpty()) {
-            email = email.withAttachments(files);
-        }
-        Email copy = message.copy() && freelance.getEmail() != null ?
-            composer.copy(freelance.getEmail(), contact.getFullName(), subject, body, language, key + "-copy") : null;
-        return new Prepared(email, interaction.getId(), ContactInteractionService.toDto(interaction), copy);
-    }
-
-    private String bookingLinkFor(Long freelanceId) {
-        return ContactEmailAttachmentResolver.bookingLinkFor(bookingPages, mailProperties, freelanceId);
-    }
-
-    private static String substituteBookingLink(String text, String bookingLink) {
-        return ContactEmailAttachmentResolver.substituteBookingLink(text, bookingLink);
+    private ContactEmailDeliveryHelper.Dependencies deliveryDeps() {
+        return new ContactEmailDeliveryHelper.Dependencies(mailer, composer, contacts, interactions, projects,
+            freelances, users, bookingPages, mailProperties, clock);
     }
 
     private ContactEmailAttachmentResolver.Attached attached(Long userId, Long freelanceId, Contact contact, Message message,

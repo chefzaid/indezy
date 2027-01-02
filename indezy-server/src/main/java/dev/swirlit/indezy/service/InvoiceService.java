@@ -4,8 +4,6 @@ import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.BillingIdentityDto;
 import dev.swirlit.indezy.dto.DashboardStatsDto;
 import dev.swirlit.indezy.dto.InvoiceDtos;
-import dev.swirlit.indezy.exception.InvalidStateException;
-import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Expense;
 import dev.swirlit.indezy.model.Invoice;
@@ -14,25 +12,31 @@ import dev.swirlit.indezy.model.InvoiceLine;
 import dev.swirlit.indezy.model.InvoiceSeller;
 import dev.swirlit.indezy.model.Quote;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
-import dev.swirlit.indezy.model.enums.InvoiceStatus;
 import dev.swirlit.indezy.pdf.InvoicePdfRenderer;
+import dev.swirlit.indezy.pdf.PagePreview;
+import dev.swirlit.indezy.pdf.QuotePdfRenderer;
+import dev.swirlit.indezy.push.PushService;
+import dev.swirlit.indezy.repository.ActivityReportRepository;
 import dev.swirlit.indezy.repository.ClientRepository;
+import dev.swirlit.indezy.repository.DocumentTermsFileRepository;
+import dev.swirlit.indezy.repository.ExpenseRepository;
 import dev.swirlit.indezy.repository.FreelanceRepository;
 import dev.swirlit.indezy.repository.InvoiceCounterRepository;
-import dev.swirlit.indezy.repository.ExpenseRepository;
 import dev.swirlit.indezy.repository.InvoiceRepository;
+import dev.swirlit.indezy.repository.ProjectMilestoneRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.repository.PurchaseOrderRepository;
+import dev.swirlit.indezy.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Autowired;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 
@@ -46,7 +50,6 @@ import java.util.Map;
 @Slf4j
 public class InvoiceService {
 
-    private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
     /** The fixed recovery indemnity owed by a professional buyer for each invoice paid late (art. D441-5). */
     static final BigDecimal RECOVERY_INDEMNITY = new BigDecimal("40.00");
 
@@ -62,16 +65,21 @@ public class InvoiceService {
     private WebhookPublisher webhooks = WebhookPublisher.NONE;
     private DocumentTemplateService templates;
     private PurchaseOrderRepository purchaseOrders;
-    private dev.swirlit.indezy.repository.ProjectMilestoneRepository projectMilestones;
-    private dev.swirlit.indezy.repository.DocumentTermsFileRepository termsFiles;
-    private dev.swirlit.indezy.repository.ActivityReportRepository activityReportRepository;
+    private ProjectMilestoneRepository projectMilestones;
+    private DocumentTermsFileRepository termsFiles;
+    private ActivityReportRepository activityReportRepository;
+    private PushService pushService;
+    private UserRepository userRepository;
+    private Transactions tx = Transactions.inline();
+    private InvoiceRenderingService rendering;
+    private QuotePdfRenderer quotePdf;
 
     @Autowired(required = false)
-    void setActivityReportRepository(dev.swirlit.indezy.repository.ActivityReportRepository repo) {
+    void setActivityReportRepository(ActivityReportRepository repo) {
         this.activityReportRepository = repo;
     }
 
-    dev.swirlit.indezy.repository.ActivityReportRepository activityReportRepository() {
+    ActivityReportRepository activityReportRepository() {
         return this.activityReportRepository;
     }
 
@@ -111,7 +119,7 @@ public class InvoiceService {
         return purchaseOrders;
     }
 
-    dev.swirlit.indezy.repository.ProjectMilestoneRepository projectMilestonesRepo() {
+    ProjectMilestoneRepository projectMilestonesRepo() {
         return projectMilestones;
     }
 
@@ -123,42 +131,60 @@ public class InvoiceService {
         return clock;
     }
 
-    dev.swirlit.indezy.push.PushService pushService() {
+    PushService pushService() {
         return pushService;
     }
 
-    dev.swirlit.indezy.repository.UserRepository userRepo() {
+    UserRepository userRepo() {
         return userRepository;
     }
 
-    /** The Word templates; without them, as in unit tests, Word copies take the built-in layout. */
     @Autowired(required = false)
     void setTemplates(DocumentTemplateService templates) {
         this.templates = templates;
     }
 
-    /** Purchase orders for Factur-X BT-13 (BuyerOrderReferencedDocument). */
     @Autowired(required = false)
     void setPurchaseOrders(PurchaseOrderRepository purchaseOrders) {
         this.purchaseOrders = purchaseOrders;
     }
 
-    /** Terms and conditions PDFs for quote style previews. */
     @Autowired(required = false)
-    void setTermsFiles(dev.swirlit.indezy.repository.DocumentTermsFileRepository termsFiles) {
+    void setTermsFiles(DocumentTermsFileRepository termsFiles) {
         this.termsFiles = termsFiles;
     }
 
-    /** Project milestones unlinked when a drafted milestone invoice is deleted. */
     @Autowired(required = false)
-    void setProjectMilestones(dev.swirlit.indezy.repository.ProjectMilestoneRepository repo) {
+    void setProjectMilestones(ProjectMilestoneRepository repo) {
         this.projectMilestones = repo;
     }
 
-    /** Tells the workspace's webhooks of the changes; none until Spring sets it (unit tests build the service by hand). */
     @Autowired
     void setWebhooks(WebhookPublisher webhooks) {
         this.webhooks = webhooks;
+    }
+
+    @Autowired(required = false)
+    void setPushNotifications(PushService push, UserRepository userRepo) {
+        this.pushService = push;
+        this.userRepository = userRepo;
+    }
+
+    @Autowired(required = false)
+    void setTransactions(Transactions transactions) {
+        if (transactions != null) {
+            this.tx = transactions;
+        }
+    }
+
+    @Autowired(required = false)
+    void setRendering(InvoiceRenderingService rendering) {
+        this.rendering = rendering;
+    }
+
+    @Autowired(required = false)
+    void setQuotePdf(QuotePdfRenderer renderer) {
+        this.quotePdf = renderer;
     }
 
     @Transactional(readOnly = true)
@@ -171,77 +197,45 @@ public class InvoiceService {
         return toDto(invoice(freelanceId, id));
     }
 
-    /**
-     * The workspace's issued invoices past their due date, the oldest due first, for the dashboard and the weekly digest,
-     * each with what its issued credit notes leave due.
-     */
     @Transactional(readOnly = true)
     public List<DashboardStatsDto.OverdueInvoice> overdue(Long freelanceId) {
         return InvoiceLifecycleHelper.overdue(this, freelanceId);
     }
 
-    /** A draft written by hand, for one of the workspace's clients (and missions, when named). */
     @Transactional
     public InvoiceDtos.Invoice create(Long freelanceId, InvoiceDtos.Draft draft) {
         return InvoiceLifecycleHelper.create(this, freelanceId, draft);
     }
 
-    /**
-     * The workspace's activity reports that can become an invoice, latest month first: a month with days worked, not
-     * rejected and not invoiced yet, with its mission, whom it bills (the ESN, else the client) and its amount before VAT.
-     */
     @Transactional(readOnly = true)
     public List<InvoiceDtos.InvoiceableReport> invoiceableReports(Long freelanceId) {
         return draftFactory().invoiceableReports(freelanceId);
     }
 
-    /**
-     * A draft of a month's activity report: the days worked at the mission's daily rate, billed to the ESN when the
-     * mission has one, else to the client, in the language of its activity reports, followed by the mission's expenses
-     * of the month to rebill, not rebilled yet. Any month with days worked can be invoiced, validated or not (clients
-     * often approve in their own tools), except a rejected one. One invoice per report.
-     */
     @Transactional
     public InvoiceDtos.Invoice fromReport(Long freelanceId, InvoiceDtos.FromReport request) {
         return draftFactory().fromReport(freelanceId, request);
     }
 
-    /**
-     * A line rebilling an expense to the client: its amount before VAT, at the invoice's VAT rate, when the seller charges
-     * VAT (and recovers the expense's); its whole amount without VAT when exempt, as no VAT was recovered.
-     */
     static InvoiceLine rebilling(Expense expense, DocumentLanguage language, boolean vatExempt, BigDecimal vatRate) {
         return InvoiceDraftFactory.rebilling(expense, language, vatExempt, vatRate);
     }
 
-    /**
-     * A draft billing an accepted quote: its client, mission, language and lines, stating the quote's number, less each
-     * issued deposit invoice of the quote, line for line (a credited one is not taken off).
-     */
     @Transactional
     public InvoiceDtos.Invoice fromQuote(Long freelanceId, Quote quote) {
         return draftFactory().fromQuote(freelanceId, quote);
     }
 
-    /**
-     * The deposit invoice of an accepted quote: its share of the quote's amount before VAT, one line per VAT rate the
-     * quote's lines have, so the deposit bears their VAT as they do.
-     */
     @Transactional
     public InvoiceDtos.Invoice depositFromQuote(Long freelanceId, Quote quote) {
         return draftFactory().depositFromQuote(freelanceId, quote);
     }
 
-    /**
-     * A draft credit note of an issued invoice: its client, mission, period, language and lines, to reduce for a partial
-     * credit. It is issued in the same numbering, and an invoice its issued credit notes cover in full reads as credited.
-     */
     @Transactional
     public InvoiceDtos.Invoice creditNote(Long freelanceId, Long invoiceId) {
         return creditNote(freelanceId, invoiceId, null);
     }
 
-    /** Drafts a credit note with a pessimistic lock and optional optimistic-lock version check. */
     @Transactional
     public InvoiceDtos.Invoice creditNote(Long freelanceId, Long invoiceId, Long version) {
         return InvoiceLifecycleHelper.creditNote(this, freelanceId, invoiceId, version);
@@ -262,147 +256,86 @@ public class InvoiceService {
         InvoiceLifecycleHelper.delete(this, freelanceId, id, version);
     }
 
-    /**
-     * Issues a draft: the next number of the year (the workspace's counter locked meanwhile, so numbers neither skip nor
-     * repeat), the issue and due dates, and the seller and buyer frozen as they are now. The year's first invoice issued
-     * at the same moment as another (two tabs) creates the year's counter twice: tried once more, it takes the next number.
-     */
     @RetriedOnRace
     @Transactional
     public InvoiceDtos.Invoice issue(Long freelanceId, Long id, InvoiceDtos.Issue request) {
         return issuance().issue(freelanceId, id, request);
     }
 
-    /** Records a full or partial payment of an issued invoice, or clears payments when {@code paidOn} is null. */
     @Transactional
     public InvoiceDtos.Invoice pay(Long freelanceId, Long id, InvoiceDtos.Payment payment) {
         return issuance().pay(freelanceId, id, payment);
     }
 
-    /** Finds the active purchase order number for the invoice's mission and period/issue date, for Factur-X BT-13. */
     String activePurchaseOrderNumber(Invoice invoice, LocalDate onDate) {
         return issuance().activePurchaseOrderNumber(invoice, onDate);
     }
 
-    private dev.swirlit.indezy.push.PushService pushService;
-    private dev.swirlit.indezy.repository.UserRepository userRepository;
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    void setPushNotifications(dev.swirlit.indezy.push.PushService push, dev.swirlit.indezy.repository.UserRepository userRepo) {
-        this.pushService = push;
-        this.userRepository = userRepo;
-    }
-
-    /** Records that the client was reminded of an overdue invoice today, from Indezy. */
     @Transactional
     public InvoiceDtos.Invoice reminded(Long freelanceId, Long id) {
         return issuance().reminded(freelanceId, id);
     }
 
-    /** Records that the client was reminded of an overdue invoice today, enforcing an optional optimistic-lock version. */
     @Transactional
     public InvoiceDtos.Invoice reminded(Long freelanceId, Long id, Long version) {
         return issuance().reminded(freelanceId, id, version);
     }
 
-    private Transactions tx = Transactions.inline();
-    private InvoiceRenderingService rendering;
-
-    @Autowired(required = false)
-    void setTransactions(Transactions transactions) {
-        if (transactions != null) {
-            this.tx = transactions;
-        }
-    }
-
-    @Autowired(required = false)
-    void setRendering(InvoiceRenderingService rendering) {
-        this.rendering = rendering;
-    }
-
     private InvoiceRenderingService renderer() {
-        if (this.rendering != null) {
-            return this.rendering;
-        }
-        InvoiceRenderingService helper = new InvoiceRenderingService(invoices, clients, freelances, pdf, clock);
-        helper.setTemplates(templates);
-        helper.setQuotePdf(quotePdf);
-        helper.setTermsFiles(termsFiles);
-        helper.setTransactions(tx);
-        return helper;
+        return InvoiceRenderingAndQueryHelper.resolveRenderer(new InvoiceRenderingAndQueryHelper.RendererConfig(
+            rendering, invoices, clients, freelances, pdf, clock, templates, quotePdf, termsFiles, tx));
     }
 
     /** The invoice's PDF: as issued, or, for a draft, with the seller and the client as they are now. */
-    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile renderPdf(Long freelanceId, Long id) {
         return renderer().render(freelanceId, id, false);
     }
 
     /** The invoice as a Word file, a copy laid out like the PDF: the invoice sent stays the PDF (Factur-X). */
-    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile renderDocx(Long freelanceId, Long id) {
         return renderer().render(freelanceId, id, true);
     }
 
-    /**
-     * A page (from 1) of the preview, with the count: an invoice in the form's style, or with {@code quote} a quote in the
-     * quotes' own colour and layout, its notes, signature box and terms as the form sets them; the latest invoice's
-     * client and lines, or a sample's before the first, numbered and dated as if issued today; saved or not.
-     */
-    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
-    public dev.swirlit.indezy.pdf.PagePreview stylePreview(Long freelanceId, BillingIdentityDto identity, boolean quote, int page) {
+    /** A page (from 1) of the preview in the form's style (invoice or quote). */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public PagePreview stylePreview(Long freelanceId, BillingIdentityDto identity, boolean quote, int page) {
         return stylePreview(freelanceId, identity, quote, page, DocumentLanguage.FR);
     }
 
-    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
-    public dev.swirlit.indezy.pdf.PagePreview stylePreview(Long freelanceId, BillingIdentityDto identity, boolean quote, int page,
-                                                           DocumentLanguage language) {
-        return renderer().stylePreview(freelanceId, identity, quote, page, language);
-    }
-
-    private dev.swirlit.indezy.pdf.QuotePdfRenderer quotePdf;
-
-    /** The quotes' renderer, for a quote's preview; without it, a quote is previewed as an invoice in its style. */
-    @Autowired(required = false)
-    void setQuotePdf(dev.swirlit.indezy.pdf.QuotePdfRenderer renderer) {
-        this.quotePdf = renderer;
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public PagePreview stylePreview(Long freelanceId, BillingIdentityDto identity, boolean quote, int page,
+                                    DocumentLanguage language) {
+        return InvoiceRenderingAndQueryHelper.stylePreview(renderer(), freelanceId, identity, quote, page, language);
     }
 
     /** The invoices' Word template filled with the latest invoice, or with a sample one before the first. */
-    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ActivityReportService.PdfFile previewTemplate(Long freelanceId) {
         return renderer().previewTemplate(freelanceId);
     }
 
-    /** The client of a sample document. */
     static InvoiceBuyer sampleBuyer() {
         return InvoiceRenderingService.sampleBuyer();
     }
 
-    /** What the issued credit notes of an invoice credit, in all. */
     BigDecimal creditedTotal(Invoice credited) {
-        return invoices.findByCreditedInvoiceIdAndNumberIsNotNull(credited.getId()).stream()
-            .map(note -> InvoiceTotals.of(note.getLines()).total()).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return InvoiceRenderingAndQueryHelper.creditedTotal(invoices, credited);
     }
 
-    /** The lines as written, trimmed and to the cent; a quantity of zero bills nothing and is refused. */
     static List<InvoiceLine> lines(List<InvoiceDtos.Line> lines) {
         return InvoiceMapperHelper.lines(lines);
     }
 
     Invoice invoice(Long freelanceId, Long id) {
-        return invoices.findByIdAndFreelanceId(id, freelanceId).orElseThrow(() -> new ResourceNotFoundException("Invoice not found"));
+        return InvoiceRenderingAndQueryHelper.findOwned(invoices, freelanceId, id);
     }
 
     Invoice draft(Long freelanceId, Long id) {
-        Invoice invoice = invoice(freelanceId, id);
-        if (invoice.getStatus() != InvoiceStatus.DRAFT) {
-            throw new InvalidStateException("An issued invoice can no longer change");
-        }
-        return invoice;
+        return InvoiceRenderingAndQueryHelper.requireDraft(invoices, freelanceId, id);
     }
 
-    /** The seller as a quote states it: the invoices' style, but the quotes' own accent colour and layout when set. */
     static InvoiceSeller quoteSeller(BillingIdentityDto identity) {
         return InvoiceRenderingService.quoteSeller(identity);
     }
@@ -419,18 +352,16 @@ public class InvoiceService {
         return toDto(invoice, null, null);
     }
 
-    /** The invoice as the pages show it, its client's name and credit note totals taken from maps when read beforehand. */
     InvoiceDtos.Invoice toDto(Invoice invoice, Map<Long, String> names, Map<Long, BigDecimal> credited) {
-        return InvoiceMapperHelper.toDto(invoice, names, credited, clients, this::creditedTotal, LocalDate.now(clock.withZone(PARIS)));
+        return InvoiceRenderingAndQueryHelper.toDto(invoices, clients, clock, invoice, names, credited);
     }
 
     /** Monthly Déclaration Européenne de Services (DES) summary aggregating intra-EU reverse-charge invoices in EUR by buyer VAT. */
     @Transactional(readOnly = true)
     public InvoiceDtos.DesSummary desSummary(Long freelanceId, int year, int month) {
-        return InvoiceDesCalculator.summarize(invoices.findByFreelanceIdOrderByCreatedAtDesc(freelanceId), year, month);
+        return InvoiceRenderingAndQueryHelper.desSummary(invoices, freelanceId, year, month);
     }
 
-    /** The interest and indemnity an overdue invoice is owed today, on what is left to pay of it. */
     static InvoiceDtos.LateFees lateFees(Invoice invoice, BigDecimal amountDue, LocalDate today) {
         return InvoiceMapperHelper.lateFees(invoice, amountDue, today);
     }

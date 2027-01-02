@@ -11,11 +11,9 @@ import dev.swirlit.indezy.model.NetworkMessage;
 import dev.swirlit.indezy.model.NetworkPost;
 import dev.swirlit.indezy.model.NetworkReport;
 import dev.swirlit.indezy.model.NetworkReview;
-import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.AccountEventType;
 import dev.swirlit.indezy.model.enums.NetworkNotificationType;
 import dev.swirlit.indezy.model.enums.NetworkReportOutcome;
-import dev.swirlit.indezy.model.enums.NetworkReportReason;
 import dev.swirlit.indezy.model.enums.NetworkReportTarget;
 import dev.swirlit.indezy.repository.NetworkCommentRepository;
 import dev.swirlit.indezy.repository.NetworkHeldRepository;
@@ -26,21 +24,14 @@ import dev.swirlit.indezy.repository.NetworkRestrictionRepository;
 import dev.swirlit.indezy.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Duration;
-import java.time.LocalDateTime;
-import java.util.Comparator;
-import java.util.EnumMap;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -77,7 +68,7 @@ public class NetworkModerationService {
     private final NetworkReviewService reviewService;
     private Transactions transactions = Transactions.inline();
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @Autowired(required = false)
     void setTransactions(Transactions tx) {
         this.transactions = tx == null ? Transactions.inline() : tx;
     }
@@ -148,124 +139,29 @@ public class NetworkModerationService {
     /** The open reports, the oldest first, and the latest decisions, for an administrator. */
     @Transactional(readOnly = true)
     public NetworkModerationDtos.Queue queue() {
-        List<NetworkReport> open = reports.findByOutcomeIsNullOrderByCreatedAtAscIdAsc(PageRequest.of(0, SHOWN));
-        List<NetworkReport> resolved = reports.findByOutcomeIsNotNullOrderByResolvedAtDescIdDesc(PageRequest.of(0, SHOWN));
-        List<NetworkHeld> keptItems = held.findAllByOrderByCreatedAtAscIdAsc(PageRequest.of(0, SHOWN));
-        List<dev.swirlit.indezy.model.NetworkReview> heldReviews = reviewService.heldRows();
-        Set<Long> accountIds = new HashSet<>();
-        open.forEach(report -> collectAccounts(report, accountIds));
-        resolved.forEach(report -> collectAccounts(report, accountIds));
-        keptItems.forEach(kept -> accountIds.add(kept.getAuthorId()));
-        heldReviews.forEach(review -> accountIds.add(review.getAuthorId()));
-        Map<Long, NetworkModerationDtos.Party> parties = loadParties(accountIds);
-        Map<String, Long> openOnTarget = new HashMap<>();
-        open.forEach(report -> openOnTarget.merge(key(report), 1L, Long::sum));
-        return new NetworkModerationDtos.Queue(
-            open.stream().map(report -> toDto(report, openOnTarget.get(key(report)), parties)).toList(),
-            resolved.stream().map(report -> toDto(report, 0, parties)).toList(),
-            reports.countByOutcomeIsNull(),
-            keptItems.stream().map(kept -> new NetworkModerationDtos.Held(kept.getId(),
-                parties.computeIfAbsent(kept.getAuthorId(), this::party), kept.getPostId(), kept.getText(),
-                List.of(kept.getReasons().split(",")), kept.getCreatedAt(), kept.getVersion())).toList(),
-            reviewService.toHeldDtos(heldReviews, author -> parties.computeIfAbsent(author, this::party)));
-    }
-
-    private static void collectAccounts(NetworkReport report, Set<Long> ids) {
-        if (report.getTargetUserId() != null) {
-            ids.add(report.getTargetUserId());
-        }
-        if (report.getReporterId() != null) {
-            ids.add(report.getReporterId());
-        }
-        if (report.getResolvedBy() != null) {
-            ids.add(report.getResolvedBy());
-        }
-    }
-
-    private Map<Long, NetworkModerationDtos.Party> loadParties(Set<Long> accountIds) {
-        Map<Long, NetworkModerationDtos.Party> loaded = new HashMap<>();
-        if (accountIds.isEmpty()) {
-            return loaded;
-        }
-        Map<Long, User> foundUsers = new HashMap<>();
-        users.findAllById(accountIds).stream()
-            .filter(user -> user.getDeletedAt() == null)
-            .forEach(user -> foundUsers.put(user.getId(), user));
-        Map<Long, String> handles = new HashMap<>();
-        members.findByUserIdIn(accountIds).forEach(member -> handles.put(member.getUserId(), member.getHandle()));
-        for (Long accountId : accountIds) {
-            User user = foundUsers.get(accountId);
-            String name = user == null ? null :
-                (Objects.toString(user.getFirstName(), "") + " " + Objects.toString(user.getLastName(), "")).strip();
-            loaded.put(accountId, new NetworkModerationDtos.Party(accountId, handles.get(accountId), name));
-        }
-        return loaded;
+        return NetworkModerationQueueHelper.queue(reports, held, members, users, reviewService);
     }
 
     /** The reports of the last {@code days} days at a glance, for an administrator. */
     @Transactional(readOnly = true)
     public NetworkModerationDtos.Dashboard dashboard(int days) {
-        LocalDateTime now = LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault()));
-        List<NetworkReport> recent = reports.findByCreatedAtAfter(now.minusDays(days));
-        Map<NetworkReportReason, Long> byReason = new EnumMap<>(NetworkReportReason.class);
-        Map<NetworkReportTarget, Long> byTarget = new EnumMap<>(NetworkReportTarget.class);
-        long[] ages = new long[3];
-        Map<Long, long[]> byReview = new HashMap<>();
-        for (NetworkReport report : recent) {
-            byReason.merge(report.getReason(), 1L, Long::sum);
-            byTarget.merge(report.getTargetType(), 1L, Long::sum);
-            boolean open = report.getOutcome() == null;
-            if (open) {
-                LocalDateTime made = report.getCreatedAt();
-                ages[made.isAfter(now.minusDays(1)) ? 0 : made.isAfter(now.minusWeeks(1)) ? 1 : 2]++;
-            }
-            if (report.getTargetType() == NetworkReportTarget.REVIEW) {
-                long[] counts = byReview.computeIfAbsent(report.getTargetId(), id -> new long[2]);
-                counts[0] += open ? 1 : 0;
-                counts[1]++;
-            }
-        }
-        Map<String, long[]> byCompany = new HashMap<>();
-        Map<Long, String> reviewCompanyNames = byReview.isEmpty() ? Map.of() : reviewService.companyNames(byReview.keySet());
-        byReview.forEach((reviewId, counts) -> {
-            String name = reviewCompanyNames.get(reviewId);
-            if (name != null) {
-                long[] sum = byCompany.computeIfAbsent(name, key -> new long[2]);
-                sum[0] += counts[0];
-                sum[1] += counts[1];
-            }
-        });
-        List<NetworkModerationDtos.ReportedCompany> companies = byCompany.entrySet().stream()
-            .map(entry -> new NetworkModerationDtos.ReportedCompany(entry.getKey(), entry.getValue()[0], entry.getValue()[1]))
-            .sorted(Comparator.comparingLong(NetworkModerationDtos.ReportedCompany::total).reversed()
-                .thenComparing(NetworkModerationDtos.ReportedCompany::companyName)).limit(DASHBOARD_COMPANIES).toList();
-        return new NetworkModerationDtos.Dashboard(days, recent.size(), ages[0] + ages[1] + ages[2], byReason, byTarget, ages[0], ages[1],
-            ages[2], companies);
+        return NetworkModerationQueueHelper.dashboard(reports, reviewService, clock, days);
     }
 
     /** Network members currently banned or suspended, for the moderation console. */
     @Transactional(readOnly = true)
     public List<NetworkModerationDtos.SanctionedMember> sanctioned() {
-        java.time.Instant now = clock.instant();
-        List<NetworkMember> list = members.findSanctioned(now);
-        Set<Long> ids = list.stream().map(NetworkMember::getUserId).collect(java.util.stream.Collectors.toSet());
-        Map<Long, NetworkModerationDtos.Party> parties = loadParties(ids);
-        return list.stream().map(member -> {
-            NetworkModerationDtos.Party party = parties.get(member.getUserId());
-            return new NetworkModerationDtos.SanctionedMember(
-                member.getUserId(), member.getHandle(), party == null ? null : party.name(),
-                member.getBannedAt() != null, member.getBannedAt(), member.getSuspendedUntil(), member.getVersion());
-        }).toList();
+        return NetworkModerationQueueHelper.sanctioned(members, users, clock);
     }
 
     /** Unbans a banned member or lifts an active suspension, returning the remaining sanctioned members. */
-    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public List<NetworkModerationDtos.SanctionedMember> liftSanction(Long adminId, Long accountId) {
         return liftSanction(adminId, accountId, null);
     }
 
     /** Unbans a banned member or lifts an active suspension, enforcing an optional optimistic-lock version. */
-    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public List<NetworkModerationDtos.SanctionedMember> liftSanction(Long adminId, Long accountId, Long version) {
         List<NetworkModerationDtos.SanctionedMember> result = transactions.write(() -> {
             NetworkMember member = members.findByUserId(accountId)
@@ -407,24 +303,5 @@ public class NetworkModerationService {
             });
         }
         return author;
-    }
-
-    private static String key(NetworkReport report) {
-        return report.getTargetType() + ":" + report.getTargetId();
-    }
-
-    private NetworkModerationDtos.Report toDto(NetworkReport report, long openOnTarget, Map<Long, NetworkModerationDtos.Party> parties) {
-        return new NetworkModerationDtos.Report(report.getId(), report.getTargetType(), report.getTargetId(),
-            parties.computeIfAbsent(report.getTargetUserId(), this::party), report.getExcerpt(), report.getReason(), report.getDetails(),
-            parties.computeIfAbsent(report.getReporterId(), this::party), report.getCreatedAt(), openOnTarget, report.getOutcome(),
-            report.getResolvedBy() == null ? null : parties.computeIfAbsent(report.getResolvedBy(), this::party), report.getResolvedAt(),
-            report.getNote(), report.getVersion());
-    }
-
-    private NetworkModerationDtos.Party party(Long accountId) {
-        Optional<User> user = users.findById(accountId).filter(found -> found.getDeletedAt() == null);
-        return new NetworkModerationDtos.Party(accountId, members.findByUserId(accountId).map(NetworkMember::getHandle).orElse(null),
-            user.map(found -> (Objects.toString(found.getFirstName(), "") + " " + Objects.toString(found.getLastName(), "")).strip())
-                .orElse(null));
     }
 }

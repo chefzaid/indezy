@@ -13,9 +13,6 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, Subscription, debounceTime, merge } from 'rxjs';
 import { UNSAVED_PART } from '../../../shared/guards/unsaved-changes.guard';
-
-
-
 import { BillingIdentity, BlockStyle, BodyBlock, LEGAL_FORMS, MICRO_ACTIVITIES, STYLED_BLOCKS,
   USUAL_BODY_BLOCKS, VatRegime } from '../../../models';
 import { BillingService } from '../../../services/billing/billing.service';
@@ -25,8 +22,6 @@ import { HelpLinkComponent } from '../../help/help-link.component';
 import { countKey } from '../../../shared/utils/count-key';
 import { contrastOnWhite, identityToFormValues, toBillingIdentity } from './profile-billing-mapper';
 import {
-  BillingPreviewHost,
-  BillingSaveHost,
   insertZonePlaceholder,
   moveBodyBlock,
   reorderBodyBlocks,
@@ -37,11 +32,15 @@ import {
 import { BillingAssetsSectionComponent } from './billing-assets-section.component';
 import { BillingDocumentStyleSectionComponent } from './billing-document-style-section.component';
 import { createBillingIdentityForm, hasIncomeTaxInstalments, isCompanyLegalForm } from './billing-form-factory';
+import {
+  BillingHostsCallbacks,
+  ZONE_PLACEHOLDER_LIST,
+  ZoneControl,
+  buildBillingPreviewHost,
+  buildBillingSaveHost
+} from './billing-hosts.helper';
 
 export { contrastOnWhite } from './profile-billing-mapper';
-
-/** The fields of the header and footer zones, which take placeholders. */
-type ZoneControl = 'footer' | 'footerCenter' | 'footerRight' | 'pageHeaderLeft' | 'pageHeaderRight';
 
 /** A shown preview is drawn again this long after the last change to the form. */
 export const PREVIEW_DELAY_MS = 800;
@@ -266,8 +265,7 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
   }
 
   /** The placeholders the page zones take, shown in their hint. */
-  readonly zonePlaceholderList = ['{{logo}}', '{{page}}', '{{pages}}', '{{document.title}}', '{{document.number}}', '{{document.issueDate}}',
-    '{{document.dueDate}}', '{{seller.name}}', '{{seller.siret}}', '{{seller.vatNumber}}'];
+  readonly zonePlaceholderList = ZONE_PLACEHOLDER_LIST;
   readonly zonePlaceholders = this.zonePlaceholderList.join(' ');
 
   /** The zone a placeholder goes into: the last one focused, the footer's left one at first. */
@@ -340,63 +338,31 @@ export class ProfileBillingComponent implements OnInit, OnDestroy {
     return this.form.dirty;
   }
 
-  private saveHost(): BillingSaveHost {
-    const component = this;
+  private hostCallbacks(): BillingHostsCallbacks {
     return {
       billing: this.billing,
       notifications: this.notifications,
       destroyRef: this.destroyRef,
-      formDisabled: this.form.disabled,
-      formInvalid: this.form.invalid,
-      accentTooPale: this.accentTooPale,
-      quoteAccentTooPale: this.quoteAccentTooPale,
-      assetBusy: this.assets?.assetBusy ?? false,
-      get saving(): boolean { return component.saving; },
-      set saving(value: boolean) { component.saving = value; },
-      markAllAsTouched: () => this.form.markAllAsTouched(),
+      isDestroyed: () => this.destroyed,
+      getPreviewPending: () => this.previewPending,
+      setPreviewPending: (value): void => { this.previewPending = value; },
+      getPreviewSub: () => this.previewSub,
+      setPreviewSub: (value): void => { this.previewSub = value; },
       formIdentity: () => this.formIdentity(),
       show: identity => this.show(identity),
       reload: () => this.reloadIdentity(),
-      emitUserMutated: () => this.userMutated.emit()
-    };
-  }
-
-  private previewHost(): BillingPreviewHost {
-    const component = this;
-    return {
-      billing: this.billing,
-      notifications: this.notifications,
-      destroyRef: this.destroyRef,
-      get formDisabled(): boolean { return component.form.disabled; },
-      get formInvalid(): boolean { return component.form.invalid; },
-      get formValid(): boolean { return component.form.valid; },
-      get destroyed(): boolean { return component.destroyed; },
-      maxPages: PREVIEW_MAX_PAGES,
-      get previewing(): boolean { return component.previewing; },
-      set previewing(value: boolean) { component.previewing = value; },
-      get previewQuote(): boolean | null { return component.previewQuote; },
-      set previewQuote(value: boolean | null) { component.previewQuote = value; },
-      get previewPending(): boolean { return component.previewPending; },
-      set previewPending(value: boolean) { component.previewPending = value; },
-      get previewPages(): number { return component.previewPages; },
-      set previewPages(value: number) { component.previewPages = value; },
-      get previewUrls(): string[] { return component.previewUrls; },
-      set previewUrls(value: string[]) { component.previewUrls = value; },
-      get previewSub(): Subscription | undefined { return component.previewSub; },
-      set previewSub(value: Subscription | undefined) { component.previewSub = value; },
-      markAllAsTouched: () => this.form.markAllAsTouched(),
-      formIdentity: () => this.formIdentity(),
+      emitUserMutated: () => this.userMutated.emit(),
       revokePreview: () => this.revokePreview()
     };
   }
 
   save(): void {
-    runSaveBillingIdentity(this.saveHost());
+    runSaveBillingIdentity(buildBillingSaveHost(this, this.hostCallbacks()));
   }
 
   /** Draws the pages of an invoice, or of a quote, as the form holds it, before it is saved; drawn again as the form changes. */
   preview(quote = false): void {
-    runBillingStylePreview(this.previewHost(), quote);
+    runBillingStylePreview(buildBillingPreviewHost(this, this.hostCallbacks(), PREVIEW_MAX_PAGES), quote);
   }
 
   private revokePreview(): void {

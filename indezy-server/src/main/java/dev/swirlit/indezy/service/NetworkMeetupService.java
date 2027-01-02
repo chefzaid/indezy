@@ -1,42 +1,37 @@
 package dev.swirlit.indezy.service;
 
-import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.admin.AdminService;
-import dev.swirlit.indezy.dto.NetworkDtos;
+import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.NetworkMeetupDtos;
 import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.exception.TooManyRequestsException;
 import dev.swirlit.indezy.model.NetworkMeetup;
 import dev.swirlit.indezy.model.NetworkMeetupAttendee;
-import dev.swirlit.indezy.model.NetworkMember;
-import dev.swirlit.indezy.model.NetworkPost;
 import dev.swirlit.indezy.model.enums.NetworkMeetupAttendance;
 import dev.swirlit.indezy.model.enums.NetworkNotificationType;
 import dev.swirlit.indezy.repository.NetworkMeetupAttendeeRepository;
+import dev.swirlit.indezy.repository.NetworkMeetupCommentRepository;
 import dev.swirlit.indezy.repository.NetworkMeetupRepository;
 import dev.swirlit.indezy.repository.NetworkMemberRepository;
 import dev.swirlit.indezy.repository.NetworkRestrictionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -55,7 +50,6 @@ public class NetworkMeetupService {
     static final int DAILY_MAX = 5;
     /** The zone the events' times are written in. */
     static final ZoneId PARIS = ZoneId.of("Europe/Paris");
-    private static final Pattern TAG = Pattern.compile("[\\p{L}\\p{N}_]{1,30}");
 
     /** Which events are listed: upcoming, attending, organized, or past events. */
     public enum Scope { UPCOMING, ATTENDING, ORGANIZED, PAST }
@@ -68,58 +62,32 @@ public class NetworkMeetupService {
     private final NetworkNotificationService notices;
     private final AdminService admin;
     private final Clock clock;
-    private dev.swirlit.indezy.repository.NetworkMeetupCommentRepository comments;
+    private NetworkMeetupCommentRepository comments;
     private NetworkLimits limits;
+    private Transactions transactions = Transactions.inline();
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    void setComments(dev.swirlit.indezy.repository.NetworkMeetupCommentRepository commentRepo) {
+    @Autowired(required = false)
+    void setComments(NetworkMeetupCommentRepository commentRepo) {
         this.comments = commentRepo;
     }
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @Autowired(required = false)
     void setLimits(NetworkLimits networkLimits) {
         this.limits = networkLimits;
+    }
+
+    @Autowired(required = false)
+    void setTransactions(Transactions tx) {
+        this.transactions = tx == null ? Transactions.inline() : tx;
     }
 
     /** A page of events: of a scope, those naming a tag, or whose words hold what was typed; the coming ones the soonest first. */
     @Transactional(readOnly = true)
     public NetworkMeetupDtos.Meetups list(Long userId, Scope scope, String tag, String typed, int page) {
         network.requireMember(userId);
-        LocalDateTime now = now();
-        Set<Long> blocked = Set.copyOf(restrictions.blockedEitherWay(userId));
-        Map<Long, NetworkMeetupAttendee> mine = attendees.findByUserId(userId).stream()
-            .collect(Collectors.toMap(NetworkMeetupAttendee::getMeetupId, attendee -> attendee, (first, second) -> first));
-        List<NetworkMeetup> candidates = switch (scope) {
-            case ORGANIZED -> meetups.findTop200ByOrganizerIdOrderByStartsAtDescIdDesc(userId);
-            case PAST -> meetups.findTop200ByStartsAtBeforeOrderByStartsAtDescIdDesc(now);
-            default -> meetups.findTop1000ByStartsAtAfterOrderByStartsAtAscIdAsc(now.minusHours(12));
-        };
-        String wanted = tag == null || tag.isBlank() ? null : tag.strip().toLowerCase(Locale.ROOT);
-        String query = Optional.ofNullable(NetworkPost.fold(typed)).orElse("").strip();
-        List<NetworkMeetup> found = candidates.stream()
-            .filter(meetup -> switch (scope) {
-                case ORGANIZED -> true;
-                case PAST -> !meetup.isCancelled() && !meetup.endsOrDefault().isAfter(now);
-                default -> !meetup.isCancelled() && meetup.endsOrDefault().isAfter(now);
-            })
-            .filter(meetup -> scope != Scope.ATTENDING || mine.containsKey(meetup.getId()))
-            .filter(meetup -> !blocked.contains(meetup.getOrganizerId()))
-            .filter(meetup -> wanted == null || meetup.tagList().contains(wanted))
-            .filter(meetup -> query.isEmpty() || NetworkPost.fold(meetup.getTitle() + " " + Optional.ofNullable(meetup.getDescription()).orElse("") +
-                " " + Optional.ofNullable(meetup.getPlace()).orElse("") + " " + String.join(" ", meetup.tagList())).contains(query))
-            .toList();
-        List<Long> organizerIds = found.stream().map(NetworkMeetup::getOrganizerId).distinct().toList();
-        Map<Long, NetworkDtos.MemberCard> organizers = organizerIds.isEmpty() ? Map.of() : network.activeCards(organizerIds);
-        List<NetworkMeetup> live = found.stream().filter(meetup -> organizers.containsKey(meetup.getOrganizerId())).toList();
-        int from = (int) Math.min((long) Math.max(page, 0) * PAGE_SIZE, live.size());
-        int to = Math.min(from + PAGE_SIZE, live.size());
-        List<NetworkMeetup> slice = live.subList(from, to);
-        Map<Long, long[]> counts = countsFor(slice.stream().map(NetworkMeetup::getId).toList());
-        boolean administrator = admin.isAdmin(userId);
-        List<NetworkMeetupDtos.Meetup> shown = slice.stream().map(meetup -> view(meetup, organizers.get(meetup.getOrganizerId()),
-            counts.getOrDefault(meetup.getId(), new long[2]), Optional.ofNullable(mine.get(meetup.getId())).map(NetworkMeetupAttendee::getStatus).orElse(null),
-            userId, administrator)).toList();
-        return new NetworkMeetupDtos.Meetups(shown, Math.max(page, 0), to < live.size());
+        return NetworkMeetupQueryAndViewHelper.list(
+            new NetworkMeetupQueryAndViewHelper.Dependencies(network, meetups, attendees, restrictions, admin),
+            new NetworkMeetupQueryAndViewHelper.ListQuery(userId, scope, tag, typed, page, now()));
     }
 
     /** One event, the organizer's or another member's. */
@@ -141,7 +109,7 @@ public class NetworkMeetupService {
         }
         NetworkMeetup meetup = new NetworkMeetup();
         meetup.setOrganizerId(userId);
-        fill(meetup, request);
+        NetworkMeetupQueryAndViewHelper.fill(meetup, request, now());
         meetups.save(meetup);
         answer(meetup.getId(), userId, NetworkMeetupAttendance.GOING);
         log.info("Member {} organized event {}", userId, meetup.getId());
@@ -158,7 +126,7 @@ public class NetworkMeetupService {
         NetworkMeetup meetup = editable(userId, id);
         OptimisticLocks.check(NetworkMeetup.class, id, request.version(), meetup.getVersion());
         LocalDateTime startsAt = meetup.getStartsAt();
-        fill(meetup, request);
+        NetworkMeetupQueryAndViewHelper.fill(meetup, request, now());
         if (!startsAt.equals(meetup.getStartsAt())) {
             // A new time: the attendees are reminded again the day before.
             attendees.findByMeetupIdOrderByCreatedAtAsc(id).forEach(attendee -> attendee.setReminded(null));
@@ -221,7 +189,9 @@ public class NetworkMeetupService {
         Set<Long> blocked = Set.copyOf(restrictions.blockedEitherWay(userId));
         List<NetworkMeetupAttendee> all = attendees.findByMeetupIdOrderByCreatedAtAsc(id).stream()
             .filter(attendee -> !blocked.contains(attendee.getUserId())).toList();
-        return new NetworkMeetupDtos.Attendees(cards(all, NetworkMeetupAttendance.GOING), cards(all, NetworkMeetupAttendance.INTERESTED));
+        return new NetworkMeetupDtos.Attendees(
+            NetworkMeetupQueryAndViewHelper.cards(network, all, NetworkMeetupAttendance.GOING),
+            NetworkMeetupQueryAndViewHelper.cards(network, all, NetworkMeetupAttendance.INTERESTED));
     }
 
     /** Lists discussion comments on an event, excluding blocked members. */
@@ -251,15 +221,8 @@ public class NetworkMeetupService {
         NetworkMeetupIcsAndCommentHelper.deleteComment(comments, admin, limits, userId, meetup, id, commentId);
     }
 
-    private Transactions transactions = Transactions.inline();
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    void setTransactions(Transactions tx) {
-        this.transactions = tx == null ? Transactions.inline() : tx;
-    }
-
     /** The event as an iCalendar file, for any calendar; its times in UTC (formatted outside any DB transaction). */
-    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public String ics(Long userId, Long id, String appUrl) {
         NetworkMeetup meetup = transactions.read(() -> {
             network.requireMember(userId);
@@ -297,7 +260,7 @@ public class NetworkMeetupService {
                     continue;
                 }
             }
-            List<Long> dueUsers = new java.util.ArrayList<>(pending.size());
+            List<Long> dueUsers = new ArrayList<>(pending.size());
             for (NetworkMeetupAttendee attendee : pending) {
                 attendee.setReminded(true);
                 dueUsers.add(attendee.getUserId());
@@ -308,49 +271,6 @@ public class NetworkMeetupService {
             }
         }
         return reminded;
-    }
-
-    private void fill(NetworkMeetup meetup, NetworkMeetupDtos.NewMeetup request) {
-        LocalDateTime startsAt = request.startsAt().withSecond(0).withNano(0);
-        LocalDateTime endsAt = request.endsAt() == null ? null : request.endsAt().withSecond(0).withNano(0);
-        if (!startsAt.isAfter(now())) {
-            throw new IllegalArgumentException("An event starts in the future");
-        }
-        if (endsAt != null && !endsAt.isAfter(startsAt)) {
-            throw new IllegalArgumentException("An event ends after it starts");
-        }
-        String place = blankToNull(request.place());
-        String link = blankToNull(request.link());
-        if (link != null && !web(link)) {
-            throw new IllegalArgumentException("An event's link is a web address");
-        }
-        if (request.online() ? link == null : place == null) {
-            throw new IllegalArgumentException(request.online() ? "An online event needs its link" : "An event in a place needs its address");
-        }
-        Set<String> tags = new LinkedHashSet<>();
-        for (String tag : request.tags()) {
-            String clean = tag.strip().replaceFirst("^#", "").toLowerCase(Locale.ROOT);
-            if (TAG.matcher(clean).matches()) {
-                tags.add(clean);
-            }
-        }
-        meetup.setTitle(request.title().strip());
-        meetup.setDescription(blankToNull(request.description()));
-        meetup.setStartsAt(startsAt);
-        meetup.setEndsAt(endsAt);
-        meetup.setOnline(request.online());
-        meetup.setPlace(request.online() ? null : place);
-        meetup.setLink(link);
-        meetup.setTags(tags.isEmpty() ? null : String.join(",", tags));
-    }
-
-    private static boolean web(String link) {
-        try {
-            URI uri = URI.create(link);
-            return ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme())) && uri.getHost() != null;
-        } catch (IllegalArgumentException e) {
-            return false;
-        }
     }
 
     private void answer(Long meetupId, Long userId, NetworkMeetupAttendance status) {
@@ -367,7 +287,8 @@ public class NetworkMeetupService {
     /** The event, if the reader may read it: not one whose organizer left or with whom either blocks the other. */
     private NetworkMeetup readable(Long userId, Long id) {
         NetworkMeetup meetup = meetups.findById(id).orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
-        if (restrictions.blockedEitherWay(userId).contains(meetup.getOrganizerId()) || card(meetup.getOrganizerId()).isEmpty()) {
+        if (restrictions.blockedEitherWay(userId).contains(meetup.getOrganizerId()) ||
+            NetworkMeetupQueryAndViewHelper.card(members, network, meetup.getOrganizerId()).isEmpty()) {
             throw new ResourceNotFoundException(NOT_FOUND);
         }
         return meetup;
@@ -384,52 +305,11 @@ public class NetworkMeetupService {
         return meetup;
     }
 
-    private Optional<NetworkDtos.MemberCard> card(Long userId) {
-        return members.findByUserId(userId).filter(NetworkMember::isActive).flatMap(network::liveCard);
-    }
-
-    /** The cards of those who gave this answer, in the order they gave it, read together. */
-    private List<NetworkDtos.MemberCard> cards(List<NetworkMeetupAttendee> all, NetworkMeetupAttendance status) {
-        List<Long> answered = all.stream().filter(attendee -> attendee.getStatus() == status).map(NetworkMeetupAttendee::getUserId).toList();
-        Map<Long, NetworkDtos.MemberCard> cards = network.activeCards(answered);
-        return answered.stream().map(cards::get).filter(java.util.Objects::nonNull).toList();
-    }
-
-    /** Answers for the given page of events: those going, then those interested. */
-    private Map<Long, long[]> countsFor(List<Long> meetupIds) {
-        if (meetupIds.isEmpty()) {
-            return Map.of();
-        }
-        Map<Long, long[]> counts = new HashMap<>();
-        for (Object[] row : attendees.countsIn(meetupIds)) {
-            long[] pair = counts.computeIfAbsent((Long) row[0], key -> new long[2]);
-            pair[row[1] == NetworkMeetupAttendance.GOING ? 0 : 1] = ((Number) row[2]).longValue();
-        }
-        return counts;
-    }
-
     private NetworkMeetupDtos.Meetup view(Long userId, NetworkMeetup meetup) {
-        List<NetworkMeetupAttendee> all = attendees.findByMeetupIdOrderByCreatedAtAsc(meetup.getId());
-        long going = all.stream().filter(attendee -> attendee.getStatus() == NetworkMeetupAttendance.GOING).count();
-        NetworkMeetupAttendance mine = all.stream().filter(attendee -> attendee.getUserId().equals(userId)).map(NetworkMeetupAttendee::getStatus)
-            .findFirst().orElse(null);
-        return view(meetup, card(meetup.getOrganizerId()).orElse(null), new long[] {going, all.size() - going}, mine, userId, admin.isAdmin(userId));
-    }
-
-    private NetworkMeetupDtos.Meetup view(NetworkMeetup meetup, NetworkDtos.MemberCard organizer, long[] counts, NetworkMeetupAttendance mine,
-                                          Long userId, boolean administrator) {
-        boolean own = meetup.getOrganizerId().equals(userId);
-        boolean open = !meetup.isCancelled() && meetup.endsOrDefault().isAfter(now());
-        return new NetworkMeetupDtos.Meetup(meetup.getId(), meetup.getTitle(), meetup.getDescription(), meetup.getStartsAt(), meetup.getEndsAt(),
-            meetup.isOnline(), meetup.getPlace(), meetup.getLink(), meetup.tagList(), organizer, counts[0], counts[1], mine, own,
-            open && (own || administrator), meetup.isCancelled(), meetup.getVersion());
+        return NetworkMeetupQueryAndViewHelper.view(attendees, members, network, admin, userId, meetup, now());
     }
 
     private LocalDateTime now() {
         return LocalDateTime.now(clock.withZone(PARIS));
-    }
-
-    private static String blankToNull(String text) {
-        return text == null || text.isBlank() ? null : text.strip();
     }
 }

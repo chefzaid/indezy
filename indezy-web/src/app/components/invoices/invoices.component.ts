@@ -56,12 +56,10 @@ import {
 } from './invoice-dialogs.helper';
 import {
   InvoiceFilter,
-  collectInvoiceFacets,
-  computeInvoicesDue,
   duplicateInvoiceDraft,
-  filterInvoices,
   isForeignInvoice
 } from './invoice-list.util';
+import { buildInvoicesHost, computeInvoiceMetricsSummary, computeInvoiceViewSlice } from './invoice-view-state.helper';
 import { ClientSharesComponent } from './client-shares/client-shares.component';
 import { RevenueCeilingsComponent } from './revenue-ceilings/revenue-ceilings.component';
 import { ContributionsComponent } from './contributions/contributions.component';
@@ -154,23 +152,14 @@ export class InvoicesComponent implements OnInit {
   hasActiveFilters = false;
 
   private recompute(): void {
-    const all = this._invoices;
-    const facets = collectInvoiceFacets(all, this.expenseYears);
-    this.clientNames = facets.clientNames;
-    this.filterYears = facets.filterYears;
-    this.exportYears = facets.exportYears;
-    this.outstanding = computeInvoicesDue(all, all.filter(invoice => invoice.kind !== 'CREDIT_NOTE' && invoice.status === 'ISSUED'));
-    this.overdue = computeInvoicesDue(all, all.filter(invoice => invoice.overdue));
+    Object.assign(this, computeInvoiceMetricsSummary(this._invoices, this.expenseYears));
     this.recomputeView();
   }
 
   recomputeView(): void {
-    const q = this.searchQuery.trim().toLowerCase();
-    this.hasActiveFilters = this.filter !== 'ALL' || !!q || this.selectedYear !== '' || !!this.selectedClient;
-    this.shown = filterInvoices(this._invoices, this.filter, this.searchQuery, this.selectedYear, this.selectedClient);
-    const maxPage = Math.max(0, Math.ceil(this.shown.length / this.pageSize) - 1);
-    this.safePageIndex = Math.min(this.pageIndex, maxPage);
-    this.pagedShown = this.shown.slice(this.safePageIndex * this.pageSize, (this.safePageIndex + 1) * this.pageSize);
+    Object.assign(this, computeInvoiceViewSlice(
+      this._invoices, this.filter, this.searchQuery, this.selectedYear, this.selectedClient, this.pageIndex, this.pageSize
+    ));
     this.cdr.markForCheck();
   }
 
@@ -212,34 +201,14 @@ export class InvoicesComponent implements OnInit {
   }
 
   private invoicesHost(): InvoicesHost {
-    const self = this;
-    const host: InvoicesHost = {
-      get invoices(): Invoice[] { return self.invoices; },
-      set invoices(v: Invoice[]) { self.invoices = v; },
-      get billing(): BillingIdentity | null { return self.billing; },
-      set billing(v: BillingIdentity | null) { self.billing = v; },
-      get toInvoice(): InvoiceableReport[] { return self.toInvoice; },
-      set toInvoice(v: InvoiceableReport[]) { self.toInvoice = v; },
-      get rebillableExpenses(): Expense[] { return self.rebillableExpenses; },
-      get loading(): boolean { return self.loading; },
-      set loading(v: boolean) { self.loading = v; },
-      get loadFailed(): boolean { return self.loadFailed; },
-      set loadFailed(v: boolean) { self.loadFailed = v; },
-      get openingDialog(): boolean { return self.openingDialog; },
-      set openingDialog(v: boolean) { self.openingDialog = v; },
-      get creatingCreditNote(): boolean { return self.creatingCreditNote; },
-      set creatingCreditNote(v: boolean) { self.creatingCreditNote = v; },
-      get taxRefreshKey(): number { return self.taxRefreshKey; },
-      set taxRefreshKey(v: number) { self.taxRefreshKey = v; },
-      markForCheck: () => self.cdr.markForCheck(),
-      loadInvoiceable: () => self.loadInvoiceable(),
-      loadExpenseYears: () => self.loadExpenseYears(),
-      reload: () => self.reload(),
-      write: (inv, draft) => self.write(inv, draft),
-      saveDraft: (inv, draft) => self.saveDraft(inv, draft),
-      apply: (req, key, saved, failed) => self.apply(req, key, saved, failed)
-    };
-    return host;
+    return buildInvoicesHost(this, {
+      markForCheck: () => this.cdr.markForCheck(),
+      loadInvoiceable: () => this.loadInvoiceable(),
+      loadExpenseYears: () => this.loadExpenseYears(),
+      reload: () => this.reload(),
+      saveDraft: (inv, draft) => this.saveDraft(inv, draft),
+      apply: (req, key, saved, failed) => this.apply(req, key, saved, failed)
+    });
   }
 
   load(): void {

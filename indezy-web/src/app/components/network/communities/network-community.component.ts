@@ -31,6 +31,12 @@ import { PostKindFieldsComponent } from '../post-kind/post-kind-fields.component
 import { NetworkSideComponent } from '../side/network-side.component';
 import { TranslatedTitleStrategy } from '../../../shared/services/translated-title.strategy';
 import { CommunityModerationHelper } from './community-moderation.helper';
+import {
+  CommunityComposerAndEditHost,
+  runDeleteCommunity,
+  runPublishCommunityPost,
+  runSaveCommunityEdit
+} from './community-composer-and-edit.helper';
 
 /**
  * A community (`/network/communities/<slug>`): its name and description, **Join** or **Leave**, its feed with a full
@@ -52,11 +58,11 @@ export class NetworkCommunityComponent implements OnInit {
   private readonly pageTitle = inject(TranslatedTitleStrategy);
   readonly communities = inject(NetworkCommunitiesService);
   private readonly network = inject(NetworkService);
-  private readonly confidentiality = inject(ConfidentialityGuardService, { optional: true });
+  readonly confidentiality = inject(ConfidentialityGuardService, { optional: true });
   readonly notifications = inject(NotificationService);
   readonly confirm = inject(ConfirmDialogService);
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
+  readonly router = inject(Router);
   readonly changes = inject(ChangeDetectorRef);
   readonly destroyRef = inject(DestroyRef);
   readonly busyKeys = new Set<string>();
@@ -283,69 +289,13 @@ export class NetworkCommunityComponent implements OnInit {
     this.moderation.answer(member, accepted);
   }
 
-  /** Posts in the community, on top of its feed (with full kind, poll, files and confidentiality guard). */
-  publish(): void {
-    const raw = this.text.value.trim();
-    if (!raw || this.text.invalid || this.posting || (this.kindFields && !this.kindFields.valid) || (this.filePicker && !this.filePicker.valid)) {
-      return;
-    }
-    this.posting = true;
-    const facts = this.kindFields?.facts() ?? null;
-    const poll = this.kindFields?.poll() ?? null;
-    const extras = [facts?.role, facts?.client, facts?.city, ...(poll?.choices ?? [])]
-      .filter((part): part is string => !!part && part.trim().length > 0);
-    const reviewText = extras.length ? `${raw}\n${extras.join('\n')}` : raw;
-    if (!this.confidentiality) {
-      this.submitPost(raw);
-      return;
-    }
-    this.confidentiality.review(reviewText).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(choice => {
-      if (choice?.action === 'publish') {
-        this.submitPost(extras.length ? raw : choice.text);
-        return;
-      }
-      this.posting = false;
-      if (choice) {
-        const lineCount = raw.split('\n').length;
-        this.text.setValue(extras.length ? (choice.text.split('\n').slice(0, lineCount).join('\n') || raw) : choice.text);
-        this.notifications.success('network.confidentiality.anonymized');
-      }
-      this.changes.markForCheck();
-    });
+  private composerHost(): CommunityComposerAndEditHost {
+    return this;
   }
 
-  private submitPost(text: string): void {
-    const kind = this.kindFields?.kind.value ?? 'POST';
-    const details = this.kindFields?.facts() ?? null;
-    const poll = this.kindFields?.poll() ?? null;
-    const files = this.filePicker?.refs() ?? [];
-    const payload = kind === 'POST' && !details && !poll && files.length === 0
-      ? text
-      : { text, kind, details, poll, files };
-    this.communities.post(this.slug, payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: post => {
-        this.posting = false;
-        this.text.reset();
-        this.kindFields?.reset();
-        this.filePicker?.clear();
-        if (post) {
-          const pinnedId = this.page?.pinnedPostId ?? null;
-          if (pinnedId && this.posts.length > 0 && this.posts[0].id === pinnedId) {
-            this.posts = [this.posts[0], post, ...this.posts.slice(1)];
-          } else {
-            this.posts = [post, ...this.posts];
-          }
-        } else {
-          this.notifications.success('network.feed.held');
-        }
-        this.changes.markForCheck();
-      },
-      error: () => {
-        this.posting = false;
-        this.notifications.error('network.feed.postError');
-        this.changes.markForCheck();
-      }
-    });
+  /** Posts in the community, on top of its feed (with full kind, poll, files and confidentiality guard). */
+  publish(): void {
+    runPublishCommunityPost(this.composerHost());
   }
 
   /** Pins or unpins a post at the top of the community feed (moderators only). */
@@ -376,57 +326,11 @@ export class NetworkCommunityComponent implements OnInit {
   }
 
   saveEdit(): void {
-    if (this.savingEdit || this.name.invalid || this.description.invalid) {
-      return;
-    }
-    this.savingEdit = true;
-    this.changes.markForCheck();
-    const version = this.page?.community.version;
-    const update$ = version !== undefined
-      ? this.communities.update(this.slug, this.name.value.trim(), this.description.value.trim() || null, this.privateCommunity.value, version)
-      : this.communities.update(this.slug, this.name.value.trim(), this.description.value.trim() || null, this.privateCommunity.value);
-    update$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: page => {
-        this.savingEdit = false;
-        this.page = page;
-        this.editing = false;
-        this.changes.markForCheck();
-      },
-      error: (error: unknown) => {
-        this.savingEdit = false;
-        if (error instanceof HttpErrorResponse && error.status === 409) {
-          this.editing = false;
-          this.notifications.error('errors.recordChangedMeanwhile');
-          this.changes.markForCheck();
-          this.reload();
-          return;
-        }
-        this.notifications.error('network.communities.saveError');
-        this.changes.markForCheck();
-      }
-    });
+    runSaveCommunityEdit(this.composerHost());
   }
 
   /** Its creator (or an administrator) deletes the community, once confirmed; its posts stay as plain posts. */
   deleteCommunity(): void {
-    if (this.deletingCommunity) {
-      return;
-    }
-    this.confirm.confirm({ messageKey: 'network.communities.deleteConfirm', confirmKey: 'common.delete', danger: true })
-      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-      if (!confirmed || this.deletingCommunity) {
-        return;
-      }
-      this.deletingCommunity = true;
-      this.changes.markForCheck();
-      this.communities.remove(this.slug).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: () => void this.router.navigate(['/network/communities']),
-        error: () => {
-          this.deletingCommunity = false;
-          this.notifications.error('network.communities.saveError');
-          this.changes.markForCheck();
-        }
-      });
-    });
+    runDeleteCommunity(this.composerHost());
   }
 }
