@@ -6,10 +6,7 @@ import dev.swirlit.indezy.dto.OfferMatchDto;
 import dev.swirlit.indezy.dto.ProjectDto;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.mapper.ProjectMapper;
-import dev.swirlit.indezy.model.Client;
-import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.Project;
-import dev.swirlit.indezy.model.Source;
 import dev.swirlit.indezy.model.enums.LostReason;
 import dev.swirlit.indezy.model.enums.ProjectStatus;
 import dev.swirlit.indezy.model.enums.RefusedBy;
@@ -256,36 +253,9 @@ public class ProjectService {
         project.clearOtherOutcomes();
         
         // Set required relationships
-        if (projectDto.getFreelanceId() != null) {
-            Freelance freelance = freelanceRepository.findById(projectDto.getFreelanceId())
-                .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.FREELANCE_NOT_FOUND, projectDto.getFreelanceId())));
-            project.setFreelance(freelance);
-        }
-        
-        Client client = clientRepository.findById(projectDto.getClientId())
-            .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.CLIENT_NOT_FOUND, projectDto.getClientId())));
-        project.setClient(client);
-        
-        if (projectDto.getMiddlemanId() != null) {
-            Client middleman = clientRepository.findById(projectDto.getMiddlemanId())
-                .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.CLIENT_NOT_FOUND, projectDto.getMiddlemanId())));
-            project.setMiddleman(middleman);
-        }
-        
-        if (projectDto.getSourceId() != null) {
-            Source source = sourceRepository.findById(projectDto.getSourceId())
-                .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.SOURCE_NOT_FOUND, projectDto.getSourceId())));
-            project.setSource(source);
-        }
+        Long freelanceId = ProjectEntityLinkHelper.applyCreateLinks(project, projectDto,
+            freelanceRepository, clientRepository, sourceRepository, seasonService);
 
-        // Explicit season (or explicit "no season"), otherwise the season running today (if any).
-        Long freelanceId = project.getFreelance() != null ? project.getFreelance().getId() : null;
-        if (projectDto.getSeasonId() != null) {
-            project.setSeason(seasonService.getSeasonOfFreelance(projectDto.getSeasonId(), freelanceId));
-        } else if (freelanceId != null && !Boolean.TRUE.equals(projectDto.getNoSeason())) {
-            seasonService.findCurrentSeason(freelanceId).ifPresent(project::setSeason);
-        }
-        
         Project savedProject = projectRepository.save(project);
         webhooks.publish(freelanceId, WebhookEvent.OPPORTUNITY_CREATED, WebhookPayloads.project(savedProject, null));
         
@@ -313,42 +283,8 @@ public class ProjectService {
         existingProject.clearOtherOutcomes();
         
         // Update relationships if provided
-        if (projectDto.getClientId() != null &&
-            (existingProject.getClient() == null || !projectDto.getClientId().equals(existingProject.getClient().getId()))) {
-            Client client = clientRepository.findById(projectDto.getClientId())
-                .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.CLIENT_NOT_FOUND, projectDto.getClientId())));
-            existingProject.setClient(client);
-        }
-        
-        if (projectDto.getMiddlemanId() != null) {
-            if (existingProject.getMiddleman() == null || !projectDto.getMiddlemanId().equals(existingProject.getMiddleman().getId())) {
-                Client middleman = clientRepository.findById(projectDto.getMiddlemanId())
-                    .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.CLIENT_NOT_FOUND, projectDto.getMiddlemanId())));
-                existingProject.setMiddleman(middleman);
-            }
-        } else {
-            existingProject.setMiddleman(null);
-        }
-        
-        if (projectDto.getSourceId() != null) {
-            if (existingProject.getSource() == null || !projectDto.getSourceId().equals(existingProject.getSource().getId())) {
-                Source source = sourceRepository.findById(projectDto.getSourceId())
-                    .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.SOURCE_NOT_FOUND, projectDto.getSourceId())));
-                existingProject.setSource(source);
-            }
-        } else {
-            existingProject.setSource(null);
-        }
+        ProjectEntityLinkHelper.applyUpdateLinks(existingProject, projectDto, clientRepository, sourceRepository, seasonService);
 
-        if (projectDto.getSeasonId() != null) {
-            if (existingProject.getSeason() == null || !projectDto.getSeasonId().equals(existingProject.getSeason().getId())) {
-                Long ownerId = existingProject.getFreelance() != null ? existingProject.getFreelance().getId() : null;
-                existingProject.setSeason(seasonService.getSeasonOfFreelance(projectDto.getSeasonId(), ownerId));
-            }
-        } else {
-            existingProject.setSeason(null);
-        }
-        
         // Flushed, the answer carries the new version for the next change.
         Project updatedProject = projectRepository.saveAndFlush(existingProject);
         publishStatusChange(updatedProject, previousStatus);

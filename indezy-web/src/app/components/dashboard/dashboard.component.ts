@@ -29,12 +29,16 @@ import { PageHeaderComponent } from '../../shared/components/page-header/page-he
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { Season } from '../../models/season.models';
 import { catchError, forkJoin, of, skip, Subscription } from 'rxjs';
-import { Chart } from 'chart.js';
-import { applyChartTheme, themeColor } from '../../shared/charts/chart-theme';
-import { buildStatusChartConfig, buildWorkModeChartConfig } from './dashboard-charts.helper';
 import { registerAppCharts } from '../../shared/charts/register-charts';
 import { countKey } from '../../shared/utils/count-key';
-import { toIsoDate } from '../../shared/locale/app-locale';
+import {
+  DashboardChartsLifecycleHelper,
+  computeDashboardSuccessRate,
+  computeSeasonDays,
+  computeSeasonState,
+  computeTargetProgress,
+  resolveGreetingKey
+} from './dashboard-charts-and-metrics.helper';
 
 registerAppCharts();
 
@@ -102,8 +106,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   @ViewChild('statusChart') statusChartRef!: ElementRef<HTMLCanvasElement>;
   @ViewChild('workModeChart') workModeChartRef!: ElementRef<HTMLCanvasElement>;
 
-  private statusChart: Chart | null = null;
-  private workModeChart: Chart | null = null;
+  private readonly charts = new DashboardChartsLifecycleHelper();
   private readonly users = inject(UserManagementService);
   private readonly referralService = inject(ProjectReferralService);
   private readonly dialog = inject(MatDialog);
@@ -114,7 +117,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
   /** The overview's blocks in the account's order, shown or hidden. */
   widgets: DashboardWidget[] = USUAL_LAYOUT;
   private preferences: UserPreferences | null = null;
-  private chartSurface = '#fff';
   constructor(
     private readonly authService: AuthService,
     private readonly projectService: ProjectService,
@@ -253,11 +255,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   /** Share of decided opportunities that were accepted, in percent (null before any decision). */
   static successRate(stats: DashboardStatsDto | null): number | null {
-    if (!stats) {
-      return null;
-    }
-    const decided = stats.wonProjects + stats.lostProjects;
-    return decided > 0 ? Math.round((stats.wonProjects / decided) * 100) : null;
+    return computeDashboardSuccessRate(stats);
   }
 
   seasonSuccessRate(): number | null {
@@ -270,31 +268,17 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   /** Whether a season is running today, scheduled in the future, or already closed. */
   seasonState(season: Season): 'running' | 'upcoming' | 'closed' {
-    if (season.active) {
-      return 'running';
-    }
-    const today = toIsoDate(new Date())!;
-    return !season.closed && season.startDate > today ? 'upcoming' : 'closed';
+    return computeSeasonState(season);
   }
 
   /** Days elapsed since the season started (inclusive), capped at its end date; 0 while upcoming. */
   seasonDays(season: Season): number {
-    const today = toIsoDate(new Date())!;
-    if (season.startDate > today) {
-      return 0;
-    }
-    const lastIso = season.endDate && season.endDate < today ? season.endDate : today;
-    const [sy, sm, sd] = season.startDate.split('-').map(Number);
-    const [ey, em, ed] = lastIso.split('-').map(Number);
-    return Math.max(1, Math.round((Date.UTC(ey, em - 1, ed) - Date.UTC(sy, sm - 1, sd)) / 86_400_000) + 1);
+    return computeSeasonDays(season);
   }
 
   /** Average daily rate of the season compared with its target, in percent of the target. */
   targetProgress(season: Season): number | null {
-    if (!season.targetDailyRate || !this.stats.averageDailyRate) {
-      return null;
-    }
-    return Math.round((this.stats.averageDailyRate / season.targetDailyRate) * 100);
+    return computeTargetProgress(season, this.stats.averageDailyRate);
   }
 
   logout(): void {
@@ -386,14 +370,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   getGreeting(): string {
-    const hour = new Date().getHours();
-    if (hour < 12) {
-      return this.translate.instant('dashboard.greetingMorning');
-    } else if (hour < 18) {
-      return this.translate.instant('dashboard.greetingAfternoon');
-    } else {
-      return this.translate.instant('dashboard.greetingEvening');
-    }
+    return this.translate.instant(resolveGreetingKey());
   }
 
   /** The page's title: the greeting of the hour, with the user's first name when it is known. */
@@ -403,41 +380,18 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   private buildCharts(): void {
-    if (!this.dashboardStats) {return;}
-    this.destroyCharts();
-    // Chart.js animates and observes resizes through requestAnimationFrame and
-    // ResizeObserver; keep those callbacks from triggering application-wide
-    // change detection on every frame.
-    // Follow the light/dark theme: axis and legend text plus slice separators use app tokens.
-    applyChartTheme();
-    this.chartSurface = themeColor('--app-surface', '#fff');
-    this.ngZone.runOutsideAngular(() => {
-      this.buildStatusChart();
-      this.buildWorkModeChart();
-    });
+    this.charts.build(
+      this.dashboardStats,
+      this.statusChartRef,
+      this.workModeChartRef,
+      this.translate,
+      this.theme.isDark(),
+      this.ngZone
+    );
   }
 
   private destroyCharts(): void {
-    this.statusChart?.destroy();
-    this.workModeChart?.destroy();
-    this.statusChart = null;
-    this.workModeChart = null;
-  }
-
-  private buildStatusChart(): void {
-    if (!this.statusChartRef?.nativeElement || !this.dashboardStats) {return;}
-    this.statusChart = new Chart(
-      this.statusChartRef.nativeElement,
-      buildStatusChartConfig(this.dashboardStats, this.translate, this.theme.isDark())
-    );
-  }
-
-  private buildWorkModeChart(): void {
-    if (!this.workModeChartRef?.nativeElement || !this.dashboardStats) {return;}
-    this.workModeChart = new Chart(
-      this.workModeChartRef.nativeElement,
-      buildWorkModeChartConfig(this.dashboardStats, this.translate, this.chartSurface)
-    );
+    this.charts.destroy();
   }
 
 }

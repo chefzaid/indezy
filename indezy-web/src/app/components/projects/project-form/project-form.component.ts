@@ -13,10 +13,9 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { Subject, switchMap, takeUntil } from 'rxjs';
+import { Subject, takeUntil } from 'rxjs';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
-import { HttpErrorResponse } from '@angular/common/http';
 import { ProjectService } from '../../../services/project/project.service';
 import { OfferService } from '../../../services/offer/offer.service';
 import { ClientService } from '../../../services/client/client.service';
@@ -27,7 +26,6 @@ import { Season } from '../../../models/season.models';
 import { AuthService } from '../../../services/auth/auth.service';
 import { ProjectDto, ClientDto, SourceDto, SourceType, User, ProjectStatus, LOST_REASONS, isRefusedStatus, PROJECT_STATUS_COLORS, OfferLink, DAILY_RATE_MAX } from '../../../models';
 import { NotificationService } from '../../../services/notification/notification.service';
-import { blankToNull } from '../../../shared/utils/form-payload';
 import { fieldError } from '../../../shared/utils/form-errors';
 import { OfferLinkFieldComponent } from './offer-link-field/offer-link-field.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
@@ -36,7 +34,6 @@ import { AiRateSuggestionComponent } from './ai-rate-suggestion/ai-rate-suggesti
 import { AiPostingResult } from './ai-posting-dialog/ai-posting-dialog.component';
 import { LeavesUnsaved, warnIfUnsaved } from '../../../shared/guards/unsaved-changes.guard';
 import { FREE_TEXT_MAX } from '../../../shared/utils/text-limits';
-import { countFrenchBusinessDays } from '../../../shared/utils/french-holidays';
 import { BackNavigationService } from '../../../shared/services/back-navigation.service';
 import {
   applyPricingKindValidators,
@@ -45,19 +42,19 @@ import {
   clearHiddenWorkModeFields,
   syncLostReasonForStatus
 } from './project-form-controls.helper';
-import { buildProjectFormPatch } from './project-posting-prefill.helper';
 import { ProjectInlineEntitiesHelper } from './project-inline-entities.helper';
 import { ProjectFormOfferPrefillHelper } from './project-form-offer-prefill.helper';
 import {
-  attachOptionalRecruiterContact,
-  resolveProjectSaveOperation
-} from './project-form-submission.helper';
-import {
   applyInitialProjectQueryParams,
   bindProjectFormReactivity,
-  handleProjectSaveError,
   loadProjectReferenceEntities
 } from './project-form-lifecycle.helper';
+import {
+  ProjectFormLoadAndSaveHost,
+  applyMaxWorkableDays,
+  loadProjectForEdit,
+  submitProjectForm
+} from './project-form-schema-and-rules.helper';
 
 /** The value of a client or source the offer names and the workspace does not have yet: created when the form is saved. */
 export const NEW_RECORD = -1;
@@ -286,83 +283,47 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
 
   private loadProjectSub?: import('rxjs').Subscription;
 
+  private loadAndSaveHost(): ProjectFormLoadAndSaveHost {
+    const form = this;
+    return {
+      projectService: this.projectService,
+      offerService: this.offerService,
+      contactService: this.contactService,
+      notificationService: this.notificationService,
+      router: this.router,
+      backNavigation: this.backNavigation,
+      destroy$: this.destroy$,
+      projectForm: this.projectForm,
+      contactForm: this.contactForm,
+      get currentUserId(): number | undefined { return form.currentUser?.id; },
+      get isEditMode(): boolean { return form.isEditMode; },
+      get projectId(): number | undefined { return form.projectId; },
+      get showContactSection(): boolean { return form.showContactSection; },
+      get offerLink(): OfferLink | undefined { return form.offerLink; },
+      get newClientIsFinal(): boolean | undefined { return form.newClientIsFinal; },
+      get newMiddlemanName(): string | undefined { return form.newMiddlemanName; },
+      newRecordSentinel: NEW_RECORD,
+      get loadedProject(): ProjectDto | undefined { return form.loadedProject; },
+      set loadedProject(value: ProjectDto | undefined) { form.loadedProject = value; },
+      get isLoading(): boolean { return form.isLoading; },
+      set isLoading(value: boolean) { form.isLoading = value; },
+      get isSubmitting(): boolean { return form.isSubmitting; },
+      set isSubmitting(value: boolean) { form.isSubmitting = value; },
+      get saved(): boolean { return form.saved; },
+      set saved(value: boolean) { form.saved = value; },
+      get loadProjectSub(): import('rxjs').Subscription | undefined { return form.loadProjectSub; },
+      set loadProjectSub(value: import('rxjs').Subscription | undefined) { form.loadProjectSub = value; },
+      applyPricingKind: kind => this.followPricingKind(kind),
+      reloadProject: () => this.loadProject()
+    };
+  }
+
   private loadProject(): void {
-    if (!this.projectId) { return; }
-    
-    this.isLoading = true;
-    this.loadProjectSub?.unsubscribe();
-    this.loadProjectSub = this.projectService.getById(this.projectId)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (project) => {
-          if (project) {
-            this.loadedProject = project;
-            this.projectForm.patchValue(buildProjectFormPatch(project));
-            this.followPricingKind(project.pricingKind ?? 'REGIE');
-          } else {
-            this.notificationService.error('errors.projectNotFound');
-            void this.router.navigate(['/projects']);
-          }
-          this.isLoading = false;
-        },
-        error: (error) => {
-          // The session ended: the login page opens, back to this page once signed in again.
-          if (error?.status === 401) {
-            this.isLoading = false;
-            return;
-          }
-          console.error('Error loading project:', error);
-          this.notificationService.error(error?.status === 404 ? 'errors.projectNotFound' : 'errors.loadingProject');
-          this.isLoading = false;
-          // Nothing to show or edit: go back to the list instead of an empty page.
-          void this.router.navigate(['/projects']);
-        }
-      });
+    loadProjectForEdit(this.loadAndSaveHost());
   }
 
   onSubmit(): void {
-    if (this.showContactSection && this.contactForm.invalid) {
-      this.contactForm.markAllAsTouched();
-      return;
-    }
-    if (this.projectForm.valid && !this.isSubmitting) {
-      this.isSubmitting = true;
-      const { operation, projectData, fromOfferOrPosting } = resolveProjectSaveOperation({
-        isEditMode: this.isEditMode,
-        projectId: this.projectId,
-        freelanceId: this.currentUser?.id,
-        loadedProject: this.loadedProject,
-        offerLink: this.offerLink,
-        newClientIsFinal: this.newClientIsFinal,
-        newMiddlemanName: this.newMiddlemanName,
-        newRecordSentinel: NEW_RECORD,
-        formValue: blankToNull(this.projectForm.value)
-      }, this.projectService, this.offerService);
-
-      operation.pipe(
-        switchMap(saved => attachOptionalRecruiterContact(
-          saved, projectData, this.isEditMode, this.showContactSection,
-          this.contactForm, this.contactService, this.notificationService
-        )),
-        takeUntil(this.destroy$)
-      ).subscribe({
-        next: (saved) => {
-          this.notificationService.success(this.isEditMode ? 'projects.updateSuccess' : 'projects.createSuccess');
-          const savedId = saved?.id ?? this.projectId;
-          this.saved = true;
-          this.backNavigation.leaveForm(savedId ? ['/projects', savedId] : ['/projects'], savedId ? `/projects/${savedId}` : '/projects');
-        },
-        error: (error: HttpErrorResponse) => {
-          handleProjectSaveError(error, { isEditMode: this.isEditMode, fromOfferOrPosting }, this.notificationService, this.destroy$, () => {
-            this.projectForm.markAsPristine();
-            this.loadProject();
-          });
-          this.isSubmitting = false;
-        }
-      });
-    } else {
-      this.projectForm.markAllAsTouched();
-    }
+    submitProjectForm(this.loadAndSaveHost());
   }
 
   /** Preserves an external URL in the project link field when lookup could not scrape it automatically. */
@@ -440,8 +401,6 @@ export class ProjectFormComponent implements OnInit, OnDestroy, LeavesUnsaved {
   }
 
   setMaxWorkableDays(): void {
-    const now = new Date();
-    const year = now.getMonth() >= 10 ? now.getFullYear() + 1 : now.getFullYear();
-    this.projectForm.get('daysPerYear')?.setValue(countFrenchBusinessDays(year));
+    applyMaxWorkableDays(this.projectForm);
   }
 }

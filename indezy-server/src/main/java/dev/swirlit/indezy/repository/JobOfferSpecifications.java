@@ -2,20 +2,10 @@ package dev.swirlit.indezy.repository;
 
 import dev.swirlit.indezy.dto.OfferSearchRequest;
 import dev.swirlit.indezy.model.JobOffer;
-import dev.swirlit.indezy.model.JobOfferState;
-import dev.swirlit.indezy.model.OfferPublisherBlock;
-import dev.swirlit.indezy.model.OfferSiteExclusion;
-import dev.swirlit.indezy.model.enums.OfferPricingKind;
-import dev.swirlit.indezy.model.enums.OfferSite;
-import dev.swirlit.indezy.model.enums.WorkMode;
-import dev.swirlit.indezy.util.SkillNames;
 import dev.swirlit.indezy.util.TextFolding;
 import jakarta.persistence.criteria.CommonAbstractCriteria;
 import jakarta.persistence.criteria.CriteriaBuilder;
-import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Expression;
-import jakarta.persistence.criteria.Join;
-import jakarta.persistence.criteria.Order;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
@@ -93,8 +83,8 @@ public final class JobOfferSpecifications {
         return (root, query, cb) -> {
             List<Predicate> predicates = filters(search, root, query, cb);
             predicates.add(cb.not(earlierCopy(search, root, query, cb)));
-            if (!isCountQuery(query)) {
-                query.orderBy(order(request, profile, root, query, cb));
+            if (!JobOfferSpecificationPredicates.isCountQuery(query)) {
+                query.orderBy(JobOfferSpecificationPredicates.order(request, profile, root, query, cb));
             }
             return cb.and(predicates.toArray(Predicate[]::new));
         };
@@ -137,16 +127,17 @@ public final class JobOfferSpecifications {
             } else if (notes != null && !narrowed(request)) {
                 predicates.add(noted(inText, notes.of(term), root, cb));
             } else {
-                predicates.add(cb.or(inText, state(freelanceId, root, query, cb, state -> cb.like(state.get("noteKey"), pattern, '\\'))));
+                predicates.add(cb.or(inText, JobOfferSpecificationPredicates.state(freelanceId, root, query, cb,
+                    state -> cb.like(state.get("noteKey"), pattern, '\\'))));
             }
         }
         for (String term : keywords(request.getExclude())) {
             predicates.add(cb.notLike(root.get("searchText"), "%" + escapeLike(term) + "%", '\\'));
         }
         rate(request, root, cb, predicates);
-        pricing(request, root, cb, predicates);
-        place(request, origin, root, cb, predicates);
-        work(request, root, cb, predicates);
+        JobOfferSpecificationPredicates.pricing(request, root, cb, predicates);
+        JobOfferSpecificationPredicates.place(request, origin, root, cb, predicates);
+        JobOfferSpecificationPredicates.work(request, root, cb, predicates);
         if (request.getPublishedWithinDays() != null) {
             predicates.add(cb.greaterThanOrEqualTo(root.get("publishedAt"),
                 now.minus(Duration.ofDays(request.getPublishedWithinDays()))));
@@ -159,7 +150,7 @@ public final class JobOfferSpecifications {
         }
         for (String skill : request.getSkills()) {
             if (skill != null && !skill.isBlank()) {
-                predicates.add(hasSkill(skill, root, query, cb));
+                predicates.add(JobOfferSpecificationPredicates.hasSkill(skill, root, query, cb));
             }
         }
         if (request.isMatchesProfile() && profile.canMatch()) {
@@ -214,20 +205,21 @@ public final class JobOfferSpecifications {
         if (request.getView() == OfferSearchRequest.View.FEED) {
             predicates.add(cb.or(cb.isNull(root.get("expiresAt")), cb.greaterThan(root.get("expiresAt"), now)));
             if (freelanceId != null) {
-                predicates.add(cb.not(state(freelanceId, root, query, cb, state -> cb.isTrue(state.get("hidden")))));
-                predicates.add(cb.not(excludedSite(freelanceId, root, query, cb)));
-                predicates.add(cb.not(blockedPublisher(freelanceId, root, query, cb)));
+                predicates.add(cb.not(JobOfferSpecificationPredicates.state(freelanceId, root, query, cb, state -> cb.isTrue(state.get("hidden")))));
+                predicates.add(cb.not(JobOfferSpecificationPredicates.excludedSite(freelanceId, root, query, cb)));
+                predicates.add(cb.not(JobOfferSpecificationPredicates.blockedPublisher(freelanceId, root, query, cb)));
             }
         } else if (freelanceId == null) {
             predicates.add(cb.disjunction());
         } else if (request.getView() == OfferSearchRequest.View.APPLIED) {
-            predicates.add(state(freelanceId, root, query, cb, state -> cb.isNotNull(state.get("application").get("appliedOn"))));
+            predicates.add(JobOfferSpecificationPredicates.state(freelanceId, root, query, cb,
+                state -> cb.isNotNull(state.get("application").get("appliedOn"))));
         } else {
             String flag = request.getView() == OfferSearchRequest.View.SAVED ? "saved" : "hidden";
-            predicates.add(state(freelanceId, root, query, cb, state -> cb.isTrue(state.get(flag))));
+            predicates.add(JobOfferSpecificationPredicates.state(freelanceId, root, query, cb, state -> cb.isTrue(state.get(flag))));
         }
         if (request.isUnseenOnly() && freelanceId != null) {
-            predicates.add(cb.not(state(freelanceId, root, query, cb, state -> cb.isNotNull(state.get("seenAt")))));
+            predicates.add(cb.not(JobOfferSpecificationPredicates.state(freelanceId, root, query, cb, state -> cb.isNotNull(state.get("seenAt")))));
         }
         return predicates;
     }
@@ -250,111 +242,6 @@ public final class JobOfferSpecifications {
     }
 
     /**
-     * Separates daily-rate (TJM) offers from fixed-price (forfait) project briefs so forfait briefs never mix into the
-     * default TJM feed, and filters forfait offers by total project budget range.
-     */
-    private static void pricing(OfferSearchRequest request, Root<JobOffer> root, CriteriaBuilder cb, List<Predicate> predicates) {
-        OfferPricingKind kind = request.getPricingKind();
-        if (kind == null && request.getView() == OfferSearchRequest.View.FEED) {
-            kind = OfferPricingKind.REGIE;
-        }
-        if (kind == OfferPricingKind.REGIE) {
-            predicates.add(cb.or(cb.isNull(root.get("pricingKind")), cb.equal(root.get("pricingKind"), OfferPricingKind.REGIE)));
-        } else if (kind == OfferPricingKind.FORFAIT) {
-            predicates.add(cb.equal(root.get("pricingKind"), OfferPricingKind.FORFAIT));
-        }
-        Path<Integer> budgetMin = root.get("budgetMin");
-        Path<Integer> budgetMax = root.get("budgetMax");
-        Predicate unknownBudget = cb.and(cb.isNull(budgetMin), cb.isNull(budgetMax));
-        if (request.getBudgetMin() != null) {
-            Expression<Integer> best = cb.coalesce(budgetMax, budgetMin);
-            predicates.add(cb.or(unknownBudget, cb.greaterThanOrEqualTo(best, request.getBudgetMin())));
-        }
-        if (request.getBudgetMax() != null) {
-            Expression<Integer> lowest = cb.coalesce(budgetMin, budgetMax);
-            predicates.add(cb.or(unknownBudget, cb.lessThanOrEqualTo(lowest, request.getBudgetMax())));
-        }
-    }
-
-    private static void place(OfferSearchRequest request, Origin origin, Root<JobOffer> root, CriteriaBuilder cb,
-                              List<Predicate> predicates) {
-        List<Predicate> areas = new ArrayList<>();
-        if (!request.getRegions().isEmpty()) {
-            areas.add(root.get("regionCode").in(request.getRegions()));
-        }
-        if (!request.getDepartments().isEmpty()) {
-            areas.add(root.get("departmentCode").in(request.getDepartments()));
-        }
-        if (!areas.isEmpty()) {
-            predicates.add(cb.or(areas.toArray(Predicate[]::new)));
-        }
-        if (request.getRadiusKm() != null && origin != null) {
-            double radius = request.getRadiusKm();
-            predicates.add(cb.isNotNull(root.get("latitude")));
-            predicates.add(cb.lessThanOrEqualTo(squaredDistance(origin, root, cb), radius * radius));
-        }
-    }
-
-    private static void work(OfferSearchRequest request, Root<JobOffer> root, CriteriaBuilder cb, List<Predicate> predicates) {
-        if (!request.getWorkModes().isEmpty()) {
-            predicates.add(root.get("workMode").in(request.getWorkModes()));
-        }
-        if (request.getMinRemoteDays() != null && request.getMinRemoteDays() > 0) {
-            predicates.add(cb.or(cb.equal(root.get("workMode"), WorkMode.REMOTE),
-                cb.greaterThanOrEqualTo(root.get("remoteDaysPerWeek"), request.getMinRemoteDays())));
-        }
-        Path<Integer> duration = root.get("durationMonths");
-        if (request.getDurationMin() != null) {
-            predicates.add(cb.or(cb.isNull(duration), cb.greaterThanOrEqualTo(duration, request.getDurationMin())));
-        }
-        if (request.getDurationMax() != null) {
-            predicates.add(cb.or(cb.isNull(duration), cb.lessThanOrEqualTo(duration, request.getDurationMax())));
-        }
-        if (request.getStartBefore() != null) {
-            predicates.add(cb.or(cb.isTrue(root.get("startAsap")), cb.isNull(root.get("startDate")),
-                cb.lessThanOrEqualTo(root.get("startDate"), request.getStartBefore())));
-        }
-    }
-
-    private static Predicate hasSkill(String skill, Root<JobOffer> root, CommonAbstractCriteria query, CriteriaBuilder cb) {
-        Subquery<Long> match = query.subquery(Long.class);
-        Root<JobOffer> offer = match.from(JobOffer.class);
-        Join<JobOffer, String> skills = offer.join("skills");
-        java.util.Set<String> names = new java.util.LinkedHashSet<>();
-        names.add(skill.strip().toLowerCase(java.util.Locale.ROOT));
-        String canonical = SkillNames.canonical(skill);
-        if (!canonical.isBlank()) {
-            names.add(canonical.toLowerCase(java.util.Locale.ROOT));
-        }
-        for (String variant : SkillNames.variants(skill)) {
-            names.add(variant.toLowerCase(java.util.Locale.ROOT));
-        }
-        match.select(offer.get("id")).where(cb.equal(offer, root), cb.lower(skills).in(names));
-        return cb.exists(match);
-    }
-
-    /**
-     * Whether the workspace did something with the offer or with one of its copies: copies share their state. Asked as
-     * two subqueries, one on the offer and one on its copy group, each joined on one equality that PostgreSQL hashes; one
-     * subquery matching either compared every offer with every state of the workspace (see
-     * docs/architecture.md#offer-search-at-scale).
-     */
-    private static Predicate state(Long freelanceId, Root<JobOffer> root, CommonAbstractCriteria query, CriteriaBuilder cb,
-                                   Function<Root<JobOfferState>, Predicate> condition) {
-        return cb.or(stateOf(freelanceId, query, cb, condition, offer -> cb.equal(offer, root)),
-            stateOf(freelanceId, query, cb, condition, offer -> cb.equal(offer.get("copyGroup"), root.get("copyGroup"))));
-    }
-
-    private static Predicate stateOf(Long freelanceId, CommonAbstractCriteria query, CriteriaBuilder cb,
-                                     Function<Root<JobOfferState>, Predicate> condition, Function<Path<JobOffer>, Predicate> offer) {
-        Subquery<Long> match = query.subquery(Long.class);
-        Root<JobOfferState> state = match.from(JobOfferState.class);
-        match.select(state.get("id")).where(offer.apply(state.get("offer")), cb.equal(state.get("freelance").get("id"), freelanceId),
-            condition.apply(state));
-        return cb.exists(match);
-    }
-
-    /**
      * The offers whose folded search text meets the condition, as a subquery the database runs once for the whole query:
      * PostgreSQL finds them through the trigram index (see {@code OfferSearchIndex}) and reads only their texts, where
      * the condition written on each offer reads every offer's text. Worth it when every offer is measured, as the match
@@ -365,26 +252,6 @@ public final class JobOfferSpecifications {
         Root<JobOffer> offer = matching.from(JobOffer.class);
         matching.select(offer.get("id")).where(condition.apply(offer.get("searchText")));
         return matching;
-    }
-
-    /**
-     * The offer's site is one the workspace keeps out of its feed. Like {@link #blockedPublisher}, asked as a list read
-     * once for the query rather than a lookup per offer.
-     */
-    private static Predicate excludedSite(Long freelanceId, Root<JobOffer> root, CommonAbstractCriteria query, CriteriaBuilder cb) {
-        Subquery<OfferSite> sites = query.subquery(OfferSite.class);
-        Root<OfferSiteExclusion> excluded = sites.from(OfferSiteExclusion.class);
-        sites.select(excluded.<OfferSite>get("site")).where(cb.equal(excluded.get("freelance").get("id"), freelanceId));
-        return root.get("site").in(sites);
-    }
-
-    /** The offer's publisher is one the workspace blocked; an offer without a publisher never is. */
-    private static Predicate blockedPublisher(Long freelanceId, Root<JobOffer> root, CommonAbstractCriteria query, CriteriaBuilder cb) {
-        Subquery<String> keys = query.subquery(String.class);
-        Root<OfferPublisherBlock> blocked = keys.from(OfferPublisherBlock.class);
-        keys.select(blocked.<String>get("publisherKey")).where(cb.equal(blocked.get("freelance").get("id"), freelanceId));
-        Path<String> companyKey = root.get("companyKey");
-        return cb.and(cb.isNotNull(companyKey), companyKey.in(keys));
     }
 
     /**
@@ -406,33 +273,6 @@ public final class JobOfferSpecifications {
 
     private static double kmPerDegreeLongitude(Origin origin) {
         return KM_PER_DEGREE_LONGITUDE_AT_EQUATOR * Math.cos(Math.toRadians(origin.latitude()));
-    }
-
-    private static List<Order> order(OfferSearchRequest request, OfferMatch.Profile profile, Root<JobOffer> root,
-                                     CommonAbstractCriteria query, CriteriaBuilder cb) {
-        OfferSearchRequest.Sort sort = request.getSort();
-        Origin origin = profile.origin();
-        List<Order> orders = new ArrayList<>();
-        if (sort == OfferSearchRequest.Sort.MATCH && profile.canMatch()) {
-            orders.add(cb.desc(OfferMatch.points(profile, root, query, cb)));
-        } else if (sort == OfferSearchRequest.Sort.RATE) {
-            boolean forfait = request.getPricingKind() == OfferPricingKind.FORFAIT;
-            Expression<Integer> value = forfait ?
-                cb.coalesce(root.get("budgetMax"), root.get("budgetMin")) :
-                cb.coalesce(root.get("rateMax"), root.get("rateMin"));
-            orders.add(cb.asc(cb.selectCase().when(cb.isNull(value), 1).otherwise(0)));
-            orders.add(cb.desc(value));
-        } else if (sort == OfferSearchRequest.Sort.DISTANCE && origin != null) {
-            orders.add(cb.asc(cb.selectCase().when(cb.isNull(root.get("latitude")), 1).otherwise(0)));
-            orders.add(cb.asc(squaredDistance(origin, root, cb)));
-        }
-        orders.add(cb.desc(root.get("publishedAt")));
-        orders.add(cb.desc(root.get("id")));
-        return orders;
-    }
-
-    private static boolean isCountQuery(CriteriaQuery<?> query) {
-        return Long.class.equals(query.getResultType()) || long.class.equals(query.getResultType());
     }
 
     public static String escapeLike(String term) {

@@ -568,14 +568,13 @@ describe('DashboardComponent', () => {
     isDark$.next(false);
     expect(canvas('status')).toBeUndefined();
 
-    // Chart builders safely no-op when dashboardStats is null even with canvas refs present
+    // Chart builder safely no-ops when dashboardStats is null even with canvas refs present
     component.switchView('overview');
     fixture.detectChanges();
     component.dashboardStats = null;
-    const priv = component as unknown as { buildStatusChart(): void; buildWorkModeChart(): void };
+    const priv = component as unknown as { buildCharts(): void };
     expect(() => {
-      priv.buildStatusChart();
-      priv.buildWorkModeChart();
+      priv.buildCharts();
     }).not.toThrow();
   });
 

@@ -546,8 +546,8 @@ describe('KanbanBoardComponent', () => {
 
       // persistStatusChange without explicit previousStatus or targetCards falls back to card.status
       (component as unknown as {
-        persistStatusChange(c: KanbanProjectCardDto, s: ProjectStatus): void;
-      }).persistStatusChange({ ...card, status: ProjectStatus.CONTACT }, ProjectStatus.INTERVIEW);
+        statusAndOrder: { persistStatusChange(c: KanbanProjectCardDto, s: ProjectStatus): void };
+      }).statusAndOrder.persistStatusChange({ ...card, status: ProjectStatus.CONTACT }, ProjectStatus.INTERVIEW);
       expect(mockProjectService.updateStatus).toHaveBeenCalledWith(42, ProjectStatus.INTERVIEW, undefined);
 
       // Move to WON triggers clause reload

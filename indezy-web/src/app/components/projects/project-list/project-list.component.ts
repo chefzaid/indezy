@@ -1,6 +1,5 @@
 import { Component, DestroyRef, ElementRef, Injector, Input, OnInit, ViewChild, afterNextRender, inject, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -63,11 +62,7 @@ import { LoadFailedComponent } from '../../../shared/components/load-failed/load
 import { SkillNamesService } from '../../../services/skill/skill-names.service';
 import { SkillNames } from '../../../shared/utils/skill-names';
 import { TRANSLATED_PAGINATOR } from '../../../shared/i18n/translated-paginator-intl';
-import {
-  confirmAndDeleteListedProject,
-  exportProjectsYearlySummary,
-  openProjectListRenameTagDialog
-} from './project-list-actions.helper';
+import { ProjectListDataAndActionsHelper } from './project-list-data-and-actions.helper';
 import {
   applyProjectListFilters,
   clearProjectListFilters,
@@ -139,7 +134,7 @@ export class ProjectListComponent implements OnInit {
   private readonly injector = inject(Injector);
   private readonly shortcuts = inject(KeyboardShortcutsService);
   private readonly skillNamesService = inject(SkillNamesService);
-  private readonly dialog = inject(MatDialog);
+  readonly dialog = inject(MatDialog);
   skillNames: SkillNames = SkillNames.NONE;
   projects: ProjectDto[] = [];
   filteredProjects: ProjectDto[] = [];
@@ -195,22 +190,23 @@ export class ProjectListComponent implements OnInit {
   readonly exportYears = [new Date().getFullYear(), new Date().getFullYear() - 1, new Date().getFullYear() - 2];
 
   readonly destroyRef = inject(DestroyRef);
-  private readonly seasonService = inject(SeasonService);
-  private readonly sourceService = inject(SourceService);
+  readonly seasonService = inject(SeasonService);
+  readonly sourceService = inject(SourceService);
   readonly invoiceService = inject(InvoiceService);
   readonly route = inject(ActivatedRoute);
   readonly router = inject(Router);
   private readonly commuteReversion = new ProjectCommuteReversionHelper(this);
+  private readonly dataAndActions = new ProjectListDataAndActionsHelper(this);
 
   constructor(
-    private readonly projectService: ProjectService,
+    readonly projectService: ProjectService,
     readonly freelanceService: FreelanceService,
     readonly commuteService: CommuteService,
-    private readonly authService: AuthService,
+    readonly authService: AuthService,
     private readonly fb: FormBuilder,
     readonly notificationService: NotificationService,
-    private readonly translate: TranslateService,
-    private readonly confirmDialog: ConfirmDialogService
+    readonly translate: TranslateService,
+    readonly confirmDialog: ConfirmDialogService
   ) {
     this.filterForm = ProjectListFilterState.buildFilterForm(this.fb);
   }
@@ -235,60 +231,17 @@ export class ProjectListComponent implements OnInit {
     });
   }
 
-  private loadSub?: Subscription;
-
   /** Loads the opportunities; quietly after a bulk action, so the list and its selection bar stay in place meanwhile. */
   loadProjects(quiet = false): void {
-    if (!this.currentUser?.id) {
-      return;
-    }
-
-    this.loadSub?.unsubscribe();
-    this.isLoading = !quiet;
-    this.loadFailed = false;
-    this.loadSub = this.projectService.getByFreelanceId(this.currentUser.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (projects) => {
-        this.projects = projects;
-        this.selection.retain(projects.map(project => project.id));
-        this.isLoading = false;
-        this.applyFilters();
-      },
-      error: (error) => {
-        this.isLoading = false;
-        this.loadFailed = !quiet;
-        this.notificationService.error('projects.loadError');
-        console.error('Error loading projects:', error);
-      }
-    });
+    this.dataAndActions.loadProjects(quiet);
   }
 
-  private seasonsSub?: import('rxjs').Subscription;
-  private sourcesSub?: import('rxjs').Subscription;
-
   private loadSeasons(): void {
-    if (!this.currentUser?.id) {
-      return;
-    }
-    this.seasonsSub?.unsubscribe();
-    this.seasonsSub = this.seasonService.getByFreelanceId(this.currentUser.id, true)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: seasons => this.seasons = seasons,
-        error: () => this.seasons = []
-      });
+    this.dataAndActions.loadSeasons();
   }
 
   private loadSources(): void {
-    if (!this.currentUser?.id) {
-      return;
-    }
-    this.sourcesSub?.unsubscribe();
-    this.sourcesSub = this.sourceService.getByFreelanceId(this.currentUser.id, true)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: sources => this.sources = [...sources].sort((a, b) => a.name.localeCompare(b.name)),
-        error: () => this.sources = []
-      });
+    this.dataAndActions.loadSources();
   }
 
   /** Starts from the filters in the address, and keeps the address in step so the view can be bookmarked. */
@@ -308,7 +261,7 @@ export class ProjectListComponent implements OnInit {
     handleProjectListPageChange(this, event);
   }
 
-  private updatePage(): void {
+  updatePage(): void {
     updateProjectListPage(this);
   }
 
@@ -323,20 +276,12 @@ export class ProjectListComponent implements OnInit {
   readonly deletingIds = new Set<number>();
 
   deleteProject(projectId: number): void {
-    confirmAndDeleteListedProject(this.confirmDialog, this.projectService, this.notificationService, projectId, () => {
-      this.projects = this.projects.filter(p => p.id !== projectId);
-      this.selection.retain(this.projects.map(project => project.id));
-      const pageIndex = this.pageIndex;
-      this.applyFilters();
-      this.pageIndex = pageIndex;
-      this.updatePage();
-    }, this.destroyRef, this.deletingIds);
+    this.dataAndActions.deleteProject(projectId);
   }
 
   /** Downloads a CSV summary of the chosen year's (or all) projects for the accountant, in the interface's language. */
   exportSummary(year: number | null = new Date().getFullYear()): void {
-    if (!this.currentUser?.id) {return;}
-    exportProjectsYearlySummary(this.projectService, this.notificationService, this.translate, this.currentUser.id, year, this.destroyRef);
+    this.dataAndActions.exportSummary(year);
   }
 
   getWorkModeLabel(workMode: string): string {
@@ -432,13 +377,6 @@ export class ProjectListComponent implements OnInit {
 
   /** Renames a skill tag across opportunities, profile skills, experiences, CV profiles, and saved searches. */
   openRenameTag(): void {
-    const tags = this.allProjectTags;
-    const freelanceId = this.currentUser?.id ?? this.authService.getUser()?.id;
-    if (tags.length === 0 || !freelanceId) {
-      return;
-    }
-    openProjectListRenameTagDialog(this.dialog, this.projectService, this.notificationService, this.destroyRef, freelanceId, tags, () => {
-      this.loadProjects();
-    });
+    this.dataAndActions.openRenameTag();
   }
 }

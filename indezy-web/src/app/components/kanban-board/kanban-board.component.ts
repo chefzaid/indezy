@@ -12,7 +12,7 @@ import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatDialog } from '@angular/material/dialog';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { DragDropModule, CdkDragDrop, moveItemInArray, transferArrayItem } from '@angular/cdk/drag-drop';
+import { DragDropModule, CdkDragDrop } from '@angular/cdk/drag-drop';
 import { Subject, Subscription, takeUntil } from 'rxjs';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
@@ -23,10 +23,6 @@ import {
   KanbanQuickAddDialogComponent,
   KanbanQuickAddDialogData
 } from '../kanban-quick-add-dialog/kanban-quick-add-dialog.component';
-import {
-  KanbanRefusalDialogComponent,
-  KanbanRefusalDialogData
-} from '../kanban-refusal-dialog/kanban-refusal-dialog.component';
 import { ProjectSelectionBarComponent } from '../project-selection-bar/project-selection-bar.component';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import {
@@ -34,7 +30,6 @@ import {
   KanbanProjectCardDto,
   NonSolicitation,
   ProjectStatus,
-  Refusal,
   PROJECT_STATUS_COLORS,
   PROJECT_STATUS_ICONS
 } from '../../models/project.models';
@@ -48,10 +43,9 @@ import {
   buildCommutesMap,
   buildKanbanCardMetaMap,
   buildRatingStars,
-  computeDaysSinceActivity,
-  sortKanbanColumnCards,
-  statusFromContainerId
+  computeDaysSinceActivity
 } from './kanban-board-meta.helper';
+import { KanbanStatusAndOrderHelper } from './kanban-status-and-order.helper';
 
 @Component({
   selector: 'app-kanban-board',
@@ -110,13 +104,29 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
 
   readonly STATUS_COLORS = PROJECT_STATUS_COLORS;
   readonly STATUS_ICONS = PROJECT_STATUS_ICONS;
+  private readonly statusAndOrder: KanbanStatusAndOrderHelper;
 
   constructor(
     private readonly projectService: ProjectService,
     private readonly authService: AuthService,
     private readonly notificationService: NotificationService,
     private readonly dialog: MatDialog
-  ) {}
+  ) {
+    const board = this;
+    this.statusAndOrder = new KanbanStatusAndOrderHelper({
+      projectService,
+      notificationService,
+      dialog,
+      destroy$: this.destroy$,
+      get currentUserId(): number | null { return board.currentUserId; },
+      favoritingIds: this.favoritingIds,
+      getCardsForColumn: (status): KanbanProjectCardDto[] => this.getCardsForColumn(status),
+      getColumnLabel: (status): string => this.getColumnLabel(status),
+      loadKanbanBoard: (): void => this.loadKanbanBoard(),
+      loadClauses: (): void => this.loadClauses(),
+      rebuildCardMeta: (): void => this.rebuildCardMeta()
+    });
+  }
 
   ngOnInit(): void {
     this.authService.currentUser$.pipe(
@@ -211,51 +221,15 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   onCardDrop(event: CdkDragDrop<KanbanProjectCardDto[]>): void {
-    if (event.previousContainer === event.container) {
-      if (event.previousIndex === event.currentIndex) {return;}
-      moveItemInArray(event.container.data, event.previousIndex, event.currentIndex);
-      this.persistColumnOrder(event.container.data);
-    } else {
-      const card = event.previousContainer.data[event.previousIndex];
-      const newStatus = this.getStatusFromContainerId(event.container.id);
-
-      if (newStatus) {
-        const previousStatus = card.status;
-        // Optimistic UI update
-        transferArrayItem(
-          event.previousContainer.data,
-          event.container.data,
-          event.previousIndex,
-          event.currentIndex
-        );
-
-        if (newStatus === ProjectStatus.LOST || newStatus === ProjectStatus.WITHDRAWN) {
-          this.promptRefusalAndPersist(card, newStatus, previousStatus, event.container.data);
-        } else {
-          this.persistStatusChange(card, newStatus as ProjectStatus, undefined, previousStatus, event.container.data);
-        }
-      }
-    }
+    this.statusAndOrder.onCardDrop(event);
   }
 
   /** Moves a card to another column via the per-card "Move to..." menu (touch/mobile and keyboard accessible). */
   moveCardTo(card: KanbanProjectCardDto, targetStatus: string): void {
-    if (!this.kanbanBoard || card.status === targetStatus) {
+    if (!this.kanbanBoard) {
       return;
     }
-    const previousStatus = card.status;
-    const fromCards = this.getCardsForColumn(previousStatus);
-    const toCards = this.getCardsForColumn(targetStatus);
-    const index = fromCards.findIndex(c => c.projectId === card.projectId);
-    if (index === -1) {
-      return;
-    }
-    transferArrayItem(fromCards, toCards, index, 0);
-    if (targetStatus === ProjectStatus.LOST || targetStatus === ProjectStatus.WITHDRAWN) {
-      this.promptRefusalAndPersist(card, targetStatus, previousStatus, toCards);
-    } else {
-      this.persistStatusChange(card, targetStatus as ProjectStatus, undefined, previousStatus, toCards);
-    }
+    this.statusAndOrder.moveCardTo(card, targetStatus);
   }
 
   /** Opens the card's "Move to..." menu in-place on Alt+Shift+M for keyboard users. */
@@ -265,81 +239,6 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
       event.stopPropagation();
       trigger.openMenu();
     }
-  }
-
-  /** Asks why the opportunity was abandoned or withdrawn before persisting; reverts the move if cancelled. */
-  private promptRefusalAndPersist(card: KanbanProjectCardDto, status: ProjectStatus.LOST | ProjectStatus.WITHDRAWN,
-                                  previousStatus?: string, targetCards?: KanbanProjectCardDto[]): void {
-    const dialogData: KanbanRefusalDialogData = { role: card.role, status };
-    KanbanRefusalDialogComponent.open(this.dialog, dialogData)
-      .afterClosed()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe((refusal?: Refusal) => {
-        if (refusal) {
-          this.persistStatusChange(card, status, refusal, previousStatus, targetCards);
-        } else {
-          this.loadKanbanBoard();
-        }
-      });
-  }
-
-  private persistStatusChange(card: KanbanProjectCardDto, newStatus: ProjectStatus, refusal?: Refusal,
-                              previousStatus?: string, targetCards?: KanbanProjectCardDto[]): void {
-    const prev = previousStatus ?? card.status;
-    const req$ = card.version !== undefined
-      ? this.projectService.updateStatus(card.projectId, newStatus, refusal, card.version)
-      : this.projectService.updateStatus(card.projectId, newStatus, refusal);
-    req$
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (updated) => {
-          card.status = newStatus;
-          if (updated?.version !== undefined) {
-            card.version = updated.version;
-          }
-          card.lostReason = refusal?.lostReason;
-          card.refusedBy = newStatus === ProjectStatus.LOST
-            ? 'RECRUITER'
-            : newStatus === ProjectStatus.WITHDRAWN
-              ? 'FREELANCE'
-              : undefined;
-          card.updatedAt = new Date().toISOString();
-          this.rebuildCardMeta();
-          if (targetCards && targetCards.length > 0) {
-            this.persistColumnOrder(targetCards);
-          }
-          if (prev === ProjectStatus.WON || newStatus === ProjectStatus.WON) {
-            this.loadClauses();
-          }
-          this.notificationService.successText(
-            `"${card.role}" → ${this.getColumnLabel(newStatus)}`,
-            2000
-          );
-        },
-        error: () => {
-          this.notificationService.error('errors.movingCard');
-          this.loadKanbanBoard();
-        }
-      });
-  }
-
-  /** Saves the manual card order of a column after an in-column drag; reloads on failure. */
-  private persistColumnOrder(cards: KanbanProjectCardDto[]): void {
-    if (!this.currentUserId) {return;}
-
-    const orderedIds = cards.map(card => card.projectId);
-    this.projectService.reorderKanbanColumn(this.currentUserId, orderedIds)
-      ?.pipe(takeUntil(this.destroy$))
-      .subscribe({
-        error: () => {
-          this.notificationService.error('errors.movingCard');
-          this.loadKanbanBoard();
-        }
-      });
-  }
-
-  private getStatusFromContainerId(id: string): string | null {
-    return statusFromContainerId(id);
   }
 
   getColumns(): string[] {
@@ -424,42 +323,6 @@ export class KanbanBoardComponent implements OnInit, OnChanges, OnDestroy {
   readonly favoritingIds = new Set<number>();
 
   toggleFavorite(card: KanbanProjectCardDto, event: Event): void {
-    // The card itself is a router link; don't navigate when toggling the star.
-    event.stopPropagation();
-    event.preventDefault();
-    if (this.favoritingIds.has(card.projectId)) {
-      return;
-    }
-    this.favoritingIds.add(card.projectId);
-
-    const fav$ = card.version !== undefined
-      ? this.projectService.toggleFavorite(card.projectId, card.version)
-      : this.projectService.toggleFavorite(card.projectId);
-    fav$
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (updated) => {
-          this.favoritingIds.delete(card.projectId);
-          card.isFavorite = updated.isFavorite;
-          if (updated.version !== undefined) {
-            card.version = updated.version;
-          }
-          this.sortColumn(card.status);
-        },
-        error: (error: { status?: number }) => {
-          this.favoritingIds.delete(card.projectId);
-          if (error?.status === 409) {
-            this.notificationService.error('errors.recordChangedMeanwhile');
-            this.loadKanbanBoard();
-            return;
-          }
-          this.notificationService.error('errors.updatingFavorite');
-        }
-      });
-  }
-
-  /** Re-pin favorites to the top of a column after a toggle while preserving manual boardPosition ordering. */
-  private sortColumn(status: string): void {
-    sortKanbanColumnCards(this.getCardsForColumn(status));
+    this.statusAndOrder.toggleFavorite(card, event);
   }
 }

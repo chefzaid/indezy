@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, QueryList, View
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
-import { FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { FormBuilder, FormGroup } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -23,8 +23,7 @@ import { ProfileCvProfilesComponent } from './cv-profiles/profile-cv-profiles.co
 import { BlockedPublishersComponent } from './blocked-publishers/blocked-publishers.component';
 import { EmailTemplatesSettingsComponent } from './email-templates-settings/email-templates-settings.component';
 import { PipelineTemplatesSettingsComponent } from './pipeline-templates-settings/pipeline-templates-settings.component';
-import { fromIsoDate, toIsoDate } from '../../shared/locale/app-locale';
-import { trimmed, trimmedEmail } from '../../shared/utils/trimmed-email';
+import { toIsoDate } from '../../shared/locale/app-locale';
 import { saveBlob } from '../../shared/utils/download-file';
 import { ProfileAccountDeletionComponent } from './account-deletion/profile-account-deletion.component';
 import { ProfileDataImportComponent } from './data-import/profile-data-import.component';
@@ -43,10 +42,14 @@ import { DossierButtonComponent } from './dossier-button/dossier-button.componen
 import { CvRewriteButtonComponent } from './cv-rewrite-button/cv-rewrite-button.component';
 import { CvProfileService } from '../../services/cv-profile/cv-profile.service';
 import { LeavesUnsaved, UNSAVED_PART, warnIfUnsaved } from '../../shared/guards/unsaved-changes.guard';
-import { BIO_MAX } from '../../shared/utils/text-limits';
-
-/** The tabs before **Network** (personal information to billing), the public page aside when it shows. */
-const PROFILE_TABS_BEFORE_NETWORK = 7;
+import {
+  PROFILE_TABS_BEFORE_NETWORK,
+  createProfileForm,
+  downscaleAvatarImage,
+  patchProfileForm,
+  profileSuggestionInputsChanged,
+  resolveProfileTabIndex
+} from './profile-form-and-avatar.helper';
 
 @Component({
     selector: 'app-profile',
@@ -150,58 +153,11 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
 
   /** Where a tab stands, the public page and the network's being there only while their features are on. */
   private tabIndex(tab: ProfileTab): number {
-    const features = this.capabilities.snapshot().features;
-    const publicPage = features.PUBLIC_PROFILES ? 1 : 0;
-    const network = features.SOCIAL_NETWORK ? 1 : 0;
-    switch (tab) {
-      case 'preferences':
-        return 2;
-      case 'notifications':
-        return 3;
-      case 'offers':
-        return 4;
-      case 'publicPage':
-        return PROFILE_TABS_BEFORE_NETWORK;
-      case 'network':
-        return PROFILE_TABS_BEFORE_NETWORK + publicPage;
-      default:
-        // The account's tab comes last, after the privacy tab.
-        return PROFILE_TABS_BEFORE_NETWORK + publicPage + network + 1;
-    }
+    return resolveProfileTabIndex(tab, this.capabilities.snapshot().features);
   }
 
   private initializeForms(): void {
-    this.profileForm = this.fb.group({
-      firstName: ['', [trimmed(Validators.required), trimmed(Validators.minLength(2)), Validators.maxLength(255)]],
-      lastName: ['', [trimmed(Validators.required), trimmed(Validators.minLength(2)), Validators.maxLength(255)]],
-      email: ['', [trimmed(Validators.required), trimmedEmail]],
-      phone: ['', Validators.maxLength(255)],
-      birthDate: [''],
-      address: ['', Validators.maxLength(255)],
-      city: ['', Validators.maxLength(255)],
-      bio: ['', [Validators.maxLength(BIO_MAX)]],
-      company: ['', Validators.maxLength(255)],
-      position: ['', Validators.maxLength(255)],
-      targetDailyRate: [null, [Validators.min(1), Validators.max(2147483647), Validators.pattern('^[0-9]+$')]],
-      billedDaysTarget: [null, [Validators.min(1), Validators.max(366), Validators.pattern('^[0-9]+$')]],
-      reversionRate: [null, [Validators.min(0), Validators.max(100)]],
-      incomeTaxRate: [null, [Validators.min(0), Validators.max(50)]],
-      maxDriveMinutes: [null, [Validators.min(1), Validators.max(600), Validators.pattern('^[0-9]+$')]],
-      maxTransitMinutes: [null, [Validators.min(1), Validators.max(600), Validators.pattern('^[0-9]+$')]],
-      matchWeightSkills: [1],
-      matchWeightRate: [1],
-      matchWeightPlace: [1],
-      matchWeightStart: [1],
-      kmRate: [null, [Validators.min(0), Validators.max(5), Validators.pattern('^[0-9]+([.,][0-9]{1,2})?$')]],
-      transitPassMonthly: [null, [Validators.min(0), Validators.max(1000), Validators.pattern('^[0-9]+([.,][0-9]{1,2})?$')]],
-      availabilityDate: [null],
-      website: ['', Validators.maxLength(255)],
-      linkedin: ['', Validators.maxLength(255)],
-      github: ['', Validators.maxLength(255)],
-      skills: [[]],
-      skillDetails: [{}],
-      languages: [[]]
-    });
+    this.profileForm = createProfileForm(this.fb);
   }
 
   /** The headline, summary and positions the AI rewrote were written to the profile: shown again as saved. */
@@ -234,37 +190,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
   }
 
   private populateForms(profile: UserProfile): void {
-    this.profileForm.patchValue({
-      firstName: profile.firstName,
-      lastName: profile.lastName,
-      email: profile.email,
-      phone: profile.phone,
-      birthDate: fromIsoDate(profile.birthDate),
-      address: profile.address,
-      city: profile.city,
-      bio: profile.bio,
-      company: profile.company,
-      position: profile.position,
-      targetDailyRate: profile.targetDailyRate ?? null,
-      billedDaysTarget: profile.billedDaysTarget ?? null,
-      reversionRate: profile.reversionRate ?? null,
-      incomeTaxRate: profile.incomeTaxRate ?? null,
-      maxDriveMinutes: profile.maxDriveMinutes ?? null,
-      maxTransitMinutes: profile.maxTransitMinutes ?? null,
-      matchWeightSkills: profile.matchWeightSkills ?? 1,
-      matchWeightRate: profile.matchWeightRate ?? 1,
-      matchWeightPlace: profile.matchWeightPlace ?? 1,
-      matchWeightStart: profile.matchWeightStart ?? 1,
-      kmRate: profile.kmRate ?? null,
-      transitPassMonthly: profile.transitPassMonthly ?? null,
-      availabilityDate: fromIsoDate(profile.availabilityDate),
-      website: profile.website,
-      linkedin: profile.linkedin,
-      github: profile.github,
-      skills: profile.skills || [],
-      skillDetails: profile.skillDetails ?? {},
-      languages: profile.languages || []
-    });
+    patchProfileForm(this.profileForm, profile);
   }
 
   onUpdateProfile(): void {
@@ -293,7 +219,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
         this.isUpdating = false;
         this.profileForm.markAsPristine();
         this.billingTab?.syncVersion();
-        if (suggestionInputsChanged(before, profile)) {
+        if (profileSuggestionInputsChanged(before, profile)) {
           // What the offer feed's searches are suggested from changed: offer to see them.
           this.notificationService.successWithAction('profile.updateSuccessSuggestions', 'profile.seeSuggestions', 8000)
             .pipe(takeUntilDestroyed(this.destroyRef))
@@ -385,34 +311,7 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
 
   /** Center-crops an image to a square and scales it down to size x size pixels (JPEG). */
   static downscaleImage(file: Blob, size: number): Promise<Blob> {
-    return new Promise((resolve, reject) => {
-      const url = URL.createObjectURL(file);
-      const image = new Image();
-      image.onload = (): void => {
-        const side = Math.min(image.naturalWidth, image.naturalHeight);
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const context = canvas.getContext('2d');
-        if (!context || side === 0) {
-          URL.revokeObjectURL(url);
-          reject(new Error('Unreadable image'));
-          return;
-        }
-        context.fillStyle = '#ffffff';
-        context.fillRect(0, 0, size, size);
-        context.drawImage(image,
-          (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side,
-          0, 0, size, size);
-        URL.revokeObjectURL(url);
-        canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Encoding failed')), 'image/jpeg', 0.85);
-      };
-      image.onerror = (): void => {
-        URL.revokeObjectURL(url);
-        reject(new Error('Unreadable image'));
-      };
-      image.src = url;
-    });
+    return downscaleAvatarImage(file, size);
   }
 
   onExportData(): void {
@@ -434,11 +333,4 @@ export class ProfileComponent implements OnInit, LeavesUnsaved {
     });
   }
 
-}
-
-/** Whether the job title, skills, target daily rate or city changed: the offer feed suggests searches from them. */
-function suggestionInputsChanged(before: UserProfile | null | undefined, after: UserProfile): boolean {
-  const inputs = (profile: UserProfile | null | undefined): string => JSON.stringify([profile?.position?.trim() || null,
-    [...(profile?.skills ?? [])].sort((a, b) => a.localeCompare(b)), profile?.targetDailyRate ?? null, profile?.city?.trim() || null]);
-  return inputs(before) !== inputs(after);
 }
