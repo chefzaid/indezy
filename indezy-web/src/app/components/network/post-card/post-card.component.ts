@@ -33,6 +33,7 @@ import { Subscription, finalize } from 'rxjs';
 import { countKey } from '../../../shared/utils/count-key';
 import * as postActions from './post-card-actions.helper';
 import * as postEngage from './post-card-poll-and-engagement.helper';
+import * as postAuthor from './post-card-author-controls.helper';
 
 export { segments } from './post-card-actions.helper';
 export type { PostSegment } from './post-card-actions.helper';
@@ -158,45 +159,33 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
     });
   }
 
+  private readonly authorHost: postAuthor.PostAuthorControlHost = {
+    get post() { return this.self.post; },
+    set post(v) { this.self.post = v; },
+    get pinned() { return this.self.pinned; },
+    set pinned(v) { this.self.pinned = v; },
+    get updatingPreview() { return this.self.updatingPreview; },
+    set updatingPreview(v) { this.self.updatingPreview = v; },
+    get togglingClosed() { return this.self.togglingClosed; },
+    set togglingClosed(v) { this.self.togglingClosed = v; },
+    get togglingRepostsOff() { return this.self.togglingRepostsOff; },
+    set togglingRepostsOff(v) { this.self.togglingRepostsOff = v; },
+    get togglingPin() { return this.self.togglingPin; },
+    set togglingPin(v) { this.self.togglingPin = v; },
+    get isVoting() { return this.self.isVoting; },
+    set isVoting(v) { this.self.isVoting = v; },
+    self: this,
+    refreshPost: full => this.refreshPost(full),
+    markForCheck: () => this.cardChanges.markForCheck(),
+    emitPinChanged: pin => this.pinChanged.emit(pin)
+  } as postAuthor.PostAuthorControlHost & { self: PostCardComponent };
+
   dismissPreview(): void {
-    if (this.updatingPreview) {
-      return;
-    }
-    postEngage.confirmDismissPreview(this.confirm).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-      if (!confirmed || this.updatingPreview) {
-        return;
-      }
-      this.updatingPreview = true;
-      this.cardChanges.markForCheck();
-      const req$ = this.post.version !== undefined
-        ? this.network.dismissPreview(this.post.id, this.post.version)
-        : this.network.dismissPreview(this.post.id);
-      req$.pipe(
-        finalize(() => { this.updatingPreview = false; this.cardChanges.markForCheck(); }),
-        takeUntilDestroyed(this.destroyRef)
-      ).subscribe({
-        next: post => this.post = post,
-        error: (error: HttpErrorResponse) => {
-          if (error?.status === 409) {
-            this.notifications.error('errors.recordChangedMeanwhile');
-            this.refreshPost(true);
-          } else {
-            this.notifications.error('network.post.editError');
-          }
-        }
-      });
-    });
+    postAuthor.runDismissPostPreview(this.authorHost, this.confirm, this.network, this.notifications, this.destroyRef);
   }
 
   refreshPreview(): void {
-    if (this.updatingPreview) {
-      return;
-    }
-    this.updatingPreview = true;
-    this.network.refreshPreview(this.post.id).pipe(finalize(() => this.updatingPreview = false), takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: post => this.post = post,
-      error: () => this.notifications.error('network.post.editError')
-    });
+    postAuthor.runRefreshPostPreview(this.authorHost, this.network, this.notifications, this.destroyRef);
   }
 
   reactionEmoji(reaction?: Reaction): string { return postActions.postReactionEmoji(reaction); }
@@ -217,30 +206,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
 
   /** Closes the comments of the reader's own post, or opens them again. */
   toggleClosed(): void {
-    if (this.togglingClosed) {
-      return;
-    }
-    this.togglingClosed = true;
-    const closed = !this.post.commentsClosed;
-    const req$ = this.post.version !== undefined
-      ? this.network.closeComments(this.post.id, closed, this.post.version)
-      : this.network.closeComments(this.post.id, closed);
-    req$.pipe(
-      finalize(() => this.togglingClosed = false),
-      takeUntilDestroyed(this.destroyRef)
-    ).subscribe({
-      next: () => {
-        this.post = postEngage.applyPostCommentsClosedPatch(this.post, closed);
-      },
-      error: (error: HttpErrorResponse) => {
-        if (error?.status === 409) {
-          this.notifications.error('errors.recordChangedMeanwhile');
-          this.refreshPost(true);
-        } else {
-          this.notifications.error('network.post.commentError');
-        }
-      }
-    });
+    postAuthor.runTogglePostCommentsClosed(this.authorHost, this.network, this.notifications, this.destroyRef);
   }
 
   /** Saves the post to the reader's private list, or takes it off. */
@@ -335,27 +301,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
 
   /** Turns reposts of the reader's own post off, or on again. */
   toggleRepostsOff(): void {
-    if (this.togglingRepostsOff) {
-      return;
-    }
-    this.togglingRepostsOff = true;
-    const req$ = this.post.version !== undefined
-      ? this.network.repostsOff(this.post.id, !this.post.repostsOff, this.post.version)
-      : this.network.repostsOff(this.post.id, !this.post.repostsOff);
-    req$.pipe(
-      finalize(() => this.togglingRepostsOff = false),
-      takeUntilDestroyed(this.destroyRef)
-    ).subscribe({
-      next: post => this.post = post,
-      error: (error: HttpErrorResponse) => {
-        if (error?.status === 409) {
-          this.notifications.error('errors.recordChangedMeanwhile');
-          this.refreshPost(true);
-        } else {
-          this.notifications.error('network.post.editError');
-        }
-      }
-    });
+    postAuthor.runTogglePostRepostsOff(this.authorHost, this.network, this.notifications, this.destroyRef);
   }
 
   get parts(): postActions.PostSegment[] { return postActions.segments(this.post.text); }
@@ -405,33 +351,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
   }
 
   closePoll(): void {
-    if (this.isVoting) {
-      return;
-    }
-    postEngage.confirmClosePoll(this.confirm).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-      if (!confirmed || this.isVoting) {
-        return;
-      }
-      this.isVoting = true;
-      const req$ = this.post.version !== undefined
-        ? this.network.closePoll(this.post.id, this.post.version)
-        : this.network.closePoll(this.post.id);
-      req$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: updated => {
-          this.isVoting = false;
-          this.post = updated;
-        },
-        error: (error: HttpErrorResponse) => {
-          this.isVoting = false;
-          if (error?.status === 409) {
-            this.notifications.error('errors.recordChangedMeanwhile');
-            this.refreshPost(true);
-          } else {
-            this.notifications.error('network.poll.voteError');
-          }
-        }
-      });
-    });
+    postAuthor.runClosePostPoll(this.authorHost, this.confirm, this.network, this.notifications, this.destroyRef);
   }
 
   share(poll: Poll, index: number): number { return postActions.pollChoiceShare(poll, index); }
@@ -477,30 +397,7 @@ export class PostCardComponent implements AfterViewInit, OnDestroy {
 
   /** Pins the post at the top of its author's page, replacing the one pinned, or unpins it. */
   togglePin(): void {
-    if (this.togglingPin) {
-      return;
-    }
-    this.togglingPin = true;
-    const pin = !this.pinned;
-    this.network.pinPost(this.post.id, pin).pipe(
-      finalize(() => this.togglingPin = false),
-      takeUntilDestroyed(this.destroyRef)
-    ).subscribe({
-      next: () => {
-        this.pinned = pin;
-        this.pinChanged.emit(pin);
-        this.notifications.success(pin ? 'network.post.pinnedDone' : 'network.post.unpinnedDone');
-        this.cardChanges.markForCheck();
-      },
-      error: (error: HttpErrorResponse) => {
-        if (error?.status === 409) {
-          this.notifications.error('errors.recordChangedMeanwhile');
-          this.refreshPost(true);
-        } else {
-          this.notifications.error('network.post.pinError');
-        }
-      }
-    });
+    postAuthor.runTogglePostPin(this.authorHost, this.network, this.notifications, this.destroyRef);
   }
 
   /** Sends the post in a message to one or more conversations or members. */

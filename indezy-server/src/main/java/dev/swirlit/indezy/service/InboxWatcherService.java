@@ -10,13 +10,10 @@ import dev.swirlit.indezy.mail.MailProperties;
 import dev.swirlit.indezy.mail.ReplyForwardComposer;
 import dev.swirlit.indezy.mail.ResendMailer;
 import dev.swirlit.indezy.model.AutopilotDraft;
-import dev.swirlit.indezy.model.Booking;
-import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Contact;
 import dev.swirlit.indezy.model.ContactInteraction;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.InboxEmail;
-import dev.swirlit.indezy.model.InterviewStep;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
@@ -45,15 +42,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.EnumSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -78,7 +70,6 @@ public class InboxWatcherService {
     private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int TOKEN_BYTES = 20;
-    private static final Set<ProjectStatus> OPEN = EnumSet.of(ProjectStatus.CONTACT, ProjectStatus.INTERVIEW, ProjectStatus.OFFER);
     private static final Set<String> CONFIRMATIONS = Set.of("forwarding-noreply@google.com");
     private static final DateTimeFormatter SLOT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
@@ -293,81 +284,17 @@ public class InboxWatcherService {
     }
 
     private InboxReadingAiService.Profile profile(User user, Freelance workspace, LocalDateTime now) {
-        String link = bookingPages.findByFreelanceId(workspace.getId()).filter(dev.swirlit.indezy.model.BookingPage::isEnabled)
-            .map(page -> properties.appUrl() + "/book/" + page.getSlug()).orElse(null);
-        List<String> busy = new ArrayList<>();
-        if (stepRepository != null) {
-            stepRepository.findByFreelanceIdAndDateBetween(workspace.getId(), now, now.plusDays(14)).stream()
-                .filter(step -> step.getDate() != null && step.getStatus() != StepStatus.CANCELED && step.getStatus() != StepStatus.FAILED)
-                .map(InterviewStep::getDate)
-                .sorted()
-                .forEach(dt -> busy.add(dt + " to " + dt.plusHours(1)));
-        }
-        if (bookingRepository != null) {
-            Instant instantNow = clock.instant();
-            Instant horizon = instantNow.plus(Duration.ofDays(14));
-            bookingRepository.findByFreelanceIdAndEndsAtAfterOrderByStartsAtAsc(workspace.getId(), instantNow).stream()
-                .filter(b -> b.getCancelledAt() == null && b.getStartsAt().isBefore(horizon))
-                .forEach((Booking b) -> busy.add(LocalDateTime.ofInstant(b.getStartsAt(), PARIS) + " to " +
-                    LocalDateTime.ofInstant(b.getEndsAt(), PARIS)));
-        }
-        return new InboxReadingAiService.Profile(workspace.getFullName(), workspace.getAvailabilityDate(), user.getTargetDailyRate(), link, busy, now);
+        return InboxEmailSenderResolver.buildProfile(user, workspace, now,
+            new InboxEmailSenderResolver.ProfileDeps(bookingPages, properties, stepRepository, bookingRepository, clock));
     }
 
-    /**
-     * The sender's contact in the workspace; when unknown and the email asks something, a new contact with their
-     * company: the one whose domain is the email's, else that of a contact on the same domain, else one created from
-     * the domain. From a public mailbox provider, whose domain says nothing of the company, none unless already known.
-     */
     private Contact contact(Freelance workspace, String sender, String header, InboxEmailKind kind) {
-        List<Contact> all = contacts.findByFreelanceId(workspace.getId());
-        Optional<Contact> known = all.stream().filter(contact -> contact.getEmail() != null && contact.getEmail().strip().equalsIgnoreCase(sender))
-            .findFirst();
-        if (known.isPresent()) {
-            return known.get();
-        }
-        String domain = sender.substring(sender.indexOf('@') + 1);
-        if (kind == InboxEmailKind.REJECTION || webmail(domain)) {
-            return null;
-        }
-        Contact contact = new Contact();
-        contact.setFreelance(workspace);
-        String[] name = displayName(header, sender).orElseGet(() -> name(sender.substring(0, sender.indexOf('@'))));
-        contact.setFirstName(cut(name[0], InboxEmail.TEXT_MAX));
-        contact.setLastName(name[1] == null ? null : cut(name[1], InboxEmail.TEXT_MAX));
-        contact.setEmail(sender);
-        contact.setClient(company(workspace, domain, all));
-        return contacts.save(contact);
+        return InboxEmailSenderResolver.resolveContact(workspace, sender, header, kind, contacts, clients);
     }
 
     /** The company a domain names: {@code Acme} of {@code mail.acme.fr} or {@code acme.co.uk}. */
     static String companyName(String domain) {
         return InboxEmailMatcherHelper.companyName(domain);
-    }
-
-    /** The workspace's company of {@code domain}, found by its domain or a contact's, else created from the domain. */
-    private Client company(Freelance workspace, String domain, List<Contact> all) {
-        List<Client> companies = clients.findByFreelanceId(workspace.getId());
-        Optional<Client> byDomain = companies.stream().filter(client -> client.getDomain() != null &&
-            bare(client.getDomain()).equals(domain)).findFirst();
-        if (byDomain.isPresent()) {
-            return byDomain.get();
-        }
-        Optional<Client> byContact = all.stream().filter(other -> other.getClient() != null && other.getEmail() != null &&
-            other.getEmail().strip().toLowerCase(Locale.ROOT).endsWith("@" + domain)).map(Contact::getClient).findFirst();
-        if (byContact.isPresent()) {
-            return byContact.get();
-        }
-        String name = companyName(domain);
-        return clients.findFirstByFreelanceIdAndCompanyNameIgnoreCase(workspace.getId(), name).orElseGet(() -> {
-            Client client = new Client();
-            client.setCompanyName(cut(name, InboxEmail.TEXT_MAX));
-            client.setCity("France");
-            client.setIsFinal(false);
-            client.setDomain(domain);
-            client.setFreelance(workspace);
-            return clients.save(client);
-        });
     }
 
     static Optional<String[]> displayName(String header, String sender) {
@@ -386,22 +313,8 @@ public class InboxWatcherService {
         return InboxEmailMatcherHelper.webmail(domain);
     }
 
-    /** The open opportunity the contact last wrote about, else the latest changed one with their company. */
     private Project project(Freelance workspace, Contact contact) {
-        // The contact's own exchanges, the latest first: not every exchange of the workspace for each email read.
-        Optional<Project> last = interactions.findByContactIdOrderByOccurredOnDescIdDesc(contact.getId()).stream()
-            .filter(interaction -> interaction.getProject() != null && open(interaction.getProject()))
-            .map(ContactInteraction::getProject).findFirst();
-        if (last.isPresent() || contact.getClient() == null) {
-            return last.orElse(null);
-        }
-        return projects.findByClientIdOrMiddlemanId(contact.getClient().getId(), contact.getClient().getId()).stream()
-            .filter(project -> project.getFreelance() != null && workspace.getId().equals(project.getFreelance().getId()) && open(project))
-            .max(Comparator.comparing(project -> Objects.requireNonNullElse(project.getUpdatedAt(), LocalDateTime.MIN))).orElse(null);
-    }
-
-    private static boolean open(Project project) {
-        return OPEN.contains(project.getStatus()) && project.getArchivedAt() == null;
+        return InboxEmailSenderResolver.resolveProject(workspace, contact, interactions, projects);
     }
 
     private void record(Contact contact, Project project, String subject, String emailId, LocalDate today) {

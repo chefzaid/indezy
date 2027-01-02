@@ -16,7 +16,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, Subject, Subscription, debounceTime, forkJoin, of } from 'rxjs';
+import { Observable, Subject, Subscription, debounceTime, of } from 'rxjs';
 import { TRANSLATED_PAGINATOR } from '../../shared/i18n/translated-paginator-intl';
 
 import { BillingIdentity, CURRENCY_SYMBOLS, Expense, Invoice, InvoiceDraft, InvoiceableReport, ProjectDto } from '../../models';
@@ -28,15 +28,19 @@ import { AccountingExportFormat, InvoiceService } from '../../services/invoice/i
 import { NotificationService } from '../../services/notification/notification.service';
 import { ProjectService } from '../../services/project/project.service';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
-import { changedMeanwhile, invoiceErrorKey } from './invoice-errors';
+import { changedMeanwhile } from './invoice-errors';
 import {
-  buildInvoiceDraftDialogData,
-  mergeUpdatedInvoice,
-  openInvoiceDraftDialog,
   openInvoiceEmailDialog,
-  openInvoiceReportDialog,
   summarizeInvoiceExpenses
 } from './invoice-actions.helper';
+import {
+  InvoicesHost,
+  runApplyInvoiceMutation,
+  runCreateInvoiceCreditNote,
+  runLoadInvoicesPage,
+  runOpenInvoiceFromReportDialog,
+  runOpenWriteInvoiceDialog
+} from './invoice-lifecycle-and-exports.helper';
 import {
   runIssueInvoice,
   runMarkPaidInvoice,
@@ -48,8 +52,7 @@ import {
   buildInvoiceDraftSaveRequest,
   confirmAndDeleteInvoice,
   downloadInvoiceFile,
-  exportInvoicesForYear,
-  requestInvoiceCreditNote
+  exportInvoicesForYear
 } from './invoice-dialogs.helper';
 import {
   InvoiceFilter,
@@ -206,90 +209,55 @@ export class InvoicesComponent implements OnInit {
     this.load();
   }
 
+  private invoicesHost(): InvoicesHost {
+    const self = this;
+    const host: InvoicesHost = {
+      get invoices(): Invoice[] { return self.invoices; },
+      set invoices(v: Invoice[]) { self.invoices = v; },
+      get billing(): BillingIdentity | null { return self.billing; },
+      set billing(v: BillingIdentity | null) { self.billing = v; },
+      get toInvoice(): InvoiceableReport[] { return self.toInvoice; },
+      set toInvoice(v: InvoiceableReport[]) { self.toInvoice = v; },
+      get rebillableExpenses(): Expense[] { return self.rebillableExpenses; },
+      get loading(): boolean { return self.loading; },
+      set loading(v: boolean) { self.loading = v; },
+      get loadFailed(): boolean { return self.loadFailed; },
+      set loadFailed(v: boolean) { self.loadFailed = v; },
+      get openingDialog(): boolean { return self.openingDialog; },
+      set openingDialog(v: boolean) { self.openingDialog = v; },
+      get creatingCreditNote(): boolean { return self.creatingCreditNote; },
+      set creatingCreditNote(v: boolean) { self.creatingCreditNote = v; },
+      get taxRefreshKey(): number { return self.taxRefreshKey; },
+      set taxRefreshKey(v: number) { self.taxRefreshKey = v; },
+      markForCheck: () => self.cdr.markForCheck(),
+      loadInvoiceable: () => self.loadInvoiceable(),
+      loadExpenseYears: () => self.loadExpenseYears(),
+      reload: () => self.reload(),
+      write: (inv, draft) => self.write(inv, draft),
+      saveDraft: (inv, draft) => self.saveDraft(inv, draft),
+      apply: (req, key, saved, failed) => self.apply(req, key, saved, failed)
+    };
+    return host;
+  }
+
   load(): void {
-    const freelanceId = this.auth.getUser()?.id;
-    if (!freelanceId) {
-      this.loading = false;
-      this.cdr.markForCheck();
-      return;
-    }
-    this.loading = true;
-    this.loadFailed = false;
-    this.cdr.markForCheck();
-    this.loadSub?.unsubscribe();
-    this.loadSub = forkJoin({ invoices: this.invoiceService.list(freelanceId), billing: this.billingService.identity() })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-      next: ({ invoices, billing }) => {
-        this.billing = billing;
-        this.loading = false;
-        this.loadFailed = false;
-        this.invoices = invoices;
-        this.loadInvoiceable();
-        this.loadExpenseYears();
-      },
-      error: () => {
-        this.loading = false;
-        this.loadFailed = true;
-        this.notifications.error('invoices.loadError');
-        this.cdr.markForCheck();
-      }
-    });
+    this.loadSub = runLoadInvoicesPage(
+      this.invoicesHost(), this.auth.getUser()?.id, this.loadSub,
+      this.invoiceService, this.billingService, this.notifications, this.destroyRef
+    );
   }
 
   /** Writes a new draft, or changes one, among the workspace's clients and missions. */
   write(invoice?: Invoice, draft?: InvoiceDraft): void {
-    if (this.openingDialog) {
-      return;
-    }
-    this.openingDialog = true;
-    forkJoin({ clients: this.clientService.getForCurrentFreelance(), projects: this.projects() })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-      next: ({ clients, projects }) => {
-        this.openingDialog = false;
-        this.cdr.markForCheck();
-        const data = buildInvoiceDraftDialogData(clients, projects, this.billing, this.rebillableExpenses, invoice, draft);
-        openInvoiceDraftDialog(this.dialog, data).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(savedDraft => {
-          if (savedDraft) {
-            this.saveDraft(invoice, savedDraft);
-          }
-        });
-      },
-      error: () => {
-        this.openingDialog = false;
-        this.notifications.error('invoices.loadError');
-        this.cdr.markForCheck();
-      }
-    });
+    runOpenWriteInvoiceDialog(
+      this.invoicesHost(), this.clientService, this.projects(),
+      this.dialog, this.notifications, this.destroyRef, invoice, draft
+    );
   }
 
   /** Lists the months of activity reports to invoice and drafts the one picked: its days worked at the mission's daily rate. */
   fromReport(): void {
-    if (this.openingDialog) {
-      return;
-    }
-    this.openingDialog = true;
-    this.invoiceService.invoiceableReports().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: reports => {
-        this.openingDialog = false;
-        this.toInvoice = reports;
-        this.cdr.markForCheck();
-        openInvoiceReportDialog(this.dialog, reports).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(report => {
-          if (report) {
-            this.apply(this.invoiceService.fromReport(report.projectId, report.year, report.month), 'invoices.fromReportCreated', () => {
-              this.toInvoice = this.toInvoice.filter(item => item.reportId !== report.reportId);
-              this.cdr.markForCheck();
-            });
-          }
-        });
-      },
-      error: () => {
-        this.openingDialog = false;
-        this.notifications.error('invoices.loadError');
-        this.cdr.markForCheck();
-      }
-    });
+    runOpenInvoiceFromReportDialog(this.invoicesHost(), this.invoiceService, this.dialog, this.notifications, this.destroyRef);
   }
 
   issue(invoice: Invoice): void {
@@ -336,25 +304,7 @@ export class InvoicesComponent implements OnInit {
 
   /** Drafts a credit note of an issued invoice, then opens it to reduce for a partial credit. */
   creditNote(invoice: Invoice): void {
-    if (this.creatingCreditNote) {
-      return;
-    }
-    this.creatingCreditNote = true;
-    requestInvoiceCreditNote(this.invoiceService, this.notifications, this.destroyRef, invoice, {
-      onCreated: note => {
-        this.creatingCreditNote = false;
-        this.invoices = [note, ...this.invoices];
-        this.cdr.markForCheck();
-        this.write(note);
-      },
-      onError: conflict => {
-        this.creatingCreditNote = false;
-        if (conflict) {
-          this.reload();
-        }
-        this.cdr.markForCheck();
-      }
-    });
+    runCreateInvoiceCreditNote(this.invoicesHost(), this.invoiceService, this.notifications, this.destroyRef, invoice);
   }
 
   readonly busyInvoiceIds = new Set<number>();
@@ -440,26 +390,7 @@ export class InvoicesComponent implements OnInit {
 
   /** Shows the invoice as the server answered, first in the list when new; a refusal says why when the server does. */
   private apply(request: Observable<Invoice>, successKey: string, saved?: () => void, failed?: (error: HttpErrorResponse) => void): void {
-    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: invoice => {
-        this.invoices = mergeUpdatedInvoice(this.invoices, invoice);
-        if (invoice.kind === 'CREDIT_NOTE' && invoice.creditedInvoiceId && invoice.status !== 'DRAFT') {
-          this.reload();
-        }
-        this.taxRefreshKey++;
-        this.loadExpenseYears();
-        this.notifications.success(successKey);
-        saved?.();
-      },
-      error: (error: HttpErrorResponse) => {
-        this.notifications.error(invoiceErrorKey(error, 'invoices.saveError'));
-        if (changedMeanwhile(error)) {
-          this.reload();
-        }
-        failed?.(error);
-        this.cdr.markForCheck();
-      }
-    });
+    runApplyInvoiceMutation(this.invoicesHost(), request, successKey, this.notifications, this.destroyRef, saved, failed);
   }
 
   private projects(): Observable<ProjectDto[]> {

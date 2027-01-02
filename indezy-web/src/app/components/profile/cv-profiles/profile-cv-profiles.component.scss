@@ -1,0 +1,12 @@
+.heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.muted { color: var(--app-text-muted); }
+.entry { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--app-border); }
+.entry .text { flex: 1; min-width: 0; }
+.entry h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+.kind { color: var(--mat-sys-primary); }
+.entry.twin { border-top-style: dashed; padding-left: 24px; }
+.entry.archived .kind { color: var(--app-text-muted); }
+.review { margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--mat-sys-tertiary) 10%, transparent); }
+.review p { display: flex; align-items: center; gap: 6px; margin: 0; }
+.review mat-icon { width: 18px; height: 18px; font-size: 18px; color: var(--mat-sys-tertiary); }
+.review ul { margin: 4px 0; padding-left: 24px; font-size: .875rem; }

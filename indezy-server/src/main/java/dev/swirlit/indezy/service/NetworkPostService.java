@@ -4,10 +4,8 @@ import dev.swirlit.indezy.admin.AdminService;
 import dev.swirlit.indezy.config.RetriedOnRace;
 import dev.swirlit.indezy.dto.NetworkDtos;
 import dev.swirlit.indezy.dto.NetworkFileDtos;
-import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.model.NetworkComment;
-import dev.swirlit.indezy.model.NetworkMember;
 import dev.swirlit.indezy.model.NetworkPost;
 import dev.swirlit.indezy.model.NetworkPostDetails;
 import dev.swirlit.indezy.model.enums.NetworkPostKind;
@@ -30,7 +28,6 @@ import dev.swirlit.indezy.repository.NetworkPostVersionRepository;
 import dev.swirlit.indezy.repository.NetworkRestrictionRepository;
 import dev.swirlit.indezy.repository.NetworkTagFollowRepository;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,7 +48,6 @@ import java.util.regex.Pattern;
  */
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class NetworkPostService {
 
     static final int PAGE_SIZE = 20;
@@ -188,6 +184,34 @@ public class NetworkPostService {
         return admin;
     }
 
+    NetworkPollVoteRepository pollVotesRepo() {
+        return pollVotes;
+    }
+
+    NetworkMissionTakeRepository takeRepo() {
+        return takeRepository;
+    }
+
+    NetworkNotificationRepository notificationRepo() {
+        return notificationRepository;
+    }
+
+    NetworkPostImpressionRepository impressionsRepo() {
+        return impressions;
+    }
+
+    NetworkPostDismissalRepository dismissalsRepo() {
+        return dismissals;
+    }
+
+    NetworkMissionAlerts missionAlertsService() {
+        return missionAlerts;
+    }
+
+    NetworkPostPageAssembler assemblerHelper() {
+        return assembler;
+    }
+
     /** Posts the text, unless the spam score holds it for review: then nothing is published yet. */
     @Transactional
     public Optional<NetworkDtos.Post> post(Long userId, NetworkDtos.NewPost request) {
@@ -224,36 +248,8 @@ public class NetworkPostService {
 
     private NetworkDtos.Post publish(Long userId, String text, NetworkPostKind kind, NetworkPostDetails details, NetworkDtos.NewPoll poll,
                                      List<NetworkFileDtos.Ref> attached, Long communityId) {
-        NetworkMember author = network.requireMember(userId);
-        if (communityId != null) {
-            communities.findById(communityId).orElseThrow(() -> new ResourceNotFoundException(NetworkCommunityService.NOT_FOUND));
-            communityMembers.findByCommunityIdAndUserId(communityId, userId)
-                .filter(membership -> !membership.isRemoved() && !membership.isPending())
-                .orElseThrow(() -> new InvalidStateException("Only its members post in a community"));
-        }
-        NetworkPost post = new NetworkPost();
-        post.setAuthorId(userId);
-        post.setCommunityId(communityId);
-        post.setText(text);
-        post.setKind(kind);
-        post.setDetails(details);
-        if (poll != null) {
-            polls.open(post, poll);
-        }
-        post.setTags(tags(post.getText()));
-        posts.save(post);
-        files.attachToPost(userId, attached, post.getId());
-        previews.refresh(post);
-        notices.mentions(post.getText(), userId, post.getId(), communityId);
-        if (kind == NetworkPostKind.MISSION) {
-            missionAlerts.published(post);
-        }
-        log.info("Member {} posted {}", userId, post.getId());
-        return NetworkPostPageAssembler.toDto(post, network.card(author), userId, List.of(),
-            new NetworkPostPageAssembler.Seen(0, false, null, 0, polls.views(List.of(post), userId).get(post.getId()),
-                missionTakes.views(List.of(post), userId).get(post.getId()),
-                files.forPosts(List.of(post.getId())).getOrDefault(post.getId(), List.of()),
-                assembler.communityRef(post.getCommunityId())));
+        return NetworkPostMutationHelper.publish(this,
+            new NetworkPostMutationHelper.PublishCmd(userId, text, kind, details, poll, attached, communityId));
     }
 
     /** Deletes the reader's own post; another member's, like an unknown one, is not found. */
@@ -275,16 +271,7 @@ public class NetworkPostService {
     /** Pins or unpins one of the reader's own posts, enforcing an optional optimistic-lock version on the member row. */
     @Transactional
     public void pin(Long userId, Long postId, boolean pinned, Long version) {
-        NetworkMember member = network.requireMember(userId);
-        limits.notSuspended(userId);
-        OptimisticLocks.check(NetworkMember.class, member.getId(), version, member.getVersion());
-        NetworkPost post = posts.findByIdAndAuthorId(postId, userId).orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
-        if (pinned) {
-            member.setPinnedPostId(post.getId());
-        } else if (post.getId().equals(member.getPinnedPostId())) {
-            member.setPinnedPostId(null);
-        }
-        members.saveAndFlush(member);
+        NetworkPostMutationHelper.pin(this, userId, postId, pinned, version);
     }
 
     /** Flushes a mutated post so callers reading {@link NetworkPost#getVersion()} receive the incremented version immediately. */
@@ -294,30 +281,7 @@ public class NetworkPostService {
 
     /** Deletes the post with its likes, comments, versions, saves, impressions and notifications: by its author or the moderators. */
     void remove(NetworkPost post) {
-        likes.deleteByPostId(post.getId());
-        commentLikes.deleteByPostId(post.getId());
-        pollVotes.deleteByPostId(post.getId());
-        takeRepository.deleteByPostId(post.getId());
-        comments.deleteByPostId(post.getId());
-        versions.deleteByPostId(post.getId());
-        bookmarks.deleteByPostId(post.getId());
-        notificationRepository.deleteByPostId(post.getId());
-        impressions.deleteByPostId(post.getId());
-        dismissals.deleteByPostId(post.getId());
-        files.deleteForPost(post.getId());
-        // Intentionally keep network_held comments under deleted posts so moderators can still inspect and reject spam
-        // (NetworkModerationService.release refuses publishing them with 409 Conflict).
-        members.findByUserId(post.getAuthorId()).filter(author -> post.getId().equals(author.getPinnedPostId())).ifPresent(author -> {
-            author.setPinnedPostId(null);
-            members.saveAndFlush(author);
-        });
-        if (post.getCommunityId() != null) {
-            communities.findById(post.getCommunityId()).filter(c -> post.getId().equals(c.getPinnedPostId())).ifPresent(c -> {
-                c.setPinnedPostId(null);
-                communities.saveAndFlush(c);
-            });
-        }
-        posts.delete(post);
+        NetworkPostMutationHelper.remove(this, post);
     }
 
     /** A member's posts, for the members their page shows to; none of a private card to a member not following it. */
@@ -380,13 +344,7 @@ public class NetworkPostService {
     /** Turns reposts of the reader's own post off, or on again, enforcing an optional optimistic-lock version. */
     @Transactional
     public NetworkDtos.Post repostsOff(Long userId, Long postId, boolean off, Long version) {
-        network.requireMember(userId);
-        limits.notSuspended(userId);
-        NetworkPost post = posts.findByIdAndAuthorId(postId, userId).orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
-        OptimisticLocks.check(NetworkPost.class, postId, version, post.getVersion());
-        post.setRepostsOff(off);
-        posts.saveAndFlush(post);
-        return reread(post, userId);
+        return NetworkPostMutationHelper.repostsOff(this, userId, postId, off, version);
     }
 
     /** A single post as the reader now reads it. */

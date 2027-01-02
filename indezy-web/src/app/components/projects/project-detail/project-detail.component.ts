@@ -8,9 +8,8 @@ import { SubcontractingCardComponent } from '../subcontracting-card/subcontracti
 import { TransitionPlaybookCardComponent } from '../transition-playbook-card/transition-playbook-card.component';
 import { ReferralCardComponent } from '../referral-card/referral-card.component';
 import { ProjectLinkComponent } from '../../../shared/components/project-link/project-link.component';
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, HostListener, LOCALE_ID, Injector, ViewChild, afterNextRender, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, HostListener, LOCALE_ID, Injector, ViewChild, inject } from '@angular/core';
 import { CommonModule, formatDate } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
@@ -31,22 +30,25 @@ import {
   computeNonSolicitationEndDate,
   computeProjectTotalRevenue,
   mergeProjectContractChecks,
-  mergeProjectStatusUpdate,
   resolveProjectWorkModeKey
 } from './project-detail-actions.helper';
 import {
   confirmAndDeleteProject,
-  normalizeProjectMatch,
   openProjectAiDebriefDialog,
   openProjectAiFitDialog,
   openProjectAiInterviewDialog,
   openProjectAiMessageDialog,
   openProjectAiNegotiationDialog,
   openProjectProspectDialog,
-  openProjectReminderEmailDialog,
-  openProjectRenameTagDialog,
-  resolveProjectStatusUpdateRequest
+  openProjectRenameTagDialog
 } from './project-detail-ai-and-steps.helper';
+import {
+  ProjectDetailHost,
+  runLoadProjectDetail,
+  runLoadProjectMatch,
+  runPersistProjectStatus,
+  runRefreshProjectAfterStep
+} from './project-detail-lifecycle.helper';
 import {
   DEFAULT_DAYS_PER_YEAR,
   OfferMatch,
@@ -287,72 +289,48 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
     this.destroy$.complete();
   }
 
+  private detailHost(): ProjectDetailHost {
+    const self = this;
+    const host: ProjectDetailHost = {
+      get project(): ProjectDto | undefined { return self.project; },
+      set project(v: ProjectDto | undefined) { self.project = v; },
+      get projectId(): number | undefined { return self.projectId; },
+      get projectMatch(): OfferMatch | null { return self.projectMatch; },
+      set projectMatch(v: OfferMatch | null) { self.projectMatch = v; },
+      get showApplicationPack(): boolean { return self.showApplicationPack; },
+      set showApplicationPack(v: boolean) { self.showApplicationPack = v; },
+      get isLoading(): boolean { return self.isLoading; },
+      set isLoading(v: boolean) { self.isLoading = v; },
+      get isUpdatingStatus(): boolean { return self.isUpdatingStatus; },
+      set isUpdatingStatus(v: boolean) { self.isUpdatingStatus = v; },
+      openStatusMenu: () => self.statusTrigger?.openMenu(),
+      loadProject: () => self.loadProject(),
+      loadProjectMatch: () => self.loadProjectMatch()
+    };
+    return host;
+  }
+
   private loadProject(): void {
     if (!this.projectId) { return; }
-    
-    this.isLoading = true;
-    this.projectMatch = null;
-    this.showApplicationPack = false;
     this.reading?.unsubscribe();
     this.matchSub?.unsubscribe();
-    this.reading = this.projectService.getById(this.projectId)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (project) => {
-          if (project) {
-            this.project = project;
-            this.pageTitle.nameCurrentPage(project.role, project.clientName);
-            this.loadProjectMatch();
-            if (this.route.snapshot.queryParamMap.get('focus') === 'status') {
-              afterNextRender(() => this.statusTrigger?.openMenu(), { injector: this.injector });
-            }
-            // A reminder's link (the rate review before a renewal) opens the email on its template once, then clears the URL param.
-            const emailTemplate = this.route.snapshot.queryParamMap.get('email');
-            if (emailTemplate) {
-              openProjectReminderEmailDialog(this.dialog, project, emailTemplate);
-              void this.router.navigate([], { relativeTo: this.route, queryParams: { email: null }, queryParamsHandling: 'merge', replaceUrl: true });
-            }
-          } else {
-            this.notificationService.error('errors.projectNotFound');
-            void this.router.navigate(['/projects']);
-          }
-          this.isLoading = false;
-        },
-        error: (error) => {
-          // The session ended: the login page opens, back to this page once signed in again.
-          if (error?.status === 401) {
-            this.isLoading = false;
-            return;
-          }
-          console.error('Error loading project:', error);
-          this.notificationService.error(error?.status === 404 ? 'errors.projectNotFound' : 'errors.loadingProject');
-          this.isLoading = false;
-          // Nothing to show or edit: go back to the list instead of an empty page.
-          void this.router.navigate(['/projects']);
-        }
-      });
+    this.reading = runLoadProjectDetail(this.detailHost(), {
+      projectService: this.projectService,
+      pageTitle: this.pageTitle,
+      route: this.route,
+      router: this.router,
+      dialog: this.dialog,
+      notifications: this.notificationService,
+      injector: this.injector,
+      destroy$: this.destroy$
+    });
   }
 
   private matchSub?: Subscription;
 
   private loadProjectMatch(): void {
-    if (!this.projectId) { return; }
-    const id = this.projectId;
     this.matchSub?.unsubscribe();
-    this.matchSub = this.projectService.getMatch?.(id)
-      ?.pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (match) => {
-          if (this.projectId === id) {
-            this.projectMatch = normalizeProjectMatch(match);
-          }
-        },
-        error: () => {
-          if (this.projectId === id) {
-            this.projectMatch = null;
-          }
-        }
-      });
+    this.matchSub = runLoadProjectMatch(this.detailHost(), this.projectService, this.destroy$);
   }
 
   /** Moves the opportunity to another pipeline stage, asking why when it is abandoned or withdrawn. */
@@ -374,42 +352,17 @@ export class ProjectDetailComponent implements OnInit, OnDestroy, LeavesUnsaved 
   }
 
   private persistStatus(status: ProjectStatus, refusal?: Refusal): void {
-    this.isUpdatingStatus = true;
-    resolveProjectStatusUpdateRequest(this.projectService, this.project!, status, refusal)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (updated) => {
-          this.project = mergeProjectStatusUpdate(this.project!, updated);
-          this.isUpdatingStatus = false;
-          this.notificationService.success('projects.detail.statusUpdated', 2500, {
-            status: this.translate.instant('projects.statuses.' + updated.status)
-          });
-        },
-        error: (error: unknown) => {
-          this.isUpdatingStatus = false;
-          if (error instanceof HttpErrorResponse && error.status === 409) {
-            this.notificationService.error('errors.recordChangedMeanwhile');
-            this.loadProject();
-            return;
-          }
-          this.notificationService.error('errors.movingCard');
-        }
-      });
+    runPersistProjectStatus(
+      this.detailHost(), this.projectService, this.notificationService, this.translate, this.destroy$, status, refusal
+    );
   }
 
-  private refreshSub?: import('rxjs').Subscription;
+  private refreshSub?: Subscription;
 
   /** Step counters on the project come from the server; reload project after a step change. */
   refreshAfterStepChange(): void {
-    if (!this.projectId) { return; }
     this.refreshSub?.unsubscribe();
-    this.refreshSub = this.projectService.getById(this.projectId)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        // The step is saved: a failed reload keeps the project shown and says its figures may be stale.
-        next: project => this.project = project ?? this.project,
-        error: () => this.notificationService.error('errors.loadingProject')
-      });
+    this.refreshSub = runRefreshProjectAfterStep(this.detailHost(), this.projectService, this.notificationService, this.destroy$);
   }
 
   onBack(): void {

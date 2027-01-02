@@ -41,6 +41,7 @@ import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.se
 import { resolvedLocale } from '../../../shared/locale/app-locale';
 import * as lifecycle from './activity-report-lifecycle.helper';
 import * as reportActions from './activity-report-actions.helper';
+import * as workflow from './activity-report-workflow.helper';
 import { ActivityCalendarComponent } from '../../../shared/components/activity-calendar/activity-calendar.component';
 import { ABSENCE_BRUSHES, DayBrush, WORK_BRUSHES, applyBrush, fillBusinessDays, totals } from '../../../shared/components/activity-calendar/activity-calendar.util';
 import { ClientEmailDialogComponent } from '../../../shared/components/client-email-dialog/client-email-dialog.component';
@@ -263,33 +264,31 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
     });
   }
 
+  private workflowHost(): workflow.ActivityReportWorkflowHost {
+    const self = this;
+    const host: workflow.ActivityReportWorkflowHost = {
+      get project(): ProjectDto { return self.project; },
+      get year(): number { return self.year; },
+      get month(): number { return self.month; },
+      get report(): ActivityReport | undefined { return self.report; },
+      set report(v: ActivityReport | undefined) { self.report = v; },
+      get includeMissionLogInPdf(): boolean { return self.includeMissionLogInPdf; },
+      get isBusy(): boolean { return self.isBusy; },
+      set isBusy(v: boolean) { self.isBusy = v; },
+      get isLoading(): boolean { return self.isLoading; },
+      saveChanges: () => self.saveChanges(),
+      applyReport: r => self.applyReport(r),
+      showLink: l => self.showLink(l),
+      loadMonth: () => self.loadMonth(),
+      loadSavedReports: () => self.loadSavedReports(),
+      emitProjectChanged: () => self.projectChanged.emit(),
+      fail: (k, e) => self.fail(k, e)
+    };
+    return host;
+  }
+
   chooseValidator(): void {
-    this.askValidator(false).pipe(
-      switchMap(choice => choice
-        ? reportActions.requestSetActivityValidator(this.reports, this.project.id!, this.year, this.month, choice, this.project.version)
-        : of(null)),
-      takeUntil(this.destroy$)
-    ).subscribe({
-      next: month => {
-        if (month && this.report) {
-          this.report = lifecycle.mergeActivityReportValidator(this.report, month);
-          this.notifications.success('activityReports.validator.saved');
-          this.projectChanged.emit();
-        }
-      },
-      error: (error: unknown) => {
-        if (error instanceof HttpErrorResponse && error.status === 409) {
-          this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
-            .pipe(takeUntil(this.destroy$))
-            .subscribe(() => {
-              this.projectChanged.emit();
-              this.loadMonth();
-            });
-          return;
-        }
-        this.notifications.error('activityReports.validator.saveError');
-      }
-    });
+    workflow.runChooseActivityValidator(this.workflowHost(), this.askValidator(false), this.reports, this.notifications, this.destroy$);
   }
 
   private askValidator(sending: boolean): Observable<ActivityValidatorChoice | undefined> {
@@ -299,36 +298,13 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   }
 
   private send(validatorContactId?: number, secondaryValidatorContactId?: number): void {
-    this.isBusy = true;
-    this.saveChanges()
-      .pipe(
-        switchMap(saved => reportActions.requestSubmitActivityReport(
-          this.reports, this.project.id!, this.year, this.month,
-          validatorContactId, secondaryValidatorContactId, saved?.version ?? this.report?.version
-        )),
-        takeUntil(this.destroy$)
-      )
-      .subscribe({
-        next: link => {
-          this.showLink(link);
-          this.notifications.success('activityReports.submitted', 4000);
-        },
-        error: (error: unknown) => this.fail('activityReports.submitError', error)
-      });
+    workflow.runSendActivityReport(
+      this.workflowHost(), this.reports, this.notifications, this.destroy$, validatorContactId, secondaryValidatorContactId
+    );
   }
 
   renewLink(): void {
-    if (this.isBusy) {
-      return;
-    }
-    this.isBusy = true;
-    const req$ = this.report?.version !== undefined
-      ? this.reports.renewLink(this.project.id!, this.year, this.month, this.report.version)
-      : this.reports.renewLink(this.project.id!, this.year, this.month);
-    req$.pipe(takeUntil(this.destroy$)).subscribe({
-      next: link => this.showLink(link),
-      error: (error: unknown) => this.fail('activityReports.link.renewError', error)
-    });
+    workflow.runRenewActivityReportLink(this.workflowHost(), this.reports, this.destroy$);
   }
 
   copyLink(): void {
@@ -338,73 +314,15 @@ export class ActivityReportCardComponent implements OnChanges, OnDestroy {
   }
 
   reopen(): void {
-    const report = this.report;
-    if (!report || this.isBusy) {
-      return;
-    }
-    this.confirmDialog.confirm(reportActions.buildReopenConfirmDialogConfig(report)).pipe(takeUntil(this.destroy$)).subscribe(confirmed => {
-      if (!confirmed || this.isBusy) {
-        return;
-      }
-      this.isBusy = true;
-      reportActions.requestReopenActivityReport(this.reports, this.project.id!, this.year, this.month, report.version)
-        .pipe(takeUntil(this.destroy$))
-        .subscribe({
-          next: reopened => {
-            this.applyReport(reopened);
-            this.isBusy = false;
-            this.loadSavedReports();
-            this.notifications.success('activityReports.reopened', 2500);
-          },
-          error: (error: unknown) => this.fail('activityReports.reopenError', error)
-        });
-    });
+    workflow.runReopenActivityReport(this.workflowHost(), this.confirmDialog, this.reports, this.notifications, this.destroy$);
   }
 
   invoice(): void {
-    if (this.isBusy) {
-      return;
-    }
-    this.isBusy = true;
-    this.saveChanges()
-      .pipe(
-        switchMap(() => reportActions.requestInvoiceFromReport(this.invoices, this.project.id!, this.year, this.month)),
-        takeUntil(this.destroy$)
-      )
-      .subscribe({
-        next: () => {
-          this.isBusy = false;
-          this.notifications.success('activityReports.invoiced');
-          void this.router.navigate(['/invoices']);
-        },
-        error: (error: HttpErrorResponse) => {
-          this.isBusy = false;
-          reportActions.handleActivityInvoiceError(error, this.notifications, this.router, () => {
-            this.notifications.errorWithAction('errors.recordChangedMeanwhile', 'common.reload', 8000)
-              .pipe(takeUntil(this.destroy$))
-              .subscribe(() => this.loadMonth());
-          });
-        }
-      });
+    workflow.runInvoiceActivityReport(this.workflowHost(), this.invoices, this.notifications, this.router, this.destroy$);
   }
 
   downloadPdf(): void {
-    if (this.isBusy) {
-      return;
-    }
-    this.isBusy = true;
-    this.saveChanges()
-      .pipe(
-        switchMap(() => reportActions.requestDownloadActivityReportPdf(this.reports, this.project.id!, this.year, this.month, this.includeMissionLogInPdf)),
-        takeUntil(this.destroy$)
-      )
-      .subscribe({
-        next: blob => {
-          this.isBusy = false;
-          reportActions.saveActivityPdfBlob(blob, this.year, this.month, this.project.role);
-        },
-        error: (error: unknown) => this.fail('activityReports.pdfError', error)
-      });
+    workflow.runDownloadActivityReportPdf(this.workflowHost(), this.reports, this.destroy$);
   }
 
   private roleSlug(role?: string | null): string { return validatorHelper.buildActivityRoleSlug(role); }

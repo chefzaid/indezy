@@ -161,22 +161,16 @@ class ControllerAndRealtimeBranchTest {
         searchController.search(null, null);
         verify(globalSearch).search(7L, null, null);
 
-        // NetworkPostController.missionMatches when workspaceOrNull returns null
+        // NetworkFeedController.missionMatches when workspaceOrNull returns null
         AccessGuard failingGuard = mock(AccessGuard.class);
         when(failingGuard.requireWorkspace(null)).thenReturn(null);
-        NetworkPostController postController = new NetworkPostController(
-            mock(dev.swirlit.indezy.service.NetworkPostService.class),
-            mock(dev.swirlit.indezy.service.NetworkCommentService.class),
+        NetworkFeedController feedController = new NetworkFeedController(
             mock(dev.swirlit.indezy.service.NetworkTagService.class),
-            mock(dev.swirlit.indezy.service.NetworkDraftService.class),
-            mock(dev.swirlit.indezy.service.NetworkConfidentialityService.class),
-            mock(dev.swirlit.indezy.service.NetworkPollService.class),
-            mock(dev.swirlit.indezy.service.NetworkPipelineService.class),
             mock(dev.swirlit.indezy.service.NetworkForYouService.class),
             failingGuard,
             mock(dev.swirlit.indezy.service.NetworkFeedService.class),
             mock(dev.swirlit.indezy.service.NetworkAnalyticsService.class));
-        assertThat(postController.missionMatches(List.of(1L))).isEmpty();
+        assertThat(feedController.missionMatches(List.of(1L))).isEmpty();
 
         // OfferController.cluster when optional clusteringService is null
         OfferController offerController = new OfferController(
@@ -467,20 +461,21 @@ class ControllerAndRealtimeBranchTest {
             meetupCtrl.deleteComment(1L, 2L);
             verify(meetupSvc).deleteComment(99L, 1L, 2L);
 
-            // NetworkPostController: dismissPreview, refreshPreview, retractVote, closePoll, savedDocuments, resetForYouDismissals, workspaceOrNull catch
+            // NetworkPostController & NetworkFeedController: dismissPreview, refreshPreview, retractVote, closePoll, savedDocuments, resetForYouDismissals, workspaceOrNull catch
             var postSvc = mock(dev.swirlit.indezy.service.NetworkPostService.class);
             var pollSvc = mock(dev.swirlit.indezy.service.NetworkPollService.class);
             var forYouSvc = mock(dev.swirlit.indezy.service.NetworkForYouService.class);
             var guard = mock(AccessGuard.class);
             when(guard.requireWorkspace(null)).thenThrow(new IllegalArgumentException("no workspace"));
-            var postCtrl = new NetworkPostController(postSvc, null, null, null, null, pollSvc, null, forYouSvc, guard, null, null);
+            var postCtrl = new NetworkPostController(postSvc, null, null, null, pollSvc, null);
+            var feedCtrl = new NetworkFeedController(null, forYouSvc, guard, null, null);
             postCtrl.dismissPreview(1L, null);
             postCtrl.refreshPreview(1L, null);
             postCtrl.retractVote(1L);
             postCtrl.closePoll(1L, null);
             postCtrl.savedDocuments(0);
-            postCtrl.resetForYouDismissals();
-            assertThat((Object) org.springframework.test.util.ReflectionTestUtils.invokeMethod(postCtrl, "workspaceOrNull")).isNull();
+            feedCtrl.resetForYouDismissals();
+            assertThat((Object) org.springframework.test.util.ReflectionTestUtils.invokeMethod(feedCtrl, "workspaceOrNull")).isNull();
             verify(forYouSvc).resetDismissals(99L);
 
             // Public unsubscribe controllers: WeeklyDigest, NetworkNoticeEmail, NetworkMessageEmail

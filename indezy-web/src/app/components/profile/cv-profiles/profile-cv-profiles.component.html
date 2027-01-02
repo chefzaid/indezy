@@ -1,0 +1,129 @@
+<mat-card class="form-section cv-profiles" aria-labelledby="cv-profiles-title" data-cv-profiles>
+  <mat-card-header class="heading">
+    <mat-card-title id="cv-profiles-title">{{ 'cvProfiles.title' | translate }}</mat-card-title>
+    <button mat-stroked-button type="button" (click)="open()" [disabled]="active.length >= max" data-cv-profile-add>
+      <mat-icon>add</mat-icon>{{ 'cvProfiles.add' | translate }}
+    </button>
+  </mat-card-header>
+  <mat-card-content>
+    <p class="muted">{{ 'cvProfiles.intro' | translate }}</p>
+  @for (profile of active; track profile.id; let index = $index, last = $last) {
+    <div class="entry" [class.twin]="isTwinOfPrevious(profile)" [attr.data-cv-profile]="profile.id">
+      <mat-icon class="kind" aria-hidden="true">{{ profile.isDefault ? 'star' : 'badge' }}</mat-icon>
+      <div class="text">
+        <h3>{{ profile.name }}</h3>
+        <span class="muted">{{ (profile.isDefault ? 'cvProfiles.default' : 'cvProfiles.other') | translate:{ language: profile.language } }}</span>
+        @if (twinOf(profile); as twin) {
+          <span class="muted" [attr.data-cv-profile-twin]="profile.id"> · {{ 'cvProfiles.twin' | translate:{ name: twin.name } }}</span>
+        }
+        @if (profile.changes?.length) {
+          <div class="review" role="status" [attr.data-cv-profile-review]="profile.id">
+            <p><mat-icon aria-hidden="true">update</mat-icon><strong>{{ 'cvProfiles.toReview' | translate }}</strong></p>
+            <ul>
+              @for (change of profile.changes; track $index) {
+                <li>{{ 'cvProfiles.changes.' + change.kind | translate:{ label: change.label ?? '', fields: fields(change.fields) } }}</li>
+              }
+            </ul>
+            <button mat-button type="button" (click)="open(profile)">{{ 'common.edit' | translate }}</button>
+            <button mat-button type="button" (click)="markReviewed(profile)" [disabled]="busyProfileIds.has(profile.id)" [attr.data-cv-profile-reviewed]="profile.id">
+              {{ 'cvProfiles.markReviewed' | translate }}
+            </button>
+          </div>
+        }
+      </div>
+      @if (active.length > 1) {
+        <button mat-icon-button type="button" (click)="moveProfile(index, -1)" [disabled]="index === 0 || reordering"
+          [attr.aria-label]="'cvProfiles.up' | translate:{ name: profile.name }" [attr.data-cv-profile-up]="profile.id">
+          <mat-icon>arrow_upward</mat-icon>
+        </button>
+        <button mat-icon-button type="button" (click)="moveProfile(index, 1)" [disabled]="last || reordering"
+          [attr.aria-label]="'cvProfiles.down' | translate:{ name: profile.name }" [attr.data-cv-profile-down]="profile.id">
+          <mat-icon>arrow_downward</mat-icon>
+        </button>
+      }
+      <button mat-icon-button type="button" [matMenuTriggerFor]="menu" [attr.aria-label]="'cvProfiles.actions' | translate:{ name: profile.name }"
+        [attr.data-cv-profile-menu]="profile.id">
+        <mat-icon>more_vert</mat-icon>
+      </button>
+      <mat-menu #menu="matMenu">
+        @for (choice of downloads; track choice.layout + choice.format) {
+          <button mat-menu-item type="button" (click)="download(profile, choice.layout, choice.format)"
+            [attr.data-cv-profile-download]="choice.layout + '-' + choice.format">
+            <mat-icon>{{ choice.format === 'DOCX' ? 'description' : 'picture_as_pdf' }}</mat-icon>
+            <span>{{ 'cvProfiles.download.' + choice.layout + '_' + choice.format | translate }}</span>
+          </button>
+        }
+        <button mat-menu-item type="button" (click)="download(profile, 'NAMED', 'PDF', other(profile))"
+          data-cv-profile-download-other-lang>
+          <mat-icon>language</mat-icon>
+          <span>{{ 'cvProfiles.downloadOtherLanguage' | translate:{ language: other(profile) } }}</span>
+        </button>
+        <mat-divider></mat-divider>
+        <button mat-menu-item type="button" (click)="check(profile)" data-cv-profile-audit>
+          <mat-icon>fact_check</mat-icon><span>{{ 'cvAudit.open' | translate }}</span>
+        </button>
+        <button mat-menu-item type="button" (click)="share(profile)" data-cv-profile-share>
+          <mat-icon>link</mat-icon><span>{{ 'cvShares.open' | translate }}</span>
+        </button>
+        <button mat-menu-item type="button" (click)="translate(profile)" [disabled]="translating" data-cv-profile-translate>
+          <mat-icon>translate</mat-icon>
+          <span>{{ (twinOf(profile) ? 'cvProfiles.retranslate' : 'cvProfiles.translate') | translate:{ language: other(profile) } }}</span>
+        </button>
+        <button mat-menu-item type="button" (click)="open(profile)" data-cv-profile-edit><mat-icon>edit</mat-icon><span>{{ 'common.edit' | translate }}</span></button>
+        <button mat-menu-item type="button" (click)="history(profile)" data-cv-profile-history><mat-icon>history</mat-icon><span>{{ 'cvHistory.open' | translate }}</span></button>
+        <button mat-menu-item type="button" (click)="duplicate(profile)" [disabled]="active.length >= max || busyProfileIds.has(profile.id)" data-cv-profile-duplicate>
+          <mat-icon>content_copy</mat-icon><span>{{ 'cvProfiles.duplicate' | translate }}</span>
+        </button>
+        <button mat-menu-item type="button" (click)="archive(profile, true)" [disabled]="busyProfileIds.has(profile.id)" data-cv-profile-archive>
+          <mat-icon>archive</mat-icon><span>{{ 'cvProfiles.archive' | translate }}</span>
+        </button>
+        @if (!profile.isDefault) {
+          <button mat-menu-item type="button" (click)="makeDefault(profile)" [disabled]="busyProfileIds.has(profile.id)" data-cv-profile-default>
+            <mat-icon>star</mat-icon><span>{{ 'cvProfiles.makeDefault' | translate }}</span>
+          </button>
+        }
+        <button mat-menu-item type="button" (click)="remove(profile)" [disabled]="busyProfileIds.has(profile.id)" data-cv-profile-delete><mat-icon>delete</mat-icon><span>{{ 'common.delete' | translate }}</span></button>
+      </mat-menu>
+    </div>
+  } @empty {
+    <p class="muted" data-no-cv-profile>{{ 'cvProfiles.none' | translate }}</p>
+  }
+  @if (archived.length) {
+    <button mat-button type="button" (click)="showArchived = !showArchived" [attr.aria-expanded]="showArchived" data-cv-profiles-archived-toggle>
+      <mat-icon>{{ showArchived ? 'expand_less' : 'expand_more' }}</mat-icon>{{ 'cvProfiles.archived' | translate:{ count: archived.length } }}
+    </button>
+    @if (showArchived) {
+      @for (profile of archived; track profile.id) {
+        <div class="entry archived" [attr.data-cv-profile-archived]="profile.id">
+          <mat-icon class="kind" aria-hidden="true">inventory_2</mat-icon>
+          <div class="text">
+            <h3>{{ profile.name }}</h3>
+            <span class="muted">{{ 'cvProfiles.other' | translate:{ language: profile.language } }}</span>
+          </div>
+          <button mat-button type="button" (click)="archive(profile, false)" [disabled]="active.length >= max || busyProfileIds.has(profile.id)"
+            [attr.data-cv-profile-restore]="profile.id">{{ 'cvProfiles.restore' | translate }}</button>
+          <button mat-icon-button type="button" [matMenuTriggerFor]="archivedMenu"
+            [attr.aria-label]="'cvProfiles.actions' | translate:{ name: profile.name }"
+            [attr.data-cv-profile-archived-menu]="profile.id">
+            <mat-icon>more_vert</mat-icon>
+          </button>
+          <mat-menu #archivedMenu="matMenu">
+            <button mat-menu-item type="button" (click)="download(profile, 'NAMED', 'PDF')">
+              <mat-icon>picture_as_pdf</mat-icon><span>{{ 'cvProfiles.download.NAMED_PDF' | translate }}</span>
+            </button>
+            <button mat-menu-item type="button" (click)="history(profile)">
+              <mat-icon>history</mat-icon><span>{{ 'cvHistory.open' | translate }}</span>
+            </button>
+            <button mat-menu-item type="button" (click)="duplicate(profile)" [disabled]="active.length >= max || busyProfileIds.has(profile.id)">
+              <mat-icon>content_copy</mat-icon><span>{{ 'cvProfiles.duplicate' | translate }}</span>
+            </button>
+            <button mat-menu-item type="button" (click)="remove(profile)" [disabled]="busyProfileIds.has(profile.id)">
+              <mat-icon>delete</mat-icon><span>{{ 'common.delete' | translate }}</span>
+            </button>
+          </mat-menu>
+        </div>
+      }
+    }
+  }
+  </mat-card-content>
+</mat-card>
