@@ -17,6 +17,7 @@ import java.time.LocalDateTime;
 @Table(name = "network_ideas", indexes = {
     @Index(name = "idx_network_ideas_author", columnList = "author_id"),
     @Index(name = "idx_network_ideas_status_created", columnList = "status, created_at"),
+    @Index(name = "idx_network_ideas_author_created", columnList = "author_id, created_at"),
     @Index(name = "idx_network_ideas_merged_into", columnList = "merged_into_id")
 })
 @Getter

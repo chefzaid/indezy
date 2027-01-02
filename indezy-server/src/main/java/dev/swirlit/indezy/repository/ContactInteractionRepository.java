@@ -58,9 +58,11 @@ public interface ContactInteractionRepository extends JpaRepository<ContactInter
     List<ContactInteraction> findByCampaignIdIn(java.util.Collection<Long> campaignIds);
 
     /** The workspace's emails that carried a CV profile, since the day given. */
+    @EntityGraph(attributePaths = {"contact", "contact.client"})
     List<ContactInteraction> findByContactFreelanceIdAndCvProfileIdNotNullAndOccurredOnGreaterThanEqual(Long freelanceId, java.time.LocalDate since);
 
     /** The workspace's emails that carried an opportunity's CV version, since the day given. */
+    @EntityGraph(attributePaths = {"contact", "contact.client"})
     List<ContactInteraction> findByContactFreelanceIdAndCvVersionIdNotNullAndOccurredOnGreaterThanEqual(Long freelanceId, java.time.LocalDate since);
 
     /** The exchanges about the opportunity are about none: run before deleting it. */

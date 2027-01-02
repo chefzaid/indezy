@@ -19,6 +19,7 @@ import java.time.Instant;
     @Index(name = "idx_bookings_project", columnList = "project_id"),
     @Index(name = "idx_bookings_freelance_ends", columnList = "freelance_id, ends_at"),
     @Index(name = "idx_bookings_freelance_email", columnList = "freelance_id, email"),
+    @Index(name = "idx_bookings_freelance_name", columnList = "freelance_id, name"),
     @Index(name = "idx_bookings_notice_scan", columnList = "notice_sent_at, cancelled_at, created_at")
 })
 @Getter

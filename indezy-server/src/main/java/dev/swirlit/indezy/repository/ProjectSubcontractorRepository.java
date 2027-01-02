@@ -13,6 +13,7 @@ public interface ProjectSubcontractorRepository extends JpaRepository<ProjectSub
 
     List<ProjectSubcontractor> findByProjectIdOrderByIdAsc(Long projectId);
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "project")
     List<ProjectSubcontractor> findByFreelanceIdOrderByProjectIdAscIdAsc(Long freelanceId);
 
     List<ProjectSubcontractor> findByContactIdOrderByIdAsc(Long contactId);

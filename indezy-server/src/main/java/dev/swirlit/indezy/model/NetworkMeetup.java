@@ -19,6 +19,7 @@ import java.util.List;
 @Table(name = "network_meetups", indexes = {
     @Index(name = "idx_network_meetups_organizer", columnList = "organizer_id"),
     @Index(name = "idx_network_meetups_organizer_created", columnList = "organizer_id, created_at"),
+    @Index(name = "idx_network_meetups_organizer_starts", columnList = "organizer_id, starts_at"),
     // The events to come, and those a reminder is due for, among all the past ones kept.
     @Index(name = "idx_network_meetups_starts", columnList = "starts_at")
 })

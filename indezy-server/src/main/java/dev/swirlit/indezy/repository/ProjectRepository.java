@@ -28,6 +28,7 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
         "where p.freelance.id = :freelanceId")
     List<Project> findByFreelanceIdWithSteps(@Param("freelanceId") Long freelanceId);
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"freelance", "client", "middleman"})
     List<Project> findByFreelanceIdIn(java.util.Collection<Long> freelanceIds);
 
     @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"freelance", "client"})

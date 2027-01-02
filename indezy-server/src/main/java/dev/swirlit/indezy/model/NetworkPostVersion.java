@@ -9,7 +9,10 @@ import lombok.Setter;
 
 /** An earlier text of an edited post, kept for its readers to see what changed. */
 @Entity
-@Table(name = "network_post_versions", indexes = @Index(name = "idx_network_post_versions_post", columnList = "post_id"))
+@Table(name = "network_post_versions", indexes = {
+    @Index(name = "idx_network_post_versions_post", columnList = "post_id"),
+    @Index(name = "idx_network_post_versions_post_created", columnList = "post_id, created_at")
+})
 @Getter
 @Setter
 public class NetworkPostVersion extends BaseEntity {

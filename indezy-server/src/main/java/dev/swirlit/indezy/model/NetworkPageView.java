@@ -17,6 +17,7 @@ import java.time.LocalDateTime;
     uniqueConstraints = @UniqueConstraint(name = "uk_network_page_views", columnNames = {"viewer_id", "member_id", "viewed_on"}),
     indexes = {
         @Index(name = "idx_network_page_views_member", columnList = "member_id, viewed_at"),
+        @Index(name = "idx_network_page_views_viewer_viewed", columnList = "viewer_id, viewed_at"),
         @Index(name = "idx_network_page_views_viewed_at", columnList = "viewed_at")
     })
 @Getter

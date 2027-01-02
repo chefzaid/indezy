@@ -21,6 +21,7 @@ public interface ActivityReportRepository extends JpaRepository<ActivityReport, 
     Optional<ActivityReport> findByProjectIdAndReportYearAndReportMonth(Long projectId, int reportYear, int reportMonth);
 
     /** A project's reports, latest month first. */
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"project", "project.client"})
     List<ActivityReport> findByProjectIdOrderByReportYearDescReportMonthDesc(Long projectId);
 
     /** Every report of a workspace, for the account data export. */

@@ -11,8 +11,10 @@ import java.util.List;
 
 public interface SubcontractorEntryRepository extends JpaRepository<SubcontractorEntry, Long> {
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "subcontractor")
     List<SubcontractorEntry> findBySubcontractorIdInOrderByEntryMonthDescIdDesc(Collection<Long> subcontractorIds);
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "subcontractor")
     List<SubcontractorEntry> findByFreelanceIdOrderByEntryMonthDescIdDesc(Long freelanceId);
 
     void deleteBySubcontractorProjectId(Long projectId);

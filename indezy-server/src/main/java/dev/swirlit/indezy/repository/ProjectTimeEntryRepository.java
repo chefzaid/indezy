@@ -9,6 +9,7 @@ public interface ProjectTimeEntryRepository extends JpaRepository<ProjectTimeEnt
 
     List<ProjectTimeEntry> findByProjectIdOrderByWorkedOnDescIdDesc(Long projectId);
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "project")
     List<ProjectTimeEntry> findByFreelanceIdOrderByWorkedOnDescIdDesc(Long freelanceId);
 
     void deleteByProjectId(Long projectId);

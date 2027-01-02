@@ -20,6 +20,7 @@ public interface ProjectMilestoneRepository extends JpaRepository<ProjectMilesto
 
     List<ProjectMilestone> findByProjectIdOrderBySortOrderAscIdAsc(Long projectId);
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "project")
     List<ProjectMilestone> findByFreelanceIdOrderByProjectIdAscSortOrderAscIdAsc(Long freelanceId);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
