@@ -7,6 +7,7 @@ import java.util.List;
 
 public interface ProjectTimeEntryRepository extends JpaRepository<ProjectTimeEntry, Long> {
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "project")
     List<ProjectTimeEntry> findByProjectIdOrderByWorkedOnDescIdDesc(Long projectId);
 
     @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "project")

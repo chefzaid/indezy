@@ -14,7 +14,10 @@ import lombok.Setter;
 /** What an account's AI requests used in a month, by feature and by whose key paid: tokens, requests and the cost. */
 @Entity
 @Table(name = "ai_usage",
-    indexes = @Index(name = "idx_ai_usage_month_own", columnList = "usage_month, own_key"),
+    indexes = {
+        @Index(name = "idx_ai_usage_month_own", columnList = "usage_month, own_key"),
+        @Index(name = "idx_ai_usage_month_cost", columnList = "usage_month, cost_micros")
+    },
     uniqueConstraints = @UniqueConstraint(name = "uk_ai_usage", columnNames = {"user_id", "usage_month", "feature", "own_key"}))
 @Getter
 @Setter

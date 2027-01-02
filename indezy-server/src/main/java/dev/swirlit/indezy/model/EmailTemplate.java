@@ -16,7 +16,8 @@ import lombok.Setter;
  */
 @Entity
 @Table(name = "email_templates", indexes = {
-    @Index(name = "idx_email_templates_freelance", columnList = "freelance_id")
+    @Index(name = "idx_email_templates_freelance", columnList = "freelance_id"),
+    @Index(name = "idx_email_templates_freelance_name", columnList = "freelance_id, name")
 })
 @Getter
 @Setter

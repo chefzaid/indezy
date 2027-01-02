@@ -48,7 +48,7 @@ public interface ContactInteractionRepository extends JpaRepository<ContactInter
 
     Optional<ContactInteraction> findByIdAndContactId(Long id, Long contactId);
 
-    @EntityGraph(attributePaths = "contact")
+    @EntityGraph(attributePaths = {"contact", "project"})
     List<ContactInteraction> findByProjectIdOrderByOccurredOnDescIdDesc(Long projectId);
 
     /** The exchanges with {@code contactIds} recorded after {@code since}. */

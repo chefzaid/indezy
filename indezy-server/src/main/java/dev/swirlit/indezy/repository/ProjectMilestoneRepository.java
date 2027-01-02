@@ -18,6 +18,7 @@ public interface ProjectMilestoneRepository extends JpaRepository<ProjectMilesto
     Optional<ProjectMilestone> lockByIdAndProjectIdAndFreelanceId(@Param("id") Long id, @Param("projectId") Long projectId,
                                                                   @Param("freelanceId") Long freelanceId);
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "project")
     List<ProjectMilestone> findByProjectIdOrderBySortOrderAscIdAsc(Long projectId);
 
     @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "project")

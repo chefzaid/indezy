@@ -24,6 +24,7 @@ import java.util.List;
 @Entity
 @Table(name = "pipeline_templates", indexes = {
     @Index(name = "idx_pipeline_templates_freelance", columnList = "freelance_id"),
+    @Index(name = "idx_pipeline_templates_freelance_name", columnList = "freelance_id, name"),
     @Index(name = "idx_pipeline_templates_client", columnList = "client_id")
 })
 @Getter

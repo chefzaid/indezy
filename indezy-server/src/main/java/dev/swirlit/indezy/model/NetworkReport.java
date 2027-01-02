@@ -26,6 +26,7 @@ import java.time.Instant;
     @Index(name = "idx_network_reports_outcome_created", columnList = "outcome, created_at"),
     @Index(name = "idx_network_reports_outcome_resolved", columnList = "outcome, resolved_at"),
     @Index(name = "idx_network_reports_reporter_created", columnList = "reporter_id, created_at"),
+    @Index(name = "idx_network_reports_reporter_target_outcome", columnList = "reporter_id, target_type, target_id, outcome"),
     @Index(name = "idx_network_reports_created_at", columnList = "created_at")})
 @Getter
 @Setter

@@ -14,7 +14,7 @@ import java.util.List;
 
 public interface InterviewStepRepository extends JpaRepository<InterviewStep, Long> {
 
-    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "project")
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"project", "checklist"})
     List<InterviewStep> findByProjectId(Long projectId);
 
     /**
@@ -30,15 +30,17 @@ public interface InterviewStepRepository extends JpaRepository<InterviewStep, Lo
     @Query("UPDATE InterviewStep s SET s.reminderPushedAt = :now WHERE s.id = :id AND s.reminderPushedAt IS NULL")
     int claimReminder(@Param("id") Long id, @Param("now") Instant now);
 
-    @Query("SELECT s FROM InterviewStep s JOIN FETCH s.project WHERE s.project.id = :projectId " +
+    @Query("SELECT DISTINCT s FROM InterviewStep s JOIN FETCH s.project LEFT JOIN FETCH s.checklist WHERE s.project.id = :projectId " +
         "ORDER BY CASE WHEN s.date IS NULL THEN 1 ELSE 0 END ASC, s.date ASC, " +
         "CASE WHEN s.position IS NULL THEN 1 ELSE 0 END ASC, s.position ASC, s.id ASC")
     List<InterviewStep> findByProjectIdOrderByDate(@Param("projectId") Long projectId);
 
-    @Query("SELECT s FROM InterviewStep s JOIN FETCH s.project p WHERE p.freelance.id = :freelanceId AND s.date BETWEEN :startDate AND :endDate")
+    @Query("SELECT DISTINCT s FROM InterviewStep s JOIN FETCH s.project p LEFT JOIN FETCH s.checklist " +
+        "WHERE p.freelance.id = :freelanceId AND s.date BETWEEN :startDate AND :endDate")
     List<InterviewStep> findByFreelanceIdAndDateBetween(@Param("freelanceId") Long freelanceId, @Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
 
-    @Query("SELECT s FROM InterviewStep s JOIN FETCH s.project p WHERE p.freelance.id = :freelanceId AND (:status IS NULL OR s.status = :status)")
+    @Query("SELECT DISTINCT s FROM InterviewStep s JOIN FETCH s.project p LEFT JOIN FETCH s.checklist " +
+        "WHERE p.freelance.id = :freelanceId AND (:status IS NULL OR s.status = :status)")
     List<InterviewStep> findByFreelanceIdAndStatus(@Param("freelanceId") Long freelanceId, @Param("status") StepStatus status);
 
     @Query("SELECT s FROM InterviewStep s JOIN FETCH s.project p LEFT JOIN FETCH p.client WHERE p.freelance.id = :freelanceId AND s.date IS NOT NULL ORDER BY s.date ASC")

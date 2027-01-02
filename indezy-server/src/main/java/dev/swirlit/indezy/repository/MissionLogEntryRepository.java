@@ -10,9 +10,10 @@ import java.util.List;
 
 public interface MissionLogEntryRepository extends JpaRepository<MissionLogEntry, Long> {
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"project", "impactTags"})
     List<MissionLogEntry> findByProjectIdOrderByWeekStartDescIdDesc(Long projectId);
 
-    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "project")
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"project", "impactTags"})
     List<MissionLogEntry> findByFreelanceIdOrderByWeekStartDescIdDesc(Long freelanceId);
 
     @Query("SELECT e FROM MissionLogEntry e WHERE e.project.id = :projectId AND e.includeInCra = true " +

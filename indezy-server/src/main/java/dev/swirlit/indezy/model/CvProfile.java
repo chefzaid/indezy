@@ -21,7 +21,8 @@ import lombok.Setter;
 @Entity
 @Table(name = "cv_profiles", indexes = {
     @Index(name = "idx_cv_profiles_freelance", columnList = "freelance_id"),
-    @Index(name = "idx_cv_profiles_freelance_archived", columnList = "freelance_id, archived")
+    @Index(name = "idx_cv_profiles_freelance_archived", columnList = "freelance_id, archived"),
+    @Index(name = "idx_cv_profiles_freelance_default", columnList = "freelance_id, default_profile")
 })
 @Getter
 @Setter

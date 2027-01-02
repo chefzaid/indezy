@@ -12,7 +12,7 @@ import java.util.Optional;
 
 public interface PipelineTemplateRepository extends JpaRepository<PipelineTemplate, Long> {
 
-    @EntityGraph(attributePaths = "client")
+    @EntityGraph(attributePaths = {"client", "steps"})
     List<PipelineTemplate> findByFreelanceIdOrderByNameAsc(Long freelanceId);
 
     long countByFreelanceId(Long freelanceId);

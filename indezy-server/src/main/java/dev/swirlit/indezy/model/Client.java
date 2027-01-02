@@ -16,7 +16,8 @@ import java.util.List;
 @Table(name = "clients", indexes = {
     @Index(name = "idx_clients_freelance", columnList = "freelance_id"),
     @Index(name = "idx_clients_freelance_siren", columnList = "freelance_id, siren"),
-    @Index(name = "idx_clients_freelance_final", columnList = "freelance_id, is_final")
+    @Index(name = "idx_clients_freelance_final", columnList = "freelance_id, is_final"),
+    @Index(name = "idx_clients_freelance_company_name", columnList = "freelance_id, company_name")
 })
 @Getter
 @Setter

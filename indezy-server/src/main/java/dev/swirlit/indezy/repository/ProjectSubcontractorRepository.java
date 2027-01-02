@@ -11,6 +11,7 @@ import java.util.List;
 
 public interface ProjectSubcontractorRepository extends JpaRepository<ProjectSubcontractor, Long> {
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "project")
     List<ProjectSubcontractor> findByProjectIdOrderByIdAsc(Long projectId);
 
     @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "project")

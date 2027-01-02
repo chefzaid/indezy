@@ -212,31 +212,35 @@ public class InboundEmailService {
             data.path("bounce").path("type").asString("Email bounced"));
         String reason = rawReason != null && rawReason.length() > 255 ? rawReason.substring(0, 255) : rawReason;
         java.time.LocalDateTime now = java.time.LocalDateTime.now(clock.withZone(PARIS));
+        List<String> addresses = targets.stream()
+            .map(InboundEmailService::address)
+            .filter(addr -> !addr.isBlank())
+            .distinct()
+            .toList();
+        if (addresses.isEmpty()) {
+            return Outcome.IGNORED;
+        }
         Boolean updated = transactions.write(() -> {
-            boolean any = false;
-            for (String target : targets) {
-                String addr = address(target);
-                if (addr.isBlank()) {
-                    continue;
+            List<Contact> matched = repo.findByLowerEmailIn(addresses);
+            if (matched.isEmpty()) {
+                return false;
+            }
+            for (Contact contact : matched) {
+                if (complained) {
+                    contact.setEmailComplainedAt(now);
+                    contact.setDoNotContact(true);
+                } else {
+                    contact.setEmailBouncedAt(now);
+                    contact.setEmailBounceReason(reason);
                 }
-                for (Contact contact : repo.findByEmailIgnoreCase(addr)) {
-                    if (complained) {
-                        contact.setEmailComplainedAt(now);
-                        contact.setDoNotContact(true);
-                    } else {
-                        contact.setEmailBouncedAt(now);
-                        contact.setEmailBounceReason(reason);
-                    }
-                    repo.saveAndFlush(contact);
-                    if (prospectionSequences != null) {
-                        prospectionSequences.stopForContact(contact.getId(),
-                            complained ? dev.swirlit.indezy.model.enums.CampaignRecipientStatus.STOPPED_DNC :
-                                dev.swirlit.indezy.model.enums.CampaignRecipientStatus.OPTED_OUT);
-                    }
-                    any = true;
+                repo.saveAndFlush(contact);
+                if (prospectionSequences != null) {
+                    prospectionSequences.stopForContact(contact.getId(),
+                        complained ? dev.swirlit.indezy.model.enums.CampaignRecipientStatus.STOPPED_DNC :
+                            dev.swirlit.indezy.model.enums.CampaignRecipientStatus.OPTED_OUT);
                 }
             }
-            return any;
+            return true;
         });
         return Boolean.TRUE.equals(updated) ? Outcome.RECORDED : Outcome.IGNORED;
     }

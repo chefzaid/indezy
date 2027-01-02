@@ -156,7 +156,7 @@ class InboundEmailServiceTest {
         Contact c = new Contact();
         c.setId(30L);
         c.setEmail("bounced@esn.fr");
-        when(contacts.findByEmailIgnoreCase("bounced@esn.fr")).thenReturn(List.of(c));
+        when(contacts.findByLowerEmailIn(List.of("bounced@esn.fr"))).thenReturn(List.of(c));
 
         String bounceJson = "{\"type\":\"email.bounced\",\"data\":{\"to\":[\"B <bounced@esn.fr>\"]," +
             "\"bounce\":{\"message\":\"Mailbox full\"}}}";
@@ -219,7 +219,7 @@ class InboundEmailServiceTest {
         Contact bounced = new Contact();
         bounced.setId(44L);
         bounced.setEmail("long@x.fr");
-        when(contacts.findByEmailIgnoreCase("long@x.fr")).thenReturn(List.of(bounced));
+        when(contacts.findByLowerEmailIn(List.of("long@x.fr"))).thenReturn(List.of(bounced));
         String longMsg = "X".repeat(300);
         assertThat(service.receive(signed("{\"type\":\"email.bounced\",\"data\":{\"to\":[\"long@x.fr\"],\"bounce\":{\"message\":\"" +
             longMsg + "\"}}}")))

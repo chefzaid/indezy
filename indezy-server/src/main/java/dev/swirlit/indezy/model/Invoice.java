@@ -40,6 +40,7 @@ import java.util.List;
         @Index(name = "idx_invoices_client", columnList = "client_id"),
         @Index(name = "idx_invoices_project", columnList = "project_id"),
         @Index(name = "idx_invoices_activity_report", columnList = "activity_report_id"),
+        @Index(name = "idx_invoices_activity_report_status", columnList = "activity_report_id, status"),
         @Index(name = "idx_invoices_credited_invoice", columnList = "credited_invoice_id"),
         @Index(name = "idx_invoices_quote", columnList = "quote_id"),
         @Index(name = "idx_invoices_seller_logo", columnList = "seller_logo_id"),

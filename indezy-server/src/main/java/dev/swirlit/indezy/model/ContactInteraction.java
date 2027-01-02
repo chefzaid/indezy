@@ -27,6 +27,7 @@ import java.time.LocalDate;
 @Entity
 @Table(name = "contact_interactions", indexes = {
     @Index(name = "idx_contact_interactions_contact", columnList = "contact_id, occurred_on"),
+    @Index(name = "idx_contact_interactions_contact_created", columnList = "contact_id, created_at"),
     @Index(name = "idx_contact_interactions_occurred", columnList = "occurred_on"),
     @Index(name = "idx_contact_interactions_project", columnList = "project_id"),
     @Index(name = "idx_contact_interactions_project_occurred", columnList = "project_id, occurred_on"),

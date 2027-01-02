@@ -13,7 +13,8 @@ import lombok.Setter;
 @Table(name = "network_comment_likes",
     indexes = {
         @Index(name = "idx_network_comment_likes_post", columnList = "post_id"),
-        @Index(name = "idx_network_comment_likes_user", columnList = "user_id")
+        @Index(name = "idx_network_comment_likes_user", columnList = "user_id"),
+        @Index(name = "idx_network_comment_likes_user_created", columnList = "user_id, created_at")
     },
     uniqueConstraints = @UniqueConstraint(name = "uk_network_comment_likes", columnNames = {"comment_id", "user_id"}))
 @Getter
