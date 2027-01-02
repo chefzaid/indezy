@@ -25,6 +25,7 @@ public interface ContactInteractionRepository extends JpaRepository<ContactInter
     @EntityGraph(attributePaths = {"contact", "project"})
     List<ContactInteraction> findByContactIdOrderByOccurredOnDescIdDesc(Long contactId);
 
+    @EntityGraph(attributePaths = {"contact", "project"})
     List<ContactInteraction> findByContactIdInOrderByOccurredOnDescIdDesc(Collection<Long> contactIds);
 
     /** Each contact's exchanges, the latest first, read in one query per 1,000 contacts rather than one per contact. */
@@ -51,6 +52,7 @@ public interface ContactInteractionRepository extends JpaRepository<ContactInter
     List<ContactInteraction> findByProjectIdOrderByOccurredOnDescIdDesc(Long projectId);
 
     /** The exchanges with {@code contactIds} recorded after {@code since}. */
+    @EntityGraph(attributePaths = "contact")
     List<ContactInteraction> findByContactIdInAndCreatedAtAfter(Collection<Long> contactIds, java.time.LocalDateTime since);
 
     /** The emails these campaigns sent. */

@@ -29,6 +29,7 @@ import java.time.LocalDate;
     @Index(name = "idx_contact_interactions_contact", columnList = "contact_id, occurred_on"),
     @Index(name = "idx_contact_interactions_occurred", columnList = "occurred_on"),
     @Index(name = "idx_contact_interactions_project", columnList = "project_id"),
+    @Index(name = "idx_contact_interactions_project_occurred", columnList = "project_id, occurred_on"),
     @Index(name = "idx_contact_interactions_campaign", columnList = "campaign_id"),
     @Index(name = "idx_contact_interactions_cv_profile", columnList = "cv_profile_id"),
     @Index(name = "idx_contact_interactions_cv_version", columnList = "cv_version_id"),

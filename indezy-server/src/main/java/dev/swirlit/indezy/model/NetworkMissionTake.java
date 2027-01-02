@@ -13,6 +13,7 @@ import lombok.Setter;
 @Table(name = "network_mission_takes",
     indexes = {
         @Index(name = "idx_network_mission_takes_post", columnList = "post_id"),
+        @Index(name = "idx_network_mission_takes_post_named_created", columnList = "post_id, named, created_at"),
         @Index(name = "idx_network_mission_takes_project", columnList = "project_id"),
         @Index(name = "idx_network_mission_takes_user", columnList = "user_id")
     },

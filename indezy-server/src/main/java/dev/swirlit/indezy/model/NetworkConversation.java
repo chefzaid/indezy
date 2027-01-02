@@ -19,7 +19,10 @@ import java.time.LocalDateTime;
  */
 @Entity
 @Table(name = "network_conversations",
-    indexes = @Index(name = "idx_network_conversations_created_by_created", columnList = "created_by, created_at"),
+    indexes = {
+        @Index(name = "idx_network_conversations_created_by_created", columnList = "created_by, created_at"),
+        @Index(name = "idx_network_conversations_created_req_created", columnList = "created_by, request_status, created_at")
+    },
     uniqueConstraints = @UniqueConstraint(name = "uk_network_conversations_pair", columnNames = "pair_key"))
 @Getter
 @Setter

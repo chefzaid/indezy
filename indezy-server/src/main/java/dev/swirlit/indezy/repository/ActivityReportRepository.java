@@ -29,6 +29,7 @@ public interface ActivityReportRepository extends JpaRepository<ActivityReport, 
     List<ActivityReport> findByProjectFreelanceIdOrderByReportYearDescReportMonthDesc(Long freelanceId);
 
     /** Activity reports in a workspace validated by a person matching a contact's full name (for GDPR access export). */
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"project"})
     List<ActivityReport> findByProjectFreelanceIdAndValidatorNameIgnoreCaseOrderByReportYearDescReportMonthDesc(
         Long freelanceId, String validatorName);
 

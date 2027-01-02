@@ -14,14 +14,14 @@ import java.util.List;
 public interface OfferChangeRepository extends JpaRepository<OfferChange, Long> {
 
     /** The changes of these offers, the latest first. */
-    @Query("select c from OfferChange c where c.offer.id in :offerIds order by c.changedAt desc, c.id desc")
+    @Query("select c from OfferChange c join fetch c.offer where c.offer.id in :offerIds order by c.changedAt desc, c.id desc")
     List<OfferChange> findByOfferIds(@Param("offerIds") Collection<Long> offerIds);
 
-    @Modifying
     /** The offers with a recorded change. */
     @Query("select distinct c.offer.id from OfferChange c")
     List<Long> findChangedOfferIds();
 
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from OfferChange c where c.offer.id in :offerIds")
     int deleteByOfferIdIn(@Param("offerIds") Collection<Long> offerIds);
 }

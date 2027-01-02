@@ -11,6 +11,7 @@ import java.util.List;
 public interface ProjectNoteRepository extends JpaRepository<ProjectNote, Long> {
 
     /** Notes for a project, newest first, to render the journal timeline. */
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "project")
     List<ProjectNote> findByProjectIdOrderByCreatedAtDesc(Long projectId);
 
     /** Every note of a workspace with its opportunity and client, newest first, for the global search. */

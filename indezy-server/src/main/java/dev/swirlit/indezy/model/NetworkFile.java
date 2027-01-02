@@ -18,7 +18,9 @@ import lombok.Setter;
 @Entity
 @Table(name = "network_files", indexes = {
     @Index(name = "idx_network_files_post", columnList = "post_id"),
+    @Index(name = "idx_network_files_post_position", columnList = "post_id, position"),
     @Index(name = "idx_network_files_message", columnList = "message_id"),
+    @Index(name = "idx_network_files_message_position", columnList = "message_id, position"),
     @Index(name = "idx_network_files_owner", columnList = "owner_id"),
     @Index(name = "idx_network_files_owner_created", columnList = "owner_id, created_at"),
     @Index(name = "idx_network_files_created", columnList = "created_at"),

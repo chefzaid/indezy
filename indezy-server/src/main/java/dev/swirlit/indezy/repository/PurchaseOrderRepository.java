@@ -9,6 +9,7 @@ import java.util.Optional;
 public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Long> {
 
     /** A mission's orders and amendments, in the order they were written. */
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"project"})
     List<PurchaseOrder> findByProjectIdOrderByIdAsc(Long projectId);
 
     /** Every order and amendment of a workspace, for its alerts and the account data export. */
