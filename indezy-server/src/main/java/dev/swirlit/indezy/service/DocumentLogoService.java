@@ -78,7 +78,10 @@ public class DocumentLogoService {
         }
         MalwareScanner scanner = this.malwareScanner;
         if (scanner != null) {
-            scanner.scan(bytes);
+            scanner.scan(bytes).ifPresent(signature -> {
+                log.warn("Workspace {} uploaded a logo holding {}: refused", freelanceId, signature);
+                throw new IllegalArgumentException(MalwareScanner.refusal(signature));
+            });
         }
         NetworkImages.Image made;
         try {

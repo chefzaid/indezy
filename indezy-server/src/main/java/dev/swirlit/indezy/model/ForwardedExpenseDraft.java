@@ -18,6 +18,7 @@ import java.time.LocalDate;
 @Table(name = "forwarded_expense_drafts", indexes = {
     @Index(name = "idx_forwarded_expenses_freelance_status", columnList = "freelance_id, status"),
     @Index(name = "idx_forwarded_expenses_freelance_status_spent", columnList = "freelance_id, status, spent_on"),
+    @Index(name = "idx_forwarded_expenses_freelance_spent", columnList = "freelance_id, spent_on"),
     @Index(name = "idx_forwarded_expenses_freelance_sender", columnList = "freelance_id, sender_email"),
     @Index(name = "idx_forwarded_expenses_email_id", columnList = "inbound_email_id", unique = true),
     @Index(name = "idx_forwarded_expenses_receipt", columnList = "receipt_id")

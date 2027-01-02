@@ -16,6 +16,7 @@ public interface MissionLogEntryRepository extends JpaRepository<MissionLogEntry
     @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"project", "impactTags"})
     List<MissionLogEntry> findByFreelanceIdOrderByWeekStartDescIdDesc(Long freelanceId);
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"project", "impactTags"})
     @Query("SELECT e FROM MissionLogEntry e WHERE e.project.id = :projectId AND e.includeInCra = true " +
         "AND e.weekStart BETWEEN :from AND :to ORDER BY e.weekStart ASC, e.id ASC")
     List<MissionLogEntry> findForCraMonth(@Param("projectId") Long projectId,

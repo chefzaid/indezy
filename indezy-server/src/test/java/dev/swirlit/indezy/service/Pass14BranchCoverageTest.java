@@ -139,8 +139,8 @@ class Pass14BranchCoverageTest {
         c21.setLastName("Hopper");
         c21.setEmail("grace@acme.test");
         c21.setClient(client);
-        when(contacts.findById(20L)).thenReturn(Optional.of(c20));
-        when(contacts.findById(21L)).thenReturn(Optional.of(c21));
+        when(contacts.findWithClientById(20L)).thenReturn(Optional.of(c20));
+        when(contacts.findWithClientById(21L)).thenReturn(Optional.of(c21));
 
         Freelance fl = new Freelance();
         fl.setId(10L);

@@ -149,6 +149,7 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
     int clearSecondaryActivityValidator(@Param("contactIds") Collection<Long> contactIds);
 
     /** Projects where the given contact is assigned as primary or secondary CRA activity validator. */
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"activityValidator", "secondaryActivityValidator"})
     List<Project> findByActivityValidatorIdOrSecondaryActivityValidatorId(Long validatorId, Long secondaryValidatorId);
 
     /** Owner workspace of the project, used by access checks without loading the entity graph. */

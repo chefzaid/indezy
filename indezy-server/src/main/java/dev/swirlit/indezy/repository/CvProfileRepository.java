@@ -18,6 +18,9 @@ public interface CvProfileRepository extends JpaRepository<CvProfile, Long> {
 
     Optional<CvProfile> findByIdAndFreelanceId(Long id, Long freelanceId);
 
+    @Query("SELECT p.id FROM CvProfile p WHERE p.freelanceId = :freelanceId AND p.id IN :ids")
+    List<Long> findIdsByFreelanceIdAndIdIn(@Param("freelanceId") Long freelanceId, @Param("ids") java.util.Collection<Long> ids);
+
     Optional<CvProfile> findFirstByFreelanceIdAndDefaultProfileTrue(Long freelanceId);
 
     long countByFreelanceId(Long freelanceId);

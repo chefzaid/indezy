@@ -142,9 +142,12 @@ public class ContactEmailScheduleService {
                     profileIds.add(draft.cvProfileId());
                 }
             }
-            for (Long profileId : profileIds) {
-                if (!cvProfiles.exists(freelanceId, profileId)) {
-                    throw new ResourceNotFoundException("CV profile not found: " + profileId);
+            if (!profileIds.isEmpty()) {
+                java.util.Set<Long> found = cvProfiles.existingIds(freelanceId, profileIds);
+                for (Long profileId : profileIds) {
+                    if (!found.contains(profileId)) {
+                        throw new ResourceNotFoundException("CV profile not found: " + profileId);
+                    }
                 }
             }
         }

@@ -14,7 +14,8 @@ import lombok.Setter;
 @Entity
 @Table(name = "campaign_sequence_steps", indexes = {
     @Index(name = "idx_campaign_seq_steps_campaign", columnList = "campaign_id, step_order"),
-    @Index(name = "idx_campaign_seq_steps_freelance", columnList = "freelance_id")
+    @Index(name = "idx_campaign_seq_steps_freelance", columnList = "freelance_id"),
+    @Index(name = "idx_campaign_seq_steps_freelance_camp_order", columnList = "freelance_id, campaign_id, step_order")
 })
 @Getter
 @Setter

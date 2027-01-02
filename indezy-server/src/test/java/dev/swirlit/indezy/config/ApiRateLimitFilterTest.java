@@ -262,6 +262,16 @@ class ApiRateLimitFilterTest {
                 .as("GET %s", heavyGet)
                 .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
         }
+        assertThat(ApiRateLimitFilter.redactPath("   ")).isEqualTo("/");
+        assertThat(ApiRateLimitFilter.redactPath("/network/posts/123/comments")).isEqualTo("/network/posts/...");
+        assertThat(ApiRateLimitFilter.redactPath("/public/token.with.dots")).isEqualTo("/public/...");
+        assertThat(ApiRateLimitFilter.redactPath("/public/" + "a".repeat(25))).isEqualTo("/public/...");
+        assertThat(ApiRateLimitFilter.classify(request("GET", "/api/network/events", "1.2.3.4"), "/network/events"))
+            .isEqualTo(ApiRateLimitFilter.Tier.GENERAL);
+        assertThat(ApiRateLimitFilter.classify(request("PUT", "/api/network/posts/4/like", "1.2.3.4"), "/network/posts/4/like"))
+            .isEqualTo(ApiRateLimitFilter.Tier.GENERAL);
+        assertThat(ApiRateLimitFilter.classify(request("DELETE", "/api/network/posts/4/like", "1.2.3.4"), "/network/posts/4/like"))
+            .isEqualTo(ApiRateLimitFilter.Tier.GENERAL);
     }
 
     @Test

@@ -41,6 +41,7 @@ public interface ActivityReportRepository extends JpaRepository<ActivityReport, 
     int anonymizeValidatorNames(@Param("freelanceId") Long freelanceId, @Param("names") Collection<String> names,
                                 @Param("placeholder") String placeholder);
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"project", "project.client", "project.freelance"})
     Optional<ActivityReport> findByValidationTokenHash(String validationTokenHash);
 
     /** Removes a project's reports, with their days, before the project itself is deleted. */

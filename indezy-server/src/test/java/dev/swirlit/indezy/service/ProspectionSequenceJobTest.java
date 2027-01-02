@@ -125,7 +125,7 @@ class ProspectionSequenceJobTest {
         when(recipients.findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(eq(CampaignRecipientStatus.ACTIVE), eq(NOW), any()))
             .thenReturn(List.of(r));
         when(recipients.findById(1L)).thenReturn(Optional.of(r));
-        when(contacts.findById(100L)).thenReturn(Optional.of(activeContact()));
+        when(contacts.findWithClientById(100L)).thenReturn(Optional.of(activeContact()));
         when(freelances.findById(7L)).thenReturn(Optional.of(freelance()));
         when(users.findByEmail("alice@indezy.test")).thenReturn(Optional.of(activeUser()));
         when(interactions.findByContactIdOrderByOccurredOnDescIdDesc(100L)).thenReturn(List.of());
@@ -156,7 +156,7 @@ class ProspectionSequenceJobTest {
         when(recipients.findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(eq(CampaignRecipientStatus.ACTIVE), eq(NOW), any()))
             .thenReturn(List.of(r));
         when(recipients.findById(2L)).thenReturn(Optional.of(r));
-        when(contacts.findById(100L)).thenReturn(Optional.of(activeContact()));
+        when(contacts.findWithClientById(100L)).thenReturn(Optional.of(activeContact()));
         when(freelances.findById(7L)).thenReturn(Optional.of(freelance()));
         when(users.findByEmail("alice@indezy.test")).thenReturn(Optional.of(activeUser()));
         when(interactions.findByContactIdOrderByOccurredOnDescIdDesc(100L)).thenReturn(List.of());
@@ -186,18 +186,18 @@ class ProspectionSequenceJobTest {
 
         Contact noEmail = activeContact();
         noEmail.setEmail(" ");
-        when(contacts.findById(100L)).thenReturn(Optional.of(noEmail));
+        when(contacts.findWithClientById(100L)).thenReturn(Optional.of(noEmail));
 
         Contact cReplied = activeContact();
         cReplied.setId(101L);
-        when(contacts.findById(101L)).thenReturn(Optional.of(cReplied));
+        when(contacts.findWithClientById(101L)).thenReturn(Optional.of(cReplied));
         ContactInteraction manual = new ContactInteraction();
         manual.setCreatedAt(LocalDateTime.of(2026, 10, 12, 10, 0));
         when(interactions.findByContactIdOrderByOccurredOnDescIdDesc(101L)).thenReturn(List.of(manual));
 
         Contact cInactive = activeContact();
         cInactive.setId(102L);
-        when(contacts.findById(102L)).thenReturn(Optional.of(cInactive));
+        when(contacts.findWithClientById(102L)).thenReturn(Optional.of(cInactive));
         Freelance f8 = new Freelance();
         f8.setId(8L);
         f8.setEmail("disabled@indezy.test");
@@ -222,7 +222,7 @@ class ProspectionSequenceJobTest {
         when(recipients.findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(eq(CampaignRecipientStatus.ACTIVE), eq(NOW), any()))
             .thenReturn(List.of(capped));
         when(recipients.findById(6L)).thenReturn(Optional.of(capped));
-        when(contacts.findById(100L)).thenReturn(Optional.of(activeContact()));
+        when(contacts.findWithClientById(100L)).thenReturn(Optional.of(activeContact()));
         when(freelances.findById(7L)).thenReturn(Optional.of(freelance()));
         when(users.findByEmail("alice@indezy.test")).thenReturn(Optional.of(activeUser()));
         when(interactions.findByContactIdOrderByOccurredOnDescIdDesc(100L)).thenReturn(List.of());
@@ -244,7 +244,7 @@ class ProspectionSequenceJobTest {
         when(recipients.findById(7L)).thenThrow(new org.springframework.orm.ObjectOptimisticLockingFailureException(
             CampaignRecipient.class, 7L));
         when(recipients.findById(8L)).thenReturn(Optional.of(next));
-        when(contacts.findById(100L)).thenReturn(Optional.of(activeContact()));
+        when(contacts.findWithClientById(100L)).thenReturn(Optional.of(activeContact()));
         when(freelances.findById(7L)).thenReturn(Optional.of(freelance()));
         when(users.findByEmail("alice@indezy.test")).thenReturn(Optional.of(activeUser()));
         when(interactions.findByContactIdOrderByOccurredOnDescIdDesc(100L)).thenReturn(List.of());
@@ -276,7 +276,7 @@ class ProspectionSequenceJobTest {
         when(recipients.findById(13L)).thenReturn(Optional.of(futureSlot));
         when(recipients.findById(14L)).thenReturn(Optional.of(noFreelance));
 
-        when(contacts.findById(100L)).thenReturn(Optional.of(activeContact()));
+        when(contacts.findWithClientById(100L)).thenReturn(Optional.of(activeContact()));
         when(freelances.findById(7L)).thenReturn(Optional.of(freelance()));
         when(freelances.findById(999L)).thenReturn(Optional.empty());
         User englishOwner = activeUser();

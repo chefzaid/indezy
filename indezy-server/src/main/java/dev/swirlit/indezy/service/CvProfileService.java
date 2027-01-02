@@ -197,6 +197,15 @@ public class CvProfileService {
         return profiles.findByIdAndFreelanceId(id, freelanceId).isPresent();
     }
 
+    /** Which of {@code ids} belong to workspace {@code freelanceId}, checked in a single query. */
+    @Transactional(readOnly = true)
+    public java.util.Set<Long> existingIds(Long freelanceId, java.util.Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return java.util.Set.of();
+        }
+        return java.util.Set.copyOf(profiles.findIdsByFreelanceIdAndIdIn(freelanceId, ids));
+    }
+
     /** Whether the workspace has this profile and it is not archived. */
     @Transactional(readOnly = true)
     public boolean existsActive(Long freelanceId, Long id) {

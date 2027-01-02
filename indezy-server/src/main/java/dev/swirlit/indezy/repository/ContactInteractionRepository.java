@@ -87,6 +87,7 @@ public interface ContactInteractionRepository extends JpaRepository<ContactInter
     /** The emails Indezy sent for workspace {@code freelanceId} since {@code since}. */
     long countByContactFreelanceIdAndEmailSentAtAfter(Long freelanceId, Instant since);
 
+    @EntityGraph(attributePaths = {"contact", "contact.freelance", "project"})
     Optional<ContactInteraction> findByEmailToken(String emailToken);
 
     /** Counts an opening of a tracked email in the database itself, the first one's time kept. */
@@ -95,8 +96,10 @@ public interface ContactInteractionRepository extends JpaRepository<ContactInter
         "WHERE i.id = :id")
     int emailOpened(@Param("id") Long id, @Param("now") Instant now);
 
+    @EntityGraph(attributePaths = {"contact", "contact.freelance", "project"})
     Optional<ContactInteraction> findByObjectionToken(String objectionToken);
 
+    @EntityGraph(attributePaths = {"contact", "contact.freelance", "project"})
     Optional<ContactInteraction> findByReplyToken(String replyToken);
 
     boolean existsByInboundEmailId(String inboundEmailId);

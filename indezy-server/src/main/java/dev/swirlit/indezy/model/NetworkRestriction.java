@@ -14,7 +14,10 @@ import lombok.Setter;
 /** A member muting or blocking another, by account id; only the member who set it sees it. */
 @Entity
 @Table(name = "network_restrictions",
-    indexes = @Index(name = "idx_network_restrictions_target", columnList = "target_id"),
+    indexes = {
+        @Index(name = "idx_network_restrictions_target", columnList = "target_id"),
+        @Index(name = "idx_network_restrictions_target_kind", columnList = "target_id, kind")
+    },
     uniqueConstraints = @UniqueConstraint(name = "uk_network_restrictions", columnNames = {"owner_id", "target_id", "kind"}))
 @Getter
 @Setter

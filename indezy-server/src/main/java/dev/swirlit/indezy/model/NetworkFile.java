@@ -25,6 +25,7 @@ import lombok.Setter;
     @Index(name = "idx_network_files_owner_created", columnList = "owner_id, created_at"),
     @Index(name = "idx_network_files_created", columnList = "created_at"),
     @Index(name = "idx_network_files_held", columnList = "held_id"),
+    @Index(name = "idx_network_files_held_position", columnList = "held_id, position"),
     @Index(name = "idx_network_files_draft", columnList = "draft_id"),
     @Index(name = "idx_network_files_draft_position", columnList = "draft_id, position")
 })

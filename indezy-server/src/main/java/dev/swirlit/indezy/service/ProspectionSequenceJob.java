@@ -104,7 +104,7 @@ public class ProspectionSequenceJob {
             r.getNextSendAt() == null || r.getNextSendAt().isAfter(now)) {
             return null;
         }
-        Contact contact = contacts.findById(r.getContactId()).orElse(null);
+        Contact contact = contacts.findWithClientById(r.getContactId()).orElse(null);
         if (contact == null || !ProspectionSequenceService.isContactable(contact)) {
             r.setStatus(CampaignRecipientStatus.STOPPED_DNC);
             r.setNextSendAt(null);

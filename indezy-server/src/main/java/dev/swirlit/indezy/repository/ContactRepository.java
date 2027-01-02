@@ -32,6 +32,10 @@ public interface ContactRepository extends JpaRepository<Contact, Long> {
     @Query("SELECT c FROM Contact c JOIN FETCH c.client WHERE c.id IN :ids AND c.freelance.id = :freelanceId")
     List<Contact> findWithClientByIdInAndFreelanceId(@Param("ids") java.util.Collection<Long> ids, @Param("freelanceId") Long freelanceId);
 
+    /** Loads a single contact with its company fetched in one query to avoid a lazy follow-up query. */
+    @Query("SELECT c FROM Contact c LEFT JOIN FETCH c.client WHERE c.id = :id")
+    Optional<Contact> findWithClientById(@Param("id") Long id);
+
     /** Which of these lower-case emails the workspace's contacts have, case aside: {@code Marie@Acme.fr} is {@code marie@acme.fr}. */
     @Query("SELECT DISTINCT LOWER(c.email) FROM Contact c WHERE c.freelance.id = :freelanceId AND LOWER(c.email) IN :emails")
     List<String> findLowerEmailsIn(@Param("freelanceId") Long freelanceId, @Param("emails") Collection<String> emails);

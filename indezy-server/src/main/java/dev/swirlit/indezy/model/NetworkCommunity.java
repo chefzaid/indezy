@@ -11,6 +11,7 @@ import lombok.Setter;
 @Entity
 @Table(name = "network_communities", indexes = {
     @Index(name = "idx_network_communities_creator", columnList = "creator_id"),
+    @Index(name = "idx_network_communities_creator_created", columnList = "creator_id, created_at"),
     @Index(name = "idx_network_communities_pinned_post", columnList = "pinned_post_id"),
     @Index(name = "idx_network_communities_private", columnList = "private_community")
 })

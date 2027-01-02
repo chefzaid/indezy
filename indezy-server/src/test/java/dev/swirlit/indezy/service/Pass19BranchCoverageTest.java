@@ -148,10 +148,10 @@ class Pass19BranchCoverageTest {
         owner.setEmail("owner@indezy.test");
         when(users.findByEmail("owner@indezy.test")).thenReturn(Optional.of(owner));
 
-        when(contacts.findById(102L)).thenReturn(Optional.of(contact(102L, "Dnc", "User", "dnc@test.example", true)));
-        when(contacts.findById(103L)).thenReturn(Optional.of(contact(103L, "No", "Owner", "no@test.example", false)));
-        when(contacts.findById(104L)).thenReturn(Optional.of(contact(104L, "Rep", "Lied", "rep@test.example", false)));
-        when(contacts.findById(105L)).thenReturn(Optional.of(contact(105L, "No", "Step", "ns@test.example", false)));
+        when(contacts.findWithClientById(102L)).thenReturn(Optional.of(contact(102L, "Dnc", "User", "dnc@test.example", true)));
+        when(contacts.findWithClientById(103L)).thenReturn(Optional.of(contact(103L, "No", "Owner", "no@test.example", false)));
+        when(contacts.findWithClientById(104L)).thenReturn(Optional.of(contact(104L, "Rep", "Lied", "rep@test.example", false)));
+        when(contacts.findWithClientById(105L)).thenReturn(Optional.of(contact(105L, "No", "Step", "ns@test.example", false)));
 
         ContactInteraction replyEx = new ContactInteraction();
         replyEx.setCreatedAt(LocalDateTime.of(2026, 8, 2, 10, 0));
@@ -202,11 +202,11 @@ class Pass19BranchCoverageTest {
         owner.setLanguagePreference("en");
         when(users.findByEmail("owner@indezy.test")).thenReturn(Optional.of(owner));
 
-        when(contacts.findById(106L)).thenReturn(Optional.of(contact(106L, "Alice", "Dupont", "alice@test.example", false)));
-        when(contacts.findById(107L)).thenReturn(Optional.of(contact(107L, "Bob", "Martin", "bob@test.example", false)));
-        when(contacts.findById(108L)).thenReturn(Optional.of(contact(108L, "Err", "Dnc", "errdnc@test.example", false)));
-        when(contacts.findById(109L)).thenReturn(Optional.of(contact(109L, "Err", "Defer", "errdef@test.example", false)));
-        when(contacts.findById(110L)).thenReturn(Optional.of(contact(110L, "Err", "Rt", "errrt@test.example", false)));
+        when(contacts.findWithClientById(106L)).thenReturn(Optional.of(contact(106L, "Alice", "Dupont", "alice@test.example", false)));
+        when(contacts.findWithClientById(107L)).thenReturn(Optional.of(contact(107L, "Bob", "Martin", "bob@test.example", false)));
+        when(contacts.findWithClientById(108L)).thenReturn(Optional.of(contact(108L, "Err", "Dnc", "errdnc@test.example", false)));
+        when(contacts.findWithClientById(109L)).thenReturn(Optional.of(contact(109L, "Err", "Defer", "errdef@test.example", false)));
+        when(contacts.findWithClientById(110L)).thenReturn(Optional.of(contact(110L, "Err", "Rt", "errrt@test.example", false)));
 
         CampaignSequenceStep step1 = step(1, 0, "Hello {{firstName}}", "Hi {{fullName}} at {{company}}", true);
         CampaignSequenceStep step2 = step(2, 3, "Follow-up", "Ping", false);

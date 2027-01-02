@@ -21,6 +21,7 @@ import java.math.BigDecimal;
     @Index(name = "idx_project_subcontractors_project", columnList = "project_id"),
     @Index(name = "idx_project_subcontractors_freelance", columnList = "freelance_id"),
     @Index(name = "idx_project_subcontractors_freelance_partner", columnList = "freelance_id, partner_name"),
+    @Index(name = "idx_project_subcontractors_freelance_project", columnList = "freelance_id, project_id"),
     @Index(name = "idx_project_subcontractors_contact", columnList = "contact_id"),
     @Index(name = "idx_project_subcontractors_member", columnList = "network_member_id")
 })

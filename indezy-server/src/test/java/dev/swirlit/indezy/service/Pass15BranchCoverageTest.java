@@ -298,7 +298,7 @@ class Pass15BranchCoverageTest {
         when(recipients.findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(eq(CampaignRecipientStatus.ACTIVE), eq(NOW), any()))
             .thenReturn(List.of(missingContact));
         when(recipients.findById(1L)).thenReturn(Optional.of(missingContact));
-        when(contacts.findById(999L)).thenReturn(Optional.empty());
+        when(contacts.findWithClientById(999L)).thenReturn(Optional.empty());
         assertThat(job.dispatchDue()).isZero();
         assertThat(missingContact.getStatus()).isEqualTo(CampaignRecipientStatus.STOPPED_DNC);
 
@@ -315,7 +315,7 @@ class Pass15BranchCoverageTest {
         when(recipients.findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(eq(CampaignRecipientStatus.ACTIVE), eq(NOW), any()))
             .thenReturn(List.of(dncRecip));
         when(recipients.findById(2L)).thenReturn(Optional.of(dncRecip));
-        when(contacts.findById(100L)).thenReturn(Optional.of(dnc));
+        when(contacts.findWithClientById(100L)).thenReturn(Optional.of(dnc));
         assertThat(job.dispatchDue()).isZero();
         assertThat(dncRecip.getStatus()).isEqualTo(CampaignRecipientStatus.STOPPED_DNC);
 
@@ -338,7 +338,7 @@ class Pass15BranchCoverageTest {
         when(recipients.findByStatusAndNextSendAtBeforeOrderByNextSendAtAsc(eq(CampaignRecipientStatus.ACTIVE), eq(NOW), any()))
             .thenReturn(List.of(noStep));
         when(recipients.findById(3L)).thenReturn(Optional.of(noStep));
-        when(contacts.findById(101L)).thenReturn(Optional.of(reachable));
+        when(contacts.findWithClientById(101L)).thenReturn(Optional.of(reachable));
         when(steps.findByCampaignIdOrderByStepOrderAsc(5L)).thenReturn(List.of());
         assertThat(job.dispatchDue()).isZero();
         assertThat(noStep.getStatus()).isEqualTo(CampaignRecipientStatus.COMPLETED);
