@@ -29,14 +29,21 @@ import { QuoteService } from '../../services/quote/quote.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
-import { documentLanguage } from '../../shared/locale/app-locale';
-import { copyExtension, saveBlob } from '../../shared/utils/download-file';
+import { saveBlob } from '../../shared/utils/download-file';
 import { InvoiceDateDialogComponent, InvoiceDateDialogData } from '../invoices/date-dialog/invoice-date-dialog.component';
 import { InvoiceDraftDialogComponent, InvoiceDraftDialogData } from '../invoices/draft-dialog/invoice-draft-dialog.component';
 import { changedMeanwhile } from '../invoices/invoice-errors';
 import { quoteErrorKey } from './quote-errors';
 import { ClientEmailDialogComponent, ClientEmailDialogData } from '../../shared/components/client-email-dialog/client-email-dialog.component';
 import { quoteFollowUp } from './quote-follow-up';
+import {
+  buildDuplicateQuoteDraft,
+  buildProjectQuoteDraft,
+  buildQuoteEmailDialogData,
+  computeQuoteFacets,
+  filterQuotes,
+  formatQuoteDownloadName
+} from './quote-list.util';
 import { countKey } from '../../shared/utils/count-key';
 
 export type QuoteFilter = 'ALL' | 'DRAFT' | 'SENT' | 'EXPIRED' | 'ACCEPTED' | 'REFUSED';
@@ -113,42 +120,18 @@ export class QuotesComponent implements OnInit {
   hasActiveFilters = false;
 
   private recompute(): void {
-    const all = this._quotes;
-    this.years = [...new Set(all
-      .map(quote => Number((quote.issueDate ?? quote.createdAt ?? '').slice(0, 4)))
-      .filter(y => Number.isFinite(y) && y > 0))].sort((a, b) => b - a);
-    this.clientNames = [...new Set(all.map(quote => quote.clientName).filter((name): name is string => !!name))]
-      .sort((a, b) => a.localeCompare(b));
-    this.pending = all
-      .filter(quote => quote.status === 'SENT' && !quote.expired && (!quote.currency || quote.currency === 'EUR'))
-      .reduce((sum, quote) => sum + quote.totalExcludingVat, 0);
-    const answered = all.filter(quote => quote.status === 'ACCEPTED' || quote.status === 'REFUSED');
-    this.acceptanceRate = answered.length === 0 ? null :
-      Math.round(100 * answered.filter(quote => quote.status === 'ACCEPTED').length / answered.length);
+    const facets = computeQuoteFacets(this._quotes);
+    this.years = facets.years;
+    this.clientNames = facets.clientNames;
+    this.pending = facets.pending;
+    this.acceptanceRate = facets.acceptanceRate;
     this.recomputeView();
   }
 
   recomputeView(): void {
     const q = this.searchQuery.trim().toLowerCase();
     this.hasActiveFilters = this.filter !== 'ALL' || !!q || this.selectedYear !== '' || !!this.selectedClient;
-    this.shown = this._quotes.filter(quote => {
-      const statusOk = this.filter === 'ALL'
-        || (this.filter === 'EXPIRED' ? quote.expired : this.filter === 'SENT' ? quote.status === 'SENT' && !quote.expired : quote.status === this.filter);
-      if (!statusOk) {
-        return false;
-      }
-      if (this.selectedYear !== '' && Number((quote.issueDate ?? quote.createdAt ?? '').slice(0, 4)) !== this.selectedYear) {
-        return false;
-      }
-      if (this.selectedClient && quote.clientName !== this.selectedClient) {
-        return false;
-      }
-      if (!q) {
-        return true;
-      }
-      return [quote.number, quote.clientName, quote.projectRole, quote.notes]
-        .filter(Boolean).join(' ').toLowerCase().includes(q);
-    });
+    this.shown = filterQuotes(this._quotes, this.filter, this.searchQuery, this.selectedYear, this.selectedClient);
     const maxPage = Math.max(0, Math.ceil(this.shown.length / this.pageSize) - 1);
     this.safePageIndex = Math.min(this.pageIndex, maxPage);
     this.pagedShown = this.shown.slice(this.safePageIndex * this.pageSize, (this.safePageIndex + 1) * this.pageSize);
@@ -182,23 +165,7 @@ export class QuotesComponent implements OnInit {
 
   /** Opens a new quote draft prefilled from an existing quote so recurring proposals take one click. */
   duplicate(quote: Quote): void {
-    const draft: QuoteDraft = {
-      clientId: quote.clientId,
-      projectId: quote.projectId,
-      language: quote.language,
-      currency: quote.currency,
-      validityDays: quote.validityDays,
-      depositPercent: quote.depositPercent,
-      notes: quote.notes,
-      lines: quote.lines.map(line => ({
-        description: line.description,
-        quantity: line.quantity,
-        unitPrice: line.unitPrice,
-        vatRate: line.vatRate,
-        ...(line.unitCode ? { unitCode: line.unitCode } : {})
-      }))
-    };
-    this.write(undefined, draft);
+    this.write(undefined, buildDuplicateQuoteDraft(quote));
   }
 
   ngOnInit(): void {
@@ -249,23 +216,10 @@ export class QuotesComponent implements OnInit {
     this.projectService.getByFreelanceId(freelanceId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: projects => {
         const project = projects.find(item => item.id === projectId);
-        const clientId = project?.middlemanId ?? project?.clientId;
-        if (!project || !clientId) {
+        const draft = project ? buildProjectQuoteDraft(project, this.billing, this.translate) : null;
+        if (!draft) {
           return;
         }
-        const unitPrice = project.pricingKind === 'FORFAIT'
-          ? (project.fixedBudget ?? 0)
-          : (project.dailyRate || 0);
-        const language = documentLanguage(this.translate);
-        const vatRate = this.billing?.vatExempt === false ? this.billing.vatRate ?? 20 : 0;
-        const draft: QuoteDraft = {
-          clientId,
-          projectId: project.id,
-          language,
-          validityDays: 30,
-          depositPercent: project.pricingKind === 'FORFAIT' ? 30 : null,
-          lines: [{ description: project.role, quantity: 1, unitPrice, vatRate }]
-        };
         void this.router.navigate([], { relativeTo: this.route, queryParams: { newForProject: null }, queryParamsHandling: 'merge', replaceUrl: true });
         this.write(undefined, draft);
       }
@@ -326,30 +280,7 @@ export class QuotesComponent implements OnInit {
 
   /** Opens an email dialog that sends the finalized quote with its PDF (and terms) automatically attached. */
   sendByEmail(quote: Quote): void {
-    const number = quote.number ?? `#${quote.id}`;
-    const en = quote.language === 'EN';
-    const locale = en ? 'en-GB' : 'fr-FR';
-    const amount = new Intl.NumberFormat(locale, { style: 'currency', currency: quote.currency ?? 'EUR' }).format(quote.total);
-    const validUntil = quote.validUntil ?
-      new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(`${quote.validUntil}T12:00:00`)) : '';
-    const roleSuffix = quote.projectRole ? ` — ${quote.projectRole}` : '';
-    const data: ClientEmailDialogData = {
-      title: this.translate.instant('quotes.sendEmailTitle', { number }),
-      clientId: quote.clientId,
-      projectId: quote.projectId ?? null,
-      language: en ? 'EN' : 'FR',
-      attachmentHintKey: 'quotes.pdfAttachedHint',
-      deliver: (contactId, { subject, body }) => this.quoteService.sendByEmail(quote.id, { contactId, subject, body, copy: true }),
-      write: (firstName, signature) => {
-        const greeting = en ? `Hello${firstName ? ' ' + firstName : ''},` : `Bonjour${firstName ? ' ' + firstName : ''},`;
-        const validPart = validUntil ? (en ? ` (valid until ${validUntil})` : ` (valable jusqu'au ${validUntil})`) : '';
-        const subject = en ? `Quote ${number}${roleSuffix}` : `Devis ${number}${roleSuffix}`;
-        const body = en
-          ? `${greeting}\n\nPlease find attached quote ${number} for ${amount}${validPart}.\n\nPlease do not hesitate to reach out if you have any questions.\n\nKind regards,\n${signature}`.trimEnd()
-          : `${greeting}\n\nVeuillez trouver ci-joint le devis ${number} d'un montant de ${amount}${validPart}.\n\nN'hésitez pas à revenir vers moi pour toute question.\n\nBien cordialement,\n${signature}`.trimEnd();
-        return { subject, body };
-      }
-    };
+    const data = buildQuoteEmailDialogData(quote, this.translate, this.quoteService);
     this.dialog.open<ClientEmailDialogComponent, ClientEmailDialogData, unknown>(ClientEmailDialogComponent,
       { data, width: '640px', maxWidth: '95vw', autoFocus: 'first-tabbable' });
   }
@@ -464,10 +395,9 @@ export class QuotesComponent implements OnInit {
   }
 
   download(quote: Quote, word = false): void {
-    const english = quote.language === 'EN';
     (word ? this.quoteService.downloadDocx(quote.id) : this.quoteService.downloadPdf(quote.id))
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: blob => saveBlob(blob, `${english ? 'quote' : 'devis'}-${quote.number ?? (english ? 'draft-' : 'brouillon-') + quote.id}.${word ? copyExtension(blob) : 'pdf'}`),
+        next: blob => saveBlob(blob, formatQuoteDownloadName(quote, word, blob)),
         error: () => this.notifications.error(word ? 'invoices.wordError' : 'quotes.pdfError')
       });
   }

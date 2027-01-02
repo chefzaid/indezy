@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, Injector, Input, OnInit, ViewChild, afterNextRender, inject, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription, debounce, of, timer } from 'rxjs';
@@ -48,8 +47,8 @@ import {
 import { ProjectDto, User, FreelanceDto, ProjectStatus, PROJECT_STATUS_COLORS, DEFAULT_DAYS_PER_YEAR } from '../../../models';
 import { TravelMode, CommuteInfoDto } from '../../../models/commute.models';
 import { KeyboardShortcutsService } from '../../../shared/shortcuts/keyboard-shortcuts.service';
-import { saveBlob } from '../../../shared/utils/download-file';
 import { IdSelection } from '../../../shared/utils/id-selection';
+import { countKey } from '../../../shared/utils/count-key';
 import { filtersFromParams, filtersToParams } from '../../../services/project/project-filter-url';
 import { ProjectSelectionBarComponent } from '../../project-selection-bar/project-selection-bar.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
@@ -67,9 +66,12 @@ import { ProjectNetCalculatorBarComponent } from './net-calculator-bar/project-n
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { SkillNamesService } from '../../../services/skill/skill-names.service';
 import { SkillNames } from '../../../shared/utils/skill-names';
-import { RenameTagDialogComponent, RenameTagResult } from '../rename-tag-dialog/rename-tag-dialog.component';
 import { TRANSLATED_PAGINATOR } from '../../../shared/i18n/translated-paginator-intl';
-import { countKey } from '../../../shared/utils/count-key';
+import {
+  confirmAndDeleteListedProject,
+  exportProjectsYearlySummary,
+  openProjectListRenameTagDialog
+} from './project-list-actions.helper';
 
 @Component({
   providers: [TRANSLATED_PAGINATOR],
@@ -344,40 +346,20 @@ export class ProjectListComponent implements OnInit {
   }
 
   deleteProject(projectId: number): void {
-    this.confirmDialog.confirm({
-      messageKey: 'projects.deleteConfirm',
-      danger: true
-    }).subscribe(confirmed => {
-      if (!confirmed) {
-        return;
-      }
-      this.projectService.delete(projectId).subscribe({
-        next: () => {
-          this.projects = this.projects.filter(p => p.id !== projectId);
-          this.selection.retain(this.projects.map(project => project.id));
-          const pageIndex = this.pageIndex;
-          this.applyFilters();
-          this.pageIndex = pageIndex;
-          this.updatePage();
-          this.notificationService.success('projects.deleteSuccess');
-        },
-        error: (error) => {
-          this.notificationService.error('projects.deleteError');
-          console.error('Error deleting project:', error);
-        }
-      });
+    confirmAndDeleteListedProject(this.confirmDialog, this.projectService, this.notificationService, projectId, () => {
+      this.projects = this.projects.filter(p => p.id !== projectId);
+      this.selection.retain(this.projects.map(project => project.id));
+      const pageIndex = this.pageIndex;
+      this.applyFilters();
+      this.pageIndex = pageIndex;
+      this.updatePage();
     });
   }
 
   /** Downloads a CSV summary of the chosen year's (or all) projects for the accountant, in the interface's language. */
   exportSummary(year: number | null = new Date().getFullYear()): void {
     if (!this.currentUser?.id) {return;}
-
-    const language = this.translate.getCurrentLang() === 'en' ? 'EN' : 'FR';
-    this.projectService.downloadYearlySummary(this.currentUser.id, year, language).subscribe({
-      next: (blob) => saveBlob(blob, `indezy-summary-${year ?? 'all'}.csv`),
-      error: () => this.notificationService.error('projects.exportError')
-    });
+    exportProjectsYearlySummary(this.projectService, this.notificationService, this.translate, this.currentUser.id, year);
   }
 
   getWorkModeLabel(workMode: string): string {
@@ -478,23 +460,8 @@ export class ProjectListComponent implements OnInit {
     if (tags.length === 0 || !freelanceId) {
       return;
     }
-    this.dialog.open(RenameTagDialogComponent, { data: { tags }, width: '440px', maxWidth: '95vw', autoFocus: false })
-      .afterClosed()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((result: RenameTagResult | undefined) => {
-        if (!result) {
-          return;
-        }
-        this.projectService.renameTag(freelanceId, result.from, result.to)
-          .pipe(takeUntilDestroyed(this.destroyRef))
-          .subscribe({
-            next: count => {
-              this.notificationService.success(countKey('projects.skills.renameSuccess', count), 3000, { count });
-              this.loadProjects();
-            },
-            error: (error: HttpErrorResponse) =>
-              this.notificationService.error(error.status === 400 ? 'projects.skills.renameRefused' : 'projects.skills.renameError')
-          });
-      });
+    openProjectListRenameTagDialog(this.dialog, this.projectService, this.notificationService, this.destroyRef, freelanceId, tags, () => {
+      this.loadProjects();
+    });
   }
 }

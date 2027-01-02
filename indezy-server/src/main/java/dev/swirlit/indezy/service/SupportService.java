@@ -10,8 +10,6 @@ import dev.swirlit.indezy.mail.MailException;
 import dev.swirlit.indezy.mail.ResendMailer;
 import dev.swirlit.indezy.mail.SupportAnswerEmailComposer;
 import dev.swirlit.indezy.media.MalwareScanner;
-import dev.swirlit.indezy.media.NetworkDocuments;
-import dev.swirlit.indezy.media.NetworkImages;
 import dev.swirlit.indezy.model.SupportAttachment;
 import dev.swirlit.indezy.model.SupportMessage;
 import dev.swirlit.indezy.model.SupportRequest;
@@ -20,7 +18,6 @@ import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.repository.SupportAttachmentRepository;
 import dev.swirlit.indezy.repository.SupportMessageRepository;
 import dev.swirlit.indezy.repository.SupportRequestRepository;
-import dev.swirlit.indezy.util.AttachmentTypes;
 import dev.swirlit.indezy.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -207,96 +204,21 @@ public class SupportService {
      * drawn or scanned outside any transaction.
      */
     public SupportDtos.Attachment attach(Long userId, Long requestId, String originalName, byte[] bytes) {
-        transactions.read(() -> {
-            open(userId, requestId);
-            return null;
-        });
-        if (bytes == null || bytes.length == 0 || bytes.length > SupportAttachment.MAX_BYTES) {
-            throw new IllegalArgumentException("A file holds 5 MB at most");
-        }
-        String name = fileName(originalName);
-        SupportAttachment attachment = new SupportAttachment();
-        attachment.setRequestId(requestId);
-        if (AttachmentTypes.detect(name, bytes).filter(type -> IMAGE_TYPES.contains(type.contentType())).isPresent()) {
-            NetworkImages.Image made = NetworkImages.process(bytes);
-            attachment.setContentType(made.contentType());
-            attachment.setFileName(renamed(name, "image/png".equals(made.contentType()) ? "png" : "jpg"));
-            attachment.setContent(made.content());
-        } else {
-            NetworkDocuments.Type type;
-            try {
-                type = NetworkDocuments.detect(name, bytes);
-            } catch (IllegalArgumentException e) {
-                throw new IllegalArgumentException("Send a screenshot (PNG, JPEG) or a PDF", e);
-            }
-            if (!"pdf".equals(type.extension())) {
-                throw new IllegalArgumentException("Send a screenshot (PNG, JPEG) or a PDF");
-            }
-            scanner.scan(bytes).ifPresent(signature -> {
-                log.warn("Account {} added a document holding {} to support request {}: refused", userId, signature, requestId);
-                throw new IllegalArgumentException(MalwareScanner.refusal(signature));
-            });
-            attachment.setContentType(type.contentType());
-            attachment.setFileName(renamed(name, "pdf"));
-            attachment.setContent(bytes);
-        }
-        attachment.setSizeBytes(attachment.getContent().length);
-        SupportAttachment saved = transactions.write(() -> {
-            // Checked again: the request may have been closed, or filled by another upload, meanwhile.
-            open(userId, requestId);
-            UserStorageQuotaService quota = this.storageQuota;
-            if (quota != null) {
-                quota.checkAccountQuota(userId, attachment.getSizeBytes(), 0L);
-            }
-            return attachments.save(attachment);
-        });
-        log.info("Account {} added file {} to support request {}", userId, saved.getId(), requestId);
-        return new SupportDtos.Attachment(saved.getId(), requestId, saved.getFileName(), saved.getContentType(), saved.getSizeBytes());
-    }
-
-    /** Refuses a file for a request not the member's, no longer open to files, or holding its share already. */
-    private void open(Long userId, Long requestId) {
-        SupportRequest request = requests.findById(requestId).filter(found -> Objects.equals(found.getUserId(), userId))
-            .orElseThrow(() -> new ResourceNotFoundException("Support request not found"));
-        if (request.getStatus() != SupportRequest.Status.OPEN ||
-            (request.getCreatedAt() != null && request.getCreatedAt().isBefore(LocalDateTime.now(clock.withZone(java.time.ZoneId.systemDefault())).minus(ATTACH_WITHIN)))) {
-            throw new InvalidStateException("Files go with a request when it is sent: send a new request to add more");
-        }
-        if (attachments.countByRequestId(requestId) >= SupportAttachment.PER_REQUEST) {
-            throw new InvalidStateException("Up to " + SupportAttachment.PER_REQUEST + " files go with a request");
-        }
+        return SupportAttachmentHelper.attach(attachmentDeps(), userId, requestId, originalName, bytes);
     }
 
     /** A request's file, for its author or an administrator; anyone else finds none. */
     @Transactional(readOnly = true)
     public SupportAttachment file(Long userId, Long requestId, Long attachmentId) {
-        SupportRequest request = requests.findById(requestId).orElseThrow(() -> new ResourceNotFoundException("File not found"));
-        if (!Objects.equals(request.getUserId(), userId) && !admin.isAdmin(userId)) {
-            throw new ResourceNotFoundException("File not found");
-        }
-        return attachments.findByIdAndRequestId(attachmentId, requestId).orElseThrow(() -> new ResourceNotFoundException("File not found"));
+        return SupportAttachmentHelper.file(attachmentDeps(), userId, requestId, attachmentId);
+    }
+
+    private SupportAttachmentHelper.Deps attachmentDeps() {
+        return new SupportAttachmentHelper.Deps(requests, attachments, admin, scanner, transactions, clock, ATTACH_WITHIN, storageQuota);
     }
 
     private Map<Long, List<SupportDtos.Attachment>> filesOf(Collection<SupportRequest> found) {
-        if (found.isEmpty()) {
-            return Map.of();
-        }
-        return attachments.listFor(found.stream().map(SupportRequest::getId).toList()).stream()
-            .collect(Collectors.groupingBy(SupportDtos.Attachment::requestId));
-    }
-
-    private static String fileName(String original) {
-        String name = original == null ? "" : original.replace('\\', '/');
-        name = name.substring(name.lastIndexOf('/') + 1).replaceAll("[\\p{Cntrl}\"]", "").strip();
-        if (name.length() > 200) {
-            name = name.substring(name.length() - 200);
-        }
-        return name.isEmpty() ? "file" : name;
-    }
-
-    private static String renamed(String name, String extension) {
-        String base = name.contains(".") ? name.substring(0, name.lastIndexOf('.')) : name;
-        return (base.isEmpty() ? "file" : base) + "." + extension;
+        return SupportAttachmentHelper.filesOf(attachments, found);
     }
 
     /**

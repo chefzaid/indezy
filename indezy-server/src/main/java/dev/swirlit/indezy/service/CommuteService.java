@@ -7,14 +7,12 @@ import dev.swirlit.indezy.dto.ProjectCommuteDto;
 import dev.swirlit.indezy.dto.ProjectDto;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.mapper.ProjectMapper;
-import dev.swirlit.indezy.model.Client;
 import dev.swirlit.indezy.model.Freelance;
 import dev.swirlit.indezy.model.Project;
 import dev.swirlit.indezy.model.enums.CommuteUnavailable;
 import dev.swirlit.indezy.model.enums.TravelMode;
 import dev.swirlit.indezy.model.enums.WorkMode;
 import dev.swirlit.indezy.repository.FreelanceRepository;
-import dev.swirlit.indezy.repository.JobOfferSpecifications;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.scraping.GeoLocator;
 import dev.swirlit.indezy.util.ExpiringCache;
@@ -30,11 +28,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.URI;
 import java.time.Clock;
-import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -42,7 +37,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * The missions sorted by what their commute costs a month (see docs/features.md#commute-time-sorting): one trip's time
@@ -60,23 +54,14 @@ public class CommuteService {
     static final int WORKING_DAYS_PER_MONTH = 20;
     /** A hybrid mission without its days on site is taken as half on site. */
     static final int HYBRID_DAYS_PER_MONTH = 10;
-    /** How much longer roads run than the straight line, on average. */
-    static final double ROAD_FACTOR = 1.3;
-    /** How much longer a trip takes at rush hour: by car touching Île-de-France, by car elsewhere, a short drive, transit. */
-    static final double RUSH_ILE_DE_FRANCE = 2.7;
-    static final double RUSH_CITY = 1.4;
-    static final double RUSH_SHORT = 1.2;
-    static final double RUSH_TRANSIT = 1.15;
-    /** The first kilometres of a drive, in town at both ends, which rush hour slows only {@value #RUSH_SHORT} times. */
-    static final double RUSH_SHORT_KM = 10;
-    private static final double[][] CAR_BANDS = {{5, 30}, {20, 70}, {Double.MAX_VALUE, 100}};
-    private static final double[][] TRANSIT_BANDS = {{10, 18}, {40, 45}, {150, 70}, {Double.MAX_VALUE, 200}};
-    private static final double PARKING_MINUTES = 5;
+    static final double ROAD_FACTOR = CommuteEstimator.ROAD_FACTOR;
+    static final double RUSH_ILE_DE_FRANCE = CommuteEstimator.RUSH_ILE_DE_FRANCE;
+    static final double RUSH_CITY = CommuteEstimator.RUSH_CITY;
+    static final double RUSH_SHORT = CommuteEstimator.RUSH_SHORT;
+    static final double RUSH_TRANSIT = CommuteEstimator.RUSH_TRANSIT;
+    static final double RUSH_SHORT_KM = CommuteEstimator.RUSH_SHORT_KM;
     private static final double MAX_REACH_KM = 1_000;
     private static final int REACH_STEPS = 30;
-    private static final double TRANSIT_ACCESS_MINUTES = 15;
-    private static final Set<String> ILE_DE_FRANCE = Set.of("75", "77", "78", "91", "92", "93", "94", "95");
-    private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
     /** The Distance Matrix's limit of destinations per request. */
     static final int DESTINATIONS_PER_REQUEST = 25;
     private static final String DISTANCE_MATRIX_URL = "https://maps.googleapis.com/maps/api/distancematrix/json";
@@ -387,118 +372,42 @@ public class CommuteService {
      * trip estimated from the straight line between them, marked as an estimate.
      */
     private Map<String, Trip> estimate(String origin, List<String> destinations, TravelMode mode) {
-        Map<String, Trip> found = new HashMap<>();
-        if (!geoLocator.canLocate()) {
-            destinations.forEach(destination -> found.put(destination, Trip.none(CommuteUnavailable.NO_API_KEY)));
-            return found;
-        }
-        Optional<GeoLocator.Place> home = geoLocator.locateAddress(origin);
-        for (String destination : new LinkedHashSet<>(destinations)) {
-            Optional<GeoLocator.Place> place = home.isEmpty() ? Optional.empty() : geoLocator.locateAddress(destination);
-            found.put(destination, place.map(there -> estimated(Math.sqrt(JobOfferSpecifications.squaredDistanceKm(
-                new JobOfferSpecifications.Origin(home.get().latitude(), home.get().longitude()), there.latitude(), there.longitude())), mode,
-                ileDeFrance(home.get()) || ileDeFrance(there)))
-                .orElseGet(() -> Trip.none(CommuteUnavailable.NOT_FOUND)));
-        }
-        return found;
+        return CommuteEstimator.estimate(geoLocator, origin, destinations, mode);
     }
 
-    /**
-     * A trip estimated from the straight line: roads run about {@value #ROAD_FACTOR} times longer, driven at 30 km/h for
-     * the first 5 km, 70 up to 20 km and 100 beyond, plus 5 minutes to park; public transport runs 18 km/h for the first
-     * 10 km, 45 up to 40 km, 70 up to 150 km and 200 beyond (high-speed rail), plus 15 minutes of walking and waiting. Each band counts only its own
-     * kilometres, so a longer trip never takes less time. At rush hour a car's first 10 km and its parking take
-     * {@value #RUSH_SHORT} times as long and the rest {@value #RUSH_ILE_DE_FRANCE} times on a trip touching Île-de-France
-     * (Issou to Montrouge: about 50 minutes, 1 h 45 at 8:30), {@value #RUSH_CITY} times elsewhere; public transport,
-     * which traffic barely slows, {@value #RUSH_TRANSIT} times (fuller trains, longer waits).
-     */
     static Trip estimated(double straightKm, TravelMode mode, boolean ileDeFrance) {
-        double roadKm = straightKm * ROAD_FACTOR;
-        double minutes;
-        double rushMinutes;
-        if (mode == TravelMode.DRIVING) {
-            double town = PARKING_MINUTES + minutes(Math.min(roadKm, RUSH_SHORT_KM), CAR_BANDS);
-            double beyond = minutes(roadKm, CAR_BANDS) - minutes(Math.min(roadKm, RUSH_SHORT_KM), CAR_BANDS);
-            minutes = town + beyond;
-            rushMinutes = town * RUSH_SHORT + beyond * (ileDeFrance ? RUSH_ILE_DE_FRANCE : RUSH_CITY);
-        } else {
-            minutes = TRANSIT_ACCESS_MINUTES + minutes(roadKm, TRANSIT_BANDS);
-            rushMinutes = minutes * RUSH_TRANSIT;
-        }
-        return new Trip((int) Math.round(minutes * 60), (int) Math.round(rushMinutes * 60), null, (int) Math.round(roadKm * 1000), null,
-            null, true);
+        return CommuteEstimator.estimated(straightKm, mode, ileDeFrance);
     }
 
-    /** Minutes to cover a distance through speed bands, each {upper kilometre, km/h}, the last one open-ended. */
-    private static double minutes(double km, double[][] bands) {
-        double minutes = 0;
-        double from = 0;
-        for (double[] band : bands) {
-            double to = Math.min(km, band[0]);
-            if (to > from) {
-                minutes += (to - from) / band[1] * 60;
-            }
-            from = band[0];
-        }
-        return minutes;
-    }
-
-    /** Whether a place lies in Île-de-France, whose roads are the most jammed at rush hour. */
     static boolean ileDeFrance(GeoLocator.Place place) {
-        return ileDeFrance(place.departmentCode());
+        return CommuteEstimator.ileDeFrance(place);
     }
 
     static boolean ileDeFrance(String departmentCode) {
-        return departmentCode != null && ILE_DE_FRANCE.contains(departmentCode);
+        return CommuteEstimator.ileDeFrance(departmentCode);
     }
 
     /** An offer's trip from {@code straightKm} away, Île-de-France's rush hour applying when either end lies there. */
     public static OfferCommuteDto offerCommute(double straightKm, String departmentCode) {
-        return offerCommute(straightKm, departmentCode, false);
+        return CommuteEstimator.offerCommute(straightKm, departmentCode, false);
     }
 
     /** An offer's trip from {@code straightKm} away, checking both the offer's department and whether home lies in Île-de-France. */
     public static OfferCommuteDto offerCommute(double straightKm, String departmentCode, boolean homeIleDeFrance) {
-        boolean idf = homeIleDeFrance || ileDeFrance(departmentCode);
-        Trip car = estimated(straightKm, TravelMode.DRIVING, idf);
-        Trip transit = estimated(straightKm, TravelMode.TRANSIT, idf);
-        return new OfferCommuteDto(minutes(car.seconds()), minutes(car.rushSeconds()), minutes(transit.seconds()),
-            minutes(transit.rushSeconds()));
-    }
-
-    private static int minutes(int seconds) {
-        return (int) Math.round(seconds / 60.0);
+        return CommuteEstimator.offerCommute(straightKm, departmentCode, homeIleDeFrance);
     }
 
     /** The next weekday at 8:30, Paris time, after {@code now}: when commutes are measured. */
     static Instant rushHour(Instant now) {
-        ZonedDateTime day = now.atZone(PARIS).toLocalDate().plusDays(1).atTime(8, 30).atZone(PARIS);
-        while (day.getDayOfWeek() == DayOfWeek.SATURDAY || day.getDayOfWeek() == DayOfWeek.SUNDAY) {
-            day = day.plusDays(1);
-        }
-        return day.toInstant();
+        return CommuteEstimator.rushHour(now);
     }
 
     static String address(String street, String city) {
-        StringBuilder sb = new StringBuilder();
-        if (street != null && !street.isBlank()) {
-            sb.append(street.trim());
-        }
-        if (city != null && !city.isBlank()) {
-            if (!sb.isEmpty()) {
-                sb.append(", ");
-            }
-            sb.append(city.trim());
-        }
-        return sb.toString();
+        return CommuteEstimator.address(street, city);
     }
 
     /** Where the mission is worked: its own place of work, else its client's address. */
     static String destination(Project project) {
-        if (project.getWorkAddress() != null && !project.getWorkAddress().isBlank()) {
-            return project.getWorkAddress().strip();
-        }
-        Client client = project.getClient();
-        return client == null ? "" : address(client.getAddress(), client.getCity());
+        return CommuteEstimator.destination(project);
     }
 }

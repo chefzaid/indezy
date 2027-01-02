@@ -4,7 +4,6 @@ import dev.swirlit.indezy.constants.ErrorMessages;
 import dev.swirlit.indezy.dto.KanbanBoardDto;
 import dev.swirlit.indezy.dto.OfferMatchDto;
 import dev.swirlit.indezy.dto.ProjectDto;
-import dev.swirlit.indezy.exception.InvalidStateException;
 import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.mapper.ProjectMapper;
 import dev.swirlit.indezy.model.Client;
@@ -55,7 +54,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -368,20 +366,8 @@ public class ProjectService {
     }
 
     public ProjectDto updateStatus(Long id, ProjectStatus status, RefusedBy refusedBy, LostReason lostReason, Long version) {
-        log.debug("Updating project status with id: {} to status: {}", id, status);
-        Project project = projectRepository.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.PROJECT_NOT_FOUND, id)));
-        OptimisticLocks.check(Project.class, id, version, project.getVersion());
-        ProjectStatus previousStatus = project.getStatus();
-        project.setStatus(status);
-        project.setRefusedBy(refusedBy);
-        project.setLostReason(lostReason);
-        // Who refused and why only apply to refused opportunities, the end of a mission to won ones.
-        project.clearOtherOutcomes();
-        Project updatedProject = projectRepository.saveAndFlush(project);
-        publishStatusChange(updatedProject, previousStatus);
-        log.info("Updated project status with id: {} to status: {}", id, status);
-        return projectMapper.toDto(updatedProject);
+        return ProjectLifecycleHelper.updateStatus(projectRepository, projectMapper, this, id,
+            new ProjectLifecycleHelper.StatusChange(status, refusedBy, lostReason, version));
     }
 
     /** Tells the webhooks an opportunity changed stage, when it did. */
@@ -406,20 +392,7 @@ public class ProjectService {
     }
 
     public ProjectDto endMission(Long id, LocalDate endedOn, String reason, Long version) {
-        Project project = projectRepository.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.PROJECT_NOT_FOUND, id)));
-        OptimisticLocks.check(project, version);
-        if (!ProjectStatus.WON.equals(project.getStatus())) {
-            throw new InvalidStateException("Only an accepted mission can be ended");
-        }
-        if (project.getStartDate() != null && endedOn.isBefore(project.getStartDate())) {
-            throw new IllegalArgumentException("A mission cannot end before it starts");
-        }
-        project.setEndedOn(endedOn);
-        project.setEndReason(reason == null ? null : reason.strip());
-        Project saved = projectRepository.saveAndFlush(project);
-        log.info("Ended mission with id: {} on {}", id, endedOn);
-        return projectMapper.toDto(saved);
+        return ProjectLifecycleHelper.endMission(projectRepository, projectMapper, id, endedOn, reason, version);
     }
 
     /** Puts a mission ended by mistake back in progress. */
@@ -428,16 +401,7 @@ public class ProjectService {
     }
 
     public ProjectDto resumeMission(Long id, Long version) {
-        Project project = projectRepository.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.PROJECT_NOT_FOUND, id)));
-        OptimisticLocks.check(project, version);
-        if (project.getEndedOn() != null) {
-            project.setEndedOn(null);
-            project.setEndReason(null);
-            project = projectRepository.saveAndFlush(project);
-            log.info("Resumed mission with id: {}", id);
-        }
-        return projectMapper.toDto(project);
+        return ProjectLifecycleHelper.resumeMission(projectRepository, projectMapper, id, version);
     }
 
     /**
@@ -449,15 +413,7 @@ public class ProjectService {
     }
 
     public ProjectDto setArchived(Long id, boolean archived, Long version) {
-        Project project = projectRepository.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.PROJECT_NOT_FOUND, id)));
-        OptimisticLocks.check(project, version);
-        if (archived != (project.getArchivedAt() != null)) {
-            project.setArchivedAt(archived ? LocalDateTime.now(clock.withZone(dev.swirlit.indezy.scraping.FrenchDates.PARIS)) : null);
-            project = projectRepository.saveAndFlush(project);
-            log.info("{} project with id: {}", archived ? "Archived" : "Restored", id);
-        }
-        return projectMapper.toDto(project);
+        return ProjectLifecycleHelper.setArchived(projectRepository, projectMapper, clock, id, archived, version);
     }
 
     public ProjectDto toggleFavorite(Long id) {
@@ -465,14 +421,7 @@ public class ProjectService {
     }
 
     public ProjectDto toggleFavorite(Long id, Long version) {
-        log.debug("Toggling favorite flag for project with id: {}", id);
-        Project project = projectRepository.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.PROJECT_NOT_FOUND, id)));
-        OptimisticLocks.check(project, version);
-        project.setIsFavorite(!Boolean.TRUE.equals(project.getIsFavorite()));
-        Project updatedProject = projectRepository.saveAndFlush(project);
-        log.info("Toggled favorite flag for project with id: {} to: {}", id, updatedProject.getIsFavorite());
-        return projectMapper.toDto(updatedProject);
+        return ProjectLifecycleHelper.toggleFavorite(projectRepository, projectMapper, id, version);
     }
 
     /**
@@ -486,17 +435,6 @@ public class ProjectService {
 
     /** Restores archive/end lifecycle metadata when importing an exported opportunity. */
     void restoreImportLifecycle(Long projectId, java.time.LocalDateTime archivedAt, java.time.LocalDate endedOn, String endReason) {
-        projectRepository.findById(projectId).ifPresent(project -> {
-            if (archivedAt != null) {
-                project.setArchivedAt(archivedAt);
-            }
-            if (endedOn != null) {
-                project.setEndedOn(endedOn);
-            }
-            if (endReason != null && !endReason.isBlank()) {
-                project.setEndReason(endReason.strip());
-            }
-            projectRepository.save(project);
-        });
+        ProjectLifecycleHelper.restoreImportLifecycle(projectRepository, projectId, archivedAt, endedOn, endReason);
     }
 }

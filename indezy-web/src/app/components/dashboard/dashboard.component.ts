@@ -12,7 +12,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AuthService } from '../../services/auth/auth.service';
 import { ProjectService } from '../../services/project/project.service';
 import { ProjectReferralService } from '../../services/project/project-referral.service';
-import { User, ProjectDto, DashboardStatsDto, PROJECT_STATUS_COLORS, ProjectReferralSummary } from '../../models';
+import { User, ProjectDto, DashboardStatsDto, ProjectReferralSummary } from '../../models';
 import { DashboardRemindersComponent } from './dashboard-reminders/dashboard-reminders.component';
 import { DailyRateChartComponent } from './daily-rate-chart/daily-rate-chart.component';
 import { DashboardOffersComponent } from './dashboard-offers/dashboard-offers.component';
@@ -29,8 +29,9 @@ import { PageHeaderComponent } from '../../shared/components/page-header/page-he
 import { LoadFailedComponent } from '../../shared/components/load-failed/load-failed.component';
 import { Season } from '../../models/season.models';
 import { catchError, forkJoin, of, skip, Subscription } from 'rxjs';
-import { Chart, ChartConfiguration } from 'chart.js';
+import { Chart } from 'chart.js';
 import { applyChartTheme, themeColor } from '../../shared/charts/chart-theme';
+import { buildStatusChartConfig, buildWorkModeChartConfig } from './dashboard-charts.helper';
 import { registerAppCharts } from '../../shared/charts/register-charts';
 import { countKey } from '../../shared/utils/count-key';
 import { toIsoDate } from '../../shared/locale/app-locale';
@@ -414,17 +415,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
     });
   }
 
-  /**
-   * A stage colour as a bar on the card. The stage colours carry white text, so they are dark: on the dark theme's
-   * card they are lifted toward white (60 % of the colour), as the board's columns are.
-   */
-  private onSurface(color: string): string {
-    if (!this.theme.isDark() || !/^#[0-9a-f]{6}$/i.test(color)) {return color;}
-    return '#' + color.slice(1).match(/../g)!
-      .map(channel => Math.round(Number.parseInt(channel, 16) * 0.6 + 255 * 0.4).toString(16).padStart(2, '0'))
-      .join('');
-  }
-
   private destroyCharts(): void {
     this.statusChart?.destroy();
     this.workModeChart?.destroy();
@@ -434,77 +424,18 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   private buildStatusChart(): void {
     if (!this.statusChartRef?.nativeElement || !this.dashboardStats) {return;}
-
-    const statusKeys = Object.keys(this.dashboardStats.projectsByStatus);
-    const statusLabels = statusKeys.map(s => this.translate.instant('projects.statuses.' + s));
-    const statusData = statusKeys.map(s => this.dashboardStats!.projectsByStatus[s]);
-    const statusColors = statusKeys.map(s => this.onSurface(PROJECT_STATUS_COLORS[s as keyof typeof PROJECT_STATUS_COLORS] || '#64748b'));
-
-    // One bar per stage, named on its axis: stages compare by length, which a ring of five slices does not show.
-    const config: ChartConfiguration<'bar'> = {
-      type: 'bar',
-      data: {
-        labels: statusLabels,
-        datasets: [{
-          label: this.translate.instant('dashboard.charts.projects'),
-          data: statusData,
-          backgroundColor: statusColors,
-          borderRadius: 6,
-          borderSkipped: false,
-          maxBarThickness: 28
-        }]
-      },
-      options: {
-        indexAxis: 'y',
-        responsive: true,
-        maintainAspectRatio: false,
-        scales: {
-          x: { beginAtZero: true, ticks: { precision: 0 } },
-          y: { grid: { display: false } }
-        },
-        plugins: { legend: { display: false } }
-      }
-    };
-
-    this.statusChart = new Chart(this.statusChartRef.nativeElement, config);
+    this.statusChart = new Chart(
+      this.statusChartRef.nativeElement,
+      buildStatusChartConfig(this.dashboardStats, this.translate, this.theme.isDark())
+    );
   }
 
   private buildWorkModeChart(): void {
     if (!this.workModeChartRef?.nativeElement || !this.dashboardStats) {return;}
-
-    const modeKeys = Object.keys(this.dashboardStats.projectsByWorkMode);
-    const modeLabels = modeKeys.map(m => this.translate.instant('projects.workModes.' + m));
-    const modeData = modeKeys.map(m => this.dashboardStats!.projectsByWorkMode[m]);
-    // Each mode keeps its colour whichever modes the season holds: the logo's indigo, violet and amber.
-    const modeTokens: Record<string, string> = {
-      REMOTE: '--app-mode-remote', HYBRID: '--app-mode-hybrid', ONSITE: '--app-mode-onsite'
-    };
-    const modeColors = modeKeys.map(m => themeColor(modeTokens[m] ?? '--app-text-faint', '#706e80'));
-
-    const config: ChartConfiguration<'doughnut'> = {
-      type: 'doughnut',
-      data: {
-        labels: modeLabels,
-        datasets: [{
-          data: modeData,
-          backgroundColor: modeColors,
-          borderWidth: 2,
-          borderColor: this.chartSurface
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: {
-            position: 'bottom',
-            labels: { padding: 16, usePointStyle: true, pointStyle: 'circle' }
-          }
-        }
-      }
-    };
-
-    this.workModeChart = new Chart(this.workModeChartRef.nativeElement, config);
+    this.workModeChart = new Chart(
+      this.workModeChartRef.nativeElement,
+      buildWorkModeChartConfig(this.dashboardStats, this.translate, this.chartSurface)
+    );
   }
 
 }

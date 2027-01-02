@@ -28,14 +28,11 @@ import { AccountingExportFormat, InvoiceService } from '../../services/invoice/i
 import { NotificationService } from '../../services/notification/notification.service';
 import { ProjectService } from '../../services/project/project.service';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
-import { saveBlob } from '../../shared/utils/download-file';
 import { changedMeanwhile, invoiceErrorKey } from './invoice-errors';
 import {
   buildInvoiceDraftDialogData,
   buildIssueDialogData,
   buildMarkPaidDialogData,
-  formatInvoiceDownloadName,
-  formatInvoiceExportName,
   mergePaidInvoices,
   mergeUpdatedInvoice,
   openInvoiceBankDialog,
@@ -44,12 +41,18 @@ import {
   openInvoiceEmailDialog,
   openInvoiceReminderDialog,
   openInvoiceReportDialog,
-  resolveCreditNoteRequest,
   resolveIssueRequest,
   resolvePaidRequest,
   resolveUnpaidRequest,
   summarizeInvoiceExpenses
 } from './invoice-actions.helper';
+import {
+  buildInvoiceDraftSaveRequest,
+  confirmAndDeleteInvoice,
+  downloadInvoiceFile,
+  exportInvoicesForYear,
+  requestInvoiceCreditNote
+} from './invoice-dialogs.helper';
 import {
   InvoiceFilter,
   collectInvoiceFacets,
@@ -368,18 +371,16 @@ export class InvoicesComponent implements OnInit {
       return;
     }
     this.creatingCreditNote = true;
-    resolveCreditNoteRequest(this.invoiceService, invoice).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: note => {
+    requestInvoiceCreditNote(this.invoiceService, this.notifications, this.destroyRef, invoice, {
+      onCreated: note => {
         this.creatingCreditNote = false;
         this.invoices = [note, ...this.invoices];
-        this.notifications.success('invoices.creditNoteCreated');
         this.cdr.markForCheck();
         this.write(note);
       },
-      error: (error: HttpErrorResponse) => {
+      onError: conflict => {
         this.creatingCreditNote = false;
-        this.notifications.error(invoiceErrorKey(error, 'invoices.saveError'));
-        if (error.status === 409) {
+        if (conflict) {
           this.reload();
         }
         this.cdr.markForCheck();
@@ -402,59 +403,30 @@ export class InvoicesComponent implements OnInit {
   }
 
   remove(invoice: Invoice): void {
-    if (this.busyInvoiceIds.has(invoice.id)) {
-      return;
-    }
-    this.confirm.confirm({ messageKey: 'invoices.deleteConfirm', confirmKey: 'common.delete', danger: true })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(confirmed => {
-      if (!confirmed || this.busyInvoiceIds.has(invoice.id)) {
-        return;
-      }
-      this.busyInvoiceIds.add(invoice.id);
-      this.cdr.markForCheck();
-      this.invoiceService.delete(invoice.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: () => {
-          this.busyInvoiceIds.delete(invoice.id);
-          this.invoices = this.invoices.filter(item => item.id !== invoice.id);
-          this.notifications.success('invoices.deleted');
-          if (invoice.activityReportId) {
-            this.loadInvoiceable();
-          }
-          this.cdr.markForCheck();
-        },
-        error: () => {
-          this.busyInvoiceIds.delete(invoice.id);
-          this.notifications.error('common.deleteError');
-          this.cdr.markForCheck();
+    confirmAndDeleteInvoice(this.confirm, this.invoiceService, this.notifications, this.destroyRef, this.busyInvoiceIds, invoice, {
+      onBusyChange: () => this.cdr.markForCheck(),
+      onDeleted: () => {
+        this.invoices = this.invoices.filter(item => item.id !== invoice.id);
+        if (invoice.activityReportId) {
+          this.loadInvoiceable();
         }
-      });
+        this.cdr.markForCheck();
+      }
     });
   }
 
   download(invoice: Invoice, word = false): void {
-    (word ? this.invoiceService.downloadDocx(invoice.id) : this.invoiceService.downloadPdf(invoice.id))
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-      next: blob => saveBlob(blob, formatInvoiceDownloadName(invoice, word, blob)),
-      error: () => this.notifications.error(word ? 'invoices.wordError' : 'invoices.pdfError')
-    });
+    downloadInvoiceFile(this.invoiceService, this.notifications, this.destroyRef, invoice, word);
   }
 
   exportYear(year: number, format: AccountingExportFormat): void {
-    const english = this.translate.getCurrentLang() === 'en';
-    this.invoiceService.exportYear(year, format, english ? 'EN' : 'FR')
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-      next: blob => saveBlob(blob, formatInvoiceExportName(format, year, english, this.billing?.siret)),
-      error: () => this.notifications.error('invoices.exportError')
-    });
+    exportInvoicesForYear(this.invoiceService, this.notifications, this.translate, this.destroyRef, year, format, this.billing);
   }
 
   private reloadSub?: Subscription;
 
   private saveDraft(invoice: Invoice | undefined, draft: InvoiceDraft): void {
-    const request = invoice ? this.invoiceService.update(invoice.id, { ...draft, version: invoice.version }) : this.invoiceService.create(draft);
+    const request = buildInvoiceDraftSaveRequest(this.invoiceService, invoice, draft);
     // Refused or not saved, the dialog opens again with what was written; saved meanwhile elsewhere, the list is read again.
     this.apply(request, invoice ? 'invoices.saved' : 'invoices.created', undefined,
       error => changedMeanwhile(error) ? this.reload() : this.write(invoice, draft));

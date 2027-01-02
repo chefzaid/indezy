@@ -7,13 +7,10 @@ import dev.swirlit.indezy.exception.ResourceNotFoundException;
 import dev.swirlit.indezy.exception.TooManyRequestsException;
 import dev.swirlit.indezy.mail.BookingEmailComposer;
 import dev.swirlit.indezy.mail.Email;
-import dev.swirlit.indezy.mail.MailException;
 import dev.swirlit.indezy.mail.ResendMailer;
 import dev.swirlit.indezy.model.Booking;
 import dev.swirlit.indezy.model.BookingPage;
 import dev.swirlit.indezy.model.BookingWindow;
-import dev.swirlit.indezy.model.Freelance;
-import dev.swirlit.indezy.model.User;
 import dev.swirlit.indezy.model.enums.DocumentLanguage;
 import dev.swirlit.indezy.model.enums.StepStatus;
 import dev.swirlit.indezy.model.enums.WebhookEvent;
@@ -32,8 +29,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.security.SecureRandom;
 import java.time.Clock;
@@ -48,7 +43,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -377,23 +371,11 @@ public class BookingService {
     }
 
     private boolean ownerActive(Long freelanceId) {
-        UserRepository userRepo = this.users;
-        if (userRepo == null) {
-            return true;
-        }
-        return freelances.findById(freelanceId)
-            .flatMap(freelance -> userRepo.findByEmail(freelance.getEmail()))
-            .map(User::isActive)
-            .orElse(false);
+        return BookingNotificationHelper.ownerActive(freelances, this.users, freelanceId);
     }
 
     private String freelancer(Long freelanceId) {
-        return freelances.findById(freelanceId).map(BookingService::name).orElse("");
-    }
-
-    private static String name(Freelance freelance) {
-        return Stream.of(freelance.getFirstName(), freelance.getLastName()).filter(part -> part != null && !part.isBlank())
-            .collect(Collectors.joining(" "));
+        return BookingNotificationHelper.freelancerName(freelances, freelanceId);
     }
 
     private String newSlug() {
@@ -423,25 +405,7 @@ public class BookingService {
     }
 
     private void pushBooking(Long freelanceId, Booking booking, boolean cancelled) {
-        var push = this.pushService;
-        var userRepo = this.users;
-        if (push == null || userRepo == null) {
-            return;
-        }
-        freelances.findById(freelanceId)
-            .map(Freelance::getEmail)
-            .flatMap(userRepo::findByEmail)
-            .ifPresent(user -> {
-                String who = booking.getCompany() != null ? booking.getName() + " (" + booking.getCompany() + ")" : booking.getName();
-                java.util.Map<DocumentLanguage, String[]> texts = cancelled ?
-                    java.util.Map.of(
-                        DocumentLanguage.FR, new String[]{"Appel annulé", who + " a annulé l'appel réservé."},
-                        DocumentLanguage.EN, new String[]{"Call cancelled", who + " cancelled the booked call."}) :
-                    java.util.Map.of(
-                        DocumentLanguage.FR, new String[]{"Nouvel appel réservé", who + " a réservé un appel."},
-                        DocumentLanguage.EN, new String[]{"New call booked", who + " booked a call."});
-                push.notify(dev.swirlit.indezy.push.PushEvent.BOOKINGS, List.of(user.getId()), texts, "/booking");
-            });
+        BookingNotificationHelper.pushBooking(freelances, this.users, this.pushService, freelanceId, booking, cancelled);
     }
 
     private Booking byCancelToken(String token) {
@@ -456,46 +420,15 @@ public class BookingService {
     }
 
     private String ownerEmail(Long freelanceId) {
-        return freelances.findById(freelanceId).map(Freelance::getEmail).orElse(null);
+        return BookingNotificationHelper.ownerEmail(freelances, freelanceId);
     }
 
     private DocumentLanguage ownerLanguage(Long freelanceId) {
-        UserRepository userRepo = this.users;
-        if (userRepo == null) {
-            return DocumentLanguage.FR;
-        }
-        return freelances.findById(freelanceId)
-            .flatMap(f -> userRepo.findByEmail(f.getEmail()))
-            .filter(u -> "en".equalsIgnoreCase(u.getLanguagePreference()))
-            .map(u -> DocumentLanguage.EN)
-            .orElse(DocumentLanguage.FR);
+        return BookingNotificationHelper.ownerLanguage(freelances, this.users, freelanceId);
     }
 
-    /** Sends an email after the surrounding DB transaction commits so no DB lock is held across HTTP. */
     private void sendAfterCommit(Email email) {
-        ResendMailer mailSender = this.mailer;
-        if (email == null || mailSender == null || !mailSender.configured()) {
-            return;
-        }
-        Runnable send = () -> {
-            try {
-                mailSender.send(email);
-            } catch (MailException e) {
-                log.warn("Booking email {} could not be sent: {}", email, e.getMessage());
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-        };
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    send.run();
-                }
-            });
-        } else {
-            send.run();
-        }
+        BookingNotificationHelper.sendAfterCommit(this.mailer, email);
     }
 
     private static BookingDtos.Booking toDto(Booking booking) {

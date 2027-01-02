@@ -21,6 +21,7 @@ import { SeasonPickerComponent } from '../seasons/season-picker/season-picker.co
 import { DashboardAnalyticsComponent } from './dashboard-analytics/dashboard-analytics.component';
 import { DashboardOffersComponent } from './dashboard-offers/dashboard-offers.component';
 import { DashboardComponent } from './dashboard.component';
+import { liftDarkSurfaceColor } from './dashboard-charts.helper';
 
 @Component({ selector: 'app-kanban-board', template: 'kanban board' })
 class KanbanBoardStubComponent {
@@ -559,8 +560,8 @@ describe('DashboardComponent', () => {
     isDark$.next(true);
     expect(Chart.getChart(canvas('status'))).toBeDefined();
 
-    // Non-hex color in dark mode passes through onSurface unchanged
-    expect((component as unknown as { onSurface(c: string): string }).onSurface('rgb(1, 2, 3)')).toBe('rgb(1, 2, 3)');
+    // Non-hex color in dark mode passes through liftDarkSurfaceColor unchanged
+    expect(liftDarkSurfaceColor('rgb(1, 2, 3)', true)).toBe('rgb(1, 2, 3)');
 
     // Theme change in kanban mode does not rebuild charts
     component.switchView('kanban');

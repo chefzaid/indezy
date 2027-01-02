@@ -14,7 +14,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MentionsDirective } from '../mentions/mentions.directive';
 
-import { MemberCard, MemberSuggestion, NetworkPost, Offer, TrendingTag, isHeld, OfferMatch } from '../../../models';
+import { MemberCard, MemberSuggestion, NetworkPost, Offer, TrendingTag, OfferMatch } from '../../../models';
 import { InViewDirective } from '../../../shared/directives/in-view.directive';
 import { NetworkNoticesService } from '../../../services/network/network-notices.service';
 import { MemberAvatarComponent } from '../avatar/member-avatar.component';
@@ -27,13 +27,6 @@ import {
   parseFeedUrlState
 } from './network-feed-mission-filter.helper';
 import {
-  buildFeedConfidentialityReview,
-  extractAnonymizedFeedDraft,
-  feedDraftErrorKey,
-  feedPostErrorKey,
-  resolveFeedScheduleIso
-} from './network-feed-composer.helper';
-import {
   collectUnmatchedMissionIds,
   confirmAndDeleteFeedPost,
   confirmAndResetForYouDismissals,
@@ -41,9 +34,9 @@ import {
   followSuggestedMember,
   preferredFeedScrollBehavior,
   readAndClearSharedDraft,
-  resolveCreateDraftRequest,
   resolveFeedPageRequest
 } from './network-feed-stream.helper';
+import { runKeepFeedDraft, runPublishFeedPost } from './network-feed-publishing.helper';
 import { CapabilitiesService } from '../../../services/admin/capabilities.service';
 import { NetworkService } from '../../../services/network/network.service';
 import { ConfidentialityGuardService } from '../confidentiality/confidentiality-guard.service';
@@ -430,43 +423,31 @@ export class NetworkFeedComponent implements OnInit {
       return;
     }
     this.isPosting = true;
-    const { reviewText, hasExtras } = buildFeedConfidentialityReview(text, this.kindFields?.facts() ?? null, this.kindFields?.poll() ?? null);
-    this.confidentiality.review(reviewText).subscribe(choice => {
-      if (choice?.action === 'publish') {
-        this.postNow(hasExtras ? text : choice.text);
-        return;
-      }
-      this.isPosting = false;
-      if (choice) {
-        this.draft.setValue(extractAnonymizedFeedDraft(text, choice.text, hasExtras));
-        this.notifications.success('network.confidentiality.anonymized');
-      }
-    });
-  }
-
-  /** Posts the text checked for the workspace's names. */
-  private postNow(text: string): void {
-    const kind = this.kindFields?.kind.value ?? 'POST';
-    this.network.post(text, kind, this.kindFields?.facts() ?? null, this.kindFields?.poll() ?? null, this.filePicker?.refs() ?? []).subscribe({
-      next: post => {
-        this.isPosting = false;
-        this.draft.reset('');
-        this.kindFields?.reset();
-        this.filePicker?.clear();
-        if (isHeld(post)) {
-          this.closeComposer();
-          this.notifications.success('network.feed.held');
-          return;
-        }
-        this.posts = [post, ...this.posts];
-        this.closeComposer();
-        this.notifications.success('network.feed.posted');
+    runPublishFeedPost(
+      this.confidentiality,
+      this.network,
+      this.notifications,
+      {
+        text,
+        kind: this.kindFields?.kind.value ?? 'POST',
+        facts: this.kindFields?.facts() ?? null,
+        poll: this.kindFields?.poll() ?? null,
+        files: this.filePicker?.refs() ?? []
       },
-      error: (error: HttpErrorResponse) => {
-        this.isPosting = false;
-        this.notifications.error(feedPostErrorKey(error.status));
+      {
+        onAnonymized: anonymized => this.draft.setValue(anonymized),
+        onPosted: post => {
+          this.draft.reset('');
+          this.kindFields?.reset();
+          this.filePicker?.clear();
+          if (post) {
+            this.posts = [post, ...this.posts];
+          }
+          this.closeComposer();
+        },
+        onFinished: () => this.isPosting = false
       }
-    });
+    );
   }
 
   /** The time chosen to publish the post on its own, as a local date and time; none to post now or keep a draft. */
@@ -478,33 +459,30 @@ export class NetworkFeedComponent implements OnInit {
     if (!text || this.isPosting || (this.kindFields && !this.kindFields.valid) || (this.filePicker && !this.filePicker.valid)) {
       return;
     }
-    const at = resolveFeedScheduleIso(this.scheduleAt.value);
     this.isPosting = true;
-    const save$ = resolveCreateDraftRequest(
+    runKeepFeedDraft(
       this.network,
-      text,
-      at,
-      this.kindFields?.kind.value ?? 'POST',
-      this.kindFields?.facts() ?? null,
-      this.kindFields?.poll() ?? null,
-      this.filePicker?.refs() ?? []
-    );
-    save$.subscribe({
-      next: () => {
-        this.isPosting = false;
-        this.draft.reset('');
-        this.kindFields?.reset();
-        this.filePicker?.clear();
-        this.scheduleAt.reset('');
-        this.scheduling = false;
-        this.closeComposer();
-        this.notifications.success(at ? 'network.drafts.scheduledDone' : 'network.drafts.keptDone');
+      this.notifications,
+      {
+        text,
+        kind: this.kindFields?.kind.value ?? 'POST',
+        facts: this.kindFields?.facts() ?? null,
+        poll: this.kindFields?.poll() ?? null,
+        files: this.filePicker?.refs() ?? []
       },
-      error: (error: HttpErrorResponse) => {
-        this.isPosting = false;
-        this.notifications.error(feedDraftErrorKey(error.status));
+      this.scheduleAt.value,
+      {
+        onSaved: () => {
+          this.draft.reset('');
+          this.kindFields?.reset();
+          this.filePicker?.clear();
+          this.scheduleAt.reset('');
+          this.scheduling = false;
+          this.closeComposer();
+        },
+        onFinished: () => this.isPosting = false
       }
-    });
+    );
   }
 
   remove(post: NetworkPost): void {
