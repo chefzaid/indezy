@@ -96,8 +96,8 @@ class UserManagementIntegrationTest {
      */
     private static void assertCodeNotLogged(CapturedOutput output, int logStart, String code) {
         String requestLog = output.getAll().substring(logStart);
-        assertTrue(requestLog.contains("to [TwoFactorCodeRequest()]"), requestLog);
-        assertTrue(requestLog.contains("Writing [TwoFactorCodeRequest()]"), requestLog);
+        assertTrue(requestLog.contains("to [TwoFactorCodeRequest(version=null)]"), requestLog);
+        assertTrue(requestLog.contains("Writing [TwoFactorCodeRequest(version=null)]"), requestLog);
         assertFalse(requestLog.contains(code), requestLog);
     }
 

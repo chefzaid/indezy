@@ -85,7 +85,7 @@ class SecurityConfigTest {
         User account = activeAccount();
         long id = account.getId();
         String token = accountSessions.open(account, SignInMethod.PASSWORD);
-        when(userService.disableTwoFactor(id, "123456")).thenReturn(true);
+        when(userService.disableTwoFactor(id, "123456", null)).thenReturn(true);
 
         mockMvc.perform(post("/users/security/2fa/disable")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -94,7 +94,7 @@ class SecurityConfigTest {
             .andExpect(status().isOk())
             .andExpect(content().string("true"))
             .andExpect(header().doesNotExist("Set-Cookie"));
-        verify(userService).disableTwoFactor(id, "123456");
+        verify(userService).disableTwoFactor(id, "123456", null);
     }
 
     @Test

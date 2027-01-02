@@ -194,7 +194,7 @@ class Batch28aServiceBranchTest {
             freelanceRepo, fontRepo, mock(MalwareScanner.class), mock(Transactions.class));
         when(freelanceRepo.findById(99L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> ReflectionTestUtils.invokeMethod(
-            fontSvc, "keep", 99L, "Font", new byte[] {1}, null))
+            fontSvc, "keep", 99L, "Font", new byte[] {1}, null, null))
             .isInstanceOf(ResourceNotFoundException.class);
 
         Freelance workspace = new Freelance();
@@ -206,7 +206,7 @@ class Batch28aServiceBranchTest {
             return f;
         });
         String longFamily = "F".repeat(120);
-        ReflectionTestUtils.invokeMethod(fontSvc, "keep", 1L, longFamily, new byte[] {1, 2}, null);
+        ReflectionTestUtils.invokeMethod(fontSvc, "keep", 1L, longFamily, new byte[] {1, 2}, null, null);
         assertThat(workspace.getBilling().getFontFamily()).hasSize(100);
 
         // DocumentTemplateService: quota check replaces existing template content length

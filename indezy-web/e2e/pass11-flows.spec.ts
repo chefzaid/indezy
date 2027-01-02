@@ -100,7 +100,7 @@ test.describe('Pass 11 extended end-to-end flows', () => {
       };
       await route.fulfill({ json: groupConv });
     });
-    await page.route('**/api/network/groups/77/members/claire_d', async route => {
+    await page.route('**/api/network/groups/77/members/claire_d*', async route => {
       removedHandle = 'claire_d';
       groupConv = {
         ...groupConv,
@@ -187,7 +187,7 @@ test.describe('Pass 11 extended end-to-end flows', () => {
       pdfRequested = true;
       await route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.4\n%%EOF\n' });
     });
-    await page.route('**/api/network/messages/501', async route => {
+    await page.route('**/api/network/messages/501*', async route => {
       if (route.request().method() === 'PUT') {
         editPayload = route.request().postDataJSON() as Record<string, unknown>;
         msg = { ...msg, text: String(editPayload['text']), edited: true, version: 3 };
