@@ -105,6 +105,11 @@ public class AutopilotService {
     /** A follow-up drafted overnight: for whom, about which opportunity, its subject and text. */
     public record Drafted(Long id, Long contactId, String contact, String company, Long projectId, String subject, String body,
                           LocalDateTime at, boolean answer) {
+
+        @Override
+        public String toString() {
+            return "Drafted[id=" + id + ", contactId=" + contactId + ", projectId=" + projectId + ", answer=" + answer + "]";
+        }
     }
 
     /** An application prepared overnight: for which offer, the email, the screening answers and the rate to propose. */
@@ -113,6 +118,11 @@ public class AutopilotService {
 
         public Pack {
             screening = List.copyOf(screening);
+        }
+
+        @Override
+        public String toString() {
+            return "Pack[id=" + id + ", offerId=" + offerId + ", rate=" + rate + "]";
         }
     }
 

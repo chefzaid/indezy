@@ -144,8 +144,14 @@ public class ForfaitTrackingService {
 
     @Transactional
     public void deleteMilestone(Long freelanceId, Long projectId, Long milestoneId) {
+        deleteMilestone(freelanceId, projectId, milestoneId, null);
+    }
+
+    @Transactional
+    public void deleteMilestone(Long freelanceId, Long projectId, Long milestoneId, Long version) {
         requireProject(freelanceId, projectId);
         ProjectMilestone m = requireMilestone(freelanceId, projectId, milestoneId);
+        OptimisticLocks.check(m, version);
         if (hasActiveInvoice(m)) {
             throw new InvalidStateException("Delete the linked draft invoice before removing this milestone");
         }
@@ -242,11 +248,17 @@ public class ForfaitTrackingService {
 
     @Transactional
     public void deleteTimeEntry(Long freelanceId, Long projectId, Long entryId) {
+        deleteTimeEntry(freelanceId, projectId, entryId, null);
+    }
+
+    @Transactional
+    public void deleteTimeEntry(Long freelanceId, Long projectId, Long entryId, Long version) {
         requireProject(freelanceId, projectId);
         ProjectTimeEntry entry = timeEntries.findById(entryId)
             .filter(e -> Objects.equals(e.getFreelanceId(), freelanceId) &&
                 e.getProject() != null && Objects.equals(e.getProject().getId(), projectId))
             .orElseThrow(() -> new ResourceNotFoundException("Time entry not found"));
+        OptimisticLocks.check(entry, version);
         timeEntries.delete(entry);
     }
 

@@ -263,7 +263,7 @@ public class VoiceCaptureAiService {
 
         @Override
         public String toString() {
-            return "AiNote[companyName=" + companyName + ", role=" + role + "]";
+            return "AiNote[hasOpportunity=" + hasOpportunity + ", status=" + status + "]";
         }
     }
 }

@@ -173,7 +173,7 @@ their own natural or surrogate keys instead.
 | `CampaignRecipient` | `campaign_recipients` | prospection campaign and contact (by id) | with its campaign/contact, or with its account |
 | `ProjectMilestone` | `project_milestones` | project (by id) | by hand, or with its project |
 | `ProjectTimeEntry` | `project_time_entries` | project (by id) | by hand, or with its project |
-| `ProjectSubcontractor` | `project_subcontractors` | project (by id); optional `network_member_id` nulled on partner purge (matching both `user_id` and `network_members.id`) | by hand, or with its project |
+| `ProjectSubcontractor` | `project_subcontractors` | project (by id); optional `network_member_id` nulled on partner purge (matching `network_members.id`) | by hand, or with its project |
 | `SubcontractorEntry` | `subcontractor_entries` | project and subcontractor (by id) | by hand, or with its project/subcontractor |
 | `MissionPortalLink` | `mission_portal_links` | project (by id) | revoked/deleted by hand, or with its project |
 | `MissionLogEntry` | `mission_log_entries`, `mission_log_entry_tags` | project (by id) | by hand, or with its project |

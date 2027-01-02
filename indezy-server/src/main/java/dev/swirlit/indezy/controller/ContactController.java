@@ -82,9 +82,13 @@ public class ContactController {
     @Operation(summary = "Delete a contact")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public ResponseEntity<Void> deleteContact(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteContact(@PathVariable Long id, @RequestParam(required = false) Long version) {
         accessGuard.requireContact(id);
-        contactService.delete(id);
+        if (version != null) {
+            contactService.delete(id, version);
+        } else {
+            contactService.delete(id);
+        }
         return ResponseEntity.noContent().build();
     }
 

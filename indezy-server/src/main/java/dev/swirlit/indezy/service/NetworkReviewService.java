@@ -399,6 +399,11 @@ public class NetworkReviewService {
         public Exported {
             processTags = processTags == null ? List.of() : List.copyOf(processTags);
         }
+
+        @Override
+        public String toString() {
+            return "Exported[kind=" + kind + ", track=" + track + ", status=" + status + "]";
+        }
     }
 
     /** The reviews the member wrote, whatever became of them, for the account's data export. */

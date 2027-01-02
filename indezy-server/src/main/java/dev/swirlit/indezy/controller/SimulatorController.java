@@ -159,8 +159,13 @@ public class SimulatorController {
     @Operation(summary = "Delete a saved simulation scenario")
     @DeleteMapping("/scenarios/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteScenario(@PathVariable Long id) {
-        scenarios.delete(accessGuard.requireWorkspace(null), id);
+    public void deleteScenario(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        Long freelanceId = accessGuard.requireWorkspace(null);
+        if (version != null) {
+            scenarios.delete(freelanceId, id, version);
+        } else {
+            scenarios.delete(freelanceId, id);
+        }
     }
 
     @Operation(summary = "Export a CPA / Accountant Briefing PDF for a saved scenario")

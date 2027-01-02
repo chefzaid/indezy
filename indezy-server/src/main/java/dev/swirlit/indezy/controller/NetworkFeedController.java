@@ -79,13 +79,13 @@ public class NetworkFeedController {
 
     @Operation(summary = "For you: the recent posts of every member the reader can read, ranked by what they share with the reader")
     @GetMapping("/feed/for-you")
-    public NetworkDtos.Posts forYou(@RequestParam(defaultValue = "0") @Min(0) int page) {
+    public NetworkDtos.Posts forYou(@RequestParam(defaultValue = "0") @Min(0) @Max(10_000) int page) {
         return forYou.forYou(SecurityUtils.getCurrentUserId(), page);
     }
 
     @Operation(summary = "The missions members pass on, from every member the viewer can read but themselves, the newest first, 20 a page")
     @GetMapping("/feed/missions")
-    public NetworkDtos.Posts missions(@RequestParam(defaultValue = "0") @Min(0) int page,
+    public NetworkDtos.Posts missions(@RequestParam(defaultValue = "0") @Min(0) @Max(10_000) int page,
                                       @Valid @ModelAttribute MissionQuery query) {
         return feed.missions(SecurityUtils.getCurrentUserId(), page, new NetworkFeedService.MissionFilters(
             query.skill(), query.city(), query.remote(), query.rate(), query.before(),
@@ -118,7 +118,7 @@ public class NetworkFeedController {
 
     @Operation(summary = "The home feed: the viewer's posts, those of the members and tags they follow, the newest first, 20 a page")
     @GetMapping("/feed")
-    public NetworkDtos.Posts feed(@RequestParam(defaultValue = "0") @Min(0) int page) {
+    public NetworkDtos.Posts feed(@RequestParam(defaultValue = "0") @Min(0) @Max(10_000) int page) {
         return feed.feed(SecurityUtils.getCurrentUserId(), page);
     }
 
@@ -184,7 +184,8 @@ public class NetworkFeedController {
     @Operation(summary = "The network's search for posts", description = "The posts the reader can read holding what was typed, case aside, " +
         "the newest first, 20 a page; nothing under two characters")
     @GetMapping("/search/posts")
-    public NetworkDtos.Posts searchPosts(@RequestParam(defaultValue = "") @Size(max = 100) String q, @RequestParam(defaultValue = "0") @Min(0) int page,
+    public NetworkDtos.Posts searchPosts(@RequestParam(defaultValue = "") @Size(max = 100) String q,
+                                         @RequestParam(defaultValue = "0") @Min(0) @Max(10_000) int page,
                                          @RequestParam(required = false) @Size(max = 20) List<@NotNull NetworkPostKind> kind,
                                          @RequestParam(required = false) @Min(1) @Max(3650) Integer days,
                                          @RequestParam(defaultValue = "false") boolean followed) {

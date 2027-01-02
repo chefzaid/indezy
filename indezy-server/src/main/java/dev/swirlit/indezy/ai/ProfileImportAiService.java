@@ -87,6 +87,11 @@ public class ProfileImportAiService {
         public PastPosition(String employer, String title, String startsOn, String endsOn, String description) {
             this(employer, title, startsOn, endsOn, description, null);
         }
+
+        @Override
+        public String toString() {
+            return "PastPosition[startsOn=" + startsOn + ", endsOn=" + endsOn + "]";
+        }
     }
 
     /** A school, its degree and years. */

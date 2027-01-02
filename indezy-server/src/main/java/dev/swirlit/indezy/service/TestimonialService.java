@@ -196,7 +196,14 @@ public class TestimonialService {
 
     @Transactional
     public void delete(Long freelanceId, Long id) {
-        testimonials.delete(owned(freelanceId, id));
+        delete(freelanceId, id, null);
+    }
+
+    @Transactional
+    public void delete(Long freelanceId, Long id, Long version) {
+        Testimonial existing = owned(freelanceId, id);
+        OptimisticLocks.check(existing, version);
+        testimonials.delete(existing);
     }
 
     /** What the author sees behind the link. */

@@ -13,6 +13,7 @@ import dev.swirlit.indezy.util.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
@@ -288,19 +289,21 @@ public class NetworkPostController {
 
     @Operation(summary = "One's saved posts, the latest saved first, 20 a page, those naming a tag when one is given")
     @GetMapping("/bookmarks")
-    public NetworkDtos.SavedPosts bookmarks(@RequestParam(required = false) @Size(max = 60) String tag, @RequestParam(defaultValue = "0") @Min(0) int page) {
+    public NetworkDtos.SavedPosts bookmarks(@RequestParam(required = false) @Size(max = 60) String tag,
+                                            @RequestParam(defaultValue = "0") @Min(0) @Max(10_000) int page) {
         return posts.saved(SecurityUtils.getCurrentUserId(), tag, page);
     }
 
     @Operation(summary = "Documents attached across all of one's saved posts, 20 a page, each linked to its post")
     @GetMapping("/bookmarks/documents")
-    public NetworkDtos.SavedDocuments savedDocuments(@RequestParam(defaultValue = "0") @Min(0) int page) {
+    public NetworkDtos.SavedDocuments savedDocuments(@RequestParam(defaultValue = "0") @Min(0) @Max(10_000) int page) {
         return posts.savedDocuments(SecurityUtils.getCurrentUserId(), page);
     }
 
     @Operation(summary = "A member's posts, the newest first, 20 a page")
     @GetMapping("/members/{handle}/posts")
-    public NetworkDtos.Posts memberPosts(@PathVariable @Size(max = 60) String handle, @RequestParam(defaultValue = "0") @Min(0) int page) {
+    public NetworkDtos.Posts memberPosts(@PathVariable @Size(max = 60) String handle,
+                                         @RequestParam(defaultValue = "0") @Min(0) @Max(10_000) int page) {
         return posts.memberPosts(SecurityUtils.getCurrentUserId(), handle, page);
     }
 

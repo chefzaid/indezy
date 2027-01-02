@@ -113,12 +113,22 @@ public class ContactEmailScheduleService {
         public Waiting(Long id, Long contactId, String name, String company, String subject, Instant sendAt, boolean reminder) {
             this(id, contactId, name, company, subject, sendAt, reminder, null, null, null);
         }
+
+        @Override
+        public String toString() {
+            return "Waiting[id=" + id + ", contactId=" + contactId + ", reminder=" + reminder + "]";
+        }
     }
 
     /** Full scheduled email representation for the GDPR account export (including the authored body text). */
     public record ExportedWaiting(Long id, Long contactId, String name, String company, String subject, String body,
                                   boolean dossier, DocumentLanguage language, Instant sendAt, boolean reminder,
                                   Instant failedAt, String lastError) {
+
+        @Override
+        public String toString() {
+            return "ExportedWaiting[id=" + id + ", contactId=" + contactId + ", reminder=" + reminder + "]";
+        }
     }
 
     /** Plans the emails, the first soonest; the times they go, in order. */
@@ -171,7 +181,7 @@ public class ContactEmailScheduleService {
             email.setSendAt(times.get(index));
             batch.add(email);
         }
-        List<ScheduledContactEmail> saved = scheduled.saveAll(batch);
+        List<ScheduledContactEmail> saved = scheduled.saveAllAndFlush(batch);
         return saved.stream().map(ContactEmailScheduleService::toWaiting).toList();
     }
 
@@ -329,7 +339,7 @@ public class ContactEmailScheduleService {
             email.setSendAt(afterWorkingDays(firstAt.getOrDefault(contact.getId(), now), REMINDER_DAYS));
             batch.add(email);
         }
-        List<ScheduledContactEmail> saved = scheduled.saveAll(batch);
+        List<ScheduledContactEmail> saved = scheduled.saveAllAndFlush(batch);
         return saved.stream().map(ContactEmailScheduleService::toWaiting).toList();
     }
 

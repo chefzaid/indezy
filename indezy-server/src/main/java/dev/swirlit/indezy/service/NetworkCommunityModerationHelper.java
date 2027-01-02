@@ -100,12 +100,13 @@ final class NetworkCommunityModerationHelper {
         return service.members(userId, slug);
     }
 
-    static void delete(NetworkCommunityService service, Long userId, String slug) {
+    static void delete(NetworkCommunityService service, Long userId, String slug, Long version) {
         NetworkCommunity community = service.community(slug);
         if (!Objects.equals(community.getCreatorId(), userId) && !service.admin.isAdmin(userId)) {
             throw new AccessDeniedException("Only its creator deletes a community");
         }
         service.requireNotSuspended(userId);
+        OptimisticLocks.check(community, version);
         service.posts.clearCommunity(community.getId());
         if (service.held != null) {
             service.held.clearCommunity(community.getId());

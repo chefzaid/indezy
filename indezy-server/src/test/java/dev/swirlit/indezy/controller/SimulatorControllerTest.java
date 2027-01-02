@@ -94,7 +94,7 @@ class SimulatorControllerTest {
         verify(scenarios).create(7L, req);
         controller.updateScenario(1L, req);
         verify(scenarios).update(7L, 1L, req);
-        controller.deleteScenario(1L);
+        controller.deleteScenario(1L, null);
         verify(scenarios).delete(7L, 1L);
 
         when(scenarios.exportPdf(7L, 1L, DocumentLanguage.FR))

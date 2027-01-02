@@ -22,6 +22,7 @@ public class ClientDto {
     /** The version read, sent back with a change: one made from a version changed meanwhile (another tab) is refused. */
     private Long version;
 
+    @ToString.Exclude
     @NotBlank(message = "Company name is required")
     @Size(max = 255)
     private String companyName;

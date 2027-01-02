@@ -213,13 +213,13 @@ class InboxWatcherServiceTest {
         h.service.receive(user, "e-1", "forwarding-noreply@google.com", received);
 
         ArgumentCaptor<InboxEmail> saved = ArgumentCaptor.forClass(InboxEmail.class);
-        verify(h.emails).save(saved.capture());
+        verify(h.emails).saveAndFlush(saved.capture());
         assertThat(saved.getValue().getKind()).isEqualTo(InboxEmailKind.FORWARDING_CONFIRMATION);
         assertThat(saved.getValue().getAction()).isEqualTo(InboxEmailAction.FORWARDED);
 
         doThrow(new MailException("smtp down")).when(h.mailer).send(composed);
         h.service.receive(user, "e-2", "forwarding-noreply@google.com", received);
-        verify(h.emails, org.mockito.Mockito.times(2)).save(saved.capture());
+        verify(h.emails, org.mockito.Mockito.times(2)).saveAndFlush(saved.capture());
         assertThat(saved.getValue().getAction()).isEqualTo(InboxEmailAction.NONE);
     }
 
@@ -290,7 +290,7 @@ class InboxWatcherServiceTest {
         verify(h.projectService).updateStatus(70L, ProjectStatus.INTERVIEW, null, null);
         verify(h.drafts).save(any(AutopilotDraft.class));
         ArgumentCaptor<InboxEmail> savedEmail = ArgumentCaptor.forClass(InboxEmail.class);
-        verify(h.emails).save(savedEmail.capture());
+        verify(h.emails).saveAndFlush(savedEmail.capture());
         assertThat(savedEmail.getValue().getAction()).isEqualTo(InboxEmailAction.INTERVIEW_STEP);
         assertThat(savedEmail.getValue().getProjectId()).isEqualTo(70L);
     }
@@ -341,14 +341,14 @@ class InboxWatcherServiceTest {
         h.service.receive(user, "e-err", "recruiter@acme.fr",
             new ResendMailer.Received("recruiter@acme.fr", "Sujet", "Body"));
         ArgumentCaptor<InboxEmail> lastSaved = ArgumentCaptor.forClass(InboxEmail.class);
-        verify(h.emails, org.mockito.Mockito.times(3)).save(lastSaved.capture());
+        verify(h.emails, org.mockito.Mockito.times(3)).saveAndFlush(lastSaved.capture());
         assertThat(lastSaved.getValue().getAction()).isEqualTo(InboxEmailAction.NONE);
         assertThat(lastSaved.getValue().getContactId()).isNull();
 
         // Missing workspace returns early without saving
         when(h.freelances.findByEmail("alice@example.com")).thenReturn(Optional.empty());
         h.service.receive(user, "e-none", "recruiter@acme.fr", new ResendMailer.Received("a@b.fr", "x", "y"));
-        verify(h.emails, org.mockito.Mockito.times(3)).save(any());
+        verify(h.emails, org.mockito.Mockito.times(3)).saveAndFlush(any());
         verify(h.steps, never()).create(any());
     }
 

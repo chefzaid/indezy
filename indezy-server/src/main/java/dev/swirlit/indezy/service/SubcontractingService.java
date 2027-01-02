@@ -18,6 +18,7 @@ import dev.swirlit.indezy.model.enums.OfferPricingKind;
 import dev.swirlit.indezy.repository.ContactRepository;
 import dev.swirlit.indezy.repository.ExpenseRepository;
 import dev.swirlit.indezy.repository.InvoiceRepository;
+import dev.swirlit.indezy.repository.NetworkMemberRepository;
 import dev.swirlit.indezy.repository.ProjectRepository;
 import dev.swirlit.indezy.repository.ProjectSubcontractorRepository;
 import dev.swirlit.indezy.repository.SubcontractorEntryRepository;
@@ -52,10 +53,16 @@ public class SubcontractingService {
     private final InvoiceRepository invoices;
     private final ExpenseRepository expenses;
     private ContactRepository contacts;
+    private NetworkMemberRepository networkMembers;
 
     @Autowired(required = false)
     void setContacts(ContactRepository contacts) {
         this.contacts = contacts;
+    }
+
+    @Autowired(required = false)
+    void setNetworkMembers(NetworkMemberRepository networkMembers) {
+        this.networkMembers = networkMembers;
     }
 
     @Transactional(readOnly = true)
@@ -122,8 +129,15 @@ public class SubcontractingService {
 
     @Transactional
     public void deleteSubcontractor(Long freelanceId, Long projectId, Long subId) {
+        deleteSubcontractor(freelanceId, projectId, subId, null);
+    }
+
+    @Transactional
+    public void deleteSubcontractor(Long freelanceId, Long projectId, Long subId, Long version) {
         requireProject(freelanceId, projectId);
-        subcontractors.delete(requireSub(freelanceId, projectId, subId));
+        ProjectSubcontractor sub = requireSub(freelanceId, projectId, subId);
+        OptimisticLocks.check(sub, version);
+        subcontractors.delete(sub);
     }
 
     @Transactional
@@ -166,7 +180,7 @@ public class SubcontractingService {
             exp.setProjectRole(project.getRole());
             exp.setNotes(req.supplierInvoiceRef() != null ? "Ref: " + req.supplierInvoiceRef().strip() : null);
             exp.setRebillable(false);
-            expenseId = expenses.save(exp).getId();
+            expenseId = expenses.saveAndFlush(exp).getId();
         }
 
         SubcontractorEntry e = new SubcontractorEntry();
@@ -178,17 +192,23 @@ public class SubcontractingService {
         e.setSupplierInvoiceRef(blankToNull(req.supplierInvoiceRef()));
         e.setPaidOn(req.paidOn());
         e.setExpenseId(expenseId);
-        return toEntryView(entries.save(e));
+        return toEntryView(entries.saveAndFlush(e));
     }
 
     @Transactional
     public void deleteEntry(Long freelanceId, Long projectId, Long subId, Long entryId) {
+        deleteEntry(freelanceId, projectId, subId, entryId, null);
+    }
+
+    @Transactional
+    public void deleteEntry(Long freelanceId, Long projectId, Long subId, Long entryId, Long version) {
         requireProject(freelanceId, projectId);
         requireSub(freelanceId, projectId, subId);
         SubcontractorEntry e = entries.findById(entryId)
             .filter(x -> Objects.equals(x.getFreelanceId(), freelanceId) &&
                 x.getSubcontractor() != null && Objects.equals(x.getSubcontractor().getId(), subId))
             .orElseThrow(() -> new ResourceNotFoundException("Subcontractor entry not found"));
+        OptimisticLocks.check(e, version);
         entries.delete(e);
     }
 
@@ -246,6 +266,11 @@ public class SubcontractingService {
             contacts.findById(req.contactId())
                 .filter(c -> c.getFreelance() != null && Objects.equals(c.getFreelance().getId(), freelanceId))
                 .orElseThrow(() -> new ResourceNotFoundException("Contact not found"));
+        }
+        if (req.networkMemberId() != null && networkMembers != null) {
+            networkMembers.findById(req.networkMemberId())
+                .filter(m -> m.isActive() && m.getBannedAt() == null)
+                .orElseThrow(() -> new ResourceNotFoundException("Network member not found"));
         }
         s.setContactId(req.contactId());
         s.setNetworkMemberId(req.networkMemberId());

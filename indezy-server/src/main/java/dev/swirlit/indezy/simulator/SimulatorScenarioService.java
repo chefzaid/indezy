@@ -105,7 +105,16 @@ public class SimulatorScenarioService {
 
     @Transactional
     public void delete(Long freelanceId, Long id) {
-        scenarios.delete(findOwned(freelanceId, id));
+        delete(freelanceId, id, null);
+    }
+
+    @Transactional
+    public void delete(Long freelanceId, Long id, Long version) {
+        SimulationScenario entity = findOwned(freelanceId, id);
+        if (version != null && !version.equals(entity.getVersion())) {
+            throw new OptimisticLockingFailureException("Simulation scenario was modified concurrently");
+        }
+        scenarios.delete(entity);
     }
 
     /** Prefills simulator inputs from live workspace missions, billed days, expenses, vehicle and billing identity. */

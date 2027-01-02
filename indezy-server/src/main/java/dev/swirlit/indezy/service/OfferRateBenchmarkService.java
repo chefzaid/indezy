@@ -104,7 +104,7 @@ public class OfferRateBenchmarkService {
             }
         });
         benchmarks.deleteAllInBatch();
-        benchmarks.saveAll(computed);
+        benchmarks.saveAllAndFlush(computed);
         remember(computed, LocalDate.ofInstant(now, PARIS));
         medians.forget();
         log.info("Computed {} daily rate medians from {} missions", computed.size(), missions.size());
@@ -115,7 +115,7 @@ public class OfferRateBenchmarkService {
     private void remember(List<OfferRateBenchmark> computed, LocalDate today) {
         history.forgetDay(today);
         history.forgetBefore(today.minusDays(HISTORY_DAYS));
-        history.saveAll(computed.stream().map(benchmark -> {
+        history.saveAllAndFlush(computed.stream().map(benchmark -> {
             OfferRateHistory night = new OfferRateHistory();
             night.setDay(today);
             night.setSkillKey(benchmark.getSkillKey());

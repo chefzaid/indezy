@@ -111,13 +111,12 @@ final class WorkspaceWaveImportSections {
                 section.duplicate(label);
                 continue;
             }
-            Long mappedProject = item.projectId() == null ? null : projectIds.get(item.projectId());
-            if (Objects.equals(mappedProject, WorkspaceImportRun.PENDING)) {
-                mappedProject = null;
-            }
+            Long rawMappedProject = item.projectId() == null ? null : projectIds.get(item.projectId());
+            boolean hasProject = rawMappedProject != null;
+            Long mappedProject = Objects.equals(rawMappedProject, WorkspaceImportRun.PENDING) ? null : rawMappedProject;
             RecurringExpenseDtos.RecurringWrite req = new RecurringExpenseDtos.RecurringWrite(item.label(), item.category(),
                 item.amountTtc(), item.vatRate(), item.frequency(), item.dayOfMonth() > 0 ? item.dayOfMonth() : 1,
-                mappedProject, item.rebillable() && mappedProject != null, item.active(), null);
+                mappedProject, item.rebillable() && hasProject, item.active(), null);
             String err = violations(req);
             if (!err.isEmpty()) {
                 section.invalid(label, err);

@@ -34,6 +34,11 @@ public final class NetworkInvitationDtos {
         public ContactStanding(Standing standing, LocalDateTime invitedAt, String handle, Long invitationId) {
             this(standing, invitedAt, handle, invitationId, null);
         }
+
+        @Override
+        public String toString() {
+            return "ContactStanding[standing=" + standing + ", invitationId=" + invitationId + "]";
+        }
     }
 
     /** An invitation sent by the current member, shown in their sent-invitations overview. */

@@ -179,11 +179,10 @@ final class WorkspaceBillingImportSections {
                 section.duplicate(label);
                 continue;
             }
-            Long mappedProject = expense.projectId() == null ? null : projectIds.get(expense.projectId());
-            if (Objects.equals(mappedProject, WorkspaceImportRun.PENDING)) {
-                mappedProject = null;
-            }
-            boolean safeRebillable = Boolean.TRUE.equals(expense.rebillable()) && mappedProject != null;
+            Long rawMappedProject = expense.projectId() == null ? null : projectIds.get(expense.projectId());
+            boolean hasProject = rawMappedProject != null;
+            Long mappedProject = Objects.equals(rawMappedProject, WorkspaceImportRun.PENDING) ? null : rawMappedProject;
+            boolean safeRebillable = Boolean.TRUE.equals(expense.rebillable()) && hasProject;
             ExpenseDtos.Draft draft = new ExpenseDtos.Draft(expense.spentOn(), expense.label(), expense.category(),
                 expense.amount(), expense.vat(), expense.vatRate(), mappedProject, expense.notes(), null,
                 safeRebillable, expense.distanceKm(), null);

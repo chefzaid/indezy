@@ -16,9 +16,17 @@ final class ProjectDeletionHelper {
     }
 
     static void deleteProject(Long id, ProjectService service) {
+        deleteProject(id, null, service);
+    }
+
+    static void deleteProject(Long id, Long version, ProjectService service) {
         log.debug("Deleting project with id: {}", id);
 
-        if (!service.projectRepository.existsById(id)) {
+        if (version != null) {
+            dev.swirlit.indezy.model.Project project = service.projectRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.PROJECT_NOT_FOUND, id)));
+            OptimisticLocks.check(project, version);
+        } else if (!service.projectRepository.existsById(id)) {
             throw new ResourceNotFoundException(String.format(ErrorMessages.PROJECT_NOT_FOUND, id));
         }
         if ((service.invoiceRepository != null && service.invoiceRepository.existsByProjectId(id)) ||

@@ -66,8 +66,13 @@ public class RecurringExpenseController {
     @DeleteMapping("/recurring/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Delete a recurring expense template")
-    public void deleteRecurring(@PathVariable Long id) {
-        service.deleteRecurring(accessGuard.requireWorkspace(null), id);
+    public void deleteRecurring(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        Long freelanceId = accessGuard.requireWorkspace(null);
+        if (version != null) {
+            service.deleteRecurring(freelanceId, id, version);
+        } else {
+            service.deleteRecurring(freelanceId, id);
+        }
     }
 
     @PostMapping("/recurring/{id}/confirm")

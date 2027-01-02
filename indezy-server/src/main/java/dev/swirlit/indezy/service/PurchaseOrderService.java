@@ -137,7 +137,14 @@ public class PurchaseOrderService {
     /** Deletes an amendment, or an order with its amendments. */
     @Transactional
     public void delete(Long freelanceId, Long id) {
+        delete(freelanceId, id, null);
+    }
+
+    /** Deletes an amendment or order with optional optimistic-lock version check. */
+    @Transactional
+    public void delete(Long freelanceId, Long id, Long version) {
         PurchaseOrder order = order(freelanceId, id);
+        OptimisticLocks.check(order, version);
         if (!order.isAmendment()) {
             orders.deleteAll(orders.findByAmendsId(order.getId()));
         }

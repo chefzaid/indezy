@@ -16,6 +16,10 @@ public final class CareerDtos {
     /** A past position; {@code endsOn} null while it runs. */
     public record Experience(Long id, String employer, String title, LocalDate startsOn, LocalDate endsOn, String description, String stack,
                              boolean shownPublicly, Long version) {
+        @Override
+        public String toString() {
+            return "Experience[id=" + id + ", shownPublicly=" + shownPublicly + "]";
+        }
     }
 
     /** A past position as written; it stays off the public profile unless {@code shownPublicly}. */
@@ -25,6 +29,11 @@ public final class CareerDtos {
         public ExperienceDetails(String employer, String title, LocalDate startsOn, LocalDate endsOn,
                                  String description, String stack, Boolean shownPublicly) {
             this(employer, title, startsOn, endsOn, description, stack, shownPublicly, null);
+        }
+
+        @Override
+        public String toString() {
+            return "ExperienceDetails[shownPublicly=" + shownPublicly + "]";
         }
     }
 

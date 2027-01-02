@@ -84,7 +84,7 @@ public class AccountSecurityController {
 
     @Operation(summary = "The account's activity, newest first, 20 a page")
     @GetMapping("/activity")
-    public AccountSecurityDtos.EventPage activity(@RequestParam(defaultValue = "0") @Min(0) int page) {
+    public AccountSecurityDtos.EventPage activity(@RequestParam(defaultValue = "0") @Min(0) @jakarta.validation.constraints.Max(10_000) int page) {
         return events.page(SecurityUtils.getCurrentUserId(), page);
     }
 

@@ -88,7 +88,8 @@ public class SupportController {
 
     @Operation(summary = "Every request to support, open ones first, optionally filtered by kind and search text", description = "Administrators only")
     @GetMapping("/admin/support/requests")
-    public ResponseEntity<List<SupportDtos.Received>> received(@RequestParam(required = false) @jakarta.validation.constraints.Min(0) Integer page,
+    public ResponseEntity<List<SupportDtos.Received>> received(
+            @RequestParam(required = false) @jakarta.validation.constraints.Min(0) @jakarta.validation.constraints.Max(10_000) Integer page,
                                                                @RequestParam(required = false) @jakarta.validation.constraints.Min(1)
                                                                @jakarta.validation.constraints.Max(OptionalPagination.MAX_SIZE) Integer size,
                                                                @RequestParam(required = false) dev.swirlit.indezy.model.SupportRequest.Kind kind,

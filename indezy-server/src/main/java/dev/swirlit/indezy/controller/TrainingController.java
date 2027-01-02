@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -50,8 +51,12 @@ public class TrainingController {
     @Operation(summary = "Delete a training")
     @DeleteMapping("/trainings/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        trainings.delete(workspace(), id);
+    public void delete(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        if (version != null) {
+            trainings.delete(workspace(), id, version);
+        } else {
+            trainings.delete(workspace(), id);
+        }
     }
 
     private Long workspace() {

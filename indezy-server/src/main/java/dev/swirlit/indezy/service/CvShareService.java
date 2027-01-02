@@ -130,7 +130,14 @@ public class CvShareService {
     /** Deletes a revoked, expired, or archived-profile link from the workspace history; active links must be revoked first. */
     @Transactional
     public void delete(Long freelanceId, Long id) {
+        delete(freelanceId, id, null);
+    }
+
+    /** Deletes a revoked, expired, or archived-profile link with optional optimistic-lock version check. */
+    @Transactional
+    public void delete(Long freelanceId, Long id, Long version) {
         CvShare share = shares.findByIdAndFreelanceId(id, freelanceId).orElseThrow(() -> new ResourceNotFoundException("Link not found"));
+        OptimisticLocks.check(share, version);
         boolean archivedProfile = share.getProfileId() != null && profiles.list(freelanceId).stream()
             .filter(candidate -> candidate.id().equals(share.getProfileId())).findFirst()
             .map(CvProfileDtos.Profile::archived).orElse(true);

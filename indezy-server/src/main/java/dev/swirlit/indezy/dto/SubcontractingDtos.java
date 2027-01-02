@@ -71,6 +71,10 @@ public final class SubcontractingDtos {
         @Size(max = 160) String role,
         @Size(max = 1000) String notes,
         Long version) {
+        @Override
+        public String toString() {
+            return "SubcontractorWrite[contactId=" + contactId + ", version=" + version + "]";
+        }
     }
 
     public record SubcontractingSummary(

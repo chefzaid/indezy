@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -55,8 +56,13 @@ public class SubcontractingController {
     @DeleteMapping("/{subId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Delete a subcontracting partner and its entries")
-    public void delete(@PathVariable Long projectId, @PathVariable Long subId) {
-        service.deleteSubcontractor(accessGuard.requireWorkspace(null), projectId, subId);
+    public void delete(@PathVariable Long projectId, @PathVariable Long subId, @RequestParam(required = false) Long version) {
+        Long freelanceId = accessGuard.requireWorkspace(null);
+        if (version != null) {
+            service.deleteSubcontractor(freelanceId, projectId, subId, version);
+        } else {
+            service.deleteSubcontractor(freelanceId, projectId, subId);
+        }
     }
 
     @PostMapping("/{subId}/entries")
@@ -70,7 +76,13 @@ public class SubcontractingController {
     @DeleteMapping("/{subId}/entries/{entryId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Delete a partner cost entry")
-    public void deleteEntry(@PathVariable Long projectId, @PathVariable Long subId, @PathVariable Long entryId) {
-        service.deleteEntry(accessGuard.requireWorkspace(null), projectId, subId, entryId);
+    public void deleteEntry(@PathVariable Long projectId, @PathVariable Long subId, @PathVariable Long entryId,
+                            @RequestParam(required = false) Long version) {
+        Long freelanceId = accessGuard.requireWorkspace(null);
+        if (version != null) {
+            service.deleteEntry(freelanceId, projectId, subId, entryId, version);
+        } else {
+            service.deleteEntry(freelanceId, projectId, subId, entryId);
+        }
     }
 }

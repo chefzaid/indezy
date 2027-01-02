@@ -97,7 +97,14 @@ public class RecurringExpenseService {
 
     @Transactional
     public void deleteRecurring(Long freelanceId, Long id) {
-        recurringRepo.delete(requireRecurring(freelanceId, id));
+        deleteRecurring(freelanceId, id, null);
+    }
+
+    @Transactional
+    public void deleteRecurring(Long freelanceId, Long id, Long version) {
+        RecurringExpense entity = requireRecurring(freelanceId, id);
+        OptimisticLocks.check(entity, version);
+        recurringRepo.delete(entity);
     }
 
     /** Idempotently confirms a recurring subscription for the requested month (defaults to current month). */

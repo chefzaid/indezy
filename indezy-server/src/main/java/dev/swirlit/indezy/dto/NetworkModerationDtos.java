@@ -104,6 +104,10 @@ public final class NetworkModerationDtos {
 
     /** A company whose reviews were reported: its name, the reports still open and all of them. */
     public record ReportedCompany(String companyName, long open, long total) {
+        @Override
+        public String toString() {
+            return "ReportedCompany[open=" + open + ", total=" + total + "]";
+        }
     }
 
     /**

@@ -166,7 +166,7 @@ class ContactEmailScheduleServiceTest {
             }
             return e;
         });
-        org.mockito.Mockito.when(scheduledRepo.saveAll(org.mockito.ArgumentMatchers.anyIterable())).thenAnswer(inv -> {
+        org.mockito.Mockito.when(scheduledRepo.saveAllAndFlush(org.mockito.ArgumentMatchers.anyIterable())).thenAnswer(inv -> {
             List<dev.swirlit.indezy.model.ScheduledContactEmail> items = new java.util.ArrayList<>();
             for (Object o : (Iterable<?>) inv.getArgument(0)) {
                 dev.swirlit.indezy.model.ScheduledContactEmail e = (dev.swirlit.indezy.model.ScheduledContactEmail) o;
@@ -337,7 +337,7 @@ class ContactEmailScheduleServiceTest {
             }
             return e;
         });
-        org.mockito.Mockito.when(scheduledRepo.saveAll(org.mockito.ArgumentMatchers.anyIterable())).thenAnswer(inv -> {
+        org.mockito.Mockito.when(scheduledRepo.saveAllAndFlush(org.mockito.ArgumentMatchers.anyIterable())).thenAnswer(inv -> {
             List<dev.swirlit.indezy.model.ScheduledContactEmail> items = new java.util.ArrayList<>();
             ((Iterable<?>) inv.getArgument(0)).forEach(o -> items.add((dev.swirlit.indezy.model.ScheduledContactEmail) o));
             return items;
@@ -478,7 +478,7 @@ class ContactEmailScheduleServiceTest {
             }
             return e;
         });
-        org.mockito.Mockito.when(scheduledRepo.saveAll(org.mockito.ArgumentMatchers.anyIterable())).thenAnswer(inv -> {
+        org.mockito.Mockito.when(scheduledRepo.saveAllAndFlush(org.mockito.ArgumentMatchers.anyIterable())).thenAnswer(inv -> {
             List<dev.swirlit.indezy.model.ScheduledContactEmail> items = new java.util.ArrayList<>();
             ((Iterable<?>) inv.getArgument(0)).forEach(o -> items.add((dev.swirlit.indezy.model.ScheduledContactEmail) o));
             return items;

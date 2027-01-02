@@ -294,7 +294,11 @@ public class ProjectService {
     }
 
     public void delete(Long id) {
-        ProjectDeletionHelper.deleteProject(id, this);
+        delete(id, null);
+    }
+
+    public void delete(Long id, Long version) {
+        ProjectDeletionHelper.deleteProject(id, version, this);
     }
 
     public ProjectDto updateStatus(Long id, ProjectStatus status, RefusedBy refusedBy, LostReason lostReason) {

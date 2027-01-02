@@ -249,7 +249,7 @@ public class NetworkIdeaService {
             }
         }
         if (!movedVotes.isEmpty()) {
-            votes.saveAll(movedVotes);
+            votes.saveAllAndFlush(movedVotes);
             notices.ideas(movedVoters, intoId);
         }
         votes.deleteByIdeaId(id);

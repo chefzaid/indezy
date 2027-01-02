@@ -45,8 +45,9 @@ final class CvProfileLifecycleHelper {
         return CvProfileService.dto(service.profiles.saveAndFlush(profile));
     }
 
-    static void delete(CvProfileService service, Long freelanceId, Long id) {
+    static void delete(CvProfileService service, Long freelanceId, Long id, Long version) {
         CvProfile profile = service.owned(freelanceId, id);
+        OptimisticLocks.check(CvProfile.class, id, version, profile.getVersion());
         if (service.interactions.existsByCvProfileId(id) || service.attachments.existsByCvProfileId(id)) {
             throw new ResourceInUseException("This CV profile went out with emails or applications: archive it instead");
         }

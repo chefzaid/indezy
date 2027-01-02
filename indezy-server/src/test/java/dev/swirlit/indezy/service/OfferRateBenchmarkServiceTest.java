@@ -61,7 +61,7 @@ class OfferRateBenchmarkServiceTest {
         var order = inOrder(benchmarks);
         order.verify(benchmarks).deleteAllInBatch();
         ArgumentCaptor<List<OfferRateBenchmark>> saved = ArgumentCaptor.forClass(List.class);
-        order.verify(benchmarks).saveAll(saved.capture());
+        order.verify(benchmarks).saveAllAndFlush(saved.capture());
         List<OfferRateBenchmark> kept = saved.getValue().stream().sorted(Comparator.comparing(OfferRateBenchmark::getRegionCode)).toList();
         assertThat(kept).extracting(OfferRateBenchmark::getRegionCode, OfferRateBenchmark::getSkillKey, OfferRateBenchmark::getSkill,
                 OfferRateBenchmark::getMedianRate, OfferRateBenchmark::getOffers)
@@ -74,7 +74,7 @@ class OfferRateBenchmarkServiceTest {
         nights.verify(history).forgetDay(today);
         nights.verify(history).forgetBefore(today.minusDays(OfferRateBenchmarkService.HISTORY_DAYS));
         ArgumentCaptor<List<OfferRateHistory>> remembered = ArgumentCaptor.forClass(List.class);
-        nights.verify(history).saveAll(remembered.capture());
+        nights.verify(history).saveAllAndFlush(remembered.capture());
         assertThat(remembered.getValue()).extracting(OfferRateHistory::getDay, OfferRateHistory::getRegionCode, OfferRateHistory::getMedianRate)
             .containsExactlyInAnyOrder(Tuple.tuple(today, "11", 725), Tuple.tuple(today, OfferRateBenchmark.FRANCE, 675));
     }

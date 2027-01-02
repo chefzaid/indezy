@@ -81,7 +81,7 @@ public class ProspectionSequenceService {
             stepsToSave.add(step);
             idx++;
         }
-        List<CampaignSequenceStep> savedSteps = stepRepo.saveAll(stepsToSave);
+        List<CampaignSequenceStep> savedSteps = stepRepo.saveAllAndFlush(stepsToSave);
 
         List<Contact> foundContacts = contacts.findWithClientByIdInAndFreelanceId(req.contactIds(), freelanceId);
         Instant firstSend = nextBusinessSlot(clock.instant(), savedSteps.getFirst().getDelayBusinessDays());
@@ -101,7 +101,7 @@ public class ProspectionSequenceService {
             }
             recipientsToSave.add(r);
         }
-        List<CampaignRecipient> savedRecipients = recipientsToSave.isEmpty() ? List.of() : recipientRepo.saveAll(recipientsToSave);
+        List<CampaignRecipient> savedRecipients = recipientsToSave.isEmpty() ? List.of() : recipientRepo.saveAllAndFlush(recipientsToSave);
 
         return buildView(campaignId, started.name(), savedSteps, savedRecipients, foundContacts);
     }

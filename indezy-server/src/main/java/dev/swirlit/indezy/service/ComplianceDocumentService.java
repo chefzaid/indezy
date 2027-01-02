@@ -230,7 +230,14 @@ public class ComplianceDocumentService {
     /** Deletes a document, which the packs sharing it stop showing. */
     @Transactional
     public void delete(Long freelanceId, Long id) {
+        delete(freelanceId, id, null);
+    }
+
+    /** Deletes a document with optional optimistic-lock version check. */
+    @Transactional
+    public void delete(Long freelanceId, Long id, Long version) {
         ComplianceDocument document = document(freelanceId, id);
+        OptimisticLocks.check(document, version);
         packs.findSharing(id).forEach(pack -> pack.forget(id));
         documents.delete(document);
     }

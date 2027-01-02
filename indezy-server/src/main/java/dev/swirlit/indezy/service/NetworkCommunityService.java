@@ -284,8 +284,14 @@ public class NetworkCommunityService {
     /** Deletes a community: its creator or the administrators; its posts stay, as plain posts, and its members go. */
     @Transactional
     public void delete(Long userId, String slug) {
+        delete(userId, slug, null);
+    }
+
+    /** Deletes a community with optional optimistic-lock version check. */
+    @Transactional
+    public void delete(Long userId, String slug, Long version) {
         network.requireMember(userId);
-        NetworkCommunityModerationHelper.delete(this, userId, slug);
+        NetworkCommunityModerationHelper.delete(this, userId, slug, version);
     }
 
     NetworkCommunity community(String slug) {

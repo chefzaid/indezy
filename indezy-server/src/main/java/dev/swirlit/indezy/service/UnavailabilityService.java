@@ -54,8 +54,14 @@ public class UnavailabilityService {
 
     @Transactional
     public void delete(Long freelanceId, Long id) {
+        delete(freelanceId, id, null);
+    }
+
+    @Transactional
+    public void delete(Long freelanceId, Long id, Long version) {
         UnavailabilityPeriod entity = periods.findByIdAndFreelanceId(id, freelanceId)
             .orElseThrow(() -> new ResourceNotFoundException("Unavailability period not found"));
+        OptimisticLocks.check(entity, version);
         periods.delete(entity);
     }
 

@@ -212,7 +212,7 @@ class NetworkIdeaServiceTest {
         service.merge(99L, 10L, 20L);
         assertThat(dup.getStatus()).isEqualTo(NetworkIdeaStatus.MERGED);
         assertThat(dup.getMergedIntoId()).isEqualTo(20L);
-        verify(votes).saveAll(anyList());
+        verify(votes).saveAllAndFlush(anyList());
         verify(notices).ideas(List.of(3L), 20L);
         verify(notices, never()).idea(1L, 20L);
         verify(votes).deleteByIdeaId(10L);

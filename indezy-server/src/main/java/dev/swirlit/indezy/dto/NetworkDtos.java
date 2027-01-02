@@ -37,6 +37,10 @@ public final class NetworkDtos {
      */
     public record Membership(boolean joined, String handle, Fields fields, Availability availability, MemberCard card,
                              boolean privateCard, boolean esnSuggestions, boolean contactSuggestions, Long version) {
+        @Override
+        public String toString() {
+            return "Membership[joined=" + joined + ", privateCard=" + privateCard + "]";
+        }
     }
 
     /** How the card tells the availability: from the won missions, or set by hand with the day it names, if any. */
@@ -55,9 +59,18 @@ public final class NetworkDtos {
         public Join(String handle, Fields fields, Availability availability) {
             this(handle, fields, availability, null);
         }
+
+        @Override
+        public String toString() {
+            return "Join[version=" + version + "]";
+        }
     }
 
     public record HandleAvailability(String handle, boolean available) {
+        @Override
+        public String toString() {
+            return "HandleAvailability[available=" + available + "]";
+        }
     }
 
     /**
@@ -527,7 +540,7 @@ public final class NetworkDtos {
         // Spring MVC logs bodies through toString at DEBUG: nothing about the person (see docs/security.md).
         @Override
         public String toString() {
-            return "MemberCard[handle=" + handle + "]";
+            return "MemberCard[verified=" + verified + "]";
         }
     }
 
@@ -548,7 +561,7 @@ public final class NetworkDtos {
 
         @Override
         public String toString() {
-            return "Liker[handle=" + handle + ", reaction=" + reaction + "]";
+            return "Liker[reaction=" + reaction + "]";
         }
     }
 
@@ -578,6 +591,11 @@ public final class NetworkDtos {
 
         public boolean isEmpty() {
             return followed.isEmpty() && missions.isEmpty() && newFollowers == 0 && viewers == 0;
+        }
+
+        @Override
+        public String toString() {
+            return "NetworkWeek[followed=" + followed.size() + ", missions=" + missions.size() + ", newFollowers=" + newFollowers + "]";
         }
     }
 

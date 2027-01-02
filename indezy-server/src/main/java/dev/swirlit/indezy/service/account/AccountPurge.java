@@ -131,9 +131,9 @@ public class AccountPurge {
         rows += jdbc.update("DELETE FROM support_requests WHERE user_id = ? OR (user_id IS NULL AND LOWER(visitor_email) = LOWER(?))", u, email);
         rows += jdbc.update("UPDATE network_communities SET pinned_post_id = NULL WHERE pinned_post_id IN " + POSTS, u);
         rows += jdbc.update("DELETE FROM network_posts WHERE author_id = ?", u);
-        // Clear partner_member_id references BEFORE deleting network_members so the subquery still finds the purged member id.
+        // Clear partner network_member_id references BEFORE deleting network_members so the subquery still finds the purged member id.
         rows += jdbc.update("UPDATE project_subcontractors SET network_member_id = NULL " +
-            "WHERE network_member_id = ? OR network_member_id IN (SELECT id FROM network_members WHERE user_id = ?)", u, u);
+            "WHERE network_member_id IN (SELECT id FROM network_members WHERE user_id = ?)", u);
         for (String table : List.of("network_likes", "network_comment_likes", "network_mission_takes",
             "network_poll_votes", "network_bookmarks", "network_tag_follows", "network_message_reactions",
             "network_conversation_members", "network_community_members", "network_post_dismissals", "network_idea_votes", "network_meetup_attendees",
@@ -186,6 +186,7 @@ public class AccountPurge {
         rows += jdbc.update("DELETE FROM network_drafts WHERE author_id = ?", u);
         rows += jdbc.update("DELETE FROM network_page_views WHERE viewer_id = ? OR member_id = ?", u, u);
         rows += jdbc.update("DELETE FROM network_post_impressions WHERE viewer_id = ?", u);
+        rows += jdbc.update("UPDATE network_reports SET resolved_by = NULL WHERE resolved_by = ?", u);
         rows += jdbc.update("DELETE FROM network_reports WHERE reporter_id = ? OR target_user_id = ?", u, u);
         return rows;
     }

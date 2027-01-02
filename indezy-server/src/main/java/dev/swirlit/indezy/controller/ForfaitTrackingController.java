@@ -58,8 +58,14 @@ public class ForfaitTrackingController {
     @DeleteMapping("/milestones/{milestoneId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Delete a payment milestone")
-    public void deleteMilestone(@PathVariable Long projectId, @PathVariable Long milestoneId) {
-        service.deleteMilestone(accessGuard.requireWorkspace(null), projectId, milestoneId);
+    public void deleteMilestone(@PathVariable Long projectId, @PathVariable Long milestoneId,
+                                @RequestParam(required = false) Long version) {
+        Long freelanceId = accessGuard.requireWorkspace(null);
+        if (version != null) {
+            service.deleteMilestone(freelanceId, projectId, milestoneId, version);
+        } else {
+            service.deleteMilestone(freelanceId, projectId, milestoneId);
+        }
     }
 
     @PostMapping("/milestones/{milestoneId}/invoice")
@@ -88,7 +94,13 @@ public class ForfaitTrackingController {
     @DeleteMapping("/time-entries/{entryId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Delete a private time entry")
-    public void deleteTimeEntry(@PathVariable Long projectId, @PathVariable Long entryId) {
-        service.deleteTimeEntry(accessGuard.requireWorkspace(null), projectId, entryId);
+    public void deleteTimeEntry(@PathVariable Long projectId, @PathVariable Long entryId,
+                                @RequestParam(required = false) Long version) {
+        Long freelanceId = accessGuard.requireWorkspace(null);
+        if (version != null) {
+            service.deleteTimeEntry(freelanceId, projectId, entryId, version);
+        } else {
+            service.deleteTimeEntry(freelanceId, projectId, entryId);
+        }
     }
 }

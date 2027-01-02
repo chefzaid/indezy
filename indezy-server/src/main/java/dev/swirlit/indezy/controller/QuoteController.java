@@ -51,7 +51,8 @@ public class QuoteController {
 
     @Operation(summary = "The workspace's quotes, newest first")
     @GetMapping
-    public ResponseEntity<List<QuoteDtos.Quote>> list(@RequestParam(required = false) @jakarta.validation.constraints.Min(0) Integer page,
+    public ResponseEntity<List<QuoteDtos.Quote>> list(
+            @RequestParam(required = false) @jakarta.validation.constraints.Min(0) @jakarta.validation.constraints.Max(10_000) Integer page,
                                                       @RequestParam(required = false) @jakarta.validation.constraints.Min(1)
                                                       @jakarta.validation.constraints.Max(OptionalPagination.MAX_SIZE) Integer size) {
         return OptionalPagination.slice(quotes.list(workspace()), page, size);

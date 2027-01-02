@@ -38,7 +38,8 @@ public class NetworkIdeaController {
     @GetMapping
     public NetworkIdeaDtos.Ideas list(@RequestParam(defaultValue = "TOP") NetworkIdeaService.Order sort,
                                       @RequestParam(required = false) NetworkIdeaStatus status,
-                                      @RequestParam(defaultValue = "") @Size(max = 100) String q, @RequestParam(defaultValue = "0") @Min(0) int page) {
+                                      @RequestParam(defaultValue = "") @Size(max = 100) String q,
+                                      @RequestParam(defaultValue = "0") @Min(0) @jakarta.validation.constraints.Max(10_000) int page) {
         return ideas.list(SecurityUtils.getCurrentUserId(), sort, status, q, page);
     }
 

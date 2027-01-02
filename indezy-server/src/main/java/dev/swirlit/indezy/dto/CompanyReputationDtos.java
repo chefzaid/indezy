@@ -98,6 +98,10 @@ public final class CompanyReputationDtos {
 
     /** Result of adding (or locating an existing) company in the user's private CRM. */
     public record AddToCrmResponse(Long clientId, String companyName, boolean created) {
+        @Override
+        public String toString() {
+            return "AddToCrmResponse[clientId=" + clientId + ", created=" + created + "]";
+        }
     }
 
     /** AI (or deterministic fallback) consensus brief over >= 3 Indezy reviews of a company. */

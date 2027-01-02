@@ -92,7 +92,7 @@ class PipelineTemplateServiceTest {
         existing.setId(100L);
         existing.setPosition(2);
         when(projects.findById(20L)).thenReturn(Optional.of(project));
-        when(steps.saveAll(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(steps.saveAllAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         when(stepMapper.toDto(any())).thenReturn(new InterviewStepDto());
 
         when(steps.findByProjectId(20L)).thenReturn(List.of(existing));

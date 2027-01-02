@@ -81,8 +81,12 @@ public class ComplianceController {
     @Operation(summary = "Delete a document, which the links sharing it stop showing")
     @DeleteMapping("/compliance-documents/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        documents.delete(workspace(), id);
+    public void delete(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        if (version != null) {
+            documents.delete(workspace(), id, version);
+        } else {
+            documents.delete(workspace(), id);
+        }
     }
 
     @Operation(summary = "A document's content, shown in the page")

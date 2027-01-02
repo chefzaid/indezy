@@ -199,7 +199,7 @@ public class InboxWatcherService {
         if (sender != null && CONFIRMATIONS.contains(sender)) {
             email.setKind(InboxEmailKind.FORWARDING_CONFIRMATION);
             email.setAction(forwardConfirmation(user, emailId, sender, subject, received.text()) ? InboxEmailAction.FORWARDED : InboxEmailAction.NONE);
-            emails.save(email);
+            emails.saveAndFlush(email);
             return;
         }
         LocalDateTime now = LocalDateTime.now(clock.withZone(PARIS));
@@ -217,7 +217,7 @@ public class InboxWatcherService {
             email.setContactId(null);
             email.setProjectId(null);
         }
-        emails.save(email);
+        emails.saveAndFlush(email);
     }
 
     private org.springframework.transaction.support.TransactionTemplate isolated() {

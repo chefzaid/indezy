@@ -94,9 +94,13 @@ public class ClientController {
     @Operation(summary = "Delete a client", description = "Refused (409) while projects still reference it")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public ResponseEntity<Void> deleteClient(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteClient(@PathVariable Long id, @RequestParam(required = false) Long version) {
         accessGuard.requireClient(id);
-        clientService.delete(id);
+        if (version != null) {
+            clientService.delete(id, version);
+        } else {
+            clientService.delete(id);
+        }
         return ResponseEntity.noContent().build();
     }
 

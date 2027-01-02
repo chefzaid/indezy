@@ -179,5 +179,9 @@ public final class MissionPortalDtos {
         @NotBlank @Size(max = 120) String validatorName,
         @Size(max = 1000) String comment
     ) {
+        @Override
+        public String toString() {
+            return "CraDecisionRequest[approved=" + approved + "]";
+        }
     }
 }

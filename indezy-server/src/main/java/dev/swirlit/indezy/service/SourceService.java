@@ -91,10 +91,15 @@ public class SourceService {
     }
 
     public void delete(Long id) {
+        delete(id, null);
+    }
+
+    public void delete(Long id, Long version) {
         log.debug("Deleting source with id: {}", id);
 
         Source source = sourceRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException(SOURCE_NOT_FOUND + id));
+        OptimisticLocks.check(source, version);
 
         // The source is optional on a project: keep the opportunities, just without their origin.
         projectRepository.clearSource(id);

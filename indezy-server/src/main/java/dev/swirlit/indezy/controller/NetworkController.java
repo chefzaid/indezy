@@ -91,7 +91,8 @@ public class NetworkController {
     @GetMapping("/members")
     public NetworkDtos.Directory directory(@RequestParam(required = false) @Size(max = 60) String skill, @RequestParam(required = false) @Size(max = 100) String city,
                                            @RequestParam(required = false) NetworkAvailability availability,
-                                           @RequestParam(required = false) Boolean remote, @RequestParam(defaultValue = "0") @Min(0) int page,
+                                           @RequestParam(required = false) Boolean remote,
+                                           @RequestParam(defaultValue = "0") @Min(0) @jakarta.validation.constraints.Max(10_000) int page,
                                            @RequestParam(defaultValue = "false") boolean now) {
         return directory.search(SecurityUtils.getCurrentUserId(), new NetworkDirectoryService.Search(skill, city, availability, remote, page, now));
     }
@@ -137,7 +138,7 @@ public class NetworkController {
     @Operation(summary = "Who viewed the member's page in the last 90 days",
         description = "Those browsing privately are counted without a name; a member browsing privately sees no names; 50 named viewers per page")
     @GetMapping("/page-views")
-    public NetworkDtos.PageViews pageViews(@RequestParam(defaultValue = "0") @Min(0) int page) {
+    public NetworkDtos.PageViews pageViews(@RequestParam(defaultValue = "0") @Min(0) @jakarta.validation.constraints.Max(10_000) int page) {
         return pageViews.viewers(SecurityUtils.getCurrentUserId(), page);
     }
 
@@ -158,7 +159,8 @@ public class NetworkController {
         description = "Every word typed names the member by the start of their handle, first or last name, a skill or their city, or within " +
             "their headline, on what their cards show; by name first, then those followed; 20 a page")
     @GetMapping("/search/members")
-    public NetworkDtos.Directory searchMembers(@RequestParam(defaultValue = "") @Size(max = 100) String q, @RequestParam(defaultValue = "0") @Min(0) int page,
+    public NetworkDtos.Directory searchMembers(@RequestParam(defaultValue = "") @Size(max = 100) String q,
+                                               @RequestParam(defaultValue = "0") @Min(0) @jakarta.validation.constraints.Max(10_000) int page,
                                                @RequestParam(required = false) @Size(max = 100) String city,
                                                @RequestParam(required = false) NetworkAvailability availability,
                                                @RequestParam(required = false) Boolean remote,
@@ -199,7 +201,8 @@ public class NetworkController {
     @Operation(summary = "The members, still in the network, who follow a member")
     @GetMapping("/members/{handle}/followers")
     public ResponseEntity<List<NetworkDtos.MemberCard>> followers(@PathVariable @Size(max = 60) String handle,
-                                                                  @RequestParam(required = false) @jakarta.validation.constraints.Min(0) Integer page,
+                                                                  @RequestParam(required = false) @Min(0)
+                                                                  @jakarta.validation.constraints.Max(10_000) Integer page,
                                                                   @RequestParam(required = false) @jakarta.validation.constraints.Min(1)
                                                                   @jakarta.validation.constraints.Max(OptionalPagination.MAX_SIZE) Integer size) {
         return OptionalPagination.slice(follows.followers(SecurityUtils.getCurrentUserId(), handle), page, size);
@@ -208,7 +211,8 @@ public class NetworkController {
     @Operation(summary = "The members, still in the network, a member follows")
     @GetMapping("/members/{handle}/following")
     public ResponseEntity<List<NetworkDtos.MemberCard>> following(@PathVariable @Size(max = 60) String handle,
-                                                                  @RequestParam(required = false) @jakarta.validation.constraints.Min(0) Integer page,
+                                                                  @RequestParam(required = false) @Min(0)
+                                                                  @jakarta.validation.constraints.Max(10_000) Integer page,
                                                                   @RequestParam(required = false) @jakarta.validation.constraints.Min(1)
                                                                   @jakarta.validation.constraints.Max(OptionalPagination.MAX_SIZE) Integer size) {
         return OptionalPagination.slice(follows.following(SecurityUtils.getCurrentUserId(), handle), page, size);
@@ -246,7 +250,8 @@ public class NetworkController {
 
     @Operation(summary = "The viewer's notifications, grouped, the newest first")
     @GetMapping("/notifications")
-    public ResponseEntity<List<NetworkDtos.NotificationGroup>> notifications(@RequestParam(required = false) @jakarta.validation.constraints.Min(0) Integer page,
+    public ResponseEntity<List<NetworkDtos.NotificationGroup>> notifications(
+            @RequestParam(required = false) @Min(0) @jakarta.validation.constraints.Max(10_000) Integer page,
                                                                              @RequestParam(required = false) @jakarta.validation.constraints.Min(1)
                                                                              @jakarta.validation.constraints.Max(OptionalPagination.MAX_SIZE) Integer size) {
         return OptionalPagination.slice(notices.list(SecurityUtils.getCurrentUserId()), page, size);

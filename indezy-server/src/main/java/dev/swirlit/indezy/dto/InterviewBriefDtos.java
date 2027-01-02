@@ -24,7 +24,7 @@ public final class InterviewBriefDtos {
     public record ContactBrief(Long id, String firstName, String lastName, String jobTitle, String email, String phone, String companyName) {
         @Override
         public String toString() {
-            return "ContactBrief[id=" + id + ", jobTitle=" + jobTitle + ", companyName=" + companyName + "]";
+            return "ContactBrief[id=" + id + ", jobTitle=" + jobTitle + "]";
         }
     }
 
@@ -66,6 +66,11 @@ public final class InterviewBriefDtos {
         public PeerInterviewInsight {
             tagCounts = tagCounts == null ? Map.of() : Map.copyOf(tagCounts);
             snippets = snippets == null ? List.of() : List.copyOf(snippets);
+        }
+
+        @Override
+        public String toString() {
+            return "PeerInterviewInsight[kind=" + kind + ", reviewCount=" + reviewCount + "]";
         }
     }
 

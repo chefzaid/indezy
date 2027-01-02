@@ -193,9 +193,17 @@ public class ContactService {
     }
 
     public void delete(Long id) {
+        delete(id, null);
+    }
+
+    public void delete(Long id, Long version) {
         log.debug("Deleting contact with id: {}", id);
-        
-        if (!contactRepository.existsById(id)) {
+
+        if (version != null) {
+            Contact contact = contactRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(String.format(ErrorMessages.CONTACT_NOT_FOUND, id)));
+            OptimisticLocks.check(contact, version);
+        } else if (!contactRepository.existsById(id)) {
             throw new ResourceNotFoundException(String.format(ErrorMessages.CONTACT_NOT_FOUND, id));
         }
 

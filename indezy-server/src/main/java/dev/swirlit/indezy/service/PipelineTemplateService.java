@@ -142,11 +142,17 @@ public class PipelineTemplateService {
             templateStep.checklistItems().forEach(label -> step.getChecklist().add(new StepChecklistItem(label, false)));
             created.add(step);
         }
-        return steps.saveAll(created).stream().map(stepMapper::toDto).toList();
+        return steps.saveAllAndFlush(created).stream().map(stepMapper::toDto).toList();
     }
 
     public void delete(Long id) {
-        templates.delete(find(id));
+        delete(id, null);
+    }
+
+    public void delete(Long id, Long version) {
+        PipelineTemplate template = find(id);
+        OptimisticLocks.check(template, version);
+        templates.delete(template);
     }
 
     /** The step's items on one line each, as the template stores them one per line. */

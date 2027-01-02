@@ -121,9 +121,13 @@ public class ProjectController {
     @Operation(summary = "Delete a project", description = "Its interview steps and journal notes go with it")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public ResponseEntity<Void> deleteProject(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteProject(@PathVariable Long id, @RequestParam(required = false) Long version) {
         accessGuard.requireProject(id);
-        projectService.delete(id);
+        if (version != null) {
+            projectService.delete(id, version);
+        } else {
+            projectService.delete(id);
+        }
         return ResponseEntity.noContent().build();
     }
 

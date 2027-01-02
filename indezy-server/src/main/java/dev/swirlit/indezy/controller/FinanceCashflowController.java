@@ -35,7 +35,7 @@ public class FinanceCashflowController {
     @GetMapping
     public CashflowDtos.CashflowForecast forecast(
             @RequestParam(defaultValue = "12") @Min(3) @Max(24) int months,
-            @RequestParam(defaultValue = "0") @DecimalMin("0") BigDecimal startingBalance) {
+            @RequestParam(defaultValue = "0") @DecimalMin("0") @jakarta.validation.constraints.DecimalMax("100000000") BigDecimal startingBalance) {
         return cashflow.forecast(accessGuard.requireWorkspace(null), months, startingBalance);
     }
 

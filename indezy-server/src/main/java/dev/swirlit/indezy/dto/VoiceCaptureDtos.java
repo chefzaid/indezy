@@ -38,6 +38,11 @@ public final class VoiceCaptureDtos {
         public ClientProposal {
             candidates = candidates == null ? List.of() : List.copyOf(candidates);
         }
+
+        @Override
+        public String toString() {
+            return "ClientProposal[matchedClientId=" + matchedClientId + ", isFinal=" + isFinal + "]";
+        }
     }
 
     public record ContactProposal(

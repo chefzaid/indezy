@@ -98,7 +98,14 @@ public class WebhookService implements WebhookPublisher {
 
     @Transactional
     public void delete(Long freelanceId, Long id) {
+        delete(freelanceId, id, null);
+    }
+
+    /** Deletes a webhook and its deliveries with optional optimistic-lock version check. */
+    @Transactional
+    public void delete(Long freelanceId, Long id, Long version) {
         Webhook webhook = webhook(freelanceId, id);
+        OptimisticLocks.check(webhook, version);
         deliveries.deleteByWebhookId(webhook.getId());
         webhooks.delete(webhook);
     }

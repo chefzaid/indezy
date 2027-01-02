@@ -77,9 +77,13 @@ public class PipelineTemplateController {
     @Operation(summary = "Delete a template; the steps it created stay")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
+    public ResponseEntity<Void> delete(@PathVariable Long id, @RequestParam(required = false) Long version) {
         accessGuard.requirePipelineTemplate(id);
-        templateService.delete(id);
+        if (version != null) {
+            templateService.delete(id, version);
+        } else {
+            templateService.delete(id);
+        }
         return ResponseEntity.noContent().build();
     }
 }

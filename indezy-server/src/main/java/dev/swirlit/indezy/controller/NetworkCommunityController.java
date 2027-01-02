@@ -63,8 +63,12 @@ public class NetworkCommunityController {
     @Operation(summary = "Delete a community: its creator or the administrators", description = "Its posts stay as plain posts")
     @DeleteMapping("/{slug}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable @Size(max = 80) String slug) {
-        communities.delete(SecurityUtils.getCurrentUserId(), slug);
+    public void delete(@PathVariable @Size(max = 80) String slug, @RequestParam(required = false) Long version) {
+        if (version != null) {
+            communities.delete(SecurityUtils.getCurrentUserId(), slug, version);
+        } else {
+            communities.delete(SecurityUtils.getCurrentUserId(), slug);
+        }
     }
 
     @Operation(summary = "Join a community, or ask to join a private one", description = "409 for a member its moderators removed")

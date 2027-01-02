@@ -103,7 +103,13 @@ public class SeasonService {
 
     /** Deletes a season; its opportunities are kept and simply no longer belong to a season. */
     public void delete(Long id) {
+        delete(id, null);
+    }
+
+    /** Deletes a season with optional optimistic-lock version check. */
+    public void delete(Long id, Long version) {
         Season season = getSeason(id);
+        OptimisticLocks.check(season, version);
         projectRepository.clearSeason(season.getId());
         seasonRepository.delete(season);
         log.info("Deleted season {}", id);

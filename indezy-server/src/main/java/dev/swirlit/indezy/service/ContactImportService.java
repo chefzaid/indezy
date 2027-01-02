@@ -123,7 +123,7 @@ public class ContactImportService {
             toSave.add(contact);
         }
         if (!toSave.isEmpty()) {
-            contactRepository.saveAll(toSave);
+            contactRepository.saveAllAndFlush(toSave);
         }
         int imported = toSave.size();
         log.debug("Imported {} contact(s), skipped {} duplicate(s) for client {}", imported, skipped, clientId);
@@ -210,7 +210,7 @@ public class ContactImportService {
             toSave.add(contact);
         }
         if (!toSave.isEmpty()) {
-            contactRepository.saveAll(toSave);
+            contactRepository.saveAllAndFlush(toSave);
         }
         int imported = toSave.size();
         log.debug("Imported {} multi-company contact(s), skipped {} duplicate(s) for freelance {}", imported, skipped, freelanceId);

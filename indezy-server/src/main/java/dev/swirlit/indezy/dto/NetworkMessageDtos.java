@@ -137,6 +137,10 @@ public final class NetworkMessageDtos {
 
     /** Opens the conversation with a member, or finds the one open. */
     public record Open(@NotBlank @Size(max = 60) String handle) {
+        @Override
+        public String toString() {
+            return "Open[…]";
+        }
     }
 
     /** A message: its text, which may stay empty with an opportunity or feed offer shared, the message it replies to, files. */

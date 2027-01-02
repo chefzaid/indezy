@@ -52,7 +52,11 @@ public class CvShareController {
     @Operation(summary = "Delete a revoked or expired link from history")
     @DeleteMapping("/users/cv-shares/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        shares.delete(accessGuard.requireWorkspace(null), id);
+    public void delete(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        if (version != null) {
+            shares.delete(accessGuard.requireWorkspace(null), id, version);
+        } else {
+            shares.delete(accessGuard.requireWorkspace(null), id);
+        }
     }
 }

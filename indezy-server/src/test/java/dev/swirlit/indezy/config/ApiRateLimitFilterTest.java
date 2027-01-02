@@ -336,7 +336,7 @@ class ApiRateLimitFilterTest {
         for (String[] pair : new String[][] {
             {"GET", "/invoices/1/issue"}, {"GET", "/quotes/1/send"}, {"GET", "/projects/1/portal-links"},
             {"GET", "/projects/1/cv-versions"}, {"GET", "/network/posts/1/comments"},
-            {"GET", "/network/communities/java/posts"}, {"GET", "/network/conversations/1/messages"},
+            {"GET", "/network/conversations/1/messages"},
             {"GET", "/network/conversations/1/typing"}, {"GET", "/network/posts/1/vote"},
             {"GET", "/network/ideas/1/vote"}, {"GET", "/network/messages/1/reaction"},
             {"GET", "/network/followers/alice"}, {"GET", "/users/onboarding/complete"},
@@ -402,6 +402,49 @@ class ApiRateLimitFilterTest {
         }) {
             assertThat(ApiRateLimitFilter.classify(request(generalEdge[0], "/api" + generalEdge[1], "1.2.3.4"), generalEdge[1]))
                 .as("%s %s", generalEdge[0], generalEdge[1])
+                .isEqualTo(ApiRateLimitFilter.Tier.GENERAL);
+        }
+    }
+
+    @Test
+    void classifiesPass25PromotedTiers() {
+        for (String heavyPost : List.of("/expenses/forwarded/7/confirm", "/expenses/forwarded/7/dismiss",
+                "/expenses/recurring/7/confirm", "/projects/1/subcontractors/2/entries")) {
+            assertThat(ApiRateLimitFilter.classify(request("POST", "/api" + heavyPost, "1.2.3.4"), heavyPost))
+                .as("POST %s", heavyPost)
+                .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        }
+        for (String heavyPut : List.of("/network/posts/9", "/network/posts/9/not-interested",
+                "/network/drafts/4", "/network/ideas/5", "/network/communities/java", "/network/events/3",
+                "/network/messages/8", "/network/groups/2/title", "/network/membership", "/network/membership/about")) {
+            assertThat(ApiRateLimitFilter.classify(request("PUT", "/api" + heavyPut, "1.2.3.4"), heavyPut))
+                .as("PUT %s", heavyPut)
+                .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        }
+        for (String heavyDelete : List.of("/network/drafts/4", "/network/ideas/5", "/network/messages/8",
+                "/network/invitations/6", "/network/events/3/attendance", "/network/members/alice/block",
+                "/network/members/alice/mute", "/network/members/alice/follow", "/users/cv",
+                "/users/webhooks/2", "/push/subscriptions/3", "/users/push/subscriptions/3")) {
+            assertThat(ApiRateLimitFilter.classify(request("DELETE", "/api" + heavyDelete, "1.2.3.4"), heavyDelete))
+                .as("DELETE %s", heavyDelete)
+                .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        }
+        for (String heavyGet : List.of("/network/communities/java/posts", "/network/members/alice/posts",
+                "/network/members/alice/page", "/network/tags/java", "/network/bookmarks", "/network/bookmarks/documents")) {
+            assertThat(ApiRateLimitFilter.classify(request("GET", "/api" + heavyGet, "1.2.3.4"), heavyGet))
+                .as("GET %s", heavyGet)
+                .isEqualTo(ApiRateLimitFilter.Tier.HEAVY);
+        }
+        // Keep light tag utility GETs and unrelated sub-paths at GENERAL
+        for (String[] general : new String[][] {
+            {"GET", "/network/tags/mine"}, {"PUT", "/network/communities/java/other"},
+            {"PUT", "/network/drafts/4/other"}, {"PUT", "/network/ideas/5/other"},
+            {"PUT", "/network/messages/8/other"}, {"DELETE", "/network/members/alice/other"},
+            {"POST", "/expenses/forwarded/7/other"}, {"POST", "/expenses/recurring/7/other"},
+            {"POST", "/projects/1/subcontractors/2/other"}
+        }) {
+            assertThat(ApiRateLimitFilter.classify(request(general[0], "/api" + general[1], "1.2.3.4"), general[1]))
+                .as("%s %s", general[0], general[1])
                 .isEqualTo(ApiRateLimitFilter.Tier.GENERAL);
         }
     }

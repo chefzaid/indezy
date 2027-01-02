@@ -67,9 +67,13 @@ public class SourceController {
     @Operation(summary = "Delete a source", description = "Its opportunities are kept, without a source")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public ResponseEntity<Void> deleteSource(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteSource(@PathVariable Long id, @RequestParam(required = false) Long version) {
         accessGuard.requireSource(id);
-        sourceService.delete(id);
+        if (version != null) {
+            sourceService.delete(id, version);
+        } else {
+            sourceService.delete(id);
+        }
         return ResponseEntity.noContent().build();
     }
 

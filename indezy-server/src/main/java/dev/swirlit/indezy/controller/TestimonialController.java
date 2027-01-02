@@ -71,8 +71,12 @@ public class TestimonialController {
     @Operation(summary = "Delete a testimonial, which its link then no longer opens")
     @DeleteMapping("/testimonials/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        testimonials.delete(workspace(), id);
+    public void delete(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        if (version != null) {
+            testimonials.delete(workspace(), id, version);
+        } else {
+            testimonials.delete(workspace(), id);
+        }
     }
 
     private Long workspace() {

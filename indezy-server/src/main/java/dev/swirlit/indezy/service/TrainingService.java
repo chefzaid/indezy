@@ -66,7 +66,14 @@ public class TrainingService {
 
     @Transactional
     public void delete(Long freelanceId, Long id) {
-        trainings.delete(owned(freelanceId, id));
+        delete(freelanceId, id, null);
+    }
+
+    @Transactional
+    public void delete(Long freelanceId, Long id, Long version) {
+        Training existing = owned(freelanceId, id);
+        OptimisticLocks.check(existing, version);
+        trainings.delete(existing);
     }
 
     /** The funding requests still to send with their deadline within {@value #FUNDING_DUE_DAYS} days or past, soonest first. */

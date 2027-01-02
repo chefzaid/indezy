@@ -75,6 +75,10 @@ public final class ExternalBenchmarksDtos {
         LocalDateTime capturedAt,
         String notes,
         Long version) {
+        @Override
+        public String toString() {
+            return "Snapshot[id=" + id + ", clientId=" + clientId + ", source=" + source + "]";
+        }
     }
 
     /** Payload to save or update a private Glassdoor/external snapshot on a client. */

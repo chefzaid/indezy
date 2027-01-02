@@ -60,7 +60,7 @@ class ProspectionSequenceServiceTest {
     void setUp() {
         service = new ProspectionSequenceService(campaigns, stepRepo, recipientRepo, contacts,
             scheduledEmails, campaignService, Clock.fixed(WORKDAY_MORNING, ZoneOffset.UTC));
-        lenient().when(stepRepo.saveAll(any())).thenAnswer(inv -> {
+        lenient().when(stepRepo.saveAllAndFlush(any())).thenAnswer(inv -> {
             List<CampaignSequenceStep> items = new java.util.ArrayList<>();
             for (Object o : (Iterable<?>) inv.getArgument(0)) {
                 CampaignSequenceStep s = (CampaignSequenceStep) o;
@@ -71,7 +71,7 @@ class ProspectionSequenceServiceTest {
             }
             return items;
         });
-        lenient().when(recipientRepo.saveAll(any())).thenAnswer(inv -> {
+        lenient().when(recipientRepo.saveAllAndFlush(any())).thenAnswer(inv -> {
             List<CampaignRecipient> items = new java.util.ArrayList<>();
             for (Object o : (Iterable<?>) inv.getArgument(0)) {
                 CampaignRecipient r = (CampaignRecipient) o;

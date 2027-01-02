@@ -68,7 +68,7 @@ public class AdminController {
     @GetMapping("/accounts")
     public AdminDtos.AccountPage accounts(@RequestParam(required = false) @Size(max = 120) String query,
                                           @RequestParam(required = false) @Size(max = 30) String status,
-                                          @RequestParam(defaultValue = "0") @Min(0) int page) {
+                                          @RequestParam(defaultValue = "0") @Min(0) @jakarta.validation.constraints.Max(10_000) int page) {
         admin.requireAdmin(SecurityUtils.getCurrentUserId());
         return admin.accounts(query, status, page);
     }

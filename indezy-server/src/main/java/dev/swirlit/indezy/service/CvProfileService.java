@@ -137,7 +137,13 @@ public class CvProfileService {
      */
     @Transactional
     public void delete(Long freelanceId, Long id) {
-        CvProfileLifecycleHelper.delete(this, freelanceId, id);
+        delete(freelanceId, id, null);
+    }
+
+    /** Deletes (or archives) the CV profile with optional optimistic-lock version check. */
+    @Transactional
+    public void delete(Long freelanceId, Long id, Long version) {
+        CvProfileLifecycleHelper.delete(this, freelanceId, id, version);
     }
 
     /** A copy of the profile, named "… (copy)", to change on its own: not the default, without a twin. */

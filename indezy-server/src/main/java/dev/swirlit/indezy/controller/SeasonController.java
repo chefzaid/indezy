@@ -53,10 +53,14 @@ public class SeasonController {
     @Operation(summary = "Delete season", description = "Delete a season; its opportunities are kept")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public ResponseEntity<Void> deleteSeason(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteSeason(@PathVariable Long id, @RequestParam(required = false) Long version) {
         log.debug("DELETE /seasons/{}", id);
         accessGuard.requireSeason(id);
-        seasonService.delete(id);
+        if (version != null) {
+            seasonService.delete(id, version);
+        } else {
+            seasonService.delete(id);
+        }
         return ResponseEntity.noContent().build();
     }
 }

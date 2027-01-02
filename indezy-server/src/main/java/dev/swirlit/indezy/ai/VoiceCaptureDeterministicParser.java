@@ -284,6 +284,11 @@ final class VoiceCaptureDeterministicParser {
         static ClientSnapshot of(Client c) {
             return c == null ? null : new ClientSnapshot(c.getId(), c.getCompanyName(), c.getCity(), c.getIsFinal());
         }
+
+        @Override
+        public String toString() {
+            return "ClientSnapshot[id=" + id + ", isFinal=" + isFinal + "]";
+        }
     }
 
     record ContactSnapshot(Long id, String firstName, String lastName, String fullName, String jobTitle,

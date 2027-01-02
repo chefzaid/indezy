@@ -273,8 +273,8 @@ class ControllerAndRealtimeBranchTest {
             dev.swirlit.indezy.service.ForfaitTrackingService forfaitSvc = mock(dev.swirlit.indezy.service.ForfaitTrackingService.class);
             ForfaitTrackingController forfaitCtrl = new ForfaitTrackingController(forfaitSvc, accessGuard);
             forfaitCtrl.updateMilestone(10L, 1L, null);
-            forfaitCtrl.deleteMilestone(10L, 1L);
-            forfaitCtrl.deleteTimeEntry(10L, 2L);
+            forfaitCtrl.deleteMilestone(10L, 1L, null);
+            forfaitCtrl.deleteTimeEntry(10L, 2L, null);
             verify(forfaitSvc).deleteTimeEntry(7L, 10L, 2L);
 
             // RecurringExpenseController list/update/delete/rotate/dismiss
@@ -282,7 +282,7 @@ class ControllerAndRealtimeBranchTest {
             RecurringExpenseController recCtrl = new RecurringExpenseController(recSvc, accessGuard);
             recCtrl.listRecurring();
             recCtrl.updateRecurring(1L, null);
-            recCtrl.deleteRecurring(1L);
+            recCtrl.deleteRecurring(1L, null);
             recCtrl.rotateForwardingAddress(null);
             recCtrl.dismissForwarded(2L, null);
             verify(recSvc).dismissForwarded(7L, 2L, null);
@@ -291,8 +291,8 @@ class ControllerAndRealtimeBranchTest {
             dev.swirlit.indezy.service.SubcontractingService subSvc = mock(dev.swirlit.indezy.service.SubcontractingService.class);
             SubcontractingController subCtrl = new SubcontractingController(subSvc, accessGuard);
             subCtrl.update(10L, 1L, null);
-            subCtrl.delete(10L, 1L);
-            subCtrl.deleteEntry(10L, 1L, 2L);
+            subCtrl.delete(10L, 1L, null);
+            subCtrl.deleteEntry(10L, 1L, 2L, null);
             verify(subSvc).deleteEntry(7L, 10L, 1L, 2L);
 
             // NetworkModerationController sanctioned & liftSanction

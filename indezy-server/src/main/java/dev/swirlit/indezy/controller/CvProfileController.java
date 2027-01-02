@@ -178,8 +178,12 @@ public class CvProfileController {
     @Operation(summary = "Delete a CV profile", description = "When it was the default, the oldest one left becomes it")
     @DeleteMapping("/users/cv-profiles/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        profiles.delete(accessGuard.requireWorkspace(null), id);
+    public void delete(@PathVariable Long id, @RequestParam(required = false) Long version) {
+        if (version != null) {
+            profiles.delete(accessGuard.requireWorkspace(null), id, version);
+        } else {
+            profiles.delete(accessGuard.requireWorkspace(null), id);
+        }
     }
 
     @Operation(summary = "A CV profile's dossier de compétences, as a PDF or an editable Word document",

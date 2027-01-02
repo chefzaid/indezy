@@ -165,10 +165,15 @@ public class ClientService {
     }
 
     public void delete(Long id) {
+        delete(id, null);
+    }
+
+    public void delete(Long id, Long version) {
         log.debug("Deleting client with id: {}", id);
-        
+
         Client client = clientRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException(CLIENT_NOT_FOUND + id));
+        OptimisticLocks.check(client, version);
 
         // The JPA mapping cascades removals to projects; refuse instead of silently deleting
         // every mission delivered for (or intermediated by) this client. Contacts still go with it.

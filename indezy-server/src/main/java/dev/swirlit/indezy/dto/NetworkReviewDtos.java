@@ -221,6 +221,10 @@ public final class NetworkReviewDtos {
         String reasonCode,
         Long projectId,
         String projectRole) {
+        @Override
+        public String toString() {
+            return "ReviewNudge[clientId=" + clientId + ", kind=" + kind + ", track=" + track + "]";
+        }
     }
 
     /**
@@ -247,6 +251,10 @@ public final class NetworkReviewDtos {
         InterviewAverages interviewAverages,
         TrendSummary trend,
         List<BracketCount> tjmBrackets) {
+        @Override
+        public String toString() {
+            return "Company[kind=" + kind + ", count=" + count + "]";
+        }
 
         public Company {
             reviews = reviews == null ? List.of() : List.copyOf(reviews);
